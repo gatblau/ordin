@@ -423,11 +423,14 @@ async fn the_watcher_batch_handles_created_modified_removed_and_whole_folders() 
     seen.sort_by(|a, b| a.0.cmp(&b.0));
     assert_eq!(
         seen,
+        // FS-FO-9: the folders themselves, once each, besides their files.
         vec![
+            ("moved-in/".to_owned(), PlaceChangeKind::Created),
             ("moved-in/nested/y.md".to_owned(), PlaceChangeKind::Created),
             ("moved-in/x.md".to_owned(), PlaceChangeKind::Created),
             ("new.txt".to_owned(), PlaceChangeKind::Created),
             ("old.txt".to_owned(), PlaceChangeKind::Modified),
+            ("tree/".to_owned(), PlaceChangeKind::Removed),
             ("tree/a.txt".to_owned(), PlaceChangeKind::Removed),
         ]
     );
@@ -1721,5 +1724,201 @@ async fn concurrent_writers_never_fail_on_the_datastore() {
         task.await
             .expect("the writer ends")
             .expect("every write lands");
+    }
+}
+
+// --- FS-HP: HTML and XHTML files as cleaned pages -------------------------------------------------
+
+async fn page_of(fx: &Fixture, place: &Place, path: &str) -> (String, String) {
+    match fx.service.preview(place.id, path).await.unwrap() {
+        Preview::Page {
+            html,
+            source,
+            truncated,
+        } => {
+            assert!(!truncated);
+            (html, source)
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+// spec: ordin-desktop/components/FileService#FS-HP-1
+// spec: ordin-desktop/components/FileService#FS-HP-3
+#[tokio::test]
+async fn scenario_a_saved_web_page_is_a_cleaned_page() {
+    let fx = fixture().await;
+    let place = fx.place("P", PlaceKind::PersonsFolder).await;
+    fx.put(&place, "notes/pic.png", b"\x89PNG");
+    let page = "<h1>Rates</h1><table><tr><td>a</td></tr></table>\
+        <a href=\"https://example.com\">the site</a><script>alert(1)</script>\
+        <p onclick=\"alert(2)\">x</p><img src=\"pic.png\" alt=\"pic\">";
+    fx.put(&place, "notes/page.html", page.as_bytes());
+    let (html, source) = page_of(&fx, &place, "notes/page.html").await;
+    assert!(html.contains("<h1>Rates</h1>"), "{html}");
+    assert!(html.contains("<td>a</td>"), "{html}");
+    assert!(html.contains("the site"), "{html}");
+    for gone in ["<script", "onclick", "href", "example.com"] {
+        assert!(!html.contains(gone), "{gone} in {html}");
+    }
+    assert!(
+        html.contains("src=\"data:image/png;base64,iVBORw==\""),
+        "{html}"
+    );
+    assert_eq!(source, page);
+}
+
+// spec: ordin-desktop/components/FileService#FS-HP-1
+#[tokio::test]
+async fn htm_and_xhtml_are_pages_too() {
+    let fx = fixture().await;
+    let place = fx.place("P", PlaceKind::PersonsFolder).await;
+    fx.put(&place, "a.htm", b"<p>one</p>");
+    fx.put(&place, "b.XHTML", b"<p>two</p>");
+    assert_eq!(page_of(&fx, &place, "a.htm").await.0, "<p>one</p>");
+    assert_eq!(page_of(&fx, &place, "b.XHTML").await.0, "<p>two</p>");
+}
+
+// spec: ordin-desktop/components/FileService#FS-HP-3
+#[tokio::test]
+async fn error_remote_outside_and_other_images_lose_their_src() {
+    let fx = fixture().await;
+    let place = fx.place("P", PlaceKind::PersonsFolder).await;
+    fx.put(&place, "up.png", b"\x89PNG");
+    fx.put(&place, "a/b/doc.txt", b"text");
+    fx.put(&place, "a/b/vector.svg", b"<svg/>");
+    let page = "<img src=\"https://example.com/t.png\" alt=\"r\">\
+        <img src=\"../../../outside.png\" alt=\"o\">\
+        <img src=\"missing.png\" alt=\"m\">\
+        <img src=\"vector.svg\" alt=\"v\">\
+        <img src=\"data:image/png;base64,AAAA\" alt=\"d\">\
+        <img src=\"/etc/x.png\" alt=\"s\">\
+        <img src=\"../../up.png\" alt=\"inside\">";
+    fx.put(&place, "a/b/page.html", page.as_bytes());
+    let (html, _) = page_of(&fx, &place, "a/b/page.html").await;
+    assert_eq!(html.matches("src=").count(), 1, "{html}");
+    assert!(
+        html.contains("<img src=\"data:image/png;base64,iVBORw==\" alt=\"inside\">"),
+        "{html}"
+    );
+    for alt in ["r", "o", "m", "v", "d", "s"] {
+        assert!(
+            html.contains(&format!("<img alt=\"{alt}\">")),
+            "{alt} in {html}"
+        );
+    }
+}
+
+// spec: ordin-desktop/components/FileService#FS-HP-3
+#[tokio::test]
+async fn at_most_32_images_are_inlined() {
+    let fx = fixture().await;
+    let place = fx.place("P", PlaceKind::PersonsFolder).await;
+    fx.put(&place, "p.png", b"\x89PNG");
+    let page = "<img src=\"p.png\">".repeat(40);
+    fx.put(&place, "many.html", page.as_bytes());
+    let (html, _) = page_of(&fx, &place, "many.html").await;
+    assert_eq!(html.matches("data:image/png").count(), 32);
+}
+
+// spec: ordin-desktop/components/FileService#FS-HP-4
+#[tokio::test]
+async fn scenario_a_confluence_page() {
+    let fx = fixture().await;
+    let place = fx.place("P", PlaceKind::PersonsFolder).await;
+    fx.put(&place, "chart.png", b"\x89PNG");
+    let page = "<h2>Rates</h2>\
+        <ac:structured-macro ac:name=\"code\"><ac:parameter ac:name=\"language\">rust</ac:parameter>\
+        <ac:plain-text-body><![CDATA[if a < b { x() }]]></ac:plain-text-body></ac:structured-macro>\
+        <ac:structured-macro ac:name=\"info\"><ac:rich-text-body><p>Read me</p></ac:rich-text-body></ac:structured-macro>\
+        <table><tbody><tr><td>c</td></tr></tbody></table>\
+        <ac:structured-macro ac:name=\"jira\"><ac:parameter ac:name=\"key\">X-1</ac:parameter></ac:structured-macro>\
+        <ac:image><ri:attachment ri:filename=\"chart.png\"/></ac:image>\
+        <ac:image><ri:url ri:value=\"https://example.com/r.png\"/></ac:image>\
+        <ac:task-list><ac:task><ac:task-id>1</ac:task-id><ac:task-status>complete</ac:task-status>\
+        <ac:task-body>Done it</ac:task-body></ac:task><ac:task><ac:task-id>2</ac:task-id>\
+        <ac:task-status>incomplete</ac:task-status><ac:task-body>To do</ac:task-body></ac:task></ac:task-list>\
+        <ac:structured-macro ac:name=\"status\"/>";
+    fx.put(&place, "Rates.confluence.xhtml", page.as_bytes());
+    let (html, _) = page_of(&fx, &place, "Rates.confluence.xhtml").await;
+    assert!(
+        html.contains("<p>rust</p><pre><code>if a &lt; b { x() }</code></pre>"),
+        "{html}"
+    );
+    assert!(
+        html.contains("<blockquote><p>Read me</p></blockquote>"),
+        "{html}"
+    );
+    assert!(html.contains("<td>c</td>"), "{html}");
+    assert!(html.contains("<p>Confluence macro: jira</p>"), "{html}");
+    assert!(!html.contains("X-1"), "{html}");
+    assert!(
+        html.contains("<img src=\"data:image/png;base64,iVBORw==\" alt=\"chart.png\">"),
+        "{html}"
+    );
+    assert!(!html.contains("example.com"), "{html}");
+    assert!(html.contains("<li>☑ Done it</li>"), "{html}");
+    assert!(html.contains("<li>☐ To do</li>"), "{html}");
+    assert!(html.contains("<p>Confluence macro: status</p>"), "{html}");
+    assert!(!html.contains("ac:"), "{html}");
+}
+
+// spec: ordin-desktop/components/FileService#FS-HP-1
+#[tokio::test]
+async fn scenario_a_large_file_stays_text() {
+    let fx = fixture().await;
+    let place = fx.place("P", PlaceKind::PersonsFolder).await;
+    let big = "<p>x</p>".repeat(crate::PREVIEW_TEXT_BYTES / 8 + 10);
+    fx.put(&place, "big.html", big.as_bytes());
+    match fx.service.preview(place.id, "big.html").await.unwrap() {
+        Preview::Text {
+            truncated,
+            markdown,
+            ..
+        } => assert!(truncated && !markdown),
+        other => panic!("{other:?}"),
+    }
+}
+
+// spec: ordin-desktop/components/FileService#FS-HP-2
+#[tokio::test]
+async fn security_a_hostile_page_keeps_nothing_that_runs_or_fetches() {
+    let fx = fixture().await;
+    let place = fx.place("P", PlaceKind::PersonsFolder).await;
+    let hostile = include_str!("../../tests/fixtures/hostile.html");
+    fx.put(&place, "hostile.html", hostile.as_bytes());
+    let (html, _) = page_of(&fx, &place, "hostile.html").await;
+    let lower = html.to_ascii_lowercase();
+    for gone in [
+        "<script",
+        "<iframe",
+        "<object",
+        "<embed",
+        "<form",
+        "<input",
+        "<svg",
+        "<math",
+        "<style",
+        "<meta",
+        "<link",
+        "<base",
+        "javascript:",
+        "vbscript:",
+        "http",
+        "style=",
+        "href",
+    ] {
+        assert!(!lower.contains(gone), "{gone} in {html}");
+    }
+    // No event attribute: no ` on…=` inside any tag.
+    let mut rest = lower.as_str();
+    while let Some(open) = rest.find('<') {
+        let close = rest[open..].find('>').map_or(rest.len(), |c| open + c);
+        let tag = &rest[open..close];
+        assert!(
+            !tag.split_whitespace().skip(1).any(|a| a.starts_with("on")),
+            "event attribute in {tag}"
+        );
+        rest = &rest[close..];
     }
 }

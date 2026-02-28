@@ -118,7 +118,8 @@ fn the_migration_steps_are_numbered_in_order_on_both_engines() {
         for (at, step) in steps.iter().enumerate() {
             assert_eq!(step.0, at as i64 + 1);
         }
-        assert_eq!(steps.len(), 15);
+        // 16 with "fact stances" (MEM-ST-5).
+        assert_eq!(steps.len(), 16);
         assert_eq!(steps[0].1, "memory_fact_refs");
         assert_eq!(steps[10].1, "versions of other sources");
         assert_eq!(steps[11].1, "confirmed citations");
@@ -161,7 +162,7 @@ async fn a_kept_database_applies_nothing_and_holds_the_fixed_numbers() {
         .map(|(n, d, _)| (*n, (*d).to_owned()))
         .collect();
     assert_eq!(rows, expected);
-    assert_eq!(rows.len(), 15);
+    assert_eq!(rows.len(), 16);
 }
 
 #[tokio::test]

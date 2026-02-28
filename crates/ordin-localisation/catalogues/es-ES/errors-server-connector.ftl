@@ -1,0 +1,24 @@
+# Company connection: pairing with and talking to a company system
+error-conn-address-invalid = Esa dirección no es un nombre ni un número de ordenador que ordin pueda usar. Revísala.
+error-conn-address-locked = Tu empresa ha fijado esta dirección, así que no se puede cambiar.
+error-conn-already-started = La conexión ya se ha iniciado.
+error-conn-bad-answer = El sistema de la empresa dio una respuesta que ordin no entendió. Comprueba que tienes la dirección correcta e inténtalo de nuevo.
+error-conn-cert-untrusted = Este ordenador no confía en el certificado de seguridad de la empresa. Pide su huella digital y fíjala.
+error-conn-client-cert-unavailable = Un certificado que necesita la empresa no está disponible en este ordenador. Instálalo e inténtalo de nuevo.
+error-conn-code-refused = Ese código es incorrecto o ha caducado. Pide uno nuevo.
+error-conn-computer-name-invalid = La empresa ha rechazado el nombre de este ordenador. Elige otro nombre.
+error-conn-datastore = ordin no pudo leer ni guardar los datos de su conexión. Inténtalo de nuevo.
+error-conn-deadline = El sistema de la empresa no respondió a tiempo. Inténtalo de nuevo en un momento.
+error-conn-duplicate = Este ordenador ya está emparejado con esa dirección. Elige otra.
+error-conn-event-unreadable = ordin no pudo leer una actualización que recibió, así que se omitió.
+error-conn-fingerprint-mismatch = El sistema de la empresa no coincide con la huella digital que fijaste. Compruébala con la persona que te la dio.
+error-conn-keychain = ordin no pudo usar el almacén de contraseñas de este ordenador. Desbloquéalo e inténtalo de nuevo.
+error-conn-key-refused = El sistema de la empresa ya no acepta este ordenador. Vuelve a emparejarlo.
+error-conn-not-connected = Ahora mismo no estás conectado al sistema de la empresa. Conéctate e inténtalo de nuevo.
+error-conn-pairing-line-invalid = Esa línea de emparejamiento no está bien escrita. Cópiala de nuevo.
+error-conn-pairing-stopped = El emparejamiento se detuvo después de cinco códigos incorrectos. Pide un código nuevo.
+error-conn-port-out-of-range = El puerto debe ser un número del 1025 al 65535. Cámbialo.
+error-conn-refused-for-version = Esta versión de ordin no puede funcionar con el sistema de la empresa. Actualiza ordin.
+error-conn-too-many-desktops = El sistema de la empresa ya tiene emparejados sus ordenadores máximos. Quita uno primero.
+error-conn-unknown-server = ordin no conoce esa conexión. Elige otra.
+error-conn-unreachable = ordin no puede conectar con el sistema de la empresa. Revisa tu red e inténtalo de nuevo.

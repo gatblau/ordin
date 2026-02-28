@@ -351,3 +351,42 @@ Feature: ordin hook on Windows
 ```
 
 The scenario is the Windows run of the test `bridge_relays_bytes_unchanged`; no error code is added.
+
+
+## Amendment 2026-02-18 — A sub-agent call cannot choose its own model (HK-SUB-1 to HK-SUB-3) (plan 10 Phase 15b)
+
+> **Status:** Approved by the user 2026-02-18 ("approve phase 15b as written, build it").
+>
+> **Source:** user decisions 2026-02-18: the person's Settings choose the model every sub-agent runs on, and a model the main model names in its own sub-agent call is blocked, not only discouraged.
+>
+> Evidence (plan 10 Phase 15a, Claude Code 2.1.323 on the Mac): the `Agent` tool's input may carry `model`, and a named `model` wins over the session's (case 2); a `PreToolUse` command hook that answers `permissionDecision: "allow"` with `updatedInput` = the call's input without `model` makes the sub-agent run on the session's choice (case 5); with no `model` in the call, every sub-agent tried (`general-purpose`, `Explore`) ran on the session's `--model` and `--effort` (cases 3 and 6). Code read: `apps/hook/src/claude.rs` (`read_event`, `write_decision`), `apps/hook/src/event.rs` (`Outcome`), `apps/hook/src/app.rs` (`run_hook`).
+>
+> Counterparts: ClaudeLocalAdapter.md CLA-SUB-1 (no `--agents` flag); ScreensModule.md SM-AGM-2 (the words in Settings). The Copilot CLI mapping is unchanged until plan 10 Phase 15d. Every section above stays in force except where HK-SUB-1 to HK-SUB-3 name what they extend.
+
+- **HK-SUB-1 The model is taken out of an allowed sub-agent call.** For a Claude Code `PreToolUse` whose `tool_name` is exactly `Agent` and whose `tool_input` object has a key `model`, when the outcome is *allow*, the decision output is `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","updatedInput":<tool_input without the key model>}}`. Every other key of `tool_input` is copied unchanged, in its own order. A call without `model`, any other tool, and every *deny* keep the output of the table above unchanged.
+- **HK-SUB-2 Ordin judges the call as the agent made it.** The `pre_tool_use` message sent to the core still carries the whole `tool_input`, `model` included; only the output to Claude Code changes. Removing `model` never turns a *deny* into an *allow*, and a failure of the hook's own (section C) is still a deny.
+- **HK-SUB-3 Nothing about it is logged or shown.** The removed value is not logged and not reported to the person: the sub-agent simply runs on the model and effort of the step that started it.
+
+```gherkin
+Feature: A sub-agent call cannot choose its own model (HK-SUB-1 to HK-SUB-3)
+
+  Scenario: An allowed sub-agent call loses its model
+    Given a Claude Code PreToolUse for tool "Agent" with input {"subagent_type":"Explore","prompt":"go","model":"opus"}
+    And the core replies allow
+    Then standard output holds permissionDecision "allow" and updatedInput {"subagent_type":"Explore","prompt":"go"}
+    And the exit status is 0
+
+  Scenario: A sub-agent call without a model is unchanged
+    Given a Claude Code PreToolUse for tool "Agent" with input {"subagent_type":"Explore","prompt":"go"}
+    And the core replies allow
+    Then standard output holds permissionDecision "allow" and no updatedInput
+
+  Scenario: A denied sub-agent call stays denied
+    Given a Claude Code PreToolUse for tool "Agent" with input that has "model"
+    And the core replies deny
+    Then standard output holds permissionDecision "deny" and no updatedInput
+
+  Scenario: Ordin judges the call as made
+    Given a Claude Code PreToolUse for tool "Agent" with input that has "model"
+    Then the pre_tool_use message to the core carries "model"
+```

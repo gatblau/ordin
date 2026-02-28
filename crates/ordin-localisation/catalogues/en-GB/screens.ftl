@@ -6,6 +6,8 @@
 rail-home = Home
 rail-home-count = Home, { $count } new
 rail-search = Search or go to…
+rail-language = Language
+rail-language-settings = Language settings…
 rail-new-workspace = New workspace
 rail-new-workspace-create = Create
 # SM-TW-3: under New workspace, on this computer only (ADR-121).
@@ -24,6 +26,10 @@ rail-server-on = On { $server }
 rail-server-not-connected = Not connected · as of { $time }
 
 tree-documents = Documents
+tree-own-folder = Documents
+# SM-LF-8: the own folder's root row in the Move dialog and the folder pickers.
+tree-documents-root = Documents
+tree-memory-clear = Clear memory…
 tree-folder-empty = Nothing in here yet
 # SM-DS-2: the Documents screen of a workspace with no place linked yet.
 documents-no-places = No documents are linked to this workspace yet. Use Add to this workspace to link a folder, a site or a space.
@@ -36,6 +42,11 @@ tree-telegram = Telegram
 tree-slack = Slack
 tree-running = Running now
 tree-knowledge = Knowledge
+# SM-KT-2: the unfolded Knowledge row.
+tree-knowledge-show = Show the pages
+tree-knowledge-hide = Hide the pages
+tree-show-all = Show all…
+tree-knowledge-none = No pages yet.
 tree-node-menu = Actions for { $name }
 tree-memory = Memory
 # SM-TW-7, SM-TW-8: a team workspace's activity (ADR-121).
@@ -56,6 +67,8 @@ screen-approval = Approval
 screen-document = Document
 screen-run = Progress
 run-screen-asked = Asked: { $brief }
+run-screen-show-all = Show all
+run-screen-show-less = Show less
 run-screen-no-message = It left no message.
 run-screen-try-again = Try again
 run-screen-waiting = Nothing has started yet: the conversation needs you first.
@@ -108,6 +121,8 @@ needs-you-team-grant-unconfirmed = Someone added { $agent } — allow it? (says 
 needs-you-team-grant-gone = This was already answered.
 
 conv-needs-you = Needs you
+# A turn that ended with no reply (ScreensModule.md SM-RF-1).
+conv-turn-failed = Ordin couldn't get an answer this time. Try again; if it happens again, choose Save logs for support… in Settings › Diagnostics.
 conv-header-conversation = Conversation
 conv-resize = Resize the conversation
 conv-send = Send
@@ -150,11 +165,13 @@ home-new = new
 
 confirm-cancel = Cancel
 confirm-clear-title = Clear this conversation?
-confirm-clear-body = Ordin forgets what was said here and starts a new conversation. This one stays readable in Earlier conversations. To carry decisions over, choose the key points first: Ordin lists them and you pick which ones go to What Ordin remembers. Summarise instead keeps this conversation going.
+confirm-clear-body = Ordin forgets what was said here and starts a new conversation. This one stays readable in Earlier conversations. Summarise instead keeps this conversation going.
 
 quit-title = Quit { $product }?
 quit-body = { $count } agents are still working. They stop now; what they have written so far is kept.
 quit-verb = Quit
+quitting = Closing { $product }…
+quitting-sessions = Closing { $product } — stopping agent sessions, please wait…
 
 error-try-again = Try again
 error-sign-in-again = Sign in again
@@ -202,10 +219,30 @@ add-local = This computer
 add-local-line = A folder on this computer
 add-code = A code repository on this computer
 add-code-line = A folder that holds a Git repository; it appears under Code
+# A code repository on GitHub (ScreensModule.md SM-CL-8)
+add-github = A code repository on GitHub
+add-github-line = Get a copy from its GitHub address and choose the branch; it appears under Code
+add-github-title = Get a repository from GitHub
+add-github-address-label = Repository address
+add-github-address-placeholder = https://github.com/owner/name
+add-github-show-branches = Show branches
+add-github-found = Found { $repository }
+add-github-branch-label = Branch
+add-github-branch-default = (default)
+add-github-branches-truncated = Only the first 5 000 branches are listed.
+add-github-destination = It will be saved in { $path }
+add-github-choose-folder = Choose another folder…
+add-github-get = Get repository
+add-github-getting = Getting { $repository } on { $branch }…
+add-github-stop = Stop
+add-github-stopped = Stopped. Nothing was saved.
+add-github-existing = { $path } already had this repository, so it was linked as it is.
+add-github-sign-in-line = This repository needs you to sign in to GitHub.
 add-email = Email…
 add-email-line = Messages from people or companies, or a folder in your mailbox
 add-linked = Linked
 add-search-label = Find a site, library, space or page
+add-search-none = Nothing found for “{ $query }”. Try other words.
 add-add = Add
 add-back = Back
 add-sign-in-microsoft = Sign in with Microsoft
@@ -215,6 +252,13 @@ add-sign-in-reason = To list the places you can add to this workspace
 add-confluence-not-configured = Confluence isn't set up on this computer yet.
 add-open-settings = Open Settings
 add-choose-folder = Choose a folder…
+add-onedrive-open = Use a folder OneDrive syncs
+add-onedrive-title = SharePoint through OneDrive
+add-onedrive-line = OneDrive can keep a SharePoint library on your computer, and ordin reads it from there. You don't need to sign in to Microsoft in ordin.
+add-onedrive-step-1 = Open the SharePoint library in your web browser.
+add-onedrive-step-2 = Select Sync. OneDrive adds the library to your computer.
+add-onedrive-step-3 = Choose that folder here. On a Mac it's under your OneDrive folder in the Finder sidebar; on Windows it's under your organisation's name in File Explorer.
+add-onedrive-choose = Choose the synced folder…
 add-added = Added
 add-added-line = { $name } is linked to this workspace.
 add-reading = Reading { $read } of { $listed } documents…
@@ -229,11 +273,62 @@ conv-delete-verb = Delete
 conv-deleted = Deleted “{ $name }”.
 tree-bin-done = Moved “{ $name }” to your computer's Bin.
 tree-bin-undo = Undo
+show-in-finder = Show in Finder
+show-in-folder = Show in folder
+move-to = Move to…
+move-title = Move { $name }
+move-verb = Move here
+move-clash = There's already something called { $name } there.
+move-keep-both = Keep both
+move-done = Moved { $name } to { $folder }.
+# Folders in the tree (ScreensModule.md SM-FO-13)
+folder-open = Open
+folder-new = New folder…
+folder-new-title = New folder in { $folder }
+folder-create = Create
+folder-rename-item = Rename…
+folder-rename-title = Rename { $name }
+folder-rename = Rename
+folder-bin = Move to Bin…
+folder-bin-confirm = Move { $name } and everything in it to the Bin?
+# SM-LF-7: the question when links are filed in the folder or below it.
+folder-bin-confirm-links = Move { $name } and everything in it to the Bin? Its { $links } { $links ->
+    [one] link moves
+   *[other] links move
+  } to { $parent }.
+# SM-LF-6: a folder row's item that opens Add to workspace for that folder.
+folder-add-link = Add link…
+folder-binned = Moved { $name } and { $count } files to the Bin.
+# SM-GR-8: a group of the own folder whose name is taken, and a group with no folder sent to the Bin.
+group-exists = There's already a folder called { $name } here.
+group-binned = Moved { $name } to the Bin.
+folder-undo = Undo
+folder-pick-title = Choose a folder
+folder-name = Name
+files-add = Add files…
+files-add-here = Add here
+files-added = Added { $count } files to { $folder }.
+add-copy-files = Copy files from this computer…
+knowledge-new-page = New page…
+knowledge-new-title = New knowledge page
+knowledge-folder = Folder
+knowledge-folder-top = Top level
+knowledge-folder-change = Change…
+knowledge-create = Create page
+folder-choose = Choose
 tree-remove-link = Remove from this workspace…
+tree-link-page-not-read = This page has not been read yet. Try again in a moment.
 remove-link-title = Remove “{ $name }” from this workspace?
 remove-link-body = Your documents stay where they are. Agents in this workspace can no longer use them.
 remove-link-verb = Remove
 remove-link-done = Removed the link to “{ $name }”. The documents are untouched where they live.
+# Removing a downloaded copy's link (ScreensModule.md SM-CL-8)
+remove-copy-label = The copy Ordin downloaded
+remove-copy-keep = Keep the copy on this computer
+remove-copy-delete = Move the copy to the bin
+remove-copy-unsaved = The copy has { $files } changed files, { $commits } commits not on GitHub and { $stashes } stashes. They go to the bin with it.
+remove-copy-deleted = Removed “{ $name }” and moved its copy to the bin.
+remove-copy-kept = Removed “{ $name }”, but kept its copy:
 jira-remove-line = Nothing in Jira changes.
 # Getting memory ready (ScreensModule.md amendment 2026-01-28, SM-MD-1 to SM-MD-6).
 memory-models-title = Getting memory ready

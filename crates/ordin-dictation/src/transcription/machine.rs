@@ -64,17 +64,23 @@ pub fn recommended_model() -> SpeechModelChoice {
     *RECOMMENDED.get_or_init(|| {
         let facts = machine_facts();
         let choice = recommend(&facts);
-        tracing::info!(
-            event = "transcription.model_recommended",
-            choice = choice.as_str(),
-            apple_silicon = facts.apple_silicon,
-            logical_processors = facts.logical_processors,
-            memory_gib = facts.memory_gib,
-            avx2 = facts.avx2,
-            "speech model recommended"
-        );
+        log_recommendation(choice, &facts);
         choice
     })
+}
+
+/// TRX-MACH-3: the one line naming the recommendation. The message is the event name, which the
+/// log layer requires (`ordin_types::log`); an `event` field would be dropped as reserved.
+// spec: ordin-desktop/components/TranscriptionService#TRX-MACH-3
+pub(crate) fn log_recommendation(choice: SpeechModelChoice, facts: &MachineFacts) {
+    tracing::info!(
+        choice = choice.as_str(),
+        apple_silicon = facts.apple_silicon,
+        logical_processors = facts.logical_processors,
+        memory_gib = facts.memory_gib,
+        avx2 = facts.avx2,
+        "transcription.model_recommended"
+    );
 }
 
 #[cfg(target_arch = "x86_64")]

@@ -63,7 +63,7 @@ fn push(repo: &Repository, refspec: &str) {
 }
 
 /// The `file://` address of `path`, with forward slashes: a Windows path has a drive and backslashes.
-fn file_url(path: &Path) -> String {
+pub(super) fn file_url(path: &Path) -> String {
     let text = path.display().to_string();
     // A canonical Windows path starts `\\?\`, which a URL cannot carry.
     let text = text
@@ -375,13 +375,13 @@ async fn a_coding_task_commits_nothing_to_the_remote() {
 
 /// A loopback stand-in for a host the token must not reach: it counts connections, keeps each
 /// request's head and answers `401`, which is what makes a transport ask for credentials.
-struct Trap {
-    url: String,
-    connections: Arc<AtomicUsize>,
-    requests: Arc<Mutex<Vec<String>>>,
+pub(super) struct Trap {
+    pub(super) url: String,
+    pub(super) connections: Arc<AtomicUsize>,
+    pub(super) requests: Arc<Mutex<Vec<String>>>,
 }
 
-fn trap() -> Trap {
+pub(super) fn trap() -> Trap {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}/", listener.local_addr().unwrap());
     let connections = Arc::new(AtomicUsize::new(0));

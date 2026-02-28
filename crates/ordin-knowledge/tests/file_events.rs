@@ -205,6 +205,7 @@ impl Rig {
                     aliases: None,
                     page_type: None,
                     description: None,
+                    folder: None,
                 },
             )
             .await

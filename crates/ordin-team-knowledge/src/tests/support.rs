@@ -573,6 +573,7 @@ impl FakeWorkspaces {
             state: SourceLinkState::Active,
             added_at: Timestamp::now(),
             last_read_at: None,
+            filed_in: String::new(),
         };
         lock(&self.state).links.push(link.clone());
         link

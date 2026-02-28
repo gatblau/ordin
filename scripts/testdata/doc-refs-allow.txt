@@ -25,3 +25,7 @@ docs/concept/ | removed folder, named only in the append-only changelog's histor
 docs/concept | as above
 .git/ | a folder inside a person's working copy, read by the Workspace Service; absent in a worktree
 target/local-build/windows | where make local-build-windows-remote puts the installer it brings back; build output, ignored by git; stays (PB-REL-30)
+#
+# Working plans under docs/wip/ are ignored by git, so a clean checkout lacks them. These stay.
+docs/wip/plan/12-confluence-page-editor.md | plan 12, cited as the source of approved amendments in ScreensModule.md and ServiceApi.md; docs/wip is not committed
+docs/features/steering-and-queueing.md | user page on steering and queueing a Copilot session, named as evidence in CopilotLocalAdapter.md and quoted in phase-6-audit.md, never written (plan 23 FU-003); remove when the page is written or the citation is dropped

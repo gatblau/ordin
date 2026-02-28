@@ -46,6 +46,7 @@ async fn body_too_large() {
         "projects.save_file",
         "localisation.import_language",
         "files.save_export",
+        "files.save_exports",
     ] {
         let ok = accept_with(&body, routed, CallOrigin::LocalScreens).unwrap_err();
         assert_ne!(ok.code, "SVC_BODY_TOO_LARGE", "{routed}");

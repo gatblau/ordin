@@ -1478,7 +1478,7 @@ async fn error_start_fresh_while_a_crew_runs() {
     let (f, _, _) = background().await;
     f.open().await;
     *f.orchestrator.running.lock().unwrap() = Some(ordin_types::CrewRunId::new());
-    let e = f.host.prepare_start_fresh(f.ws, None).await.unwrap_err();
+    let e = f.host.start_fresh(f.ws, vec![]).await.unwrap_err();
     assert_eq!(e.code(), "OH_CREW_RUNNING");
 }
 
@@ -2334,6 +2334,11 @@ async fn a_rehearsal_returns_its_evidence() {
             f: f.f.clone(),
             missing: std::sync::Mutex::new(vec![]),
             places: std::sync::Mutex::new(std::collections::HashMap::new()),
+            folders: std::sync::Mutex::new(vec![]),
+            written: std::sync::Mutex::new(std::collections::HashMap::new()),
+            undone: std::sync::Mutex::new(std::collections::HashMap::new()),
+            undo_calls: std::sync::Mutex::new(vec![]),
+            contents: std::sync::Mutex::new(std::collections::HashMap::new()),
         }),
         localisation: f.localisation.clone(),
         blocks: f.blocks.clone(),
@@ -2979,6 +2984,95 @@ async fn an_agent_with_some_folder_access_is_not_asked() {
         .await
         .unwrap();
     assert_eq!(out.text, "Started: Supplier analyst is working on it.");
+}
+
+// OH-ATT-2: found on 0.2.1-test.11 — the Document agent was told only the place and file name of
+// an attached PDF and could not find it. The files the person attached in a folder the agent may
+// read now reach its run as attachments; a file in a folder it may not read does not.
+// spec: ordin-desktop/components/OrdinHost#OH-ATT-2
+#[tokio::test]
+async fn the_persons_attached_files_reach_the_agent_in_folders_it_may_read() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let allowed = ordin_types::PlaceId::new();
+    let other = ordin_types::PlaceId::new();
+    // `other` is no folder the agent holds: its file is left out, and nobody is asked about it.
+    *f.workspaces.folders.lock().unwrap() = vec![crate::ports::AgentFolder {
+        place_id: allowed,
+        name: "pdf".to_owned(),
+        read_only: false,
+        granted: true,
+    }];
+    f.host
+        .send_message(
+            f.ws,
+            "List the facts in these".to_owned(),
+            vec![
+                ordin_types::wire::ContentRef::PlaceFile {
+                    place_id: allowed,
+                    relative_path: "Agent-Platform.pdf".to_owned(),
+                },
+                ordin_types::wire::ContentRef::PlaceFile {
+                    place_id: other,
+                    relative_path: "secret.pdf".to_owned(),
+                },
+            ],
+        )
+        .await
+        .unwrap();
+    let out = f
+        .tool(
+            "delegate",
+            json!({ "agent": key(&a), "brief": "List the facts in the attached PDF" }),
+        )
+        .await
+        .unwrap();
+    assert_eq!(out.text, "Started: Supplier analyst is working on it.");
+    let recorded = f.journal.artefacts.lock().unwrap().clone();
+    assert_eq!(recorded.len(), 1, "{recorded:?}");
+    assert_eq!(recorded[0].path, "Agent-Platform.pdf");
+    assert_eq!(
+        recorded[0].location,
+        ordin_types::domain::places::ArtefactLocation::Place { place_id: allowed }
+    );
+    let tasks = f.supervisor.tasks.lock().unwrap().clone();
+    assert_eq!(tasks.last().unwrap().0.attached_artefacts.len(), 1);
+}
+
+// OH-RST-1: found on the 0.2.1-test.12 Mac build — after an update the person said "try again" and
+// Ordin answered it had nothing to try again: the new run was seeded with the conversation's opening
+// summary only, so the failure before the update was not in front of it.
+// spec: ordin-desktop/components/OrdinHost#OH-RST-1
+#[tokio::test]
+async fn after_a_restart_ordin_sees_the_conversation_so_far() {
+    let (f, _, _) = background().await;
+    let run = f.open().await;
+    f.supervisor.respond(reply_with(
+        "I could not add notes.pdf to memory (MEM_NOT_READY).",
+    ));
+    f.host
+        .send_message(f.ws, "Add notes.pdf to memory".to_owned(), vec![])
+        .await
+        .unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    f.supervisor.end(run);
+    f.supervisor.forgotten.lock().unwrap().push(run);
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    f.host
+        .send_message(f.ws, "try again".to_owned(), vec![])
+        .await
+        .unwrap();
+    let seed = f.supervisor.seeds().last().cloned().unwrap_or_default();
+    let at = seed
+        .find("## This conversation so far")
+        .unwrap_or_else(|| panic!("no history in the seed: {seed}"));
+    let history = &seed[at..];
+    assert!(
+        history.contains("Person: Add notes.pdf to memory"),
+        "{history}"
+    );
+    assert!(history.contains("MEM_NOT_READY"), "{history}");
+    assert!(history.contains("try something again"));
 }
 
 // OH-BRK-1: found on Windows — after a break the summary ran inside `ordin.send_message`, and a slow
@@ -3967,4 +4061,1393 @@ async fn refreshing_a_conversation_dashboard_asks_ordin_again() {
     let tasks = f.supervisor.tasks.lock().unwrap();
     assert_eq!(tasks.len(), 1);
     assert_eq!(tasks[0].0.run_again_of, None);
+}
+
+// ---------------------------------------------------------------- OH-MENU-1 to OH-MENU-4
+
+mod menu_reads {
+    use super::*;
+    use crate::tests::acceptance_amendments::wrote;
+    use ordin_service_api::commands::ordin::MenuAction;
+    use ordin_types::wire::ContentRef;
+
+    const PDF: &str = "Agent-Platform.pdf";
+    const ASK: &str = "Add the facts in “Agent-Platform.pdf” to memory.";
+
+    fn hash_of(path: &str) -> String {
+        use sha2::Digest;
+        format!("{:x}", sha2::Sha256::digest(path.as_bytes()))
+    }
+
+    async fn recorded(f: &Fixture, place: PlaceId, hash: &str, run: RunId) {
+        sqlx::query(
+            "INSERT INTO ordin_menu_reads (workspace_id, action, place_id, relative_path, content_hash, run_id, read_at) \
+             VALUES (?, 'add_to_memory', ?, ?, ?, ?, ?)",
+        )
+        .bind(f.ws.to_string())
+        .bind(place.to_string())
+        .bind(PDF)
+        .bind(hash)
+        .bind(run.to_string())
+        .bind(Timestamp::now().to_wire())
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    }
+
+    async fn rows(f: &Fixture) -> Vec<(String, String)> {
+        sqlx::query_as("SELECT content_hash, run_id FROM ordin_menu_reads")
+            .fetch_all(&f.pool)
+            .await
+            .unwrap()
+    }
+
+    async fn add_to_memory(f: &Fixture, place: PlaceId) {
+        f.host
+            .send_message_from(
+                f.ws,
+                ASK.to_owned(),
+                vec![ContentRef::PlaceFile {
+                    place_id: place,
+                    relative_path: PDF.to_owned(),
+                }],
+                Some(MenuAction::AddToMemory),
+            )
+            .await
+            .unwrap();
+    }
+
+    fn sent_to_ordin(f: &Fixture) -> Vec<String> {
+        f.supervisor
+            .turn_texts()
+            .into_iter()
+            .filter(|t| t.contains(ASK))
+            .collect()
+    }
+
+    // Scenario: Happy path — the same PDF a second time; then Read it again
+    // spec: ordin-desktop/components/OrdinHost#OH-MENU-3
+    // spec: ordin-desktop/components/OrdinHost#OH-MENU-4
+    #[tokio::test]
+    async fn the_same_pdf_a_second_time_answers_at_once_and_read_it_again_reads_it() {
+        let (f, _, _) = background().await;
+        f.open().await;
+        let place = PlaceId::new();
+        recorded(&f, place, &hash_of(PDF), RunId::new()).await;
+        *f.memory.in_run.lock().unwrap() = Some(wrote(&[("t1", "Agent platform", 12)]));
+        add_to_memory(&f, place).await;
+        assert!(sent_to_ordin(&f).is_empty(), "no Ordin turn runs");
+        assert_eq!(task_count(&f), 0, "no agent task starts");
+        let asked = waiting_in(&f, "question");
+        assert_eq!(asked.len(), 1);
+        let shown = events(&f, "block_shown");
+        assert!(shown.iter().any(
+            |s| s.contains("“Agent-Platform.pdf” is already in memory from")
+                && s.contains("The document has not changed since.")
+                && s.contains("Read it again")
+                && s.contains("That's fine")
+        ));
+        f.host
+            .answer_block(
+                f.ws,
+                asked[0].block_id,
+                BlockAnswer::Choice {
+                    choice: "Read it again".to_owned(),
+                },
+            )
+            .await
+            .unwrap();
+        assert!(
+            eventually(|| !sent_to_ordin(&f).is_empty()).await,
+            "Read it again sends the message to Ordin"
+        );
+    }
+
+    // spec: ordin-desktop/components/OrdinHost#OH-MENU-4
+    #[tokio::test]
+    async fn thats_fine_reads_nothing() {
+        let (f, _, _) = background().await;
+        f.open().await;
+        let place = PlaceId::new();
+        recorded(&f, place, &hash_of(PDF), RunId::new()).await;
+        *f.memory.in_run.lock().unwrap() = Some(wrote(&[("t1", "Agent platform", 1)]));
+        add_to_memory(&f, place).await;
+        let asked = waiting_in(&f, "question");
+        f.host
+            .answer_block(
+                f.ws,
+                asked[0].block_id,
+                BlockAnswer::Choice {
+                    choice: "That's fine".to_owned(),
+                },
+            )
+            .await
+            .unwrap();
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(sent_to_ordin(&f).is_empty());
+    }
+
+    // Scenario: Edge case — the document changed
+    // spec: ordin-desktop/components/OrdinHost#OH-MENU-3
+    #[tokio::test]
+    async fn a_changed_document_is_read_with_the_line_before_it() {
+        let (f, _, _) = background().await;
+        f.open().await;
+        let place = PlaceId::new();
+        recorded(&f, place, &"0".repeat(64), RunId::new()).await;
+        *f.memory.in_run.lock().unwrap() = Some(wrote(&[("t1", "Agent platform", 1)]));
+        add_to_memory(&f, place).await;
+        let sent = sent_to_ordin(&f);
+        assert_eq!(sent.len(), 1);
+        assert!(sent[0].starts_with("Read before on "), "{}", sent[0]);
+        assert!(sent[0].contains(
+            "; the document has changed since. Keep only facts that are new or changed.\n"
+        ));
+        assert!(waiting_in(&f, "question").is_empty());
+    }
+
+    // Scenario: Edge case — the facts were forgotten
+    // spec: ordin-desktop/components/OrdinHost#OH-MENU-3
+    #[tokio::test]
+    async fn forgotten_facts_are_read_again() {
+        let (f, _, _) = background().await;
+        f.open().await;
+        let place = PlaceId::new();
+        recorded(&f, place, &hash_of(PDF), RunId::new()).await;
+        add_to_memory(&f, place).await;
+        let sent = sent_to_ordin(&f);
+        assert_eq!(sent.len(), 1);
+        assert!(!sent[0].contains("Read before"));
+    }
+
+    // Scenario: Error path — the file cannot be read for the check
+    // spec: ordin-desktop/components/OrdinHost#OH-MENU-3
+    #[tokio::test]
+    async fn a_file_that_cannot_be_read_goes_to_ordin() {
+        let (f, _, _) = background().await;
+        f.open().await;
+        let place = PlaceId::new();
+        recorded(&f, place, &hash_of(PDF), RunId::new()).await;
+        *f.memory.in_run.lock().unwrap() = Some(wrote(&[("t1", "Agent platform", 1)]));
+        f.files.missing.lock().unwrap().push(PDF.to_owned());
+        add_to_memory(&f, place).await;
+        assert_eq!(sent_to_ordin(&f).len(), 1);
+    }
+
+    // Scenario: a finished read is recorded; a run that kept nothing records nothing
+    // spec: ordin-desktop/components/OrdinHost#OH-MENU-2
+    #[tokio::test]
+    async fn a_finished_read_that_kept_facts_is_recorded() {
+        let (f, a, _) = background().await;
+        f.open().await;
+        let place = PlaceId::new();
+        add_to_memory(&f, place).await;
+        f.tool(
+            "delegate",
+            json!({ "agent": key(&a), "brief": "Add the facts in the attached PDF to memory" }),
+        )
+        .await
+        .unwrap();
+        let run = *f.supervisor.task_runs.lock().unwrap().last().unwrap();
+        *f.memory.in_run.lock().unwrap() = Some(wrote(&[("t1", "Agent platform", 3)]));
+        f.supervisor.end(run);
+        let mut found = vec![];
+        for _ in 0..50 {
+            found = rows(&f).await;
+            if !found.is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert_eq!(found, vec![(hash_of(PDF), run.to_string())]);
+    }
+
+    // Scenario: Edge case — a run that kept nothing records nothing
+    // spec: ordin-desktop/components/OrdinHost#OH-MENU-2
+    #[tokio::test]
+    async fn a_run_that_kept_nothing_records_nothing() {
+        let (f, a, _) = background().await;
+        f.open().await;
+        add_to_memory(&f, PlaceId::new()).await;
+        f.tool(
+            "delegate",
+            json!({ "agent": key(&a), "brief": "Add the facts in the attached PDF to memory" }),
+        )
+        .await
+        .unwrap();
+        let run = *f.supervisor.task_runs.lock().unwrap().last().unwrap();
+        f.supervisor.end(run);
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert!(rows(&f).await.is_empty());
+    }
+
+    // Scenario: Happy path — a menu-started conversation is marked
+    // spec: ordin-desktop/components/OrdinHost#OH-MENU-1
+    #[tokio::test]
+    async fn a_menu_started_conversation_is_marked() {
+        let (f, _, _) = background().await;
+        f.host
+            .send_message_from(
+                f.ws,
+                "Tell me about “notes.pdf”.".to_owned(),
+                vec![],
+                Some(MenuAction::AskAbout),
+            )
+            .await
+            .unwrap();
+        let page = f.host.list_conversations(f.ws, None).await.unwrap();
+        assert!(page.items[0].started_from_menu);
+        let typed: Option<String> = sqlx::query_scalar(
+            "SELECT from_menu FROM ordin_messages WHERE author = 'person' ORDER BY seq LIMIT 1",
+        )
+        .fetch_one(&f.pool)
+        .await
+        .unwrap();
+        assert_eq!(typed.as_deref(), Some("ask_about"));
+    }
+
+    // spec: ordin-desktop/components/OrdinHost#OH-MENU-1
+    #[tokio::test]
+    async fn a_typed_conversation_is_not_marked() {
+        let (f, _, _) = background().await;
+        f.host
+            .send_message(f.ws, "what is the budget?".to_owned(), vec![])
+            .await
+            .unwrap();
+        let page = f.host.list_conversations(f.ws, None).await.unwrap();
+        assert!(!page.items[0].started_from_menu);
+    }
+}
+
+// ---------------------------------------------------------------- OH-AK-1 to OH-AK-6
+
+mod knowledge_reads {
+    use super::*;
+    use ordin_runtime_adapter::{RunEnd, RunEndReason};
+    use ordin_service_api::commands::ordin::MenuAction;
+    use ordin_types::wire::ContentRef;
+
+    const PDF: &str = "design.pdf";
+    const ASK: &str = "Write a knowledge page from “design.pdf”.";
+    const NO_PAGE: &str = "No knowledge page was made from “design.pdf”.";
+
+    fn hash_of(path: &str) -> String {
+        use sha2::Digest;
+        format!("{:x}", sha2::Sha256::digest(path.as_bytes()))
+    }
+
+    fn location(place: PlaceId) -> String {
+        format!("place:{place}:{PDF}")
+    }
+
+    fn page(title: &str) -> ordin_knowledge::CitingPage {
+        ordin_knowledge::CitingPage {
+            id: ordin_types::KnowledgePageId::new(),
+            title: title.to_owned(),
+            last_changed_at: Timestamp::now(),
+        }
+    }
+
+    fn cites(f: &Fixture, place: PlaceId, title: &str) {
+        f.knowledge
+            .citing
+            .lock()
+            .unwrap()
+            .insert(location(place), vec![page(title)]);
+    }
+
+    async fn recorded(f: &Fixture, place: PlaceId, hash: &str) {
+        sqlx::query(
+            "INSERT INTO ordin_menu_reads (workspace_id, action, place_id, relative_path, content_hash, run_id, read_at) \
+             VALUES (?, 'add_to_knowledge', ?, ?, ?, ?, ?)",
+        )
+        .bind(f.ws.to_string())
+        .bind(place.to_string())
+        .bind(PDF)
+        .bind(hash)
+        .bind(RunId::new().to_string())
+        .bind(Timestamp::now().to_wire())
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    }
+
+    async fn rows(f: &Fixture) -> Vec<(String, String)> {
+        sqlx::query_as(
+            "SELECT action, run_id FROM ordin_menu_reads WHERE action = 'add_to_knowledge'",
+        )
+        .fetch_all(&f.pool)
+        .await
+        .unwrap()
+    }
+
+    async fn add_to_knowledge(f: &Fixture, place: PlaceId) {
+        f.host
+            .send_message_from(
+                f.ws,
+                ASK.to_owned(),
+                vec![ContentRef::PlaceFile {
+                    place_id: place,
+                    relative_path: PDF.to_owned(),
+                }],
+                Some(MenuAction::AddToKnowledge),
+            )
+            .await
+            .unwrap();
+    }
+
+    fn sent_to_ordin(f: &Fixture) -> Vec<String> {
+        f.supervisor
+            .turn_texts()
+            .into_iter()
+            .filter(|t| t.contains(ASK))
+            .collect()
+    }
+
+    fn no_page_messages(f: &Fixture) -> Vec<String> {
+        events(f, "block_shown")
+            .into_iter()
+            .filter(|s| s.contains(NO_PAGE))
+            .collect()
+    }
+
+    /// Ordin's turn stays open (no reply), so the test delegates within it.
+    fn silent(f: &Fixture) {
+        f.supervisor
+            .respond(Arc::new(|_, _| Box::pin(async { None })));
+    }
+
+    async fn delegated(f: &Fixture, a: &DirectoryAgent) -> RunId {
+        f.tool(
+            "delegate",
+            json!({ "agent": key(a), "brief": "Write a knowledge page from the attached PDF" }),
+        )
+        .await
+        .unwrap();
+        *f.supervisor.task_runs.lock().unwrap().last().unwrap()
+    }
+
+    fn end_as(f: &Fixture, run: RunId, reason: RunEndReason) {
+        f.supervisor.end_with(
+            run,
+            RunEnd {
+                reason,
+                final_message: None,
+                artefacts: vec![],
+            },
+        );
+    }
+
+    // Scenario: Happy path — the agent writes the page
+    // spec: ordin-desktop/components/OrdinHost#OH-AK-3
+    #[tokio::test]
+    async fn happy_path_the_agent_writes_the_page() {
+        let (f, a, _) = background().await;
+        f.open().await;
+        silent(&f);
+        let place = PlaceId::new();
+        add_to_knowledge(&f, place).await;
+        let run = delegated(&f, &a).await;
+        cites(&f, place, "Payments design");
+        f.supervisor.end(run);
+        let mut found = vec![];
+        for _ in 0..50 {
+            found = rows(&f).await;
+            if !found.is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert_eq!(
+            found,
+            vec![("add_to_knowledge".to_owned(), run.to_string())]
+        );
+        assert!(no_page_messages(&f).is_empty());
+    }
+
+    // Scenario: Happy path — Ordin writes the page itself
+    // spec: ordin-desktop/components/OrdinHost#OH-AK-3
+    #[tokio::test]
+    async fn happy_path_ordin_writes_the_page_itself() {
+        let (f, _, _) = background().await;
+        f.open().await;
+        let place = PlaceId::new();
+        cites(&f, place, "Notes");
+        add_to_knowledge(&f, place).await;
+        assert!(eventually(|| !sent_to_ordin(&f).is_empty()).await);
+        let mut found = vec![];
+        for _ in 0..50 {
+            found = rows(&f).await;
+            if !found.is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert_eq!(found.len(), 1, "the read is recorded");
+        assert!(no_page_messages(&f).is_empty());
+    }
+
+    // Scenario: Error case — the task completes without a page
+    // spec: ordin-desktop/components/OrdinHost#OH-AK-4
+    #[tokio::test]
+    async fn error_case_the_task_completes_without_a_page() {
+        let (f, a, _) = background().await;
+        f.open().await;
+        silent(&f);
+        add_to_knowledge(&f, PlaceId::new()).await;
+        let run = delegated(&f, &a).await;
+        f.supervisor.end(run);
+        assert!(eventually(|| !no_page_messages(&f).is_empty()).await);
+        let shown = no_page_messages(&f);
+        assert_eq!(shown.len(), 1);
+        assert!(shown[0]
+            .contains("The reading finished without writing a page. Ask again to try once more."));
+        assert!(rows(&f).await.is_empty());
+    }
+
+    // Scenario: Error case — the task stops
+    // spec: ordin-desktop/components/OrdinHost#OH-AK-4
+    #[tokio::test]
+    async fn error_case_the_task_stops() {
+        let (f, a, _) = background().await;
+        f.open().await;
+        silent(&f);
+        add_to_knowledge(&f, PlaceId::new()).await;
+        let run = delegated(&f, &a).await;
+        end_as(&f, run, RunEndReason::Cancelled);
+        assert!(eventually(|| !no_page_messages(&f).is_empty()).await);
+        assert!(no_page_messages(&f)[0].contains("The task stopped before it finished."));
+    }
+
+    // Scenario: Error case — the check cannot be made
+    // spec: ordin-desktop/components/OrdinHost#OH-AK-4
+    #[tokio::test]
+    async fn error_case_the_check_cannot_be_made() {
+        let (f, a, _) = background().await;
+        f.open().await;
+        silent(&f);
+        add_to_knowledge(&f, PlaceId::new()).await;
+        let run = delegated(&f, &a).await;
+        f.f.always("knowledge.pages_citing", "KNOW_DB_UNAVAILABLE", true);
+        f.supervisor.end(run);
+        assert!(eventually(|| !no_page_messages(&f).is_empty()).await);
+        assert!(no_page_messages(&f)[0].contains(
+            "Whether a page was made cannot be checked at the moment; look under Knowledge."
+        ));
+    }
+
+    // Scenario: Edge case — the task is asked to write the page
+    // spec: ordin-desktop/components/OrdinHost#OH-AK-2
+    #[tokio::test]
+    async fn edge_case_the_task_is_asked_to_write_the_page() {
+        let (f, a, _) = background().await;
+        f.open().await;
+        silent(&f);
+        let place = PlaceId::new();
+        add_to_knowledge(&f, place).await;
+        delegated(&f, &a).await;
+        let tasks = f.supervisor.tasks.lock().unwrap();
+        let text = tasks[0].0.free_text.clone().unwrap_or_default();
+        assert!(
+            text.contains(&format!(
+                "Write a knowledge page from this document with knowledge_write_page, citing it as {} with the version you read.",
+                location(place)
+            )),
+            "{text}"
+        );
+    }
+
+    // Scenario: Edge case — an unchanged document already in knowledge
+    // spec: ordin-desktop/components/OrdinHost#OH-AK-5
+    #[tokio::test]
+    async fn edge_case_an_unchanged_document_already_in_knowledge() {
+        let (f, _, _) = background().await;
+        f.open().await;
+        let place = PlaceId::new();
+        recorded(&f, place, &hash_of(PDF)).await;
+        cites(&f, place, "Payments design");
+        add_to_knowledge(&f, place).await;
+        assert!(sent_to_ordin(&f).is_empty(), "no Ordin turn runs");
+        let asked = waiting_in(&f, "question");
+        assert_eq!(asked.len(), 1);
+        assert!(events(&f, "block_shown").iter().any(|s| s.contains(
+            "“design.pdf” is already in knowledge, on the page “Payments design”, from"
+        ) && s.contains("Read it again")));
+        f.host
+            .answer_block(
+                f.ws,
+                asked[0].block_id,
+                BlockAnswer::Choice {
+                    choice: "Read it again".to_owned(),
+                },
+            )
+            .await
+            .unwrap();
+        assert!(eventually(|| !sent_to_ordin(&f).is_empty()).await);
+    }
+
+    // Scenario: Edge case — the page was removed
+    // spec: ordin-desktop/components/OrdinHost#OH-AK-5
+    #[tokio::test]
+    async fn edge_case_the_page_was_removed() {
+        let (f, _, _) = background().await;
+        f.open().await;
+        let place = PlaceId::new();
+        recorded(&f, place, &hash_of(PDF)).await;
+        add_to_knowledge(&f, place).await;
+        assert_eq!(sent_to_ordin(&f).len(), 1);
+        assert!(waiting_in(&f, "question").is_empty());
+    }
+
+    // OH-AK-5: a changed document goes to Ordin with the line before it.
+    #[tokio::test]
+    async fn a_changed_document_is_read_with_the_line_before_it() {
+        let (f, _, _) = background().await;
+        f.open().await;
+        let place = PlaceId::new();
+        recorded(&f, place, &"0".repeat(64)).await;
+        cites(&f, place, "Payments design");
+        add_to_knowledge(&f, place).await;
+        let sent = sent_to_ordin(&f);
+        assert_eq!(sent.len(), 1);
+        assert!(sent[0].starts_with("Read before on "), "{}", sent[0]);
+        assert!(sent[0].contains("Update the page that cites it rather than writing a second one."));
+    }
+
+    // Scenario: Happy path — Add to knowledge from a folder Ordin cannot read
+    // spec: ordin-desktop/components/OrdinHost#OH-AK-7
+    #[tokio::test]
+    async fn happy_path_the_documents_text_goes_to_ordin() {
+        let (f, a, _) = background().await;
+        f.open().await;
+        silent(&f);
+        f.files
+            .contents
+            .lock()
+            .unwrap()
+            .insert(PDF.to_owned(), b"Borealis supplies packaging.".to_vec());
+        // A place no folder of the workspace names, so Ordin has no grant on it.
+        let place = PlaceId::new();
+        add_to_knowledge(&f, place).await;
+        assert!(eventually(|| !sent_to_ordin(&f).is_empty()).await);
+        let sent = sent_to_ordin(&f);
+        assert!(
+            sent[0].contains(
+                "\nThe document's text follows; you may not be able to open it yourself.\nBorealis supplies packaging."
+            ),
+            "{}",
+            sent[0]
+        );
+        let attached = sent[0].find("Attached: ").unwrap();
+        assert!(
+            attached < sent[0].find("Borealis").unwrap(),
+            "the text follows the Attached: line"
+        );
+        delegated(&f, &a).await;
+        let tasks = f.supervisor.tasks.lock().unwrap();
+        let text = tasks[0].0.free_text.clone().unwrap_or_default();
+        assert!(text.contains("knowledge_write_page"), "{text}");
+    }
+
+    // Scenario: Edge case — a long document is cut
+    // spec: ordin-desktop/components/OrdinHost#OH-AK-7
+    #[tokio::test]
+    async fn edge_case_a_long_documents_text_is_cut() {
+        let (f, _, _) = background().await;
+        f.open().await;
+        f.files.contents.lock().unwrap().insert(
+            PDF.to_owned(),
+            "a".repeat(crate::menu::KNOWLEDGE_TEXT_MAX_CHARS + 10)
+                .into_bytes(),
+        );
+        add_to_knowledge(&f, PlaceId::new()).await;
+        assert!(eventually(|| !sent_to_ordin(&f).is_empty()).await);
+        let sent = sent_to_ordin(&f);
+        let cut = format!(
+            "{}\n(cut here; the document goes on)",
+            "a".repeat(crate::menu::KNOWLEDGE_TEXT_MAX_CHARS)
+        );
+        assert!(sent[0].contains(&cut), "the cut line follows the cut text");
+        assert!(!sent[0].contains(&"a".repeat(crate::menu::KNOWLEDGE_TEXT_MAX_CHARS + 1)));
+    }
+
+    // Scenario: Error case — a file that is not text adds nothing
+    // spec: ordin-desktop/components/OrdinHost#OH-AK-7
+    #[tokio::test]
+    async fn error_case_a_file_that_is_not_text_adds_nothing() {
+        let (f, _, _) = background().await;
+        f.open().await;
+        f.files
+            .contents
+            .lock()
+            .unwrap()
+            .insert(PDF.to_owned(), vec![0xff, 0xfe, 0x00, 0x9f]);
+        add_to_knowledge(&f, PlaceId::new()).await;
+        assert!(eventually(|| !sent_to_ordin(&f).is_empty()).await);
+        let sent = sent_to_ordin(&f);
+        assert!(
+            !sent[0].contains("The document's text follows"),
+            "{}",
+            sent[0]
+        );
+        assert!(sent[0].contains("Attached: "));
+    }
+
+    // Scenario: Edge case — schema version 4 keeps existing rows
+    // spec: ordin-desktop/components/OrdinHost#OH-AK-6
+    #[tokio::test]
+    async fn edge_case_schema_version_4_keeps_existing_rows() {
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        for (_, _, sql) in OrdinHost::migrations().sqlite.iter().filter(|m| m.0 <= 3) {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(sql.to_string()))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let ws = ordin_types::WorkspaceId::new();
+        let insert = |action: &'static str| {
+            sqlx::query(
+                "INSERT INTO ordin_menu_reads (workspace_id, action, place_id, relative_path, content_hash, run_id, read_at) \
+                 VALUES (?, ?, 'p', 'a.pdf', ?, 'r', 't')",
+            )
+            .bind(ws.to_string())
+            .bind(action)
+            .bind("0".repeat(64))
+        };
+        insert("add_to_memory").execute(&pool).await.unwrap();
+        assert!(
+            insert("add_to_knowledge").execute(&pool).await.is_err(),
+            "v3 refuses it"
+        );
+        let v4 = OrdinHost::migrations()
+            .sqlite
+            .iter()
+            .find(|m| m.0 == 4)
+            .unwrap()
+            .2;
+        sqlx::raw_sql(sqlx::AssertSqlSafe(v4.to_owned()))
+            .execute(&pool)
+            .await
+            .unwrap();
+        let kept: Vec<(String,)> = sqlx::query_as("SELECT action FROM ordin_menu_reads")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(kept, vec![("add_to_memory".to_owned(),)]);
+        insert("add_to_knowledge").execute(&pool).await.unwrap();
+    }
+}
+
+// OH-RF: plan 13 Phase 2 — a documents task wrote its design and Ordin said it did not know where it
+// was; the card listed no file. The files are read from the File Service's versions of the run.
+
+/// Delegates a task, sets what its run wrote, ends it completed, and gives the produced card's body.
+async fn completed_with_written(
+    f: &Fixture,
+    a: &DirectoryAgent,
+    written: Vec<(ordin_types::PlaceId, String)>,
+) -> String {
+    f.tool(
+        "delegate",
+        json!({ "agent": key(a), "brief": "Write the design" }),
+    )
+    .await
+    .unwrap();
+    let run = *f.supervisor.task_runs.lock().unwrap().last().unwrap();
+    f.files.written.lock().unwrap().insert(run, written);
+    f.supervisor.end_with(
+        run,
+        ordin_runtime_adapter::RunEnd {
+            reason: ordin_runtime_adapter::RunEndReason::Completed,
+            final_message: Some("The design is written.".to_owned()),
+            artefacts: vec![],
+        },
+    );
+    let rows = poll_rows(f, "SELECT body FROM ordin_blocks ORDER BY shown_at", |b| {
+        b.contains("\"produced\"")
+    })
+    .await;
+    rows.into_iter()
+        .find(|b| b.contains("\"produced\""))
+        .unwrap_or_else(|| panic!("no produced card"))
+}
+
+/// Ordin's next turn after the person writes `text`.
+async fn next_turn(f: &Fixture, run: RunId, text: &str) -> String {
+    f.host
+        .send_message(f.ws, text.to_owned(), vec![])
+        .await
+        .unwrap();
+    let sup = f.supervisor.clone();
+    let wanted = text.to_owned();
+    assert!(
+        eventually(|| sup
+            .turns
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(r, t)| *r == run && t.ends_with(&wanted)))
+        .await
+    );
+    f.supervisor
+        .turns
+        .lock()
+        .unwrap()
+        .iter()
+        .rev()
+        .find(|(r, t)| *r == run && t.ends_with(text))
+        .map(|(_, t)| t.clone())
+        .unwrap()
+}
+
+// spec: ordin-desktop/components/OrdinHost#OH-RF-1
+// spec: ordin-desktop/components/OrdinHost#OH-RF-2
+// spec: ordin-desktop/components/OrdinHost#OH-RF-3
+#[tokio::test]
+async fn a_completed_task_names_the_files_it_wrote_on_the_card_and_to_ordin() {
+    let (f, a, _) = background().await;
+    let run = f.open().await;
+    let place = ordin_types::PlaceId::new();
+    f.files
+        .places
+        .lock()
+        .unwrap()
+        .insert(place, "/home/p/Documents/ordin/Acme".to_owned());
+    let path = "designs/Write the design 2026-02-17/design.md";
+    let card = completed_with_written(&f, &a, vec![(place, path.to_owned())]).await;
+    assert!(card.contains("place_file"), "{card}");
+    assert!(card.contains(&place.to_string()), "{card}");
+    assert!(card.contains(path), "{card}");
+    let turn = next_turn(&f, run, "where is it?").await;
+    let absolute = std::path::Path::new("/home/p/Documents/ordin/Acme").join(path);
+    assert!(
+        turn.contains(&format!("Files it wrote:\n- {}", absolute.display())),
+        "{turn}"
+    );
+}
+
+// spec: ordin-desktop/components/OrdinHost#OH-RF-3
+#[tokio::test]
+async fn a_task_that_wrote_nothing_tells_ordin_so() {
+    let (f, a, _) = background().await;
+    let run = f.open().await;
+    let card = completed_with_written(&f, &a, vec![]).await;
+    assert!(!card.contains("place_file"), "{card}");
+    let turn = next_turn(&f, run, "where is it?").await;
+    assert!(
+        turn.contains("It wrote no files in the workspace's folders."),
+        "{turn}"
+    );
+}
+
+// spec: ordin-desktop/components/OrdinHost#OH-RF-2
+#[tokio::test]
+async fn more_than_twenty_files_lists_twenty_and_counts_the_rest() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let place = ordin_types::PlaceId::new();
+    let written = (0..23).map(|n| (place, format!("f{n:02}.md"))).collect();
+    let card = completed_with_written(&f, &a, written).await;
+    assert_eq!(card.matches("place_file").count(), 20, "{card}");
+    assert!(
+        card.contains("f19.md") && !card.contains("f20.md"),
+        "{card}"
+    );
+    assert!(card.contains("… and 3 more files."), "{card}");
+}
+
+// spec: ordin-desktop/components/OrdinHost#OH-RF-3
+#[tokio::test]
+async fn a_file_in_a_folder_no_longer_linked_is_named_by_its_path() {
+    let (f, a, _) = background().await;
+    let run = f.open().await;
+    let place = ordin_types::PlaceId::new();
+    completed_with_written(&f, &a, vec![(place, "a.md".to_owned())]).await;
+    let turn = next_turn(&f, run, "where is it?").await;
+    assert!(
+        turn.contains("- a.md (in a folder that is no longer linked)"),
+        "{turn}"
+    );
+}
+
+// spec: ordin-desktop/components/OrdinHost#OH-RF-4
+#[tokio::test]
+async fn a_failed_read_still_shows_the_card() {
+    let (f, a, _) = background().await;
+    let run = f.open().await;
+    f.f.always(
+        "files.files_written_by_run",
+        "FILE_DATASTORE_UNAVAILABLE",
+        true,
+    );
+    let card = completed_with_written(&f, &a, vec![]).await;
+    assert!(card.contains("The design is written."), "{card}");
+    assert!(!card.contains("place_file"), "{card}");
+    let turn = next_turn(&f, run, "where is it?").await;
+    assert!(
+        turn.contains("It wrote no files in the workspace's folders."),
+        "{turn}"
+    );
+}
+
+// OH-SIL-2: plan 13 Phase 3 — a delegated task ended and nothing was said. A task Ordin can no longer
+// follow says so in the conversation.
+
+fn lost_text(a: &DirectoryAgent) -> String {
+    format!(
+        "Ordin lost track of {}'s task, so its end won't be shown here. Its files are still saved in the workspace's folder.",
+        a.display_name
+    )
+}
+
+/// The block bodies, polled until one carries `text`.
+async fn blocks_with(f: &Fixture, text: &str) -> usize {
+    let wanted = text.to_owned();
+    let rows = poll_rows(
+        f,
+        "SELECT body FROM ordin_blocks ORDER BY shown_at",
+        move |b| b.contains(&wanted),
+    )
+    .await;
+    rows.iter().filter(|b| b.contains(text)).count()
+}
+
+// Scenario: Error path — the task cannot be followed (OH-SIL-2)
+// spec: ordin-desktop/components/OrdinHost#OH-SIL-2
+#[tokio::test]
+async fn a_task_that_cannot_be_followed_says_ordin_lost_track() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    f.f.always("supervisor.subscribe", "SUP_RUN_NOT_FOUND", false);
+    f.tool(
+        "delegate",
+        json!({ "agent": key(&a), "brief": "Write the design" }),
+    )
+    .await
+    .unwrap();
+    assert_eq!(blocks_with(&f, &lost_text(&a)).await, 1);
+}
+
+// Scenario: Error path — the events close before the end (OH-SIL-2)
+// spec: ordin-desktop/components/OrdinHost#OH-SIL-2
+#[tokio::test]
+async fn a_task_whose_events_close_before_its_end_says_ordin_lost_track() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    f.tool(
+        "delegate",
+        json!({ "agent": key(&a), "brief": "Write the design" }),
+    )
+    .await
+    .unwrap();
+    let run = *f.supervisor.task_runs.lock().unwrap().last().unwrap();
+    // Dropping the sender closes the channel with no `Ended`.
+    f.supervisor.runs.lock().unwrap().remove(&run);
+    assert_eq!(blocks_with(&f, &lost_text(&a)).await, 1);
+}
+
+// Scenario: Error path — the end card cannot be shown (OH-SIL-2)
+// spec: ordin-desktop/components/OrdinHost#OH-SIL-2
+#[tokio::test]
+async fn a_task_whose_end_card_cannot_be_shown_says_ordin_lost_track_once() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    sqlx::query(
+        "CREATE TRIGGER refuse_produced BEFORE INSERT ON ordin_blocks \
+         WHEN NEW.body LIKE '%\"produced\"%' BEGIN SELECT RAISE(ABORT, 'refused'); END",
+    )
+    .execute(&f.pool)
+    .await
+    .unwrap();
+    f.tool(
+        "delegate",
+        json!({ "agent": key(&a), "brief": "Write the design" }),
+    )
+    .await
+    .unwrap();
+    let run = *f.supervisor.task_runs.lock().unwrap().last().unwrap();
+    f.supervisor.end_with(
+        run,
+        ordin_runtime_adapter::RunEnd {
+            reason: ordin_runtime_adapter::RunEndReason::Completed,
+            final_message: Some("The design is written.".to_owned()),
+            artefacts: vec![],
+        },
+    );
+    assert_eq!(blocks_with(&f, &lost_text(&a)).await, 1);
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    assert_eq!(blocks_with(&f, &lost_text(&a)).await, 1, "tried once");
+}
+
+// OH-SIL-2: a task that ends as usual shows its card and no lost message.
+// spec: ordin-desktop/components/OrdinHost#OH-SIL-2
+#[tokio::test]
+async fn a_task_followed_to_its_end_shows_no_lost_message() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    completed_with_written(&f, &a, vec![]).await;
+    let rows: Vec<String> = sqlx::query_scalar("SELECT body FROM ordin_blocks")
+        .fetch_all(&f.pool)
+        .await
+        .unwrap();
+    assert!(!rows.iter().any(|b| b.contains("lost track")));
+}
+
+/// OH-UR-1: Ordin's turns after `text` is sent, for the conversation's run.
+async fn turn_after(f: &Fixture, run: RunId, text: &str) -> String {
+    f.host
+        .send_message(f.ws, text.to_owned(), vec![])
+        .await
+        .unwrap();
+    let sup = f.supervisor.clone();
+    assert!(
+        eventually(|| sup
+            .turns
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(r, t)| *r == run && t.ends_with(text)))
+        .await
+    );
+    let turns = f.supervisor.turns.lock().unwrap().clone();
+    turns
+        .into_iter()
+        .find(|(r, t)| *r == run && t.ends_with(text))
+        .unwrap()
+        .1
+}
+
+// spec: ordin-desktop/components/OrdinHost#OH-UR-1
+#[tokio::test]
+async fn happy_path_undo_puts_back_a_tasks_changes_and_ordin_is_told_once() {
+    let (f, a, _) = background().await;
+    let ordin_run = f.open().await;
+    let (run_id, _) = stopped_task(&f, f.ws, &a, "completed");
+    f.files.undone.lock().unwrap().insert(
+        run_id,
+        ordin_files::RunUndone {
+            restored: 1,
+            binned: 1,
+            brought_back: 0,
+            skipped: vec![],
+        },
+    );
+    let done = f.host.undo_run_changes(f.ws, run_id).await.unwrap();
+    assert_eq!((done.restored, done.binned, done.brought_back), (1, 1, 0));
+    let first = turn_after(&f, ordin_run, "What changed?").await;
+    assert!(
+        first.contains("The person undid the changes Supplier analyst made: 2 files put back."),
+        "{first}"
+    );
+    let second = turn_after(&f, ordin_run, "Thanks").await;
+    assert!(!second.contains("undid"), "{second}");
+}
+
+// spec: ordin-desktop/components/OrdinHost#OH-UR-1
+#[tokio::test]
+async fn edge_case_undo_with_files_left_says_so_and_nothing_put_back_tells_nothing() {
+    let (f, a, _) = background().await;
+    let ordin_run = f.open().await;
+    let (left, _) = stopped_task(&f, f.ws, &a, "failed");
+    f.files.undone.lock().unwrap().insert(
+        left,
+        ordin_files::RunUndone {
+            restored: 1,
+            binned: 0,
+            brought_back: 0,
+            skipped: vec![ordin_files::SkippedChange {
+                place_id: ordin_types::PlaceId::new(),
+                path: "c.md".to_owned(),
+                code: "FILE_CHANGED_SINCE_RUN".to_owned(),
+            }],
+        },
+    );
+    f.host.undo_run_changes(f.ws, left).await.unwrap();
+    let turn = turn_after(&f, ordin_run, "And now?").await;
+    assert!(
+        turn.contains("Supplier analyst made: 1 files put back, 1 left as they were."),
+        "{turn}"
+    );
+    let (nothing, _) = stopped_task(&f, f.ws, &a, "completed");
+    let done = f.host.undo_run_changes(f.ws, nothing).await.unwrap();
+    assert_eq!(done.restored + done.binned + done.brought_back, 0);
+    let turn = turn_after(&f, ordin_run, "Anything else?").await;
+    assert!(!turn.contains("undid"), "{turn}");
+}
+
+// spec: ordin-desktop/components/OrdinHost#OH-UR-1
+#[tokio::test]
+async fn error_path_undo_refuses_another_workspaces_run_and_an_unknown_one() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let (run_id, _) = stopped_task(&f, ordin_types::WorkspaceId::new(), &a, "completed");
+    let e = f.host.undo_run_changes(f.ws, run_id).await.unwrap_err();
+    assert_eq!(e.code(), "OH_RUN_UNKNOWN");
+    let e = f
+        .host
+        .undo_run_changes(f.ws, RunId::new())
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "OH_RUN_UNKNOWN");
+    assert!(f.files.undo_calls.lock().unwrap().is_empty());
+}
+
+// spec: ordin-desktop/components/OrdinHost#OH-UR-1
+#[tokio::test]
+async fn error_path_undo_refuses_a_run_that_has_not_ended() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    for state in ["queued", "running", "paused"] {
+        let (run_id, _) = stopped_task(&f, f.ws, &a, state);
+        let e = f.host.undo_run_changes(f.ws, run_id).await.unwrap_err();
+        assert_eq!(e.code(), "OH_RUN_NOT_ENDED", "{state}");
+        assert_eq!(
+            ordin_types::CodedError::code(&e),
+            "OH_RUN_NOT_ENDED",
+            "{state}"
+        );
+    }
+    assert!(f.files.undo_calls.lock().unwrap().is_empty());
+}
+
+// spec: ordin-desktop/components/OrdinHost#OH-UR-1
+#[tokio::test]
+async fn error_path_undo_carries_the_file_services_code() {
+    let (f, a, _) = background().await;
+    let ordin_run = f.open().await;
+    let (run_id, _) = stopped_task(&f, f.ws, &a, "completed");
+    f.f.always("files.undo_run", "FILE_RUN_STILL_WRITING", true);
+    let e = f.host.undo_run_changes(f.ws, run_id).await.unwrap_err();
+    assert_eq!(ordin_types::CodedError::code(&e), "FILE_RUN_STILL_WRITING");
+    assert!(ordin_types::CodedError::retryable(&e));
+    let turn = turn_after(&f, ordin_run, "Hello").await;
+    assert!(!turn.contains("undid"), "{turn}");
+}
+
+// Scenario: Edge — a workflow not saved yet is named as a draft in the seed (step 2 (3), amended 2026-02-28)
+#[tokio::test]
+async fn edge_a_workflow_not_saved_yet_is_named_as_a_draft_in_the_seed() {
+    let (f, a, b) = background().await;
+    let agents = [("analyst", &a), ("writer", &b)];
+    install(&f, &agents);
+    let wf = file(
+        "New design review",
+        &agents,
+        vec![step("1", "analyst"), step("2", "writer")],
+    );
+    f.host
+        .workflows_import(
+            f.ws,
+            "review.workflow.yaml".to_owned(),
+            crate::wff::to_yaml(&wf),
+        )
+        .await
+        .unwrap();
+    f.host
+        .send_message(f.ws, "propose a workflow".to_owned(), vec![])
+        .await
+        .unwrap();
+    let seed = f.supervisor.starts.lock().unwrap()[0].seed.clone();
+    assert!(
+        seed.contains("Workflows: New design review (draft, not saved yet)\n"),
+        "the draft is marked: {seed}"
+    );
+}
+
+// Scenario: Edge — a workflow naming bundled agents by the key `ordin` passes the check (amended 2026-02-28)
+#[tokio::test]
+async fn edge_a_workflow_naming_the_bundled_catalogue_passes_the_repository_check() {
+    use ordin_types::wire::workflow_file::AgentRepositoryRef;
+    let (f, a, b) = background().await;
+    let agents = [("analyst", &a), ("writer", &b)];
+    install(&f, &agents);
+    let mut wf = file(
+        "Bundled agents",
+        &agents,
+        vec![step("1", "analyst"), step("2", "writer")],
+    );
+    for agent in &mut wf.agents {
+        agent.repository = AgentRepositoryRef::ProfileKey("ordin".to_owned());
+    }
+    let (_, report) = f
+        .host
+        .workflows_import(
+            f.ws,
+            "bundled.workflow.yaml".to_owned(),
+            crate::wff::to_yaml(&wf),
+        )
+        .await
+        .unwrap();
+    assert!(
+        !report
+            .problems
+            .iter()
+            .any(|p| p.code == "WFF_REPOSITORY_INVALID"),
+        "the bundled key is accepted: {:?}",
+        report.problems
+    );
+    let mut unknown = wf.clone();
+    unknown.name = "Unknown library".to_owned();
+    for agent in &mut unknown.agents {
+        agent.repository = AgentRepositoryRef::ProfileKey("nowhere".to_owned());
+    }
+    let (_, report) = f
+        .host
+        .workflows_import(
+            f.ws,
+            "unknown.workflow.yaml".to_owned(),
+            crate::wff::to_yaml(&unknown),
+        )
+        .await
+        .unwrap();
+    assert!(
+        report
+            .problems
+            .iter()
+            .any(|p| p.code == "WFF_REPOSITORY_INVALID"),
+        "an unknown key is still refused"
+    );
+}
+
+// Scenario: Edge — Run asks Ordin for the form even when nothing names the inputs (step 18, amended 2026-02-28)
+#[tokio::test]
+async fn edge_run_asks_ordin_for_the_inputs_form_with_empty_fields_not_words() {
+    use ordin_types::wire::workflow_file::{WorkflowFileInput, WorkflowInputKind};
+    let (f, a, b) = background().await;
+    let agents = [("analyst", &a), ("writer", &b)];
+    install(&f, &agents);
+    let mut wf = file(
+        "Design review",
+        &agents,
+        vec![step("1", "analyst"), step("2", "writer")],
+    );
+    wf.inputs = vec![WorkflowFileInput {
+        label: "Design".to_owned(),
+        kind: WorkflowInputKind::Document,
+        required: true,
+    }];
+    let id = saved(&f, &wf).await;
+    f.host
+        .send_message(f.ws, "hello".to_owned(), vec![])
+        .await
+        .unwrap();
+    f.host.workflows_run(id, None, None).await.unwrap();
+    let sup = f.supervisor.clone();
+    assert!(
+        eventually(|| sup.turn_texts().iter().any(|t| t.starts_with(
+            "Fill the inputs Design from the request and the workspace; reply with show(form). Leave a field empty when neither names it"
+        ) && t.ends_with("Do not ask for the inputs in words")))
+        .await,
+        "the turn asks for the form, empty fields allowed: {:?}",
+        sup.turn_texts()
+    );
+}
+
+// Scenario: Happy path — Run on the workflow's screen starts the run at once (step 18a, added 2026-02-28)
+// spec: ordin-desktop/components/OrdinHost#18a
+#[tokio::test]
+async fn happy_path_run_on_the_workflow_screen_starts_at_once_with_this_runs_limits() {
+    use ordin_service_api::commands::workflows::WorkflowRunLimits;
+    let (f, a, _) = background().await;
+    let id = invoice_check(&f, &a).await;
+    let maxima = f.host.workflows_run_facts(id, 2).await.unwrap().maxima;
+    let artefact = ArtefactId::new();
+    let crew = f
+        .host
+        .workflows_start(
+            id,
+            2,
+            invoice(ordin_types::wire::ContentRef::Artefact {
+                artefact_id: artefact,
+            }),
+            // Rounds above the company's maximum are lowered to it; the minutes and failures are this run's own.
+            Some(WorkflowRunLimits {
+                max_rounds: 999,
+                wall_clock_minutes: 15,
+                failure_repeat_limit: 2,
+            }),
+        )
+        .await
+        .unwrap();
+    assert!(
+        f.supervisor.turns.lock().unwrap().is_empty(),
+        "no Ordin turn"
+    );
+    assert!(
+        !events(&f, "block_shown")
+            .iter()
+            .any(|s| s.contains("crew_plan") || s.contains("\"form\"")),
+        "no crew plan and no form"
+    );
+    {
+        let started = f.orchestrator.started.lock().unwrap();
+        assert_eq!(started.len(), 1);
+        assert!(started[0].started_by_person);
+        assert_eq!(started[0].trigger_id, None);
+        let g = &started[0].charter.guardrails;
+        assert_eq!(g.max_rounds, u32::from(maxima.max_rounds));
+        assert_eq!(g.wall_clock_secs, 15 * 60);
+        assert_eq!(g.failure_repeat_limit, 2);
+    }
+    let (by,): (Option<String>,) =
+        sqlx::query_as("SELECT started_by FROM crew_charters WHERE crew_run_id = ?")
+            .bind(crew.to_string())
+            .fetch_one(&f.pool)
+            .await
+            .unwrap();
+    let by: Value = serde_json::from_str(&by.unwrap()).unwrap();
+    assert_eq!(by["kind"], "person");
+    assert_eq!(by["channel"], "desktop");
+    // The saved workflow keeps its own limits.
+    let kept = f.host.workflows_get(id, Some(2)).await.unwrap().file.limits;
+    assert_ne!(kept.wall_clock_minutes, 15);
+}
+
+// Scenario: Error — Run on the workflow's screen without a required input starts nothing (step 18a)
+#[tokio::test]
+async fn error_run_on_the_workflow_screen_without_a_required_input() {
+    let (f, a, _) = background().await;
+    let id = invoice_check(&f, &a).await;
+    let e = f
+        .host
+        .workflows_start(id, 2, vec![], None)
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "OH_INPUT_MISSING");
+    assert!(f.orchestrator.started.lock().unwrap().is_empty());
+}
+
+// Scenario: Happy path — what the workflow's screen says before Run (step 18b, added 2026-02-28)
+// spec: ordin-desktop/components/OrdinHost#18b
+#[tokio::test]
+async fn happy_path_run_facts_give_the_estimate_and_the_company_maxima() {
+    let (f, a, _) = background().await;
+    let id = invoice_check(&f, &a).await;
+    let facts = f.host.workflows_run_facts(id, 2).await.unwrap();
+    let policy = f.host.policy().crew_maxima;
+    assert_eq!(facts.maxima.max_rounds, policy.rounds);
+    assert_eq!(facts.maxima.wall_clock_minutes, policy.wall_clock_minutes);
+    assert_eq!(
+        facts.maxima.failure_repeat_limit,
+        policy.failure_repeat_limit
+    );
+    assert_eq!(
+        f.host.workflows_run_facts(id, 9).await.unwrap_err().code(),
+        "OH_VERSION_UNKNOWN"
+    );
+}
+
+// ---------------------------------------------------------------- OH-WF-2
+
+mod proposed_workflows {
+    use super::*;
+    use ordin_types::domain::WorkflowState;
+
+    fn proposal(name: &str, a: &DirectoryAgent) -> serde_json::Value {
+        json!({
+            "name": name, "purpose": "Compare supplier quotes", "inputs": [],
+            "agents": [{ "key": "analyst", "agent": key(a), "role": "reads the quotes" }],
+            "steps": [serde_json::to_value(step("1", "analyst")).unwrap()]
+        })
+    }
+
+    // Scenario: Happy path — two proposals
+    // spec: ordin-desktop/components/OrdinHost#OH-WF-2
+    #[tokio::test]
+    async fn happy_path_two_proposals_are_saved_and_named() {
+        let (f, a, _) = background().await;
+        install(&f, &[("analyst", &a)]);
+        f.open().await;
+        for name in ["Quotes", "Rates"] {
+            let out = f.tool("save_workflow", proposal(name, &a)).await.unwrap();
+            assert_eq!(
+                out.text,
+                format!("Saved as version 1 of “{name}”; the person can open it from the conversation or the tree.")
+            );
+        }
+        let listed = f.host.workflows_list(f.ws, None).await.unwrap().items;
+        assert_eq!(listed.len(), 2);
+        for w in &listed {
+            assert_ne!(w.state, WorkflowState::NotSavedYet, "{}", w.name);
+        }
+        let shown = events(&f, "block_shown");
+        assert_eq!(
+            shown
+                .iter()
+                .filter(|s| s.contains("workflow_saved"))
+                .count(),
+            2
+        );
+        assert!(shown.iter().any(|s| s.contains("Quotes")));
+        assert!(
+            !shown.iter().any(|s| s.contains("save_as_workflow")),
+            "no offer block"
+        );
+    }
+
+    // Scenario: An offer to update a workflow names it
+    // spec: ordin-desktop/components/OrdinHost#OH-WF-3
+    #[tokio::test]
+    async fn an_offer_to_update_a_workflow_names_it() {
+        let (f, a, _) = background().await;
+        install(&f, &[("analyst", &a)]);
+        f.open().await;
+        let out = f
+            .tool("save_workflow", proposal("Quotes", &a))
+            .await
+            .unwrap();
+        let id = out.structured.unwrap()["workflow_id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        f.tool(
+            "propose_workflow_change",
+            json!({
+                "workflow_id": id, "base_version": 1, "change_note": "Check prices first",
+                "steps": [serde_json::to_value(step("1", "analyst")).unwrap(), serde_json::to_value(step("2", "analyst")).unwrap()]
+            }),
+        )
+        .await
+        .unwrap();
+        let shown = events(&f, "block_shown");
+        let offer = shown
+            .iter()
+            .find(|s| s.contains("update_the_workflow"))
+            .expect("the offer is shown");
+        assert!(offer.contains("\"workflow_name\":\"Quotes\""), "{offer}");
+    }
+
+    // Scenario: Error — a proposal with problems
+    // spec: ordin-desktop/components/OrdinHost#OH-WF-2
+    #[tokio::test]
+    async fn error_a_proposal_with_problems_stays_a_draft_with_the_offer() {
+        let (f, a, _) = background().await;
+        install(&f, &[("analyst", &a)]);
+        f.catalogue
+            .send_email
+            .lock()
+            .unwrap()
+            .push(a.agent_instance_id);
+        f.open().await;
+        let out = f
+            .tool("save_workflow", proposal("Send rates", &a))
+            .await
+            .unwrap();
+        assert!(
+            out.text.starts_with(
+                "Draft shown, not saved yet: it has problems the person must fix on its screen."
+            ),
+            "{}",
+            out.text
+        );
+        let listed = f.host.workflows_list(f.ws, None).await.unwrap().items;
+        assert_eq!(listed[0].state, WorkflowState::NotSavedYet);
+        let shown = events(&f, "block_shown");
+        assert!(shown.iter().any(|s| s.contains("save_as_workflow")));
+        assert!(!shown.iter().any(|s| s.contains("workflow_saved")));
+    }
 }

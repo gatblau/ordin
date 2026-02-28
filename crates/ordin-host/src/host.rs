@@ -8,7 +8,7 @@ use std::time::Duration;
 use ordin_runtime_adapter::{PauseReason, ResumeDecision, RunEnd, RunEndReason, RunEvent};
 use ordin_service_api::blocks::{Block, MessageBlock};
 use ordin_service_api::commands::ordin::{ConversationEnd, MessageAuthor};
-use ordin_service_api::OrdinTurnState;
+use ordin_service_api::{OrdinTurnFailure, OrdinTurnState};
 use ordin_session_supervisor::ConversationStart;
 use ordin_types::common::{SetBy, Setting};
 use ordin_types::domain::{VoiceLength, VoiceRegister, VoiceSettings, VoiceTone};
@@ -136,6 +136,12 @@ pub(crate) struct Conv {
     pub persons_text: String,
     /// OH-ACC-2: the folders of the files the person's latest message attached, in attachment order.
     pub attached_places: Vec<ordin_types::PlaceId>,
+    /// OH-ATT-2: the files the person's latest message attached from linked folders, in order.
+    pub attached_files: Vec<(ordin_types::PlaceId, String)>,
+    /// OH-MENU-2: a menu **Add to memory** the next task started takes, until the next message.
+    pub pending_menu_read: Option<crate::menu::MenuRead>,
+    /// OH-AK-1: a menu **Add to knowledge** the next task started takes, until the next message.
+    pub pending_knowledge_read: Option<crate::menu::KnowledgeRead>,
     /// OH-ACC-2: the agents and folders already asked about since the person's latest message.
     pub folder_asked:
         std::collections::HashSet<(ordin_types::AgentInstanceId, ordin_types::PlaceId)>,
@@ -144,6 +150,8 @@ pub(crate) struct Conv {
     pub changed_named: Vec<ordin_types::WorkingCopyItemId>,
     /// OH-RC-2: the answers of tasks that completed since the last turn, `(agent name, answer)`, oldest first.
     pub finished_tasks: Vec<(String, String)>,
+    /// OH-UR-1 step 3: the undo lines for Ordin's next turn, oldest first.
+    pub undone_lines: Vec<String>,
     pub voice_changed: bool,
     /// A voice change Ordin made itself in the running turn sends no prefix (step 52.2).
     pub voice_changed_by_ordin: bool,
@@ -168,10 +176,17 @@ pub(crate) enum Kept {
         tag: String,
         name: String,
     },
-    /// The key-points form of a start fresh, or of a continue when it names the conversation to
-    /// continue (OH-WR-1).
-    KeyPoints {
-        continues: Option<crate::ids::OrdinConversationId>,
+    /// OH-MENU-3: a menu **Add to memory** on an unchanged document; **Read it again** sends it.
+    MenuRepeat {
+        text: String,
+        attachments: Vec<ordin_types::wire::ContentRef>,
+        read: crate::menu::MenuRead,
+    },
+    /// OH-AK-5: a menu **Add to knowledge** on an unchanged document; **Read it again** sends it.
+    KnowledgeRepeat {
+        text: String,
+        attachments: Vec<ordin_types::wire::ContentRef>,
+        read: crate::menu::KnowledgeRead,
     },
     /// OH-PF-1: the failed items of an approved send-back that **Try again** sends again.
     SendBack {
@@ -193,8 +208,6 @@ pub(crate) struct State {
     pub waiting: HashMap<BlockId, crate::types::WaitingBlock>,
     /// Workflow-run inputs the person filled in a form, by charter (step 18).
     pub filled: HashMap<ordin_types::CrewCharterId, Vec<crate::types::RunInput>>,
-    /// OH-WR-1.2: a pending key-points request by workspace, with the conversation to continue.
-    pub key_points: HashMap<WorkspaceId, Option<crate::ids::OrdinConversationId>>,
     /// OH-CL-1: by workspace, held from `orchestrator.start` until the charter holds the crew run.
     pub crew_starts: HashMap<WorkspaceId, Arc<tokio::sync::Mutex<()>>>,
     /// OH-CLS-1: the workspaces already told what happened while ordin was closed.
@@ -278,7 +291,9 @@ pub(crate) fn cut_sentence(text: &str, max: usize) -> String {
 impl OrdinHost {
     pub const MODULE: &'static str = "ordin_host";
 
-    /// `ModuleMigrations { module: "ordin_host", sqlite: [(1, "ordin_host_init", …), (2, "ordin_host_continue", …)],
+    /// `ModuleMigrations { module: "ordin_host", sqlite: [(1, "ordin_host_init", …), (2, "ordin_host_continue", …),
+    /// (3, "ordin_host_menu_reads", …) (OH-MENU-1, OH-MENU-2), (4, "ordin_host_knowledge_reads", …)
+    /// (OH-AK-6)],
     /// postgres: [] }`, registered by the program with the Journal's `MigrationRegistry` (X-14).
     // spec: ordin-desktop/components/OrdinHost#SA-RECON-07
     pub fn migrations() -> ordin_journal::ModuleMigrations {
@@ -287,6 +302,16 @@ impl OrdinHost {
             sqlite: &[
                 (1, "ordin_host_init", include_str!("sql/sqlite_v1.sql")),
                 (2, "ordin_host_continue", include_str!("sql/sqlite_v2.sql")),
+                (
+                    3,
+                    "ordin_host_menu_reads",
+                    include_str!("sql/sqlite_v3.sql"),
+                ),
+                (
+                    4,
+                    "ordin_host_knowledge_reads",
+                    include_str!("sql/sqlite_v4.sql"),
+                ),
             ],
             postgres: &[],
         }
@@ -534,6 +559,20 @@ impl OrdinHost {
         waiting: bool,
     ) -> Result<BlockId, OhError> {
         let conv = self.ensure_conversation(workspace_id).await?;
+        self.show_block_in(conv, workspace_id, author, block, waiting)
+            .await
+    }
+
+    /// [`Self::show_block`] into a conversation already known, so a conversation whose run has ended
+    /// is not given a new run to hold the block (OH-SIL-1).
+    async fn show_block_in(
+        &self,
+        conv: ConversationId,
+        workspace_id: WorkspaceId,
+        author: MessageAuthor,
+        block: Block,
+        waiting: bool,
+    ) -> Result<BlockId, OhError> {
         let block_id = BlockId::new();
         let now = Timestamp::now();
         let (_, title) = block_title(&block);
@@ -753,11 +792,13 @@ impl OrdinHost {
             summary: row.seed_summary.clone(),
             ..Carry::default()
         };
-        if row.continues_id.is_some() && row.seed_summary.is_none() {
-            if let Some(target) = row.continues_id {
-                carry.continued = Some(self.continued_history(target).await?.0);
-            }
-        }
+        // OH-RST-1: the conversation's own messages since it began, so a request that failed
+        // before the restart can be tried again. The summary it began with is kept in the
+        // history's opening, and a conversation that continues another quotes that one too.
+        // spec: ordin-desktop/components/OrdinHost#OH-RST-1
+        let (history, _) = self.continued_history(row.id).await?;
+        carry.continued =
+            Some(history.with_opening(seed::RESTART_OPENING, carry.summary.take().as_deref()));
         let (seed, _) = self.build_seed(workspace_id, &carry).await?;
         let run_id = self.start_ordin_run(workspace_id, seed, None).await?;
         let events =
@@ -847,7 +888,7 @@ impl OrdinHost {
         let events = match self.ports.supervisor.subscribe(run_id) {
             Ok(events) => events,
             Err(e) => {
-                let _ = self.ports.supervisor.cancel(run_id).await;
+                self.cancel_logged(run_id).await;
                 return Err(OhError::SessionStartFailed {
                     cause: e.code,
                     retryable: e.retryable,
@@ -874,7 +915,7 @@ impl OrdinHost {
         }
         .await;
         if let Err(e) = inserted {
-            let _ = self.ports.supervisor.cancel(run_id).await;
+            self.cancel_logged(run_id).await;
             return Err(e.into());
         }
         self.register(&row, events, true, Some(locale));
@@ -918,11 +959,15 @@ impl OrdinHost {
             access_asked: std::collections::HashSet::new(),
             persons_text: String::new(),
             attached_places: Vec::new(),
+            attached_files: Vec::new(),
+            pending_menu_read: None,
+            pending_knowledge_read: None,
             folder_asked: std::collections::HashSet::new(),
             breaking: false,
             directory_changed: false,
             changed_named: vec![],
             finished_tasks: Vec::new(),
+            undone_lines: Vec::new(),
             voice_changed: false,
             voice_changed_by_ordin: false,
             pending: None,
@@ -994,7 +1039,7 @@ impl OrdinHost {
             }
             Err((position, since)) => {
                 if let Some(since) = since {
-                    self.turn_changed(workspace_id, OrdinTurnState::Working, None, since)
+                    self.turn_changed(workspace_id, OrdinTurnState::Working, None, since, None)
                         .await;
                 }
                 Ok(position)
@@ -1011,6 +1056,7 @@ impl OrdinHost {
         state: OrdinTurnState,
         doing: Option<String>,
         since: Timestamp,
+        failure: Option<OrdinTurnFailure>,
     ) {
         let event = ordin_service_api::ServiceEvent::OrdinTurnChanged {
             workspace_id,
@@ -1019,6 +1065,7 @@ impl OrdinHost {
                 .map(|d| cut_chars(d.trim(), DOING_MAX_CHARS))
                 .filter(|d| !d.is_empty()),
             since,
+            failure,
         };
         if let Err(e) = self
             .ports
@@ -1047,15 +1094,64 @@ impl OrdinHost {
             .and_then(|c| c.working_since);
         let Some(since) = since else { return };
         let doing = doing.map(|m| self.ports.localisation.message(&m));
-        self.turn_changed(workspace_id, OrdinTurnState::Working, doing, since)
+        self.turn_changed(workspace_id, OrdinTurnState::Working, doing, since, None)
             .await;
     }
 
-    /// OH-WK-1: `idle` when the turn the screens were told of has ended.
-    async fn turn_idle(&self, workspace_id: WorkspaceId, was_working: bool) {
-        if was_working {
-            self.turn_changed(workspace_id, OrdinTurnState::Idle, None, Timestamp::now())
-                .await;
+    /// OH-WK-1: `idle` when the turn the screens were told of has ended. OH-WK-2: `failure` is the
+    /// word logged on `ordin_host.turn_ended_without_answer`, or none for a turn that answered.
+    // spec: ordin-desktop/components/OrdinHost#OH-WK-2
+    async fn turn_idle(
+        &self,
+        workspace_id: WorkspaceId,
+        was_working: bool,
+        failure: Option<OrdinTurnFailure>,
+    ) {
+        let conv = lock(&self.state).convs.get(&workspace_id).map(|c| c.id);
+        self.turn_idle_in(workspace_id, conv, was_working, failure)
+            .await;
+    }
+
+    /// [`Self::turn_idle`] for the conversation `conv`, when known. OH-SIL-1: an `idle` that carries a
+    /// failure also leaves one Ordin message in that conversation; `None` shows none.
+    // spec: ordin-desktop/components/OrdinHost#OH-SIL-1
+    async fn turn_idle_in(
+        &self,
+        workspace_id: WorkspaceId,
+        conv: Option<ConversationId>,
+        was_working: bool,
+        failure: Option<OrdinTurnFailure>,
+    ) {
+        if !was_working {
+            return;
+        }
+        self.turn_changed(
+            workspace_id,
+            OrdinTurnState::Idle,
+            None,
+            Timestamp::now(),
+            failure,
+        )
+        .await;
+        let (Some(_), Some(conv)) = (failure, conv) else {
+            return;
+        };
+        let text = self.ports.localisation.message(&LocMessage::TurnNoAnswer);
+        let block = Block::Message(MessageBlock {
+            text: cut_chars(&text, MESSAGE_MAX_CHARS),
+            attachments: vec![],
+            memory_used: vec![],
+        });
+        if let Err(e) = self
+            .show_block_in(conv, workspace_id, MessageAuthor::Ordin, block, false)
+            .await
+        {
+            tracing::warn!(
+                component = COMPONENT,
+                workspace_id = workspace_id.to_string().as_str(),
+                code = e.code().as_str(),
+                "ordin_host.turn_failure_not_shown"
+            );
         }
     }
 
@@ -1104,6 +1200,13 @@ impl OrdinHost {
                     )
                 })
         };
+        // OH-UR-1 step 3: what the person undid, once, after OH-RC-2's lines.
+        // spec: ordin-desktop/components/OrdinHost#OH-UR-1
+        let undone_lines: Vec<String> = lock(&self.state)
+            .convs
+            .get_mut(&workspace_id)
+            .map(|c| std::mem::take(&mut c.undone_lines))
+            .unwrap_or_default();
         if voice && !by_ordin {
             if let Ok(v) = self.voice_settings().await {
                 lines.push(format!("Voice changed: {}", seed::voice_words(&v)));
@@ -1129,6 +1232,7 @@ impl OrdinHost {
             .into_iter()
             .chain(changed_line)
             .chain(finished_line)
+            .chain(undone_lines)
             .chain(
                 lines
                     .iter()
@@ -1148,11 +1252,25 @@ impl OrdinHost {
     /// OH-RC-2: remembers what a completed task said, to go with Ordin's next turn. Only the newest
     /// `FINISHED_TASKS_MAX` answers are kept, each cut to `FINISHED_TASK_MAX_CHARS`.
     // spec: ordin-desktop/components/OrdinHost#OH-RC-2
-    pub(crate) fn note_finished_task(&self, workspace_id: WorkspaceId, name: &str, answer: &str) {
+    ///
+    /// OH-RF-3: `files` (the files it wrote, or the sentence saying it wrote none) follows the answer
+    /// on its own lines, with its own 2,000 characters.
+    // spec: ordin-desktop/components/OrdinHost#OH-RF-3
+    pub(crate) fn note_finished_task(
+        &self,
+        workspace_id: WorkspaceId,
+        name: &str,
+        answer: &str,
+        files: &str,
+    ) {
         let mut state = lock(&self.state);
         if let Some(conv) = state.convs.get_mut(&workspace_id) {
-            conv.finished_tasks
-                .push((name.to_owned(), cut_chars(answer, FINISHED_TASK_MAX_CHARS)));
+            let noted = format!(
+                "{}\n{}",
+                cut_chars(answer, FINISHED_TASK_MAX_CHARS),
+                cut_chars(files, FINISHED_TASK_MAX_CHARS)
+            );
+            conv.finished_tasks.push((name.to_owned(), noted));
             while conv.finished_tasks.len() > FINISHED_TASKS_MAX {
                 conv.finished_tasks.remove(0);
             }
@@ -1213,7 +1331,10 @@ impl OrdinHost {
                     .trim_end()
                     .to_owned()
             }
-            Err(_) => String::new(),
+            Err(e) => {
+                log_directory_not_read(workspace_id, &e.code);
+                String::new()
+            }
         }
     }
 
@@ -1246,7 +1367,7 @@ impl OrdinHost {
         };
         // OH-WK-1: `working` with `since` = now for every turn sent to Ordin's run.
         if let Some(since) = since {
-            self.turn_changed(workspace_id, OrdinTurnState::Working, None, since)
+            self.turn_changed(workspace_id, OrdinTurnState::Working, None, since, None)
                 .await;
         }
         if let Err(e) = self
@@ -1262,8 +1383,9 @@ impl OrdinHost {
                 code = e.code.as_str(),
                 "ordin_host.turn_failed"
             );
-            let was_working = self.turn_lost(workspace_id, run_id);
-            self.turn_idle(workspace_id, was_working).await;
+            let was_working = self.turn_lost(workspace_id, run_id, OrdinTurnFailure::NotSent);
+            self.turn_idle(workspace_id, was_working, Some(OrdinTurnFailure::NotSent))
+                .await;
         }
     }
 
@@ -1322,14 +1444,28 @@ impl OrdinHost {
                     conv.turns_since_summary += 1;
                     let seed = std::mem::replace(&mut conv.seed_turn, false);
                     let quiet = std::mem::replace(&mut conv.quiet_turn, false);
-                    Some((waiter, recalls, conv.turns_since_summary, seed, quiet))
+                    let since = conv.working_since;
+                    Some((
+                        waiter,
+                        recalls,
+                        conv.turns_since_summary,
+                        seed,
+                        quiet,
+                        since,
+                    ))
                 }
                 _ => None,
             }
         };
-        let Some((waiter, recalls, turns, seed, quiet)) = taken else {
+        let Some((waiter, recalls, turns, seed, quiet, since)) = taken else {
             return;
         };
+        // A turn the person waits on that came back with no text: the screens show no answer.
+        let failure =
+            (!seed && !quiet && text.trim().is_empty()).then_some(OrdinTurnFailure::EmptyReply);
+        if let Some(failure) = failure {
+            log_turn_without_answer(workspace_id, run_id, failure.as_str(), since, 0);
+        }
         // OH-SEED-1: the reply to the seed is Ordin reading its instructions, not an answer to the person.
         // spec: ordin-desktop/components/OrdinHost#OH-SEED-1
         if seed {
@@ -1376,6 +1512,27 @@ impl OrdinHost {
                 );
             }
         }
+        // OH-AK-3: a knowledge read no task took is checked when Ordin's turn ends, unless a
+        // delegation still waits on the person's answer (it takes the read when it starts).
+        if !seed && !quiet {
+            let read = {
+                let mut state = lock(&self.state);
+                let waits = state
+                    .kept
+                    .values()
+                    .any(|(ws, k)| *ws == workspace_id && matches!(k, Kept::Delegation(_)));
+                match state.convs.get_mut(&workspace_id) {
+                    Some(conv) if conv.run_id == run_id && !waits => {
+                        conv.pending_knowledge_read.take()
+                    }
+                    _ => None,
+                }
+            };
+            if let Some(read) = read {
+                self.finish_knowledge_read(workspace_id, run_id, &read, None)
+                    .await;
+            }
+        }
         // The conversation is free only once Ordin's reply is stored, so a reader that waits for
         // the turn's end finds the reply.
         let mut was_working = false;
@@ -1389,7 +1546,7 @@ impl OrdinHost {
                 }
             }
         }
-        self.turn_idle(workspace_id, was_working).await;
+        self.turn_idle(workspace_id, was_working, failure).await;
         if let Some(w) = waiter {
             let _ = w.send(TurnEnd::Text(text));
         }
@@ -1429,12 +1586,29 @@ impl OrdinHost {
 
     /// Ordin's run ended or a turn could not be sent: every waiter learns it. True when the screens
     /// had been told Ordin was working (OH-WK-1).
-    fn turn_lost(&self, workspace_id: WorkspaceId, run_id: RunId) -> bool {
+    fn turn_lost(
+        &self,
+        workspace_id: WorkspaceId,
+        run_id: RunId,
+        failure: OrdinTurnFailure,
+    ) -> bool {
         let mut state = lock(&self.state);
         if let Some(conv) = state.convs.get_mut(&workspace_id) {
             if conv.run_id == run_id {
                 conv.busy = false;
-                if let Some(w) = conv.in_flight.take() {
+                let waiter = conv.in_flight.take();
+                // OH-WK-2: the same word the idle event carries, whether a caller or the person waits.
+                // spec: ordin-desktop/components/OrdinHost#OH-WK-2
+                if waiter.is_some() || conv.working_since.is_some() {
+                    log_turn_without_answer(
+                        workspace_id,
+                        run_id,
+                        failure.as_str(),
+                        conv.working_since,
+                        0,
+                    );
+                }
+                if let Some(w) = waiter {
                     let _ = w.send(TurnEnd::Lost);
                 }
                 return conv.working_since.take().is_some();
@@ -1443,9 +1617,27 @@ impl OrdinHost {
         false
     }
 
+    /// OH-SIL-3: events of Ordin's run were dropped while a turn was in flight or the working state was
+    /// set — the turn ends as `lost`, its message is shown and the next queued turn is sent. The run
+    /// is not stopped. With no turn in flight nothing more happens.
+    // spec: ordin-desktop/components/OrdinHost#OH-SIL-3
+    async fn events_lagged(&self, workspace_id: WorkspaceId, run_id: RunId) {
+        let in_turn = lock(&self.state).convs.get(&workspace_id).is_some_and(|c| {
+            c.run_id == run_id && (c.in_flight.is_some() || c.working_since.is_some())
+        });
+        if !in_turn {
+            return;
+        }
+        let was_working = self.turn_lost(workspace_id, run_id, OrdinTurnFailure::Lost);
+        self.turn_idle(workspace_id, was_working, Some(OrdinTurnFailure::Lost))
+            .await;
+        self.next_turn(workspace_id).await;
+    }
+
     /// An `Ended` of Ordin's run not caused by this crate: the conversation stays current and the
     /// next message opens a new run (step 5).
-    async fn run_ended(&self, workspace_id: WorkspaceId, run_id: RunId) {
+    /// `why` is the end's code: a `RunEndReason` in snake case, `stopped_by_host` or `events_closed`.
+    async fn run_ended(&self, workspace_id: WorkspaceId, run_id: RunId, why: &'static str) {
         let removed = {
             let mut state = lock(&self.state);
             let removed = match state.convs.get(&workspace_id) {
@@ -1460,15 +1652,29 @@ impl OrdinHost {
             removed
         };
         if let Some(conv) = removed {
-            self.turn_idle(workspace_id, conv.working_since.is_some())
-                .await;
+            // OH-WK-2: the run's own end reason stays in the log line only.
+            // OH-SIL-1: the message goes into the conversation the turn was in, which keeps no run now;
+            // the seed turn and a quiet turn show none.
+            let shown_in = (!conv.seed_turn && !conv.quiet_turn).then_some(conv.id);
+            self.turn_idle_in(
+                workspace_id,
+                shown_in,
+                conv.working_since.is_some(),
+                Some(OrdinTurnFailure::RunEnded),
+            )
+            .await;
             if !conv.ended_by_us {
                 tracing::warn!(
                     component = COMPONENT,
                     workspace_id = workspace_id.to_string().as_str(),
                     run_id = run_id.to_string().as_str(),
+                    reason = why,
                     "ordin_host.session_lost"
                 );
+            }
+            let waiting = conv.queue.iter().filter(|t| t.waiter.is_some()).count();
+            if conv.in_flight.is_some() || waiting > 0 {
+                log_turn_without_answer(workspace_id, run_id, why, conv.working_since, waiting);
             }
             if let Some(w) = conv.in_flight {
                 let _ = w.send(TurnEnd::Lost);
@@ -1491,8 +1697,9 @@ impl OrdinHost {
             })
         };
         if let Some(run_id) = run {
-            let _ = self.ports.supervisor.cancel(run_id).await;
-            self.run_ended(workspace_id, run_id).await;
+            self.cancel_logged(run_id).await;
+            self.run_ended(workspace_id, run_id, "stopped_by_host")
+                .await;
         }
         run
     }
@@ -1503,6 +1710,14 @@ impl OrdinHost {
             .convs
             .get(&workspace_id)
             .map(|c| (c.id, c.run_id))
+    }
+
+    /// Cancels a run of this crate's own; a refused cancel is logged with its code and otherwise
+    /// ignored, as before.
+    pub(crate) async fn cancel_logged(&self, run_id: RunId) {
+        if let Err(e) = self.ports.supervisor.cancel(run_id).await {
+            log_cancel_failed(run_id, &e.code);
+        }
     }
 
     pub(crate) fn dep(&self, dependency: &'static str, e: DepError) -> OhError {
@@ -1586,17 +1801,131 @@ async fn read_run(
             }) => host.turn_ended(workspace_id, run_id, question).await,
             Ok(RunEvent::Ended { end }) => {
                 let RunEnd { reason, .. } = end;
-                let _ = matches!(reason, RunEndReason::Completed);
-                host.run_ended(workspace_id, run_id).await;
+                host.run_ended(workspace_id, run_id, end_reason_code(reason))
+                    .await;
                 return;
             }
-            Ok(_) | Err(RecvError::Lagged(_)) => {}
+            Ok(_) => {}
+            // Events were dropped, possibly the pause carrying Ordin's answer.
+            Err(RecvError::Lagged(skipped)) => {
+                log_events_lagged(workspace_id, run_id, skipped);
+                host.events_lagged(workspace_id, run_id).await;
+            }
             Err(RecvError::Closed) => {
-                host.run_ended(workspace_id, run_id).await;
+                host.run_ended(workspace_id, run_id, "events_closed").await;
                 return;
             }
         }
     }
+}
+
+/// Why a waited turn gave no text, for the log: `timeout`, `not_sent` (with the error's code
+/// logged where it was raised) or `lost`. Empty for a turn that answered.
+pub(crate) fn turn_failure<E>(
+    ended: &Result<Result<TurnEnd, E>, tokio::time::error::Elapsed>,
+) -> &'static str {
+    match ended {
+        Err(_) => "timeout",
+        Ok(Err(_)) => "not_sent",
+        Ok(Ok(TurnEnd::Lost)) => "lost",
+        Ok(Ok(TurnEnd::Text(_))) => "",
+    }
+}
+
+/// A run's end reason as its snake-case code, for the log.
+fn end_reason_code(reason: RunEndReason) -> &'static str {
+    match reason {
+        RunEndReason::Completed => "completed",
+        RunEndReason::Failed => "failed",
+        RunEndReason::StoppedAtLimit => "stopped_at_limit",
+        RunEndReason::Cancelled => "cancelled",
+        RunEndReason::Interrupted => "interrupted",
+        RunEndReason::Abandoned => "abandoned",
+        RunEndReason::NoReply => "no_reply",
+    }
+}
+
+/// Milliseconds since `since`; 0 when the turn had no start recorded.
+fn elapsed_ms(since: Option<Timestamp>) -> u64 {
+    since.map_or(0, |s| {
+        u64::try_from(Timestamp::now().unix_millis() - s.unix_millis()).unwrap_or(0)
+    })
+}
+
+/// The one line for a turn that ends without an answer: the run, the end's code, how long the turn
+/// ran and how many queued turns were lost with it. Never the turn's text.
+fn log_turn_without_answer(
+    workspace_id: WorkspaceId,
+    run_id: RunId,
+    reason: &'static str,
+    since: Option<Timestamp>,
+    waiting: usize,
+) {
+    tracing::warn!(
+        component = COMPONENT,
+        workspace_id = workspace_id.to_string().as_str(),
+        run_id = run_id.to_string().as_str(),
+        reason,
+        elapsed_ms = elapsed_ms(since),
+        waiting = waiting as u64,
+        "ordin_host.turn_ended_without_answer"
+    );
+}
+
+fn log_directory_not_read(workspace_id: WorkspaceId, code: &str) {
+    tracing::warn!(
+        component = COMPONENT,
+        workspace_id = workspace_id.to_string().as_str(),
+        code,
+        "ordin_host.directory_not_read"
+    );
+}
+
+fn log_cancel_failed(run_id: RunId, code: &str) {
+    tracing::warn!(
+        component = COMPONENT,
+        run_id = run_id.to_string().as_str(),
+        code,
+        "ordin_host.cancel_failed"
+    );
+}
+
+/// The reader of Ordin's run fell behind and `skipped` events were dropped, possibly the pause
+/// that carried Ordin's answer.
+fn log_events_lagged(workspace_id: WorkspaceId, run_id: RunId, skipped: u64) {
+    tracing::warn!(
+        component = COMPONENT,
+        workspace_id = workspace_id.to_string().as_str(),
+        run_id = run_id.to_string().as_str(),
+        skipped,
+        "ordin_host.run_events_lagged"
+    );
+}
+
+/// The conversation summary turn gave no text; `reason` as [`turn_failure`] gives it, or
+/// `empty_reply`.
+pub(crate) fn log_summary_not_written(workspace_id: WorkspaceId, reason: &'static str) {
+    tracing::warn!(
+        component = COMPONENT,
+        workspace_id = workspace_id.to_string().as_str(),
+        reason,
+        "ordin_host.summary_not_written"
+    );
+}
+
+/// The turn that tells Ordin a crew ended gave no text.
+pub(crate) fn log_crew_end_turn_unanswered(
+    crew_run_id: &str,
+    reason: &'static str,
+    elapsed_ms: u64,
+) {
+    tracing::warn!(
+        component = COMPONENT,
+        crew_run_id,
+        reason,
+        elapsed_ms,
+        "ordin_host.crew_end_turn_unanswered"
+    );
 }
 
 /// The prune participant (step 1).
@@ -1644,5 +1973,148 @@ pub(crate) fn cut_at_line(text: &str, max: usize) -> String {
     match cut.rfind('\n') {
         Some(at) => cut[..at].to_owned(),
         None => cut,
+    }
+}
+
+#[cfg(test)]
+mod failure_log_tests {
+    use super::*;
+
+    #[derive(Clone, Default)]
+    struct Lines(Arc<Mutex<Vec<u8>>>);
+    impl std::io::Write for Lines {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().expect("lines").extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// One failure point: its event, a field it must carry, and the call that logs it.
+    type Case<'a> = (&'static str, &'a str, Box<dyn Fn() + 'a>);
+
+    /// The lines `f` writes, in ordin's own log format.
+    fn logged(f: impl FnOnce()) -> String {
+        let lines = Lines::default();
+        let writer = lines.clone();
+        let subscriber = ordin_types::log::subscriber(move || writer.clone(), tracing::Level::INFO);
+        tracing::subscriber::with_default(subscriber, f);
+        let text = String::from_utf8(lines.0.lock().expect("lines").clone()).expect("utf-8");
+        text
+    }
+
+    fn assert_readable(text: &str, event: &str) {
+        assert!(text.contains(&format!(r#""event":"{event}""#)), "{text}");
+        assert!(!text.contains("invalid_event_name"), "{text}");
+        assert!(!text.contains("<debug>"), "{text}");
+    }
+
+    #[test]
+    fn a_turn_without_an_answer_logs_its_run_reason_and_elapsed_time() {
+        let ws = WorkspaceId::new();
+        let run = RunId::new();
+        let ten_seconds_ago =
+            Timestamp::from_unix_millis(Timestamp::now().unix_millis() - 10_000).expect("time");
+        // (reason, since, waiting): every end a turn can meet.
+        let cases: [(&'static str, Option<Timestamp>, usize); 5] = [
+            ("empty_reply", Some(ten_seconds_ago), 0),
+            ("not_sent", Some(ten_seconds_ago), 0),
+            ("no_reply", Some(ten_seconds_ago), 2),
+            ("events_closed", None, 0),
+            ("stopped_by_host", Some(ten_seconds_ago), 1),
+        ];
+        for (reason, since, waiting) in cases {
+            let text = logged(|| log_turn_without_answer(ws, run, reason, since, waiting));
+            assert_readable(&text, "ordin_host.turn_ended_without_answer");
+            assert!(text.contains(&format!(r#""reason":"{reason}""#)), "{text}");
+            assert!(text.contains(&run.to_string()), "{text}");
+            assert!(text.contains(&format!(r#""waiting":{waiting}"#)), "{text}");
+            let line: serde_json::Value =
+                serde_json::from_str(text.lines().next().expect("a line")).expect("json");
+            let elapsed = line["elapsed_ms"].as_u64().expect("elapsed_ms is a number");
+            match since {
+                Some(_) => assert!(elapsed >= 10_000, "{text}"),
+                None => assert_eq!(elapsed, 0, "{text}"),
+            }
+        }
+    }
+
+    #[test]
+    fn every_end_reason_has_a_readable_code() {
+        let cases = [
+            (RunEndReason::Completed, "completed"),
+            (RunEndReason::Failed, "failed"),
+            (RunEndReason::StoppedAtLimit, "stopped_at_limit"),
+            (RunEndReason::Cancelled, "cancelled"),
+            (RunEndReason::Interrupted, "interrupted"),
+            (RunEndReason::Abandoned, "abandoned"),
+            (RunEndReason::NoReply, "no_reply"),
+        ];
+        for (reason, code) in cases {
+            assert_eq!(end_reason_code(reason), code);
+            // The code is the wire form of the reason.
+            assert_eq!(
+                serde_json::to_value(reason).expect("json"),
+                serde_json::Value::String(code.to_owned())
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_waited_turn_names_why_it_gave_no_text() {
+        let timed_out = tokio::time::timeout(
+            Duration::from_millis(1),
+            std::future::pending::<Result<TurnEnd, OhError>>(),
+        )
+        .await;
+        assert_eq!(turn_failure(&timed_out), "timeout");
+        let cases: [(Result<TurnEnd, OhError>, &str); 3] = [
+            (Err(OhError::ConversationUnknown), "not_sent"),
+            (Ok(TurnEnd::Lost), "lost"),
+            (Ok(TurnEnd::Text("hello there".into())), ""),
+        ];
+        for (end, reason) in cases {
+            assert_eq!(turn_failure(&Ok(end)), reason);
+        }
+    }
+
+    #[test]
+    fn the_other_failure_points_log_codes_and_counts_only() {
+        let ws = WorkspaceId::new();
+        let run = RunId::new();
+        let cases: [Case<'_>; 5] = [
+            (
+                "ordin_host.run_events_lagged",
+                r#""skipped":7"#,
+                Box::new(move || log_events_lagged(ws, run, 7)),
+            ),
+            (
+                "ordin_host.cancel_failed",
+                r#""code":"SUP_RUN_NOT_FOUND""#,
+                Box::new(move || log_cancel_failed(run, "SUP_RUN_NOT_FOUND")),
+            ),
+            (
+                "ordin_host.directory_not_read",
+                r#""code":"AGT_UNAVAILABLE""#,
+                Box::new(move || log_directory_not_read(ws, "AGT_UNAVAILABLE")),
+            ),
+            (
+                "ordin_host.summary_not_written",
+                r#""reason":"timeout""#,
+                Box::new(move || log_summary_not_written(ws, "timeout")),
+            ),
+            (
+                "ordin_host.crew_end_turn_unanswered",
+                r#""elapsed_ms":1500"#,
+                Box::new(|| log_crew_end_turn_unanswered("crew-1", "lost", 1_500)),
+            ),
+        ];
+        for (event, field, f) in cases {
+            let text = logged(f);
+            assert_readable(&text, event);
+            assert!(text.contains(field), "{event}: {text}");
+        }
     }
 }

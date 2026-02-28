@@ -337,6 +337,11 @@ export interface AppOpenSlackLinkInput {
   url: string;
 }
 
+/** `app.pick_files` (OrdinDesktop.md DSK-FO-1, 2C W-FO-4): the absolute paths chosen, in the picker's order; empty when the person cancelled. */
+export interface AppPickFilesResult {
+  files: string[];
+}
+
 export interface AppPickFolderResult {
   folder?: string | null;
 }
@@ -386,6 +391,8 @@ export interface ApprovalCard {
   /** What the first button shows; absent when nothing more can be shown. */
   content?: (ApprovalContent | null);
   created_at: Timestamp;
+  /** True when the card may be approved for the rest of its task (W-TA-1). */
+  for_task?: boolean;
   /** "[Verb] [object]?": the question in plain words, e.g. "Publish the revised account brief?" */
   question: string;
   /** `reject` → "Reject"; `not_now` → "Not now" where the person may decide later. */
@@ -672,12 +679,19 @@ export type Block = ({
   of: "offer";
   offer: ResultOffer;
   run_id?: string | null;
+  /** The workflow the offer is about, by name, so the question names it (ScreensModule.md SM-WF-20); omitted when there is none yet (a crew's `SaveAsWorkflow`). */
+  workflow_name?: string | null;
 } | {
   /** The linked Confluence folder whose Ready to publish list this card shows (SM-WR-13); omitted when absent, and a block without it is the plain list it was before. */
   confluence_link_id?: string | null;
   items: ContentRef[];
   of: "checklist";
   title: string;
+} | {
+  /** 1–80 characters, as a workflow's name. */
+  name: string;
+  of: "workflow_saved";
+  workflow_id: string;
 })) | {
   agent: string;
   agent_repository_id: string;
@@ -1002,7 +1016,7 @@ export interface CheckInstalledInput {
   agent_instance_id: string;
 }
 
-export type CheckKind = "company_settings" | "harness" | "harness_sign_in" | "tokens" | "agent_repositories" | "agent_folders" | "programs" | "craft_apps" | "second_install";
+export type CheckKind = "company_settings" | "harness" | "harness_sign_in" | "tokens" | "agent_repositories" | "agent_folders" | "programs" | "craft_apps" | "second_install" | "harness_choice";
 
 export interface CheckLibraryItemInput {
   /** None = the bundled catalogue. */
@@ -1098,6 +1112,16 @@ export type CheckSubject = ({
 
 export type CheckTrigger = "start" | "background" | "on_demand" | "before_session";
 
+/** `setup.choose_harness`: the person's answer to the first-start question. */
+export interface ChooseHarness {
+  harness: HarnessKind;
+}
+
+/** `restarting` is true when the program starts again to use the chosen harness. */
+export interface ChooseHarnessResult {
+  restarting: boolean;
+}
+
 /** `app.choose_ssh_key` (SVC-SSH-1): one of the listed keys' `path`, or `null` to stop using SSH. */
 export interface ChooseSshKey {
   path?: string | null;
@@ -1119,6 +1143,31 @@ export interface ClientCertificateView {
   /** The leaf certificate's subject common name, ≤ 254 characters. */
   subject: string;
 }
+
+/** One clone (W-CL-2): the owner's UUIDv7, carried as its text as `StreamId` is (SPEC-GAP-26). */
+export type CloneId = string;
+
+/** How far a clone has got (W-CL-2): `path` only with `done`, `error` only with `failed`. */
+export interface CloneProgress {
+  error?: (ServiceError | null);
+  existing: boolean;
+  path?: string | null;
+  received_bytes: number;
+  received_objects: number;
+  state: CloneState;
+  total_objects: number;
+}
+
+/** What removing a link would leave behind (W-CL-3). */
+export interface CloneRemovalFacts {
+  downloaded_by_ordin: boolean;
+  stashes: number;
+  uncommitted_files: number;
+  unpushed_commits: number;
+}
+
+/** The state of a clone (W-CL-2). */
+export type CloneState = "running" | "done" | "failed" | "cancelled";
 
 export interface CodingTask {
   agent_instance_id: string;
@@ -1285,6 +1334,12 @@ export interface ConfluenceReadyToPublishInput {
   confluence_link_id: string;
 }
 
+/** `confluence.replace_token`: a new Atlassian API token for the Confluence already connected with one; the site and email kept with the old token are used again, so only the token is typed (SVC-CONF-TOKEN-2; amended February 2026; user decision). The input carries a secret: its `Debug` hides the token. */
+export interface ConfluenceReplaceTokenInput {
+  /** 1–1,024 characters; never logged. */
+  token: string;
+}
+
 export interface ConfluenceSection {
   oauth_client_id: string;
   site: string;
@@ -1364,6 +1419,8 @@ export interface ConversationSummary {
   /** Messages of this conversation and of every conversation it continues (its chain; ADR-108). */
   message_count: number;
   started_at: Timestamp;
+  /** SVC-MENU-1: the message `first_request` is taken from was sent from a menu; serialised only when true, so an older reader takes it as false. */
+  started_from_menu?: boolean;
   state: ConversationState;
 }
 
@@ -2031,6 +2088,21 @@ export type EstimateBasis = ({
   total_bytes: number;
 });
 
+/** The numbers the **Forget everything** confirmation shows (MemoryService.md MEM-FE-2). */
+export interface EverythingCount {
+  everywhere: number;
+  facts: number;
+  to_check: number;
+  workspaces: number;
+}
+
+export interface EverythingForgotten {
+  everywhere_removed: number;
+  facts_removed: number;
+  forgotten_at: Timestamp;
+  workspaces: number;
+}
+
 export type ExpectationOutcome = "met" | "not_met";
 
 /** A deterministic rehearsal expectation; closed set, as the Checker spec defines it (amended January 2026, decision 80: C-32). */
@@ -2250,6 +2322,14 @@ export interface FilesAddPlaceInput {
   path: string;
 }
 
+/** `files.create_folder` (ServiceApi.md SVC-FO-1): `parent` "" is the place's root. */
+export interface FilesCreateFolderInput {
+  name: string;
+  parent: string;
+  place_id: string;
+  workspace_id: string;
+}
+
 /** `files.download`. */
 export interface FilesDownloadInput {
   path: string;
@@ -2276,6 +2356,25 @@ export interface FilesListFolderInput {
   folder: string;
   place_id: string;
   sort: FolderSort;
+}
+
+/** `files.move_folder_to_bin` (ServiceApi.md SVC-FO-3). */
+export interface FilesMoveFolderToBinInput {
+  path: string;
+  place_id: string;
+  workspace_id: string;
+}
+
+/** `files.move` (FileService.md FS-MV, *Service API command (added)*). */
+export interface FilesMoveInput {
+  /** Relative to `from_place`; a folder ends with `/`. */
+  from: string;
+  from_place: string;
+  on_clash: OnClash;
+  /** The folder it goes into, relative to `to_place`; "" is the place's root. */
+  to_folder: string;
+  to_place: string;
+  workspace_id: string;
 }
 
 /** `files.move_to_bin`. */
@@ -2306,10 +2405,25 @@ export interface FilesReadVersionResult {
   preview: Preview;
 }
 
+/** `files.rename` (ServiceApi.md SVC-FO-2): a file or folder takes a new name in its folder. */
+export interface FilesRenameInput {
+  new_name: string;
+  path: string;
+  place_id: string;
+  workspace_id: string;
+}
+
 /** `files.rename_place`. */
 export interface FilesRenamePlaceInput {
   friendly_name: string;
   place_id: string;
+}
+
+/** `files.restore_folder_from_bin` (ServiceApi.md SVC-FO-3). */
+export interface FilesRestoreFolderFromBinInput {
+  ticket: FolderBinTicket;
+  /** When given, the workspace's links filed in the folder go back after the restore (SVC-LF-6). */
+  workspace_id?: string | null;
 }
 
 /** `files.restore_from_bin`. */
@@ -2320,6 +2434,13 @@ export interface FilesRestoreFromBinInput {
 /** `files.restore_version`. */
 export interface FilesRestoreVersionInput {
   file_version_id: string;
+}
+
+/** `files.run_changes` (FileService.md FS-UR-5, FS-UR-8): what a run changed in plain folders. */
+export interface FilesRunChangesInput {
+  /** 1 to 200; another value is refused with `FILE_LIMIT_INVALID`. */
+  limit: number;
+  run_id: string;
 }
 
 /** `files.save_edit` (9 MiB body). */
@@ -2335,11 +2456,23 @@ export interface FilesSaveExportInput {
   text: string;
 }
 
+/** `files.save_exports` (OrdinDesktop.md DSK-EXA-1): one folder picker, then a local write of each file. */
+export interface FilesSaveExportsInput {
+  /** 1–200 files, each as `files.save_export` takes it. */
+  files: FilesSaveExportInput[];
+}
+
 /** `files.search`. */
 export interface FilesSearchInput {
   limit: number;
   place_ids: string[];
   query: string;
+}
+
+/** `files.show_in_folder` (OrdinDesktop.md DSK-SIF-1): `path` "" is the place's own folder. */
+export interface FilesShowInFolderInput {
+  path: string;
+  place_id: string;
 }
 
 /** `files.versions`. */
@@ -2427,6 +2560,17 @@ export type FixedPackChoice = ({
 /** "can't use" is the absence of a grant (04:61). */
 export type FolderAccess = "read" | "read_and_change";
 
+/** Undo record of one `files.move_folder_to_bin` (FileService.md FS-FO-7, 2C W-FO-1). */
+export interface FolderBinTicket {
+  /** One ticket per file that was in the folder, each as `files.move_to_bin` returns it. */
+  files: BinTicket[];
+  /** Every folder under `path` (and `path` itself), so empty folders come back on restore. */
+  folders: string[];
+  /** The binned folder, relative to `place_id`, ending with `/`. */
+  path: string;
+  place_id: string;
+}
+
 export interface FolderDescription {
   /** Relative to the own folder; "" = the folder. */
   path: string;
@@ -2463,6 +2607,11 @@ export interface ForgetReceipt {
   /** Always serialised; 0 when none (ADR-111). */
   summaries_removed: number;
 }
+
+/** What `memory.count_everything` and `memory.forget_everything` act on: `{ "workspace": W }` or `"every_workspace"`. Any other value is refused, so a missing or misspelt target never means every workspace. */
+export type ForgetTarget = ("every_workspace" | {
+  workspace: string;
+});
 
 export type FormField = {
   /** Set when Ordin filled the field from the conversation or the workspace. */
@@ -2557,6 +2706,20 @@ export type Grantee = ({
   crew_charter_id: string;
   kind: "crew";
 });
+
+/** What `workspaces.restore_group` needs to bring a binned group back (2C W-GR-2); `folder_ticket` is absent when the group had no folder on disk. */
+export interface GroupBinTicket {
+  folder_ticket?: (FolderBinTicket | null);
+  path: string;
+  workspace_id: string;
+}
+
+/** A group of the Documents tree (2C W-GR-1): `path` a group path without a trailing `/`; `has_folder` whether its folder is on disk in the workspace's own folder. */
+export interface GroupEntry {
+  has_folder: boolean;
+  name: string;
+  path: string;
+}
 
 export interface Guardrails {
   approval_points: string[];
@@ -2968,6 +3131,8 @@ export interface IdentityListResult {
   /** True when this build offers GitHub's one-click sign-in (it carries a GitHub App client id); Settings › Sign-ins draws that way in only then (SM-NS-2.7). */
   github_one_click?: boolean;
   items: CredentialView[];
+  /** True when this build carries its own Microsoft app, so Microsoft 365 can be signed in to with no company profile (ID-MS-BUILT-3, SM-NS-2.12). */
+  microsoft_built_in?: boolean;
 }
 
 export interface IdentityProviderSection {
@@ -3065,6 +3230,12 @@ export interface InputUsed {
   location: string;
   name: string;
   version_read: string;
+}
+
+/** `app.install_place` (SVC-MOVE-1): whether ordin runs from an Applications folder, and where `app.move_to_applications` would put it. */
+export interface InstallPlace {
+  installed: boolean;
+  target: string;
 }
 
 export interface InstalledAgent {
@@ -3450,6 +3621,8 @@ export interface KnowledgeUseUpdateInput {
 export interface KnowledgeWriteInput {
   body_markdown: string;
   description?: string | null;
+  /** SVC-FO-5: a folder below `knowledge/`, `/`-separated, no leading or trailing `/`; absent, null or "" = `knowledge/` itself. KnowledgeService.md KS-FO-2 holds the rules. */
+  folder?: string | null;
   title: string;
   type?: string | null;
   workspace_id: string;
@@ -3949,6 +4122,10 @@ export interface MemoryCorrectLinkInput {
   to: MemoryThingId;
 }
 
+export interface MemoryCountEverythingInput {
+  of: ForgetTarget;
+}
+
 export interface MemoryDiagramInput {
   centre?: (MemoryThingId | null);
   workspace_id: string;
@@ -3970,6 +4147,10 @@ export interface MemoryFactOriginsInput {
 
 export interface MemoryForgetCountInput {
   id: string;
+}
+
+export interface MemoryForgetEverythingInput {
+  of: ForgetTarget;
 }
 
 /** `{ id }`, the input of `memory.forget`. */
@@ -4033,6 +4214,14 @@ export type MemoryLinkId = string;
 export interface MemoryListInput {
   cursor?: string | null;
   workspace_id: string;
+}
+
+/** *place*, `key`, `into` (MemoryService.md MEM-ST-7; ServiceApi.md SVC-ST-1). */
+export interface MemoryMergeStanceInput {
+  into: string;
+  key: string;
+  scope_id?: string | null;
+  workspace_id?: string | null;
 }
 
 /** *place*, `key`, `into`. */
@@ -4104,6 +4293,14 @@ export interface MemorySetThingTopicInput {
   workspace_id?: string | null;
 }
 
+/** *place*, `a`, `b` (MemoryService.md MEM-ST-7; ServiceApi.md SVC-ST-1). */
+export interface MemoryStancesNotAlikeInput {
+  a: string;
+  b: string;
+  scope_id?: string | null;
+  workspace_id?: string | null;
+}
+
 export interface MemoryThingCountInput {
   id: MemoryThingId;
   scope_id?: string | null;
@@ -4154,6 +4351,9 @@ export interface MemoryVocabularyInput {
   scope_id?: string | null;
   workspace_id?: string | null;
 }
+
+/** SVC-MENU-1: the menu item a message came from. */
+export type MenuAction = "ask_about" | "add_to_memory" | "add_to_knowledge";
 
 export interface MergeTermReceipt {
   kept: TermView;
@@ -4239,6 +4439,18 @@ export interface MoreFoundView {
   recall_id: string;
   unanswered: UnansweredSource[];
   wider: WiderFact[];
+}
+
+/** `files.move`: where the file or folder now is. */
+export interface Moved {
+  /** Relative to `place_id`; a folder ends with `/`. */
+  path: string;
+  place_id: string;
+}
+
+/** `app.move_to_applications` (SVC-MOVE-1): the copy is made; ordin quits and the copy starts. */
+export interface MovedToApplications {
+  moved: boolean;
 }
 
 /** `domain::runs::NamedPath` — distinct from `wire::workflow_file::NamedPath` (part 2 §8); converted by the Ordin Host on import and export (amended January 2026, decision 80: C-1, namespaced). */
@@ -4381,6 +4593,9 @@ export interface OfferedSlackChannel {
 }
 
 export type OlderSide = "desktop" | "server";
+
+/** `files.move` (FileService.md FS-MV-4): what to do when the target folder holds that name. */
+export type OnClash = "ask" | "keep_both";
 
 export interface OpenDraftInput {
   results: string[];
@@ -4551,17 +4766,6 @@ export interface OrdinListConversationsInput {
   workspace_id: string;
 }
 
-/** `ordin.prepare_start_fresh`: Ordin shows its key points as a question block. */
-export interface OrdinPrepareStartFreshInput {
-  /** The conversation to continue after the key points (OH-WR-1); omitted for Clear. */
-  conversation_id?: (OrdinConversationId | null);
-  workspace_id: string;
-}
-
-export interface OrdinPrepareStartFreshResult {
-  accepted: boolean;
-}
-
 /** `ordin.read_conversation`. */
 export interface OrdinReadConversationInput {
   conversation_id: OrdinConversationId;
@@ -4571,6 +4775,8 @@ export interface OrdinReadConversationInput {
 /** `ordin.send_message`. */
 export interface OrdinSendMessageInput {
   attachments?: ContentRef[] | null;
+  /** SVC-MENU-1: the menu item that sent this message; absent for a message the person typed. */
+  from_menu?: (MenuAction | null);
   text: string;
   workspace_id: string;
 }
@@ -4604,6 +4810,9 @@ export interface OrdinSummariseInput {
 export interface OrdinSummariseResult {
   conversation_id: OrdinConversationId;
 }
+
+/** Why a turn ended without an answer, carried by an `idle` `ordin_turn_changed` (SVC-WK-2). A closed set: any other word fails decoding and is refused with `SVC_EVENT_INVALID`. */
+export type OrdinTurnFailure = ("timeout" | "not_sent" | "lost" | "empty_reply" | "run_ended");
 
 /** The state `ordin_turn_changed` carries (SVC-WK-1). */
 export type OrdinTurnState = "working" | "idle";
@@ -4708,6 +4917,8 @@ export interface PageSummary {
   folder_id?: string | null;
   id: string;
   last_changed_at: Timestamp;
+  /** SVC-FO-6: for a page of this workspace, its folder below `knowledge/` ("" at the top); absent for every other page. */
+  own_folder?: string | null;
   past_stale_after: boolean;
   read_only: boolean;
   set_by_company?: boolean | null;
@@ -5143,7 +5354,7 @@ export interface PresentationUpdated {
   saved_path: string;
 }
 
-export type PressDecision = "approve" | "reject";
+export type PressDecision = (("approve" | "reject") | "approve_for_task");
 
 export type Preview = ({
   bytes_b64: string;
@@ -5160,6 +5371,15 @@ export type Preview = ({
 } | {
   kind: "thumbnail";
   png_b64: string;
+} | {
+  html: string;
+  kind: "page";
+  source: string;
+  truncated: boolean;
+} | {
+  kind: "diagram";
+  pages: string[];
+  xml: string;
 } | {
   kind: "none";
 });
@@ -5265,10 +5485,25 @@ export interface ProjectsBranchesInput {
   project_id: string;
 }
 
+/** `projects.cancel_clone` (SVC-CL-3). */
+export interface ProjectsCancelCloneInput {
+  clone_id: CloneId;
+}
+
 /** `projects.check_now` (`fetch_followed` for one original). */
 export interface ProjectsCheckNowInput {
   branch: string;
   repo_place: string;
+}
+
+/** `projects.clone_progress` (SVC-CL-3). */
+export interface ProjectsCloneProgressInput {
+  clone_id: CloneId;
+}
+
+/** `projects.clone_removal_facts` (SVC-CL-4). */
+export interface ProjectsCloneRemovalFactsInput {
+  source_link_id: string;
 }
 
 /** `projects.close` (`close_project`). */
@@ -5301,6 +5536,11 @@ export interface ProjectsCreateBranchInput {
 export interface ProjectsDecideEntryInput {
   decision: EntryDecision;
   entry: string;
+}
+
+/** `projects.delete_downloaded_copy` (SVC-CL-5). */
+export interface ProjectsDeleteDownloadedCopyInput {
+  path: string;
 }
 
 /** `projects.diff`. */
@@ -5378,6 +5618,11 @@ export interface ProjectsPushInput {
   terminal?: (StreamId | null);
 }
 
+/** `projects.remote_branches` (SVC-CL-1 of the clone amendment). */
+export interface ProjectsRemoteBranchesInput {
+  address: string;
+}
+
 /** `projects.restart_language_server`. */
 export interface ProjectsRestartLanguageServerInput {
   language: string;
@@ -5421,6 +5666,18 @@ export interface ProjectsSetGitHostApprovalInput {
 export interface ProjectsSetIdeEnabledInput {
   enabled: boolean;
   ide_id: string;
+}
+
+/** `projects.start_clone`: `parent` absent or `null` is the default folder (SVC-CL-2). */
+export interface ProjectsStartCloneInput {
+  address: string;
+  branch: string;
+  parent?: string | null;
+}
+
+/** The answer of `projects.start_clone` (W-CL-2). */
+export interface ProjectsStartCloneResult {
+  clone_id: CloneId;
 }
 
 /** `projects.status`. */
@@ -5520,6 +5777,13 @@ export interface PushListPendingInput {
 export interface PushOutcome {
   branch: string;
   commit: string;
+}
+
+/** `push.send_back`: the person proposes their own changed linked file (SVC-SB-2). `summary` is checked by the Push Service's `propose` alone. */
+export interface PushSendBackInput {
+  path: string;
+  place_id: string;
+  summary: string;
 }
 
 /** `push.update_copies`. */
@@ -5654,6 +5918,17 @@ export type RemoteAgentsListInput = Record<string, never>;
 
 export interface RemoteAgentsListResult {
   items: RemoteAgent[];
+}
+
+/** What `projects.remote_branches` found on GitHub (W-CL-1). */
+export interface RemoteBranches {
+  /** The default first, the rest by byte order; at most 5 000. */
+  branches: string[];
+  default_branch: string;
+  default_parent: string;
+  /** `owner/name`. */
+  repository: string;
+  truncated: boolean;
 }
 
 export interface RemoteIdentity {
@@ -6004,6 +6279,27 @@ export type RunAgainSubject = ({
   kind: "crew_run";
 });
 
+/** One file a run changed, as its net effect from before the run to the run's last change. */
+export interface RunChange {
+  before_version_id?: string | null;
+  kind: RunChangeKind;
+  /** The code saying why `undo` would leave it; absent when it would act on it. */
+  not_undoable?: string | null;
+  path: string;
+  place_id: string;
+  undone: boolean;
+}
+
+export type RunChangeKind = "changed" | "created" | "deleted";
+
+export interface RunChanges {
+  /** At most `limit`, ordered by place, then path. */
+  changes: RunChange[];
+  /** The run changed more files than are recorded; undo refuses. */
+  too_many: boolean;
+  total: number;
+}
+
 /** One definition for the domain `Run.limits` and the wire `StartRun.limits`, with the union of both 2C parts' derive lists (Internal Logic 6). `request_budget` is optional because `07-cross-cutting.md:49` sets no default ceiling until OQ-3; when present it is ≥ 1. */
 export interface RunLimits {
   idle_timeout_secs: number;
@@ -6058,6 +6354,14 @@ export type RunTarget = ({
   kind: "remote_agent";
   remote_agent_id: string;
 });
+
+/** What `runs.undo_changes` put back (FileService.md FS-UR-6). */
+export interface RunUndone {
+  binned: number;
+  brought_back: number;
+  restored: number;
+  skipped: SkippedChange[];
+}
 
 export interface RunView {
   run: Run;
@@ -6143,6 +6447,12 @@ export type RunsTryAgainResult = ({
   text: string;
 });
 
+/** `runs.undo_changes` (OrdinHost.md OH-UR-3): put back what an ended task changed in plain folders. */
+export interface RunsUndoChangesInput {
+  run_id: string;
+  workspace_id: string;
+}
+
 export interface SandboxSection {
   /** 30, 1–240. */
   session_idle_minutes?: number;
@@ -6168,6 +6478,13 @@ export interface SavedAttachment {
 export interface SavedCopy {
   /** The path the person chose; shown only on this computer. */
   saved_path: string;
+}
+
+/** What `files.save_exports` wrote: the folder chosen and how many files. */
+export interface SavedExports {
+  /** The folder the person chose; shown only on this computer. */
+  folder: string;
+  saved: number;
 }
 
 /** The File Service's `SavedFile`, as `TelegramService::save_file` returns it. */
@@ -6378,10 +6695,19 @@ export type ServiceEvent = ({
   workspace_id: string;
 } | {
   doing?: string | null;
+  /** Why the turn ended without an answer; only with `state` `idle` (SVC-WK-2). */
+  failure?: (OrdinTurnFailure | null);
   kind: "ordin_turn_changed";
   since: Timestamp;
   state: OrdinTurnState;
   workspace_id: string;
+} | {
+  kind: "knowledge_pages_changed";
+  workspace_id: string;
+} | {
+  folders: string[];
+  kind: "place_changed";
+  place_id: string;
 });
 
 export interface ServiceHello {
@@ -6668,6 +6994,13 @@ export interface SituationInput {
   expectations: string[];
 }
 
+/** One change `runs.undo_changes` left as it was, with the code saying why. */
+export interface SkippedChange {
+  code: string;
+  path: string;
+  place_id: string;
+}
+
 export type SlackAccess = "read_slack" | "read_and_draft_slack";
 
 /** `slack.add_rule`. */
@@ -6937,6 +7270,8 @@ export interface SourceDocument {
 export interface SourceLink {
   added_at: Timestamp;
   display_name: string;
+  /** The folder of the workspace's own folder the link is filed in, `""` at the top (amended 2026-02-28). A value without the field reads as `""`. */
+  filed_in?: string;
   id: string;
   kind: SourceLinkKind;
   last_read_at?: (Timestamp | null);
@@ -7019,6 +7354,20 @@ export interface StageView {
   lifecycle: Lifecycle;
   next: string[];
   stage_name: string;
+}
+
+/** A fact's stance as it reads (MemoryService.md MEM-ST-9). */
+export interface StanceRef {
+  key: string;
+  label: string;
+}
+
+/** One stance of a place (MemoryService.md MEM-ST-9). */
+export interface StanceView {
+  added_by: TermOrigin;
+  fact_count: number;
+  key: string;
+  label: string;
 }
 
 export interface StartForStageInput {
@@ -7132,6 +7481,8 @@ export interface SuggestionView {
 export type SummariseWhen = "early" | "when_nearly_full" | "only_when_asked";
 
 export interface SupportExport {
+  /** DSK-LOG-6: only the lines of the last this many minutes, 1 to 4,320; absent, the last 3 days. */
+  last_minutes?: number | null;
   run_ids: string[];
 }
 
@@ -7919,6 +8270,8 @@ export type TopicSetBy = "ordin" | "agent" | "hosted_agent" | "person";
 export interface TripleView {
   object: ObjectView;
   predicate: TermRef;
+  /** How the statement is held (MemoryService.md MEM-ST-9); absent for a plain observation. */
+  stance?: (StanceRef | null);
   subject: ThingRef;
 }
 
@@ -8181,6 +8534,10 @@ export type VocabularyTermState = "active" | "retired";
 
 /** At most 500, by label. */
 export interface VocabularyView {
+  /** Key pairs of stances that look alike, smaller key first, at most 20 (MEM-ST-7). */
+  alike?: [string, string][];
+  /** At most 100, by label (MemoryService.md MEM-ST-9). */
+  stances?: StanceView[];
   terms: TermView[];
 }
 
@@ -8405,6 +8762,35 @@ export type WorkflowOrigin = ({
   kind: "imported";
 });
 
+export interface WorkflowRunFacts {
+  estimate?: (UsageEstimate | null);
+  maxima: WorkflowRunLimits;
+}
+
+/** One input of `workflows.start` (ServiceApi.md, added 2026-02-28): the input's label and its value. */
+export interface WorkflowRunInput {
+  label: string;
+  value: WorkflowRunInputValue;
+}
+
+export type WorkflowRunInputValue = ({
+  kind: "text";
+  text: string;
+} | {
+  content: ContentRef;
+  kind: "document";
+} | {
+  items: string[];
+  kind: "list";
+});
+
+/** The three limits the workflow's screen changes for one run, or their maxima. */
+export interface WorkflowRunLimits {
+  failure_repeat_limit: number;
+  max_rounds: number;
+  wall_clock_minutes: number;
+}
+
 export interface WorkflowShare {
   changed_here_not_sent: boolean;
   file_name: string;
@@ -8556,6 +8942,12 @@ export interface WorkflowsRestoreResult {
   version: number;
 }
 
+/** `workflows.run_facts`: what the workflow's screen says before **Run** (OrdinHost.md step 18b). */
+export interface WorkflowsRunFactsInput {
+  version: number;
+  workflow_id: string;
+}
+
 /** `workflows.run`: shows the crew plan; the run starts on `crews.start`. */
 export interface WorkflowsRunInput {
   request?: string | null;
@@ -8601,6 +8993,18 @@ export interface WorkflowsShareInput {
 
 export interface WorkflowsShareResult {
   submission_id: SubmissionId;
+}
+
+/** `workflows.start`: **Run** on the workflow's screen starts the run at once (OrdinHost.md step 18a). */
+export interface WorkflowsStartInput {
+  inputs: WorkflowRunInput[];
+  limits?: (WorkflowRunLimits | null);
+  version: number;
+  workflow_id: string;
+}
+
+export interface WorkflowsStartResult {
+  crew_run_id: string;
 }
 
 /** `workflows.use_newer`. */
@@ -8681,12 +9085,20 @@ export interface WorkspacesAddEmailLinkInput {
 /** `workspaces.add_link`. */
 export interface WorkspacesAddLinkInput {
   display_name?: string | null;
+  /** The filing path to file the new link in; absent, `null` or `""` is the top (SVC-LF-4). */
+  folder?: string | null;
   location: LinkLocation;
   workspace_id: string;
 }
 
 /** `workspaces.archive`. */
 export interface WorkspacesArchiveInput {
+  workspace_id: string;
+}
+
+/** `workspaces.bin_group` (ServiceApi.md SVC-GR-4). */
+export interface WorkspacesBinGroupInput {
+  path: string;
   workspace_id: string;
 }
 
@@ -8708,6 +9120,13 @@ export interface WorkspacesConfluenceLinksInput {
 /** `workspaces.confluence_publishing` (SVC-AUTO-1). */
 export interface WorkspacesConfluencePublishingInput {
   confluence_link_id: string;
+}
+
+/** `workspaces.create_group` (ServiceApi.md SVC-GR-1): `parent` "" is the top. */
+export interface WorkspacesCreateGroupInput {
+  name: string;
+  parent: string;
+  workspace_id: string;
 }
 
 /** `workspaces.create`. */
@@ -8738,8 +9157,20 @@ export interface WorkspacesEmptyBinResult {
   deleted: number;
 }
 
+/** `workspaces.file_link` (ServiceApi.md SVC-LF-1): files one link in a folder of the workspace's own folder; `folder` is a filing path, `""` for the top. */
+export interface WorkspacesFileLinkInput {
+  folder: string;
+  source_link_id: string;
+}
+
 /** `workspaces.grants`. */
 export interface WorkspacesGrantsInput {
+  workspace_id: string;
+}
+
+/** `workspaces.groups` (ServiceApi.md SVC-GR-2): the groups directly under `parent`. */
+export interface WorkspacesGroupsInput {
+  parent: string;
   workspace_id: string;
 }
 
@@ -8802,6 +9233,13 @@ export interface WorkspacesRemoveLinkInput {
   source_link_id: string;
 }
 
+/** `workspaces.rename_group` (ServiceApi.md SVC-GR-3). */
+export interface WorkspacesRenameGroupInput {
+  new_name: string;
+  path: string;
+  workspace_id: string;
+}
+
 /** `workspaces.rename`. */
 export interface WorkspacesRenameInput {
   name: string;
@@ -8811,6 +9249,11 @@ export interface WorkspacesRenameInput {
 /** `workspaces.restore_from_bin`. */
 export interface WorkspacesRestoreFromBinInput {
   workspace_id: string;
+}
+
+/** `workspaces.restore_group` (ServiceApi.md SVC-GR-5). */
+export interface WorkspacesRestoreGroupInput {
+  ticket: GroupBinTicket;
 }
 
 /** `workspaces.restore`. */
@@ -8860,6 +9303,12 @@ export interface WorkspacesSlackGrantsInput {
 /** `workspaces.telegram_grants`. */
 export interface WorkspacesTelegramGrantsInput {
   workspace_id: string;
+}
+
+/** `workspaces.working_copy_item_at`: the working-copy item at a place's path, if any. */
+export interface WorkspacesWorkingCopyItemAtInput {
+  path: string;
+  place_id: string;
 }
 
 /** `workspaces.working_copy_items` (SVC-SCR-5). */

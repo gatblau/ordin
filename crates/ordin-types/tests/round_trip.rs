@@ -941,3 +941,42 @@ m: !!map {k: v}\nq: !!seq [1]\n",
     let one: serde_json::Value = read_restricted("---\na: 1\n...\n", 1024).unwrap();
     assert_eq!(one, serde_json::json!({"a": 1}));
 }
+
+// W-TA-1: Approve for this task.
+#[test]
+fn approve_for_task_round_trips_w_ta_1() {
+    use ordin_types::wire::approval::PressDecision;
+    for decision in [
+        PressDecision::Approve,
+        PressDecision::Reject,
+        PressDecision::ApproveForTask,
+    ] {
+        let text = serde_json::to_string(&decision).unwrap();
+        assert_eq!(
+            serde_json::from_str::<PressDecision>(&text).unwrap(),
+            decision
+        );
+    }
+    assert_eq!(
+        serde_json::to_string(&PressDecision::ApproveForTask).unwrap(),
+        "\"approve_for_task\""
+    );
+    // A card without `for_task` reads false and is written back without it.
+    round_trip::<ordin_types::wire::approval::ApprovalCard>(
+        r#"{
+  "approval_id": "0192a1c3-9a8b-7c6d-8e5f-4a3b2c1d0e9f",
+  "backend": "0192a1b4-5c6d-7e8f-9a0b-1c2d3e4f5a6b",
+  "workspace_id": "0192a0f1-1111-7222-8333-444455556666",
+  "asked_by": {"kind": "run", "run_id": "0192a1c2-3344-7556-8677-8899aabbccdd"},
+  "question": "Run npm test?",
+  "verb": "Run",
+  "where_line": "Sales workspace",
+  "affects": [],
+  "changes": "Runs the tests",
+  "reject_style": "reject",
+  "buttons": {"approve": "q8Zt3VxN0pLk2mRb7sYw1A", "reject": "Lm4Qp0Rt7Vx2Zb5Nc8Df3g"},
+  "created_at": "2026-01-10T09:41:07.312Z",
+  "for_task": true
+}"#,
+    );
+}

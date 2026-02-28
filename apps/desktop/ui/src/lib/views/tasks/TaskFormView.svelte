@@ -1,4 +1,5 @@
 <script lang="ts">
+  // spec: ordin-desktop/components/ScreensModule#SM-DIS-2
   // A task's form (ADR-119): the screen `task-form:<agent instance id>:<command id>` opened from the tree,
   // and a `form` block whose `task` is set, opened by Ordin (SM-TF-8). It reads the task's form from
   // `agents.list`, draws one field per input, says which folders the agent will be able to read, checks the
@@ -412,17 +413,26 @@
   };
 </script>
 
+<!-- SM-DIS-2: a waiting form whose task is gone can still be dismissed, so its Needs you entry goes. -->
+{#snippet goneActions()}
+  <ErrorLine error={startError} />
+  <div class="actions">
+    {#if block !== null && blockWaiting}<button type="button" disabled={busy} onclick={() => void dismiss()}>{t('block-dismiss')}</button>{/if}
+    <button type="button" onclick={closeTab}>{t('task-form-close')}</button>
+  </div>
+{/snippet}
+
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section class="task-form" bind:this={root} onkeydown={keydown} aria-labelledby={`${fieldId('')}-title`}>
   {#if agents === null}
     <ErrorLine error={loadError} onretry={() => void load()} />
   {:else if form === null}
     <p>{t('task-form-gone')}</p>
-    <button type="button" onclick={closeTab}>{t('task-form-close')}</button>
+    {@render goneActions()}
   {:else if !form.startable}
     <h2 id={`${fieldId('')}-title`} tabindex="-1">{form.title}</h2>
     <p>{t('task-form-unreadable')}</p>
-    <button type="button" onclick={closeTab}>{t('task-form-close')}</button>
+    {@render goneActions()}
   {:else}
     <form onsubmit={(e) => void start(e)} novalidate>
       <h2 id={`${fieldId('')}-title`}>{form.title}</h2>

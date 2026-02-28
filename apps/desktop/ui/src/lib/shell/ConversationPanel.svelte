@@ -6,6 +6,8 @@
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import { answers } from '../backend/groups';
   import ApprovalCardLine from '../approval/ApprovalCardLine.svelte';
+  import ApprovalFold from '../approval/ApprovalFold.svelte';
+  import { placeCards } from '../approval/fold';
   import MarkdownView from '../blocks/MarkdownView.svelte';
   import { registerActionHandler } from '../search/actions';
   import { t } from '../i18n/fluent';
@@ -13,7 +15,7 @@
   import type { ServiceError } from '../service-api/types.gen';
   import ConfirmDialog from '../views/ConfirmDialog.svelte';
   import ContinuedFold from '../views/ContinuedFold.svelte';
-  import { EarlierListModel, prepareKeyPoints } from '../views/earlier.svelte';
+  import { EarlierListModel } from '../views/earlier.svelte';
   import ErrorLine from '../views/ErrorLine.svelte';
   import MemoryModelsCard from '../views/memory/MemoryModelsCard.svelte';
   import { getApp } from './context';
@@ -97,11 +99,57 @@
     select(key);
   }
 
+  // SM-RF-4: the person's last message while Ordin works on it. The turn is judged failed only when the
+  // `idle` event carries a failure word; a turn that ends with no reply drawn is not guessed to have failed.
+  let turn = $state<{ key: string; text: string; working: boolean } | null>(null);
+  /** SM-RF-5: the message Try again sends, kept after a reported failure, and the Ordin items then drawn. */
+  let failed = $state<{ key: string; text: string; ordinItems: number } | null>(null);
+  const ordinItems = $derived(items.filter((item) => item.from !== 'person').length);
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RF-4
+  $effect(() => {
+    const watched = turn;
+    if (watched === null) return;
+    if (active === null || ShellState.tabKey(active) !== watched.key) {
+      turn = null;
+      return;
+    }
+    if (working !== undefined) {
+      if (!watched.working) turn = { ...watched, working: true };
+      return;
+    }
+    if (!watched.working) return;
+    turn = null;
+    const tab = active;
+    const cause = untrack(() => activeState?.ordinTurnFailure.get(tab.workspaceId));
+    if (cause === undefined) return;
+    failed = { key: watched.key, text: watched.text, ordinItems: untrack(() => ordinItems) };
+    // SM-RF-2: the cause goes to Diagnostics only; the sentence is the host's message in the conversation.
+    // spec: ordin-desktop/components/ScreensModule#SM-RF-2
+    untrack(() => app.diagnostics.record('UI_TURN_FAILED', cause, tab.backend));
+  });
+
+  // SM-RF-5: Try again goes when another conversation is in front, Ordin works again, or an Ordin item other
+  // than the host's failure message (OrdinHost.md OH-SIL-1) is drawn.
+  // spec: ordin-desktop/components/ScreensModule#SM-RF-5
+  $effect(() => {
+    const kept = failed;
+    if (kept === null) return;
+    if (active === null || ShellState.tabKey(active) !== kept.key || working !== undefined || ordinItems > kept.ordinItems + 1) failed = null;
+  });
+
+  function retryFailed(): void {
+    const kept = failed;
+    if (kept !== null) void send(kept.text);
+  }
+
   async function send(text: string): Promise<boolean> {
     if (active === null || activeState === undefined) return false;
+    failed = null;
     const out = await activeState.handle.call('ordin.send_message', { workspace_id: active.workspaceId, text });
     error = out.kind === 'error' ? out.error : null;
     const accepted = out.kind === 'ok' && out.result.accepted;
+    if (accepted) turn = { key: ShellState.tabKey(active), text, working: working !== undefined };
     // SM-SCR-1: sending brings the person's message and the working line into view.
     if (accepted) {
       atEnd = true;
@@ -128,19 +176,15 @@
     shell.afterContinue();
   }
 
-  async function keepPointsOnClear(): Promise<void> {
-    confirmClear = false;
-    if (active === null || activeState === undefined) return;
-    error = await prepareKeyPoints(activeState.handle, active.workspaceId);
-  }
-
-  // Approval cards of the workspace in front; a decided one stays as `card-decided`.
+  // spec: ordin-desktop/components/ScreensModule#SM-FD-1
+  // Approval cards of the workspace in front, placed in time among the items; decided ones fold (SM-FD-3).
   const cards = $derived(
-    active === null || activeState === undefined
+    active === null || activeState === undefined ? [] : [...activeState.seenCards.values()].filter((c) => c.workspace_id === active.workspaceId),
+  );
+  const entries = $derived(
+    activeState === undefined
       ? []
-      : [...activeState.seenCards.values()].filter(
-          (c) => c.workspace_id === active.workspaceId && (activeState.pendingApprovals.has(c.approval_id) || activeState.decided.get(c.approval_id)?.state === 'approved'),
-        ),
+      : placeCards(items, cards, (c) => (activeState.pendingApprovals.has(c.approval_id) ? 'pending' : activeState.decided.get(c.approval_id)?.state)),
   );
 
   // The Actions group of *Search or go to…* acts on this panel for the workspace in front (SM-SF-9).
@@ -269,28 +313,35 @@
       {/if}
       <div class="conversation-scroll" bind:this={scroller} {onscroll}>
       <ul class="conversation-items">
-        {#each items as item (item.block_id)}
-          <li class:you={item.from === 'person'}>
-            {#if item.from === 'person' && item.block.kind === 'message'}
-              <!-- SM-CV-1: the person's own message, drawn as theirs (prototype `.turn.you .bubble`). -->
-              <div class="bubble">
-                <span class="visually-hidden">{t('conv-you-said')}</span>
-                {#each item.block.text.split(/\n\s*\n/) as paragraph, index (index)}<p>{paragraph}</p>{/each}
-              </div>
-            {:else}
-              {#if BlockView !== null}
-                <BlockView backend={activeState} workspaceId={item.workspace_id} blockId={item.block_id} block={item.block} />
-              {:else if item.block.kind === 'message'}
-                <!-- SM-MSG-1: before the block view is registered, Ordin's message is still drawn formatted. -->
-                <MarkdownView source={item.block.text} />
+        {#each entries as entry (entry.kind === 'item' ? entry.item.block_id : entry.kind === 'card' ? entry.card.approval_id : entry.key)}
+          {#if entry.kind === 'card'}
+            <li class="approval-line"><ApprovalCardLine backend={activeState} card={entry.card} /></li>
+          {:else if entry.kind === 'fold'}
+            <li class="approval-line"><ApprovalFold backend={activeState} cards={entry.cards} /></li>
+          {:else}
+            {@const item = entry.item}
+            <li class:you={item.from === 'person'}>
+              {#if item.from === 'person' && item.block.kind === 'message'}
+                <!-- SM-CV-1: the person's own message, drawn as theirs (prototype `.turn.you .bubble`). -->
+                <div class="bubble">
+                  <span class="visually-hidden">{t('conv-you-said')}</span>
+                  {#each item.block.text.split(/\n\s*\n/) as paragraph, index (index)}<p>{paragraph}</p>{/each}
+                </div>
+              {:else}
+                {#if BlockView !== null}
+                  <BlockView backend={activeState} workspaceId={item.workspace_id} blockId={item.block_id} block={item.block} />
+                {:else if item.block.kind === 'message'}
+                  <!-- SM-MSG-1: before the block view is registered, Ordin's message is still drawn formatted. -->
+                  <MarkdownView source={item.block.text} />
+                {/if}
               {/if}
-            {/if}
-          </li>
-        {/each}
-        {#each cards as card (card.approval_id)}
-          <li class="approval-line"><ApprovalCardLine backend={activeState} {card} /></li>
+            </li>
+          {/if}
         {/each}
       </ul>
+      {#if failed !== null}
+        <button type="button" class="small conv-try-again" onclick={retryFailed}>{t('error-try-again')}</button>
+      {/if}
       {#if working !== undefined}
         <p class="working-line" role="status" aria-live="polite">{workingText}</p>
       {/if}
@@ -315,7 +366,6 @@
     verb={t('conv-clear')}
     onconfirm={() => void clear()}
     oncancel={() => (confirmClear = false)}
-    {...activeState !== undefined && answers(activeState, 'ordin.prepare_start_fresh') ? { extra: { label: t('confirm-clear-keep-points'), onclick: () => void keepPointsOnClear() } } : {}}
   />
 {/if}
 
@@ -416,6 +466,11 @@
     flex: 1;
     min-block-size: 0;
     overflow: auto;
+  }
+  /* SM-RF-5: Try again sits in the item list, under the host's failure message, with no frame. */
+  .conv-try-again {
+    display: block;
+    margin-block-start: var(--space-sm);
   }
   .working-line {
     margin: 0;

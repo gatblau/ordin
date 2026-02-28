@@ -88,3 +88,213 @@ async fn a_rename_seen_by_the_watcher_keeps_its_history() {
     assert_eq!(found.hits[0].path, "knowledge/b.md");
     s.service.shutdown().await;
 }
+
+/// Plan 23 Phase 4 (FileService.md FS-FO-9): folder changes made by another app.
+async fn watched(
+    s: &support::stack::Stack,
+    files: &[(&str, &[u8])],
+) -> (
+    ordin_files::Place,
+    std::path::PathBuf,
+    tokio::sync::broadcast::Receiver<ordin_files::PlaceChange>,
+) {
+    let place = s.place("W", PlaceKind::WorkspaceFolder).await;
+    let root = std::path::PathBuf::from(&place.path);
+    for (path, bytes) in files {
+        let abs = root.join(path);
+        std::fs::create_dir_all(abs.parent().unwrap()).unwrap();
+        std::fs::write(abs, bytes).unwrap();
+    }
+    s.service.watch(&[place.id]).await.unwrap();
+    for _ in 0..200 {
+        let c = s.service.coverage(&[place.id]).await.unwrap();
+        if c.total >= files.len() as u64 && c.indexed == c.total {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let changes = s.service.subscribe_changes();
+    (place, root, changes)
+}
+
+/// Every change received within `wait`.
+async fn gather(
+    changes: &mut tokio::sync::broadcast::Receiver<ordin_files::PlaceChange>,
+    wait: Duration,
+) -> Vec<ordin_files::PlaceChange> {
+    let until = tokio::time::Instant::now() + wait;
+    let mut out = Vec::new();
+    while let Ok(Ok(change)) = tokio::time::timeout_at(until, changes.recv()).await {
+        out.push(change);
+    }
+    out
+}
+
+/// Lets the watcher's debounce of Ordin's own write of `path` run out before the test renames its
+/// folder. Ordin announces the write at once, but the watcher still holds the path for
+/// `WATCH_DEBOUNCE`; a rename inside that window races it, and the file's half can then be handled
+/// on its own, before the folder's, and read as a removal. Three debounces leave room on a busy
+/// machine.
+async fn ordin_write_settled(
+    changes: &mut tokio::sync::broadcast::Receiver<ordin_files::PlaceChange>,
+    path: &str,
+) {
+    let until = tokio::time::Instant::now() + Duration::from_secs(10);
+    loop {
+        match tokio::time::timeout_at(until, changes.recv()).await {
+            Ok(Ok(change)) if change.path == path && change.by_ordin => break,
+            Ok(Ok(_)) => {}
+            _ => panic!("Ordin's write of {path} was not announced within 10 s"),
+        }
+    }
+    tokio::time::sleep(ordin_files::WATCH_DEBOUNCE * 3).await;
+    while changes.try_recv().is_ok() {}
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn another_app_renames_a_folder() {
+    let s = stack().await;
+    let (place, root, mut changes) =
+        watched(&s, &[("old/a.md", b"alpha"), ("old/sub/b.md", b"beta")]).await;
+    s.service
+        .write_version(WriteVersion {
+            place_id: place.id,
+            path: "old/a.md".to_owned(),
+            bytes: b"alpha two".to_vec(),
+            origin: FileVersionOrigin::Person,
+            expected_hash: None,
+        })
+        .await
+        .unwrap();
+    let before = s
+        .service
+        .versions(place.id, "old/a.md")
+        .await
+        .unwrap()
+        .len();
+    assert_eq!(before, 2);
+    ordin_write_settled(&mut changes, "old/a.md").await;
+
+    std::fs::rename(root.join("old"), root.join("new")).unwrap();
+    let started = std::time::Instant::now();
+    let mut history = 0;
+    while started.elapsed() < Duration::from_secs(2) {
+        history = s
+            .service
+            .versions(place.id, "new/a.md")
+            .await
+            .unwrap()
+            .len();
+        if history == 2 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(history, 2, "the history follows within 2 s");
+
+    let seen = gather(&mut changes, Duration::from_secs(2)).await;
+    let renamed = |path: &str, from: &str| {
+        seen.iter().any(|c| {
+            c.path == path
+                && c.change
+                    == PlaceChangeKind::Renamed {
+                        from: from.to_owned(),
+                    }
+                && !c.by_ordin
+        })
+    };
+    assert!(renamed("new/", "old/"), "{seen:?}");
+    assert!(renamed("new/a.md", "old/a.md"), "{seen:?}");
+    assert!(renamed("new/sub/b.md", "old/sub/b.md"), "{seen:?}");
+    assert!(
+        !seen.iter().any(|c| matches!(
+            c.change,
+            PlaceChangeKind::Removed | PlaceChangeKind::Created
+        )),
+        "{seen:?}"
+    );
+    assert!(s
+        .service
+        .versions(place.id, "old/a.md")
+        .await
+        .unwrap()
+        .is_empty());
+    s.service.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn another_app_changes_only_a_folder_s_case() {
+    let s = stack().await;
+    let (place, root, mut changes) = watched(&s, &[("notes/a.md", b"alpha")]).await;
+    s.service
+        .write_version(WriteVersion {
+            place_id: place.id,
+            path: "notes/a.md".to_owned(),
+            bytes: b"alpha two".to_vec(),
+            origin: FileVersionOrigin::Person,
+            expected_hash: None,
+        })
+        .await
+        .unwrap();
+    ordin_write_settled(&mut changes, "notes/a.md").await;
+
+    std::fs::rename(root.join("notes"), root.join("Notes")).unwrap();
+    let seen = gather(&mut changes, Duration::from_secs(3)).await;
+
+    assert!(
+        seen.iter().any(|c| c.path == "Notes/a.md"
+            && c.change
+                == PlaceChangeKind::Renamed {
+                    from: "notes/a.md".to_owned()
+                }),
+        "{seen:?}"
+    );
+    assert_eq!(
+        s.service
+            .versions(place.id, "Notes/a.md")
+            .await
+            .unwrap()
+            .len(),
+        2
+    );
+    s.service.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_folder_created_is_reported_with_slash() {
+    let s = stack().await;
+    let (_place, root, mut changes) = watched(&s, &[("a.md", b"a")]).await;
+
+    std::fs::create_dir(root.join("made")).unwrap();
+    let seen = gather(&mut changes, Duration::from_secs(2)).await;
+
+    assert!(
+        seen.iter()
+            .any(|c| c.path == "made/" && c.change == PlaceChangeKind::Created && !c.by_ordin),
+        "{seen:?}"
+    );
+    s.service.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_folder_removed_is_reported() {
+    let s = stack().await;
+    let (_place, root, mut changes) =
+        watched(&s, &[("gone/a.md", b"a"), ("gone/sub/b.md", b"b")]).await;
+
+    std::fs::remove_dir_all(root.join("gone")).unwrap();
+    let seen = gather(&mut changes, Duration::from_secs(2)).await;
+
+    for path in ["gone/", "gone/a.md", "gone/sub/b.md"] {
+        assert!(
+            seen.iter()
+                .any(|c| c.path == path && c.change == PlaceChangeKind::Removed),
+            "{path}: {seen:?}"
+        );
+    }
+    assert!(
+        !seen.iter().any(|c| c.path == "gone/sub/"),
+        "one change for the removed folder: {seen:?}"
+    );
+    s.service.shutdown().await;
+}

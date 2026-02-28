@@ -24,12 +24,18 @@ use crate::shell::QuitControl;
 use crate::wiring::{CoreInputs, ModuleRunner, Modules};
 
 /// Why the core stops (distinct from the Session Supervisor's `ShutdownReason`); `Update` added by
-/// the amendment January 2026 (ADR-114).
+/// the amendment January 2026 (ADR-114); `HarnessChosen` by DSK-CHO-2: the first-start answer
+/// changed the harness, and the program starts again with it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QuitReason {
     PersonQuit,
     OperatingSystemEnding,
     Update,
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-CHO-2
+    HarnessChosen,
+    /// DSK-MOVE-2: ordin copied itself to `~/Applications`; it exits and the copy starts.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-2
+    MovedToApplications,
 }
 
 impl QuitReason {
@@ -39,6 +45,8 @@ impl QuitReason {
             QuitReason::PersonQuit => "person_quit",
             QuitReason::OperatingSystemEnding => "operating_system_ending",
             QuitReason::Update => "update",
+            QuitReason::HarnessChosen => "harness_chosen",
+            QuitReason::MovedToApplications => "moved_to_applications",
         }
     }
 }
@@ -193,6 +201,16 @@ impl Core {
                         shutdown.clone(),
                     )
                     .await;
+                    // DSK-HAR-1: every installed agent is laid out for the harness that will run it.
+                    // spec: ordin-desktop/components/OrdinDesktop#DSK-HAR-1
+                    let followed = packages.follow_harness().await;
+                    tracing::info!(
+                        component = "desktop",
+                        followed = followed.followed,
+                        failed = followed.failed,
+                        unchanged = followed.unchanged,
+                        "agents.harness_followed"
+                    );
                     if let Some(workspaces) = workspaces {
                         crate::bundled::add_starter_agents_everywhere(
                             packages,
@@ -231,6 +249,19 @@ impl Core {
         // spec: ordin-desktop/components/OrdinDesktop#DSK-KS-1
         if let Some(knowledge) = m.knowledge.clone() {
             tokio::spawn(knowledge.run(self.shutdown_token.clone()));
+        }
+        // `place_changed` from the File Service's changes (ServiceApi.md SVC-FO-7); it stops when
+        // step 10.3 cancels the core's shutdown token.
+        // spec: ordin-desktop/components/ServiceApi#SVC-FO-7
+        if let (Some(files), Some(workspaces), Some(journal)) =
+            (m.files.clone(), m.workspaces.clone(), m.journal.clone())
+        {
+            tokio::spawn(crate::place_events::run(
+                files,
+                workspaces,
+                journal,
+                self.shutdown_token.clone(),
+            ));
         }
         // The Push Service's recovery and decision loops: an approved **Send back** is carried out
         // only while this runs; it stops when step 10.3 cancels the core's shutdown token.
@@ -352,6 +383,11 @@ impl Core {
         if let Some(craft) = &m.craft {
             bounded("craft.shutdown", STEP_BOUND, craft.shutdown()).await;
         }
+        // Step 10.3: the Sandbox after the Craft Toolkit, before the File Service (SA-STOP-01).
+        #[cfg(feature = "sandbox")]
+        if let Some(sandbox) = &m.sandbox {
+            bounded("sandbox.shutdown", STEP_BOUND, sandbox.shutdown()).await;
+        }
         if let Some(files) = &m.files {
             bounded("files.shutdown", STEP_BOUND, files.shutdown()).await;
         }
@@ -397,6 +433,13 @@ impl Core {
                     .await;
                 AfterQuit::Restart
             }
+            // DSK-CHO-2 step 3: no update is installed; the program starts again with the
+            // chosen harness.
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-CHO-2
+            QuitReason::HarnessChosen => AfterQuit::Restart,
+            // DSK-MOVE-2: the copy starts once this process has ended, so this one exits.
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-2
+            QuitReason::MovedToApplications => AfterQuit::Exit,
         };
         tracing::info!(
             component = "desktop",

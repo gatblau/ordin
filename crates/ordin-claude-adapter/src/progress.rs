@@ -46,3 +46,69 @@ pub(crate) fn plain_line(tool: &str, origin: &ToolOrigin, succeeded: bool) -> Op
         format!("{line}{DID_NOT_WORK}")
     })
 }
+
+/// CLA-NOW-2: the longest text line, in characters.
+const TEXT_LINE_MAX: usize = 120;
+
+/// The last component of a path, `/` or `\\` separated; `None` when nothing is left.
+fn file_name(path: &str) -> Option<&str> {
+    path.rsplit(['/', '\\']).find(|part| !part.is_empty())
+}
+
+/// CLA-NOW-1: the line for a call that starts; `None` where the table gives no line. Only the
+/// file's name is shown, never its folder.
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-1
+pub(crate) fn start_line(tool: &str, file_path: Option<&str>) -> Option<String> {
+    let named = |verb: &str| {
+        file_path
+            .and_then(file_name)
+            .map(|name| format!("{verb} {name}…"))
+    };
+    let line = match tool {
+        "Write" | "Edit" | "MultiEdit" => named("Writing")?,
+        "Read" => named("Reading")?,
+        "Glob" | "Grep" => "Searching files…".to_owned(),
+        "Bash" => "Running a command…".to_owned(),
+        "Task" | "Agent" => "Asking a helper…".to_owned(),
+        _ => return None,
+    };
+    // CLA-NOW-3: within `RunProgress.line`'s 160 characters.
+    Some(cut(&line, 160))
+}
+
+/// CLA-NOW-2: the first line of the agent's text that is not blank, with its Markdown markers
+/// taken off, cut to 120 characters; `None` when nothing is left.
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-2
+pub(crate) fn text_line(text: &str) -> Option<String> {
+    let first = text.lines().map(str::trim).find(|l| !l.is_empty())?;
+    let mut rest = first;
+    loop {
+        let before = rest;
+        rest = rest.trim_start_matches(['#', '>']).trim_start();
+        for marker in ["- ", "* ", "+ "] {
+            rest = rest.strip_prefix(marker).unwrap_or(rest);
+        }
+        let digits = rest.chars().take_while(char::is_ascii_digit).count();
+        if digits > 0 {
+            if let Some(after) = rest[digits..].strip_prefix(". ") {
+                rest = after;
+            }
+        }
+        rest = rest.trim_start();
+        if rest == before {
+            break;
+        }
+    }
+    let words = rest.trim_matches(['*', '_', '`', ' ']).trim();
+    (!words.is_empty()).then(|| cut(words, TEXT_LINE_MAX))
+}
+
+/// At most `max` characters; a cut line ends in "…" as its last character.
+fn cut(line: &str, max: usize) -> String {
+    if line.chars().count() <= max {
+        return line.to_owned();
+    }
+    let mut kept: String = line.chars().take(max - 1).collect();
+    kept.push('…');
+    kept
+}

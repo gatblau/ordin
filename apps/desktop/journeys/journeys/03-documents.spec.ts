@@ -54,11 +54,12 @@ test('browsing and opening documents', async ({ app }) => {
   });
 
   await app.step('a Confluence page shows its words under its title', async () => {
-    // The linked page tree opens to its top page, Supplier pages, which holds Rates.
-    await open('Supplier pages');
-    await tree.getByRole('button', { name: /^Supplier pages$/ }).nth(1).click();
+    // The linked place lists its pages as files (OrdinDesktop.md DSK-CFP-2): the top page and Rates.
+    await showPlaces(page, 'Supplier review');
+    if (!(await inTree(/^Rates/).isVisible())) await inTree('Supplier pages').click();
     await inTree(/^Rates/).click();
-    await expect(screen.getByText('Kestrel Freight: 1,180 GBP per container.')).toBeVisible();
+    // The page is shown in its own sandboxed frame (PreviewPane).
+    await expect(screen.locator('iframe').contentFrame().getByText('Kestrel Freight: 1,180 GBP per container.')).toBeVisible();
   });
 
   await app.step('a Jira issue shows its summary and description', async () => {

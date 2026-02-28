@@ -5,6 +5,7 @@
 import { formatDate } from '../../format/intl';
 import type { InstalledAgent, ServiceError } from '../../service-api/types.gen';
 import type { Handle } from './util';
+import { withoutKnowledge } from '../../shell/own-folder';
 
 export interface ListRow {
   id: string;
@@ -18,10 +19,14 @@ export interface Loaded {
 
 const failed = (error: ServiceError): Loaded => ({ rows: [], error });
 
-export async function loadFolder(h: Handle, placeId: string, folder = ''): Promise<Loaded> {
+/** `ownFolder`: the place is the workspace's own folder, whose knowledge pages are left out (`own-folder.ts`). */
+export async function loadFolder(h: Handle, placeId: string, folder = '', ownFolder = false): Promise<Loaded> {
   const out = await h.call('files.list_folder', { place_id: placeId, folder, sort: 'name_asc' });
+  // SM-GR-4: Open on a group with no folder on disk shows the Documents screen at it with no files.
+  // spec: ordin-desktop/components/ScreensModule#SM-GR-4
+  if (out.kind === 'error' && ownFolder && folder.replace(/^\/+|\/+$/g, '') !== '' && out.error.code === 'FILE_NOT_FOUND') return { error: null, rows: [] };
   if (out.kind === 'error') return failed(out.error);
-  return { error: null, rows: out.result.items.map((f) => ({ id: f.path, title: f.name, detail: f.is_folder ? undefined : formatDate(f.changed_at) })) };
+  return { error: null, rows: withoutKnowledge(out.result.items, ownFolder).map((f) => ({ id: f.path, title: f.name, detail: f.is_folder ? undefined : formatDate(f.changed_at) })) };
 }
 
 export async function loadWorkflows(h: Handle, workspaceId: string): Promise<Loaded> {

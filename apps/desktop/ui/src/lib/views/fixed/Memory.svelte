@@ -1,4 +1,6 @@
 <script lang="ts">
+  // spec: ordin-desktop/components/ScreensModule#SM-SF-30
+  // spec: ordin-desktop/components/ScreensModule#SM-SF-31
   // What Ordin remembers for a workspace (ADR-111; SM-SF-4, SM-SF-5): a WAI-ARIA tab list of Facts, Things
   // and, when either of its sections is wired, To check, with its count in the tab's accessible name.
   //
@@ -11,6 +13,8 @@
   // spec: ordin-desktop/components/ScreensModule#SM-SF-22
   // spec: ordin-desktop/components/ScreensModule#SM-SF-23
   // spec: ordin-desktop/components/ScreensModule#SM-SF-27
+  // spec: ordin-desktop/components/ScreensModule#SM-FE-1
+  // spec: ordin-desktop/components/ScreensModule#SM-FE-3
   import { onMount } from 'svelte';
 
   import { answers } from '../../backend/groups';
@@ -23,6 +27,8 @@
   import ErrorLine from '../ErrorLine.svelte';
   import AdoptControls from './AdoptControls.svelte';
   import FactLine from './FactLine.svelte';
+  import ForgetEverythingDialog from './ForgetEverythingDialog.svelte';
+  import { ForgetEverything } from './forget-everything.svelte';
   import {
     GROUP_BY,
     GROUP_BY_MESSAGE,
@@ -57,6 +63,13 @@
   const team = new TeamController(backend.handle, workspaceId ?? '');
   const revision = $derived(backend.workspaceRevision(workspaceId ?? ''));
   let first = true;
+  // SM-SF-29: after Confirm selected, focus the first entry left, or the section heading.
+  $effect(() => {
+    const id = c.citationFocus;
+    if (id === null) return;
+    c.citationFocus = null;
+    queueMicrotask(() => (document.getElementById(id) ?? document.getElementById('memory-citations-title'))?.focus());
+  });
   let correcting = $state<{ id: string; kind: string; from: string; to: string } | null>(null);
   let sameAsPick = $state('');
   let sameAsOpen = $state(false);
@@ -94,6 +107,42 @@
 
   /** **Show as diagram** is drawn while the backend answers `memory.diagram` (SM-SF-23). */
   const diagramOffered = $derived(c.diagramWired && answers(backend, 'memory.diagram'));
+
+  // SM-FE-1.1: the ⋯ beside the heading, on this computer only, never when embedded.
+  const forgetOffered = $derived(!embedded && workspaceId !== null && backend.handle.kind === 'local' && answers(backend, 'memory.forget_everything'));
+  const workspaceName = $derived(backend.workspaces.find((w) => w.id === workspaceId)?.name ?? '');
+  let menuOpen = $state(false);
+  let forgetting = $state<ForgetEverything | null>(null);
+  let forgetError = $state<ServiceError | null>(null);
+
+  async function openForget(): Promise<void> {
+    menuOpen = false;
+    forgetError = null;
+    const model = new ForgetEverything(backend.handle, { workspace: workspaceId ?? '' }, workspaceName);
+    const error = await model.open();
+    if (error !== null) forgetError = error;
+    else forgetting = model;
+  }
+
+  function forgotten(facts: number): void {
+    forgetting = null;
+    app?.shell.announce(t('forget-everything-done', { facts }));
+    backend.memoryForgotten += 1;
+  }
+
+  // SM-FE-3: memory forgotten here or from Settings reads this workspace's memory again.
+  let forgottenSeen = backend.memoryForgotten;
+  $effect(() => {
+    const now = backend.memoryForgotten;
+    if (now === forgottenSeen) return;
+    forgottenSeen = now;
+    void c.load();
+    void c.loadThings();
+  });
+
+  function focusFirst(node: HTMLElement): void {
+    node.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  }
 
   onMount(() => {
     if (answers(backend, 'team_knowledge.status')) void team.load();
@@ -262,8 +311,26 @@
   {/if}
 {/snippet}
 
-<section class="memory" aria-labelledby={embedded ? undefined : 'memory-heading'}>
-  {#if !embedded}<h2 id="memory-heading" tabindex="-1" data-region-focus>{t('tree-memory')}</h2>{/if}
+<section class="memory" class:diagram-open={c.diagramPlace !== null} aria-labelledby={embedded ? undefined : 'memory-heading'}>
+  {#if !embedded}
+    <div class="heading tree-line">
+      <h2 id="memory-heading" tabindex="-1" data-region-focus>{t('tree-memory')}</h2>
+      {#if forgetOffered}
+        <span class="tree-actions shown">
+          <button type="button" class="tree-action" aria-haspopup="menu" aria-expanded={menuOpen} aria-label={t('more-actions-for', { name: t('tree-memory') })} title={t('more-actions-tip')} onclick={() => (menuOpen = !menuOpen)}><Icon name="more" /></button>
+        </span>
+        {#if menuOpen}
+          <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: t('tree-memory') })} use:focusFirst onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); menuOpen = false; } }}>
+            <button type="button" role="menuitem" class="danger" onclick={() => void openForget()}><Icon name="remove" />{t('memory-forget-workspace')}</button>
+          </div>
+        {/if}
+      {/if}
+    </div>
+    <ErrorLine error={forgetError} />
+  {/if}
+  {#if forgetting !== null}
+    <ForgetEverythingDialog model={forgetting} name={workspaceName} onforgotten={forgotten} oncancel={() => (forgetting = null)} />
+  {/if}
 
   <TeamPanel {backend} workspaceId={workspaceId ?? ''} onopenchecked={() => (c.toCheckDrawn ? (c.tab = 'to_check') : (c.tab = 'facts'))} />
 
@@ -271,7 +338,11 @@
     <!-- The diagram screen (SM-SF-20 to SM-SF-24), in place of the tabs; Escape is Back to the list. -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <section class="diagram" aria-labelledby="memory-diagram-heading" onkeydown={diagramKey}>
-      <h3 id="memory-diagram-heading" tabindex="-1">{t('memory-diagram-title')}</h3>
+      <!-- SM-SF-31: a visible Back beside the heading, doing what Escape does. -->
+      <div class="thing-head">
+        <button type="button" class="small" onclick={() => c.closeDiagram()}>{t('memory-diagram-back')}</button>
+        <h3 id="memory-diagram-heading" tabindex="-1">{t('memory-diagram-title')}</h3>
+      </div>
       <p>{t('memory-diagram-intro')}</p>
       <ErrorLine error={c.diagramError} actionLabel={t('memory-diagram-retry')} onretry={() => void c.reloadDiagram()} />
       {#if c.diagram !== null}
@@ -301,6 +372,7 @@
           <MemoryDiagram
             {view}
             diagnostics={app?.diagnostics}
+            selected={c.diagramFact?.id ?? null}
             onpress={(press) => void (press.kind === 'thing' ? c.centre(press.id) : c.openDiagramFact(press.id))}
           />
           <h4 id="memory-diagram-things">{t('memory-diagram-things-title')}</h4>
@@ -372,7 +444,6 @@
           </div>
         </div>
       {/if}
-      <button type="button" onclick={() => c.closeDiagram()}>{t('memory-diagram-back')}</button>
     </section>
   {:else}
   <div class="memory-tabs" role="tablist" aria-label={t('tree-memory')} aria-orientation="horizontal">
@@ -539,13 +610,21 @@
         {/if}
       {:else}
         {@const detail = c.detail}
-        <button type="button" onclick={() => c.closeThing()}>{t('fixed-back')}</button>
-        <h3>{thingTitle(c.detail.thing)}</h3>
-        {#if diagramOffered}
-          <button type="button" onclick={() => void c.openDiagram({ id: detail.thing.id, name: detail.thing.name })}>{t('memory-diagram-show')}</button>
+        <!-- SM-SF-30: a header row (Back, the name, Show as diagram), one secondary line, the lists with their
+             headings, and one actions row at the foot. -->
+        <div class="thing-head">
+          <button type="button" class="small" onclick={() => c.closeThing()}>{t('fixed-back')}</button>
+          <h3>{thingTitle(c.detail.thing)}</h3>
+          {#if diagramOffered}
+            <button type="button" class="small thing-diagram" onclick={() => void c.openDiagram({ id: detail.thing.id, name: detail.thing.name })}>{t('memory-diagram-show')}</button>
+          {/if}
+        </div>
+        {#if otherNamesOf(c.detail.thing).length > 0 || c.detail.thing.explained_in}
+          <p class="secondary thing-meta">
+            {#if otherNamesOf(c.detail.thing).length > 0}<span>{t('memory-thing-also-called', { names: otherNamesOf(c.detail.thing).join(', ') })}</span>{/if}
+            {#if c.detail.thing.explained_in}<span>{t('memory-explained-in', { page: c.detail.thing.explained_in.title })}</span>{/if}
+          </p>
         {/if}
-        {#if otherNamesOf(c.detail.thing).length > 0}<p>{t('memory-thing-also-called', { names: otherNamesOf(c.detail.thing).join(', ') })}</p>{/if}
-        {#if c.detail.thing.explained_in}<p>{t('memory-explained-in', { page: c.detail.thing.explained_in.title })}</p>{/if}
         {#if c.topicsWired}
           <!-- SM-SF-27: the thing's topic, and Change topic…. -->
           <p class="thing-topic-line">
@@ -553,7 +632,9 @@
             <button type="button" class="small" onclick={() => openTopic(detail.thing.id, thingTitle(detail.thing))}>{t('memory-topic-change')}</button>
           </p>
         {/if}
-        <ul>
+        <section class="thing-section" aria-labelledby="memory-thing-facts-heading">
+        <h4 id="memory-thing-facts-heading">{t('memory-tab-facts')}</h4>
+        <ul class="thing-list">
           {#each detail.facts as fact (fact.id)}
             <FactLine
               {fact}
@@ -566,9 +647,10 @@
             {#if c.errorOn(fact.id)}<ErrorLine error={c.errorOn(fact.id)} />{/if}
           {/each}
         </ul>
+        </section>
         {#if (detail.summaries ?? []).length > 0}
           <!-- SM-SF-19: Ordin's summaries naming the thing, with their date, what they were made from, and Forget. -->
-          <section aria-labelledby="memory-summaries-heading">
+          <section class="thing-section" aria-labelledby="memory-summaries-heading">
             <h4 id="memory-summaries-heading">{t('memory-summaries-title')}</h4>
             <ul class="summary-list">
               {#each detail.summaries ?? [] as summary (summary.id)}
@@ -585,7 +667,10 @@
             </ul>
           </section>
         {/if}
-        <ul>
+        {#if c.detail.links.length > 0}
+        <section class="thing-section" aria-labelledby="memory-thing-links-heading">
+        <h4 id="memory-thing-links-heading">{t('memory-thing-links-title')}</h4>
+        <ul class="thing-list">
           {#each c.detail.links as link (link.id)}
             <LinkLine
               {link}
@@ -597,6 +682,8 @@
             />
           {/each}
         </ul>
+        </section>
+        {/if}
         {#if correcting !== null}
           <form
             class="correct-link"
@@ -620,10 +707,6 @@
             <button type="button" onclick={() => (correcting = null)}>{t('confirm-cancel')}</button>
           </form>
         {/if}
-        <button type="button" class="danger" onclick={() => c.detail && void c.askForgetThing(c.detail.thing.id, c.detail.thing.name)}>
-          {t('memory-thing-forget')}
-        </button>
-        <button type="button" onclick={() => (sameAsOpen = !sameAsOpen)}>{t('memory-same-as')}</button>
         {#if sameAsOpen}
           <form
             class="same-as"
@@ -642,6 +725,12 @@
             <button type="submit" disabled={sameAsPick === ''}>{t('memory-same-as-verb')}</button>
           </form>
         {/if}
+        <div class="thing-actions">
+          <button type="button" aria-expanded={sameAsOpen} onclick={() => (sameAsOpen = !sameAsOpen)}>{t('memory-same-as')}</button>
+          <button type="button" class="danger" onclick={() => c.detail && void c.askForgetThing(c.detail.thing.id, c.detail.thing.name)}>
+            {t('memory-thing-forget')}
+          </button>
+        </div>
       {/if}
     </div>
   {:else if c.tab === 'words'}
@@ -677,6 +766,7 @@
                   {:else}
                     <p><strong>{wordLabel(term)}</strong> · {wordMeaning(term)}</p>
                     {#if c.notAKind(term)}<p class="secondary not-a-kind">{t('memory-word-not-a-kind')}</p>{/if}
+                    {#if c.aStance(term)}<p class="secondary not-a-kind">{t('memory-word-a-stance')}</p>{/if}
                   {/if}
                   <p class="secondary">
                     {t(WORD_OBJECT_MESSAGE[term.object])} · {t(term.single_valued ? 'memory-word-one' : 'memory-word-several')} · {t(by.id, by.args)} · {t('memory-word-count', { count: term.fact_count })}
@@ -692,6 +782,24 @@
             {/each}
           </tbody>
         </table>
+        <!-- SM-STN-4: the place's stances with their fact counts; a pair that looks alike is offered for
+             merging. Nothing else about a stance is editable by the person. -->
+        <section class="stances" aria-labelledby="memory-stances-title">
+          <h3 id="memory-stances-title">{t('memory-stances-title')}</h3>
+          <ErrorLine error={c.errorOn('stances')} />
+          {#each c.alike as [a, b] (`${a}|${b}`)}
+            <p class="stance-alike">
+              {t('memory-stances-alike', { a: c.stanceLabel(a), b: c.stanceLabel(b) })}
+              <button type="button" class="small primary" onclick={() => void c.mergeStances(a, b)}>{t('memory-stances-merge')}</button>
+              <button type="button" class="small" onclick={() => void c.stancesNotAlike(a, b)}>{t('memory-stances-not-alike')}</button>
+            </p>
+          {/each}
+          <ul class="stance-list">
+            {#each c.stances as stance (stance.key)}
+              <li><strong>{stance.label}</strong> · {t('memory-word-count', { count: stance.fact_count })}</li>
+            {/each}
+          </ul>
+        </section>
       {/if}
     </div>
   {:else}
@@ -756,6 +864,12 @@
         <section aria-labelledby="memory-citations-title">
           <h3 id="memory-citations-title" tabindex="-1">{t('memory-citations-title')}</h3>
           <p>{t('memory-citations-intro')}</p>
+          {#if c.citations.length > 1}
+            <p class="citation-bulk">
+              <button type="button" disabled={c.confirmingSelected} onclick={() => c.toggleAll()}>{t(c.allTicked ? 'memory-citations-select-none' : 'memory-citations-select-all')}</button>
+              <button type="button" disabled={c.confirmingSelected || c.ticked.size === 0} onclick={() => void c.confirmSelected()}>{t('memory-citations-confirm-selected', { count: c.ticked.size })}</button>
+            </p>
+          {/if}
           {#if c.citations.length === 0}
             <p>{t('memory-citations-empty')}</p>
           {:else}
@@ -764,6 +878,16 @@
                 <FactLine {fact} names={c.names} />
                 <li class="citation-actions">
                   <ErrorLine error={c.errorOn(fact.id)} />
+                  {#if c.citations.length > 1}
+                    <input
+                      type="checkbox"
+                      id={`memory-citation-${fact.id}`}
+                      aria-label={t('memory-citation-select', { statement: fact.statement })}
+                      checked={c.ticked.has(fact.id)}
+                      disabled={c.confirmingSelected}
+                      onchange={() => c.toggleTick(fact.id)}
+                    />
+                  {/if}
                   <button type="button" onclick={() => void c.confirmSource(fact)}>{t('memory-citation-confirm')}</button>
                 </li>
               {/each}
@@ -858,6 +982,17 @@
 </section>
 
 <style>
+  /* SM-FE-1.1: the heading and its ⋯, as an agent's page draws them (SM-AG-8). */
+  .heading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-12);
+    position: relative;
+  }
+  .heading h2 {
+    flex: 1;
+    margin: 0;
+  }
   /* Real tabs, not a row of buttons (amended January 2026; user decision; Approved by the user January
      2026): words on the pane's line, the shown tab underlined in the accent colour. */
   .memory-tabs {
@@ -930,6 +1065,44 @@
     block-size: 1.75rem;
     min-height: 0;
     padding: 0;
+  }
+  /* SM-SF-30: the thing's page — a header row, one secondary line, the lists, and one actions row. */
+  .thing-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+  }
+  .thing-head h3 {
+    margin: 0;
+    flex: 1;
+    min-width: 0;
+  }
+  .thing-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-md);
+    margin: 0;
+  }
+  .thing-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    margin-block-start: var(--space-md);
+  }
+  .thing-section h4 {
+    margin: 0;
+  }
+  .thing-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .thing-actions {
+    display: flex;
+    gap: var(--space-sm);
+    margin-block-start: var(--space-md);
+    padding-block-start: var(--space-sm);
+    border-block-start: 1px solid var(--color-line);
   }
   /* The diagram across the pane, and under it what the person selected. */
   .diagram-body {

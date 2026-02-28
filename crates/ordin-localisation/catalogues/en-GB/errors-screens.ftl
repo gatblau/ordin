@@ -1,6 +1,9 @@
 # Screens module
 error-ui-backend-unknown = ordin received an update from a source it doesn't know and ignored it.
 error-ui-block-kind-unknown = Part of this page can't be shown in this version of ordin. Update ordin to see it.
+error-ui-brand-font-failed = One of your company's fonts couldn't be loaded, so the standard font is used.
+error-ui-brand-icons-ignored = Your company's icons couldn't be used, so ordin's own icons are shown.
+error-ui-brand-token-ignored = One part of your company's look couldn't be applied, so ordin's own is used.
 error-ui-catalogue-reload-failed = ordin couldn't load the new language wording, so it is still using the previous text.
 error-ui-chart-render-failed = This chart couldn't be drawn. Try again.
 error-ui-command-timeout = That took too long and got no answer. Try again.

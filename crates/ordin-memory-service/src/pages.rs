@@ -18,8 +18,8 @@ use crate::service::{new_correlation_id, store_error_of, Inner, MemoryService};
 use crate::store::{self, RefRow};
 
 /// How long a batch waits for the write bucket in all (see `write_paced`).
-const PACE_LIMIT: Duration = Duration::from_secs(60);
-const PACE_STEP: Duration = Duration::from_millis(120);
+pub(crate) const PACE_LIMIT: Duration = Duration::from_secs(60);
+pub(crate) const PACE_STEP: Duration = Duration::from_millis(120);
 
 /// §4 step 3's page key.
 // `page:<page_id>:<version>:<n>` names no folder, and rule R gives a read copy the

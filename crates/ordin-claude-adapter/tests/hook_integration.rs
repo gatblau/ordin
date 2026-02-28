@@ -248,6 +248,69 @@ async fn a_harness_write_to_a_place_becomes_a_version_of_its_run() {
     stack.stop().await;
 }
 
+/// Plan 14 Phase 3: a hook-driven write under a real claim, to a person's file with no history,
+/// keeps the file first and is then undone byte for byte (FileService.md FS-UR-2, FS-UR-6).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_harness_write_to_a_persons_folder_is_undone() {
+    let dir = TempDir::new();
+    let folder = TempDir::new();
+    let notes = folder.0.join("notes.md");
+    std::fs::write(&notes, "# The person's notes").expect("the file");
+    let files = Arc::new(Files::default());
+    let stack = Arc::new(
+        Stack::start_writing(
+            &dir.0,
+            options(&dir.0, "Write", &notes, "# Agent notes", folder.0.clone()),
+            files.clone(),
+        )
+        .await,
+    );
+    let service = FileService::new(FileServiceDeps {
+        journal: stack.journal.clone(),
+        rules: stack.engine.clone(),
+        agent_folders: Arc::new(
+            AgentFolderManager::new((*stack.journal).clone(), dir.0.join("folders"))
+                .await
+                .expect("agent folder manager"),
+        ),
+        data_root: dir.0.join("files"),
+    })
+    .await
+    .expect("file service");
+    let place = service
+        .add_place(AddPlace {
+            path: folder.0.clone(),
+            friendly_name: Some("Documents".to_owned()),
+            kind: PlaceKind::PersonsFolder,
+        })
+        .await
+        .expect("the place");
+    files.0.set(service.clone()).map_err(|_| ()).expect("once");
+
+    let (run, _agent) = stack.start_run(Authority::SystemChanging).await;
+    let events = events_of(&stack, run).await;
+    assert_eq!(final_message(&events).as_deref(), Some("allowed"));
+    assert_eq!(
+        std::fs::read_to_string(&notes).expect("the file"),
+        "# Agent notes"
+    );
+    let versions = service.versions(place.id, "notes.md").await.expect("rows");
+    assert_eq!(versions.len(), 2, "{versions:?}");
+    assert_eq!(versions[0].origin, FileVersionOrigin::Person);
+
+    service.agent_run_ended(run).await.expect("the run ends");
+    let listed = service.run_changes(run, 50).await.expect("the changes");
+    assert_eq!(listed.total, 1, "{listed:?}");
+    assert_eq!(listed.changes[0].not_undoable, None);
+    let done = service.undo_run(run).await.expect("the undo");
+    assert_eq!(done.restored, 1, "{done:?}");
+    assert_eq!(
+        std::fs::read_to_string(&notes).expect("the file"),
+        "# The person's notes"
+    );
+    stack.stop().await;
+}
+
 /// With nowhere to record the claim, the harness never gets to write.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_write_that_cannot_be_claimed_never_reaches_the_disk() {

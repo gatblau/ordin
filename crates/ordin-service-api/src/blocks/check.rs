@@ -842,7 +842,15 @@ fn check_rules(found: &mut Found, refs: &mut Refs, block: &Block, rc: &RuleConte
                     refs.content(found, item, &format!("/items/{i}"));
                 }
             }
-            ResultBlock::Offer { run_id, .. } => {
+            ResultBlock::Offer {
+                run_id,
+                workflow_name,
+                ..
+            } => {
+                // spec: ordin-desktop/components/OrdinHost#OH-WF-3
+                if let Some(name) = workflow_name {
+                    found.text(name, 1, 80, "BLOCK_TEXT_INVALID", "/workflow_name");
+                }
                 if let Some(run_id) = run_id {
                     refs.entity(EntityRef::Run(*run_id), "/run_id");
                 }
@@ -858,6 +866,10 @@ fn check_rules(found: &mut Found, refs: &mut Refs, block: &Block, rc: &RuleConte
                 if let Some(link) = confluence_link_id {
                     refs.entity(EntityRef::ConfluenceLink(*link), "/confluence_link_id");
                 }
+            }
+            // spec: ordin-desktop/components/OrdinHost#OH-WF-2
+            ResultBlock::WorkflowSaved { name, .. } => {
+                found.text(name, 1, 80, "BLOCK_TEXT_INVALID", "/name");
             }
         },
         Block::AgentProposal(a) => {

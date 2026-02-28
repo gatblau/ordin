@@ -15,16 +15,22 @@
 
 mod attribution;
 mod copies;
+mod diagram;
+mod documents;
 mod error;
 mod extract;
+mod folders;
 mod grants;
 mod incoming;
 mod index;
 mod listing;
 mod log;
 mod moving;
+mod moving_entry;
+mod page;
 mod paths;
 mod preview;
+mod run_undo;
 mod search;
 mod service;
 mod versions;
@@ -37,7 +43,12 @@ mod tests;
 use std::time::Duration;
 
 pub use attribution::AgentWriteTarget;
+pub use documents::{
+    DocumentArgumentProblem, DocumentCall, DocumentFailure, DocumentPart, DocumentReader,
+    DOC_MAX_TEXT_BYTES, DOC_PART_CHARS,
+};
 pub use error::{FileError, ALL_CODES};
+pub use folders::check_name;
 pub use ordin_journal::{MigrationStep, ModuleMigrations};
 pub use ordin_types::domain::places::{
     CopyDestination, CopyFormat, CopyMaker, CopyOriginal, FileVersion, FileVersionOrigin,
@@ -52,11 +63,13 @@ pub use ordin_types::{
     PublishedCopyId, RunId, WorkspaceId,
 };
 pub use paths::media_type;
+pub use run_undo::{RunChange, RunChangeKind, RunChanges, RunUndone, SkippedChange};
 pub use service::{FileService, MODULE};
 pub use types::{
-    AddPlace, AgentRefusal, BinTicket, FileBytes, FileEntry, FileServiceDeps, FolderSort,
-    GrepMatch, HeldEdit, IndexCoverage, PlaceChange, PlaceChangeKind, Preview, PruneReport,
-    SavedFile, SearchHit, SearchResults, WorkFileEntry, WorkFolderConfig, WriteVersion,
+    AddPlace, AgentRefusal, BinTicket, FileBytes, FileEntry, FileServiceDeps, FolderBinTicket,
+    FolderSort, GrepMatch, HeldEdit, IndexCoverage, MoveEntry, Moved, OnClash, PlaceChange,
+    PlaceChangeKind, Preview, PruneReport, SavedFile, SearchHit, SearchResults, WorkFileEntry,
+    WorkFolderConfig, WriteVersion, WrittenFile,
 };
 pub use workfolder::{is_bundle_path, normalise_path, WorkFolder, MAX_FILE_BYTES};
 
@@ -66,6 +79,12 @@ mod types;
 pub const MAX_PLACE_FILES: u64 = 100_000;
 /// 20 levels indexed and watched (A-21).
 pub const MAX_FOLDER_DEPTH: usize = 20;
+/// 255 bytes (UTF-8) for one file or folder name, the common limit of APFS and NTFS (FS-FO-2).
+// spec: ordin-desktop/components/FileService#NAME_MAX_BYTES
+pub const NAME_MAX_BYTES: usize = 255;
+/// At most 5 000 files in one folder sent to the bin (FS-FO-7, SA-FO-01).
+// spec: ordin-desktop/components/FileService#FOLDER_BIN_MAX_FILES
+pub const FOLDER_BIN_MAX_FILES: usize = 5_000;
 /// 64 MiB for `read_file` and `read_version`; larger is refused.
 pub const READ_LIMIT_BYTES: u64 = 64 * 1024 * 1024;
 /// The first 256 KiB of a text or Markdown file.
@@ -74,6 +93,16 @@ pub const PREVIEW_TEXT_BYTES: usize = 256 * 1024;
 pub const INDEX_TEXT_BYTES: usize = 1024 * 1024;
 /// Files above 50 MiB are indexed by name only.
 pub const INDEX_MAX_SOURCE_BYTES: u64 = 50 * 1024 * 1024;
+/// A file above 50 MiB is not kept before an agent changes it (FileService.md FS-UR-2, FS-UR-3).
+// spec: ordin-desktop/components/FileService#BASELINE_MAX_FILE_BYTES
+pub const BASELINE_MAX_FILE_BYTES: u64 = 52_428_800;
+/// A run records at most this many changed paths (FS-UR-1).
+// spec: ordin-desktop/components/FileService#RUN_CHANGES_MAX
+pub const RUN_CHANGES_MAX: u32 = 5_000;
+/// macOS `SF_DATALESS` in `st_flags`: an online-only file (FS-UR-4).
+pub const MACOS_SF_DATALESS: u32 = 0x4000_0000;
+/// Windows `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`: an online-only file (FS-UR-4).
+pub const WINDOWS_RECALL_ON_DATA_ACCESS: u32 = 0x0040_0000;
 /// 500 ms per path.
 pub const WATCH_DEBOUNCE: Duration = Duration::from_millis(500);
 /// One line in the search dialog.

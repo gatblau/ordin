@@ -440,7 +440,7 @@ async fn error_keychain_locked() {
     let h = Harness::new().await;
     h.seed(CredentialKind::Github, "asharao", Seed::default())
         .await;
-    h.keychain.locked.store(true, Ordering::SeqCst);
+    h.lock_keychain().await;
     let Err(error) = h.service.access_token(CredentialKind::Github, None).await else {
         panic!("expected a failure");
     };
@@ -581,7 +581,7 @@ async fn happy_path_an_installation_hmac_key_is_made_once() {
     let (a, b) = (a.unwrap(), b.unwrap());
     assert_eq!(a.len(), 32);
     assert_eq!(a.as_slice(), b.as_slice());
-    assert_eq!(h.keychain.puts.load(Ordering::SeqCst), 1);
+    assert_eq!(h.secret_names().await, ["sandbox/audit-hmac-key"]);
 }
 
 // Scenario: Happy path — the Remote API TLS key round-trips through ServerSecrets
@@ -764,7 +764,7 @@ async fn error_path_a_pasted_gitlab_token_lacks_a_scope() {
         .await;
     assert_eq!(code_of(result), "CRED_SCOPE_MISSING");
     assert_eq!(h.count("SELECT count(*) FROM credentials").await, 0);
-    assert!(h.keychain.items.lock().unwrap().is_empty());
+    assert!(h.secret_names().await.is_empty());
 }
 
 // The GitHub personal access token, when the build carries no GitHub App client id (ID-GH-PAT-1;
@@ -843,7 +843,7 @@ async fn error_rows_a_pasted_github_token() {
             .await;
         assert_eq!(code_of(result), want, "{status}");
         assert_eq!(h.count("SELECT count(*) FROM credentials").await, 0);
-        assert!(h.keychain.items.lock().unwrap().is_empty());
+        assert!(h.secret_names().await.is_empty());
     }
     let h = Harness::with(no_github_app()).await;
     let empty = h
@@ -881,14 +881,7 @@ async fn happy_path_import_a_client_certificate_and_read_it_back() {
         .unwrap();
     assert_eq!(view.subject, "ACME desktop");
     assert_eq!(view.not_after.to_wire(), "2099-06-30T00:00:00.000Z");
-    let items = h
-        .keychain
-        .items
-        .lock()
-        .unwrap()
-        .keys()
-        .cloned()
-        .collect::<Vec<_>>();
+    let items = h.secret_names().await;
     assert_eq!(
         items,
         vec![format!("client-certificate/{}", sha256_hex("ACME desktop"))]
@@ -936,7 +929,7 @@ async fn error_path_a_key_that_does_not_match_the_certificate() {
         )
         .await;
     assert_eq!(code_of(result), "CRED_CERTIFICATE_INVALID");
-    assert!(h.keychain.items.lock().unwrap().is_empty());
+    assert!(h.secret_names().await.is_empty());
 }
 
 // Scenario: Edge case — no certificate imported under the profile's name
@@ -966,7 +959,7 @@ async fn happy_path_sign_out() {
         .await;
     let mut events = h.service.subscribe();
     h.service.sign_out(id).await.unwrap();
-    assert!(h.keychain.items.lock().unwrap().is_empty());
+    assert!(h.secret_names().await.is_empty());
     let state: String = sqlx::query_scalar("SELECT state FROM credentials")
         .fetch_one(&h.pool)
         .await
@@ -1574,4 +1567,79 @@ async fn security_signing_out_drops_resource_tokens() {
         "CRED_SIGN_IN_REQUIRED"
     );
     h.mock.verify().await;
+}
+
+// Scenario: Error path — the organisation requires an administrator's approval (ID-MS-BUILT-4)
+// spec: ordin-desktop/components/IdentityAndCredentials#ID-MS-BUILT-4
+#[tokio::test]
+async fn error_path_the_organisation_requires_an_administrator_s_approval() {
+    let _ports = PORTS.lock().await;
+    let h = Harness::new().await;
+    // The build's own app (ID-MS-BUILT-2): the `organizations` authority.
+    let built_in = ProviderConfig::Microsoft {
+        tenant_id: "organizations".to_owned(),
+        client_id: "ms-app".to_owned(),
+    };
+    let challenge = h
+        .service
+        .begin_sign_in(sign_in(built_in, &[FILES], SignInMethod::Browser))
+        .await
+        .unwrap();
+    let url = h.browser.last().unwrap();
+    assert!(
+        url.starts_with("https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize?")
+    );
+    assert_eq!(query(&url)["client_id"], "ms-app");
+    let state = query(&url)["state"].clone();
+    redirect(
+        &url,
+        &[
+            ("error", "access_denied"),
+            (
+                "error_description",
+                "AADSTS90094: Admin consent is required.",
+            ),
+            ("state", &state),
+        ],
+    )
+    .await;
+    assert_eq!(
+        code_of(h.service.wait_for_sign_in(challenge_id(&challenge)).await),
+        "CRED_ADMIN_CONSENT_REQUIRED"
+    );
+    assert_eq!(h.count("SELECT count(*) FROM credentials").await, 0);
+}
+
+#[test]
+fn only_microsoft_s_consent_codes_count_as_an_organisation_block() {
+    use crate::loopback::admin_consent_needed;
+    assert!(admin_consent_needed(
+        "AADSTS65001: The user or administrator has not consented"
+    ));
+    assert!(admin_consent_needed(
+        "AADSTS90094: Admin consent is required."
+    ));
+    assert!(!admin_consent_needed(
+        "AADSTS65004: User declined to consent"
+    ));
+    assert!(!admin_consent_needed(""));
+}
+
+// ID-MS-BUILT-1: the build's Microsoft client id is offered; an empty or over-long one counts as none.
+// spec: ordin-desktop/components/IdentityAndCredentials#ID-MS-BUILT-1
+#[tokio::test]
+async fn the_build_s_microsoft_client_id_is_offered_only_when_usable() {
+    for (given, offered) in [
+        (None, None),
+        (Some(String::new()), None),
+        (Some("x".repeat(257)), None),
+        (Some("ms-app".to_owned()), Some("ms-app")),
+    ] {
+        let h = Harness::with(Setup {
+            microsoft: given,
+            ..Setup::default()
+        })
+        .await;
+        assert_eq!(h.service.microsoft_built_in(), offered);
+    }
 }

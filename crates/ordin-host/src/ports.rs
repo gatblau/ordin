@@ -510,6 +510,9 @@ pub trait WorkspacesPort: Send + Sync {
         &self,
         id: WorkspaceId,
     ) -> Result<Vec<ordin_types::domain::places::FolderGrant>, DepError>;
+    /// OH-OUT-4 (X-7 `get`): the workspace's own folder, `own_folder_place_id`.
+    // spec: ordin-desktop/components/OrdinHost#OH-OUT-4
+    async fn own_folder(&self, id: WorkspaceId) -> Result<PlaceId, DepError>;
 }
 
 /// OH-WC-1: whether a link's changed items are named to Ordin — the links whose changes the Push
@@ -675,6 +678,13 @@ impl WorkspacesPort for RealWorkspaces {
         id: WorkspaceId,
     ) -> Result<Vec<ordin_types::domain::places::FolderGrant>, DepError> {
         self.0.grants(id).await.map_err(|e| DepError::of(&e))
+    }
+    async fn own_folder(&self, id: WorkspaceId) -> Result<PlaceId, DepError> {
+        self.0
+            .get(id)
+            .await
+            .map(|w| w.own_folder_place_id)
+            .map_err(|e| DepError::of(&e))
     }
 }
 
@@ -1115,6 +1125,13 @@ pub trait KnowledgePort: Send + Sync {
         sources: Vec<ordin_types::domain::places::KnowledgeSource>,
         run_id: RunId,
     ) -> Result<(), DepError>;
+    /// OH-AK-3, OH-AK-5: the live pages citing `location` (KnowledgeService.md KS-AW-4).
+    async fn pages_citing(
+        &self,
+        workspace_id: WorkspaceId,
+        location: &str,
+        since: Option<Timestamp>,
+    ) -> Result<Vec<ordin_knowledge::CitingPage>, DepError>;
 }
 
 pub struct RealKnowledge(pub Arc<ordin_knowledge::KnowledgeService>);
@@ -1153,6 +1170,17 @@ impl KnowledgePort for RealKnowledge {
             .propose_update(page_id, body, sources, run_id)
             .await
             .map(|_| ())
+            .map_err(|e| DepError::of(&e))
+    }
+    async fn pages_citing(
+        &self,
+        workspace_id: WorkspaceId,
+        location: &str,
+        since: Option<Timestamp>,
+    ) -> Result<Vec<ordin_knowledge::CitingPage>, DepError> {
+        self.0
+            .pages_citing(workspace_id, location, since)
+            .await
             .map_err(|e| DepError::of(&e))
     }
 }
@@ -1326,6 +1354,8 @@ impl ProjectsPort for RealProjects {
 pub struct PlaceFile {
     pub hash: ordin_types::num::Sha256Hex,
     pub media_type: String,
+    /// The file's bytes, for OH-AK-7 (the text Add to knowledge gives Ordin).
+    pub bytes: Vec<u8>,
 }
 
 #[async_trait::async_trait]
@@ -1337,6 +1367,29 @@ pub trait FilesPort: Send + Sync {
         &self,
         place_id: PlaceId,
     ) -> Result<ordin_types::domain::places::Place, DepError>;
+    /// OH-OUT-4 (X-27 `list_folder`): whether `folder` exists in the place; `FILE_NOT_FOUND` is false.
+    // spec: ordin-desktop/components/OrdinHost#OH-OUT-4
+    async fn folder_exists(&self, place_id: PlaceId, folder: &str) -> Result<bool, DepError>;
+    /// OH-RF-4 (X-27 `files_written_by_run`): the files the run kept a version of since `since`,
+    /// newest first, at most `limit`, as (place, relative path).
+    // spec: ordin-desktop/components/OrdinHost#OH-RF-4
+    async fn files_written_by_run(
+        &self,
+        run_id: RunId,
+        since: Timestamp,
+        limit: u32,
+    ) -> Result<Vec<(PlaceId, String)>, DepError>;
+    /// OH-UR-2 (X-27 `run_changes`, FileService.md FS-UR-5). The screens read the list through
+    /// `files.run_changes` themselves (SM-UR-1), so nothing in this crate calls it yet.
+    // spec: ordin-desktop/components/OrdinHost#OH-UR-2
+    #[allow(dead_code)]
+    async fn run_changes(
+        &self,
+        run_id: RunId,
+        limit: u32,
+    ) -> Result<ordin_files::RunChanges, DepError>;
+    /// OH-UR-2 (X-27 `undo_run`, FileService.md FS-UR-6).
+    async fn undo_run(&self, run_id: RunId) -> Result<ordin_files::RunUndone, DepError>;
 }
 
 pub struct RealFiles(pub Arc<ordin_files::FileService>);
@@ -1350,6 +1403,7 @@ impl FilesPort for RealFiles {
             .map(|b| PlaceFile {
                 hash: b.hash,
                 media_type: b.media_type,
+                bytes: b.bytes,
             })
             .map_err(|e| DepError::of(&e))
     }
@@ -1358,6 +1412,42 @@ impl FilesPort for RealFiles {
         place_id: PlaceId,
     ) -> Result<ordin_types::domain::places::Place, DepError> {
         self.0.place(place_id).await.map_err(|e| DepError::of(&e))
+    }
+    async fn folder_exists(&self, place_id: PlaceId, folder: &str) -> Result<bool, DepError> {
+        match self
+            .0
+            .list_folder(place_id, folder, ordin_files::FolderSort::NameAsc, None)
+            .await
+        {
+            Ok(_) => Ok(true),
+            Err(ordin_files::FileError::NotFound) => Ok(false),
+            Err(e) => Err(DepError::of(&e)),
+        }
+    }
+    async fn files_written_by_run(
+        &self,
+        run_id: RunId,
+        since: Timestamp,
+        limit: u32,
+    ) -> Result<Vec<(PlaceId, String)>, DepError> {
+        self.0
+            .files_written_by_run(run_id, since, limit)
+            .await
+            .map(|w| w.into_iter().map(|f| (f.place_id, f.path)).collect())
+            .map_err(|e| DepError::of(&e))
+    }
+    async fn run_changes(
+        &self,
+        run_id: RunId,
+        limit: u32,
+    ) -> Result<ordin_files::RunChanges, DepError> {
+        self.0
+            .run_changes(run_id, limit)
+            .await
+            .map_err(|e| DepError::of(&e))
+    }
+    async fn undo_run(&self, run_id: RunId) -> Result<ordin_files::RunUndone, DepError> {
+        self.0.undo_run(run_id).await.map_err(|e| DepError::of(&e))
     }
 }
 
@@ -1397,6 +1487,12 @@ pub enum LocMessage {
     DoingRemember,
     DoingWritePage,
     DoingShow,
+    /// OH-SIL-1: a turn of Ordin's that ended without an answer.
+    TurnNoAnswer,
+    /// OH-SIL-2: a delegated task Ordin can no longer follow.
+    TaskLost {
+        agent: String,
+    },
     /// OH-MIN-11: the working line while Ordin uses a minutes tool.
     #[cfg(feature = "minutes")]
     DoingTranscribeRecording,
@@ -1532,6 +1628,12 @@ impl LocalisationPort for RealLocalisation {
             LocMessage::DoingRemember => (id::ORDIN_DOING_REMEMBER, MessageArgs::new()),
             LocMessage::DoingWritePage => (id::ORDIN_DOING_WRITE_PAGE, MessageArgs::new()),
             LocMessage::DoingShow => (id::ORDIN_DOING_SHOW, MessageArgs::new()),
+            // spec: ordin-desktop/components/OrdinHost#OH-SIL-4
+            LocMessage::TurnNoAnswer => (id::ORDIN_TURN_NO_ANSWER, MessageArgs::new()),
+            LocMessage::TaskLost { agent } => (
+                id::ORDIN_TASK_LOST,
+                MessageArgs::new().with("agent", ArgValue::Text(agent.clone())),
+            ),
             // spec: ordin-desktop/components/OrdinHost#OH-MIN-11
             #[cfg(feature = "minutes")]
             LocMessage::DoingTranscribeRecording => {

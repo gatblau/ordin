@@ -6,3 +6,9 @@ Third-party components keep their own licences.
 This product includes the Jost typeface, Copyright 2020 The Jost Project
 Authors (https://github.com/indestructible-type/Jost), licensed under the
 SIL Open Font License, Version 1.1 (see docs/logo/font/OFL.txt).
+
+This product includes the draw.io viewer (viewer-static.min.js and
+stencils.min.js, version 28.1.2), Copyright JGraph Ltd
+(https://github.com/jgraph/drawio), licensed under the Apache License,
+Version 2.0. The files are carried unchanged in
+apps/desktop/ui/public/drawio/.

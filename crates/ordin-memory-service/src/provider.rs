@@ -35,25 +35,36 @@ const RECALL_MORE: &str = "Name folders to search only those; \"own\" is this te
     Use searches for several short keyword (lex) or meaning (vec) queries; the first counts double.";
 const WIDER_MORE: &str = "Set wider to look beyond this workspace in the team's knowledge agents \
     even when its own memory answers.";
-const REMEMBER_MORE: &str = "A fact is one claim: subject, predicate, object. Use a word from the \
-    predicate list, or propose one with its label, meaning, object kind and whether a subject has one \
-    value at a time. A link word names how the subject relates to the value (\"target year\", \
-    \"budget\", \"supplies\"), never a kind of note (\"key fact\", \"known issue\", \"note\", \
-    \"issue\", \"fact\", \"summary\", \"detail\", \"point\", \"info\"). A text value is at most 120 \
-    characters; values that disagree are separate facts. Set changed when the earlier value stopped being true, ended when this fact \
-    stopped being true, and valid_from to the date it became true when you know it. Without source, \
-    the source is this run.";
+// spec: ordin-desktop/components/MemoryService#MEM-ST-8
+const REMEMBER_MORE: &str = "A fact reads as one sentence: stance (optional), subject, link word, \
+    value — \"Commit to / making the correct way the easy way / often using / the simplest, most \
+    boring solution\". Use a listed word or stance, or propose one. A link word is a verb phrase, \
+    never a kind of note (\"key fact\", \"known issue\", \"note\", \"issue\", \"fact\", \"summary\", \
+    \"detail\", \"point\", \"info\") or a stated position (\"commitment\", \"preference\", \"rule\"). \
+    A text value is at most 120 characters; values that disagree are separate facts. Set changed when \
+    the earlier value stopped being true, ended when this fact stopped being true, and valid_from to \
+    the date it became true when you know it. Without source, the source is this run.";
 const REMEMBER_FORM: &str = "remember(source?: {origin_ref, version}, fact_class?, facts: 1–16 × \
     {subject: {name, other_names?, topic?}, predicate: word | {propose: {label, meaning, object, \
     single_valued}}, object: {thing}|{text}|{number, unit?}|{money, currency}|{date}|{yes_no}, \
     changed?, ended?, valid_from?})";
 // spec: ordin-desktop/components/MemoryService#MEM-TR-13
-/// The schema's description of a text value (MEM-TR-13).
+/// The schema's description of a text value (MEM-TR-13, replaced by MEM-ST-8).
 pub const TEXT_VALUE: &str =
-    "One claim, at most 120 characters, no claims joined by \";\"; several claims are several facts.";
-/// The schema's description of a proposed word's label (MEM-TR-13).
-pub const LINK_WORD: &str = "How the subject relates to the value, such as \"target year\", \
-    \"budget\" or \"supplies\"; never a kind of note such as \"key fact\" or \"known issue\".";
+    "One claim, at most 120 characters, with its qualifiers kept; nothing \
+    of the source's meaning dropped. Several claims are several facts.";
+/// The schema's description of a proposed word's label (MEM-TR-13, replaced by MEM-ST-8).
+pub const LINK_WORD: &str = "A verb phrase joining subject and value, carrying any hedge (\"often \
+    using\", \"target year\", \"supplies\"); \"subject ___ value\" reads as a sentence. Never a kind \
+    of note (\"key fact\", \"known issue\") or a stated position (\"commitment\", \"preference\"): put \
+    the position in the stance.";
+/// The `stance` property's description (MEM-ST-8).
+pub const STANCE: &str = "How the statement is held, in base form: \"commit to\", \"prefer\", \
+    \"avoid\", \"must not\". Leave it out for a plain observation. \"We ___ ...\" must read \
+    naturally. Use a listed stance with the same meaning before proposing one.";
+/// The `subject.name` description (MEM-ST-8).
+pub const SUBJECT: &str = "What the fact is about, worded to follow the stance: \"Commit to ___\" \
+    reads naturally (making the correct way the easy way).";
 /// The schema's description of a subject's topic (MEM-TOP-3).
 pub const TOPIC_HINT: &str = "A new thing's short topic in plain words, such as Strategy, People, \
     Funding or Suppliers; reuse one already given where it fits.";
@@ -245,6 +256,33 @@ fn recall_schema(agent_profile: bool) -> Value {
     })
 }
 
+/// A fact's `stance`: a stance key, or a proposed label (MEM-ST-8).
+// SPEC-GAP-5: MEM-ST-8 lists the place's live stances in this description at `offer` time, but
+// `ToolProvider::servers` builds one schema for every session and takes no grant (the predicate list
+// of §12 is not written there either). The description is `REMEMBER_STANCE` alone; an agent's
+// proposal of a label the place already holds reuses that stance (MEM-ST-4), and Ordin reads the
+// place's stances in its seed (OrdinHost.md OH-ST-1).
+// spec: ordin-desktop/components/MemoryService#MEM-ST-8
+pub fn stance_schema() -> Value {
+    json!({
+        "description": STANCE,
+        "oneOf": [
+            { "type": "string", "minLength": 1, "maxLength": 64 },
+            {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                    "propose": {
+                        "type": "object", "additionalProperties": false,
+                        "properties": { "label": { "type": "string", "minLength": 1, "maxLength": 40 } },
+                        "required": ["label"],
+                    },
+                },
+                "required": ["propose"],
+            },
+        ],
+    })
+}
+
 /// The amended `remember` schema (MemoryService.md amendment ADR-118, *Tool `remember`*).
 // spec: ordin-desktop/phase-2c-shared-types-wire#WIRE-TR-1
 fn remember_schema() -> Value {
@@ -262,6 +300,8 @@ fn remember_schema() -> Value {
     // MEM-TOP-3: the subject may give a topic for a thing that has none yet; an object's thing never does.
     // spec: ordin-desktop/components/MemoryService#MEM-TOP-3
     let mut subject = thing.clone();
+    // spec: ordin-desktop/components/MemoryService#MEM-ST-8
+    subject["properties"]["name"]["description"] = json!(SUBJECT);
     subject["properties"]["topic"] = json!({
         "type": "string", "minLength": 1, "maxLength": crate::topics::TOPIC_MAX_CHARS,
         "description": TOPIC_HINT,
@@ -340,6 +380,7 @@ fn remember_schema() -> Value {
                 "items": {
                     "type": "object", "additionalProperties": false,
                     "properties": {
+                        "stance": stance_schema(),
                         "subject": subject,
                         "predicate": predicate,
                         "object": object,
@@ -403,6 +444,14 @@ pub(crate) fn fact_sentence(code: &str, index: usize, field: &str) -> String {
             "{at}: this word names a kind of note, not how the thing relates to the value. Use a word \
              for how the thing relates to the value, such as \"target year\", \"budget\" or \
              \"supplies\", or propose one, and split the note into separate facts."
+        ),
+        // spec: ordin-desktop/components/MemoryService#MEM-ST-5
+        ("MEM_STANCE_UNKNOWN", _) => {
+            format!("{at}: not a stance of this place. Use a listed stance or propose one.")
+        }
+        // spec: ordin-desktop/components/MemoryService#MEM-ST-3
+        ("MEM_STANCE_INVALID", _) => format!(
+            "{at}: a stance is 1 to 4 words in base form, such as \"commit to\", not \"committed to\" or \"commits to\"."
         ),
         ("MEM_TRIPLE_INVALID", "subject") => {
             format!("{at}: name 1 to 200 characters, up to 8 other names.")

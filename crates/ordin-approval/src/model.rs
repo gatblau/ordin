@@ -54,6 +54,11 @@ pub struct ApprovalRequest {
     pub asker: Option<String>,
     /// Agent profile: the action leaves the company. Ignored outside the agent profile.
     pub leaves_company: bool,
+    /// The card may be approved for the rest of its task (AS-TA-1). Forced to false when the action
+    /// leaves the company or the asker is not a run.
+    // spec: ordin-desktop/components/ApprovalService#AS-TA-1
+    #[serde(default)]
+    pub for_task: bool,
 }
 
 /// Where a press came from. The program, the Remote API, the Channel Gateway and the Caller API fill it.
@@ -109,6 +114,29 @@ pub struct ApprovalRecord {
     pub decided_on: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub decided_at: Option<Timestamp>,
+    /// What an approval covers: the one call, or the rest of its task (AS-TA-3).
+    #[serde(default)]
+    pub approved_for: ApprovedFor,
+}
+
+/// What an approval was given for (AS-TA-3); `call` for every approval not approved for its task.
+// spec: ordin-desktop/components/ApprovalService#AS-TA-3
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ApprovedFor {
+    #[default]
+    Call,
+    Task,
+}
+
+impl ApprovedFor {
+    /// The stored and logged word.
+    pub fn text(self) -> &'static str {
+        match self {
+            ApprovedFor::Call => "call",
+            ApprovedFor::Task => "task",
+        }
+    }
 }
 
 impl ApprovalRecord {

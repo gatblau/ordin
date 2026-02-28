@@ -222,6 +222,25 @@ impl CommandInput for WorkspacesReadItemInput {
     }
 }
 
+/// `workspaces.working_copy_item_at`: the working-copy item at a place's path, if any.
+// spec: ordin-desktop/components/ServiceApi#SVC-SB-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WorkspacesWorkingCopyItemAtInput {
+    pub place_id: PlaceId,
+    pub path: String,
+}
+
+impl CommandInput for WorkspacesWorkingCopyItemAtInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::bytes(&self.path, 1, ORIGIN_PATH_MAX_BYTES, "/path")?;
+        if self.path.chars().any(char::is_control) {
+            return Err(rules::reject("/path"));
+        }
+        Ok(())
+    }
+}
+
 /// `workspaces.create`.
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
@@ -256,6 +275,95 @@ pub struct WorkspacesAddLinkInput {
     pub workspace_id: WorkspaceId,
     pub location: LinkLocation,
     pub display_name: Option<String>,
+    /// The filing path to file the new link in; absent, `null` or `""` is the top (SVC-LF-4).
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-LF-2
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
+}
+
+/// `workspaces.file_link` (ServiceApi.md SVC-LF-1): files one link in a folder of the workspace's
+/// own folder; `folder` is a filing path, `""` for the top.
+// spec: ordin-desktop/components/ServiceApi#SVC-LF-1
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-LF-2
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WorkspacesFileLinkInput {
+    pub source_link_id: SourceLinkId,
+    pub folder: String,
+}
+
+/// A group of the Documents tree (2C W-GR-1): `path` a group path without a trailing `/`;
+/// `has_folder` whether its folder is on disk in the workspace's own folder.
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-GR-1
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct GroupEntry {
+    pub path: String,
+    pub name: String,
+    pub has_folder: bool,
+}
+
+/// What `workspaces.restore_group` needs to bring a binned group back (2C W-GR-2);
+/// `folder_ticket` is absent when the group had no folder on disk.
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-GR-2
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct GroupBinTicket {
+    pub workspace_id: WorkspaceId,
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder_ticket: Option<super::files::FolderBinTicket>,
+}
+
+/// `workspaces.create_group` (ServiceApi.md SVC-GR-1): `parent` "" is the top.
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-1
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-GR-3
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WorkspacesCreateGroupInput {
+    pub workspace_id: WorkspaceId,
+    pub parent: String,
+    pub name: String,
+}
+
+/// `workspaces.groups` (ServiceApi.md SVC-GR-2): the groups directly under `parent`.
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-2
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-GR-3
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WorkspacesGroupsInput {
+    pub workspace_id: WorkspaceId,
+    pub parent: String,
+}
+
+/// `workspaces.rename_group` (ServiceApi.md SVC-GR-3).
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-3
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-GR-3
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WorkspacesRenameGroupInput {
+    pub workspace_id: WorkspaceId,
+    pub path: String,
+    pub new_name: String,
+}
+
+/// `workspaces.bin_group` (ServiceApi.md SVC-GR-4).
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-4
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-GR-3
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WorkspacesBinGroupInput {
+    pub workspace_id: WorkspaceId,
+    pub path: String,
+}
+
+/// `workspaces.restore_group` (ServiceApi.md SVC-GR-5).
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-5
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-GR-3
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WorkspacesRestoreGroupInput {
+    pub ticket: GroupBinTicket,
 }
 
 /// `workspaces.set_grant`; `access` absent is "can't use": the grant is removed.
@@ -401,7 +509,63 @@ fn check_location(location: &LinkLocation) -> Result<(), InputRejection> {
 impl CommandInput for WorkspacesAddLinkInput {
     fn check(&mut self) -> Result<(), InputRejection> {
         check_location(&self.location)?;
-        rules::opt_text(&self.display_name, 1, LINK_NAME_MAX_CHARS, "/display_name")
+        rules::opt_text(&self.display_name, 1, LINK_NAME_MAX_CHARS, "/display_name")?;
+        match &self.folder {
+            Some(folder) => rules::bytes(folder, 0, FILING_PATH_MAX_BYTES, "/folder"),
+            None => Ok(()),
+        }
+    }
+}
+
+/// A filing path is at most 2 048 bytes (WorkspaceService.md *Filing path*); its form and folder are
+/// the Workspace Service's check (`WS_LINK_FOLDER_NOT_FOUND`).
+const FILING_PATH_MAX_BYTES: usize = 2048;
+
+// spec: ordin-desktop/components/ServiceApi#SVC-LF-1
+impl CommandInput for WorkspacesFileLinkInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::bytes(&self.folder, 0, FILING_PATH_MAX_BYTES, "/folder")
+    }
+}
+
+/// A group's name is at most 1 024 bytes (SVC-GR-7); its form is the Workspace Service's check.
+const GROUP_NAME_MAX_BYTES: usize = 1024;
+
+// SVC-GR-7: group paths are bounded as `workspaces.file_link`'s `folder`, names at 1 024 bytes.
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-7
+impl CommandInput for WorkspacesCreateGroupInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::bytes(&self.parent, 0, FILING_PATH_MAX_BYTES, "/parent")?;
+        rules::bytes(&self.name, 0, GROUP_NAME_MAX_BYTES, "/name")
+    }
+}
+
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-7
+impl CommandInput for WorkspacesGroupsInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::bytes(&self.parent, 0, FILING_PATH_MAX_BYTES, "/parent")
+    }
+}
+
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-7
+impl CommandInput for WorkspacesRenameGroupInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::bytes(&self.path, 0, FILING_PATH_MAX_BYTES, "/path")?;
+        rules::bytes(&self.new_name, 0, GROUP_NAME_MAX_BYTES, "/new_name")
+    }
+}
+
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-7
+impl CommandInput for WorkspacesBinGroupInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::bytes(&self.path, 0, FILING_PATH_MAX_BYTES, "/path")
+    }
+}
+
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-7
+impl CommandInput for WorkspacesRestoreGroupInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::bytes(&self.ticket.path, 0, FILING_PATH_MAX_BYTES, "/ticket/path")
     }
 }
 
@@ -523,6 +687,7 @@ mod tests {
             workspace_id: WorkspaceId::new(),
             location,
             display_name: None,
+            folder: None,
         };
         let remote = |url: &str, branch: &str, path: &str| LinkLocation::GitRemote {
             url: url.into(),

@@ -331,7 +331,7 @@ impl DesktopSessionSetup {
             Err(code) => {
                 tracing::warn!(
                     component = "desktop",
-                    run_id = %run_id,
+                    run_id = run_id.to_string().as_str(),
                     code = code.as_str(),
                     "shell_allowed_unread"
                 );
@@ -450,6 +450,105 @@ impl SessionSetupSource for DesktopSessionSetup {
     }
 }
 
+// ---------------------------------------------------------------- SessionSetupSource (row 3.33)
+
+/// `SessionSetupSource` of the Copilot Local Adapter over the same modules as the Claude one: the
+/// `Session` lease held for the run's life, the Installers' `HarnessLaunch::Copilot`, the crew run's
+/// charter, the folder grants (applied at start, read back on resume, as for Claude) and the
+/// attachments, checked against the agent folder and those grants (DSK-REC-49). `model` is `None`
+/// (DSK-REC-7); no package server (DSK-REC-28).
+#[cfg(feature = "copilot")]
+pub struct DesktopCopilotSessionSetup {
+    pub inner: Arc<DesktopSessionSetup>,
+}
+
+#[cfg(feature = "copilot")]
+fn copilot_setup_error(error: SessionSetupError) -> ordin_copilot_adapter::SessionSetupError {
+    ordin_copilot_adapter::SessionSetupError { code: error.code }
+}
+
+#[cfg(feature = "copilot")]
+#[async_trait::async_trait]
+impl ordin_copilot_adapter::SessionSetupSource for DesktopCopilotSessionSetup {
+    async fn session_setup(
+        &self,
+        run_id: RunId,
+        agent_instance_id: AgentInstanceId,
+        attachments: &[ArtefactId],
+    ) -> Result<ordin_copilot_adapter::CopilotSessionSetup, ordin_copilot_adapter::SessionSetupError>
+    {
+        let this = &self.inner;
+        // DSK-REC-8: the `Session` lease first, held for the run's life.
+        let lease = this
+            .agent_folders
+            .lock(agent_instance_id, LockMode::Session)
+            .await
+            .map_err(|e| copilot_setup_error(setup_error(e.code())))?;
+        let record = this
+            .installers
+            .record(agent_instance_id)
+            .await
+            .map_err(|e| copilot_setup_error(setup_error(e.code())))?;
+        let HarnessLaunch::Copilot { working_dir } = record.launch else {
+            let error = InstallError::HarnessUnsupported {
+                harness: record.harness,
+            };
+            return Err(copilot_setup_error(setup_error(error.code())));
+        };
+        let supervisor = this
+            .late
+            .supervisor
+            .get()
+            .ok_or_else(|| copilot_setup_error(setup_error(START_FAILED)))?;
+        let view = supervisor
+            .get(run_id)
+            .await
+            .map_err(|e| copilot_setup_error(setup_error(e.code())))?;
+        let workspace_id = view.workspace_id;
+        let run = view.run;
+        let crew_charter_id = this
+            .crew_charter(run.origin)
+            .await
+            .map_err(copilot_setup_error)?;
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-REC-49
+        let access = this
+            .grants(
+                run_id,
+                agent_instance_id,
+                run.runtime_session_id.is_some(),
+                workspace_id,
+                crew_charter_id,
+            )
+            .await
+            .map_err(copilot_setup_error)?;
+        let extra_dirs: Vec<std::path::PathBuf> = access
+            .map(|a| a.grants.into_iter().map(|g| g.path).collect())
+            .unwrap_or_default();
+        let attachment_paths = attachment_paths(
+            this.as_ref(),
+            AttachmentRun {
+                run_id,
+                crew_round: matches!(run.origin, RunOrigin::CrewRound { .. }),
+                agent_folder: &working_dir,
+                extra_dirs: &extra_dirs,
+            },
+            attachments,
+        )
+        .await
+        .map_err(copilot_setup_error)?;
+        this.late.runs.hold(run_id, agent_instance_id, lease);
+        Ok(ordin_copilot_adapter::CopilotSessionSetup {
+            agent_folder: working_dir,
+            extra_dirs,
+            model: None,
+            attachment_paths,
+            package_servers: Vec::new(),
+            resume_session_id: run.runtime_session_id,
+            crew_charter_id,
+        })
+    }
+}
+
 // ---------------------------------------------------------------- attachments (DSK-REC-26, 29)
 
 /// The reads DSK-REC-26 steps 2 and 3 make for one attached artefact; each error is the owner's code.
@@ -558,7 +657,7 @@ pub async fn attachment_paths(
         } else if run.crew_round {
             tracing::info!(
                 component = "desktop",
-                run_id = %run.run_id,
+                run_id = run.run_id.to_string().as_str(),
                 artefact_id = id.to_string().as_str(),
                 "crew_input_not_attached"
             );
@@ -568,7 +667,7 @@ pub async fn attachment_paths(
     }
     tracing::debug!(
         component = "desktop",
-        run_id = %run.run_id,
+        run_id = run.run_id.to_string().as_str(),
         count = paths.len(),
         "session_attachments"
     );

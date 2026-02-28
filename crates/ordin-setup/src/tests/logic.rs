@@ -5,13 +5,15 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use crate::process::{claude_code_folders, path_with_folder, version_token};
+use crate::process::{
+    claude_code_folders, log_unreadable_end, path_with_folder, version_token, Ran,
+};
 #[cfg(unix)]
 use crate::process::{find_claude_code, find_on_path, ClaudeCodeProbe};
 use crate::tools::missing_path_tools;
 use crate::types::MissingTool;
 #[cfg(unix)]
-use crate::types::{HarnessProbe, HarnessSignIn};
+use crate::types::{HarnessProbe, HarnessSignIn, ProbeError};
 use crate::updates::{https_or_loopback, safe_entry_path, verify_signature};
 
 use super::{write_script, TempDir};
@@ -312,4 +314,345 @@ fn the_probe_environment_carries_windows_own_folders() {
     for credential in ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"] {
         assert!(!names.contains(&credential), "{names:?}");
     }
+}
+
+// SET-CPX-2: `copilot` on `PATH` first, then the home folder's `.local/bin`; nothing found is `None`.
+#[cfg(unix)]
+#[test]
+fn find_copilot_cli_takes_path_first_then_the_home_local_bin() {
+    use crate::process::find_copilot_cli;
+    let (on_path, path) = path_with(&["copilot"]);
+    let home = TempDir::new();
+    let bin = home.path().join(".local").join("bin");
+    std::fs::create_dir_all(&bin).expect("bin");
+    write_script(&bin.join("copilot"), "exit 0");
+    assert_eq!(
+        find_copilot_cli(Some(&path), Some(home.path()), None, None),
+        Some(on_path.path().join("copilot"))
+    );
+    let (_empty, none) = path_with(&[]);
+    assert_eq!(
+        find_copilot_cli(Some(&none), Some(home.path()), None, None),
+        Some(bin.join("copilot"))
+    );
+    let empty_home = TempDir::new();
+    assert_eq!(
+        find_copilot_cli(Some(&none), Some(empty_home.path()), None, None),
+        None
+    );
+}
+
+// SET-CPX-2: the folders after `PATH`; Homebrew's on macOS, WinGet's and npm's on Windows, each
+// skipped when its variable is absent.
+#[test]
+fn copilot_cli_folders_follow_the_install_routes() {
+    use crate::process::copilot_cli_folders;
+    let home = PathBuf::from(if cfg!(windows) {
+        "C:/Users/p"
+    } else {
+        "/home/p"
+    });
+    let local = PathBuf::from("C:/Users/p/AppData/Local");
+    let roaming = PathBuf::from("C:/Users/p/AppData/Roaming");
+    let folders = copilot_cli_folders(Some(&home), Some(&local), Some(&roaming));
+    assert_eq!(folders[0], home.join(".local").join("bin"));
+    if cfg!(target_os = "macos") {
+        assert_eq!(
+            &folders[1..],
+            [
+                PathBuf::from("/opt/homebrew/bin"),
+                PathBuf::from("/usr/local/bin")
+            ]
+        );
+    } else if cfg!(windows) {
+        assert_eq!(
+            &folders[1..],
+            [
+                local.join("Microsoft").join("WinGet").join("Links"),
+                roaming.join("npm")
+            ]
+        );
+        assert_eq!(copilot_cli_folders(None, None, None), Vec::<PathBuf>::new());
+    } else {
+        assert_eq!(folders.len(), 1);
+    }
+}
+
+// SET-CPX-7: an npm install under a Node version manager is found, newest version first, in both
+// folder layouts; anything that is not a version folder with a `bin` is skipped.
+// spec: ordin-desktop/components/SetupAssistant#SET-CPX-7
+#[test]
+fn copilot_under_a_node_version_manager_is_found_newest_first() {
+    use crate::process::nvm_bin_folders;
+    let home = TempDir::new();
+    let versions = home.path().join(".nvm").join("versions");
+    for dir in [
+        "node/v20.11.1/bin",
+        "node/v24.16.0/bin",
+        "v22.3.0/bin",
+        "node/not-a-version/bin",
+        "v18.0.0",
+    ] {
+        std::fs::create_dir_all(versions.join(dir)).unwrap();
+    }
+    assert_eq!(
+        nvm_bin_folders(&versions),
+        [
+            versions.join("node").join("v24.16.0").join("bin"),
+            versions.join("v22.3.0").join("bin"),
+            versions.join("node").join("v20.11.1").join("bin"),
+        ]
+    );
+    assert!(nvm_bin_folders(&home.path().join("missing")).is_empty());
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let copilot = versions
+            .join("node")
+            .join("v24.16.0")
+            .join("bin")
+            .join("copilot");
+        std::fs::write(&copilot, "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&copilot, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let none = std::ffi::OsString::new();
+        assert_eq!(
+            crate::process::find_copilot_cli(Some(&none), Some(home.path()), None, None),
+            Some(copilot)
+        );
+    }
+}
+
+// SET-CPX-2: on Windows `copilot.exe` is taken before `copilot.cmd`, and `copilot.cmd` (npm) alone is
+// found in `<APPDATA>\npm`.
+#[cfg(windows)]
+#[test]
+fn find_copilot_cli_takes_exe_then_cmd_on_windows() {
+    use crate::process::find_copilot_cli;
+    let roaming = TempDir::new();
+    let npm = roaming.path().join("npm");
+    std::fs::create_dir_all(&npm).expect("npm");
+    std::fs::write(npm.join("copilot.cmd"), b"@echo 1.0.98").expect("cmd");
+    let none = OsString::new();
+    assert_eq!(
+        find_copilot_cli(Some(&none), None, None, Some(roaming.path())),
+        Some(npm.join("copilot.cmd"))
+    );
+    std::fs::write(npm.join("copilot.exe"), b"").expect("exe");
+    assert_eq!(
+        find_copilot_cli(Some(&none), None, None, Some(roaming.path())),
+        Some(npm.join("copilot.exe"))
+    );
+}
+
+// D.3.1, plan 14 FU-011: a program Linux reports busy is started again, a few times, and nothing else is.
+fn busy() -> std::io::Error {
+    std::io::Error::from(std::io::ErrorKind::ExecutableFileBusy)
+}
+
+#[tokio::test]
+async fn a_busy_program_is_started_again_until_it_runs() {
+    use crate::process::start_unless_busy;
+    let mut calls = 0;
+    let started = start_unless_busy(|| {
+        calls += 1;
+        if calls < 3 {
+            Err(busy())
+        } else {
+            Ok(calls)
+        }
+    })
+    .await;
+    assert_eq!(started.expect("started"), 3);
+}
+
+#[tokio::test]
+async fn a_program_still_busy_after_the_last_try_gives_the_error() {
+    use crate::process::{start_unless_busy, BUSY_TRIES};
+    let mut calls = 0;
+    let started: std::io::Result<()> = start_unless_busy(|| {
+        calls += 1;
+        Err(busy())
+    })
+    .await;
+    assert_eq!(
+        started.expect_err("busy").kind(),
+        std::io::ErrorKind::ExecutableFileBusy
+    );
+    assert_eq!(calls, BUSY_TRIES);
+}
+
+#[tokio::test]
+async fn another_start_error_is_not_tried_again() {
+    use crate::process::start_unless_busy;
+    let mut calls = 0;
+    let started: std::io::Result<()> = start_unless_busy(|| {
+        calls += 1;
+        Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
+    })
+    .await;
+    assert_eq!(
+        started.expect_err("refused").kind(),
+        std::io::ErrorKind::PermissionDenied
+    );
+    assert_eq!(calls, 1);
+}
+
+/// What ordin's own log format writes while `f` runs (SET-R1-10's line is checked as written).
+fn logged<T>(f: impl FnOnce() -> T) -> (T, String) {
+    #[derive(Clone, Default)]
+    struct Lines(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+    impl std::io::Write for Lines {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().expect("lines").extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let lines = Lines::default();
+    let writer = lines.clone();
+    let subscriber = ordin_types::log::subscriber(move || writer.clone(), tracing::Level::INFO);
+    let out = tracing::subscriber::with_default(subscriber, f);
+    let text = String::from_utf8(lines.0.lock().expect("lines").clone()).expect("utf-8");
+    (out, text)
+}
+
+/// Runs `fut` on a runtime of this thread, so the log of [`logged`] sees what it writes.
+#[cfg(unix)]
+fn on_this_thread<T>(fut: impl std::future::Future<Output = T>) -> T {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("runtime")
+        .block_on(fut)
+}
+
+// SET-R1-10: each way a command can end unreadable gives its own fields, and never its output.
+// spec: ordin-desktop/components/SetupAssistant#SET-R1-10
+#[test]
+fn an_unreadable_end_is_logged_with_how_it_ended() {
+    let cases = [
+        (
+            Ran::Failed {
+                os_error: Some(5),
+                started: false,
+            },
+            vec![r#""ended":"not_started""#, r#""os_error":"5""#],
+        ),
+        (
+            Ran::Failed {
+                os_error: None,
+                started: true,
+            },
+            vec![r#""ended":"wait_failed""#, r#""os_error":"none""#],
+        ),
+        (
+            Ran::Exited {
+                code: Some(1),
+                stdout: String::new(),
+                stderr_empty: false,
+            },
+            vec![
+                r#""ended":"exited""#,
+                r#""exit_code":"1""#,
+                r#""stdout_empty":true"#,
+                r#""stderr_empty":false"#,
+            ],
+        ),
+        (
+            Ran::Exited {
+                code: None,
+                stdout: "secret words".to_owned(),
+                stderr_empty: true,
+            },
+            vec![r#""exit_code":"none""#, r#""stdout_empty":false"#],
+        ),
+    ];
+    for (ran, expected) in cases {
+        let ((), text) = logged(|| log_unreadable_end(2, &ran));
+        assert!(text.contains("setup.harness_probe_ended"), "{text}");
+        assert!(text.contains(r#""harness":"claude_code""#), "{text}");
+        assert!(text.contains(r#""step":"locate""#), "{text}");
+        assert!(text.contains(r#""attempt":2"#), "{text}");
+        for field in expected {
+            assert!(text.contains(field), "{field} in {text}");
+        }
+        assert!(
+            !text.contains("secret words"),
+            "the output is never logged: {text}"
+        );
+    }
+    for ran in [Ran::Refused, Ran::NotFound, Ran::TimedOut] {
+        let ((), text) = logged(|| log_unreadable_end(1, &ran));
+        assert!(text.is_empty(), "{ran:?} logs nothing: {text}");
+    }
+}
+
+// SET-R1-11: a Claude Code that answers only the second time is found, and the first end is logged.
+// spec: ordin-desktop/components/SetupAssistant#SET-R1-11
+#[cfg(unix)]
+#[test]
+fn a_claude_code_that_answers_the_second_time_is_found() {
+    let (dir, path) = path_with(&[]);
+    let count = dir.path().join("count");
+    write_script(
+        &dir.path().join("claude"),
+        &format!(
+            r#"[ "$1" = --version ] || exit 0
+if [ -f '{c}' ]; then echo '2.1.316 (Claude Code)'; else : > '{c}'; exit 1; fi"#,
+            c = count.display()
+        ),
+    );
+    let probe = ClaudeCodeProbe::with_path(path);
+    let (found, text) = logged(|| on_this_thread(probe.locate()));
+    assert_eq!(found.expect("locate").expect("found").version, "2.1.316");
+    assert!(text.contains(r#""attempt":1"#), "{text}");
+    assert!(text.contains(r#""ended":"exited""#), "{text}");
+    assert!(text.contains(r#""exit_code":"1""#), "{text}");
+    assert!(text.contains(r#""stdout_empty":true"#), "{text}");
+    assert!(!text.contains(r#""attempt":2"#), "{text}");
+}
+
+// SET-R1-10, SET-R1-11: a Claude Code that never answers is tried twice, each end logged, then unreadable.
+#[cfg(unix)]
+#[test]
+fn a_claude_code_that_never_answers_says_how_it_ended() {
+    let (dir, path) = path_with(&[]);
+    write_script(&dir.path().join("claude"), "exit 3");
+    let probe = ClaudeCodeProbe::with_path(path);
+    let (found, text) = logged(|| on_this_thread(probe.locate()));
+    assert_eq!(found.expect_err("unreadable"), ProbeError::Unreadable);
+    assert_eq!(
+        text.matches("setup.harness_probe_ended").count(),
+        2,
+        "{text}"
+    );
+    assert!(
+        text.contains(r#""attempt":1"#) && text.contains(r#""attempt":2"#),
+        "{text}"
+    );
+    assert_eq!(text.matches(r#""exit_code":"3""#).count(), 2, "{text}");
+}
+
+// SET-R1-11: a time-out is not tried again and logs no ended line.
+#[cfg(unix)]
+#[test]
+fn a_claude_code_that_times_out_is_not_tried_again() {
+    let (dir, path) = path_with(&[]);
+    // Only `--version` waits: `write_script` runs the stand-in once with another argument.
+    write_script(
+        &dir.path().join("claude"),
+        r#"[ "$1" = --version ] && exec /bin/sleep 30"#,
+    );
+    let probe = ClaudeCodeProbe::with_path(path);
+    let started = std::time::Instant::now();
+    let (found, text) = logged(|| on_this_thread(probe.locate()));
+    assert_eq!(found.expect_err("timed out"), ProbeError::Timeout);
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(15),
+        "one command, not two"
+    );
+    assert!(!text.contains("setup.harness_probe_ended"), "{text}");
 }

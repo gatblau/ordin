@@ -357,6 +357,66 @@ pub struct WorkflowsRunResult {
     pub crew_charter_id: CrewCharterId,
 }
 
+/// One input of `workflows.start` (ServiceApi.md, added 2026-02-28): the input's label and its value.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WorkflowRunInput {
+    pub label: String,
+    pub value: WorkflowRunInputValue,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum WorkflowRunInputValue {
+    /// 1–8,000 characters.
+    Text { text: String },
+    Document {
+        content: ordin_types::wire::ContentRef,
+    },
+    /// 1–100 items, each 1–500 characters.
+    List { items: Vec<String> },
+}
+
+/// The three limits the workflow's screen changes for one run, or their maxima.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WorkflowRunLimits {
+    pub max_rounds: u16,
+    pub wall_clock_minutes: u16,
+    pub failure_repeat_limit: u8,
+}
+
+/// `workflows.run_facts`: what the workflow's screen says before **Run** (OrdinHost.md step 18b).
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WorkflowsRunFactsInput {
+    pub workflow_id: WorkflowId,
+    pub version: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct WorkflowRunFacts {
+    pub estimate: Option<crate::blocks::UsageEstimate>,
+    pub maxima: WorkflowRunLimits,
+}
+
+/// `workflows.start`: **Run** on the workflow's screen starts the run at once (OrdinHost.md step 18a).
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WorkflowsStartInput {
+    pub workflow_id: WorkflowId,
+    pub version: u32,
+    pub inputs: Vec<WorkflowRunInput>,
+    pub limits: Option<WorkflowRunLimits>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct WorkflowsStartResult {
+    pub crew_run_id: CrewRunId,
+}
+
 // ---- checks ----
 
 fn name(value: &str) -> Result<(), InputRejection> {
@@ -404,6 +464,36 @@ impl CommandInput for WorkflowsAddFromRepositoryInput {
     }
 }
 
+impl CommandInput for WorkflowsStartInput {
+    // spec: ordin-desktop/components/ServiceApi#workflows.start
+    fn check(&mut self) -> Result<(), InputRejection> {
+        if self.inputs.len() > 50 {
+            return Err(rules::reject("/inputs"));
+        }
+        for (n, input) in self.inputs.iter().enumerate() {
+            let at = format!("/inputs/{n}");
+            match &input.value {
+                WorkflowRunInputValue::Text { text } => rules::text(text, 1, 8_000, &at)?,
+                WorkflowRunInputValue::Document { .. } => {}
+                WorkflowRunInputValue::List { items } => {
+                    if items.is_empty() || items.len() > 100 {
+                        return Err(rules::reject(&at));
+                    }
+                    for item in items {
+                        rules::text(item, 1, 500, &at)?;
+                    }
+                }
+            }
+        }
+        if let Some(l) = self.limits {
+            if l.max_rounds == 0 || l.wall_clock_minutes == 0 || l.failure_repeat_limit == 0 {
+                return Err(rules::reject("/limits"));
+            }
+        }
+        Ok(())
+    }
+}
+
 macro_rules! no_rules {
     ($($ty:ty),*) => {$(
         impl CommandInput for $ty {
@@ -426,7 +516,8 @@ no_rules!(
     WorkflowsSendBackInput,
     WorkflowsUseNewerInput,
     WorkflowsKeepAsOwnInput,
-    WorkflowsRunInput
+    WorkflowsRunInput,
+    WorkflowsRunFactsInput
 );
 
 #[cfg(test)]

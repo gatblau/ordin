@@ -160,3 +160,11 @@ async fn edge_asking_for_a_short_bundled_language_in_words_offers_to_make_it() {
         }
     );
 }
+
+/// Spanish ships complete beside English (Localisation.md LOC-CMP-1, amended February 2026; UX-A91).
+#[test]
+fn spanish_ships_complete() {
+    assert!(complete_locales().contains(&"es-ES"));
+    let held = entries_by_id(bundled_text("es-ES").expect("es-ES is bundled"));
+    assert!(held.contains_key("locale-native-name"));
+}

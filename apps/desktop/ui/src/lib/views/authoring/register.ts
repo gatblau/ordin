@@ -11,9 +11,12 @@ import PartDraft from './PartDraft.svelte';
 import RepositoryParts from './RepositoryParts.svelte';
 import WithdrawPart from './WithdrawPart.svelte';
 import WorkflowScreen from './WorkflowScreen.svelte';
+import WorkflowsFound from './WorkflowsFound.svelte';
 
 registerScreen({ id: SCREEN_IDS.document, titleId: 'screen-document', component: DocumentPage, commands: ['files.preview', 'files.versions', 'home.document_opened'] });
 registerScreen({ id: 'workflow', titleId: 'tree-workflows', component: WorkflowScreen, commands: ['workflows.get'] });
+// spec: ordin-desktop/components/ScreensModule#SM-WF-12
+registerScreen({ id: 'workflows-found', titleId: 'workflow-found-title', component: WorkflowsFound, commands: ['workflows.list_in_repositories'] });
 registerScreen({ id: 'agent-draft', titleId: 'tree-agents', component: AgentDraft, commands: ['authoring.agent_draft', 'catalogue.list_repositories'] });
 registerScreen({ id: 'repository-parts', titleId: 'repo-tab-parts', component: RepositoryParts, commands: ['catalogue.list_repositories', 'catalogue.search'] });
 registerScreen({ id: 'part-draft', titleId: 'repo-tab-parts', component: PartDraft, commands: ['authoring.part_draft'] });

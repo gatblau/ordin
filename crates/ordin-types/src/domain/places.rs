@@ -144,6 +144,11 @@ pub struct SourceLink {
     pub added_at: Timestamp,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_read_at: Option<Timestamp>,
+    /// The folder of the workspace's own folder the link is filed in, `""` at the top (amended
+    /// 2026-02-28). A value without the field reads as `""`.
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-LF-1
+    #[serde(default)]
+    pub filed_in: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

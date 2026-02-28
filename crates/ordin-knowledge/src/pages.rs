@@ -15,12 +15,13 @@ use serde_json::json;
 use crate::error::KnowledgeError;
 use crate::markdown::changed_lines;
 use crate::model::{
-    AgentReferencePage, KnowledgeBlock, PageListing, PageSummary, PageView, SourceChange,
-    UpdateDiff, VerifiedView, WritePage,
+    AgentReferencePage, CitingPage, KnowledgeBlock, PageListing, PageSummary, PageView,
+    SourceChange, UpdateDiff, VerifiedView, WritePage,
 };
 use crate::names::{
-    check_aliases, check_body, check_description, check_page_type, check_sources, check_tags,
-    check_title, file_stem_of_title, folder_of, name_key, numbered_file_name, path_stem,
+    below_knowledge, check_aliases, check_body, check_description, check_page_type, check_sources,
+    check_tags, check_title, file_stem_of_title, folder_of, name_key, numbered_file_name,
+    path_stem,
 };
 use crate::okf;
 use crate::pagefile::render;
@@ -277,6 +278,7 @@ impl KnowledgeService {
             }),
         )
         .await;
+        self.pages_changed(row.workspace_id).await;
         self.wake_indexer();
         self.schedule_index(row.workspace_id);
         self.refresh_suggestions_after(&row).await;
@@ -353,6 +355,12 @@ impl KnowledgeService {
             .as_deref()
             .map(check_description)
             .transpose()?;
+        // KS-FO-2: only a new page takes a folder.
+        let folder = if req.page_id.is_none() {
+            crate::names::check_page_folder(req.folder.as_deref())?
+        } else {
+            None
+        };
         // B-2
         let workspace = self.workspace(req.workspace_id).await?;
         let _guard = self.write_lock.lock().await;
@@ -375,13 +383,14 @@ impl KnowledgeService {
                 let aliases = aliases.unwrap_or_default();
                 self.check_names(&mut conn, workspace.id, &title, &aliases, None)
                     .await?;
+                // KS-FO-1: the missing folders are made by the File Service's write.
+                // spec: ordin-desktop/components/KnowledgeService#KS-FO-1
+                let in_folder = match folder {
+                    Some(f) => format!("knowledge/{f}"),
+                    None => "knowledge".to_owned(),
+                };
                 let path = self
-                    .free_file_name(
-                        &mut conn,
-                        workspace.own_folder_place_id,
-                        "knowledge",
-                        &title,
-                    )
+                    .free_file_name(&mut conn, workspace.own_folder_place_id, &in_folder, &title)
                     .await?;
                 let mut row = self.new_row(
                     KnowledgePageId::new(),
@@ -602,6 +611,9 @@ impl KnowledgeService {
             shared_at: row.shared_at,
             cites_other_computer: self.cites_other_computer(&row.sources),
             tags: row.tags.clone(),
+            // KS-FO-4
+            // spec: ordin-desktop/components/KnowledgeService#KS-FO-4
+            own_folder: Some(folder_of(&below_knowledge(&row.relative_path)).to_owned()),
             folder: None,
             folder_description: None,
             set_by_company: None,
@@ -815,6 +827,19 @@ impl KnowledgeService {
         self.view_of(&row).await
     }
 
+    /// KS-AW-4: the workspace's live pages citing `location` (exact match), changed at or after
+    /// `since` when given; newest first, at most 20. Desktop only.
+    pub async fn pages_citing(
+        &self,
+        workspace_id: WorkspaceId,
+        location: &str,
+        since: Option<Timestamp>,
+    ) -> Result<Vec<CitingPage>, KnowledgeError> {
+        self.desktop_only()?;
+        let mut conn = self.conn().await?;
+        store::pages_citing(&mut conn, workspace_id, location, since).await
+    }
+
     /// D-2.
     pub async fn propose_update(
         &self,
@@ -949,6 +974,44 @@ impl KnowledgeService {
     }
 
     /// E-1 (with V): to the system's bin.
+    // spec: ordin-desktop/components/KnowledgeService#KS-FE-1
+    /// After everything Ordin remembered in a workspace was forgotten: every page of the workspace,
+    /// and every page read from a folder, is marked not indexed so the indexer's next pass writes its
+    /// passages and facts again. No file and no page changes. Returns the number of pages marked.
+    pub async fn index_again(&self, workspace_id: WorkspaceId) -> Result<u64, KnowledgeError> {
+        self.desktop_only()?;
+        let pool = self.pool()?;
+        let mut tx = pool.begin().await?;
+        let own = sqlx::query(
+            "UPDATE knowledge_pages SET memory_indexed_version = NULL, memory_index_attempts = 0, \
+             memory_next_attempt_at = NULL WHERE workspace_id = ?1 AND state <> 'removed'",
+        )
+        .bind(workspace_id.to_string())
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+        let read = sqlx::query(
+            "UPDATE knowledge_read_pages SET memory_indexed_version = NULL, memory_index_attempts = 0, \
+             memory_next_attempt_at = NULL WHERE workspace_id = ?1",
+        )
+        .bind(workspace_id.to_string())
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+        tx.commit().await?;
+        let pages = own + read;
+        self.wake_indexer();
+        self.journal(
+            "pages_to_index_again",
+            Some(workspace_id),
+            None,
+            "A workspace's knowledge pages are indexed again after its memory was forgotten.",
+            json!({ "workspace_id": workspace_id, "pages": pages }),
+        )
+        .await;
+        Ok(pages)
+    }
+
     pub async fn remove_page(&self, page_id: KnowledgePageId) -> Result<(), KnowledgeError> {
         self.desktop_only()?;
         let _guard = self.write_lock.lock().await;
@@ -979,6 +1042,7 @@ impl KnowledgeService {
             json!({ "page_id": page_id }),
         )
         .await;
+        self.pages_changed(old.workspace_id).await;
         Ok(())
     }
 
@@ -1054,6 +1118,19 @@ impl KnowledgeService {
             }
             Err(e) => return Err(file_unavailable(&e)),
         };
+        self.bring_back(old, ticket.path.clone(), restored.version)
+            .await
+    }
+
+    /// E-2's second half, shared with KS-FO-6: a removed page lives again at `path`, with its
+    /// state before removal, and its names, tags, links and memory sections rebuilt.
+    pub(crate) async fn bring_back(
+        &self,
+        old: PageRow,
+        path: String,
+        version: u32,
+    ) -> Result<(), KnowledgeError> {
+        let page_id = old.id;
         let pool = self.pool()?;
         let mut tx = pool.begin().await?;
         let mut row = old.clone();
@@ -1062,12 +1139,12 @@ impl KnowledgeService {
             .unwrap_or(KnowledgePageState::Current);
         row.state_before_removal = None;
         row.bin_ticket = None;
-        row.file_version = restored.version;
+        row.file_version = version;
         row.memory_indexed_version = None;
         row.memory_index_attempts = 0;
         row.memory_next_attempt_at = None;
         row.memory_removed = false;
-        row.relative_path = ticket.path.clone();
+        row.relative_path = path;
         store::update_page(&mut tx, &row).await?;
         store::fts_insert(&mut tx, &row).await?;
         store::replace_names(&mut tx, &row).await?;
@@ -1083,6 +1160,7 @@ impl KnowledgeService {
             json!({ "page_id": page_id }),
         )
         .await;
+        self.pages_changed(row.workspace_id).await;
         self.wake_indexer();
         self.schedule_index(row.workspace_id);
         self.refresh_suggestions_after(&row).await;

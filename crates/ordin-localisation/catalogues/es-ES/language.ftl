@@ -1,0 +1,13 @@
+language-problem-too-long = tiene más de 4.096 caracteres.
+language-problem-forbidden-character = contiene un carácter de control oculto.
+language-problem-does-not-parse = su redacción no se puede leer; revisa las llaves y la línea que va después del signo igual.
+language-problem-not-one-message = contiene más de un mensaje.
+language-problem-unknown-message = esta versión no tiene ningún mensaje con ese nombre.
+language-problem-id-mismatch = se ha cambiado el nombre del mensaje que va antes del signo igual.
+language-problem-variable-missing = omite { $name }, que sí usa el inglés.
+language-problem-variable-unknown = usa { $name }, que el inglés no usa.
+language-problem-attribute-mismatch = sus partes no coinciden con las partes del mensaje en inglés.
+language-problem-function-not-allowed = usa { $name }, que aquí no está permitido.
+language-problem-reference-unknown = hace referencia a { $id }, que no existe.
+language-problem-plural-category = “{ $key }” no es una forma de plural de este idioma.
+language-problem-language-full = este idioma ha alcanzado el máximo de textos que ordin guarda para un mismo idioma.

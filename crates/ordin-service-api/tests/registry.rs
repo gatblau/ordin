@@ -5,8 +5,15 @@ use std::collections::BTreeSet;
 use ordin_service_api::*;
 use ordin_types::error_registry::{lookup, owns_prefix};
 
-/// 451 rows; 471 with the twenty `minutes` rows (SVC-MIN-1, SVC-MIN-3).
-const ROWS: usize = if cfg!(feature = "minutes") { 471 } else { 451 };
+/// 452 rows (451, then setup.choose_harness, SVC-CHO-1), 453 with memory.thing rows, 455 with
+/// memory.count_everything and memory.forget_everything (SVC-FE-1), 457 with workspaces.working_copy_item_at
+/// and push.send_back (SVC-SB-1), 459 with files.move and files.show_in_folder (FileService.md FS-MV,
+/// OrdinDesktop.md DSK-SIF-1); 479 with the twenty `minutes` rows (SVC-MIN-1, SVC-MIN-3).
+// 491 with files.create_folder, files.rename, files.move_folder_to_bin,
+// files.restore_folder_from_bin and app.pick_files (SVC-FO-1 to SVC-FO-3, DSK-FO-1).
+// 492 with files.save_exports (DSK-EXA-1); 493 with workspaces.file_link (SVC-LF-1).
+// 498 with the five group commands (SVC-GR-1 to SVC-GR-5).
+const ROWS: usize = if cfg!(feature = "minutes") { 504 } else { 484 };
 
 #[test]
 fn every_code_is_registered_under_this_crate() {
@@ -62,6 +69,7 @@ fn budgets_follow_the_notes() {
         // SVC-R1-8: the commands that open the operating system's own dialog.
         "app.pick_folder",
         "files.save_export",
+        "files.save_exports",
         "identity.import_client_certificate",
         // SVC-R1-10: the two other commands that open the save dialog.
         "files.save_copy",
@@ -86,8 +94,20 @@ fn budgets_follow_the_notes() {
     // app.open_web_page (SVC-WEB-1); 426 with identity.save_github_token (SVC-GH-PAT-1); 427 with agents.installed_file (SM-NS-11); 429 with
     // app.agent_settings and app.change_agent_setting (SVC-AGM-1); 433 with the four SSH key commands
     // (SVC-SSH-1); 435 with confluence.connect_token and confluence.connect_with_jira (SVC-CONF-TOKEN-1).
-    // 453 with the eighteen interactive minutes rows (SVC-MIN-1).
-    assert_eq!(others, if cfg!(feature = "minutes") { 453 } else { 435 });
+    // 453 with the eighteen interactive minutes rows (SVC-MIN-1). One more with setup.choose_harness
+    // (SVC-CHO-1), and two with app.install_place and app.move_to_applications (SVC-MOVE-1). One fewer
+    // without ordin.prepare_start_fresh (SVC-NKP-1). Two more with memory.count_everything and
+    // memory.forget_everything (SVC-FE-1). Two more with workspaces.working_copy_item_at and push.send_back
+    // (SVC-SB-1). Two more with files.move and files.show_in_folder (FileService.md FS-MV, OrdinDesktop.md
+    // DSK-SIF-1).
+    // Two more with memory.merge_stance and memory.stances_not_alike (SVC-ST-1).
+    // Two more with files.run_changes and runs.undo_changes (FileService.md FS-UR-8, OrdinHost.md OH-UR-3).
+    // One more with confluence.replace_token (SVC-CONF-TOKEN-2).
+    // Four more with files.create_folder, files.rename, files.move_folder_to_bin and
+    // files.restore_folder_from_bin (SVC-FO-1 to SVC-FO-3). One more with workspaces.file_link
+    // (SVC-LF-1). Five more with the group commands (SVC-GR-1 to SVC-GR-5). Six more with the clone
+    // commands (SVC-CL-7 of the clone amendment).
+    assert_eq!(others, if cfg!(feature = "minutes") { 484 } else { 466 });
 }
 
 #[test]
@@ -112,10 +132,14 @@ fn person_only_commands_are_catalogue_commands() {
     // app.create_ssh_key and app.choose_ssh_key (SVC-SSH-1); 32 with confluence.connect_token and
     // confluence.connect_with_jira (SVC-CONF-TOKEN-1).
     // 37 with the five minutes commands (SVC-MIN-2); 39 with minutes.delete_recording and
-    // minutes.remove_model (SVC-MIN-2 amended 2026-11-21).
+    // minutes.remove_model (SVC-MIN-2 amended 2026-11-21). One more with setup.choose_harness
+    // (SVC-CHO-1), and one more with app.move_to_applications (SVC-MOVE-1). Two more with
+    // memory.merge_stance and memory.stances_not_alike (SVC-ST-1). One more with confluence.replace_token
+    // (SVC-CONF-TOKEN-2). One more with workspaces.file_link (SVC-LF-3). Four more with the group
+    // commands that change groups (SVC-GR-7).
     assert_eq!(
         PERSON_ONLY_COMMANDS.len(),
-        if cfg!(feature = "minutes") { 39 } else { 32 }
+        if cfg!(feature = "minutes") { 49 } else { 42 }
     );
     for name in PERSON_ONLY_COMMANDS {
         let meta = command(name).unwrap_or_else(|| panic!("{name} in the catalogue"));
@@ -127,8 +151,8 @@ fn person_only_commands_are_catalogue_commands() {
 fn schema_lists_every_command_and_event() {
     let schema = json_schemas();
     assert_eq!(schema["x-ordin-commands"].as_array().unwrap().len(), ROWS);
-    // 22, and `ordin_turn_changed` (SVC-WK-1).
-    assert_eq!(schema["x-ordin-events"].as_array().unwrap().len(), 23);
+    // 22, and `ordin_turn_changed` (SVC-WK-1); 25 with `place_changed` (SVC-FO-7).
+    assert_eq!(schema["x-ordin-events"].as_array().unwrap().len(), 25);
     for name in [
         "Block",
         "ServiceEvent",
@@ -168,4 +192,62 @@ fn the_window_never_times_out_exactly_the_commands_that_wait_for_the_person() {
         .collect();
     rows.sort_unstable();
     assert_eq!(window, rows);
+}
+
+// ServiceApi.md SVC-FO-1 to SVC-FO-3 and OrdinDesktop.md DSK-FO-1: the five new rows.
+// spec: ordin-desktop/components/ServiceApi#SVC-FO-3
+#[test]
+fn folder_commands_are_local_changes_and_pick_files_reads() {
+    for name in [
+        "files.create_folder",
+        "files.rename",
+        "files.move_folder_to_bin",
+        "files.restore_folder_from_bin",
+    ] {
+        let meta = command(name).unwrap_or_else(|| panic!("{name} in the catalogue"));
+        assert_eq!(meta.scope, Scope::Local, "{name}");
+        assert_eq!(meta.effect, Effect::Change, "{name}");
+    }
+    let pick = command("app.pick_files").expect("app.pick_files");
+    assert_eq!(pick.scope, Scope::Local);
+    assert_eq!(pick.effect, Effect::Read);
+}
+
+// ServiceApi.md SVC-LF-1 and SVC-LF-3: workspaces.file_link is a local change only a person sends.
+// spec: ordin-desktop/components/ServiceApi#SVC-LF-1
+// spec: ordin-desktop/components/ServiceApi#SVC-LF-3
+#[test]
+fn file_link_is_a_local_change_only_a_person_sends() {
+    let meta = command("workspaces.file_link").expect("workspaces.file_link");
+    assert_eq!(meta.scope, Scope::Local);
+    assert_eq!(meta.effect, Effect::Change);
+    assert!(PERSON_ONLY_COMMANDS.contains(&"workspaces.file_link"));
+}
+
+// ServiceApi.md SVC-GR-1 to SVC-GR-5 and SVC-GR-7 (scenario "Catalogue"): the five group commands
+// are local; the four changes are person-only and the read workspaces.groups is not.
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-1
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-2
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-3
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-4
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-5
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-7
+#[test]
+fn group_commands_are_local_and_only_a_person_sends_them() {
+    for (name, effect) in [
+        ("workspaces.create_group", Effect::Change),
+        ("workspaces.groups", Effect::Read),
+        ("workspaces.rename_group", Effect::Change),
+        ("workspaces.bin_group", Effect::Change),
+        ("workspaces.restore_group", Effect::Change),
+    ] {
+        let meta = command(name).unwrap_or_else(|| panic!("{name} in the catalogue"));
+        assert_eq!(meta.scope, Scope::Local, "{name}");
+        assert_eq!(meta.effect, effect, "{name}");
+        assert_eq!(
+            PERSON_ONLY_COMMANDS.contains(&name),
+            effect == Effect::Change,
+            "{name} person-only only when it changes groups"
+        );
+    }
 }

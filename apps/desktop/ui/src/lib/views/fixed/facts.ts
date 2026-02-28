@@ -198,14 +198,42 @@ export function tripleParts(triple: TripleView): [string, string, string] {
   return [triple.subject.name, triple.predicate.label, objectText(triple.object)];
 }
 
-/** The three parts as one name: joined by spaces, never `·` (SM-SF-13's accessible name). */
-export function tripleName(triple: TripleView): string {
-  return tripleParts(triple).join(' ');
+/** A text with its first letter in upper case, for display only (SM-STN-1). */
+export function capitalise(text: string): string {
+  return text.length === 0 ? text : text.charAt(0).toLocaleUpperCase('en-GB') + text.slice(1);
 }
 
-/** The three parts as drawn: joined by `·`. A fact with no triple reads as its statement. */
+/** The full stop a sentence ends with, unless its value already ends in `.`, `!` or `?` (SM-STN-1). */
+export function sentenceEnd(value: string): string {
+  return /[.!?]$/.test(value) ? '' : '.';
+}
+
+/**
+ * SM-STN-1, SM-STN-2: a fact as one sentence, `<Stance> <subject> <link word> <value>.`, with no `·`
+ * and no dash; without a stance it starts with the subject. `hideSubject` drops the subject, as the
+ * lists beside the diagram do for a fact about the centre (SM-SF-22).
+ */
+// spec: ordin-desktop/components/ScreensModule#SM-STN-1
+// spec: ordin-desktop/components/ScreensModule#SM-STN-2
+export function factSentence(triple: TripleView, hideSubject = false): string {
+  const value = objectText(triple.object);
+  const parts = [
+    ...(triple.stance ? [triple.stance.label] : []),
+    ...(hideSubject ? [] : [triple.subject.name]),
+    triple.predicate.label,
+    value,
+  ];
+  return `${capitalise(parts.join(' '))}${sentenceEnd(value)}`;
+}
+
+/** The accessible name of a fact line: the sentence as drawn (SM-STN-2). */
+export function tripleName(triple: TripleView): string {
+  return factSentence(triple);
+}
+
+/** A fact as one sentence; a fact with no triple reads as its statement (SM-STN-2, SM-STN-3). */
 export function tripleLine(fact: Pick<FactView, 'triple' | 'statement'>): string {
-  return fact.triple ? tripleParts(fact.triple).join(' · ') : fact.statement;
+  return fact.triple ? factSentence(fact.triple) : fact.statement;
 }
 
 // ---- Correct a value (SM-SF-15) ------------------------------------------------------------------------

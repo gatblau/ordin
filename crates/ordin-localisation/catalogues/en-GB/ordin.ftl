@@ -22,6 +22,10 @@ ordin-doing-recall = checking memory
 ordin-doing-remember = remembering
 ordin-doing-write-page = writing a page
 ordin-doing-show = preparing what to show
+# OH-SIL-1: a turn of Ordin's that ended without an answer.
+ordin-turn-no-answer = I didn't get an answer back this time. Please send your message again. If it keeps happening, choose Save logs for support… in Settings › Diagnostics.
+# OH-SIL-2: a delegated task Ordin can no longer follow.
+ordin-task-lost = Ordin lost track of { $agent }'s task, so its end won't be shown here. Its files are still saved in the workspace's folder.
 # OH-MIN-11: the working line while Ordin uses a minutes tool.
 ordin-doing-transcribe-recording = turning a recording into text
 ordin-doing-import-minutes = starting minutes

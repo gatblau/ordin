@@ -373,3 +373,76 @@ fn bad_command_line() {
     assert!(out.stderr.contains("usage"));
     assert_eq!(out.stdout, "");
 }
+
+// ---- HK-SUB-1 to HK-SUB-3 (plan 10 Phase 15b): a sub-agent call cannot choose its own model.
+
+const AGENT_WITH_MODEL: &str = r#"{"session_id":"s","hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"subagent_type":"Explore","prompt":"go","model":"opus"},"tool_use_id":"toolu_2"}"#;
+const AGENT_WITHOUT_MODEL: &str = r#"{"session_id":"s","hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"subagent_type":"Explore","prompt":"go"},"tool_use_id":"toolu_3"}"#;
+
+fn claude_pre(
+    payload: &str,
+    allow: bool,
+) -> (serde_json::Value, ordin_types::wire::hook::HookRequest) {
+    let relay = Relay::start(move |s, r| {
+        if allow {
+            send(s, reply_allow(r))
+        } else {
+            send(s, reply_deny(r, "no"))
+        }
+    });
+    let env = good_env(&relay.endpoint);
+    let out = run_hook(
+        &hook_args("claude-code", "pre-tool-use"),
+        &env,
+        payload,
+        &quick(),
+    );
+    let request = relay.finish();
+    assert_eq!(out.status, 0);
+    (serde_json::from_str(&out.stdout).unwrap(), request)
+}
+
+// spec: ordin-desktop/components/OrdinHook#HK-SUB-1
+#[test]
+fn an_allowed_sub_agent_call_loses_its_model() {
+    let (out, _) = claude_pre(AGENT_WITH_MODEL, true);
+    assert_eq!(
+        out,
+        serde_json::json!({"hookSpecificOutput": {"hookEventName": "PreToolUse",
+            "permissionDecision": "allow",
+            "updatedInput": {"subagent_type": "Explore", "prompt": "go"}}})
+    );
+}
+
+// spec: ordin-desktop/components/OrdinHook#HK-SUB-1
+#[test]
+fn a_sub_agent_call_without_a_model_is_unchanged() {
+    let (out, _) = claude_pre(AGENT_WITHOUT_MODEL, true);
+    assert_eq!(
+        out,
+        serde_json::json!({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow"}})
+    );
+}
+
+// spec: ordin-desktop/components/OrdinHook#HK-SUB-2
+#[test]
+fn a_denied_sub_agent_call_stays_denied() {
+    let (out, _) = claude_pre(AGENT_WITH_MODEL, false);
+    assert_eq!(out["hookSpecificOutput"]["permissionDecision"], "deny");
+    assert!(out["hookSpecificOutput"].get("updatedInput").is_none());
+}
+
+// spec: ordin-desktop/components/OrdinHook#HK-SUB-2
+#[test]
+fn ordin_judges_the_call_as_made() {
+    let (_, request) = claude_pre(AGENT_WITH_MODEL, true);
+    match request.message {
+        HookMessage::PreToolUse {
+            tool, arguments, ..
+        } => {
+            assert_eq!(tool, "Agent");
+            assert_eq!(arguments["model"], "opus");
+        }
+        other => panic!("{other:?}"),
+    }
+}

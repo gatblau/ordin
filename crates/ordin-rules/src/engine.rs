@@ -31,13 +31,26 @@ use crate::types::{
 use crate::vocab::{GrantedPlace, InstanceRuleSet, MessageRule};
 use crate::{LEASE_RENEW_SECONDS, LEASE_SECONDS, RUN_FACTS_TTL_SECONDS};
 
-const SQLITE_MIGRATIONS: &[MigrationStep] =
-    &[(1, "create rules tables", include_str!("sql/sqlite_v1.sql"))];
-const POSTGRES_MIGRATIONS: &[MigrationStep] = &[(
-    1,
-    "create rules tables",
-    include_str!("sql/postgres_v1.sql"),
-)];
+const SQLITE_MIGRATIONS: &[MigrationStep] = &[
+    (1, "create rules tables", include_str!("sql/sqlite_v1.sql")),
+    (
+        2,
+        "keep approvals for a task",
+        include_str!("sql/sqlite_v2.sql"),
+    ),
+];
+const POSTGRES_MIGRATIONS: &[MigrationStep] = &[
+    (
+        1,
+        "create rules tables",
+        include_str!("sql/postgres_v1.sql"),
+    ),
+    (
+        2,
+        "keep approvals for a task",
+        include_str!("sql/postgres_v2.sql"),
+    ),
+];
 
 /// Rows of runs that never ended cleanly are deleted at start after this many days (*Data Model*).
 const STALE_DAYS: i64 = 30;
@@ -384,6 +397,25 @@ impl RulesEngine {
             .protected_roots
             .iter()
             .any(|root| policy::is_under(path, root))
+    }
+
+    /// K.1.1: whether a command's working folder is refused. A folder strictly inside
+    /// `<app_data_root>/worktrees/` is a coding task's worktree and is refused only when a protected
+    /// root other than the data root itself holds it; every other folder is refused when protected.
+    /// `dir` is absolute and normalised.
+    // spec: ordin-desktop/components/RulesEngine#RE-WT-1
+    pub(crate) fn command_folder_refused(&self, dir: &Path) -> bool {
+        let data = &self.config.app_data_root;
+        let worktrees = data.join("worktrees");
+        // Under the worktrees folder, and not the folder itself (which would hold `worktrees` under `dir`).
+        let in_worktree = policy::is_under(dir, &worktrees) && !policy::is_under(&worktrees, dir);
+        if !in_worktree {
+            return self.protected(dir);
+        }
+        self.config.protected_roots.iter().any(|root| {
+            let is_data_root = policy::is_under(root, data) && policy::is_under(data, root);
+            !is_data_root && policy::is_under(dir, root)
+        })
     }
 
     /// H.2 for one instance: `path` is absolute and normalised.

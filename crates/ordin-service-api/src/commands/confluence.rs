@@ -201,9 +201,53 @@ impl CommandInput for ConfluenceConnectTokenInput {
     }
 }
 
+/// `confluence.replace_token`: a new Atlassian API token for the Confluence already connected with one;
+/// the site and email kept with the old token are used again, so only the token is typed (SVC-CONF-TOKEN-2;
+/// amended February 2026; user decision). The input carries a secret: its `Debug` hides the token.
+#[derive(Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct ConfluenceReplaceTokenInput {
+    /// 1–1,024 characters; never logged.
+    pub token: String,
+}
+
+impl std::fmt::Debug for ConfluenceReplaceTokenInput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ConfluenceReplaceTokenInput")
+            .field("token", &"***")
+            .finish()
+    }
+}
+
+impl CommandInput for ConfluenceReplaceTokenInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::text(&self.token, 1, 1024, "/token")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // spec: ordin-desktop/components/ServiceApi#SVC-CONF-TOKEN-2
+    #[test]
+    fn replace_token_rules_and_the_token_is_never_in_debug() {
+        let check = |token: &str| {
+            ConfluenceReplaceTokenInput {
+                token: token.into(),
+            }
+            .check()
+            .err()
+            .map(|r| r.at)
+        };
+        assert_eq!(check("t"), None);
+        assert_eq!(check("").as_deref(), Some("/input/token"));
+        assert_eq!(check(&"t".repeat(1025)).as_deref(), Some("/input/token"));
+        let input = ConfluenceReplaceTokenInput {
+            token: "s3cret-token".into(),
+        };
+        assert!(!format!("{input:?}").contains("s3cret"));
+    }
 
     fn connect(site: &str, email: &str, token: &str) -> Option<String> {
         ConfluenceConnectTokenInput {

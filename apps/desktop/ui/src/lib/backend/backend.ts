@@ -48,7 +48,7 @@ export interface StreamMessage {
   kind: 'dictation' | 'terminal' | 'lsp';
   payload: unknown;
 }
-export type DesktopEventName = 'quit-requested' | 'open-target' | 'appearance';
+export type DesktopEventName = 'quit-requested' | 'quitting' | 'open-target' | 'appearance';
 
 /** What the module needs from the Command Bridge. `tauri.ts` implements it; tests fake it. */
 export interface Transport {
@@ -117,7 +117,10 @@ export const WAITS_FOR_PERSON: ReadonlySet<string> = new Set([
   'setup.sign_in_harness',
   'identity.sign_in_wait',
   'app.pick_folder',
+  'app.pick_files',
   'files.save_export',
+  // spec: ordin-desktop/components/OrdinDesktop#DSK-EXA-1
+  'files.save_exports',
   'identity.import_client_certificate',
   // spec: ordin-desktop/components/ServiceApi#SVC-R1-10
   'files.save_copy',
@@ -137,6 +140,10 @@ function failure(code: string): CommandOutcome<never> {
   // The message is empty on purpose: `ErrorLine` draws the sentence for these two codes from the catalogue.
   return { kind: 'error', error: { code, message: '' } };
 }
+
+// spec: ordin-desktop/components/ScreensModule#SM-FE-2
+/** Commands given a longer deadline than `COMMAND_TIMEOUT_MS`: forgetting every workspace erases each in turn. */
+export const LONG_DEADLINES_MS: ReadonlyMap<string, number> = new Map([['memory.forget_everything', 60_000]]);
 
 export function createHandle(options: HandleOptions): BackendHandle {
   const timeoutMs = options.timeoutMs ?? COMMAND_TIMEOUT_MS;
@@ -161,7 +168,7 @@ export function createHandle(options: HandleOptions): BackendHandle {
           : Promise.race([
               sent,
               new Promise<'timeout'>((resolve) => {
-                timer = setTimeout(() => resolve('timeout'), timeoutMs);
+                timer = setTimeout(() => resolve('timeout'), LONG_DEADLINES_MS.get(command) ?? timeoutMs);
               }),
             ]);
       try {

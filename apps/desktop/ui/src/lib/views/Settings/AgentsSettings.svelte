@@ -53,6 +53,9 @@
       </label>
       <p class="hint" id="settings-agents-runs-hint">{t('settings-agents-runs-hint')}</p>
       <p class="hint" data-line="in-use">{t('settings-agents-runs-now', { name: nameOf(view.harness_in_use) })}</p>
+      {#each model.missing as h (h.harness)}
+        <p class="hint" data-line="not-found" data-missing={h.harness}>{t('settings-agents-not-found', { name: nameOf(h.harness) })}</p>
+      {/each}
     </div>
 
     {#each model.harnesses as h (h.harness)}
@@ -90,6 +93,8 @@
           <p class="hint" data-line="no-effort">{t('settings-agents-effort-none', { name: nameOf(h.harness) })}</p>
         {:else}
           <p class="hint">{t('settings-agents-effort-hint')}</p>
+          <!-- SM-AGM-2: helpers follow the same choices (Claude Code only, until plan 10 Phase 15d). -->
+          {#if h.harness === 'claude_code'}<p class="hint" data-line="helpers">{t('settings-agents-helpers')}</p>{/if}
           {#each h.effort as row (row.kind)}
             <label class="select-line">
               {t(KIND_MESSAGE[row.kind])}

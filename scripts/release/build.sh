@@ -75,7 +75,9 @@ if [ "$CROSS" = 1 ]; then
   LOG_NAME="build-$PLATFORM.log"
 else
   BUNDLE="${RELEASE_BUNDLE_DIR:-$ROOT/target/release/bundle}"
-  LOG_NAME="build.log"
+  # A build on the Windows machine names its log as the cross build does: the Mac brings it back beside
+  # the macOS build's build.log (make release-build-windows-remote).
+  if [ "$IS_MAC" = 1 ]; then LOG_NAME="build.log"; else LOG_NAME="build-$PLATFORM.log"; fi
 fi
 mkdir -p "$OUT"
 LOG="$OUT/$LOG_NAME"
@@ -121,6 +123,7 @@ export ORDIN_MEMORY_MODELS_SHA256="$RELEASE_MEMORY_MODELS_SHA256"
 export ORDIN_MEMORY_MODELS_BYTES="$RELEASE_MEMORY_MODELS_BYTES"
 export ORDIN_MEMORY_MODELS_MANIFEST="$MODELS_MANIFEST"
 github_app_env
+microsoft_app_env
 
 note "step 2: building the installers for $PLATFORM"
 # spec: ordin-desktop/phase-5-playbook#PB-REL-25
@@ -137,7 +140,11 @@ else
   make -C "$ROOT" desktop-build-inputs 2>&1 | tee -a "$LOG"
   # CI=true makes Tauri's DMG step skip the Finder icon layout, which fails intermittently
   # (AppleScript error -1728) and is unavailable on headless machines.
-  (cd "$ROOT/apps/desktop" && CI=true cargo tauri build --config "$CONFIG") 2>&1 | tee -a "$LOG"
+  # PB-REL-37: on macOS Tauri builds the app (and its update archive) only; the disk image is made after it.
+  ONLY_APP=()
+  if [ "$IS_MAC" = 1 ]; then ONLY_APP=(--bundles app); fi
+  (cd "$ROOT/apps/desktop" && CI=true cargo tauri build --config "$CONFIG" ${ONLY_APP[@]+"${ONLY_APP[@]}"}) 2>&1 | tee -a "$LOG"
+  if [ "$IS_MAC" = 1 ]; then make_dmg "$BUNDLE" "$VERSION" 2>&1 | tee -a "$LOG"; fi
 fi
 
 # The Windows programs need no Visual C++ runtime the PC may lack (PB-REL-24), checked before the

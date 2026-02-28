@@ -785,9 +785,13 @@ async fn migrations_are_registered_data_for_both_engines() {
     let migrations = ApprovalService::migrations();
     assert_eq!(migrations.module, "approval");
     assert_eq!(ApprovalService::MODULE, "approval");
-    assert_eq!(migrations.sqlite.len(), 1);
-    assert_eq!(migrations.postgres.len(), 1);
+    assert_eq!(migrations.sqlite.len(), 2);
+    assert_eq!(migrations.postgres.len(), 2);
     assert_eq!(migrations.sqlite[0].0, 1);
+    // AS-TA-3: migration 2 only adds a column.
+    assert_eq!(migrations.sqlite[1].0, 2);
+    assert!(migrations.sqlite[1].2.contains("ADD COLUMN approved_for"));
+    assert!(migrations.postgres[1].2.contains("ADD COLUMN approved_for"));
     assert!(migrations.sqlite[0].2.contains("CREATE TABLE approvals"));
     assert!(migrations.postgres[0]
         .2
@@ -868,4 +872,89 @@ async fn watch_of_a_decided_approval_holds_its_final_state() {
         WaitOutcome::Decided(ApprovalState::Rejected)
     );
     let _: Arc<ApprovalService> = restarted;
+}
+
+// ---- Approve for this task (AS-TA-1 to AS-TA-4)
+
+fn task_request() -> ordin_approval::ApprovalRequest {
+    let mut req = request();
+    req.leaves_company = false;
+    req.for_task = true;
+    req
+}
+
+#[tokio::test]
+async fn approve_for_this_task_as_ta_2() {
+    let f = fixture().await;
+    let card = f.service.request(task_request()).await.unwrap();
+    assert!(card.for_task);
+    f.service
+        .decide(
+            press(&card.buttons.approve, PressDecision::ApproveForTask),
+            PressOrigin::LocalScreen,
+        )
+        .await
+        .unwrap();
+    let record = f.service.get(card.approval_id).await.unwrap();
+    assert_eq!(record.state, ApprovalState::Approved);
+    assert_eq!(record.approved_for, ordin_approval::ApprovedFor::Task);
+}
+
+#[tokio::test]
+async fn a_plain_approve_is_for_the_call_as_ta_3() {
+    let f = fixture().await;
+    let card = f.service.request(task_request()).await.unwrap();
+    f.service
+        .decide(approve(&card), PressOrigin::LocalScreen)
+        .await
+        .unwrap();
+    let record = f.service.get(card.approval_id).await.unwrap();
+    assert_eq!(record.approved_for, ordin_approval::ApprovedFor::Call);
+}
+
+#[tokio::test]
+async fn error_path_approve_for_task_not_offered_as_ta_2() {
+    let f = fixture().await;
+    let mut req = task_request();
+    req.for_task = false;
+    let card = f.service.request(req).await.unwrap();
+    let error = f
+        .service
+        .decide(
+            press(&card.buttons.approve, PressDecision::ApproveForTask),
+            PressOrigin::LocalScreen,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "APPR_CARD_REF_MISMATCH");
+    assert_eq!(
+        f.service.get(card.approval_id).await.unwrap().state,
+        ApprovalState::Pending
+    );
+}
+
+#[tokio::test]
+async fn error_path_approve_for_task_with_the_reject_reference_as_ta_2() {
+    let f = fixture().await;
+    let card = f.service.request(task_request()).await.unwrap();
+    let error = f
+        .service
+        .decide(
+            press(&card.buttons.reject, PressDecision::ApproveForTask),
+            PressOrigin::LocalScreen,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "APPR_CARD_REF_MISMATCH");
+}
+
+#[tokio::test]
+async fn edge_case_leaving_the_company_is_never_for_a_task_as_ta_1() {
+    let f = fixture().await;
+    let mut req = task_request();
+    req.leaves_company = true;
+    assert!(!f.service.request(req).await.unwrap().for_task);
+    let mut person = task_request();
+    person.asked_by = ApprovalAsker::Person;
+    assert!(!f.service.request(person).await.unwrap().for_task);
 }

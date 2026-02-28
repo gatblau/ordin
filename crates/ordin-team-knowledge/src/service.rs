@@ -355,7 +355,7 @@ impl TeamKnowledgeService {
             data,
         };
         if let Err(e) = self.deps.journal.append_entry(entry).await {
-            tracing::warn!(target: "ordin::team_knowledge", error = %e, "team.journal_failed");
+            tracing::warn!(target: "ordin::team_knowledge", code = ordin_types::CodedError::code(&e), "team.journal_failed");
         }
     }
 
@@ -1065,6 +1065,18 @@ impl TeamKnowledgeService {
             me.get_now(ws).await.map(|_| ())
         })
         .await
+    }
+
+    // spec: ordin-desktop/components/TeamKnowledgeService#TK-FE-1
+    /// After everything Ordin remembered in `ws` was forgotten: the team's memory items are taken
+    /// again by a get started in the background. With no binding nothing is done.
+    pub async fn take_again(&self, ws: WorkspaceId) -> Result<(), TeamError> {
+        let pool = self.pool()?;
+        if store::binding(pool, ws).await?.is_none() {
+            return Ok(());
+        }
+        store::drop_memory_items(pool, ws).await?;
+        self.get(ws).await.map(|_| ())
     }
 
     pub async fn share(&self, ws: WorkspaceId) -> Result<TeamKnowledgeStatus, TeamError> {

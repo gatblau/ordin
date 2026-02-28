@@ -218,6 +218,55 @@ async fn an_agents_search_withholds_a_page_citing_a_place_it_cannot_read() {
     );
 }
 
+// KS-VIS-1 (amended February 2026; user decision): Ordin's own session acts for the person, who sees every
+// page in the tree, so it finds and reads the page an agent's session is refused.
+// spec: ordin-desktop/components/KnowledgeService#KS-VIS-1
+#[tokio::test]
+async fn ordin_finds_and_reads_a_page_whose_source_an_agent_is_refused() {
+    let rig = Rig::desktop().await;
+    let (_, q) = rig.workspace("Other");
+    let a = rig
+        .svc
+        .write_page(
+            KnowledgeAuthor::Ordin,
+            rig.req(
+                "Rates A",
+                "rates for page A",
+                vec![super::rig::src(&format!("place:{q}:x.xlsx"), "1")],
+            ),
+        )
+        .await
+        .unwrap();
+    let ordin = AgentInstanceId::new();
+    rig.f
+        .rules
+        .refused
+        .lock()
+        .unwrap()
+        .insert((ordin, format!("place:{q}:x.xlsx")));
+    let out = rig
+        .call(
+            rig.ctx(ToolCaller::Ordin, ordin),
+            "knowledge_search_pages",
+            json!({"query": "rates"}),
+        )
+        .await
+        .unwrap();
+    let results = out["results"].as_array().unwrap();
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0]["title"], "Rates A");
+    assert_eq!(out["withheld"], 0);
+    let page = rig
+        .call(
+            rig.ctx(ToolCaller::Ordin, ordin),
+            "knowledge_read_page",
+            json!({"page_id": a}),
+        )
+        .await
+        .unwrap();
+    assert_eq!(page["title"], "Rates A");
+}
+
 #[tokio::test]
 async fn error_path_500_pages_reached() {
     let rig = Rig::desktop().await;
@@ -528,4 +577,240 @@ async fn the_start_up_scan_adopts_files_of_a_workspace_with_no_pages_yet() {
     let mut conn = rig.svc.conn().await.unwrap();
     let pages = store::workspace_pages(&mut conn, other).await.unwrap();
     assert_eq!(pages.len(), 1, "the file is adopted as a page");
+}
+
+// ---- KS-PC-1: the screens hear when pages change ----
+
+// Scenario: Writing a page sends the event
+// spec: ordin-desktop/components/KnowledgeService#KS-PC-1
+#[tokio::test]
+async fn writing_a_page_sends_knowledge_pages_changed() {
+    let rig = Rig::desktop().await;
+    rig.write("Budget 2026", "Body text.").await;
+    assert_eq!(rig.pages_changed().await, [rig.w.to_string()]);
+}
+
+// Scenario: Removing and restoring a page each send the event
+// spec: ordin-desktop/components/KnowledgeService#KS-PC-1
+#[tokio::test]
+async fn removing_and_restoring_a_page_each_send_knowledge_pages_changed() {
+    let rig = Rig::desktop().await;
+    let id = rig.write("Rates", "Body text.").await;
+    rig.svc.remove_page(id).await.unwrap();
+    rig.svc.undo_remove(id).await.unwrap();
+    let w = rig.w.to_string();
+    assert_eq!(rig.pages_changed().await, [w.clone(), w.clone(), w]);
+}
+
+// Scenario: Error — a refused write sends nothing
+// spec: ordin-desktop/components/KnowledgeService#KS-PC-1
+#[tokio::test]
+async fn a_refused_write_sends_no_knowledge_pages_changed() {
+    let rig = Rig::desktop().await;
+    let e = rig
+        .svc
+        .write_page(KnowledgeAuthor::Ordin, rig.req("", "x", vec![]))
+        .await
+        .unwrap_err();
+    assert!(!e.code().is_empty());
+    assert!(rig.pages_changed().await.is_empty());
+}
+
+// KS-FO-1 to KS-FO-6: pages in sub-folders of `knowledge/`.
+
+async fn own_folder_of(rig: &Rig, id: ordin_types::KnowledgePageId) -> Option<String> {
+    rig.svc
+        .list_pages(rig.w, None)
+        .await
+        .unwrap()
+        .this_workspace
+        .into_iter()
+        .find(|p| p.id == id)
+        .and_then(|p| p.own_folder)
+}
+
+#[tokio::test]
+async fn happy_path_a_new_page_in_a_folder() {
+    let rig = Rig::desktop().await;
+    let mut req = rig.req("Rates", "Body.", Vec::new());
+    req.folder = Some("suppliers".to_owned());
+    let id = rig
+        .svc
+        .write_page(KnowledgeAuthor::Person, req)
+        .await
+        .unwrap();
+    assert!(rig
+        .f
+        .files
+        .text(rig.place, "knowledge/suppliers/Rates.md")
+        .is_some());
+    assert_eq!(own_folder_of(&rig, id).await.as_deref(), Some("suppliers"));
+}
+
+#[tokio::test]
+async fn edge_no_folder_keeps_today_s_place() {
+    let rig = Rig::desktop().await;
+    let id = rig.write("Glossary", "Body.").await;
+    assert!(rig
+        .f
+        .files
+        .text(rig.place, "knowledge/Glossary.md")
+        .is_some());
+    assert_eq!(own_folder_of(&rig, id).await.as_deref(), Some(""));
+    let mut req = rig.req("Empty", "Body.", Vec::new());
+    req.folder = Some(String::new());
+    let id = rig
+        .svc
+        .write_page(KnowledgeAuthor::Person, req)
+        .await
+        .unwrap();
+    assert_eq!(rig.row(id).await.relative_path, "knowledge/Empty.md");
+}
+
+#[tokio::test]
+async fn error_a_folder_too_deep_or_with_a_forbidden_name() {
+    let rig = Rig::desktop().await;
+    for folder in [
+        "a/b/c/d/e",
+        "../outside",
+        "/x",
+        "x/",
+        "a//b",
+        ".hidden",
+        "a:b",
+        "CON",
+    ] {
+        let mut req = rig.req("X", "Body.", Vec::new());
+        req.folder = Some(folder.to_owned());
+        let error = rig
+            .svc
+            .write_page(KnowledgeAuthor::Person, req)
+            .await
+            .unwrap_err();
+        assert_eq!(error.code(), "KNOW_FOLDER_INVALID", "{folder}");
+    }
+    assert!(rig.f.files.paths(rig.place).is_empty(), "nothing written");
+    let mut req = rig.req("Deep", "Body.", Vec::new());
+    req.folder = Some("a/b/c/d".to_owned());
+    let id = rig
+        .svc
+        .write_page(KnowledgeAuthor::Person, req)
+        .await
+        .unwrap();
+    assert_eq!(rig.row(id).await.relative_path, "knowledge/a/b/c/d/Deep.md");
+}
+
+#[tokio::test]
+async fn replacing_a_page_ignores_the_folder() {
+    let rig = Rig::desktop().await;
+    let id = rig.write("Rates", "Body.").await;
+    let mut req = rig.req("Rates", "New body.", Vec::new());
+    req.page_id = Some(id);
+    req.folder = Some("../ignored".to_owned());
+    rig.svc
+        .write_page(KnowledgeAuthor::Ordin, req)
+        .await
+        .unwrap();
+    assert_eq!(rig.row(id).await.relative_path, "knowledge/Rates.md");
+}
+
+#[tokio::test]
+async fn happy_path_a_folder_renamed_keeps_its_pages() {
+    let rig = Rig::desktop().await;
+    let mut req = rig.req("Rates", "See [[Glossary]].", Vec::new());
+    req.folder = Some("suppliers".to_owned());
+    let id = rig
+        .svc
+        .write_page(KnowledgeAuthor::Ordin, req)
+        .await
+        .unwrap();
+    // FS-FO-9 reports a folder rename as one Renamed per file.
+    rig.f.files.external_rename(
+        rig.place,
+        "knowledge/suppliers/Rates.md",
+        "knowledge/vendors/Rates.md",
+    );
+    rig.report(
+        "knowledge/vendors/",
+        PlaceChangeKind::Renamed {
+            from: "knowledge/suppliers/".to_owned(),
+        },
+        None,
+    )
+    .await;
+    rig.report(
+        "knowledge/vendors/Rates.md",
+        PlaceChangeKind::Renamed {
+            from: "knowledge/suppliers/Rates.md".to_owned(),
+        },
+        None,
+    )
+    .await;
+    let row = rig.row(id).await;
+    assert_eq!(row.relative_path, "knowledge/vendors/Rates.md");
+    assert_eq!(row.state, KnowledgePageState::Current);
+    assert_eq!(own_folder_of(&rig, id).await.as_deref(), Some("vendors"));
+}
+
+#[tokio::test]
+async fn happy_path_bin_and_restore_a_folder_of_pages() {
+    let rig = Rig::desktop().await;
+    let mut ids = Vec::new();
+    for title in ["Rates", "Suppliers"] {
+        let mut req = rig.req(title, "Body.", Vec::new());
+        req.folder = Some("vendors".to_owned());
+        req.tags = Some(vec!["money".to_owned()]);
+        ids.push(
+            rig.svc
+                .write_page(KnowledgeAuthor::Person, req)
+                .await
+                .unwrap(),
+        );
+    }
+    let paths = [
+        "knowledge/vendors/Rates.md",
+        "knowledge/vendors/Suppliers.md",
+    ];
+    let texts: Vec<String> = paths.iter().map(|p| rig.text(p)).collect();
+    // FS-FO-7: the folder is binned; each page file is reported Removed.
+    for path in paths {
+        rig.f.files.external_remove(rig.place, path);
+        rig.report(path, PlaceChangeKind::Removed, None).await;
+    }
+    for id in &ids {
+        assert_eq!(rig.row(*id).await.state, KnowledgePageState::Removed);
+    }
+    // FS-FO-8: the folder is put back; each page file is reported Created.
+    for (path, text) in paths.iter().zip(&texts) {
+        let v = rig.f.files.external_write(rig.place, path, text);
+        rig.report(path, PlaceChangeKind::Created, Some(v.version))
+            .await;
+    }
+    for id in &ids {
+        let row = rig.row(*id).await;
+        assert_eq!(row.state, KnowledgePageState::Current);
+        assert_eq!(row.tags, vec!["money".to_owned()]);
+    }
+    let listed = rig.svc.list_pages(rig.w, None).await.unwrap();
+    assert_eq!(listed.this_workspace.len(), 2, "no page adopted twice");
+}
+
+#[tokio::test]
+async fn a_restored_file_whose_page_is_live_elsewhere_is_adopted_as_new() {
+    let rig = Rig::desktop().await;
+    let id = rig.write("Rates", "Body.").await;
+    let text = rig.text("knowledge/Rates.md");
+    let v = rig
+        .f
+        .files
+        .external_write(rig.place, "knowledge/copy/Rates.md", &text);
+    rig.report(
+        "knowledge/copy/Rates.md",
+        PlaceChangeKind::Created,
+        Some(v.version),
+    )
+    .await;
+    assert_eq!(rig.row(id).await.relative_path, "knowledge/Rates.md");
+    let listed = rig.svc.list_pages(rig.w, None).await.unwrap();
+    assert_eq!(listed.this_workspace.len(), 2);
 }

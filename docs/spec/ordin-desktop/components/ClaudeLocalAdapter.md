@@ -1,6 +1,6 @@
 # SPEC: Claude Local Adapter
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended 2026-01-10 (SA-RECON-06 the person's own input, SA-RECON-08 the adopted run's limit; approved by the user on 2026-01-10) · amended January 2026 (`--model` from `StartRun.model` when `SessionSetup.model` is `None`, CLA-REC-1; Approved by the user 2026-01-10) · amended January 2026 (the start request's attachments passed to `session_setup`, CLA-REC-2; Approved by the user 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended January 2026 (Ordin's conversation stays open between turns, CLA-CONV-1..6; Approved by the user 2026-01-29) · amended January 2026 (an answer of up to 16,384 characters, CLA-ANS-1; Approved by the user 2026-01-29) · amended January 2026 (the folder of `claude_path` on the child's `PATH`, CLA-PATH-1; user decision)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended 2026-01-10 (SA-RECON-06 the person's own input, SA-RECON-08 the adopted run's limit; approved by the user on 2026-01-10) · amended January 2026 (`--model` from `StartRun.model` when `SessionSetup.model` is `None`, CLA-REC-1; Approved by the user 2026-01-10) · amended January 2026 (the start request's attachments passed to `session_setup`, CLA-REC-2; Approved by the user 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended January 2026 (Ordin's conversation stays open between turns, CLA-CONV-1..6; Approved by the user 2026-01-29) · amended January 2026 (an answer of up to 16,384 characters, CLA-ANS-1; Approved by the user 2026-01-29) · amended January 2026 (the folder of `claude_path` on the child's `PATH`, CLA-PATH-1; user decision) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-claude-adapter` · **Build phase:** 5 · **Programs:** D P A
@@ -1232,8 +1232,152 @@ Feature: The person's effort reaches the command (CLA-REC-3)
     And a run started with effort "extreme" carries no "--effort"
 ```
 
-## Amendment 2026-11-21 — Named tool servers reach the session grant
+## Amendment 2026-01-31 — Named tool servers reach the session grant
 
-> **Status:** Approved by the user, 2026-11-21 ("approve as written"). Every section above stays in force.
+> **Status:** Approved by the user, 2026-01-31 ("approve as written"). Every section above stays in force.
 
 - In the step that registers the session with the MCP Front, `SessionGrant.only_servers` is `StartRun.only_servers`, copied unchanged like `caller`, `scope_id` and `coding_task_id` (McpFront.md SA-MCP-SRV-01). An adopted run has `None`.
+
+## Amendment 2026-02-17 — The files a run wrote are found by the host, not reported here (plan 13 Phase 2; user decision 2026-02-17)
+
+> **Status:** Approved by the user 2026-02-17 ("approve phase 2 spec as written, build it"). Every section above stays in force.
+
+Internal Logic step 3 stands: `RunEnd.artefacts` stays empty, here and in the Copilot Local Adapter, which shares `emit_end`. The files a completed task wrote are read by the Ordin Host from the File Service's versions of the run (OrdinHost.md OH-RF-1, FileService.md FS-RUN-1); the claims the Hook Relay opens for this adapter's tool calls are what make those versions the run's. Step 3's assumption "the Session Supervisor records artefacts" is replaced by that sentence.
+
+## Amendment 2026-02-17 — Progress lines while a call runs and while the agent writes (CLA-NOW-1 to CLA-NOW-3) (plan 13 Phase 6b)
+
+> **Status:** Approved by the user 2026-02-17 ("approve phase 6 spec as written, build it").
+>
+> **Source:** on 0.2.1-test.22 a long documents task showed only a timer (plan 13 Phase 6). Progress lines come only from finished tool calls (`ToolUsed`, `crates/ordin-claude-adapter/src/task.rs` `on_hook_event`), so a long `Write` and the model's thinking in text show nothing new.
+>
+> Evidence read: `crates/ordin-claude-adapter/src/stream.rs` (`StreamItem::Activity` carries only `plan`, read from the `tool_use` blocks of an `assistant` line); `progress.rs` (the plain-line table); `run.rs` `emit_progress`; phase-2c-shared-types-wire.md (`RunProgress.line` 1–160 characters). The Overview already allows the stream to be used for progress (never for enforcement), so this amendment adds no enforcement path.
+>
+> Counterparts: ScreensModule.md SM-PG-4 item 3 is unchanged — **Doing** already draws the newest progress line, so these lines appear there with no screen change. The Copilot Local Adapter is unchanged (its events are not covered by this phase).
+>
+> Every section above stays in force except where CLA-NOW-1 to CLA-NOW-3 name what they extend.
+
+- **CLA-NOW-1 A line when a call starts.** For each `tool_use` block of an `assistant` stream line, the adapter emits `Progress` with a start line and `count.done` = the tool calls finished so far in the run (unchanged by this line): `Write`, `Edit`, `MultiEdit` with a string `input.file_path` → "Writing <name>…"; `Read` with a string `input.file_path` → "Reading <name>…"; `Glob`, `Grep` → "Searching files…"; `Bash` → "Running a command…"; `Task` or `Agent` → "Asking a helper…"; any other tool, `TodoWrite`, and an MCP tool (`mcp__…`) → no line. `<name>` is the last component of the path only, never the folder. The `ToolUsed` line of the finished call follows as before.
+- **CLA-NOW-2 A line from what the agent writes.** For each `text` block of an `assistant` stream line, the adapter takes its first line that is not blank, removes leading Markdown markers (`#`, `>`, `-`, `*`, `+`, a numbered-list `1.`) and surrounding `*`, `_` and `` ` ``, and trims spaces. If anything is left, it is cut to 120 characters (the 120th replaced by "…" when cut) and emitted as `Progress` with `count.done` as in CLA-NOW-1. A `thinking` block gives no line.
+- **CLA-NOW-3 Limits.** Every line from CLA-NOW-1 and CLA-NOW-2 is within `RunProgress.line`'s 1–160 characters; a line identical to the run's previous progress line is not emitted again. No line is emitted while the run is paused. Lines are never logged with their text; `claude.progress.line` is not added.
+
+```gherkin
+Feature: Progress lines while a call runs and while the agent writes (CLA-NOW-1 to CLA-NOW-3)
+
+  Scenario: Happy path — a write starts
+    Given a running run
+    When the stream carries an assistant line with a tool_use "Write" whose file_path is "/w/designs/Plan 2026-02-17/design.md"
+    Then a Progress "Writing design.md…" is emitted
+    And its count.done equals the finished calls so far
+
+  Scenario: Happy path — the agent writes text
+    When the stream carries an assistant text "## Drafting the overview\nNext…"
+    Then a Progress "Drafting the overview" is emitted
+
+  Scenario: Edge case — a long text line is cut
+    When the assistant text's first line is 300 characters long
+    Then the Progress line is 120 characters long and ends in "…"
+
+  Scenario: Edge case — an MCP tool starts
+    When the stream carries a tool_use "mcp__work__plan"
+    Then no start line is emitted
+
+  Scenario: Edge case — the same line twice
+    When two assistant lines each start a Read of "notes.md"
+    Then only one "Reading notes.md…" is emitted in a row
+```
+
+
+## Amendment 2026-02-18 — Sub-agents run on the step's model and effort (CLA-SUB-1) (plan 10 Phase 15b)
+
+> **Status:** Approved by the user 2026-02-18 ("approve phase 15b as written, build it").
+>
+> **Source:** user decisions 2026-02-18 (plan 10 Phase 15): every sub-agent runs on the model and effort Settings give the step that started it; per-sub-agent choices wait for plan 10 Phase 15e.
+>
+> Evidence (plan 10 Phase 15a, Claude Code 2.1.323): with no `--agents` flag, `general-purpose` and `Explore` ran on the session's `--model` and `--effort` (cases 3 and 6); an `--agents` entry replaces a sub-agent's whole definition, its prompt included (cases 1 and 4), so it cannot set a built-in sub-agent's model alone. No package ships a sub-agent definition (`crates/ordin-installers/src/claude.rs` writes `plugin/skills/` and `plugin/commands/` only).
+>
+> Counterparts: OrdinHook.md HK-SUB-1 to HK-SUB-3. Every section above stays in force.
+
+- **CLA-SUB-1 No sub-agent flag.** The adapter passes no `--agents` flag. Sub-agents of a session run on the `--model` and `--effort` the adapter already passes from `StartRun.model` and `StartRun.effort` (CLA-REC-1, CLA-REC-3); a model the main model names in its sub-agent call is removed by Ordin Hook (HK-SUB-1). A test asserts that `session_args` never contains `--agents`.
+
+## Amendment 2026-02-26 — Tell a running agent (CLA-TELL-1 to CLA-TELL-5) (ADR-128; Approved)
+
+> **Status:** Approved by the user 2026-02-26 ("approve all, go with your recommendations"). Source: HLD ADR-128; RuntimeAdapterInterface.md RA-TELL-1 to RA-TELL-5. **derivedFromHld:** 0.78.0. Every section above stays in force except where this amendment changes it. **Gated by confirmation item C-115** (phase-1-analysis.md): until it passes, this adapter lists `AdapterVerb::Tell` in `unsupported_verbs` and `tell` keeps the trait's default refusal.
+>
+> Evidence read: `crates/ordin-claude-adapter/src/command.rs:64-65` (`--input-format stream-json`, `--output-format stream-json`), `:116-140` (`user_line`); `crates/ordin-claude-adapter/src/process.rs:135-143` (`Process::write_turn`, stdin stays open while the process lives); `crates/ordin-claude-adapter/src/run.rs:51-64` (`RunCommand`: `Resume`, `RestartSignIn`, `Stop`); `crates/ordin-claude-adapter/src/task.rs:209-240` (`drive`, which takes `Resume` only while paused), `:417-470` (`on_result`, one `Usage` per turn's `result`); `crates/ordin-claude-adapter/src/adapter.rs:794-796` (`unsupported_verbs` → `&[]`). Claude Code's documentation (code.claude.com, *Agent SDK — streaming input*, read 2026-12-03) states that a message sent during tool calls reaches Claude after those calls finish, and that a message arriving after the turn has ended starts a new turn; the documentation of the command-line program does not state how a second stdin line is read during a turn, hence C-115.
+
+- **CLA-TELL-1 The command.** `RunCommand` gains `Tell { text: String, ack: oneshot::Sender<Result<(), Failure>> }`. `RuntimeAdapter::tell` checks RA-TELL-3's limits, finds the run (unknown or ended → `UnknownRun`), sends `Tell` to its inbox and waits for the ack within `ctx.deadline`.
+- **CLA-TELL-2 In `drive`.** While the run is not paused: write `user_line(text)` through `Process::write_turn`, add one to the turn's count of told messages (`Turn.told`, new, `u32`), log `claude.run.told { run_id, chars }`, ack `Ok(())`. While paused, or outside `drive` (no live process: parked, signing in), ack `Err(Failure::invalid("CLA_RUN_PAUSED", "RA_RUN_PAUSED"))`. No `RunEvent` is emitted.
+- **CLA-TELL-3 The run's end waits for the told turns.** In `on_result`, while `Turn.told` is greater than zero and the result is not an error, the run does not take the end-of-run path: `told` drops by one and the adapter waits for the next `result`. Every other ending — an error result, `Stop`, the wall-clock or idle limit, the Hook Relay's run-end decision — ends the run as before, whatever `told` holds.
+- **CLA-TELL-4 Text form.** The text is written as given. The Crew Orchestrator's text never starts with `/` (CrewOrchestrator.md CO-AU-9), so SA-RECON-06's line is never needed; this adapter still applies SA-RECON-06 to it, as to any text whose `started_by_person` is false.
+- **CLA-TELL-5 Once C-115 passes.** `unsupported_verbs` returns `&[]` again and `tell` follows CLA-TELL-1. If C-115 fails, this amendment stays unbuilt beyond the refusal, and a changed decision on a Claude Code member redoes the step (CrewOrchestrator.md CO-AU-10).
+
+### Error Table (rows added)
+
+| Condition | Code | Maps to |
+|---|---|---|
+| The run is paused, parked or signing in | `CLA_RUN_PAUSED` | `AdapterError::InvalidRequest { code: "RA_RUN_PAUSED" }` |
+| The run is not known or has ended | `CLA_UNKNOWN_RUN` | `AdapterError::UnknownRun` |
+| The ack does not arrive within the call's deadline | `CLA_DEADLINE` | `AdapterError::Deadline` |
+
+```gherkin
+Feature: Tell a running Claude Code agent (CLA-TELL-1 to CLA-TELL-5)
+
+  Scenario: Happy path — a told message is written and the run waits for its turn (CLA-TELL-2, CLA-TELL-3)
+    Given a fake claude that answers each stdin line with one result
+    And a running run whose first turn has not ended
+    When tell is called with "The person changed the decision: use casual."
+    Then stdin receives {"type":"user","message":{"role":"user","content":"The person changed the decision: use casual."}}
+    And the run does not end at the first turn's result
+    And the run ends after the second result
+
+  Scenario: Error case — a paused run is refused (CLA-TELL-2)
+    Given a run paused on an approval
+    When tell is called
+    Then the result is InvalidRequest with code RA_RUN_PAUSED
+
+  Scenario: Edge case — before C-115 passes (CLA-TELL-5)
+    Then unsupported_verbs contains tell
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-28 — An unreadable sign-in check says how it ended, and is tried once more (CLA-AUTH-1, CLA-AUTH-2)
+
+> **Status:** Approved 2026-02-28 (user decision: "yes to both"). Source: in a Windows journey run, step 4's `claude auth status --json` once gave nothing readable (`CLA_AUTH_STATUS_UNREADABLE`) and the run was lost; the same Claude Code on the same machine answered at once in every other run. The Setup Assistant's version check met the same kind of one-off failure, and SetupAssistant.md SET-R1-10 and SET-R1-11 answer it there; this amendment does the same for step 4. Every section above stays in force; the error table row for `CLA_AUTH_STATUS_UNREADABLE` does not change.
+
+- **CLA-AUTH-1 How the check ended is logged.** Each time step 4's command gives no readable `loggedIn`, the line `claude.cli.auth_status_ended` is logged at `info` with `run_id`, `attempt` (1 or 2), `ended` and, for each kind, only these fields:
+
+  | `ended` | When | Further fields |
+  |---|---|---|
+  | `timed_out` | the command did not end within the 10 s timeout | — |
+  | `not_started` | the operating system did not start `claude`, or reading its end failed | `os_error`: the operating system's error number, or `none` |
+  | `exited` | `claude` ended and its standard output held no readable `loggedIn` | `exit_code`: its status, or `none` when ended by a signal; `stdout_empty`: `true` or `false` |
+
+  The line never carries the command's output, its arguments or its environment.
+- **CLA-AUTH-2 One more try.** When step 4's first command ends `not_started` or `exited`, it is run once more, 1 second later, with the same program, arguments and environment; only the second command's result counts. A first command that ended `timed_out` is not run again. Unreadable after the last command → `CLA_AUTH_STATUS_UNREADABLE`, as before.
+
+```gherkin
+Feature: An unreadable sign-in check (CLA-AUTH-1, CLA-AUTH-2)
+  Scenario: Edge case — a sign-in check that answers the second time
+    Given a claude whose first `auth status --json` ends with status 1 and no output, and whose second prints {"loggedIn": true}
+    When a run reaches step 4
+    Then the run goes on signed in
+    And claude.cli.auth_status_ended is logged at info with attempt 1, ended "exited", exit_code 1, stdout_empty true
+
+  Scenario: Error path — a sign-in check that never answers
+    Given a claude whose `auth status --json` always ends with status 3 and no output
+    When a run reaches step 4
+    Then claude.cli.auth_status_ended is logged with attempt 1 and attempt 2
+    And the start fails with CLA_AUTH_STATUS_UNREADABLE
+
+  Scenario: Edge case — a time-out is not tried again
+    Given a claude whose `auth status --json` does not end within the timeout
+    When a run reaches step 4
+    Then one command ran, claude.cli.auth_status_ended has ended "timed_out", and the start fails with CLA_AUTH_STATUS_UNREADABLE
+```
+
+### Gaps
+
+None.

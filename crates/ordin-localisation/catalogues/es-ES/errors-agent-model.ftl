@@ -1,0 +1,24 @@
+# ordin-agent-model: the definitions that describe agents and their parts
+error-am-api-version-unknown = Esa definición está escrita para una versión que ordin no admite.
+error-am-digest-invalid = El código de comprobación de esa pieza no es válido.
+error-am-draft-fields-invalid = Al borrador le falta un nombre o tiene detalles del tipo incorrecto. Corrígelo e inténtalo de nuevo.
+error-am-draft-kind-not-composable = Ese tipo de pieza no se puede añadir aquí, o has añadido una segunda cuando solo se permite una.
+error-am-field-shape-invalid = Uno de los detalles de esa definición tiene una forma incorrecta. Revísalo e inténtalo de nuevo.
+error-am-file-too-large = Ese archivo es demasiado grande. Los archivos pueden pesar hasta 1 MB.
+error-am-id-invalid = El nombre dado a esa pieza no tiene el formato que espera ordin.
+error-am-kind-unknown = ordin no reconoce ese tipo de pieza.
+error-am-lock-file-invalid = El archivo que fija las piezas en uso está dañado o incompleto. Vuelve a crearlo.
+error-am-manifest-field-missing = A esa definición le falta su versión, su tipo o su nombre. Añade el dato que falta.
+error-am-manifest-malformed = Esa definición no está bien escrita. Revisa sus líneas de apertura y de cierre, y su estructura.
+error-am-no-file-convention = ordin no tiene una estructura de archivos para ese tipo de pieza.
+error-am-path-invalid = Esa ubicación de archivo no es válida. Usa una ubicación sencilla dentro de la carpeta.
+error-am-source-corrupt = Los archivos de esa pieza han cambiado desde que se publicaron, así que ordin no los ha usado.
+error-am-source-unavailable = ordin no ha podido leer la copia del catálogo en este ordenador. Inténtalo de nuevo.
+error-am-source-withdrawn-list-unreadable = ordin no ha podido leer la lista de piezas retiradas. Comprueba tu conexión e inténtalo de nuevo.
+error-am-status-unknown = Esa pieza tiene un estado que ordin no reconoce.
+error-am-task-body-invalid = El texto de esa tarea no coincide con sus campos.
+error-am-task-input-invalid = Uno de los campos de esa tarea no está escrito en el formato que espera ordin.
+error-am-version-invalid = Ese número de versión no tiene el formato que espera ordin.
+error-am-vocabulary-axis-duplicate = Dos listas de términos cubren el mismo tema. Deja solo una.
+error-am-withdrawn-list-invalid = La lista de piezas retiradas no está bien escrita, así que ordin no la ha usado.
+error-am-yaml-feature-refused = Esa definición usa un atajo que ordin no permite. Escribe cada pieza completa.

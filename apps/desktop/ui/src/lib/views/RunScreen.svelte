@@ -34,6 +34,20 @@
   const LIVE = ['queued', 'running', 'paused'];
   const live = $derived(view !== null && LIVE.includes(view.run.state));
   const brief = $derived(view?.task?.free_text ?? view?.task?.command ?? null);
+  // SM-RS-9: what was asked is folded to two lines; Show all unfolds it when it is longer.
+  // spec: ordin-desktop/components/ScreensModule#SM-RS-9
+  let asked = $state<HTMLElement | null>(null);
+  let askedOpen = $state(false);
+  let askedLong = $state(false);
+  function measureAsked(): void {
+    if (asked === null || askedOpen) return;
+    askedLong = asked.scrollHeight > asked.clientHeight + 1;
+  }
+  $effect(() => {
+    void brief;
+    void asked;
+    measureAsked();
+  });
   // SM-RS-8: the run-state table's next action for these two states.
   const STOPPED = ['interrupted', 'failed'];
   const canTryAgain = $derived(view !== null && view.task != null && STOPPED.includes(view.run.state) && answers(backend, 'runs.try_again'));
@@ -94,7 +108,14 @@
   {#if view !== null && runId !== null}
     <h2 id="run-screen-heading">{agentName ?? t('screen-run')}</h2>
     <p class="state">{t(stateMessageId(view.run.state))}</p>
-    {#if brief !== null}<p>{t('run-screen-asked', { brief })}</p>{/if}
+    {#if brief !== null}
+      <p class="asked" class:folded={!askedOpen} id="run-screen-asked" bind:this={asked}>{t('run-screen-asked', { brief })}</p>
+      {#if askedLong || askedOpen}
+        <button type="button" class="small asked-toggle" aria-expanded={askedOpen} aria-controls="run-screen-asked" onclick={() => (askedOpen = !askedOpen)}>
+          {t(askedOpen ? 'run-screen-show-less' : 'run-screen-show-all')}
+        </button>
+      {/if}
+    {/if}
     {#if live && workspaceId !== null}
       <PlanProgress {backend} {workspaceId} blockId={`run:${runId}`} block={{ kind: 'plan_progress', subject: { kind: 'run', run_id: runId } }} />
     {:else if workspaceId !== null && (finalMessage !== null || artefacts.length > 0)}
@@ -127,6 +148,20 @@
   }
   .state {
     color: var(--color-text-muted);
+  }
+  .asked {
+    margin: 0;
+    white-space: pre-wrap;
+  }
+  .asked.folded {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+  .asked-toggle {
+    align-self: flex-start;
   }
   .try-again {
     display: flex;

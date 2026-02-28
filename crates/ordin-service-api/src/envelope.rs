@@ -18,19 +18,21 @@ use crate::wire::{ServiceApiVersion, ServiceError};
 /// The largest command body (LW-2).
 pub const MAX_BODY_BYTES: usize = 1024 * 1024;
 /// The largest body of `files.save_edit`, `knowledge.save_edit`, `projects.save_file`,
-/// `localisation.import_language` and `files.save_export`.
+/// `localisation.import_language`, `files.save_export` and `files.save_exports` (DSK-EXA-1).
 pub const MAX_TEXT_SAVE_BODY_BYTES: usize = 9 * 1024 * 1024;
 /// The largest serialised event `data` (LW-6).
 pub use crate::events::MAX_EVENT_DATA_BYTES;
 
 /// The commands whose body may reach [`MAX_TEXT_SAVE_BODY_BYTES`] (the *body of* row, amended
 /// January 2026, ADR-109).
-const TEXT_SAVE_COMMANDS: [&str; 5] = [
+const TEXT_SAVE_COMMANDS: [&str; 6] = [
     "files.save_edit",
     "knowledge.save_edit",
     "projects.save_file",
     "localisation.import_language",
     "files.save_export",
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-EXA-1
+    "files.save_exports",
 ];
 
 /// A transport's view of one incoming command, after the transport authenticated the caller.

@@ -124,6 +124,8 @@ export class FakeTransport implements Transport {
     this.on('servers.list', ok([]));
     this.on('workspaces.list', ok([]));
     this.on('workspaces.tree', ok({}));
+    // SM-GR-1: a level of the own folder also reads its groups with no folder; none unless a test says otherwise.
+    this.on('workspaces.groups', ok([]));
     this.on('home.needs_you', ok([]));
     this.on('approval.list_pending', ok({ items: [], next_cursor: null }));
     // A build with no models input: the memory card is never drawn (ScreensModule.md SM-MD-1). A memory-models test replaces it.
@@ -132,6 +134,8 @@ export class FakeTransport implements Transport {
     this.on('app.agent_settings', ok(AGENT_SETTINGS_DEFAULT));
     // Not a first start: the window draws its three regions (ScreensModule.md SM-FS-1). A first-start test replaces it.
     this.on('setup.status', ok({ needs_guided: false, progress: { done: 0, total: 0, running: false, steps: [] }, attachments: [] }));
+    // SM-FS-14: ordin runs from an Applications folder unless a test says otherwise.
+    this.on('app.install_place', ok({ installed: true, target: '' }));
   }
 
   /** Sets (or replaces) the reply of a command. */

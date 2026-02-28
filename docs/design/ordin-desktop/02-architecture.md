@@ -57,8 +57,8 @@ flowchart TB
         TKS["Team Knowledge Service<br/>(team folder in GitHub or GitLab)"]
     end
 
-    subgraph Bundled["Bundled programs (sidecars)"]
-        CCLI["Copilot CLI server<br/>(one per local session)"]
+    subgraph Bundled["Harnesses and the bundled hook"]
+        CCLI["Copilot CLI server<br/>(the person's installed harness; one per local session)"]
         CLCLI["Claude Code CLI<br/>(the person's installed harness; one per local session)"]
         HOOK["ordin hook<br/>(run by the harness before each tool call)"]
     end
@@ -840,7 +840,7 @@ Before a new version applies its first migration the Journal copies the datastor
   - **Owns:** setup state and the results of checks. *Amended in revision 0.48.0: it also owns the harness attachments.*
   - **Depends on:** Organisation Profile, Identity and Credentials, Package Catalogue, the sidecars. *Amended in revision 0.49.0 (`/spec` Phase 3):* + Journal and Artefact Store, for the tables it owns, reached through the Journal's `Datastore` (decision 80, D4). It owns `HarnessProbe`, which the program implements over the Copilot Local Adapter to probe the Copilot CLI, so it has no edge to an adapter or sidecar (ADR-100 item 1).
 
-- **File Service.** The person's friendly access to the file system (ADR-015). *From revision 0.10.5 (ADR-048) it also records, for each Markdown original, its published copies — where each lives and its format — and holds the person's own edits to Markdown documents until they go back.* *From revision 0.14.0 (ADR-069) it keeps a **published copy** record for every copy of an original (04 — Domain), including the files of Confluence linked folders, and tells the Push Service when an original in a local folder has a new version saved by the person.* *Amended in revision 0.52.0 (ADR-104): it moves a file within a workspace's own folder keeping its versions, and carries the versions of a file another app renamed.*
+- **File Service.** The person's friendly access to the file system (ADR-015). *From revision 0.10.5 (ADR-048) it also records, for each Markdown original, its published copies — where each lives and its format — and holds the person's own edits to Markdown documents until they go back.* *From revision 0.14.0 (ADR-069) it keeps a **published copy** record for every copy of an original (04 — Domain), including the files of Confluence linked folders, and tells the Push Service when an original in a local folder has a new version saved by the person.* *Amended in revision 0.52.0 (ADR-104): it moves a file within a workspace's own folder keeping its versions, and carries the versions of a file another app renamed.* *Amended in revision 0.76.17 (plan 14; Approved 2026-02-20): it records each change an agent's run makes in a folder on this computer with what was there before, keeps a first version of every file in the folders agents are granted (files above 50 MiB and online-only files excepted) ahead of any run, and undoes a finished run's changes as the person's own edit (FileService.md FS-UR-1 to FS-UR-8).*
   *Amended in revision 0.43.0 (ADR-098): in the agent profile it keeps the hosted agent's work folder in the datastore under one namespace per agent, serves it to the harness as file tools on the MCP Front, keeps the bundle read-only, refuses writes outside the paths the configuration lists, and refuses the agent's removal of a duty's `STOP` and `escalation.md`.*
   - **Places.** It lists places by name: the folders the person added with the system's folder picker or by dropping them into a workspace, and each workspace's own folder. Agent folders are places too but are never listed. A path is never typed.
   - **Grants.** It records which agent instances and crews may read, or read and write, each place in each workspace, and hands those grants to the Agent Folder Manager and the Rules Engine.
@@ -993,7 +993,9 @@ Before a new version applies its first migration the Journal copies the datastor
 - **Claude Code CLI.** The person's installed, unmodified Claude Code, at a version the profile lists as tested, signed in through its own flow, and started per session by the Claude Local Adapter (ADR-038, ADR-044). Not bundled in the first step; later installed by the Setup Assistant from the vendor's installer.
   *Amended in revision 0.43.0 (ADR-097, ADR-098): in the agent profile it is added to the server image by the deploying organisation from Anthropic's installer, at the version ordin pins, and runs with the organisation's key (C-81).*
 - **ordin hook.** ordin's signed Rust program that each harness runs before every tool call (ADR-045).
-- **Copilot CLI server (sidecar).** The bundled Copilot CLI, pinned to a tested version. The Rust SDK does not bundle it by default, so the application bundles it (ADR-001).
+- **Copilot CLI server.** *Amended in revision 0.73.0 (ADR-123):* the person's own Copilot CLI, found and checked like Claude Code and started in server mode, one per local session; ordin does not ship it. On the personal server, the operator's install at the profile's pinned path. *(Until revision 0.72.0: the bundled Copilot CLI, pinned to a tested version, ADR-001.)* *Amended in revision 0.74.0 (ADR-124):* ordin's own tools reach a Copilot session as tools ordin declares when the session starts, answered over the CLI connection through the MCP Front's pipeline; package MCP servers stay MCP.
+
+- **Self Improvement** (revision 0.77.0; ADR-127). Keeps the self-improvement memory, scores lessons from Ordin's check verdicts and the person's verdicts, drafts suggestions, raises improvement reports through the Project Service, and runs local trials through the Package Catalogue. Desktop and personal-server profiles. **Depends on:** Journal, Settings Store, Package Catalogue, Project Service, Approval Service, Ordin Host.
 
 ### Placement of the four control loops
 

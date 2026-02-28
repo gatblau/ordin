@@ -41,9 +41,13 @@ export class JiraAddController {
   readonly workspaceId: string;
   #timer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(handle: Handle, workspaceId: string) {
+  /** SM-LF-6: the folder the issue is filed in, "" for the top (no `folder` sent). */
+  readonly folder: string;
+
+  constructor(handle: Handle, workspaceId: string, folder = '') {
     this.#handle = handle;
     this.workspaceId = workspaceId;
+    this.folder = folder;
   }
 
   /** Searches 300 ms after the last keystroke. */
@@ -78,7 +82,7 @@ export class JiraAddController {
     const picked = this.results.find((r) => r.id === this.picked);
     const address = this.pasted.trim() !== '' ? this.pasted.trim() : picked !== undefined ? issueAddress(picked) : '';
     if (address === '') return false;
-    const out = await this.#handle.call('workspaces.add_link', { workspace_id: this.workspaceId, location: { kind: 'jira_issue', address } });
+    const out = await this.#handle.call('workspaces.add_link', { workspace_id: this.workspaceId, location: { kind: 'jira_issue', address }, ...(this.folder === '' ? {} : { folder: this.folder }) });
     if (out.kind === 'error') {
       this.notConnected = NOT_CONNECTED.has(out.error.code);
       this.error = this.notConnected ? null : out.error;

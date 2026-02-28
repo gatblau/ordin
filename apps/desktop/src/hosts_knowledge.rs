@@ -274,8 +274,10 @@ impl KnowledgeWorkspaces for DesktopKnowledgeWorkspaces {
 /// the caller to the Rules Engine's `PlaceReader`, and `RulesEngine::may_read` answers. A `place`
 /// source names its place (`place:<place_id>:<path>`); a `sharepoint` or `confluence` source is the
 /// working-copy item of that origin path in the workspace's active link of that kind. A source that
-/// resolves to nothing is not readable; a module that cannot answer is `RulesUnavailable`, which
-/// withholds the page (fail closed).
+/// resolves to nothing (its place or link was removed, or it has no working copy) no longer exists, so
+/// there is nothing for a rule to protect and it does not withhold the page (KnowledgeService.md
+/// KS-VIS-1, amended February 2026; user decision); a module that cannot answer is `RulesUnavailable`,
+/// which withholds the page (fail closed).
 pub struct DesktopKnowledgeRules {
     pub rules: Arc<RulesEngine>,
     pub files: Arc<FileService>,
@@ -363,8 +365,9 @@ impl DesktopKnowledgeRules {
 impl KnowledgeRules for DesktopKnowledgeRules {
     // spec: ordin-desktop/components/KnowledgeService#SA-RECON-09
     async fn may_read_source(&self, check: &SourceReadCheck) -> Result<bool, RulesUnavailable> {
+        // spec: ordin-desktop/components/KnowledgeService#KS-VIS-1
         let Some((place_id, path)) = self.locate(check).await? else {
-            return Ok(false);
+            return Ok(true);
         };
         let reader = self.reader(check).await?;
         Ok(self.rules.may_read(&PlaceRead {

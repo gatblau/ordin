@@ -1729,11 +1729,89 @@ fn the_one_claim_and_note_word_checks() {
 #[test]
 fn the_remember_schema_states_the_one_claim_rule() {
     assert!(crate::REMEMBER_TEXT_VALUE.contains("at most 120 characters"));
-    assert!(crate::REMEMBER_LINK_WORD.contains("never a kind of note"));
+    assert!(crate::REMEMBER_LINK_WORD.contains("Never a kind of note"));
     assert_eq!(
         crate::provider::fact_sentence("MEM_TRIPLE_INVALID", 3, "object.text"),
         "facts[3].object.text: a text value is one claim of at most 120 characters, with no claims \
          joined by \";\". Split it into separate facts, one claim each, with a link word for how the \
          thing relates to each value; values that disagree are separate facts."
     );
+}
+
+fn sixteen_facts() -> Vec<Value> {
+    (1..=16)
+        .map(|n| {
+            fact(
+                &format!("Supplier {n}"),
+                json!("numberOfEmployees"),
+                json!({ "number": { "value": format!("{}", n * 10), "unit": "people" } }),
+            )
+        })
+        .collect()
+}
+
+// Scenario: A call larger than the burst keeps every fact
+// spec: ordin-desktop/components/MemoryService#MEM-RL-1
+#[tokio::test]
+async fn happy_path_a_call_larger_than_the_burst_keeps_every_fact() {
+    // A burst of 10, then ten a second: six facts wait for the budget.
+    let rig = Rig::with(Options {
+        rate: 600,
+        ..Options::default()
+    })
+    .await;
+    let ids = rig
+        .kept_facts(rig.w1, conversation(), sixteen_facts())
+        .await;
+    assert_eq!(ids.len(), 16);
+    assert_eq!(rig.listed(rig.w1).await.len(), 16);
+    rig.stop().await;
+}
+
+// Scenario: Calling again writes only the missing facts
+// spec: ordin-desktop/components/MemoryService#MEM-RL-1
+#[tokio::test]
+async fn edge_calling_again_writes_each_fact_once() {
+    let rig = Rig::with(Options {
+        rate: 600,
+        ..Options::default()
+    })
+    .await;
+    let first = rig
+        .kept_facts(rig.w1, conversation(), sixteen_facts())
+        .await;
+    let again = rig
+        .kept_facts(rig.w1, conversation(), sixteen_facts())
+        .await;
+    assert_eq!(again.len(), 16);
+    assert_eq!(first, again);
+    assert_eq!(rig.listed(rig.w1).await.len(), 16);
+    rig.stop().await;
+}
+
+// Scenario: The budget stays empty
+// spec: ordin-desktop/components/MemoryService#MEM-RL-1
+#[tokio::test]
+async fn error_the_budget_stays_empty() {
+    // A burst of 10 that never refills: the eleventh fact waits 60 seconds and the call gives up.
+    let rig = Rig::with(Options {
+        rate: 0,
+        ..Options::default()
+    })
+    .await;
+    let error = rig
+        .facts_as(rig.ordin(rig.w1), conversation(), sixteen_facts())
+        .await
+        .expect_err("the budget ran out");
+    assert_eq!(error.code(), "MEM_RATE_LIMITED");
+    assert!(error.retryable());
+    let rows = crate::store::count(
+        &rig.svc.inner.db,
+        crate::db::q("SELECT COUNT(*) AS n FROM memory_fact_refs WHERE workspace_id = $1")
+            .uuid(rig.w1.0),
+    )
+    .await
+    .expect("count") as i64;
+    assert_eq!(rows, 10, "the first 10 facts are kept");
+    rig.stop().await;
 }

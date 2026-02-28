@@ -37,6 +37,7 @@ Each feature has its own short card. Cards are grouped by category below.
 | [Team knowledge](team-knowledge.md) | Share what a workspace learned, through a repository folder. |
 | [Open Knowledge Format](open-knowledge-format.md) | Your knowledge pages are plain files in an open format any tool can read. |
 | [Knowledge agents](knowledge-agents.md) | One front door for your team's questions, backed by agents that read the wider organisation's knowledge. |
+| [Self improvement](self-improvement.md) | Ordin learns what works, and suggests better ways of working for you to approve. |
 
 ## Messaging
 

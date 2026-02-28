@@ -17,6 +17,8 @@
   --color-scrim: rgba(10, 15, 20, 0.4);
   --font-body: var(--brand-font-body, 'Jost'), system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  /* A Confluence page is drawn in the system font stack Confluence uses, not Ordin's (user decision, February 2026). */
+  --font-confluence: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
   --space-02: 2px;
   --space-04: 4px;
   --space-06: 6px;
@@ -109,6 +111,16 @@
   --color-diagram-path-fill: #f1f5f9;
   --color-diagram-path-stroke: #64748b;
   --color-diagram-ink: #0f172a;
+  /* Workflow diagram (ScreensModule SM-WF-9): one colour per kind, drawn as the shape's outline; the
+     fill and ink are the --color-diagram-* pair above, so both themes follow through the alias. */
+  --wf-agent: var(--color-diagram-agent-stroke);
+  --wf-ask: var(--color-diagram-ask-stroke);
+  --wf-if: var(--color-diagram-if-stroke);
+  --wf-me: var(--color-diagram-me-stroke);
+  --wf-each: var(--color-diagram-each-stroke);
+  --wf-until: var(--color-diagram-until-stroke);
+  --wf-call: var(--color-diagram-call-stroke);
+  --wf-path: var(--color-diagram-path-stroke);
   --color-chip-sharepoint-fill: #E8F1FB;
   --color-chip-sharepoint-text: #0B4F8A;
   --color-chip-confluence-fill: #E9EEFB;
@@ -941,6 +953,10 @@ textarea {
 /* A document or a block on its own screen fills the centre, so collapsing a side pane widens it; the text
    inside keeps a readable line length (MarkdownView, 70ch). */
 .screen-panel > section.document {
+  max-inline-size: none;
+}
+/* ScreensModule.md SM-SF-32: the memory diagram fills the width of the centre. */
+.screen-panel > section.memory.diagram-open {
   max-inline-size: none;
 }
 .screen-panel > section > h2,

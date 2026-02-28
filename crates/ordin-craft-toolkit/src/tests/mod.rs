@@ -3,6 +3,7 @@
 
 mod acceptance;
 mod behaviour;
+mod drawio;
 mod error_table;
 mod security;
 mod support;

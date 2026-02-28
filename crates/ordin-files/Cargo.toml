@@ -10,6 +10,8 @@ ordin-types = { workspace = true }
 ordin-agent-folders = { workspace = true }
 ordin-rules = { workspace = true }
 ordin-journal = { workspace = true }
+# `DocumentCall.cancel` (SA-FS-DOC-1).
+tokio-util = { workspace = true }
 # `PruneParticipant` is an `#[async_trait]` trait (Public Interface).
 async-trait = { workspace = true }
 # Timestamps of the PostgreSQL work-folder table (TIMESTAMPTZ).
@@ -20,6 +22,10 @@ notify = { workspace = true }
 lopdf = { workspace = true }
 pulldown-cmark = { workspace = true }
 quick-xml = { workspace = true }
+# A `.drawio.png` keeps its diagram in a zlib-compressed `zTXt` chunk (FileService.md FS-DG-3).
+flate2 = { workspace = true }
+# Cleans an HTML or XHTML file before it is drawn as a page (FileService.md FS-HP-2).
+ammonia = { workspace = true }
 regex = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

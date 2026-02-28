@@ -11,7 +11,7 @@ use sqlx::sqlite::SqliteRow;
 use sqlx::{Row, SqlitePool};
 
 use crate::error::ApprovalError;
-use crate::model::{ApprovalRecord, ApprovalRequest, Ids};
+use crate::model::{ApprovalRecord, ApprovalRequest, ApprovedFor, Ids};
 
 /// Rows are read in pages of this size (Pagination.md; SA-PAGE-01).
 pub(crate) const PAGE_SIZE: usize = ordin_types::paging::PAGE_SIZE;
@@ -21,7 +21,7 @@ macro_rules! select_record {
     ($tail:literal) => {
         concat!(
             "SELECT id, workspace_id, action, destination, affected_records, consequence, card, \
-             state, decided_by, decided_on, decided_at, created_at FROM approvals ",
+             state, decided_by, decided_on, decided_at, created_at, approved_for FROM approvals ",
             $tail
         )
     };
@@ -104,6 +104,8 @@ pub(crate) struct ButtonLookup {
     pub decided_on: Option<String>,
     pub asker: Option<String>,
     pub leaves_company: bool,
+    /// The card offers Approve for this task (AS-TA-2).
+    pub for_task: bool,
 }
 
 /// What a decided or expired approval says about itself.
@@ -200,7 +202,8 @@ pub(crate) async fn button_lookup(
 ) -> Result<Option<ButtonLookup>, ApprovalError> {
     let row = sqlx::query(
         "SELECT b.approval_id, b.button, b.state AS button_state, a.workspace_id, \
-         a.state AS approval_state, a.decided_on, a.asker, a.leaves_company \
+         a.state AS approval_state, a.decided_on, a.asker, a.leaves_company, \
+         COALESCE(json_extract(a.card, '$.for_task'), 0) AS for_task \
          FROM approval_buttons b JOIN approvals a ON a.id = b.approval_id WHERE b.card_ref = ?",
     )
     .bind(card_ref)
@@ -220,6 +223,7 @@ pub(crate) async fn button_lookup(
         decided_on: row.try_get("decided_on")?,
         asker: row.try_get("asker")?,
         leaves_company: row.try_get::<i64, _>("leaves_company")? != 0,
+        for_task: row.try_get::<i64, _>("for_task")? != 0,
     }))
 }
 
@@ -254,17 +258,19 @@ pub(crate) async fn decide(
     decided_by: &str,
     decided_on: &str,
     button: Button,
+    approved_for: ApprovedFor,
 ) -> Result<bool, ApprovalError> {
     let now = Timestamp::now().to_wire();
     let mut tx = pool.begin().await?;
     let won = sqlx::query(
-        "UPDATE approvals SET state = ?, decided_by = ?, decided_on = ?, decided_at = ? \
-         WHERE id = ? AND state = 'pending'",
+        "UPDATE approvals SET state = ?, decided_by = ?, decided_on = ?, decided_at = ?, \
+         approved_for = ? WHERE id = ? AND state = 'pending'",
     )
     .bind(state_text(state))
     .bind(decided_by)
     .bind(decided_on)
     .bind(&now)
+    .bind(approved_for.text())
     .bind(id.to_string())
     .execute(&mut *tx)
     .await?
@@ -384,6 +390,11 @@ fn record_from_row(row: &SqliteRow) -> Result<ApprovalRecord, ApprovalError> {
         decided_by: row.try_get("decided_by")?,
         decided_on: row.try_get("decided_on")?,
         decided_at: decided_at.as_deref().map(parse_ts).transpose()?,
+        approved_for: match row.try_get::<String, _>("approved_for")?.as_str() {
+            "task" => ApprovedFor::Task,
+            "call" => ApprovedFor::Call,
+            _ => return Err(ApprovalError::corrupt("approved for")),
+        },
     })
 }
 

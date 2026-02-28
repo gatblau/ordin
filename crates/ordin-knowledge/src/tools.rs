@@ -29,6 +29,16 @@ use crate::store::{self, PageRow, StoredSource};
 const SERVER: &str = "knowledge";
 const SEARCH_PAGES: &str = "knowledge_search_pages";
 const READ_PAGE: &str = "knowledge_read_page";
+/// KS-AW-1: offered to an agent's task session only.
+const WRITE_PAGE: &str = "knowledge_write_page";
+const WRITE_REASON: &str = "title 1-200 characters; body Markdown up to 1 MiB; sources: 1 or more of {name: place|sharepoint|confluence, location 1-2048, version_read 1-256}; description one sentence 1-200 characters, no line break; type one of Explanation, How-to, Decision, Reference, Glossary; page_id a page id.";
+const SOURCE_UNREADABLE: &str =
+    "A source names a place this agent cannot read. Cite only documents you were given or can read.";
+const TITLE_TAKEN: &str =
+    "A page with this title already exists. Search for the page and give its page_id to change it.";
+/// KS-FO-3: the sentence of `KNOW_FOLDER_INVALID`.
+const FOLDER_INVALID: &str = "That folder can't hold knowledge pages. Use at most 4 folder levels with names that have no / \\ : * ? \" < > | and don't start with a dot.";
+const BODY_MAX_BYTES: usize = 1_048_576;
 const SNIPPET_CHARS: usize = 300;
 const SEARCH_REASON: &str =
     "Give a query or at least one of state, written_by, tag; query 1 to 500 characters; limit 1 to 20.";
@@ -61,6 +71,89 @@ fn search_schema() -> Value {
 
 fn read_schema() -> Value {
     json!({"type":"object","properties":{"page_id":{"type":"string","format":"uuid"}},"required":["page_id"],"additionalProperties":false})
+}
+
+fn write_schema() -> Value {
+    json!({"type":"object","properties":{
+        "title":{"type":"string","minLength":1,"maxLength":200},
+        "body":{"type":"string"},
+        "sources":{"type":"array","minItems":1,"items":{"type":"object","properties":{
+            "name":{"enum":["place","sharepoint","confluence"]},
+            "location":{"type":"string","minLength":1,"maxLength":2048},
+            "version_read":{"type":"string","minLength":1,"maxLength":256}},
+            "required":["name","location","version_read"],"additionalProperties":false}},
+        "description":{"type":"string","minLength":1,"maxLength":200},
+        "type":{"enum":okf::PAGE_TYPES},
+        "page_id":{"type":"string","format":"uuid"},
+        // spec: ordin-desktop/components/KnowledgeService#KS-FO-3
+        "folder":{"type":"string","maxLength":1024,"description":"Optional folder below the knowledge folder, for example suppliers/rates; leave it out to write at the top."}},
+        "required":["title","body","sources","description"],"additionalProperties":false})
+}
+
+/// KS-AW-1: the write tool's fixed argument check.
+fn check_write(args: &Map<String, Value>) -> bool {
+    let chars = |v: &Value, lo: usize, hi: usize| {
+        v.as_str()
+            .is_some_and(|s| (lo..=hi).contains(&s.chars().count()))
+    };
+    let source_ok = |v: &Value| {
+        v.as_object().is_some_and(|o| {
+            o.len() == 3
+                && matches!(
+                    o.get("name").and_then(Value::as_str),
+                    Some("place" | "sharepoint" | "confluence")
+                )
+                && o.get("location").is_some_and(|l| chars(l, 1, 2048))
+                && o.get("version_read").is_some_and(|l| chars(l, 1, 256))
+        })
+    };
+    for k in ["title", "body", "sources", "description"] {
+        if !args.contains_key(k) {
+            return false;
+        }
+    }
+    args.iter().all(|(k, v)| match k.as_str() {
+        "title" => chars(v, 1, 200),
+        "body" => v.as_str().is_some_and(|s| s.len() <= BODY_MAX_BYTES),
+        "sources" => v
+            .as_array()
+            .is_some_and(|a| !a.is_empty() && a.iter().all(source_ok)),
+        "description" => chars(v, 1, 200) && v.as_str().is_some_and(|s| !s.contains(['\n', '\r'])),
+        "type" => v.as_str().is_some_and(|s| okf::PAGE_TYPES.contains(&s)),
+        "page_id" => v.as_str().and_then(parse_page_id).is_some(),
+        // KS-FO-3: the folder's names are checked by `write_page` (KNOW_FOLDER_INVALID).
+        "folder" => v.as_str().is_some_and(|s| s.len() <= 1024),
+        _ => false,
+    })
+}
+
+fn refused(code: &str, message: &str, retryable: bool) -> ToolFailure {
+    ToolFailure {
+        code: code.to_owned(),
+        message: message.to_owned(),
+        retryable,
+    }
+}
+
+/// KS-AW-3: a `write_page` refusal returned to the agent as is, saying what to change.
+fn write_refusal(e: &KnowledgeError) -> ToolFailure {
+    match e {
+        KnowledgeError::TitleDuplicate => refused(e.code(), TITLE_TAKEN, false),
+        KnowledgeError::SourceInvalid => refused(
+            e.code(),
+            "A source was refused. For a place, its location is place:<place id>:<path>, as the task names it.",
+            false,
+        ),
+        // spec: ordin-desktop/components/KnowledgeService#KS-FO-3
+        KnowledgeError::FolderInvalid => refused(e.code(), FOLDER_INVALID, false),
+        KnowledgeError::PageRemoved | KnowledgeError::PageNotFound => not_found(),
+        KnowledgeError::DbUnavailable | KnowledgeError::FileUnavailable => db_failure(),
+        other => refused(
+            other.code(),
+            &format!("The page was refused ({}); change the arguments and try again. {WRITE_REASON}", other.code()),
+            other.retryable(),
+        ),
+    }
 }
 
 fn tool_name(op: &str, source: &str) -> String {
@@ -182,6 +275,14 @@ impl KnowledgeTools {
                 sandbox_callable: true,
                 plain: "Can read a knowledge page and say whether it may be out of date.".to_owned(),
             },
+            ToolSpec {
+                name: WRITE_PAGE.to_owned(),
+                description: "Write a knowledge page in this workspace from documents you read, citing each one; give page_id to change a page.".to_owned(),
+                input_schema: write_schema(),
+                argument_form: r#"{"title": "<title>", "body": "<markdown>", "sources": [{"name": "place"|"sharepoint"|"confluence", "location": "<location>", "version_read": "<version>"}], "description": "<one sentence>", "type": "Explanation"|"How-to"|"Decision"|"Reference"|"Glossary", "page_id": "<a page id to change>"}"#.to_owned(),
+                sandbox_callable: false,
+                plain: "Can write knowledge pages from what it read.".to_owned(),
+            },
         ]
     }
 
@@ -274,6 +375,13 @@ impl KnowledgeTools {
         sources: &[StoredSource],
         read: bool,
     ) -> bool {
+        // Ordin's own session acts for the person, who sees every page of the workspace in the tree: it
+        // finds every page, whatever its sources (KnowledgeService.md KS-VIS-1, amended February 2026;
+        // user decision). An agent's session still has a page withheld when a rule forbids it a source.
+        // spec: ordin-desktop/components/KnowledgeService#KS-VIS-1
+        if ctx.caller == ToolCaller::Ordin {
+            return true;
+        }
         for s in sources {
             if read && s.origin == "place" {
                 return false;
@@ -299,6 +407,115 @@ impl KnowledgeTools {
             }
         }
         true
+    }
+
+    /// KS-AW-1 to KS-AW-3: an agent's task session writes a page, recorded as written by Ordin
+    /// and journalled with the agent's run; every source must be one the agent may read.
+    async fn write_page(
+        &self,
+        ctx: &ToolCallContext,
+        args: &Map<String, Value>,
+    ) -> Result<ToolOutput, ToolFailure> {
+        if !check_write(args) {
+            return Err(refused("MCP_ARGUMENTS_INVALID", WRITE_REASON, false));
+        }
+        let text = |k: &str| {
+            args.get(k)
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned()
+        };
+        let sources: Vec<ordin_types::domain::places::KnowledgeSource> = args
+            .get("sources")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .map(|s| ordin_types::domain::places::KnowledgeSource {
+                        origin: s["name"].as_str().unwrap_or_default().to_owned(),
+                        location: s["location"].as_str().unwrap_or_default().to_owned(),
+                        version_read: s["version_read"].as_str().unwrap_or_default().to_owned(),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        // KS-AW-2: fail closed on any source the agent may not read.
+        for s in &sources {
+            let check = SourceReadCheck {
+                workspace_id: ctx.workspace_id,
+                caller: ctx.caller,
+                agent_instance_id: ctx.agent_instance_id,
+                origin: s.origin.clone(),
+                location: s.location.clone(),
+            };
+            match self.svc.rules.may_read_source(&check).await {
+                Ok(true) => {}
+                Ok(false) => return Err(refused("KNOW_SOURCE_INVALID", SOURCE_UNREADABLE, false)),
+                Err(_) => {
+                    tracing::warn!(component = "knowledge", "knowledge_rules_unavailable");
+                    return Err(db_failure());
+                }
+            }
+        }
+        let page_id = args
+            .get("page_id")
+            .and_then(Value::as_str)
+            .and_then(parse_page_id);
+        let body = text("body");
+        // KS-AW-3: a page the person wrote or edited is never changed; the change is proposed.
+        if let Some(id) = page_id {
+            let row = {
+                let mut conn = self.svc.conn().await.map_err(|_| db_failure())?;
+                store::page(&mut conn, id).await.map_err(|_| db_failure())?
+            };
+            let Some(row) = row else {
+                return Err(not_found());
+            };
+            if row.workspace_id != ctx.workspace_id || row.state == KnowledgePageState::Removed {
+                return Err(not_found());
+            }
+            if row.written_by != KnowledgeAuthor::Ordin || row.edited_by_person {
+                return match self.svc.propose_update(id, body, sources, ctx.run_id).await {
+                    Ok(_) => Ok(ToolOutput {
+                        text: "Proposed as an update; the person decides.".to_owned(),
+                        structured: Some(json!({ "page_id": id })),
+                    }),
+                    Err(KnowledgeError::NotOutOfDate) => Err(refused(
+                        "KNOW_NOT_OUT_OF_DATE",
+                        "That page is the person's and is current, so no update can be proposed to it. Write a new page with another title.",
+                        false,
+                    )),
+                    Err(e) => Err(write_refusal(&e)),
+                };
+            }
+        }
+        let req = crate::model::WritePage {
+            workspace_id: ctx.workspace_id,
+            page_id,
+            title: text("title"),
+            body_markdown: body,
+            sources,
+            run_id: Some(ctx.run_id),
+            tags: None,
+            aliases: None,
+            page_type: Some(
+                args.get("type")
+                    .and_then(Value::as_str)
+                    .unwrap_or("Explanation")
+                    .to_owned(),
+            ),
+            description: Some(text("description")),
+            folder: args
+                .get("folder")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+        };
+        match self.svc.write_page(KnowledgeAuthor::Ordin, req).await {
+            Ok(id) => Ok(ToolOutput {
+                text: "Written.".to_owned(),
+                structured: Some(json!({ "page_id": id })),
+            }),
+            Err(e) => Err(write_refusal(&e)),
+        }
     }
 
     async fn folder_fields(&self, o: &mut Map<String, Value>, row: &ReadRow) {
@@ -982,10 +1199,13 @@ impl ToolProvider for KnowledgeTools {
         if agent && grant.caller != ToolCaller::HostedAgent {
             return Ok(Vec::new());
         }
+        // KS-AW-1: the write tool goes to an agent's task session only.
+        let may_write = grant.caller == ToolCaller::Agent;
         Ok(self
             .servers()
             .into_iter()
             .flat_map(|s| s.tools.into_iter().map(move |t| (s.name.clone(), t.name)))
+            .filter(|(_, tool)| agent || may_write || tool != WRITE_PAGE)
             .map(|(server, tool)| ToolKey { server, tool })
             .collect())
     }
@@ -1021,6 +1241,10 @@ impl ToolProvider for KnowledgeTools {
                     })
                 }
             }
+            WRITE_PAGE if !check_write(args) => Err(ArgumentProblem {
+                at: String::new(),
+                reason: WRITE_REASON.to_owned(),
+            }),
             _ => Ok(()),
         }
     }
@@ -1038,6 +1262,7 @@ impl ToolProvider for KnowledgeTools {
         match key.tool.as_str() {
             SEARCH_PAGES => self.search_pages(&ctx, &args).await,
             READ_PAGE => self.read_page(&ctx, &args).await,
+            WRITE_PAGE if ctx.caller == ToolCaller::Agent => self.write_page(&ctx, &args).await,
             _ => Err(ToolFailure {
                 code: "KNOW_PAGE_NOT_FOUND".to_owned(),
                 message: NOT_AVAILABLE.to_owned(),

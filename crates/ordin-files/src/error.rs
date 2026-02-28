@@ -5,7 +5,7 @@ use ordin_types::domain::places::PublishedCopyState;
 use ordin_types::num::Sha256Hex;
 use ordin_types::{CodedError, RepairAction};
 
-use crate::PlaceId;
+use crate::{PlaceId, RunId};
 
 /// Every code the registry gives this crate (its `FILE_`, `FVER_`, `PLACE_`, `PUB_` and `WF_`
 /// rows), sorted. `FILE_AGENT_REFUSED` is a tool failure built by the Agent Loader from an
@@ -14,21 +14,39 @@ pub const ALL_CODES: &[&str] = &[
     "FILE_AGENT_REFUSED",
     "FILE_BIN_UNAVAILABLE",
     "FILE_CHANGED_MEANWHILE",
+    "FILE_CHANGED_SINCE_RUN",
     "FILE_COPY_NOT_FOUND",
     "FILE_COPY_TRANSITION_INVALID",
     "FILE_DATASTORE_UNAVAILABLE",
+    "FILE_DOC_KIND_UNSUPPORTED",
+    "FILE_DOC_NO_TEXT",
+    "FILE_DOC_UNREADABLE",
+    "FILE_FOLDER_KEPT",
+    "FILE_FOLDER_NOT_EMPTY",
+    "FILE_FOLDER_PLACE_REFUSED",
+    "FILE_FOLDER_TOO_DEEP",
+    "FILE_FOLDER_TOO_LARGE",
     "FILE_FOLDER_UNREADABLE",
     "FILE_GRANT_HANDOFF_FAILED",
     "FILE_INCOMING_REFUSED",
+    "FILE_LIMIT_INVALID",
+    "FILE_MOVE_INTO_ITSELF",
+    "FILE_MOVE_IN_USE",
+    "FILE_MOVE_NAME_TAKEN",
+    "FILE_MOVE_PLACE_REFUSED",
     "FILE_MOVE_TARGET_EXISTS",
+    "FILE_NAME_INVALID",
     "FILE_NOT_FOUND",
     "FILE_NOT_GRANTED",
+    "FILE_NOT_KEPT_BEFORE_RUN",
     "FILE_PATH_ESCAPES_PLACE",
     "FILE_PLACE_EXISTS",
     "FILE_PLACE_NOT_FOUND",
     "FILE_PROTECTED_LOCATION",
     "FILE_QUERY_INVALID",
     "FILE_RESTORE_TARGET_EXISTS",
+    "FILE_RUN_STILL_WRITING",
+    "FILE_RUN_TOO_MANY_CHANGES",
     "FILE_TOO_LARGE",
     "FILE_VERSION_COPY_MISSING",
     "FILE_VERSION_NOT_FOUND",
@@ -105,6 +123,42 @@ pub enum FileError {
     /// ADR-104 (Amendment January 2026 — Moving a file).
     #[error("FILE_MOVE_TARGET_EXISTS")]
     MoveTargetExists,
+    /// FS-MV-4: something with that name is in the target folder.
+    #[error("FILE_MOVE_NAME_TAKEN")]
+    MoveNameTaken { name: String },
+    /// FS-MV-3: an agent's task holds an open write claim over it.
+    #[error("FILE_MOVE_IN_USE")]
+    MoveInUse { by_run: RunId },
+    /// FS-MV-2.
+    #[error("FILE_MOVE_INTO_ITSELF")]
+    MoveIntoItself,
+    /// FS-MV-1.
+    #[error("FILE_MOVE_PLACE_REFUSED")]
+    MovePlaceRefused,
+    /// FS-FO-2, FS-FO-3: a folder or file name that can't be used.
+    #[error("FILE_NAME_INVALID")]
+    NameInvalid,
+    /// FS-FO-1.
+    #[error("FILE_FOLDER_PLACE_REFUSED")]
+    FolderPlaceRefused,
+    /// FS-FO-3: deeper than `MAX_FOLDER_DEPTH`.
+    #[error("FILE_FOLDER_TOO_DEEP")]
+    FolderTooDeep,
+    /// FS-FO-7: more than `FOLDER_BIN_MAX_FILES` files under a folder sent to the bin.
+    #[error("FILE_FOLDER_TOO_LARGE")]
+    FolderTooLarge { files: u32 },
+    /// FS-FO-4: the workspace's `knowledge/` folder itself.
+    #[error("FILE_FOLDER_KEPT")]
+    FolderKept,
+    /// FS-GR-1: the folder to remove still holds an entry, hidden ones included.
+    #[error("FILE_FOLDER_NOT_EMPTY")]
+    FolderNotEmpty,
+    /// FS-UR-6: a claim of the run is still open.
+    #[error("FILE_RUN_STILL_WRITING")]
+    RunStillWriting,
+    /// FS-UR-6: the run reached `RUN_CHANGES_MAX`.
+    #[error("FILE_RUN_TOO_MANY_CHANGES")]
+    RunTooManyChanges,
     /// A 2C validation code (`PLACE_*`, `FVER_*`, `PUB_*`), or `SRV_BAD_CURSOR` for a cursor the
     /// shared paging helper refused, carried as its string.
     #[error("{0}")]
@@ -141,6 +195,18 @@ impl FileError {
             FileError::IncomingRefused { .. } => "FILE_INCOMING_REFUSED",
             FileError::RestoreTargetExists => "FILE_RESTORE_TARGET_EXISTS",
             FileError::MoveTargetExists => "FILE_MOVE_TARGET_EXISTS",
+            FileError::MoveNameTaken { .. } => "FILE_MOVE_NAME_TAKEN",
+            FileError::MoveInUse { .. } => "FILE_MOVE_IN_USE",
+            FileError::MoveIntoItself => "FILE_MOVE_INTO_ITSELF",
+            FileError::MovePlaceRefused => "FILE_MOVE_PLACE_REFUSED",
+            FileError::NameInvalid => "FILE_NAME_INVALID",
+            FileError::FolderPlaceRefused => "FILE_FOLDER_PLACE_REFUSED",
+            FileError::FolderTooDeep => "FILE_FOLDER_TOO_DEEP",
+            FileError::FolderKept => "FILE_FOLDER_KEPT",
+            FileError::FolderNotEmpty => "FILE_FOLDER_NOT_EMPTY",
+            FileError::FolderTooLarge { .. } => "FILE_FOLDER_TOO_LARGE",
+            FileError::RunStillWriting => "FILE_RUN_STILL_WRITING",
+            FileError::RunTooManyChanges => "FILE_RUN_TOO_MANY_CHANGES",
             FileError::Invalid(code) | FileError::WorkFolder(code) => code,
         }
     }
@@ -154,7 +220,8 @@ impl FileError {
             | FileError::WriteFailed
             | FileError::GrantHandoffFailed
             | FileError::WatchFailed
-            | FileError::DatastoreUnavailable => true,
+            | FileError::DatastoreUnavailable
+            | FileError::RunStillWriting => true,
             FileError::Invalid(code) => *code == "FVER_VERSION_GAP",
             FileError::WorkFolder(code) => *code == "WF_STORE_UNAVAILABLE",
             _ => false,

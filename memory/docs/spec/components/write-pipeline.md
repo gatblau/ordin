@@ -2,7 +2,7 @@
 
 **File:** `src/write_pipeline` | **Package:** `memory::write_pipeline` | **Phase:** 3 | **Dependencies:** C1 (Memory Store), C2 (Durable Work Queue)
 
-> **Mode:** greenfield · amended 2026-01-21 (SA-PII-02, SA-QUEUE-03, SA-WRITE-STRUCTURED-02) · amended January 2026 (ADR-022: triples, change, end, conflict; Approved by the user January 2026) · amended January 2026 (SA-TRIPLE-15, step 8″.6; Approved by the user January 2026)
+> **Mode:** greenfield · amended 2026-02-12 (SA-TRIPLE-16, step 8″.7; Approved by the user 2026-02-12) · amended 2026-01-21 (SA-PII-02, SA-QUEUE-03, SA-WRITE-STRUCTURED-02) · amended January 2026 (ADR-022: triples, change, end, conflict; Approved by the user January 2026) · amended January 2026 (SA-TRIPLE-15, step 8″.6; Approved by the user January 2026)
 > **derivedFromHld:** 0.13.0
 
 #### Purpose
@@ -881,6 +881,7 @@ pub fn instruction_likelihood(content: &serde_json::Value) -> InstructionLikelih
   4. `single_valued`, not `changed`, not `ended` → for each fact of any visibility and collection with a different object, at most 16: `record_conflict(ctx, new, id, now)` (SA-TRIPLE-08, ADR-022 (4)). Logged `write.conflicts { recorded }`.
   5. Not `single_valued`, not `ended` → nothing (two values of a multi-valued predicate never conflict).
   6. Author (SA-TRIPLE-15, added January 2026; Approved by the user January 2026). In 2 and 3, a write whose `RememberRequest.author` is set matches only facts whose `author` equals it; a write with no author matches facts of any author. A fact with the same object that 2 may not end stays live; a fact with a different object that 3 may not end is recorded as a conflict by 4's rule. When 2 leaves any fact with the same object live for this reason, logged `write.fact_not_ours { not_ours }`. Nothing is refused, so no error is returned.
+  7. Same object (SA-TRIPLE-16, added 2026-02-12; Approved by the user 2026-02-12). "The same object" and "a different object" in 2, 3 and 4 follow SA-TRIPLE-16: equal `object_kind`, `object_value` and `object_unit`, or equal folded shown forms. A thing's shown form is its entity's `canonical_name`, read with `get_entity` for each live fact whose object is a thing (at most 64 reads, the bound of 1); an entity that cannot be read compares by its id alone. Logged `write.same_object_folded { count }` when the folded comparison, and not the exact one, found a fact the same.
   Any `StoreError` → `AppError::Store` (retryable); a replay ends nothing twice (`end_validity` of an ended fact is a no-op, `record_conflict` is an upsert).
 - **Supersession order.** The new fact's own links (step 8′, including step 2′'s) are written before steps 8″.2 and 8″.3 supersede, so store step 12′ keeps a link the new fact repeats; a link of an ended triple closes because its only asserting fact ended.
 - **After persist (adds to the re-reads).** `undo_write` also deletes the conflict rows the write recorded, by `hard_delete` of the fact (store 13⁗); facts the write ended are not reopened, as a closed link is not.
@@ -992,6 +993,25 @@ Feature: Write Pipeline — triples, change, end and conflict
     Given agent A kept the live fact "Borealis supplies packaging" with author "A"
     When the owner writes the same triple with ended=true and no author
     Then A's fact is ended
+  Scenario: Edge — the same text in another case or spacing is one object (SA-TRIPLE-16)
+    Given live single-valued fact "Kestrel accountManager 'Tom Reid'" with a text object
+    When a job states single-valued "Kestrel accountManager 'tom  reid'" with a text object
+    Then no fact_conflict row is written
+
+  Scenario: Edge — a thing and a text of the same name are one object (SA-TRIPLE-16)
+    Given live single-valued fact "Kestrel accountManager" with the thing "Tom Reid"
+    When a job states single-valued "Kestrel accountManager" with the text "Tom-Reid"
+    Then no fact_conflict row is written
+
+  Scenario: Edge — an amount and a text that reads as it are one object (SA-TRIPLE-16)
+    Given live single-valued fact "Kestrel dayRate" with the amount 600 GBP
+    When a job states single-valued "Kestrel dayRate" with the text "GBP 600"
+    Then no fact_conflict row is written
+
+  Scenario: Error — a real difference still conflicts (SA-TRIPLE-16)
+    Given live single-valued fact "Kestrel dayRate" with the amount 600 GBP
+    When a job states single-valued "Kestrel dayRate" with the amount 650 GBP
+    Then one fact_conflict row pairs the two facts
 ```
 
 ##### Performance, Security, Observability (additions)

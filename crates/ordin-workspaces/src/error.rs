@@ -36,11 +36,14 @@ pub const ALL_CODES: &[&str] = &[
     "WS_GIT_REMOTE_INVALID",
     "WS_GRANT_NOT_FOUND",
     "WS_GRANT_PUBLISH_FAILED",
+    "WS_GROUP_EXISTS",
+    "WS_GROUP_NOT_FOUND",
     "WS_ITEM_TOO_LARGE",
     "WS_JIRA_ADDRESS_INVALID",
     "WS_JIRA_READ_ONLY",
     "WS_JIRA_SITE_MISMATCH",
     "WS_JIRA_UNAVAILABLE",
+    "WS_LINK_FOLDER_NOT_FOUND",
     "WS_LINK_NOT_FOUND",
     "WS_LINK_STATE_INVALID",
     "WS_LOCAL_FOLDER_ON_SERVER",
@@ -149,6 +152,18 @@ pub enum WorkspaceError {
     /// Amended January 2026, ADR-121: deciding a grant that is not waiting.
     #[error("WS_GRANT_NOT_FOUND")]
     GrantNotFound,
+    /// Amended 2026-02-28: a filing folder that is not a folder of the own folder.
+    // spec: ordin-desktop/components/WorkspaceService#WS-LF-3
+    #[error("WS_LINK_FOLDER_NOT_FOUND")]
+    LinkFolderNotFound,
+    /// Amended 2026-02-28: a group already at the path, or a file of that name there.
+    // spec: ordin-desktop/cross-cutting/ErrorHandling#EH-GR-1
+    #[error("WS_GROUP_EXISTS")]
+    GroupExists,
+    /// Amended 2026-02-28: no group at the path or parent named.
+    // spec: ordin-desktop/cross-cutting/ErrorHandling#EH-GR-1
+    #[error("WS_GROUP_NOT_FOUND")]
+    GroupNotFound,
     /// A 2C validation code (WS_NAME_*, WS_BIN_MISMATCH, SRC_*, WCI_*, GRANT_*, CFL_*, MAIL_*).
     #[error("{0}")]
     Invalid(&'static str),
@@ -193,6 +208,9 @@ impl WorkspaceError {
             WorkspaceError::ResultPathInvalid => "WS_RESULT_PATH_INVALID",
             WorkspaceError::ResultPathTaken => "WS_RESULT_PATH_TAKEN",
             WorkspaceError::GrantNotFound => "WS_GRANT_NOT_FOUND",
+            WorkspaceError::LinkFolderNotFound => "WS_LINK_FOLDER_NOT_FOUND",
+            WorkspaceError::GroupExists => "WS_GROUP_EXISTS",
+            WorkspaceError::GroupNotFound => "WS_GROUP_NOT_FOUND",
             WorkspaceError::Invalid(code) => code,
         }
     }

@@ -51,10 +51,15 @@
   // svelte-ignore state_referenced_locally
   const confluence = givenConfluence ?? new ConfluenceTokenModel(backend.handle, model);
   const confluenceTokenOffered = $derived(answers(backend, 'confluence.connect_token'));
+  /** SM-NS-2.11 (amended February 2026): **Replace token…** asks for the token only. */
+  const confluenceReplaceOffered = $derived(answers(backend, 'confluence.replace_token'));
+  async function saveReplacedToken(): Promise<void> {
+    if (await confluence.replace()) model.done = t('signin-confluence-token-replaced');
+  }
   /** Jira signed in: **Use my Jira sign-in** is offered under Confluence (its site is the account label). */
   const jiraSignedIn = $derived(model.items.find((c) => c.kind === 'jira' && c.state === 'signed_in') ?? null);
   const challenge = $derived(model.challenge);
-  const rows = $derived(serviceRows(model.items, model.document, (command) => answers(backend, command)));
+  const rows = $derived(serviceRows(model.items, model.document, (command) => answers(backend, command), model.microsoftBuiltIn));
   /** The last sign-in started, so **Try again** repeats it. */
   let retry = $state<(() => void) | null>(null);
 
@@ -140,6 +145,10 @@
               {:else}
                 <p>{t('signin-browser-opened')}</p>
               {/if}
+              <!-- SM-NS-2.12: the build's own Microsoft app takes any work or school account. -->
+              {#if model.challengeKind === 'microsoft' && model.microsoftBuiltIn && model.document?.microsoft == null}
+                <p>{t('signin-microsoft-work-account')}</p>
+              {/if}
               <button type="button" class="small" onclick={() => void model.cancelSignIn()}>{t('confirm-cancel')}</button>
             </div>
           {/if}
@@ -153,11 +162,41 @@
                     <span class="grow">{item.account_label} · {item.expires_at ? t('signin-signed-in-until', { date: formatDate(item.expires_at) }) : t('signin-state-signed-in')}</span>
                   {/if}
                   {#if row.service.id === 'confluence'}
+                    {#if confluenceReplaceOffered && !confluence.replacing}
+                      <button type="button" class="small" onclick={() => confluence.openReplace()}>{t('signin-confluence-replace-token')}</button>
+                    {/if}
                     <button type="button" class="small" onclick={() => void model.signOut(item.id, t('signin-confluence-disconnected'))}>{t('signin-confluence-disconnect')}</button>
                   {:else}
                     <button type="button" class="small" onclick={() => void model.signOut(item.id, t('signin-signed-out-of', { service: name }))}>{t('signin-sign-out')}</button>
                   {/if}
                 </div>
+                {#if row.service.id === 'confluence' && confluence.replacing}
+                  <!-- SM-NS-2.11 (amended February 2026): a new token for the same site and email. -->
+                  <form
+                    id="signin-confluence-replace"
+                    class="way field-stack"
+                    onsubmit={(e) => {
+                      e.preventDefault();
+                      void saveReplacedToken();
+                    }}
+                  >
+                    <p>{t('signin-confluence-replace-why', { site: item.account_label })}</p>
+                    <p>
+                      <button type="button" class="small" onclick={() => void pages.open('atlassian_api_tokens')}>{t('signin-confluence-open-token-page')}</button>
+                    </p>
+                    <ErrorLine error={pages.error} onretry={() => void pages.retry()} />
+                    <label>
+                      {t('signin-confluence-token')}
+                      <input type="password" bind:value={confluence.token} autocomplete="off" aria-describedby="signin-confluence-replace-hint" aria-invalid={confluence.tokenEmpty ? 'true' : undefined} />
+                    </label>
+                    <p id="signin-confluence-replace-hint" class="hint">{confluence.tokenEmpty ? t('signin-confluence-token-empty') : t('signin-confluence-token-hint')}</p>
+                    <p>
+                      <button type="submit" class="small" data-default="true" disabled={confluence.busy}>{t('signin-confluence-replace-save')}</button>
+                      <button type="button" class="small" onclick={() => confluence.cancelReplace()}>{t('confirm-cancel')}</button>
+                    </p>
+                    <ErrorLine error={confluence.error} onretry={() => void confluence.retry()} />
+                  </form>
+                {/if}
               {/if}
               {#if row.service.id === 'github'}
                 {#if model.githubOneClick}

@@ -1,6 +1,6 @@
 # SPEC: Setup Assistant
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (ADR-072) · amended January 2026 (`bundled_language_servers`, SET-REC-1; Draft, awaiting the user's approval) · amended January 2026 (the highest version started, SET-REC-2, closing OrdinDesktop.md OQ-REC-11; Approved by the user 2026-01-10) · amended January 2026 (Claude Code found outside the short PATH, SET-R1-7 and SET-R1-8; no sentence sends the person to IT, SET-R1-9; user decision)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (ADR-072) · amended January 2026 (`bundled_language_servers`, SET-REC-1; Draft, awaiting the user's approval) · amended January 2026 (the highest version started, SET-REC-2, closing OrdinDesktop.md OQ-REC-11; Approved by the user 2026-01-10) · amended January 2026 (Claude Code found outside the short PATH, SET-R1-7 and SET-R1-8; no sentence sends the person to IT, SET-R1-9; user decision) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-setup` · **Build phase:** 8 · **Programs:** D P
@@ -473,7 +473,7 @@ Event `setup_progress { progress: SetupProgress }` (2C `EventKind::SetupProgress
 | `ensure_language_server` | Project Service, through the program's `ServerInstaller` (`ensure(language, &ServerPin { name, version })` → `ensure_language_server(language, &name, &version)`) |
 | `migrations` | the programs, registering it with the Journal's `MigrationRegistry` |
 
-The bundled programs the desktop program lists in `SetupConfig.bundled_programs` include the ordin hook (`ordin-hook`, `version_args = ["--version"]`) and the Copilot CLI; step D.3 is therefore where the hook's version run happens.
+*(Amended 2026-02-02 by SET-CPX-1: the Copilot CLI is not a bundled program.)* The bundled programs the desktop program lists in `SetupConfig.bundled_programs` include the ordin hook (`ordin-hook`, `version_args = ["--version"]`) and the Copilot CLI; step D.3 is therefore where the hook's version run happens.
 
 ### Example
 
@@ -1477,6 +1477,239 @@ None.
     Given no claude on PATH or in the person's own folders
     When the guided run reaches the Harness step
     Then the step fails with SETUP_HARNESS_MISSING and "Claude Code isn't on this computer yet. Install it, then choose Check again."
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-02 — The Copilot CLI is the person's own, found like Claude Code (SET-CPX-1 to SET-CPX-5)
+
+> **Status:** Approved by the user, 2026-02-02 ("approve, and allow Copilot without a company profile"). Source: user decision 2026-02-02, "copilot installation should be a pre-requisite to enable copilot harness in ordin"; HLD ADR-123. **derivedFromHld:** 0.73.0. Every section above stays in force except where this amendment changes it.
+
+- **SET-CPX-1 Copilot is not a bundled program.** `SetupConfig.bundled_programs` never names the Copilot CLI; the desktop's list is `[ordin-hook]` in every build. The sentence in *Configuration consumed* that the bundled programs "include … the Copilot CLI" is replaced by: the desktop's bundled programs are the ordin hook alone. Step D.3 (program start check) therefore never runs the Copilot CLI.
+- **SET-CPX-2 Where `copilot` is looked for.** `ordin_setup::find_copilot_cli(path, home, local_app_data, app_data) -> Option<PathBuf>`, kept in this crate beside `find_claude_code` (SET-R1-7) so the probe and the adapter never disagree. It searches each `PATH` entry, in order, then the person's own folders, in order: `<home>/.local/bin` (GitHub's install script for a non-root install); on macOS also `/opt/homebrew/bin` and `/usr/local/bin` (Homebrew); on Windows `<LOCALAPPDATA>\Microsoft\WinGet\Links` (WinGet) and `<APPDATA>\npm` (npm). `<home>` is `HOME` (`USERPROFILE` on Windows); `<LOCALAPPDATA>` and `<APPDATA>` are the program's own `LOCALAPPDATA` and `APPDATA`; an absent variable skips its folder. The first executable file named `copilot` (`copilot.exe`, then `copilot.cmd`, on Windows) is the one used. The folders and names are *conditional on C-112*; until it is confirmed, a Copilot CLI installed elsewhere is found only on `PATH`.
+- **SET-CPX-3 The Copilot probe's `locate`.** The desktop program's Copilot `HarnessProbe` (OrdinDesktop.md DSK-CPX-3) answers `locate` with `find_copilot_cli` and `<found> --version`, run with D.1's environment, the found folder added to `PATH` as SET-R1-8 adds Claude Code's, null stdin and a 10 s timeout. Version = the first whitespace-separated token matching `^[0-9]+\.[0-9]+\.[0-9]+` *(assumed here, SA-CPX-01; conditional on C-112)*; no match → `ProbeError::Unreadable`. Punctuation that ends the token after the number is not part of the version: the CLI prints `GitHub Copilot CLI 1.0.116.` and the version is `1.0.116`. Nothing found → `Ok(None)`. The Harness step (C.3) and `tested_versions` then work for `copilot` exactly as for `claude_code`.
+- **SET-CPX-4 Copilot's own sentences (SET-R1-9).** For the `copilot` harness, `SETUP_HARNESS_MISSING` carries message id `setup-harness-missing-copilot`, "GitHub Copilot isn't on this computer yet. Install it, then choose Check again.", and `SETUP_HARNESS_UNTESTED` carries `setup-harness-untested-copilot`, "This version of GitHub Copilot hasn't been checked with ordin yet. Install a checked version, then try again." Neither offers an action: ordin opens no install page for Copilot (ADR-123). The codes do not change; no code is added.
+- **SET-CPX-6 No company profile: every harness this build can check is checked (user decision 2026-02-02, "allow Copilot without a company profile").** When the computer has no company profile (A.2 `ProfileState::NotUsed`, which includes `NoAddress` by SET-R1-6), the Harness and HarnessSignIn steps of C.3, the checks of D.4 and `ready_harness` walk `[claude_code, copilot]` in that order, each with an empty `tested_versions`, in place of the 2D-2 default `[claude_code]`. A harness with no registered probe is skipped as before, so a build without `copilot` and the server walk `[claude_code]` only. When a company profile is in use, its `harnesses` list alone decides, as before. Claude Code stays the first, so `default_harness` and Settings › Agents and models' *Same as my organisation* are unchanged.
+- **SET-CPX-5 Found after start.** A Copilot CLI the person installs while ordin is open is found by the next check (**Check again**, a background run, or `run_checks(BeforeSession)`), because `locate` runs on every check; nothing is cached between checks.
+
+### Assumptions chosen here
+
+- **SA-CPX-01** `copilot --version` prints the version as its first semantic-version token, as `claude --version` does. Confirmed with C-112.
+- **SA-CPX-02** The order of the person's own folders puts the install script's folder first, then the package managers', the same order as SET-R1-7.
+
+### Error Table — rows changed
+
+| Condition | Result | Code | Message id |
+|---|---|---|---|
+| `copilot` listed by the profile, no Copilot CLI found | `Failed`, no action | `SETUP_HARNESS_MISSING` | `setup-harness-missing-copilot` |
+| Copilot CLI found at a version outside a non-empty `tested_versions` | `needs_update`, `Failed`, no action | `SETUP_HARNESS_UNTESTED` | `setup-harness-untested-copilot` |
+| Copilot CLI found, `--version` output has no version token or times out | Err(retryable) in the result, Try again | `SETUP_HARNESS_CHECK_FAILED` (the existing row for unreadable output) | as for Claude Code |
+
+```gherkin
+  Scenario: Happy path — a Copilot CLI in the person's own folder is found from a short PATH (SET-CPX-2, SET-CPX-3)
+    Given the profile lists harnesses [copilot] with tested_versions []
+    And copilot is only in <home>/.local/bin and PATH is "/usr/bin:/bin:/usr/sbin:/sbin"
+    When the guided run reaches the Harness step
+    Then the step passes with the path <home>/.local/bin/copilot and its version
+    And copilot --version ran with <home>/.local/bin at the end of its PATH
+
+  Scenario: Edge case — the bundled programs never include Copilot (SET-CPX-1)
+    Given a desktop build with copilot on
+    When the program start check runs
+    Then it checks ordin-hook only
+
+  Scenario: Edge case — Copilot installed while ordin is open is found by Check again (SET-CPX-5)
+    Given the Harness step for copilot failed with SETUP_HARNESS_MISSING
+    And copilot is then placed in <home>/.local/bin
+    When the person chooses Check again
+    Then the Harness step for copilot passes
+
+  Scenario: Happy path — no company profile, Copilot installed and Claude Code not (SET-CPX-6)
+    Given the computer has no company profile and a build with copilot on
+    And no claude executable is found and copilot is in <home>/.local/bin
+    When the guided run reaches the Harness step
+    Then Claude Code's step fails with SETUP_HARNESS_MISSING
+    And Copilot's step passes with the path <home>/.local/bin/copilot
+    And the run goes on to sign in to GitHub Copilot
+
+  Scenario: Edge case — a company profile that lists Claude Code only (SET-CPX-6)
+    Given a company profile listing harnesses [claude_code] and copilot installed
+    When the guided run reaches the Harness step
+    Then Copilot is not checked
+
+  Scenario: Error path — Copilot is nowhere (SET-CPX-4)
+    Given the profile lists harnesses [copilot] and no copilot on PATH or in the person's own folders
+    When the guided run reaches the Harness step
+    Then the step fails with SETUP_HARNESS_MISSING and "GitHub Copilot isn't on this computer yet. Install it, then choose Check again."
+    And no action is offered
+
+  Scenario: Error path — an untested Copilot version (SET-CPX-4)
+    Given the profile lists copilot with tested_versions ["1.0.98"] and the installed version is "1.0.99"
+    When the guided run reaches the Harness step
+    Then the attachment is needs_update and the step fails with SETUP_HARNESS_UNTESTED and "This version of GitHub Copilot hasn't been checked with ordin yet. Install a checked version, then try again."
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-05 — Copilot installed through a Node version manager is found (SET-CPX-7)
+
+> **Status:** Approved by the user, 2026-02-05 ("can you not just fix the binary so it can find the correct path?"), after the 0.2.1-test.1 smoke test on a Mac whose Copilot CLI was installed with npm under a Node version manager and was not found. **derivedFromHld:** 0.75.0. Every section above stays in force except where this amendment changes it.
+
+- **SET-CPX-7 The Node version manager's folders.** Off Windows, SET-CPX-2's person's own folders gain, after the Homebrew folders, the `bin` folder of every Node.js version under `<home>/.nvm/versions/node/` and then under `<home>/.nvm/versions/`: each sub-folder whose name is `v` followed by dot-separated numbers and which holds a `bin` folder, ordered newest version first by number. A program opened from the Dock or a desktop menu does not inherit the shell's version-manager `PATH`, so an npm install of `copilot` is otherwise never found. `node` lives in the same folder, and SET-CPX-3 already adds the found folder to `PATH`, so the npm `copilot` can start. A missing or unreadable folder adds nothing. Windows is unchanged: `<APPDATA>\npm` already covers npm there.
+
+## Amendment 2026-02-04 — The person chooses the assistant at first start (SET-CHO-1 to SET-CHO-7)
+
+> **Status:** Approved by the user, 2026-02-04 ("approve as written"). Source: HLD ADR-125, acceptance criteria 1–5 and 8; user decision 2026-02-04 ("go with your recommendations": the answer takes effect by ordin starting again once; criterion 7, an assistant without a licence, is specified later from the probe's evidence). HLD ADR-125. **derivedFromHld:** 0.75.0. Every section above stays in force except where this amendment changes it.
+
+- **SET-CHO-1 The person's choice, read through a port.** This crate owns a second hub trait beside `HarnessProbe` (ADR-100 hub pattern), registered by the desktop program only:
+
+  ```rust
+  /// The person's own harness choice, kept by the program that owns the person's preferences.
+  #[async_trait::async_trait]
+  pub trait HarnessChoice: Send + Sync {
+      /// The harness the person chose, if any.
+      fn chosen(&self) -> Option<HarnessKind>;
+      /// Keep `harness` as the person's choice. Err when it could not be kept.
+      async fn choose(&self, harness: HarnessKind) -> Result<(), ChoiceError>;
+  }
+
+  #[derive(Debug, Clone, thiserror::Error)]
+  #[error("the choice could not be kept")]
+  pub struct ChoiceError;
+
+  impl SetupAssistant {
+      pub fn set_harness_choice(&self, choice: Arc<dyn HarnessChoice>); // replaces any earlier one
+      pub async fn choose_harness(&self, harness: HarnessKind) -> Result<(), SetupError>; // SET-CHO-4
+  }
+  ```
+
+  The server registers none, so it never asks (C-48) and its order is unchanged.
+- **SET-CHO-2 The chosen harness is walked first.** With no company profile (`ProfileState::NotUsed` or `NoAddress`), when `chosen()` is `Some(h)` and `h` is in the SET-CPX-6 list, `listed_harnesses` returns `h` first and the other after it. With no choice, the order stays `[claude_code, copilot]`. A company profile's `harnesses` list alone decides, as before; `chosen()` is not read. The Harness and HarnessSignIn steps of C.3, the checks of D.4 and `ready_harness` (E) all use this order, so the attachment `ready_harness` returns is the harness the desktop runs.
+- **SET-CHO-3 When the question is asked.** In the guided run's Harness step (A.3) the question is asked only when **all** of these hold: the program is the desktop; there is no company profile; a `HarnessChoice` is registered and `chosen()` is `None`; probes for both `claude_code` and `copilot` are registered; and **both** are found by `locate()` with a readable version. In that case, A.3 locates both (it does not stop at the first) and writes both attachments. For each found harness, A.4's `sign_in_status()` then runs once, without starting any sign-in: `SignedIn` makes the attachment `ready`; `SignedOut` or a `ProbeError` makes it `needs_sign_in`; `NoAccess` leaves it in state `checked` with `signed_in = false`. A harness is **offered** when its attachment is `ready` or `needs_sign_in`, so a harness with no access is not offered. No attachment state is added. If fewer than two harnesses are offered, no question is asked and A.3 goes on with the offered one, or with the first found when none is offered, exactly as before. Otherwise step `HarnessChoice` (new `CheckKind`, `as_str` `"harness_choice"`, step message `setup-step-harness-choice`) is inserted after `Harness` and counted in `total` only from then on (11 §5.1, the count shows real steps). It is set to `NeedsYou`, and the run waits for `choose_harness`. The attachments that `setup.status` returns tell the screens which harnesses are offered and whether each is signed in. No new field is added to `ProgressStep`. *Amended 2026-02-04 (plan 08 FU-030):* the `HarnessChoice` result is published in the progress and returned in the report, but it is not stored in `setup_checks`, as the `SecondInstall` result is not: that table's `check_kind` constraint has no `harness_choice` value, and the answer itself is kept by the program's `HarnessChoice`.
+- **SET-CHO-4 `choose_harness(harness)`.**
+  1. No guided run is waiting at `HarnessChoice` → `Err(permanent)` `SETUP_NO_CHOICE_PENDING`.
+  2. `harness` is not one of the offered attachments → `Err(permanent)` `SETUP_HARNESS_NOT_OFFERED`.
+  3. Call `HarnessChoice::choose(harness)`. If it fails → `Err(retryable)` `SETUP_CHOICE_NOT_SAVED`, and the step stays `NeedsYou`.
+  4. Otherwise `HarnessChoice` becomes `done` with the result `Passed`. The waiting run continues with `harness` alone: HarnessSignIn (A.4) for it when its attachment is not `ready`; the other harness is not signed in and is not checked further in this run. Return `Ok(())`.
+- **SET-CHO-5 Never asked again.** Once `chosen()` is `Some`, from this question or from Settings › Agents and models, SET-CHO-3 does not hold, so no later guided run asks. `needs_guided_setup` (C) does not change. A start that the desktop makes after the choice (OrdinDesktop.md DSK-CHO-2) finds `needs_guided` still true, because `setup_state` is written only when `ready = true` (A.7). It then runs the guided sequence again with the chosen harness first and no question.
+- **SET-CHO-6 Background checks never ask.** `run_checks` (D) never inserts `HarnessChoice`; with no choice it keeps the SET-CPX-6 order.
+- **SET-CHO-7 Service API command.** `setup.choose_harness` with input `{"harness": "claude_code" | "copilot_cli"}`, implemented by the desktop program (OrdinDesktop.md DSK-CHO-2), which calls `choose_harness`.
+
+### Assumptions chosen here
+
+- **SA-CHO-01** "Found" for the question means located with a readable version. A harness that is installed but signed out is offered and marked as needing sign-in (the user's decision of 2026-02-04). It is signed in only after it is chosen.
+- **SA-CHO-02** A harness whose `sign_in_status` reports `NoAccess` is not offered. This is the existing signal; how a missing licence shows is left to the later amendment that specifies an assistant signed in without a licence.
+- **SA-CHO-03** With no company profile, `tested_versions` is empty (SET-CPX-6), so every found harness counts as tested and none is excluded as untested.
+
+### Error Table — rows added
+
+| Condition | Result | Code | Message id | Retry |
+|---|---|---|---|---|
+| `choose_harness` with no guided run waiting at the question | `Err(permanent)` | `SETUP_NO_CHOICE_PENDING` | `setup-no-choice-pending` | no |
+| `choose_harness` with a harness that is not offered | `Err(permanent)` | `SETUP_HARNESS_NOT_OFFERED` | `setup-harness-not-offered` | no |
+| `HarnessChoice::choose` fails | `Err(retryable)` | `SETUP_CHOICE_NOT_SAVED` | `setup-choice-not-saved` | yes, the person chooses again |
+
+```gherkin
+Feature: The person chooses the assistant at first start (SET-CHO)
+
+  Scenario: Happy path — both found, no profile, no choice: the run asks (SET-CHO-3, SET-CHO-4)
+    Given the desktop with no company profile, no harness chosen, and probes for claude_code and copilot
+    And claude and copilot are both found and both report signed in
+    When the guided run reaches the Harness step
+    Then both attachments are written in state ready
+    And the step harness_choice is in state needs_you
+    When choose_harness(copilot_cli) is called
+    Then HarnessChoice.choose received copilot_cli
+    And the step harness_choice is done and the run does not check claude_code again
+
+  Scenario: Happy path — a chosen harness that is signed out is signed in next (SET-CHO-4, SA-CHO-01)
+    Given the question is waiting and copilot reports signed out
+    When choose_harness(copilot_cli) is called
+    Then the step harness_sign_in for copilot is in state needs_you
+
+  Scenario: Edge case — a choice already exists: no question, chosen first (SET-CHO-2, SET-CHO-5)
+    Given no company profile and chosen() is copilot_cli, with both found and signed in
+    When the guided run reaches the Harness step
+    Then no step harness_choice is in the progress
+    And ready_harness returns the copilot attachment
+
+  Scenario: Edge case — only one found: no question (SET-CHO-3)
+    Given no company profile, no choice, and only claude found
+    When the guided run reaches the Harness step
+    Then no step harness_choice is in the progress and Claude Code is checked as before
+
+  Scenario: Edge case — a company profile decides (SET-CHO-2, SET-CHO-3)
+    Given a company profile listing harnesses [claude_code], no choice, and both found
+    When the guided run reaches the Harness step
+    Then no step harness_choice is in the progress and Copilot is not checked
+
+  Scenario: Edge case — a harness with no access is not offered (SET-CHO-3, SA-CHO-02)
+    Given no profile, no choice, both found, and claude reports NoAccess
+    When the guided run reaches the Harness step
+    Then no step harness_choice is in the progress and the run goes on with copilot
+
+  Scenario: Edge case — background checks never ask (SET-CHO-6)
+    Given no profile, no choice, and both found
+    When run_checks(Background) runs
+    Then no step harness_choice is produced
+
+  Scenario: Error path — choosing with no question waiting (SET-CHO-4)
+    When choose_harness(claude_code) is called with no guided run waiting
+    Then the error is SETUP_NO_CHOICE_PENDING
+
+  Scenario: Error path — choosing a harness that was not offered (SET-CHO-4)
+    Given the question is waiting with claude_code and copilot_cli offered
+    And copilot's attachment has since been removed
+    When choose_harness(copilot_cli) is called
+    Then the error is SETUP_HARNESS_NOT_OFFERED
+
+  Scenario: Error path — the choice cannot be kept (SET-CHO-4)
+    Given the question is waiting and HarnessChoice.choose fails
+    When choose_harness(copilot_cli) is called
+    Then the error is SETUP_CHOICE_NOT_SAVED and the step harness_choice stays needs_you
+```
+
+### Gaps
+
+None. An assistant that is signed in without a licence is outside this amendment. It is specified once the probe of how each command line reports a missing licence is recorded (`docs/design/ordin-desktop/10-risks.md`).
+
+## Amendment 2026-02-28 — A Claude Code check that ends unreadable says how, and is tried once more (SET-R1-10, SET-R1-11)
+
+> **Status:** Approved 2026-02-28 (user decision: "go with your recommendations"). Source: in one of four Windows journey runs on one commit, the first start logged `setup.harness_check_failed` with step `locate` and reason `Unreadable`; the other three passed with the same code. About 1,700 replays of the probe on the same machine, under load and with a fresh Claude Code settings folder, never failed. SET-R1-5's line names the reason only, so the run that failed left nothing that says whether `claude --version` did not start, started and ended with a status, or printed no version. Every section above stays in force; SET-R1-5's line does not change.
+
+- **SET-R1-10 How the program ended is logged.** Each time D.1's `--version` command for Claude Code ends in a way that `locate` reads as unreadable output, the line `setup.harness_probe_ended` is logged at `info` with `harness` (`claude_code`), `step` (`locate`), `attempt` (1 or 2), `ended` and, for each kind, only these fields:
+
+  | `ended` | When | Further fields |
+  |---|---|---|
+  | `not_started` | the operating system did not start the program for a reason other than "not found" or "refused" | `os_error`: the operating system's error number, or `none` |
+  | `wait_failed` | the program started and reading its end failed | `os_error`, as above |
+  | `exited` | the program ended and its standard output held no version (D.1) | `exit_code`: its status, or `none` when it was ended by a signal; `stdout_empty`, `stderr_empty`: `true` or `false` |
+
+  The line never carries the program's output, its arguments or its environment. A `locate` that times out, is refused or does not find the program logs no such line.
+- **SET-R1-11 One more try.** When the first `--version` command of a `locate` ends as unreadable output, `locate` runs it once more, 1 second later, with the same program, arguments and environment. Only the second command's result counts: a version → found; unreadable again → `ProbeError::Unreadable` and SET-R1-5's line as before; a time-out, a refusal or "not found" → that result. A `locate` that times out, is refused or does not find the program is not tried again. `sign_in_status` and the Copilot probe are unchanged.
+
+```gherkin
+  Scenario: Edge case — a Claude Code that answers only the second time is found (SET-R1-10, SET-R1-11)
+    Given a Claude Code whose first `--version` ends with status 1 and no output, and whose second prints "2.1.316 (Claude Code)"
+    When locate runs
+    Then Claude Code is found with version "2.1.316"
+    And setup.harness_probe_ended is logged at info with attempt 1, ended "exited", exit_code 1, stdout_empty true
+    And no setup.harness_check_failed line is logged
+
+  Scenario: Error path — a Claude Code that never answers says how it ended (SET-R1-10, SET-R1-11, SET-R1-5)
+    Given a Claude Code whose `--version` always ends with status 3 and no output
+    When the guided run reaches the Harness step
+    Then setup.harness_probe_ended is logged twice, with attempt 1 and attempt 2, ended "exited" and exit_code 3
+    And the step fails with SETUP_HARNESS_CHECK_FAILED and setup.harness_check_failed with reason "Unreadable"
+
+  Scenario: Edge case — a time-out is not tried again (SET-R1-11)
+    Given a Claude Code whose `--version` does not end within 10 seconds
+    When locate runs
+    Then it ends with ProbeError::Timeout after one command and no setup.harness_probe_ended line
 ```
 
 ### Gaps

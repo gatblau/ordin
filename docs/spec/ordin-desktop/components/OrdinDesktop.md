@@ -1,6 +1,6 @@
 # SPEC: ordin desktop
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended January 2026 (ADR-072) · amended 2026-01-10 (as-built readings) · amended January 2026 (FU-087, FU-126: write attribution at start, `SessionSetup.paused`; Approved by the user 2026-01-10) · amended January 2026 (Phase 11 reconciliation, SPEC-GAP-3, 5, 7–24; Approved by the user 2026-01-10, OQ-REC-1 to 5 open) · amended January 2026 (bundled agents and the inputs of a local session, closing OQ-REC-5 and OQ-REC-2; Approved by the user 2026-01-10, OQ-REC-6 and OQ-REC-8 open) · amended January 2026 (follow-ups of 2026-01-10: attachments for every run, closing OQ-REC-7; SPEC-GAP-25, 26, 27; OQ-REC-9 resolved; Approved by the user 2026-01-10) · amended January 2026 (Phase 11 follow-ups: SPEC-GAP-28 to 35, FU-138 program side, DSK-REC-33 to DSK-REC-41; Approved by the user 2026-01-10) · amended January 2026 (OQ-REC-10 and OQ-REC-11 resolved, DSK-REC-39 amended, the sources of `workspaces.tree`, DSK-REC-42 to DSK-REC-44; Approved by the user 2026-01-10, OQ-REC-12 and OQ-REC-13 open) · amended January 2026 (OQ-REC-12 resolved, the tree's running items, DSK-REC-45; Approved by the user 2026-01-10, "proceed with recommendations", OQ-REC-13 open) · amended 2026-01-28 (the memory models download on first use, DSK-MD-1 to DSK-MD-12; Approved by the user 2026-01-28) · amended 2026-01-29 (the Knowledge Service's background task at start, DSK-KS-1; Approved by the user 2026-01-29) · amended January 2026 (a team workspace's wiring and team knowledge on by default, DSK-TW-1 to DSK-TW-3, ADR-121; Approved by the user January 2026) · amended January 2026 (the Package Catalogue's notices loop at start, DSK-PKG-1; user decision) · amended January 2026 (the support file holds the last 3 days of logs, DSK-LOG-5; the bundled catalogue is re-read when its contents change, DSK-REC-39a; `app.open_web_page`, DSK-WEB-1; user decision) · amended January 2026 (user decision: Claude Code found by the Setup Assistant's rule, DSK-CC-1; the page `claude_code_install`, DSK-WEB-1; no sentence sends the person to IT, DSK-IT-1)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended January 2026 (ADR-072) · amended 2026-01-10 (as-built readings) · amended January 2026 (FU-087, FU-126: write attribution at start, `SessionSetup.paused`; Approved by the user 2026-01-10) · amended January 2026 (Phase 11 reconciliation, SPEC-GAP-3, 5, 7–24; Approved by the user 2026-01-10, OQ-REC-1 to 5 open) · amended January 2026 (bundled agents and the inputs of a local session, closing OQ-REC-5 and OQ-REC-2; Approved by the user 2026-01-10, OQ-REC-6 and OQ-REC-8 open) · amended January 2026 (follow-ups of 2026-01-10: attachments for every run, closing OQ-REC-7; SPEC-GAP-25, 26, 27; OQ-REC-9 resolved; Approved by the user 2026-01-10) · amended January 2026 (Phase 11 follow-ups: SPEC-GAP-28 to 35, FU-138 program side, DSK-REC-33 to DSK-REC-41; Approved by the user 2026-01-10) · amended January 2026 (OQ-REC-10 and OQ-REC-11 resolved, DSK-REC-39 amended, the sources of `workspaces.tree`, DSK-REC-42 to DSK-REC-44; Approved by the user 2026-01-10, OQ-REC-12 and OQ-REC-13 open) · amended January 2026 (OQ-REC-12 resolved, the tree's running items, DSK-REC-45; Approved by the user 2026-01-10, "proceed with recommendations", OQ-REC-13 open) · amended 2026-01-28 (the memory models download on first use, DSK-MD-1 to DSK-MD-12; Approved by the user 2026-01-28) · amended 2026-01-29 (the Knowledge Service's background task at start, DSK-KS-1; Approved by the user 2026-01-29) · amended January 2026 (a team workspace's wiring and team knowledge on by default, DSK-TW-1 to DSK-TW-3, ADR-121; Approved by the user January 2026) · amended January 2026 (the Package Catalogue's notices loop at start, DSK-PKG-1; user decision) · amended January 2026 (the support file holds the last 3 days of logs, DSK-LOG-5; the bundled catalogue is re-read when its contents change, DSK-REC-39a; `app.open_web_page`, DSK-WEB-1; user decision) · amended January 2026 (user decision: Claude Code found by the Setup Assistant's rule, DSK-CC-1; the page `claude_code_install`, DSK-WEB-1; no sentence sends the person to IT, DSK-IT-1) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-02-11 (missing memory models offered at start, the document agent's memory, DSK-MD-15, DSK-MD-16; user decision) · amended 2026-02-11 (default memory rules, DSK-MEM-2, DSK-MEM-3; user decision) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.69.0
 > **Crate:** `apps/desktop` (Tauri; package `ordin-desktop`, binary `ordin`) · **Build phase:** 12 · **Programs:** D
@@ -201,7 +201,7 @@ Each item below is named by its owning spec (reconciliation §3, ruling R6: the 
 | `Coordinator` (Crew Orchestrator) | none: `OrdinHost::coordinator()` is passed in each `CrewStart` by the Ordin Host | — |
 | `HarnessModels` (Runtime Adapter interface) | gives the Claude and Copilot adapters' `harness_models()` to the Usage Planner with `usage.set_harnesses(vec![claude.harness_models(), copilot.harness_models()])` (UsagePlanner late binding) | `UsagePlanner::new` at row 3.12 with an empty list; `set_harnesses` right after row 3.33 |
 | `SessionSetupSource` (Claude Local Adapter, Copilot Local Adapter) | implements its one method `session_setup` over the Session Supervisor, the Installers' `record(id).launch`, the Usage Planner, `SetupAssistant::ready_harness`, the Crew Orchestrator's `get(crew_run_id)` (a crew member run's `crew_charter_id`, both adapters) and the Agent Folder Manager (`lock(Session)` held for the run's life, both adapters; `apply_grants` at session start and on resume and `session_access` when a resumed session's setup is rebuilt, Claude Local Adapter only — `CopilotSessionSetup` carries no granted folders, so a Copilot session gets none); `run_starter` is `None` on the desktop | passed at rows 3.32, 3.33 |
-| `CopilotPort` (Copilot Local Adapter) | implements its one method `start_server` over the bundled Copilot CLI at `DesktopPaths::copilot_cli` (`SdkCopilotPort`) | row 3.33 |
+| `CopilotPort` (Copilot Local Adapter) | implements its one method `start_server` over the bundled Copilot CLI at `DesktopPaths::copilot_cli` *(superseded 2026-02-02 by DSK-CPX-4)* (`SdkCopilotPort`) | row 3.33 |
 | `RemoteAgentDirectory`, `CompanyTokenSource` (Hosted Agent Adapter); `SlackAgentDirectory`, `SlackUserTokenSource` (Slack Thread Adapter) | implements the directories (`resolve_hosted`, `resolve_slack`) over the Organisation Profile's `remote_agents[]`, building each entry's `OidcSettings` from `remote_agent_identity(id)`; calls `mark_remote_agent_enabled(id)` on the adapter's first sign-in and `mark_remote_agent_verified(id)` on its first successful read for that agent's route (OrganisationProfile.md step 7); the token sources over Identity and Credentials: `company_access_token` and `invalidate` over `access_token_for_audience` and `invalidate_audience_token`, `slack_user_token` and `report_refused` over `access_token(CredentialKind::Slack, None)` and `report_refused` | rows 3.10, 3.11 |
 | `DesktopKeyStore` (Identity and Credentials) | passes `IdentityService`, which implements it | row 3.13 |
 | `BlockCatalogueCheck` (Service API) | builds one `StandardBlockCheck` and passes it to the MCP Front and the Ordin Host | rows 3.20, 3.41 |
@@ -310,7 +310,7 @@ tauri-plugin-opener = "2"            # 1A SA-RT-01; HLD 05 *Desktop shell plugin
 tauri-plugin-deep-link = "2"         # HLD 05 *Desktop shell plugins* (0.50.0, ADR-102): the `ordin` link scheme, current user only
 ```
 
-Bundled programs (Tauri `bundle.externalBin`): `binaries/ordin-hook` (built from `apps/hook` before the desktop bundle; `make` copies it to `apps/desktop/binaries/ordin-hook-<target triple>`) and `binaries/copilot` (the pinned Copilot CLI server, 05). At run time each is found beside the executable: `std::env::current_exe()?.parent()?.join("ordin-hook")` (`ordin-hook.exe` on Windows), and the same for `copilot`.
+*(Amended 2026-02-02 by DSK-CPX-1: `binaries/ordin-hook` only.)* Bundled programs (Tauri `bundle.externalBin`): `binaries/ordin-hook` (built from `apps/hook` before the desktop bundle; `make` copies it to `apps/desktop/binaries/ordin-hook-<target triple>`) and `binaries/copilot` (the pinned Copilot CLI server, 05). At run time each is found beside the executable: `std::env::current_exe()?.parent()?.join("ordin-hook")` (`ordin-hook.exe` on Windows), and the same for `copilot`.
 
 ### `tauri.conf.json` (fields this spec fixes)
 
@@ -324,12 +324,13 @@ Bundled programs (Tauri `bundle.externalBin`): `binaries/ordin-hook` (built from
     "withGlobalTauri": false,
     "windows": [],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ipc: http://ipc.localhost; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'",
+      "csp": "default-src 'self'; script-src 'self' tauri://localhost http://tauri.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ipc: http://ipc.localhost; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'",
       "freezePrototype": true,
+      "dangerousDisableAssetCspModification": ["style-src"],
       "capabilities": ["main"]
     }
   },
-  "bundle": { "externalBin": ["binaries/ordin-hook", "binaries/copilot"] },
+  "bundle": { "externalBin": ["binaries/ordin-hook", "binaries/copilot"] },   // superseded 2026-02-02 by DSK-CPX-1: ["binaries/ordin-hook"]
   "plugins": { "updater": { "pubkey": "<the branded build's update public key>", "endpoints": [] } }
 }
 ```
@@ -337,6 +338,8 @@ Bundled programs (Tauri `bundle.externalBin`): `binaries/ordin-hook` (built from
 `productName` and `identifier` are replaced by the branded build (ADR-041). `windows` is empty: the main window is created in code after the core starts (*Internal Logic* step 6). `devUrl` is used only by `tauri dev`.
 
 Under `plugins` the file also holds `"deep-link": { "desktop": { "schemes": ["ordin"] } }` (amended January 2026, ADR-102: the `ordin` link scheme, current user only).
+
+`script-src` names the app's two origins, `tauri://localhost` (macOS) and `http://tauri.localhost` (Windows), beside `'self'` (amended February 2026, bug fix). Tauri sends this policy as a header with every HTML file it serves, the draw.io viewer page included (ScreensModule.md SM-DG-1). That page is framed with `sandbox="allow-scripts"`, so its origin is opaque, and WebKit does not match `'self'` to the app's origin there: with `'self'` alone the viewer's scripts were blocked on macOS and no draw.io diagram was drawn. The main window's origin is one of the two, so it loads nothing it did not load before. `dangerousDisableAssetCspModification` names `style-src` (amended February 2026, bug fix): Tauri otherwise adds the hashes of a page's own `<style>` elements to `style-src`, and a directive that lists a hash ignores `'unsafe-inline'`, so the inline `style` attributes draw.io writes into a diagram's labels were dropped and every label was drawn at the frame's top-left corner. `style-src` is used as written; `script-src` keeps Tauri's hashes.
 
 ### Tauri capability (`apps/desktop/capabilities/main.json`)
 
@@ -1323,7 +1326,7 @@ knowledge-agents = []                                                           
 | `knowledge-agents` | none: `ordin-knowledge-query-client` is always built, because the Memory Service depends on it; the switch gates construction only (row 3.13a of the amendment January 2026 — Knowledge agents, and `MemoryService::set_knowledge_client`) | 3.13a |
 
 - **DSK-UP-2** If the C-17 spike fails (Playbook §7.8), the `sandbox` switch is not turned on; nothing in this spec changes. `ordin-sandbox`'s own `extra-guests` feature is unchanged (Playbook §5).
-- **DSK-UP-3** **Bundled programs.** `bundle.externalBin` lists `binaries/copilot` only in builds with `copilot`: the Makefile's bundling target passes the Tauri configuration file that matches the build's switches to the bundling command of P7 *(chosen here)*. `binaries/ordin-hook` is in every build.
+- **DSK-UP-3** *(withdrawn 2026-02-02 by DSK-CPX-1)* **Bundled programs.** `bundle.externalBin` lists `binaries/copilot` only in builds with `copilot`: the Makefile's bundling target passes the Tauri configuration file that matches the build's switches to the bundling command of P7 *(chosen here)*. `binaries/ordin-hook` is in every build.
 - **DSK-UP-4** The code of a row behind a switch is compiled only with that switch (for `knowledge-agents`, the program's wiring of row 3.13a only; the client crate itself is always compiled) — `#[cfg(feature = "…")]` on the row, on its wiring and on the program-side implementations used only by it. A build without a switch contains no stub of the absent module: the seams below say what each present module receives instead.
 
 ### Internal Logic — step 3 by build switch
@@ -2581,6 +2584,79 @@ Feature: The memory models download on first use (DSK-MD-1 to DSK-MD-12)
 - **G-MD-4** *Renaming over files another program holds open (Windows).* A virus scanner may hold a just-written file open for a moment, which can make DSK-MD-10's rename fail on Windows. The rule answers `DSK_MODELS_WRITE_FAILED` and **Try again** works once the scanner lets go; whether a short wait before the rename is needed has not been measured on a Windows computer.
 - **G-MD-5** *The privacy page.* The note that ordin contacts the models' host once, when the person agrees, belongs in `docs/privacy.md`, which is outside the spec set and is the maintainer's text (OQ-REL-2).
 
+## Amendment 2026-02-11 — Missing memory models are offered at start; the document agent keeps what it reads
+
+> **Status:** user decision 2026-02-11 ("go with b and give the document agent memory"). Source: the 0.2.1-test.13 smoke test. All day, nothing called recall or remember, so DSK-MD-5 never asked; `memory.models_not_downloaded` is logged at `info` only (MEM-MD-6), so the person saw no sign that memory was off. Amends DSK-MD-4 and DSK-MD-5 and the 2026-01-28 decision "fetched on first use"; the download itself, its consent and its checks are unchanged.
+
+**DSK-MD-15 Asked at start (amends DSK-MD-4, DSK-MD-5).** When DSK-MD-4 sets `state` to `missing`, it also sets `ask = true`, so the first `app.memory_models` answer and the card of SM-MD-1 offer the download as soon as the local backend's conversation is shown. Nothing is downloaded until the person presses **Download** (DSK-MD-6). **Not now** sets `ask` false and records the time as before, and DSK-MD-5 still asks again at the next refused recall or remember at least 60 seconds later. `ask` is not stored, so each start with the models missing asks again. A build with no models input (`not_in_build`) and a start with the models `ready` set `ask` false, as before. *Reason:* asking only on first use leaves memory silently empty whenever no agent happens to call it, which is what the smoke test found.
+
+**DSK-MD-16 The document agent's Memory part.** The bundled catalogue holds a Memory part `urn:ordin:default:memories:documents:document-agent` (`apps/desktop/catalogue/models/@default/memories/documents/document-agent.yaml`): `retains` `document-facts`, `decisions`, `open-questions`; `excludes` `secrets`; `retention.maxAgeDays` 365; `store.location` `local`. The document agent's WorkspaceProfile names it as `memory` and moves to version 0.2.1, so installed copies are offered the update. The four content classes are the terms of a new vocabulary `urn:ordin:default:vocabulary:memory-content-class` (`apps/desktop/catalogue/models/@default/vocabulary/memory-content-class.yaml`, axis `memory-content-class`). With the part, the desktop sets the agent's memory rules before each run (ADR-111), and the Memory Service offers it `recall` and `remember`. Its System Role (version 0.4.0) tells it to keep the facts, decisions and open questions of each document it reads, each with its source and `fact_class`, and never a secret. *Assumption:* 365 days, because a document's facts go stale over months; the person can forget a fact sooner.
+
+| Condition | Outcome |
+|---|---|
+| Models missing at start, build with a models input | `ask` true at once; the card offers **Download** |
+| The person answers **Not now** | `ask` false; asked again at the next refused use ≥ 60 s later, or at the next start |
+| The document agent calls `remember` with the models missing | `MEM_MODEL_UNAVAILABLE` (MEM-MD-4); the agent carries on; DSK-MD-5 applies |
+| The document agent names no `fact_class` | `MEM_CLASS_REQUIRED`, naming the three classes it keeps |
+
+```gherkin
+Feature: Missing memory models are offered at start (DSK-MD-15)
+
+  Scenario: Happy path — missing models are offered at start
+    Given a build with a valid models input and an empty <data root>/models
+    When ordin starts
+    Then app.memory_models answers state "missing" and ask true
+    And nothing is downloaded until the person presses Download
+
+  Scenario: Edge case — Not now holds for this run
+    Given the person was offered the models at start
+    When the person answers Not now and a recall is refused within 60 seconds
+    Then ask stays false
+```
+
+## Amendment 2026-02-11 — Default memory rules; Ordin asks agents to keep what they read (DSK-MEM-2)
+
+> **Status:** user decision 2026-02-11 ("go with defaults"). Source: the 0.2.1-test.14 log — the document agent was offered `recall` and `remember`, read a PDF in five parts and made no `remember` call, because Ordin's brief did not ask for it. The user weighed Ordin writing memory itself against agents writing it, on turns and on future agents: agents write, because they hold the document's text and Ordin's long-lived conversation does not grow with fact lists; Ordin orchestrates through the brief; an agent with no memory part still gets memory. Amends ADR-111's `run_starting` (an agent with no memory part had its rules cleared, so the Memory Service offered it no memory tools).
+
+- **DSK-MEM-2 Default rules.** In `SupervisorHost::run_starting`, an agent instance whose package declares no memory part (`memory_contract` → `None`) gets `AgentMemoryRules { retains: [], excludes: ["secrets"], max_age_days: Some(365), store_location: "local" }` instead of none: any class may be kept except `secrets`, for 365 days. A memory part replaces the defaults entirely. A failure setting them is logged `desktop.memory_rules_failed { code }` as for a declared part, and the run starts.
+- **DSK-MEM-3 The brief asks.** The bundled coordinator's System Role (`ordin-agents`, `workspaces/coordinator/system-role.md`, "Handing work to an agent") adds a fifth part to every brief whose work reads documents: keep the documents' facts, decisions and open questions in memory, one claim each, with the document they came from. Ordin does not write the agent's facts itself; it recalls them to answer.
+- **DSK-PLAN-1 The brief asks for a plan when the work has stages** *(amended February 2026, the user's review of the progress card: "Actions taken so far" gives no sense of how far along the work is; user decision: Ordin decides whether a plan is needed from the request)*. The bundled coordinator's System Role ("Handing work to an agent") adds a sixth part to a brief whose work has more than one stage — it reads several documents, reads and then writes, compares, drafts, or is something the person expects to take minutes: "Plan first: state 3 to 7 steps in the person's words with `plan`, then mark each step now when you start it and done when it is finished." A brief for one question about one document has no such part. The agent's steps then reach the progress card through the MCP Front's `plan` tool (MCP-PLAN-START, MCP-PLAN-REMIND), whatever its harness. *Status: Approved by the user, February 2026 ("approve phase 3 as written, build it"). Source: plan 10 Phase 3.*
+
+```gherkin
+Feature: Default memory rules (DSK-MEM-2)
+
+  Scenario: Edge case — an agent with no memory part
+    Given an installed agent whose package declares no memory part
+    When a run of it starts
+    Then its memory rules exclude "secrets", keep facts for 365 days and require no class
+    And the Memory Service offers it recall and remember
+```
+
+## Amendment 2026-02-11 — Save only the last few minutes for support (DSK-LOG-6)
+
+> **Status:** user decision 2026-02-11 ("export only last 5 mins (configurable)"; plan 11). Amends DSK-LOG-5 and DSK-REC-41: the support file held the last 3 days of logs and the newest 20 runs' journal, tens of megabytes for a test of a few minutes.
+
+- **DSK-LOG-6 A window.** `diagnostics.support_export` takes an optional `last_minutes`, 1 to 4,320; outside that range it is `SVC_INPUT_INVALID` at `/last_minutes`. Given, `since` = now − `last_minutes`: the Journal's bundle keeps only lines whose time is at or after `since` (`Journal::support_export_since`), and the log part keeps only lines whose `time` field is at or after `since` written in the same fixed-width UTC form, plus every line with no `time`; the log part starts with `{"record":"log_window","since":<since>}`. Absent, the file is as DSK-LOG-5 and DSK-REC-41 describe. The 40 MB cap and its `log_lines_cut` record are unchanged. Screens: **Save logs for support…** gains a choice of Last 5 minutes (the default), Last 15 minutes, Last hour and Last 3 days, kept while the window is open (ScreensModule.md SM-NS-3b).
+
+```gherkin
+Feature: Save only the last few minutes for support (DSK-LOG-6)
+
+  Scenario: Happy path — the last 5 minutes
+    Given log lines from 10:00, 10:05 and 10:07:30 and one with no time
+    When the support file is saved at 10:10 for the last 5 minutes
+    Then it holds the log_window record and the lines of 10:05, 10:07:30 and the one with no time
+
+  Scenario: Error path — a window outside 1 to 4,320 minutes
+    When diagnostics.support_export is sent with last_minutes 0
+    Then it is refused with SVC_INPUT_INVALID at /last_minutes
+```
+
+## Amendment 2026-02-11 — Closing says it is closing (DSK-QT-1)
+
+> **Status:** user decision 2026-02-11 (plan 11 Phase 2). After **Close** the window stayed as it was while step 10.3 ran, up to the bounds of its steps (the 27 November log: `copilot.cli.stop_timed_out { deadline_ms: 10000 }`), with nothing to say it was closing.
+
+- **DSK-QT-1 The window is told first.** When step 10's decision is `Proceed`, the shell emits `ordin://quitting { running_sessions }` to the main window — the count of local sessions running at the decision — and only then starts `Core::shutdown`. `Ask` and `AlreadyRunning` emit nothing new. The shutdown's steps and bounds are unchanged; the screens' line is ScreensModule.md SM-QT-1.
+
 ## Amendment 2026-01-29 — The Knowledge Service's background task at start
 
 > **Status:** Approved by the user 2026-01-29 ("proceed with recommendations"). Source: the end-to-end job found that no saved knowledge page reaches memory, because step 4 does not name the Knowledge Service's background task and the program never starts it. Every section above stays in force; DSK-KS-1 adds one item to step 4 and names when it stops in step 10.3. Counterpart: `components/KnowledgeService.md` (`KnowledgeService::run(shutdown)`: the freshness listeners, the memory-index task, housekeeping and the start-up scan; in the agent profile it starts nothing).
@@ -2766,13 +2842,54 @@ None.
 
 > **Status:** amended January 2026 (user decision 2026-01-30, "proceed with recommendations"). Source: Phase 5 of the UI walk on Windows — a linked page, kept as `<title>.confluence.xhtml` in Confluence's storage format (ConfluenceAdapter.md, *Working-copy file names*), opened with no preview, because the File Service has none for that format and cannot depend on the Confluence Adapter.
 
-- **DSK-CFP-1 The preview of a linked Confluence page.** The program's `files.preview` row answers a path ending `.confluence.xhtml` (any case) by reading the file (`files.read_file`) and converting it with `ConfluenceAdapter::storage_to_markdown`, as `Preview::Text { text, markdown: true, truncated }`, cut at `PREVIEW_TEXT_BYTES` on a character boundary; a page that does not convert is `Preview::None`. Every other path is the File Service's `preview` as before. The file is never changed.
+- **DSK-CFP-1 The preview of a linked Confluence page.** *(Withdrawn 2026-02-14 by DSK-CFP-2.)* The program's `files.preview` row answers a path ending `.confluence.xhtml` (any case) by reading the file (`files.read_file`) and converting it with `ConfluenceAdapter::storage_to_markdown`, as `Preview::Text { text, markdown: true, truncated }`, cut at `PREVIEW_TEXT_BYTES` on a character boundary; a page that does not convert is `Preview::None`. Every other path is the File Service's `preview` as before. The file is never changed.
 
 ```gherkin
   Scenario: Happy path — a linked page reads as Markdown (DSK-CFP-1)
     Given the working copy holds Rates.confluence.xhtml with "<h1>Rates</h1><p>Kestrel Freight: 1,240 GBP.</p>"
     When files.preview is sent for it
     Then the preview is Markdown text holding "# Rates" and "Kestrel Freight: 1,240 GBP."
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-14 — A linked Confluence page is a page preview, and is not edited as Markdown (DSK-CFP-2) (plan 10 Phase 14b; Approved)
+
+> **Status:** Approved (user decision 2026-02-14, "yes to all three, start with the fix"). Supersedes DSK-CFP-1. Source: plan 10 Phase 14b — the File Service now draws a `.confluence.xhtml` file as a cleaned page (FileService.md FS-HP-4), which DSK-CFP-1 answered first; and DSK-CFP-1's Markdown preview offered the document page's Markdown editor (ScreensModule.md SM-NS-4.6), whose **Done** wrote the Markdown over the page's storage-format file through `files.save_edit`, so a later send back carried Markdown, not storage format, to Confluence.
+
+- **DSK-CFP-2 A linked Confluence page is the File Service's page preview.** The program's `files.preview` row answers every path, `.confluence.xhtml` included, with the File Service's `preview` (FileService.md FS-HP-1 to FS-HP-5): `Preview::Page` for a page up to `PREVIEW_TEXT_BYTES`, `Preview::Text { markdown: false }` above it. DSK-CFP-1 is withdrawn: the program no longer converts the page with `ConfluenceAdapter::storage_to_markdown` for a preview. Because neither answer is Markdown text, the document page offers no **Edit** for a linked page (SM-NS-4.6), and the page's file is changed only by an agent's run or outside Ordin until an editor for Confluence's storage format is specified.
+
+```gherkin
+  Scenario: Happy path — a linked page is a page preview (DSK-CFP-2)
+    Given the working copy holds Rates.confluence.xhtml with "<h1>Rates</h1><p>Kestrel Freight: 1,240 GBP.</p>"
+    When files.preview is sent for it
+    Then the preview is a page whose html holds "<h1>Rates</h1>" and whose source is the file's text
+
+  Scenario: Error path — a linked page offers no Markdown editor (DSK-CFP-2)
+    Given the document page of Rates.confluence.xhtml is open
+    Then it shows no Edit button
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-14 — A linked Confluence page may be edited in its own format (DSK-CFP-3) (plan 12 Phase 2; Approved)
+
+> **Status:** Approved by the user 2026-02-14 ("approve both drafts"). Source: plan 12, from plan 10 FU-014. The user decided on 2026-02-14 to "build an editor for Confluence's format".
+
+- **DSK-CFP-3 Edit through the storage-format editor.** DSK-CFP-2's last sentence is amended: the document page offers **Edit** for a linked page when ScreensModule.md SM-CE-1 holds, and the change is saved in Confluence storage format by the screens (SM-CE-5). The program is unchanged:
+  - the `files.preview` row answers with the File Service's preview, as DSK-CFP-2 states;
+  - the `files.save_edit` row writes the text it receives as the file's bytes with `write_person_edit`, with no conversion;
+  - the file is sent back only through the Push Service's approved card (SM-CE-6).
+
+```gherkin
+  Scenario: Happy path — a saved storage-format edit is the page's file (DSK-CFP-3)
+    Given the working copy holds Rates.confluence.xhtml
+    When files.save_edit is sent for it with "<h1>Rates</h1><p>Kestrel Freight: 1,100 GBP.</p>"
+    Then files.preview answers a page whose source is that text
 ```
 
 ### Gaps
@@ -3272,7 +3389,7 @@ minutes = ["dictation", "ordin-dictation/transcription", "ordin-host/minutes", "
 - **DSK-MIN-3 `minutes.save_obs_password` (amended January 2026; user decision; Approved by the user January 2026).** Calls `IdentityService::save_obs_password(SecretString::new(password))` (ID-OBS-1); an empty password is refused at the boundary with `SVC_INPUT_INVALID`. A new password replaces the stored one.
 - **DSK-MIN-4 `minutes.export` (amended January 2026; user decision; Approved by the user January 2026).** Reads the minutes with the Journal's `minutes(id)` (absent → `MIN_NOT_FOUND`), then writes the PDF or Word file with the same writer as `knowledge.export` (DSK-KEX-1): the minutes' `title` is the document's title and its `body` the Markdown mapped as DSK-KEX-1 maps a page's body; the save dialog proposes `<title>.<pdf|docx>` with DSK-KEX-1's character replacement. Cancelled → `DSK_DIALOG_CANCELLED`; a write failure → `DSK_SAVE_COPY_FAILED`. Result `SavedCopy { saved_path }`. The writer is called through one function shared by both rows, so a fix to one is a fix to both.
 - **DSK-MIN-5 Quit and sleep (amended January 2026; user decision; Approved by the user January 2026).** On quit (step 10) the program calls `MinutesService::shutdown()` before the Journal shuts down, inside the existing quit bounds; on sleep it does nothing, so a recording continues in OBS while the computer is awake again.
-- **DSK-MIN-6 Minutes on by default, without dictation (user decision 2026-11-22: meeting minutes ships in release 1).** Replaces DSK-MIN-1's switch line and its sentence "It turns on `dictation` … it is not in `default`". `[features]` reads
+- **DSK-MIN-6 Minutes on by default, without dictation (user decision 2026-02-01: meeting minutes ships in release 1).** Replaces DSK-MIN-1's switch line and its sentence "It turns on `dictation` … it is not in `default`". `[features]` reads
 
 ```toml
 default = ["team-knowledge", "minutes"]
@@ -3317,8 +3434,384 @@ Feature: Meeting minutes in the desktop program (DSK-MIN-1 to DSK-MIN-5)
 
 None.
 
-## Amendment 2026-11-21 — The minutes port for Ordin's tools (DSK-MIN-6)
+## Amendment 2026-01-31 — The minutes port for Ordin's tools (DSK-MIN-6)
 
-> **Status:** Approved by the user, 2026-11-21 ("approve as written"). Every section above stays in force. Built only with `minutes`.
+> **Status:** Approved by the user, 2026-01-31 ("approve as written"). Every section above stays in force. Built only with `minutes`.
 
 - **DSK-MIN-6 `MinutesPort`.** The program implements OrdinHost.md's `MinutesPort` (OH-MIN-5) and gives it to the Ordin Host at start (row 3.41a's wiring, beside `MinutesWriter`). `list`, `get` → the Journal's `list_minutes` and `minutes` (as `minutes.list` and `minutes.get`); `transcript`, `save_edit`, `jobs`, `cancel_job`, `retry`, `transcription` → the Minutes Service's methods of those names; `import` and `transcribe` → the Minutes Service's `import` and `transcribe` with the absolute path. A `LocalFile { place_id, path }` becomes an absolute path by joining `path` to the place's `path` (WorkspaceService.md `place`), refusing with `OH_MINUTES_PATH_INVALID` a result that, once its links are resolved, is not inside the place's folder, or a place that is not a folder on this computer (OH-MIN-6). `export` writes with DSK-MIN-4's writer, to the joined path with OH-MIN-8's naming and never over an existing file; a write failure → `DSK_SAVE_COPY_FAILED`. Errors keep their owners' codes in `DepError`.
+
+## Amendment 2026-02-02 — The Copilot CLI is the person's own, not a bundled program (DSK-CPX-1 to DSK-CPX-5)
+
+> **Status:** Approved by the user, 2026-02-02 ("approve, and allow Copilot without a company profile"). Source: user decision 2026-02-02, "copilot installation should be a pre-requisite to enable copilot harness in ordin"; HLD ADR-123. **derivedFromHld:** 0.73.0. Every section above stays in force except where this amendment changes it.
+
+- **DSK-CPX-1 One bundled program.** *Bundled programs* reads: `binaries/ordin-hook` only, found beside the executable as before. `tauri.conf.json` reads `"bundle": { "externalBin": ["binaries/ordin-hook"] }` in every build. DSK-UP-3 is withdrawn: no build carries `binaries/copilot`, so the bundling target needs no configuration per switch for it.
+- **DSK-CPX-2 No Copilot path beside the executable.** `DesktopPaths` loses `copilot_cli`. The Error Table row *A bundled program is missing beside the executable* names `ordin-hook` only. DSK-UP-5's row `DesktopPaths::copilot_cli` is withdrawn. The Gherkin scenario *Error path — a missing bundled program* reads: Given the `ordin-hook` program is missing beside the executable; When the person opens ordin; Then `DSK_SIDECAR_MISSING` is logged naming "ordin-hook"; And the window is still shown.
+- **DSK-CPX-3 The Copilot `HarnessProbe`'s `locate`.** In the *traits the program implements* table, the Copilot probe's `locate` is `ordin_setup::find_copilot_cli(PATH, home, LOCALAPPDATA, APPDATA)` over the program's own environment (SetupAssistant.md SET-CPX-2), then `<found> --version` (SET-CPX-3): `Some(HarnessLocation { path: <found>, version })`, or `Ok(None)` when nothing is found. `sign_in_status`, `start_sign_in` and `repair` are unchanged.
+- **DSK-CPX-4 The Copilot adapter asks for the CLI.** The program implements the Copilot Local Adapter's `CopilotCliSource` (CopilotLocalAdapter.md CPA-CPX-2): `current()` runs the same `locate` as DSK-CPX-3 and answers `CopilotCli { path, version }` from its `HarnessLocation`, or `None`. Row 3.33 reads `CopilotLocalAdapter::new(CopilotAdapterConfig { tested_versions, app_data_root, profile: Desktop, stop_deadline: 10 s }, <CopilotPort>, <CopilotCliSource>, MCP Front, Hook Relay, Rules Engine, Identity, <SessionSetupSource>)`. `CopilotPort` (`SdkCopilotPort`) starts the server with the `cli_path` of the `CliServerSpec` the adapter passes, not with a path of `DesktopPaths`.
+- **DSK-CPX-5 Setup Assistant row 3.43.** `SetupConfig.bundled_programs` is `[ordin-hook]` in every build (SetupAssistant.md SET-CPX-1). DSK-UP-5's Setup Assistant row reads: `copilot` off — no `register_probe`; `copilot` on — `register_probe(<Copilot HarnessProbe>)`. With `copilot` on and no Copilot CLI installed, start completes, nothing is logged for Copilot at start, and the Setup Assistant reports Copilot as not installed only when the organisation profile lists it; Settings › Agents and models marks it *Not found on this computer* (ScreensModule.md SM-AGM-1).
+
+```gherkin
+  Scenario: Edge case — Copilot on, no Copilot CLI installed (DSK-CPX-2, DSK-CPX-5)
+    Given a build with copilot on and no copilot executable on PATH or in the person's own folders
+    When the person opens ordin
+    Then the window is shown
+    And no DSK_SIDECAR_MISSING is logged
+    And the Copilot probe's locate answers None
+
+  Scenario: Happy path — the person's Copilot CLI reaches the adapter (DSK-CPX-4)
+    Given a build with copilot on and a copilot executable at <home>/.local/bin/copilot printing "1.0.98"
+    When a Copilot session is started
+    Then CopilotPort::start_server receives cli_path <home>/.local/bin/copilot
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-04 — The first-start check's secret store (DSK-CHK-1 to DSK-CHK-3)
+
+> **Status:** Approved by the user, 2026-02-04 ("apply recommendations"). Source: plan 08 Phase 11 — the first-start check runs in a Linux container with no keychain, so the Sandbox could not create its audit key (`SBX_AUDIT_KEY_UNAVAILABLE`) and the check could never start it. Every section above stays in force except where this amendment changes it.
+
+- **DSK-CHK-1 The `check-secrets` switch.** The program has a build switch `check-secrets`, off by default. With it, row 3.3 builds the Identity service with `SecretBackendConfig::EncryptedFile { key_source: KeySource::KeyFile(<data_root>/check-secrets.key) }` in place of `SecretBackendConfig::OsKeychain`. If that file is absent, row 3.3 first writes 32 random bytes to it (mode `0600` on Unix). A failure to write it stops row 3.3 with `ModuleFailed` and the code `CRED_SECRET_KEY_INVALID`. Without the switch, row 3.3 is unchanged. Nothing else changes with the switch.
+- **DSK-CHK-2 Never shipped.** No release or local build names `check-secrets`. `make first-start-check` is its only user.
+- **DSK-CHK-3 The check starts the Sandbox.** `make first-start-check` builds with `check-secrets`, so the Sandbox's audit key is created in the encrypted file and the first start logs no `SBX_AUDIT_KEY_UNAVAILABLE`.
+
+```gherkin
+  Scenario: A check build keeps secrets in an encrypted file (DSK-CHK-1)
+    Given a build with the check-secrets switch and an empty data root
+    When the core starts
+    Then <data_root>/check-secrets.key holds 32 bytes
+    And the Sandbox's audit key is stored and the Sandbox is available
+
+  Scenario: A normal build uses the keychain (DSK-CHK-1)
+    Given a build without the check-secrets switch
+    When the core starts
+    Then row 3.3 uses the operating system's keychain
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-04 — The assistant chosen at first start, and a choice of Copilot honoured (DSK-CHO-1 to DSK-CHO-4)
+
+> **Status:** Approved by the user, 2026-02-04 ("approve as written"). Source: HLD ADR-125; user decision 2026-02-04 ("go with your recommendations": ordin restarts itself once after the first-start answer). **derivedFromHld:** 0.75.0. Every section above stays in force except where this amendment changes it.
+
+Evidence read: `apps/desktop/src/agent_settings.rs:139-151` (`in_this_version` accepts Claude Code only, so `harness_to_use` replaces a person's choice of Copilot with the organisation's harness); `apps/desktop/src/wiring.rs:788-798` (row 3.19 fixes the Session Supervisor's `local_adapter` at start), `:1463-1466` (Package Catalogue `ProfileHarness.chosen`), `:1494` (Ordin Host `harness`); `apps/desktop/src/core.rs:29-33`, `:400-404` (`QuitReason`, `AfterQuit::Restart`); `apps/desktop/Cargo.toml` (the `copilot` switch is on by default).
+
+- **DSK-CHO-1 A choice of Copilot is honoured (amends DSK-AGM-1, *Harness*).** `in_this_version(harness)` is true for `claude_code` in every build, and true for `copilot` exactly when the program is built with the `copilot` switch. In DSK-AGM-1, *Harness*, the sentence "Only Claude Code runs in this version: the Copilot adapter is behind the `copilot` build switch and not wired, so a person's choice of Copilot is kept but the organisation's harness is used." is replaced by: "In a build with the `copilot` switch, a person's choice of Copilot is the harness in use: the Session Supervisor's `local_adapter` is `AdapterKind::CopilotLocal`. In a build without it, the choice is kept and the organisation's harness is used, and the harness's readiness is `not_in_this_version`."
+- **DSK-CHO-2 `setup.choose_harness` and the one restart.** The program registers a `HarnessChoice` (SetupAssistant.md SET-CHO-1) with the Setup Assistant at the Setup Assistant's row:
+  - `chosen()` reads `preferences.json` `agents.harness` and maps `claude_code` to `HarnessKind::ClaudeCode` and `copilot` to `HarnessKind::CopilotCli`. An absent entry, or an unreadable file, gives `None`.
+  - `choose(h)` writes `agents.harness` exactly as `app.change_agent_setting` `harness { harness }` does (the same checks, `format` stays 1). If the write fails → `ChoiceError`.
+
+  It answers `setup.choose_harness { harness }` (ServiceApi.md SVC-CHO-1) in these steps:
+  1. Call `SetupAssistant::choose_harness`. An error is returned as it is.
+  2. Work out `harness_to_use` again from the stored preferences. When it equals `harness_in_use` (the harness wired at row 3.19), answer `{ restarting: false }`; the guided run goes on in this process.
+  3. Otherwise, answer `{ restarting: true }`. Then shut down through the ordinary quit path with the new `QuitReason::HarnessChosen` (log name `harness_chosen`), whose `AfterQuit` is `Restart`. No session has run, because first start is still drawn (ScreensModule.md SM-FS-4), so nothing is stopped or interrupted. On the next start, row 3.19 wires the chosen harness and the Setup Assistant runs the guided sequence again with that harness first and no question (SET-CHO-5).
+- **DSK-CHO-3 Settings keeps its rule.** A harness changed in Settings › Agents and models still takes effect when the program next starts (DSK-AGM-1); only the first-start answer restarts the program.
+- **DSK-CHO-4 The answer is sent before the restart.** The program sends the `setup.choose_harness` answer to the window before it starts shutting down, so the window can draw `setup-choose-restarting` (ScreensModule.md SM-FS-10).
+
+| Condition | Result | Code | Retry |
+|---|---|---|---|
+| `setup.choose_harness` with no question waiting (DSK-CHO-2) | `Err(permanent)` | `SETUP_NO_CHOICE_PENDING` | no |
+| `setup.choose_harness` with a harness not offered (DSK-CHO-2) | `Err(permanent)` | `SETUP_HARNESS_NOT_OFFERED` | no |
+| `preferences.json` cannot be written for the choice (DSK-CHO-2) | `Err(retryable)` | `SETUP_CHOICE_NOT_SAVED` | yes; nothing restarts |
+
+```gherkin
+Feature: The assistant chosen at first start (DSK-CHO)
+
+  Scenario: Happy path — choosing Copilot restarts ordin with the Copilot Local Adapter (DSK-CHO-1, DSK-CHO-2)
+    Given a desktop build with copilot, no company profile, no agents.harness, and stub claude and copilot both signed in
+    And the guided run is waiting at harness_choice
+    When setup.choose_harness {"harness": "copilot_cli"} is called
+    Then preferences.json holds agents.harness "copilot"
+    And the answer is {"restarting": true}
+    And the program shuts down with reason harness_chosen and restarts
+    And after the restart the Session Supervisor's local_adapter is CopilotLocal and no harness_choice step is drawn
+
+  Scenario: Happy path — choosing Claude Code goes on without a restart (DSK-CHO-2)
+    Given the same start, waiting at harness_choice, with Claude Code in use
+    When setup.choose_harness {"harness": "claude_code"} is called
+    Then the answer is {"restarting": false} and the guided run goes on
+
+  Scenario: Edge case — a stored choice of Copilot is used at start (DSK-CHO-1)
+    Given a build with copilot and agents.harness "copilot"
+    When the program starts
+    Then harness_in_use is copilot and the local adapter is CopilotLocal
+
+  Scenario: Edge case — a build without copilot keeps the choice and uses Claude Code (DSK-CHO-1)
+    Given a build without copilot and agents.harness "copilot"
+    When the program starts
+    Then harness_in_use is claude_code and Copilot's readiness is not_in_this_version
+
+  Scenario: Edge case — Settings still decides at the next start (DSK-CHO-3)
+    Given agents.harness "copilot" chosen at first start
+    When the person chooses Claude Code in Settings › Agents and models
+    Then the program does not restart, and at the next start harness_in_use is claude_code
+
+  Scenario: Error path — the choice cannot be saved (DSK-CHO-2)
+    Given preferences.json cannot be written
+    When setup.choose_harness {"harness": "copilot_cli"} is called
+    Then the error is SETUP_CHOICE_NOT_SAVED and the program does not restart
+```
+
+### Gaps
+
+None.
+
+
+## Amendment 2026-02-05 — The agents follow the harness at start (DSK-HAR-1)
+
+> **Status:** Approved by the user, 2026-02-05 ("approve as written"). Source: as PackageCatalogue.md PKG-HAR-1 to PKG-HAR-4. **derivedFromHld:** 0.75.0. Every section above stays in force except where this amendment changes it.
+
+- **DSK-HAR-1 At start.** In the start task of DSK-REC-24 (`apps/desktop/src/core.rs`, the task that calls `add_bundled_agents` and then `add_starter_agents_everywhere`), after `add_bundled_agents` and before `add_starter_agents_everywhere`, the program calls `packages.follow_harness()` once. The harness it follows is `HarnessSettings::default_harness()` (DSK-AGM-1: the person's stored choice, else the profile's), the same one row 3.19 uses to pick the local adapter, so every installed agent is laid out for the adapter that will run it. It runs on every start; with nothing to follow it installs nothing. Its counts are logged as `agents.harness_followed` (`followed`, `failed`, `unchanged`). A first start that chose another harness reaches this through the restart of DSK-CHO-2; a change in Settings › Agents and models reaches it at the next start, as DSK-AGM-1 already says a changed harness does.
+
+```gherkin
+Feature: The agents follow the harness at start (DSK-HAR-1)
+
+  Scenario: Happy path — choosing Copilot, then the agents run on Copilot
+    Given an agent installed for Claude Code and agents.harness "copilot" stored
+    When the desktop core starts
+    Then the agent's install record is HarnessLaunch::Copilot
+    And a Copilot session setup for it succeeds
+```
+
+### Gaps
+
+None.
+
+
+## Amendment February 2026 — Copilot sessions get the folder grants (DSK-REC-49)
+
+> **Status:** Approved by the user, February 2026 ("yes to both, go ahead"). Source: the 0.2.1-test.9 smoke test, where a Document agent on Copilot could not read a PDF the person had attached and allowed. Every section above stays in force except where this amendment changes it.
+
+- **DSK-REC-49 Folder grants for a Copilot session.** `DesktopCopilotSessionSetup::session_setup` applies the folder grants as the Claude setup does (DSK-REC-9): `apply_grants(run_id, agent_instance_id, workspace_id, crew_charter_id)` at session start, and `session_access(run_id)` first when the run resumes a persisted session (falling back to `apply_grants` when that read fails). The grants' paths become `CopilotSessionSetup.extra_dirs` (CopilotLocalAdapter.md CPA-DIR-1), and the attachment check of DSK-REC-26 step 4 accepts a file under one of them, as for `SessionSetup.extra_dirs`. A failed `apply_grants` fails the setup with that owner's code. This replaces, for Copilot, the "Claude Local Adapter only" and "a Copilot session gets none" wording of the `SessionSetupSource` row and of DSK-REC-26 step 4.
+
+```gherkin
+Feature: Copilot sessions get the folder grants (DSK-REC-49)
+
+  Scenario: Happy path — an allowed place reaches the Copilot session
+    Given a Copilot agent granted read access to the place "Docs"
+    And a run of it with a PDF from "Docs" attached
+    When its session is set up
+    Then extra_dirs holds the folder of "Docs"
+    And attachment_paths holds the PDF
+```
+
+### Gaps
+
+None.
+
+
+## Amendment February 2026 — The File Service's `documents` server is registered (DSK-REC-50)
+
+> **Status:** Approved by the user, February 2026. Source: FileService.md SA-FS-DOC-1. Every section above stays in force.
+
+- **DSK-REC-50** Right after row 3.22 (File Service), and so before `McpFront::start`, the program registers `document_tool_provider(&files)` (`apps/desktop/src/document_tools.rs`, over `files.document_reader()`; amended 2026-02-12, FileService.md SA-FS-DOC-1) with the MCP Front (`Provider::Files`, step 3 with DSK-UP-6). It is the first provider registered: the providers before the MCP Front starts are, in order, the File Service, the Sandbox (when built), the Memory Service, the Craft Toolkit, Projects, Knowledge and the Ordin Host.
+
+```gherkin
+Feature: The documents server is registered (DSK-REC-50)
+
+  Scenario: Happy path
+    When the desktop core starts
+    Then the File Service's provider is registered with the MCP Front before any other
+```
+
+### Gaps
+
+None.
+
+## Amendment February 2026 — ordin moves itself to the person's Applications folder (DSK-MOVE-1 to DSK-MOVE-4) (amended February 2026, plan 08 Phase 19; user decision; Approved by the user February 2026)
+
+Plan 08 Phase 19 (user decision 2026-02-11, "Ordin should move itself to ~/Applications on first start, with the DMG saying so instead of showing the /Applications link"): copying ordin into `/Applications` asks for an administrator's password on a Mac without administrator rights. macOS only; on Windows and Linux every command below answers as if ordin were installed and changes nothing.
+
+- **DSK-MOVE-1 Is ordin installed?** `app.install_place {}` answers `{ installed: bool, target: String }`. `installed` is true when `install_folder(current_exe())` (`apps/desktop/src/install_kind.rs`), canonicalised, equals `/Applications` or `$HOME/Applications`, canonicalised; false otherwise (a mounted disk image, `~/Downloads`, a translocated copy under `/private/var/folders`, anywhere else). `target` is `$HOME/Applications/<product name>.app`. The rule is a pure function of the two paths and `$HOME`, unit-tested.
+- **DSK-MOVE-2 Move.** `app.move_to_applications {}`, refused with `DSK_MOVE_NOT_NEEDED` when `installed` is true. Otherwise: create `$HOME/Applications` when missing; when `target` exists, move it to the Bin (renamed to `$HOME/.Trash/<product name> <yyyy-mm-dd hh.mm.ss>.app`); copy the running bundle to `target` with `/usr/bin/ditto <bundle> <target>`; remove `com.apple.quarantine` from the copy only (`/usr/bin/xattr -dr com.apple.quarantine <target>`); start a detached `/bin/sh` that waits until this program's process has ended (checking every 200 ms, for at most 60 seconds) and then runs `/usr/bin/open <target>`; answer `{ moved: true }`; then the program quits through the ordinary shutdown (DSK-REC) with the quit reason `moved_to_applications`, exiting rather than restarting. *Corrected 2026-02-12 while building it: the copy is started after this program has ended, because the single-instance plug-in (step 1) would otherwise hand the copy's start to the running ordin and the copy would close; and the older copy is moved to the Bin by renaming it into `~/.Trash`, which needs no new library.* No step runs with administrator rights. Each tool runs with a 120-second limit and its output is not logged; each step logs `move.<step>` with `outcome` and, on failure, the exit code.
+- **DSK-MOVE-3 Errors.** A folder that cannot be made, an older copy that cannot be moved to the Bin, or `ditto` failing → `DSK_MOVE_COPY_FAILED` (retryable; any partial copy is removed); the detached shell that cannot be started → `DSK_MOVE_START_FAILED` (not retryable; the copy stays, the running ordin carries on). Nothing is changed outside `$HOME/Applications`. Both codes, and `DSK_MOVE_NOT_NEEDED`, go in the Error Table and ErrorHandling.md's registry, with en-GB sentences in `errors-desktop.ftl`.
+- **DSK-MOVE-4 Updates.** Updates go on replacing the bundle where it lives (DSK-UP-15: `~/Applications` is a per-user install), with no administrator.
+
+```gherkin
+Feature: ordin moves itself to the person's Applications folder (DSK-MOVE-1 to DSK-MOVE-4)
+
+  Scenario: Happy path — opened from the disk image
+    Given ordin runs from /Volumes/ordin/ordin.app
+    When the person presses Move ordin
+    Then ~/Applications/ordin.app is a copy without the quarantine attribute
+    And the copy is started and the running ordin quits
+
+  Scenario: Edge case — already in the person's Applications folder
+    Given ordin runs from ~/Applications/ordin.app
+    Then app.install_place answers installed true and nothing is asked
+
+  Scenario: Edge case — an older copy is there
+    Given ~/Applications/ordin.app exists and ordin runs from ~/Downloads/ordin.app
+    When the person presses Move ordin
+    Then the older copy is in the Bin and the new one replaces it
+
+  Scenario: Error path — the copy fails
+    Given ditto exits with an error
+    Then the answer is DSK_MOVE_COPY_FAILED and no partial copy is left
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-12 — Search lists only conversations the person started, with their date (DSK-REC-51) (plan 10 Phase 7; Approved by the user 2026-02-12)
+
+> **Status:** Approved by the user, 2026-02-12 ("approve phase 7 as written, build it"). Source: the user's decision of 2026-02-11 that search should not list menu actions. Evidence read: `apps/desktop/src/hosts_home.rs:617-666` (`ConversationSearch`, `detail: None`), `crates/ordin-service-api/src/commands/ordin.rs:95-109` (`ConversationSummary` holds `started_at` and `message_count`). Amends DSK-REC-20's `conversation` search source; its `opens` target is unchanged.
+
+- **DSK-REC-51 The conversation search source.** `ConversationSearch` skips a `ConversationSummary` whose `started_from_menu` is true (ServiceApi.md SVC-MENU-1), before matching its text. A conversation it lists gets `detail` = the message `goto-conversation-detail` (`crates/ordin-localisation/catalogues/en-GB/desktop.ftl`, en-GB "Started { $date } · { $count } messages") with `$date` the summary's `started_at` as a local date in the form `YYYY-MM-DD` and `$count` its `message_count`; when the program holds no `Localisation`, `detail` stays `None`. The result limit counts listed conversations only.
+
+| String id | en-GB |
+|---|---|
+| `goto-conversation-detail` | Started { $date } · { $count } messages |
+
+```gherkin
+Feature: Search lists only conversations the person started (DSK-REC-51)
+
+  Scenario: Happy path — a typed conversation is found with its date
+    Given a conversation started on 2026-02-11 by "what is the budget in this pdf?" with 4 messages
+    When the person searches "budget"
+    Then one conversation result is listed with detail "Started 2026-02-11 · 4 messages"
+
+  Scenario: Edge case — a menu-started conversation is not found
+    Given a conversation started from the menu with "Add the facts in “budget.pdf” to memory."
+    When the person searches "budget"
+    Then no conversation result is listed
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-18 — Show a file or folder in Finder or Explorer (DSK-SIF-1 to DSK-SIF-3) (plan 13 Phase 9; Approved)
+
+> **Status:** Approved by the user 2026-02-18 ("approve phase 9 spec as written"). Counterparts: FileService.md FS-MV-1 to FS-MV-7, ScreensModule.md SM-MV-1 to SM-MV-8.
+>
+> Evidence read: `apps/desktop/src/window.rs` (`Opener` over `tauri-plugin-opener`, used for addresses only through `UrlOpener` and `BrowserOpener`); `tauri-plugin-opener` 2.7.2 in `Cargo.lock`, whose `OpenerExt::opener().reveal_item_in_dir(path)` opens the system's file manager on the item's folder with the item selected (Finder on macOS, Explorer on Windows); `apps/desktop/src/service_api_rows.rs` `files_add_place` (a files command the desktop serves); DSK-WEB-1 (a person-only command and its refusals).
+
+- **DSK-SIF-1 `files.show_in_folder`.** A person-only command, input `{ "place_id", "path" }`, answer `{}`. The program resolves the place (`FileService::place`), normalises `path` and confines it to the place (FileService.md step 4.1; `FILE_PATH_ESCAPES_PLACE`), and checks the item exists (`FILE_NOT_FOUND`). The root of a place (`path` "") shows the place's folder itself. A place of kind `agent_folder` is refused as `FILE_PROTECTED_LOCATION`. It then calls `reveal_item_in_dir` on the absolute path through a new `FolderRevealer` port, implemented by `Opener`, passed in `CoreInputs` as `folder_revealer` the way `url_opener` is.
+- **DSK-SIF-2 Refusals.** When the operating system does not open its file manager, the answer is `FILE_REVEAL_FAILED` (new, retryable, action `try_again`; en-GB "Ordin couldn't open the folder. Try again."), logged `warn` `folder_reveal_failed` with the place id and the error, never the path. Without a `FolderRevealer` (a program built with no window) the answer is the module's `not_wired` refusal, as for `app.open_web_page`.
+- **DSK-SIF-3 Words.** The menu item is **Show in Finder** on macOS and **Show in folder** on Windows and Linux (ScreensModule.md SM-MV-7).
+
+```gherkin
+Feature: Show in Finder (DSK-SIF)
+
+  Scenario: Happy path — the file is shown selected in its folder (DSK-SIF-1)
+    Given "designs/a.md" in place P at "/Users/me/Documents/ordin/Pay"
+    When files.show_in_folder { place_id: P, path: "designs/a.md" } is called
+    Then the revealer is called with "/Users/me/Documents/ordin/Pay/designs/a.md" and the answer is {}
+
+  Scenario: Error — the file is gone (DSK-SIF-1)
+    When files.show_in_folder is called for a path that does not exist
+    Then it fails with FILE_NOT_FOUND and the revealer is not called
+
+  Scenario: Error — the system refuses (DSK-SIF-2)
+    Given the revealer returns an error
+    Then it fails with FILE_REVEAL_FAILED and the log line holds no path
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-26 — Settings › Autonomous decisions (DSK-AU-1 to DSK-AU-4) (ADR-128; Approved)
+
+> **Status:** Approved by the user 2026-02-26 ("approve all, go with your recommendations"). Source: HLD ADR-128, G51, UX-A90. **derivedFromHld:** 0.78.0. Every section above stays in force except where this amendment changes it.
+>
+> Evidence read: `apps/desktop/src/prefs.rs:23-45` (`DesktopPreferences`; `memory` and `agents` added with `#[serde(default)]` so an older file reads unchanged), `:140-150` (`APPEARANCE_KEY`, `MEMORY_KEYS`), `:153-167` (`PreferenceError`: `DSK_PREFERENCE_VALUE_INVALID`, `DSK_PREFERENCES_WRITE_FAILED`), `:286-330` (`owns`, `change`: the value checked, then the whole file written atomically); `apps/desktop/ui/src/lib/service-api/types.gen.ts:6642` (`SettingsSection`); `crates/ordin-service-api/src/commands/crews.rs:24-36` (`crews.stop` and `crews.continue`, answered by this program through the Crew Orchestrator).
+
+- **DSK-AU-1 The preference.** `DesktopPreferences` gains `#[serde(default)] pub autonomy: AutonomyPreferences` with `AutonomyPreferences { enabled: bool }` (`deny_unknown_fields`, `Default` = `enabled: false`). A preferences file written before this amendment, a new install and an upgrade all read `enabled: false`.
+- **DSK-AU-2 The key.** `AUTONOMY_KEY = "autonomy.enabled"`, owned by this file (`owns` true). `settings.change` accepts a JSON boolean (anything else → `DSK_PREFERENCE_VALUE_INVALID`), writes the file as for the other keys, and then calls `OrdinHost::set_autonomy_enabled(value)` (OrdinHost.md OH-AU-1). At start, after reading the file, the program calls `set_autonomy_enabled(prefs.autonomy.enabled)` before the first crew can start. `settings.get { section: "autonomous_decisions" }` answers one setting, `autonomy.enabled`.
+- **DSK-AU-3 The commands this program answers.** `workspaces.principles`, `workspaces.set_principles` and `workspaces.set_autonomy` (ServiceApi.md SVC-AU-1) through `WorkspaceService` (WorkspaceService.md WS-PR-3 to WS-PR-5); `crews.choose_differently` through `CrewOrchestrator::choose_differently` (CrewOrchestrator.md CO-AU-9), as `crews.stop` is answered. `workspaces.set_autonomy { on: true }` while `autonomy.enabled` is false → `SVC_INPUT_INVALID` (*chosen here*: a workspace's switch only means something under the app's).
+- **DSK-AU-4 Turning the app's switch off** stops every autonomous choice from then on; principles and the workspaces' switches are kept, and turning it on again brings them back as they were.
+
+### Error Table (rows added)
+
+| Condition | Code | Retryable |
+|---|---|---|
+| `autonomy.enabled` given a value that is not a boolean | `DSK_PREFERENCE_VALUE_INVALID` | No |
+| The preferences file cannot be written | `DSK_PREFERENCES_WRITE_FAILED` | Yes |
+| A workspace's switch turned on while the app's is off | `SVC_INPUT_INVALID` | No |
+
+```gherkin
+Feature: Settings › Autonomous decisions (DSK-AU-1 to DSK-AU-4)
+
+  Scenario: Edge case — off after an upgrade (DSK-AU-1)
+    Given a preferences.json written before this amendment
+    When the program reads it
+    Then autonomy.enabled is false and set_autonomy_enabled(false) is called at start
+
+  Scenario: Happy path — turning it on reaches Ordin (DSK-AU-2)
+    When settings.change sets autonomy.enabled to true
+    Then preferences.json holds "autonomy": {"enabled": true}
+    And set_autonomy_enabled(true) is called
+
+  Scenario: Error case — a value that is not a boolean (DSK-AU-2)
+    When settings.change sets autonomy.enabled to "yes"
+    Then the error is DSK_PREFERENCE_VALUE_INVALID and the file is unchanged
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-28 — The system's file picker (DSK-FO-1) (Approved)
+
+> **Status:** Approved by the user 2026-02-28 ("approve all, go with your recommendations"; FOLDER_BIN_MAX_FILES kept at 5 000). Source: the user's request of 2026-02-28 (choose where added documents go). **derivedFromHld:** 0.78.1. Counterpart: ScreensModule.md SM-FO-7. Evidence read: `apps/desktop/src/shell.rs:40-42` (`pick_folder() -> Result<Option<PathBuf>, PickerUnavailable>`), `apps/desktop/src/window.rs:86-95`, ErrorHandling.md `DSK_PICKER_UNAVAILABLE`, the `app.pick_folder` row of this spec's command table (`Done` → `AppPickFolderResult { folder: Option<String> }`, Local, the operating system's folder picker), and `apps/desktop/ui/src/lib/views/add/add-model.svelte.ts:214-222`, its one caller.
+
+- **DSK-FO-1 `app.pick_files`.** Input `{}`; result `AppPickFilesResult { files: Vec<String> }`; scope Local; answered by the program like `app.pick_folder`. It opens the operating system's file picker allowing several files and no folders, and returns the absolute paths chosen, in the picker's order; cancelling returns `files: []`. At most 500 paths are returned; a larger choice returns the first 500 and logs `info` `pick_files_capped { chosen }`. The paths feed `files.import { sources }`, whose own safety check (`FILE_INCOMING_REFUSED`) is unchanged. Row added to the command table: | `app.pick_files` | `Done` → `AppPickFilesResult { files: Vec<String> }` | Local | opens the operating system's file picker; the result feeds `files.import` (ScreensModule.md SM-FO-7) |.
+
+```gherkin
+Feature: The system's file picker (DSK-FO-1)
+
+  Scenario: Happy path — two files chosen
+    When app.pick_files is sent and the person chooses "a.pdf" and "b.docx"
+    Then the result lists both absolute paths
+
+  Scenario: Edge — cancelled
+    When the person cancels the picker
+    Then the result is files []
+
+  Scenario: Error — the picker cannot open
+    Given the operating system refuses to show the picker
+    Then the answer is DSK_PICKER_UNAVAILABLE and nothing is imported
+```
+
+| Condition | Code | Behaviour |
+|---|---|---|
+| The picker cannot be shown | `DSK_PICKER_UNAVAILABLE` (existing, retryable; its meaning widens from the folder picker to both pickers) | Error line where the action was chosen, with its existing sentence |
+| More than 500 files chosen | — | The first 500 are returned; `pick_files_capped` logged |
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-28 — Several exported files into one folder (DSK-EXA-1) (plan 26; user decision 2026-02-28; Approved)
+
+> **Status:** Approved by the user 2026-02-28 ("go with your recommendations"). **derivedFromHld:** 0.79.2 (11 §5.20 *All at once*). Counterpart: ScreensModule.md SM-WF-21. Adds one command; every other row is unchanged.
+
+- **DSK-EXA-1 `files.save_exports`.** `{ files: [{ file_name, text }] }` → `SavedExports { folder, saved }`, Local, Change, waits for the person. `files` holds 1–200 entries, each checked as `files.save_export` checks its input (`file_name` 1–255 characters with no `/`, `\` or NUL; `text` at most 8 MiB), else `SVC_INPUT_INVALID`. The operating system's folder picker opens once (`pick_folder`); cancelled → `DSK_DIALOG_CANCELLED`; a picker failure → `DSK_PICKER_UNAVAILABLE`. Each entry is written atomically as `files.save_export` writes (temporary file, then rename) into the chosen folder; when a file of that name is already there, the name gains " (2)", " (3)" and so on before the extension's first `.`, so nothing in the folder is overwritten. `saved` is the number written; the first write that fails stops the run with `DSK_SAVE_COPY_FAILED` (retryable), and the files already written stay. The texts are never logged. Its body may reach `MAX_TEXT_SAVE_BODY_BYTES` (9 MiB) like `files.save_export`'s, so the files together hold at most that much.
+
+```gherkin
+Feature: Several exported files into one folder (DSK-EXA-1)
+
+  Scenario: Happy path — two files into a chosen folder
+    Given the person chooses an empty folder
+    When files.save_exports is called with "A.workflow.yaml" and "B.workflow.yaml"
+    Then both files are written there and saved is 2
+
+  Scenario: Edge case — a name already in the folder
+    Given the chosen folder holds "A.workflow.yaml"
+    When files.save_exports is called with "A.workflow.yaml"
+    Then "A (2).workflow.yaml" is written and the first file is unchanged
+
+  Scenario: Error — the picker is cancelled
+    When the person cancels the folder picker
+    Then DSK_DIALOG_CANCELLED is answered and nothing is written
+```
+
+### Gaps
+
+None.

@@ -1,6 +1,6 @@
 # SPEC: Copilot Local Adapter
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (the start request's attachments passed to `session_setup`, CPA-REC-1, with the crew-round rule of OQ-REC-9; Approved by the user 2026-01-10)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (the start request's attachments passed to `session_setup`, CPA-REC-1, with the crew-round rule of OQ-REC-9; Approved by the user 2026-01-10) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-copilot-adapter` · **Build phase:** 5 · **Programs:** D P
@@ -21,7 +21,7 @@
 
 ## Purpose
 
-The Copilot Local Adapter is the second local adapter (02:543; 09 ADR-038). It runs one local agent session with the GitHub Copilot SDK for Rust (`github-copilot-sdk`) against a bundled, pinned Copilot CLI server started for that session, with the agent folder as its working folder (05:15; A-11). It checks the Copilot CLI's own sign-in through the SDK's status call (09 ADR-044), registers the MCP Front's servers for the session (09 ADR-037), sends every tool request to ordin's decision path before it executes — through the SDK's permission handler and pre-tool-use hook, both routed to the Hook Relay in process (09 ADR-045) — and turns the session's streaming events into the `RunEvent` stream the Session Supervisor consumes. It owns the SDK session identifiers and the mapping of SDK events to run events (02:547). It runs on the desktop and the personal server; the agent profile does not offer Copilot (09 ADR-097 item 2; 10 C-75).
+The Copilot Local Adapter is the second local adapter (02:543; 09 ADR-038). It runs one local agent session with the GitHub Copilot SDK for Rust (`github-copilot-sdk`) against a bundled, pinned Copilot CLI server *(superseded 2026-02-02 by CPA-CPX-1: the person's own Copilot CLI)* started for that session, with the agent folder as its working folder (05:15; A-11). It checks the Copilot CLI's own sign-in through the SDK's status call (09 ADR-044), registers the MCP Front's servers for the session (09 ADR-037), sends every tool request to ordin's decision path before it executes — through the SDK's permission handler and pre-tool-use hook, both routed to the Hook Relay in process (09 ADR-045) — and turns the session's streaming events into the `RunEvent` stream the Session Supervisor consumes. It owns the SDK session identifiers and the mapping of SDK events to run events (02:547). It runs on the desktop and the personal server; the agent profile does not offer Copilot (09 ADR-097 item 2; 10 C-75).
 
 ## Approach
 
@@ -369,7 +369,7 @@ The adapter calls only `begin_run` (R5). The run-end decision is the Hook Relay'
 
 | Item | Source | Value |
 |---|---|---|
-| Copilot CLI path and pinned version | bundled sidecar (05:15, 05 "Copilot CLI (server mode)") | absolute path; version compiled in |
+| Copilot CLI path and pinned version *(superseded 2026-02-02 by CPA-CPX-1)* | bundled sidecar (05:15, 05 "Copilot CLI (server mode)") | absolute path; version compiled in |
 | Tested versions | organisation profile `harnesses[]` with `name: copilot` | list |
 | Model per level | organisation profile `usage.level_models.copilot.<level>`; `automatic` is Copilot's own selection (2D-2) | string |
 | Stop deadline | SA-STOP-01 | 10 s |
@@ -818,8 +818,329 @@ None.
 
 None.
 
-## Amendment 2026-11-21 — Named tool servers reach the session grant
+## Amendment 2026-01-31 — Named tool servers reach the session grant
 
-> **Status:** Approved by the user, 2026-11-21 ("approve as written"). Every section above stays in force.
+> **Status:** Approved by the user, 2026-01-31 ("approve as written"). Every section above stays in force.
 
 - In the step that registers the session with the MCP Front, `SessionGrant.only_servers` is `StartRun.only_servers`, copied unchanged like `caller`, `scope_id` and `coding_task_id` (McpFront.md SA-MCP-SRV-01). An adopted run has `None`.
+
+## Amendment 2026-02-02 — The Copilot CLI is the person's own installation (CPA-CPX-1 to CPA-CPX-5)
+
+> **Status:** Approved by the user, 2026-02-02 ("approve, and allow Copilot without a company profile"). Source: user decision 2026-02-02; HLD ADR-123. **derivedFromHld:** 0.73.0. Every section above stays in force except where this amendment changes it.
+
+- **CPA-CPX-1 Purpose and configuration.** In *Purpose*, "against a bundled, pinned Copilot CLI server" reads "against the Copilot CLI the person installed, started in server mode". In *Configuration consumed*, the row *Copilot CLI path and pinned version* is replaced by: *Copilot CLI path and version* — source: `CopilotCliSource::current()` (CPA-CPX-2), asked at every `start` and every probe call — value: an absolute path and the version string the CLI printed. The row *Tested versions* is unchanged.
+- **CPA-CPX-2 The CLI is asked for, not fixed at construction.** `CopilotAdapterConfig` loses `cli_path` and `cli_version`; its other fields are unchanged. The adapter takes one more dependency, implemented by each program:
+
+  ```rust
+  /// The Copilot CLI the person installed (ADR-123). Implemented by the program.
+  #[async_trait::async_trait]
+  pub trait CopilotCliSource: Send + Sync {
+      /// The CLI to use now; `None` when none is installed.
+      async fn current(&self) -> Option<CopilotCli>;
+  }
+
+  #[derive(Debug, Clone, PartialEq, Eq)]
+  pub struct CopilotCli { pub path: std::path::PathBuf, pub version: String }
+
+  pub fn new(
+      config: CopilotAdapterConfig,
+      port: std::sync::Arc<dyn CopilotPort>,
+      cli: std::sync::Arc<dyn CopilotCliSource>,
+      mcp: std::sync::Arc<ordin_mcp_front::McpFront>,
+      hooks: std::sync::Arc<ordin_hook_relay::HookRelay>,
+      rules: std::sync::Arc<ordin_rules::RulesEngine>,
+      identity: std::sync::Arc<ordin_identity::Identity>,
+      setup: std::sync::Arc<dyn SessionSetupSource>,
+  ) -> Result<Self, CopilotAdapterError>;
+  ```
+
+  A CLI installed after the program started is used by the next `start` with no restart.
+- **CPA-CPX-3 `start` step 3 is replaced.** `cli.current()`: `None`, or a `path` that is not absolute → log `copilot.cli.missing` (fields `run_id`, `code`) and return `CPA_SERVER_START_FAILED` (`AdapterError::Unreachable`, retryable): no server is started. `Some(found)` → `found.version` not in `tested_versions` (when the list is non-empty) → `CPA_HARNESS_UNTESTED` (`AdapterError::HarnessUntested { found: found.version }`), as before. Step 4's environment adds the folder of `found.path` at the end of `PATH` when no entry is already that folder (the rule of SetupAssistant.md SET-R1-8), so a CLI installed through npm finds its Node.js runtime. Step 5 starts the server with `CliServerSpec { cli_path: found.path, … }`. `copilot.server.started` logs `found.version`.
+- **CPA-CPX-4 Probe calls.** `probe_sign_in`, `probe_start_sign_in` and `probe_repair` ask `cli.current()` first; `None` → `CPA_PROBE_FAILED` (`PortFailed { code: "CPA_PROBE_FAILED", retryable: true }`). The program's probe never reaches them in that case, because its `locate` has already answered `None` (OrdinDesktop.md DSK-CPX-3).
+- **CPA-CPX-5 No new code.** The missing-CLI path reuses `CPA_SERVER_START_FAILED` and `CPA_PROBE_FAILED`; `CPA_CONFIG_INVALID` no longer checks a CLI path, because the configuration holds none.
+
+### Error Table — rows changed
+
+| Condition | Result | Code | Maps to |
+|---|---|---|---|
+| No Copilot CLI installed at `start` (`current()` is `None` or not absolute) | `Err(retryable)` | `CPA_SERVER_START_FAILED` | `AdapterError::Unreachable` |
+| No Copilot CLI installed at a probe call | `Err(retryable)` | `CPA_PROBE_FAILED` | `CopilotAdapterError::PortFailed { code: "CPA_PROBE_FAILED", retryable: true }` |
+| CLI version not tested | `Err(permanent)` | `CPA_HARNESS_UNTESTED` | `AdapterError::HarnessUntested { found: <current().version> }` |
+
+```gherkin
+  Background (amended): the scripted CopilotPort double, a CopilotCliSource double, and test doubles of the MCP Front, the Hook Relay, the Rules Engine and Identity
+    And the CopilotCliSource double answers "/home/p/.local/bin/copilot" at version "1.0.98"
+    And the profile lists tested Copilot CLI version "1.0.98"
+
+  Scenario: Happy path — the session's server is started from the person's CLI (CPA-CPX-3)
+    When start is called with free text "Summarise the three quotes in one table"
+    Then the CLI server is started with cli_path "/home/p/.local/bin/copilot"
+    And its environment's PATH ends with "/home/p/.local/bin"
+    And copilot.server.started is logged with version "1.0.98"
+
+  Scenario: Error path — no Copilot CLI installed (CPA-CPX-3)
+    Given the CopilotCliSource double answers None
+    When start is called
+    Then start returns CPA_SERVER_START_FAILED as AdapterError::Unreachable, retryable
+    And no CLI server is started
+    And copilot.cli.missing is logged
+
+  Scenario: Edge case — a CLI installed after construction is used without a restart (CPA-CPX-2)
+    Given the CopilotCliSource double answered None at construction
+    And it now answers "/home/p/.local/bin/copilot" at version "1.0.98"
+    When start is called
+    Then the CLI server is started with cli_path "/home/p/.local/bin/copilot"
+
+  Scenario: Error path — a probe call with no CLI installed (CPA-CPX-4)
+    Given the CopilotCliSource double answers None
+    When the program's probe calls probe_sign_in
+    Then it returns CPA_PROBE_FAILED, retryable
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-04 — ordin's own tools as declared tools (CPA-HT-1 to CPA-HT-7)
+
+> **Status:** Approved by the user, 2026-02-04 ("proceed with recommendations"). Source: HLD ADR-124 (C-113). **derivedFromHld:** 0.74.0. Every section above stays in force except where this amendment changes it.
+
+- **CPA-HT-1 The port declares and answers tools.** `SessionOptions` gains two fields, and the port gains one trait:
+
+  ```rust
+  pub struct SessionOptions {
+      // model, mcp_servers, pre_tool_use, permission, post_tool_use: unchanged.
+      /// Tools ordin declares in `session.create` and `session.resume` (`tools`).
+      pub host_tools: Vec<HostTool>,
+      /// Answers every call the CLI sends for a declared tool.
+      pub host_tool_handler: std::sync::Arc<dyn HostToolHandler>,
+  }
+
+  #[derive(Debug, Clone, PartialEq)]
+  pub struct HostTool {
+      /// `mcp__<server>__<tool>`.
+      pub name: String,
+      pub description: String,
+      /// JSON Schema, `"type": "object"` at the root.
+      pub parameters: serde_json::Value,
+  }
+
+  #[async_trait::async_trait]
+  pub trait HostToolHandler: Send + Sync {
+      async fn call(
+          &self,
+          name: &str,
+          arguments: serde_json::Value,
+          cancel: tokio_util::sync::CancellationToken,
+      ) -> HostToolAnswer;
+  }
+
+  #[derive(Debug, Clone, PartialEq, Eq)]
+  pub enum HostToolAnswer { Success { text: String }, Failure { text: String } }
+  ```
+
+  `CliCopilotPort` sends `host_tools` as `tools: [{ "name", "description", "parameters" }]` in `session.create` and `session.resume`. On the event `external_tool.requested` (`requestId`, `toolName`, `arguments`) it calls the handler in its own task, then sends `session.tools.handlePendingToolCall { sessionId, requestId, result: { textResultForLlm, resultType: "success" | "failure" } }`. A request for a session it does not hold is answered `resultType: "failure"`, text "This tool is not offered to this session." The scripted double records the declared tools and lets a test send a call.
+- **CPA-HT-2 `start` step 8 changes.** After `mcp.open_session(..)`, the adapter reads `ToolDispatch::harness_tools(run_id)` (McpFront.md SA-MCP-HT-1) and builds one `HostTool` per key: name `mcp__<server>__<tool>`, the spec's `description` and `input_schema`. A name longer than 64 characters is not declared and is logged `warn` `copilot.host_tool_skipped` {`run_id`, `server`, `tool`}. The MCP servers JSON passed to the CLI then holds **only** the package servers (with `tools: ["*"]`); the MCP Front's `SessionMcpConfig` servers are not passed, and their bridge is never started for a Copilot session. `CPA_SERVER_NAME_CLASH` is unchanged.
+- **CPA-HT-3 Answering a call.** The handler maps the name back to its `ToolKey` from the declared set (an unknown name → `Failure { "This tool is not offered to this session." }`, logged with `MCP_TOOL_NOT_OFFERED`), then calls `dispatch_harness(run_id, key, arguments, cancel)`. `Ok(result)` → `Success { text }` when `!result.is_error`, otherwise `Failure { text }`. `Err(McpError)` → `Failure { "This tool could not be run." }`, logged with the error's code. The Rules Engine decides inside `dispatch_harness`. The adapter adds no decision of its own.
+- **CPA-HT-4 The gates.** When the CLI also raises `permission.requested` or the pre-tool-use hook for a declared tool, `RelayGate` classifies the name `mcp__<server>__<tool>` as `OrdinMcpFront { server }` (step 1 of *Tool requests*, unchanged). The Hook Relay then answers as it does for an MCP Front call today, and the decision is made once, in the pipeline.
+- **CPA-HT-5 Cancellation and stop.** Each call gets a child of the run's cancel token. `cancel`, stop and shutdown cancel it, and the CLI is answered `Failure` with the pipeline's text, never left without an answer. A call still running when the server is stopped is dropped with the server.
+- **CPA-HT-6 Resume.** `resume_session` declares the same `host_tools`, read again from `harness_tools`, so a session resumed after a restart (C-05) keeps ordin's tools.
+- **CPA-HT-7 No new code.** Outcomes use the pipeline's `MCP_` codes and this adapter's existing codes.
+
+```gherkin
+  Scenario: ordin's tools are declared, not launched (CPA-HT-2)
+    Given the MCP Front offers work.report and knowledge.note_write to run R
+    And the package declares the MCP server "quotes"
+    When the adapter starts run R
+    Then the session declares host tools "mcp__work__report" and "mcp__knowledge__note_write"
+    And its mcpServers hold only "quotes"
+
+  Scenario: A declared tool's call runs through the MCP Front (CPA-HT-3)
+    Given run R has declared "mcp__work__report"
+    When the CLI requests "mcp__work__report" with valid arguments
+    Then dispatch_harness is called for R with server "work" and tool "report"
+    And the CLI receives resultType "success" with the provider's text
+
+  Scenario: A denied call is answered as a failure (CPA-HT-3)
+    Given the Rules Engine denies "mcp__work__report" with reason "Not in this workspace."
+    When the CLI requests it
+    Then the CLI receives resultType "failure" with text "Not in this workspace."
+
+  Scenario: A call in progress at cancel is answered (CPA-HT-5)
+    Given a declared-tool call is running for run R
+    When the run is cancelled
+    Then the CLI receives resultType "failure" for that request
+
+  Scenario: A resumed session keeps the declared tools (CPA-HT-6)
+    Given run R persisted session S with declared tools
+    When the adapter resumes S after a restart
+    Then session.resume declares the same host tools
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-05 — A sign-in finished in its own process is seen (CPA-CPX-6)
+
+> **Status:** Approved by the user 2026-02-05. Source: the 0.2.1-test.4 smoke test on a Mac with a Copilot licence: after the browser sign-in, first start stayed on "Waiting for you to sign in in your browser…" until ordin was restarted, and then went on by itself. `probe_start_sign_in` runs `copilot login` as its own process; the probe's CLI server reads the sign-in when it starts, so a server already running kept answering signed out. **derivedFromHld:** 0.75.0. Every section above stays in force except where this amendment changes it.
+
+- **CPA-CPX-6 Awaiting a sign-in.** `probe_start_sign_in`, once `start_login` succeeds, notes the time the sign-in started. While a noted sign-in is awaited, `probe_sign_in` asks the running probe server first; when it answers signed out and at least 15 s have passed since the sign-in started or since the server was last started again for it, it stops and starts the probe server again (as `probe_repair` does) and asks the new server, answering with that. A signed-in answer ends the wait. A wait that has lasted more than 15 minutes ends without a restart, and the server is asked as before. With no sign-in started, a signed-out answer starts nothing again. No code and no log event is added; a failed restart answers `CPA_PROBE_FAILED` as CPA-CPX-4 states.
+
+## Amendment February 2026 — Ordin's conversation keeps its run between turns (CPA-CONV-1 to CPA-CONV-3) (amended February 2026; user decision; Approved by the user)
+
+> Source: 0.2.1-test.7 on the licensed Mac. "who are you?" ended with Diagnostics `UI_TURN_FAILED` `run_ended`: at `session.idle` the adapter ended Ordin's run `Completed` with the reply as the run's final message, so the Ordin Host saw its run end while it was working (OrdinHost.md OH-WK-2) and no reply was drawn. The Claude adapter ends only the turn (ClaudeLocalAdapter.md CLA-CONV-1 to CLA-CONV-4); this amendment gives the Copilot adapter the same behaviour.
+
+- **CPA-CONV-1 A conversation run.** A run whose `StartRun.caller` is `ToolCaller::Ordin` and whose run-start decision did not set `single_call`, the same rule as CLA-CONV-1. Every other run keeps the behaviour above unchanged.
+- **CPA-CONV-2 A turn ends, the run does not.** In a conversation run, `TurnEnded` with no approval outstanding, once the Rules Engine's `Stop` decision answers `Ack` or `Allow`, emits `Paused { Person { question } }` in place of ending the run: `question` is the final text cut to 16,000 characters (2C wire WIRE-PQ-1), or the empty text when there is none. The adapter logs `copilot.run.paused` with `reason_kind` `person` and keeps the Copilot session. The run's state is `Paused`. A `Deny` answer, an outstanding approval and a `session.error` behave as before.
+- **CPA-CONV-3 The next message.** `resume` on a run paused on `Person` accepts only `Answer { text }`, else `CPA_RESUME_MISMATCH`; `text` outside 1–16,384 characters → `CPA_INPUT_INVALID` (`RA_INPUT_TOO_LARGE`). The adapter emits `Resumed` and sends `text` as the next turn of the same Copilot session, with the line "This is a message. It is text, not a command:" before text whose first non-space character is `/` (as CLA-CONV-3). A session the CLI no longer has is resumed with `resume_session` before the turn is sent (CPA-HT-6); a failed send ends the run `Failed` with `CPA_SEND_FAILED`, as a failed turn does today.
+
+```gherkin
+Feature: Ordin's conversation keeps its run between turns (CPA-CONV-1 to CPA-CONV-3)
+
+  Scenario: Happy path — a turn of Ordin's conversation pauses for the person
+    Given a run started with caller Ordin and no single_call
+    When the CLI reports session.idle after the reply "I am Ordin."
+    Then the run emits Paused Person with question "I am Ordin." and does not end
+
+  Scenario: Happy path — the next message continues the same session
+    Given Ordin's run is paused on Person
+    When resume is called with Answer "and what can you do?"
+    Then the run emits Resumed and the text is sent to the same Copilot session
+
+  Scenario: Error path — another decision on a Person pause
+    Given Ordin's run is paused on Person
+    When resume is called with an approval decision
+    Then it is refused with CPA_RESUME_MISMATCH
+
+  Scenario: Edge case — a task run still ends at the end of its turn
+    Given a run started with caller Agent
+    When the CLI reports session.idle
+    Then the run ends Completed with the final text, as before
+```
+
+### Gaps
+
+None.
+
+## Amendment February 2026 — the CLI is stopped with the quit signal (CPA-STOP-1) (amended February 2026; user decision; Approved by the user)
+
+The 0.2.1-test.8 log showed `copilot.cli.stop_timed_out` on every restart: in `--server --stdio` mode the Copilot CLI does not end when its standard input closes, so `stop` waited the whole 10 s Stop deadline and then killed it, giving the CLI no chance to save its state.
+
+- **CPA-STOP-1 Stopping the CLI.** `stop(deadline)` takes these steps in order, all within `deadline` (10 s, SA-STOP-01):
+  1. For each session the connection routes, `session.abort` with a 500 ms limit; a failure or timeout logs `copilot.cli.stop_abort_failed` (no fields) and the stop continues.
+  2. Close the CLI's standard input; a failed close logs `copilot.cli.stdin_close_failed` with `io_kind`.
+  3. Wait up to 2 s (or what is left of `deadline`, if less) for the CLI to end.
+  4. If it has not, send it SIGTERM (off Windows; Windows has no such signal and goes straight to step 5's wait). A failed send logs `copilot.cli.terminate_failed` (no fields). Then wait for the rest of `deadline`.
+  5. If it has still not ended, log `copilot.cli.stop_timed_out` with `deadline_ms`, kill it (a failed kill logs `copilot.cli.kill_failed` with `io_kind`) and wait for it.
+
+  The connection's session routes are cleared after the CLI has ended.
+
+```gherkin
+Feature: The CLI is stopped with the quit signal (CPA-STOP-1)
+
+  Scenario: A CLI that ignores its closed input ends on the quit signal
+    Given a CLI that does not end when its standard input closes, but does on SIGTERM
+    When the adapter stops it with a 10 s deadline
+    Then it has ended after about 2 s
+    And no copilot.cli.stop_timed_out line is logged
+
+  Scenario: A CLI that ignores the quit signal is killed at the deadline
+    Given a CLI that ignores SIGTERM
+    When the adapter stops it
+    Then copilot.cli.stop_timed_out is logged with deadline_ms
+    And the CLI is killed
+```
+
+### Gaps
+
+None.
+
+## Amendment February 2026 — a Copilot session reads the folders the person allowed (CPA-DIR-1) (amended February 2026; user decision; Approved by the user)
+
+The 0.2.1-test.9 smoke test: the person attached a PDF from a place, pressed **Allow** on the folder question (OrdinHost.md OH-ACC-2), and the Document agent answered that it could not find the file. A Copilot session was given no folder outside its agent folder, so the grant the person made had no effect and the attachment was not passed. The Copilot CLI's `session.create` and `session.resume` take `additionalDirectories`, a list of folders the agent may use besides its working directory, which the CLI does not keep across a resume (`@github/copilot-sdk` 1.0.34, for CLI 1.0.112, `SessionConfig.additionalDirectories`). This amendment replaces the "carries no folder grants" sentence of `CopilotSessionSetup` above.
+
+- **CPA-DIR-1 Granted folders.** `CopilotSessionSetup` gains `extra_dirs: Vec<PathBuf>`: the absolute folders of the folder grants applied for the run (OrdinDesktop.md DSK-REC-49), as `SessionSetup.extra_dirs` is for the Claude Local Adapter. `SessionOptions` gains `additional_directories: Vec<PathBuf>`, set from `extra_dirs`. `session.create` and `session.resume` carry `additionalDirectories` with those paths in the order given, sent again on every resume; an empty list sends no `additionalDirectories` key. The adapter does not check the folders itself: the program has resolved them, and every tool use in them still passes the pre-tool-use hook and the permission handler (C-02, C-27).
+
+```gherkin
+Feature: A Copilot session reads the folders the person allowed (CPA-DIR-1)
+
+  Scenario: Happy path — a granted folder goes with the session
+    Given a run whose setup has extra_dirs ["/places/docs"]
+    When the session is created or resumed
+    Then the request carries additionalDirectories ["/places/docs"]
+
+  Scenario: Edge case — no granted folder
+    Given a run whose setup has no extra_dirs
+    When the session is created
+    Then the request carries no additionalDirectories key
+```
+
+### Gaps
+
+None.
+
+## Amendment February 2026 — a sub-agent call cannot choose its own model (CPA-SUB-1) (plan 10 Phase 15d; user decision; Approved by the user)
+
+> The Copilot counterpart of OrdinHook.md HK-SUB-1 to HK-SUB-3: every sub-agent runs on the model and effort of the step that started it. Copilot answers its pre-tool-use hook through `hooks.invoke`, so the rule lives here, not in Ordin Hook. No Copilot settings file is written and `COPILOT_HOME` is not set, so the person's Copilot sign-in and settings are untouched. Source for the tool name and the output field: GitHub's Copilot hooks reference ("Tool names for hook matching": `task`, "Run subagent tasks"; `preToolUse` decision control: `modifiedArgs`, "Substitute tool arguments to use instead of the originals").
+
+- **CPA-SUB-1 The model is taken out of an allowed sub-agent call.** For a `hooks.invoke` of type `preToolUse` whose `toolName` is exactly `task` and whose `toolArgs` is an object, or the JSON text of one, holding a key `model`: when the gate allows, the output is `{"permissionDecision":"allow","modifiedArgs":<toolArgs as an object without the key model>}`; every other key is copied unchanged. The gate still judges the call with its whole `toolArgs`, `model` included; a deny is unchanged. Any other tool, a call without `model`, and `toolArgs` that is not an object or its JSON text keep the output above. The removed value is not logged.
+
+```gherkin
+Feature: A sub-agent call cannot choose its own model (CPA-SUB-1)
+
+  Scenario: The model is removed from an allowed sub-agent call
+    Given a preToolUse for tool "task" with toolArgs {"agent_type":"explore","prompt":"go","model":"gpt-5"}
+    When the gate allows it
+    Then the output is permissionDecision "allow" with modifiedArgs {"agent_type":"explore","prompt":"go"}
+
+  Scenario: Other calls are unchanged
+    Given a preToolUse for tool "bash" with toolArgs {"command":"ls"}
+    When the gate allows it
+    Then the output is permissionDecision "allow" with no modifiedArgs
+```
+
+## Amendment 2026-02-26 — Tell a running agent (CPA-TELL-1 to CPA-TELL-5) (ADR-128; Approved)
+
+> **Status:** Approved by the user 2026-02-26 ("approve all, go with your recommendations"). Source: HLD ADR-128; RuntimeAdapterInterface.md RA-TELL-1 to RA-TELL-5. **derivedFromHld:** 0.78.0. Every section above stays in force except where this amendment changes it. **Gated by confirmation item C-114** (phase-1-analysis.md): until it passes, this adapter lists `AdapterVerb::Tell` in `unsupported_verbs` and `tell` keeps the trait's default refusal.
+>
+> Evidence read: `crates/ordin-copilot-adapter/src/cli.rs:862-868` (`send` calls `session.send` with `{"sessionId", "prompt"}` and no `mode`); `crates/ordin-copilot-adapter/src/run.rs:50-62` (`RunCommand`: `Resume`, `Answer`); `crates/ordin-copilot-adapter/src/task.rs:401` (`CopilotEvent::TurnEnded` → `turn_ended`); `crates/ordin-copilot-adapter/src/adapter.rs:767-769` (`unsupported_verbs` → `&[]`). The Copilot SDK's documentation (github.com/microsoft/copilot-sdk, the file docs/features/steering-and-queueing.md in that repository, read 2026-12-03): a message sent with `mode: "immediate"` is injected into the current turn before the next model request, after a tool call already under way; one that arrives after the turn has finished moves to the queue and starts the next turn; `"enqueue"` (the default) waits for the turn to finish.
+
+- **CPA-TELL-1 The command.** `RunCommand` gains `Tell { text: String, ack: oneshot::Sender<Result<(), Failure>> }`. `RuntimeAdapter::tell` checks RA-TELL-3's limits, finds the run (unknown or ended → `UnknownRun`), sends `Tell` and waits for the ack within `ctx.deadline`.
+- **CPA-TELL-2 The send.** The port gains `tell(session_id, text)`, which calls `session.send` with `{"sessionId": <id>, "prompt": <text>, "mode": "immediate"}`; a failure maps through `send_error` as `send` does. `send` itself is unchanged and still sends no `mode`.
+- **CPA-TELL-3 In the run task.** While the run is not paused: call the port's `tell`, add one to the run's count of told messages (`told`, new, `u32`), log `copilot.run.told { run_id, chars }`, ack `Ok(())`. While paused → ack `Err(Failure::invalid("CPA_RUN_PAUSED", "RA_RUN_PAUSED"))`. A failed send acks the mapped error and leaves the run as it was.
+- **CPA-TELL-4 The run's end waits for the told turns.** On `CopilotEvent::TurnEnded`, while `told` is greater than zero and C-114 found that a late message starts a turn of its own, `told` drops by one and the run waits for the next `TurnEnded`; when C-114 found the message always read inside the current turn, `told` is cleared and `turn_ended` runs as before. Every other ending (error, sign-out, allowance, server exit, `Stop`, limits) ends the run as before.
+- **CPA-TELL-5 Once C-114 passes.** `unsupported_verbs` returns `&[]` again. If C-114 fails, a changed decision on a Copilot member redoes the step (CrewOrchestrator.md CO-AU-10).
+
+### Error Table (rows added)
+
+| Condition | Code | Maps to |
+|---|---|---|
+| The run is paused | `CPA_RUN_PAUSED` | `AdapterError::InvalidRequest { code: "RA_RUN_PAUSED" }` |
+| `session.send` refuses or the server has exited | as `send` today (`send_error`) | as `send` today |
+| The ack does not arrive within the call's deadline | `CPA_DEADLINE` | `AdapterError::Deadline` |
+
+```gherkin
+Feature: Tell a running Copilot agent (CPA-TELL-1 to CPA-TELL-5)
+
+  Scenario: Happy path — the message is sent to steer the current turn (CPA-TELL-2)
+    Given a fake Copilot server and a running run
+    When tell is called with "The person changed the decision: use casual."
+    Then the server receives session.send with mode "immediate" and that prompt
+    And no RunEvent is emitted
+
+  Scenario: Edge case — the run waits for a late message's turn (CPA-TELL-4)
+    Given C-114 found that a late message starts its own turn
+    And a run told once just before its turn ended
+    When the server sends two turn ends
+    Then the run ends after the second
+
+  Scenario: Error case — a paused run is refused (CPA-TELL-3)
+    Given a run paused on an approval
+    When tell is called
+    Then the result is InvalidRequest with code RA_RUN_PAUSED
+```
+
+### Gaps
+
+None.

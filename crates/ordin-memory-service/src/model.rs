@@ -1075,6 +1075,47 @@ pub struct TripleInput {
     /// `YYYY` | `YYYY-MM` | `YYYY-MM-DD`, not later than today (MEM-TR-9).
     #[serde(default)]
     pub valid_from: Option<String>,
+    /// How the statement is held (MEM-ST-1); never part of the triple sent to memory.
+    // spec: ordin-desktop/components/MemoryService#MEM-ST-5
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stance: Option<StanceInput>,
+}
+
+/// A stance key, or a proposed new stance (MEM-ST-5).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum StanceInput {
+    /// A stance key of the place.
+    Key(String),
+    Propose {
+        propose: StanceProposal,
+    },
+}
+
+/// A proposed stance: its label only (MEM-ST-3).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct StanceProposal {
+    /// 1–40 characters, 1–4 words, base form.
+    pub label: String,
+}
+
+/// A fact's stance as it reads (MEM-ST-9).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct StanceRef {
+    pub key: String,
+    pub label: String,
+}
+
+/// One stance of a place (MEM-ST-9).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct StanceView {
+    pub key: String,
+    pub label: String,
+    pub added_by: TermOrigin,
+    pub fact_count: u32,
 }
 
 /// A fact's subject: a thing and, for a thing that has none yet, an optional topic (MEM-TOP-3,
@@ -1294,6 +1335,9 @@ pub struct TripleView {
     pub subject: ThingRef,
     pub predicate: TermRef,
     pub object: ObjectView,
+    /// MEM-ST-9: the fact's stance, a merged one followed; absent for a plain observation.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stance: Option<StanceRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -1359,6 +1403,10 @@ pub enum TermOrigin {
 #[serde(rename_all = "snake_case")]
 pub struct VocabularyView {
     pub terms: Vec<TermView>,
+    /// MEM-ST-9: the place's live stances, by label, at most 100.
+    pub stances: Vec<StanceView>,
+    /// MEM-ST-7: key pairs of stances that look alike, smaller key first, at most 20.
+    pub alike: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1475,4 +1523,35 @@ impl Default for MemorySettings {
             say_which_facts: false,
         }
     }
+}
+
+// spec: ordin-desktop/components/MemoryService#MEM-FE-1
+/// What `count_everything` and `forget_everything` act on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ForgetTarget {
+    Workspace(WorkspaceId),
+    EveryWorkspace,
+}
+
+// spec: ordin-desktop/components/MemoryService#MEM-FE-2
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct EverythingCount {
+    pub workspaces: u32,
+    pub facts: u64,
+    pub everywhere: u64,
+    pub to_check: u64,
+}
+
+// spec: ordin-desktop/components/MemoryService#MEM-FE-3
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct EverythingForgotten {
+    /// The workspaces forgotten, in workspace-id order.
+    pub workspace_ids: Vec<WorkspaceId>,
+    pub workspaces: u32,
+    pub facts_removed: u64,
+    pub everywhere_removed: u64,
+    pub forgotten_at: Timestamp,
 }

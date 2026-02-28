@@ -36,7 +36,7 @@ fn assert_code<T: std::fmt::Debug>(
 
 #[test]
 fn every_owned_code_is_registered_and_the_prefix_is_owned() {
-    assert_eq!(ALL_CODES.len(), 50);
+    assert_eq!(ALL_CODES.len(), 51);
     for code in ALL_CODES {
         let entry = lookup(code).unwrap_or_else(|| panic!("{code} is not in the registry"));
         assert_eq!(entry.owner_crate, "ordin-knowledge", "{code}");
@@ -1039,4 +1039,24 @@ fn row_delete_older_than_kind_not_one_of_the_three() {
     assert_eq!(e.code(), "KNOW_UNKNOWN_KIND");
     assert!(!e.retryable());
     assert!(crate::agent::kind_from_text("notes").is_ok());
+}
+
+// spec: ordin-desktop/components/KnowledgeService#KS-FO-2
+#[tokio::test]
+async fn a_folder_with_a_forbidden_name_an_empty_segment_or_more_than_4_levels() {
+    let rig = super::rig::Rig::desktop().await;
+    let mut req = rig.req("X", "Body.", Vec::new());
+    req.folder = Some("a/b/c/d/e".to_owned());
+    let e = assert_code(
+        rig.svc
+            .write_page(ordin_types::domain::places::KnowledgeAuthor::Person, req)
+            .await,
+        "KNOW_FOLDER_INVALID",
+        false,
+    );
+    assert!(matches!(e, KnowledgeError::FolderInvalid));
+    assert_eq!(
+        lookup("KNOW_FOLDER_INVALID").unwrap().sentence_id,
+        "know-folder-invalid"
+    );
 }

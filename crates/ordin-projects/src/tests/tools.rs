@@ -519,7 +519,9 @@ async fn card(f: &Fixture) -> ApprovalRecord {
 /// Answers a card as the person would.
 async fn press(f: &Fixture, record: ApprovalRecord, decision: PressDecision) {
     let card_ref = match decision {
-        PressDecision::Approve => record.card.buttons.approve.clone(),
+        PressDecision::Approve | PressDecision::ApproveForTask => {
+            record.card.buttons.approve.clone()
+        }
         PressDecision::Reject => record.card.buttons.reject.clone(),
     };
     f.approvals

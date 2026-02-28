@@ -10,5 +10,6 @@ mod check_entry;
 mod completeness;
 mod error_sentences;
 mod error_table;
+mod no_it;
 mod person;
 mod world;

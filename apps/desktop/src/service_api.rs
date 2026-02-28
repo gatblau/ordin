@@ -85,6 +85,8 @@ const INTERNAL: &str = "SVC_INTERNAL";
 const INPUT_INVALID: &str = "SVC_INPUT_INVALID";
 /// The operating system refused to open a checked link (DSK-REC-38).
 const BROWSER_FAILED: &str = "CRED_BROWSER_FAILED";
+/// DSK-SIF-2.
+const REVEAL_FAILED: &str = "FILE_REVEAL_FAILED";
 
 /// The Service API's `ErrorSentences` over Localisation (SA-RECON-07).
 pub struct DesktopErrorSentences {
@@ -103,6 +105,12 @@ impl ErrorSentences for DesktopErrorSentences {
 }
 
 /// The modules this program's commands reach; `None` for one this build has not constructed.
+/// Opens the system's file manager on an item's folder with the item selected (Finder on macOS,
+/// Explorer on Windows; OrdinDesktop.md DSK-SIF-1). The error is the system's, never shown.
+pub trait FolderRevealer: Send + Sync {
+    fn reveal(&self, path: &std::path::Path) -> Result<(), String>;
+}
+
 #[derive(Default, Clone)]
 pub struct ApiModules {
     pub backend: Option<BackendId>,
@@ -149,6 +157,8 @@ pub struct ApiModules {
     pub harness_in_use: Option<ordin_organisation_profile::HarnessName>,
     /// `UrlOpener` over `tauri-plugin-opener` (`app.open_slack_link`).
     pub url_opener: Option<Arc<dyn UrlOpener>>,
+    /// The system's file manager on an item's folder (`files.show_in_folder`, DSK-SIF-1).
+    pub folder_revealer: Option<Arc<dyn FolderRevealer>>,
     /// Row 3.41a, behind `team-knowledge` (DSK-TW-3).
     #[cfg(feature = "team-knowledge")]
     pub team_knowledge: Option<Arc<ordin_team_knowledge::TeamKnowledgeService>>,
@@ -222,6 +232,51 @@ impl DesktopServiceApi {
         }
     }
 
+    /// The wire's `ForgetTarget` as the Memory Service's (SVC-FE-1).
+    fn forget_target(
+        &self,
+        of: ordin_service_api::commands::memory::ForgetTarget,
+    ) -> ordin_memory_service::ForgetTarget {
+        use ordin_service_api::commands::memory::ForgetTarget as Wire;
+        match of {
+            Wire::Workspace(w) => ordin_memory_service::ForgetTarget::Workspace(w),
+            Wire::EveryWorkspace => ordin_memory_service::ForgetTarget::EveryWorkspace,
+        }
+    }
+
+    // spec: ordin-desktop/components/ServiceApi#SVC-FE-1
+    /// For each workspace forgotten: its knowledge pages are indexed again (KS-FE-1) and its team's
+    /// facts are taken again (TK-FE-1), in the background, so the reply is not held by either.
+    fn after_forgetting(&self, workspaces: &[WorkspaceId]) {
+        let knowledge = self.modules.knowledge.clone();
+        #[cfg(feature = "team-knowledge")]
+        let team = self.modules.team_knowledge.clone();
+        let workspaces = workspaces.to_vec();
+        tokio::spawn(async move {
+            for w in workspaces {
+                if let Some(knowledge) = &knowledge {
+                    if let Err(e) = knowledge.index_again(w).await {
+                        tracing::warn!(
+                            component = "service_api",
+                            code = ordin_types::CodedError::code(&e),
+                            "memory.forget_everything.index_again_failed"
+                        );
+                    }
+                }
+                #[cfg(feature = "team-knowledge")]
+                if let Some(team) = &team {
+                    if let Err(e) = team.take_again(w).await {
+                        tracing::warn!(
+                            component = "service_api",
+                            code = ordin_types::CodedError::code(&e),
+                            "memory.forget_everything.take_again_failed"
+                        );
+                    }
+                }
+            }
+        });
+    }
+
     /// One value in its serde form, for a result the owner returns unwrapped.
     fn value<A: Serialize>(&self, value: A) -> Result<serde_json::Value, ServiceError> {
         serde_json::to_value(value).map_err(|_| self.refuse(INTERNAL, None))
@@ -257,6 +312,34 @@ impl DesktopServiceApi {
             .map_err(|_| self.own_refusal(PICKER_UNAVAILABLE, true))?;
         Ok(ordin_service_api::commands::AppPickFolderResult {
             folder: folder.map(|f| f.to_string_lossy().into_owned()),
+        })
+    }
+
+    /// `app.pick_files` (DSK-FO-1): several files, no folders; cancelled → `files: []`; at most
+    /// `PICK_FILES_MAX` paths, the rest dropped and the count logged; a picker failure →
+    /// `DSK_PICKER_UNAVAILABLE`.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-FO-1
+    async fn app_pick_files(
+        &self,
+    ) -> Result<ordin_service_api::commands::AppPickFilesResult, ServiceError> {
+        let shell = self.handle(&self.modules.shell)?;
+        let mut chosen = shell
+            .pick_files()
+            .await
+            .map_err(|_| self.own_refusal(PICKER_UNAVAILABLE, true))?;
+        if chosen.len() > crate::shell::PICK_FILES_MAX {
+            tracing::info!(
+                component = "desktop",
+                chosen = chosen.len(),
+                "pick_files_capped"
+            );
+            chosen.truncate(crate::shell::PICK_FILES_MAX);
+        }
+        Ok(ordin_service_api::commands::AppPickFilesResult {
+            files: chosen
+                .into_iter()
+                .map(|f| f.to_string_lossy().into_owned())
+                .collect(),
         })
     }
 
@@ -349,6 +432,40 @@ impl DesktopServiceApi {
         self.app_agent_settings().await
     }
 
+    /// `setup.choose_harness` (DSK-CHO-2, DSK-CHO-4): the answer kept through the Setup Assistant,
+    /// then the harness to use worked out again from the stored preferences. The same harness as
+    /// the one wired at row 3.19 → `{ restarting: false }`, and the guided run goes on. Another →
+    /// `{ restarting: true }`, and the shutdown with `HarnessChosen` starts on its own task, so this
+    /// answer is not held back by it.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-CHO-2
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-CHO-4
+    async fn setup_choose_harness(
+        &self,
+        input: ordin_service_api::commands::setup::ChooseHarness,
+    ) -> Result<ordin_service_api::commands::setup::ChooseHarnessResult, ServiceError> {
+        let setup = self.handle(&self.modules.setup)?;
+        setup
+            .choose_harness(input.harness)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        let preferences = self.handle(&self.modules.preferences)?;
+        let snapshot = self.handle(&self.modules.profile)?.current();
+        let to_use = crate::agent_settings::harness_to_use(&preferences.read().agents, &snapshot);
+        let in_use = self.modules.harness_in_use.unwrap_or(to_use);
+        let restarting = to_use != in_use;
+        if restarting {
+            tracing::info!(
+                component = "desktop",
+                harness = format!("{to_use:?}").as_str(),
+                "harness_chosen_restart"
+            );
+            if let Some(shell) = &self.modules.shell {
+                shell.quit(QuitTrigger::HarnessChosen);
+            }
+        }
+        Ok(ordin_service_api::commands::setup::ChooseHarnessResult { restarting })
+    }
+
     /// `files.save_export`: the name checked, the save dialog, then an atomic UTF-8 write. The text
     /// is never logged.
     async fn files_save_export(
@@ -367,6 +484,40 @@ impl DesktopServiceApi {
             .map_err(|_| self.own_refusal(SAVE_COPY_FAILED, true))?;
         Ok(ordin_service_api::commands::SavedCopy {
             saved_path: path.to_string_lossy().into_owned(),
+        })
+    }
+
+    /// `files.save_exports` (DSK-EXA-1): every name checked, one folder picker, then an atomic UTF-8
+    /// write of each file; a name already in the folder gains " (2)", " (3)" and so on, so nothing is
+    /// overwritten. The texts are never logged.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-EXA-1
+    async fn files_save_exports(
+        &self,
+        input: ordin_service_api::commands::FilesSaveExportsInput,
+    ) -> Result<ordin_service_api::commands::SavedExports, ServiceError> {
+        if input
+            .files
+            .iter()
+            .any(|f| !crate::shell::export_name_valid(&f.file_name))
+        {
+            return Err(self.refuse(INPUT_INVALID, None));
+        }
+        let shell = self.handle(&self.modules.shell)?;
+        let folder = shell
+            .pick_folder()
+            .await
+            .map_err(|_| self.own_refusal(PICKER_UNAVAILABLE, true))?
+            .ok_or_else(|| self.own_refusal(DIALOG_CANCELLED, false))?;
+        let mut saved = 0u32;
+        for f in &input.files {
+            let path = crate::shell::free_path(&folder, &f.file_name);
+            crate::shell::write_atomically(&path, f.text.as_bytes())
+                .map_err(|_| self.own_refusal(SAVE_COPY_FAILED, true))?;
+            saved += 1;
+        }
+        Ok(ordin_service_api::commands::SavedExports {
+            folder: folder.to_string_lossy().into_owned(),
+            saved,
         })
     }
 
@@ -413,6 +564,307 @@ impl DesktopServiceApi {
                 self.own_refusal(BROWSER_FAILED, true)
             })?;
         Ok(ordin_service_api::Done {})
+    }
+
+    /// `files.show_in_folder` (DSK-SIF-1, DSK-SIF-2): the item, confined to its place, shown selected
+    /// in the system's file manager. The log line carries the place, never the path.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-SIF-1
+    pub(crate) async fn files_show_in_folder(
+        &self,
+        input: ordin_service_api::commands::files::FilesShowInFolderInput,
+    ) -> Result<ordin_service_api::Done, ServiceError> {
+        let revealer = self.handle(&self.modules.folder_revealer)?;
+        let files = self.handle(&self.modules.files)?;
+        let target = files
+            .item_path(input.place_id, &input.path)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-SIF-2
+        revealer.reveal(&target).map_err(|error| {
+            // The system's error may quote the path: it is masked before the line is written.
+            let error = error.replace(target.to_string_lossy().as_ref(), "<item>");
+            tracing::warn!(
+                component = "desktop",
+                place_id = input.place_id.to_string().as_str(),
+                error = error.as_str(),
+                "folder_reveal_failed"
+            );
+            self.own_refusal(REVEAL_FAILED, true)
+        })?;
+        Ok(ordin_service_api::Done {})
+    }
+
+    /// `files.move` (FileService.md *Service API command (added)*): a workspace in the Bin refuses
+    /// the move; both places must be the workspace's.
+    // spec: ordin-desktop/components/FileService#FS-MV-1
+    pub(crate) async fn files_move(
+        &self,
+        input: ordin_service_api::commands::files::FilesMoveInput,
+    ) -> Result<ordin_service_api::commands::files::Moved, ServiceError> {
+        let files = self.handle(&self.modules.files)?;
+        let workspaces = self.handle(&self.modules.workspaces)?;
+        let workspace = workspaces
+            .get(input.workspace_id)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        if workspace.moved_to_bin_at.is_some() {
+            return Err(self.module_error(ordin_files::FileError::MovePlaceRefused));
+        }
+        let places = workspaces
+            .places(input.workspace_id)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        for wanted in [input.from_place, input.to_place] {
+            if !places.iter().any(|place| place.id == wanted) {
+                return Err(self.module_error(ordin_files::FileError::PlaceNotFound));
+            }
+        }
+        // spec: ordin-desktop/components/ServiceApi#SVC-GR-6
+        if workspace.own_folder_place_id == input.to_place {
+            self.ensure_group_folder(input.workspace_id, &input.to_folder)
+                .await?;
+        }
+        let on_clash = match input.on_clash {
+            ordin_service_api::commands::files::OnClash::Ask => ordin_files::OnClash::Ask,
+            ordin_service_api::commands::files::OnClash::KeepBoth => ordin_files::OnClash::KeepBoth,
+        };
+        let moved = files
+            .move_entry(ordin_files::MoveEntry {
+                from_place: input.from_place,
+                from: input.from,
+                to_place: input.to_place,
+                to_folder: input.to_folder,
+                on_clash,
+            })
+            .await
+            .map_err(|e| self.module_error(e))?;
+        self.restate(moved)
+    }
+
+    /// SVC-GR-6: before an own file is put in a group, the group's folder (and the folders of the
+    /// groups above it) are made on disk. `folder` is a place folder ("" or ending with `/`); the
+    /// top needs nothing. `WS_GROUP_NOT_FOUND` is answered as is and nothing is moved or imported.
+    // spec: ordin-desktop/components/ServiceApi#SVC-GR-6
+    async fn ensure_group_folder(
+        &self,
+        workspace_id: ordin_types::WorkspaceId,
+        folder: &str,
+    ) -> Result<(), ServiceError> {
+        let path = folder.trim_end_matches('/');
+        if path.is_empty() {
+            return Ok(());
+        }
+        let workspaces = self.handle(&self.modules.workspaces)?;
+        workspaces
+            .ensure_group_folder(workspace_id, path)
+            .await
+            .map_err(|e| self.module_error(e))
+    }
+
+    /// `files.import` (SVC-GR-6): into a workspace's own folder, the group's folder is made first;
+    /// the workspace is the one whose own folder the place is.
+    // spec: ordin-desktop/components/ServiceApi#SVC-GR-6
+    pub(crate) async fn files_import(
+        &self,
+        input: ordin_service_api::commands::files::FilesImportInput,
+    ) -> Result<Vec<ordin_service_api::commands::files::FileEntry>, ServiceError> {
+        let files = self.handle(&self.modules.files)?;
+        let workspaces = self.handle(&self.modules.workspaces)?;
+        if !input.folder.is_empty() {
+            let mut own = None;
+            for filter in [
+                ordin_workspaces::WorkspaceListFilter::NotInBin,
+                ordin_workspaces::WorkspaceListFilter::InBin,
+            ] {
+                let listed = workspaces
+                    .list(filter)
+                    .await
+                    .map_err(|e| self.module_error(e))?;
+                own = listed
+                    .into_iter()
+                    .find(|w| w.own_folder_place_id == input.place_id);
+                if own.is_some() {
+                    break;
+                }
+            }
+            if let Some(workspace) = own {
+                self.ensure_group_folder(workspace.id, &input.folder)
+                    .await?;
+            }
+        }
+        let place_id = self.restate(input.place_id)?;
+        let sources = self.restate(input.sources)?;
+        let out = files
+            .import_files(place_id, &input.folder, sources)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        self.restate(out)
+    }
+
+    /// SVC-FO-4: the workspace of a folder command is present and not in ordin's Bin, and the place
+    /// is one of its places.
+    // spec: ordin-desktop/components/ServiceApi#SVC-FO-4
+    async fn folder_place_check(
+        &self,
+        workspace_id: ordin_types::WorkspaceId,
+        place_id: ordin_types::PlaceId,
+    ) -> Result<(), ServiceError> {
+        let workspaces = self.handle(&self.modules.workspaces)?;
+        let workspace = match workspaces.get(workspace_id).await {
+            Ok(w) => w,
+            Err(_) => return Err(self.module_error(ordin_files::FileError::FolderPlaceRefused)),
+        };
+        if workspace.moved_to_bin_at.is_some() {
+            return Err(self.module_error(ordin_files::FileError::FolderPlaceRefused));
+        }
+        let places = workspaces
+            .places(workspace_id)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        if !places.iter().any(|place| place.id == place_id) {
+            return Err(self.module_error(ordin_files::FileError::PlaceNotFound));
+        }
+        Ok(())
+    }
+
+    /// `files.create_folder` (SVC-FO-1).
+    // spec: ordin-desktop/components/ServiceApi#SVC-FO-1
+    pub(crate) async fn files_create_folder(
+        &self,
+        input: ordin_service_api::commands::files::FilesCreateFolderInput,
+    ) -> Result<ordin_service_api::commands::files::FileEntry, ServiceError> {
+        self.folder_place_check(input.workspace_id, input.place_id)
+            .await?;
+        let files = self.handle(&self.modules.files)?;
+        let entry = files
+            .create_folder(input.place_id, &input.parent, &input.name)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        self.restate(entry)
+    }
+
+    /// `files.rename` (SVC-FO-2).
+    // spec: ordin-desktop/components/ServiceApi#SVC-FO-2
+    pub(crate) async fn files_rename(
+        &self,
+        input: ordin_service_api::commands::files::FilesRenameInput,
+    ) -> Result<ordin_service_api::commands::files::Moved, ServiceError> {
+        self.folder_place_check(input.workspace_id, input.place_id)
+            .await?;
+        let files = self.handle(&self.modules.files)?;
+        let moved = files
+            .rename_entry(input.place_id, &input.path, &input.new_name)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        self.restate(moved)
+    }
+
+    /// `files.move_folder_to_bin` (SVC-FO-3).
+    // spec: ordin-desktop/components/ServiceApi#SVC-FO-3
+    pub(crate) async fn files_move_folder_to_bin(
+        &self,
+        input: ordin_service_api::commands::files::FilesMoveFolderToBinInput,
+    ) -> Result<ordin_service_api::commands::files::FolderBinTicket, ServiceError> {
+        self.folder_place_check(input.workspace_id, input.place_id)
+            .await?;
+        let files = self.handle(&self.modules.files)?;
+        let ticket = files
+            .move_folder_to_bin(input.place_id, &input.path)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        self.refile_links(input.workspace_id, input.place_id, &ticket.path, true)
+            .await;
+        self.restate(ticket)
+    }
+
+    /// SVC-LF-5 and SVC-LF-6: after a folder of the workspace's own folder is binned or restored,
+    /// the links filed in it move with it. A failure is logged and the folder command still answers.
+    // spec: ordin-desktop/components/ServiceApi#SVC-LF-5
+    // spec: ordin-desktop/components/ServiceApi#SVC-LF-6
+    async fn refile_links(
+        &self,
+        workspace_id: ordin_types::WorkspaceId,
+        place_id: ordin_types::PlaceId,
+        path: &str,
+        binned: bool,
+    ) {
+        let Ok(workspaces) = self.handle(&self.modules.workspaces) else {
+            return;
+        };
+        let Ok(workspace) = workspaces.get(workspace_id).await else {
+            return;
+        };
+        if workspace.own_folder_place_id != place_id {
+            return;
+        }
+        let folder = path.trim_end_matches('/');
+        let refiled = if binned {
+            workspaces.refile_for_bin(workspace_id, folder).await
+        } else {
+            workspaces.refile_after_restore(workspace_id, folder).await
+        };
+        if refiled.is_err() {
+            tracing::warn!(
+                component = "service_api",
+                workspace_id = workspace_id.to_string().as_str(),
+                "links_refile_failed"
+            );
+        }
+    }
+
+    /// `workspaces.add_link` (SVC-LF-4): with a folder, the folder is checked first, and the new
+    /// link is filed there; a filing that fails after the add leaves the link at the top.
+    // spec: ordin-desktop/components/ServiceApi#SVC-LF-4
+    pub(crate) async fn workspaces_add_link(
+        &self,
+        input: ordin_service_api::commands::workspaces::WorkspacesAddLinkInput,
+    ) -> Result<ordin_service_api::commands::workspaces::SourceLink, ServiceError> {
+        let workspaces = self.handle(&self.modules.workspaces)?;
+        let workspace_id = input.workspace_id;
+        let folder = input.folder.filter(|f| !f.is_empty());
+        if let Some(folder) = &folder {
+            workspaces
+                .check_link_folder(workspace_id, folder)
+                .await
+                .map_err(|e| self.module_error(e))?;
+        }
+        let location = self.restate(input.location)?;
+        let link = workspaces
+            .add_link(workspace_id, location, input.display_name)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        let Some(folder) = folder else {
+            return self.restate(link);
+        };
+        match workspaces.file_link(link.id, &folder).await {
+            Ok(filed) => self.restate(filed),
+            Err(_) => {
+                tracing::warn!(
+                    component = "service_api",
+                    source_link_id = link.id.to_string().as_str(),
+                    "link_file_after_add_failed"
+                );
+                self.restate(link)
+            }
+        }
+    }
+
+    /// `files.restore_folder_from_bin` (SVC-FO-3): the ticket names its own place.
+    pub(crate) async fn files_restore_folder_from_bin(
+        &self,
+        input: ordin_service_api::commands::files::FilesRestoreFolderFromBinInput,
+    ) -> Result<ordin_service_api::commands::files::FileEntry, ServiceError> {
+        let files = self.handle(&self.modules.files)?;
+        let ticket: ordin_files::FolderBinTicket = self.restate(input.ticket)?;
+        let entry = files
+            .restore_folder_from_bin(&ticket)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        if let Some(workspace_id) = input.workspace_id {
+            self.refile_links(workspace_id, ticket.place_id, &ticket.path, false)
+                .await;
+        }
+        self.restate(entry)
     }
 
     /// `brand.get`: the active pack, its strings for the active locale and the newest refusal
@@ -489,6 +941,10 @@ mod dashboards;
 #[path = "service_api/knowledge_export.rs"]
 mod knowledge_export;
 
+#[path = "service_api/move_app.rs"]
+mod move_app;
+#[path = "service_api/projects_clone.rs"]
+mod projects_clone;
 #[path = "service_api/ssh_keys.rs"]
 mod ssh_keys;
 
@@ -574,7 +1030,7 @@ macro_rules! answer {
             .cancel($input.run_id)
             .await
             .map_err(|e| $api.module_error(e))?;
-        Ok(::ordin_service_api::Done {})
+        Ok(ordin_service_api::Done {})
     }};
     // `runs.answer` calls `resume_with_decision(Answer)` (SessionSupervisor.md).
     ($api:expr, $ctx:expr, $input:expr, runs_answer) => {{
@@ -588,7 +1044,7 @@ macro_rules! answer {
             )
             .await
             .map_err(|e| $api.module_error(e))?;
-        Ok(::ordin_service_api::Done {})
+        Ok(ordin_service_api::Done {})
     }};
     // `crews.stop`: the Crew Orchestrator's `kill`.
     ($api:expr, $ctx:expr, $input:expr, crews_stop) => {{
@@ -598,7 +1054,7 @@ macro_rules! answer {
             .kill($input.crew_run_id)
             .await
             .map_err(|e| $api.module_error(e))?;
-        Ok(::ordin_service_api::Done {})
+        Ok(ordin_service_api::Done {})
     }};
     // `crews.continue`: `continue_crew` with the coordinator from the Ordin Host's `coordinator()`.
     ($api:expr, $ctx:expr, $input:expr, crews_continue) => {{
@@ -609,7 +1065,7 @@ macro_rules! answer {
             .continue_crew($input.crew_run_id, host.coordinator())
             .await
             .map_err(|e| $api.module_error(e))?;
-        Ok(::ordin_service_api::Done {})
+        Ok(ordin_service_api::Done {})
     }};
     // `crews.start` (Ordin Host): the person pressed **Start** on the crew plan.
     ($api:expr, $ctx:expr, $input:expr, crews_start) => {{
@@ -716,6 +1172,75 @@ macro_rules! answer {
             .map_err(|e| $api.module_error(e))?;
         $api.restate(out)
     }};
+    // spec: ordin-desktop/components/ServiceApi#SVC-FE-1
+    ($api:expr, $ctx:expr, $input:expr, memory_count_everything) => {{
+        let _ = $ctx;
+        let memory = $api.handle(&$api.modules.memory)?;
+        let target = $api.forget_target($input.of);
+        let out = memory
+            .count_everything(target)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    // spec: ordin-desktop/components/ServiceApi#SVC-FE-1
+    ($api:expr, $ctx:expr, $input:expr, memory_forget_everything) => {{
+        let _ = $ctx;
+        let memory = $api.handle(&$api.modules.memory)?;
+        let target = $api.forget_target($input.of);
+        let out = memory
+            .forget_everything(target)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.after_forgetting(&out.workspace_ids);
+        Ok(ordin_service_api::commands::memory::EverythingForgotten {
+            workspaces: out.workspaces,
+            facts_removed: out.facts_removed,
+            everywhere_removed: out.everywhere_removed,
+            forgotten_at: out.forgotten_at,
+        })
+    }};
+    // spec: ordin-desktop/components/ServiceApi#SVC-SB-1
+    ($api:expr, $ctx:expr, $input:expr, workspaces_working_copy_item_at) => {{
+        let _ = $ctx;
+        let workspaces = $api.handle(&$api.modules.workspaces)?;
+        let input = $input;
+        let out = workspaces
+            .working_copy_item_at(input.place_id, &input.path)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    // spec: ordin-desktop/components/ServiceApi#SVC-SB-2
+    ($api:expr, $ctx:expr, $input:expr, push_send_back) => {{
+        let _ = $ctx;
+        let workspaces = $api.handle(&$api.modules.workspaces)?;
+        let push = $api.handle(&$api.modules.push)?;
+        let input = $input;
+        let item = workspaces
+            .working_copy_item_at(input.place_id, &input.path)
+            .await
+            .map_err(|e| $api.module_error(e))?
+            .ok_or_else(|| $api.refuse("WS_WORKING_COPY_ITEM_NOT_FOUND", None))?;
+        let entry = workspaces
+            .working_copy_entry(item.id)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        let out = push
+            .propose(ordin_push::PushProposal {
+                workspace_id: entry.workspace_id,
+                run_id: None,
+                request: input.summary.clone(),
+                items: vec![ordin_push::ProposedItem {
+                    working_copy_item_id: item.id,
+                    summary: input.summary,
+                    change_view: None,
+                }],
+            })
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
     ($api:expr, $ctx:expr, $input:expr, memory_same_as) => {{
         let _ = $ctx;
         let memory = $api.handle(&$api.modules.memory)?;
@@ -761,6 +1286,29 @@ macro_rules! answer {
             .await
             .map_err(|e| $api.module_error(e))?;
         $api.restate(out)
+    }};
+    // Stances (MemoryService.md MEM-ST-7; ServiceApi.md SVC-ST-1).
+    ($api:expr, $ctx:expr, $input:expr, memory_merge_stance) => {{
+        let _ = $ctx;
+        let memory = $api.handle(&$api.modules.memory)?;
+        let input = $input;
+        let place = $api.memory_place(input.workspace_id, input.scope_id)?;
+        let out = memory
+            .merge_stance(place, input.key, input.into)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, memory_stances_not_alike) => {{
+        let _ = $ctx;
+        let memory = $api.handle(&$api.modules.memory)?;
+        let input = $input;
+        let place = $api.memory_place(input.workspace_id, input.scope_id)?;
+        memory
+            .stances_not_alike(place, input.a, input.b)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        Ok(ordin_service_api::Done {})
     }};
     // Topics of things (MemoryService.md MEM-TOP-4, MEM-TOP-5; ServiceApi.md SVC-TOP-1).
     ($api:expr, $ctx:expr, $input:expr, memory_thing_topics) => {{
@@ -854,6 +1402,10 @@ macro_rules! answer {
         let _ = ($ctx, $input);
         $api.app_quit()
     }};
+    ($api:expr, $ctx:expr, $input:expr, app_pick_files) => {{
+        let _ = ($ctx, $input);
+        $api.app_pick_files().await
+    }};
     ($api:expr, $ctx:expr, $input:expr, app_pick_folder) => {{
         let _ = ($ctx, $input);
         $api.app_pick_folder().await
@@ -870,6 +1422,11 @@ macro_rules! answer {
         let _ = $ctx;
         $api.files_save_export($input).await
     }};
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-EXA-1
+    ($api:expr, $ctx:expr, $input:expr, files_save_exports) => {{
+        let _ = $ctx;
+        $api.files_save_exports($input).await
+    }};
     // spec: ordin-desktop/components/OrdinDesktop#DSK-DBX-1
     ($api:expr, $ctx:expr, $input:expr, dashboards_export) => {{
         let _ = $ctx;
@@ -884,6 +1441,31 @@ macro_rules! answer {
     ($api:expr, $ctx:expr, $input:expr, knowledge_export) => {{
         let _ = $ctx;
         $api.knowledge_export($input).await
+    }};
+    // spec: ordin-desktop/components/ServiceApi#SVC-CL-7
+    ($api:expr, $ctx:expr, $input:expr, projects_remote_branches) => {{
+        let _ = $ctx;
+        $api.projects_remote_branches($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_start_clone) => {{
+        let _ = $ctx;
+        $api.projects_start_clone($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_clone_progress) => {{
+        let _ = $ctx;
+        $api.projects_clone_progress($input)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_cancel_clone) => {{
+        let _ = $ctx;
+        $api.projects_cancel_clone($input)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_clone_removal_facts) => {{
+        let _ = $ctx;
+        $api.projects_clone_removal_facts($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_delete_downloaded_copy) => {{
+        let _ = $ctx;
+        $api.projects_delete_downloaded_copy($input).await
     }};
     // spec: ordin-desktop/components/OrdinDesktop#DSK-SSH-1
     ($api:expr, $ctx:expr, $input:expr, app_ssh_keys) => {{
@@ -904,6 +1486,16 @@ macro_rules! answer {
         let _ = ($ctx, $input);
         $api.app_check_ssh_key().await
     }};
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-1
+    ($api:expr, $ctx:expr, $input:expr, app_install_place) => {{
+        let _ = ($ctx, $input);
+        $api.app_install_place()
+    }};
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-2
+    ($api:expr, $ctx:expr, $input:expr, app_move_to_applications) => {{
+        let _ = ($ctx, $input);
+        $api.app_move_to_applications().await
+    }};
     ($api:expr, $ctx:expr, $input:expr, app_open_slack_link) => {{
         let _ = $ctx;
         $api.app_open_slack_link($input)
@@ -911,6 +1503,30 @@ macro_rules! answer {
     ($api:expr, $ctx:expr, $input:expr, app_open_web_page) => {{
         let _ = $ctx;
         $api.app_open_web_page($input)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, files_show_in_folder) => {{
+        let _ = $ctx;
+        $api.files_show_in_folder($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, files_move) => {{
+        let _ = $ctx;
+        $api.files_move($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, files_create_folder) => {{
+        let _ = $ctx;
+        $api.files_create_folder($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, files_rename) => {{
+        let _ = $ctx;
+        $api.files_rename($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, files_move_folder_to_bin) => {{
+        let _ = $ctx;
+        $api.files_move_folder_to_bin($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, files_restore_folder_from_bin) => {{
+        let _ = $ctx;
+        $api.files_restore_folder_from_bin($input).await
     }};
     // spec: ordin-desktop/components/OrdinDesktop#DSK-MD-12
     ($api:expr, $ctx:expr, $input:expr, app_memory_models) => {{
@@ -951,7 +1567,12 @@ macro_rules! answer {
         if let Some(shell) = &$api.modules.shell {
             shell.quit(QuitTrigger::Update);
         }
-        Ok(::ordin_service_api::Done {})
+        Ok(ordin_service_api::Done {})
+    }};
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-CHO-2
+    ($api:expr, $ctx:expr, $input:expr, setup_choose_harness) => {{
+        let _ = $ctx;
+        $api.setup_choose_harness($input).await
     }};
     // The rows whose owner takes an argument the program fills (SVC-R1-1).
     ($api:expr, $ctx:expr, $input:expr, agents_installed_files) => {{

@@ -8,7 +8,7 @@
 // spec: ordin-desktop/components/ScreensModule#SM-NS-13
 import type { Editor } from '@tiptap/core';
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import DocumentPage from '../src/lib/views/authoring/DocumentPage.svelte';
 import AdoptDialog from '../src/lib/views/fixed/AdoptDialog.svelte';
@@ -18,6 +18,10 @@ import { ok, settle } from './support/fake-backend';
 import { uid } from './support/ids';
 import { loadWindowCatalogue } from './support/ssr';
 import { backendWith, WS } from './fixed-support';
+
+// Mermaid cannot draw under happy-dom (plan 21, OA-2): the library and DOMPurify are test doubles here.
+vi.mock('pele', () => import('./support/mermaid-double').then((m) => m.peleModule));
+vi.mock('dompurify', () => import('./support/mermaid-double').then((m) => m.purifyModule));
 
 beforeAll(loadWindowCatalogue);
 
@@ -358,5 +362,48 @@ describe('leaving the editor — Adopt for a page', () => {
     await flush();
     press('Discard');
     expect(closed).toHaveLength(1);
+  });
+});
+
+// spec: ordin-desktop/components/ScreensModule#SM-MM-5
+describe('a diagram in the document page\'s editor (SM-MM-2, SM-MM-5)', () => {
+  const PLACE = '0192f200-0000-7000-8000-000000000002';
+  const PATH = 'Flows/flow.md';
+  it('Edit draws the diagram; a click opens its text; Escape closes only the box; Done saves the new text in the same fence', async () => {
+    const text = '# Flow\n\n```mermaid\nflowchart TD; A-->B\n```\n';
+    const { state, transport } = await backendWith({
+      groups: ['files', 'home'],
+      setup: (tr) =>
+        tr
+          .on('files.preview', ok({ kind: 'text', markdown: true, text, truncated: false }))
+          .on('files.versions', ok([]))
+          .on('home.document_opened', ok({}))
+          .on('files.published_copies', ok([]))
+          .on('files.save_edit', ok({ id: uid('v2'), version: 2, created_at: '2026-01-10T10:00:00Z', hash: 'h', path: PATH, place_id: PLACE, origin: { kind: 'person' } })),
+    });
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    drawn = mount(DocumentPage as never, { target, props: { backend: state, workspaceId: WS, instance: `${PLACE}:${PATH}` } as never });
+    await flush();
+    press('Edit');
+    await flush();
+    await flush();
+    const node = target.querySelector('.md-surface .diagram-node') as HTMLElement;
+    expect(node.querySelector('svg')?.textContent).toBe('B');
+    expect(node.querySelector('pre')).toBeNull();
+    node.click();
+    flushSync();
+    const box = node.querySelector('textarea') as HTMLTextAreaElement;
+    box.value = 'flowchart TD; A-->C';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    escape(box);
+    await flush();
+    expect(dialog()).toBeNull();
+    expect(target.querySelector('.md-surface[contenteditable="true"]')).not.toBeNull();
+    expect(node.querySelector('textarea')).toBeNull();
+    expect(node.querySelector('svg')?.textContent).toBe('C');
+    press('Done');
+    await flush();
+    expect(transport.sentOf('files.save_edit')[0]?.input).toEqual({ place_id: PLACE, path: PATH, text: '# Flow\n\n```mermaid\nflowchart TD; A-->C\n```\n' });
   });
 });

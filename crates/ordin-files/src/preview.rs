@@ -39,6 +39,18 @@ impl FileService {
         })
         .await?
         .ok_or(FileError::NotFound)?;
+        // FS-DG-1: a draw.io diagram file is checked before every other branch.
+        let holder = crate::diagram::holder_of(name_of(&path));
+        if let Some(holder) = holder {
+            match self.diagram(&abs, holder, size).await? {
+                Ok(preview) => return Ok(preview),
+                Err(reason) => tracing::debug!(
+                    component = "files",
+                    reason = reason.as_str(),
+                    "files.diagram_not_read"
+                ),
+            }
+        }
         if matches!(
             kind.as_str(),
             "png" | "jpg" | "jpeg" | "gif" | "webp" | "svg"
@@ -62,6 +74,9 @@ impl FileService {
                 bytes_b64: b64(&bytes),
             });
         }
+        if matches!(kind.as_str(), "html" | "htm" | "xhtml") && size <= PREVIEW_TEXT_BYTES as u64 {
+            return page(place.root.clone(), path, abs).await;
+        }
         if is_text_kind(&kind) {
             let target = abs.clone();
             let head = blocking(move || -> std::io::Result<Vec<u8>> {
@@ -80,6 +95,18 @@ impl FileService {
                 truncated: size > PREVIEW_TEXT_BYTES as u64,
             });
         }
+        // FS-DG-5: a `.drawio` that is not a diagram is shown as text when it is valid UTF-8.
+        if holder == Some(crate::diagram::Holder::Text) && size <= crate::diagram::DIAGRAM_LIMIT {
+            let bytes = self.read_limited(&abs).await?.ok_or(FileError::NotFound)?;
+            if let Ok(text) = std::str::from_utf8(&bytes) {
+                return Ok(Preview::Text {
+                    text: cut(text.to_owned(), PREVIEW_TEXT_BYTES),
+                    markdown: false,
+                    truncated: size > PREVIEW_TEXT_BYTES as u64,
+                });
+            }
+            return Ok(Preview::None);
+        }
         if is_office_kind(&kind) {
             if let Some(png) = thumbnail(&abs).await {
                 return Ok(Preview::Thumbnail { png_b64: b64(&png) });
@@ -88,6 +115,55 @@ impl FileService {
         }
         Ok(Preview::None)
     }
+}
+
+impl FileService {
+    /// FS-DG-3, FS-DG-4: the diagram in a diagram file, or why it was not read (the caller goes on to
+    /// the other branches). A file that vanishes is `FILE_NOT_FOUND`, as in every branch.
+    // spec: ordin-desktop/components/FileService#FS-DG-3
+    // spec: ordin-desktop/components/FileService#FS-DG-4
+    // spec: ordin-desktop/components/FileService#FS-DG-5
+    async fn diagram(
+        &self,
+        abs: &std::path::Path,
+        holder: crate::diagram::Holder,
+        size: u64,
+    ) -> Result<Result<Preview, crate::diagram::NotRead>, FileError> {
+        if size > crate::diagram::DIAGRAM_LIMIT {
+            return Ok(Err(crate::diagram::NotRead::TooLarge));
+        }
+        let bytes = self.read_limited(abs).await?.ok_or(FileError::NotFound)?;
+        let read = blocking(move || crate::diagram::read(holder, &bytes)).await?;
+        Ok(read.map(|(xml, pages)| Preview::Diagram { xml, pages }))
+    }
+}
+
+/// FS-HP-1, FS-HP-5: the file as a cleaned page, or its text when it cannot be cleaned.
+// spec: ordin-desktop/components/FileService#FS-HP-1
+// spec: ordin-desktop/components/FileService#FS-HP-5
+async fn page(
+    root: std::path::PathBuf,
+    path: String,
+    abs: std::path::PathBuf,
+) -> Result<Preview, FileError> {
+    blocking(move || {
+        let bytes = std::fs::read(&abs).map_err(|_| FileError::NotFound)?;
+        let source = String::from_utf8_lossy(&bytes).into_owned();
+        let cleaned = std::panic::catch_unwind(|| crate::page::clean_page(&root, &path, &source));
+        Ok(match cleaned {
+            Ok(html) => Preview::Page {
+                html,
+                source,
+                truncated: false,
+            },
+            Err(_) => Preview::Text {
+                text: source,
+                markdown: false,
+                truncated: false,
+            },
+        })
+    })
+    .await?
 }
 
 /// With no thumbnail, a `docx`, `xlsx` or `pptx` file's text as the index reads it, one paragraph a

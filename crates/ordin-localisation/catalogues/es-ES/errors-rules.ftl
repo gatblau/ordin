@@ -1,0 +1,27 @@
+# Rules for tools and agents
+error-rule-approval-unavailable = No se ha podido pedir aprobación en este momento, así que la acción no se ha realizado. Inténtalo de nuevo.
+error-rule-arguments-too-large = Los detalles de esa acción eran demasiado grandes para revisarlos, así que se ha detenido.
+error-rule-bad-pattern = Uno de los patrones está vacío, tiene más de 200 caracteres o no es válido. Corrígelo e inténtalo de nuevo.
+error-rule-checker-unreachable = No se ha podido contactar con la comprobación de contenido, así que ordin ha actuado con cautela y ha detenido la acción.
+error-rule-command-invalid = Ese comando está vacío, es demasiado largo o no indica una ubicación de carpeta completa.
+error-rule-command-not-declared = Ese comando no es una de las comprobaciones que permiten las normas de tu empresa.
+error-rule-fact-unavailable = No se ha podido leer un dato necesario para aplicar las normas. Inténtalo de nuevo.
+error-rule-journal-unavailable = No se ha podido registrar la acción, así que no se ha realizado. Inténtalo de nuevo.
+error-rule-fail-closed-not-deny = Una norma configurada para detenerse si falla debe decir "deny". Cámbialo e inténtalo de nuevo.
+error-rule-gate-override = Un control que has añadido tiene el mismo nombre que uno que viene con las normas. Elige otro nombre.
+error-rule-id-invalid = El nombre de la norma debe tener entre 1 y 128 caracteres.
+error-rule-not-an-address = Ese texto no es una dirección.
+error-rule-origin-invalid = Esa acción procede de un origen con un nombre no válido, así que se ha detenido.
+error-rule-path-not-allowed = Esa ubicación está protegida o fuera de lo que este agente puede usar.
+error-rule-policy-invalid = Una de las normas del agente no está bien escrita. Corrígela e inténtalo de nuevo.
+error-rule-policy-widens = Las normas propias de un agente solo pueden ser más estrictas, nunca menos estrictas que las de tu empresa.
+error-rule-reason-invalid = El motivo de rechazo debe ser texto sencillo, de 1 a 500 caracteres.
+error-rule-ruleset-not-loaded = Las normas de este espacio de trabajo todavía no están cargadas, así que la acción se ha detenido. Inténtalo de nuevo.
+error-rule-run-unknown = Esa acción no pertenece a ningún trabajo en curso, así que se ha detenido.
+error-rule-session-mismatch = Esa acción no pertenece a este trabajo, así que se ha detenido.
+error-rule-setting-rule-not-allowed = Ese tipo de norma no se puede guardar como ajuste.
+error-rule-state-unavailable = No se ha podido guardar ni leer el estado de un control. Inténtalo de nuevo.
+error-rule-tool-name-invalid = El nombre de esa acción falta o tiene más de 128 caracteres, así que se ha detenido.
+error-rule-too-many-rules = Hay demasiadas normas sobre entradas. El límite es 200. Quita algunas e inténtalo de nuevo.
+error-rule-unbound-tool = Un control nombra una herramienta o un agente auxiliar que no está conectado aquí.
+error-rule-unknown-argument = Una norma se refiere a algo que esa herramienta no tiene. Revisa la norma e inténtalo de nuevo.

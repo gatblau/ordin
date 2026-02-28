@@ -1277,3 +1277,45 @@ async fn a_person_s_longest_message_reaches_claude_code_whole() {
     assert_eq!(over.code, "CLA_INPUT_INVALID");
     adapter.cancel(&ctx(), &handle).await.unwrap();
 }
+
+#[tokio::test]
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-1
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-2
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-3
+async fn a_call_that_starts_and_the_agent_s_text_each_show_a_line() {
+    let h = Harness::new();
+    h.fake.script(
+        "session.sh",
+        &format!(
+            r#"say '{{"type":"system","subtype":"init","tools":["Read"]}}'
+say '{{"type":"assistant","message":{{"content":[{{"type":"text","text":"\n## **Drafting the overview**\nNext"}},{{"type":"tool_use","name":"Write","input":{{"file_path":"/w/designs/Plan 2026-02-17/design.md"}}}}]}}}}'
+say '{{"type":"assistant","message":{{"content":[{{"type":"tool_use","name":"Read","input":{{"file_path":"/w/notes.md"}}}}]}}}}'
+say '{{"type":"assistant","message":{{"content":[{{"type":"tool_use","name":"Read","input":{{"file_path":"/w/notes.md"}}}}]}}}}'
+say '{{"type":"assistant","message":{{"content":[{{"type":"thinking","thinking":"hidden"}},{{"type":"tool_use","name":"mcp__work__plan","input":{{}}}}]}}}}'
+say '{RESULT_OK}'
+next_turn"#
+        ),
+    );
+    let adapter = h.adapter();
+    let handle = adapter.start(&ctx(), command_request()).await.unwrap();
+    let events = all_events(&adapter, &handle).await;
+    let lines: Vec<(String, Option<u64>)> = events
+        .iter()
+        .filter_map(|e| match e {
+            RunEvent::Progress { progress } => Some((
+                progress.line.clone(),
+                progress.count.as_ref().map(|c| c.done),
+            )),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            ("Drafting the overview".to_owned(), Some(0)),
+            ("Writing design.md…".to_owned(), Some(0)),
+            ("Reading notes.md…".to_owned(), Some(0)),
+        ],
+        "no repeat, no line for an MCP tool or a thinking block"
+    );
+}

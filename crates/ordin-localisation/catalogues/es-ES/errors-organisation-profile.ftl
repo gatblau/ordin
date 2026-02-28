@@ -1,0 +1,25 @@
+# ordin-organisation-profile: your company's settings
+error-prof-address-invalid = La dirección web de los ajustes de tu empresa debe empezar por https:// y no ser demasiado larga.
+error-prof-cache-invalid = La copia guardada de los ajustes de tu empresa no es de fiar. ordin los volverá a descargar.
+error-prof-content-invalid = Los ajustes de tu empresa contienen algo que ordin no acepta, así que ordin sigue sin ellos.
+error-prof-datastore-unavailable = ordin no pudo leer ni guardar los ajustes de tu empresa. Inténtalo de nuevo en un momento.
+error-prof-format-unsupported = Los ajustes de tu empresa están en un formato más nuevo del que entiende esta versión de ordin. Instala la última versión de ordin.
+error-prof-http-status = La dirección web de los ajustes de tu empresa no dio la respuesta esperada. Revisa la dirección e inténtalo de nuevo.
+error-prof-installer-invalid = No se puede leer la información de configuración que vino con ordin. Vuelve a instalar ordin.
+error-prof-installer-write-failed = ordin no pudo guardar su información de configuración. Comprueba que hay espacio suficiente en el disco e inténtalo de nuevo.
+error-prof-key-unknown = Los ajustes de tu empresa se firmaron con una clave que ordin no conoce. Instala la última versión de ordin.
+error-prof-multiple-active = Hay más de un conjunto de ajustes de empresa en uso a la vez. Reinicia ordin e inténtalo de nuevo.
+error-prof-not-used = Esta configuración no usa un archivo de ajustes de empresa, así que eso no está disponible.
+error-prof-no-address = ordin no sabe dónde encontrar los ajustes de tu empresa, así que la configuración no puede terminar.
+error-prof-remote-agent-not-enabled = Ese agente externo todavía no está activado, así que no se puede marcar como revisado.
+error-prof-remote-agent-not-found = No se ha encontrado ese agente externo.
+error-prof-remote-agent-withdrawn = Ese agente externo se ha retirado, así que su estado no se puede cambiar.
+error-prof-signature-invalid = La firma de los ajustes de tu empresa no es válida, así que ordin no los ha usado.
+error-prof-signature-missing = Los ajustes de tu empresa no tienen firma, así que ordin no los ha usado.
+error-prof-too-large = Los ajustes de tu empresa son demasiado grandes para cargarlos.
+error-prof-unreachable = ordin no pudo acceder a la dirección de los ajustes de tu empresa. Revisa tu conexión e inténtalo de nuevo.
+error-prof-unverified-activation = Esos ajustes de empresa todavía no se han comprobado, así que no se pueden activar.
+error-prof-version-not-newer = Esos ajustes de empresa no son más nuevos que los que ya están en uso.
+error-rag-http-fields-invalid = Ese agente externo necesita una dirección web segura y un proveedor de inicio de sesión, y no datos de Slack. Revísalos e inténtalo de nuevo.
+error-rag-name-invalid = El nombre de ese agente externo debe tener de 1 a 120 caracteres y no estar ya en uso. Elige otro nombre.
+error-rag-slack-fields-invalid = Ese agente externo necesita una cuenta de Slack y un canal de Slack con el formato correcto, y no una dirección web. Revísalos e inténtalo de nuevo.

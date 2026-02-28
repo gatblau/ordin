@@ -29,7 +29,7 @@
       <button type="button" class="small" onclick={() => openScreen(app, backend.id, card.workspace_id, makeKey(SCREEN_IDS.approval, card.approval_id))}>{t('card-open')}</button>
     </span>
   {:else if decided.state === 'approved'}
-    <span class="decided">{t('card-decided', { verb: card.verb })}</span>
+    <span class="decided">{t(backend.approvedForTask.has(card.approval_id) ? 'card-decided-for-task' : 'card-decided', { verb: card.verb })}</span>
   {/if}
 </div>
 

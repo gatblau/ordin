@@ -273,7 +273,8 @@ describe('VisualDesign — no literal colour or font in a component', () => {
         const body = (style ?? '').replace(/\/\*[\s\S]*?\*\//g, '');
         if (/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/.test(body)) offenders.push(`${file}: colour literal`);
         for (const [, family] of body.matchAll(/font-family:\s*([^;]+);/g)) {
-          if (!/^var\(--font-(body|mono)\)$/.test((family ?? '').trim())) offenders.push(`${file}: font-family ${family}`);
+          // `--font-confluence`: a Confluence page in Confluence's own font stack (user decision, February 2026).
+          if (!/^var\(--font-(body|mono|confluence)\)$/.test((family ?? '').trim())) offenders.push(`${file}: font-family ${family}`);
         }
       }
     }

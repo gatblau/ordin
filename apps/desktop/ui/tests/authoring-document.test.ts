@@ -64,6 +64,13 @@ describe('SM-NS-4 — the document page', () => {
     expect((await page({ preview: { kind: 'text', markdown: false, text: 'x', truncated: false } })).c.canEdit).toBe(false);
   });
 
+  it('A page that is not a linked Confluence page offers no Edit and no sentence (SM-CE-1)', async () => {
+    const preview = { kind: 'page', html: '<h1>Rates</h1>', source: '<h1>Rates</h1>', truncated: false };
+    const { c } = await page({ preview });
+    expect(c.canEdit).toBe(false);
+    expect(c.notExact).toBe(false);
+  });
+
   it('no_editor asks the question; Open in your usual app sends craft.open_with_system_default', async () => {
     const { c, transport } = await page({ extra: (tr) => tr.on('craft.open', ok({ kind: 'no_editor' })).on('craft.open_with_system_default', ok({ kind: 'opened_with_system_default' })) });
     await c.openInApp();
@@ -139,3 +146,4 @@ describe('SM-NS-4 — the document page', () => {
     expect(markup).not.toMatch(/Send back|Publish a copy/);
   });
 });
+

@@ -136,7 +136,10 @@ impl OrdinHost {
         Ok((report, wff::needs_agents(&facts)))
     }
 
-    async fn workflow_in(&self, workflow_id: WorkflowId) -> Result<WorkflowRow, OhError> {
+    pub(crate) async fn workflow_in(
+        &self,
+        workflow_id: WorkflowId,
+    ) -> Result<WorkflowRow, OhError> {
         let mut c = self.pool.acquire().await?;
         store::workflow(&mut c, workflow_id)
             .await?
@@ -1176,6 +1179,9 @@ impl OrdinHost {
         }
     }
 
+    /// OH-WF-2: a workflow Ordin proposes (`save_workflow`, `keep_crew`) is saved at once as version 1
+    /// and named in the conversation; one whose check finds problems stays not saved yet, with the offer.
+    // spec: ordin-desktop/components/OrdinHost#OH-WF-2
     async fn offer_draft(
         &self,
         ws: WorkspaceId,
@@ -1189,27 +1195,56 @@ impl OrdinHost {
             .await
             .map_err(failed)?;
         let (id, report) = self
-            .add_draft(ws, file, report, origin, None, "ordin")
+            .add_draft(ws, file.clone(), report, origin, None, "ordin")
+            .await
+            .map_err(failed)?;
+        if !report.problems.is_empty() {
+            self.show_block(
+                ws,
+                MessageAuthor::Ordin,
+                Block::Result(ResultBlock::Offer {
+                    offer: ResultOffer::SaveAsWorkflow,
+                    run_id: Some(run_id),
+                    workflow_name: Some(file.name.clone()),
+                }),
+                true,
+            )
+            .await
+            .map_err(failed)?;
+            let mut text =
+                "Draft shown, not saved yet: it has problems the person must fix on its screen."
+                    .to_owned();
+            for p in &report.problems {
+                text.push_str(&format!("\nProblem {} at {}", p.code, p.at));
+            }
+            return Ok(ToolOutput {
+                text,
+                structured: Some(json!({ "workflow_id": id })),
+            });
+        }
+        // `add_draft` may have given the workflow a unique name; the version saved carries it.
+        file.name = self.workflow_in(id).await.map_err(failed)?.name;
+        let version = self
+            .workflows_save(id, None, file.clone(), "Proposed by Ordin".to_owned())
             .await
             .map_err(failed)?;
         self.show_block(
             ws,
             MessageAuthor::Ordin,
-            Block::Result(ResultBlock::Offer {
-                offer: ResultOffer::SaveAsWorkflow,
-                run_id: Some(run_id),
+            Block::Result(ResultBlock::WorkflowSaved {
+                workflow_id: id,
+                name: file.name.clone(),
             }),
-            true,
+            false,
         )
         .await
         .map_err(failed)?;
-        let mut text = "Draft shown; the person saves it.".to_owned();
-        for p in &report.problems {
-            text.push_str(&format!("\nProblem {} at {}", p.code, p.at));
-        }
         Ok(ToolOutput {
-            text,
-            structured: Some(json!({ "workflow_id": id })),
+            text: format!(
+                "Saved as version {version} of “{}”; the person can open it from the conversation or the tree.",
+                file.name
+            ),
+            structured: Some(json!({ "workflow_id": id, "version": version })),
         })
     }
 
@@ -1407,6 +1442,8 @@ impl OrdinHost {
             Block::Result(ResultBlock::Offer {
                 offer: ResultOffer::UpdateTheWorkflow,
                 run_id: None,
+                // spec: ordin-desktop/components/OrdinHost#OH-WF-3
+                workflow_name: Some(file.name.clone()),
             }),
             true,
         )

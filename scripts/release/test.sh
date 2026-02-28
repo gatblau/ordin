@@ -67,6 +67,7 @@ if [ "$1" = tauri ] && [ "$2" = build ]; then
   echo "XWIN_ACCEPT_LICENSE=${XWIN_ACCEPT_LICENSE:-}" >> "$SHIM_LOG"
   echo "XWIN_CACHE_DIR=${XWIN_CACHE_DIR:-}" >> "$SHIM_LOG"
   echo "GITHUB_APP=${GITHUB_APP_CLIENT_ID:-}" >> "$SHIM_LOG"
+  echo "MICROSOFT_APP=${MICROSOFT_CLIENT_ID:-}" >> "$SHIM_LOG"
   b="$RELEASE_BUNDLE_DIR"
   plat="$RELEASE_PLATFORM"
   case " $* " in *" --runner cargo-xwin "*) plat=windows-x86_64 ;; esac
@@ -96,6 +97,17 @@ if [ "$1" = tauri ] && [ "$2" = signer ] && [ "$3" = sign ]; then
 fi
 exit 0
 SH
+# PB-REL-37: hdiutil makes the disk image from a staging folder; the stand-in records what it holds.
+cat > "$T/bin/hdiutil" <<'SH'
+#!/usr/bin/env bash
+echo "hdiutil $*" >> "$SHIM_LOG"
+[ -z "${SHIM_HDIUTIL_FAIL:-}" ] || exit 1
+src=""; out="${!#}"
+while [ $# -gt 0 ]; do [ "$1" = -srcfolder ] && src="$2"; shift; done
+echo "DMG_HOLDS=$(cd "$src" && ls -A | tr '\n' ' ')" >> "$SHIM_LOG"
+echo "image" > "$out"
+SH
+chmod +x "$T/bin/hdiutil"
 cat > "$T/bin/minisign" <<'SH'
 #!/usr/bin/env bash
 file=""; sig=""
@@ -260,6 +272,14 @@ printf '%s\n' "$OUTPUT" | sed -n '/^leak-check:/,$p' | grep -q 'DONOTLEAK' && ba
 PASSWORD_LOG="$T/pw.log"; echo "the password is $PASSWORD" > "$PASSWORD_LOG"
 OUTPUT="$(env TAURI_SIGNING_PRIVATE_KEY="$KEY" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$PASSWORD" "$REPO/scripts/release/leak-check.sh" "$PASSWORD_LOG" 2>&1)"; STATUS=$?
 expect_fail "the password found in a file fails the check" "appears in"
+SIGDIR="$T/sigs"; mkdir -p "$SIGDIR"
+printf 'xx%sxx\n' "$PASSWORD" > "$SIGDIR/a.tar.gz.sig"; printf 'xx%sxx\n' "$PASSWORD" > "$SIGDIR/a.dmg.minisig"
+printf '{"version":"1.2.3","platforms":{"p":{"signature":"AB%sCD","url":"https://x"}}}\n' "$PASSWORD" > "$SIGDIR/latest.json"
+OUTPUT="$(env TAURI_SIGNING_PRIVATE_KEY="$KEY" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$PASSWORD" "$REPO/scripts/release/leak-check.sh" "$SIGDIR" 2>&1)"; STATUS=$?
+expect_pass "a signature that holds the password by chance passes the check"
+printf '{"version":"1.2.3","notes":"%s","platforms":{"p":{"signature":"ABCD"}}}\n' "$PASSWORD" > "$SIGDIR/latest.json"
+OUTPUT="$(env TAURI_SIGNING_PRIVATE_KEY="$KEY" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$PASSWORD" "$REPO/scripts/release/leak-check.sh" "$SIGDIR" 2>&1)"; STATUS=$?
+expect_fail "the password in the feed outside a signature fails the check" "latest.json"
 
 # --- make release: asks once for the password
 printf '%s\n' "$PASSWORD" > "$T/answer"
@@ -269,7 +289,14 @@ expect_pass "make release asks for the password and builds"
 printf '%s' "$OUTPUT" | grep -qF "stopped after the build" && ok "PUBLISH=0 stops after the build" || bad "PUBLISH=0 stops after the build"
 printf '%s' "$OUTPUT" | grep -qF "$PASSWORD" && bad "make release never prints the password" || ok "make release never prints the password"
 grep -q 'tauri build' "$SHIM_LOG" && ok "make release ran the build" || bad "make release ran the build"
+# --- the disk image (PB-REL-37): the app only, no Applications link, made by hdiutil after Tauri's app
+grep -qx 'DMG_HOLDS=ordin.app ' "$SHIM_LOG" && ok "the disk image holds ordin.app and no Applications link" || bad "the disk image holds ordin.app and no Applications link ($(grep '^DMG_HOLDS=' "$SHIM_LOG"))"
+grep -q 'hdiutil create -volname Open ordin -srcfolder' "$SHIM_LOG" && ok "the disk image is named Open ordin" || bad "the disk image is named Open ordin"
+grep -q 'cargo tauri build --config .* --bundles app$' "$SHIM_LOG" && ok "on macOS Tauri builds the app only" || bad "on macOS Tauri builds the app only"
 [ ! -e "$T/out/latest.json" ] && ok "PUBLISH=0 published nothing" || bad "PUBLISH=0 published nothing"
+rm -rf "$T/out" "$T/bundle"
+run release.sh VERSION=1.2.3 PUBLISH=0 SHIM_HDIUTIL_FAIL=1 "${KEYENV[@]}" "${ALLOW[@]}"
+expect_fail "a failing hdiutil stops the build" "hdiutil could not make the disk image"
 # --- GitHub sign-in (PB-REL-31): RELEASE_GITHUB_APP_CLIENT_ID reaches the build as GITHUB_APP_CLIENT_ID
 grep -qx 'GITHUB_APP=' "$SHIM_LOG" && ok "an empty GitHub App client id builds with none (the token box)" || bad "an empty GitHub App client id builds with none (the token box)"
 printf '%s' "$OUTPUT" | grep -qF "people paste a personal access token" && ok "the build says GitHub is connected with a token" || bad "the build says GitHub is connected with a token"
@@ -281,11 +308,35 @@ rm -rf "$T/out" "$T/bundle"
 run release.sh VERSION=1.2.3 PUBLISH=0 "RELEASE_GITHUB_APP_CLIENT_ID=Iv1 x;rm" "${KEYENV[@]}" "${ALLOW[@]}"
 expect_fail "a GitHub App client id with other characters is refused" "RELEASE_GITHUB_APP_CLIENT_ID may hold only"
 expect_no_calls "a refused GitHub App client id built nothing" 'tauri build'
+# --- Microsoft sign-in (PB-REL-36): RELEASE_MICROSOFT_CLIENT_ID reaches the build as MICROSOFT_CLIENT_ID
+rm -rf "$T/out" "$T/bundle"
+run release.sh VERSION=1.2.3 PUBLISH=0 "${KEYENV[@]}" "${ALLOW[@]}" MICROSOFT_CLIENT_ID=stale
+expect_pass "a build with no Microsoft app client id passes"
+grep -qx 'MICROSOFT_APP=' "$SHIM_LOG" && ok "an empty Microsoft app client id builds with none" || bad "an empty Microsoft app client id builds with none"
+printf '%s' "$OUTPUT" | grep -qF "Microsoft 365 needs a company profile" && ok "the build says Microsoft 365 needs a company profile" || bad "the build says Microsoft 365 needs a company profile"
+rm -rf "$T/out" "$T/bundle"
+run release.sh VERSION=1.2.3 PUBLISH=0 RELEASE_MICROSOFT_CLIENT_ID=0a1b2c3d-1111-2222-3333-444455556666 "${KEYENV[@]}" "${ALLOW[@]}"
+expect_pass "a build with a Microsoft app client id passes"
+grep -qx 'MICROSOFT_APP=0a1b2c3d-1111-2222-3333-444455556666' "$SHIM_LOG" && ok "the Microsoft app client id reaches the build" || bad "the Microsoft app client id reaches the build"
+rm -rf "$T/out" "$T/bundle"
+run release.sh VERSION=1.2.3 PUBLISH=0 "RELEASE_MICROSOFT_CLIENT_ID=ms x;rm" "${KEYENV[@]}" "${ALLOW[@]}"
+expect_fail "a Microsoft app client id with other characters is refused" "RELEASE_MICROSOFT_CLIENT_ID may hold only"
+expect_no_calls "a refused Microsoft app client id built nothing" 'tauri build'
 rm -rf "$T/out" "$T/bundle"
 run release.sh VERSION=1.2.3 PUBLISH=0 TAURI_SIGNING_PRIVATE_KEY="$KEY" RELEASE_PROMPT_INPUT="$T/none" "${KEYENV[@]}" "${ALLOW[@]}"
 expect_pass "a password already in the environment is not asked for"
 run release.sh VERSION=1.2.3 PUBLISH=0 TAURI_SIGNING_PRIVATE_KEY="$KEY" RELEASE_PROMPT_INPUT="$T/none" "${ALLOW[@]}"
 expect_fail "no terminal and no password stops" "there is no terminal to ask on"
+# --- the password from the keychain (PB-REL-34)
+SEC="$T/security-shim"
+printf '#!/bin/sh\n[ "$5" = ordin-update-key ] && [ "$6" = -w ] && printf "%%s\\n" "%s" && exit 0\nexit 44\n' "$PASSWORD" > "$SEC"; chmod +x "$SEC"
+rm -rf "$T/out" "$T/bundle"
+run release.sh VERSION=1.2.3 PUBLISH=0 TAURI_SIGNING_PRIVATE_KEY="$KEY" RELEASE_PROMPT_INPUT="$T/none" RELEASE_KEY_KEYCHAIN=ordin-update-key RELEASE_SECURITY_TOOL="$SEC" "${ALLOW[@]}"
+expect_pass "the password is read from the keychain with no terminal"
+printf '%s' "$OUTPUT" | grep -qF "$PASSWORD" && bad "the keychain password is never printed" || ok "the keychain password is never printed"
+run release.sh VERSION=1.2.3 PUBLISH=0 TAURI_SIGNING_PRIVATE_KEY="$KEY" RELEASE_PROMPT_INPUT="$T/none" RELEASE_KEY_KEYCHAIN=missing-item RELEASE_SECURITY_TOOL="$SEC" "${ALLOW[@]}"
+expect_fail "a keychain item that cannot be read stops" "could not be read"
+expect_no_calls "a missing keychain item built nothing" 'make|tauri build'
 expect_no_calls "no terminal built nothing" 'make|tauri build'
 run release.sh VERSION=1.2.3 PUBLISH=0 TAURI_SIGNING_PRIVATE_KEY="$KEY" RELEASE_PROMPT_INPUT="$T/answer" SHIM_SIGN_FAIL=1 "${ALLOW[@]}"
 expect_fail "a wrong password stops before the gate" "the password is wrong"
@@ -296,6 +347,15 @@ expect_fail "a key that is not the committed public key's pair stops" "not that 
 expect_no_calls "a mismatched key built nothing" 'make|tauri build'
 run release.sh VERSION=1.2.3 PUBLISH=0 TAURI_SIGNING_PRIVATE_KEY="$T/missing.key" RELEASE_PROMPT_INPUT="$T/answer" "${ALLOW[@]}"
 expect_fail "a missing key file stops" "the update key is not at"
+rm -rf "$T/out"; : > "$SHIM_LOG"
+run release.sh VERSION=1.2.3 TAURI_SIGNING_PRIVATE_KEY="$KEY" RELEASE_PROMPT_INPUT="$T/answer" RELEASE_ALLOW_SINGLE_PLATFORM=1 "${ALLOW[@]}"
+expect_fail "make release that publishes stops at once without release notes" "no release notes at"
+expect_no_calls "missing notes built nothing" 'make|tauri build'
+printf '%s' "$OUTPUT" | grep -qF "Password for the update key" && bad "missing notes stop before the password" || ok "missing notes stop before the password"
+mkdir -p "$T/out"; head -c 4001 /dev/zero | tr '\0' 'a' > "$T/out/notes.md"
+run release.sh BUILD=0 VERSION=1.2.3 TAURI_SIGNING_PRIVATE_KEY="$KEY" RELEASE_PROMPT_INPUT="$T/answer" RELEASE_ALLOW_SINGLE_PLATFORM=1
+expect_fail "make publish refuses long notes before the password" "the limit is 4,000. Nothing was built."
+rm -rf "$T/out"
 run release.sh VERSION=1.2 TAURI_SIGNING_PRIVATE_KEY="$KEY" RELEASE_PROMPT_INPUT="$T/answer"
 expect_fail "make release refuses a bad version" "VERSION must look like"
 
@@ -734,8 +794,14 @@ expect_pass "RELEASE_GATE=local passes on a commit with no record"
 grep -q 'make -C .* check' "$SHIM_LOG" && ok "RELEASE_GATE=local runs make check" || bad "RELEASE_GATE=local runs make check"
 run check.sh VERSION=1.2.3 RELEASE_GATE=local SHIM_MAKE_FAIL=1
 if [ "$STATUS" -ne 0 ] && ! printf '%s' "$OUTPUT" | grep -qF "release-check passed"; then ok "RELEASE_GATE=local stops when make check fails"; else bad "RELEASE_GATE=local stops when make check fails"; fi
+run check.sh VERSION=1.2.3 RELEASE_GATE=none
+expect_pass "RELEASE_GATE=none passes on the test channel with no record"
+printf '%s' "$OUTPUT" | grep -qF "WARNING: RELEASE_GATE=none" && ok "RELEASE_GATE=none says no test was checked" || bad "RELEASE_GATE=none says no test was checked"
+expect_no_calls "RELEASE_GATE=none runs no gate" 'make'
+run check.sh VERSION=1.2.3 RELEASE_GATE=none RELEASE_CHANNEL=real
+expect_fail "RELEASE_GATE=none is refused on the real channel" "RELEASE_GATE=none is for the test channel only"
 run check.sh VERSION=1.2.3 RELEASE_GATE=skip
-expect_fail "another RELEASE_GATE value is refused" "RELEASE_GATE must be evidence or local"
+expect_fail "another RELEASE_GATE value is refused" "RELEASE_GATE must be evidence, local or none"
 expect_no_calls "a refused RELEASE_GATE runs no gate" 'make'
 
 # --- the Windows build started from this computer (PB-REL-29)
@@ -783,13 +849,25 @@ expect_pass "the Windows build from here passes"
 grep -qF -- "umask 077; cat > ~/.ordin-release-key" "$SHIM_LOG" && ok "the key goes to the Windows machine under umask 077" || bad "the key goes to the Windows machine under umask 077"
 grep -qF -- "git checkout -q -f ''$WR_COMMIT''" "$SHIM_LOG" && ok "the Windows build is of this repository's commit" || bad "the Windows build is of this repository's commit"
 grep -qF -- "make release-build VERSION=''1.2.3''" "$SHIM_LOG" && ok "the Windows machine runs make release-build" || bad "the Windows machine runs make release-build"
-grep -qF -- "RELEASE_GITHUB_APP_CLIENT_ID='''' make release-build" "$SHIM_LOG" && ok "the Windows release build passes the GitHub App client id" || bad "the Windows release build passes the GitHub App client id"
+grep -qF -- "RELEASE_GITHUB_APP_CLIENT_ID='''' RELEASE_MICROSOFT_CLIENT_ID='''' make release-build" "$SHIM_LOG" && ok "the Windows release build passes the GitHub and Microsoft app client ids" || bad "the Windows release build passes the GitHub and Microsoft app client ids"
 grep -qx KEY_REMOVED "$SHIM_LOG" && [ ! -e "$T/winkey" ] && ok "the key is removed from the Windows machine after the build" || bad "the key is removed from the Windows machine after the build"
 [ "$(cat "$T/winpw" 2>/dev/null)" = "$PASSWORD" ] && ok "the password reaches the build through standard input" || bad "the password reaches the build through standard input"
 grep -qF "$PASSWORD" "$SHIM_LOG" && bad "the password is in no command sent to the Windows machine" || ok "the password is in no command sent to the Windows machine"
 printf '%s' "$OUTPUT" | grep -qF "$PASSWORD" && bad "the Windows build output omits the password" || ok "the Windows build output omits the password"
 [ -f "$WR_OUT/ordin-1.2.3-windows-x86_64.setup.exe" ] && [ -f "$WR_OUT/ordin-1.2.3-windows-x86_64.setup.exe.minisig" ] && [ -f "$WR_OUT/platform-windows-x86_64.json" ] \
   && ok "the Windows files come back into the release folder" || bad "the Windows files come back into the release folder"
+
+# The tests run with RELEASE_GATE=local (see the top), so that is the choice the Windows build is given.
+grep -qF -- "export RELEASE_GATE=''local''" "$SHIM_LOG" && ok "the Windows build is given the gate choice made here" || bad "the Windows build is given the gate choice made here"
+run build-windows-remote.sh VERSION=1.2.3 "${KEYENV[@]}" "${WR[@]}" RELEASE_OUT_DIR="$T/out-wr-none" RELEASE_GATE=none
+expect_pass "the Windows build from here passes with RELEASE_GATE=none on the test channel"
+grep -qF -- "export RELEASE_GATE=''none''" "$SHIM_LOG" && grep -qF -- "export RELEASE_CHANNEL=''test''" "$SHIM_LOG" \
+  && ok "RELEASE_GATE=none and the channel go to the Windows build" || bad "RELEASE_GATE=none and the channel go to the Windows build"
+run build-windows-remote.sh VERSION=1.2.3 "${KEYENV[@]}" "${WR[@]}" RELEASE_GATE=none RELEASE_CHANNEL=real
+expect_fail "RELEASE_GATE=none is refused for a real Windows build" "RELEASE_GATE=none is for the test channel only"
+expect_no_calls "a refused Windows build sends nothing" 'BUILD_RAN'
+run build-windows-remote.sh VERSION=1.2.3 "${KEYENV[@]}" "${WR[@]}" "RELEASE_GATE=x;rm"
+expect_fail "another RELEASE_GATE value is refused for the Windows build" "RELEASE_GATE must be evidence, local or none"
 
 WR_OUT2="$T/out-wr2"; rm -rf "$WR_OUT2"
 run build-windows-remote.sh VERSION=1.2.3 "${KEYENV[@]}" "${WR[@]}" RELEASE_OUT_DIR="$WR_OUT2" SHIM_WIN_BUILD_FAIL=1
@@ -810,15 +888,19 @@ run local-build-windows-remote.sh "${WR[@]}" LOCAL_BUILD_OUT_DIR="$LB_OUT"
 expect_pass "the Windows build by hand passes"
 git -C "$TESTBOX" rev-parse -q --verify refs/heads/local-build >/dev/null && ok "the build is pushed to the Windows machine's repository under local-build" || bad "the build is pushed to the Windows machine's repository under local-build"
 grep -qx LOCAL_BUILD_RAN "$SHIM_LOG" && ok "the Windows machine runs make local-build" || bad "the Windows machine runs make local-build"
-grep -qF -- "RELEASE_GITHUB_APP_CLIENT_ID='''' make local-build" "$SHIM_LOG" && ok "the Windows build by hand passes an empty GitHub App client id" || bad "the Windows build by hand passes an empty GitHub App client id"
+grep -qF -- "RELEASE_GITHUB_APP_CLIENT_ID='''' RELEASE_MICROSOFT_CLIENT_ID='''' make local-build" "$SHIM_LOG" && ok "the Windows build by hand passes an empty GitHub App client id" || bad "the Windows build by hand passes an empty GitHub App client id"
 grep -qE 'ordin-release-key|release-build|^BUILD_RAN$|KEY_REMOVED' "$SHIM_LOG" && bad "a build by hand sends no key, runs no release build and asks for no password" || ok "a build by hand sends no key, runs no release build and asks for no password"
 grep -qE 'gate|journeys|playwright' "$SHIM_LOG" && bad "a build by hand runs no gate and no journeys" || ok "a build by hand runs no gate and no journeys"
 [ -f "$LB_OUT/ordin-1.2.3-windows-x86_64.setup.exe" ] && ok "the installer comes back into the local build folder" || bad "the installer comes back into the local build folder"
 printf '%s' "$OUTPUT" | grep -qF "not signed" && ok "the script says the installer is not signed" || bad "the script says the installer is not signed"
 run local-build-windows-remote.sh "${WR[@]}" LOCAL_BUILD_OUT_DIR="$LB_OUT" RELEASE_GITHUB_APP_CLIENT_ID=Iv1.0a1b2c3d
-grep -qF -- "RELEASE_GITHUB_APP_CLIENT_ID=''Iv1.0a1b2c3d'' make local-build" "$SHIM_LOG" && ok "the Windows build by hand passes the GitHub App client id" || bad "the Windows build by hand passes the GitHub App client id"
+grep -qF -- "RELEASE_GITHUB_APP_CLIENT_ID=''Iv1.0a1b2c3d'' RELEASE_MICROSOFT_CLIENT_ID='''' make local-build" "$SHIM_LOG" && ok "the Windows build by hand passes the GitHub App client id" || bad "the Windows build by hand passes the GitHub App client id"
 run local-build-windows-remote.sh "${WR[@]}" LOCAL_BUILD_OUT_DIR="$LB_OUT" "RELEASE_GITHUB_APP_CLIENT_ID=a'b"
 expect_fail "the Windows build by hand refuses a GitHub App client id with other characters" "RELEASE_GITHUB_APP_CLIENT_ID may hold only"
+run local-build-windows-remote.sh "${WR[@]}" LOCAL_BUILD_OUT_DIR="$LB_OUT" RELEASE_MICROSOFT_CLIENT_ID=ms-app
+grep -qF -- "RELEASE_MICROSOFT_CLIENT_ID=''ms-app'' make local-build" "$SHIM_LOG" && ok "the Windows build by hand passes the Microsoft app client id" || bad "the Windows build by hand passes the Microsoft app client id"
+run local-build-windows-remote.sh "${WR[@]}" LOCAL_BUILD_OUT_DIR="$LB_OUT" "RELEASE_MICROSOFT_CLIENT_ID=a'b"
+expect_fail "the Windows build by hand refuses a Microsoft app client id with other characters" "RELEASE_MICROSOFT_CLIENT_ID may hold only"
 expect_no_calls "a refused GitHub App client id sends nothing to the Windows machine" '^win '
 LB_OUT2="$T/out-lb2"; rm -rf "$LB_OUT2"
 run local-build-windows-remote.sh "${WR[@]}" LOCAL_BUILD_OUT_DIR="$LB_OUT2" SHIM_WIN_BUILD_FAIL=1

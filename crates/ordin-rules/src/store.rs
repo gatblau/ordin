@@ -247,6 +247,11 @@ pub(crate) async fn delete_run(pool: &SqlitePool, run_id: &str) -> StoreResult<(
         .bind(run_id)
         .execute(pool)
         .await?;
+    // spec: ordin-desktop/components/RulesEngine#RE-TA-5
+    sqlx::query("DELETE FROM rules_task_approvals WHERE run_id = ?1")
+        .bind(run_id)
+        .execute(pool)
+        .await?;
     Ok(())
 }
 
@@ -257,6 +262,10 @@ pub(crate) async fn delete_stale(pool: &SqlitePool, before_ms: i64) -> StoreResu
         .execute(pool)
         .await?;
     sqlx::query("DELETE FROM rules_approved_calls WHERE created_at < ?1")
+        .bind(before_ms)
+        .execute(pool)
+        .await?;
+    sqlx::query("DELETE FROM rules_task_approvals WHERE created_at < ?1")
         .bind(before_ms)
         .execute(pool)
         .await?;
@@ -292,16 +301,59 @@ pub(crate) async fn insert_approved_call(
     tool: &str,
     digest: &str,
     approval_id: &str,
+    task_key: Option<&str>,
     now_ms: i64,
 ) -> StoreResult<()> {
     sqlx::query(
         "INSERT OR IGNORE INTO rules_approved_calls \
-         (run_id, tool, arguments_digest, approval_id, used, created_at) \
-         VALUES (?1, ?2, ?3, ?4, 0, ?5)",
+         (run_id, tool, arguments_digest, approval_id, used, created_at, task_key) \
+         VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6)",
     )
     .bind(run_id)
     .bind(tool)
     .bind(digest)
+    .bind(approval_id)
+    .bind(now_ms)
+    .bind(task_key)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+// ---- task approvals (RE-TA-3, RE-TA-4)
+
+/// RE-TA-4: the approval behind a task approval of this run and key.
+// spec: ordin-desktop/components/RulesEngine#RE-TA-4
+pub(crate) async fn task_approval(
+    pool: &SqlitePool,
+    run_id: &str,
+    task_key: &str,
+) -> StoreResult<Option<String>> {
+    let row = sqlx::query(
+        "SELECT approval_id FROM rules_task_approvals WHERE run_id = ?1 AND task_key = ?2",
+    )
+    .bind(run_id)
+    .bind(task_key)
+    .fetch_optional(pool)
+    .await?;
+    row.map(|r| r.try_get::<String, _>("approval_id"))
+        .transpose()
+        .map_err(RulesError::from)
+}
+
+/// RE-TA-3: keeps the task approval of an approved row that carries a task key; nothing when the
+/// row has none.
+// spec: ordin-desktop/components/RulesEngine#RE-TA-3
+pub(crate) async fn insert_task_approval(
+    pool: &SqlitePool,
+    approval_id: &str,
+    now_ms: i64,
+) -> StoreResult<()> {
+    sqlx::query(
+        "INSERT OR IGNORE INTO rules_task_approvals (run_id, task_key, approval_id, created_at) \
+         SELECT run_id, task_key, approval_id, ?2 FROM rules_approved_calls \
+         WHERE approval_id = ?1 AND task_key IS NOT NULL LIMIT 1",
+    )
     .bind(approval_id)
     .bind(now_ms)
     .execute(pool)

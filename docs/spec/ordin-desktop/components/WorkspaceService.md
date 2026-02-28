@@ -1,6 +1,6 @@
 # SPEC: Workspace Service
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (the SharePoint item types are named `SharePointItem`, `SharePointItemRef` and `SharePointVersion`, apart from the Confluence Adapter's `RemoteItem` family, so each has one name in the generated screen types) · amended 2026-01-10 (automatic Confluence publishing off where an agent that can run commands may change a linked folder, SA-WS-AUTO-01 to 03; approved by the user on 2026-01-10; G-AUTO-1 closed by ServiceApi.md SVC-AUTO-1 and ScreensModule.md SM-SF-7 and SM-SF-10, Approved by the user 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended January 2026 (a team workspace: the results folder, links from a description, waiting grants, WS-TW-1 to WS-TW-9, ADR-121; Approved by the user January 2026)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (the SharePoint item types are named `SharePointItem`, `SharePointItemRef` and `SharePointVersion`, apart from the Confluence Adapter's `RemoteItem` family, so each has one name in the generated screen types) · amended 2026-01-10 (automatic Confluence publishing off where an agent that can run commands may change a linked folder, SA-WS-AUTO-01 to 03; approved by the user on 2026-01-10; G-AUTO-1 closed by ServiceApi.md SVC-AUTO-1 and ScreensModule.md SM-SF-7 and SM-SF-10, Approved by the user 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended January 2026 (a team workspace: the results folder, links from a description, waiting grants, WS-TW-1 to WS-TW-9, ADR-121; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (links filed in the own folder's folders, WS-LF-1 to WS-LF-9; Approved) · amended 2026-02-28 (the Documents tree as groups, WS-GR-1 to WS-GR-13, ADR-130; Approved)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-workspaces` · **Build phase:** 6 · **Programs:** D P
@@ -2015,6 +2015,445 @@ Feature: Workspace Service — a team workspace (ADR-121)
 - **Performance:** `check_origin` is one adapter read (bounded by the adapter's timeouts); WS-TW-3 adds one `current_version` read per change in a results folder; `pending_grants` is one indexed read.
 - **Security:** places are linked only through `add_link` with this person's own sign-in; an origin carrying a user part, a query or a token is refused (`WS_ORIGIN_INVALID`). A waiting grant grants nothing; only `set_grant`, called after the person's **Allow**, does. Journal entries carry ids and counts only.
 - **Observability:** log events `workspaces.results_folder_made {workspace_id}`, `workspaces.team_grant_waiting {workspace_id}`, `workspaces.team_grant_decided {workspace_id, decision}`, `workspaces.team_workspace_ended {workspace_id}`.
+
+### Gaps
+
+None.
+
+
+## Amendment 2026-02-11 — A linked Confluence page is read itself (WS-RD-1)
+
+> **Status:** user decision 2026-02-11 (plan 09 Phase 2). Source: the 0.2.1-test smoke tests — a Confluence page added to a workspace opened on "Nothing here yet". §4 step 1 walked `list_children`, which answers a page's child pages and attachments (ConfluenceAdapter.md, Internal Logic 2), so the page itself was never read; a page with no children and no attachments left an empty working copy (reproduced: `crates/ordin-workspaces/tests/sources_integration.rs` `a_linked_confluence_page_with_no_children_is_read_itself`). Amends §4 step 1.
+
+- **WS-RD-1 The linked page first.** For a `confluence_location` link whose location names a page, the walk starts with that page: `ConfluenceAdapter::linked_page(location)` reads it (`GET /wiki/api/v2/pages/{id}` for its version) and answers it as an item at the link's root, `<title>.confluence.xhtml`, the title with `/` replaced as for every page path, beside the folder `<title>/` its child pages and attachments sit in. It counts towards `LINK_MAX_ITEMS` and `listed` like any file, and is fetched by step 2 like any page. A link to a whole space has no page of its own and is walked as before. A failure reading the linked page fails the walk with the adapter's error, as a failure before the first file does today.
+
+```gherkin
+Feature: A linked Confluence page is read itself (WS-RD-1)
+
+  Scenario: Edge case — a page with no children and no attachments
+    Given a Confluence page "Supplier pages" with no child pages and no attachments
+    When it is added to a workspace and the read finishes
+    Then the working copy holds one item, "Supplier pages.confluence.xhtml"
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-15 — The working-copy item at a place's path (WS-SB-1) (plan 12 Phase 5; Approved)
+
+> **Status:** Approved by the user 2026-02-15 ("approve the drafts and keep the read command"). Source: plan 12 FU-004. Counterpart: ServiceApi.md SVC-SB-1, SVC-SB-2. Evidence read: `crates/ordin-workspaces/src/store.rs:152` (`item_at`, crate-internal), `crates/ordin-workspaces/src/items.rs:55` (`working_copy_entry`), the `SourceLink.place_id` rule of this spec (§Validation, `SRC_PLACE_MISMATCH`).
+
+- **WS-SB-1 `working_copy_item_at`.**
+
+```rust
+/// The working-copy item at `path` in the working copy `place_id` names, or `None`.
+pub async fn working_copy_item_at(&self, place_id: PlaceId, path: &str)
+    -> Result<Option<WorkingCopyItem>, WorkspaceError>;
+```
+
+  1. Find the source link whose `place_id` is `place_id`. None → `Ok(None)` (a plain folder place has no working-copy items).
+  2. `item_at(link.id, path)`: `path` is compared with `origin_path` exactly, as `working_copy_entry` gives `relative_path = origin_path`.
+  3. Read-only; a store failure → `WS_DATASTORE_UNAVAILABLE`.
+
+  **Called by:** the desktop and server programs, for Service API `workspaces.working_copy_item_at` and `push.send_back`.
+
+```gherkin
+Feature: The working-copy item at a place's path (WS-SB-1)
+
+  Scenario: A linked page's item is found
+    Given the Confluence link L whose working copy is place P holds Rates.confluence.xhtml
+    When working_copy_item_at(P, "Rates.confluence.xhtml") is called
+    Then the item of L at that origin path is returned
+
+  Scenario: Edge case — a place no link names
+    When working_copy_item_at is called with a plain folder's place
+    Then the result is None
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-26 — A workspace's principles and boundaries (WS-PR-1 to WS-PR-7) (ADR-128; Approved)
+
+> **Status:** Approved by the user 2026-02-26 ("approve all, go with your recommendations"). Source: HLD ADR-128, G51, glossary *Principle*, *Boundary*. **derivedFromHld:** 0.78.0. Every section above stays in force except where this amendment changes it.
+>
+> Evidence read: `crates/ordin-workspaces/src/lib.rs:109-126` (`SQLITE_MIGRATIONS` steps 1 to 4; `postgres: &[]`, so this module has no PostgreSQL migrations); `crates/ordin-workspaces/src/sql/sqlite_v1.sql:1-10` (`workspaces`: no field for principles, boundaries or an autonomy switch); `crates/ordin-workspaces/src/sql/sqlite_v4.sql` (the pattern: tables keyed by `workspace_id REFERENCES workspaces(id) ON DELETE CASCADE`); `crates/ordin-workspaces/src/service.rs:28` (`WorkspaceService`); `crates/ordin-workspaces/src/error.rs:70-140` (`WorkspaceError`: `NotFound` `WS_NOT_FOUND`, `NotActive { state }` `WS_NOT_ACTIVE`, `DatastoreUnavailable` `WS_DATASTORE_UNAVAILABLE`); `crates/ordin-types/src/domain/places.rs:31-35` (`WorkspaceState`: `Active`, `Archived`, `InBin`).
+
+- **WS-PR-1 The data.**
+
+  ```rust
+  /// A workspace's principles and boundaries, in the person's order, and its own autonomy switch.
+  pub struct WorkspacePrinciples {
+      pub workspace_id: WorkspaceId,
+      pub principles: Vec<String>,  // 0–20, each 1–300 characters
+      pub boundaries: Vec<String>,  // 0–20, each 1–300 characters
+      pub autonomy_on: bool,        // never true while `principles` is empty
+      pub changed_at: Option<Timestamp>, // None until first saved
+  }
+  ```
+- **WS-PR-2 Migration step 5,** `(5, "principles", include_str!("sql/sqlite_v5.sql"))`, added to `SQLITE_MIGRATIONS`. It only adds tables, so it is not destructive and runs in every build; steps 1 to 4 are not edited. Rollback: forward-only as every step (SA-XC-07); the SQLite backup taken before migrating restores the earlier version.
+
+  ```sql
+  -- step (5, "principles")
+  CREATE TABLE workspace_principles (
+      workspace_id  TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+      kind          TEXT NOT NULL CHECK (kind IN ('principle', 'boundary')),
+      position      INTEGER NOT NULL CHECK (position BETWEEN 1 AND 20),
+      text          TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 300),
+      PRIMARY KEY (workspace_id, kind, position)
+  );
+  CREATE TABLE workspace_autonomy (
+      workspace_id  TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
+      autonomy_on   INTEGER NOT NULL CHECK (autonomy_on IN (0, 1)),
+      changed_at    TEXT NOT NULL
+  );
+  ```
+
+  A workspace with no rows reads as no principles, no boundaries and `autonomy_on: false`, so every stored workspace keeps today's behaviour after upgrading.
+- **WS-PR-3 `principles(workspace_id) -> Result<WorkspacePrinciples, WorkspaceError>`.** Reads both tables in one read transaction, ordered by `position`. Unknown workspace → `WS_NOT_FOUND`. Any state may be read.
+- **WS-PR-4 `set_principles(workspace_id, principles: Vec<String>, boundaries: Vec<String>) -> Result<WorkspacePrinciples, WorkspaceError>`.** Each text is trimmed; an empty text, a text over 300 characters (Unicode scalar values) or a list over 20 → `WS_PRINCIPLES_INVALID` and nothing changes. The workspace must be `Active` (`WS_NOT_ACTIVE` otherwise). In one write transaction: delete the workspace's `workspace_principles` rows, insert the new ones with positions 1..n in the order given, and, when `principles` is empty, set `autonomy_on = 0` (inserting the row when missing). `changed_at` is now. Returns the stored value. Calls `self.changed(workspace_id)`, as `rename` does (`crates/ordin-workspaces/src/service.rs:508`), so the screens reload.
+- **WS-PR-5 `set_autonomy(workspace_id, on: bool) -> Result<WorkspacePrinciples, WorkspaceError>`.** `Active` only (`WS_NOT_ACTIVE`). `on = true` with no principle stored → `WS_AUTONOMY_NEEDS_PRINCIPLE` and nothing changes. Otherwise upsert `workspace_autonomy`. Returns the stored value.
+- **WS-PR-6 Team workspaces.** Principles and the switch are kept only in this computer's store and are never shared, published or sent to a team's server (*chosen here*: personal until a sharing decision says otherwise).
+- **WS-PR-7 New errors.** `WorkspaceError::PrinciplesInvalid` (`WS_PRINCIPLES_INVALID`) and `WorkspaceError::AutonomyNeedsPrinciple` (`WS_AUTONOMY_NEEDS_PRINCIPLE`), both permanent. Logs: `workspaces.principles_saved { workspace_id, principles, boundaries }` (counts only) and `workspaces.autonomy_set { workspace_id, on }`; the texts are never logged.
+
+### Error Table (rows added)
+
+| Condition | Code | Retryable |
+|---|---|---|
+| A text empty after trimming, over 300 characters, or a list over 20 | `WS_PRINCIPLES_INVALID` | No |
+| Turning the switch on with no principle | `WS_AUTONOMY_NEEDS_PRINCIPLE` | No |
+| The workspace is archived or in the Bin | `WS_NOT_ACTIVE` | No |
+| The workspace does not exist | `WS_NOT_FOUND` | No |
+| The store cannot be written | `WS_DATASTORE_UNAVAILABLE` | Yes |
+
+```gherkin
+Feature: A workspace's principles and boundaries (WS-PR-1 to WS-PR-7)
+
+  Scenario: Happy path — saved in order and read back after a restart (WS-PR-3, WS-PR-4)
+    Given set_principles with principles ["Customers first", "Keep it short"] and boundaries ["Never promise dates"]
+    When the service is constructed again on the same store
+    Then principles returns the same two lists in the same order
+
+  Scenario: Edge case — an upgraded workspace (WS-PR-2)
+    Given a store migrated from step 4 holding one workspace
+    Then principles returns empty lists and autonomy_on false
+
+  Scenario: Error case — the switch needs a principle (WS-PR-5)
+    Given a workspace with no principle
+    When set_autonomy(true) is called
+    Then the error is WS_AUTONOMY_NEEDS_PRINCIPLE and autonomy_on stays false
+
+  Scenario: Happy path — removing the last principle turns the switch off (WS-PR-4)
+    Given a workspace with one principle and autonomy_on true
+    When set_principles is called with no principles
+    Then autonomy_on is false
+
+  Scenario: Error case — too long (WS-PR-4)
+    When set_principles is called with a 301-character principle
+    Then the error is WS_PRINCIPLES_INVALID and the stored lists are unchanged
+
+  Scenario: Error case — a workspace in the Bin (WS-PR-4, WS-PR-5)
+    Given a workspace in the Bin
+    Then set_principles and set_autonomy fail with WS_NOT_ACTIVE
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-28 — Links filed in the own folder's folders (WS-LF-1 to WS-LF-9) (Approved)
+
+> **Status:** Approved by the user 2026-02-28 ("approved, run /breakdown"). Source: the user's request of 2026-02-28, after using first-class folders: Documents is one filing tree whose root is the workspace's own folder, and every link (a This computer folder, a code repository, a SharePoint or Confluence location, a git remote, a Jira issue) sits in one of the person's folders or at the top. User decisions 2026-02-28: folders stay real folders on disk, and each link stores the folder it is filed in; a binned folder's links go to its parent; This computer and repository links stay openable as their own trees. **derivedFromHld:** 0.80.0. Counterparts: ServiceApi.md SVC-LF-1 to SVC-LF-6, ScreensModule.md SM-LF-1 to SM-LF-10, phase 2C W-LF-1 to W-LF-3.
+>
+> Evidence read: `crates/ordin-workspaces/src/sql/sqlite_v3.sql:1-12,44` (`source_links` columns `id, workspace_id, kind, origin_location, display_name, place_id, state, added_at, last_read_at`; no filing column); `crates/ordin-workspaces/src/lib.rs:109-115` (SQLite steps 1 to 4, no PostgreSQL step); *Domain types owned here* `SourceLink` and `Workspace.own_folder_place_id`; *Public Interface* `add_link`, `remove_link`; Internal Logic step 1.4 (this service already subscribes to `FileService::subscribe_changes()`) and §11 (`workspace_changed`); FileService.md FS-FO-3 (at most 20 folder levels), FS-FO-7, FS-FO-8 and FS-FO-9 (a folder's own `PlaceChange` with `path` ending in `/`, `Renamed { from }` for a renamed folder); FileService.md `list_folder(place_id, folder, sort, …)`; KnowledgeService.md (the own folder's `knowledge/` folder).
+>
+> Every section above stays in force.
+
+### Purpose (addition)
+
+A link records the folder of the workspace's own folder it is filed in. Filing is this service's record only: it never moves a file, a working copy or anything at the link's origin.
+
+### Shared Context (additions)
+
+- **Filing path.** A folder below the workspace's own folder, `/`-separated, with no leading or trailing `/` (for example `designs/2026`); `""` is the top. At most 20 segments (FS-FO-3) and 2 048 bytes. A path equal to `knowledge` or starting `knowledge/` is never a filing path (the own folder's knowledge folder belongs to the Knowledge Service).
+- `SourceLink` gains `filed_in: String` (the filing path; `""` for every link until it is filed). 2C W-LF-1.
+
+### Public Interface (additions)
+
+```rust
+impl WorkspaceService {
+    /// WS-LF-2: files one link of the workspace in `folder` (a filing path).
+    pub async fn file_link(&self, link: SourceLinkId, folder: &str) -> Result<SourceLink, WorkspaceError>;
+    /// WS-LF-3: refused when `folder` is not an existing folder of the own folder.
+    pub async fn check_link_folder(&self, id: WorkspaceId, folder: &str) -> Result<(), WorkspaceError>;
+    /// WS-LF-6: before a folder of the own folder goes to the Bin; returns how many links moved.
+    pub async fn refile_for_bin(&self, id: WorkspaceId, folder: &str) -> Result<u32, WorkspaceError>;
+    /// WS-LF-7: after that folder is restored; returns how many links went back.
+    pub async fn refile_after_restore(&self, id: WorkspaceId, folder: &str) -> Result<u32, WorkspaceError>;
+}
+```
+
+### Internal Logic (additions) — §LF. Filing links
+
+- **WS-LF-1 Stored.** Every link row holds `filed_in` (the filing path) and `filed_before_bin` (a filing path or none). A new link, an existing link after the migration step of WS-LF-9, and a link proposed by an agent are filed at `""`. `links(id)` returns `filed_in` on each link.
+- **WS-LF-2 Filing.** `file_link(link, folder)`: the link is unknown → `WS_LINK_NOT_FOUND`; its workspace is in ordin's Bin → `WS_NOT_FOUND`; `folder` refused by WS-LF-3 → `WS_LINK_FOLDER_NOT_FOUND`, nothing changed. Otherwise `filed_in = folder`, `filed_before_bin` cleared, one `workspace_changed` (§11), log `info` `link_filed { workspace_id, source_link_id }`. Filing a link where it already is changes nothing and sends no event.
+- **WS-LF-3 The folder check.** `""` is always accepted. Otherwise the path must have the form of *Filing path* and `FileService::list_folder(own_folder_place_id, "<folder>/", NameAsc, first page)` must succeed; a refused form, a `knowledge` path or any File Service error → `WS_LINK_FOLDER_NOT_FOUND`.
+- **WS-LF-4 A folder renamed.** On a `PlaceChange` on a workspace's `own_folder_place_id` with `change = Renamed { from }` and `path` ending in `/` (FS-FO-9), whether by Ordin or another app: for every link of that workspace whose `filed_in` (and, separately, `filed_before_bin`) equals `from` without its `/`, or starts with it followed by `/`, that prefix is replaced by `path` without its `/`, in one transaction. When any row changed, one `workspace_changed`; log `info` `links_refiled { workspace_id, links }`.
+- **WS-LF-5 A folder removed outside a bin.** On a `PlaceChange` on `own_folder_place_id` with `change = Removed` and `path` ending in `/`: each link filed at or below that folder is filed at the nearest folder above it that WS-LF-3 still accepts, checked when the change is handled (so a folder already restored keeps its links). `filed_before_bin` is unchanged. One `workspace_changed` when any row changed; log `info` `links_refiled { workspace_id, links }`. A folder unpaired by FS-FO-9 (reported as `Removed` and `Created`) therefore leaves its links at its parent.
+- **WS-LF-6 Binning a folder.** `refile_for_bin(id, folder)`: for each link filed at or below `folder`, `filed_before_bin = filed_in` and `filed_in = ` the parent of `folder` (`""` for a top folder). One transaction; one `workspace_changed` when any row changed; returns the count. A link is never removed by binning a folder.
+- **WS-LF-7 Restoring a folder.** `refile_after_restore(id, folder)`: each link whose `filed_before_bin` is at or below `folder` gets `filed_in = filed_before_bin` when WS-LF-3 accepts it (otherwise it stays where it is) and `filed_before_bin` cleared. One `workspace_changed` when any row changed; returns the count.
+- **WS-LF-8 What filing never does.** No `FileService` write, no working-copy change, no Journal entry; log lines carry ids and counts only, never a folder path or a name.
+- **WS-LF-9 Migration step 5 (SQLite, additive).** `(5, "link filing", include_str!("sql/sqlite_v5.sql"))`:
+
+```sql
+-- spec: ordin-desktop/components/WorkspaceService#WS-LF-9
+ALTER TABLE source_links ADD COLUMN filed_in TEXT NOT NULL DEFAULT '' CHECK (length(filed_in) <= 2048);
+ALTER TABLE source_links ADD COLUMN filed_before_bin TEXT CHECK (filed_before_bin IS NULL OR length(filed_before_bin) <= 2048);
+```
+
+  Every existing row reads `filed_in = ''`. No data dropped or narrowed; rollback is not needed for an added column with a default, and an older build ignores the columns. The migration registry runs each step once, so applying the registry twice changes nothing.
+
+### Error Table (rows added)
+
+| Condition | Result | Code | Wire |
+|---|---|---|---|
+| The filing folder is not a folder of the own folder, is under `knowledge/`, or has the wrong form | `Err(permanent)` | `WS_LINK_FOLDER_NOT_FOUND` | `{"error":"That folder is no longer in this workspace.","code":"WS_LINK_FOLDER_NOT_FOUND","action":null}` |
+| A refiling after a folder change cannot be written | — | — | Logged `warn` `links_refile_failed { workspace_id }`; retried on the next change of that place; links stay where they were |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Links filed in folders (WS-LF)
+
+  Scenario: Happy path — file a link (WS-LF-2)
+    Given workspace K whose own folder holds the folder "designs/2026/"
+    And link L of K filed at ""
+    When file_link(L, "designs/2026") is called
+    Then links(K) returns L with filed_in "designs/2026"
+    And one workspace_changed is sent
+
+  Scenario: Error — a folder that does not exist (WS-LF-3)
+    When file_link(L, "nowhere") is called
+    Then the answer is WS_LINK_FOLDER_NOT_FOUND and L is still filed at ""
+
+  Scenario: Error — the knowledge folder (WS-LF-3)
+    When file_link(L, "knowledge/suppliers") is called
+    Then the answer is WS_LINK_FOLDER_NOT_FOUND
+
+  Scenario: Happy path — a folder renamed in another app (WS-LF-4)
+    Given links L1 filed at "designs" and L2 at "designs/2026" and L3 at "designsX"
+    When a PlaceChange Renamed { from: "designs/" } with path "plans/" arrives for K's own folder
+    Then L1 is filed at "plans", L2 at "plans/2026" and L3 stays at "designsX"
+
+  Scenario: Happy path — bin and restore (WS-LF-6, WS-LF-7)
+    Given links L1 and L2 filed at "designs/a"
+    When refile_for_bin(K, "designs") is called
+    Then it returns 2 and both are filed at ""
+    When the folder is restored and refile_after_restore(K, "designs") is called
+    Then both are filed at "designs/a"
+
+  Scenario: Edge — a folder removed by another app (WS-LF-5)
+    Given link L filed at "a/b/c" and the folder "a/b/" is removed in another app
+    When the PlaceChange Removed for "a/b/" arrives
+    Then L is filed at "a"
+
+  Scenario: Edge — refiled by the person after binning (WS-LF-2, WS-LF-7)
+    Given L was moved to "" by refile_for_bin(K, "designs") and then filed at "plans"
+    When refile_after_restore(K, "designs") is called
+    Then L stays at "plans"
+
+  Scenario: Schema invariant (WS-LF-9)
+    Given a database at step 4 holding two links
+    When the registry is applied, and applied again
+    Then both links read filed_in "" and nothing else changed
+```
+
+### Performance, Security, Observability (additions)
+
+- Refiling is one `UPDATE` per change on an indexed `workspace_id`; a workspace holds at most a few hundred links, so a refile finishes within 50 ms.
+- Filing is person-only (ServiceApi.md SVC-LF-3); no agent tool files a link.
+- Log lines `link_filed`, `links_refiled`, `links_refile_failed` carry ids and counts, never paths or names.
+
+### Open Questions
+
+- **OQ-WS-LF-1 (non-blocking).** In a team workspace (WS-TW), should a teammate see the same filing, or does each person file links their own way? Until decided, `filed_in` is this computer's record only and is not carried in the team folder.
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-28 — The Documents tree as groups (WS-GR-1 to WS-GR-13) (Approved)
+
+> **Status:** Approved by the user 2026-02-28 ("approved, run /breakdown"). Source: HLD revision 0.81.0, ADR-130 (approved by the user: "approved, commit both fixes and run /spec"). **derivedFromHld:** 0.81.0. Counterparts: FileService.md FS-GR-1 to FS-GR-3, ServiceApi.md SVC-GR-1 to SVC-GR-7, ScreensModule.md SM-GR-1 to SM-GR-8, phase 2C W-GR-1 to W-GR-4, ErrorHandling.md EH-GR-1.
+>
+> Evidence read: the WS-LF amendment above (`source_links.filed_in`, `filed_before_bin`, `check_link_folder`, `refile_for_bin`, `refile_after_restore`, WS-LF-4/5 following folder changes); `crates/ordin-workspaces/src/filing.rs`; `crates/ordin-workspaces/src/lib.rs` (SQLite steps 1 to 5); FileService.md FS-FO-1 to FS-FO-9 (`create_folder`, `rename_entry`, `move_folder_to_bin`, `restore_folder_from_bin`, folder `PlaceChange` with `path` ending in `/`); `crates/ordin-files/src/listing.rs` (`list_folder` refuses a folder not on disk with `FILE_NOT_FOUND`).
+>
+> WS-LF stays in force, read with "folder of the own folder" meaning **group** (WS-GR-1). WS-LF-3 is amended by WS-GR-4.
+
+### Purpose (addition)
+
+A folder in a workspace's Documents tree is a group of Ordin's. A group holds the person's own files and links alike, and has a folder on disk, inside the own folder, only while it holds own files.
+
+### Shared Context (additions)
+
+- **Group path.** A *Filing path* (WS-LF *Shared Context*): `/`-separated, no leading or trailing `/`, at most 20 segments and 2 048 bytes, never `knowledge` or below it. `""` is the top and is not a group.
+- **A group exists** when either (a) a row of `document_groups` for the workspace and path has `in_bin = 0`, or (b) the path is a folder on disk in the workspace's own folder (`FileService::list_folder(own_folder_place_id, "<path>/", …)` succeeds). A folder on disk is always a group; no row is needed for it.
+- **Members.** An own file is in the group of its folder on disk. A link is in the group its `filed_in` names. A document is in exactly one group, or at the top.
+
+### Public Interface (additions)
+
+```rust
+pub struct GroupEntry { pub path: String, pub name: String, pub has_folder: bool }
+pub struct GroupBinTicket { pub workspace_id: WorkspaceId, pub path: String, pub folder_ticket: Option<ordin_files::FolderBinTicket> }
+
+impl WorkspaceService {
+    /// WS-GR-2
+    pub async fn create_group(&self, id: WorkspaceId, parent: &str, name: &str) -> Result<GroupEntry, WorkspaceError>;
+    /// WS-GR-3: groups below `parent` that have no folder on disk.
+    pub async fn groups(&self, id: WorkspaceId, parent: &str) -> Result<Vec<GroupEntry>, WorkspaceError>;
+    /// WS-GR-5: makes the group's folder on disk, and those above it, when missing.
+    pub async fn ensure_group_folder(&self, id: WorkspaceId, path: &str) -> Result<(), WorkspaceError>;
+    /// WS-GR-6
+    pub async fn rename_group(&self, id: WorkspaceId, path: &str, new_name: &str) -> Result<GroupEntry, WorkspaceError>;
+    /// WS-GR-7
+    pub async fn bin_group(&self, id: WorkspaceId, path: &str) -> Result<GroupBinTicket, WorkspaceError>;
+    /// WS-GR-8
+    pub async fn restore_group(&self, ticket: GroupBinTicket) -> Result<GroupEntry, WorkspaceError>;
+}
+```
+
+### Internal Logic (additions) — §GR. Groups
+
+- **WS-GR-1 Groups.** The rows of `document_groups` (WS-GR-12) record groups; a group with a folder on disk needs no row. A row's `folder_made` is 1 when Ordin made the group's folder on disk (WS-GR-5), so only such a folder is ever removed by Ordin (WS-GR-9).
+- **WS-GR-2 Creating a group.** `create_group(id, parent, name)`: the workspace is in ordin's Bin → `WS_NOT_FOUND`; `parent` is not `""` and no group exists there → `WS_GROUP_NOT_FOUND`; `name` refused by FileService.md FS-FO-2's name rule (`ordin_files::check_name`), or the new path is not a *Group path* → `WS_FILE_NAME_INVALID`; a group exists at the new path, or a file of that name is on disk there → `WS_GROUP_EXISTS`. Otherwise one row is inserted (`folder_made = 0`, `in_bin = 0`), one `workspace_changed`, log `info` `group_made { workspace_id }`, and the answer is `GroupEntry { path, name, has_folder: false }`. Nothing is written on disk.
+- **WS-GR-3 Listing groups.** `groups(id, parent)`: `parent` not `""` and no group there → `WS_GROUP_NOT_FOUND`. The answer is every row with `in_bin = 0` whose path is directly below `parent` and which has no folder on disk, sorted by name (byte order of `name` lower-cased), each with `has_folder: false`. Groups with a folder on disk are listed by `files.list_folder` as today.
+- **WS-GR-4 The folder check (amends WS-LF-3).** `check_link_folder(id, folder)` accepts `""` and any path at which a group exists; otherwise `WS_LINK_FOLDER_NOT_FOUND`. A link can therefore be filed in a group that has no folder on disk.
+- **WS-GR-5 A folder for own files.** `ensure_group_folder(id, path)`: no group at `path` → `WS_GROUP_NOT_FOUND`. For `path` and each group above it, top first, whose folder is not on disk: `FileService::create_folder(own_folder_place_id, <parent>, <name>)` (FS-GR-2) and `folder_made = 1` on that row. A File Service error → `WS_FILES_FAILED`, folders already made stay. Called before an own file is put in a group (ServiceApi.md SVC-GR-6).
+- **WS-GR-6 Renaming a group.** `rename_group(id, path, new_name)`: no group at `path` → `WS_GROUP_NOT_FOUND`; name refused as in WS-GR-2 → `WS_FILE_NAME_INVALID`; a group exists at the new path → `WS_GROUP_EXISTS`. When the group has a folder on disk, `FileService::rename_entry(own_folder_place_id, path, new_name)` first (a File Service error → `WS_FILES_FAILED`, nothing changed). Then, in one transaction, every row at or below `path` and every link's `filed_in` and `filed_before_bin` at or below `path` take the new prefix (the same replacement as WS-LF-4; when WS-LF-4 already moved them on the File Service's `Renamed` change, nothing is left to change). One `workspace_changed`; log `info` `group_renamed { workspace_id }`.
+- **WS-GR-7 Binning a group.** `bin_group(id, path)`: no group at `path` → `WS_GROUP_NOT_FOUND`. When the group has a folder on disk, `FileService::move_folder_to_bin(own_folder_place_id, "<path>/")` first; its refusal is returned as `WS_FILES_FAILED` with nothing changed (the File Service's code is logged). Then `refile_for_bin(id, path)` (WS-LF-6), and every row at or below `path` takes `in_bin = 1`. The answer is `GroupBinTicket { workspace_id, path, folder_ticket }`. One `workspace_changed`.
+- **WS-GR-8 Restoring a group.** `restore_group(ticket)`: a group already exists at `ticket.path` → `WS_GROUP_EXISTS`, nothing restored. When `folder_ticket` is present, `FileService::restore_folder_from_bin` first (an error → `WS_FILES_FAILED`, nothing changed). Then the rows at or below `path` take `in_bin = 0`, and `refile_after_restore(id, path)` (WS-LF-7). One `workspace_changed`. A row still `in_bin = 1` when the workspace's Bin is emptied is deleted with the workspace's other binned items.
+- **WS-GR-9 An emptied folder goes.** On a `PlaceChange` on a workspace's `own_folder_place_id` for a file (`path` not ending in `/`) with `change = Removed` or `Renamed { from }`, for the folder that held it (the parent of `path`, or of `from`) and each folder above it, nearest first: when that folder is a group whose row has `folder_made = 1` and `FileService::remove_empty_folder` (FS-GR-1) succeeds, the row takes `folder_made = 0` and the next folder up is tried; at the first refusal (`FILE_FOLDER_NOT_EMPTY`, or any other) nothing above is tried. The group stays, without a folder. Log `info` `group_folder_removed { workspace_id }`.
+- **WS-GR-10 Changes made outside Ordin.** On a folder `PlaceChange` (`path` ending in `/`) on `own_folder_place_id` with `by_ordin = false`: `Renamed { from }` re-prefixes the rows at or below `from` as WS-GR-6 does; `Removed` deletes the rows at or below the path, then WS-LF-5 files their links at the nearest group above that still exists. A folder `Created` needs nothing: a folder on disk is a group. With `by_ordin = true` the rows are left as they are (WS-GR-6 to WS-GR-9 already changed them).
+- **WS-GR-11 The listing for agents.** After every `workspace_changed` this service sends for a workspace, and once at start-up for every workspace not in the Bin, this service writes the workspace's group listing through `FileService::write_listing(own_folder_place_id, bytes)` (FS-GR-3), at most once every 2 s per workspace (a later change within 2 s writes once more after them). The listing is Markdown, en-GB, as follows, groups sorted by path, links by display name:
+
+  ```markdown
+  # Documents in this workspace
+
+  Written by Ordin. Each heading is a folder of the Documents tree; under it are the documents it holds and where each is on this computer.
+
+  ## designs/2026
+  - Your files: /Users/asha/Documents/ordin/Q3 review/designs/2026
+  - Contracts (Confluence): /Users/asha/Documents/ordin/Linked copies/0192a1d0-…
+  - KAN-7 (Jira): https://acme.atlassian.net/browse/KAN-7
+  ```
+
+  The line *Your files* is written only when the group has a folder on disk. A link with a place (This computer, code repository, a SharePoint or Confluence working copy, a Jira issue that has one) is named by that place's path; any other link by its origin location. The top's links are listed under `## (top)`. The listing names paths and display names only, never content. A failed write is logged `warn` `group_listing_failed { workspace_id }` and written again on the next change.
+- **WS-GR-12 Migration step 6 (SQLite, additive).** `(6, "document groups", include_str!("sql/sqlite_v6.sql"))`:
+
+  ```sql
+  -- spec: ordin-desktop/components/WorkspaceService#WS-GR-12
+  CREATE TABLE document_groups (
+      workspace_id  TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+      path          TEXT NOT NULL CHECK (length(path) BETWEEN 1 AND 2048),
+      folder_made   INTEGER NOT NULL DEFAULT 0 CHECK (folder_made IN (0, 1)),
+      in_bin        INTEGER NOT NULL DEFAULT 0 CHECK (in_bin IN (0, 1)),
+      added_at      TEXT NOT NULL,
+      PRIMARY KEY (workspace_id, path)
+  );
+  ```
+
+  A new table only; no row of another table changes. The folders already on disk are groups by WS-GR-1 (b), so links filed by revision 0.80.0 keep their filing. Rollback: an older build ignores the table.
+- **WS-GR-13 What groups never do.** No change at a link's origin or in its working copy; no Journal entry; log lines carry ids and counts only, never a group path, a file name or a display name (the listing file of WS-GR-11 is not a log).
+
+### Error Table (rows added)
+
+| Condition | Result | Code | Wire |
+|---|---|---|---|
+| A group already exists at that path, or a file of that name is there | `Err(permanent)` | `WS_GROUP_EXISTS` | `{"error":"There's already a folder called that here.","code":"WS_GROUP_EXISTS","action":null}` |
+| No group at the path or parent named | `Err(permanent)` | `WS_GROUP_NOT_FOUND` | `{"error":"That folder is no longer in this workspace.","code":"WS_GROUP_NOT_FOUND","action":null}` |
+| The listing for agents cannot be written | — | — | Logged `warn` `group_listing_failed { workspace_id }`; written again on the next change |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: The Documents tree as groups (WS-GR)
+
+  Scenario: Happy path — a group of links has no folder on disk (WS-GR-2, WS-GR-4)
+    Given workspace K with no folder "confluence" on disk
+    When create_group(K, "", "confluence") is called
+    Then no folder "confluence" is on disk in K's own folder
+    And groups(K, "") returns "confluence" with has_folder false
+    When file_link(C, "confluence") is called for Confluence link C
+    Then links(K) returns C with filed_in "confluence"
+
+  Scenario: Error — a group that is already there (WS-GR-2)
+    Given the folder "designs" on disk in K's own folder
+    When create_group(K, "", "designs") is called
+    Then the answer is WS_GROUP_EXISTS
+
+  Scenario: Happy path — the first own file makes the folder (WS-GR-5)
+    Given the group "confluence" with no folder on disk
+    When ensure_group_folder(K, "confluence") is called
+    Then the folder "confluence" is on disk and its row has folder_made 1
+
+  Scenario: Happy path — the folder goes with the last own file (WS-GR-9)
+    Given the group "confluence" whose folder Ordin made holds only "a.md"
+    When a PlaceChange Removed for "confluence/a.md" arrives
+    Then the folder "confluence" is no longer on disk
+    And groups(K, "") returns "confluence" with has_folder false
+
+  Scenario: Edge — a folder Ordin did not make stays (WS-GR-9)
+    Given the folder "plans" made in Finder holding only "b.md"
+    When a PlaceChange Removed for "plans/b.md" arrives
+    Then the folder "plans" is still on disk
+
+  Scenario: Happy path — renaming a group of links (WS-GR-6)
+    Given the group "confluence" with link C filed in it and no folder on disk
+    When rename_group(K, "confluence", "wiki") is called
+    Then groups(K, "") returns "wiki" and C is filed at "wiki"
+
+  Scenario: Happy path — bin and restore a group (WS-GR-7, WS-GR-8)
+    Given the group "designs" with a folder on disk and link C filed in it
+    When bin_group(K, "designs") is called
+    Then the folder is in the Bin, C is filed at "" and no group "designs" exists
+    When restore_group(ticket) is called
+    Then the folder is back and C is filed at "designs"
+
+  Scenario: Edge — a folder removed in Finder (WS-GR-10)
+    Given the group "old" with a folder on disk and a row, and link C filed in it
+    When a PlaceChange Removed for "old/" with by_ordin false arrives
+    Then the row is gone and C is filed at ""
+
+  Scenario: Happy path — the listing for agents (WS-GR-11)
+    Given the group "confluence" holding link C with a working copy
+    When a workspace_changed is sent for K
+    Then within 3 s ".ordin/groups.md" in K's own folder has the heading "## confluence" and a line naming C's working copy path
+
+  Scenario: Schema invariant (WS-GR-12)
+    Given a database at step 5 holding two links filed at "designs"
+    When the registry is applied, and applied again
+    Then document_groups exists and is empty, and both links read filed_in "designs"
+```
+
+### Performance, Security, Observability (additions)
+
+- `groups` reads one indexed range of `document_groups` plus one `list_folder` per answer; under 50 ms for a few hundred groups.
+- The commands that change groups are person-only (ServiceApi.md SVC-GR-7); listing them is not. An agent changes folders on disk only, which WS-GR-10 follows.
+- The listing of WS-GR-11 is written into the workspace's own folder, which only grantees of that place can read; it names paths of places the workspace already links.
+- Log lines `group_made`, `group_renamed`, `group_folder_removed`, `group_listing_failed` carry ids only.
+
+### Assumptions
+
+| ID | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|
+| SA-WS-GR-01 | A document is in one group at a time (HLD 04 *Group*) | One place in the tree for each document keeps moving and the agent listing unambiguous | A document wanted in two groups needs a second link |
+| SA-WS-GR-02 | The agent listing is `.ordin/groups.md` in the own folder, Markdown, own files given as their group's folder path | Agents read plain Markdown; one line per group for own files keeps the file small whatever the number of files | An agent reads the folder path and lists the files itself |
+
+### Open Questions
+
+None. (The HLD's two non-blocking questions are settled by SA-WS-GR-01 and SA-WS-GR-02.)
 
 ### Gaps
 

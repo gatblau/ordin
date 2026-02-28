@@ -84,6 +84,17 @@ pub enum Preview {
     },
     /// A platform thumbnail (macOS Quick Look); PNG.
     Thumbnail { png_b64: String },
+    /// An `html`, `htm` or `xhtml` file as a cleaned page; `source` is its text (FS-HP-1).
+    // spec: ordin-desktop/components/FileService#FS-HP-1
+    Page {
+        html: String,
+        source: String,
+        truncated: bool,
+    },
+    /// A draw.io diagram (FS-DG-2): `xml` is the file's `<mxfile>` document as saved, pages
+    /// compressed or not; `pages` names each `<diagram>` in order. The screens draw it (SM-DG-1).
+    // spec: ordin-desktop/components/FileService#FS-DG-2
+    Diagram { xml: String, pages: Vec<String> },
     /// No preview for this kind on this platform; the screens show the kind's icon.
     None,
 }
@@ -111,6 +122,49 @@ pub struct BinTicket {
     pub place_id: PlaceId,
     pub path: String,
     pub file_version_id: FileVersionId,
+}
+
+/// Undo record of one `move_folder_to_bin` (FS-FO-7): no folder has a row of its own, so the
+/// record is the folder's files' tickets and every folder under it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct FolderBinTicket {
+    pub place_id: PlaceId,
+    /// The binned folder, relative to `place_id`, ending with `/`.
+    pub path: String,
+    /// One ticket per file that was in the folder, each as `move_to_bin` returns it.
+    pub files: Vec<BinTicket>,
+    /// Every folder under `path` (and `path` itself), so empty folders come back on restore.
+    pub folders: Vec<String>,
+}
+
+/// What `move_entry` does when the target folder already holds that name (FS-MV-4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OnClash {
+    Ask,
+    KeepBoth,
+}
+
+/// One move the person asked for (FS-MV).
+#[derive(Debug, Clone)]
+pub struct MoveEntry {
+    pub from_place: PlaceId,
+    /// Relative to `from_place`; a folder ends with `/` (as `FileEntry.path`).
+    pub from: String,
+    pub to_place: PlaceId,
+    /// The folder it goes into, relative to `to_place`; "" is the place's root.
+    pub to_folder: String,
+    pub on_clash: OnClash,
+}
+
+/// Where a moved file or folder now is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct Moved {
+    pub place_id: PlaceId,
+    /// The new path, relative to `place_id`; a folder ends with `/`.
+    pub path: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -220,3 +274,12 @@ pub struct GrepMatch {
 #[derive(Debug, Clone, thiserror::Error)]
 #[error("{0}")]
 pub struct AgentRefusal(pub String);
+
+/// One file a run wrote: its newest version by that run (FS-RUN-1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WrittenFile {
+    pub place_id: PlaceId,
+    pub path: String,
+    pub file_version_id: FileVersionId,
+    pub created_at: Timestamp,
+}

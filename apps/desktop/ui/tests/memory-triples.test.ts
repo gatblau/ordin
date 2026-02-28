@@ -65,17 +65,18 @@ async function controller(setup: Parameters<typeof backendWith>[0] = {}) {
 describe('SM-SF-13 — a fact reads as its three parts', () => {
   const names = new AgentNames();
 
-  it('Happy path — one line that reads as a sentence: "Kestrel · account manager · £3,000,000.00"', () => {
+  it('Happy path — one line that reads as a sentence: "Kestrel account manager £3,000,000.00."', () => {
     const out = html(FactLine, { fact: money, names, onopenthing: () => undefined });
-    // Amended January 2026: subject · word · value on one line.
+    // SM-STN-1 (plan 13 Phase 13): one sentence, no `·`.
     const claim = out.match(/<p class="statement claim[^"]*">([\s\S]*?)<\/p>/)?.[1] ?? '';
-    expect(plain(claim)).toBe('Kestrel · account manager · £3,000,000.00');
+    // `text` reads each tag as a space, so the full stop after the value's tag is joined back.
+    expect(plain(claim).replace(/ \.$/, '.')).toBe('Kestrel account manager £3,000,000.00.');
     // Collapsed by default: the evidence line waits behind Details (DOM cases in fact-line-details.test.ts).
     expect(out).not.toContain('class="secondary');
     // Details is an icon button named by its aria-label (amended January 2026).
     expect(out).toContain('aria-label="Details"');
-    // The accessible name is the three parts joined by spaces, never `·`.
-    expect(stripIsolates(out)).toContain('aria-label="Kestrel account manager £3,000,000.00"');
+    // The accessible name is the sentence as drawn (SM-STN-2).
+    expect(stripIsolates(out)).toContain('aria-label="Kestrel account manager £3,000,000.00."');
     // The subject is a link button that opens the thing.
     expect(out).toMatch(/<button type="button" class="link[^"]*"[^>]*>Kestrel<\/button>/);
   });
@@ -143,8 +144,8 @@ describe('SM-SF-14 — conflicts with, and Keep this one', () => {
   it('the line carries the icon info and the words, each side offers Keep this one, and a fact in the list is a link', () => {
     const out = html(FactLine, { expanded: true, fact: A, names: new AgentNames(), conflicting: [{ fact: B, here: true }], onkeepside: () => undefined });
     expect(out).toMatch(/<p class="conflict[^"]*">[\s\S]{0,60}?<svg class="icon icon-small" aria-hidden="true" focusable="false"><use href="#i-info"/);
-    expect(plain(out)).toContain('Conflicts with: Kestrel · price · £120.00');
-    expect(out).toMatch(/<button type="button" class="link[^"]*"[^>]*>Kestrel · price · £120.00<\/button>/);
+    expect(plain(out)).toContain('Conflicts with: Kestrel price £120.00.');
+    expect(out).toMatch(/<button type="button" class="link[^"]*"[^>]*>Kestrel price £120.00.<\/button>/);
     expect(plain(out)).toContain(t('memory-keep-this'));
   });
 
@@ -162,8 +163,8 @@ describe('SM-SF-14 — conflicts with, and Keep this one', () => {
     // Y was not returned (forgotten meanwhile): it is not drawn.
     expect(c.conflictsOf(c.facts[0]!).map((f) => f.id)).toEqual([uid('X')]);
     const out = html(FactLine, { expanded: true, fact: lone, names: new AgentNames(), conflicting: [{ fact: c.conflictsOf(c.facts[0]!)[0]!, here: false }] });
-    expect(plain(out)).toContain('Conflicts with: Kestrel · account manager · Ann');
-    expect(out).not.toMatch(/<button[^>]*>Kestrel · account manager · Ann/);
+    expect(plain(out)).toContain('Conflicts with: Kestrel account manager Ann.');
+    expect(out).not.toMatch(/<button[^>]*>Kestrel account manager Ann./);
     await c.loadConflicts(c.facts);
     expect(transport.sentOf('memory.get')).toHaveLength(2); // Y again only, X is kept
     expect(transport.sentOf('memory.get')[1]?.input).toEqual({ ids: [uid('Y')], workspace_id: WS });
@@ -491,7 +492,7 @@ describe('SM-SF-21 — what is drawn', () => {
     expect(edges.map((e) => e.label.formatter)).toEqual(['account manager', 'works for', 'price']);
     const option = diagramOption(view() as never, colours, { animate: false }) as { aria: unknown; series: Array<Record<string, unknown>> };
     expect(option.aria).toEqual({ enabled: false });
-    expect(option.series[0]).toMatchObject({ type: 'graph', layout: 'force', roam: true, draggable: false, edgeSymbol: ['none', 'arrow'] });
+    expect(option.series[0]).toMatchObject({ type: 'graph', layout: 'force', roam: true, draggable: true, edgeSymbol: ['none', 'arrow'] });
   });
 
   it('Edge — conflicts are dashed and labelled: both edges end with "(Conflicts)"', () => {
@@ -651,6 +652,39 @@ describe('SM-SF-20, SM-SF-22, SM-SF-23 — the diagram controller', () => {
 describe('helpers', () => {
   it('a fact with no triple reads as its statement; with one, as its parts', () => {
     expect(tripleLine(fact('x') as never)).toBe('Statement x');
-    expect(tripleName((money as unknown as { triple: unknown }).triple as never)).toBe('Kestrel account manager £3,000,000.00');
+    expect(tripleName((money as unknown as { triple: unknown }).triple as never)).toBe('Kestrel account manager £3,000,000.00.');
+  });
+});
+
+// ---- SM-SF-28: the selected fact stands out ------------------------------------------------------------
+
+describe('SM-SF-28 — the selected fact stands out in the diagram', () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-SF-28
+  it('table: only the selected fact is marked — a join, a value, nothing selected, a fact not drawn', () => {
+    const cases: Array<[string | null, string[], string | null]> = [
+      [uid('j2'), ['L', 'A', 'L'], null],
+      [uid('v1'), ['L', 'L', 'A'], 'A'],
+      [null, ['L', 'L', 'L'], null],
+      [uid('gone'), ['L', 'L', 'L'], null],
+    ];
+    for (const [selected, lineColours, valueBorder] of cases) {
+      const { nodes, edges } = diagramGraph(view() as never, colours, selected);
+      expect(edges.map((e) => e.lineStyle.color), String(selected)).toEqual(lineColours);
+      expect(edges.map((e) => e.lineStyle.width)).toEqual(lineColours.map((c) => (c === 'A' ? 3 : 1)));
+      const value = nodes.find((n) => n.name === '£120.00')!;
+      expect(value.itemStyle.borderColor === 'A' ? 'A' : null).toBe(valueBorder);
+      expect(value.itemStyle.borderWidth).toBe(valueBorder === 'A' ? 2 : 1);
+      expect(value.label.color).toBe(valueBorder === 'A' ? 'T' : 'M');
+    }
+  });
+
+  it('Edge — a selected fact in conflict keeps its dashes', () => {
+    const { edges } = diagramGraph(view({ joins: [join(KESTREL, TOM, 'account manager', 'j1', true)] }) as never, colours, uid('j1'));
+    expect(edges[0]?.lineStyle).toEqual({ type: 'dashed', color: 'A', width: 3 });
+  });
+
+  it('the option carries the mark through to the series', () => {
+    const option = diagramOption(view() as never, colours, { animate: false, selected: uid('j1') }) as { series: Array<{ links: Array<{ lineStyle: { color: string } }> }> };
+    expect(option.series[0]?.links[0]?.lineStyle.color).toBe('A');
   });
 });

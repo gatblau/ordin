@@ -132,6 +132,8 @@ pub(crate) struct Live {
     pub holds_slot: bool,
     /// A queued run waiting in the FIFO for a local session.
     pub pending: Option<Box<Launch>>,
+    /// Ordin's conversation run (`RunOrigin::Conversation`), not an agent's (SUP-QUIT-1).
+    pub conversation: bool,
 }
 
 #[derive(Default)]
@@ -189,6 +191,11 @@ pub(crate) fn adapter_ctx(correlation: &str, parent: &CancellationToken) -> Adap
         deadline: std::time::Instant::now() + ADAPTER_DEADLINE,
         cancel: parent.child_token(),
     }
+}
+
+/// After a wake, a running run's state could not be read; the run is left to its own stream.
+pub(crate) fn wake_read_failed(run_id: &str, code: &str) {
+    tracing::warn!(run_id, code, "sup_wake_read_failed");
 }
 
 /// An adapter call bounded by [`ADAPTER_DEADLINE`]; an overrun is `AdapterError::Deadline`.
@@ -516,6 +523,7 @@ impl SessionSupervisor {
             done,
             holds_slot: false,
             pending: None,
+            conversation: matches!(launch.row.run.origin, RunOrigin::Conversation { .. }),
         };
         state.live.insert(run_id, live);
         // B.5: a local run waits in the FIFO while every local session is taken.
@@ -915,8 +923,23 @@ impl SessionSupervisor {
     }
 
     /// Local sessions running now (not queued).
+    /// Ordin's conversation waiting for the person between turns is not counted: it is no agent
+    /// at work, and the quit question would name an agent the person cannot see.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-QUIT-1
     pub fn running_local_sessions(&self) -> u32 {
-        self.lock().running_local
+        let state = self.lock();
+        let between_turns = state
+            .live
+            .values()
+            .filter(|live| {
+                live.holds_slot
+                    && live.conversation
+                    && matches!(live.paused_on, Some(PauseReason::Person { .. }))
+            })
+            .count();
+        state
+            .running_local
+            .saturating_sub(u32::try_from(between_turns).unwrap_or(u32::MAX))
     }
 
     /// Local plus remote runs queued, running or paused.
@@ -1049,7 +1072,7 @@ impl SessionSupervisor {
                 }
             }
         }
-        let _ = self
+        let kept = self
             .journal
             .append_entry(ordin_journal::NewJournalEntry {
                 kind: "sup_recovered".into(),
@@ -1061,6 +1084,9 @@ impl SessionSupervisor {
                 data: serde_json::to_value(&report).unwrap_or_default(),
             })
             .await;
+        if let Err(e) = kept {
+            crate::run::journal_not_kept(None, "sup_recovered", ordin_types::CodedError::code(&e));
+        }
         tracing::info!(
             resumed = report.resumed,
             interrupted = report.interrupted,
@@ -1222,6 +1248,7 @@ impl SessionSupervisor {
                 done,
                 holds_slot: false,
                 pending: None,
+                conversation: matches!(launch.row.run.origin, RunOrigin::Conversation { .. }),
             },
         );
         self.spawn_locked(&mut state, launch);
@@ -1250,6 +1277,7 @@ impl SessionSupervisor {
                 done,
                 holds_slot: false,
                 pending: None,
+                conversation: matches!(row.run.origin, RunOrigin::Conversation { .. }),
             },
         );
     }
@@ -1308,7 +1336,10 @@ impl SessionSupervisor {
                             .await;
                     }
                 }
-                Err(_) => {}
+                Err(e) => wake_read_failed(
+                    run_id.to_string().as_str(),
+                    ordin_types::CodedError::code(&e),
+                ),
             }
         }
         tracing::info!(slept_seconds = slept_for.as_secs(), interrupted, "sup_woke");

@@ -307,8 +307,8 @@ async fn knowledge_ports_delegate_to_their_modules() {
         origin: "sharepoint".to_owned(),
         location: "https://example.invalid/sites/team/doc.docx".to_owned(),
     };
-    // A source with no working copy is not readable (fail-safe).
-    assert_ne!(rules.may_read_source(&check).await, Ok(true));
+    // A source with no working copy no longer exists, so it withholds nothing (KS-VIS-1).
+    assert_eq!(rules.may_read_source(&check).await, Ok(true));
     // DSK-REC-12: forwarded with the caller's workspace, never refused as unsupported.
     if let Err(e) = memory.check_content(created.id, "text").await {
         assert_ne!(e.code(), "MEM_NOT_SUPPORTED");
@@ -430,7 +430,10 @@ async fn ref_resolver_journal_reader_and_search_sources_answer_on_an_empty_compu
             GoToKind::Workflow,
         ),
         (
-            Arc::new(ConversationSearch { late: late.clone() }),
+            Arc::new(ConversationSearch {
+                late: late.clone(),
+                localisation: None,
+            }),
             GoToKind::Conversation,
         ),
     ];
@@ -490,6 +493,54 @@ fn plain(text: &str) -> String {
 
 fn words_runner_localisation(runner: &ModuleRunner) -> Arc<ordin_localisation::Localisation> {
     runner.modules.localisation.clone().expect("localisation")
+}
+
+// Gherkin (amendment 2026-02-12): DSK-REC-51 — search lists only conversations the person started.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-REC-51
+#[tokio::test]
+async fn search_lists_only_conversations_the_person_started_with_their_date() {
+    use ordin_service_api::commands::ordin::ConversationSummary;
+    let dir = TempDir::new("conversation-search");
+    let runner = build_until(&dir, Row::Brand).await;
+    let localisation = words_runner_localisation(&runner);
+    let ws = WorkspaceId::new();
+    let started = ordin_types::time::Timestamp::now();
+    let summary = |first: &str, from_menu: bool| {
+        serde_json::from_value::<ConversationSummary>(serde_json::json!({
+            "conversation_id": "0192a1c0-0d1e-7f20-8a31-425364758697",
+            "state": "earlier",
+            "started_at": started,
+            "message_count": 4,
+            "first_request": first,
+            "started_from_menu": from_menu,
+        }))
+        .expect("a summary")
+    };
+    // Happy path — a typed conversation is found with its date.
+    let found = crate::hosts_home::conversation_result(
+        summary("what is the budget in this pdf?", false),
+        "budget",
+        ws,
+        Some(&localisation),
+    )
+    .expect("found");
+    let local: chrono::DateTime<chrono::Local> = started.0.into();
+    assert_eq!(
+        plain(found.detail.as_deref().unwrap_or_default()),
+        format!("Started {} · 4 messages", local.format("%Y-%m-%d"))
+    );
+    // Edge case — a menu-started conversation is not found.
+    assert!(crate::hosts_home::conversation_result(
+        summary("Add the facts in “budget.pdf” to memory.", true),
+        "budget",
+        ws,
+        Some(&localisation),
+    )
+    .is_none());
+    // Without the localisation, no detail.
+    let bare = crate::hosts_home::conversation_result(summary("budget", false), "budget", ws, None)
+        .expect("found");
+    assert_eq!(bare.detail, None);
 }
 
 // Gherkin (amendment January 2026): DSK-REC-1 card words pass the Approval Service's checks.
@@ -686,6 +737,7 @@ async fn knowledge_follows_the_real_file_services_events() {
                 aliases: None,
                 page_type: None,
                 description: None,
+                folder: None,
             },
         )
         .await
@@ -728,6 +780,95 @@ async fn knowledge_follows_the_real_file_services_events() {
         .await,
         "the page follows its renamed file"
     );
+    runner.shutdown.cancel();
+    let _ = listening.await;
+}
+
+// Plan 23 Phase 5 (KnowledgeService.md KS-FO-5): a folder of pages renamed through the real
+// File Service keeps each page, its id and its folder.
+#[tokio::test]
+async fn folder_rename_keeps_page() {
+    let dir = TempDir::new("knowledge-folder-rename");
+    let runner = wire_all(&dir).await;
+    let m = &runner.modules;
+    let knowledge = m.knowledge.clone().expect("row 3.38");
+    let files = m.files.clone().expect("row 3.22");
+    let workspace = m
+        .workspaces
+        .clone()
+        .expect("row 3.35")
+        .create("Northwind".to_owned())
+        .await
+        .expect("a workspace");
+    let listening = tokio::spawn(Arc::clone(&knowledge).run(runner.shutdown.clone()));
+    let write = |title: &str, body: &str| ordin_knowledge::WritePage {
+        workspace_id: workspace.id,
+        page_id: None,
+        title: title.to_owned(),
+        body_markdown: body.to_owned(),
+        sources: Vec::new(),
+        run_id: None,
+        tags: None,
+        aliases: None,
+        page_type: None,
+        description: None,
+        folder: Some("suppliers".to_owned()),
+    };
+    let person = ordin_types::domain::places::KnowledgeAuthor::Person;
+    let glossary = knowledge
+        .write_page(person, write("Glossary", "Terms."))
+        .await
+        .expect("a page");
+    let page = knowledge
+        .write_page(person, write("Rates", "See [[Glossary]]."))
+        .await
+        .expect("a page");
+    let before = knowledge.get_page(page).await.expect("the page");
+    assert_eq!(before.relative_path, "knowledge/suppliers/Rates.md");
+
+    files
+        .rename_entry(
+            workspace.own_folder_place_id,
+            "knowledge/suppliers/",
+            "vendors",
+        )
+        .await
+        .expect("renamed");
+
+    let k = knowledge.clone();
+    assert!(
+        eventually(|| {
+            let k = k.clone();
+            async move {
+                k.get_page(page)
+                    .await
+                    .is_ok_and(|v| v.relative_path == "knowledge/vendors/Rates.md")
+            }
+        })
+        .await,
+        "the page follows its folder"
+    );
+    let after = knowledge.get_page(page).await.expect("the page");
+    assert_eq!(after.page.id, page);
+    assert!(
+        after
+            .links_out
+            .iter()
+            .any(|l| l.target.as_ref().is_some_and(|t| t.page_id == glossary)),
+        "the link to Glossary is kept: {:?}",
+        after.links_out
+    );
+    let listed = knowledge
+        .list_pages(workspace.id, None)
+        .await
+        .expect("listed");
+    let summary = listed
+        .this_workspace
+        .iter()
+        .find(|p| p.id == page)
+        .expect("listed");
+    assert_eq!(summary.own_folder.as_deref(), Some("vendors"));
+    assert_eq!(listed.this_workspace.len(), 2, "nothing adopted twice");
     runner.shutdown.cancel();
     let _ = listening.await;
 }

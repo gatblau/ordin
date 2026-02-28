@@ -132,6 +132,9 @@ describe('icons — the whole window', () => {
       // The editor's toolbar (SM-NS-4.6, amended January 2026, user decision; Approved by the user January
       // 2026): icon buttons as a word processor draws them, each named and with a tooltip and its shortcut.
       'src/lib/editor/MarkdownEditor.svelte',
+      // The Confluence page editor's toolbar, the same as the Markdown editor's (SM-CE-4).
+      // spec: ordin-desktop/components/ScreensModule#SM-CE-4
+      'src/lib/editor/ConfluenceEditor.svelte',
       // Amended January 2026 (user decision): the Documents overview row's ⋯ (SM-DS-6), an agent page's ⋯
       // (SM-AG-8), a report's ⋯ (SM-DB-1) and a dashboard's Refresh (SM-DB-4).
       'src/lib/views/publish/DocumentMenu.svelte',
@@ -142,6 +145,12 @@ describe('icons — the whole window', () => {
       // 2026; user decision; Approved by the user January 2026).
       // spec: ordin-desktop/components/ScreensModule#SM-DB-7
       'src/lib/shell/DashboardsTreeGroup.svelte',
+      // The Knowledge row's arrow, which unfolds its pages (SM-KT-1, plan 10 Phase 9; Approved by the user
+      // 2026-02-12); a tree node's arrow, as the workspace row draws it (UX-A14).
+      // spec: ordin-desktop/components/ScreensModule#SM-KT-1
+      'src/lib/shell/KnowledgeTreeGroup.svelte',
+      // The Workflows row's arrow and the ⋯ of the row and of each workflow (SM-WF-1, SM-WF-3, SM-WF-4).
+      'src/lib/shell/WorkflowsTreeGroup.svelte',
       // The Minutes row's ⋯ (Record…, Make minutes from a file…) and a job row's ⋯ in the side tree
       // (SM-MIN-18, SM-MIN-19, user decision 2026-11-22).
       // spec: ordin-desktop/components/ScreensModule#SM-MIN-18

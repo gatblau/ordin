@@ -137,12 +137,19 @@ describe('A document in the tree can be moved to the Bin (SM-RL-4)', () => {
 
   // spec: ordin-desktop/components/ScreensModule#SM-RL-4
   // Amended January 2026 (user decision): a folder row's menu holds Add to knowledge only, when Ordin is there.
-  it('Edge case — Cancel sends nothing, and a folder row has no menu without Ordin', async () => {
+  // SM-MV-1 gives a folder row Show in folder (and Move to… where the place allows it), which need no
+  // Ordin; without Ordin its menu holds none of Ordin's items.
+  // spec: ordin-desktop/components/ScreensModule#SM-MV-1
+  it('Edge case — Cancel sends nothing, and without Ordin a folder menu holds none of its items', async () => {
     const { target, transport, app } = await draw(() => ok({ items: [entry('Contracts', 'Contracts', true), entry('Summary.md', 'Summary.md', false)], next_cursor: null }));
     transport.on('files.move_to_bin', ok({}));
     app.local.groups = new Set([...app.local.groups].filter((g) => g !== 'ordin'));
     await open(target);
-    expect(target.querySelector('button[aria-label*="Contracts"][aria-haspopup="menu"]')).toBeNull();
+    (target.querySelector('button[aria-label*="Contracts"][aria-haspopup="menu"]') as HTMLButtonElement).click();
+    await flush();
+    const folderItems = [...document.querySelectorAll('[role=menuitem]')].map((b) => text(b));
+    expect(folderItems).not.toContain('Add to knowledge');
+    expect(folderItems).toContain('Show in folder');
     menuOf(target, 'Summary.md').click();
     await flush();
     press(target, 'Move to Bin…');
@@ -231,5 +238,55 @@ describe('A Jira issue opens like a folder, and a changed item keeps its notice 
     expect(transport.sentOf('files.list_folder')[0]?.input).toMatchObject({ place_id: PLACE, folder: '' });
     expect((text(target).match(/Bring in the new version/g) ?? []).length).toBe(1);
     expect(text(target.querySelector('.link-items'))).not.toContain('summary-and-description.md');
+  });
+});
+
+describe('Documents draws the own folder\'s top level, with no row of its own (SM-LF-1, replacing SM-OF-1)', () => {
+  const OWN = uid('own');
+  async function drawWithOwn(withOwn: boolean) {
+    const { app, transport } = await appWith((t) =>
+      t
+        .on('workspaces.links', ok([LINK]))
+        .on('files.list_folder', ((input: { place_id: string; folder: string }) =>
+          ok({
+            items:
+              input.place_id !== OWN
+                ? []
+                : input.folder === ''
+                  ? [entry('designs', 'designs', true)]
+                  : input.folder === 'designs/'
+                    ? [entry('Design 2026-02-17', 'designs/Design 2026-02-17', true)]
+                    : [entry('design.md', 'designs/Design 2026-02-17/design.md', false)],
+            next_cursor: null,
+          })) as never)
+        .on('workspaces.working_copy_items', ok([])),
+    );
+    const places = withOwn ? [{ id: OWN, kind: 'workspace_folder', friendly_name: 'Payments', path: '/Users/asha/Documents/ordin/Payments', added_at: '2026-01-06T09:00:00Z' }] : [];
+    app.local.trees.set(WS, { places } as never);
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    drawn = mount(DocumentsTreeGroup as never, { target, props: { backend: app.local, workspaceId: WS, initiallyOpen: true } as never, context: new Map<unknown, unknown>([[APP_KEY, app]]) });
+    await settle(30);
+    flushSync();
+    return { target, transport };
+  }
+
+  // spec: ordin-desktop/components/ScreensModule#SM-LF-1
+  it('Happy path — the own folder and a task\'s files are drawn', async () => {
+    const { target } = await drawWithOwn(true);
+    const rows = [...target.querySelectorAll('.tree-group > [role="treeitem"]')].map((r) => text(r.querySelector('button')));
+    expect(rows.slice(0, 2)).toEqual(['designs', 'Sample documents']);
+    expect(text(target)).not.toContain('Workspace folder');
+    press(target, 'designs');
+    await flush();
+    press(target, 'Design 2026-02-17');
+    await flush();
+    expect(text(target)).toContain('design.md');
+  });
+
+  it('Edge case — no own folder, no row', async () => {
+    const { target } = await drawWithOwn(false);
+    expect(text(target)).not.toContain('Workspace folder');
+    expect(text(target)).toContain('Sample documents');
   });
 });

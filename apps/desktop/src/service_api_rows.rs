@@ -184,14 +184,76 @@ macro_rules! delegate {
         $api.restate(out)
     }};
     ($api:expr, $ctx:expr, $input:expr, workspaces_add_link) => {{
-        // workspaces.add_link: ordin-workspaces `add_link`
+        // workspaces.add_link: ordin-workspaces `add_link`, then `file_link` (SVC-LF-4)
+        let _ = $ctx;
+        $api.workspaces_add_link($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_file_link) => {{
+        // workspaces.file_link: ordin-workspaces `file_link` (SVC-LF-1)
         let _ = $ctx;
         let m = $api.handle(&$api.modules.workspaces)?;
         let input = $input;
-        let p0 = $api.restate(input.workspace_id)?;
-        let p1 = $api.restate(input.location)?;
-        let p2 = $api.restate(input.display_name)?;
-        let out = m.add_link(p0, p1, p2).await.map_err(|e| $api.module_error(e))?;
+        let p0 = $api.restate(input.source_link_id)?;
+        let out = m
+            .file_link(p0, &input.folder)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_create_group) => {{
+        // workspaces.create_group: ordin-workspaces `create_group` (SVC-GR-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.workspaces)?;
+        let input = $input;
+        let out = m
+            .create_group(input.workspace_id, &input.parent, &input.name)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_groups) => {{
+        // workspaces.groups: ordin-workspaces `groups` (SVC-GR-2)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.workspaces)?;
+        let input = $input;
+        let out = m
+            .groups(input.workspace_id, &input.parent)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_rename_group) => {{
+        // workspaces.rename_group: ordin-workspaces `rename_group` (SVC-GR-3)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.workspaces)?;
+        let input = $input;
+        let out = m
+            .rename_group(input.workspace_id, &input.path, &input.new_name)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_bin_group) => {{
+        // workspaces.bin_group: ordin-workspaces `bin_group` (SVC-GR-4)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.workspaces)?;
+        let input = $input;
+        let out = m
+            .bin_group(input.workspace_id, &input.path)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_restore_group) => {{
+        // workspaces.restore_group: ordin-workspaces `restore_group` (SVC-GR-5)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.workspaces)?;
+        let input = $input;
+        let ticket: ::ordin_workspaces::GroupBinTicket = $api.restate(input.ticket)?;
+        let out = m
+            .restore_group(ticket)
+            .await
+            .map_err(|e| $api.module_error(e))?;
         $api.restate(out)
     }};
     ($api:expr, $ctx:expr, $input:expr, workspaces_confirm_link) => {{
@@ -433,13 +495,9 @@ macro_rules! delegate {
         let input = $input;
         let p0 = $api.restate(input.place_id)?;
         let p1: String = $api.restate(input.path)?;
-        // DSK-CFP-1: a linked Confluence page reads as the Markdown it converts to.
-        let out = if crate::confluence_preview::is_page(&p1) {
-            let file = m.read_file(p0, &p1).await.map_err(|e| $api.module_error(e))?;
-            crate::confluence_preview::preview(&file.bytes)
-        } else {
-            m.preview(p0, &p1).await.map_err(|e| $api.module_error(e))?
-        };
+        // DSK-CFP-2: a linked Confluence page is the File Service's page preview (FS-HP-4), as
+        // every other path; it is not answered as Markdown, so it offers no Markdown editor.
+        let out = m.preview(p0, &p1).await.map_err(|e| $api.module_error(e))?;
         $api.restate(out)
     }};
     ($api:expr, $ctx:expr, $input:expr, files_versions) => {{
@@ -462,15 +520,9 @@ macro_rules! delegate {
         $api.restate(out)
     }};
     ($api:expr, $ctx:expr, $input:expr, files_import) => {{
-        // files.import: ordin-files `import_files`
+        // files.import: ordin-files `import_files`, after the group's folder is made (SVC-GR-6)
         let _ = $ctx;
-        let m = $api.handle(&$api.modules.files)?;
-        let input = $input;
-        let p0 = $api.restate(input.place_id)?;
-        let p1: String = $api.restate(input.folder)?;
-        let p2 = $api.restate(input.sources)?;
-        let out = m.import_files(p0, &p1, p2).await.map_err(|e| $api.module_error(e))?;
-        $api.restate(out)
+        $api.files_import($input).await
     }};
     ($api:expr, $ctx:expr, $input:expr, files_move_to_bin) => {{
         // files.move_to_bin: ordin-files `move_to_bin`
@@ -594,7 +646,11 @@ macro_rules! delegate {
         // `attachments` is optional on the wire and the conversation screen leaves it out: absent
         // is no attachment, not a value the restatement refuses.
         let p2 = $api.restate(input.attachments.unwrap_or_default())?;
-        let out = m.send_message(p0, p1, p2).await.map_err(|e| $api.module_error(e))?;
+        // spec: ordin-desktop/components/ServiceApi#SVC-MENU-1
+        let out = m
+            .send_message_from(p0, p1, p2, input.from_menu)
+            .await
+            .map_err(|e| $api.module_error(e))?;
         $api.restate(out)
     }};
     ($api:expr, $ctx:expr, $input:expr, ordin_answer_block) => {{
@@ -620,19 +676,6 @@ macro_rules! delegate {
         let out = m.summarise(p0).await.map_err(|e| $api.module_error(e))?;
         let mut obj = ::serde_json::Map::new();
         obj.insert("conversation_id".to_owned(), $api.value(out)?);
-        $api.restate(::serde_json::Value::Object(obj))
-    }};
-    ($api:expr, $ctx:expr, $input:expr, ordin_prepare_start_fresh) => {{
-        // ordin.prepare_start_fresh: ordin-host `prepare_start_fresh`
-        let _ = $ctx;
-        let m = $api.handle(&$api.modules.ordin_host)?;
-        let input = $input;
-        let p0 = $api.restate(input.workspace_id)?;
-        let p1 = $api.restate(input.conversation_id)?;
-        let out = m.prepare_start_fresh(p0, p1).await.map_err(|e| $api.module_error(e))?;
-        let _ = out;
-        let mut obj = ::serde_json::Map::new();
-        obj.insert("accepted".to_owned(), ::serde_json::Value::Bool(true));
         $api.restate(::serde_json::Value::Object(obj))
     }};
     ($api:expr, $ctx:expr, $input:expr, ordin_start_fresh) => {{
@@ -784,6 +827,27 @@ macro_rules! delegate {
         let p0 = $api.restate(input.workspace_id)?;
         let p1 = $api.restate(input.run_id)?;
         let out = m.try_again_run(p0, p1).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, runs_undo_changes) => {{
+        // runs.undo_changes: ordin-host `undo_run_changes` (OrdinHost.md OH-UR-3)
+        // spec: ordin-desktop/components/OrdinHost#OH-UR-3
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.ordin_host)?;
+        let input = $input;
+        let p0 = $api.restate(input.workspace_id)?;
+        let p1 = $api.restate(input.run_id)?;
+        let out = m.undo_run_changes(p0, p1).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, files_run_changes) => {{
+        // files.run_changes: ordin-files `run_changes` (FileService.md FS-UR-8)
+        // spec: ordin-desktop/components/FileService#FS-UR-8
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.files)?;
+        let input = $input;
+        let p0 = $api.restate(input.run_id)?;
+        let out = m.run_changes(p0, input.limit).await.map_err(|e| $api.module_error(e))?;
         $api.restate(out)
     }};
     ($api:expr, $ctx:expr, $input:expr, runs_start_task) => {{
@@ -1052,6 +1116,30 @@ macro_rules! delegate {
         let out = m.workflows_run(p0, p1, p2).await.map_err(|e| $api.module_error(e))?;
         let mut obj = ::serde_json::Map::new();
         obj.insert("crew_charter_id".to_owned(), $api.value(out)?);
+        $api.restate(::serde_json::Value::Object(obj))
+    }};
+    ($api:expr, $ctx:expr, $input:expr, workflows_run_facts) => {{
+        // workflows.run_facts: ordin-host `workflows_run_facts` (step 18b)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.ordin_host)?;
+        let input = $input;
+        let p0 = $api.restate(input.workflow_id)?;
+        let out = m.workflows_run_facts(p0, input.version).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, workflows_start) => {{
+        // workflows.start: ordin-host `workflows_start` (step 18a)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.ordin_host)?;
+        let input = $input;
+        let p0 = $api.restate(input.workflow_id)?;
+        let p2 = $api.restate(input.inputs)?;
+        let out = m
+            .workflows_start(p0, input.version, p2, input.limits)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        let mut obj = ::serde_json::Map::new();
+        obj.insert("crew_run_id".to_owned(), $api.value(out)?);
         $api.restate(::serde_json::Value::Object(obj))
     }};
     ($api:expr, $ctx:expr, $input:expr, journal_list_entries) => {{
@@ -2176,6 +2264,11 @@ macro_rules! delegate {
             "github_one_click".to_owned(),
             ::serde_json::Value::Bool(m.github_app_offered()),
         );
+        // ID-MS-BUILT-3: Microsoft 365 can be signed in to without a profile when the build carries its app.
+        obj.insert(
+            "microsoft_built_in".to_owned(),
+            ::serde_json::Value::Bool(m.microsoft_built_in().is_some()),
+        );
         $api.restate(::serde_json::Value::Object(obj))
     }};
     ($api:expr, $ctx:expr, $input:expr, identity_sign_in_cancel) => {{
@@ -2650,6 +2743,7 @@ macro_rules! delegate {
                     aliases: None,
                     page_type: input.page_type,
                     description: input.description,
+                    folder: input.folder,
                 },
             )
             .await
@@ -2720,6 +2814,31 @@ macro_rules! delegate {
         };
         let out = m
             .connect_with_token(&access.site, &email, access.token.token)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, confluence_replace_token) => {{
+        // confluence.replace_token: the site and email kept with the Confluence API token, read through
+        // Identity, and the new token, checked by ordin-confluence `connect_with_token` as if pasted, which
+        // keeps it in place of the old one; with no Confluence API token it is `CONF_SIGN_IN_NEEDED`
+        // (SVC-CONF-TOKEN-2)
+        // spec: ordin-desktop/components/ServiceApi#SVC-CONF-TOKEN-2
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.confluence)?;
+        let identity = $api.handle(&$api.modules.identity)?;
+        let input = $input;
+        let access = identity
+            .confluence_token_access()
+            .await
+            .map_err(|e| $api.module_error(e))?
+            .ok_or_else(|| $api.module_error(::ordin_confluence::ConfluenceError::SignInNeeded))?;
+        let out = m
+            .connect_with_token(
+                &access.site,
+                &access.email,
+                ::ordin_identity::SecretString::new(input.token),
+            )
             .await
             .map_err(|e| $api.module_error(e))?;
         $api.restate(out)

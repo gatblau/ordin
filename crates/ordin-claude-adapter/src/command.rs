@@ -58,6 +58,7 @@ fn flag(args: &mut Vec<OsString>, name: &str, value: impl Into<OsString>) {
 /// The arguments after the program name, in the order of *Command line*.
 // spec: ordin-desktop/components/ClaudeLocalAdapter#C-26
 // spec: ordin-desktop/components/ClaudeLocalAdapter#C-61
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-SUB-1
 pub(crate) fn session_args(input: &CommandInput<'_>) -> Vec<OsString> {
     let mut args: Vec<OsString> = vec!["-p".into()];
     flag(&mut args, "--input-format", "stream-json");

@@ -762,6 +762,7 @@ async fn a_person_goes_through_the_r1_journeys_end_to_end() {
         bundled_catalogue: PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures/e2e-catalogue"),
         url_opener: None,
+        folder_revealer: None,
         updater: Some(Arc::new(FeedUpdater { http })),
         shell: None,
     };

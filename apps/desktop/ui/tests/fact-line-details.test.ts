@@ -43,10 +43,10 @@ function line(props: Record<string, unknown>): HTMLElement {
 }
 
 describe('SM-SF-13 — a fact line, short first', () => {
-  it('Happy path — collapsed: "<subject> · partners consulted · 63" on one line, the subject a link, and nothing else but Details', () => {
+  it('Happy path — collapsed: "<Subject> partners consulted 63." on one line, the subject a link, and nothing else but Details', () => {
     const opened = vi.fn();
     const li = line({ fact: fact('a'), onopenthing: opened, oncorrect: () => undefined, onforget: () => undefined, onhistory: () => undefined });
-    expect(words(li.querySelector('.claim'))).toBe(`${STRATEGY.name} · partners consulted · 63`);
+    expect(words(li.querySelector('.claim'))).toBe(`${STRATEGY.name} partners consulted 63.`);
     const subject = li.querySelector('.subject button.link');
     expect(words(subject)).toBe(STRATEGY.name);
     expect(li.querySelector('.secondary')).toBeNull();
@@ -54,7 +54,7 @@ describe('SM-SF-13 — a fact line, short first', () => {
     for (const name of ['Correct', 'History', 'Forget']) expect(button(li, name)).toBeUndefined();
     expect(button(li, 'Details')?.getAttribute('aria-expanded')).toBe('false');
     // The accessible name is the three parts in reading order, subject first.
-    expect(li.getAttribute('aria-label')?.replace(/[⁨⁩]/g, '')).toBe(`${STRATEGY.name} partners consulted 63`);
+    expect(li.getAttribute('aria-label')?.replace(/[⁨⁩]/g, '')).toBe(`${STRATEGY.name} partners consulted 63.`);
     (subject as HTMLButtonElement).click();
     expect(opened).toHaveBeenCalledWith(STRATEGY.id);
   });

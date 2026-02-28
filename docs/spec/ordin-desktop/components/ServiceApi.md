@@ -1,6 +1,6 @@
 # SPEC: Service API
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (`knowledge.publish_to_confluence` takes the Knowledge Service's shape; renamed result types `DictationAvailability`, `ProjectCheckResult`, `ProjectFetchOutcome`, `SharePointItem`, `SavedAttachment`; the catalogue unit test counts 400) · amended January 2026 (ADR-115) · amended 2026-01-10 (as-built readings) · amended January 2026 (`workspaces.confluence_publishing`, SVC-AUTO-1; Approved by the user 2026-01-10) · amended January 2026 (commands the screens wait on, SVC-SCR-1 to SVC-SCR-6; Approved by the user 2026-01-10) · amended January 2026 (OQ-SCR-1 and OQ-SCR-2 resolved: `crews.charter`, SVC-SCR-7, waiting on G-SCR-1; the sources of `workspaces.tree`, SVC-SCR-8; Approved by the user 2026-01-10) · amended January 2026 (`crews.charter` enters the catalogue, SVC-SCR-9, closing G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended 2026-01-28 (the memory models download on first use, SVC-MD-1 to SVC-MD-3; Approved by the user 2026-01-28) · amended January 2026 (starting an agent's task from its form, SVC-TF-1 and SVC-TF-2, ADR-119; Approved by the user January 2026) · amended January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the memory diagram; Approved by the user January 2026) · amended January 2026 (a team workspace: ten `team_knowledge.*` commands, SVC-TW-1 to SVC-TW-4, ADR-121; Approved by the user January 2026) · amended January 2026 (`app.open_web_page`, SVC-WEB-1; `ServerView.address`, SVC-SRV-1; user decision) · amended January 2026 (the page `claude_code_install`, SVC-WEB-1; no sentence sends the person to IT; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (`BlockAnswer` takes a dismissal, SVC-DIS-1)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (`knowledge.publish_to_confluence` takes the Knowledge Service's shape; renamed result types `DictationAvailability`, `ProjectCheckResult`, `ProjectFetchOutcome`, `SharePointItem`, `SavedAttachment`; the catalogue unit test counts 400) · amended January 2026 (ADR-115) · amended 2026-01-10 (as-built readings) · amended January 2026 (`workspaces.confluence_publishing`, SVC-AUTO-1; Approved by the user 2026-01-10) · amended January 2026 (commands the screens wait on, SVC-SCR-1 to SVC-SCR-6; Approved by the user 2026-01-10) · amended January 2026 (OQ-SCR-1 and OQ-SCR-2 resolved: `crews.charter`, SVC-SCR-7, waiting on G-SCR-1; the sources of `workspaces.tree`, SVC-SCR-8; Approved by the user 2026-01-10) · amended January 2026 (`crews.charter` enters the catalogue, SVC-SCR-9, closing G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended 2026-01-28 (the memory models download on first use, SVC-MD-1 to SVC-MD-3; Approved by the user 2026-01-28) · amended January 2026 (starting an agent's task from its form, SVC-TF-1 and SVC-TF-2, ADR-119; Approved by the user January 2026) · amended January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the memory diagram; Approved by the user January 2026) · amended January 2026 (a team workspace: ten `team_knowledge.*` commands, SVC-TW-1 to SVC-TW-4, ADR-121; Approved by the user January 2026) · amended January 2026 (`app.open_web_page`, SVC-WEB-1; `ServerView.address`, SVC-SRV-1; user decision) · amended January 2026 (the page `claude_code_install`, SVC-WEB-1; no sentence sends the person to IT; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (`BlockAnswer` takes a dismissal, SVC-DIS-1) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (clone commands, SVC-CL-1 to SVC-CL-7; Approved) · amended 2026-02-28 (filing a link in a folder, SVC-LF-1 to SVC-LF-6; Approved) · amended 2026-02-28 (the Documents tree as groups, SVC-GR-1 to SVC-GR-7, ADR-130; Approved)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.69.0
 > **Crate:** `ordin-service-api` · **Build phase:** 1 · **Programs:** D P A
@@ -509,6 +509,8 @@ The catalogue is the merged list of every module's commands (ruling R1, SA-RECON
 | `workflows.use_newer` | `{ workflow_id }` | `{ version }` | Any | Change |  |
 | `workflows.keep_as_own` | `{ workflow_id }` | `{}` | Any | Change |  |
 | `workflows.run` | `{ workflow_id, version: Option<u32>, request: Option<String> }` | `{ crew_charter_id }` | Any | Change | shows the crew plan; R11's immediate start is in-process only |
+| `workflows.run_facts` | `{ workflow_id, version: u32 }` | `WorkflowRunFacts` | Any | Read | *added 2026-02-28 (user decision)*: the estimate and the limits' maxima the workflow's screen shows before **Run** (OrdinHost.md step 18b) |
+| `workflows.start` | `{ workflow_id, version: u32, inputs: Vec<WorkflowRunInput>, limits: Option<WorkflowRunLimits> }` | `{ crew_run_id }` | Any | Change | *added 2026-02-28 (user decision)*: **Run** on the workflow's screen starts the run at once (OrdinHost.md step 18a). `WorkflowRunInput` = `{ label, value }`, `value` tagged by `kind`: `text { text }` (1–8,000 characters), `document { content: ContentRef }`, `list { items }` (1–100 items of 1–500 characters); at most 50 inputs. `WorkflowRunLimits` = `{ max_rounds: u16, wall_clock_minutes: u16, failure_repeat_limit: u8 }`, each at least 1. `WorkflowRunFacts` = `{ estimate: Option<UsageEstimate>, maxima: WorkflowRunLimits }`. |
 
 #### Approvals — owner `ApprovalService.md`
 
@@ -3571,6 +3573,39 @@ Feature: Confluence with an API token (SVC-CONF-TOKEN-1)
 
 None.
 
+## Amendment February 2026 — A new Confluence API token without typing the site and email again (SVC-CONF-TOKEN-2) (amended February 2026; user decision)
+
+- **SVC-CONF-TOKEN-2 One more `confluence` row (amended February 2026; user decision).** The catalogue gains `confluence.replace_token` (464 rows; 484 with `minutes`), scope `Local`, effect `Change`, budget `Interactive`, group `confluence`, answered by the desktop program, and added to `PERSON_ONLY_COMMANDS`. Input `ConfluenceReplaceTokenInput { token }` (`deny_unknown_fields`; `token` 1–1,024 characters), result `ConfluenceUser { account_id, display_name }`. The program reads the Confluence API token credential through Identity (`confluence_token_access`, IdentityAndCredentials.md ID-CONF-TOKEN-1) for its site and email, and calls `ConfluenceAdapter::connect_with_token` with that site, that email and the new token, exactly as `confluence.connect_token` does; Identity keeps the new token in place of the old one on the same credential. The input carries a secret: it is never logged, journalled or echoed, and its `Debug` hides it. An Atlassian token that has expired or was revoked is therefore replaced without disconnecting, and the old token stays in use until the new one is accepted.
+
+### Error Table
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| Token empty or over 1,024 characters, or any other field | `Err(permanent)` | `SVC_INPUT_INVALID` | pointer under `/input`; never the token |
+| No Confluence API token is kept (none, or a browser sign-in) | `Err(permanent)` | `CONF_SIGN_IN_NEEDED` | — |
+| Confluence refuses the kept email with the new token | `Err(permanent)` | `CONF_TOKEN_REFUSED` | — ; the old token is kept |
+| Confluence cannot be reached | `Err(retryable)` | `CONF_UNAVAILABLE` | `action: try_again`; the old token is kept |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: A new Confluence API token (SVC-CONF-TOKEN-2)
+
+  Scenario: Contract — confluence.replace_token is a local change only the person can send, and the token is never echoed (SVC-CONF-TOKEN-2)
+    Given the catalogue
+    Then confluence.replace_token is a local change only the person can send
+    And an empty token, or any field but the token, is refused with SVC_INPUT_INVALID and the reply never holds the token
+
+  Scenario: Error — nothing to replace (SVC-CONF-TOKEN-2)
+    Given no Confluence API token is kept
+    When confluence.replace_token is sent with a token
+    Then the answer is CONF_SIGN_IN_NEEDED and it never holds the token
+```
+
+### Gaps
+
+None.
+
 ## Amendment January 2026 — Meeting minutes (SVC-MIN-1 to SVC-MIN-4) (amended January 2026; user decision; Approved by the user January 2026)
 
 > **Status:** amended January 2026 (user decision; Approved by the user January 2026). Every section above stays in force. Owners: `components/MinutesService.md` (the group's module), `components/OrdinDesktop.md` DSK-MIN-1 to DSK-MIN-5 (the rows the program answers itself), `components/IdentityAndCredentials.md` ID-OBS-1, `components/ScreensModule.md` SM-MIN-1 to SM-MIN-10 (the callers). Wire types: `phase-2c-shared-types-wire.md` §23.
@@ -3644,9 +3679,506 @@ Feature: Meeting minutes commands (SVC-MIN-1 to SVC-MIN-4)
 
 None.
 
-## Amendment 2026-11-21 — Ordin's minutes tools and the person's own minutes actions (SVC-MIN-2 amended, SVC-MIN-5)
+## Amendment 2026-01-31 — Ordin's minutes tools and the person's own minutes actions (SVC-MIN-2 amended, SVC-MIN-5)
 
-> **Status:** Approved by the user, 2026-11-21 ("approve as written"). Every section above stays in force. Source: the user's decisions of 2026-11-20 (Ordin's minutes and transcription tools; recording, the consents, the OBS password and deletion stay the person's).
+> **Status:** Approved by the user, 2026-01-31 ("approve as written"). Every section above stays in force. Source: the user's decisions of 2026-01-30 (Ordin's minutes and transcription tools; recording, the consents, the OBS password and deletion stay the person's).
 
 - **SVC-MIN-2 amended — Only the person.** `PERSON_ONLY_COMMANDS` also gains `"minutes.delete_recording"` and `"minutes.remove_model"`, so the person's set is: `minutes.record`, `minutes.give_model_consent`, `minutes.accept_notice`, `minutes.save_obs_password`, `minutes.remove`, `minutes.delete_recording`, `minutes.remove_model`. Ordin reaches minutes only through its own tools (OrdinHost.md OH-MIN-4 to OH-MIN-9), which offer none of these; no agent tool, workflow step or block action reaches any `minutes.*` command. The Architecture Test's existing assertion covers the two added names.
 - **SVC-MIN-5 Jobs for Ordin.** `minutes.jobs` returns jobs of both purposes; `MinutesJob` carries `purpose` (`minutes` | `transcript`) and `MinutesJobState` the new state `transcript_ready` (2C wire WIRE-MIN-7). The generated `minutes.gen.ts` and `minutes.schema.gen.json` change with them; the switch-off files do not. No row is added, so the catalogue keeps 471 rows.
+
+## Amendment 2026-02-04 — Choosing the assistant at first start (SVC-CHO-1)
+
+> **Status:** Approved by the user, 2026-02-04 ("approve as written"). Source: HLD ADR-125; SetupAssistant.md SET-CHO-7; OrdinDesktop.md DSK-CHO-2. **derivedFromHld:** 0.75.0.
+
+- **SVC-CHO-1 One command in the `setup` group.** The catalogue gains one row, so it has 472 rows: `setup.choose_harness`, `Local`, `Interactive`, effect `Change`, person-only (it is added to `PERSON_ONLY_COMMANDS`, because it answers a question asked of the person at first start). Input: `ChooseHarness { harness: "claude_code" | "copilot_cli" }`, with `deny_unknown_fields`; any other value is refused with `SVC_INPUT_INVALID` at `/harness`. Result: `ChooseHarnessResult { restarting: bool }`. Both types are defined in `commands`, and this spec owns them. The command waits for no model, so the window's 10-second limit applies (ScreensModule.md step 11). The catalogue unit tests count 472 rows and one `Interactive` row more than before this amendment. The generated `types.gen.ts`, `commands.gen.ts` and schema files change with the row.
+
+| Command | Input | Result | Scope | Effect | Note |
+|---|---|---|---|---|---|
+| `setup.choose_harness` | `ChooseHarness { harness }` | `ChooseHarnessResult { restarting: bool }` | Local | Change | person-only; answers the first-start question; `restarting` true when the program starts again to use the chosen harness (SVC-CHO-1) |
+
+```gherkin
+Feature: setup.choose_harness (SVC-CHO-1)
+
+  Scenario: Contract — the command is in the catalogue as written
+    Then the catalogue has 472 rows and a setup.choose_harness row that is Local, Interactive, Change and person-only
+
+  Scenario: Error path — an unknown harness is refused at the boundary
+    When setup.choose_harness {"harness": "gemini"} is sent
+    Then the error is SVC_INPUT_INVALID at /harness
+```
+
+### Gaps
+
+None.
+
+## Amendment February 2026 — A turn's idle event says why it gave no answer (SVC-WK-2) (amended February 2026; user decision; Approved by the user)
+
+- **SVC-WK-2 `failure` on `ordin_turn_changed`.** The event gains `failure?: String`, present only with `state` `idle` and only when the turn ended without an answer. Its value is one word from this closed set: `timeout` (no answer within the turn's limit), `not_sent` (the turn could not be handed to the run), `lost` (the run ended the turn without text), `empty_reply` (the run answered with no text), `run_ended` (the run of Ordin ended while it was working). Any other value is refused with `SVC_EVENT_INVALID`. It never carries message text, a path or an error message. Older readers ignore the field (it is optional and skipped when absent). The generated `types.gen.ts` and `schema.gen.json` carry it.
+
+```gherkin
+Feature: A turn's idle event says why it gave no answer (SVC-WK-2)
+
+  Scenario: Happy path — an idle event with a failure is checked and decoded
+    Given ordin_turn_changed with state idle and failure "timeout"
+    When the event is checked and decoded
+    Then it is accepted and carries failure "timeout"
+
+  Scenario: Error path — an unknown failure word is refused
+    Given ordin_turn_changed with state idle and failure "whatever"
+    When the event is checked
+    Then it is refused with SVC_EVENT_INVALID
+
+  Scenario: Edge case — failure on a working event is refused
+    Given ordin_turn_changed with state working and failure "lost"
+    When the event is checked
+    Then it is refused with SVC_EVENT_INVALID
+```
+
+### Gaps
+
+None.
+
+## Amendment February 2026 — ordin moves itself to the Applications folder (SVC-MOVE-1) (plan 08 Phase 19; user decision; Approved by the user February 2026)
+
+- **SVC-MOVE-1 Two `app` rows.** The counterpart of OrdinDesktop.md DSK-MOVE-1 to DSK-MOVE-3, added while building Phase 19 because the approved amendment named the two commands without their catalogue rows. Each is scope `Local`, budget `Interactive`, group `app`, answered by the desktop program: `app.install_place` (input `{}`, result `InstallPlace { installed: bool, target: string }`, effect `Read`) and `app.move_to_applications` (input `{}`, result `MovedToApplications { moved: bool }`, effect `Change`). `app.move_to_applications` is added to `PERSON_ONLY_COMMANDS`. The catalogue then holds 454 rows (474 with `minutes`).
+
+## Amendment 2026-02-12 — A message sent from a menu says which menu (SVC-MENU-1) (plan 10 Phase 7; Approved by the user 2026-02-12)
+
+> **Status:** Approved by the user, 2026-02-12 ("approve phase 7 as written, build it"). Source: the user's decisions of 2026-02-11 ("if I repeated the add to memory of the same pdf document the output should be the same"; search should not list menu actions). OrdinHost.md OH-MENU-1 to OH-MENU-4 and OrdinDesktop.md DSK-REC-51 consume these fields; ScreensModule.md SM-RL-7 sends them.
+
+- **SVC-MENU-1 `from_menu` on `ordin.send_message`, `started_from_menu` on `ConversationSummary`.** `OrdinSendMessageInput` gains `from_menu?: MenuAction`, where `MenuAction` is one of `"ask_about"`, `"add_to_memory"`, `"add_to_knowledge"` (snake_case strings; any other value → `SVC_INPUT_INVALID`, as for any field of the row). It is absent for a message the person typed. `ConversationSummary` (`ordin.list_conversations`) gains `started_from_menu: bool`, true when the first `person` message of the chain's first conversation was sent with `from_menu` (the same message `first_request` is cut from); it is serialised only when true, so a reader built before this amendment reads it as false. The catalogue row becomes `| ordin.send_message | { workspace_id, text, attachments?: Vec<ContentRef>, from_menu?: MenuAction } (text 1–8,000 characters; 0–20 attachments) | { accepted: true, position_in_queue: u8 } | Any | Change |  |`. No row is added; the catalogue's count is unchanged.
+
+```gherkin
+Feature: A message sent from a menu says which menu (SVC-MENU-1)
+
+  Scenario: Happy path — a menu message is accepted
+    Given ordin.send_message with from_menu "add_to_memory"
+    When the input is checked
+    Then it is accepted and carries from_menu "add_to_memory"
+
+  Scenario: Error path — an unknown menu word is refused
+    Given ordin.send_message with from_menu "whatever"
+    When the input is checked
+    Then it is refused with SVC_INPUT_INVALID
+
+  Scenario: Edge case — a typed message has no from_menu
+    Given ordin.send_message with no from_menu
+    When the input is checked
+    Then it is accepted and the conversation it starts lists started_from_menu false
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-12 — `ordin.prepare_start_fresh` is withdrawn (SVC-NKP-1) (plan 10 Phase 8; Approved by the user 2026-02-12)
+
+> **Status:** Approved by the user, 2026-02-12 ("approve phase 8 as written, build it"). Source: the user's decision of 2026-02-11 on **Keep the key points first** ("remove it"): the person found it confusing, and confirming the form answered "That took too long" because `ordin.answer_block` waited for the new session to start; **Summarise** stays the way to keep a conversation's substance. HLD 11 §5.12, UX-A21 and UX-A76 (revision 0.76.2). Counterparts: OrdinHost.md OH-NKP-1, ScreensModule.md SM-NKP-1. Evidence read: `crates/ordin-service-api/src/catalogue/rows.rs:118`, `crates/ordin-service-api/src/commands/ordin.rs:241-250`, `crates/ordin-service-api/tests/minutes.rs:10` (474 rows), SVC-CL-2 (how a removed name is answered).
+
+- **SVC-NKP-1 One command removed.** `ordin.prepare_start_fresh` leaves the catalogue, with `OrdinPrepareStartFreshInput` and `OrdinPrepareStartFreshResult`. The catalogue holds **473 commands** with the `minutes` switch and 453 without, one fewer than the 474 and 454 it held before this amendment (the count lines above are history and are not rewritten). A caller that sends the removed name — an older desktop — is answered `SVC_COMMAND_UNKNOWN`, like any name not in the catalogue; a screen that reads the catalogue before offering the choice (ScreensModule.md SM-WR-12) offers nothing. `ordin.start_fresh` and `ordin.continue_conversation` keep their rows and their `kept_points` input unchanged.
+
+```gherkin
+Feature: ordin.prepare_start_fresh is withdrawn (SVC-NKP-1)
+
+  Scenario: Edge case — the removed command is unknown
+    When a caller sends ordin.prepare_start_fresh
+    Then the reply is an error with the code SVC_COMMAND_UNKNOWN
+    And the catalogue holds 473 commands with unique names
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-12 — The event `knowledge_pages_changed` (SVC-PC-1) (plan 10 Phase 9; Approved by the user 2026-02-12)
+
+> **Status:** Approved by the user, 2026-02-12 ("approve phase 9 as written, build it"). Source: plan 10 Phase 9; the user's report of 2026-02-11 that a written page did not appear until the Knowledge screen was opened again. Counterparts: KnowledgeService.md KS-PC-1, ScreensModule.md SM-KT-1. Evidence read: `crates/ordin-types/src/wire/events.rs:11-35` (23 kinds), `crates/ordin-service-api/src/events.rs:143` (`KnowledgeAgentsChanged`, the pattern followed), the table of kinds at this spec's `knowledge_agents_changed` row.
+
+- **SVC-PC-1 `knowledge_pages_changed`.** A new `ServiceEvent` kind `knowledge_pages_changed { workspace_id: WorkspaceId }`, emitted by the Knowledge Service (KS-PC-1) and written to the Journal like the other kinds; 2C `EventKind::KnowledgePagesChanged`; the catalogue holds **24 event kinds**. It is carried to a paired desktop. Its meaning: the pages of that workspace changed; reload with `knowledge.list`. Row added to the table of kinds: | `knowledge_pages_changed` | Knowledge Service (KS-PC-1) | — | yes |. The generated `types.gen.ts` and `schema.gen.json` carry it. No command is added or changed; an older desktop ignores a kind it does not know, as for any new kind.
+
+```gherkin
+Feature: The event knowledge_pages_changed (SVC-PC-1)
+
+  Scenario: The event names the workspace
+    When the Journal holds the event knowledge_pages_changed {workspace_id: W}
+    Then it is read as ServiceEvent KnowledgePagesChanged with workspace W
+    And its kind is knowledge_pages_changed
+
+  Scenario: Edge case — a missing workspace is refused
+    When the event knowledge_pages_changed carries no workspace_id
+    Then it is not read as a ServiceEvent
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-12 — `memory.count_everything` and `memory.forget_everything` (SVC-FE-1) (plan 10 Phase 10; Approved)
+
+> **Status:** Approved by the user 2026-02-12. Source: the user's request of 2026-02-11 (forget everything, per workspace and for all workspaces); user decision of 2026-02-12 (facts remembered everywhere go with their workspace). Counterparts: MemoryService.md MEM-FE-1 to MEM-FE-4, KnowledgeService.md KS-FE-1, TeamKnowledgeService.md TK-FE-1, ScreensModule.md SM-FE-1 to SM-FE-3. Evidence read: `crates/ordin-service-api/src/catalogue/rows.rs:448-449` (`memory.thing_count`, `memory.forget_thing`), `apps/desktop/src/service_api.rs:743-754` (how a memory command is answered), `crates/ordin-service-api/tests/registry.rs:10` (473 and 453 rows).
+
+- **SVC-FE-1 Two commands.**
+
+| Command | Input | Result | Scope, effect, budget |
+|---|---|---|---|
+| `memory.count_everything` | `{ "of": ForgetTarget }` | `EverythingCount { workspaces, facts, everywhere, to_check }` | Local, Read, Interactive |
+| `memory.forget_everything` | `{ "of": ForgetTarget }` | `EverythingForgotten { workspaces, facts_removed, everywhere_removed, forgotten_at }` | Local, Change, Interactive |
+
+  `ForgetTarget` is `{ "workspace": WorkspaceId }` or the string `"every_workspace"`; any other value is refused `SVC_INPUT_INVALID`, so a missing or misspelt target can never mean every workspace. A named workspace that does not exist is refused as the other memory commands refuse it (`memory_place`). `memory.forget_everything` is answered by MemoryService `forget_everything`; then, for each workspace it forgot, the program starts KnowledgeService `index_again(W)` and TeamKnowledgeService `take_again(W)` in the background, without waiting, so the reply is not held by the indexing. No event is added: `workspace_changed` has its named emitters (SA-CLOSE-03), and the screen that sent the command reads memory again itself (ScreensModule.md SM-FE-3). The catalogue holds **475 commands** with the `minutes` switch and 455 without. Generated `types.gen.ts` and `schema.gen.json` carry the four types.
+
+```gherkin
+Feature: Forget everything commands (SVC-FE-1)
+
+  Scenario: A target names one workspace
+    When memory.forget_everything is sent with {"of": {"workspace": W}}
+    Then MemoryService forget_everything runs for W only
+    And index_again(W) and take_again(W) are started
+
+  Scenario: Error — a missing target is refused
+    When memory.forget_everything is sent with {}
+    Then the reply is an error with the code SVC_INPUT_INVALID
+    And nothing is forgotten
+
+  Scenario: The catalogue grows by two
+    Then the catalogue holds 475 commands with the minutes switch and 455 without
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-15 — The person sends their own edit back (SVC-SB-1, SVC-SB-2) (plan 12 Phase 5; Approved)
+
+> **Status:** Approved by the user 2026-02-15 ("approve the drafts and keep the read command"). Source: plan 12 (`docs/wip/plan/12-confluence-page-editor.md`) FU-004; user decision of 2026-02-14 ("add the Send back button"). Counterparts: ScreensModule.md SM-SB-1 to SM-SB-4, PushService.md PS-SB-1, WorkspaceService.md WS-SB-1. Evidence read: `crates/ordin-push/src/model.rs:93` (`PushProposal { workspace_id, run_id: Option<RunId>, request, items: Vec<ProposedItem> }`, `ProposedItem { working_copy_item_id, summary, change_view }`), `crates/ordin-push/src/documents.rs:104` (`propose`, its `PUSH_REQUEST_INVALID` 1–4000 and `PUSH_SUMMARY_INVALID` 1–120 one-line rules), `crates/ordin-workspaces/src/store.rs:152` (`item_at(link, origin_path)`, crate-internal), `crates/ordin-workspaces/src/items.rs:55` (`working_copy_entry`, whose `relative_path` is the item's `origin_path` and whose `place_id` is the link's), `crates/ordin-workspaces/src/error.rs:183` (`WS_WORKING_COPY_ITEM_NOT_FOUND`), `crates/ordin-service-api/tests/registry.rs:11` (475 and 455 rows).
+>
+> `push.send_back` was removed from the 1.0 draft for having no consumer (§Command catalogue, version 1.0, closing paragraph). ScreensModule.md SM-SB-2 is now its consumer, so the name is reinstated rather than a new one chosen. Under R1 the Push Service owns the `push` group; the row's verb differs from the owner's method, so *Note* names the method, as for the other composed rows.
+
+- **SVC-SB-1 Two commands.**
+
+| Command | Input | Result | Scope, effect, budget | Note |
+|---|---|---|---|---|
+| `workspaces.working_copy_item_at` | `{ place_id, path }` | `Option<WorkingCopyItem>` | Any, Read, Interactive | `WorkspaceService::working_copy_item_at(place_id, path)` (WS-SB-1) |
+| `push.send_back` | `{ place_id, path, summary }` | `PendingPush` | Any, Change, Interactive | composed by the program, SVC-SB-2 |
+
+- **SVC-SB-2 How `push.send_back` is answered.** The program:
+  1. calls `WorkspaceService::working_copy_item_at(place_id, path)`; `None` → `WS_WORKING_COPY_ITEM_NOT_FOUND`;
+  2. calls `WorkspaceService::working_copy_entry(item.id)` for the item's `workspace_id`;
+  3. calls `PushService::propose(PushProposal { workspace_id, run_id: None, request: summary, items: [ProposedItem { working_copy_item_id: item.id, summary, change_view: None }] })` and returns its `PendingPush`.
+
+  `summary` is checked by `propose` alone (1–120 characters, one line, `PUSH_SUMMARY_INVALID`); the program adds no rule of its own. Every `PUSH_*` and `WS_*` error of the owners is returned unchanged, among them `PUSH_ITEM_ALREADY_PENDING` and `PUSH_ITEM_NOT_CHANGED`. The card the person approves is the Push Service's, as for Ordin's `propose_push`; nothing reaches the origin before approval. The catalogue holds **477 commands** with the `minutes` switch and 457 without. Generated `types.gen.ts` and `schema.gen.json` carry `WorkspacesWorkingCopyItemAtInput` and `PushSendBackInput`.
+
+```gherkin
+Feature: The person sends their own edit back (SVC-SB)
+
+  Scenario: Happy path — a changed linked page is proposed
+    Given the working-copy item of Rates.confluence.xhtml in place P is changed
+    When push.send_back is sent with {"place_id": P, "path": "Rates.confluence.xhtml", "summary": "Rates for 2026"}
+    Then the reply is a PendingPush in state proposed with run_id empty
+    And the item is awaiting_push
+
+  Scenario: Error path — a path with no working-copy item
+    When push.send_back is sent for a path no linked item holds
+    Then the reply is an error with the code WS_WORKING_COPY_ITEM_NOT_FOUND
+    And no pending push is made
+
+  Scenario: Error path — the item is already in an open push
+    Given the item is in a proposed push
+    When push.send_back is sent for it again
+    Then the reply is an error with the code PUSH_ITEM_ALREADY_PENDING
+
+  Scenario: Edge case — the item at a path is read
+    When workspaces.working_copy_item_at is sent for a file of a plain folder place
+    Then the reply is null
+
+  Scenario: The catalogue grows by two
+    Then the catalogue holds 477 commands with the minutes switch and 457 without
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-18 — Two stance commands in group `memory` (SVC-ST-1) (plan 13 Phase 13; Approved)
+
+> **Status:** Approved by the user 2026-02-18 ("approve 11 and 13 as drafted"). Owner: MemoryService.md MEM-ST-7 and its Service API table.
+
+- **SVC-ST-1** Group `memory` gains `memory.merge_stance` and `memory.stances_not_alike` (catalogue rows, method and errors as the owner's table); both join `PERSON_ONLY_COMMANDS`. *Place* as SVC-TR-1 says.
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-24 — Group `self_improvement` (SVC-SI-1) (ADR-127; design approved by the user 2026-02-24)
+
+- **SVC-SI-1** Group `self_improvement`, behind build switch `self_improvement`, callable by the desktop's own screens only: commands `status`, `set_enabled`, `set_local_trials`, `list_problems`, `problem`, `rename_problem`, `merge_problems`, `forget_problem`, `count_all`, `forget_all`, `pending_suggestions`, `decide_suggestion`, `back_to_original`, `record_verdict`; event kinds `self_improvement_changed`, `suggestion_ready`, `trial_ended`. Arguments, results and error codes are those of SelfImprovement.md's Public Interface and Error Table, unchanged.
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-26 — Principles, autonomous choices and the question card's recommendation (SVC-AU-1 to SVC-AU-6) (ADR-128; Approved)
+
+> **Status:** Approved by the user 2026-02-26 ("approve all, go with your recommendations"). Source: HLD ADR-128, G51, UX-A90. **derivedFromHld:** 0.78.0. Every section above stays in force except where this amendment changes it.
+>
+> Evidence read: `crates/ordin-service-api/src/blocks/mod.rs:15-67` (`Block`, tagged `kind`, `deny_unknown_fields`; `QuestionBlock { question, choices, allow_other }`); `crates/ordin-service-api/src/commands/workspaces.rs:247-333`, `:427` (input naming: `workspaces.set_grant` → `WorkspacesSetGrantInput`, `CommandInput::check`); `crates/ordin-service-api/src/commands/crews.rs:10-47` (`crews.get`, `crews.stop`, `crews.continue`, `crews.start`); `crates/ordin-service-api/src/commands/mod.rs:311-328` (`SettingsSection`); `crates/ordin-service-api/src/events.rs:75-82` (`BlockShown { block_id, block, … }`); `crates/ordin-service-api/src/error.rs:52` (`SVC_INPUT_INVALID`).
+
+- **SVC-AU-1 Workspace commands** (group `workspaces`):
+  - `workspaces.principles` — `WorkspacesPrinciplesInput { workspace_id }` → `WorkspacePrinciplesView { workspace_id, principles: Vec<String>, boundaries: Vec<String>, autonomy_on: bool }`.
+  - `workspaces.set_principles` — `WorkspacesSetPrinciplesInput { workspace_id, principles: Vec<String>, boundaries: Vec<String> }` → `WorkspacePrinciplesView`. `check`: each list at most 20, each text 1–300 characters after trimming, else `SVC_INPUT_INVALID` at `/principles/<i>` or `/boundaries/<i>`.
+  - `workspaces.set_autonomy` — `WorkspacesSetAutonomyInput { workspace_id, on: bool }` → `WorkspacePrinciplesView`.
+
+  Errors pass through as WorkspaceService.md WS-PR-7 names them (`WS_PRINCIPLES_INVALID`, `WS_AUTONOMY_NEEDS_PRINCIPLE`, `WS_NOT_ACTIVE`, `WS_NOT_FOUND`). Answered by the desktop's own backend only; a server backend refuses all three with `SVC_NOT_IN_THIS_VERSION`.
+- **SVC-AU-2 `crews.choose_differently`** — `CrewsChooseDifferentlyInput { crew_run_id, decision_id, choice: ChangedChoice }` (`ChangedChoice`: `{ "kind": "option", "option": u8 }` or `{ "kind": "other", "text": String }`, text 1–500) → `CrewsChooseDifferentlyResult { delivered: ChangeDelivery }` (`"told"` or `"step_redone"`). Errors: `CREW_NOT_FOUND`, `CREW_DECISION_CLOSED`, `CREW_CHOICE_INVALID` (CrewOrchestrator.md CO-AU-13). Desktop backend only.
+- **SVC-AU-3 `Block::Choice(ChoiceBlock)`** (kind `choice`):
+
+  ```rust
+  pub struct ChoiceBlock {
+      pub decision_id: DecisionId,
+      pub crew_run_id: CrewRunId,
+      pub member_name: String,                // 1–80
+      pub question: String,                   // 1–500
+      pub chosen: String,                     // 1–80
+      pub deciding_principle: Option<String>, // 1–300
+      pub reason: String,                     // 1–300
+      pub rejected: Vec<String>,              // 1–3 labels, each 1–80
+      pub can_change: bool,
+  }
+  ```
+  It is never a waiting block and never enters *Needs you*.
+- **SVC-AU-4 `QuestionBlock` gains `#[serde(default, skip_serializing_if = "Option::is_none")] recommended: Option<u8>`**, the 1-based position of the recommended choice; present only when `choices` is not empty and the position is within it (the block check refuses other values). Blocks stored before this amendment read with `None`.
+- **SVC-AU-5 A re-sent block.** A `block_shown` whose `block_id` the client already holds replaces that block (used by OrdinHost.md OH-AU-6). This is stated for every client; no other event changes.
+- **SVC-AU-6 Settings.** `SettingsSection` gains `AutonomousDecisions` (`"autonomous_decisions"`), after `WhatOrdinRemembers`; its one key is `autonomy.enabled` (OrdinDesktop.md DSK-AU-2). The TypeScript types (`types.gen.ts`) are regenerated.
+
+### Error Table (rows added)
+
+| Condition | Code | Retryable |
+|---|---|---|
+| A principle or boundary list too long, or a text empty or over 300 characters | `SVC_INPUT_INVALID` | No |
+| A principles or choose-differently command on a server backend | `SVC_NOT_IN_THIS_VERSION` | No |
+| A question block's `recommended` outside its choices | the block check's refusal, as for other block fields | No |
+| Choose differently on a closed decision | `CREW_DECISION_CLOSED` | No |
+
+```gherkin
+Feature: Principles, autonomous choices and the question card's recommendation (SVC-AU-1 to SVC-AU-6)
+
+  Scenario: Happy path — an older question block reads (SVC-AU-4)
+    Given the JSON {"kind":"question","question":"Which?","choices":[],"allow_other":true}
+    Then it parses with recommended absent
+
+  Scenario: Error case — 21 principles (SVC-AU-1)
+    When workspaces.set_principles is sent with 21 principles
+    Then the error is SVC_INPUT_INVALID at /principles
+
+  Scenario: Happy path — a choice block round-trips (SVC-AU-3)
+    Given a ChoiceBlock with two rejected labels and can_change true
+    Then it serialises with kind "choice" and parses back equal
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-28 — Folder commands, a folder for new pages, and `place_changed` (SVC-FO-1 to SVC-FO-7) (Approved)
+
+> **Status:** Approved by the user 2026-02-28 ("approve all, go with your recommendations"; FOLDER_BIN_MAX_FILES kept at 5 000). Source: the user's request of 2026-02-28 (first-class folders in the Documents and Knowledge trees; the tree follows the disk). **derivedFromHld:** 0.78.1. Counterparts: FileService.md FS-FO-1 to FS-FO-9, KnowledgeService.md KS-FO-1 to KS-FO-6, ScreensModule.md SM-FO-1 to SM-FO-12.
+>
+> Evidence read: `apps/desktop/ui/src/lib/service-api/commands.gen.ts:824-842` (the 19 `files.*` commands; none creates, renames or bins a folder); `types.gen.ts:2302-2306` `FilesImportInput { place_id, folder, sources }`; `types.gen.ts:3523-3529` `KnowledgeWriteInput { workspace_id, title, body_markdown, description?, type? }`; `types.gen.ts:4810-4832` `PageSummary` (`folder` is a team folder's name); `crates/ordin-types/src/wire/events.rs:11-35` (24 `EventKind`s, the last `KnowledgePagesChanged`); SVC-PC-1 above (the pattern followed for a new kind); FileService.md FS-MV *Service API command (added)* (the `files.move` row reads the workspace and checks both places are among `WorkspaceService::places(workspace_id)`).
+
+- **SVC-FO-1 `files.create_folder`.** Input `{ workspace_id, place_id, parent, name }`; result `FileEntry`; scope `local`; effect `change`. Calls `FileService::create_folder` (FS-FO-5).
+- **SVC-FO-2 `files.rename`.** Input `{ workspace_id, place_id, path, new_name }`; result `Moved`; scope `local`; effect `change`. Calls `FileService::rename_entry` (FS-FO-6).
+- **SVC-FO-3 `files.move_folder_to_bin` and `files.restore_folder_from_bin`.** `files.move_folder_to_bin` input `{ workspace_id, place_id, path }`, result `FolderBinTicket`; `files.restore_folder_from_bin` input `{ ticket: FolderBinTicket }`, result `FileEntry`. Both scope `local`, effect `change`. They call FS-FO-7 and FS-FO-8. `FolderBinTicket` is added to the wire types (phase 2C) with the fields FileService.md gives it.
+- **SVC-FO-4 The workspace check.** Each command of SVC-FO-1 to SVC-FO-3 that carries `workspace_id` first reads the workspace as `files.move` does: absent or with `moved_to_bin_at` set → `FILE_FOLDER_PLACE_REFUSED`; `place_id` not among `WorkspaceService::places(workspace_id)` → `FILE_PLACE_NOT_FOUND`. All four are person-only commands: agents change files with their own tools inside their grants.
+- **SVC-FO-5 `knowledge.write` takes a folder.** `KnowledgeWriteInput` gains `folder?: string | null`, a path below `knowledge/` without the `knowledge/` prefix, `/`-separated, with no leading or trailing `/` (for example `suppliers/rates`). Absent, `null` or `""` keeps today's meaning (the page goes in `knowledge/`). The rules are KnowledgeService.md KS-FO-2. Older desktops that do not send it are unaffected.
+- **SVC-FO-6 `PageSummary` carries a page's own folder.** `PageSummary` gains `own_folder?: string | null`: for a page of `this_workspace`, its folder below `knowledge/` in the same form as SVC-FO-5 (`""` at the top); `null` for every other page. The existing `folder` field keeps its meaning (a team folder's name).
+- **SVC-FO-7 `place_changed`.** A new `ServiceEvent` kind `place_changed { place_id: PlaceId, folders: string[] }`; 2C `EventKind::PlaceChanged`; the catalogue holds **25 event kinds**. The Service API subscribes to `FileService::subscribe_changes()` and, for every place among the places of a workspace that is not in ordin's Bin, collects the folder of each `PlaceChange` (the folder the path is in; for a folder change ending in `/`, both that folder and its parent; for `Renamed`, the folders of both `path` and `from`) into a set per place. It emits one event per place with a non-empty set **at most once every 500 ms** per place, the first one at most 500 ms after the first change in a quiet period, with `folders` sorted, deduplicated and capped at 50 entries; when more than 50 folders changed, `folders` is `["*"]`, meaning "reread every open folder of this place". Changes made by Ordin (`by_ordin: true`) are included, so a second open view of the same folder follows. The event is written to the Journal like the other kinds and carried to a paired desktop. Row added to the table of kinds: | `place_changed` | Service API (from File Service changes, SVC-FO-7) | — | yes |. An older desktop ignores a kind it does not know.
+
+```gherkin
+Feature: Folder commands and the place_changed event (SVC-FO)
+
+  Scenario: Happy path — create a folder (SVC-FO-1)
+    Given workspace K with its own folder place P
+    When files.create_folder { workspace_id: K, place_id: P, parent: "", name: "designs" } is sent
+    Then the result is a FileEntry with path "designs/" and is_folder true
+
+  Scenario: Error — a place not of the workspace (SVC-FO-4)
+    Given place Q not among the places of K
+    When files.rename { workspace_id: K, place_id: Q, path: "a/", new_name: "b" } is sent
+    Then the answer is FILE_PLACE_NOT_FOUND
+
+  Scenario: Error — a workspace in the Bin (SVC-FO-4)
+    Given workspace K has moved_to_bin_at set
+    When files.move_folder_to_bin { workspace_id: K, place_id: P, path: "old/" } is sent
+    Then the answer is FILE_FOLDER_PLACE_REFUSED
+
+  Scenario: Happy path — a page in a folder (SVC-FO-5, SVC-FO-6)
+    When knowledge.write { workspace_id: K, title: "Rates", body_markdown: "…", folder: "suppliers" } is sent
+    Then knowledge.list lists the page with own_folder "suppliers"
+
+  Scenario: Happy path — one event for many changes (SVC-FO-7)
+    Given another app writes 1 000 files into "inbox/" of P within 2 s
+    Then at most 5 place_changed events for P are emitted, each with folders ["inbox/"]
+
+  Scenario: Edge — more than 50 folders (SVC-FO-7)
+    Given 60 folders of P change within 500 ms
+    Then one place_changed for P carries folders ["*"]
+```
+
+### Error table additions
+
+| Condition | Code | Behaviour |
+|---|---|---|
+| The workspace is absent or in ordin's Bin | `FILE_FOLDER_PLACE_REFUSED` | Nothing changed |
+| The place is not one of the workspace's places | `FILE_PLACE_NOT_FOUND` (existing) | Nothing changed |
+| Every refusal of FS-FO-1 to FS-FO-8 | the File Service's code, unchanged | Passed through with its en-GB sentence |
+| `knowledge.write` with a folder KS-FO-2 refuses | `KNOW_FOLDER_INVALID` | Nothing written |
+| The event cannot be appended to the Journal | — (none returned) | The file change stands; warning `place_event_failed` logged; open views catch up on their next read |
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-28 — Getting a GitHub repository and deleting a downloaded copy (SVC-CL-1 to SVC-CL-7) (Approved)
+
+> **Status:** Approved by the user 2026-02-28 ("approve all, go with your recommendations"), with the HLD changes of revision 0.79.0. Source: the user's request of 2026-02-28 (add a code repository from its GitHub address, choosing the branch; offer to keep or delete the copy when its link is removed). **derivedFromHld:** 0.79.0 (ADR-129). Counterparts: ProjectService.md PRJ-CL-1 to PRJ-CL-9, ScreensModule.md SM-CL-1 to SM-CL-9, ErrorHandling.md EH-CL-1, phase 2C W-CL-1 to W-CL-3.
+>
+> Evidence read: `apps/desktop/ui/src/lib/service-api/commands.gen.ts:1014` (`projects.open`, scope `local`); ProjectService.md *Service API commands* (the `projects.*` names); WorkspaceService.md:592 `source_links(id)`, :584 `list(filter)`, `WorkspaceListFilter::NotInBin`, :733 `workspaces.links`, :826 (`git_repository_folder` links hold `origin_location` = the canonical path); `commands.gen.ts:1142,1164` (`workspaces.add_link`, `workspaces.remove_link`, unchanged here).
+
+- **SVC-CL-1 `projects.remote_branches`.** Input `{ address: string }` (1–2 048 characters); result `RemoteBranches`; scope `local`; effect `read`. Calls `ProjectService::remote_branches`.
+- **SVC-CL-2 `projects.start_clone`.** Input `{ address: string, branch: string, parent?: string | null }`; result `{ clone_id: CloneId }`; scope `local`; effect `change`. Calls `start_clone`; `parent` absent or `null` means `CLONE_PARENT_DEFAULT`.
+- **SVC-CL-3 `projects.clone_progress` and `projects.cancel_clone`.** Input `{ clone_id }` each; results `CloneProgress` and `Done`; scope `local`; effects `read` and `change`.
+- **SVC-CL-4 `projects.clone_removal_facts`.** Input `{ source_link_id }`; result `CloneRemovalFacts`; scope `local`; effect `read`. Reads the link with the Workspace Service; a link that is not `git_repository_folder` answers every fact false or 0 without calling the Project Service; otherwise calls `clone_removal_facts(origin_location)`.
+- **SVC-CL-5 `projects.delete_downloaded_copy`.** Input `{ path: string }`; result `Done`; scope `local`; effect `change`. Before calling `delete_downloaded_copy(path)`, it reads every workspace of `WorkspaceService::list(WorkspaceListFilter::NotInBin)` and its `source_links`; any `git_repository_folder` link whose `origin_location` equals `path` (in plain form) → `PROJ_CLONE_STILL_LINKED`, nothing deleted. The screens call it only after `workspaces.remove_link` succeeded (ScreensModule.md SM-CL-7), so the removed link no longer counts. Workspaces in ordin's Bin are not counted: restoring one later finds its folder gone and shows the existing unreadable-place state (*assumed here*, SA-SVC-CL-01).
+- **SVC-CL-6 Person-only.** All six commands are person-only, as the other `projects.*` commands the screens send: no agent tool reaches them. They are not offered on a server's backend (scope `local`).
+- **SVC-CL-7 Catalogue.** The six commands join the catalogue and the generated screen types (`commands.gen.ts`, `types.gen.ts`, `schema.gen.json`) by the existing generation; the types are 2C W-CL-1 to W-CL-3.
+
+```gherkin
+Feature: Clone commands (SVC-CL)
+
+  Scenario: Happy path — list, clone, poll
+    When projects.remote_branches { address: "https://github.com/acme/portal" } is sent
+    Then the result names default_branch "main" and default_parent ending "ordin/code"
+    When projects.start_clone { address: "https://github.com/acme/portal", branch: "main" } is sent
+    Then a clone_id is returned
+    And projects.clone_progress { clone_id } eventually answers state "done" with a path
+
+  Scenario: Error — deleting a copy another workspace still links
+    Given workspaces A and B both link ~/ordin/code/portal as a code repository
+    And the link in A was removed
+    When projects.delete_downloaded_copy { path: "~/ordin/code/portal" } is sent
+    Then the answer is PROJ_CLONE_STILL_LINKED and the folder is unchanged
+
+  Scenario: Facts of a non-repository link
+    Given link L is a SharePoint link
+    When projects.clone_removal_facts { source_link_id: L } is sent
+    Then downloaded_by_ordin is false and every count is 0
+
+  Scenario: Error — on a server's backend
+    When projects.start_clone is sent to a server
+    Then it is refused as every local-scope command is
+```
+
+### Error table additions
+
+| Condition | Code | Behaviour |
+|---|---|---|
+| Another active workspace links the folder | `PROJ_CLONE_STILL_LINKED` | Nothing deleted; "Another workspace still uses this folder, so it was kept." |
+| The link of `clone_removal_facts` is unknown | `WS_LINK_NOT_FOUND` (existing) | Nothing read |
+| Every refusal of PRJ-CL-4 to PRJ-CL-9 | the Project Service's code, unchanged | Passed through with its en-GB sentence |
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-28 — Filing a link in a folder (SVC-LF-1 to SVC-LF-6) (Approved)
+
+> **Status:** Approved by the user 2026-02-28 ("approved, run /breakdown"). Source: the user's request of 2026-02-28 (Documents as one filing tree; links filed in the own folder's folders). **derivedFromHld:** 0.80.0. Counterparts: WorkspaceService.md WS-LF-1 to WS-LF-9, ScreensModule.md SM-LF-1 to SM-LF-10, phase 2C W-LF-1 to W-LF-3.
+>
+> Evidence read: WorkspaceService.md *Service API commands* (`workspaces.links`, `workspaces.add_link { workspace_id, location, display_name? }`, `workspaces.remove_link { source_link_id }`); SVC-FO-1 to SVC-FO-4 above (`files.move_folder_to_bin { workspace_id, place_id, path }`, `files.restore_folder_from_bin { ticket }`, the workspace check); 2C W-FO-1.
+
+- **SVC-LF-1 `workspaces.file_link`.** Input `{ source_link_id: SourceLinkId, folder: string }` (a filing path, `""` for the top); result `SourceLink`; scope `local`; effect `change`. Calls `WorkspaceService::file_link` (WS-LF-2).
+- **SVC-LF-2 `workspaces.links` carries the filing.** Each `SourceLink` carries `filed_in` (W-LF-1). An older desktop that ignores the field reads links unchanged.
+- **SVC-LF-3 Person-only.** `workspaces.file_link` is a person-only command; no agent tool reaches it.
+- **SVC-LF-4 `workspaces.add_link` takes a folder.** The input gains `folder?: string | null`. Absent, `null` or `""` files the link at the top. Otherwise the Service API first calls `check_link_folder(workspace_id, folder)` (refused → `WS_LINK_FOLDER_NOT_FOUND`, nothing added), then `add_link`, then `file_link`. If that last call fails (the folder went in between), the link stays at the top, `warn` `link_file_after_add_failed { source_link_id }` is logged, and the answer is the link as added.
+- **SVC-LF-5 Binning a folder refiles its links.** After `files.move_folder_to_bin` succeeds on the workspace's `own_folder_place_id`, it calls `refile_for_bin(workspace_id, path without its "/")`. A failure there is logged `warn` `links_refile_failed { workspace_id }` and the bin result is still returned; WS-LF-5 moves the links when the folder's `Removed` change arrives.
+- **SVC-LF-6 Restoring a folder files its links back.** `files.restore_folder_from_bin`'s input gains `workspace_id?: WorkspaceId | null`. When given, after the restore succeeds on that workspace's `own_folder_place_id`, it calls `refile_after_restore(workspace_id, ticket.path without its "/")`; a failure is logged as in SVC-LF-5 and the restore result is still returned. Without it (an older desktop), the links stay at the parent.
+
+```gherkin
+Feature: Filing a link (SVC-LF)
+
+  Scenario: Happy path — file and read back (SVC-LF-1, SVC-LF-2)
+    Given workspace K with folder "designs" and link L
+    When workspaces.file_link { source_link_id: L, folder: "designs" } is sent
+    Then workspaces.links { workspace_id: K } returns L with filed_in "designs"
+
+  Scenario: Error — a link of no workspace
+    When workspaces.file_link { source_link_id: <unknown>, folder: "" } is sent
+    Then the answer is WS_LINK_NOT_FOUND
+
+  Scenario: Catalogue (SVC-LF-1, SVC-LF-3)
+    Then the catalogue lists workspaces.file_link with scope local, effect change, person only
+
+  Scenario: Happy path — add in a folder (SVC-LF-4)
+    When workspaces.add_link { workspace_id: K, location: <a SharePoint location>, folder: "designs" } is sent
+    Then the link is returned with filed_in "designs"
+
+  Scenario: Happy path — bin and Undo (SVC-LF-5, SVC-LF-6)
+    Given two links filed at "designs/a"
+    When files.move_folder_to_bin { workspace_id: K, place_id: <own folder>, path: "designs/" } is sent
+    Then both links read filed_in ""
+    When files.restore_folder_from_bin { ticket, workspace_id: K } is sent
+    Then both links read filed_in "designs/a"
+
+  Scenario: Compatibility — an older reader (SVC-LF-2)
+    Given a SourceLink JSON with filed_in "designs"
+    When it is read by a reader without the field
+    Then the link is read and filed_in is ignored
+```
+
+### Error table additions
+
+| Condition | Code | Behaviour |
+|---|---|---|
+| The folder is refused (WS-LF-3) | `WS_LINK_FOLDER_NOT_FOUND` | Nothing filed or added |
+| The link is unknown | `WS_LINK_NOT_FOUND` (existing) | Nothing filed |
+| Refiling after a bin or restore fails | — (none returned) | The bin or restore stands; `links_refile_failed` logged |
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-28 — Groups in the Documents tree (SVC-GR-1 to SVC-GR-7) (Approved)
+
+> **Status:** Approved by the user 2026-02-28 ("approved, run /breakdown"). Source: HLD revision 0.81.0, ADR-130. **derivedFromHld:** 0.81.0. Counterparts: WorkspaceService.md WS-GR-1 to WS-GR-13, ScreensModule.md SM-GR-1 to SM-GR-8, phase 2C W-GR-1 to W-GR-4. Evidence read: SVC-FO-1 to SVC-FO-4 and SVC-LF-1 to SVC-LF-6 above; `apps/desktop/src/service_api.rs` (`files_move_folder_to_bin`, `files_restore_folder_from_bin`, `workspaces_add_link`).
+
+- **SVC-GR-1 `workspaces.create_group`.** Input `{ workspace_id, parent: string, name: string }`; result `GroupEntry`; scope `local`; effect `change`. Calls `WorkspaceService::create_group`.
+- **SVC-GR-2 `workspaces.groups`.** Input `{ workspace_id, parent: string }`; result `GroupEntry[]`; scope `local`; effect `read`. Calls `WorkspaceService::groups`.
+- **SVC-GR-3 `workspaces.rename_group`.** Input `{ workspace_id, path: string, new_name: string }`; result `GroupEntry`; scope `local`; effect `change`.
+- **SVC-GR-4 `workspaces.bin_group`.** Input `{ workspace_id, path: string }`; result `GroupBinTicket`; scope `local`; effect `change`.
+- **SVC-GR-5 `workspaces.restore_group`.** Input `{ ticket: GroupBinTicket }`; result `GroupEntry`; scope `local`; effect `change`.
+- **SVC-GR-6 An own file put in a group.** `files.move` with `to_place` a workspace's `own_folder_place_id`, and `files.import` with `place_id` one, first call `WorkspaceService::ensure_group_folder(workspace, to_folder without its "/")` when `to_folder` is not `""`; `WS_GROUP_NOT_FOUND` is answered as is and nothing is moved or imported. The workspace is the one whose own folder that place is.
+- **SVC-GR-7 Person-only.** The four commands that change groups (SVC-GR-1, SVC-GR-3, SVC-GR-4 and SVC-GR-5) are person-only; no agent tool reaches them. The read `workspaces.groups` (SVC-GR-2) is not person-only (amended 2026-02-28 by the user: "narrow it to the four changes"; reading changes nothing). Inputs are bounded as `workspaces.file_link`'s `folder` (at most 2 048 bytes; `name` and `new_name` at most 1 024 bytes).
+
+```gherkin
+Feature: Groups (SVC-GR)
+
+  Scenario: A group of links through the program (SVC-GR-1, SVC-GR-2)
+    When workspaces.create_group { workspace_id: K, parent: "", name: "confluence" } is sent
+    Then workspaces.groups { workspace_id: K, parent: "" } returns "confluence" with has_folder false
+    And no folder "confluence" is on disk
+
+  Scenario: Moving an own file into a group makes its folder (SVC-GR-6)
+    Given the group "confluence" with no folder on disk and the own file "a.md"
+    When files.move { from_place: own, from: "a.md", to_place: own, to_folder: "confluence/" } is sent
+    Then "confluence/a.md" is on disk
+
+  Scenario: Catalogue (SVC-GR-1 to SVC-GR-5, SVC-GR-7)
+    Then the catalogue lists the five group commands with scope local
+    And the four that change groups are person-only and workspaces.groups is not
+```
+
+| Condition | Code | Behaviour |
+|---|---|---|
+| A group already at the path | `WS_GROUP_EXISTS` | Nothing made, renamed or restored |
+| No group at the path | `WS_GROUP_NOT_FOUND` | Nothing changed; a move or import into it sends nothing to the File Service |
+
+Gaps: none.

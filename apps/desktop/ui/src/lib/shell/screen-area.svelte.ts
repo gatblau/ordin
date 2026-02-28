@@ -171,6 +171,29 @@ export class ScreenAreaState {
   }
 
   /**
+   * An item moved (ScreensModule.md SM-MV-6): every tab whose key `map` answers takes the new key, in every
+   * workspace's row, keeping its place among the tabs, its title and the front. `null` leaves a tab as it is.
+   */
+  // spec: ordin-desktop/components/ScreensModule#SM-MV-6
+  rekeyWhere(map: (key: string) => string | null): void {
+    for (const scope of new Set([...this.#tabs.keys(), ...this.#saved.keys()])) {
+      const tabs = this.tabs(scope);
+      let changed = false;
+      const next = tabs.map((tab) => {
+        const to = map(tab.key);
+        if (to === null || to === tab.key) return tab;
+        changed = true;
+        return { ...tab, key: to };
+      });
+      if (!changed) continue;
+      const front = this.front(scope);
+      this.#tabs.set(scope, next);
+      if (front !== null) this.#front.set(scope, map(front) ?? front);
+      this.#prefs?.setTabs(scope, next.map((t) => t.key));
+    }
+  }
+
+  /**
    * An item was removed (from the side tree, its own screen, or anywhere else): every tab open for it closes
    * straight away, in every workspace's row (SM-OS-3).
    */

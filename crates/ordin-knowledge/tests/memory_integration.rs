@@ -243,6 +243,7 @@ async fn a_page_saved_is_indexed_by_section_in_the_real_memory_service_and_recal
                 aliases: None,
                 page_type: None,
                 description: None,
+                folder: None,
             },
         )
         .await
@@ -320,6 +321,7 @@ async fn a_page_with_a_section_over_4000_characters_is_indexed_not_refused() {
                 aliases: None,
                 page_type: None,
                 description: None,
+                folder: None,
             },
         )
         .await

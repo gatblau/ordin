@@ -1,5 +1,7 @@
 //! The program's own event and outcome types (OrdinHook.md *Rust modules inside apps/hook*).
 
+use serde_json::Value;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Event {
     PreToolUse,
@@ -10,6 +12,8 @@ pub enum Event {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
     Allow,
+    /// Allow with the tool input Claude Code is to use instead (HK-SUB-1); Claude Code only.
+    AllowWith(Value),
     Deny(String),
     Ack,
 }

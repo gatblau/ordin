@@ -15,6 +15,7 @@
   import type { BackendState } from '../../store/backend-state.svelte';
   import ErrorLine from '../ErrorLine.svelte';
   import { documentLine, type DocumentRoot } from './document-names';
+  import { isOwnFolder, withoutKnowledge } from '../../shell/own-folder';
 
   interface Props {
     backend: BackendState;
@@ -62,7 +63,8 @@
       folders[k] = { entries: was?.entries ?? [], next: was?.next ?? null, error: out.error, loaded: true };
       return;
     }
-    folders[k] = { entries: cursor === null ? out.result.items : [...(was?.entries ?? []), ...out.result.items], next: out.result.next_cursor ?? null, error: null, loaded: true };
+    const items = withoutKnowledge(out.result.items, isOwnFolder(backend, placeId));
+    folders[k] = { entries: cursor === null ? items : [...(was?.entries ?? []), ...items], next: out.result.next_cursor ?? null, error: null, loaded: true };
   }
 
   function toggle(placeId: string, folder: string): void {

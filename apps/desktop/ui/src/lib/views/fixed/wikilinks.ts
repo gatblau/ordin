@@ -3,7 +3,7 @@
 // a link (no embedding). The i-th link of the body matches the i-th entry of `links_out`.
 //
 // spec: ordin-desktop/components/ScreensModule#ADR-104
-import { parseMarkdown, type Inline, type MdBlock } from '../../blocks/markdown';
+import { parseMarkdown, type Inline, type MdBlock, type TableAlign } from '../../blocks/markdown';
 import type { PageLinkView } from '../../service-api/types.gen';
 
 export type BodySegment = { kind: 'text'; text: string } | { kind: 'link'; shown: string; link: PageLinkView | null };
@@ -53,7 +53,9 @@ export type PageBlock =
   | { kind: 'list'; ordered: boolean; items: PageInline[][] }
   | { kind: 'quote'; inlines: PageInline[] }
   | { kind: 'code'; text: string }
-  | { kind: 'rule' };
+  | { kind: 'diagram'; text: string }
+  | { kind: 'rule' }
+  | { kind: 'table'; align: TableAlign[]; header: PageInline[][]; rows: PageInline[][][] };
 
 const stripMd = (name: string): string => (name.length >= 3 && name.slice(-3).toLowerCase() === '.md' ? name.slice(0, -3) : name);
 
@@ -110,7 +112,8 @@ export function keptMarkdownLink(dest: string, pageRelativePath: string): boolea
 /**
  * The page body as Markdown blocks (the reader every Markdown document is drawn with), with each link the
  * service keeps in `links_out` paired with its entry in body order: wiki links and Markdown links to a page
- * file. Code holds no links. Any other Markdown link is its words only.
+ * file. Code and diagrams hold no links. Any other Markdown link is its words only. A Mermaid block is a
+ * diagram (SM-MM-2).
  */
 // spec: ordin-desktop/components/ScreensModule#SM-KN-1
 export function pageBlocks(body: string, linksOut: readonly PageLinkView[], pageRelativePath: string): PageBlock[] {
@@ -138,7 +141,8 @@ export function pageBlocks(body: string, linksOut: readonly PageLinkView[], page
     }
     return out;
   };
-  return parseMarkdown(body).map((block: MdBlock): PageBlock => {
+  // spec: ordin-desktop/components/ScreensModule#SM-MM-2
+  return parseMarkdown(body, { diagrams: true }).map((block: MdBlock): PageBlock => {
     switch (block.kind) {
       case 'heading':
         return { kind: 'heading', level: block.level, inlines: inlines(block.inlines) };
@@ -148,6 +152,13 @@ export function pageBlocks(body: string, linksOut: readonly PageLinkView[], page
         return { kind: 'quote', inlines: inlines(block.inlines) };
       case 'list':
         return { kind: 'list', ordered: block.ordered, items: block.items.map(inlines) };
+      case 'table': {
+        // spec: ordin-desktop/components/ScreensModule#SM-MT-6
+        // Header cells left to right, then each body row: the order links_out pairs with.
+        const header = block.header.map(inlines);
+        const rows = block.rows.map((row) => row.map(inlines));
+        return { kind: 'table', align: block.align, header, rows };
+      }
       default:
         return block;
     }

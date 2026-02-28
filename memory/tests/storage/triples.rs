@@ -907,6 +907,71 @@ pub mod service {
         assert_eq!(all_facts(&s).await.len(), 2);
     }
 
+    /// Two single-valued writes of Kestrel's day rate; the conflicts of the first fact.
+    async fn two_values(
+        s: &Stack,
+        first: serde_json::Value,
+        second: serde_json::Value,
+    ) -> Vec<String> {
+        let sv = serde_json::json!({"single_valued": true});
+        remember(
+            s,
+            "k-1",
+            body(triple("Kestrel", "dayRate", first), sv.clone()),
+        )
+        .await;
+        settle(s, 1).await;
+        remember(s, "k-2", body(triple("Kestrel", "dayRate", second), sv)).await;
+        settle(s, 2).await;
+        let all = all_facts(s).await;
+        assert_eq!(all.len(), 2, "both writes are kept");
+        conflicts(s, &all[0].id).await
+    }
+
+    fn text_value(v: &str) -> serde_json::Value {
+        serde_json::json!({"kind": "text", "value": v})
+    }
+
+    fn gbp(amount: &str) -> serde_json::Value {
+        serde_json::json!({"kind": "money", "amount": amount, "currency": "GBP"})
+    }
+
+    /// Edge — the same text in another case or spacing is one object.
+    // spec: components/write-pipeline#SA-TRIPLE-16
+    pub async fn the_same_text_in_another_case_is_one_object(h: Harness) {
+        let s = stack(h);
+        assert!(
+            two_values(&s, text_value("Tom Reid"), text_value("tom  reid"))
+                .await
+                .is_empty()
+        );
+    }
+
+    /// Edge — a thing and a text of the same name are one object.
+    // spec: components/write-pipeline#SA-TRIPLE-16
+    pub async fn a_thing_and_a_text_of_the_same_name_are_one_object(h: Harness) {
+        let s = stack(h);
+        assert!(two_values(&s, thing("Tom Reid"), text_value("Tom-Reid"))
+            .await
+            .is_empty());
+    }
+
+    /// Edge — an amount and a text that reads as it are one object.
+    // spec: components/write-pipeline#SA-TRIPLE-16
+    pub async fn an_amount_and_its_text_are_one_object(h: Harness) {
+        let s = stack(h);
+        assert!(two_values(&s, gbp("600"), text_value("GBP 600"))
+            .await
+            .is_empty());
+    }
+
+    /// Error — a real difference still conflicts.
+    // spec: components/write-pipeline#SA-TRIPLE-16
+    pub async fn a_real_difference_still_conflicts(h: Harness) {
+        let s = stack(h);
+        assert_eq!(two_values(&s, gbp("600"), gbp("650")).await.len(), 1);
+    }
+
     /// Edge — a conflict reaches a fact of another visibility and collection of the same owner.
     pub async fn a_conflict_reaches_another_visibility_and_collection(h: Harness) {
         let s = stack(h);
@@ -1650,6 +1715,10 @@ macro_rules! triple_conformance {
         svc!(a_stated_start);
         svc!(an_explicit_link_equal_to_the_implied_one_keeps_the_predicate);
         svc!(two_values_of_a_multi_valued_predicate_do_not_conflict);
+        svc!(the_same_text_in_another_case_is_one_object);
+        svc!(a_thing_and_a_text_of_the_same_name_are_one_object);
+        svc!(an_amount_and_its_text_are_one_object);
+        svc!(a_real_difference_still_conflicts);
         svc!(a_triple_that_ended);
         svc!(a_passage_keeps_its_free_content);
         svc!(an_agent_ends_only_facts_it_wrote);

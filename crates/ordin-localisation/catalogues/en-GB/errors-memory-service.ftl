@@ -76,3 +76,6 @@ error-mem-too-many-terms = This workspace already has 500 words; use one of them
 error-mem-topic-invalid = A topic is 1 to 40 characters, such as Funding or People.
 error-mem-topic-refused = A topic must be a short plain label, with no personal details or instructions.
 error-mem-triple-invalid = That value can't be saved like that.
+error-mem-stance-invalid = A stance is 1 to 4 words in base form, such as “commit to”.
+error-mem-stance-unknown = That stance is not in this memory.
+error-mem-too-many-stances = This workspace already has 100 stances; use one of them.

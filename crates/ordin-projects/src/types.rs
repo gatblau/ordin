@@ -476,3 +476,56 @@ pub trait GithubAccess: Send + Sync {
         branch: &str,
     ) -> Result<BranchReviewStatus, GithubError>;
 }
+
+/// What `remote_branches` found on GitHub (phase 2C W-CL-1).
+// spec: ordin-desktop/components/ProjectService#PRJ-CL-3
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct RemoteBranches {
+    /// `owner/name`.
+    pub repository: String,
+    pub default_branch: String,
+    /// The default first, the rest by byte order; at most `CLONE_BRANCHES_MAX`.
+    pub branches: Vec<String>,
+    pub truncated: bool,
+    /// `CLONE_PARENT_DEFAULT`, in plain form.
+    pub default_parent: String,
+}
+
+/// One clone, while its progress is kept (phase 2C W-CL-2; UUIDv7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct CloneId(pub uuid::Uuid);
+
+/// The state of a clone (phase 2C W-CL-2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CloneState {
+    Running,
+    Done,
+    Failed,
+    Cancelled,
+}
+
+/// How far a clone has got (phase 2C W-CL-2). `path` is set only with `Done`, `error` only with
+/// `Failed`; the Service API turns `error` into its wire error.
+#[derive(Debug, Clone)]
+pub struct CloneProgress {
+    pub state: CloneState,
+    pub received_objects: u64,
+    pub total_objects: u64,
+    pub received_bytes: u64,
+    pub path: Option<String>,
+    pub existing: bool,
+    pub error: Option<crate::ProjectError>,
+}
+
+/// What removing the link of a folder would leave behind (phase 2C W-CL-3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct CloneRemovalFacts {
+    pub downloaded_by_ordin: bool,
+    pub uncommitted_files: u32,
+    pub unpushed_commits: u32,
+    pub stashes: u32,
+}

@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use notify::{EventKind, RecursiveMode, Watcher};
+use ordin_types::domain::places::PlaceKind;
 use ordin_types::time::Timestamp;
 use ordin_types::PlaceId;
 use sqlx::Row;
@@ -17,7 +18,7 @@ use crate::attribution::LeftOver;
 use crate::error::FileError;
 use crate::log;
 use crate::moving::Carry;
-use crate::paths::{is_temp_name, relative_to};
+use crate::paths::{is_listing_path, is_temp_name, relative_to};
 use crate::service::{lock, FileService};
 use crate::types::{PlaceChange, PlaceChangeKind};
 use crate::versions::blocking;
@@ -56,7 +57,7 @@ impl FileService {
                 log::place_missing(id);
                 continue;
             }
-            if self.start_watcher(id, &place.root).is_ok() {
+            if self.start_watcher(id, place.kind, &place.root).is_ok() {
                 to_scan.push(id);
             }
         }
@@ -103,7 +104,7 @@ impl FileService {
                 .bind(id.to_string())
                 .execute(&self.pool)
                 .await?;
-            self.start_watcher(*id, &place.root)?;
+            self.start_watcher(*id, place.kind, &place.root)?;
             if place.index_state == "none" {
                 scan.push(*id);
             }
@@ -176,7 +177,12 @@ impl FileService {
 
     /// One `notify` watcher on the place root, recursive (Internal Logic 1.3).
     // spec: ordin-desktop/components/FileService#SA-RECON-09
-    fn start_watcher(&self, place_id: PlaceId, root: &std::path::Path) -> Result<(), FileError> {
+    fn start_watcher(
+        &self,
+        place_id: PlaceId,
+        kind: PlaceKind,
+        root: &std::path::Path,
+    ) -> Result<(), FileError> {
         let sender = lock(&self.watching)
             .events
             .clone()
@@ -196,6 +202,10 @@ impl FileService {
                         continue;
                     }
                     if rel.split('/').any(is_temp_name) {
+                        continue;
+                    }
+                    // spec: ordin-desktop/components/FileService#FS-GR-3
+                    if is_listing_path(kind, &rel) {
                         continue;
                     }
                     let _ = sender.send(WatchEvent { place_id, rel });
@@ -261,7 +271,9 @@ impl FileService {
     }
 
     /// Internal Logic 5.2: stat each path; gone, new or changed. A vanished and an appeared file
-    /// with the same bytes are a rename (5a).
+    /// with the same bytes are a rename (5a). A vanished and an appeared folder in one batch whose
+    /// files match by their path below the folder are a folder rename (FS-FO-9): each file follows
+    /// as `Renamed`, and the folder itself is announced once, with `path` ending in `/`.
     pub(crate) async fn process_batch(
         &self,
         place_id: PlaceId,
@@ -271,8 +283,19 @@ impl FileService {
         let mut removed: Vec<(String, crate::index::IndexRow)> = Vec::new();
         let mut created: Vec<String> = Vec::new();
         let mut modified: Vec<String> = Vec::new();
+        let mut vanished: Vec<String> = Vec::new();
+        let mut appeared: Vec<String> = Vec::new();
+        let mut names = ExactNames::default();
         for rel in paths {
             if self.is_quiet(place_id, &rel) {
+                continue;
+            }
+            // Inside a folder this batch already saw go or come: that folder's walk covers it.
+            if vanished
+                .iter()
+                .chain(appeared.iter())
+                .any(|f| rel.starts_with(&format!("{f}/")))
+            {
                 continue;
             }
             let abs = place.root.join(&rel);
@@ -288,14 +311,26 @@ impl FileService {
                 })
             })
             .await?;
+            // A disk that ignores case finds `old` after it became `Old`: that path is gone.
+            let kind = if kind.is_some() && !names.holds(&abs).await? {
+                None
+            } else {
+                kind
+            };
             match kind {
                 None => {
                     if let Some(row) = self.index_row(place_id, &rel).await? {
-                        removed.push((rel, row));
+                        if !row.is_folder {
+                            removed.push((rel, row));
+                        }
                     } else {
+                        // spec: ordin-desktop/components/FileService#FS-FO-9
                         let folder = format!("{rel}/");
-                        for file in self.remove_index_prefix(place_id, &folder).await? {
-                            self.emit(removed_change(place_id, &file));
+                        let files = self.index_files_under(place_id, &folder).await?;
+                        let was_folder = self.index_row(place_id, &folder).await?.is_some();
+                        if was_folder || !files.is_empty() {
+                            removed.extend(files);
+                            vanished.push(rel);
                         }
                     }
                 }
@@ -303,21 +338,62 @@ impl FileService {
                     let folder = format!("{rel}/");
                     if self.index_row(place_id, &folder).await?.is_none() {
                         self.index_folder(place_id, &rel, mtime).await?;
-                        self.scan_new_folder(&place, &rel).await?;
+                        for file in self.scan_new_folder(&place, &rel).await? {
+                            if !created.contains(&file) {
+                                created.push(file);
+                            }
+                        }
+                        appeared.push(rel);
                     }
                 }
                 Some((false, true, size, mtime)) => match self.index_row(place_id, &rel).await? {
                     Some(row) if row.size == size && row.mtime_ns == mtime => {}
                     Some(_) => modified.push(rel),
-                    None => created.push(rel),
+                    None => {
+                        if !created.contains(&rel) {
+                            created.push(rel);
+                        }
+                    }
                 },
                 Some(_) => {}
             }
         }
-        // Pair vanished and appeared files by their bytes.
+        // Pair a vanished folder's files with an appeared folder's by their path below it.
         let mut renamed: Vec<(String, String)> = Vec::new();
+        let mut folder_renames: Vec<(String, String)> = Vec::new();
+        for gone in &vanished {
+            let below = format!("{gone}/");
+            let mut target: Option<&String> = None;
+            for came in &appeared {
+                let matches = removed.iter().any(|(from, _)| {
+                    from.strip_prefix(&below)
+                        .is_some_and(|rest| created.contains(&format!("{came}/{rest}")))
+                });
+                if matches {
+                    target = if target.is_none() { Some(came) } else { None };
+                    if target.is_none() {
+                        break;
+                    }
+                }
+            }
+            if let Some(came) = target {
+                if folder_renames.iter().any(|(_, to)| to == came) {
+                    continue;
+                }
+                for (from, _) in &removed {
+                    if let Some(rest) = from.strip_prefix(&below) {
+                        let to = format!("{came}/{rest}");
+                        if created.contains(&to) {
+                            renamed.push((from.clone(), to));
+                        }
+                    }
+                }
+                folder_renames.push((gone.clone(), came.clone()));
+            }
+        }
+        // Pair vanished and appeared files by their bytes.
+        let mut hashes: HashMap<String, String> = HashMap::new();
         if !removed.is_empty() && !created.is_empty() {
-            let mut hashes: HashMap<String, String> = HashMap::new();
             for rel in &created {
                 let target = place.root.join(rel);
                 if let Some(hash) = blocking(move || {
@@ -330,15 +406,49 @@ impl FileService {
                     hashes.insert(rel.clone(), hash);
                 }
             }
+            let paired_from: Vec<String> = renamed.iter().map(|(f, _)| f.clone()).collect();
+            let paired_to: Vec<String> = renamed.iter().map(|(_, t)| t.clone()).collect();
             for (from, row) in &removed {
+                if paired_from.contains(from) {
+                    continue;
+                }
                 let Some(old_hash) = &row.hash else { continue };
                 let matches: Vec<&String> = created
                     .iter()
-                    .filter(|c| hashes.get(*c) == Some(old_hash))
+                    .filter(|c| !paired_to.contains(c) && hashes.get(*c) == Some(old_hash))
                     .collect();
                 if let [only] = matches.as_slice() {
                     renamed.push((from.clone(), (*only).clone()));
                 }
+            }
+        }
+        // The folders themselves, once each.
+        for gone in &vanished {
+            match folder_renames.iter().find(|(from, _)| from == gone) {
+                Some((from, to)) => self.emit(folder_change(
+                    place_id,
+                    to,
+                    PlaceChangeKind::Renamed {
+                        from: format!("{from}/"),
+                    },
+                    false,
+                )),
+                None => self.emit(folder_change(
+                    place_id,
+                    gone,
+                    PlaceChangeKind::Removed,
+                    false,
+                )),
+            }
+        }
+        for came in &appeared {
+            if !folder_renames.iter().any(|(_, to)| to == came) {
+                self.emit(folder_change(
+                    place_id,
+                    came,
+                    PlaceChangeKind::Created,
+                    false,
+                ));
             }
         }
         let renamed_from: Vec<&String> = renamed.iter().map(|(f, _)| f).collect();
@@ -347,11 +457,20 @@ impl FileService {
             if renamed_from.contains(&from) {
                 continue;
             }
+            self.note_run_removal(place_id, from).await?;
             self.remove_index_path(place_id, from).await?;
             self.emit(removed_change(place_id, from));
         }
         for (from, to) in &renamed {
+            // FS-UR-1: a rename is two changes, recorded before the history is carried.
+            self.note_run_rename(&place, from, to, hashes.get(to).map(String::as_str))
+                .await?;
             self.rename_seen(&place, from, to).await?;
+        }
+        // What is left of a vanished folder's rows: its folders.
+        for gone in &vanished {
+            self.remove_index_prefix(place_id, &format!("{gone}/"))
+                .await?;
         }
         for rel in &created {
             if renamed_to.contains(&rel) {
@@ -369,6 +488,36 @@ impl FileService {
             }
         }
         Ok(())
+    }
+
+    /// The index rows of the files under a folder (`prefix` ends with `/`).
+    async fn index_files_under(
+        &self,
+        place_id: PlaceId,
+        prefix: &str,
+    ) -> Result<Vec<(String, crate::index::IndexRow)>, FileError> {
+        let rows = sqlx::query(
+            "SELECT path, size_bytes, mtime_ns, hash FROM file_index \
+             WHERE place_id = ?1 AND is_folder = 0 AND substr(path, 1, length(?2)) = ?2 \
+             ORDER BY path",
+        )
+        .bind(place_id.to_string())
+        .bind(prefix)
+        .fetch_all(&self.pool)
+        .await?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            out.push((
+                row.try_get("path")?,
+                crate::index::IndexRow {
+                    is_folder: false,
+                    size: row.try_get("size_bytes")?,
+                    mtime_ns: row.try_get("mtime_ns")?,
+                    hash: row.try_get("hash")?,
+                },
+            ));
+        }
+        Ok(out)
     }
 
     /// A rename made by another app: the history follows the file before `Renamed` is announced.
@@ -403,27 +552,84 @@ impl FileService {
         Ok(())
     }
 
-    /// Files and folders inside a folder that appeared whole (moved in, unpacked).
+    /// Folders inside a folder that appeared whole (moved in, unpacked) are indexed; its files
+    /// are returned, to be paired with vanished ones or indexed as new.
     async fn scan_new_folder(
         &self,
         place: &crate::service::PlaceRow,
         rel: &str,
-    ) -> Result<(), FileError> {
+    ) -> Result<Vec<String>, FileError> {
         let root = place.root.join(rel);
         let stop = self.stopping.clone();
-        let (walked, _) = blocking(move || crate::index::walk(&root, &stop)).await?;
+        let (walked, _) = blocking(move || crate::index::walk(&root, None, &stop)).await?;
+        let mut files = Vec::new();
         for entry in walked {
             let inner = format!("{rel}/{}", entry.rel);
             if entry.is_folder {
                 self.index_folder(place.id, &inner, entry.mtime_ns).await?;
             } else {
-                let abs = place.root.join(&inner);
-                if let Some(change) = self.index_changed_file(place, &inner, &abs, true).await? {
-                    self.emit(change);
-                }
+                files.push(inner);
             }
         }
-        Ok(())
+        Ok(files)
+    }
+}
+
+/// The change for a folder itself (FS-FO-9): `path` ends with `/`.
+pub(crate) fn folder_change(
+    place_id: PlaceId,
+    folder: &str,
+    change: PlaceChangeKind,
+    by_ordin: bool,
+) -> PlaceChange {
+    PlaceChange {
+        place_id,
+        path: format!("{}/", folder.trim_end_matches('/')),
+        change,
+        observed_at: Timestamp::now(),
+        by_ordin,
+        version: None,
+        origin: None,
+    }
+}
+
+/// Whether a path's last name is on disk with exactly that case. A disk that ignores case
+/// (macOS, Windows) still finds `old` after it was renamed `Old`; the listing of the parent tells
+/// them apart. Listings are kept for the batch.
+#[derive(Default)]
+struct ExactNames {
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    listed: HashMap<std::path::PathBuf, Vec<String>>,
+}
+
+impl ExactNames {
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    async fn holds(&mut self, abs: &std::path::Path) -> Result<bool, FileError> {
+        let (Some(parent), Some(name)) = (abs.parent(), abs.file_name().and_then(|n| n.to_str()))
+        else {
+            return Ok(true);
+        };
+        if !self.listed.contains_key(parent) {
+            let dir = parent.to_path_buf();
+            let names = blocking(move || {
+                std::fs::read_dir(&dir)
+                    .map(|entries| {
+                        entries
+                            .filter_map(Result::ok)
+                            .filter_map(|e| e.file_name().to_str().map(str::to_owned))
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default()
+            })
+            .await?;
+            self.listed.insert(parent.to_path_buf(), names);
+        }
+        Ok(self.listed[parent].iter().any(|n| n == name))
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    async fn holds(&mut self, _abs: &std::path::Path) -> Result<bool, FileError> {
+        Ok(true)
     }
 }
 

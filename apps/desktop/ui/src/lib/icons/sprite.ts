@@ -24,6 +24,8 @@ export const ICON_NAMES = [
   // Icon buttons for Save, Back and Save logs (VisualDesign.md V8, amended January 2026; user decision;
   // Approved by the user January 2026): ordin's own drawings in the same style.
   'check', 'back', 'save',
+  // The side rail's Language button (SM-RAIL-2, amended February 2026; user decision).
+  'globe',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

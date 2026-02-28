@@ -2,3 +2,10 @@
 docs/design/ordin-desktop/user-interface.html | March 2027 | sample text of a mock-up: an insurance certificate's expiry, not a document date
 docs/spec/ordin-desktop/components/IdentityAndCredentials.md | 2099-06-30 | validity end of a test certificate in a scenario
 docs/spec/ordin-desktop/components/SharedTypes.md | 9999-12-31 | upper limit of the timestamp range
+docs/spec/ordin-desktop/components/AgentModel.md | 2026-02-30 | a deliberately invalid date in a test table, not a document date
+docs/spec/ordin-desktop/components/ClaudeLocalAdapter.md | 2026-12-03 | the calendar date Claude Code's documentation was read, an outside fact
+docs/spec/ordin-desktop/components/CopilotLocalAdapter.md | 2026-12-03 | the calendar date the Copilot SDK's documentation was read, an outside fact
+docs/spec/ordin-desktop/components/MemoryService.md | 2026-04-15 | an example date in a tool message, not a document date
+docs/spec/ordin-desktop/components/ScreensModule.md | 2026-04-15 | an example date in a hint for the person, not a document date
+docs/spec/ordin-desktop/components/ScreensModule.md | 2026-11-03 | the npm registry's publication date of mermaid 12.3.0, an outside fact
+docs/spec/ordin-desktop/components/ScreensModule.md | 2026-12-03 | the calendar date the npm registry was read, an outside fact

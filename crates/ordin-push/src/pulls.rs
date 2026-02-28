@@ -77,6 +77,7 @@ fn request_from(
         },
         asker: None,
         leaves_company: false,
+        for_task: false,
     }
 }
 

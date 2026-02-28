@@ -6,6 +6,7 @@ mod acceptance;
 mod agentic;
 mod behaviour;
 mod error_table;
+mod forget_everything;
 mod held;
 mod knowledge_agents;
 #[path = "../../tests/support/models.rs"]
@@ -14,6 +15,7 @@ mod models_fetched;
 mod read_folders;
 mod security;
 mod settings;
+mod stances;
 mod support;
 mod team;
 mod topics;

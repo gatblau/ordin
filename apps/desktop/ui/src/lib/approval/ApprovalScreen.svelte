@@ -96,12 +96,13 @@
   });
 
   async function press(decision: PressDecision): Promise<void> {
-    if (card === null || disabled || (decision === 'approve' && approveHeld)) return;
+    if (card === null || disabled || (decision !== 'reject' && approveHeld)) return;
     busy = true;
     const result = await decide(backend, card, decision);
     busy = false;
     if (result.kind === 'decided') {
       error = null;
+      if (decision === 'approve_for_task' && result.state === 'approved') backend.approvedForTask.add(card.approval_id);
       decidedLocal = { state: result.state, decided_on: result.decided_on, at: backend.now() };
     } else {
       error = result.error;
@@ -182,6 +183,10 @@
         <button type="button" class="go" disabled={disabled || approveHeld} onclick={() => void press('approve')}>
           {mustReadFirst ? t('approval-verb-read-start', { verb: card.verb }) : card.verb}
         </button>
+        {#if card.for_task === true}
+          <!-- SM-TA-1: secondary, so the approve button stays the card's one main action. -->
+          <button type="button" disabled={disabled || approveHeld} onclick={() => void press('approve_for_task')}>{t('card-approve-for-task')}</button>
+        {/if}
         <button type="button" {disabled} onclick={() => void press('reject')}>
           {card.reject_style === 'not_now' ? t('approval-not-now') : t('approval-reject')}
         </button>

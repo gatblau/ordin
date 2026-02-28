@@ -292,6 +292,25 @@ pub(crate) fn below_knowledge(path: &str) -> String {
     strip_md(rest).to_owned()
 }
 
+/// KS-FO-2: a new page's folder below `knowledge/`. `None` or `""` is `knowledge/` itself; any
+/// other value has 1 to 4 segments, each a name FileService.md FS-FO-2 allows, with no leading,
+/// trailing or doubled `/`.
+// spec: ordin-desktop/components/KnowledgeService#KS-FO-2
+pub(crate) fn check_page_folder(folder: Option<&str>) -> Result<Option<&str>, KnowledgeError> {
+    let Some(folder) = folder.filter(|f| !f.is_empty()) else {
+        return Ok(None);
+    };
+    let segments: Vec<&str> = folder.split('/').collect();
+    if segments.len() > 4
+        || segments
+            .iter()
+            .any(|s| s.is_empty() || ordin_files::check_name(s).is_err())
+    {
+        return Err(KnowledgeError::FolderInvalid);
+    }
+    Ok(Some(folder))
+}
+
 /// SA-KLINK-06: a page file is a `.md` file under `knowledge/`, at most 4 folder levels below it,
 /// with no path segment beginning with `.`.
 // spec: ordin-desktop/components/KnowledgeService#SA-KLINK-06

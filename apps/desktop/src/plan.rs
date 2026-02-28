@@ -234,6 +234,8 @@ impl Row {
 /// A provider registered with the MCP Front before `McpFront::start` (DSK-UP-6).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Provider {
+    /// The File Service's `documents` server (FileService.md SA-FS-DOC-1).
+    Files,
     #[cfg(feature = "sandbox")]
     Sandbox,
     MemoryService,
@@ -332,6 +334,8 @@ fn push_row(steps: &mut Vec<Step>, row: Row) {
     use Step::*;
     steps.push(Construct(row));
     match row {
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-REC-50
+        Row::Files => steps.push(RegisterProvider(Provider::Files)),
         #[cfg(feature = "sandbox")]
         Row::Sandbox => steps.push(RegisterProvider(Provider::Sandbox)),
         Row::MemoryService => steps.push(RegisterProvider(Provider::MemoryService)),
@@ -458,13 +462,10 @@ pub fn rows() -> Vec<Row> {
     rows
 }
 
-/// `SetupConfig.bundled_programs` by name (DSK-UP-5, seam *Setup Assistant*).
+/// `SetupConfig.bundled_programs` by name: `ordin-hook` in every build (DSK-CPX-5, SET-CPX-1).
+// spec: ordin-desktop/components/OrdinDesktop#DSK-CPX-5
 pub fn bundled_program_names() -> Vec<&'static str> {
-    #[allow(unused_mut)]
-    let mut names = vec!["ordin-hook"];
-    #[cfg(feature = "copilot")]
-    names.push("copilot");
-    names
+    vec!["ordin-hook"]
 }
 
 /// The build switches of this build, for the `start` log line's `features` (amendment January 2026,
@@ -588,6 +589,7 @@ mod tests {
         assert_eq!(
             providers,
             [
+                Provider::Files,
                 Provider::MemoryService,
                 Provider::CraftToolkit,
                 Provider::Projects,

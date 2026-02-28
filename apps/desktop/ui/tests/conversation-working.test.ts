@@ -178,9 +178,15 @@ describe('Clear leaves the panel empty (SM-CF-1)', () => {
     };
     press('Clear', target);
     await flush();
-    press('Clear', document.body.querySelector('[role=dialog], dialog') ?? document.body);
+    // SM-NKP-1: the dialog asks with Clear and Cancel only.
+    const dialog = document.body.querySelector('[role=dialog], dialog') ?? document.body;
+    expect([...dialog.querySelectorAll('button')].map((b) => text(b)).sort()).toEqual(['Cancel', 'Clear']);
+    expect(text(dialog)).toContain('Summarise instead keeps this conversation going.');
+    expect(text(dialog)).not.toContain('key points');
+    press('Clear', dialog);
     await flush();
     expect(transport.commandsSent()).toContain('ordin.start_fresh');
+    expect(transport.commandsSent()).not.toContain('ordin.prepare_start_fresh');
     expect(text(target)).not.toContain('An old answer.');
     expect(app.local.conversation.get(WS) ?? []).toHaveLength(0);
   });
@@ -197,5 +203,86 @@ describe('Clear leaves the panel empty (SM-CF-1)', () => {
     await flush();
     expect(text(target)).toContain('Keep me.');
     expect(text(target)).toContain('A crew is running.');
+  });
+});
+
+// Only a reported failure is a failed turn, with Try again in the conversation (ScreensModule.md, amendment
+// 2026-02-28, SM-RF-4, SM-RF-5; SM-RF-2 keeps the Diagnostics record).
+describe('A failed turn (SM-RF-4, SM-RF-5)', () => {
+  async function sendText(target: HTMLElement, body: string): Promise<void> {
+    const box = target.querySelector('textarea') as HTMLTextAreaElement;
+    box.value = body;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    flushSync();
+    const sendButton = [...target.querySelectorAll('button')].find((b) => text(b) === 'Send') as HTMLButtonElement;
+    sendButton.click();
+    await flush();
+  }
+  const tryAgain = (target: HTMLElement) => target.querySelector<HTMLButtonElement>('.conv-try-again');
+  const turnFailures = (app: AppContext) => app.diagnostics.entries.filter((e) => e.code === 'UI_TURN_FAILED');
+  const NO_ANSWER = "I didn't get an answer back this time. Please send your message again.";
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RF-4
+  it('Happy path — an offer mid-turn and no failure word draws no failure', async () => {
+    const { target, app, transport, seq } = await draw();
+    await sendText(target, 'Draft a workflow');
+    transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: WS, state: 'working', since: SINCE } as never));
+    await flush();
+    transport.emit(event(LOCAL, seq(), { kind: 'block_shown', workspace_id: WS, block_id: uid('offer'), block: { kind: 'result', of: 'offer', offer: 'save_as_workflow', run_id: null }, author: 'ordin' } as never));
+    transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: WS, state: 'working', since: SINCE } as never));
+    await flush();
+    transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: WS, state: 'idle', since: SINCE } as never));
+    await flush();
+    expect(text(target)).not.toContain("couldn't get an answer");
+    expect(tryAgain(target)).toBeNull();
+    expect(turnFailures(app)).toEqual([]);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RF-4
+  it('Edge case — a turn that ends with no reply and no failure word draws nothing', async () => {
+    const { target, app, transport, seq } = await draw();
+    await sendText(target, 'who are you?');
+    transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: WS, state: 'working', since: SINCE } as never));
+    await flush();
+    transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: WS, state: 'idle', since: SINCE } as never));
+    await flush();
+    expect(line(target)).toBeNull();
+    expect(tryAgain(target)).toBeNull();
+    expect(turnFailures(app)).toEqual([]);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RF-5
+  // spec: ordin-desktop/components/ScreensModule#SM-RF-2
+  it('Error path — the turn timed out: the host message with Try again, the cause in Diagnostics', async () => {
+    const { target, app, transport, seq } = await draw();
+    await sendText(target, 'who are you?');
+    transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: WS, state: 'working', since: SINCE } as never));
+    await flush();
+    transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: WS, state: 'idle', since: SINCE, failure: 'timeout' } as never));
+    transport.emit(event(LOCAL, seq(), { kind: 'block_shown', workspace_id: WS, block_id: uid('no-answer'), block: message(NO_ANSWER), author: 'ordin' } as never));
+    await flush();
+    expect(text(target)).toContain(NO_ANSWER);
+    expect(text(target)).not.toContain("couldn't get an answer");
+    expect(target.querySelector('.error-line')).toBeNull();
+    expect(text(tryAgain(target))).toBe('Try again');
+    expect(turnFailures(app)).toEqual([expect.objectContaining({ code: 'UI_TURN_FAILED', detail: 'timeout', backend: LOCAL })]);
+    tryAgain(target)?.click();
+    await flush();
+    expect(transport.sentOf('ordin.send_message').map((c) => (c.input as { text: string }).text)).toEqual(['who are you?', 'who are you?']);
+    expect(tryAgain(target)).toBeNull();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RF-5
+  it('Edge case — Try again goes when Ordin works again', async () => {
+    const { target, transport, seq } = await draw();
+    await sendText(target, 'who are you?');
+    transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: WS, state: 'working', since: SINCE } as never));
+    await flush();
+    transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: WS, state: 'idle', since: SINCE, failure: 'lost' } as never));
+    await flush();
+    expect(tryAgain(target)).not.toBeNull();
+    transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: WS, state: 'working', since: SINCE } as never));
+    await flush();
+    expect(tryAgain(target)).toBeNull();
   });
 });

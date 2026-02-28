@@ -1,6 +1,6 @@
 # SPEC: Rules Engine
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (SA-RECON-12 carries `limit_seconds`; approved by the user on 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (SA-RECON-12 carries `limit_seconds`; approved by the user on 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-02-28 (RE-WT-1, a coding task's commands in its own worktree; Approved by the user 2026-02-28)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-rules` · **Build phase:** 3 · **Programs:** D P A
@@ -1514,3 +1514,196 @@ None.
     When an agent writes through the link
     Then the folder policy denies it
 ```
+
+## Amendment 2026-02-17 — Approve for this task, and read-only commands (RE-TA-1 to RE-TA-6, RE-RO-1 to RE-RO-3) (plan 13 Phase 5)
+
+> **Status:** Approved by the user 2026-02-17 ("approve phase 5 spec as written, build it").
+>
+> **Source:** on 0.2.1-test.22 every action of a documents task asked for approval. User decisions, 2026-02-17 ("as recommended"): (1) a card may be approved for the rest of its task. That covers the same tool with any arguments, or, for a shell command, the same program in a single plain command. It is never offered for an action that leaves the machine. (2) A fixed list of read-only commands, pipelines of them included, never asks.
+>
+> Counterparts: ApprovalService.md AS-TA-1 to AS-TA-4 (the decision and where it is kept), phase-2c-shared-types-wire.md amendment W-TA-1 (`PressDecision::ApproveForTask`, `ApprovalCard.for_task`, `ApprovalRequest.for_task`), ScreensModule.md SM-TA-1 to SM-TA-3 (the button).
+>
+> Evidence read: D.6 and D.8 above; `crates/ordin-rules/src/decide.rs` (`open_approved_call` at D.6, `ask_checks` D.7.4, the ask at D.8 inserting `rules_approved_calls`, `wait_for_approval` marking the row used, K.1.4 `decide_command` reading the same rows with tool `COMMAND_TOOL`); `crates/ordin-rules/src/store.rs` (`rules_approved_calls`, single use); `crates/ordin-rules/src/policy.rs` `reads_plainly`, `one_plain_command` (SA-RECON-10); `crates/ordin-rules/src/shell.rs` (`|` separates segments and keeps the reading plain; `>`, `$`, `` ` ``, `&`, `;`, `(` either make the reading not plain or start a new segment of a kind RE-RO-1 refuses).
+>
+> Every section above stays in force except where RE-TA and RE-RO name what they extend.
+
+### Approve for this task
+
+- **RE-TA-1 The task key.** An ask of D.7 has a *task key* when, and only when, one of these holds:
+  1. it is an ask of D.7.2 (approval list), D.7.3 (agent policy approval) or D.7.6 (package tool) on a tool that is not a shell tool: the key is the tool name as decided (`call.tool`);
+  2. it is an ask of D.7.4 (shell), or of K.1.4, and `policy::one_plain_command(tool, command)` holds: the key is `<tool> <program>`, where `<program>` is the first word of the single segment, with any directory part removed (`/usr/bin/grep` → `grep`). For `git` the key is `<tool> git <subcommand>`, the subcommand being the first word after `git` that does not start with `-`.
+
+  An ask has **no** task key, and the card offers only Approve and Reject as today, when:
+  - it is an ask of D.7.1 (an argument rule with outcome `pause`: the package asks for that argument value, so no wider approval stands in for it), or of D.7.5 (external action), or its request carries `leaves_company = true`;
+  - it is a shell ask whose program is one of `curl`, `wget`, `ssh`, `scp`, `sftp`, `ftp`, `rsync`, `nc`, `ncat`, `telnet`, or whose key would be `git push`, `git fetch`, `git pull`, `git clone`, `git remote`, `git submodule`, `git send-email`, or that K.3 classifies as a GitHub or GitLab kind (these reach another machine);
+  - the command is not one plain command (more than one segment, or a reading that is not plain).
+- **RE-TA-2 The ask offers it.** D.8 sets `ApprovalRequest.for_task = true` when the ask has a task key, else `false`; the row inserted into `rules_approved_calls` is unchanged. The task key is also written to the new `task_key` column of that row (*Data Model* below), `NULL` when there is none.
+- **RE-TA-3 Recording a task approval.** Where D.6 or `wait_for_approval` finds the approval `approved` (both places are unchanged otherwise: mark the row used, allow), and the approval record's `approved_for` is `task` (ApprovalService.md AS-TA-2) and the row's `task_key` is not `NULL`: insert `rules_task_approvals (run_id, task_key, approval_id, created_at)` (`INSERT OR IGNORE`). A failure to insert is logged `rules_task_approval_unsaved` {run_id, code} at `warn` and the call is still allowed. The person approved this call, and only later calls lose the wider approval.
+- **RE-TA-4 A new check before D.6, D.6a "Approved for this task".** After D.5 (every deny check has passed) and before D.6, when the call would have a task key by RE-TA-1, whatever ask would follow, and a `rules_task_approvals` row matches `(run_id, task_key)`: allow, rule `app.approved_for_task`, source `app_approval_policy`, approval id the row's. The same check runs in K.1.4 after the deny checks and before its D.6 read. Every D.5 deny check still applies to a call covered by a task approval, so a task approval never lets through what a control refuses. Nor does it pass a D.7.1 or D.7.5 ask, because RE-TA-1 gives those no key: the call is decided as before.
+- **RE-TA-5 Its end.** `end_run` deletes the run's `rules_task_approvals` rows with its other rows; the 30-day clean-up at start covers them too. A task approval never reaches another run, even a run of the same agent in the same workspace, nor a crew round's other members (each has its own run).
+- **RE-TA-6 Journal.** The decision of RE-TA-4 is journalled as every decision is (D.10), with `deciding_rule = "app_approval_policy:app.approved_for_task"` and no approval id: the Journal takes an approval id only on an ask (`tool_requests` CHECK). The press that allowed the call is named in the log line `rules_approved_for_task` {run_id, approval_id} at `info`, written with each such decision. *(Wording corrected 2026-02-17 after the build found the Journal's rule; user decision "update the RE-TA-6 wording".)*
+
+### Read-only commands
+
+- **RE-RO-1 The list.** A command is *read-only* when `policy::reads_plainly(tool, command)` holds, it has one segment or several joined only by `|`, and every segment's first word (directory part removed) with its other words is one of:
+  - `ls`, `cat`, `head`, `tail`, `wc`, `pwd`, `stat`, `file`, `tree`, `du`, `which`, `grep`, `rg`: any words;
+  - `find`: any words except `-delete`, `-exec`, `-execdir`, `-ok`, `-okdir`, `-fprint`, `-fprint0`, `-fprintf`, `-fls`;
+  - `git status`, `git log`, `git diff`, `git show`: any further words except `--output` or a word starting `--output=`, and `--ext-diff` (which runs a program the repository names);
+  - `git branch` with no further words.
+
+  The test is by the words, never by a pattern over the text. `shell::read` reports how the separators split the command, so a segment joined by `;`, `&&`, `||` or `&` is refused. The command is refused as a whole when the reading is not plain: a redirect, `$`, a backquote, a subshell or a comment.
+- **RE-RO-2 D.7.4 passes it.** D.7.4 does not ask when the command is read-only (RE-RO-1); the call goes on to D.7.5 and D.7.6, which a shell tool does not meet, and is allowed by D.9 with rule `app.shell.read_only`, source `app_shell_policy`. K.1.4 does the same before its ask. A read-only command is still checked by every D.5 deny check (deny verbs and flags, step gates, argument rules) first.
+- **RE-RO-3 Not for PowerShell.** `reads_plainly` is false for `powershell`, so RE-RO-1 never holds for it; such a command asks as before.
+
+### Data Model additions
+
+Migration 2 of `ordin-rules` (*Released text: never edit* applies to migration 1):
+
+```sql
+-- SQLite
+ALTER TABLE rules_approved_calls ADD COLUMN task_key TEXT CHECK (task_key IS NULL OR length(task_key) BETWEEN 1 AND 300);
+CREATE TABLE rules_task_approvals (
+    run_id TEXT NOT NULL,
+    task_key TEXT NOT NULL CHECK (length(task_key) BETWEEN 1 AND 300),
+    approval_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (run_id, task_key)
+);
+```
+
+```sql
+-- PostgreSQL
+ALTER TABLE rules_approved_calls ADD COLUMN task_key text CHECK (task_key IS NULL OR char_length(task_key) BETWEEN 1 AND 300);
+CREATE TABLE rules_task_approvals (run_id uuid NOT NULL, task_key text NOT NULL CHECK (char_length(task_key) BETWEEN 1 AND 300),
+  approval_id uuid NOT NULL, created_at timestamptz NOT NULL, PRIMARY KEY (run_id, task_key));
+```
+
+Both are additive: no row is changed or removed, so the down path is to drop the table and ignore the column. A key longer than 300 characters is not offered (`for_task = false`). The table holds a tool or program name only, never an argument.
+
+### Error Table additions
+
+| Condition | Behaviour | Code | Message |
+|---|---|---|---|
+| A task approval cannot be saved (RE-TA-3) | Call allowed; logged | `RULE_STATE_UNAVAILABLE` (log only) | — |
+| The `rules_task_approvals` read fails (RE-TA-4) | Fails closed, as D.6 does | `RULE_STATE_UNAVAILABLE` | the D.11 sentence |
+
+### Acceptance Criteria (Gherkin) — added scenarios
+
+```gherkin
+Feature: Approve for this task, and read-only commands (RE-TA, RE-RO)
+
+  Scenario: A task approval covers the same tool with other arguments (RE-TA-4)
+    Given tool "Write" is on the approval list of a run R
+    And a call of "Write" to "a.md" asked and was approved for this task
+    When R calls "Write" to "b.md"
+    Then the verdict is allow with rule "app.approved_for_task"
+
+  Scenario: Not another tool (RE-TA-4)
+    Given R holds a task approval for "Write"
+    When R calls "Edit", which is on the approval list
+    Then the verdict is ask
+
+  Scenario: Not another run (RE-TA-5)
+    Given R holds a task approval for "Write"
+    When run S of the same agent calls "Write"
+    Then the verdict is ask
+
+  Scenario: A shell approval covers the same program (RE-TA-1)
+    Given a system-changing agent's run R approved "npm test" for this task
+    When R runs "npm run build"
+    Then the verdict is allow with rule "app.approved_for_task"
+    When R runs "npx eslint ."
+    Then the verdict is ask
+
+  Scenario: A git approval covers one subcommand (RE-TA-1)
+    Given R approved "git add a.md" for this task
+    When R runs "git commit -m x"
+    Then the verdict is ask
+
+  Scenario: Edge case — a chained command is not offered for the task (RE-TA-1)
+    When R runs "npm test && npm run build"
+    Then the verdict is ask and the request has for_task false
+
+  Scenario: Edge case — reaching another machine is never offered (RE-TA-1)
+    When R runs "git push origin main"
+    Then the request has for_task false
+    When R calls an external tool that leaves the company
+    Then the request has for_task false
+
+  Scenario: Deny checks still apply (RE-TA-4)
+    Given R holds a task approval for "Bash rm"
+    And "rm" with flag "-rf" is a deny flag
+    When R runs "rm -rf build"
+    Then the verdict is deny
+
+  Scenario: Approve once is unchanged (RE-TA-3)
+    Given R's call of "Write" to "a.md" was approved once
+    When R calls "Write" to "b.md"
+    Then the verdict is ask
+
+  Scenario Outline: Read-only commands do not ask (RE-RO-1, RE-RO-2)
+    Given a system-changing agent's run R
+    When R runs "<command>"
+    Then the verdict is <verdict>
+
+    Examples:
+      | command                         | verdict                          |
+      | ls -la docs                     | allow with "app.shell.read_only" |
+      | grep -rn TODO src \| head -20   | allow with "app.shell.read_only" |
+      | git log --oneline -5            | allow with "app.shell.read_only" |
+      | git branch                      | allow with "app.shell.read_only" |
+      | find . -name "*.md"             | allow with "app.shell.read_only" |
+      | find . -name "*.tmp" -delete    | ask                              |
+      | git branch -D old               | ask                              |
+      | git diff --output=x.patch       | ask                              |
+      | cat a.md > b.md                 | ask                              |
+      | ls; rm a.md                     | ask                              |
+      | grep x $(cat list)              | ask                              |
+      | cat a.md \| sh                  | ask                              |
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-28 — A coding task's commands run in its own worktree (RE-WT-1) (plan 19 Phase 4)
+
+> **Status:** Approved by the user 2026-02-28 ("definitely, what is the point of blocking the agent for agentic coding scenarios").
+>
+> **Source:** plan 19 FU-002, found while checking plan 05 FU-021. K.1.1 denies `app.folder_grant` when `working_dir` is under a protected root, and the program lists its data root among the protected roots (OrdinDesktop.md, `apps/desktop/src/wiring.rs` `protected_roots`). Every coding task's worktree lies under that data root (ProjectService.md `WORKTREE_ROOT` and `BASE_WORKTREE_ROOT`), so a task's checks (ProjectService.md 7.1) and its GitHub and GitLab forms (SA-RECON-10) were refused before any other rule was asked. FileService.md 2.2 already exempts `coding_task_worktree` places from the same protected-location check; K.1.1 had no matching exception.
+>
+> Evidence read: K.1 above; `crates/ordin-rules/src/decide.rs` `decide_command_coded`; `crates/ordin-rules/src/engine.rs` `protected`; `crates/ordin-projects/src/tasks.rs` `worktree_path`; `crates/ordin-projects/src/checks.rs` `check_folder`; `crates/ordin-projects/src/tools.rs` `decide_host_write`.
+>
+> Every section above stays in force except where RE-WT-1 names what it changes.
+
+- **RE-WT-1 The worktree is not a refusal.** K.1.1's second sentence reads: `working_dir`, made absolute and lexically normalised, under a protected root (K.6) → deny `app.folder_grant`, **unless** it lies strictly inside `<app_data_root>/worktrees/` and under no entry of `protected_roots` other than one equal to `app_data_root`. Such a folder goes on to K.1.2 and is decided as any other command: a declared check is allowed without a card, a K.3 kind whose setting needs no approval is allowed, a read-only command (RE-RO-2) and a command approved for the task (RE-TA-4) are allowed, and anything else asks as before. The rest of the data root — `<app_data_root>/worktrees/` itself, an agent folder, ordin's own files — stays refused, and a `..` that leaves the worktrees folder is refused because the path is normalised first. Only K.1 changes: H.2, K.4 and K.6 are unchanged.
+
+```gherkin
+  Scenario: Happy path — a declared check runs in a coding task's worktree (RE-WT-1)
+    Given the application data root is among the protected roots
+    And a run's command request whose working_dir is "<app data root>/worktrees/<project>/<task>"
+    When decide_command is called with declared_check true
+    Then the decision is allow with rule "app.shell.declared_check"
+
+  Scenario: Happy path — an undeclared command in a worktree asks instead of being refused (RE-WT-1)
+    Given a run's command request "make deploy" whose working_dir is "<app data root>/worktrees/<project>/<task>"
+    When decide_command is called with declared_check false
+    Then the decision is ask with rule "app.shell"
+
+  Scenario Outline: Error path — the rest of the data root stays refused (RE-WT-1)
+    Given a run's command request whose working_dir is <folder>
+    When decide_command is called with declared_check true
+    Then the decision is deny with rule "app.folder_grant"
+
+    Examples:
+      | folder                                                   |
+      | "<app data root>/worktrees"                              |
+      | "<app data root>/agents/<instance>/folder"               |
+      | "<app data root>"                                        |
+      | "<app data root>/worktrees/<project>/<task>/../../../db" |
+      | "<home>/.ssh"                                            |
+```
+
+### Gaps
+
+None.

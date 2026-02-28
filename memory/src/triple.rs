@@ -194,6 +194,45 @@ pub fn canonical_object(o: &TripleObject) -> (ObjectKind, Option<String>, Option
     }
 }
 
+/// One shown form folded for comparison (SA-TRIPLE-16): NFKC, lower case, each run of whitespace
+/// and dash characters as one space, trimmed.
+// spec: phase-1-analysis#SA-TRIPLE-16
+pub fn fold_shown(s: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    let lower = s.nfkc().collect::<String>().to_lowercase();
+    let is_gap = |c: char| {
+        c.is_whitespace() || c == '-' || ('\u{2010}'..='\u{2015}').contains(&c) || c == '\u{2212}'
+    };
+    lower
+        .split(is_gap)
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The folded shown forms of a canonical object (SA-TRIPLE-16): `name` is a thing's
+/// `canonical_name`, `None` for a value or a thing that could not be read.
+// spec: phase-1-analysis#SA-TRIPLE-16
+pub fn shown_forms(
+    kind: crate::types::domain::ObjectKind,
+    value: &str,
+    unit: Option<&str>,
+    name: Option<&str>,
+) -> Vec<String> {
+    use crate::types::domain::ObjectKind;
+    let forms = match (kind, unit) {
+        (ObjectKind::Entity, _) => name.map(|n| vec![n.to_owned()]).unwrap_or_default(),
+        (ObjectKind::Number, Some(u)) => vec![format!("{value} {u}")],
+        (ObjectKind::Money, Some(c)) => vec![format!("{value} {c}"), format!("{c} {value}")],
+        _ => vec![value.to_owned()],
+    };
+    forms
+        .iter()
+        .map(|f| fold_shown(f))
+        .filter(|f| !f.is_empty())
+        .collect()
+}
+
 /// A triple's text for keyword search and the embedding (SA-TRIPLE-03):
 /// `<subject> <predicate words> <object text>[ <unit or currency>]`.
 // spec: phase-1-analysis#SA-TRIPLE-03
@@ -224,6 +263,33 @@ pub fn object_name(t: &Triple) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
+    // spec: phase-1-analysis#SA-TRIPLE-16
+    #[test]
+    fn shown_forms_fold_case_spaces_dashes_and_width() {
+        use crate::types::domain::ObjectKind as K;
+        let text = |v: &str| shown_forms(K::Text, v, None, None);
+        assert_eq!(text("Tom  Reid"), text("tom reid"));
+        assert_eq!(text("Tom-Reid"), text("tom \u{2013} reid"));
+        assert_eq!(text("ＴＯＭ ＲＥＩＤ"), text("tom reid"), "NFKC");
+        assert_eq!(
+            shown_forms(K::Entity, "entity:x", None, Some("Tom Reid")),
+            text("tom reid")
+        );
+        assert!(shown_forms(K::Entity, "entity:x", None, None).is_empty());
+        let money = shown_forms(K::Money, "600", Some("GBP"), None);
+        assert!(money.contains(&fold_shown("GBP 600")) && money.contains(&fold_shown("600 gbp")));
+        assert!(!money.contains(&fold_shown("650 GBP")));
+        let kg = shown_forms(K::Number, "600", Some("kg"), None);
+        assert!(!kg
+            .iter()
+            .any(|f| shown_forms(K::Number, "600", Some("m"), None).contains(f)));
+        assert!(
+            !kg.contains(&fold_shown("600")),
+            "a number with a unit is not its bare value"
+        );
+        assert_ne!(text("Tom Reid"), text("Ana Silva"));
+    }
+
     use super::*;
     use serde_json::json;
 

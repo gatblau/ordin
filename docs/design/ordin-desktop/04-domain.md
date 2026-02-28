@@ -84,6 +84,14 @@ Key fields are named without types; `/spec` fixes types and shapes.
   - **Relationships:** has many working-copy items; a local or repository folder is also a place.
   - **Lifecycle:** proposed by Ordin in a file block → confirmed by the person → active → removed. Removing a link never deletes anything at the origin. *Amended in revision 0.36.0: removing it asks first, in a confirmation ("Remove “…” from this workspace?"), because it changes only this computer (UX-A57).*
   - *Amended in revision 0.54.0 (ADR-106):* **kind** also *Jira issue*, on the desktop only, with the issue's site and key as its location. Its working-copy items are read-only: the summary and description, each comment except ordin's record comments, each attachment, and one list of the issue's sub-tasks and linked issues, whose content is not read. Removing the link changes nothing in Jira.
+  - *Amended in revision 0.80.0:* **filed in** — the folder of the workspace's own folder the link is filed in, or the top. It is Ordin's own record: filing a link never moves anything on disk or at the origin. It follows a renamed folder; a binned folder's links go to its parent and come back with Undo.
+  - *Amended in revision 0.81.0 (ADR-130):* **filed in** names a **group** (below), or the top, instead of a folder on disk. Filing a link still moves nothing on disk or at the origin, and a group that holds only links has no folder on disk.
+
+- **Group** (revision 0.81.0, ADR-130). A folder of a workspace's Documents tree: Ordin's own record of a set of documents, kept in a tree.
+  - **Fields:** workspace, path in the tree (its name and the groups above it, at most 20 levels), whether Ordin made its folder on disk (so only such a folder is removed when it empties), added at.
+  - **Relationships:** belongs to one workspace; holds links (each link's *filed in*) and the person's own files (each own file's folder on disk is its group's path); has groups below it. A document is in one group at a time. The own folder's `knowledge/` folder is never a group: knowledge pages stay under Knowledge.
+  - **Lifecycle:** made by the person (**New folder…**), or found when a folder appears in the own folder on disk (made by another app or an agent) → renamed, moved or binned by the person, or followed when its folder on disk is renamed or removed elsewhere → removed when binned; a binned group's own files go to the system's bin and its links to the group above, both back with Undo. A group and a folder on disk of the same path are one group.
+  - **On disk:** a group has a folder inside the workspace's own folder exactly while it holds own files, directly or below it. The folder is made when the first own file is put in, and removed, if Ordin made it, when the last own file leaves. Renaming a group renames its folder; moving an own file between groups moves the file. Nothing at a link's origin or in a link's working copy ever moves.
 
 - **Working-copy item** (revision 0.8.0). The local copy of one file or page read from an origin.
   - **Fields:** source link, path or page at the origin, origin version or change time when read (A-25), local copy's version.
@@ -461,6 +469,8 @@ Key fields are named without types; `/spec` fixes types and shapes.
   - **Lifecycle:** owned and changed by a team through Git review; when two glossaries an agent lists give one other name to different things, the first listed wins and the agent's status names the conflict.
 
 - **Schedule firing, Job record, Setting value, Knowledge entry, Note** (revision 0.43.0; ADR-098). Kept as wrightrun's design defines them (`agent-wright-runtime/docs/design/agent-runtime/04-domain.md`), owned by the Duty Timer, the Job Runner, the Settings Store and the Knowledge Service respectively. *Amended in revision 0.48.0: five entities have four owners; the Knowledge Service owns both the Knowledge entry and the Note.*
+
+- **Problem, Lesson, LessonResult, Suggestion, Trial** (revision 0.77.0; ADR-127). owned by Self Improvement; global per person's ordin; carry workspace, model, harness and kind of work as labels only.
 
 ## Data Lifecycle
 

@@ -36,8 +36,12 @@ pub(crate) enum Ran {
     Refused,
     NotFound,
     TimedOut,
-    /// Any other spawn failure.
-    Failed,
+    /// Any other spawn failure (`started: false`), or reading the end of a started program failed
+    /// (`started: true`); `os_error` is the operating system's error number when it gave one.
+    Failed {
+        os_error: Option<i32>,
+        started: bool,
+    },
 }
 
 /// The D.1 environment, read from this process.
@@ -95,7 +99,7 @@ pub(crate) async fn run(
         .stderr(Stdio::piped())
         .kill_on_drop(true);
     let started = Instant::now();
-    let child = match command.spawn() {
+    let child = match start_unless_busy(|| command.spawn()).await {
         Ok(child) => child,
         Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => return Ran::Refused,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ran::NotFound,
@@ -105,11 +109,21 @@ pub(crate) async fn run(
         {
             return Ran::Refused
         }
-        Err(_) => return Ran::Failed,
+        Err(e) => {
+            return Ran::Failed {
+                os_error: e.raw_os_error(),
+                started: false,
+            }
+        }
     };
     let output = match tokio::time::timeout(timeout, child.wait_with_output()).await {
         Ok(Ok(output)) => output,
-        Ok(Err(_)) => return Ran::Failed,
+        Ok(Err(e)) => {
+            return Ran::Failed {
+                os_error: e.raw_os_error(),
+                started: true,
+            }
+        }
         Err(_) => return Ran::TimedOut,
     };
     let empty = output.stdout.is_empty() && output.stderr.is_empty();
@@ -120,6 +134,31 @@ pub(crate) async fn run(
         code: output.status.code(),
         stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
         stderr_empty: output.stderr.is_empty(),
+    }
+}
+
+/// How often a program Linux reports busy is started again, and the pause between: up to 200 ms.
+pub(crate) const BUSY_TRIES: u32 = 5;
+const BUSY_PAUSE: Duration = Duration::from_millis(50);
+
+/// Runs `start` again while it fails with `ExecutableFileBusy` (`ETXTBSY`). A program restored a
+/// moment ago (D.3.1) can still be open for writing in a child another thread has forked but not yet
+/// executed, and Linux then refuses to run it although nothing is wrong with it; the handle closes
+/// when that child executes. Without this the restored program counted as failed (plan 14 FU-011).
+pub(crate) async fn start_unless_busy<T>(
+    mut start: impl FnMut() -> std::io::Result<T>,
+) -> std::io::Result<T> {
+    let mut attempt = 1;
+    loop {
+        match start() {
+            Err(e)
+                if e.kind() == std::io::ErrorKind::ExecutableFileBusy && attempt < BUSY_TRIES =>
+            {
+                attempt += 1;
+                tokio::time::sleep(BUSY_PAUSE).await;
+            }
+            other => return other,
+        }
     }
 }
 
@@ -226,6 +265,98 @@ pub fn find_claude_code(path: Option<&OsStr>, home: Option<&Path>) -> Option<Pat
     find_claude_in(path, &claude_code_folders(home))
 }
 
+/// The folders searched for `copilot` after `PATH` (SET-CPX-2), in order: `<home>/.local/bin` (the
+/// install script), on macOS `/opt/homebrew/bin` and `/usr/local/bin` (Homebrew), on Windows
+/// `<LOCALAPPDATA>\Microsoft\WinGet\Links` (WinGet) and `<APPDATA>\npm` (npm), then off Windows the
+/// Node version manager's folders (SET-CPX-7). An absent variable skips its folder. Conditional on C-112.
+// spec: ordin-desktop/components/SetupAssistant#SET-CPX-2
+pub(crate) fn copilot_cli_folders(
+    home: Option<&Path>,
+    local_app_data: Option<&Path>,
+    app_data: Option<&Path>,
+) -> Vec<PathBuf> {
+    let mut folders: Vec<PathBuf> = home
+        .into_iter()
+        .map(|home| home.join(".local").join("bin"))
+        .collect();
+    if cfg!(target_os = "macos") {
+        folders.push(PathBuf::from("/opt/homebrew/bin"));
+        folders.push(PathBuf::from("/usr/local/bin"));
+    }
+    if cfg!(windows) {
+        folders.extend(local_app_data.map(|d| d.join("Microsoft").join("WinGet").join("Links")));
+        folders.extend(app_data.map(|d| d.join("npm")));
+    }
+    if !cfg!(windows) {
+        if let Some(home) = home {
+            folders.extend(nvm_bin_folders(&home.join(".nvm").join("versions")));
+        }
+    }
+    folders
+}
+
+/// SET-CPX-7: the `bin` folder of each Node.js version a Node version manager installed under
+/// `versions` (`versions/node/<v>/bin`, then `versions/<v>/bin`), newest version first. A program
+/// opened from the Dock or a desktop menu has none of the shell's version-manager `PATH`, so an npm
+/// install of `copilot` is found only here; `node` sits in the same folder, which SET-CPX-3 adds to
+/// `PATH`. A missing or unreadable folder gives none.
+// spec: ordin-desktop/components/SetupAssistant#SET-CPX-7
+pub(crate) fn nvm_bin_folders(versions: &Path) -> Vec<PathBuf> {
+    let mut found: Vec<(Vec<u64>, PathBuf)> = Vec::new();
+    for parent in [versions.join("node"), versions.to_path_buf()] {
+        let Ok(entries) = std::fs::read_dir(&parent) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let Some(key) = node_version_key(&name.to_string_lossy()) else {
+                continue;
+            };
+            let bin = entry.path().join("bin");
+            if bin.is_dir() {
+                found.push((key, bin));
+            }
+        }
+    }
+    found.sort_by(|a, b| b.0.cmp(&a.0));
+    found.into_iter().map(|(_, bin)| bin).collect()
+}
+
+/// `v24.16.0` → `[24, 16, 0]`; a name that is not a version → `None`.
+fn node_version_key(name: &str) -> Option<Vec<u64>> {
+    let digits = name.strip_prefix('v')?;
+    let key: Option<Vec<u64>> = digits.split('.').map(|p| p.parse().ok()).collect();
+    key.filter(|k| !k.is_empty())
+}
+
+/// `copilot` (`copilot.exe`, then `copilot.cmd`, on Windows) in the `PATH` entries, then in `extra`.
+pub(crate) fn find_copilot_in(path: Option<&OsStr>, extra: &[PathBuf]) -> Option<PathBuf> {
+    let names: &[&str] = if cfg!(windows) {
+        &["copilot.exe", "copilot.cmd"]
+    } else {
+        &["copilot"]
+    };
+    find_on_path(path, names).or_else(|| {
+        extra
+            .iter()
+            .flat_map(|dir| names.iter().map(move |name| dir.join(name)))
+            .find(|candidate| is_executable_file(candidate))
+    })
+}
+
+/// The Copilot CLI the person installed: `copilot` on `path`, else in the person's own folders of
+/// SET-CPX-2; `None` when it is in neither. Kept beside [`find_claude_code`] so the desktop's probe and
+/// the adapter's CLI source never disagree (ADR-123).
+// spec: ordin-desktop/components/SetupAssistant#SET-CPX-2
+pub fn find_copilot_cli(
+    path: Option<&OsStr>,
+    home: Option<&Path>,
+    local_app_data: Option<&Path>,
+    app_data: Option<&Path>,
+) -> Option<PathBuf> {
+    find_copilot_in(path, &copilot_cli_folders(home, local_app_data, app_data))
+}
+
 /// `path` with `folder` added at the end when no entry is already that folder (SET-R1-8), so what
 /// `claude` itself starts from its own folder is found. A folder that cannot be joined into a `PATH`
 /// leaves `path` as it was.
@@ -305,12 +436,62 @@ impl ClaudeCodeProbe {
     }
 }
 
+/// How many `--version` commands one `locate` runs at most, and the pause before the second (SET-R1-11).
+const LOCATE_TRIES: u32 = 2;
+const LOCATE_PAUSE: Duration = Duration::from_secs(1);
+
+/// The version a `--version` command printed, or why there is none (D.1).
+fn read_version(ran: &Ran) -> Result<String, ProbeError> {
+    if let Some(error) = probe_error(ran) {
+        return Err(error);
+    }
+    let Ran::Exited { stdout, .. } = ran else {
+        return Err(ProbeError::Unreadable);
+    };
+    version_token(stdout).ok_or(ProbeError::Unreadable)
+}
+
+/// SET-R1-10: how a `--version` command that `locate` read as unreadable ended; never its output.
+// spec: ordin-desktop/components/SetupAssistant#SET-R1-10
+pub(crate) fn log_unreadable_end(attempt: u32, ran: &Ran) {
+    let harness = crate::store::harness_text(HarnessKind::ClaudeCode);
+    let number = |n: Option<i32>| n.map_or_else(|| "none".to_owned(), |n| n.to_string());
+    match ran {
+        Ran::Failed { os_error, started } => tracing::info!(
+            target: crate::TARGET,
+            harness,
+            step = "locate",
+            attempt,
+            ended = if *started { "wait_failed" } else { "not_started" },
+            os_error = number(*os_error).as_str(),
+            "setup.harness_probe_ended"
+        ),
+        Ran::Exited {
+            code,
+            stdout,
+            stderr_empty,
+        } => tracing::info!(
+            target: crate::TARGET,
+            harness,
+            step = "locate",
+            attempt,
+            ended = "exited",
+            exit_code = number(*code).as_str(),
+            stdout_empty = stdout.is_empty(),
+            stderr_empty = *stderr_empty,
+            "setup.harness_probe_ended"
+        ),
+        // Read as timed out, refused or not found, never as unreadable: no line (SET-R1-10).
+        Ran::Refused | Ran::NotFound | Ran::TimedOut => {}
+    }
+}
+
 fn probe_error(ran: &Ran) -> Option<ProbeError> {
     match ran {
         Ran::Refused => Some(ProbeError::Refused),
         Ran::NotFound => Some(ProbeError::NotFound),
         Ran::TimedOut => Some(ProbeError::Timeout),
-        Ran::Failed => Some(ProbeError::Unreadable),
+        Ran::Failed { .. } => Some(ProbeError::Unreadable),
         Ran::Exited { .. } => None,
     }
 }
@@ -326,24 +507,34 @@ impl HarnessProbe for ClaudeCodeProbe {
             return Ok(None);
         };
         let path = self.child_path(&program);
-        let ran = run(
-            &program,
-            &["--version".to_owned()],
-            path.as_deref(),
-            COMMAND_TIMEOUT,
-        )
-        .await;
-        if let Some(error) = probe_error(&ran) {
-            return Err(error);
+        let mut attempt = 1;
+        loop {
+            let ran = run(
+                &program,
+                &["--version".to_owned()],
+                path.as_deref(),
+                COMMAND_TIMEOUT,
+            )
+            .await;
+            match read_version(&ran) {
+                Ok(version) => {
+                    return Ok(Some(HarnessLocation {
+                        path: program,
+                        version,
+                    }))
+                }
+                Err(ProbeError::Unreadable) => {
+                    log_unreadable_end(attempt, &ran);
+                    if attempt >= LOCATE_TRIES {
+                        return Err(ProbeError::Unreadable);
+                    }
+                    // spec: ordin-desktop/components/SetupAssistant#SET-R1-11
+                    attempt += 1;
+                    tokio::time::sleep(LOCATE_PAUSE).await;
+                }
+                Err(error) => return Err(error),
+            }
         }
-        let Ran::Exited { stdout, .. } = ran else {
-            return Err(ProbeError::Unreadable);
-        };
-        let version = version_token(&stdout).ok_or(ProbeError::Unreadable)?;
-        Ok(Some(HarnessLocation {
-            path: program,
-            version,
-        }))
     }
 
     async fn sign_in_status(&self) -> Result<HarnessSignIn, ProbeError> {

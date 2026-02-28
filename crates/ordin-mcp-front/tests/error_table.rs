@@ -28,7 +28,9 @@ async fn decide_when_pending(env: &Env, decision: PressDecision) {
         let pending = env.approvals.list_pending(None, None).await.unwrap().items;
         if let Some(record) = pending.first() {
             let card_ref = match decision {
-                PressDecision::Approve => record.card.buttons.approve.clone(),
+                PressDecision::Approve | PressDecision::ApproveForTask => {
+                    record.card.buttons.approve.clone()
+                }
                 PressDecision::Reject => record.card.buttons.reject.clone(),
             };
             env.approvals

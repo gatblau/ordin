@@ -151,6 +151,8 @@ pub struct CoreInputs {
     pub bundled_catalogue: PathBuf,
     /// `UrlOpener` over `tauri-plugin-opener` (row 3.43, `SetupConfig.url_opener`).
     pub url_opener: Option<Arc<dyn UrlOpener>>,
+    /// `FolderRevealer` over `tauri-plugin-opener` (`files.show_in_folder`, DSK-SIF-1).
+    pub folder_revealer: Option<Arc<dyn crate::service_api::FolderRevealer>>,
     /// `TauriUpdater` (right after row 3.43); none without the shell, as on the server.
     pub updater: Option<Arc<dyn AppUpdater>>,
     /// The window shell's dialogs, quit flow and appearance event (row 3.48); none without a
@@ -180,6 +182,9 @@ pub struct Modules {
     pub installers: Option<Arc<Installers>>,
     pub supervisor: Option<Arc<SessionSupervisor>>,
     pub mcp_front: Option<Arc<McpFront>>,
+    /// Row 3.27, behind `sandbox`.
+    #[cfg(feature = "sandbox")]
+    pub sandbox: Option<Arc<ordin_sandbox::Sandbox>>,
     pub inspector: Option<Arc<PackageInspector>>,
     pub files: Option<Arc<FileService>>,
     pub hook_relay: Option<Arc<HookRelay>>,
@@ -192,6 +197,9 @@ pub struct Modules {
     pub jira: Option<Arc<JiraAdapter>>,
     pub projects: Option<Arc<ProjectService>>,
     pub claude: Option<Arc<ClaudeLocalAdapter>>,
+    /// Row 3.33, behind `copilot`.
+    #[cfg(feature = "copilot")]
+    pub copilot: Option<Arc<ordin_copilot_adapter::CopilotLocalAdapter>>,
     pub workspaces: Option<Arc<WorkspaceService>>,
     pub catalogue: Option<Arc<CatalogueService>>,
     pub push: Option<Arc<PushService>>,
@@ -502,6 +510,41 @@ impl ModuleRunner {
         Ok(())
     }
 
+    /// Row 3.3's secret store: the operating system's keychain.
+    #[cfg(not(feature = "check-secrets"))]
+    fn secret_backend(&self, _row: Row) -> Result<SecretBackendConfig, StartError> {
+        Ok(SecretBackendConfig::OsKeychain)
+    }
+
+    /// Row 3.3's secret store in a `check-secrets` build: an encrypted file whose key the check writes
+    /// once into the data root, so a first start in a container with no keychain still has one.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-CHK-1
+    #[cfg(feature = "check-secrets")]
+    fn secret_backend(&self, row: Row) -> Result<SecretBackendConfig, StartError> {
+        let key = self.data_root().join("check-secrets.key");
+        if !key.exists() {
+            let bytes: [u8; 32] = rand::random();
+            let written = {
+                let mut options = std::fs::OpenOptions::new();
+                options.write(true).create_new(true);
+                #[cfg(unix)]
+                std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+                options
+                    .open(&key)
+                    .and_then(|mut file| std::io::Write::write_all(&mut file, &bytes))
+            };
+            if written.is_err() {
+                return Err(StartError::ModuleFailed {
+                    module: row.module(),
+                    code: "CRED_SECRET_KEY_INVALID".to_owned(),
+                });
+            }
+        }
+        Ok(SecretBackendConfig::EncryptedFile {
+            key_source: ordin_identity::KeySource::KeyFile(key),
+        })
+    }
+
     /// Row 3.3.
     async fn identity_row(&mut self) -> Result<(), StartError> {
         let row = Row::Identity;
@@ -511,8 +554,10 @@ impl ModuleRunner {
                 program: Program::Desktop,
                 data_root: self.data_root(),
                 keychain_service: self.inputs.bundle_identifier.clone(),
-                secret_backend: SecretBackendConfig::OsKeychain,
+                secret_backend: self.secret_backend(row)?,
                 github_app_client_id: option_env!("GITHUB_APP_CLIENT_ID").map(str::to_owned),
+                // spec: ordin-desktop/components/IdentityAndCredentials#ID-MS-BUILT-1
+                microsoft_client_id: option_env!("MICROSOFT_CLIENT_ID").map(str::to_owned),
                 http: self.inputs.http.clone(),
                 browser: self.inputs.browser.clone(),
             },
@@ -886,6 +931,38 @@ impl ModuleRunner {
         Ok(())
     }
 
+    /// Row 3.27: `Sandbox::start` over the MCP Front, the program's `SandboxGrants` (SPEC-GAP-37) and
+    /// `PlaceFiles`, Identity and the Journal; the idle limit is the profile's
+    /// `sandbox.session_idle_minutes`. The Sandbox never fails start: a fault leaves it offering no
+    /// tools, with its status logged by the Sandbox itself.
+    // spec: ordin-desktop/components/Sandbox#SA-RECON-05
+    #[cfg(feature = "sandbox")]
+    async fn sandbox_row(&mut self) -> Result<(), StartError> {
+        let row = Row::Sandbox;
+        let idle_minutes = earlier(&self.modules.profile, row)?
+            .current()
+            .document
+            .sandbox
+            .session_idle_minutes;
+        let front = earlier(&self.modules.mcp_front, row)?;
+        let sandbox = ordin_sandbox::Sandbox::start(ordin_sandbox::SandboxDeps {
+            dispatch: front,
+            grants: Arc::new(crate::hosts_sandbox::DesktopSandboxGrants),
+            identity: earlier(&self.modules.identity, row)?,
+            journal: (*self.journal(row)?).clone(),
+            place_files: Arc::new(crate::hosts_sandbox::DesktopPlaceFiles {
+                files: earlier(&self.modules.files, row)?,
+                agent_folders: earlier(&self.modules.agent_folders, row)?,
+            }),
+            session_idle: Duration::from_secs(u64::from(idle_minutes) * 60),
+            data_root: self.data_root(),
+            log_level: "info".to_owned(),
+        })
+        .await;
+        self.modules.sandbox = Some(sandbox);
+        Ok(())
+    }
+
     /// Row 3.28 (SPEC-GAP-14).
     async fn memory_row(&mut self) -> Result<(), StartError> {
         let row = Row::MemoryService;
@@ -1067,6 +1144,74 @@ impl ModuleRunner {
         )
         .map_err(failed(row))?;
         self.modules.claude = Some(Arc::new(claude));
+        Ok(())
+    }
+
+    /// Row 3.33 (DSK-CPX-4): the adapter asks the program for the person's Copilot CLI at every
+    /// session start and probe call; `CliCopilotPort` starts it from the `CliServerSpec` the adapter
+    /// passes, never from a path beside the executable.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-CPX-4
+    #[cfg(feature = "copilot")]
+    fn copilot_row(&mut self) -> Result<(), StartError> {
+        use ordin_copilot_adapter::{CliCopilotPort, CopilotAdapterConfig, CopilotLocalAdapter};
+        let row = Row::CopilotAdapter;
+        let tested_versions = earlier(&self.modules.profile, row)?
+            .current()
+            .document
+            .harnesses
+            .iter()
+            .find(|h| h.name == HarnessName::Copilot)
+            .map(|h| h.tested_versions.clone())
+            .unwrap_or_default();
+        let setup = Arc::new(crate::hosts_run::DesktopCopilotSessionSetup {
+            inner: Arc::new(DesktopSessionSetup {
+                late: self.late.clone(),
+                installers: earlier(&self.modules.installers, row)?,
+                usage: earlier(&self.modules.usage, row)?,
+                agent_folders: earlier(&self.modules.agent_folders, row)?,
+                journal: earlier(&self.modules.journal, row)?,
+                files: earlier(&self.modules.files, row)?,
+                projects: earlier(&self.modules.projects, row)?,
+            }),
+        });
+        let copilot = CopilotLocalAdapter::new(
+            CopilotAdapterConfig {
+                tested_versions,
+                app_data_root: self.data_root(),
+                profile: ProgramProfile::Desktop,
+                stop_deadline: Duration::from_secs(10),
+            },
+            Arc::new(CliCopilotPort::new()),
+            Arc::new(crate::hosts_copilot::DesktopCopilotCli {
+                lookup: crate::hosts_copilot::CopilotLookup::from_process(),
+            }),
+            earlier(&self.modules.mcp_front, row)?,
+            earlier(&self.modules.hook_relay, row)?,
+            earlier(&self.modules.rules, row)?,
+            earlier(&self.modules.identity, row)?,
+            setup,
+        )
+        .map_err(|e| StartError::ModuleFailed {
+            module: row.module(),
+            code: e.code().to_owned(),
+        })?;
+        self.modules.copilot = Some(Arc::new(copilot));
+        Ok(())
+    }
+
+    /// `setup_assistant.register_probe(<Copilot HarnessProbe>)`, right after row 3.43 (DSK-CPX-3,
+    /// DSK-CPX-5). Nothing is located at start: with no Copilot CLI installed, start completes and
+    /// nothing is logged for Copilot.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-CPX-3
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-CPX-5
+    #[cfg(feature = "copilot")]
+    fn register_copilot_probe(&mut self) -> Result<(), StartError> {
+        let setup = earlier(&self.modules.setup, Row::Setup)?;
+        let adapter = earlier(&self.modules.copilot, Row::CopilotAdapter)?;
+        setup.register_probe(Arc::new(crate::hosts_copilot::DesktopCopilotProbe {
+            lookup: crate::hosts_copilot::CopilotLookup::from_process(),
+            adapter,
+        }));
         Ok(())
     }
 
@@ -1429,6 +1574,7 @@ impl ModuleRunner {
             }),
             Arc::new(ConversationSearch {
                 late: self.late.clone(),
+                localisation: self.modules.localisation.clone(),
             }),
         ];
         for source in sources {
@@ -1468,6 +1614,14 @@ impl ModuleRunner {
         )
         .map_err(failed(row))?;
         let setup = Arc::new(setup);
+        // DSK-CHO-2: the person's harness choice over `preferences.json`, so the first-start
+        // question can be asked and answered.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-CHO-2
+        setup.set_harness_choice(Arc::new(crate::agent_settings::PreferencesHarnessChoice {
+            preferences: Arc::new(crate::prefs::Preferences::new(
+                self.inputs.paths.preferences.clone(),
+            )),
+        }));
         let _ = self.late.setup.set(setup.clone());
         self.modules.setup = Some(setup);
         Ok(())
@@ -1488,6 +1642,18 @@ impl ModuleRunner {
     // spec: ordin-desktop/components/OrdinDesktop#DSK-REC-31
     fn register_provider(&mut self, provider: Provider) -> Result<(), StartError> {
         let (row, tools) = match provider {
+            Provider::Files => {
+                let files = earlier(&self.modules.files, Row::Files)?;
+                (
+                    Row::Files,
+                    crate::document_tools::document_tool_provider(&files),
+                )
+            }
+            #[cfg(feature = "sandbox")]
+            Provider::Sandbox => (
+                Row::Sandbox,
+                earlier(&self.modules.sandbox, Row::Sandbox)?.tool_provider(),
+            ),
             Provider::MemoryService => (
                 Row::MemoryService,
                 earlier(&self.modules.memory, Row::MemoryService)?.tool_provider(),
@@ -1530,6 +1696,11 @@ impl ModuleRunner {
                 Row::ClaudeAdapter,
                 earlier(&self.modules.claude, Row::ClaudeAdapter)?,
             ),
+            #[cfg(feature = "copilot")]
+            Adapter::Copilot => (
+                Row::CopilotAdapter,
+                earlier(&self.modules.copilot, Row::CopilotAdapter)?,
+            ),
             #[allow(unreachable_patterns)]
             _ => {
                 return Err(StartError::ModuleFailed {
@@ -1545,11 +1716,16 @@ impl ModuleRunner {
         Ok(())
     }
 
-    /// `usage.set_harnesses(..)`: `copilot` off, the Claude Local Adapter's only (DSK-UP-5).
+    /// `usage.set_harnesses(..)`: `copilot` off, the Claude Local Adapter's only; `copilot` on, both
+    /// local adapters' (DSK-UP-5).
     fn set_harnesses(&mut self) -> Result<(), StartError> {
         let row = Row::UsagePlanner;
         let claude = earlier(&self.modules.claude, Row::ClaudeAdapter)?;
-        earlier(&self.modules.usage, row)?.set_harnesses(vec![claude.harness_models()]);
+        #[allow(unused_mut)]
+        let mut harnesses = vec![claude.harness_models()];
+        #[cfg(feature = "copilot")]
+        harnesses.push(earlier(&self.modules.copilot, Row::CopilotAdapter)?.harness_models());
+        earlier(&self.modules.usage, row)?.set_harnesses(harnesses);
         Ok(())
     }
 
@@ -1619,6 +1795,7 @@ impl ModuleRunner {
                     self.inputs.paths.preferences.clone(),
                 ))),
                 url_opener: self.inputs.url_opener.clone(),
+                folder_revealer: self.inputs.folder_revealer.clone(),
                 harness_in_use: self.modules.harness_in_use,
                 #[cfg(feature = "team-knowledge")]
                 team_knowledge: self.modules.team_knowledge.clone(),
@@ -1681,12 +1858,16 @@ impl StepRunner for ModuleRunner {
                 Row::Files => self.files_row().await,
                 Row::HookRelay => self.hook_relay_row(),
                 Row::CrewOrchestrator => self.crew_row(),
+                #[cfg(feature = "sandbox")]
+                Row::Sandbox => self.sandbox_row().await,
                 Row::MemoryService => self.memory_row().await,
                 Row::CraftToolkit => self.craft_row().await,
                 Row::Confluence => self.confluence_row(),
                 Row::Jira => self.jira_row(),
                 Row::Projects => self.projects_row().await,
                 Row::ClaudeAdapter => self.claude_row(),
+                #[cfg(feature = "copilot")]
+                Row::CopilotAdapter => self.copilot_row(),
                 Row::Workspaces => self.workspaces_row().await,
                 Row::Catalogue => self.catalogue_row(),
                 Row::Push => self.push_row(),
@@ -1725,7 +1906,8 @@ impl StepRunner for ModuleRunner {
             Step::BindRefResolver => self.bind_ref_resolver(),
             Step::StartMcpFront => self.start_mcp_front().await,
             Step::RegisterUpdater => self.register_updater(),
-            // The Copilot probe is behind `copilot`: not wired yet.
+            #[cfg(feature = "copilot")]
+            Step::RegisterCopilotProbe => self.register_copilot_probe(),
             #[allow(unreachable_patterns)]
             _ => Err(StartError::ModuleFailed {
                 module: "ordin-desktop",

@@ -31,6 +31,17 @@ impl Shell for DialogShell {
     async fn pick_folder(&self) -> Result<Option<PathBuf>, PickerUnavailable> {
         Ok(None)
     }
+    async fn pick_files(&self) -> Result<Vec<PathBuf>, PickerUnavailable> {
+        Ok(self
+            .files
+            .lock()
+            .unwrap()
+            .pop_front()
+            .flatten()
+            .into_iter()
+            .collect())
+    }
+
     async fn pick_file(&self, _title: &str) -> Result<Option<PathBuf>, PickerUnavailable> {
         Ok(self.files.lock().unwrap().pop_front().flatten())
     }

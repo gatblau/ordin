@@ -11,6 +11,7 @@ const PACKAGE: &str = "ordin-projects";
 const RETRYABLE: &[&str] = &[
     "GH_RATE_LIMITED",
     "GH_UNREACHABLE",
+    "PROJ_CLONE_BUSY",
     "PROJ_DATASTORE_UNAVAILABLE",
     "PROJ_FILES_FAILED",
     "PROJ_IDE_START_FAILED",
@@ -25,7 +26,8 @@ const RETRYABLE: &[&str] = &[
 
 #[test]
 fn every_code_of_this_crate_is_registered_under_a_prefix_it_owns() {
-    assert_eq!(ALL_CODES.len(), 52);
+    // 63 with the eleven PROJ_CLONE_ codes (ProjectService.md PRJ-CL).
+    assert_eq!(ALL_CODES.len(), 63);
     for code in ALL_CODES {
         let entry = lookup(code).unwrap_or_else(|| panic!("{code} is not registered"));
         assert_eq!(entry.owner_crate, PACKAGE, "{code}");

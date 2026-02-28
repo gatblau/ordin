@@ -16,6 +16,7 @@ import type {
   AgentsGetInput,
   AgentsListInput,
   AppOpenSlackLinkInput,
+  AppPickFilesResult,
   AppPickFolderResult,
   AppQuitResult,
   ApplyFixInput,
@@ -60,8 +61,12 @@ import type {
   CheckLibraryItemInput,
   CheckReport,
   CheckRunRef,
+  ChooseHarness,
+  ChooseHarnessResult,
   ChooseSshKey,
   ChooseVersionInput,
+  CloneProgress,
+  CloneRemovalFacts,
   CommitSummary,
   ConfluenceConnectTokenInput,
   ConfluenceFindInput,
@@ -73,6 +78,7 @@ import type {
   ConfluencePublishCheckedResult,
   ConfluencePublishing,
   ConfluenceReadyToPublishInput,
+  ConfluenceReplaceTokenInput,
   ConfluenceUser,
   ConnectServer,
   ConversationBlock,
@@ -117,6 +123,8 @@ import type {
   EmailDraft,
   EmailGrant,
   EmailLink,
+  EverythingCount,
+  EverythingForgotten,
   ExternalAction,
   FactHistoryView,
   FactPage,
@@ -125,29 +133,40 @@ import type {
   FileEntry,
   FileVersion,
   FilesAddPlaceInput,
+  FilesCreateFolderInput,
   FilesDownloadInput,
   FilesDownloadResult,
   FilesImportInput,
   FilesListFolderInput,
+  FilesMoveFolderToBinInput,
+  FilesMoveInput,
   FilesMoveToBinInput,
   FilesPreviewInput,
   FilesPublishedCopiesInput,
   FilesReadVersionInput,
   FilesReadVersionResult,
+  FilesRenameInput,
   FilesRenamePlaceInput,
+  FilesRestoreFolderFromBinInput,
   FilesRestoreFromBinInput,
   FilesRestoreVersionInput,
+  FilesRunChangesInput,
   FilesSaveEditInput,
   FilesSaveExportInput,
+  FilesSaveExportsInput,
   FilesSearchInput,
+  FilesShowInFolderInput,
   FilesVersionsInput,
   FindPeopleInput,
+  FolderBinTicket,
   FolderGrant,
   FollowStageInput,
   ForgetCount,
   ForgetReceipt,
   GithubOperationSetting,
   GrantEmail,
+  GroupBinTicket,
+  GroupEntry,
   HandoverChangeAndHandOverAgainInput,
   HandoverCheckNowInput,
   HandoverDraftView,
@@ -195,6 +214,7 @@ import type {
   IdentitySignOutInput,
   ImportInput,
   ImportReport,
+  InstallPlace,
   InstalledAgent,
   InstalledFileEntry,
   InstalledFileInput,
@@ -289,11 +309,13 @@ import type {
   MemoryConfirmCitationInput,
   MemoryCorrectInput,
   MemoryCorrectLinkInput,
+  MemoryCountEverythingInput,
   MemoryDiagramInput,
   MemoryDiscardHeldInput,
   MemoryFactHistoryInput,
   MemoryFactOriginsInput,
   MemoryForgetCountInput,
+  MemoryForgetEverythingInput,
   MemoryForgetInput,
   MemoryForgetLinkInput,
   MemoryForgetThingInput,
@@ -305,6 +327,7 @@ import type {
   MemoryKeepHeldInput,
   MemoryKeepInput,
   MemoryListInput,
+  MemoryMergeStanceInput,
   MemoryMergeTermInput,
   MemoryModelsView,
   MemoryMoreFoundInput,
@@ -314,6 +337,7 @@ import type {
   MemoryRenameTermInput,
   MemorySameAsInput,
   MemorySetThingTopicInput,
+  MemoryStancesNotAlikeInput,
   MemoryThingCountInput,
   MemoryThingInput,
   MemoryThingTopicsInput,
@@ -326,6 +350,8 @@ import type {
   MessageRow,
   MessageView,
   MoreFoundView,
+  Moved,
+  MovedToApplications,
   NewDashboard,
   NewPartInput,
   OfferedChat,
@@ -350,8 +376,6 @@ import type {
   OrdinEstimateLanguageDraftInput,
   OrdinEstimateLanguageDraftResult,
   OrdinListConversationsInput,
-  OrdinPrepareStartFreshInput,
-  OrdinPrepareStartFreshResult,
   OrdinReadConversationInput,
   OrdinSendMessageInput,
   OrdinSendMessageResult,
@@ -408,12 +432,16 @@ import type {
   ProjectFetchOutcome,
   ProjectsAnswerLanguageServersInput,
   ProjectsBranchesInput,
+  ProjectsCancelCloneInput,
   ProjectsCheckNowInput,
+  ProjectsCloneProgressInput,
+  ProjectsCloneRemovalFactsInput,
   ProjectsCloseInput,
   ProjectsCommitInput,
   ProjectsConfigureLanguageInput,
   ProjectsCreateBranchInput,
   ProjectsDecideEntryInput,
+  ProjectsDeleteDownloadedCopyInput,
   ProjectsDiffInput,
   ProjectsEditorCloseInput,
   ProjectsEditorOpenInput,
@@ -428,6 +456,7 @@ import type {
   ProjectsOpenInIdeInput,
   ProjectsOpenInput,
   ProjectsPushInput,
+  ProjectsRemoteBranchesInput,
   ProjectsRestartLanguageServerInput,
   ProjectsReviewInput,
   ProjectsRunCheckInput,
@@ -435,6 +464,8 @@ import type {
   ProjectsSetCheckCommandsInput,
   ProjectsSetGitHostApprovalInput,
   ProjectsSetIdeEnabledInput,
+  ProjectsStartCloneInput,
+  ProjectsStartCloneResult,
   ProjectsStatusInput,
   ProjectsSwitchBranchInput,
   ProjectsTerminalCloseInput,
@@ -445,6 +476,7 @@ import type {
   PublishedCopy,
   PushListPendingInput,
   PushOutcome,
+  PushSendBackInput,
   PushUpdateCopiesInput,
   ReadyItem,
   RefreshOutcome,
@@ -453,6 +485,7 @@ import type {
   RememberedInRun,
   RemoteAgentsListInput,
   RemoteAgentsListResult,
+  RemoteBranches,
   RemoveAgentInput,
   RenameRepositoryInput,
   Report,
@@ -467,6 +500,8 @@ import type {
   ReturnOption,
   ReviewTask,
   RunAgainInput,
+  RunChanges,
+  RunUndone,
   RunView,
   RunsAnswerInput,
   RunsGetInput,
@@ -476,10 +511,12 @@ import type {
   RunsStopInput,
   RunsTryAgainInput,
   RunsTryAgainResult,
+  RunsUndoChangesInput,
   SaveAttachment,
   SaveCopy,
   SavedAttachment,
   SavedCopy,
+  SavedExports,
   SavedFile,
   SearchAnswer,
   SearchQueryInput,
@@ -541,6 +578,7 @@ import type {
   SshKeyCheck,
   SshKeysView,
   StageView,
+  StanceView,
   StartForStageInput,
   StatusEntry,
   StreamId,
@@ -617,6 +655,7 @@ import type {
   WithdrawInput,
   WithdrawnListEntry,
   WorkflowCheckReport,
+  WorkflowRunFacts,
   WorkflowView,
   WorkflowsAddFromRepositoryInput,
   WorkflowsAddFromRepositoryResult,
@@ -636,6 +675,7 @@ import type {
   WorkflowsRenameInput,
   WorkflowsRestoreInput,
   WorkflowsRestoreResult,
+  WorkflowsRunFactsInput,
   WorkflowsRunInput,
   WorkflowsRunResult,
   WorkflowsSaveInput,
@@ -644,6 +684,8 @@ import type {
   WorkflowsSendBackResult,
   WorkflowsShareInput,
   WorkflowsShareResult,
+  WorkflowsStartInput,
+  WorkflowsStartResult,
   WorkflowsUseNewerInput,
   WorkflowsUseNewerResult,
   WorkingCopyItem,
@@ -654,17 +696,21 @@ import type {
   WorkspacesAddEmailLinkInput,
   WorkspacesAddLinkInput,
   WorkspacesArchiveInput,
+  WorkspacesBinGroupInput,
   WorkspacesBinImpactInput,
   WorkspacesConfirmLinkInput,
   WorkspacesConfluenceLinksInput,
   WorkspacesConfluencePublishingInput,
+  WorkspacesCreateGroupInput,
   WorkspacesCreateInput,
   WorkspacesDeclineLinkInput,
   WorkspacesDeleteFromBinInput,
   WorkspacesEmailLinksInput,
   WorkspacesEmptyBinInput,
   WorkspacesEmptyBinResult,
+  WorkspacesFileLinkInput,
   WorkspacesGrantsInput,
+  WorkspacesGroupsInput,
   WorkspacesLinkProgressInput,
   WorkspacesLinksInput,
   WorkspacesListInput,
@@ -676,8 +722,10 @@ import type {
   WorkspacesRemoveConfluenceLinkInput,
   WorkspacesRemoveEmailLinkInput,
   WorkspacesRemoveLinkInput,
+  WorkspacesRenameGroupInput,
   WorkspacesRenameInput,
   WorkspacesRestoreFromBinInput,
+  WorkspacesRestoreGroupInput,
   WorkspacesRestoreInput,
   WorkspacesResumeConfluenceLinkInput,
   WorkspacesSetEmailGrantInput,
@@ -686,6 +734,7 @@ import type {
   WorkspacesSetTelegramGrantInput,
   WorkspacesSlackGrantsInput,
   WorkspacesTelegramGrantsInput,
+  WorkspacesWorkingCopyItemAtInput,
   WorkspacesWorkingCopyItemsInput,
 } from "./types.gen";
 
@@ -711,9 +760,12 @@ export type Commands = {
   "app.create_ssh_key": { input: Done; result: SshKeysView; scope: "local"; effect: "change" };
   "app.decline_memory_models": { input: Done; result: MemoryModelsView; scope: "local"; effect: "change" };
   "app.download_memory_models": { input: Done; result: MemoryModelsView; scope: "local"; effect: "change" };
+  "app.install_place": { input: Done; result: InstallPlace; scope: "local"; effect: "read" };
   "app.memory_models": { input: Done; result: MemoryModelsView; scope: "local"; effect: "read" };
+  "app.move_to_applications": { input: Done; result: MovedToApplications; scope: "local"; effect: "change" };
   "app.open_slack_link": { input: AppOpenSlackLinkInput; result: Done; scope: "local"; effect: "read" };
   "app.open_web_page": { input: OpenWebPage; result: Done; scope: "local"; effect: "change" };
+  "app.pick_files": { input: Done; result: AppPickFilesResult; scope: "local"; effect: "read" };
   "app.pick_folder": { input: Done; result: AppPickFolderResult; scope: "local"; effect: "read" };
   "app.quit": { input: Done; result: AppQuitResult; scope: "local"; effect: "change" };
   "app.ssh_keys": { input: Done; result: SshKeysView; scope: "local"; effect: "read" };
@@ -776,6 +828,7 @@ export type Commands = {
   "confluence.list": { input: ConfluenceListInput; result: Page_RemoteItem; scope: "local"; effect: "read" };
   "confluence.publish_checked": { input: ConfluencePublishCheckedInput; result: ConfluencePublishCheckedResult; scope: "local"; effect: "change" };
   "confluence.ready_to_publish": { input: ConfluenceReadyToPublishInput; result: ReadyItem[]; scope: "local"; effect: "read" };
+  "confluence.replace_token": { input: ConfluenceReplaceTokenInput; result: ConfluenceUser; scope: "local"; effect: "change" };
   "craft.conversions": { input: CraftConversionsInput; result: CraftConversionsResult; scope: "local"; effect: "read" };
   "craft.installations": { input: CraftInstallationsInput; result: CraftInstallation[]; scope: "local"; effect: "read" };
   "craft.open": { input: CraftOpenInput; result: OpenOutcome; scope: "local"; effect: "change" };
@@ -800,20 +853,28 @@ export type Commands = {
   "dictation.start": { input: DictationStartInput; result: DictationStartResult; scope: "local"; effect: "change" };
   "dictation.stop": { input: DictationStopInput; result: Done; scope: "local"; effect: "change" };
   "files.add_place": { input: FilesAddPlaceInput; result: Place; scope: "local"; effect: "change" };
+  "files.create_folder": { input: FilesCreateFolderInput; result: FileEntry; scope: "local"; effect: "change" };
   "files.download": { input: FilesDownloadInput; result: FilesDownloadResult; scope: "any"; effect: "read" };
   "files.import": { input: FilesImportInput; result: FileEntry[]; scope: "local"; effect: "change" };
   "files.list_folder": { input: FilesListFolderInput; result: Page_FileEntry; scope: "any"; effect: "read" };
+  "files.move": { input: FilesMoveInput; result: Moved; scope: "local"; effect: "change" };
+  "files.move_folder_to_bin": { input: FilesMoveFolderToBinInput; result: FolderBinTicket; scope: "local"; effect: "change" };
   "files.move_to_bin": { input: FilesMoveToBinInput; result: BinTicket; scope: "any"; effect: "change" };
   "files.preview": { input: FilesPreviewInput; result: Preview; scope: "any"; effect: "read" };
   "files.published_copies": { input: FilesPublishedCopiesInput; result: PublishedCopy[]; scope: "any"; effect: "read" };
   "files.read_version": { input: FilesReadVersionInput; result: FilesReadVersionResult; scope: "any"; effect: "read" };
+  "files.rename": { input: FilesRenameInput; result: Moved; scope: "local"; effect: "change" };
   "files.rename_place": { input: FilesRenamePlaceInput; result: Place; scope: "any"; effect: "change" };
+  "files.restore_folder_from_bin": { input: FilesRestoreFolderFromBinInput; result: FileEntry; scope: "local"; effect: "change" };
   "files.restore_from_bin": { input: FilesRestoreFromBinInput; result: FileVersion; scope: "any"; effect: "change" };
   "files.restore_version": { input: FilesRestoreVersionInput; result: FileVersion; scope: "any"; effect: "change" };
+  "files.run_changes": { input: FilesRunChangesInput; result: RunChanges; scope: "any"; effect: "read" };
   "files.save_copy": { input: SaveCopy; result: SavedCopy; scope: "local"; effect: "change" };
   "files.save_edit": { input: FilesSaveEditInput; result: FileVersion; scope: "any"; effect: "change" };
   "files.save_export": { input: FilesSaveExportInput; result: SavedCopy; scope: "local"; effect: "change" };
+  "files.save_exports": { input: FilesSaveExportsInput; result: SavedExports; scope: "local"; effect: "change" };
   "files.search": { input: FilesSearchInput; result: SearchResults; scope: "any"; effect: "read" };
+  "files.show_in_folder": { input: FilesShowInFolderInput; result: Done; scope: "local"; effect: "change" };
   "files.versions": { input: FilesVersionsInput; result: FileVersion[]; scope: "any"; effect: "read" };
   "handover.accept_and_start": { input: AcceptInput; result: string; scope: "any"; effect: "change" };
   "handover.change_and_hand_over_again": { input: HandoverChangeAndHandOverAgainInput; result: HandoverDraftView; scope: "any"; effect: "change" };
@@ -916,12 +977,14 @@ export type Commands = {
   "memory.confirm_citation": { input: MemoryConfirmCitationInput; result: Done; scope: "any"; effect: "change" };
   "memory.correct": { input: MemoryCorrectInput; result: FactView; scope: "any"; effect: "change" };
   "memory.correct_link": { input: MemoryCorrectLinkInput; result: LinkView; scope: "any"; effect: "change" };
+  "memory.count_everything": { input: MemoryCountEverythingInput; result: EverythingCount; scope: "local"; effect: "read" };
   "memory.diagram": { input: MemoryDiagramInput; result: DiagramView; scope: "any"; effect: "read" };
   "memory.discard_held": { input: MemoryDiscardHeldInput; result: Done; scope: "any"; effect: "change" };
   "memory.fact_history": { input: MemoryFactHistoryInput; result: FactHistoryView; scope: "any"; effect: "read" };
   "memory.fact_origins": { input: MemoryFactOriginsInput; result: OriginsView; scope: "any"; effect: "read" };
   "memory.forget": { input: MemoryForgetInput; result: ForgetReceipt; scope: "any"; effect: "change" };
   "memory.forget_count": { input: MemoryForgetCountInput; result: ForgetCount; scope: "any"; effect: "read" };
+  "memory.forget_everything": { input: MemoryForgetEverythingInput; result: EverythingForgotten; scope: "local"; effect: "change" };
   "memory.forget_link": { input: MemoryForgetLinkInput; result: LinkForgetReceipt; scope: "any"; effect: "change" };
   "memory.forget_thing": { input: MemoryForgetThingInput; result: ThingForgetReceipt; scope: "any"; effect: "change" };
   "memory.get": { input: MemoryGetInput; result: MemoryGetResult; scope: "any"; effect: "read" };
@@ -931,6 +994,7 @@ export type Commands = {
   "memory.keep_conflict_side": { input: MemoryKeepConflictSideInput; result: FactView; scope: "any"; effect: "change" };
   "memory.keep_held": { input: MemoryKeepHeldInput; result: Done; scope: "any"; effect: "change" };
   "memory.list": { input: MemoryListInput; result: FactPage; scope: "any"; effect: "read" };
+  "memory.merge_stance": { input: MemoryMergeStanceInput; result: StanceView; scope: "any"; effect: "change" };
   "memory.merge_term": { input: MemoryMergeTermInput; result: MergeTermReceipt; scope: "any"; effect: "change" };
   "memory.more_found": { input: MemoryMoreFoundInput; result: MoreFoundView; scope: "any"; effect: "read" };
   "memory.passages": { input: MemoryPassagesInput; result: PassagePage; scope: "any"; effect: "read" };
@@ -939,6 +1003,7 @@ export type Commands = {
   "memory.rename_term": { input: MemoryRenameTermInput; result: TermView; scope: "any"; effect: "change" };
   "memory.same_as": { input: MemorySameAsInput; result: ThingView; scope: "any"; effect: "change" };
   "memory.set_thing_topic": { input: MemorySetThingTopicInput; result: ThingTopicsView; scope: "any"; effect: "change" };
+  "memory.stances_not_alike": { input: MemoryStancesNotAlikeInput; result: Done; scope: "any"; effect: "change" };
   "memory.thing": { input: MemoryThingInput; result: ThingDetail; scope: "any"; effect: "read" };
   "memory.thing_count": { input: MemoryThingCountInput; result: ThingCount; scope: "any"; effect: "read" };
   "memory.thing_topics": { input: MemoryThingTopicsInput; result: ThingTopicsView; scope: "any"; effect: "read" };
@@ -954,7 +1019,6 @@ export type Commands = {
   "ordin.draft_language": { input: OrdinDraftLanguageInput; result: OrdinDraftLanguageResult; scope: "any"; effect: "change" };
   "ordin.estimate_language_draft": { input: OrdinEstimateLanguageDraftInput; result: OrdinEstimateLanguageDraftResult; scope: "any"; effect: "read" };
   "ordin.list_conversations": { input: OrdinListConversationsInput; result: Page_ConversationSummary; scope: "any"; effect: "read" };
-  "ordin.prepare_start_fresh": { input: OrdinPrepareStartFreshInput; result: OrdinPrepareStartFreshResult; scope: "any"; effect: "change" };
   "ordin.read_conversation": { input: OrdinReadConversationInput; result: Page_ConversationMessage; scope: "any"; effect: "read" };
   "ordin.send_message": { input: OrdinSendMessageInput; result: OrdinSendMessageResult; scope: "any"; effect: "change" };
   "ordin.start_fresh": { input: OrdinStartFreshInput; result: OrdinStartFreshResult; scope: "any"; effect: "change" };
@@ -966,12 +1030,16 @@ export type Commands = {
   "profile.status": { input: ProfileStatusInput; result: ProfileStatus; scope: "local"; effect: "read" };
   "projects.answer_language_servers": { input: ProjectsAnswerLanguageServersInput; result: Done; scope: "local"; effect: "change" };
   "projects.branches": { input: ProjectsBranchesInput; result: string[]; scope: "local"; effect: "read" };
+  "projects.cancel_clone": { input: ProjectsCancelCloneInput; result: Done; scope: "local"; effect: "change" };
   "projects.check_now": { input: ProjectsCheckNowInput; result: ProjectFetchOutcome; scope: "local"; effect: "change" };
+  "projects.clone_progress": { input: ProjectsCloneProgressInput; result: CloneProgress; scope: "local"; effect: "read" };
+  "projects.clone_removal_facts": { input: ProjectsCloneRemovalFactsInput; result: CloneRemovalFacts; scope: "local"; effect: "read" };
   "projects.close": { input: ProjectsCloseInput; result: Project; scope: "local"; effect: "change" };
   "projects.commit": { input: ProjectsCommitInput; result: CommitSummary; scope: "local"; effect: "change" };
   "projects.configure_language": { input: ProjectsConfigureLanguageInput; result: LanguagePlugin; scope: "local"; effect: "change" };
   "projects.create_branch": { input: ProjectsCreateBranchInput; result: Done; scope: "local"; effect: "change" };
   "projects.decide_entry": { input: ProjectsDecideEntryInput; result: DecisionOutcome; scope: "local"; effect: "change" };
+  "projects.delete_downloaded_copy": { input: ProjectsDeleteDownloadedCopyInput; result: Done; scope: "local"; effect: "change" };
   "projects.diff": { input: ProjectsDiffInput; result: string; scope: "local"; effect: "read" };
   "projects.editor_close": { input: ProjectsEditorCloseInput; result: Done; scope: "local"; effect: "change" };
   "projects.editor_open": { input: ProjectsEditorOpenInput; result: EditorSession; scope: "local"; effect: "change" };
@@ -986,6 +1054,7 @@ export type Commands = {
   "projects.open": { input: ProjectsOpenInput; result: Project; scope: "local"; effect: "change" };
   "projects.open_in_ide": { input: ProjectsOpenInIdeInput; result: Done; scope: "local"; effect: "change" };
   "projects.push": { input: ProjectsPushInput; result: PushOutcome; scope: "local"; effect: "change" };
+  "projects.remote_branches": { input: ProjectsRemoteBranchesInput; result: RemoteBranches; scope: "local"; effect: "read" };
   "projects.restart_language_server": { input: ProjectsRestartLanguageServerInput; result: Done; scope: "local"; effect: "change" };
   "projects.review": { input: ProjectsReviewInput; result: ReviewTask[]; scope: "local"; effect: "read" };
   "projects.run_check": { input: ProjectsRunCheckInput; result: ProjectCheckResult; scope: "local"; effect: "change" };
@@ -993,6 +1062,7 @@ export type Commands = {
   "projects.set_check_commands": { input: ProjectsSetCheckCommandsInput; result: Project; scope: "any"; effect: "change" };
   "projects.set_git_host_approval": { input: ProjectsSetGitHostApprovalInput; result: GithubOperationSetting; scope: "local"; effect: "change" };
   "projects.set_ide_enabled": { input: ProjectsSetIdeEnabledInput; result: Done; scope: "local"; effect: "change" };
+  "projects.start_clone": { input: ProjectsStartCloneInput; result: ProjectsStartCloneResult; scope: "local"; effect: "change" };
   "projects.status": { input: ProjectsStatusInput; result: StatusEntry[]; scope: "local"; effect: "read" };
   "projects.switch_branch": { input: ProjectsSwitchBranchInput; result: Done; scope: "local"; effect: "change" };
   "projects.terminal_close": { input: ProjectsTerminalCloseInput; result: Done; scope: "local"; effect: "change" };
@@ -1003,6 +1073,7 @@ export type Commands = {
   "push.copy_action": { input: CopyActionInput; result: PublishedCopy; scope: "any"; effect: "change" };
   "push.list_pending": { input: PushListPendingInput; result: PendingPush[]; scope: "any"; effect: "read" };
   "push.publish_copy": { input: PublishCopyRequest; result: string; scope: "any"; effect: "change" };
+  "push.send_back": { input: PushSendBackInput; result: PendingPush; scope: "any"; effect: "change" };
   "push.try_again": { input: TryAgainInput; result: PendingPush; scope: "any"; effect: "change" };
   "push.update_copies": { input: PushUpdateCopiesInput; result: string | null; scope: "any"; effect: "change" };
   "remote_agents.list": { input: RemoteAgentsListInput; result: RemoteAgentsListResult; scope: "any"; effect: "read" };
@@ -1014,6 +1085,7 @@ export type Commands = {
   "runs.start_task": { input: RunsStartTaskInput; result: RunsStartTaskResult; scope: "any"; effect: "change" };
   "runs.stop": { input: RunsStopInput; result: Done; scope: "any"; effect: "change" };
   "runs.try_again": { input: RunsTryAgainInput; result: RunsTryAgainResult; scope: "any"; effect: "change" };
+  "runs.undo_changes": { input: RunsUndoChangesInput; result: RunUndone; scope: "any"; effect: "change" };
   "search.query": { input: SearchQueryInput; result: SearchAnswer; scope: "any"; effect: "read" };
   "servers.connect": { input: ConnectServer; result: ServerView; scope: "local"; effect: "change" };
   "servers.disconnect": { input: ServerRef; result: Done; scope: "local"; effect: "change" };
@@ -1024,6 +1096,7 @@ export type Commands = {
   "settings.get": { input: SettingsSectionRef; result: SettingsView; scope: "local"; effect: "read" };
   "setup.check_now": { input: SetupCheckNowInput; result: SetupReport; scope: "any"; effect: "change" };
   "setup.check_update": { input: SetupCheckUpdateInput; result: SetupCheckUpdateResult; scope: "local"; effect: "change" };
+  "setup.choose_harness": { input: ChooseHarness; result: ChooseHarnessResult; scope: "local"; effect: "change" };
   "setup.install_update": { input: SetupInstallUpdateInput; result: Done; scope: "local"; effect: "change" };
   "setup.run_guided": { input: SetupRunGuidedInput; result: SetupReport; scope: "any"; effect: "change" };
   "setup.server_update": { input: SetupServerUpdateInput; result: SetupServerUpdateResult; scope: "any"; effect: "read" };
@@ -1103,23 +1176,29 @@ export type Commands = {
   "workflows.rename": { input: WorkflowsRenameInput; result: Done; scope: "any"; effect: "change" };
   "workflows.restore": { input: WorkflowsRestoreInput; result: WorkflowsRestoreResult; scope: "any"; effect: "change" };
   "workflows.run": { input: WorkflowsRunInput; result: WorkflowsRunResult; scope: "any"; effect: "change" };
+  "workflows.run_facts": { input: WorkflowsRunFactsInput; result: WorkflowRunFacts; scope: "any"; effect: "read" };
   "workflows.save": { input: WorkflowsSaveInput; result: WorkflowsSaveResult; scope: "any"; effect: "change" };
   "workflows.send_back": { input: WorkflowsSendBackInput; result: WorkflowsSendBackResult; scope: "any"; effect: "change" };
   "workflows.share": { input: WorkflowsShareInput; result: WorkflowsShareResult; scope: "any"; effect: "change" };
+  "workflows.start": { input: WorkflowsStartInput; result: WorkflowsStartResult; scope: "any"; effect: "change" };
   "workflows.use_newer": { input: WorkflowsUseNewerInput; result: WorkflowsUseNewerResult; scope: "any"; effect: "change" };
   "workspaces.add_email_link": { input: WorkspacesAddEmailLinkInput; result: EmailLink; scope: "any"; effect: "change" };
   "workspaces.add_link": { input: WorkspacesAddLinkInput; result: SourceLink; scope: "any"; effect: "change" };
   "workspaces.archive": { input: WorkspacesArchiveInput; result: Workspace; scope: "any"; effect: "change" };
+  "workspaces.bin_group": { input: WorkspacesBinGroupInput; result: GroupBinTicket; scope: "local"; effect: "change" };
   "workspaces.bin_impact": { input: WorkspacesBinImpactInput; result: BinImpact; scope: "any"; effect: "read" };
   "workspaces.confirm_link": { input: WorkspacesConfirmLinkInput; result: SourceLink; scope: "any"; effect: "change" };
   "workspaces.confluence_links": { input: WorkspacesConfluenceLinksInput; result: ConfluenceLink[]; scope: "any"; effect: "read" };
   "workspaces.confluence_publishing": { input: WorkspacesConfluencePublishingInput; result: ConfluencePublishing; scope: "any"; effect: "read" };
   "workspaces.create": { input: WorkspacesCreateInput; result: Workspace; scope: "any"; effect: "change" };
+  "workspaces.create_group": { input: WorkspacesCreateGroupInput; result: GroupEntry; scope: "local"; effect: "change" };
   "workspaces.decline_link": { input: WorkspacesDeclineLinkInput; result: Done; scope: "any"; effect: "change" };
   "workspaces.delete_from_bin": { input: WorkspacesDeleteFromBinInput; result: Done; scope: "any"; effect: "change" };
   "workspaces.email_links": { input: WorkspacesEmailLinksInput; result: EmailLink[]; scope: "any"; effect: "read" };
   "workspaces.empty_bin": { input: WorkspacesEmptyBinInput; result: WorkspacesEmptyBinResult; scope: "any"; effect: "change" };
+  "workspaces.file_link": { input: WorkspacesFileLinkInput; result: SourceLink; scope: "local"; effect: "change" };
   "workspaces.grants": { input: WorkspacesGrantsInput; result: FolderGrant[]; scope: "any"; effect: "read" };
+  "workspaces.groups": { input: WorkspacesGroupsInput; result: GroupEntry[]; scope: "local"; effect: "read" };
   "workspaces.link_progress": { input: WorkspacesLinkProgressInput; result: LinkProgress; scope: "any"; effect: "read" };
   "workspaces.links": { input: WorkspacesLinksInput; result: SourceLink[]; scope: "any"; effect: "read" };
   "workspaces.list": { input: WorkspacesListInput; result: Workspace[]; scope: "any"; effect: "read" };
@@ -1132,8 +1211,10 @@ export type Commands = {
   "workspaces.remove_email_link": { input: WorkspacesRemoveEmailLinkInput; result: Done; scope: "any"; effect: "change" };
   "workspaces.remove_link": { input: WorkspacesRemoveLinkInput; result: Done; scope: "any"; effect: "change" };
   "workspaces.rename": { input: WorkspacesRenameInput; result: Workspace; scope: "any"; effect: "change" };
+  "workspaces.rename_group": { input: WorkspacesRenameGroupInput; result: GroupEntry; scope: "local"; effect: "change" };
   "workspaces.restore": { input: WorkspacesRestoreInput; result: Workspace; scope: "any"; effect: "change" };
   "workspaces.restore_from_bin": { input: WorkspacesRestoreFromBinInput; result: Workspace; scope: "any"; effect: "change" };
+  "workspaces.restore_group": { input: WorkspacesRestoreGroupInput; result: GroupEntry; scope: "local"; effect: "change" };
   "workspaces.resume_confluence_link": { input: WorkspacesResumeConfluenceLinkInput; result: ConfluenceLink; scope: "any"; effect: "change" };
   "workspaces.set_email_grant": { input: WorkspacesSetEmailGrantInput; result: (EmailGrant | null); scope: "any"; effect: "change" };
   "workspaces.set_grant": { input: WorkspacesSetGrantInput; result: (FolderGrant | null); scope: "any"; effect: "change" };
@@ -1142,6 +1223,7 @@ export type Commands = {
   "workspaces.slack_grants": { input: WorkspacesSlackGrantsInput; result: SlackGrant[]; scope: "any"; effect: "read" };
   "workspaces.telegram_grants": { input: WorkspacesTelegramGrantsInput; result: TelegramGrant[]; scope: "any"; effect: "read" };
   "workspaces.tree": { input: WorkspaceRef; result: WorkspaceTree; scope: "any"; effect: "read" };
+  "workspaces.working_copy_item_at": { input: WorkspacesWorkingCopyItemAtInput; result: (WorkingCopyItem | null); scope: "any"; effect: "read" };
   "workspaces.working_copy_items": { input: WorkspacesWorkingCopyItemsInput; result: WorkingCopyItem[]; scope: "any"; effect: "read" };
 };
 
@@ -1165,9 +1247,12 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "app.create_ssh_key": "app_create_ssh_key",
   "app.decline_memory_models": "app_decline_memory_models",
   "app.download_memory_models": "app_download_memory_models",
+  "app.install_place": "app_install_place",
   "app.memory_models": "app_memory_models",
+  "app.move_to_applications": "app_move_to_applications",
   "app.open_slack_link": "app_open_slack_link",
   "app.open_web_page": "app_open_web_page",
+  "app.pick_files": "app_pick_files",
   "app.pick_folder": "app_pick_folder",
   "app.quit": "app_quit",
   "app.ssh_keys": "app_ssh_keys",
@@ -1230,6 +1315,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "confluence.list": "confluence_list",
   "confluence.publish_checked": "confluence_publish_checked",
   "confluence.ready_to_publish": "confluence_ready_to_publish",
+  "confluence.replace_token": "confluence_replace_token",
   "craft.conversions": "craft_conversions",
   "craft.installations": "craft_installations",
   "craft.open": "craft_open",
@@ -1254,20 +1340,28 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "dictation.start": "dictation_start",
   "dictation.stop": "dictation_stop",
   "files.add_place": "files_add_place",
+  "files.create_folder": "files_create_folder",
   "files.download": "files_download",
   "files.import": "files_import",
   "files.list_folder": "files_list_folder",
+  "files.move": "files_move",
+  "files.move_folder_to_bin": "files_move_folder_to_bin",
   "files.move_to_bin": "files_move_to_bin",
   "files.preview": "files_preview",
   "files.published_copies": "files_published_copies",
   "files.read_version": "files_read_version",
+  "files.rename": "files_rename",
   "files.rename_place": "files_rename_place",
+  "files.restore_folder_from_bin": "files_restore_folder_from_bin",
   "files.restore_from_bin": "files_restore_from_bin",
   "files.restore_version": "files_restore_version",
+  "files.run_changes": "files_run_changes",
   "files.save_copy": "files_save_copy",
   "files.save_edit": "files_save_edit",
   "files.save_export": "files_save_export",
+  "files.save_exports": "files_save_exports",
   "files.search": "files_search",
+  "files.show_in_folder": "files_show_in_folder",
   "files.versions": "files_versions",
   "handover.accept_and_start": "handover_accept_and_start",
   "handover.change_and_hand_over_again": "handover_change_and_hand_over_again",
@@ -1370,12 +1464,14 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "memory.confirm_citation": "memory_confirm_citation",
   "memory.correct": "memory_correct",
   "memory.correct_link": "memory_correct_link",
+  "memory.count_everything": "memory_count_everything",
   "memory.diagram": "memory_diagram",
   "memory.discard_held": "memory_discard_held",
   "memory.fact_history": "memory_fact_history",
   "memory.fact_origins": "memory_fact_origins",
   "memory.forget": "memory_forget",
   "memory.forget_count": "memory_forget_count",
+  "memory.forget_everything": "memory_forget_everything",
   "memory.forget_link": "memory_forget_link",
   "memory.forget_thing": "memory_forget_thing",
   "memory.get": "memory_get",
@@ -1385,6 +1481,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "memory.keep_conflict_side": "memory_keep_conflict_side",
   "memory.keep_held": "memory_keep_held",
   "memory.list": "memory_list",
+  "memory.merge_stance": "memory_merge_stance",
   "memory.merge_term": "memory_merge_term",
   "memory.more_found": "memory_more_found",
   "memory.passages": "memory_passages",
@@ -1393,6 +1490,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "memory.rename_term": "memory_rename_term",
   "memory.same_as": "memory_same_as",
   "memory.set_thing_topic": "memory_set_thing_topic",
+  "memory.stances_not_alike": "memory_stances_not_alike",
   "memory.thing": "memory_thing",
   "memory.thing_count": "memory_thing_count",
   "memory.thing_topics": "memory_thing_topics",
@@ -1408,7 +1506,6 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "ordin.draft_language": "ordin_draft_language",
   "ordin.estimate_language_draft": "ordin_estimate_language_draft",
   "ordin.list_conversations": "ordin_list_conversations",
-  "ordin.prepare_start_fresh": "ordin_prepare_start_fresh",
   "ordin.read_conversation": "ordin_read_conversation",
   "ordin.send_message": "ordin_send_message",
   "ordin.start_fresh": "ordin_start_fresh",
@@ -1420,12 +1517,16 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "profile.status": "profile_status",
   "projects.answer_language_servers": "projects_answer_language_servers",
   "projects.branches": "projects_branches",
+  "projects.cancel_clone": "projects_cancel_clone",
   "projects.check_now": "projects_check_now",
+  "projects.clone_progress": "projects_clone_progress",
+  "projects.clone_removal_facts": "projects_clone_removal_facts",
   "projects.close": "projects_close",
   "projects.commit": "projects_commit",
   "projects.configure_language": "projects_configure_language",
   "projects.create_branch": "projects_create_branch",
   "projects.decide_entry": "projects_decide_entry",
+  "projects.delete_downloaded_copy": "projects_delete_downloaded_copy",
   "projects.diff": "projects_diff",
   "projects.editor_close": "projects_editor_close",
   "projects.editor_open": "projects_editor_open",
@@ -1440,6 +1541,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "projects.open": "projects_open",
   "projects.open_in_ide": "projects_open_in_ide",
   "projects.push": "projects_push",
+  "projects.remote_branches": "projects_remote_branches",
   "projects.restart_language_server": "projects_restart_language_server",
   "projects.review": "projects_review",
   "projects.run_check": "projects_run_check",
@@ -1447,6 +1549,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "projects.set_check_commands": "projects_set_check_commands",
   "projects.set_git_host_approval": "projects_set_git_host_approval",
   "projects.set_ide_enabled": "projects_set_ide_enabled",
+  "projects.start_clone": "projects_start_clone",
   "projects.status": "projects_status",
   "projects.switch_branch": "projects_switch_branch",
   "projects.terminal_close": "projects_terminal_close",
@@ -1457,6 +1560,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "push.copy_action": "push_copy_action",
   "push.list_pending": "push_list_pending",
   "push.publish_copy": "push_publish_copy",
+  "push.send_back": "push_send_back",
   "push.try_again": "push_try_again",
   "push.update_copies": "push_update_copies",
   "remote_agents.list": "remote_agents_list",
@@ -1468,6 +1572,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "runs.start_task": "runs_start_task",
   "runs.stop": "runs_stop",
   "runs.try_again": "runs_try_again",
+  "runs.undo_changes": "runs_undo_changes",
   "search.query": "search_query",
   "servers.connect": "servers_connect",
   "servers.disconnect": "servers_disconnect",
@@ -1478,6 +1583,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "settings.get": "settings_get",
   "setup.check_now": "setup_check_now",
   "setup.check_update": "setup_check_update",
+  "setup.choose_harness": "setup_choose_harness",
   "setup.install_update": "setup_install_update",
   "setup.run_guided": "setup_run_guided",
   "setup.server_update": "setup_server_update",
@@ -1557,23 +1663,29 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "workflows.rename": "workflows_rename",
   "workflows.restore": "workflows_restore",
   "workflows.run": "workflows_run",
+  "workflows.run_facts": "workflows_run_facts",
   "workflows.save": "workflows_save",
   "workflows.send_back": "workflows_send_back",
   "workflows.share": "workflows_share",
+  "workflows.start": "workflows_start",
   "workflows.use_newer": "workflows_use_newer",
   "workspaces.add_email_link": "workspaces_add_email_link",
   "workspaces.add_link": "workspaces_add_link",
   "workspaces.archive": "workspaces_archive",
+  "workspaces.bin_group": "workspaces_bin_group",
   "workspaces.bin_impact": "workspaces_bin_impact",
   "workspaces.confirm_link": "workspaces_confirm_link",
   "workspaces.confluence_links": "workspaces_confluence_links",
   "workspaces.confluence_publishing": "workspaces_confluence_publishing",
   "workspaces.create": "workspaces_create",
+  "workspaces.create_group": "workspaces_create_group",
   "workspaces.decline_link": "workspaces_decline_link",
   "workspaces.delete_from_bin": "workspaces_delete_from_bin",
   "workspaces.email_links": "workspaces_email_links",
   "workspaces.empty_bin": "workspaces_empty_bin",
+  "workspaces.file_link": "workspaces_file_link",
   "workspaces.grants": "workspaces_grants",
+  "workspaces.groups": "workspaces_groups",
   "workspaces.link_progress": "workspaces_link_progress",
   "workspaces.links": "workspaces_links",
   "workspaces.list": "workspaces_list",
@@ -1586,8 +1698,10 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "workspaces.remove_email_link": "workspaces_remove_email_link",
   "workspaces.remove_link": "workspaces_remove_link",
   "workspaces.rename": "workspaces_rename",
+  "workspaces.rename_group": "workspaces_rename_group",
   "workspaces.restore": "workspaces_restore",
   "workspaces.restore_from_bin": "workspaces_restore_from_bin",
+  "workspaces.restore_group": "workspaces_restore_group",
   "workspaces.resume_confluence_link": "workspaces_resume_confluence_link",
   "workspaces.set_email_grant": "workspaces_set_email_grant",
   "workspaces.set_grant": "workspaces_set_grant",
@@ -1596,6 +1710,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "workspaces.slack_grants": "workspaces_slack_grants",
   "workspaces.telegram_grants": "workspaces_telegram_grants",
   "workspaces.tree": "workspaces_tree",
+  "workspaces.working_copy_item_at": "workspaces_working_copy_item_at",
   "workspaces.working_copy_items": "workspaces_working_copy_items",
 };
 

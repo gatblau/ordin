@@ -12,6 +12,7 @@ use ordin_service_api::blocks::{Block, CrewPlanBlock, UsageEstimate as BlockEsti
 use ordin_service_api::commands::dashboards::DashboardRefreshStarted;
 use ordin_service_api::commands::ordin::MessageAuthor;
 use ordin_service_api::commands::workflows::{CheckProblem, WorkflowCheckReport};
+use ordin_service_api::commands::workflows::{WorkflowRunFacts, WorkflowRunLimits};
 use ordin_types::common::{AgentRef, InputUsed};
 use ordin_types::domain::places::ArtefactLocation;
 use ordin_types::domain::runs::{
@@ -663,7 +664,7 @@ impl OrdinHost {
         if !file.inputs.is_empty() && self.current_run(ws).is_some() {
             let labels: Vec<&str> = file.inputs.iter().map(|i| i.label.as_str()).collect();
             let mut text = format!(
-                "Fill the inputs {} from the request and the workspace; reply with show(form)",
+                "Fill the inputs {} from the request and the workspace; reply with show(form). Leave a field empty when neither names it, and set filled_by_ordin only on the fields you filled: the person fills the rest in the form and picks documents there. Do not ask for the inputs in words",
                 labels.join(", ")
             );
             if let Some(r) = &request {
@@ -674,29 +675,7 @@ impl OrdinHost {
             }
             let _ = self.send_turn(ws, Turn::fixed(text)).await;
         }
-        let (agent_steps, ordin_turns) = wff::estimate_counts(&file.steps);
-        let estimate = match self
-            .ports
-            .usage
-            .estimate(EstimateRequest {
-                work_key: format!("workflow:{workflow_id}:{v}"),
-                shape: WorkShape::Workflow {
-                    agent_steps,
-                    ordin_turns,
-                },
-            })
-            .await
-        {
-            Ok(e) => estimate_block(e),
-            Err(e) => {
-                tracing::warn!(
-                    component = COMPONENT,
-                    code = e.code.as_str(),
-                    "ordin_host.estimate_unavailable"
-                );
-                None
-            }
-        };
+        let estimate = self.workflow_estimate(workflow_id, v, &file).await;
         if let Some(channel) = slack_channel {
             // Step 47.4 (chosen there): the plan says where it was suggested from.
             let _ = self
@@ -832,15 +811,97 @@ impl OrdinHost {
             .map(|v| Self::inputs_view(&row, version, latest, &v.file)))
     }
 
+    /// Step 18a: **Run** on the workflow's screen starts the saved version at once, with the person's
+    /// inputs and, when given, this run's own limits (the saved workflow does not change).
+    // spec: ordin-desktop/components/OrdinHost#18a
+    pub async fn workflows_start(
+        &self,
+        workflow_id: WorkflowId,
+        version: u32,
+        inputs: Vec<RunInput>,
+        limits: Option<WorkflowRunLimits>,
+    ) -> Result<CrewRunId, OhError> {
+        let workspace_id = self.workflow_in(workflow_id).await?.workspace_id;
+        let req = StartWorkflowRun {
+            workspace_id,
+            workflow_id,
+            version,
+            inputs,
+            started_by: RunStartedBy::Person {
+                channel: "desktop".to_owned(),
+            },
+        };
+        self.start_workflow_run_with(req, limits).await
+    }
+
+    /// Step 18b: the estimate and the limits' maxima the workflow's screen shows before **Run**.
+    // spec: ordin-desktop/components/OrdinHost#18b
+    pub async fn workflows_run_facts(
+        &self,
+        workflow_id: WorkflowId,
+        version: u32,
+    ) -> Result<WorkflowRunFacts, OhError> {
+        let (_, v, file) = self.saved(workflow_id, Some(version)).await?;
+        let maxima = self.policy().crew_maxima;
+        Ok(WorkflowRunFacts {
+            estimate: self.workflow_estimate(workflow_id, v, &file).await,
+            maxima: WorkflowRunLimits {
+                max_rounds: maxima.rounds,
+                wall_clock_minutes: maxima.wall_clock_minutes,
+                failure_repeat_limit: maxima.failure_repeat_limit,
+            },
+        })
+    }
+
+    /// Step 18's `usage.estimate` for a saved version; a `UsageError` is logged and gives `None`.
+    async fn workflow_estimate(
+        &self,
+        workflow_id: WorkflowId,
+        v: u32,
+        file: &WorkflowFile,
+    ) -> Option<BlockEstimate> {
+        let (agent_steps, ordin_turns) = wff::estimate_counts(&file.steps);
+        match self
+            .ports
+            .usage
+            .estimate(EstimateRequest {
+                work_key: format!("workflow:{workflow_id}:{v}"),
+                shape: WorkShape::Workflow {
+                    agent_steps,
+                    ordin_turns,
+                },
+            })
+            .await
+        {
+            Ok(e) => estimate_block(e),
+            Err(e) => {
+                tracing::warn!(
+                    component = COMPONENT,
+                    code = e.code.as_str(),
+                    "ordin_host.estimate_unavailable"
+                );
+                None
+            }
+        }
+    }
+
     /// Step 39.3: a saved workflow version started at once (R11; SA-RECON-02).
     // spec: ordin-desktop/components/OrdinHost#SA-RECON-02
     pub async fn start_workflow_run(&self, req: StartWorkflowRun) -> Result<CrewRunId, OhError> {
+        self.start_workflow_run_with(req, None).await
+    }
+
+    async fn start_workflow_run_with(
+        &self,
+        req: StartWorkflowRun,
+        limits: Option<WorkflowRunLimits>,
+    ) -> Result<CrewRunId, OhError> {
         self.ports
             .workspaces
             .ensure_active(req.workspace_id)
             .await
             .map_err(|_| OhError::WorkspaceUnknown)?;
-        let (row, v, file) = match self.saved(req.workflow_id, Some(req.version)).await {
+        let (row, v, mut file) = match self.saved(req.workflow_id, Some(req.version)).await {
             Ok(x) => x,
             Err(OhError::VersionUnknown) => return Err(OhError::VersionUnknown),
             Err(_) => return Err(OhError::WorkflowUnknown),
@@ -864,6 +925,14 @@ impl OrdinHost {
                     label: input.label.clone(),
                 });
             }
+        }
+        if let Some(l) = limits {
+            // Step 18a: this run's own limits, each from 1 to the policy's maximum.
+            let max = self.policy().crew_maxima;
+            file.limits.max_rounds = l.max_rounds.clamp(1, max.rounds);
+            file.limits.wall_clock_minutes = l.wall_clock_minutes.clamp(1, max.wall_clock_minutes);
+            file.limits.failure_repeat_limit =
+                l.failure_repeat_limit.clamp(1, max.failure_repeat_limit);
         }
         let mut charter = self
             .workflow_charter(req.workspace_id, req.workflow_id, v, &file)

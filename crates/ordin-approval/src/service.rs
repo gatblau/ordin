@@ -20,8 +20,8 @@ use tokio::sync::{watch, Mutex};
 
 use crate::error::ApprovalError;
 use crate::model::{
-    ApprovalConfig, ApprovalOutcome, ApprovalRecord, ApprovalRequest, ApproverPolicy, ChatChannel,
-    Ids, PressOrigin, WaitOutcome,
+    ApprovalConfig, ApprovalOutcome, ApprovalRecord, ApprovalRequest, ApprovedFor, ApproverPolicy,
+    ChatChannel, Ids, PressOrigin, WaitOutcome,
 };
 use crate::sink::{ApprovalPruneParticipant, ApprovalSink};
 use crate::store::{self, Asker, Button};
@@ -36,16 +36,30 @@ const DECIDED_ON_RUN_ENDED: &str = "run ended";
 /// The `decided_on` of an approval its asker took back (K.4, *chosen here*).
 const DECIDED_ON_WITHDRAWN: &str = "withdrawn";
 
-const SQLITE_MIGRATIONS: &[MigrationStep] = &[(
-    1,
-    "create approval tables",
-    include_str!("sql/sqlite_v1.sql"),
-)];
-const POSTGRES_MIGRATIONS: &[MigrationStep] = &[(
-    1,
-    "create approval tables",
-    include_str!("sql/postgres_v1.sql"),
-)];
+const SQLITE_MIGRATIONS: &[MigrationStep] = &[
+    (
+        1,
+        "create approval tables",
+        include_str!("sql/sqlite_v1.sql"),
+    ),
+    (
+        2,
+        "keep what an approval was given for",
+        include_str!("sql/sqlite_v2.sql"),
+    ),
+];
+const POSTGRES_MIGRATIONS: &[MigrationStep] = &[
+    (
+        1,
+        "create approval tables",
+        include_str!("sql/postgres_v1.sql"),
+    ),
+    (
+        2,
+        "keep what an approval was given for",
+        include_str!("sql/postgres_v2.sql"),
+    ),
+];
 
 pub struct ApprovalService {
     pool: SqlitePool,
@@ -136,6 +150,10 @@ impl ApprovalService {
                 show_details,
             },
             created_at: Timestamp::now(),
+            // spec: ordin-desktop/components/ApprovalService#AS-TA-1
+            for_task: req.for_task
+                && !req.leaves_company
+                && matches!(req.asked_by, ApprovalAsker::Run { .. }),
         };
         store::insert(&self.pool, &card, &req, &refs).await?;
         self.channels
@@ -187,10 +205,15 @@ impl ApprovalService {
             .await?
             .ok_or(ApprovalError::CardRefUnknown)?;
         let wanted = match press.decision {
-            PressDecision::Approve => Button::Approve,
+            PressDecision::Approve | PressDecision::ApproveForTask => Button::Approve,
             PressDecision::Reject => Button::Reject,
         };
         if found.button != wanted {
+            return Err(ApprovalError::CardRefMismatch);
+        }
+        // AS-TA-2: only a card that offers it may be approved for its task.
+        // spec: ordin-desktop/components/ApprovalService#AS-TA-2
+        if press.decision == PressDecision::ApproveForTask && !found.for_task {
             return Err(ApprovalError::CardRefMismatch);
         }
         // C.2
@@ -202,8 +225,16 @@ impl ApprovalService {
         // C.5
         let (decided_on, decided_by) = self.decided_labels(&origin);
         let state = state_of_decision(press.decision);
+        let approved_for = approved_for(press.decision);
         let outcome = self
-            .conclude(found.ids, state, wanted, decided_by, decided_on)
+            .conclude(
+                found.ids,
+                state,
+                wanted,
+                approved_for,
+                decided_by,
+                decided_on,
+            )
             .await?;
         // C.9
         let origin_kind = origin_kind(&origin);
@@ -214,6 +245,7 @@ impl ApprovalService {
                     state = store::state_text(outcome.state),
                     origin_kind,
                     approver = subject.as_str(),
+                    scope = approved_for.text(),
                     "approval_decided"
                 )
             }
@@ -221,6 +253,7 @@ impl ApprovalService {
                 approval_id = outcome.approval_id.to_string(),
                 state = store::state_text(outcome.state),
                 origin_kind,
+                scope = approved_for.text(),
                 "approval_decided"
             ),
         }
@@ -252,6 +285,8 @@ impl ApprovalService {
         let button = match decision {
             PressDecision::Approve => Button::Approve,
             PressDecision::Reject => Button::Reject,
+            // AS-TA-2: the operator approves or rejects one call only.
+            PressDecision::ApproveForTask => return Err(ApprovalError::CardRefMismatch),
         };
         let operator = bounded_label(operator);
         let outcome = self
@@ -259,6 +294,7 @@ impl ApprovalService {
                 row.ids,
                 state_of_decision(decision),
                 button,
+                ApprovedFor::Call,
                 operator.clone(),
                 operator.clone(),
             )
@@ -456,6 +492,7 @@ impl ApprovalService {
         ids: Ids,
         state: ApprovalState,
         button: Button,
+        approved_for: ApprovedFor,
         decided_by: String,
         decided_on: String,
     ) -> Result<ApprovalOutcome, ApprovalError> {
@@ -466,6 +503,7 @@ impl ApprovalService {
             &decided_by,
             &decided_on,
             button,
+            approved_for,
         )
         .await?;
         if !won {
@@ -603,8 +641,16 @@ fn authorise_agent(
 
 fn state_of_decision(decision: PressDecision) -> ApprovalState {
     match decision {
-        PressDecision::Approve => ApprovalState::Approved,
+        PressDecision::Approve | PressDecision::ApproveForTask => ApprovalState::Approved,
         PressDecision::Reject => ApprovalState::Rejected,
+    }
+}
+
+/// AS-TA-2: what a press approves.
+fn approved_for(decision: PressDecision) -> ApprovedFor {
+    match decision {
+        PressDecision::ApproveForTask => ApprovedFor::Task,
+        PressDecision::Approve | PressDecision::Reject => ApprovedFor::Call,
     }
 }
 

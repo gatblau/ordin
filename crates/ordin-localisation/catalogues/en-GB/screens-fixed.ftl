@@ -161,6 +161,11 @@ memory-cited-by-an-agent = An agent says this comes from { $source } (version { 
 memory-citation-confirm = Confirm source
 memory-citation-confirmed = Confirmed. This fact can now be shared with your team.
 memory-citations-empty = No sources are waiting for you to confirm.
+memory-citation-select = Select “{ $statement }”
+memory-citations-select-all = Select all
+memory-citations-select-none = Select none
+memory-citations-confirm-selected = Confirm selected ({ $count })
+memory-citations-confirmed-count = { $count } sources confirmed. These facts can now be shared with your team.
 
 ## Automatic publishing of a linked folder (SM-SF-7)
 
@@ -551,6 +556,11 @@ doc-pdf-more-pages = Only the first { $shown } of { $total } pages are shown.
 doc-location = In { $location }
 # SM-PV-1: a preview of kind `none` (no thumbnail and no text for this kind on this computer).
 doc-no-preview = There's no preview of this kind of file. It opens in its own app.
+# SM-HP-2: an HTML file drawn as a page, or as its source.
+doc-show-source = Show the source
+doc-show-page = Show the page
+# SM-DG-8: the viewer could not draw a draw.io diagram, or did not answer within 10 s.
+doc-diagram-not-drawn = This diagram can't be drawn here. It opens in its own app.
 doc-no-editor = No editor for this kind of file — open it in your usual app?
 doc-open-usual-app = Open in your usual app
 doc-cut = Only the start of this document is shown.
@@ -589,6 +599,16 @@ editor-heading-normal = Normal text
 editor-heading-1 = Heading 1
 editor-heading-2 = Heading 2
 editor-heading-3 = Heading 3
+editor-shortcuts = Keyboard shortcuts
+editor-shortcuts-close = Close
+# A Mermaid diagram in the editor (SM-MM-5, SM-MM-10).
+editor-diagram = Diagram
+editor-diagram-tip = Click to change the diagram's text
+editor-diagram-text = Diagram text
+# A linked Confluence page edited in its own format (SM-CE-7).
+editor-kept-piece = Confluence { $name }
+doc-edit-not-exact = This page can't be edited here without changing parts of it. Edit it in Confluence.
+edit-not-saved-format = This page couldn't be saved as a Confluence page. Nothing was saved — undo the last change and try again.
 # Leaving the editor (amended January 2026, user decision): Done saves and goes back to reading; Cancel goes
 # back without saving, asking first when something was changed. Escape is Cancel.
 edit-done = Done
@@ -597,6 +617,10 @@ edit-discard-title = Discard your changes?
 edit-discard-verb = Discard
 edit-keep-editing = Keep editing
 doc-saved-not-sent = Changed by you — not yet sent back
+doc-send-back = Send back…
+doc-send-back-summary = What changed
+doc-send-back-send = Send
+doc-send-back-sent = Waiting for your approval to send it back.
 doc-discard-question = Discard your changes?
 doc-discard-verb = Discard changes
 doc-keep-changing = Keep changing
@@ -634,11 +658,90 @@ workflow-duplicate-verb = Duplicate
 workflow-export-note = The file holds the steps, the agents' names and the limits. It holds no documents, links, folder access or history.
 workflow-remove-title = Remove the workflow “{ $name }”?
 workflow-remove-body = The workflow and its versions on this computer are removed. Its agents, its past runs in history and any copy already shared stay.
+# SM-WF-2 to SM-WF-5: workflows in the tree, and importing a workflow file.
+tree-workflow = { $name }, workflow
+tree-workflow-shared = { $name }, workflow, shared in { $origin }
+workflow-shared-in = Shared in { $origin } — { $repository } › { $folder }
+tree-workflow-draft = { $name }, workflow, not saved yet
+tree-workflow-draft-mark = not saved yet
+workflow-import = Import workflow…
+workflow-import-too-large = This file is too large to be a workflow.
+workflow-found = Workflows in linked repositories…
 workflow-move-up = Move up
 workflow-move-down = Move down
 workflow-remove-step = Remove step
 workflow-change-note = What changed
 workflow-saved-as = Saved as version { $version }
+workflow-show-diagram = Show as diagram
+workflow-show-list = Show as a list
+workflow-diagram-note = For reading. The numbered list is the same workflow; change it there.
+workflow-diagram-name = Diagram of the workflow { $name }
+workflow-diagram-carry-on = carry on
+workflow-diagram-key = Key to the diagram
+workflow-key-agent = Agent step
+workflow-key-ask = Asks you first
+workflow-key-if = If — decided by the application or Ordin
+workflow-key-me = Ask me — your answer decides
+workflow-key-each = For each
+workflow-key-until = Repeat until
+workflow-key-call = Run another workflow
+workflow-uses-step = step { $step }'s result
+workflow-block-if = If { $words }
+workflow-block-ask-me = Ask me: { $words }
+workflow-block-for-each = For each item in { $list } — at most { $max } items
+workflow-block-repeat = Repeat until “{ $words }” — at most { $max } times
+workflow-block-run = Run the workflow “{ $name }”
+workflow-check-list-has-items = the list has items
+workflow-check-step-failed = step { $step } failed
+workflow-check-check-found-shortfall = the check found something missing
+workflow-check-document-changed = the document changed
+workflow-uses = uses: { $uses }
+workflow-uses-item = the item
+workflow-asks-first = Asks you first
+workflow-ordin-checks = Ordin checks the result
+workflow-if-fails-skip = If it fails: skip it and carry on
+workflow-if-fails-ask = If it fails: ask me
+workflow-same-time = At the same time
+workflow-decided-by-ordin = decided by Ordin, from these words
+workflow-decided-by-app = decided by the application
+workflow-path-empty = Carry on with the next step
+workflow-add = Add…
+workflow-add-agent = An agent step — ask Ordin
+workflow-add-agent-ask = Add a step to this workflow that
+workflow-add-if = If… / otherwise
+workflow-add-ask-me = Ask me…
+workflow-add-for-each = For each…
+workflow-add-repeat = Repeat until…
+workflow-add-run = Run another workflow…
+workflow-path-yes = Yes
+workflow-path-otherwise = Otherwise
+workflow-decided-by = Decided by
+workflow-add-choice = Add a choice
+workflow-remove-block = Remove block
+workflow-remove-block-question = Remove this block and the steps inside it?
+workflow-keep-block = Keep it
+workflow-shared-band = Shared in { $origin } — { $repository } › { $folder }, version from { $date } by { $by }
+workflow-changed-here = Changed here — not yet sent back.
+workflow-send-back = Send back…
+workflow-keep-own = Keep it as my own
+workflow-sent-back = Sent for your approval.
+workflow-newer = A newer version is in { $origin }.
+workflow-newer-both = You changed it here too. Using the newer version replaces your change.
+workflow-use-newer = Use the newer version
+workflow-share = Share…
+workflow-share-note = Share it as a file in a repository folder. Everyone who can open the repository can add it to their own workspace; each person's ordin checks it first.
+workflow-share-folder = Repository folder
+workflow-share-folder-line = { $origin } — { $repository } › { $folder }
+workflow-share-verb = Share…
+workflow-share-asks = Sharing asks for your approval first.
+workflow-share-sent = Sent for your approval.
+workflow-share-no-folder = This workspace links no repository folder for workflows.
+workflow-found-title = Workflows in linked repositories
+workflow-found-where = { $origin } — { $repository } › { $folder }
+workflow-found-company = Company workflows
+workflow-found-changed = Changed by { $by } on { $date }
+workflow-found-add = Add…
+workflow-found-none = No workflow files in the linked repositories.
 draft-agent-title = Agent draft: { $name }
 draft-band-draft = Draft — only you can see it
 draft-band-waiting = Waiting for review on GitHub
@@ -907,6 +1010,14 @@ memory-word-merge-body = { $count ->
 memory-word-merge-verb = Merge
 # SM-SF-26 (amended January 2026 (user decision)): under a word whose label names a kind of note.
 memory-word-not-a-kind = Not a kind of fact. Use Merge into… to move these facts to a better kind.
+# SM-STN-5 (plan 13 Phase 13): under a word whose label names a stated position.
+memory-word-a-stance = A stated position, not a kind of fact. Use Merge into… to move these facts to a better kind.
+# SM-STN-4 (plan 13 Phase 13): the Stances section of Kinds of fact.
+memory-stances-title = Stances
+memory-stances-alike = “{ $a }” and “{ $b }” look alike. Merge them?
+memory-stances-merge = Merge
+memory-stances-not-alike = Not alike
+memory-stances-merged = Stances merged.
 memory-word-merged = { $count ->
     [one] Merged. 1 fact is now of the other kind.
    *[other] Merged. { $count } facts are now of the other kind.
@@ -925,6 +1036,24 @@ memory-diagram-centred = Centred on { $thing }
 memory-diagram-things-title = Things in the diagram
 memory-diagram-open-thing = Open { $thing }
 memory-diagram-back = Back to the list
+memory-diagram-fit = Fit
+memory-thing-links-title = Links
+workflow-export-all = Export all workflows…
+workflow-export-all-done = { $count ->
+    [one] Exported 1 workflow to { $folder }.
+   *[other] Exported { $count } workflows to { $folder }.
+}
+workflow-remove-all = Remove all workflows…
+workflow-remove-all-title = { $count ->
+    [one] Remove the 1 workflow from this workspace?
+   *[other] Remove all { $count } workflows from this workspace?
+}
+workflow-remove-all-body = Their versions and last runs go too. Shared workflows stay in their repositories.
+workflow-remove-all-confirm = Remove all
+workflow-remove-all-left = { $left ->
+    [one] 1 workflow was not removed.
+   *[other] { $left } workflows were not removed.
+}
 memory-diagram-fact-title = The fact you pressed
 memory-diagram-fact-close = Close
 memory-diagram-retry = Try again
@@ -1073,3 +1202,62 @@ publish-folder-sent = Publishing { $name } waits for your approval.
 # The file dialog of minutes.import (OrdinDesktop.md DSK-MIN-2).
 minutes-import-title = Choose a meeting transcript or recording
 minutes-import-filter = Transcripts and recordings
+# SM-FE-1 to SM-FE-3 (amendment 2026-02-12; Approved by the user): forget everything, for one workspace or every workspace.
+memory-forget-workspace = Forget everything in this workspace…
+forget-everything-title-workspace = Forget everything in { $name }?
+forget-everything-title-all = Forget everything in every workspace?
+forget-everything-nothing = Ordin remembers nothing here yet.
+forget-everything-body = Ordin forgets { $facts ->
+    [one] the one fact
+   *[other] all { $facts } facts
+ } it remembers.
+forget-everything-to-check = { $count ->
+    [one] The fact waiting for you to check goes too.
+   *[other] The { $count } facts waiting for you to check go too.
+ }
+forget-everything-everywhere = { $count ->
+    [one] This includes 1 fact you chose to remember everywhere; it leaves your other workspaces too.
+   *[other] This includes { $count } facts you chose to remember everywhere; they leave your other workspaces too.
+ }
+forget-everything-keeps = Knowledge pages, link words and your memory settings stay. Ordin reads the pages again straight after. This cannot be undone.
+forget-everything-type-name = Type { $name } to confirm
+forget-everything-type-all = Type “{ $phrase }” to confirm
+forget-everything-all-phrase = every workspace
+forget-everything-confirm = Forget everything
+forget-everything-done = { $facts ->
+    [one] Forgot 1 fact.
+   *[other] Forgot { $facts } facts.
+ }
+
+# SM-WF-16: one page, and Run runs.
+workflow-run-now = Run
+workflow-version-of = Version { $version }
+workflow-run-needs-input = Fill in “{ $label }” first.
+workflow-what-happens = What happens when you run it
+workflow-happens-agents = { $agents ->
+    [one] One agent works
+    *[other] { $agents } agents work
+   } through { $steps ->
+    [one] one step
+    *[other] { $steps } steps
+   }: { $names }.
+workflow-happens-together = Steps { $steps } run at the same time.
+workflow-happens-limits = Stops after { $minutes } minutes or { $rounds } rounds.
+workflow-happens-asks = Asks you before step { $steps }.
+workflow-happens-estimate = { $band } — about { $percent } of a typical day's use.
+workflow-input-required = required
+workflow-limits-summary = Limits · { $band }
+workflow-limits-summary-plain = Limits
+workflow-limit-minutes = Stop after { $minutes } minutes
+workflow-limit-rounds = Stop after { $rounds } rounds — a round is one step by one agent
+workflow-limit-failures = Ask me if the same agent fails { $count } times
+workflow-limit-lower = Lower
+workflow-limit-raise = Raise
+workflow-limit-at-maximum = This is the maximum limit.
+workflow-estimate-basis = Based on { $steps } saved steps and { $checks } checks by Ordin.
+workflow-estimate-details = Details
+workflow-history-summary = History · { $versions ->
+    [one] 1 version
+    *[other] { $versions } versions
+   }
+workflow-started = Started. Its progress is open.

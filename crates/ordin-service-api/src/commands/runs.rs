@@ -75,6 +75,34 @@ pub enum RunsTryAgainResult {
     Waiting { text: String },
 }
 
+/// `runs.undo_changes` (OrdinHost.md OH-UR-3): put back what an ended task changed in plain folders.
+// spec: ordin-desktop/components/OrdinHost#OH-UR-3
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct RunsUndoChangesInput {
+    pub workspace_id: WorkspaceId,
+    pub run_id: RunId,
+}
+
+/// One change `runs.undo_changes` left as it was, with the code saying why.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct SkippedChange {
+    pub place_id: PlaceId,
+    pub path: String,
+    pub code: String,
+}
+
+/// What `runs.undo_changes` put back (FileService.md FS-UR-6).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct RunUndone {
+    pub restored: u32,
+    pub binned: u32,
+    pub brought_back: u32,
+    pub skipped: Vec<SkippedChange>,
+}
+
 /// `runs.start_task` (OrdinHost.md OH-TF-1): an agent's task started from its form (ADR-119).
 // spec: ordin-desktop/components/ServiceApi#SVC-TF-1
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -232,6 +260,12 @@ impl CommandInput for RunsListInput {
 }
 
 impl CommandInput for RunsStopInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
+}
+
+impl CommandInput for RunsUndoChangesInput {
     fn check(&mut self) -> Result<(), InputRejection> {
         Ok(())
     }

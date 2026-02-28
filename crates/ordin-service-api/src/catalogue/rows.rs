@@ -14,16 +14,20 @@ service_catalogue! {
     service hello service_hello => ::ordin_service_api::Done => ::ordin_service_api::commands::ServiceHello, Any, Read, Interactive;
     app quit app_quit => ::ordin_service_api::Done => ::ordin_service_api::commands::AppQuitResult, Local, Change, Interactive;
     app pick_folder app_pick_folder => ::ordin_service_api::Done => ::ordin_service_api::commands::AppPickFolderResult, Local, Read, WaitsForPerson;
+    app pick_files app_pick_files => ::ordin_service_api::Done => ::ordin_service_api::commands::AppPickFilesResult, Local, Read, WaitsForPerson;
     settings get settings_get => ::ordin_service_api::commands::SettingsSectionRef => ::ordin_service_api::commands::SettingsView, Local, Read, Interactive;
     settings change settings_change => ::ordin_service_api::commands::ChangeSetting => ::ordin_service_api::commands::SettingView, Local, Change, Interactive;
     files save_copy files_save_copy => ::ordin_service_api::commands::SaveCopy => ::ordin_service_api::commands::SavedCopy, Local, Change, WaitsForPerson;
     files save_export files_save_export => ::ordin_service_api::commands::FilesSaveExportInput => ::ordin_service_api::commands::SavedCopy, Local, Change, WaitsForPerson;
+    files save_exports files_save_exports => ::ordin_service_api::commands::FilesSaveExportsInput => ::ordin_service_api::commands::SavedExports, Local, Change, WaitsForPerson;
     app open_slack_link app_open_slack_link => ::ordin_service_api::commands::AppOpenSlackLinkInput => ::ordin_service_api::Done, Local, Read, Interactive;
     app open_web_page app_open_web_page => ::ordin_service_api::commands::OpenWebPage => ::ordin_service_api::Done, Local, Change, Interactive;
     app ssh_keys app_ssh_keys => ::ordin_service_api::Done => ::ordin_service_api::commands::SshKeysView, Local, Read, Interactive;
     app create_ssh_key app_create_ssh_key => ::ordin_service_api::Done => ::ordin_service_api::commands::SshKeysView, Local, Change, Interactive;
     app choose_ssh_key app_choose_ssh_key => ::ordin_service_api::commands::ChooseSshKey => ::ordin_service_api::commands::SshKeysView, Local, Change, Interactive;
     app check_ssh_key app_check_ssh_key => ::ordin_service_api::Done => ::ordin_service_api::commands::SshKeyCheck, Local, Read, Interactive;
+    app install_place app_install_place => ::ordin_service_api::Done => ::ordin_service_api::commands::InstallPlace, Local, Read, Interactive;
+    app move_to_applications app_move_to_applications => ::ordin_service_api::Done => ::ordin_service_api::commands::MovedToApplications, Local, Change, Interactive;
     app memory_models app_memory_models => ::ordin_service_api::Done => ::ordin_service_api::commands::MemoryModelsView, Local, Read, Interactive;
     app download_memory_models app_download_memory_models => ::ordin_service_api::Done => ::ordin_service_api::commands::MemoryModelsView, Local, Change, Interactive;
     app stop_memory_models_download app_stop_memory_models_download => ::ordin_service_api::Done => ::ordin_service_api::commands::MemoryModelsView, Local, Change, Interactive;
@@ -55,6 +59,12 @@ service_catalogue! {
     workspaces confirm_link workspaces_confirm_link => ::ordin_service_api::commands::workspaces::WorkspacesConfirmLinkInput => ::ordin_service_api::commands::workspaces::SourceLink, Any, Change, Interactive;
     workspaces decline_link workspaces_decline_link => ::ordin_service_api::commands::workspaces::WorkspacesDeclineLinkInput => ::ordin_service_api::Done, Any, Change, Interactive;
     workspaces remove_link workspaces_remove_link => ::ordin_service_api::commands::workspaces::WorkspacesRemoveLinkInput => ::ordin_service_api::Done, Any, Change, Interactive;
+    workspaces file_link workspaces_file_link => ::ordin_service_api::commands::workspaces::WorkspacesFileLinkInput => ::ordin_service_api::commands::workspaces::SourceLink, Local, Change, Interactive;
+    workspaces create_group workspaces_create_group => ::ordin_service_api::commands::workspaces::WorkspacesCreateGroupInput => ::ordin_service_api::commands::workspaces::GroupEntry, Local, Change, Interactive;
+    workspaces groups workspaces_groups => ::ordin_service_api::commands::workspaces::WorkspacesGroupsInput => Vec<::ordin_service_api::commands::workspaces::GroupEntry>, Local, Read, Interactive;
+    workspaces rename_group workspaces_rename_group => ::ordin_service_api::commands::workspaces::WorkspacesRenameGroupInput => ::ordin_service_api::commands::workspaces::GroupEntry, Local, Change, Interactive;
+    workspaces bin_group workspaces_bin_group => ::ordin_service_api::commands::workspaces::WorkspacesBinGroupInput => ::ordin_service_api::commands::workspaces::GroupBinTicket, Local, Change, Interactive;
+    workspaces restore_group workspaces_restore_group => ::ordin_service_api::commands::workspaces::WorkspacesRestoreGroupInput => ::ordin_service_api::commands::workspaces::GroupEntry, Local, Change, Interactive;
     workspaces link_progress workspaces_link_progress => ::ordin_service_api::commands::workspaces::WorkspacesLinkProgressInput => ::ordin_service_api::commands::workspaces::LinkProgress, Any, Read, Interactive;
     workspaces set_grant workspaces_set_grant => ::ordin_service_api::commands::workspaces::WorkspacesSetGrantInput => Option<::ordin_service_api::commands::workspaces::FolderGrant>, Any, Change, Interactive;
     workspaces grants workspaces_grants => ::ordin_service_api::commands::workspaces::WorkspacesGrantsInput => Vec<::ordin_service_api::commands::workspaces::FolderGrant>, Any, Read, Interactive;
@@ -63,6 +73,7 @@ service_catalogue! {
     workspaces resume_confluence_link workspaces_resume_confluence_link => ::ordin_service_api::commands::workspaces::WorkspacesResumeConfluenceLinkInput => ::ordin_service_api::commands::workspaces::ConfluenceLink, Any, Change, Interactive;
     workspaces remove_confluence_link workspaces_remove_confluence_link => ::ordin_service_api::commands::workspaces::WorkspacesRemoveConfluenceLinkInput => ::ordin_service_api::Done, Any, Change, Interactive;
     workspaces working_copy_items workspaces_working_copy_items => ::ordin_service_api::commands::workspaces::WorkspacesWorkingCopyItemsInput => Vec<::ordin_service_api::commands::workspaces::WorkingCopyItem>, Any, Read, Interactive;
+    workspaces working_copy_item_at workspaces_working_copy_item_at => ::ordin_service_api::commands::workspaces::WorkspacesWorkingCopyItemAtInput => Option<::ordin_service_api::commands::workspaces::WorkingCopyItem>, Any, Read, Interactive;
     workspaces read_item workspaces_read_item => ::ordin_service_api::commands::workspaces::WorkspacesReadItemInput => ::ordin_service_api::commands::workspaces::WorkingCopyItem, Any, Change, Interactive;
     workspaces confluence_links workspaces_confluence_links => ::ordin_service_api::commands::workspaces::WorkspacesConfluenceLinksInput => Vec<::ordin_service_api::commands::workspaces::ConfluenceLink>, Any, Read, Interactive;
     workspaces confluence_publishing workspaces_confluence_publishing => ::ordin_service_api::commands::workspaces::WorkspacesConfluencePublishingInput => ::ordin_service_api::commands::workspaces::ConfluencePublishing, Any, Read, Interactive;
@@ -89,6 +100,13 @@ service_catalogue! {
     files search files_search => ::ordin_service_api::commands::files::FilesSearchInput => ::ordin_service_api::commands::files::SearchResults, Any, Read, Search;
     files read_version files_read_version => ::ordin_service_api::commands::files::FilesReadVersionInput => ::ordin_service_api::commands::files::FilesReadVersionResult, Any, Read, Interactive;
     files download files_download => ::ordin_service_api::commands::files::FilesDownloadInput => ::ordin_service_api::commands::files::FilesDownloadResult, Any, Read, Transfer;
+    files move files_move => ::ordin_service_api::commands::files::FilesMoveInput => ::ordin_service_api::commands::files::Moved, Local, Change, Interactive;
+    files create_folder files_create_folder => ::ordin_service_api::commands::files::FilesCreateFolderInput => ::ordin_service_api::commands::files::FileEntry, Local, Change, Interactive;
+    files rename files_rename => ::ordin_service_api::commands::files::FilesRenameInput => ::ordin_service_api::commands::files::Moved, Local, Change, Interactive;
+    files move_folder_to_bin files_move_folder_to_bin => ::ordin_service_api::commands::files::FilesMoveFolderToBinInput => ::ordin_service_api::commands::files::FolderBinTicket, Local, Change, Interactive;
+    files restore_folder_from_bin files_restore_folder_from_bin => ::ordin_service_api::commands::files::FilesRestoreFolderFromBinInput => ::ordin_service_api::commands::files::FileEntry, Local, Change, Interactive;
+    files show_in_folder files_show_in_folder => ::ordin_service_api::commands::files::FilesShowInFolderInput => ::ordin_service_api::Done, Local, Change, Interactive;
+    files run_changes files_run_changes => ::ordin_service_api::commands::files::FilesRunChangesInput => ::ordin_service_api::commands::files::RunChanges, Any, Read, Interactive;
     craft open craft_open => ::ordin_service_api::commands::craft::CraftOpenInput => ::ordin_service_api::commands::craft::OpenOutcome, Local, Change, Interactive;
     craft open_with_system_default craft_open_with_system_default => ::ordin_service_api::commands::craft::CraftOpenWithSystemDefaultInput => ::ordin_service_api::commands::craft::OpenOutcome, Local, Change, Interactive;
     craft installations craft_installations => ::ordin_service_api::commands::craft::CraftInstallationsInput => Vec<::ordin_service_api::commands::craft::CraftInstallation>, Local, Read, Interactive;
@@ -99,6 +117,7 @@ service_catalogue! {
     push publish_copy push_publish_copy => ::ordin_service_api::commands::push::PublishCopyRequest => ::ordin_service_api::commands::push::PublishedCopyId, Any, Change, Interactive;
     push update_copies push_update_copies => ::ordin_service_api::commands::push::PushUpdateCopiesInput => Option<::ordin_service_api::commands::push::ApprovalId>, Any, Change, Interactive;
     push copy_action push_copy_action => ::ordin_service_api::commands::push::CopyActionInput => ::ordin_service_api::commands::push::PublishedCopy, Any, Change, Interactive;
+    push send_back push_send_back => ::ordin_service_api::commands::push::PushSendBackInput => ::ordin_service_api::commands::push::PendingPush, Any, Change, Interactive;
     confluence find confluence_find => ::ordin_service_api::commands::confluence::ConfluenceFindInput => Vec<::ordin_service_api::commands::confluence::ConfluenceLocation>, Local, Read, Interactive;
     confluence list confluence_list => ::ordin_service_api::commands::confluence::ConfluenceListInput => ::ordin_service_api::ordin_types::Page<::ordin_service_api::commands::confluence::RemoteItem>, Local, Read, Interactive;
     confluence ready_to_publish confluence_ready_to_publish => ::ordin_service_api::commands::confluence::ConfluenceReadyToPublishInput => Vec<::ordin_service_api::commands::confluence::ReadyItem>, Local, Read, Interactive;
@@ -106,6 +125,7 @@ service_catalogue! {
     confluence keep_mine confluence_keep_mine => ::ordin_service_api::commands::confluence::ConfluenceKeepMineInput => ::ordin_service_api::Done, Local, Change, Interactive;
     confluence connect_token confluence_connect_token => ::ordin_service_api::commands::confluence::ConfluenceConnectTokenInput => ::ordin_service_api::commands::confluence::ConfluenceUser, Local, Change, Interactive;
     confluence connect_with_jira confluence_connect_with_jira => ::ordin_service_api::Done => ::ordin_service_api::commands::confluence::ConfluenceUser, Local, Change, Interactive;
+    confluence replace_token confluence_replace_token => ::ordin_service_api::commands::confluence::ConfluenceReplaceTokenInput => ::ordin_service_api::commands::confluence::ConfluenceUser, Local, Change, Interactive;
     jira connect_token jira_connect_token => ::ordin_service_api::commands::jira::JiraConnectTokenInput => ::ordin_service_api::commands::jira::JiraUser, Local, Change, Interactive;
     jira find_issues jira_find_issues => ::ordin_service_api::commands::jira::JiraFindIssuesInput => Vec<::ordin_service_api::commands::jira::JiraIssueSummary>, Local, Read, Interactive;
     sharepoint find sharepoint_find => ::ordin_service_api::commands::sharepoint::SharepointFindInput => Vec<::ordin_service_api::commands::sharepoint::SharePointLocation>, Any, Read, Interactive;
@@ -113,7 +133,6 @@ service_catalogue! {
     ordin send_message ordin_send_message => ::ordin_service_api::commands::ordin::OrdinSendMessageInput => ::ordin_service_api::commands::ordin::OrdinSendMessageResult, Any, Change, Interactive;
     ordin answer_block ordin_answer_block => ::ordin_service_api::commands::ordin::OrdinAnswerBlockInput => ::ordin_service_api::commands::ordin::OrdinAnswerBlockResult, Any, Change, Interactive;
     ordin summarise ordin_summarise => ::ordin_service_api::commands::ordin::OrdinSummariseInput => ::ordin_service_api::commands::ordin::OrdinSummariseResult, Any, Change, Interactive;
-    ordin prepare_start_fresh ordin_prepare_start_fresh => ::ordin_service_api::commands::ordin::OrdinPrepareStartFreshInput => ::ordin_service_api::commands::ordin::OrdinPrepareStartFreshResult, Any, Change, Interactive;
     ordin start_fresh ordin_start_fresh => ::ordin_service_api::commands::ordin::OrdinStartFreshInput => ::ordin_service_api::commands::ordin::OrdinStartFreshResult, Any, Change, Interactive;
     ordin continue_conversation ordin_continue_conversation => ::ordin_service_api::commands::ordin::OrdinContinueConversationInput => ::ordin_service_api::commands::ordin::OrdinContinueConversationResult, Any, Change, Interactive;
     ordin delete_conversation ordin_delete_conversation => ::ordin_service_api::commands::ordin::OrdinDeleteConversationInput => ::ordin_service_api::Done, Any, Change, Interactive;
@@ -132,6 +151,7 @@ service_catalogue! {
     runs stop runs_stop => ::ordin_service_api::commands::runs::RunsStopInput => ::ordin_service_api::Done, Any, Change, Interactive;
     runs answer runs_answer => ::ordin_service_api::commands::runs::RunsAnswerInput => ::ordin_service_api::Done, Any, Change, Interactive;
     runs try_again runs_try_again => ::ordin_service_api::commands::runs::RunsTryAgainInput => ::ordin_service_api::commands::runs::RunsTryAgainResult, Any, Change, Interactive;
+    runs undo_changes runs_undo_changes => ::ordin_service_api::commands::runs::RunsUndoChangesInput => ::ordin_service_api::commands::runs::RunUndone, Any, Change, Interactive;
     runs start_task runs_start_task => ::ordin_service_api::commands::runs::RunsStartTaskInput => ::ordin_service_api::commands::runs::RunsStartTaskResult, Any, Change, Interactive;
     crews get crews_get => ::ordin_service_api::commands::crews::CrewsGetInput => ::ordin_service_api::commands::crews::CrewsGetResult, Any, Read, Interactive;
     crews stop crews_stop => ::ordin_service_api::commands::crews::CrewsStopInput => ::ordin_service_api::Done, Any, Change, Interactive;
@@ -158,6 +178,8 @@ service_catalogue! {
     workflows use_newer workflows_use_newer => ::ordin_service_api::commands::workflows::WorkflowsUseNewerInput => ::ordin_service_api::commands::workflows::WorkflowsUseNewerResult, Any, Change, Interactive;
     workflows keep_as_own workflows_keep_as_own => ::ordin_service_api::commands::workflows::WorkflowsKeepAsOwnInput => ::ordin_service_api::Done, Any, Change, Interactive;
     workflows run workflows_run => ::ordin_service_api::commands::workflows::WorkflowsRunInput => ::ordin_service_api::commands::workflows::WorkflowsRunResult, Any, Change, Interactive;
+    workflows run_facts workflows_run_facts => ::ordin_service_api::commands::workflows::WorkflowsRunFactsInput => ::ordin_service_api::commands::workflows::WorkflowRunFacts, Any, Read, Interactive;
+    workflows start workflows_start => ::ordin_service_api::commands::workflows::WorkflowsStartInput => ::ordin_service_api::commands::workflows::WorkflowsStartResult, Any, Change, Interactive;
     approval decide approval_decide => ::ordin_service_api::commands::approval::ApprovalPress => ::ordin_service_api::commands::approval::ApprovalOutcome, Any, Change, Interactive;
     approval list_pending approval_list_pending => ::ordin_service_api::commands::approval::ApprovalListPendingInput => ::ordin_service_api::ordin_types::Page<::ordin_service_api::commands::approval::ApprovalRecord>, Any, Read, Interactive;
     approval get approval_get => ::ordin_service_api::commands::approval::ApprovalGetInput => ::ordin_service_api::commands::approval::ApprovalRecord, Any, Read, Interactive;
@@ -370,6 +392,12 @@ service_catalogue! {
     projects terminal_close projects_terminal_close => ::ordin_service_api::commands::projects::ProjectsTerminalCloseInput => ::ordin_service_api::Done, Local, Change, Interactive;
     projects check_now projects_check_now => ::ordin_service_api::commands::projects::ProjectsCheckNowInput => ::ordin_service_api::commands::projects::ProjectFetchOutcome, Local, Change, Interactive;
     projects set_check_commands projects_set_check_commands => ::ordin_service_api::commands::projects::ProjectsSetCheckCommandsInput => ::ordin_service_api::commands::projects::Project, Any, Change, Interactive;
+    projects remote_branches projects_remote_branches => ::ordin_service_api::commands::projects::ProjectsRemoteBranchesInput => ::ordin_service_api::commands::projects::RemoteBranches, Local, Read, Interactive;
+    projects start_clone projects_start_clone => ::ordin_service_api::commands::projects::ProjectsStartCloneInput => ::ordin_service_api::commands::projects::ProjectsStartCloneResult, Local, Change, Interactive;
+    projects clone_progress projects_clone_progress => ::ordin_service_api::commands::projects::ProjectsCloneProgressInput => ::ordin_service_api::commands::projects::CloneProgress, Local, Read, Interactive;
+    projects cancel_clone projects_cancel_clone => ::ordin_service_api::commands::projects::ProjectsCancelCloneInput => ::ordin_service_api::Done, Local, Change, Interactive;
+    projects clone_removal_facts projects_clone_removal_facts => ::ordin_service_api::commands::projects::ProjectsCloneRemovalFactsInput => ::ordin_service_api::commands::projects::CloneRemovalFacts, Local, Read, Interactive;
+    projects delete_downloaded_copy projects_delete_downloaded_copy => ::ordin_service_api::commands::projects::ProjectsDeleteDownloadedCopyInput => ::ordin_service_api::Done, Local, Change, Interactive;
     usage get_settings usage_get_settings => ::ordin_service_api::commands::usage::UsageGetSettingsInput => ::ordin_service_api::commands::usage::UsageSettings, Any, Read, Interactive;
     usage update_settings usage_update_settings => ::ordin_service_api::commands::usage::UsageSettingsChange => ::ordin_service_api::commands::usage::UsageSettings, Any, Change, Interactive;
     usage today usage_today => ::ordin_service_api::commands::usage::UsageTodayInput => ::ordin_service_api::commands::usage::Today, Any, Read, Interactive;
@@ -387,6 +415,7 @@ service_catalogue! {
     setup run_guided setup_run_guided => ::ordin_service_api::commands::setup::SetupRunGuidedInput => ::ordin_service_api::commands::setup::SetupReport, Any, Change, WaitsForPerson;
     setup check_now setup_check_now => ::ordin_service_api::commands::setup::SetupCheckNowInput => ::ordin_service_api::commands::setup::SetupReport, Any, Change, Interactive;
     setup sign_in_harness setup_sign_in_harness => ::ordin_service_api::commands::setup::SetupSignInHarnessInput => ::ordin_service_api::commands::setup::HarnessAttachment, Any, Change, WaitsForPerson;
+    setup choose_harness setup_choose_harness => ::ordin_service_api::commands::setup::ChooseHarness => ::ordin_service_api::commands::setup::ChooseHarnessResult, Local, Change, Interactive;
     setup update_offer setup_update_offer => ::ordin_service_api::commands::setup::SetupUpdateOfferInput => ::ordin_service_api::commands::setup::SetupUpdateOfferResult, Local, Read, Interactive;
     setup install_update setup_install_update => ::ordin_service_api::commands::setup::SetupInstallUpdateInput => ::ordin_service_api::Done, Local, Change, Interactive;
     localisation get_settings localisation_get_settings => ::ordin_service_api::commands::localisation::LocalisationGetSettingsInput => ::ordin_service_api::commands::localisation::LocalisationGetSettingsResult, Any, Read, Interactive;
@@ -447,6 +476,8 @@ service_catalogue! {
     memory forget_thing memory_forget_thing => ::ordin_service_api::commands::memory::MemoryForgetThingInput => ::ordin_service_api::commands::memory::ThingForgetReceipt, Any, Change, Interactive;
     memory same_as memory_same_as => ::ordin_service_api::commands::memory::MemorySameAsInput => ::ordin_service_api::commands::memory::ThingView, Any, Change, Interactive;
     memory forget_count memory_forget_count => ::ordin_service_api::commands::memory::MemoryForgetCountInput => ::ordin_service_api::commands::memory::ForgetCount, Any, Read, Interactive;
+    memory count_everything memory_count_everything => ::ordin_service_api::commands::memory::MemoryCountEverythingInput => ::ordin_service_api::commands::memory::EverythingCount, Local, Read, Interactive;
+    memory forget_everything memory_forget_everything => ::ordin_service_api::commands::memory::MemoryForgetEverythingInput => ::ordin_service_api::commands::memory::EverythingForgotten, Local, Change, Interactive;
     knowledge_agents list knowledge_agents_list => ::ordin_service_api::commands::knowledge_agents::KnowledgeAgentsListInput => ::ordin_service_api::commands::knowledge_agents::KnowledgeAgentsListResult, Any, Read, Interactive;
     knowledge_agents add knowledge_agents_add => ::ordin_service_api::commands::knowledge_agents::KnowledgeAgentsAddInput => ::ordin_service_api::commands::knowledge_agents::KnowledgeAgentsAddResult, Any, Change, Interactive;
     knowledge_agents remove knowledge_agents_remove => ::ordin_service_api::commands::knowledge_agents::KnowledgeAgentsRemoveInput => ::ordin_service_api::Done, Any, Change, Interactive;
@@ -455,6 +486,8 @@ service_catalogue! {
     memory vocabulary memory_vocabulary => ::ordin_service_api::commands::memory::MemoryVocabularyInput => ::ordin_service_api::commands::memory::VocabularyView, Any, Read, Interactive;
     memory rename_term memory_rename_term => ::ordin_service_api::commands::memory::MemoryRenameTermInput => ::ordin_service_api::commands::memory::TermView, Any, Change, Interactive;
     memory merge_term memory_merge_term => ::ordin_service_api::commands::memory::MemoryMergeTermInput => ::ordin_service_api::commands::memory::MergeTermReceipt, Any, Change, Interactive;
+    memory merge_stance memory_merge_stance => ::ordin_service_api::commands::memory::MemoryMergeStanceInput => ::ordin_service_api::commands::memory::StanceView, Any, Change, Interactive;
+    memory stances_not_alike memory_stances_not_alike => ::ordin_service_api::commands::memory::MemoryStancesNotAlikeInput => ::ordin_service_api::Done, Any, Change, Interactive;
     memory keep_conflict_side memory_keep_conflict_side => ::ordin_service_api::commands::memory::MemoryKeepConflictSideInput => ::ordin_service_api::commands::memory::FactView, Any, Change, Interactive;
     memory passages memory_passages => ::ordin_service_api::commands::memory::MemoryPassagesInput => ::ordin_service_api::commands::memory::PassagePage, Any, Read, Interactive;
     memory diagram memory_diagram => ::ordin_service_api::commands::memory::MemoryDiagramInput => ::ordin_service_api::commands::memory::DiagramView, Any, Read, Interactive;

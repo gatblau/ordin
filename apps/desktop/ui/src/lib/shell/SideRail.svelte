@@ -18,6 +18,7 @@
   import OpenTeamWorkspaceDialog from '../views/fixed/OpenTeamWorkspaceDialog.svelte';
   import { offersTeamWorkspace } from '../views/fixed/team-workspace.svelte';
   import WorkspaceTree from './WorkspaceTree.svelte';
+  import LanguageMenu from './LanguageMenu.svelte';
   import LifecycleFoot from '../views/workspaces/LifecycleFoot.svelte';
 
   // The pane's collapse button, drawn by the window at the end of the Home and Search row.
@@ -134,6 +135,9 @@
     {/if}
     {#if answers(local, 'search.query')}
       <button type="button" class="icon-btn rail-search" aria-label={t('rail-search')} title={t('rail-search')} onclick={() => (app.shell.searchOpen = true)}><Icon name="search" size="small" /></button>
+    {/if}
+    {#if answers(local, 'localisation.set_locale')}
+      <LanguageMenu handle={local.handle} onsettings={() => openScreen(app, local.id, null, makeKey(SCREEN_IDS.settings, 'language'))} />
     {/if}
     <span class="find-gap"></span>
     {@render toggle?.()}

@@ -20,6 +20,7 @@
   import { formatDate } from '../../format/intl';
   import { t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
+  import { editOnOpen } from '../../shell/knowledge-tree';
   import type { ScreenProps } from '../../shell/screens';
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import ErrorLine from '../ErrorLine.svelte';
@@ -30,6 +31,7 @@
   import { appOrNull } from './util';
   import TeamPanel from './TeamPanel.svelte';
   import { pageBlocks, type PageInline } from './wikilinks';
+  import MermaidFigure from '../../blocks/MermaidFigure.svelte';
 
   let { backend, workspaceId, instance }: ScreenProps = $props();
 
@@ -78,7 +80,24 @@
   onMount(() => {
     if (answers(backend, 'team_knowledge.status')) void team.load();
     void c.load();
-    if (instance) void c.open(instance);
+    // SM-FO-9: a page made with New page… opens ready to edit.
+    // spec: ordin-desktop/components/ScreensModule#SM-FO-9
+    if (instance)
+      void c.open(instance).then(() => {
+        if (editOnOpen.delete(instance)) startEdit();
+      });
+  });
+
+  // SM-KT-3: a page written, changed, removed or restored in this workspace (`knowledge_pages_changed`
+  // raises its revision) is listed at once; the filter and an open page are kept.
+  // spec: ordin-desktop/components/ScreensModule#SM-KT-3
+  // svelte-ignore state_referenced_locally
+  let seenRevision = backend.workspaceRevision(workspaceId ?? '');
+  $effect(() => {
+    const revision = backend.workspaceRevision(workspaceId ?? '');
+    if (revision === seenRevision) return;
+    seenRevision = revision;
+    void c.load();
   });
 
   function startEdit(): void {
@@ -354,6 +373,24 @@
             <blockquote>{@render inlines(block.inlines)}</blockquote>
           {:else if block.kind === 'code'}
             <pre><code>{block.text}</code></pre>
+          {:else if block.kind === 'diagram'}
+            <MermaidFigure text={block.text} />
+          {:else if block.kind === 'table'}
+            <!-- SM-MT-5: a table scrolls sideways in its own labelled region, never the page. -->
+            <!-- A scrolling region must take focus so a keyboard can scroll it (SM-MT-5). -->
+            <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+            <div class="table-wrap" role="region" aria-label={t('markdown-table')} tabindex="0">
+              <table>
+                <thead>
+                  <tr>{#each block.header as cell, k (k)}<th scope="col" style:text-align={block.align[k]}>{@render inlines(cell)}</th>{/each}</tr>
+                </thead>
+                <tbody>
+                  {#each block.rows as row, r (r)}
+                    <tr>{#each row as cell, k (k)}<td style:text-align={block.align[k]}>{@render inlines(cell)}</td>{/each}</tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
           {:else}
             <hr />
           {/if}
@@ -578,6 +615,20 @@
     padding: var(--space-sm);
     background: var(--color-surface);
     border-radius: var(--radius-md);
+  }
+  .page-body .table-wrap {
+    overflow-x: auto;
+    max-inline-size: 100%;
+    margin-block: var(--space-sm);
+  }
+  .page-body table {
+    border-collapse: collapse;
+  }
+  .page-body th,
+  .page-body td {
+    border: 1px solid var(--color-line);
+    padding: var(--space-04) var(--space-sm);
+    vertical-align: top;
   }
   .page-list {
     padding: 0;

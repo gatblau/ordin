@@ -87,6 +87,7 @@ impl Rig {
             aliases: None,
             page_type: None,
             description: None,
+            folder: None,
         }
     }
 
@@ -127,6 +128,27 @@ impl Rig {
 
     pub(crate) async fn kinds(&self) -> Vec<String> {
         self.journal().await.into_iter().map(|(k, _)| k).collect()
+    }
+
+    /// The `knowledge_pages_changed` events appended so far, as their `workspace_id` (KS-PC-1).
+    pub(crate) async fn pages_changed(&self) -> Vec<String> {
+        if self.svc.journal.last_seq() == 0 {
+            return Vec::new();
+        }
+        self.svc
+            .journal
+            .events_since(0, 500)
+            .await
+            .expect("events")
+            .into_iter()
+            .filter(|e| e.kind == "knowledge_pages_changed")
+            .map(|e| {
+                e.data["workspace_id"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned()
+            })
+            .collect()
     }
 
     pub(crate) fn text(&self, path: &str) -> String {

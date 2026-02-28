@@ -20,11 +20,47 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-PUB-1
   // spec: ordin-desktop/components/ScreensModule#SM-FP-1
+  //
+  // Both menus also hold **Show in Finder** (**Show in folder** off macOS) and, in a place that may be moved
+  // into and out of, **Move to…**; such a row can be dragged onto a folder row (SM-MV-1 to SM-MV-7).
+  //
+  // spec: ordin-desktop/components/ScreensModule#SM-MV-1
+  // spec: ordin-desktop/components/ScreensModule#SM-MV-2
+  // spec: ordin-desktop/components/ScreensModule#SM-MV-4
+  //
+  // A folder row of a place that may be moved into and out of also holds **Open** (the Documents screen at that
+  // folder), **New folder…**, **Add files…**, **Rename…** and **Move to Bin…** (SM-FO-1 to SM-FO-7). An unfolded
+  // level is read again when its folder changes on disk or through Ordin, never two reads at once, keeping
+  // focus on its row (SM-FO-11).
+  //
+  // spec: ordin-desktop/components/ScreensModule#SM-FO-1
+  // spec: ordin-desktop/components/ScreensModule#SM-FO-11
+  //
+  // In the own folder, a level draws its folders, then the links filed there (drawn by the Documents row's
+  // `links` snippet), then its files (SM-LF-2). A folder row takes a dragged link (SM-LF-5) and holds
+  // **Add link…** after **Add files…** (SM-LF-6).
+  //
+  // spec: ordin-desktop/components/ScreensModule#SM-LF-2
+  // spec: ordin-desktop/components/ScreensModule#SM-LF-5
+  // spec: ordin-desktop/components/ScreensModule#SM-LF-6
+  //
+  // The folder rows of the own folder are groups: a level draws its folders and the groups with no folder on
+  // disk (`workspaces.groups`), sorted together by name, read again on `workspace_changed` (the workspace's
+  // revision) and on `place_changed` (SM-GR-1, SM-GR-7). A group with no folder draws no **Show in Finder**
+  // (SM-GR-4), nor Move to… or Publish this folder automatically…, and cannot be dragged (SM-GR-4, user
+  // decision 2026-02-28). The own folder's `.ordin` listing folder is never drawn (SM-GR-6).
+  //
+  // spec: ordin-desktop/components/ScreensModule#SM-GR-1
+  // spec: ordin-desktop/components/ScreensModule#SM-GR-4
+  // spec: ordin-desktop/components/ScreensModule#SM-GR-7
+  import type { Snippet } from 'svelte';
   import { answers, answersAll } from '../backend/groups';
-  import { askOrdin, isWaitingForServer } from '../blocks/ask';
+  import { askOrdin, isWaitingForServer, menuOf, type MenuText } from '../blocks/ask';
   import { t } from '../i18n/fluent';
   import Icon from '../icons/Icon.svelte';
-  import type { BinTicket, FileEntry, ServiceError } from '../service-api/types.gen';
+  import { fileKindIcon, fileKindTint } from '../icons/kinds';
+  import type { IconName } from '../icons/sprite';
+  import type { BinTicket, FileEntry, GroupEntry, ServiceError } from '../service-api/types.gen';
   import type { BackendState } from '../store/backend-state.svelte';
   import ConfirmDialog from '../views/ConfirmDialog.svelte';
   import ErrorLine from '../views/ErrorLine.svelte';
@@ -34,9 +70,17 @@
   import PublishToDialog from '../views/publish/PublishToDialog.svelte';
   import PublishToItems from '../views/publish/PublishToItems.svelte';
   import TreeFolder from './TreeFolder.svelte';
+  import MoveDialog from './MoveDialog.svelte';
+  import { FolderActions } from './folder-actions.svelte';
+  import FolderDialogs from './FolderDialogs.svelte';
+  import FolderLine from './FolderLine.svelte';
+  import { bare, changedHere, focusKey, focusNext, isUnfolded, openFolder, setUnfolded, type FolderTarget } from './folders.svelte';
+  import { dragOver, endDrag, dragging, MoveAttempt, showInFolderText, startDrag, type MoveSource } from './move.svelte';
   import { openScreen } from './open-item';
   import { itemOfTab, ScreenAreaState } from './screen-area.svelte';
   import { makeKey, SCREEN_IDS } from './screens';
+  import { foldersWithGroups, groupsIn, isGroupFolder, isOwnFolder, withoutKnowledge } from './own-folder';
+  import { linkDrag, linkDragOver } from './filing.svelte';
 
   interface Props {
     backend: BackendState;
@@ -46,39 +90,120 @@
     folder?: string;
     /** How deep the rows sit, for their indent. */
     depth?: number;
+    /** The place may be moved into and out of (SM-MV-1): the own folder or a This computer folder that is not a code repository. */
+    movable?: boolean;
+    /** SM-LF-2: draws the links filed in a folder of the own folder (its path, "" for the top) at a depth. */
+    links?: Snippet<[string, number]>;
+    /** SM-LF-2: how many links `links` draws in a folder, so an empty level with links is not "empty". */
+    linkCount?: (folder: string) => number;
+    /** SM-LF-5: a dragged link dropped on a folder row; the error to draw under the row, or `null`. */
+    onlinkdrop?: (folder: string) => Promise<ServiceError | null>;
+    /** SM-LF-6: **Add link…** on a folder row. */
+    onaddlink?: (folder: string) => void;
+    /** SM-LF-2: a level was read; the folders it holds (paths without `/`). */
+    onlisted?: (folder: string, folders: string[]) => void;
   }
-  let { backend, workspaceId, placeId, folder = '', depth = 1 }: Props = $props();
+  // SM-IC-5: a file's tree row shows its kind's icon and tint, as its screen tab does; a kind with none is `page`.
+  // spec: ordin-desktop/components/ScreensModule#SM-IC-5
+  const fileIcon = (name: string): IconName => fileKindIcon(name) ?? 'page';
+
+  let { backend, workspaceId, placeId, folder = '', depth = 1, movable = false, links, linkCount, onlinkdrop, onaddlink, onlisted }: Props = $props();
 
   const app = appOrNull();
   let entries = $state<FileEntry[]>([]);
   let error = $state<ServiceError | null>(null);
   let loaded = $state(false);
   let next = $state<string | null>(null);
-  let opened = $state<string[]>([]);
+  /** SM-GR-1: the groups of this level with no folder on disk, when the place is the own folder. */
+  let groups = $state.raw<GroupEntry[]>([]);
+  let groupError = $state<ServiceError | null>(null);
+  /** The folder rows of this level: its folders, with the own folder's groups among them by name (SM-GR-1). */
+  const folderRows = $derived(foldersWithGroups(entries.filter((e) => e.is_folder), groups, placeId));
+  /** SM-GR-4: the groups drawn here that have no folder on disk. */
+  const folderless = $derived(new Set(groups.map((g) => `${g.path}/`)));
 
   async function read(cursor: string | null): Promise<void> {
-    const out = await backend.handle.call('files.list_folder', {
-      place_id: placeId,
-      folder,
-      sort: 'name_asc',
-      ...(cursor === null ? {} : { cursor }),
-    });
+    const grouped = cursor === null && isGroupFolder(backend, placeId, folder);
+    const [out, inGroups] = await Promise.all([
+      backend.handle.call('files.list_folder', {
+        place_id: placeId,
+        folder,
+        sort: 'name_asc',
+        ...(cursor === null ? {} : { cursor }),
+      }),
+      grouped ? groupsIn(backend, workspaceId, folder) : Promise.resolve(null),
+    ]);
     loaded = true;
+    if (inGroups !== null) {
+      groups = inGroups.groups;
+      groupError = inGroups.error;
+    } else if (cursor === null) {
+      groups = [];
+      groupError = null;
+    }
+    // SM-GR-4: a group with no folder on disk has no folder to list; it holds no files.
+    if (out.kind === 'error' && grouped && bare(folder) !== '' && out.error.code === 'FILE_NOT_FOUND') {
+      error = null;
+      entries = [];
+      next = null;
+      onlisted?.(bare(folder), folderRows.map((e) => bare(e.path)));
+      takeFocus();
+      return;
+    }
     if (out.kind === 'error') {
       error = out.error;
       return;
     }
     error = null;
-    entries = cursor === null ? out.result.items : [...entries, ...out.result.items];
+    // The own folder's knowledge pages are shown under Knowledge only (`own-folder.ts`).
+    const items = withoutKnowledge(out.result.items, isOwnFolder(backend, placeId));
+    entries = cursor === null ? items : [...entries, ...items];
     next = out.result.next_cursor ?? null;
+    if (next === null) onlisted?.(bare(folder), folderRows.map((e) => bare(e.path)));
     // SM-OS-3: once the folder is read whole, a tab on a document of this folder that is gone closes.
     if (next === null) closeGoneDocuments();
+    takeFocus();
   }
 
   $effect(() => {
     void backend.workspaceRevision(workspaceId);
     void read(null);
   });
+
+  // SM-FO-11: one read at a time; a change during a read reads once more after it.
+  let reading = false;
+  let readAgain = false;
+  async function reread(): Promise<void> {
+    if (reading) {
+      readAgain = true;
+      return;
+    }
+    reading = true;
+    try {
+      do {
+        readAgain = false;
+        await read(null);
+      } while (readAgain);
+    } finally {
+      reading = false;
+    }
+  }
+  // svelte-ignore state_referenced_locally
+  let seenChange = backend.placeChanges.get(placeId)?.rev ?? 0;
+  $effect(() => {
+    const change = backend.placeChanges.get(placeId);
+    if (change === undefined || change.rev === seenChange) return;
+    seenChange = change.rev;
+    if (changedHere(change.folders, folder)) void reread();
+  });
+
+  /** SM-FO-3: the new folder's row takes focus once this level draws it. */
+  function takeFocus(): void {
+    const key = focusNext.key;
+    if (key === null || ![...entries, ...folderRows].some((e) => focusKey(placeId, e.path) === key)) return;
+    focusNext.key = null;
+    queueMicrotask(() => document.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(key)}"]`)?.focus());
+  }
 
   function closeGoneDocuments(): void {
     const prefix = `${placeId}:`;
@@ -106,7 +231,9 @@
   const canBin = $derived(answers(backend, 'files.move_to_bin'));
   const canAsk = $derived(backend.groups.has('ordin') && answers(backend, 'ordin.send_message'));
   const canOpen = $derived(answers(backend, 'craft.open'));
-  const hasMenu = $derived(canBin || canAsk || canOpen);
+  const canShow = $derived(answers(backend, 'files.show_in_folder'));
+  const canMove = $derived(movable && answers(backend, 'files.move'));
+  const hasMenu = $derived(canBin || canAsk || canOpen || canShow || canMove);
   /** A document whose Open in its app answered `no_editor`: the question is asked under its row. */
   let noEditor = $state<string | null>(null);
   let actionError = $state<ServiceError | null>(null);
@@ -115,14 +242,14 @@
   // 2026): no command makes a knowledge page or memory from a document (`knowledge.write` takes a finished
   // body, `memory.*` keeps what is already remembered), so each asks Ordin in the workspace's conversation
   // with the entry attached, the same path as Ask Ordin about this; the conversation is brought into view.
-  type AskText = 'block-ask-text-this' | 'tree-ask-text-knowledge' | 'tree-ask-text-memory';
+  type AskText = MenuText;
   async function ask(entry: FileEntry, text: AskText = 'block-ask-text-this'): Promise<void> {
     menuFor = null;
     if (text !== 'block-ask-text-this' && app !== null) {
       app.shell.openWorkspaceTab(backend.id, workspaceId);
       if (app.shell.narrow) app.shell.conversationOverlayOpen = true;
     }
-    const out = await askOrdin(backend, workspaceId, t(text, { title: entry.name }), [{ kind: 'place_file', place_id: placeId, relative_path: entry.path }]);
+    const out = await askOrdin(backend, workspaceId, t(text, { title: entry.name }), [{ kind: 'place_file', place_id: placeId, relative_path: entry.path }], menuOf(text));
     actionError = out.kind === 'error' ? out.error : null;
   }
 
@@ -148,13 +275,26 @@
   // offers no second link.
   const ownPlace = $derived((backend.trees.get(workspaceId)?.places ?? []).some((p) => p.id === placeId && (p.kind === 'persons_folder' || p.kind === 'workspace_folder')));
   const canPublishFolder = $derived(ownPlace && answersAll(backend, ['confluence.find', 'workspaces.propose_confluence_link']));
+  // svelte-ignore state_referenced_locally
+  const folders = new FolderActions(backend, app, workspaceId);
+  const targetOfFolder = (entry: FileEntry): FolderTarget => ({ placeId, folder: bare(entry.path), name: entry.name });
+  /** SM-FO-1: the new items are drawn on folder rows of a place that may be moved into and out of. */
+  const canNewFolder = (entry: FileEntry): boolean => movable && folders.canCreateIn(placeId, entry.path);
+  const canAddFiles = $derived(movable && folders.canAdd);
+  const canRename = (entry: FileEntry): boolean => movable && folders.canRenameIn(placeId, entry.path);
+  const canBinFolder = (entry: FileEntry): boolean => movable && folders.canBinIn(placeId, entry.path);
+  const folderMenu = $derived(movable || canAsk || canPublishFolder || canShow || canMove);
+  function openHere(entry: FileEntry): void {
+    menuFor = null;
+    if (app !== null) openFolder(app, backend.id, workspaceId, targetOfFolder(entry), entry.name);
+  }
   let linkedFolders = $state.raw<string[]>([]);
   let folderPublishing = $state<FileEntry | null>(null);
   const folderPath = (entry: FileEntry): string => entry.path.replace(/\/+$/, '');
 
   $effect(() => {
     const path = menuFor;
-    const entry = entries.find((e) => e.path === path);
+    const entry = [...entries, ...folderRows].find((e) => e.path === path);
     if (entry === undefined) return;
     if (!entry.is_folder) {
       destinations = [];
@@ -177,7 +317,7 @@
   }
 
   function contextMenu(event: MouseEvent, entry: FileEntry): void {
-    if (entry.is_folder ? !(canAsk || canPublishFolder) : !hasMenu) return;
+    if (entry.is_folder ? !folderMenu : !hasMenu) return;
     event.preventDefault();
     event.stopPropagation();
     menuFor = entry.path;
@@ -231,13 +371,87 @@
     menuFor = null;
   }
 
+  // SM-MV-2: Show in Finder; a refusal is drawn under the row, with Try again for FILE_REVEAL_FAILED.
+  let showFailed = $state<{ path: string; error: ServiceError } | null>(null);
+  async function showInFolder(entry: FileEntry): Promise<void> {
+    menuFor = null;
+    const out = await backend.handle.call('files.show_in_folder', { place_id: placeId, path: entry.path.replace(/\/+$/, '') });
+    showFailed = out.kind === 'error' ? { path: entry.path, error: out.error } : null;
+  }
+
+  const sourceOf = (entry: FileEntry): MoveSource => ({ placeId, path: entry.path.replace(/\/+$/, ''), name: entry.name, isFolder: entry.is_folder });
+  /** SM-MV-3: the item whose Move dialog is open. */
+  let moving = $state<MoveSource | null>(null);
+  let movedLine = $state<string | null>(null);
+  function askMove(entry: FileEntry): void {
+    menuFor = null;
+    moving = sourceOf(entry);
+  }
+
+  // SM-MV-4: a drop on a folder row sends the move; its question, error and done line are drawn under that row.
+  // svelte-ignore state_referenced_locally
+  const dropAttempt = new MoveAttempt(backend, app, workspaceId);
+  let dropOn = $state<string | null>(null);
+  let droppedOn = $state<string | null>(null);
+  const targetOf = (entry: FileEntry) => ({ placeId, folder: entry.path.replace(/\/+$/, ''), name: entry.name });
+  function onDragOver(event: DragEvent, entry: FileEntry): void {
+    if (linkDrag.link !== null) {
+      if (onlinkdrop !== undefined && linkDragOver(event)) dropOn = entry.path;
+      return;
+    }
+    if (canMove && dragOver(event, targetOf(entry))) dropOn = entry.path;
+  }
+  /** SM-LF-5: a link dropped on a folder row of the own folder is filed there. */
+  let linkDropError = $state<{ path: string; error: ServiceError } | null>(null);
+  async function onDrop(event: DragEvent, entry: FileEntry): Promise<void> {
+    const source = dragging.source;
+    dropOn = null;
+    if (linkDrag.link !== null) {
+      if (onlinkdrop === undefined) return;
+      event.preventDefault();
+      // The Documents row's handler takes the dragged link and ends the drag.
+      const failed = await onlinkdrop(bare(entry.path));
+      linkDropError = failed === null ? null : { path: entry.path, error: failed };
+      if (failed === null) setUnfolded(placeId, entry.path, true);
+      return;
+    }
+    if (!canMove || source === null || !dragOver(event, targetOf(entry))) return;
+    event.preventDefault();
+    endDrag();
+    droppedOn = entry.path;
+    await dropAttempt.send(source, targetOf(entry));
+  }
+
+  /** A folder row is unfolded when its folder is inside this level's (a listing never names this folder again). */
+  const unfoldedHere = (entry: FileEntry): boolean => {
+    const mine = bare(folder);
+    const path = bare(entry.path);
+    return (mine === '' || path.startsWith(`${mine}/`)) && isUnfolded(placeId, entry.path);
+  };
   function toggle(entry: FileEntry): void {
-    opened = opened.includes(entry.path) ? opened.filter((p) => p !== entry.path) : [...opened, entry.path];
+    setUnfolded(placeId, entry.path, !isUnfolded(placeId, entry.path));
   }
 </script>
 
+{#snippet underRow(entry: FileEntry)}
+  {#if showFailed !== null && showFailed.path === entry.path}
+    {@const failed = showFailed}
+    <ErrorLine error={failed.error} onretry={failed.error.code === 'FILE_REVEAL_FAILED' ? () => void showInFolder(entry) : undefined} />
+  {/if}
+  {#if linkDropError !== null && linkDropError.path === entry.path}
+    <ErrorLine error={linkDropError.error} />
+  {/if}
+  {#if droppedOn === entry.path}
+    <ErrorLine error={dropAttempt.error} />
+    {#if dropAttempt.done !== null}<p class="visually-hidden" role="status">{dropAttempt.done}</p>{/if}
+  {/if}
+{/snippet}
+
 <ErrorLine {error} onretry={() => void read(null)} />
+<ErrorLine error={groupError} onretry={() => void read(null)} />
 <ErrorLine error={actionError} />
+<FolderLine actions={folders} {placeId} {folder} style={indent} />
+{#if movedLine !== null}<p class="tree-empty" role="status" style={indent}>{movedLine}</p>{/if}
 {#if moved !== null}
   <p class="tree-empty" role="status" style={indent}>
     {t('tree-bin-done', { name: moved.name })}
@@ -245,31 +459,56 @@
   </p>
 {/if}
 <div role="group" class="tree-group">
-  {#each entries as entry (entry.path)}
+  {#each folderRows as entry (entry.path)}
+    {@render row(entry)}
+  {/each}
+  {#if links !== undefined}{@render links(bare(folder), depth)}{/if}
+  {#each entries.filter((e) => !e.is_folder) as entry (entry.path)}
+    {@render row(entry)}
+  {/each}
+  {#if loaded && error === null && entries.length === 0 && groups.length === 0 && (linkCount?.(bare(folder)) ?? 0) === 0}
+    <p class="tree-empty" style={indent}>{t('tree-folder-empty')}</p>
+  {/if}
+  {#if next !== null}
+    <button type="button" class="tree-row leaf" style={indent} onclick={() => void read(next)}>{t('settings-show-more')}</button>
+  {/if}
+</div>
+
+{#snippet row(entry: FileEntry)}
     {#if entry.is_folder}
-      <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" aria-expanded={opened.includes(entry.path)}>
+      <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" aria-expanded={unfoldedHere(entry)}>
         <div class="tree-line">
-          <button type="button" class="tree-row leaf" style={indent} onclick={() => toggle(entry)} oncontextmenu={(e) => contextMenu(e, entry)}><span class="icon-tile"><Icon name="folder" /></span><span class="tree-name">{entry.name}</span></button>
-          {#if canAsk || canPublishFolder}
+          <button type="button" class="tree-row leaf" data-row-key={focusKey(placeId, entry.path)} class:drop-target={dropOn === entry.path} style={indent} draggable={canMove && !folderless.has(entry.path)} ondragstart={(e) => { if (!folderless.has(entry.path)) startDrag(e, sourceOf(entry)); }} ondragend={endDrag} ondragover={(e) => onDragOver(e, entry)} ondragleave={() => { if (dropOn === entry.path) dropOn = null; }} ondrop={(e) => void onDrop(e, entry)} onclick={() => toggle(entry)} oncontextmenu={(e) => contextMenu(e, entry)}><span class="icon-tile"><Icon name="folder" /></span><span class="tree-name">{entry.name}</span></button>
+          {#if folderMenu}
             <span class="tree-actions" class:shown={menuFor === entry.path}>
               <button type="button" class="tree-action" aria-haspopup="menu" aria-expanded={menuFor === entry.path} aria-label={t('more-actions-for', { name: entry.name })} title={t('more-actions-tip')} onclick={() => (menuFor = menuFor === entry.path ? null : entry.path)}><Icon name="more" /></button>
             </span>
             {#if menuFor === entry.path}
               <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: entry.name })} onkeydown={menuKey} use:focusFirst>
+                {#if movable}<button type="button" role="menuitem" onclick={() => openHere(entry)}><Icon name="open" />{t('folder-open')}</button>{/if}
+                {#if canNewFolder(entry)}<button type="button" role="menuitem" onclick={() => { menuFor = null; folders.startNew(targetOfFolder(entry)); }}><Icon name="folder" />{t('folder-new')}</button>{/if}
+                {#if canAddFiles}<button type="button" role="menuitem" onclick={() => { menuFor = null; void folders.startAdd(targetOfFolder(entry)); }}><Icon name="plus" />{t('files-add')}</button>{/if}
+                {#if onaddlink !== undefined}<button type="button" role="menuitem" onclick={() => { menuFor = null; onaddlink(bare(entry.path)); }}><Icon name="plus" />{t('folder-add-link')}</button>{/if}
                 {#if canAsk}<button type="button" role="menuitem" disabled={isWaitingForServer(backend)} onclick={() => void ask(entry, 'tree-ask-text-knowledge')}><Icon name="know" />{t('tree-add-to-knowledge')}</button>{/if}
-                {#if canPublishFolder && !linkedFolders.includes(folderPath(entry))}<button type="button" role="menuitem" onclick={() => { menuFor = null; folderPublishing = entry; }}><Icon name="publish" />{t('publish-folder')}</button>{/if}
+                {#if canPublishFolder && !folderless.has(entry.path) && !linkedFolders.includes(folderPath(entry))}<button type="button" role="menuitem" onclick={() => { menuFor = null; folderPublishing = entry; }}><Icon name="publish" />{t('publish-folder')}</button>{/if}
+                {#if canShow && !folderless.has(entry.path)}<button type="button" role="menuitem" onclick={() => void showInFolder(entry)}><Icon name="folder" />{showInFolderText()}</button>{/if}
+                {#if canMove && !folderless.has(entry.path)}<button type="button" role="menuitem" onclick={() => askMove(entry)}><Icon name="send" />{t('move-to')}</button>{/if}
+                {#if canRename(entry)}<button type="button" role="menuitem" onclick={() => { menuFor = null; folders.startRename(targetOfFolder(entry)); }}><Icon name="edit" />{t('folder-rename-item')}</button>{/if}
+                {#if canBinFolder(entry)}<button type="button" role="menuitem" class="danger" onclick={() => { menuFor = null; folders.startBin(targetOfFolder(entry)); }}><Icon name="remove" />{t('folder-bin')}</button>{/if}
               </div>
             {/if}
           {/if}
         </div>
-        {#if opened.includes(entry.path)}
-          <TreeFolder {backend} {workspaceId} {placeId} folder={entry.path} depth={depth + 1} />
+        {@render underRow(entry)}
+        <FolderLine actions={folders} {placeId} folder={entry.path} style={indent} />
+        {#if unfoldedHere(entry)}
+          <TreeFolder {backend} {workspaceId} {placeId} folder={entry.path} depth={depth + 1} {movable} {links} {linkCount} {onlinkdrop} {onaddlink} {onlisted} />
         {/if}
       </div>
     {:else}
       <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf">
         <div class="tree-line">
-          <button type="button" class="tree-row leaf" style={indent} onclick={() => openFile(entry)} oncontextmenu={(e) => contextMenu(e, entry)}><span class="icon-tile"><Icon name="page" /></span><span class="tree-name">{entry.name}</span></button>
+          <button type="button" class="tree-row leaf" style={indent} draggable={canMove} ondragstart={(e) => startDrag(e, sourceOf(entry))} ondragend={endDrag} onclick={() => openFile(entry)} oncontextmenu={(e) => contextMenu(e, entry)}><span class="icon-tile" data-tint={fileKindTint(fileIcon(entry.name))}><Icon name={fileIcon(entry.name)} /></span><span class="tree-name">{entry.name}</span></button>
           {#if hasMenu}
             <span class="tree-actions" class:shown={menuFor === entry.path}>
               <button type="button" class="tree-action" aria-haspopup="menu" aria-expanded={menuFor === entry.path} aria-label={t('more-actions-for', { name: entry.name })} title={t('more-actions-tip')} onclick={() => (menuFor = menuFor === entry.path ? null : entry.path)}><Icon name="more" /></button>
@@ -280,6 +519,8 @@
                 {#if canAsk}<button type="button" role="menuitem" disabled={isWaitingForServer(backend)} onclick={() => void ask(entry, 'tree-ask-text-knowledge')}><Icon name="know" />{t('tree-add-to-knowledge')}</button>{/if}
                 {#if canAsk}<button type="button" role="menuitem" disabled={isWaitingForServer(backend)} onclick={() => void ask(entry, 'tree-ask-text-memory')}><Icon name="memory" />{t('tree-add-to-memory')}</button>{/if}
                 {#if canOpen}<button type="button" role="menuitem" onclick={() => void openInApp(entry)}><Icon name="open" />{t('doc-open-in-app')}</button>{/if}
+                {#if canShow}<button type="button" role="menuitem" onclick={() => void showInFolder(entry)}><Icon name="folder" />{showInFolderText()}</button>{/if}
+                {#if canMove}<button type="button" role="menuitem" onclick={() => askMove(entry)}><Icon name="send" />{t('move-to')}</button>{/if}
                 <PublishToItems {destinations} onchoose={(system) => { menuFor = null; publishing = { entry, system }; }} />
                 {#if canBin}<button type="button" role="menuitem" class="danger" onclick={() => askBin(entry)}><Icon name="remove" />{t('doc-move-to-bin')}</button>{/if}
               </div>
@@ -292,16 +533,10 @@
             <button type="button" class="link" onclick={() => void openUsualApp(entry.path)}>{t('doc-open-usual-app')}</button>
           </p>
         {/if}
+        {@render underRow(entry)}
       </div>
     {/if}
-  {/each}
-  {#if loaded && error === null && entries.length === 0}
-    <p class="tree-empty" style={indent}>{t('tree-folder-empty')}</p>
-  {/if}
-  {#if next !== null}
-    <button type="button" class="tree-row leaf" style={indent} onclick={() => void read(next)}>{t('settings-show-more')}</button>
-  {/if}
-</div>
+{/snippet}
 {#if publishing !== null}
   {@const doc = publishing.entry}
   <PublishToDialog
@@ -320,6 +555,13 @@
 {#if folderPublishing !== null}
   <PublishFolderDialog {backend} {workspaceId} {placeId} folder={folderPath(folderPublishing)} name={folderPublishing.name} onclose={publishedFolder} />
 {/if}
+<FolderDialogs {backend} {workspaceId} actions={folders} />
+{#if moving !== null}
+  <MoveDialog {backend} {workspaceId} source={moving} onclose={(done) => { moving = null; movedLine = done; }} />
+{/if}
+{#if dropAttempt.clash !== null}
+  <ConfirmDialog title={t('move-clash', { name: dropAttempt.clash })} verb={t('move-keep-both')} destructive={false} onconfirm={() => void dropAttempt.keepBoth()} oncancel={() => dropAttempt.cancel()} />
+{/if}
 {#if binning !== null}
   <ConfirmDialog title={t('doc-bin-title', { name: binning.name })} body={t('doc-bin-body')} verb={t('doc-bin-verb')} onconfirm={() => void confirmBin()} oncancel={() => (binning = null)}>
     <ErrorLine error={binError} />
@@ -333,6 +575,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .drop-target {
+    outline: 2px solid var(--color-focus, currentColor);
+    outline-offset: -2px;
   }
   .tree-empty {
     margin: 0;

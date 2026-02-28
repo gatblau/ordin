@@ -9,7 +9,8 @@
   // 2026): Heading (a small menu: Normal text, Heading 1, 2, 3), Bold, Italic | Bulleted list, Numbered list
   // | Link, Quote, Table | Undo, Redo. Each button is named (`aria-label`) and has a tooltip (`title`) with its
   // shortcut, "Bold (⌘B)" on a Mac and "Bold (Ctrl+B)" elsewhere; a format in force is `aria-pressed`.
-  // Cmd/Ctrl+B, I, K, Z and Shift+Z. Pasted HTML is cleaned first (`sanitisePastedHtml`): no scripts, styles
+  // Cmd/Ctrl+B, I, K, Z and Shift+Z. The bar stays at the top while a long text scrolls, and a last
+  // Keyboard shortcuts button lists every shortcut (amended February 2026, user decision). Pasted HTML is cleaned first (`sanitisePastedHtml`): no scripts, styles
   // or event handlers; links http(s) or mailto only.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-NS-4
@@ -35,19 +36,28 @@
   }
   let { value = $bindable(''), label, placeholder = '', disabled = false, minHeight = '12rem', onchange }: Props = $props();
 
-  type Tool = 'heading' | 'bold' | 'italic' | 'bullets' | 'numbers' | 'link' | 'quote' | 'table' | 'undo' | 'redo';
+  type Tool = 'heading' | 'bold' | 'italic' | 'bullets' | 'numbers' | 'link' | 'quote' | 'table' | 'undo' | 'redo' | 'shortcuts';
   /** The buttons in order; `group` starts a new group (a thin line is drawn before it). */
   const TOOLS: ReadonlyArray<{ tool: Tool; label: string; icon: IconName; group: number; keys?: string }> = [
     { tool: 'heading', label: 'editor-heading', icon: 'heading', group: 1 },
     { tool: 'bold', label: 'editor-bold', icon: 'bold', group: 1, keys: 'Mod+B' },
     { tool: 'italic', label: 'editor-italic', icon: 'italic', group: 1, keys: 'Mod+I' },
-    { tool: 'bullets', label: 'editor-bullets', icon: 'bullets', group: 2 },
-    { tool: 'numbers', label: 'editor-numbers', icon: 'numbers', group: 2 },
+    { tool: 'bullets', label: 'editor-bullets', icon: 'bullets', group: 2, keys: 'Mod+Shift+8' },
+    { tool: 'numbers', label: 'editor-numbers', icon: 'numbers', group: 2, keys: 'Mod+Shift+7' },
     { tool: 'link', label: 'editor-link', icon: 'link', group: 3, keys: 'Mod+K' },
-    { tool: 'quote', label: 'editor-quote', icon: 'quote', group: 3 },
+    { tool: 'quote', label: 'editor-quote', icon: 'quote', group: 3, keys: 'Mod+Shift+B' },
     { tool: 'table', label: 'editor-table', icon: 'sheet', group: 3 },
     { tool: 'undo', label: 'editor-undo', icon: 'undo', group: 4, keys: 'Mod+Z' },
     { tool: 'redo', label: 'editor-redo', icon: 'redo', group: 4, keys: 'Mod+Shift+Z' },
+    { tool: 'shortcuts', label: 'editor-shortcuts', icon: 'info', group: 5 },
+  ];
+  /** Every shortcut the editor answers, as the Keyboard shortcuts list shows them (the editor's own defaults included). */
+  const SHORTCUTS: ReadonlyArray<{ label: string; keys: string }> = [
+    { label: 'editor-heading-normal', keys: 'Mod+Alt+0' },
+    { label: 'editor-heading-1', keys: 'Mod+Alt+1' },
+    { label: 'editor-heading-2', keys: 'Mod+Alt+2' },
+    { label: 'editor-heading-3', keys: 'Mod+Alt+3' },
+    ...TOOLS.filter((item) => item.keys !== undefined).map((item) => ({ label: item.label, keys: item.keys as string })),
   ];
   /** The Heading menu: 0 is Normal text. */
   const LEVELS: ReadonlyArray<{ level: 0 | 1 | 2 | 3; label: string }> = [
@@ -62,7 +72,7 @@
   function shownKeys(keys: string): string {
     const parts = keys.split('+');
     const letter = parts.pop() ?? '';
-    if (mac) return `${parts.includes('Shift') ? '⇧' : ''}⌘${letter}`;
+    if (mac) return `${parts.includes('Alt') ? '⌥' : ''}${parts.includes('Shift') ? '⇧' : ''}⌘${letter}`;
     return [...parts.map((p) => (p === 'Mod' ? 'Ctrl' : p)), letter].join('+');
   }
 
@@ -80,6 +90,7 @@
   let linkInvalid = $state(false);
   let linkInput = $state<HTMLInputElement | null>(null);
   let headingOpen = $state(false);
+  let shortcutsOpen = $state(false);
   let headingItems: HTMLButtonElement[] = $state([]);
   let menu = $state<HTMLDivElement | null>(null);
   // Bumped on every transaction so the pressed states are read again.
@@ -94,6 +105,7 @@
       label,
       placeholder: placeholder || t('editor-placeholder'),
       keptLabel: t('editor-kept'),
+      diagram: { label: t('editor-diagram'), tip: t('editor-diagram-tip'), text: t('editor-diagram-text'), failed: t('markdown-diagram-failed') },
       onlink: () => void openLink(),
       onchange: () => {
         if (editor === null) return;
@@ -146,7 +158,9 @@
   function canRun(tool: Tool): boolean {
     void revision;
     const e = editor;
-    if (e === null || disabled) return false;
+    if (e === null) return false;
+    if (tool === 'shortcuts') return true;
+    if (disabled) return false;
     if (tool === 'undo') return e.can().undo();
     if (tool === 'redo') return e.can().redo();
     if (tool === 'table') return !e.isActive('table');
@@ -188,8 +202,8 @@
   /** Runs a toolbar button's action. */
   function run(tool: Tool): void {
     const e = editor;
-    if (e === null || disabled) return;
-    // Heading and Link open their own box; a chain with focus() would give the focus back to the text.
+    if (e === null || (disabled && tool !== 'shortcuts')) return;
+    // Heading, Link and Keyboard shortcuts open their own box; a chain with focus() would give the focus back to the text.
     if (tool === 'heading') {
       if (headingOpen) closeHeading();
       else void openHeading();
@@ -197,6 +211,10 @@
     }
     if (tool === 'link') {
       void openLink();
+      return;
+    }
+    if (tool === 'shortcuts') {
+      shortcutsOpen = !shortcutsOpen;
       return;
     }
     const chain = e.chain().focus();
@@ -309,6 +327,8 @@
 />
 
 <div class="md-editor" class:disabled>
+  <!-- The toolbar and its boxes stay at the top of the view while a long text scrolls under them. -->
+  <div class="md-bar">
   <div class="md-toolbar" role="toolbar" tabindex="-1" aria-label={t('editor-toolbar', { name: label })} onkeydown={toolbarKey}>
     {#each TOOLS as item, index (item.tool)}
       {@const pressed = active(item.tool)}
@@ -372,6 +392,30 @@
       {#if linkInvalid}<p id="md-link-invalid" class="invalid" role="alert">{t('editor-link-invalid')}</p>{/if}
     </div>
   {/if}
+  {#if shortcutsOpen}
+    <div
+      class="md-shortcuts"
+      role="group"
+      aria-label={t('editor-shortcuts')}
+      onkeydown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          shortcutsOpen = false;
+          buttons[TOOLS.length - 1]?.focus();
+        }
+      }}
+    >
+      <dl>
+        {#each SHORTCUTS as item (item.keys)}
+          <dt>{t(item.label)}</dt>
+          <dd><kbd>{shownKeys(item.keys)}</kbd></dd>
+        {/each}
+      </dl>
+      <button type="button" onclick={() => { shortcutsOpen = false; buttons[TOOLS.length - 1]?.focus(); }}>{t('editor-shortcuts-close')}</button>
+    </div>
+  {/if}
+  </div>
   {#if editor === null}
     <!-- Until the editor starts (and when drawn on the server for a test): the words, without codes. -->
     <div class="md-host"><div class="md-surface" aria-hidden="true">{keptReading(value)}</div></div>
@@ -386,6 +430,38 @@
     flex-direction: column;
     gap: var(--space-sm);
     inline-size: 100%;
+  }
+  .md-bar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    padding-block: var(--space-04);
+    background: var(--color-surface);
+  }
+  .md-shortcuts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    align-items: flex-start;
+    padding: var(--space-sm);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+  .md-shortcuts dl {
+    display: grid;
+    grid-template-columns: max-content max-content;
+    gap: var(--space-04) var(--space-12);
+    margin: 0;
+  }
+  .md-shortcuts dd {
+    margin: 0;
+  }
+  .md-shortcuts kbd {
+    font-family: var(--font-mono);
   }
   .md-toolbar,
   .md-link {
@@ -507,6 +583,25 @@
     border-radius: var(--radius-sm);
     color: var(--color-text-muted);
     white-space: pre-wrap;
+  }
+  .md-host :global(.md-surface .diagram-node) {
+    margin-block: var(--space-sm);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+  .md-host :global(.md-surface .diagram-node .diagram) {
+    margin: 0;
+    overflow-x: auto;
+  }
+  .md-host :global(.md-surface .diagram-node svg) {
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+  .md-host :global(.md-surface .diagram-text) {
+    display: block;
+    inline-size: 100%;
+    font-family: var(--font-mono);
+    resize: vertical;
   }
   .md-host :global(.md-surface p.is-editor-empty:first-child::before) {
     content: attr(data-placeholder);

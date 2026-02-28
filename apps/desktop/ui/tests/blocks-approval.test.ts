@@ -291,3 +291,39 @@ describe('SM-SF-1.4 and SM-SF-1.5 — nothing is approved unseen, and a link sho
     expect(html(MarkdownView, { source, showTargets: true }, app)).not.toContain('<a ');
   });
 });
+
+describe('Approve for this task (SM-TA-1 to SM-TA-3)', () => {
+  it('a card with for_task offers "Approve for this task" after the approve button, and it is not the main action', async () => {
+    const { out } = await screen(withContent({ for_task: true }));
+    expect(buttons(out).map(label)).toEqual(['See the changes', 'Publish', 'Approve for this task', 'Reject']);
+    const forTask = buttons(out).find((b) => label(b) === 'Approve for this task') ?? '';
+    expect(forTask).not.toContain('class="go"');
+  });
+
+  it('edge case — a card without for_task shows no such button', async () => {
+    const { out } = await screen(withContent());
+    expect(buttons(out).map(label)).not.toContain('Approve for this task');
+  });
+
+  it('the press sends the approve reference with decision approve_for_task, and the line reads the task wording', async () => {
+    const card = withContent({ for_task: true });
+    const { app, transport } = await appWith();
+    app.local.pendingApprovals.set(card.approval_id, card);
+    transport.on('approval.decide', ok({ approval_id: CARD_ID, state: 'approved', decided_on: "Asha's laptop" }));
+    await decide(app.local, card, 'approve_for_task');
+    expect(transport.sentOf('approval.decide')[0]?.input).toEqual({ card_ref: card.buttons.approve, decision: 'approve_for_task' });
+
+    await app.local.apply(event(app.local.id, app.local.lastSeq + 1, { kind: 'approval_decided', approval_id: CARD_ID, state: 'approved', decided_on: "Asha's laptop" }, '2026-01-10T10:44:03.877Z'));
+    app.local.approvedForTask.add(CARD_ID);
+    const line = html(ApprovalCardLine, { backend: app.local, card }, app);
+    expect(text(line)).toContain("Approved for this task: Publish. Ordin won't ask again for this until the task ends.");
+  });
+
+  it('a card decided elsewhere keeps "Approved: <verb>."', async () => {
+    const card = withContent({ for_task: true });
+    const { app } = await appWith();
+    await app.local.apply(event(app.local.id, app.local.lastSeq + 1, { kind: 'approval_decided', approval_id: CARD_ID, state: 'approved', decided_on: 'Telegram' }, '2026-01-10T10:44:03.877Z'));
+    const line = html(ApprovalCardLine, { backend: app.local, card }, app);
+    expect(text(line)).toContain('Approved: Publish.');
+  });
+});

@@ -70,7 +70,7 @@ pub(crate) fn remote_kind(url: &str, gitlab_host: &str) -> Result<HostKind, Proj
 }
 
 /// `CRED_SIGN_IN_REQUIRED` → sign-in needed; any other failure by its class (Internal Logic 3.2).
-fn cred_failed(error: CredError) -> ProjectError {
+pub(crate) fn cred_failed(error: CredError) -> ProjectError {
     if error.code() == "CRED_SIGN_IN_REQUIRED" {
         ProjectError::SignInNeeded
     } else if error.retryable() {

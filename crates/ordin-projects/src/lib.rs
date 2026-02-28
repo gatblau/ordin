@@ -26,6 +26,7 @@
 #![forbid(unsafe_code)]
 
 mod checks;
+mod clone;
 mod editor;
 mod error;
 mod git;
@@ -75,13 +76,14 @@ pub use ordin_types::{
 };
 pub use service::{ProjectDeps, ProjectService};
 pub use types::{
-    ApprovedServers, BranchReviewRules, BranchReviewStatus, BranchWithFiles, CommitSummary,
-    DecisionOutcome, EditorSession, EntryDecision, GitCredential, GitToken, GithubAccess,
-    GithubPerson, Ide, OpenPullRequest, Problem, ProjectCheckResult, ProjectFetchOutcome,
-    ProjectSettings, PullRequestView, PushOutcome, RemoteBranchState, RepoFile, RepoFolderRef,
-    RepoPermission, RepositoryOriginChange, ReviewComment, ReviewDecision, ReviewRequest,
-    ReviewTask, ReviewVerdict, ServerInstaller, ServerLaunch, ServerPin, StartCodingTask,
-    StartedTask, StatusEntry, StreamId, StreamPayload, StreamSink,
+    ApprovedServers, BranchReviewRules, BranchReviewStatus, BranchWithFiles, CloneId,
+    CloneProgress, CloneRemovalFacts, CloneState, CommitSummary, DecisionOutcome, EditorSession,
+    EntryDecision, GitCredential, GitToken, GithubAccess, GithubPerson, Ide, OpenPullRequest,
+    Problem, ProjectCheckResult, ProjectFetchOutcome, ProjectSettings, PullRequestView,
+    PushOutcome, RemoteBranchState, RemoteBranches, RepoFile, RepoFolderRef, RepoPermission,
+    RepositoryOriginChange, ReviewComment, ReviewDecision, ReviewRequest, ReviewTask,
+    ReviewVerdict, ServerInstaller, ServerLaunch, ServerPin, StartCodingTask, StartedTask,
+    StatusEntry, StreamId, StreamPayload, StreamSink,
 };
 
 /// 15 minutes; doubled up to 2 hours while the host reports a rate limit (A-36, 2D-4).
@@ -94,6 +96,19 @@ pub const MAX_FOLLOWED_REPOSITORIES: u32 = 20;
 pub const CHECK_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 /// 1 MiB returned; the rest cut with a line saying so.
 pub const CHECK_OUTPUT_MAX: usize = 1024 * 1024;
+/// Where a downloaded repository goes unless the person chooses a folder: `<home>/ordin/code`.
+// spec: ordin-desktop/components/ProjectService#PRJ-CL-2
+pub fn clone_parent_default() -> Option<std::path::PathBuf> {
+    std::env::home_dir().map(|home| ordin_types::paths::plain_form(home.join("ordin").join("code")))
+}
+/// A branch list beyond this is cut, with `truncated = true`.
+pub const CLONE_BRANCHES_MAX: usize = 5_000;
+/// Clones running at once.
+pub const CLONES_RUNNING_MAX: usize = 3;
+/// How long a clone's progress is kept after it ends.
+pub const CLONE_PROGRESS_KEPT: Duration = Duration::from_secs(10 * 60);
+/// Attempts when the network fails before any object arrived: 2 s then 4 s apart, ±20 % jitter.
+pub const CLONE_NETWORK_ATTEMPTS: u32 = 3;
 /// 120 s per fetch or push.
 pub const GIT_NETWORK_TIMEOUT: Duration = Duration::from_secs(120);
 /// 60 s for `initialize`.

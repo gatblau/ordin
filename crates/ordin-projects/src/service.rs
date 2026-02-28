@@ -29,7 +29,7 @@ const ORIGINAL_CHANNEL: usize = 256;
 /// How long `shutdown` waits for a background task.
 const SHUTDOWN_WAIT: Duration = Duration::from_secs(5);
 
-const SQLITE_STEPS: &[MigrationStep] = &[
+pub(crate) const SQLITE_STEPS: &[MigrationStep] = &[
     (
         1,
         "create project tables",
@@ -44,6 +44,12 @@ const SQLITE_STEPS: &[MigrationStep] = &[
         3,
         "record the person's answer on language servers per repository",
         include_str!("sql/sqlite_v3.sql"),
+    ),
+    // spec: ordin-desktop/components/ProjectService#PRJ-CL-7
+    (
+        4,
+        "downloaded repositories",
+        include_str!("sql/sqlite_v4.sql"),
     ),
 ];
 
@@ -84,6 +90,10 @@ pub(crate) struct Tunables {
     pub home: Option<PathBuf>,
     /// C-33: the languages confirmed to work in a worktree.
     pub worktree_confirmed: HashSet<String>,
+    /// `CLONE_PARENT_DEFAULT`; `None` when the home folder is unknown (PRJ-CL-2).
+    pub clone_parent: Option<PathBuf>,
+    /// The first gap between clone attempts, doubled for the next (`CLONE_NETWORK_ATTEMPTS`).
+    pub clone_retry_gap: Duration,
     /// Test only: see `NetAuth::local_remote`.
     #[cfg(any(test, feature = "test-support"))]
     pub local_remote: Option<String>,
@@ -144,6 +154,8 @@ impl Default for Tunables {
                 .iter()
                 .map(|language| (*language).to_owned())
                 .collect(),
+            clone_parent: crate::clone_parent_default(),
+            clone_retry_gap: Duration::from_secs(2),
             #[cfg(any(test, feature = "test-support"))]
             local_remote: None,
             #[cfg(any(test, feature = "test-support"))]
@@ -174,6 +186,8 @@ pub struct ProjectService {
     /// Pending entries the engineer's own edit touched (Internal Logic 2.2).
     pub(crate) marked_entries: Mutex<HashSet<ChangeSetEntryId>>,
     pub(crate) coverage_checked: Mutex<HashMap<PlaceId, Instant>>,
+    /// The clones whose progress is kept (PRJ-CL-6).
+    pub(crate) clones: Mutex<crate::clone::Clones>,
 }
 
 /// A poisoned lock still holds consistent data: every critical section is one assignment.
@@ -186,7 +200,7 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 impl ProjectService {
     pub const MODULE: &'static str = "projects";
 
-    /// Data Model as `MigrationStep` tuples, versions 1 and 2; the program registers it (SA-RECON-01).
+    /// Data Model as `MigrationStep` tuples, versions 1 to 4; the program registers it (SA-RECON-01).
     /// Module `projects` runs on programs D and P, so it has no PostgreSQL steps.
     // spec: ordin-desktop/components/ProjectService#SA-RECON-01
     pub fn migrations() -> ModuleMigrations {
@@ -248,6 +262,7 @@ impl ProjectService {
             ide_cache: Mutex::new(IdeCache::default()),
             marked_entries: Mutex::new(HashSet::new()),
             coverage_checked: Mutex::new(HashMap::new()),
+            clones: Mutex::new(crate::clone::Clones::default()),
         }))
     }
 
@@ -259,10 +274,11 @@ impl ProjectService {
     }
 
     /// Starts the fetch timer; reconciles settings; removes worktrees of tasks already settled or
-    /// set aside (crash recovery).
+    /// set aside, and the partial folders of clones a stopped program left (crash recovery).
     pub async fn start(self: &Arc<Self>) -> Result<(), ProjectError> {
         self.reconcile_settings().await?;
         self.recover_worktrees().await;
+        self.remove_partial_clones();
         self.spawn(Self::watch_settings);
         self.spawn(Self::watch_places);
         self.spawn(Self::fetch_timer);

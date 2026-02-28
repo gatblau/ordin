@@ -1,0 +1,8 @@
+//! The crate's own tests: the Gherkin scenarios, the Error Table rows and the remaining rules, over
+//! the scripted `CopilotPort` and doubles of the sibling services.
+
+mod acceptance;
+mod conversation;
+mod error_table;
+mod support;
+mod units;

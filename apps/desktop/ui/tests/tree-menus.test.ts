@@ -67,10 +67,13 @@ async function pick(label: string): Promise<void> {
 
 describe("A document's ⋯ menu in the tree (SM-RL-4)", () => {
   // spec: ordin-desktop/components/ScreensModule#SM-RL-4
-  it('Happy path — the menu holds Ask, Add to knowledge, Add to memory, Open in its app and Move to Bin…, in that order', async () => {
+  // SM-MV-1: Show in folder (Show in Finder on macOS) follows Open in its app; Move to… is offered only in a
+  // place that may be moved into, which this one is not told it is.
+  // spec: ordin-desktop/components/ScreensModule#SM-MV-1
+  it('Happy path — the menu holds Ask, Add to knowledge, Add to memory, Open in its app, Show in folder and Move to Bin…, in that order', async () => {
     const { target } = await draw();
     await openMenu(target, 'Quarterly plan.pdf');
-    expect(items()).toEqual(['Ask Ordin about this', 'Add to knowledge', 'Add to memory', 'Open in its app', 'Move to Bin…']);
+    expect(items()).toEqual(['Ask Ordin about this', 'Add to knowledge', 'Add to memory', 'Open in its app', 'Show in folder', 'Move to Bin…']);
   });
 
   it('a right-click on the row opens the same menu and stops the browser menu', async () => {
@@ -93,18 +96,22 @@ describe("A document's ⋯ menu in the tree (SM-RL-4)", () => {
     expect(sent[0]?.workspace_id).toBe(WS);
     expect(clean(sent[0]?.text)).toContain('Quarterly plan.pdf');
     expect(sent[0]?.attachments).toEqual([{ kind: 'place_file', place_id: PLACE, relative_path: DOC.path }]);
+    // spec: ordin-desktop/components/ScreensModule#SM-RL-7
+    expect((sent[0] as { from_menu?: string }).from_menu).toBe('ask_about');
   });
 
+  // spec: ordin-desktop/components/ScreensModule#SM-RL-7
   it.each([
-    ['Add to knowledge', 'Write a knowledge page from “Quarterly plan.pdf”.'],
-    ['Add to memory', 'Add the facts in “Quarterly plan.pdf” to memory.'],
-  ])('%s asks Ordin in the conversation with the file attached and brings the conversation into view', async (label, words) => {
+    ['Add to knowledge', 'Write a knowledge page from “Quarterly plan.pdf”.', 'add_to_knowledge'],
+    ['Add to memory', 'Add the facts in “Quarterly plan.pdf” to memory.', 'add_to_memory'],
+  ])('%s asks Ordin in the conversation with the file attached and brings the conversation into view', async (label, words, menu) => {
     const { app, target, transport } = await draw();
     await openMenu(target, 'Quarterly plan.pdf');
     await pick(label);
-    const sent = transport.sentOf('ordin.send_message').map((s) => s.input) as { text: string; attachments: unknown[] }[];
+    const sent = transport.sentOf('ordin.send_message').map((s) => s.input) as { text: string; attachments: unknown[]; from_menu?: string }[];
     expect(clean(sent[0]?.text)).toBe(words);
     expect(sent[0]?.attachments).toEqual([{ kind: 'place_file', place_id: PLACE, relative_path: DOC.path }]);
+    expect(sent[0]?.from_menu).toBe(menu);
     expect(app.shell.openWorkspace).toBe(WS);
   });
 
@@ -138,15 +145,27 @@ describe("A document's ⋯ menu in the tree (SM-RL-4)", () => {
 });
 
 describe("A folder's ⋯ menu in the tree (SM-RL-4)", () => {
-  it('holds Add to knowledge only, which asks Ordin with the folder attached', async () => {
+  it('holds Add to knowledge and Show in folder, and Add to knowledge asks Ordin with the folder attached', async () => {
     const { target, transport } = await draw();
     await openMenu(target, 'Contracts');
-    expect(items()).toEqual(['Add to knowledge']);
+    expect(items()).toEqual(['Add to knowledge', 'Show in folder']);
     await pick('Add to knowledge');
     const sent = transport.sentOf('ordin.send_message').map((s) => s.input) as { text: string; attachments: unknown[] }[];
     expect(clean(sent[0]?.text)).toBe('Write a knowledge page from “Contracts”.');
     expect(sent[0]?.attachments).toEqual([{ kind: 'place_file', place_id: PLACE, relative_path: 'Contracts' }]);
     // The press is the menu's own: the folder does not also open.
     expect(transport.sentOf('files.list_folder')).toHaveLength(0);
+  });
+});
+
+describe("A file's tree icon (SM-IC-5)", () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-IC-5
+  it("Happy path — a PDF's row shows the PDF icon in its tint, as its tab does", async () => {
+    const { target } = await draw();
+    const tile = rowOf(target, 'Quarterly plan.pdf').querySelector('.tree-row .icon-tile') as HTMLElement;
+    expect(tile.querySelector('use')?.getAttribute('href')).toBe('#i-pdf');
+    expect(tile.dataset.tint).toBe('pdf');
+    const folder = rowOf(target, 'Contracts').querySelector('.tree-row .icon-tile use');
+    expect(folder?.getAttribute('href')).toBe('#i-folder');
   });
 });

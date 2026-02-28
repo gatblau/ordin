@@ -86,12 +86,30 @@ else
 fi
 export VERSION
 
+# A publish needs release notes; check them now, so a missing file stops before the password and the build.
+# spec: ordin-desktop/phase-5-playbook#PB-REL-3
+if [ "${PUBLISH:-1}" != 0 ]; then
+  NOTES="${RELEASE_NOTES_FILE:-${RELEASE_OUT_DIR:-$ROOT/target/release-out/$VERSION}/notes.md}"
+  [ -s "$NOTES" ] \
+    || die "no release notes at $NOTES; write them there (one line per change, the /releasegen draft) or set RELEASE_NOTES_FILE, or give PUBLISH=0 to build only. Nothing was built."
+  chars="$(jq -Rs 'length' "$NOTES")"
+  [ "$chars" -le 4000 ] || die "the release notes at $NOTES are $chars characters; the limit is 4,000. Nothing was built."
+fi
+
 TAURI_SIGNING_PRIVATE_KEY="${TAURI_SIGNING_PRIVATE_KEY:-$HOME/ordin-update.key}"
 [ -f "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -r "$TAURI_SIGNING_PRIVATE_KEY" ] \
   || die "the update key is not at $TAURI_SIGNING_PRIVATE_KEY; set TAURI_SIGNING_PRIVATE_KEY to its path. Nothing was built."
 require_public_key
 need_tool minisign "brew install minisign"
 
+# With RELEASE_KEY_KEYCHAIN naming a macOS keychain item (its service name), the password is read from it,
+# never printed; an item that cannot be read stops the release.
+# spec: ordin-desktop/phase-5-playbook#PB-REL-34
+if [ -z "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD+x}" ] && [ -n "${RELEASE_KEY_KEYCHAIN:-}" ]; then
+  TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$("${RELEASE_SECURITY_TOOL:-security}" find-generic-password -a "${USER:-$(id -un)}" -s "$RELEASE_KEY_KEYCHAIN" -w 2>/dev/null)" \
+    || die "the keychain item $RELEASE_KEY_KEYCHAIN could not be read; add it with: security add-generic-password -a \"\$USER\" -s $RELEASE_KEY_KEYCHAIN -w. Nothing was built."
+  note "the update key's password comes from the keychain item $RELEASE_KEY_KEYCHAIN"
+fi
 if [ -z "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD+x}" ]; then
   [ "$INTERACTIVE" = 1 ] || open_input
   printf 'Password for the update key %s: ' "$TAURI_SIGNING_PRIVATE_KEY" >&2

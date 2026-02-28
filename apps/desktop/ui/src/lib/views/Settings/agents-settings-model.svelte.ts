@@ -71,6 +71,15 @@ export function shownHarnesses(view: AgentSettingsView): AgentHarnessView[] {
   );
 }
 
+/**
+ * Tools this version can run that are not on this computer and so not drawn above: each gets one
+ * line saying to install it (SM-AGM-1 change addendum, February 2026).
+ */
+export function missingHarnesses(view: AgentSettingsView): AgentHarnessView[] {
+  const shown = new Set(shownHarnesses(view).map((h) => h.harness));
+  return view.harnesses.filter((h) => h.readiness === 'not_found' && !shown.has(h.harness));
+}
+
 export class AgentsSettingsModel {
   view = $state.raw<AgentSettingsView | null>(null);
   error = $state<ServiceError | null>(null);
@@ -94,6 +103,10 @@ export class AgentsSettingsModel {
 
   get harnesses(): AgentHarnessView[] {
     return this.view === null ? [] : shownHarnesses(this.view);
+  }
+
+  get missing(): AgentHarnessView[] {
+    return this.view === null ? [] : missingHarnesses(this.view);
   }
 
   /** The value of the "Run my agents with" control: `''` is "same as my organisation". */

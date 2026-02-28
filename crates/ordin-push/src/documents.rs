@@ -487,6 +487,7 @@ impl PushService {
             },
             asker: None,
             leaves_company: false,
+            for_task: false,
         }
     }
 

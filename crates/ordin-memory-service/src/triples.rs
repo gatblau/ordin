@@ -28,6 +28,7 @@ use crate::remember::{
     agent_of, entity_assertions, sha256_hex, RowSeed, TripleSeed, Write, PAGE_ORIGIN, PASSAGE_CLASS,
 };
 use crate::service::{new_correlation_id, place_of, Inner, MemoryService};
+use crate::stances::{is_stance_word, Stance};
 
 use crate::store::{self, RefRow};
 
@@ -482,6 +483,8 @@ struct Checked {
     confidence: Option<f64>,
     valid_from: Option<chrono::DateTime<Utc>>,
     raw: TripleInput,
+    /// MEM-ST-5: the fact's stance, resolved.
+    stance: Option<Stance>,
 }
 
 /// Who gives a topic with a remembered fact (MEM-TOP-1).
@@ -504,6 +507,8 @@ impl Inner {
     /// remembered there.
     // spec: ordin-desktop/components/MemoryService#MEM-TR-3
     pub(crate) async fn seed_vocabulary(&self, place: MemoryPlace) -> Result<(), MemoryError> {
+        // MEM-ST-2: the stances are seeded with the words.
+        self.seed_stances(place).await?;
         let place_key = store::scope_key(place);
         let seeded = store::count(
             &self.db,
@@ -706,6 +711,15 @@ impl Inner {
                 "predicate.propose.label",
             ));
         }
+        // MEM-ST-6: a stated position is the stance, never the link word.
+        // spec: ordin-desktop/components/MemoryService#MEM-ST-6
+        if is_stance_word(&proposal.label) {
+            return Err(MemoryError::StanceWord {
+                index,
+                field: "predicate.propose.label",
+                label: proposal.label.trim().to_owned(),
+            });
+        }
         if let Some(term) = self.term_by_label(place, &proposal.label).await? {
             return Ok(term);
         }
@@ -769,6 +783,7 @@ impl Inner {
         today: NaiveDate,
         pending: &mut Vec<Term>,
         taken: &mut HashSet<String>,
+        stances: &mut Vec<Stance>,
     ) -> Result<Checked, MemoryError> {
         // 2.1
         if !thing_ok(&fact.subject.thing()) {
@@ -810,12 +825,28 @@ impl Inner {
                         "predicate",
                     ));
                 }
+                // spec: ordin-desktop/components/MemoryService#MEM-ST-6
+                if is_stance_word(&term.label) {
+                    return Err(MemoryError::StanceWord {
+                        index,
+                        field: "predicate",
+                        label: term.label.clone(),
+                    });
+                }
                 term
             }
             PredicateInput::Propose { propose } => {
                 self.proposed_term(place, index, propose, who, pending, taken)
                     .await?
             }
+        };
+        // MEM-ST-5: after the predicate, the stance.
+        let stance = match &fact.stance {
+            Some(input) => Some(
+                self.resolve_stance(place, index, input, who, stances)
+                    .await?,
+            ),
+            None => None,
         };
         // 2.3
         if fact.object.kind() != term.object {
@@ -866,6 +897,7 @@ impl Inner {
             confidence: fact.confidence_permille.map(|p| f64::from(p) / 1000.0),
             valid_from,
             raw: fact.clone(),
+            stance,
         })
     }
 
@@ -947,11 +979,21 @@ impl Inner {
         let today = Utc::now().date_naive();
         let mut pending = Vec::new();
         let mut taken = HashSet::new();
+        let mut stances = Vec::new();
         let mut checked = Vec::with_capacity(input.facts.len());
         for (index, fact) in input.facts.iter().enumerate() {
             checked.push(
-                self.check_fact(place, &who, index, fact, today, &mut pending, &mut taken)
-                    .await?,
+                self.check_fact(
+                    place,
+                    &who,
+                    index,
+                    fact,
+                    today,
+                    &mut pending,
+                    &mut taken,
+                    &mut stances,
+                )
+                .await?,
             );
         }
         // Step 3.
@@ -987,11 +1029,15 @@ impl Inner {
                     json!({ "place": store::scope_key(place), "term_key": term.key, "origin": term.origin }),
                 )
                 .await;
-                tracing::info!(target: "ordin::memory", term_key = %term.key, origin = term.origin.as_str(), "memory.term_added");
+                tracing::info!(target: "ordin::memory", term_key_len = term.key.len(), origin = term.origin.as_str(), "memory.term_added");
             }
         }
+        // MEM-ST-5: the new stances, after every check passed.
+        self.insert_stances(place, &stances).await?;
         // Step 4.
         let mut items = Vec::with_capacity(checked.len());
+        let mut waited = std::time::Duration::ZERO;
+        let facts_in_call = checked.len();
         for fact in checked {
             let subject_norm = memory::text::normalise_name(&fact.subject.name);
             let changed = fact.changed
@@ -1016,16 +1062,19 @@ impl Inner {
             // state the same fact make two writes; a caller with no author keeps the plain form.
             // spec: ordin-desktop/components/MemoryService#MEM-TR-12
             let author = crate::remember::author_of(&who, agent);
+            // MEM-ST-1: the stance is not part of the fact's identity, so it is left out of the key.
+            let mut identity = fact.raw.clone();
+            identity.stance = None;
             let hashed = match &author {
                 Some(author) => {
-                    json!({ "fact": fact.raw, "source": input.source, "fact_class": input.fact_class, "author": author })
+                    json!({ "fact": identity, "source": input.source, "fact_class": input.fact_class, "author": author })
                 }
                 None => {
-                    json!({ "fact": fact.raw, "source": input.source, "fact_class": input.fact_class })
+                    json!({ "fact": identity, "source": input.source, "fact_class": input.fact_class })
                 }
             };
             let key = format!("{run_id}:facts:{}", sha256_hex(&hashed.to_string()));
-            let receipt = self
+            let (receipt, fact_waited) = self
                 .write_triple(TripleWriteArgs {
                     who: &who,
                     agent,
@@ -1051,21 +1100,30 @@ impl Inner {
                     correlation_id,
                 })
                 .await?;
+            // MEM-ST-5: the fact's row takes this write's stance; a write with none leaves it.
+            if let Some(stance) = &fact.stance {
+                self.set_stance(receipt.id, &stance.key).await?;
+            }
             // MEM-TOP-3: the subject's thing takes the topic given, when it has none yet.
             if let Some(topic) = &fact.topic {
                 self.give_topic(place, &fact.subject.name, topic, topic_set_by(&who))
                     .await;
             }
             items.push(receipt);
+            waited += fact_waited;
+        }
+        if !waited.is_zero() {
+            tracing::debug!(target: "ordin::memory", waited_ms = waited.as_millis() as u64, facts = facts_in_call, "memory.remember_paced");
         }
         Ok(RememberFactsReceipt { items })
     }
 
-    /// T1 step 4 for one fact: §4 steps 3 to 7 with the triple's body.
+    /// T1 step 4 for one fact: §4 steps 3 to 7 with the triple's body. Returns the receipt and how
+    /// long the fact waited for the write budget.
     async fn write_triple(
         &self,
         args: TripleWriteArgs<'_>,
-    ) -> Result<crate::model::RememberReceipt, MemoryError> {
+    ) -> Result<(crate::model::RememberReceipt, std::time::Duration), MemoryError> {
         let TripleWriteArgs {
             who,
             agent,
@@ -1080,6 +1138,8 @@ impl Inner {
             correlation_id,
         } = args;
         let author = crate::remember::author_of(who, agent);
+        // SA-QUOTA-01: an agent over its own quota is refused at once; only the shared budget is
+        // waited for (MEM-RL-1, below).
         if let Some(author) = &author {
             self.charge_quota(author)?;
         }
@@ -1124,7 +1184,31 @@ impl Inner {
             row: seed,
             triple: Some(triple),
         };
-        self.write(write, correlation_id).await
+        // MEM-RL-1: the fact waits for the shared write budget, its own 60 seconds, as a page's
+        // passages do (`write_paced`).
+        // spec: ordin-desktop/components/MemoryService#MEM-RL-1
+        let started = std::time::Instant::now();
+        let mut slept = false;
+        loop {
+            match self.write(write.clone(), correlation_id).await {
+                Err(error)
+                    if error.code() == "MEM_RATE_LIMITED"
+                        && started.elapsed() < crate::pages::PACE_LIMIT =>
+                {
+                    slept = true;
+                    tokio::time::sleep(crate::pages::PACE_STEP).await;
+                }
+                other => {
+                    let receipt = other?;
+                    let waited = if slept {
+                        started.elapsed()
+                    } else {
+                        std::time::Duration::ZERO
+                    };
+                    return Ok((receipt, waited));
+                }
+            }
+        }
     }
 
     /// Rule FV′: the triple of a fact's content, its predicate's label from the place's vocabulary.
@@ -1176,6 +1260,8 @@ impl Inner {
             },
             TripleObject::Boolean { value } => ObjectView::YesNo { value: *value },
         };
+        // spec: ordin-desktop/components/MemoryService#MEM-ST-9
+        let stance = self.stance_of_fact(&fact.id).await?;
         Ok(Some(TripleView {
             subject: by_name(&triple.subject),
             predicate: TermRef {
@@ -1183,6 +1269,7 @@ impl Inner {
                 label,
             },
             object,
+            stance,
         }))
     }
 
@@ -1283,13 +1370,18 @@ struct TripleWriteArgs<'a> {
 }
 
 /// The `statement` of a fact with a triple (rule FV′).
+// spec: ordin-desktop/components/MemoryService#MEM-ST-9
 pub(crate) fn triple_statement(view: &TripleView) -> String {
-    format!(
+    let fact = format!(
         "{} · {} · {}",
         view.subject.name,
         view.predicate.label,
         object_text(&view.object)
-    )
+    );
+    match &view.stance {
+        Some(stance) => format!("{} · {fact}", stance.label),
+        None => fact,
+    }
 }
 
 fn place_key_of(place: MemoryPlace) -> String {
@@ -1334,7 +1426,13 @@ impl MemoryService {
             .iter()
             .map(|t| t.view(counts.get(&t.key).copied().unwrap_or(0)))
             .collect();
-        Ok(VocabularyView { terms })
+        // spec: ordin-desktop/components/MemoryService#MEM-ST-9
+        let (stances, alike) = inner.stances_and_alike(place).await?;
+        Ok(VocabularyView {
+            terms,
+            stances,
+            alike,
+        })
     }
 
     /// V2.
@@ -1388,7 +1486,7 @@ impl MemoryService {
                 json!({ "place": place_key_of(place), "term_key": key }),
             )
             .await;
-        tracing::info!(target: "ordin::memory", term_key = %key, "memory.term_renamed");
+        tracing::info!(target: "ordin::memory", term_key_len = key.len(), "memory.term_renamed");
         let term = inner
             .term(place, &key)
             .await?
@@ -1509,7 +1607,7 @@ impl MemoryService {
                 json!({ "place": place_key_of(place), "term_key": key, "into": into, "rewritten": rewritten }),
             )
             .await;
-        tracing::info!(target: "ordin::memory", term_key = %key, into = %into, rewritten, "memory.term_merged");
+        tracing::info!(target: "ordin::memory", term_key_len = key.len(), into_len = into.len(), rewritten, "memory.term_merged");
         let count = inner.kept_with_term(place, &into).await?;
         Ok(MergeTermReceipt {
             kept: kept.view(count as u32),

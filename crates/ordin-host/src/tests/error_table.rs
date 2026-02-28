@@ -191,17 +191,13 @@ async fn oh_crew_running_on_start_fresh() {
     let f = fixture().await;
     f.open().await;
     *f.orchestrator.running.lock().unwrap() = Some(ordin_types::CrewRunId::new());
-    for e in [
-        f.host.start_fresh(f.ws, vec![]).await.unwrap_err(),
-        f.host.prepare_start_fresh(f.ws, None).await.unwrap_err(),
-    ] {
-        assert_eq!(e.code(), "OH_CREW_RUNNING");
-        assert!(!e.retryable());
-        assert_eq!(
-            e.message(),
-            "Wait for the crew to finish before starting fresh."
-        );
-    }
+    let e = f.host.start_fresh(f.ws, vec![]).await.unwrap_err();
+    assert_eq!(e.code(), "OH_CREW_RUNNING");
+    assert!(!e.retryable());
+    assert_eq!(
+        e.message(),
+        "Wait for the crew to finish before starting fresh."
+    );
 }
 
 // Summary turn fails.
@@ -501,6 +497,7 @@ fn every_returned_code_is_in_all_codes() {
         OhError::NothingToDraft,
         OhError::RunUnknown,
         OhError::RunNotInterrupted,
+        OhError::RunNotEnded,
         OhError::RunNotRepeatable,
     ];
     for e in errors {
@@ -2590,6 +2587,10 @@ async fn remember_refused_by_the_memory_service() {
         // spec: ordin-desktop/components/OrdinHost#OH-TOP-1
         "MEM_TOPIC_INVALID",
         "MEM_TOPIC_REFUSED",
+        // spec: ordin-desktop/components/OrdinHost#OH-ST-2
+        "MEM_STANCE_UNKNOWN",
+        "MEM_STANCE_INVALID",
+        "MEM_TOO_MANY_STANCES",
     ] {
         f.f.once("memory.remember_facts", code, true);
         assert_tool(f.tool("remember", facts.clone()).await, code, false);

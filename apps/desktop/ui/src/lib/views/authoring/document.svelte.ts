@@ -1,9 +1,12 @@
 // The document page and its editor (SM-NS-4; screen `document:<place id>:<path>`): the preview, the versions,
 // the published copies of a Markdown document, Open in its app, the editor, restore and Move to Bin.
-// Send back…, Publish a copy… and a copy's own actions are not drawn in R1 (G-CU-3).
+// Send back… is drawn on a linked page the person has changed (SM-SB-1); Publish a copy… and a copy's own
+// actions are not drawn here (G-CU-3).
 //
 // spec: ordin-desktop/components/ScreensModule#SM-NS-4
 // spec: ordin-desktop/components/ScreensModule#FILE_CHANGED_MEANWHILE
+// spec: ordin-desktop/components/ScreensModule#SM-SB-1
+import { exact, wellFormed } from '../../editor/confluence-storage';
 import { formatDate } from '../../format/intl';
 import { t } from '../../i18n/fluent';
 import type { FileVersion, FileVersionOrigin, Preview, PublishedCopy, ServiceError } from '../../service-api/types.gen';
@@ -30,12 +33,25 @@ export class DocumentController {
   savedNotSent = $state(false);
   askingDiscard = $state(false);
   saving = $state(false);
+  /** The written Confluence page is not well-formed XML; nothing was saved (SM-CE-5). */
+  notSavedFormat = $state(false);
+  /** The page's working-copy item is `changed`, so **Send back…** is offered (SM-SB-1). */
+  itemChanged = $state(false);
+  /** The summary field of **Send back…** is open (SM-SB-2). */
+  sendingBack = $state(false);
+  summary = $state('');
+  sendBackBusy = $state(false);
+  sendBackError = $state.raw<ServiceError | null>(null);
+  /** The push was proposed; it waits for the person's approval on the card (SM-SB-2). */
+  sentBack = $state(false);
   /** The name of the linked location the document lives in, once read (`workspaces.links`); else null. */
   placeName = $state<string | null>(null);
   readonly announcer = new Announcer();
   readonly #handle: Handle;
   readonly #onclosed: () => void;
   #original = '';
+  // The exactness check's answer for the page source it was run on (SM-CE-3).
+  #exact: { source: string; ok: boolean } | null = null;
 
   constructor(
     handle: Handle,
@@ -84,9 +100,38 @@ export class DocumentController {
   get isMarkdown(): boolean {
     return this.preview?.kind === 'text' && this.preview.markdown;
   }
-  /** **Edit** is offered on a Markdown text preview that is not cut (SM-NS-4.6). */
+  /** A linked Confluence page drawn as a page and not cut (SM-CE-1, first two conditions). */
+  get isConfluencePage(): boolean {
+    return this.preview?.kind === 'page' && !this.preview.truncated && /\.confluence\.xhtml$/i.test(this.path);
+  }
+  /** The page splits and comes back exactly (SM-CE-1, SM-CE-3); run once per source. */
+  get confluenceExact(): boolean {
+    if (this.preview?.kind !== 'page') return false;
+    const source = this.preview.source;
+    if (this.#exact?.source !== source) this.#exact = { source, ok: exact(source) };
+    return this.#exact.ok;
+  }
+  /** **Edit** is offered on a Markdown text preview that is not cut (SM-NS-4.6) and on a linked Confluence page that comes back exactly (SM-CE-1). */
   get canEdit(): boolean {
+    if (this.isConfluencePage) return this.confluenceExact;
     return this.preview?.kind === 'text' && this.preview.markdown && !this.preview.truncated;
+  }
+  /** `doc-edit-not-exact` is drawn in place of **Edit** (SM-CE-1). */
+  get notExact(): boolean {
+    return this.isConfluencePage && !this.confluenceExact;
+  }
+  /** The editor open is the Confluence page editor (SM-CE-4). */
+  get editsStorage(): boolean {
+    return this.isConfluencePage;
+  }
+  /** **Send back…** is drawn while the item is changed and the editor is closed (SM-SB-1). */
+  get canSendBack(): boolean {
+    return this.itemChanged && !this.editing;
+  }
+  /** **Send** is enabled for a summary of 1–120 characters on one line (SM-SB-2). */
+  get summaryValid(): boolean {
+    const n = [...this.summary].length;
+    return n >= 1 && n <= 120 && !/[\r\n]/.test(this.summary);
   }
   get truncated(): boolean {
     return this.preview?.kind === 'text' && this.preview.truncated;
@@ -109,6 +154,49 @@ export class DocumentController {
     if (versions.kind === 'ok') this.versions = versions.result;
     else this.error ??= versions.error;
     if (this.isMarkdown) await this.loadCopies();
+    if (this.isConfluencePage) await this.loadItem();
+  }
+
+  /** Reads the page's working-copy item; a failed read draws no button and no sentence (SM-SB-1). */
+  // spec: ordin-desktop/components/ScreensModule#SM-SB-1
+  async loadItem(): Promise<void> {
+    const out = await this.#handle.call('workspaces.working_copy_item_at', { place_id: this.placeId, path: this.path });
+    this.itemChanged = out.kind === 'ok' && out.result !== null && out.result.state === 'changed';
+  }
+
+  openSendBack(): void {
+    if (!this.canSendBack) return;
+    this.summary = '';
+    this.sendBackError = null;
+    this.sentBack = false;
+    this.sendingBack = true;
+  }
+  cancelSendBack(): void {
+    this.sendingBack = false;
+    this.sendBackError = null;
+  }
+
+  /** **Send** sends `push.send_back`; the card that follows is the Push Service's (SM-SB-2, error table). */
+  // spec: ordin-desktop/components/ScreensModule#SM-SB-2
+  async sendBack(): Promise<boolean> {
+    if (!this.sendingBack || this.sendBackBusy || !this.summaryValid) return false;
+    this.sendBackBusy = true;
+    const out = await this.#handle.call('push.send_back', { place_id: this.placeId, path: this.path, summary: this.summary });
+    this.sendBackBusy = false;
+    if (out.kind === 'error') {
+      this.sendBackError = out.error;
+      // The summary refused keeps the field open with the text; any other refusal closes it.
+      if (out.error.code !== 'PUSH_SUMMARY_INVALID') this.sendingBack = false;
+      if (out.error.code === 'WS_WORKING_COPY_ITEM_NOT_FOUND' || out.error.code === 'PUSH_ITEM_NOT_CHANGED') await this.loadItem();
+      return false;
+    }
+    this.sendBackError = null;
+    this.sendingBack = false;
+    this.itemChanged = false;
+    this.savedNotSent = false;
+    this.sentBack = true;
+    this.announcer.say(t('doc-send-back-sent'));
+    return true;
   }
 
   async loadCopies(): Promise<void> {
@@ -139,18 +227,28 @@ export class DocumentController {
   }
 
   startEdit(): void {
-    if (this.preview?.kind !== 'text' || !this.canEdit) return;
-    this.#original = this.preview.text;
-    this.draft = this.preview.text;
+    if (!this.canEdit) return;
+    const text = this.preview?.kind === 'page' ? this.preview.source : this.preview?.kind === 'text' ? this.preview.text : null;
+    if (text === null) return;
+    this.#original = text;
+    this.draft = text;
     this.saveError = null;
+    this.notSavedFormat = false;
     this.savedNotSent = false;
     this.askingDiscard = false;
+    this.sendingBack = false;
     this.editing = true;
   }
 
   /** **Save** sends `files.save_edit`; `FILE_CHANGED_MEANWHILE` keeps the editor open with the text typed (SM-NS-4.6). */
   async save(): Promise<boolean> {
     if (!this.editing || this.saving) return false;
+    // SM-CE-5: a Confluence page that does not parse as XML is not saved; the editor stays open.
+    if (this.editsStorage && !wellFormed(this.draft)) {
+      this.notSavedFormat = true;
+      return false;
+    }
+    this.notSavedFormat = false;
     this.saving = true;
     const out = await this.#handle.call('files.save_edit', { place_id: this.placeId, path: this.path, text: this.draft });
     this.saving = false;
@@ -176,6 +274,7 @@ export class DocumentController {
     this.askingDiscard = false;
     this.editing = false;
     this.saveError = null;
+    this.notSavedFormat = false;
   }
   keepChanging(): void {
     this.askingDiscard = false;

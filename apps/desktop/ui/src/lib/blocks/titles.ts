@@ -53,7 +53,7 @@ export function blockTitle(block: Block): string {
     case 'slack_list':
       return t('tree-slack');
     case 'result':
-      return block.of === 'produced' ? firstLine(block.summary) : block.of === 'checklist' ? block.title : t('block-title-offer');
+      return block.of === 'produced' ? firstLine(block.summary) : block.of === 'checklist' ? block.title : block.of === 'workflow_saved' ? block.name : t('block-title-offer');
     case 'agent_proposal':
     case 'agent_library':
       return t('tree-agents');

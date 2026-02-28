@@ -483,7 +483,7 @@ impl W {
 }
 
 /// A fact as the Memory Service returns it.
-fn fact(
+pub(super) fn fact(
     statement: &str,
     folder: Option<&str>,
     description: Option<&str>,
@@ -1127,6 +1127,7 @@ async fn three_waiting(w: &W) -> Vec<ordin_types::BlockId> {
             Block::Result(ResultBlock::Offer {
                 offer: ResultOffer::SaveAsWorkflow,
                 run_id: None,
+                workflow_name: None,
             }),
             true,
         )
@@ -2824,7 +2825,7 @@ fn outcome(runs: &[RunId]) -> CrewOutcome {
 }
 
 /// Episodic facts a run wrote: `per_thing` facts naming each `(id, name)`.
-fn wrote(things: &[(&str, &str, usize)]) -> RememberedInRun {
+pub(super) fn wrote(things: &[(&str, &str, usize)]) -> RememberedInRun {
     let mut items = Vec::new();
     for (id, name, n) in things {
         for i in 0..*n {
@@ -3627,42 +3628,7 @@ async fn happy_path_the_agent_makers_folder_is_checked_before_its_session() {
     assert_eq!(f.f.count("supervisor.submit_task"), 1);
 }
 
-// ---- Keep the key points first (OH-WR-1, amendment January 2026) ----
-
-/// The key-points form Ordin shows: one Keep/Drop field per point.
-async fn key_points_form(w: &W, points: &[&str]) -> ordin_types::BlockId {
-    let fields = points
-        .iter()
-        .enumerate()
-        .map(|(i, p)| ordin_service_api::blocks::FormField {
-            name: format!("p{i}"),
-            label: (*p).to_owned(),
-            required: true,
-            input: ordin_service_api::blocks::FormInput::Choice {
-                options: vec!["Keep".into(), "Drop".into()],
-                value: None,
-            },
-            filled_by_ordin: true,
-        })
-        .collect();
-    let block = Block::Form(FormBlock {
-        title: "Key points".into(),
-        verb: "Keep these".into(),
-        target: RunTarget::AgentInstance {
-            agent_instance_id: AgentInstanceId::new(),
-        },
-        command: None,
-        fields,
-        task: None,
-    });
-    let id = w
-        .host
-        .show_block(w.ws, MessageAuthor::Ordin, block, true)
-        .await
-        .expect("the form is shown");
-    w.host.mark_key_points_form(w.ws, id);
-    id
-}
+// ---- No key-points form (OH-NKP-1, amendment 2026-02-12) ----
 
 /// OH-TR-1: the points the keep-points turns asked Ordin to remember, in order. The host itself
 /// remembers none.
@@ -3691,83 +3657,17 @@ fn answers(pairs: &[(&str, &str)]) -> BlockAnswer {
     }
 }
 
-// Scenario: Happy path — the key points kept start the conversation afresh (OH-WR-1)
+// Scenario: Edge case — a form Ordin shows after Clear is an ordinary form (OH-NKP-1)
+// spec: ordin-desktop/components/OrdinHost#OH-NKP-1
 #[tokio::test]
-async fn happy_path_the_key_points_kept_start_the_conversation_afresh() {
+async fn edge_case_a_form_ordin_shows_after_clear_is_an_ordinary_form() {
     let w = world().await;
     w.open().await;
     let before = w.current_id().await.unwrap();
-    w.host
-        .prepare_start_fresh(w.ws, None)
-        .await
-        .expect("prepared");
+    w.host.start_fresh(w.ws, vec![]).await.expect("cleared");
     w.settle().await;
-    let form = key_points_form(&w, &["Kestrel is cheapest", "Quote due Friday"]).await;
-    let turns = w.turns().len();
-    w.host
-        .answer_block(w.ws, form, answers(&[("p0", "Keep"), ("p1", "Drop")]))
-        .await
-        .expect("answered");
-    assert_eq!(remembered(&w), vec!["Kestrel is cheapest".to_owned()]);
-    let row = w.row(before).await;
-    assert_eq!(row.ended_by, Some(ConversationEnd::StartedFresh));
-    assert!(
-        !w.turns()[turns..].iter().any(|t| t.contains("Form sent")),
-        "no turn carrying the answer is sent to Ordin"
-    );
-}
-
-// Scenario: Happy path — the key points kept continue an earlier conversation (OH-WR-1)
-#[tokio::test]
-async fn happy_path_the_key_points_kept_continue_an_earlier_conversation() {
-    let w = world().await;
-    let x = w
-        .earlier(w.ws, "started_fresh", None, &["Hello", "Hi"])
-        .await;
-    w.open().await;
-    w.host
-        .prepare_start_fresh(w.ws, Some(x))
-        .await
-        .expect("prepared");
-    w.settle().await;
-    let form = key_points_form(&w, &["Kestrel is cheapest", "Quote due Friday"]).await;
-    w.host
-        .answer_block(w.ws, form, answers(&[("p0", "Keep"), ("p1", "Keep")]))
-        .await
-        .expect("answered");
-    assert_eq!(
-        remembered(&w),
-        vec![
-            "Kestrel is cheapest".to_owned(),
-            "Quote due Friday".to_owned()
-        ]
-    );
-    let current = w.current_id().await.unwrap();
-    assert_eq!(w.row(current).await.continues_id, Some(x));
-}
-
-// Scenario: Error path — a conversation that cannot be continued (OH-WR-1)
-#[tokio::test]
-async fn error_path_a_conversation_that_cannot_be_continued() {
-    let w = world().await;
-    w.open().await;
-    let current = w.current_id().await.unwrap();
-    let turns = w.turns().len();
-    let e = w
-        .host
-        .prepare_start_fresh(w.ws, Some(current))
-        .await
-        .unwrap_err();
-    assert_eq!(e.code(), "OH_CONVERSATION_NOT_CONTINUABLE");
-    assert_eq!(w.turns().len(), turns, "no turn is sent");
-}
-
-// Scenario: Edge case — after a restart the form is an ordinary form (OH-WR-1)
-#[tokio::test]
-async fn edge_case_after_a_restart_the_form_is_an_ordinary_form() {
-    let w = world().await;
-    w.open().await;
-    // No pending request: the program restarted after the form was shown.
+    let after = w.current_id().await.unwrap();
+    assert_ne!(after, before);
     let block = Block::Form(FormBlock {
         title: "Key points".into(),
         verb: "Keep these".into(),
@@ -3792,13 +3692,17 @@ async fn edge_case_after_a_restart_the_form_is_an_ordinary_form() {
         .show_block(w.ws, MessageAuthor::Ordin, block, true)
         .await
         .unwrap();
-    w.host.mark_key_points_form(w.ws, form);
     w.host
         .answer_block(w.ws, form, answers(&[("p0", "Keep")]))
         .await
         .expect("answered");
     w.settle().await;
     assert!(remembered(&w).is_empty());
+    assert_eq!(
+        w.current_id().await.unwrap(),
+        after,
+        "the answer starts no conversation"
+    );
     assert!(w.last_turn().contains("Form sent"), "{}", w.last_turn());
 }
 
@@ -4120,6 +4024,255 @@ async fn error_a_failed_turn_event_never_fails_the_turn() {
         .convs
         .get(&w.ws)
         .is_some_and(|c| c.working_since.is_none()));
+}
+
+// ---------------------------------------------------------------- OH-WK-2 the failure word
+
+/// The `failure` of each `idle` `ordin_turn_changed` appended so far, in order.
+fn idle_failures(w: &W) -> Vec<Option<String>> {
+    w.f.journal
+        .events
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(kind, data)| {
+            kind == "ordin_turn_changed"
+                && data["workspace_id"] == json!(w.ws)
+                && data["state"] == "idle"
+        })
+        .map(|(_, data)| data["failure"].as_str().map(str::to_owned))
+        .collect()
+}
+
+/// A log writer that keeps the lines in memory.
+#[derive(Clone, Default)]
+struct LogLines(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for LogLines {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().expect("lines").extend_from_slice(buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+// Scenario: Error path — sending the turn fails (OH-WK-2)
+// spec: ordin-desktop/components/OrdinHost#OH-WK-2
+#[tokio::test]
+async fn error_sending_the_turn_fails_names_not_sent() {
+    let w = world().await;
+    w.open().await;
+    w.settle().await;
+    let before = idle_failures(&w).len();
+    let lines = LogLines::default();
+    let writer = lines.clone();
+    let _guard = tracing::subscriber::set_default(ordin_types::log::subscriber(
+        move || writer.clone(),
+        tracing::Level::INFO,
+    ));
+    w.f.f
+        .always("supervisor.resume_with_decision", "SUP_RUN_GONE", true);
+    let _ = w.host.send_message(w.ws, "Hello".to_owned(), vec![]).await;
+    w.settle().await;
+    let failures: Vec<_> = idle_failures(&w).into_iter().skip(before).collect();
+    assert_eq!(failures, vec![Some("not_sent".to_owned())]);
+    let text = String::from_utf8(lines.0.lock().unwrap().clone()).expect("utf-8");
+    let line = text
+        .lines()
+        .find(|l| l.contains(r#""event":"ordin_host.turn_ended_without_answer""#))
+        .unwrap_or_else(|| panic!("{text}"));
+    assert!(line.contains(r#""reason":"not_sent""#), "{line}");
+}
+
+// Scenario: Error path — the run ends while Ordin is working (OH-WK-2)
+// spec: ordin-desktop/components/OrdinHost#OH-WK-2
+#[tokio::test]
+async fn error_the_run_ends_while_ordin_is_working_names_run_ended() {
+    let w = world().await;
+    let run = w.open().await;
+    w.settle().await;
+    let before = idle_failures(&w).len();
+    // Ordin never answers: the turn stays working until the run ends.
+    w.f.supervisor
+        .respond(Arc::new(|_, _| Box::pin(async { None })));
+    let _ = w.host.send_message(w.ws, "Hello".to_owned(), vec![]).await;
+    // The turn never ends on its own, so wait a moment instead of settling.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(idle_failures(&w).len(), before, "still working");
+    w.f.supervisor.end(run);
+    assert!(
+        eventually(|| idle_failures(&w).len() > before).await,
+        "idle after the run ends"
+    );
+    let failures: Vec<_> = idle_failures(&w).into_iter().skip(before).collect();
+    assert_eq!(failures, vec![Some("run_ended".to_owned())]);
+}
+
+// Scenario: Happy path — a turn that answered (OH-WK-2)
+// spec: ordin-desktop/components/OrdinHost#OH-WK-2
+#[tokio::test]
+async fn happy_a_turn_that_answered_carries_no_failure() {
+    let w = world().await;
+    w.open().await;
+    w.settle().await;
+    let before = idle_failures(&w).len();
+    w.f.supervisor.respond(reply_with("Hi."));
+    say(&w, "Hello").await;
+    let failures: Vec<_> = idle_failures(&w).into_iter().skip(before).collect();
+    assert_eq!(failures, vec![None]);
+}
+
+// ---------------------------------------------------------------- OH-SIL nothing ends in silence
+
+const NO_ANSWER: &str = "I didn't get an answer back this time. Please send your message again. If it keeps happening, choose Save logs for support… in Settings › Diagnostics.";
+
+/// How many Ordin messages saying the turn got no answer the workspace's blocks hold.
+async fn no_answer_messages(w: &W) -> usize {
+    let bodies: Vec<String> = sqlx::query_scalar("SELECT body FROM ordin_blocks")
+        .fetch_all(&w.f.pool)
+        .await
+        .unwrap();
+    bodies.iter().filter(|b| b.contains(NO_ANSWER)).count()
+}
+
+/// [`no_answer_messages`], polled until it reaches `want` (about 2 seconds at most).
+async fn no_answer_messages_after(w: &W, want: usize) -> usize {
+    let mut n = 0;
+    for _ in 0..100 {
+        n = no_answer_messages(w).await;
+        if n >= want {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    n
+}
+
+/// Sends `n` events no reader acts on, faster than the host's reader takes them, so it lags.
+fn flood(w: &W, run: RunId, n: usize) {
+    let tx = w.f.supervisor.runs.lock().unwrap().get(&run).cloned();
+    let tx = tx.expect("the run's channel");
+    for _ in 0..n {
+        let _ = tx.send(RunEvent::Resumed);
+    }
+}
+
+// Scenario: Error path — Ordin answers with no text (OH-SIL-1)
+// spec: ordin-desktop/components/OrdinHost#OH-SIL-1
+#[tokio::test]
+async fn error_an_empty_reply_leaves_one_message() {
+    let w = world().await;
+    w.open().await;
+    w.settle().await;
+    let before = idle_failures(&w).len();
+    w.f.supervisor.respond(reply_with(""));
+    let _ = w
+        .host
+        .send_message(w.ws, "Where is the design?".to_owned(), vec![])
+        .await;
+    w.settle().await;
+    let failures: Vec<_> = idle_failures(&w).into_iter().skip(before).collect();
+    assert_eq!(failures, vec![Some("empty_reply".to_owned())]);
+    assert_eq!(no_answer_messages_after(&w, 1).await, 1);
+}
+
+// Scenario: Error path — Ordin's run ends while it works (OH-SIL-1)
+// spec: ordin-desktop/components/OrdinHost#OH-SIL-1
+#[tokio::test]
+async fn error_the_run_ending_while_ordin_works_leaves_one_message() {
+    let w = world().await;
+    let run = w.open().await;
+    w.settle().await;
+    w.f.supervisor
+        .respond(Arc::new(|_, _| Box::pin(async { None })));
+    let _ = w.host.send_message(w.ws, "Hello".to_owned(), vec![]).await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    w.f.supervisor.end(run);
+    assert_eq!(no_answer_messages_after(&w, 1).await, 1);
+    // The message did not open a new run for the conversation.
+    assert_eq!(w.f.supervisor.starts.lock().unwrap().len(), 1);
+}
+
+// Scenario: Edge case — the seed turn's empty reply shows nothing (OH-SIL-1)
+// spec: ordin-desktop/components/OrdinHost#OH-SIL-1
+#[tokio::test]
+async fn edge_the_seed_turns_empty_reply_shows_nothing() {
+    let w = world().await;
+    w.f.supervisor.respond(reply_with(""));
+    w.open().await;
+    w.settle().await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(no_answer_messages(&w).await, 0);
+}
+
+// Scenario: Happy path — a turn that answered shows no such message (OH-SIL-1)
+// spec: ordin-desktop/components/OrdinHost#OH-SIL-1
+#[tokio::test]
+async fn happy_a_turn_that_answered_shows_no_failure_message() {
+    let w = world().await;
+    w.open().await;
+    w.settle().await;
+    w.f.supervisor.respond(reply_with("Hi."));
+    say(&w, "Hello").await;
+    assert_eq!(no_answer_messages(&w).await, 0);
+}
+
+// Scenario: Error path — events dropped during a turn (OH-SIL-3)
+// spec: ordin-desktop/components/OrdinHost#OH-SIL-3
+#[tokio::test]
+async fn error_events_dropped_during_a_turn_end_it_as_lost() {
+    let w = world().await;
+    let run = w.open().await;
+    w.settle().await;
+    let before = idle_failures(&w).len();
+    w.f.supervisor
+        .respond(Arc::new(|_, _| Box::pin(async { None })));
+    let _ = w.host.send_message(w.ws, "Hello".to_owned(), vec![]).await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    flood(&w, run, 200);
+    assert!(
+        eventually(|| idle_failures(&w).len() > before).await,
+        "the turn ends"
+    );
+    let failures: Vec<_> = idle_failures(&w).into_iter().skip(before).collect();
+    assert_eq!(failures, vec![Some("lost".to_owned())]);
+    assert_eq!(no_answer_messages_after(&w, 1).await, 1);
+    // The run of Ordin is still running and still the conversation's.
+    assert!(!w.f.supervisor.cancelled.lock().unwrap().contains(&run));
+    assert_eq!(w.host.current_run(w.ws), Some(run));
+    assert!(idle(&w.host, w.ws));
+}
+
+// Scenario: Edge case — events dropped with no turn in flight (OH-SIL-3)
+// spec: ordin-desktop/components/OrdinHost#OH-SIL-3
+#[tokio::test]
+async fn edge_events_dropped_while_idle_only_log() {
+    let w = world().await;
+    let run = w.open().await;
+    w.settle().await;
+    let before = idle_failures(&w).len();
+    flood(&w, run, 200);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(idle_failures(&w).len(), before);
+    assert_eq!(no_answer_messages(&w).await, 0);
+    assert_eq!(w.host.current_run(w.ws), Some(run));
+}
+
+// OH-SIL-4: the en-GB words of the two messages.
+// spec: ordin-desktop/components/OrdinHost#OH-SIL-4
+#[tokio::test]
+async fn the_catalogue_carries_the_two_messages() {
+    let w = world().await;
+    assert_eq!(w.loc.message(&LocMessage::TurnNoAnswer), NO_ANSWER);
+    assert_eq!(
+        w.loc.message(&LocMessage::TaskLost {
+            agent: "Designer".to_owned()
+        }),
+        // Fluent isolates the name with direction marks, as for every placeable.
+        "Ordin lost track of \u{2068}Designer\u{2069}'s task, so its end won't be shown here. Its files are still saved in the workspace's folder."
+    );
 }
 
 // ---------------------------------------------------------------- OH-DC-1 delete an earlier conversation

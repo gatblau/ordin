@@ -35,8 +35,10 @@
     sourceLine,
     TEXT_VALUE_MAX,
     THING_NAME_MAX,
+    capitalise,
+    factSentence,
+    sentenceEnd,
     tripleLine,
-    tripleName,
     truthLine,
     UNIT_MAX,
     type ObjectDraft,
@@ -116,7 +118,7 @@
   const scope = $derived(scopeMessage(fact));
   const triple = $derived(fact.triple ?? null);
   const olderNote = $derived(triple === null && fact.older_note === true);
-  const label = $derived(triple === null ? fact.statement : tripleName(triple));
+  const label = $derived(triple === null ? fact.statement : factSentence(triple, hideSubject));
   let editing = $state(false);
   // SM-SF-13 (amended January 2026): a fact is collapsed to its claim and its subject until the person opens it.
   // svelte-ignore state_referenced_locally
@@ -176,23 +178,18 @@
 
 {#snippet marked(text: string)}{#each highlightParts(text, highlight) as part, i (i)}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}{/snippet}
 
-{#snippet thingButton(thing: ThingRef)}
-  {#if marking}<button type="button" class="link" onclick={() => pressThing(thing)}>{@render marked(thing.name)}</button>{:else}<button type="button" class="link" onclick={() => pressThing(thing)}>{thing.name}</button>{/if}
-  {#if oncentre && onopenthing}
-    <button
+{#snippet thingButton(thing: ThingRef, shown: string)}
+  <!-- No white space between the blocks: the sentence's full stop follows the value at once (SM-STN-1). -->
+  {#if marking}<button type="button" class="link" onclick={() => pressThing(thing)}>{@render marked(shown)}</button>{:else}<button type="button" class="link" onclick={() => pressThing(thing)}>{shown}</button>{/if}{#if oncentre && onopenthing}<button
       type="button"
       class="thing-menu"
       aria-haspopup="menu"
       aria-expanded={menuFor === thing.id}
       title={t('more-actions-tip')}
       onclick={() => (menuFor = menuFor === thing.id ? null : thing.id)}
-    ><Icon name="more" size="small" /><span class="visually-hidden">{t('more-actions-for', { name: thing.name })}</span></button>
-    {#if menuFor === thing.id}
-      <span role="menu" tabindex="-1" class="thing-menu-list" aria-label={t('tree-node-menu', { name: thing.name })} onkeydown={menuKey} use:focusFirst>
+    ><Icon name="more" size="small" /><span class="visually-hidden">{t('more-actions-for', { name: thing.name })}</span></button>{#if menuFor === thing.id}<span role="menu" tabindex="-1" class="thing-menu-list" aria-label={t('tree-node-menu', { name: thing.name })} onkeydown={menuKey} use:focusFirst>
         <button type="button" role="menuitem" onclick={() => { menuFor = null; onopenthing?.(thing.id); }}>{t('memory-diagram-open-thing', { thing: thing.name })}</button>
-      </span>
-    {/if}
-  {/if}
+      </span>{/if}{/if}
 {/snippet}
 
 {#if fact.passage !== true}
@@ -237,12 +234,11 @@
       <input type="text" bind:value={draft} maxlength={FACT_STATEMENT_MAX} aria-label={t('memory-correct-label')} onkeydown={editKey} />
     </p>
   {:else if triple !== null}
-    <!-- SM-SF-13 (amended January 2026): one line that reads as a sentence, subject · word · value; the
-         evidence line follows under Details. -->
+    <!-- SM-STN-1, SM-STN-2: one sentence, <Stance> <subject> <link word> <value>., with no `·` or dash;
+         without a stance it starts with the subject, its first letter in upper case for display only.
+         The evidence line follows under Details. -->
     <p class="statement claim">
-      {#if fromAgent}<span class="icon-tile" data-tint="memory"><Icon name="agent" /></span>{/if}{#if !hideSubject}<span class="subject">{@render thingButton(triple.subject)}</span>
-      ·{' '}{/if}{#if marking}<span class="word">{@render marked(triple.predicate.label)}</span>{:else}<span class="word">{triple.predicate.label}</span>{/if}
-      · {#if triple.object.kind === 'thing'}{@render thingButton(triple.object.thing)}{:else if marking}<span class="value">{@render marked(objectText(triple.object))}</span>{:else}<span class="value">{objectText(triple.object)}</span>{/if}
+      {#if fromAgent}<span class="icon-tile" data-tint="memory"><Icon name="agent" /></span>{/if}{#if triple.stance}<span class="stance">{capitalise(triple.stance.label)}</span>{' '}{/if}{#if !hideSubject}<span class="subject">{@render thingButton(triple.subject, triple.stance ? triple.subject.name : capitalise(triple.subject.name))}</span>{' '}{/if}{#if marking}<span class="word">{@render marked(!triple.stance && hideSubject ? capitalise(triple.predicate.label) : triple.predicate.label)}</span>{:else}<span class="word">{!triple.stance && hideSubject ? capitalise(triple.predicate.label) : triple.predicate.label}</span>{/if}{' '}<b class="value">{#if triple.object.kind === 'thing'}{@render thingButton(triple.object.thing, triple.object.thing.name)}{:else if marking}{@render marked(objectText(triple.object))}{:else}{objectText(triple.object)}{/if}</b>{sentenceEnd(objectText(triple.object))}
     </p>
   {:else}
     <p class="statement">

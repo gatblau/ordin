@@ -2,7 +2,7 @@
 // A knowledge page drawn as a formatted page, and which of its links are page links (SM-KN-1). Plan 04,
 // FU-089: the page "Paying suppliers" was shown as its Markdown source.
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { keptMarkdownLink, pageBlocks } from '../src/lib/views/fixed/wikilinks';
 import Knowledge from '../src/lib/views/fixed/Knowledge.svelte';
@@ -10,6 +10,10 @@ import { ok, settle } from './support/fake-backend';
 import { uid } from './support/ids';
 import { loadWindowCatalogue } from './support/ssr';
 import { backendWith, WS } from './fixed-support';
+
+// Mermaid cannot draw under happy-dom (plan 21, OA-2): the library and DOMPurify are test doubles here.
+vi.mock('pele', () => import('./support/mermaid-double').then((m) => m.peleModule));
+vi.mock('dompurify', () => import('./support/mermaid-double').then((m) => m.purifyModule));
 
 beforeAll(loadWindowCatalogue);
 
@@ -109,5 +113,29 @@ describe('SM-KN-1 which links are page links (KnowledgeService.md §P)', () => {
     if (para?.kind !== 'paragraph') throw new Error('expected a paragraph');
     const links = para.inlines.filter((i) => i.kind === 'page_link');
     expect(links).toEqual([{ kind: 'page_link', shown: 'shown', link: { name: 'A' } }]);
+  });
+});
+
+// spec: ordin-desktop/components/ScreensModule#SM-MM-2
+describe('SM-MM-2 a knowledge page draws its diagram when read and in Edit', () => {
+  it('read: a figure with an svg; Edit: the editor node with an svg, which a click opens', async () => {
+    const { target, body } = await draw(view('Intro.\n\n```mermaid\nflowchart TD; A-->B\n```\n'));
+    for (let i = 0; i < 4; i++) {
+      await settle();
+      flushSync();
+    }
+    expect(body.querySelector('figure[role="img"] svg')).not.toBeNull();
+    expect(body.querySelector('pre')).toBeNull();
+    const edit = [...target.querySelectorAll('button')].find((b) => clean(b.getAttribute('aria-label') ?? b.textContent) === 'Edit');
+    edit?.click();
+    for (let i = 0; i < 6; i++) {
+      await settle();
+      flushSync();
+    }
+    const node = target.querySelector('.md-surface .diagram-node') as HTMLElement;
+    expect(node.querySelector('svg')).not.toBeNull();
+    node.click();
+    flushSync();
+    expect(node.querySelector('textarea')?.value).toBe('flowchart TD; A-->B');
   });
 });

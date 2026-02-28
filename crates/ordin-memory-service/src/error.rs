@@ -58,6 +58,8 @@ pub const ALL_CODES: &[&str] = &[
     "MEM_SOURCE_INVALID",
     "MEM_SOURCE_REQUIRED",
     "MEM_SOURCE_TURNED_OFF",
+    "MEM_STANCE_INVALID",
+    "MEM_STANCE_UNKNOWN",
     "MEM_STARTUP_FAILED",
     "MEM_STATEMENT_INVALID",
     "MEM_STORE_TIMEOUT",
@@ -79,6 +81,7 @@ pub const ALL_CODES: &[&str] = &[
     "MEM_THING_NOT_FOUND",
     "MEM_TOOL_UNKNOWN",
     "MEM_TOO_MANY_FOLDERS",
+    "MEM_TOO_MANY_STANCES",
     "MEM_TOO_MANY_TERMS",
     "MEM_TOPIC_INVALID",
     "MEM_TOPIC_REFUSED",
@@ -102,6 +105,13 @@ pub enum MemoryError {
         index: usize,
         field: &'static str,
     },
+    /// MEM-ST-6: a stance word proposed or used as a link word; the text quotes the label.
+    #[error("MEM_TERM_PROPOSAL_INVALID")]
+    StanceWord {
+        index: usize,
+        field: &'static str,
+        label: String,
+    },
     #[error("{code}")]
     Refused { code: &'static str },
     #[error("{code}")]
@@ -122,6 +132,7 @@ impl MemoryError {
             | MemoryError::NotFound { code }
             | MemoryError::Unavailable { code, .. }
             | MemoryError::Internal { code } => code,
+            MemoryError::StanceWord { .. } => "MEM_TERM_PROPOSAL_INVALID",
         }
     }
 
@@ -143,6 +154,14 @@ impl MemoryError {
             MemoryError::Fact { code, index, field } => {
                 crate::provider::fact_sentence(code, *index, field)
             }
+            // spec: ordin-desktop/components/MemoryService#MEM-ST-6
+            MemoryError::StanceWord {
+                index,
+                field,
+                label,
+            } => format!(
+                "facts[{index}].{field}: \"{label}\" is a stated position, not how the subject relates to the value. Put it in stance (such as \"commit to\" or \"prefer\") and use a verb phrase as the link word, such as \"often using\"."
+            ),
             _ => sentence(self.code(), self.retryable()).to_owned(),
         }
     }
@@ -310,6 +329,9 @@ pub(crate) fn sentence(code: &str, retryable: bool) -> &'static str {
             "changed is only for a word with one value at a time, and not with ended."
         }
         "MEM_TOO_MANY_TERMS" => "This workspace has 500 words; use one of them.",
+        // MEM-ST-2 (plan 13 Phase 13).
+        "MEM_TOO_MANY_STANCES" => "This place holds 100 stances. Use a listed stance.",
+        "MEM_STANCE_UNKNOWN" => "That stance is not in this memory.",
         "MEM_SOURCE_REQUIRED" => "source: \"conversation\" or where you read it.",
         "MEM_NOT_A_FACT" => "Remember facts as subject, link word and object.",
         // MEM-TOP-2 (amended January 2026 (user decision; Approved by the user January 2026)).

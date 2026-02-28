@@ -15,8 +15,13 @@ use ordin_types::wire::ContentRef;
 use serde_json::{json, Value};
 use support::*;
 
-/// 451 rows; 471 with the twenty `minutes` rows (SVC-MIN-1, SVC-MIN-3).
-const ROWS: usize = if cfg!(feature = "minutes") { 471 } else { 451 };
+/// 452 rows (451, then setup.choose_harness, SVC-CHO-1); 472 with the twenty `minutes` rows (SVC-MIN-1,
+/// SVC-MIN-3).
+// 491 with files.create_folder, files.rename, files.move_folder_to_bin,
+// files.restore_folder_from_bin and app.pick_files (SVC-FO-1 to SVC-FO-3, DSK-FO-1).
+// 492 with files.save_exports (DSK-EXA-1); 493 with workspaces.file_link (SVC-LF-1).
+// 498 with the five group commands (SVC-GR-1 to SVC-GR-5); 504 with the six clone commands (SVC-CL-7).
+const ROWS: usize = if cfg!(feature = "minutes") { 504 } else { 484 };
 
 fn approval_press() -> Value {
     json!({"card_ref": "q8Zt3VxN0pLk2mRb7sYw1A", "decision": "approve"})
@@ -332,7 +337,7 @@ async fn error_path_a_form_that_approves() {
 // Scenario: Happy path — the merged catalogue
 #[test]
 fn happy_path_the_merged_catalogue() {
-    // Amended for ADR-110 to ADR-114: 400 rows after ADR-114; 417 after plan 05 Phase 9 removed three; 415 after FU-019 removed two more; 416 after ordin.delete_conversation; 422 after ADR-118 and ADR-120 (SVC-TR-3); 423 after runs.start_task (SVC-TF-1); 433 after the ten team workspace commands (SVC-TW-1); 434 after team_knowledge.results_choices (SVC-TW-1, amended January 2026 by the user's decision); 435 after diagnostics.clear_logs (SVC-LOG-1); 436 after app.open_web_page (SVC-WEB-1); 438 after memory.thing_topics and memory.set_thing_topic (SVC-TOP-1); 439 after identity.save_github_token (SVC-GH-PAT-1); 440 after agents.installed_file (SM-NS-11); 442 after app.agent_settings and app.change_agent_setting (SVC-AGM-1); 444 after dashboards.export and dashboards.add_to_presentation (SVC-DBX-1); 448 after app.ssh_keys, app.create_ssh_key, app.choose_ssh_key and app.check_ssh_key (SVC-SSH-1); 449 after knowledge.export (SVC-KEX-1); 451 after confluence.connect_token and confluence.connect_with_jira (SVC-CONF-TOKEN-1).
+    // Amended for ADR-110 to ADR-114: 400 rows after ADR-114; 417 after plan 05 Phase 9 removed three; 415 after FU-019 removed two more; 416 after ordin.delete_conversation; 422 after ADR-118 and ADR-120 (SVC-TR-3); 423 after runs.start_task (SVC-TF-1); 433 after the ten team workspace commands (SVC-TW-1); 434 after team_knowledge.results_choices (SVC-TW-1, amended January 2026 by the user's decision); 435 after diagnostics.clear_logs (SVC-LOG-1); 436 after app.open_web_page (SVC-WEB-1); 438 after memory.thing_topics and memory.set_thing_topic (SVC-TOP-1); 439 after identity.save_github_token (SVC-GH-PAT-1); 440 after agents.installed_file (SM-NS-11); 442 after app.agent_settings and app.change_agent_setting (SVC-AGM-1); 444 after dashboards.export and dashboards.add_to_presentation (SVC-DBX-1); 448 after app.ssh_keys, app.create_ssh_key, app.choose_ssh_key and app.check_ssh_key (SVC-SSH-1); 449 after knowledge.export (SVC-KEX-1); 451 after confluence.connect_token and confluence.connect_with_jira (SVC-CONF-TOKEN-1); 452 after setup.choose_harness (SVC-CHO-1); 459 after files.move and files.show_in_folder (FileService.md FS-MV, OrdinDesktop.md DSK-SIF-1); 461 after memory.merge_stance and memory.stances_not_alike (SVC-ST-1); 463 after files.run_changes and runs.undo_changes (FileService.md FS-UR-8, OrdinHost.md OH-UR-3); 464 after confluence.replace_token (SVC-CONF-TOKEN-2); one more after files.save_exports (OrdinDesktop.md DSK-EXA-1).
     assert_eq!(CATALOGUE.len(), ROWS);
     let mut names: Vec<&str> = CATALOGUE.iter().map(|m| m.name).collect();
     names.sort_unstable();
@@ -614,4 +619,38 @@ async fn edge_a_task_form_block_is_checked() {
         .await
         .unwrap_err();
     assert!(not_a_file.iter().any(|r| r.code == "BLOCK_FORM_INVALID"));
+}
+
+// Scenario: Error — on a server's backend (clone commands, SVC-CL)
+// spec: ordin-desktop/components/ServiceApi#SVC-CL-6
+#[tokio::test]
+async fn error_on_a_servers_backend_the_clone_commands_are_refused() {
+    let id = json!({"clone_id": "0192a1d0-2222-7333-8444-555566667777"});
+    let cases = [
+        (
+            "projects.remote_branches",
+            json!({"address": "https://github.com/acme/portal"}),
+        ),
+        (
+            "projects.start_clone",
+            json!({"address": "https://github.com/acme/portal", "branch": "main", "parent": null}),
+        ),
+        ("projects.clone_progress", id.clone()),
+        ("projects.cancel_clone", id),
+        (
+            "projects.clone_removal_facts",
+            json!({"source_link_id": "0192a1d0-2222-7333-8444-555566667777"}),
+        ),
+        (
+            "projects.delete_downloaded_copy",
+            json!({"path": "/home/sam/ordin/code/portal"}),
+        ),
+    ];
+    for (name, input) in cases {
+        let api = Mock::answering(json!({}));
+        let body = envelope(name, input);
+        let (_, json) = handle_with(&api, &body, name, paired(), 10).await;
+        assert_eq!(json["error"]["code"], "SVC_COMMAND_LOCAL_ONLY", "{name}");
+        assert!(api.calls().is_empty(), "{name}");
+    }
 }

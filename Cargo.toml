@@ -130,6 +130,7 @@ portable-pty = "0.9.0"
 prometheus-client = "0.25.1"
 pulldown-cmark = "0.13.6"
 quick-xml = "0.42.0"
+ammonia = "4.2.5"
 # Signals to a process group from safe code (Claude Local Adapter, `cancel` step 2). Already in Cargo.lock.
 nix = { version = "0.31", default-features = false, features = ["signal"] }
 memory = { path = "memory", default-features = false, features = ["sql", "embedded"] }

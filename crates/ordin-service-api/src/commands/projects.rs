@@ -17,7 +17,7 @@ pub use ordin_types::num::Sha256Hex;
 pub use ordin_types::time::Timestamp;
 pub use ordin_types::{
     AgentInstanceId, ChangeSetEntryId, CodingTaskId, FileVersionId, PlaceId, ProjectId, RunId,
-    WorkspaceId,
+    SourceLinkId, WorkspaceId,
 };
 
 /// An unjournalled stream to the screens (terminal bytes, language-server messages).
@@ -171,6 +171,78 @@ pub struct ProjectFetchOutcome {
     pub changes: Vec<RepositoryOriginChange>,
 }
 
+// ---- a GitHub repository downloaded to this computer (phase 2C W-CL-1 to W-CL-3) ----
+
+/// What `projects.remote_branches` found on GitHub (W-CL-1).
+// spec: ordin-desktop/components/ServiceApi#SVC-CL-7
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct RemoteBranches {
+    /// `owner/name`.
+    pub repository: String,
+    pub default_branch: String,
+    /// The default first, the rest by byte order; at most 5 000.
+    pub branches: Vec<String>,
+    pub truncated: bool,
+    pub default_parent: String,
+}
+
+/// One clone (W-CL-2): the owner's UUIDv7, carried as its text as `StreamId` is (SPEC-GAP-26).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct CloneId(pub String);
+
+impl<'de> Deserialize<'de> for CloneId {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let raw = String::deserialize(d)?;
+        if is_uuid_text(&raw) {
+            Ok(CloneId(raw))
+        } else {
+            Err(serde::de::Error::custom("not a lowercase hyphenated UUID"))
+        }
+    }
+}
+
+/// The state of a clone (W-CL-2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CloneState {
+    Running,
+    Done,
+    Failed,
+    Cancelled,
+}
+
+/// How far a clone has got (W-CL-2): `path` only with `done`, `error` only with `failed`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct CloneProgress {
+    pub state: CloneState,
+    pub received_objects: u64,
+    pub total_objects: u64,
+    pub received_bytes: u64,
+    pub path: Option<String>,
+    pub existing: bool,
+    pub error: Option<crate::ServiceError>,
+}
+
+/// The answer of `projects.start_clone` (W-CL-2).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct ProjectsStartCloneResult {
+    pub clone_id: CloneId,
+}
+
+/// What removing a link would leave behind (W-CL-3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct CloneRemovalFacts {
+    pub downloaded_by_ordin: bool,
+    pub uncommitted_files: u32,
+    pub unpushed_commits: u32,
+    pub stashes: u32,
+}
+
 // ---- inputs (mechanical names, SA-RECON-02) ----
 
 /// Declares one input struct with `deny_unknown_fields`.
@@ -271,6 +343,19 @@ input!(/// `projects.check_now` (`fetch_followed` for one original).
     ProjectsCheckNowInput { repo_place: PlaceId, branch: String });
 input!(/// `projects.set_check_commands` (SA-CLOSE-03 of the owner; ServiceApi.md SA-CLOSE-07).
     ProjectsSetCheckCommandsInput { project_id: ProjectId, commands: Vec<String> });
+// spec: ordin-desktop/components/ServiceApi#SVC-CL-2
+input!(/// `projects.remote_branches` (SVC-CL-1 of the clone amendment).
+    ProjectsRemoteBranchesInput { address: String });
+input!(/// `projects.start_clone`: `parent` absent or `null` is the default folder (SVC-CL-2).
+    ProjectsStartCloneInput { address: String, branch: String, parent: Option<String> });
+input!(/// `projects.clone_progress` (SVC-CL-3).
+    ProjectsCloneProgressInput { clone_id: CloneId });
+input!(/// `projects.cancel_clone` (SVC-CL-3).
+    ProjectsCancelCloneInput { clone_id: CloneId });
+input!(/// `projects.clone_removal_facts` (SVC-CL-4).
+    ProjectsCloneRemovalFactsInput { source_link_id: SourceLinkId });
+input!(/// `projects.delete_downloaded_copy` (SVC-CL-5).
+    ProjectsDeleteDownloadedCopyInput { path: String });
 
 // ---- checks ----
 
@@ -358,6 +443,31 @@ impl CommandInput for ProjectsRestartLanguageServerInput {
     }
 }
 
+// spec: ordin-desktop/components/ServiceApi#SVC-CL-2
+impl CommandInput for ProjectsRemoteBranchesInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::text(&self.address, 1, 2048, "/address")
+    }
+}
+
+impl CommandInput for ProjectsStartCloneInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        // The branch and the folder are the owner's to judge, so a refusal carries its code.
+        rules::text(&self.address, 1, 2048, "/address")?;
+        rules::text(&self.branch, 0, 1024, "/branch")?;
+        if let Some(parent) = &self.parent {
+            rules::text(parent, 0, 4096, "/parent")?;
+        }
+        Ok(())
+    }
+}
+
+impl CommandInput for ProjectsDeleteDownloadedCopyInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::text(&self.path, 1, 4096, "/path")
+    }
+}
+
 /// Inputs with no stateless rule beyond their shape.
 macro_rules! no_rules {
     ($($ty:ty),* $(,)?) => {$(
@@ -400,6 +510,9 @@ no_rules!(
     ProjectsTerminalResizeInput,
     ProjectsTerminalCloseInput,
     ProjectsCheckNowInput,
+    ProjectsCloneProgressInput,
+    ProjectsCancelCloneInput,
+    ProjectsCloneRemovalFactsInput,
 );
 
 #[cfg(test)]

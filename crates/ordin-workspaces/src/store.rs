@@ -96,6 +96,8 @@ pub(crate) fn link_row(row: &SqliteRow) -> Result<SourceLink, WorkspaceError> {
         state: from_text::<SourceLinkState>(&row.try_get::<String, _>("state")?)?,
         added_at: ts_req(row, "added_at")?,
         last_read_at: ts_opt(row, "last_read_at")?,
+        // spec: ordin-desktop/components/WorkspaceService#WS-LF-1
+        filed_in: row.try_get("filed_in")?,
     })
 }
 

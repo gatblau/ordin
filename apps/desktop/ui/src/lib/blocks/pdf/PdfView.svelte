@@ -9,6 +9,7 @@
   import { onDestroy, onMount } from 'svelte';
 
   import { t } from '../../i18n/fluent';
+  import ZoomControl, { ZOOMS, ZOOM_DEFAULT } from '../ZoomControl.svelte';
   import { drawTextLayer, openPdf, pdfBytes, PDF_PAGE_LIMIT, type PdfDocument } from './pdf-loader';
 
   interface Props {
@@ -21,8 +22,7 @@
   }
   let { bytes, label, onopen }: Props = $props();
 
-  const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
-  let zoomAt = $state(2);
+  let zoomAt = $state(ZOOM_DEFAULT);
   const zoom = $derived(ZOOMS[zoomAt] ?? 1);
   let total = $state(0);
   let phase = $state<'loading' | 'ready' | 'failed'>('loading');
@@ -104,13 +104,7 @@
   {:else if phase === 'failed'}
     <p class="secondary">{t('doc-pdf-failed')}</p>
   {:else}
-    <div class="zoom" role="group" aria-label={t('doc-pdf-zoom', { percent: Math.round(zoom * 100) })}>
-      <!-- SM-PDF-1 (amended January 2026; user decision; Approved by the user January 2026): small − and +
-           buttons in the editor toolbar's style, named Zoom out and Zoom in. -->
-      <button type="button" class="zoom-btn" aria-label={t('doc-pdf-zoom-out')} title={t('doc-pdf-zoom-out')} disabled={zoomAt === 0} onclick={() => (zoomAt = Math.max(0, zoomAt - 1))}><span aria-hidden="true">−</span></button>
-      <span aria-live="polite">{t('doc-pdf-zoom', { percent: Math.round(zoom * 100) })}</span>
-      <button type="button" class="zoom-btn" aria-label={t('doc-pdf-zoom-in')} title={t('doc-pdf-zoom-in')} disabled={zoomAt === ZOOMS.length - 1} onclick={() => (zoomAt = Math.min(ZOOMS.length - 1, zoomAt + 1))}><span aria-hidden="true">+</span></button>
-    </div>
+    <ZoomControl bind:zoomAt />
     <div class="pages" bind:this={pagesEl}>
       {#each { length: shown } as _, index (index)}
         <div class="page" data-page={index + 1} role="region" aria-label={t('doc-pdf-page', { page: index + 1, total })}></div>
@@ -133,22 +127,6 @@
   }
   .secondary {
     color: var(--color-text-muted);
-  }
-  .zoom {
-    display: flex;
-    gap: var(--space-04);
-    align-items: center;
-  }
-  /* The editor toolbar's icon button (MarkdownEditor.svelte `.md-tool`). */
-  .zoom-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    inline-size: 1.75rem;
-    block-size: 1.75rem;
-    padding: 0;
-    font-size: 1.125rem;
-    line-height: 1;
   }
   .pages {
     display: flex;

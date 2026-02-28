@@ -282,7 +282,8 @@ describe("A document's screen (V8 `md`)", () => {
 });
 
 describe('The workflow screen (V8 `flow`)', () => {
-  it('each agent draws i-agent in accent text; Run… i-play; the other actions in the ⋯ menu; Restore none', async () => {
+  // SM-WF-16: one main action, Run, with i-play; no ⋯ menu on the screen; Restore none.
+  it('Run draws i-play; the screen has no ⋯ menu; the agents are named in the summary; Restore none', async () => {
     preset.workflow = (c: never) => {
       (c as unknown as { view: unknown }).view = {
         agents: [{ key: 'analyst', presence: 'present' }],
@@ -298,11 +299,11 @@ describe('The workflow screen (V8 `flow`)', () => {
     const { state } = await backendWith({ groups: GROUPS });
     const out = plain(html(WorkflowScreen, { backend: state, workspaceId: WS, instance: 'wf1' }));
     preset.workflow = undefined;
-    expect(out).toMatch(new RegExp(`<span class="icon-tile" data-tint="accent-ink">${escape(svg('agent'))}</span> Analyst`));
-    expect(out).toMatch(iconButton('play', 'Run…'));
-    // Actions in menus (11 §4): Change, Duplicate, Export, Rename and Remove sit in the ⋯ menu, closed at first.
-    expect(out).toMatch(/aria-haspopup="menu"/);
+    expect(out).toMatch(iconButton('play', 'Run'));
+    // The screen's other actions are in the workflow's tree menu only (SM-WF-3).
+    expect(out).not.toMatch(/aria-haspopup="menu"/);
     expect(out).not.toMatch(/>Duplicate…</);
+    expect(out).toContain('Analyst');
     expect(out).toMatch(/<button[^>]*>Restore<\/button>/);
   });
 });

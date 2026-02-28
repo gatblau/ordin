@@ -27,6 +27,43 @@ github_app_env() {
   fi
 }
 
+# PB-REL-36: the Microsoft app client id the desktop program compiles in (`option_env!("MICROSOFT_CLIENT_ID")`).
+# Empty: MICROSOFT_CLIENT_ID is removed from the build's environment, so Microsoft 365 needs a company profile.
+# spec: ordin-desktop/phase-5-playbook#PB-REL-36
+microsoft_app_env() {
+  local id="${RELEASE_MICROSOFT_CLIENT_ID:-}"
+  [[ "$id" =~ ^[A-Za-z0-9._-]{0,128}$ ]] \
+    || die "RELEASE_MICROSOFT_CLIENT_ID may hold only letters, digits, '.', '_' and '-' (at most 128)"
+  if [ -n "$id" ]; then
+    export MICROSOFT_CLIENT_ID="$id"
+    note "Microsoft sign-in: the Microsoft app $id (no company profile needed)"
+  else
+    unset MICROSOFT_CLIENT_ID
+    note "Microsoft sign-in: no Microsoft app (RELEASE_MICROSOFT_CLIENT_ID is empty); Microsoft 365 needs a company profile"
+  fi
+}
+
+# PB-REL-37: the macOS disk image, made here rather than by Tauri, so it holds the app only and no link to
+# /Applications (ordin offers to move itself to the person's own Applications folder, DSK-MOVE-1). Any image
+# Tauri left in <bundle dir>/dmg is replaced; the image is <bundle dir>/dmg/<app>_<version>_<arch>.dmg.
+# spec: ordin-desktop/phase-5-playbook#PB-REL-37
+make_dmg() { # make_dmg <bundle dir> <version>
+  local bundle="$1" version="$2" app arch stage out
+  app="$(find "$bundle/macos" -maxdepth 1 -type d -name '*.app' 2>/dev/null | head -1)"
+  [ -n "$app" ] || die "the build produced no .app in $bundle/macos, so there is no disk image to make"
+  case "$(uname -m)" in arm64|aarch64) arch=aarch64 ;; *) arch=x64 ;; esac
+  stage="$(mktemp -d)"
+  cp -R "$app" "$stage/"
+  rm -rf "$bundle/dmg" && mkdir -p "$bundle/dmg"
+  out="$bundle/dmg/$(basename "$app" .app)_${version}_${arch}.dmg"
+  if ! hdiutil create -volname "Open ordin" -srcfolder "$stage" -format UDZO -ov "$out" >/dev/null; then
+    rm -rf "$stage" "$bundle/dmg"
+    die "hdiutil could not make the disk image; nothing was kept"
+  fi
+  rm -rf "$stage"
+  note "disk image: $out (the app only, no Applications link)"
+}
+
 # PB-REL-1: KEY=value lines; a value already in the environment wins.
 load_conf() {
   local conf="${RELEASE_CONF:-$ROOT/release/release.conf}" line key value
@@ -276,7 +313,15 @@ release_gate() {
     local)
       make -C "$ROOT" check
       note "WARNING: RELEASE_GATE=local runs make check only; nothing here shows that the journeys passed on this commit (PB-REL-27)." ;;
-    *) die "RELEASE_GATE must be evidence or local (it is ${RELEASE_GATE}). Nothing was built." ;;
+    # PB-REL-32: the test channel may build with no gate, to try a fix quickly; the real channel never.
+    # spec: ordin-desktop/phase-5-playbook#PB-REL-32
+    none)
+      [ "${RELEASE_CHANNEL:-test}" = test ] \
+        || die "RELEASE_GATE=none is for the test channel only; a real release needs the gate and the journeys. Nothing was built."
+      need_tool git
+      require_clean_tree "Nothing was built."
+      note "WARNING: RELEASE_GATE=none: no test was run or checked for commit $(git -C "$ROOT" rev-parse HEAD). This build is for the test channel only." ;;
+    *) die "RELEASE_GATE must be evidence, local or none (it is ${RELEASE_GATE}). Nothing was built." ;;
   esac
 }
 

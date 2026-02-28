@@ -15,7 +15,9 @@
 
 mod confluence;
 mod error;
+mod filing;
 mod grants;
+mod groups;
 mod items;
 mod jira;
 mod links;
@@ -41,6 +43,7 @@ use std::time::Duration;
 use ordin_journal::ModuleMigrations;
 
 pub use error::{WorkspaceError, ALL_CODES};
+pub use groups::{GroupBinTicket, GroupEntry};
 
 /// The folder under `<documents>/ordin` that holds every remote link's working copy (WS-WC-1);
 /// a workspace's own folder never takes this name.
@@ -112,9 +115,15 @@ const SQLITE_MIGRATIONS: &[ordin_journal::MigrationStep] = &[
     (3, "jira issue links", include_str!("sql/sqlite_v3.sql")),
     // Amended January 2026, ADR-121: the results folder, its files and the waiting grants.
     (4, "team workspaces", include_str!("sql/sqlite_v4.sql")),
+    // Amended 2026-02-28: links filed in the own folder's folders.
+    // spec: ordin-desktop/components/WorkspaceService#WS-LF-9
+    (5, "link filing", include_str!("sql/sqlite_v5.sql")),
+    // Amended 2026-02-28: groups of the Documents tree.
+    // spec: ordin-desktop/components/WorkspaceService#WS-GR-12
+    (6, "document groups", include_str!("sql/sqlite_v6.sql")),
 ];
 
-/// Registered by the program with the Journal's `MigrationRegistry` (R3): module `workspaces`, four
+/// Registered by the program with the Journal's `MigrationRegistry` (R3): module `workspaces`, six
 /// SQLite steps, no PostgreSQL step (this module does not run in the agent profile).
 // spec: ordin-desktop/components/WorkspaceService#SA-RECON-03
 pub fn migrations() -> ModuleMigrations {

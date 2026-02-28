@@ -68,3 +68,47 @@ fn error_unreadable_facts_recommend_the_smaller_model() {
     };
     assert_eq!(recommend(&apple_unreadable), SpeechModelChoice::Smaller);
 }
+
+// Plan 13 Phase 12: the line was written as `invalid_event_name` because its message had spaces.
+// spec: ordin-desktop/components/TranscriptionService#TRX-MACH-3
+#[test]
+fn the_recommendation_is_logged_under_its_own_name() {
+    #[derive(Clone, Default)]
+    struct Lines(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+    impl std::io::Write for Lines {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().expect("lines").extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let lines = Lines::default();
+    let writer = lines.clone();
+    let subscriber = ordin_types::log::subscriber(move || writer.clone(), tracing::Level::INFO);
+    let facts = MachineFacts {
+        apple_silicon: true,
+        logical_processors: 8,
+        memory_gib: 16,
+        avx2: false,
+    };
+    tracing::subscriber::with_default(subscriber, || {
+        super::machine::log_recommendation(SpeechModelChoice::Larger, &facts);
+    });
+    let text = String::from_utf8(lines.0.lock().expect("lines").clone()).expect("utf-8");
+    assert!(
+        text.contains(r#""event":"transcription.model_recommended""#),
+        "{text}"
+    );
+    for field in [
+        "choice",
+        "apple_silicon",
+        "logical_processors",
+        "memory_gib",
+        "avx2",
+    ] {
+        assert!(text.contains(field), "{field} missing: {text}");
+    }
+    assert!(!text.contains("invalid_event_name"), "{text}");
+}

@@ -17,7 +17,7 @@ mod validate;
 
 pub use error::{ApprovalError, ALL_CODES};
 pub use model::{
-    ApprovalConfig, ApprovalOutcome, ApprovalRecord, ApprovalRequest, ApproverPolicy, ApproverVia,
-    ChatChannel, PressOrigin, WaitOutcome,
+    ApprovalConfig, ApprovalOutcome, ApprovalRecord, ApprovalRequest, ApprovedFor, ApproverPolicy,
+    ApproverVia, ChatChannel, PressOrigin, WaitOutcome,
 };
 pub use service::ApprovalService;

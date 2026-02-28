@@ -445,6 +445,7 @@ impl Env {
                 state: SourceLinkState::Active,
                 added_at: Timestamp::now(),
                 last_read_at: None,
+                filed_in: String::new(),
             });
         id
     }
@@ -488,6 +489,7 @@ impl Env {
             shared_at: None,
             cites_other_computer: false,
             tags: Vec::new(),
+            own_folder: None,
             folder: None,
             folder_description: None,
             set_by_company: None,

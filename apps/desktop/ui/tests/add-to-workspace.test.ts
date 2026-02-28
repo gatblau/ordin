@@ -69,6 +69,18 @@ describe('Add to this workspace — SharePoint and Confluence (SM-AW-1, SM-AW-2,
     expect(model.results).toEqual([]);
   });
 
+  // spec: ordin-desktop/components/ScreensModule#SM-AW-5
+  it('Edge case — a search that finds nothing says so; a new query hides the line until it is answered', async () => {
+    const { handle, state } = await backendWith({ groups: GROUPS, setup: (tr) => tr.on('confluence.find', ok([])) });
+    const model = new AddToWorkspaceModel(handle, WS);
+    model.choose('confluence');
+    model.query = 'Supplier policy';
+    await model.search('Supplier policy');
+    expect(render(state, model)).toContain(t('add-search-none', { query: 'Supplier policy' }));
+    model.query = 'Supplier policy 2';
+    expect(render(state, model)).not.toContain('Nothing found');
+  });
+
   it('Error path — SharePoint needs a sign-in first: the sign-in step replaces the list, and a successful wait searches again', async () => {
     let signedIn = false;
     const { handle, transport, state } = await backendWith({
@@ -192,14 +204,14 @@ describe('Add to this workspace — a folder on this computer (SM-AW-3)', () => 
 });
 
 describe('Add to this workspace — Where it lives (SM-AW-1)', () => {
-  it('lists the entries the backend answers, marks a kind already linked, and draws no GitHub, GitLab, Email or Slack', async () => {
+  it('lists the entries the backend answers, marks a kind already linked, and draws no GitLab, Email or Slack (GitHub is SM-CL-1)', async () => {
     const { handle, state } = await backendWith({ groups: GROUPS, setup: (tr) => tr.on('workspaces.links', ok([link(uid('l1'), 'sharepoint_location', 'Contracts 2026')])) });
     const model = new AddToWorkspaceModel(handle, WS);
     await model.loadLinks();
     const out = render(state, model);
     for (const words of ['Add to this workspace', t('add-intro'), 'SharePoint', 'Confluence', 'This computer', 'A code repository on this computer', 'Jira issue…']) expect(out).toContain(words);
     expect(out.match(/Linked/g)).toHaveLength(1);
-    for (const absent of ['GitHub', 'GitLab', 'Email…', 'Slack']) expect(out).not.toContain(absent);
+    for (const absent of ['GitLab', 'Email…', 'Slack']) expect(out).not.toContain(absent);
     expect(model.linked('sharepoint')).toBe(true);
     expect(model.linked('confluence')).toBe(false);
   });
@@ -295,5 +307,179 @@ describe('Removing a link (SM-RL-1, SM-RL-2)', () => {
     const out = tree(state, model).replace(/[\u2068\u2069]/g, '');
     expect(out).toContain('aria-label="More actions for ABC-12"');
     expect(out).toContain('title="More actions"');
+  });
+});
+
+// A code repository on GitHub (SM-CL-1 to SM-CL-6, SM-CL-9).
+describe('A code repository on GitHub (SM-CL)', () => {
+  const PORTAL = { repository: 'acme/portal', default_branch: 'main', branches: ['main', 'release'], truncated: false, default_parent: '/Users/sam/ordin/code' };
+  const CLONE = uid('clone-1');
+  const running = (received: number, total: number) => ok({ state: 'running', received_objects: received, total_objects: total, received_bytes: 0, path: null, existing: false, error: null });
+  const done = (path: string, existing = false) => ok({ state: 'done', received_objects: 9, total_objects: 9, received_bytes: 900, path, existing, error: null });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CL-1
+  it('is offered on a local backend that answers projects.start_clone, and never on a server', async () => {
+    const local = await backendWith({ groups: GROUPS });
+    expect(render(local.state, new AddToWorkspaceModel(local.handle, WS))).toContain('A code repository on GitHub');
+    const server = await backendWith({ kind: 'server', groups: GROUPS });
+    expect(render(server.state, new AddToWorkspaceModel(server.handle, WS))).not.toContain('A code repository on GitHub');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CL-2
+  // spec: ordin-desktop/components/ScreensModule#SM-CL-3
+  // spec: ordin-desktop/components/ScreensModule#SM-CL-4
+  // spec: ordin-desktop/components/ScreensModule#SM-CL-5
+  it('adds a branch from GitHub', async () => {
+    let polls = 0;
+    const { handle, transport, state } = await backendWith({
+      groups: GROUPS,
+      setup: (tr) =>
+        tr
+          .on('projects.remote_branches', ok(PORTAL))
+          .on('projects.start_clone', ok({ clone_id: CLONE }))
+          .on('projects.clone_progress', () => (++polls === 1 ? running(3, 9) : done('/Users/sam/ordin/code/portal')))
+          .on('workspaces.add_link', ok(link(uid('l-portal'), 'git_repository_folder', 'portal'))),
+    });
+    const model = new AddToWorkspaceModel(handle, WS);
+    model.choose('github');
+    expect(model.step).toBe('github');
+    expect(render(state, model)).toContain('Get a repository from GitHub');
+    model.typeAddress('  https://github.com/acme/portal ');
+    await model.showBranches();
+    expect(transport.sentOf('projects.remote_branches')[0]?.input).toEqual({ address: 'https://github.com/acme/portal' });
+    expect(model.branch).toBe('main');
+    let out = render(state, model);
+    expect(out).toContain('Found acme/portal');
+    expect(out).toContain('main (default)');
+    expect(out).toContain('It will be saved in /Users/sam/ordin/code/portal');
+    model.branch = 'release';
+    await model.getRepository();
+    expect(transport.sentOf('projects.start_clone')[0]?.input).toEqual({ address: 'https://github.com/acme/portal', branch: 'release' });
+    expect(await model.pollClone()).toBe(true);
+    out = html(AddToWorkspace, { backend: state, workspaceId: WS, instance: null, model });
+    expect(out).toContain('role="progressbar"');
+    expect(out).toContain('aria-valuenow="33"');
+    expect(text(out)).toContain('Stop');
+    expect(await model.pollClone()).toBe(false);
+    expect(transport.sentOf('projects.clone_progress').map((e) => e.input)).toEqual([{ clone_id: CLONE }, { clone_id: CLONE }]);
+    expect(transport.sentOf('workspaces.add_link')[0]?.input).toEqual({ workspace_id: WS, location: { kind: 'git_repository_folder', path: '/Users/sam/ordin/code/portal' } });
+    expect(model.step).toBe('added');
+    expect(render(state, model)).toContain('Added');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CL-3
+  it('Choose another folder', async () => {
+    const { handle, transport, state } = await backendWith({
+      groups: GROUPS,
+      setup: (tr) =>
+        tr
+          .on('projects.remote_branches', ok(PORTAL))
+          .on('app.pick_folder', ok({ folder: '/Users/sam/src' }))
+          .on('projects.start_clone', ok({ clone_id: CLONE })),
+    });
+    const model = new AddToWorkspaceModel(handle, WS);
+    model.choose('github');
+    model.typeAddress('https://github.com/acme/portal');
+    await model.showBranches();
+    await model.chooseCloneFolder();
+    expect(render(state, model)).toContain('It will be saved in /Users/sam/src/portal');
+    await model.getRepository();
+    expect(transport.sentOf('projects.start_clone')[0]?.input).toEqual({ address: 'https://github.com/acme/portal', branch: 'main', parent: '/Users/sam/src' });
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CL-6
+  it('Sign-in needed', async () => {
+    const { handle, state } = await backendWith({
+      groups: GROUPS,
+      setup: (tr) => tr.on('projects.remote_branches', err('PROJ_SIGN_IN_NEEDED', 'Sign in to GitHub or GitLab first, then try again.', { action: 'sign_in_again' })),
+    });
+    const model = new AddToWorkspaceModel(handle, WS);
+    model.choose('github');
+    model.typeAddress('https://github.com/acme/private');
+    await model.showBranches();
+    const out = render(state, model);
+    expect(out).toContain('This repository needs you to sign in to GitHub.');
+    expect(out).toContain('Open Settings');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CL-6
+  it('Stop', async () => {
+    const { handle, transport, state } = await backendWith({
+      groups: GROUPS,
+      setup: (tr) =>
+        tr
+          .on('projects.remote_branches', ok(PORTAL))
+          .on('projects.start_clone', ok({ clone_id: CLONE }))
+          .on('projects.cancel_clone', ok({}))
+          .on('projects.clone_progress', ok({ state: 'cancelled', received_objects: 1, total_objects: 9, received_bytes: 0, path: null, existing: false, error: null })),
+    });
+    const model = new AddToWorkspaceModel(handle, WS);
+    model.choose('github');
+    model.typeAddress('https://github.com/acme/portal');
+    await model.showBranches();
+    await model.getRepository();
+    await model.stopClone();
+    expect(transport.sentOf('projects.cancel_clone')[0]?.input).toEqual({ clone_id: CLONE });
+    expect(await model.pollClone()).toBe(false);
+    const out = render(state, model);
+    expect(out).toContain('Stopped. Nothing was saved.');
+    expect(out).toContain('Get repository');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CL-6
+  it('Error — the folder name is taken', async () => {
+    const { handle, state } = await backendWith({
+      groups: GROUPS,
+      setup: (tr) =>
+        tr
+          .on('projects.remote_branches', ok(PORTAL))
+          .on('projects.start_clone', err('PROJ_CLONE_TARGET_TAKEN', "There's already a folder with that name there. Choose another folder.")),
+    });
+    const model = new AddToWorkspaceModel(handle, WS);
+    model.choose('github');
+    model.typeAddress('https://github.com/acme/portal');
+    await model.showBranches();
+    await model.getRepository();
+    const out = render(state, model);
+    expect(out).toContain("There's already a folder with that name there. Choose another folder.");
+    expect(out).toContain('Choose another folder…');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CL-6
+  it('Error — a branch gone reads the branches again once', async () => {
+    const { handle, transport } = await backendWith({
+      groups: GROUPS,
+      setup: (tr) =>
+        tr
+          .on('projects.remote_branches', ok(PORTAL))
+          .on('projects.start_clone', err('PROJ_CLONE_BRANCH_GONE', "That branch isn't on GitHub any more. Choose another branch.")),
+    });
+    const model = new AddToWorkspaceModel(handle, WS);
+    model.choose('github');
+    model.typeAddress('https://github.com/acme/portal');
+    await model.showBranches();
+    await model.getRepository();
+    await vi.waitFor(() => expect(transport.sentOf('projects.remote_branches')).toHaveLength(2));
+    expect(model.error?.code).toBe('PROJ_CLONE_BRANCH_GONE');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CL-5
+  it('an existing copy is linked as it is, and Added says so', async () => {
+    const { handle, state } = await backendWith({
+      groups: GROUPS,
+      setup: (tr) =>
+        tr
+          .on('projects.remote_branches', ok(PORTAL))
+          .on('projects.start_clone', ok({ clone_id: CLONE }))
+          .on('projects.clone_progress', done('/Users/sam/ordin/code/portal', true))
+          .on('workspaces.add_link', ok(link(uid('l-portal'), 'git_repository_folder', 'portal'))),
+    });
+    const model = new AddToWorkspaceModel(handle, WS);
+    model.choose('github');
+    model.typeAddress('https://github.com/acme/portal');
+    await model.showBranches();
+    await model.getRepository();
+    await model.pollClone();
+    expect(render(state, model)).toContain('/Users/sam/ordin/code/portal already had this repository, so it was linked as it is.');
   });
 });

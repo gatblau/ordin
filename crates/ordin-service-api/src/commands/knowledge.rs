@@ -136,6 +136,11 @@ pub struct PageSummary {
     pub cites_other_computer: bool,
     // Amended January 2026 (ADR-104).
     pub tags: Vec<String>,
+    /// SVC-FO-6: for a page of this workspace, its folder below `knowledge/` ("" at the top);
+    /// absent for every other page.
+    // spec: ordin-desktop/components/ServiceApi#SVC-FO-6
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own_folder: Option<String>,
     // Amended January 2026 (ADR-110).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub folder: Option<String>,
@@ -328,6 +333,11 @@ pub struct KnowledgeWriteInput {
     pub page_type: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// SVC-FO-5: a folder below `knowledge/`, `/`-separated, no leading or trailing `/`;
+    /// absent, null or "" = `knowledge/` itself. KnowledgeService.md KS-FO-2 holds the rules.
+    // spec: ordin-desktop/components/ServiceApi#SVC-FO-5
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -528,9 +538,17 @@ impl CommandInput for KnowledgeWriteInput {
                 return Err(rules::reject("/type"));
             }
         }
-        check_description(&self.description)
+        check_description(&self.description)?;
+        if let Some(f) = &self.folder {
+            rules::bytes(f, 0, KNOWLEDGE_FOLDER_MAX_BYTES, "/folder")?;
+        }
+        Ok(())
     }
 }
+
+/// A `knowledge.write` folder is bounded here; KS-FO-2's rule is the Knowledge Service's
+/// (`KNOW_FOLDER_INVALID`).
+const KNOWLEDGE_FOLDER_MAX_BYTES: usize = 1024;
 
 impl CommandInput for KnowledgeUseUpdateInput {
     fn check(&mut self) -> Result<(), InputRejection> {
@@ -692,7 +710,12 @@ mod tests {
             body_markdown: String::new(),
             page_type: Some("How-to".into()),
             description: None,
+            folder: None,
         };
+        assert!(input.check().is_ok());
+        input.folder = Some("x".repeat(1025));
+        assert_eq!(input.check().unwrap_err().at, "/input/folder");
+        input.folder = Some("suppliers/rates".into());
         assert!(input.check().is_ok());
         input.page_type = Some("Runbook".into());
         assert_eq!(input.check().unwrap_err().at, "/input/type");
@@ -780,6 +803,7 @@ mod tests {
             shared_at: None,
             cites_other_computer: false,
             tags: vec!["suppliers".into()],
+            own_folder: None,
             folder: None,
             folder_description: None,
             set_by_company: None,

@@ -13,6 +13,7 @@
   import { CONVERSATION, RAIL } from './lib/store/view-prefs';
   import QuitDialog from './lib/views/QuitDialog.svelte';
   import FirstStart from './lib/views/setup/FirstStart.svelte';
+  import MoveToApplications from './lib/views/setup/MoveToApplications.svelte';
   import RecordingIndicator from './lib/views/minutes/RecordingIndicator.svelte';
 
   interface Props {
@@ -179,7 +180,8 @@
 {#snippet conversationToggle()}{@render toggleButton('conversation', false)}{@render agentWorkButton()}{/snippet}
 
 {#if !regions}
-  {#if firstStart.phase === 'first_start'}<FirstStart model={firstStart} />{/if}
+  <!-- SM-FS-14: the question to move ordin comes before anything else of first start. -->
+  {#if firstStart.phase === 'move'}<MoveToApplications model={firstStart} />{:else if firstStart.phase === 'first_start'}<FirstStart model={firstStart} />{/if}
 {:else}
 <div
   class="shell"
@@ -311,8 +313,25 @@
   .shell {
     --pane-strip: 2.5rem;
   }
+  /* SM-QT-1: the closing line covers the window, centred, above every dialog. */
+  .quitting {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--color-surface);
+    color: var(--color-text);
+  }
 </style>
 
+{#if shell.quitting !== null}
+  <!-- SM-QT-1: closing; nothing else is pressable until the window goes. -->
+  <div class="quitting" role="status" aria-live="assertive">
+    <p>{shell.quitting.running_sessions > 0 ? t('quitting-sessions') : t('quitting')}</p>
+  </div>
+{/if}
 {#if shell.quitRequest !== null}
   <QuitDialog count={shell.quitRequest.running_sessions} backend={app.local.handle} oncancel={() => (shell.quitRequest = null)} />
 {/if}

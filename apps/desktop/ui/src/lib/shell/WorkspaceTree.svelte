@@ -20,10 +20,16 @@
   import AgentsTreeGroup from './AgentsTreeGroup.svelte';
   import DashboardsTreeGroup from './DashboardsTreeGroup.svelte';
   import DocumentsTreeGroup from './DocumentsTreeGroup.svelte';
+  import KnowledgeTreeGroup from './KnowledgeTreeGroup.svelte';
+  import MemoryTreeRow from './MemoryTreeRow.svelte';
   import MinutesTreeGroup from './MinutesTreeGroup.svelte';
   import { openScreen } from './open-item';
   import { SCREEN_IDS } from './screens';
   import TeamActivityTreeRow from './TeamActivityTreeRow.svelte';
+  import WorkflowsTreeGroup from './WorkflowsTreeGroup.svelte';
+  import { importWorkflowFile, pickWorkflowFile } from './workflow-import';
+  import ErrorLine from '../views/ErrorLine.svelte';
+  import type { ServiceError } from '../service-api/types.gen';
   import WorkspaceShareMark from './WorkspaceShareMark.svelte';
   import { sharingOffered, WorkspaceShare } from './workspace-share.svelte';
 
@@ -97,8 +103,26 @@
   const lifecycle = (backend: BackendState) => lifecycleOf(backend, app.shell);
   const hasMenu = (backend: BackendState): boolean => {
     const offered = lifecycle(backend).offered;
-    return answers(backend, 'workspaces.add_link') || offered.rename || offered.archive || offered.remove || sharingOffered(backend);
+    return answers(backend, 'workspaces.add_link') || answers(backend, 'workflows.import') || offered.rename || offered.archive || offered.remove || sharingOffered(backend);
   };
+
+  // SM-WF-4: **Import workflow…** in the workspace's menu, so a workspace with no workflow (no Workflows row)
+  // can import one. A refusal is drawn under the workspace's row.
+  // spec: ordin-desktop/components/ScreensModule#SM-WF-4
+  // spec: ordin-desktop/components/ScreensModule#SM-WF-5
+  let importRefusals = $state<Record<string, { error: ServiceError | null; tooLarge: string | null }>>({});
+  function importInto(backend: BackendState, workspaceId: string): void {
+    menuFor = null;
+    const key = nodeKey(backend, workspaceId);
+    pickWorkflowFile((file) => {
+      void importWorkflowFile(app, backend, workspaceId, file).then((refusal) => {
+        importRefusals[key] = {
+          error: refusal !== null && 'error' in refusal ? refusal.error : null,
+          tooLarge: refusal !== null && 'tooLarge' in refusal ? refusal.tooLarge : null,
+        };
+      });
+    });
+  }
 
   function addTo(backend: BackendState, workspaceId: string): void {
     menuFor = null;
@@ -157,11 +181,20 @@
 </script>
 
 {#snippet groupRow(backend: BackendState, workspaceId: string, group: (typeof GROUPS)[number])}
-  {#if group.screen === SCREEN_IDS.dashboards}
+  {#if group.screen === SCREEN_IDS.workflows}
+    <!-- SM-WF-1: the Workflows row, drawn while the workspace has a workflow, unfolds to its workflows. -->
+    <WorkflowsTreeGroup {backend} {workspaceId} />
+  {:else if group.screen === SCREEN_IDS.dashboards}
     <!-- SM-DB-3: the Dashboards row lists the kept dashboards under it. -->
     <DashboardsTreeGroup {backend} {workspaceId} />
     <!-- SM-MIN-1: Minutes, after Dashboards, only when the backend answers the minutes group. -->
     {#if answers(backend, 'minutes.list')}<MinutesTreeGroup {backend} {workspaceId} />{/if}
+  {:else if group.screen === SCREEN_IDS.knowledge}
+    <!-- SM-KT-1: the Knowledge row opens the screen and unfolds to its pages. -->
+    <KnowledgeTreeGroup {backend} {workspaceId} />
+  {:else if group.screen === SCREEN_IDS.memory}
+    <!-- SM-MRC-1: the Memory row's menu holds Clear memory…. -->
+    <MemoryTreeRow {backend} {workspaceId} />
   {:else}
   <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf">
     <button type="button" class="tree-row" class:leaf={group.screen === SCREEN_IDS.knowledge || group.screen === SCREEN_IDS.memory} onclick={() => openScreen(app, backend.id, workspaceId, group.screen)}><span class="icon-tile" data-tint={group.tint}><Icon name={group.icon} /></span>{t(group.label)}</button>
@@ -210,6 +243,7 @@
           {#if menuFor === key}
             <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: workspace.name })} use:focusFirst onclick={(e) => e.stopPropagation()} onkeydown={(e) => { e.stopPropagation(); if (e.key === 'Escape') menuFor = null; }}>
               {#if answers(backend, 'workspaces.add_link')}<button type="button" role="menuitem" onclick={() => addTo(backend, workspace.id)}><Icon name="plus" />{t('tree-add')}</button>{/if}
+              {#if answers(backend, 'workflows.import')}<button type="button" role="menuitem" onclick={() => importInto(backend, workspace.id)}><Icon name="plus" />{t('workflow-import')}</button>{/if}
               {#if sharingOffered(backend) && share.known}
                 {#if share.shared}
                   <button type="button" role="menuitem" aria-expanded={share.showing} onclick={() => pickShare(share, 'showing')}><Icon name="crew" />{t('tree-shared')}</button>
@@ -226,6 +260,11 @@
         {/if}
       </div>
       <WorkspaceShareMark {backend} {share} workspaceName={workspace.name} part="panels" />
+      {@const refusal = importRefusals[nodeKey(backend, workspace.id)]}
+      {#if refusal !== undefined}
+        <ErrorLine error={refusal.error} />
+        {#if refusal.tooLarge !== null}<p class="import-problem" role="alert">{refusal.tooLarge}</p>{/if}
+      {/if}
       {#if lifecycle(backend).renaming === workspace.id}<RenameWorkspace model={lifecycle(backend)} {workspace} />{/if}
       {#if open}
         <div role="group" class="tree-group" class:on-server={backend.kind === 'server'}>
@@ -303,6 +342,11 @@
   .tree-group {
     display: flex;
     flex-direction: column;
+  }
+  .import-problem {
+    color: var(--color-danger);
+    font-size: 13px;
+    margin: 2px 0 2px calc(2px + 18px + 5px);
   }
   /* A server is a row of the tree at the workspaces' level, its workspaces one level in (scene `srvTree`). */
   .server-heading {

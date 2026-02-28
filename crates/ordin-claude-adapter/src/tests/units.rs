@@ -516,7 +516,10 @@ fn stream_lines_become_typed_items() {
     assert_eq!(parse_line(br#"{"no":"type"}"#), Ok(StreamItem::Other));
     assert_eq!(
         parse_line(br#"{"type":"user"}"#),
-        Ok(StreamItem::Activity { plan: None })
+        Ok(StreamItem::Activity {
+            plan: None,
+            lines: Vec::new()
+        })
     );
     assert_eq!(
         parse_line(
@@ -543,11 +546,18 @@ fn a_todowrite_input_is_the_harness_plan() {
     assert_eq!(
         parse_line(line),
         Ok(StreamItem::Activity {
-            plan: Some(vec!["One".to_owned(), "Two".to_owned()])
+            plan: Some(vec!["One".to_owned(), "Two".to_owned()]),
+            lines: vec!["x".to_owned()],
         })
     );
     let other = br#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{}}]}}"#;
-    assert_eq!(parse_line(other), Ok(StreamItem::Activity { plan: None }));
+    assert_eq!(
+        parse_line(other),
+        Ok(StreamItem::Activity {
+            plan: None,
+            lines: Vec::new()
+        })
+    );
 }
 
 async fn lines_of(bytes: Vec<u8>) -> Vec<Line> {
@@ -720,4 +730,61 @@ fn only_a_run_with_the_work_server_is_asked_for_progress() {
         &serde_json::json!({"mcpServers": {"ordin": {}}})
     ));
     assert!(!lists_work_server(&serde_json::json!({})));
+}
+
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-1
+#[test]
+fn a_call_that_starts_has_a_line_by_the_table() {
+    use crate::progress::start_line;
+    let cases: &[(&str, Option<&str>, Option<&str>)] = &[
+        ("Write", Some("/a/b/design.md"), Some("Writing design.md…")),
+        ("Edit", Some("C:\\w\\x.md"), Some("Writing x.md…")),
+        ("MultiEdit", Some("y.md"), Some("Writing y.md…")),
+        ("Write", None, None),
+        ("Read", Some("/a/notes.md"), Some("Reading notes.md…")),
+        ("Read", Some("/"), None),
+        ("Glob", None, Some("Searching files…")),
+        ("Grep", None, Some("Searching files…")),
+        ("Bash", None, Some("Running a command…")),
+        ("Task", None, Some("Asking a helper…")),
+        ("Agent", None, Some("Asking a helper…")),
+        ("TodoWrite", None, None),
+        ("mcp__work__plan", None, None),
+        ("Other", None, None),
+    ];
+    for (tool, path, want) in cases {
+        assert_eq!(start_line(tool, *path).as_deref(), *want, "{tool}");
+    }
+    let long = format!("/w/{}.md", "n".repeat(300));
+    assert_eq!(
+        start_line("Write", Some(&long)).unwrap().chars().count(),
+        160
+    );
+}
+
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-2
+#[test]
+fn the_agent_s_text_gives_its_first_line_without_markers() {
+    use crate::progress::text_line;
+    let cases: &[(&str, Option<&str>)] = &[
+        (
+            "## Drafting the overview\nNext",
+            Some("Drafting the overview"),
+        ),
+        (
+            "\n\n  > - **Reading** the brief",
+            Some("Reading** the brief"),
+        ),
+        ("1. `First` step", Some("First` step")),
+        ("* _note_", Some("note")),
+        ("   \n\n", None),
+        ("###", None),
+    ];
+    for (text, want) in cases {
+        assert_eq!(text_line(text).as_deref(), *want, "{text:?}");
+    }
+    let cut = text_line(&"a".repeat(300)).unwrap();
+    assert_eq!(cut.chars().count(), 120);
+    assert!(cut.ends_with('…'));
+    assert_eq!(text_line(&"b".repeat(120)).unwrap(), "b".repeat(120));
 }

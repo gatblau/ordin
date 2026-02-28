@@ -2,12 +2,21 @@
   // *Add to this workspace* (scenes `newWs`, `addCode`): a screen of the workspace's screen area, one per
   // workspace. It opens on *Where it lives*; SharePoint and Confluence search and add a location, a folder on
   // this computer is chosen with the system picker, Jira issue… opens the Jira dialog, and a successful add
-  // draws *Added*. Not in R1 (G-AW-2): GitHub and GitLab entries.
+  // draws *Added*. A GitHub repository is downloaded first (SM-CL); GitLab is not offered (SA-CL-01).
   //
   // spec: ordin-desktop/components/ScreensModule#SM-AW-1
   // spec: ordin-desktop/components/ScreensModule#SM-AW-2
   // spec: ordin-desktop/components/ScreensModule#SM-AW-3
   // spec: ordin-desktop/components/ScreensModule#SM-AW-4
+  // spec: ordin-desktop/components/ScreensModule#SM-AW-6
+  //
+  // SM-FO-7: **Copy files from this computer…** picks files and places them in a folder chosen in the folder
+  // picker, opened on the own folder's root.
+  // spec: ordin-desktop/components/ScreensModule#SM-FO-7
+  //
+  // A code repository on GitHub (SM-CL-1 to SM-CL-6, SM-CL-9).
+  // spec: ordin-desktop/components/ScreensModule#SM-CL-1
+  // spec: ordin-desktop/components/ScreensModule#SM-CL-9
   import { onMount } from 'svelte';
 
   import { answers } from '../../backend/groups';
@@ -22,9 +31,12 @@
   import JiraAddDialog from '../fixed/JiraAddDialog.svelte';
   import { jiraOffered } from '../fixed/jira.svelte';
   import { appOrNull } from '../fixed/util';
-  import { ADD_TO_WORKSPACE_SCREEN, AddToWorkspaceModel, LINK_PROGRESS_EVERY_MS, placeAddress, placeName, type AddEntry } from './add-model.svelte';
+  import { FolderActions } from '../../shell/folder-actions.svelte';
+  import FolderDialogs from '../../shell/FolderDialogs.svelte';
+  import FolderLine from '../../shell/FolderLine.svelte';
+  import { ADD_TO_WORKSPACE_SCREEN, AddToWorkspaceModel, CLONE_PROGRESS_EVERY_MS, LINK_PROGRESS_EVERY_MS, placeAddress, placeName, type AddEntry } from './add-model.svelte';
 
-  let { backend, workspaceId, model: given }: ScreenProps & { model?: AddToWorkspaceModel } = $props();
+  let { backend, workspaceId, instance = null, model: given }: ScreenProps & { model?: AddToWorkspaceModel } = $props();
 
   // SM-FA-2: the workspace's agents, read when a link is added, for the access choice of the new folder.
   // spec: ordin-desktop/components/ScreensModule#SM-FA-2
@@ -32,7 +44,8 @@
 
   const app = appOrNull();
   // svelte-ignore state_referenced_locally
-  const model = given ?? new AddToWorkspaceModel(backend.handle, workspaceId ?? '');
+  // SM-LF-6: opened from a folder's Add link…, the key's instance is that folder.
+  const model = given ?? new AddToWorkspaceModel(backend.handle, workspaceId ?? '', instance ?? '');
   const revision = $derived(backend.workspaceRevision(workspaceId ?? ''));
 
   // The entries of *Where it lives* (SM-AW-1), each drawn only where its commands are answered: Confluence,
@@ -43,15 +56,22 @@
     { entry: 'confluence', name: 'add-confluence', line: 'add-confluence-line', icon: 'cf', tint: 'confluence', offered: () => backend.kind === 'local' && answers(backend, 'confluence.find') },
     { entry: 'local', name: 'add-local', line: 'add-local-line', icon: 'folder', tint: 'local', offered: () => backend.kind === 'local' && answers(backend, 'app.pick_folder') },
     { entry: 'code', name: 'add-code', line: 'add-code-line', icon: 'code', tint: 'github', offered: () => backend.kind === 'local' && answers(backend, 'app.pick_folder') },
+    { entry: 'github', name: 'add-github', line: 'add-github-line', icon: 'code', tint: 'github', offered: () => backend.kind === 'local' && answers(backend, 'projects.start_clone') },
   ];
   const entries = $derived(ENTRIES.filter((e) => e.offered()));
+  // svelte-ignore state_referenced_locally
+  const copying = new FolderActions(backend, app, workspaceId ?? '');
+  const ownFolder = $derived((backend.trees.get(workspaceId ?? '')?.places ?? []).find((p) => p.kind === 'workspace_folder') ?? null);
+  const canCopy = $derived(backend.kind === 'local' && ownFolder !== null && copying.canAdd);
   const jira = $derived(jiraOffered(backend.handle) && answers(backend, 'jira.find_issues'));
   const chosen = $derived(ENTRIES.find((e) => e.entry === model.entry) ?? null);
+  // SM-AW-6: SharePoint through the folder OneDrive syncs, where a folder can be picked.
+  const oneDrive = $derived(model.entry === 'sharepoint' && backend.kind === 'local' && answers(backend, 'app.pick_folder'));
 
   // The screen is in front: its workspace is open and its tab is the front one.
   const inFront = $derived(
     app === null ||
-      (app.shell.openWorkspace === workspaceId && app.screens.front(ScreenAreaState.scope(backend.id, workspaceId)) === ADD_TO_WORKSPACE_SCREEN),
+      (app.shell.openWorkspace === workspaceId && app.screens.front(ScreenAreaState.scope(backend.id, workspaceId)) === makeKey(ADD_TO_WORKSPACE_SCREEN, instance)),
   );
 
   onMount(() => {
@@ -94,6 +114,24 @@
     };
   });
 
+  // SM-CL-4: `projects.clone_progress` every 500 ms while the screen is open; closing it stops the polling only.
+  $effect(() => {
+    if (model.cloneId === null) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = async (): Promise<void> => {
+      const more = await model.pollClone();
+      if (more && !stopped) timer = setTimeout(() => void tick(), CLONE_PROGRESS_EVERY_MS);
+    };
+    timer = setTimeout(() => void tick(), CLONE_PROGRESS_EVERY_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  });
+
+  const percent = $derived(model.clone !== null && model.clone.total_objects > 0 ? Math.round((100 * model.clone.received_objects) / model.clone.total_objects) : null);
+
   function openSettings(section: string): void {
     if (app !== null) openScreen(app, app.local.id, null, makeKey(SCREEN_IDS.settings, section));
   }
@@ -127,7 +165,18 @@
           </button>
         </li>
       {/if}
+      {#if canCopy && ownFolder !== null}
+        {@const own = ownFolder}
+        <li>
+          <button type="button" class="list-row add-entry" onclick={() => void copying.startAdd({ placeId: own.id, folder: '', name: t('tree-own-folder') })}>
+            <span class="icon-tile"><Icon name="plus" /></span>
+            <span class="grow"><b>{t('add-copy-files')}</b></span>
+          </button>
+          <FolderLine actions={copying} placeId={own.id} folder="" />
+        </li>
+      {/if}
     </ul>
+    <FolderDialogs {backend} workspaceId={workspaceId ?? ''} actions={copying} />
   {:else if model.step === 'search'}
     <label class="add-search">
       {t('add-search-label')}
@@ -145,8 +194,15 @@
         {/each}
       </ul>
     {/if}
+    {#if model.results.length === 0 && model.error === null && model.searched !== null && model.searched === model.query.trim()}
+      <!-- SM-AW-5: an answer with nothing in it says so. -->
+      <p class="add-none" role="status">{t('add-search-none', { query: model.searched })}</p>
+    {/if}
     {#if model.errorAt === 'add'}<ErrorLine error={model.error} onsignin={() => openSettings('sign-ins')} />{/if}
-    <div class="add-row"><button type="button" class="small" onclick={() => model.back()}>{t('add-back')}</button></div>
+    <div class="add-row">
+      <button type="button" class="small" onclick={() => model.back()}>{t('add-back')}</button>
+      {#if oneDrive}<button type="button" class="small" onclick={() => model.openOneDrive()}>{t('add-onedrive-open')}</button>{/if}
+    </div>
   {:else if model.step === 'sign_in'}
     {@const heading = model.signInKind === 'confluence' ? t('add-sign-in-confluence') : t('add-sign-in-microsoft')}
     <div class="add-panel">
@@ -157,6 +213,22 @@
         <button type="button" class="small" onclick={() => model.back()}>{t('add-back')}</button>
       </div>
       <ErrorLine error={model.error} onretry={() => void model.signIn(t('add-sign-in-reason'))} />
+      {#if oneDrive}<div class="add-row"><button type="button" class="small" onclick={() => model.openOneDrive()}>{t('add-onedrive-open')}</button></div>{/if}
+    </div>
+  {:else if model.step === 'onedrive'}
+    <div class="add-panel">
+      <h3><span class="icon-tile" data-tint="sharepoint"><Icon name="sp" /></span>{t('add-onedrive-title')}</h3>
+      <p>{t('add-onedrive-line')}</p>
+      <ol class="add-steps">
+        <li>{t('add-onedrive-step-1')}</li>
+        <li>{t('add-onedrive-step-2')}</li>
+        <li>{t('add-onedrive-step-3')}</li>
+      </ol>
+      <div class="add-row">
+        <button type="button" class="primary" onclick={() => void model.chooseFolder()}>{t('add-onedrive-choose')}</button>
+        <button type="button" class="small" onclick={() => model.back()}>{t('add-back')}</button>
+      </div>
+      <ErrorLine error={model.error} />
     </div>
   {:else if model.step === 'not_configured'}
     <div class="add-panel">
@@ -176,14 +248,83 @@
       </div>
       <ErrorLine error={model.error} />
     </div>
+  {:else if model.step === 'github'}
+    <div class="add-panel">
+      <h3><span class="icon-tile" data-tint="github"><Icon name="code" /></span>{t('add-github-title')}</h3>
+      <form
+        class="add-github-address"
+        onsubmit={(e) => {
+          e.preventDefault();
+          void model.showBranches();
+        }}
+      >
+        <label>
+          {t('add-github-address-label')}
+          <input
+            type="text"
+            value={model.address}
+            placeholder={t('add-github-address-placeholder')}
+            disabled={model.cloneId !== null}
+            oninput={(e) => model.typeAddress(e.currentTarget.value)}
+          />
+        </label>
+        <div class="add-row">
+          <button type="submit" class={model.found === null ? 'primary' : 'small'} disabled={model.address.trim() === '' || model.cloneId !== null} aria-busy={model.finding}>{t('add-github-show-branches')}</button>
+          <button type="button" class="small" disabled={model.cloneId !== null} onclick={() => model.back()}>{t('add-back')}</button>
+        </div>
+      </form>
+      {#if model.githubSignIn}
+        <p>{t('add-github-sign-in-line')}</p>
+        <div class="add-row"><button type="button" onclick={() => openSettings('sign-ins')}>{t('add-open-settings')}</button></div>
+      {/if}
+      {#if model.found !== null}
+        {@const found = model.found}
+        <p>{t('add-github-found', { repository: found.repository })}</p>
+        <label>
+          {t('add-github-branch-label')}
+          <select bind:value={model.branch} disabled={model.cloneId !== null}>
+            {#each found.branches as name (name)}
+              <option value={name}>{name === found.default_branch ? `${name} ${t('add-github-branch-default')}` : name}</option>
+            {/each}
+          </select>
+        </label>
+        {#if found.truncated}<p class="muted small">{t('add-github-branches-truncated')}</p>{/if}
+        <p>{t('add-github-destination', { path: model.destination })}</p>
+        <div class="add-row">
+          {#if model.cloneId === null}
+            <button type="button" class="primary" onclick={() => void model.getRepository()}>{t('add-github-get')}</button>
+            <button type="button" class="small" onclick={() => void model.chooseCloneFolder()}>{t('add-github-choose-folder')}</button>
+          {/if}
+        </div>
+        {#if model.clone !== null}
+          {@const getting = t('add-github-getting', { repository: found.repository, branch: model.branch })}
+          <p role="status">{getting}</p>
+          <div
+            class="add-progress"
+            role="progressbar"
+            aria-label={getting}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent ?? undefined}
+            data-indeterminate={percent === null}
+          >
+            <span style:inline-size={percent === null ? '30%' : `${percent}%`}></span>
+          </div>
+          <div class="add-row"><button type="button" class="small" onclick={() => void model.stopClone()}>{t('add-github-stop')}</button></div>
+        {/if}
+        {#if model.stopped}<p class="muted small" role="status">{t('add-github-stopped')}</p>{/if}
+      {/if}
+      <ErrorLine error={model.error} onretry={() => void model.showBranches()} onsignin={() => openSettings('sign-ins')} />
+    </div>
   {:else if model.step === 'jira' && workspaceId !== null}
     <div class="add-panel">
-      <JiraAddDialog {backend} {workspaceId} onadded={(link) => model.jiraAdded(link)} onclose={() => model.back()} onopensettings={() => openSettings('jira')} />
+      <JiraAddDialog {backend} {workspaceId} folder={model.folder} onadded={(link) => model.jiraAdded(link)} onclose={() => model.back()} onopensettings={() => openSettings('jira')} />
     </div>
   {:else if model.step === 'added' && model.added !== null}
     <div class="add-panel">
       <h3>{t('add-added')}</h3>
       <p>{t('add-added-line', { name: model.added.display_name })}</p>
+      {#if model.existingPath !== null}<p class="muted small">{t('add-github-existing', { path: model.existingPath })}</p>{/if}
       {#if model.progress !== null && !model.progress.done}
         <p class="muted small" role="status">{t('add-reading', { read: model.progress.read, listed: model.progress.listed })}</p>
       {/if}
@@ -222,6 +363,10 @@
   .add-entry .state-label {
     margin-inline-start: auto;
   }
+  .add-none {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
   .add-search {
     display: flex;
     flex-direction: column;
@@ -242,6 +387,29 @@
     gap: var(--space-06);
     font-size: 16px;
     margin: 0;
+  }
+  .add-steps {
+    margin: 0;
+    padding-inline-start: var(--space-24);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-04);
+  }
+  .add-github-address label {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-04);
+  }
+  .add-progress {
+    block-size: 6px;
+    border-radius: var(--radius-lg);
+    background: var(--color-line);
+    overflow: hidden;
+  }
+  .add-progress span {
+    display: block;
+    block-size: 100%;
+    background: var(--color-accent);
   }
   .add-row {
     display: flex;

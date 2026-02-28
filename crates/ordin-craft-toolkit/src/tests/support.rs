@@ -58,7 +58,7 @@ use crate::{CraftCliMode, CraftInstallationStatus, VerificationResult};
 pub(crate) struct TempDir(pub(crate) PathBuf);
 
 impl TempDir {
-    fn new() -> TempDir {
+    pub(crate) fn new() -> TempDir {
         let dir = std::env::temp_dir().join(format!("ordin-craft-{}", uuid::Uuid::now_v7()));
         std::fs::create_dir_all(&dir).expect("temporary folder");
         TempDir(
@@ -188,6 +188,8 @@ pub(crate) struct Setup {
     pub(crate) craft: CraftSection,
     /// The data root under a protected folder, so that a conversion path is refused.
     pub(crate) protect_data_root: bool,
+    /// Where draw.io is looked for (CT-DIO-2); none by default.
+    pub(crate) drawio_places: Vec<PathBuf>,
 }
 
 impl Default for Setup {
@@ -206,6 +208,7 @@ impl Default for Setup {
             platform: CraftPlatform::LinuxX86_64,
             craft: CraftSection::default(),
             protect_data_root: false,
+            drawio_places: Vec::new(),
         }
     }
 }
@@ -375,8 +378,14 @@ impl Rig {
                 apps: setup.apps,
             },
         };
-        let toolkit = CraftToolkit::build(deps, receiver, setup.limits, launcher.clone())
-            .expect("the toolkit builds");
+        let toolkit = CraftToolkit::build(
+            deps,
+            receiver,
+            setup.limits,
+            launcher.clone(),
+            setup.drawio_places,
+        )
+        .expect("the toolkit builds");
         toolkit.start().await.expect("the toolkit starts");
         let provider = toolkit.tool_provider();
         Rig {

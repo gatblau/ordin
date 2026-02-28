@@ -569,34 +569,7 @@ impl FileService {
             return Err(FileError::ProtectedLocation);
         }
         let abs = paths::confine(&place.root, &path)?;
-        let bytes = self.read_limited(&abs).await?.ok_or(FileError::NotFound)?;
-        let hash = hash_of(&bytes);
-        // Reuse the latest version when it already holds these bytes.
-        let kept = match self.latest(place_id, &path).await? {
-            Some(latest) if latest.hash.0 == hash => latest,
-            _ => {
-                self.store_copy(&hash, bytes).await?;
-                let mut tx = self.begin_write().await?;
-                let version = insert_version_tx(
-                    &mut tx,
-                    place_id,
-                    &path,
-                    &hash,
-                    &FileVersionOrigin::Person,
-                    Timestamp::now(),
-                )
-                .await
-                .map_err(|e| {
-                    if is_unique_violation(&e) {
-                        FileError::Invalid("FVER_VERSION_GAP")
-                    } else {
-                        e.into()
-                    }
-                })?;
-                tx.commit().await?;
-                version
-            }
-        };
+        let kept = self.keep_for_bin(place_id, &path, &abs).await?;
         let bin = self.bin.clone();
         let target = abs.clone();
         let moved = blocking(move || bin.delete(&target)).await?;
@@ -630,6 +603,45 @@ impl FileService {
             path,
             file_version_id: kept.id,
         })
+    }
+
+    /// The version a binned file can be restored from: the latest when it holds the bytes on disk,
+    /// otherwise those bytes kept as a new version with origin Person (Internal Logic 7.2).
+    pub(crate) async fn keep_for_bin(
+        &self,
+        place_id: PlaceId,
+        path: &str,
+        abs: &Path,
+    ) -> Result<FileVersion, FileError> {
+        let bytes = self.read_limited(abs).await?.ok_or(FileError::NotFound)?;
+        let hash = hash_of(&bytes);
+        // Reuse the latest version when it already holds these bytes.
+        let kept = match self.latest(place_id, path).await? {
+            Some(latest) if latest.hash.0 == hash => latest,
+            _ => {
+                self.store_copy(&hash, bytes).await?;
+                let mut tx = self.begin_write().await?;
+                let version = insert_version_tx(
+                    &mut tx,
+                    place_id,
+                    path,
+                    &hash,
+                    &FileVersionOrigin::Person,
+                    Timestamp::now(),
+                )
+                .await
+                .map_err(|e| {
+                    if is_unique_violation(&e) {
+                        FileError::Invalid("FVER_VERSION_GAP")
+                    } else {
+                        e.into()
+                    }
+                })?;
+                tx.commit().await?;
+                version
+            }
+        };
+        Ok(kept)
     }
 
     /// Writes the kept bytes back at the ticket's path as a new version with origin Person (Internal Logic 7.3).
@@ -673,6 +685,12 @@ impl FileService {
 
     /// Deletes version copies older than `before`, keeping the latest version of every path.
     pub async fn prune_versions(&self, before: Timestamp) -> Result<PruneReport, FileError> {
+        // FS-UR-7: change records go first, so the versions the remaining ones name are kept.
+        // spec: ordin-desktop/components/FileService#FS-UR-7
+        sqlx::query("DELETE FROM run_file_changes WHERE last_seen_at < ?1")
+            .bind(before.to_wire())
+            .execute(&self.pool)
+            .await?;
         // A version a held edit points at stays until the edit is sent.
         let rows = sqlx::query(
             "SELECT v.id AS id, v.place_id AS place_id, v.path AS path, v.version AS version, \
@@ -680,6 +698,8 @@ impl FileService {
              FROM file_versions v \
              WHERE v.created_at < ?1 \
                AND v.id NOT IN (SELECT file_version_id FROM held_edits) \
+               AND v.id NOT IN (SELECT before_version_id FROM run_file_changes \
+                                WHERE before_version_id IS NOT NULL) \
                AND NOT EXISTS (SELECT 1 FROM published_copies c \
                                WHERE c.state <> 'removed' AND c.original_key = 'place:' || v.place_id || ':' || v.path \
                                  AND v.version >= COALESCE( \
@@ -833,5 +853,59 @@ impl ordin_journal::PruneParticipant for FilesPruneParticipant {
             .await
             .map(|report| report.versions_removed)
             .map_err(|error| PruneFailure { code: error.code() })
+    }
+}
+
+/// The most `files_written_by_run` answers (FS-RUN-1).
+const WRITTEN_FILES_LIMIT_MAX: u32 = 200;
+
+impl FileService {
+    /// FS-RUN-1: each file the run kept a version of since `since`, its newest version by that run,
+    /// newest first, at most `limit`. `created_at >= since` lets `file_versions_created` bound the scan.
+    // spec: ordin-desktop/components/FileService#FS-RUN-1
+    pub async fn files_written_by_run(
+        &self,
+        run_id: ordin_types::RunId,
+        since: Timestamp,
+        limit: u32,
+    ) -> Result<Vec<crate::types::WrittenFile>, FileError> {
+        if limit == 0 || limit > WRITTEN_FILES_LIMIT_MAX {
+            return Err(FileError::Invalid("FILE_LIMIT_INVALID"));
+        }
+        // A run's rows are few, so the newest per file is taken here rather than in SQL.
+        let rows = sqlx::query(
+            "SELECT id, place_id, path, created_at FROM file_versions \
+             WHERE created_at >= ?1 \
+               AND json_extract(origin, '$.kind') = 'run' \
+               AND json_extract(origin, '$.run_id') = ?2 \
+             ORDER BY created_at DESC, id DESC",
+        )
+        .bind(since.to_wire())
+        .bind(run_id.to_string())
+        .fetch_all(&self.pool)
+        .await?;
+        let bad = || FileError::DatastoreUnavailable;
+        let mut seen = std::collections::HashSet::new();
+        let mut out = Vec::new();
+        for row in &rows {
+            let place: String = row.try_get("place_id")?;
+            let path: String = row.try_get("path")?;
+            let place_id = PlaceId::parse(&place).map_err(|_| bad())?;
+            if !seen.insert((place_id, path.clone())) {
+                continue;
+            }
+            let id: String = row.try_get("id")?;
+            let created_at: String = row.try_get("created_at")?;
+            out.push(crate::types::WrittenFile {
+                place_id,
+                path,
+                file_version_id: FileVersionId::parse(&id).map_err(|_| bad())?,
+                created_at: ts(&created_at)?,
+            });
+            if out.len() >= limit as usize {
+                break;
+            }
+        }
+        Ok(out)
     }
 }

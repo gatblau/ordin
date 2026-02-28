@@ -40,6 +40,20 @@ impl Shell for FakeShell {
             Ok(self.folder.clone())
         }
     }
+    async fn pick_files(&self) -> Result<Vec<PathBuf>, PickerUnavailable> {
+        if self.picker_fails {
+            return Err(PickerUnavailable);
+        }
+        Ok(self
+            .files
+            .lock()
+            .unwrap()
+            .pop_front()
+            .flatten()
+            .into_iter()
+            .collect())
+    }
+
     async fn pick_file(&self, _title: &str) -> Result<Option<PathBuf>, PickerUnavailable> {
         if self.picker_fails {
             return Err(PickerUnavailable);
@@ -99,6 +113,7 @@ async fn api_with(
                 runner.inputs.paths.preferences.clone(),
             ))),
             url_opener: Some(opener),
+            folder_revealer: None,
             ..ApiModules::default()
         },
         sentences,
@@ -151,6 +166,43 @@ async fn the_shell_rows_answer_through_the_window_shell() {
     let bad = call(
         "files.save_export",
         json!({ "file_name": "../x.yaml", "text": "x" }),
+    )
+    .await
+    .expect_err("refused");
+    assert_eq!(bad.code, "SVC_INPUT_INVALID");
+
+    // files.save_exports (DSK-EXA-1): every file into the folder picked once; a name already there gains
+    // " (2)", so nothing is overwritten.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-EXA-1
+    let chosen = dir.path().join("chosen");
+    std::fs::create_dir_all(&chosen).expect("folder");
+    std::fs::write(chosen.join("A.workflow.yaml"), "kept\n").expect("existing");
+    let saved = call(
+        "files.save_exports",
+        json!({ "files": [
+            { "file_name": "A.workflow.yaml", "text": "name: A\n" },
+            { "file_name": "B.workflow.yaml", "text": "name: B\n" }
+        ] }),
+    )
+    .await
+    .expect("saved");
+    assert_eq!(saved["saved"], json!(2));
+    assert_eq!(saved["folder"], json!(chosen.to_string_lossy()));
+    assert_eq!(
+        std::fs::read_to_string(chosen.join("A.workflow.yaml")).expect("a"),
+        "kept\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(chosen.join("A (2).workflow.yaml")).expect("a2"),
+        "name: A\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(chosen.join("B.workflow.yaml")).expect("b"),
+        "name: B\n"
+    );
+    let bad = call(
+        "files.save_exports",
+        json!({ "files": [{ "file_name": "../x.yaml", "text": "x" }] }),
     )
     .await
     .expect_err("refused");
@@ -272,6 +324,52 @@ async fn error_path_a_cancelled_dialog_and_a_failed_picker() {
     .expect_err("picker failed");
     assert_eq!(picker.code, "DSK_PICKER_UNAVAILABLE");
     assert_eq!(picker.action, Some(ordin_types::RepairAction::TryAgain));
+}
+
+// OrdinDesktop.md DSK-FO-1: `app.pick_files` cancelled answers no files; a picker that fails to open
+// is `DSK_PICKER_UNAVAILABLE`.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-FO-1
+#[tokio::test]
+async fn app_pick_files_cancelled_and_unavailable() {
+    let dir = TempDir::new("pick-files");
+    let shell = Arc::new(FakeShell::default());
+    shell.files.lock().unwrap().push_back(None);
+    shell
+        .files
+        .lock()
+        .unwrap()
+        .push_back(Some(std::path::PathBuf::from("/tmp/a.md")));
+    let api = api_with(&dir, shell, Arc::new(FakeOpener::default())).await;
+    let ctx = context();
+    let pick = || {
+        dispatch(
+            &api,
+            &ctx,
+            command("app.pick_files").expect("row"),
+            json!({}),
+        )
+    };
+    assert_eq!(pick().await.expect("cancelled"), json!({ "files": [] }));
+    assert_eq!(
+        pick().await.expect("chosen"),
+        json!({ "files": ["/tmp/a.md"] })
+    );
+
+    let dir = TempDir::new("pick-files-fails");
+    let shell = Arc::new(FakeShell {
+        picker_fails: true,
+        ..FakeShell::default()
+    });
+    let api = api_with(&dir, shell, Arc::new(FakeOpener::default())).await;
+    let failed = dispatch(
+        &api,
+        &ctx,
+        command("app.pick_files").expect("row"),
+        json!({}),
+    )
+    .await
+    .expect_err("picker failed");
+    assert_eq!(failed.code, "DSK_PICKER_UNAVAILABLE");
 }
 
 // Smoke (§7.3 row *ordin desktop*, the part with no window): an empty data root with no
@@ -427,6 +525,7 @@ async fn error_path_the_browser_cannot_be_opened() {
             backend: m.backend,
             localisation: m.localisation.clone(),
             url_opener: Some(Arc::new(RefusingOpener)),
+            folder_revealer: None,
             ..ApiModules::default()
         },
         Arc::new(DesktopErrorSentences {
@@ -591,6 +690,7 @@ async fn a_saved_knowledge_page_is_handed_to_memory_after_start() {
                 aliases: None,
                 page_type: None,
                 description: None,
+                folder: None,
             },
         )
         .await
@@ -725,4 +825,651 @@ async fn happy_path_start_re_plans_an_agent_of_the_bundled_repository() {
     }
     let _ = core.quit(QuitReason::PersonQuit).await;
     assert!(core.shutdown_token.is_cancelled());
+}
+
+#[derive(Default)]
+struct FakeRevealer {
+    shown: Mutex<Vec<PathBuf>>,
+    refuse: bool,
+}
+
+impl crate::service_api::FolderRevealer for FakeRevealer {
+    fn reveal(&self, path: &std::path::Path) -> Result<(), String> {
+        if self.refuse {
+            // As a real opener may: the message quotes the path.
+            return Err(format!("no file manager for {}", path.display()));
+        }
+        self.shown.lock().unwrap().push(path.to_path_buf());
+        Ok(())
+    }
+}
+
+/// Every module wired, with a revealer the test holds.
+async fn api_with_revealer(
+    dir: &TempDir,
+    revealer: Arc<FakeRevealer>,
+) -> (DesktopServiceApi, ModuleRunner) {
+    let runner = crate::wiring_tests::wire_all(dir).await;
+    let m = &runner.modules;
+    let sentences = Arc::new(DesktopErrorSentences {
+        localisation: m.localisation.clone().expect("localisation"),
+    });
+    let api = DesktopServiceApi::new(
+        ApiModules {
+            backend: m.backend,
+            journal: m.journal.clone(),
+            localisation: m.localisation.clone(),
+            files: m.files.clone(),
+            workspaces: m.workspaces.clone(),
+            folder_revealer: Some(revealer),
+            ..ApiModules::default()
+        },
+        sentences,
+    );
+    (api, runner)
+}
+
+// DSK-SIF-1, DSK-SIF-2: the item is shown in its folder; a missing one never reaches the revealer;
+// a refusal is FILE_REVEAL_FAILED and its log line holds no path.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-SIF-1
+// spec: ordin-desktop/components/OrdinDesktop#DSK-SIF-2
+#[tokio::test]
+async fn show_in_folder_reveals_the_item_and_refuses_without_a_path_in_the_log() {
+    let lines = Lines::default();
+    let writer = lines.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_ansi(false)
+        .with_max_level(tracing::Level::INFO)
+        .with_writer(move || writer.clone())
+        .finish();
+    let _guard = tracing::subscriber::set_default(subscriber);
+
+    let dir = TempDir::new("show-in-folder");
+    let revealer = Arc::new(FakeRevealer::default());
+    let (api, _runner) = api_with_revealer(&dir, revealer.clone()).await;
+    let ctx = context();
+    let folder = dir.path().join("Pay");
+    std::fs::create_dir_all(folder.join("designs")).unwrap();
+    std::fs::write(folder.join("designs/a.md"), "a").unwrap();
+    let place = dispatch(
+        &api,
+        &ctx,
+        command("files.add_place").expect("row"),
+        json!({ "path": folder.to_string_lossy(), "friendly_name": "Pay" }),
+    )
+    .await
+    .expect("added");
+    let show = |path: &str| {
+        dispatch(
+            &api,
+            &ctx,
+            command("files.show_in_folder").expect("row"),
+            json!({ "place_id": place["id"], "path": path }),
+        )
+    };
+
+    assert_eq!(show("designs/a.md").await.expect("shown"), json!({}));
+    let root = PathBuf::from(place["path"].as_str().unwrap());
+    assert_eq!(
+        revealer.shown.lock().unwrap().as_slice(),
+        [root.join("designs/a.md")]
+    );
+    show("").await.expect("the place's own folder");
+    assert_eq!(revealer.shown.lock().unwrap().last(), Some(&root));
+
+    assert_eq!(show("gone.md").await.unwrap_err().code, "FILE_NOT_FOUND");
+    assert_eq!(
+        show("../x").await.unwrap_err().code,
+        "FILE_PATH_ESCAPES_PLACE"
+    );
+    assert_eq!(revealer.shown.lock().unwrap().len(), 2);
+
+    let refusing = Arc::new(FakeRevealer {
+        refuse: true,
+        ..FakeRevealer::default()
+    });
+    let dir2 = TempDir::new("show-in-folder-refused");
+    let (api2, _runner2) = api_with_revealer(&dir2, refusing).await;
+    let folder2 = dir2.path().join("Secret folder name");
+    std::fs::create_dir_all(&folder2).unwrap();
+    std::fs::write(folder2.join("private-name.md"), "a").unwrap();
+    let place2 = dispatch(
+        &api2,
+        &ctx,
+        command("files.add_place").expect("row"),
+        json!({ "path": folder2.to_string_lossy(), "friendly_name": null }),
+    )
+    .await
+    .expect("added");
+    let refused = dispatch(
+        &api2,
+        &ctx,
+        command("files.show_in_folder").expect("row"),
+        json!({ "place_id": place2["id"], "path": "private-name.md" }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(refused.code, "FILE_REVEAL_FAILED");
+    assert_eq!(refused.action, Some(ordin_types::RepairAction::TryAgain));
+    let text = lines.text();
+    let line = text
+        .lines()
+        .find(|l| l.contains("folder_reveal_failed"))
+        .expect("logged");
+    assert!(
+        !line.contains("private-name") && !line.contains("Secret folder"),
+        "{line}"
+    );
+}
+
+// FileService.md *Service API command (added)*: `files.move` through the program, a place outside
+// the workspace refused, a workspace in the Bin refused.
+// spec: ordin-desktop/components/FileService#FS-MV-1
+#[tokio::test]
+async fn files_move_checks_the_workspace_and_its_places() {
+    let dir = TempDir::new("files-move");
+    let (api, runner) = api_with_revealer(&dir, Arc::new(FakeRevealer::default())).await;
+    let ctx = context();
+    let call = |name: &'static str, input: serde_json::Value| {
+        let api = &api;
+        let ctx = &ctx;
+        async move { dispatch(api, ctx, command(name).expect("row"), input).await }
+    };
+    let workspace = call("workspaces.create", json!({ "name": "Pay" }))
+        .await
+        .expect("created");
+    let places = runner
+        .modules
+        .workspaces
+        .clone()
+        .unwrap()
+        .places(serde_json::from_value(workspace["id"].clone()).unwrap())
+        .await
+        .unwrap();
+    let own = places
+        .iter()
+        .find(|p| p.kind == ordin_types::domain::PlaceKind::WorkspaceFolder)
+        .expect("the workspace's own folder");
+    std::fs::write(std::path::Path::new(&own.path).join("a.md"), "a").unwrap();
+    // SVC-GR-6: an own file goes only into a group; "designs" is made as one first.
+    call(
+        "workspaces.create_group",
+        json!({ "workspace_id": workspace["id"], "parent": "", "name": "designs" }),
+    )
+    .await
+    .expect("the group");
+    let moved = call(
+        "files.move",
+        json!({ "workspace_id": workspace["id"], "from_place": own.id, "from": "a.md",
+                "to_place": own.id, "to_folder": "designs/", "on_clash": "ask" }),
+    )
+    .await
+    .expect("moved");
+    assert_eq!(moved["path"], json!("designs/a.md"));
+
+    let stranger = dir.path().join("Elsewhere");
+    std::fs::create_dir_all(&stranger).unwrap();
+    let other = call(
+        "files.add_place",
+        json!({ "path": stranger.to_string_lossy(), "friendly_name": null }),
+    )
+    .await
+    .expect("added");
+    let outside = call(
+        "files.move",
+        json!({ "workspace_id": workspace["id"], "from_place": own.id, "from": "designs/a.md",
+                "to_place": other["id"], "to_folder": "", "on_clash": "ask" }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(outside.code, "FILE_PLACE_NOT_FOUND");
+
+    call(
+        "workspaces.move_to_bin",
+        json!({ "workspace_id": workspace["id"] }),
+    )
+    .await
+    .expect("binned");
+    let binned = call(
+        "files.move",
+        json!({ "workspace_id": workspace["id"], "from_place": own.id, "from": "designs/a.md",
+                "to_place": own.id, "to_folder": "", "on_clash": "ask" }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(binned.code, "FILE_MOVE_PLACE_REFUSED");
+}
+
+// ServiceApi.md SVC-FO-1 to SVC-FO-4: the folder commands through the program, a place outside the
+// workspace refused, a workspace in the Bin refused.
+// spec: ordin-desktop/components/ServiceApi#SVC-FO-4
+#[tokio::test]
+async fn folder_commands_check_the_workspace_and_its_places() {
+    let dir = TempDir::new("folder-commands");
+    let (api, runner) = api_with_revealer(&dir, Arc::new(FakeRevealer::default())).await;
+    let ctx = context();
+    let call = |name: &'static str, input: serde_json::Value| {
+        let api = &api;
+        let ctx = &ctx;
+        async move { dispatch(api, ctx, command(name).expect("row"), input).await }
+    };
+    let workspace = call("workspaces.create", json!({ "name": "Pay" }))
+        .await
+        .expect("created");
+    let places = runner
+        .modules
+        .workspaces
+        .clone()
+        .unwrap()
+        .places(serde_json::from_value(workspace["id"].clone()).unwrap())
+        .await
+        .unwrap();
+    let own = places
+        .iter()
+        .find(|p| p.kind == ordin_types::domain::PlaceKind::WorkspaceFolder)
+        .expect("the workspace's own folder");
+    let w = workspace["id"].clone();
+
+    // SVC-FO-1
+    let made = call(
+        "files.create_folder",
+        json!({ "workspace_id": w, "place_id": own.id, "parent": "", "name": "designs" }),
+    )
+    .await
+    .expect("created");
+    assert_eq!(made["path"], json!("designs/"));
+    assert_eq!(made["is_folder"], json!(true));
+    let bad = call(
+        "files.create_folder",
+        json!({ "workspace_id": w, "place_id": own.id, "parent": "", "name": "CON" }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(bad.code, "FILE_NAME_INVALID");
+    std::fs::write(std::path::Path::new(&own.path).join("designs/a.md"), "a").unwrap();
+
+    // SVC-FO-2
+    let renamed = call(
+        "files.rename",
+        json!({ "workspace_id": w, "place_id": own.id, "path": "designs/", "new_name": "plans" }),
+    )
+    .await
+    .expect("renamed");
+    assert_eq!(renamed["path"], json!("plans/"));
+
+    // SVC-FO-3
+    let ticket = call(
+        "files.move_folder_to_bin",
+        json!({ "workspace_id": w, "place_id": own.id, "path": "plans/" }),
+    )
+    .await
+    .expect("binned");
+    assert_eq!(ticket["path"], json!("plans/"));
+    assert_eq!(ticket["files"].as_array().unwrap().len(), 1);
+    assert!(!std::path::Path::new(&own.path).join("plans").exists());
+    let back = call("files.restore_folder_from_bin", json!({ "ticket": ticket }))
+        .await
+        .expect("restored");
+    assert_eq!(back["path"], json!("plans/"));
+    assert!(std::path::Path::new(&own.path).join("plans/a.md").exists());
+
+    // SVC-FO-4: a place not of the workspace.
+    let stranger = dir.path().join("Elsewhere");
+    std::fs::create_dir_all(&stranger).unwrap();
+    let other = call(
+        "files.add_place",
+        json!({ "path": stranger.to_string_lossy(), "friendly_name": null }),
+    )
+    .await
+    .expect("added");
+    let outside = call(
+        "files.rename",
+        json!({ "workspace_id": w, "place_id": other["id"], "path": "a/", "new_name": "b" }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(outside.code, "FILE_PLACE_NOT_FOUND");
+
+    // SVC-FO-4: a workspace in the Bin.
+    call("workspaces.move_to_bin", json!({ "workspace_id": w }))
+        .await
+        .expect("binned");
+    let binned = call(
+        "files.move_folder_to_bin",
+        json!({ "workspace_id": w, "place_id": own.id, "path": "plans/" }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(binned.code, "FILE_FOLDER_PLACE_REFUSED");
+}
+
+// ServiceApi.md SVC-FO-5 and SVC-FO-6: a page written into a folder is listed with its own folder.
+// spec: ordin-desktop/components/ServiceApi#SVC-FO-6
+#[tokio::test]
+async fn knowledge_write_takes_a_folder() {
+    let dir = TempDir::new("knowledge-folder");
+    let (api, _runner) = api_with_revealer(&dir, Arc::new(FakeRevealer::default())).await;
+    let ctx = context();
+    let call = |name: &'static str, input: serde_json::Value| {
+        let api = &api;
+        let ctx = &ctx;
+        async move { dispatch(api, ctx, command(name).expect("row"), input).await }
+    };
+    let workspace = call("workspaces.create", json!({ "name": "Pay" }))
+        .await
+        .expect("created");
+    let w = workspace["id"].clone();
+    call(
+        "knowledge.write",
+        json!({ "workspace_id": w, "title": "Rates", "body_markdown": "Body.", "folder": "suppliers" }),
+    )
+    .await
+    .expect("written");
+    let listed = call("knowledge.list", json!({ "workspace_id": w }))
+        .await
+        .expect("listed");
+    let page = listed["this_workspace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["title"] == json!("Rates"))
+        .expect("the page")
+        .clone();
+    assert_eq!(page["own_folder"], json!("suppliers"));
+    let refused = call(
+        "knowledge.write",
+        json!({ "workspace_id": w, "title": "X", "body_markdown": "Body.", "folder": "a/b/c/d/e" }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(refused.code, "KNOW_FOLDER_INVALID");
+}
+
+// ServiceApi.md SVC-LF-1, SVC-LF-2, SVC-LF-4 to SVC-LF-6: filing a link through the program, adding
+// a link in a folder, an unknown link, and a folder binned and put back with its links.
+// spec: ordin-desktop/components/ServiceApi#SVC-LF-1
+// spec: ordin-desktop/components/ServiceApi#SVC-LF-4
+// spec: ordin-desktop/components/ServiceApi#SVC-LF-5
+// spec: ordin-desktop/components/ServiceApi#SVC-LF-6
+#[tokio::test]
+async fn links_are_filed_in_folders_and_follow_a_bin_and_undo() {
+    let dir = TempDir::new("link-filing");
+    let (api, runner) = api_with_revealer(&dir, Arc::new(FakeRevealer::default())).await;
+    let ctx = context();
+    let call = |name: &'static str, input: serde_json::Value| {
+        let api = &api;
+        let ctx = &ctx;
+        async move { dispatch(api, ctx, command(name).expect("row"), input).await }
+    };
+    let workspace = call("workspaces.create", json!({ "name": "Pay" }))
+        .await
+        .expect("created");
+    let w = workspace["id"].clone();
+    let places = runner
+        .modules
+        .workspaces
+        .clone()
+        .unwrap()
+        .places(serde_json::from_value(w.clone()).unwrap())
+        .await
+        .unwrap();
+    let own = places
+        .iter()
+        .find(|p| p.kind == ordin_types::domain::PlaceKind::WorkspaceFolder)
+        .expect("the workspace's own folder");
+    std::fs::create_dir_all(std::path::Path::new(&own.path).join("designs/a")).unwrap();
+    std::fs::write(std::path::Path::new(&own.path).join("designs/a/n.md"), "n").unwrap();
+    let folder = |name: &str| {
+        let path = dir.path().join(name);
+        std::fs::create_dir_all(&path).unwrap();
+        path.to_string_lossy().into_owned()
+    };
+    let links = || async {
+        call("workspaces.links", json!({ "workspace_id": w }))
+            .await
+            .expect("links")
+    };
+    let filed_in = |links: &serde_json::Value, id: &serde_json::Value| {
+        links
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|l| &l["id"] == id)
+            .expect("the link")["filed_in"]
+            .clone()
+    };
+
+    // SVC-LF-1 and SVC-LF-2: file and read back.
+    let l1 = call(
+        "workspaces.add_link",
+        json!({ "workspace_id": w, "location": { "kind": "local_folder", "path": folder("One") }, "display_name": null }),
+    )
+    .await
+    .expect("added");
+    assert_eq!(l1["filed_in"], json!(""));
+    let filed = call(
+        "workspaces.file_link",
+        json!({ "source_link_id": l1["id"], "folder": "designs/a" }),
+    )
+    .await
+    .expect("filed");
+    assert_eq!(filed["filed_in"], json!("designs/a"));
+    assert_eq!(filed_in(&links().await, &l1["id"]), json!("designs/a"));
+
+    // An unknown link, and a folder that is not there.
+    let unknown = call(
+        "workspaces.file_link",
+        json!({ "source_link_id": "0192a1d0-1111-7222-8333-444455556666", "folder": "" }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(unknown.code, "WS_LINK_NOT_FOUND");
+    let nowhere = call(
+        "workspaces.file_link",
+        json!({ "source_link_id": l1["id"], "folder": "nowhere" }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(nowhere.code, "WS_LINK_FOLDER_NOT_FOUND");
+
+    // SVC-LF-4: add in a folder; a folder that is not there adds nothing.
+    let l2 = call(
+        "workspaces.add_link",
+        json!({ "workspace_id": w, "location": { "kind": "local_folder", "path": folder("Two") }, "display_name": null, "folder": "designs/a" }),
+    )
+    .await
+    .expect("added in a folder");
+    assert_eq!(l2["filed_in"], json!("designs/a"));
+    let refused = call(
+        "workspaces.add_link",
+        json!({ "workspace_id": w, "location": { "kind": "local_folder", "path": folder("Three") }, "display_name": null, "folder": "nowhere" }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(refused.code, "WS_LINK_FOLDER_NOT_FOUND");
+    assert_eq!(links().await.as_array().unwrap().len(), 2);
+
+    // SVC-LF-5 and SVC-LF-6: bin and Undo.
+    let ticket = call(
+        "files.move_folder_to_bin",
+        json!({ "workspace_id": w, "place_id": own.id, "path": "designs/" }),
+    )
+    .await
+    .expect("binned");
+    let now = links().await;
+    assert_eq!(filed_in(&now, &l1["id"]), json!(""));
+    assert_eq!(filed_in(&now, &l2["id"]), json!(""));
+    call(
+        "files.restore_folder_from_bin",
+        json!({ "ticket": ticket, "workspace_id": w }),
+    )
+    .await
+    .expect("restored");
+    let now = links().await;
+    assert_eq!(filed_in(&now, &l1["id"]), json!("designs/a"));
+    assert_eq!(filed_in(&now, &l2["id"]), json!("designs/a"));
+}
+
+// ServiceApi.md SVC-GR-1 to SVC-GR-6: a group of links with no folder, an own file moved and
+// imported into it makes its folder, a move into no group sends nothing, then rename, bin and Undo.
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-1
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-2
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-3
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-4
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-5
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-6
+#[tokio::test]
+async fn groups_through_the_program_and_own_files_into_them() {
+    let dir = TempDir::new("groups");
+    let (api, runner) = api_with_revealer(&dir, Arc::new(FakeRevealer::default())).await;
+    let ctx = context();
+    let call = |name: &'static str, input: serde_json::Value| {
+        let api = &api;
+        let ctx = &ctx;
+        async move { dispatch(api, ctx, command(name).expect("row"), input).await }
+    };
+    let workspace = call("workspaces.create", json!({ "name": "Pay" }))
+        .await
+        .expect("created");
+    let w = workspace["id"].clone();
+    let places = runner
+        .modules
+        .workspaces
+        .clone()
+        .unwrap()
+        .places(serde_json::from_value(w.clone()).unwrap())
+        .await
+        .unwrap();
+    let own = places
+        .iter()
+        .find(|p| p.kind == ordin_types::domain::PlaceKind::WorkspaceFolder)
+        .expect("the workspace's own folder");
+    let root = std::path::PathBuf::from(&own.path);
+
+    // Scenario: A group of links through the program (SVC-GR-1, SVC-GR-2).
+    let made = call(
+        "workspaces.create_group",
+        json!({ "workspace_id": w, "parent": "", "name": "confluence" }),
+    )
+    .await
+    .expect("made");
+    assert_eq!(
+        made,
+        json!({ "path": "confluence", "name": "confluence", "has_folder": false })
+    );
+    let groups = call(
+        "workspaces.groups",
+        json!({ "workspace_id": w, "parent": "" }),
+    )
+    .await
+    .expect("groups");
+    assert_eq!(
+        groups,
+        json!([{ "path": "confluence", "name": "confluence", "has_folder": false }])
+    );
+    assert!(!root.join("confluence").exists());
+    let again = call(
+        "workspaces.create_group",
+        json!({ "workspace_id": w, "parent": "", "name": "confluence" }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(again.code, "WS_GROUP_EXISTS");
+
+    // A move into no group: WS_GROUP_NOT_FOUND, and the file stays.
+    std::fs::write(root.join("a.md"), "a").unwrap();
+    let nowhere = call(
+        "files.move",
+        json!({ "workspace_id": w, "from_place": own.id, "from": "a.md",
+                "to_place": own.id, "to_folder": "nowhere/", "on_clash": "ask" }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(nowhere.code, "WS_GROUP_NOT_FOUND");
+    assert!(root.join("a.md").exists());
+    assert!(!root.join("nowhere").exists());
+
+    // Scenario: Moving an own file into a group makes its folder (SVC-GR-6).
+    let moved = call(
+        "files.move",
+        json!({ "workspace_id": w, "from_place": own.id, "from": "a.md",
+                "to_place": own.id, "to_folder": "confluence/", "on_clash": "ask" }),
+    )
+    .await
+    .expect("moved");
+    assert_eq!(moved["path"], json!("confluence/a.md"));
+    assert!(root.join("confluence/a.md").exists());
+
+    // An import into a group with no folder makes it too (SVC-GR-6).
+    call(
+        "workspaces.create_group",
+        json!({ "workspace_id": w, "parent": "", "name": "notes" }),
+    )
+    .await
+    .expect("made");
+    let source = dir.path().join("b.md");
+    std::fs::write(&source, "b").unwrap();
+    call(
+        "files.import",
+        json!({ "place_id": own.id, "folder": "notes/", "sources": [source.to_string_lossy()] }),
+    )
+    .await
+    .expect("imported");
+    assert!(root.join("notes/b.md").exists());
+    let refused = call(
+        "files.import",
+        json!({ "place_id": own.id, "folder": "nowhere/", "sources": [source.to_string_lossy()] }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(refused.code, "WS_GROUP_NOT_FOUND");
+    assert!(!root.join("nowhere").exists());
+
+    // SVC-GR-3 to SVC-GR-5: rename, bin and Undo a group with no folder.
+    call(
+        "workspaces.create_group",
+        json!({ "workspace_id": w, "parent": "", "name": "jira" }),
+    )
+    .await
+    .expect("made");
+    let renamed = call(
+        "workspaces.rename_group",
+        json!({ "workspace_id": w, "path": "jira", "new_name": "tickets" }),
+    )
+    .await
+    .expect("renamed");
+    assert_eq!(
+        renamed,
+        json!({ "path": "tickets", "name": "tickets", "has_folder": false })
+    );
+    let ticket = call(
+        "workspaces.bin_group",
+        json!({ "workspace_id": w, "path": "tickets" }),
+    )
+    .await
+    .expect("binned");
+    assert_eq!(ticket["path"], json!("tickets"));
+    assert!(ticket.get("folder_ticket").is_none());
+    let listed = call(
+        "workspaces.groups",
+        json!({ "workspace_id": w, "parent": "" }),
+    )
+    .await
+    .expect("groups");
+    assert!(!listed
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|g| g["path"] == json!("tickets")));
+    let restored = call("workspaces.restore_group", json!({ "ticket": ticket }))
+        .await
+        .expect("restored");
+    assert_eq!(restored["path"], json!("tickets"));
+    let gone = call(
+        "workspaces.bin_group",
+        json!({ "workspace_id": w, "path": "nowhere" }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(gone.code, "WS_GROUP_NOT_FOUND");
 }

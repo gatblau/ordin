@@ -767,6 +767,7 @@ impl KnowledgeService {
             shared_at: Some(row.shared_at),
             cites_other_computer: row.sources.iter().any(|s| s.origin == "place"),
             tags: row.tags.clone(),
+            own_folder: None,
             folder: Some(label.name),
             folder_description: label.description,
             set_by_company: Some(label.set_by_company),

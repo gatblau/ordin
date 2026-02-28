@@ -166,6 +166,7 @@ pub fn request_for(workspace_id: WorkspaceId, asked_by: ApprovalAsker) -> Approv
         },
         asker: None,
         leaves_company: true,
+        for_task: false,
     }
 }
 

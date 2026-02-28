@@ -21,7 +21,7 @@ enum Source {
 // same number on both engines (MEM-MIG-4).
 // spec: ordin-desktop/components/MemoryService#MEM-MIG-1
 // spec: ordin-desktop/components/MemoryService#MEM-MIG-3
-const SQLITE: [(i64, Source); 15] = [
+const SQLITE: [(i64, Source); 16] = [
     (
         1,
         Source::Own("memory_fact_refs", include_str!("sqlite_v1.sql")),
@@ -72,11 +72,16 @@ const SQLITE: [(i64, Source); 15] = [
         15,
         Source::Own("topics of things", include_str!("sqlite_topics.sql")),
     ),
+    // spec: ordin-desktop/components/MemoryService#MEM-ST-5
+    (
+        16,
+        Source::Own("fact stances", include_str!("sqlite_stances.sql")),
+    ),
 ];
 
 // spec: ordin-desktop/components/MemoryService#MEM-MIG-1
 // spec: ordin-desktop/components/MemoryService#MEM-MIG-3
-const POSTGRES: [(i64, Source); 15] = [
+const POSTGRES: [(i64, Source); 16] = [
     (
         1,
         Source::Own("memory_fact_refs", include_str!("postgres_v1.sql")),
@@ -130,6 +135,11 @@ const POSTGRES: [(i64, Source); 15] = [
         15,
         Source::Own("topics of things", include_str!("postgres_topics.sql")),
     ),
+    // spec: ordin-desktop/components/MemoryService#MEM-ST-5
+    (
+        16,
+        Source::Own("fact stances", include_str!("postgres_stances.sql")),
+    ),
 ];
 
 /// The steps of `table` in its order, a component step's SQL found by its label. A row whose label
@@ -181,7 +191,7 @@ mod tests {
     use ordin_journal::{MigrationRegistry, ModuleMigrations};
 
     /// MEM-MIG-3 as literals. Change a line here only to add a step at the end.
-    const PINNED: [(i64, &str); 15] = [
+    const PINNED: [(i64, &str); 16] = [
         (1, "memory_fact_refs"),
         (2, "0001_init"),
         (3, "0007_fact_collection"),
@@ -197,6 +207,7 @@ mod tests {
         (13, "0011_triples"),
         (14, "facts as triples"),
         (15, "topics of things"),
+        (16, "fact stances"),
     ];
 
     fn numbers(steps: &[MigrationStep]) -> Vec<(i64, &'static str)> {
@@ -277,5 +288,46 @@ mod tests {
         let built = steps(&POSTGRES, fewer.leak());
         assert!(!built.iter().any(|(n, _, _)| *n == 4));
         assert!(!register(built));
+    }
+
+    // MEM-ST-5: step 16 keeps every row of memory_fact_refs; a fact written before it has no stance.
+    // spec: ordin-desktop/components/MemoryService#MEM-ST-5
+    #[tokio::test]
+    async fn the_stances_step_keeps_existing_rows() {
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("sqlite");
+        for (n, _, sql) in sqlite_steps().iter().filter(|s| s.0 <= 15) {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(sql.to_string()))
+                .execute(&pool)
+                .await
+                .unwrap_or_else(|e| panic!("step {n}: {e}"));
+        }
+        sqlx::query(
+            "INSERT INTO memory_fact_refs (id, memory_fact_id, scope_key, workspace_id, origin_kind, \
+             job_id, state, written_at) VALUES ('r1', 'fact:1', 'ws:w', 'w', 'conversation', 'j', \
+             'kept', '2026-01-01T00:00:00.000Z')",
+        )
+        .execute(&pool)
+        .await
+        .expect("a row before the step");
+        let step = sqlite_steps().iter().find(|s| s.0 == 16).expect("step 16");
+        sqlx::raw_sql(sqlx::AssertSqlSafe(step.2.to_owned()))
+            .execute(&pool)
+            .await
+            .expect("step 16");
+        let kept: Vec<(String, Option<String>)> =
+            sqlx::query_as("SELECT id, stance_key FROM memory_fact_refs")
+                .fetch_all(&pool)
+                .await
+                .expect("rows");
+        assert_eq!(kept, vec![("r1".to_owned(), None)]);
+        let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM memory_stances")
+            .fetch_one(&pool)
+            .await
+            .expect("the new table");
+        assert_eq!(n, 0);
     }
 }

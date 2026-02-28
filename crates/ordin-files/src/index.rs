@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use ordin_types::domain::places::FileVersionOrigin;
+use ordin_types::domain::places::{FileVersionOrigin, PlaceKind};
 use ordin_types::time::Timestamp;
 use ordin_types::PlaceId;
 use sqlx::{Row, Sqlite, Transaction};
@@ -15,7 +15,7 @@ use crate::attribution::Claim;
 use crate::error::FileError;
 use crate::extract::{extract_text, ExtractFailure};
 use crate::log;
-use crate::paths::{is_temp_name, kind_of, name_of, parent_of, relative_to};
+use crate::paths::{is_listing_path, is_temp_name, kind_of, name_of, parent_of, relative_to};
 use crate::service::{FileService, PlaceRow};
 use crate::types::{IndexCoverage, PlaceChange, PlaceChangeKind};
 use crate::versions::{blocking, hash_of, is_unique_violation, mtime_ns, origin_kind, Stat};
@@ -251,7 +251,7 @@ impl FileService {
     ) -> Result<Option<PlaceChange>, FileError> {
         let size_limit = INDEX_MAX_SOURCE_BYTES;
         let target = abs.to_path_buf();
-        let Some((stat, meta_len)) = blocking(move || {
+        let Some((stat, meta_len, online)) = blocking(move || {
             std::fs::metadata(&target)
                 .ok()
                 .filter(|m| m.is_file())
@@ -262,6 +262,7 @@ impl FileService {
                             mtime_ns: mtime_ns(&m),
                         },
                         m.len(),
+                        crate::run_undo::online_only(&m),
                     )
                 })
         })
@@ -269,11 +270,25 @@ impl FileService {
         else {
             return Ok(None);
         };
+        // FS-UR-4: an online-only file is never read, here as anywhere, because reading it makes
+        // iCloud Drive or OneDrive download it; it is left out of the index until it is downloaded.
+        // spec: ordin-desktop/components/FileService#FS-UR-4
+        if online {
+            return Ok(None);
+        }
         let latest = self.latest(place.id, rel).await?;
         // A change under a claim is the run's (Internal Logic 6a). A path claim also gives a new file
         // its first version; a wide claim does not, or a build would keep a copy of its every output.
         let claimed = self.claim_over(place.id, rel).await?;
-        let keeps_new = claimed.as_ref().is_some_and(|claim| !claim.wide);
+        // FS-UR-3.3: in a baseline place, a file with no history that appears or changes outside
+        // every claim gets its version 1, within the baseline's limits.
+        // spec: ordin-desktop/components/FileService#FS-UR-3
+        let baseline_keep = latest.is_none()
+            && self.is_baseline_place(place.id)
+            && meta_len <= crate::BASELINE_MAX_FILE_BYTES
+            && !online;
+        let keeps_new = claimed.as_ref().is_some_and(|claim| !claim.wide)
+            || (baseline_keep && claimed.is_none());
         let kind = kind_of(name_of(rel));
         let read_whole = meta_len <= size_limit
             || ((latest.is_some() || keeps_new) && meta_len <= READ_LIMIT_BYTES);
@@ -295,7 +310,8 @@ impl FileService {
             Some(claim) => Some(claim),
             None => self.claim_over(place.id, rel).await?,
         };
-        let keeps_new = keeps_new || claim.as_ref().is_some_and(|claim| !claim.wide);
+        let keeps_new =
+            claim.as_ref().is_some_and(|claim| !claim.wide) || (baseline_keep && claim.is_none());
         // Writes made here are announced by the writer (Internal Logic 5.6).
         if self.recent_matches(place.id, rel, &hash) {
             return Ok(None);
@@ -319,6 +335,19 @@ impl FileService {
             .as_ref()
             .map_or(FileVersionOrigin::Person, Claim::origin);
         let mut tx = self.begin_write().await?;
+        if let Some(claim) = &claim {
+            self.note_run_change(
+                &mut tx,
+                claim,
+                place.id,
+                place.kind,
+                rel,
+                latest.as_ref(),
+                !is_new,
+                Some(&hash),
+            )
+            .await?;
+        }
         let mut written = None;
         if new_version.is_some() {
             written = Some(
@@ -439,6 +468,7 @@ impl FileService {
             return Ok(false);
         }
         let announce = place.index_state == "ready";
+        let _ready = announce.then(|| self.rescan_from_ready(place_id));
         let started = Instant::now();
         sqlx::query("UPDATE places SET index_state = 'building', index_indexed = 0 WHERE id = ?1")
             .bind(place_id.to_string())
@@ -448,7 +478,8 @@ impl FileService {
         let existing = self.index_rows(place_id).await?;
         let stop = self.stopping.clone();
         let walk_root = root.clone();
-        let (walked, skipped) = blocking(move || walk(&walk_root, &stop)).await?;
+        let kind = place.kind;
+        let (walked, skipped) = blocking(move || walk(&walk_root, Some(kind), &stop)).await?;
         if self.stopping.load(Ordering::SeqCst) {
             return Ok(false);
         }
@@ -510,6 +541,7 @@ impl FileService {
             if row.is_folder {
                 self.remove_index_path(place_id, stored).await?;
             } else {
+                self.note_run_removal(place_id, stored).await?;
                 self.remove_index_path(place_id, stored).await?;
                 if announce {
                     self.emit(PlaceChange {
@@ -568,7 +600,7 @@ impl FileService {
 }
 
 /// SHA-256 of a file without holding it in memory.
-fn hash_streaming(path: &Path) -> Option<String> {
+pub(crate) fn hash_streaming(path: &Path) -> Option<String> {
     use sha2::{Digest, Sha256};
     use std::io::Read;
     let mut file = std::fs::File::open(path).ok()?;
@@ -593,8 +625,13 @@ pub(crate) struct Walked {
 }
 
 /// Breadth-first walk to `MAX_FOLDER_DEPTH`; symbolic links and this service's temporary files
-/// are skipped; files beyond `MAX_PLACE_FILES` are counted, not returned.
-pub(crate) fn walk(root: &Path, stop: &std::sync::atomic::AtomicBool) -> (Vec<Walked>, u64) {
+/// are skipped; files beyond `MAX_PLACE_FILES` are counted, not returned. `place_kind` is the
+/// kind of the place `root` is the root of, or `None` when `root` is a folder inside a place.
+pub(crate) fn walk(
+    root: &Path,
+    place_kind: Option<PlaceKind>,
+    stop: &std::sync::atomic::AtomicBool,
+) -> (Vec<Walked>, u64) {
     let mut out = Vec::new();
     let mut files: u64 = 0;
     let mut skipped: u64 = 0;
@@ -623,6 +660,10 @@ pub(crate) fn walk(root: &Path, stop: &std::sync::atomic::AtomicBool) -> (Vec<Wa
             let Some(rel) = relative_to(root, &abs) else {
                 continue;
             };
+            // spec: ordin-desktop/components/FileService#FS-GR-3
+            if place_kind.is_some_and(|place_kind| is_listing_path(place_kind, &rel)) {
+                continue;
+            }
             let Ok(meta) = entry.metadata() else { continue };
             if kind.is_dir() {
                 if depth < MAX_FOLDER_DEPTH {

@@ -35,11 +35,11 @@ macro_rules! run_log {
     ($level:ident, $run:expr, $name:literal $(, $($field:tt)+)?) => {
         tracing::$level!(
             target: "ordin_claude_adapter",
-            run_id = %$run.run_id,
+            run_id = $run.run_id.to_string().as_str(),
             runtime_session_id = $run.runtime_session_id.as_str(),
             agent_instance_id = $run.agent_instance_id.to_string().as_str(),
             workspace_id = $run.workspace_id.to_string().as_str(),
-            correlation_id = %$run.correlation_id,
+            correlation_id = $run.correlation_id.to_string().as_str(),
             $($($field)+,)?
             $name
         )
@@ -255,6 +255,21 @@ impl Run {
                 count: done.map(|done| ProgressCount { done, total: None }),
             },
         });
+    }
+
+    /// CLA-NOW-3: emits a `Progress` with `line` and the count `done`, unless the run's previous
+    /// progress line is the same line.
+    pub(crate) fn emit_new_progress(&self, line: String, done: u64) {
+        let repeated = lock(&self.events)
+            .iter()
+            .rev()
+            .find_map(|event| match event {
+                RunEvent::Progress { progress } => Some(progress.line == line),
+                _ => None,
+            });
+        if repeated != Some(true) {
+            self.emit_progress(line, Some(done));
+        }
     }
 
     /// Marks a run taken from another instance as paused, with no event: the Session Supervisor

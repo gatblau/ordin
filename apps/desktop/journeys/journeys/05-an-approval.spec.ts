@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { where } from '../support/ordin';
 import { expect, test } from '../support/test';
 import { confluencePage, script } from '../support/stand-ins';
-import { openWorkspace, ordinShows, regions, say } from '../support/ui';
+import { openWorkspace, ordinShows, regions, say, words } from '../support/ui';
 
 /** What the linked copy of the Confluence page Rates holds now ('' while there is none). */
 function ratesCopy(): string {
@@ -58,7 +58,9 @@ test('an approval: a change goes back to Confluence only after the person approv
   });
 
   await app.step('they open the card: it names Confluence and the page', async () => {
-    await conversation.getByRole('button', { name: 'Open' }).last().click();
+    // The agent's finished-task card (OH-RC-1) may arrive after the proposal, so the proposal's own Open is pressed.
+    const proposal = conversation.locator('li', { hasText: words('Send 1 change back') }).last();
+    await proposal.getByRole('button', { name: 'Open' }).click();
     await expect(screen.getByText(/Confluence/).first()).toBeVisible();
     await expect(screen.getByText(/Rates/).first()).toBeVisible();
   });

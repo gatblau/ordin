@@ -3,6 +3,7 @@
 // user January 2026): whichever way an item is removed — the side tree's menu, its own screen, or a tree
 // refresh that no longer lists it — every centre-pane tab open for it closes straight away. The store's rule
 // first, then each kind removed through the real component over the fake backend.
+import { requestWorkflowAction } from '../src/lib/views/authoring/workflow.svelte';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
@@ -248,8 +249,9 @@ describe('Each removable kind, removed through its component, closes its tab (SM
   it('Workflow — Remove… on its screen closes the workflow tab', async () => {
     const { app, transport } = await drawWith(WorkflowScreen, { instance: WF }, (t) => t.on('workflows.get', ok(wfView)).on('workflows.remove', ok({})));
     openTabs(app, [`workflow:${WF}`]);
-    await press('More actions');
-    await press('Remove…');
+    // SM-WF-3: Remove… comes from the workflow's tree menu, then its confirmation on the screen.
+    requestWorkflowAction(WF, 'remove');
+    await flush();
     await press('Remove…');
     expect(transport.sentOf('workflows.remove')).toHaveLength(1);
     expect(keys(app)).toEqual(['home', 'memory']);

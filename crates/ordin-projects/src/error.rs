@@ -31,6 +31,17 @@ pub const ALL_CODES: &[&str] = &[
     "PROJ_CHECKS_INVALID",
     "PROJ_CHECK_DENIED",
     "PROJ_CHECK_TIMEOUT",
+    "PROJ_CLONE_ADDRESS_INVALID",
+    "PROJ_CLONE_BIN_UNAVAILABLE",
+    "PROJ_CLONE_BRANCH_GONE",
+    "PROJ_CLONE_BUSY",
+    "PROJ_CLONE_DISK",
+    "PROJ_CLONE_EMPTY",
+    "PROJ_CLONE_NOT_DOWNLOADED",
+    "PROJ_CLONE_NOT_FOUND",
+    "PROJ_CLONE_TARGET_REFUSED",
+    "PROJ_CLONE_TARGET_TAKEN",
+    "PROJ_CLONE_UNKNOWN",
     "PROJ_DATASTORE_UNAVAILABLE",
     "PROJ_DECISION_INVALID",
     "PROJ_ENTRY_NOT_FOUND",
@@ -124,6 +135,32 @@ pub enum ProjectError {
     TooManyFollowed,
     #[error("PROJ_DATASTORE_UNAVAILABLE")]
     DatastoreUnavailable,
+    // spec: ordin-desktop/components/ProjectService#PRJ-CL-4
+    // spec: ordin-desktop/components/ProjectService#PRJ-CL-5
+    // spec: ordin-desktop/components/ProjectService#PRJ-CL-6
+    // spec: ordin-desktop/components/ProjectService#PRJ-CL-9
+    #[error("PROJ_CLONE_ADDRESS_INVALID")]
+    CloneAddressInvalid,
+    #[error("PROJ_CLONE_NOT_FOUND")]
+    CloneNotFound,
+    #[error("PROJ_CLONE_EMPTY")]
+    CloneEmpty,
+    #[error("PROJ_CLONE_BRANCH_GONE")]
+    CloneBranchGone,
+    #[error("PROJ_CLONE_TARGET_TAKEN")]
+    CloneTargetTaken,
+    #[error("PROJ_CLONE_TARGET_REFUSED")]
+    CloneTargetRefused,
+    #[error("PROJ_CLONE_DISK")]
+    CloneDisk,
+    #[error("PROJ_CLONE_BUSY")]
+    CloneBusy,
+    #[error("PROJ_CLONE_UNKNOWN")]
+    CloneUnknown,
+    #[error("PROJ_CLONE_NOT_DOWNLOADED")]
+    CloneNotDownloaded,
+    #[error("PROJ_CLONE_BIN_UNAVAILABLE")]
+    CloneBinUnavailable,
     /// `CODE_*`, `CSET_*`, `GHOP_*`, `LANG_*`, `PROJ_CHECKS_INVALID`, `PROJ_BRANCH_MISMATCH`.
     #[error("{0}")]
     Invalid(&'static str),
@@ -163,6 +200,17 @@ impl ProjectError {
             ProjectError::FilesFailed => "PROJ_FILES_FAILED",
             ProjectError::TooManyFollowed => "PROJ_TOO_MANY_FOLLOWED",
             ProjectError::DatastoreUnavailable => "PROJ_DATASTORE_UNAVAILABLE",
+            ProjectError::CloneAddressInvalid => "PROJ_CLONE_ADDRESS_INVALID",
+            ProjectError::CloneNotFound => "PROJ_CLONE_NOT_FOUND",
+            ProjectError::CloneEmpty => "PROJ_CLONE_EMPTY",
+            ProjectError::CloneBranchGone => "PROJ_CLONE_BRANCH_GONE",
+            ProjectError::CloneTargetTaken => "PROJ_CLONE_TARGET_TAKEN",
+            ProjectError::CloneTargetRefused => "PROJ_CLONE_TARGET_REFUSED",
+            ProjectError::CloneDisk => "PROJ_CLONE_DISK",
+            ProjectError::CloneBusy => "PROJ_CLONE_BUSY",
+            ProjectError::CloneUnknown => "PROJ_CLONE_UNKNOWN",
+            ProjectError::CloneNotDownloaded => "PROJ_CLONE_NOT_DOWNLOADED",
+            ProjectError::CloneBinUnavailable => "PROJ_CLONE_BIN_UNAVAILABLE",
             ProjectError::Invalid(code) => code,
         }
     }
@@ -181,6 +229,7 @@ impl ProjectError {
                 | ProjectError::TerminalFailed
                 | ProjectError::FilesFailed
                 | ProjectError::DatastoreUnavailable
+                | ProjectError::CloneBusy
         )
     }
 }

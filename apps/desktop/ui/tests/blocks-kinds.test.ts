@@ -182,6 +182,16 @@ describe('one test per block kind (2C §7 JSON examples)', () => {
     expect(completed).not.toContain('○');
   });
 
+  // spec: ordin-desktop/components/ScreensModule#SM-PG-5
+  it('plan_progress — a running run whose step 3 is now draws an unmarked step 2 as done', () => {
+    const steps = ['done', 'next', 'now', 'next'].map((mark, i) => ({ id: `s${i}`, position: i + 1, line: `Step ${i + 1}`, mark, plan_version: 1, run_id: RUN, events_seen: [], marks_set: [], came_from: 'agent' }));
+    app.local.runs.set(RUN, { state: 'running', progressLines: [], folded: 0, count: null, plan: { plan_version: 1, steps }, startUp: [] } as never);
+    const out = draw({ kind: 'plan_progress', subject: { kind: 'run', run_id: RUN } });
+    // Steps 1 and 2 done, step 3 now, step 4 still next.
+    expect(out.match(/✓/g)).toHaveLength(2);
+    expect(steps[1]?.mark).toBe('next');
+  });
+
   // User report (January 2026): "10 so far" beside a list of 4 steps read as a step count. The count is the
   // agent's own tally of actions (the adapter counts tool calls) or items, so it names what it counts.
   it('plan_progress — the count names what it counts and is never read as the number of steps', () => {
@@ -281,6 +291,23 @@ describe('one test per block kind (2C §7 JSON examples)', () => {
     const checklist = draw({ kind: 'result', of: 'checklist', title: 'Ready to publish', items });
     expect(text(checklist)).toContain('Ready to publish');
     expect(checklist).toMatch(/type="checkbox"/);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-WF-20
+  it('result — an offer that carries the workflow name asks about that workflow', () => {
+    const named = draw({ kind: 'result', of: 'offer', offer: 'update_the_workflow', run_id: null, workflow_name: 'Supplier rates refresh' });
+    expect(text(named)).toContain('Update “Supplier rates refresh” with what changed this time?');
+    const unnamed = draw({ kind: 'result', of: 'offer', offer: 'update_the_workflow', run_id: null });
+    expect(text(unnamed)).toContain('Update the workflow with what changed this time?');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-WF-17
+  it('result — a workflow Ordin saved is one line naming it, with Open and no question', () => {
+    const out = draw({ kind: 'result', of: 'workflow_saved', workflow_id: '0192a1c5-2222-7222-8333-444455556666', name: 'Supplier rates refresh' });
+    expect(text(out)).toContain('Saved the workflow “Supplier rates refresh”.');
+    expect(text(out)).toContain('Open');
+    expect(text(out)).not.toContain('Not now');
+    expect(text(out)).not.toContain('Ask Ordin');
   });
 
   // spec: ordin-desktop/components/ScreensModule#SM-AL-5

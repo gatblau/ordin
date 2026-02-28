@@ -70,8 +70,50 @@ export function blockSupported(token: MdToken): boolean {
   }
 }
 
-/** A part of the text: shown as formatted text, or kept word for word. */
-export type Part = { kind: 'formatted'; markdown: string } | { kind: 'kept'; raw: string };
+/** A part of the text: shown as formatted text, kept word for word, or a Mermaid diagram (SM-MM-4). */
+export type Part = { kind: 'formatted'; markdown: string } | { kind: 'kept'; raw: string } | { kind: 'diagram'; raw: string; text: string };
+
+/** A fenced block's three pieces: the opening fence line, the text between the fences, and the closing fence line. */
+export interface Fence {
+  open: string;
+  text: string;
+  /** Empty when the block runs to the end of the text without a closing fence. */
+  close: string;
+}
+
+const FENCE_OPENER = /^ {0,3}(`{3,}|~{3,})/;
+
+/** A fenced block as read (fences included, no trailing line break) cut into its pieces; `null` for any other block. */
+export function splitFence(raw: string): Fence | null {
+  const lines = raw.split('\n');
+  const open = lines[0] ?? '';
+  const marker = FENCE_OPENER.exec(open)?.[1];
+  if (marker === undefined) return null;
+  const last = lines.length > 1 ? (lines[lines.length - 1] as string) : null;
+  const closes = last !== null && new RegExp(`^ {0,3}${marker[0] === '`' ? '`' : '~'}{${marker.length},}[ \\t]*$`).test(last);
+  const body = lines.slice(1, closes ? -1 : undefined);
+  return { open, text: body.join('\n'), close: closes ? (last as string) : '' };
+}
+
+/** A diagram's Markdown: as read while its text is unchanged, else the fences as read around the new text (SM-MM-4). */
+export function diagramMarkdown(raw: string, text: string): string {
+  const fence = splitFence(raw);
+  if (fence === null || fence.text === text) return raw;
+  return [fence.open, text, ...(fence.close === '' ? [] : [fence.close])].join('\n');
+}
+
+/**
+ * Whether a block is a Mermaid diagram: a fenced code block (backticks or tildes) whose info string's first
+ * word is `mermaid`, without regard to case (SM-MM-1). An indented code block is never one.
+ */
+// spec: ordin-desktop/components/ScreensModule#SM-MM-1
+export function isDiagramToken(token: MdToken): boolean {
+  if (token.type !== 'code') return false;
+  const open = token.raw.split('\n')[0] ?? '';
+  const marker = FENCE_OPENER.exec(open);
+  if (marker === null) return false;
+  return (open.slice(marker[0].length).trim().split(/\s+/)[0] ?? '').toLowerCase() === 'mermaid';
+}
 
 const FRONT_MATTER = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/;
 
@@ -86,6 +128,14 @@ export function splitParts(markdown: string, lex: (md: string) => MdToken[]): Pa
   }
   let run = '';
   for (const token of lex(rest)) {
+    // spec: ordin-desktop/components/ScreensModule#SM-MM-4
+    if (isDiagramToken(token)) {
+      if (run.trim() !== '') parts.push({ kind: 'formatted', markdown: run });
+      run = '';
+      const raw = token.raw.replace(/\s+$/, '');
+      parts.push({ kind: 'diagram', raw, text: splitFence(raw)?.text ?? '' });
+      continue;
+    }
     if (blockSupported(token)) {
       run += token.raw;
       continue;

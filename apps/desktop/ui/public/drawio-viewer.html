@@ -1,0 +1,29 @@
+<!doctype html>
+<!--
+  ScreensModule.md SM-DG-1 to SM-DG-6: the draw.io viewer page, framed by the document pane with
+  sandbox="allow-scripts" only. Its origin is opaque, so its script source names the app's origin on
+  macOS (tauri://localhost) and on Windows (http://tauri.localhost). Nothing is fetched: there is no
+  connect-src, so a stencil not carried and a maths formula are left undrawn (OA-9).
+  spec: ordin-desktop/components/ScreensModule#SM-DG-1
+  spec: ordin-desktop/components/ScreensModule#SM-DG-3
+  spec: ordin-desktop/components/ScreensModule#SM-DG-5
+  spec: ordin-desktop/components/ScreensModule#SM-DG-6
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src tauri://localhost http://tauri.localhost; style-src 'unsafe-inline'; img-src data: blob:; font-src data:">
+<title>Diagram</title>
+<style>
+  html, body { margin: 0; padding: 0; }
+  body.dark { background: #1e1e1e; }
+  #diagram { margin: 0; }
+</style>
+<script src="/drawio/viewer-static.min.js"></script>
+<script src="/drawio/stencils.min.js"></script>
+<script src="/drawio/viewer-page.js"></script>
+</head>
+<body>
+<div id="diagram"></div>
+</body>
+</html>

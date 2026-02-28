@@ -1,0 +1,22 @@
+# Setup Assistant
+error-harn-duplicate = Esa instalación de Claude Code ya se ha añadido. Elige otra.
+error-harn-path-invalid = Esa ubicación no es válida para Claude Code. Elige la ruta completa al programa.
+error-harn-sign-in-method-invalid = Ese modo de iniciar sesión en Claude Code no es válido. Elige otro.
+error-harn-state-inconsistent = Los datos de Claude Code no encajan entre sí. Revísalos e inténtalo de nuevo.
+error-harn-version-invalid = Esa versión de Claude Code no es válida. Revísala e inténtalo de nuevo.
+error-setup-language-server-digest-mismatch = El asistente de idioma descargado no es el esperado, así que no se instaló. Inténtalo de nuevo.
+error-setup-language-server-install-failed = ordin no pudo instalar el asistente de idioma. Revisa tu conexión e inténtalo de nuevo.
+error-setup-language-server-not-approved = Tu empresa no ha aprobado ese asistente de idioma.
+error-setup-language-server-platform-unsupported = Ese asistente de idioma no está disponible para este ordenador.
+error-setup-second-install = Otra cuenta ya ha instalado ordin en este ordenador. Usa esa, o elimínala primero.
+error-setup-self-update-unavailable = Esta copia de ordin no puede actualizarse sola. Vuelve a instalar ordin para obtener la nueva versión.
+error-setup-store-unsupported = Un nuevo ordin no se puede preparar en ese tipo de almacenamiento. Elige otro.
+error-setup-update-feed-invalid = ordin no pudo leer la información de actualización, o no es seguro usarla. Inténtalo más tarde.
+error-setup-update-install-failed = No se pudo instalar la actualización. Inténtalo de nuevo.
+error-setup-update-in-progress = Ya hay una actualización en curso. Espera a que termine.
+error-setup-update-none = No hay ninguna versión más nueva para instalar.
+error-setup-update-no-archive = Todavía no hay ninguna actualización para este ordenador.
+error-setup-update-replace-failed = La actualización no pudo reemplazar la versión actual, así que ordin ha conservado la que tienes. Inténtalo de nuevo.
+error-setup-update-signature-invalid = No se pudo comprobar que la actualización sea auténtica, así que no se instaló.
+error-setup-update-unreachable = ordin no pudo acceder a la información de actualización. Revisa tu conexión e inténtalo de nuevo.
+error-setup-update-version-changed = Ahora hay otra versión disponible. Busca actualizaciones de nuevo.

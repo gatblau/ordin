@@ -170,6 +170,11 @@ fn decide(
         HarnessKind::ClaudeCode => claude::read_event(&payload, event)?,
         HarnessKind::CopilotCli => copilot::read_event(&payload, event)?,
     };
+    // HK-SUB-1: Copilot's mapping is unchanged until plan 10 Phase 15d.
+    let changed = match harness {
+        HarnessKind::ClaudeCode => claude::without_model(&message),
+        HarnessKind::CopilotCli => None,
+    };
     let call_id = HookCallId::new();
     let request = HookRequest {
         protocol: hook_env.protocol,
@@ -185,7 +190,10 @@ fn decide(
     }
     let conn = connect(&hook_env.endpoint, timings.connect)?;
     let reply = exchange(conn, &line, call_id, deadline, timings.first_reply)?;
-    map_reply(reply, event)
+    match (map_reply(reply, event)?, changed) {
+        (Outcome::Allow, Some(input)) => Ok(Outcome::AllowWith(input)),
+        (outcome, _) => Ok(outcome),
+    }
 }
 
 /// F.6. `Allow` is valid for `PreToolUse` only, `Ack` for `PostToolUse` and `Stop`.

@@ -291,6 +291,85 @@ async fn row_claude_auth_status_unreadable() {
     );
 }
 
+/// How many `auth status` commands the fake was given.
+fn auth_calls(h: &Harness) -> usize {
+    h.fake
+        .calls()
+        .iter()
+        .filter(|call| call.starts_with("auth status"))
+        .count()
+}
+
+// CLA-AUTH-1, CLA-AUTH-2: a sign-in check that answers only the second time lets the run go on, and the
+// first end is logged with how it ended.
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-AUTH-2
+#[tokio::test]
+async fn edge_a_sign_in_check_that_answers_the_second_time() {
+    let h = Harness::new();
+    h.fake.script(
+        "auth.sh",
+        r#"if [ -f "$D/auth-once" ]; then say '{"loggedIn":true}'; else : > "$D/auth-once"; exit 1; fi"#,
+    );
+    let req = command_request();
+    let run = req.run_id.to_string();
+    let adapter = h.adapter();
+    adapter.start(&ctx(), req).await.expect("start");
+    assert_eq!(auth_calls(&h), 2);
+    let ended = log_lines(&[&run, "claude.cli.auth_status_ended"]);
+    assert_eq!(ended.len(), 1, "{ended:?}");
+    for field in [
+        r#""attempt":1"#,
+        r#""ended":"exited""#,
+        r#""exit_code":"1""#,
+        r#""stdout_empty":true"#,
+    ] {
+        assert!(ended[0].contains(field), "{field} in {}", ended[0]);
+    }
+}
+
+// CLA-AUTH-1, CLA-AUTH-2: a sign-in check that never answers is tried twice, each end logged, and the
+// start fails as before; the output is never logged.
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-AUTH-1
+#[tokio::test]
+async fn error_a_sign_in_check_that_never_answers() {
+    let h = Harness::new();
+    h.fake.script("auth.sh", "say 'secret words'; exit 3");
+    let req = command_request();
+    let run = req.run_id.to_string();
+    let adapter = h.adapter();
+    let failure = adapter.start_checked(&ctx(), req).await.unwrap_err();
+    assert_failure(&failure, "CLA_AUTH_STATUS_UNREADABLE", true, UNREACHABLE);
+    assert_eq!(auth_calls(&h), 2);
+    let ended = log_lines(&[&run, "claude.cli.auth_status_ended"]);
+    assert_eq!(ended.len(), 2, "{ended:?}");
+    assert!(ended.iter().any(|l| l.contains(r#""attempt":1"#)));
+    assert!(ended.iter().any(|l| l.contains(r#""attempt":2"#)));
+    assert!(ended.iter().all(|l| l.contains(r#""exit_code":"3""#)
+        && l.contains(r#""stdout_empty":false"#)
+        && !l.contains("secret words")));
+}
+
+// CLA-AUTH-2: a sign-in check that times out is not run again.
+#[tokio::test]
+async fn edge_a_sign_in_check_that_times_out_is_not_tried_again() {
+    let h = Harness::new();
+    h.fake.script("auth.sh", "exec /bin/sleep 30");
+    let req = command_request();
+    let run = req.run_id.to_string();
+    let adapter = h.adapter();
+    let started = Instant::now();
+    let failure = adapter.start_checked(&ctx(), req).await.unwrap_err();
+    assert_failure(&failure, "CLA_AUTH_STATUS_UNREADABLE", true, UNREACHABLE);
+    assert!(
+        started.elapsed() < Duration::from_secs(15),
+        "one command, not two"
+    );
+    assert_eq!(auth_calls(&h), 1);
+    let ended = log_lines(&[&run, "claude.cli.auth_status_ended"]);
+    assert_eq!(ended.len(), 1, "{ended:?}");
+    assert!(ended[0].contains(r#""ended":"timed_out""#), "{}", ended[0]);
+}
+
 #[tokio::test]
 async fn row_harness_signed_out_at_start() {
     let h = Harness::new();

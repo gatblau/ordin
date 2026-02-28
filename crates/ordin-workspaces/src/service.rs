@@ -53,6 +53,9 @@ pub struct WorkspaceService {
     pub(crate) sync_changes: Mutex<HashMap<ConfluenceLinkId, tokio::time::Instant>>,
     /// Results-folder paths that break WS-TW-9 and were logged `result_path_not_shared` once.
     pub(crate) results_not_shared: Mutex<crate::team::NotShared>,
+    /// WS-GR-11: workspaces whose listing for agents is being written; `true` when another change
+    /// arrived within the 2 s and the listing is written once more.
+    pub(crate) listing_due: Mutex<HashMap<WorkspaceId, bool>>,
 }
 
 impl WorkspaceService {
@@ -93,6 +96,7 @@ impl WorkspaceService {
             syncing: Mutex::new(HashSet::new()),
             sync_changes: Mutex::new(HashMap::new()),
             results_not_shared: Mutex::new(HashSet::new()),
+            listing_due: Mutex::new(HashMap::new()),
         }))
     }
 
@@ -114,6 +118,11 @@ impl WorkspaceService {
             if let Err(error) = self.files.watch(&places).await {
                 log::background_failed("watch", error.code());
             }
+        }
+        // WS-GR-11: the listing for agents of every workspace not in the Bin, once at start-up.
+        // spec: ordin-desktop/components/WorkspaceService#WS-GR-11
+        for workspace in &workspaces {
+            self.schedule_listing(workspace.id);
         }
         // 1.4: File Service changes, before the first origin check so none is missed.
         let changes = self.files.subscribe_changes();
@@ -215,6 +224,9 @@ impl WorkspaceService {
         if appended.is_err() {
             log::workspace_event_failed(workspace_id);
         }
+        // WS-GR-11: the listing for agents follows every `workspace_changed` this service sends.
+        // spec: ordin-desktop/components/WorkspaceService#WS-GR-11
+        self.schedule_listing(workspace_id);
     }
 
     pub(crate) async fn workspace(&self, id: WorkspaceId) -> Result<Workspace, WorkspaceError> {
@@ -831,6 +843,8 @@ impl WorkspaceService {
             "DELETE FROM team_results_folders WHERE workspace_id = ?1",
             "DELETE FROM team_result_files WHERE workspace_id = ?1",
             "DELETE FROM team_pending_grants WHERE workspace_id = ?1",
+            // WS-GR-12: the workspace's groups go with it.
+            "DELETE FROM document_groups WHERE workspace_id = ?1",
             "DELETE FROM workspace_places WHERE workspace_id = ?1",
             "DELETE FROM workspaces WHERE id = ?1",
         ] {
@@ -848,6 +862,11 @@ impl WorkspaceService {
             self.delete_from_bin(workspace.id).await?;
             count += 1;
         }
+        // WS-GR-8: a group still in the Bin when the Bin is emptied goes with the other items.
+        // spec: ordin-desktop/components/WorkspaceService#WS-GR-8
+        sqlx::query("DELETE FROM document_groups WHERE in_bin = 1")
+            .execute(&self.pool)
+            .await?;
         Ok(count)
     }
 

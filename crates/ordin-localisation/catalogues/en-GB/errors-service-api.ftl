@@ -29,6 +29,7 @@ error-block-table-too-wide = That table has too many columns. Keep it to 30 colu
 error-block-text-invalid = The message is empty or too long, or has too many attachments. Shorten it or remove some attachments.
 error-block-too-large = That content is too big to show. Make it smaller and try again.
 error-block-too-many-items = That content has too many items. Remove some and try again.
+error-proj-clone-still-linked = Another workspace still uses this folder, so it was kept.
 error-svc-backend-id-malformed = ordin couldn't read the name of the place you're connected to. Reconnect and try again.
 error-svc-backend-unknown = That isn't the place you're connected to. Reconnect and try again.
 error-svc-body-too-large = That is too big to send. Make it smaller and try again.

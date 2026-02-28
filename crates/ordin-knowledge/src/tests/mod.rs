@@ -9,7 +9,9 @@ pub(crate) mod fakes;
 pub(crate) mod logs;
 pub(crate) mod rig;
 
+mod agent_write;
 mod errors;
+mod forget;
 mod links;
 mod okf;
 mod pages;

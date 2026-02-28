@@ -1,3 +1,12 @@
+<script lang="ts" module>
+  // Words another screen puts into the message box for the person to finish and send themselves
+  // (SM-WF-7: **Add…** › *An agent step — ask Ordin*). Nothing is sent.
+  let offered = $state<{ text: string } | null>(null);
+  export function putInMessageBox(text: string): void {
+    offered = { text };
+  }
+</script>
+
 <script lang="ts">
   // The conversation's message box. Nothing is sent until the person presses Send (or Ctrl/⌘+Enter).
   import { t } from '../i18n/fluent';
@@ -13,6 +22,13 @@
   let text = $state('');
   let busy = $state(false);
   let box = $state<HTMLTextAreaElement | null>(null);
+
+  $effect(() => {
+    if (offered === null) return;
+    text = offered.text;
+    offered = null;
+    box?.focus();
+  });
 
   export function focus(): void {
     box?.focus();

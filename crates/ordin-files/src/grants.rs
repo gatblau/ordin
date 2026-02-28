@@ -55,6 +55,8 @@ impl FileService {
         self.rules.replace_grants(workspace_id, granted_places);
         // 12.1
         lock(&self.granted).insert(workspace_id, handed);
+        // FS-UR-3.1
+        self.refresh_baseline_places();
         // `FileError::GrantHandoffFailed` has no field for the retry class of the Agent Folder
         // Manager's error, so the error is returned as retryable in both classes.
         if first.is_err() {

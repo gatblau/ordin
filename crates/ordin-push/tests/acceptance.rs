@@ -886,6 +886,61 @@ async fn confluence_update_passes_the_version_read_r19() {
     assert_eq!(stack.working.origin_version_of(item), "8");
 }
 
+// Scenario: A page edited in its own format goes back as written (plan 12 Phase 6)
+// The person's edit of a linked page keeps its locked parts — macros, a mention, an image, CDATA —
+// byte for byte (ScreensModule.md SM-CE-5); the Push Service sends the file's text as the page's storage
+// body unchanged (`update_page_storage`).
+// spec: ordin-desktop/components/ScreensModule#SM-CE-6
+// spec: ordin-desktop/components/ServiceApi#SVC-SB-2
+#[tokio::test]
+async fn a_storage_page_with_kept_macros_is_sent_unchanged() {
+    const STORAGE: &str = concat!(
+        "<h1 local-id=\"h-1\">Rates</h1>\n",
+        "<p>Kestrel Freight: 1,100 GBP per container. Ask <ac:link><ri:user ri:account-id=\"acc-1\" /></ac:link>.</p>\n",
+        "<ac:structured-macro ac:name=\"status\" ac:schema-version=\"1\" ac:macro-id=\"m-1\">",
+        "<ac:parameter ac:name=\"title\">AGREED</ac:parameter>",
+        "<ac:parameter ac:name=\"colour\">Green</ac:parameter></ac:structured-macro>\n",
+        "<ac:structured-macro ac:name=\"code\"><ac:plain-text-body><![CDATA[rate < 2 && x > 1]]></ac:plain-text-body></ac:structured-macro>\n",
+        "<ac:image ac:width=\"200\"><ri:attachment ri:filename=\"map.png\" /></ac:image>\n",
+        "<p>Caf\u{e9} &amp; co&nbsp;\u{2019}s note</p>",
+    );
+    let stack = Stack::new().await;
+    let item = stack.confluence_item_holding(7, STORAGE.as_bytes()).await;
+    stack
+        .confluence_reply(
+            "PUT",
+            &conf(&format!("/api/v2/pages/{PAGE}")),
+            200,
+            page_json(PAGE, "Rates", 8),
+            false,
+        )
+        .await;
+    let push = stack
+        .service
+        .propose(ordin_push::PushProposal {
+            workspace_id: stack.workspace,
+            run_id: None,
+            request: "Rates for 2026".to_owned(),
+            items: vec![ordin_push::ProposedItem {
+                working_copy_item_id: item,
+                summary: "Rates for 2026".to_owned(),
+                change_view: None,
+            }],
+        })
+        .await
+        .expect("propose");
+    stack.approve(push.approval_id.expect("card")).await;
+    let (pushed, failed, _) = finished(&stack).await;
+    assert!(failed.is_empty(), "{failed:?}");
+    assert_eq!(pushed, vec![item]);
+    let bodies = stack
+        .confluence_bodies("PUT", &conf(&format!("/api/v2/pages/{PAGE}")))
+        .await;
+    assert_eq!(bodies.len(), 1);
+    assert_eq!(bodies[0]["body"]["representation"], "storage");
+    assert_eq!(bodies[0]["body"]["value"], STORAGE);
+}
+
 // Scenario: Outcome unknown is not resent
 #[tokio::test]
 async fn outcome_unknown_is_not_resent() {

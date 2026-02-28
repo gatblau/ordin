@@ -48,6 +48,7 @@ pub(crate) fn inputs(dir: &TempDir) -> CoreInputs {
         documents_dir: dir.path().join("Documents"),
         bundled_catalogue: dir.path().join("bundled-catalogue"),
         url_opener: None,
+        folder_revealer: None,
         updater: Some(Arc::new(NoUpdate)),
         shell: None,
     }
@@ -116,7 +117,7 @@ pub(crate) fn context() -> CallContext {
     }
 }
 
-fn rule_set(agent: AgentInstanceId, folder: &std::path::Path) -> InstanceRuleSet {
+pub(crate) fn rule_set(agent: AgentInstanceId, folder: &std::path::Path) -> InstanceRuleSet {
     InstanceRuleSet {
         agent_instance_id: agent,
         package_name: "analyst".to_owned(),
@@ -136,7 +137,7 @@ fn rule_set(agent: AgentInstanceId, folder: &std::path::Path) -> InstanceRuleSet
     }
 }
 
-fn start_facts(run: RunId, agent: AgentInstanceId) -> RunStartFacts {
+pub(crate) fn start_facts(run: RunId, agent: AgentInstanceId) -> RunStartFacts {
     RunStartFacts {
         run_id: run,
         agent_instance_id: agent,
@@ -207,6 +208,9 @@ async fn start_wires_every_module_of_the_build_with_no_switch() {
     assert_eq!(
         m.providers,
         [
+            Provider::Files,
+            #[cfg(feature = "sandbox")]
+            Provider::Sandbox,
             Provider::MemoryService,
             Provider::CraftToolkit,
             Provider::Projects,
@@ -214,7 +218,14 @@ async fn start_wires_every_module_of_the_build_with_no_switch() {
             Provider::OrdinHost,
         ]
     );
-    assert_eq!(m.adapters, [Adapter::Claude]);
+    assert_eq!(
+        m.adapters,
+        [
+            Adapter::Claude,
+            #[cfg(feature = "copilot")]
+            Adapter::Copilot,
+        ]
+    );
     assert!(
         m.mcp_started,
         "the MCP Front started after bind_ref_resolver"

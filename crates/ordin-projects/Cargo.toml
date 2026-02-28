@@ -29,6 +29,8 @@ serde_json = { workspace = true }
 sha2 = { workspace = true }
 sqlx = { workspace = true }
 thiserror = { workspace = true }
+# A downloaded repository goes to the operating system's bin, never deleted outright (PRJ-CL-9).
+trash = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true }
 tracing = { workspace = true }

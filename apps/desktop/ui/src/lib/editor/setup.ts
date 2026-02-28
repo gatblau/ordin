@@ -9,7 +9,8 @@ import StarterKit from '@tiptap/starter-kit';
 import { TableKit } from '@tiptap/extension-table';
 import { Placeholder } from '@tiptap/extensions';
 
-import { documentHrefAllowed, escapeText, typedHrefAllowed, keptReading, sanitisePastedHtml, splitParts, tidyMarkdown, type MdToken } from './markdown';
+import { drawDiagram, watchTheme } from '../blocks/mermaid';
+import { diagramMarkdown, documentHrefAllowed, escapeText, typedHrefAllowed, keptReading, sanitisePastedHtml, splitParts, tidyMarkdown, type MdToken } from './markdown';
 
 /** A block kept word for word: shown as its words, never as codes, and not changed by the editor. */
 export const KeptBlock = Node.create({
@@ -33,6 +34,181 @@ export const KeptBlock = Node.create({
   renderMarkdown: (node: JSONContent) => String(node.attrs?.raw ?? ''),
 });
 
+/** The words the diagram node shows (SM-MM-10). */
+export interface DiagramLabels {
+  /** `editor-diagram`: the node's name. */
+  label: string;
+  /** `editor-diagram-tip`: its tooltip. */
+  tip: string;
+  /** `editor-diagram-text`: the text box's name. */
+  text: string;
+  /** `markdown-diagram-failed`: the line shown when it cannot be drawn. */
+  failed: string;
+}
+
+/** SM-MM-5: the drawing follows the text this long after the person stops typing. */
+const REDRAW_AFTER_MS = 400;
+
+/**
+ * A Mermaid diagram (SM-MM-4): an atom block holding the whole fenced block as read (`raw`) and its text. It is
+ * drawn, and its text is changed in a plain text box the block itself opens (SM-MM-5). Its Markdown is `raw`
+ * unchanged while the text is unchanged, so an untouched file is written back byte for byte.
+ */
+// spec: ordin-desktop/components/ScreensModule#SM-MM-4
+export const DiagramBlock = Node.create<DiagramLabels>({
+  name: 'diagramBlock',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  draggable: false,
+  addOptions() {
+    return { label: '', tip: '', text: '', failed: '' };
+  },
+  addAttributes() {
+    return { raw: { default: '', rendered: false }, text: { default: '', rendered: false } };
+  },
+  parseHTML() {
+    return [{ tag: 'div[data-ordin-diagram]', getAttrs: (el) => ({ raw: (el as HTMLElement).dataset.ordinDiagram ?? '', text: (el as HTMLElement).dataset.ordinDiagramText ?? '' }) }];
+  },
+  renderHTML({ node }) {
+    return ['div', { 'data-ordin-diagram': node.attrs.raw as string, 'data-ordin-diagram-text': node.attrs.text as string, class: 'diagram-node' }];
+  },
+  renderMarkdown: (node: JSONContent) => diagramMarkdown(String(node.attrs?.raw ?? ''), String(node.attrs?.text ?? '')),
+  addNodeView() {
+    const labels = this.options;
+    return ({ node, editor, getPos }) => diagramView(node, editor, getPos, labels);
+  },
+});
+
+// spec: ordin-desktop/components/ScreensModule#SM-MM-5
+function diagramView(first: PmNode, editor: Editor, getPos: () => number | undefined, labels: DiagramLabels) {
+  let node = first;
+  const dom = document.createElement('div');
+  dom.className = 'diagram-node';
+  dom.contentEditable = 'false';
+  dom.tabIndex = 0;
+  dom.setAttribute('aria-label', labels.label);
+  dom.title = labels.tip;
+  const box = document.createElement('textarea');
+  box.className = 'diagram-text';
+  box.setAttribute('aria-label', labels.text);
+  box.spellcheck = false;
+  const drawing = document.createElement('div');
+  drawing.className = 'diagram-drawing';
+  dom.append(drawing);
+
+  let asked = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const text = (): string => String(node.attrs.text ?? '');
+
+  async function draw(): Promise<void> {
+    const mine = ++asked;
+    const source = text();
+    const result = await drawDiagram(source);
+    if (mine !== asked) return;
+    if (result.ok) {
+      const figure = document.createElement('figure');
+      figure.className = 'diagram';
+      figure.setAttribute('role', 'img');
+      figure.setAttribute('aria-label', labels.label);
+      // DOMPurify's nodes, never markup (SM-MM-6, `blocks/mermaid.ts`).
+      figure.append(result.svg.cloneNode(true));
+      drawing.replaceChildren(figure);
+      return;
+    }
+    // SM-MM-7: the line and the text as code.
+    const line = document.createElement('p');
+    line.textContent = labels.failed;
+    const pre = document.createElement('pre');
+    const code = document.createElement('code');
+    code.textContent = source;
+    pre.append(code);
+    drawing.replaceChildren(line, pre);
+  }
+
+  function setText(next: string): void {
+    const pos = getPos();
+    if (pos === undefined || next === text()) return;
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, text: next }));
+  }
+
+  function fitRows(): void {
+    box.rows = Math.max(2, box.value.split('\n').length);
+  }
+
+  function open(): void {
+    if (!editor.isEditable || box.isConnected) return;
+    box.value = text();
+    fitRows();
+    dom.insertBefore(box, drawing);
+    box.focus();
+  }
+
+  function close(): void {
+    if (!box.isConnected) return;
+    setText(box.value);
+    box.remove();
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+      void draw();
+    }
+  }
+
+  dom.addEventListener('click', (e) => {
+    if (e.target !== box) open();
+  });
+  dom.addEventListener('keydown', (e) => {
+    if (e.target === dom && e.key === 'Enter') {
+      e.preventDefault();
+      open();
+    }
+  });
+  box.addEventListener('input', () => {
+    fitRows();
+    setText(box.value);
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = undefined;
+      void draw();
+    }, REDRAW_AFTER_MS);
+  });
+  box.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    // The box closes; the screen's own Escape (leave the editor) is not run.
+    e.preventDefault();
+    e.stopPropagation();
+    close();
+    dom.focus();
+  });
+  dom.addEventListener('focusout', (e) => {
+    if (!dom.contains(e.relatedTarget as globalThis.Node | null)) close();
+  });
+
+  void draw();
+  // spec: ordin-desktop/components/ScreensModule#SM-MM-8
+  const stopWatching = watchTheme(() => void draw());
+
+  return {
+    dom,
+    update(next: PmNode): boolean {
+      if (next.type !== node.type) return false;
+      const redraw = next.attrs.text !== node.attrs.text && timer === undefined && !box.isConnected;
+      node = next;
+      if (redraw) void draw();
+      return true;
+    },
+    // The block handles its own clicks and keys; the editor does not read them as editing.
+    stopEvent: () => true,
+    ignoreMutation: () => true,
+    destroy(): void {
+      clearTimeout(timer);
+      stopWatching();
+      asked++;
+    },
+  };
+}
+
 /** Pasted content with every link that is not http(s) or mailto turned back into its words. */
 export function pastedLinksOnly(fragment: Fragment): Fragment {
   const out: PmNode[] = [];
@@ -47,6 +223,7 @@ export interface EditorHooks {
   label: string;
   placeholder: string;
   keptLabel: string;
+  diagram: DiagramLabels;
   onlink: () => void;
   onchange: () => void;
   onselection: () => void;
@@ -87,6 +264,7 @@ export function createEditor(element: HTMLElement, markdown: string, hooks: Edit
       TableKit.configure({ table: { resizable: false } }),
       Placeholder.configure({ placeholder: hooks.placeholder }),
       KeptBlock.configure({ label: hooks.keptLabel }),
+      DiagramBlock.configure(hooks.diagram),
       LinkKey(hooks.onlink),
       Markdown,
     ],
@@ -125,6 +303,7 @@ export function setMarkdown(editor: Editor, markdown: string, emitUpdate = false
   const content: JSONContent[] = [];
   for (const part of splitParts(markdown.replace(/\r\n/g, '\n'), lex)) {
     if (part.kind === 'kept') content.push({ type: 'keptBlock', attrs: { raw: part.raw } });
+    else if (part.kind === 'diagram') content.push({ type: 'diagramBlock', attrs: { raw: part.raw, text: part.text } });
     else content.push(...(manager.parse(part.markdown).content ?? []));
   }
   const doc = editor.schema.nodeFromJSON({ type: 'doc', content: content.length > 0 ? content : [{ type: 'paragraph' }] });

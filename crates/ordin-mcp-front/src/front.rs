@@ -344,8 +344,8 @@ impl McpFront {
             registry.started = true;
         }
         let _ = self.inner.shutdown.set(shutdown.clone());
-        let endpoint = self.inner.endpoint.get().cloned().unwrap_or_default();
-        tracing::info!(component = "mcp_front", endpoint = %endpoint, "mcp_front.started");
+        // The endpoint is a path under the person's home, so the line does not carry it.
+        tracing::info!(component = "mcp_front", "mcp_front.started");
         bridge::spawn_accept_loop(self.inner.clone(), listener, shutdown);
         Ok(())
     }
@@ -380,7 +380,7 @@ impl McpFront {
                 Err(failure) => {
                     tracing::warn!(
                         component = "mcp_front",
-                        run_id = %grant.run_id,
+                        run_id = grant.run_id.to_string().as_str(),
                         provider_id = slot.id,
                         code = failure.code.as_str(),
                         "mcp_front.open_failed"
@@ -445,14 +445,19 @@ impl McpFront {
         }
         tracing::info!(
             component = "mcp_front",
-            run_id = %grant.run_id,
+            run_id = grant.run_id.to_string().as_str(),
             workspace_id = grant.workspace_id.to_string().as_str(),
             agent_instance_id = grant.agent_instance_id.to_string().as_str(),
             harness = match grant.harness {
                 HarnessKind::ClaudeCode => "claude_code",
                 HarnessKind::CopilotCli => "copilot_cli",
             },
-            servers = servers.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join(",").as_str(),
+            servers = servers
+                .iter()
+                .map(|s| s.name.as_str())
+                .collect::<Vec<_>>()
+                .join(",")
+                .as_str(),
             tool_count,
             "mcp_front.session_opened"
         );
@@ -477,13 +482,13 @@ impl McpFront {
         if tokio::time::timeout(CLOSE_WAIT, closing).await.is_err() {
             tracing::warn!(
                 component = "mcp_front",
-                run_id = %run_id,
+                run_id = run_id.to_string().as_str(),
                 "mcp_front.session_close_slow"
             );
         }
         tracing::info!(
             component = "mcp_front",
-            run_id = %run_id,
+            run_id = run_id.to_string().as_str(),
             calls = session.calls.load(Ordering::SeqCst),
             denied = session.denied.load(Ordering::SeqCst),
             failed = session.failed.load(Ordering::SeqCst),
@@ -737,6 +742,45 @@ impl ToolDispatch for McpFront {
             key,
             arguments,
             crate::provider::CallVia::Sandbox,
+            Some(cancel),
+            None,
+        )
+        .await)
+    }
+
+    // The offered map is a BTreeMap keyed by server then tool, so iteration is already sorted.
+    // spec: ordin-desktop/components/McpFront#SA-MCP-HT-1
+    fn harness_tools(&self, run_id: RunId) -> Result<Vec<(ToolKey, ToolSpec)>, McpError> {
+        let session = self
+            .inner
+            .session(run_id)
+            .ok_or(McpError::SessionUnknown { run_id })?;
+        let offered = lock(&session.offered);
+        Ok(offered
+            .iter()
+            .map(|(key, (_, spec))| (key.clone(), spec.clone()))
+            .collect())
+    }
+
+    // A cancelled call returns its MCP_CALL_CANCELLED result, so the caller can answer the harness.
+    // spec: ordin-desktop/components/McpFront#SA-MCP-HT-2
+    async fn dispatch_harness(
+        &self,
+        run_id: RunId,
+        key: ToolKey,
+        arguments: serde_json::Value,
+        cancel: CancellationToken,
+    ) -> Result<ToolCallResult, McpError> {
+        let session = self
+            .inner
+            .session(run_id)
+            .ok_or(McpError::SessionUnknown { run_id })?;
+        Ok(call::run_call(
+            &self.inner,
+            &session,
+            key,
+            arguments,
+            crate::provider::CallVia::Harness,
             Some(cancel),
             None,
         )

@@ -735,3 +735,57 @@ The caller lists above name the Slack Service in place: the `ApprovalRequest` do
 ### Gaps
 
 None.
+
+## Amendment 2026-02-17 — Approve for this task (AS-TA-1 to AS-TA-4) (plan 13 Phase 5)
+
+> **Status:** Approved by the user 2026-02-17 ("approve phase 5 spec as written, build it").
+>
+> **Source:** plan 13 Phase 5, user decision 2026-02-17 ("as recommended"). What a task approval covers is decided by the Rules Engine (RulesEngine.md RE-TA-1 to RE-TA-6). This service only offers the choice, takes the press and keeps which choice was made.
+>
+> Evidence read: C.1 to C.9 above; `crates/ordin-approval/src/service.rs` `decide` (the press is matched to its button by `card_ref`, `PressDecision` mapped to `Button`), `decide_by_operator`; `crates/ordin-approval/src/sql/sqlite_v1.sql`, `postgres_v1.sql` (`approvals`, `approval_buttons`).
+
+- **AS-TA-1 The request says whether to offer it.** `ApprovalRequest` gains `for_task: bool` (default `false`), copied to `ApprovalCard.for_task` (phase-2c-shared-types-wire.md W-TA-1). It is forced to `false` when `leaves_company` is `true` or when the asker is not `ApprovalAsker::Run`, whatever the caller sent.
+- **AS-TA-2 The press.** `PressDecision::ApproveForTask` is sent with the **approve** button's `card_ref`; no new button reference is made, so `approval_buttons` is unchanged. In C.1, `ApproveForTask` matches the `approve` button. When the card's `for_task` is `false`, the press is refused `APPR_CARD_REF_MISMATCH` and the approval stays pending. C.2 to C.9 are unchanged: the state becomes `approved`, and `approvals.approved_for` is set to `task` (to `call` for `Approve`). `approval_decided` logs `scope` `task` or `call` beside its fields. `decide_by_operator` takes `Approve` and `Reject` only; `ApproveForTask` there → `APPR_CARD_REF_MISMATCH`.
+- **AS-TA-3 The record.** `ApprovalRecord` gains `approved_for: ApprovedFor` (`call` | `task`), read from the column; `call` for every row decided before this amendment, rejected, expired or pending.
+- **AS-TA-4 Channels.** A card sent to Slack or Telegram (ChannelGateway) offers Approve and Reject only, as now. A task approval is a desktop press.
+
+### Data Model additions
+
+Migration 2 of `ordin-approval`:
+
+```sql
+-- SQLite
+ALTER TABLE approvals ADD COLUMN approved_for TEXT NOT NULL DEFAULT 'call' CHECK (approved_for IN ('call', 'task'));
+-- PostgreSQL
+ALTER TABLE approvals ADD COLUMN approved_for text NOT NULL DEFAULT 'call' CHECK (approved_for IN ('call', 'task'));
+```
+
+Additive. Existing rows read `call`, which is what they meant.
+
+### Error Table additions
+
+| Condition | Behaviour | Code | Message |
+|---|---|---|---|
+| `ApproveForTask` on a card with `for_task = false`, or by the operator | `Err(permanent)`, approval stays pending | `APPR_CARD_REF_MISMATCH` | as C.1 |
+
+### Acceptance Criteria (Gherkin) — added scenarios
+
+```gherkin
+  Scenario: Approve for this task (AS-TA-2)
+    Given a pending card with for_task true
+    When the approve reference is pressed with decision approve_for_task
+    Then the approval is approved with approved_for "task"
+
+  Scenario: Error path — not offered (AS-TA-2)
+    Given a pending card with for_task false
+    When the approve reference is pressed with decision approve_for_task
+    Then it returns APPR_CARD_REF_MISMATCH and the approval stays pending
+
+  Scenario: Edge case — leaving the company is never offered for a task (AS-TA-1)
+    When a request with leaves_company true and for_task true is made
+    Then the card has for_task false
+```
+
+### Gaps
+
+None.

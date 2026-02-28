@@ -4,6 +4,8 @@
 
 use serde_json::Value;
 
+use crate::progress::{start_line, text_line};
+
 /// Longest stdout line kept, 4 MiB.
 pub(crate) const MAX_LINE_BYTES: usize = 4 * 1024 * 1024;
 /// `rate_limit_info.status` of a used-up allowance. Read from the 2.1.316 program, whose
@@ -24,9 +26,11 @@ pub(crate) struct TurnResult {
 pub(crate) enum StreamItem {
     /// `system` with subtype `init`.
     Init,
-    /// `assistant` or `user`; `plan` is the harness's to-do list when the line carries one (C-41).
+    /// `assistant` or `user`; `plan` is the harness's to-do list when the line carries one (C-41);
+    /// `lines` are the progress lines of CLA-NOW-1 and CLA-NOW-2, in block order.
     Activity {
         plan: Option<Vec<String>>,
+        lines: Vec<String>,
     },
     RateLimit {
         allowance_used_up: bool,
@@ -55,6 +59,28 @@ fn plan_of(line: &Value) -> Option<Vec<String>> {
         .collect()
 }
 
+/// CLA-NOW-1, CLA-NOW-2: one line per `tool_use` block that has a start line and per `text` block
+/// with words, in block order. `thinking` blocks give none.
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-1
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-2
+fn now_lines(line: &Value) -> Vec<String> {
+    let Some(blocks) = line.pointer("/message/content").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    blocks
+        .iter()
+        .filter_map(|block| match block.get("type")?.as_str()? {
+            "tool_use" => {
+                let name = block.get("name")?.as_str()?;
+                let path = block.pointer("/input/file_path").and_then(Value::as_str);
+                start_line(name, path)
+            }
+            "text" => text_line(block.get("text")?.as_str()?),
+            _ => None,
+        })
+        .collect()
+}
+
 fn turn_result(line: &Value) -> TurnResult {
     // C-37: where usage is absent the token fields stay `None`.
     let usage = |key: &str| line.get("usage")?.get(key)?.as_u64();
@@ -79,8 +105,12 @@ pub(crate) fn parse_line(bytes: &[u8]) -> Result<StreamItem, Malformed> {
         }
         Some("assistant") => StreamItem::Activity {
             plan: plan_of(&line),
+            lines: now_lines(&line),
         },
-        Some("user") => StreamItem::Activity { plan: None },
+        Some("user") => StreamItem::Activity {
+            plan: None,
+            lines: Vec::new(),
+        },
         Some("rate_limit_event") => StreamItem::RateLimit {
             allowance_used_up: line
                 .pointer("/rate_limit_info/status")

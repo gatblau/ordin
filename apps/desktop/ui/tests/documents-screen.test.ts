@@ -11,6 +11,7 @@ import { startApp } from '../src/lib/app/bootstrap';
 import type { AppContext } from '../src/lib/shell/context';
 import '../src/lib/shell/load-registrations';
 import { ScreenAreaState } from '../src/lib/shell/screen-area.svelte';
+import { documentsFolder } from '../src/lib/shell/folders.svelte';
 import { makeKey, SCREEN_IDS } from '../src/lib/shell/screens';
 import { FakeTransport, LOCAL, ok, settle } from './support/fake-backend';
 import { uid } from './support/ids';
@@ -45,6 +46,7 @@ let mounted: ReturnType<typeof mount> | null = null;
 afterEach(() => {
   if (mounted !== null) unmount(mounted);
   mounted = null;
+  documentsFolder.clear();
   document.body.innerHTML = '';
 });
 
@@ -119,5 +121,22 @@ describe('Documents screen', () => {
     button(target, 'Quarterly plan.pdf')?.click();
     await settle(10);
     expect(app.screens.front(ScreenAreaState.scope(LOCAL, WS))).toBe(makeKey(SCREEN_IDS.document, `${P1}:Q3/Quarterly plan.pdf`));
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-FO-2
+  it('Open at a folder: the screen shows that folder, and switches when Open is asked for another', async () => {
+    const transport = new FakeTransport();
+    transport.on('files.list_folder', (input) => {
+      const folder = (input as { folder: string }).folder;
+      return ok({ items: folder === 'designs/2026' ? [entry('designs/2026/plan.pdf', false)] : folder === 'other' ? [entry('other/x.md', false)] : [entry('designs/', true)], next_cursor: null });
+    });
+    documentsFolder.set(`${LOCAL}:${P1}`, { folder: 'designs/2026', asked: 1 });
+    const { target } = await open(transport, makeKey(SCREEN_IDS.documents, P1));
+    expect(transport.sentOf('files.list_folder').map((e) => (e.input as { folder: string }).folder)).toContain('designs/2026');
+    expect(panel(target).textContent).toContain('plan.pdf');
+    documentsFolder.set(`${LOCAL}:${P1}`, { folder: 'other', asked: 2 });
+    await settle(20);
+    expect(panel(target).textContent).toContain('x.md');
+    expect(panel(target).textContent).not.toContain('plan.pdf');
   });
 });

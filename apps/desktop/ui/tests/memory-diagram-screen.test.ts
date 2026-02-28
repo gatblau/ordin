@@ -160,7 +160,8 @@ describe('SM-SF-20 — Show as diagram', () => {
     // under the drawing only a short hint; the drawing comes first and spans the pane, the lists under it.
     expect(words(target.querySelector('.diagram-hint'))).toBe('Press a box or an arrow in the diagram to see its facts here.');
     const body = target.querySelector('.diagram-body')!;
-    expect(body.firstElementChild?.classList.contains('diagram-canvas')).toBe(true);
+    expect(body.firstElementChild?.classList.contains('diagram-frame')).toBe(true);
+    expect(body.firstElementChild?.querySelector('.diagram-canvas')).not.toBeNull();
     expect(body.querySelector('.diagram-lists .diagram-things')).toBeNull();
     // Selecting a thing replaces the hint with its facts.
     diagramThings(target).find((b) => words(b) === 'Kestrel')?.click();
@@ -226,7 +227,7 @@ describe('SM-SF-22 — using the diagram', () => {
     await press(target, 'Kestrel');
     await press(target, 'Show as diagram');
     const line = target.querySelector('.diagram-lists .fact-line');
-    expect(line?.getAttribute('aria-label')).toBe('Kestrel account manager Tom Reid');
+    expect(line?.getAttribute('aria-label')).toBe('Account manager Tom Reid.');
     await press(line!, 'Tom Reid');
     expect(transport.sentOf('memory.diagram').at(-1)?.input).toEqual({ workspace_id: WS, centre: TOM.id });
     expect(target.querySelector('#memory-diagram-heading')).not.toBeNull();
@@ -266,14 +267,14 @@ describe('SM-SF-22 (amended January 2026) — the lists beside the diagram', () 
     await press(target, 'Show as diagram');
   }
 
-  it('Happy path — a line about the centre reads word · value; the accessible name keeps the three parts', async () => {
+  it('Happy path — a line about the centre reads <Link word> <value>. (SM-STN-2)', async () => {
     const { target } = await memoryScreen(onKestrel);
     await openOnKestrel(target);
     const line = target.querySelector(`#fact-line-${uid('g')}`)!;
-    expect(claimOf(line.querySelector('.claim'))).toBe('target year · 2038');
-    expect(line.getAttribute('aria-label')).toBe('Kestrel target year 2038');
+    expect(claimOf(line.querySelector('.claim'))).toBe('Target year 2038.');
+    expect(line.getAttribute('aria-label')).toBe('Target year 2038.');
     // A fact whose subject is another thing keeps its subject.
-    expect(claimOf(target.querySelector(`#fact-line-${uid('o')} .claim`))).toBe('Tom Reid · works with · Kestrel');
+    expect(claimOf(target.querySelector(`#fact-line-${uid('o')} .claim`))).toBe('Tom Reid works with Kestrel.');
   });
 
   it('Happy path — grouped by word: written values first, then links to things, then facts about other things', async () => {
@@ -290,7 +291,7 @@ describe('SM-SF-22 (amended January 2026) — the lists beside the diagram', () 
       tr.on('memory.get', ok({ facts: [manager] }));
     });
     let clicked: ((params: unknown) => void) | undefined;
-    const instance: ChartInstance = { setOption: () => undefined, resize: () => undefined, dispose: () => undefined, on: (_e, h) => void (clicked = h) };
+    const instance: ChartInstance = { setOption: () => undefined, resize: () => undefined, dispose: () => undefined, on: (e, h) => void (e === 'click' && (clicked = h)) };
     chart.fake = async () => instance;
     try {
       await openOnKestrel(target);
@@ -304,7 +305,7 @@ describe('SM-SF-22 (amended January 2026) — the lists beside the diagram', () 
       expect(words(panel?.querySelector('h4'))).toBe('The fact you pressed');
       expect(document.activeElement).toBe(panel?.querySelector('h4'));
       // Opened expanded, with all three parts: the subject is not dropped in the panel.
-      expect(claimOf(panel?.querySelector('.claim'))).toBe('Kestrel · account manager · Tom Reid');
+      expect(claimOf(panel?.querySelector('.claim'))).toBe('Kestrel account manager Tom Reid.');
       await press(panel!, 'Close');
       expect(lists.querySelector('.diagram-panel')).toBeNull();
       expect(target.querySelector('#memory-diagram-heading')).not.toBeNull();
@@ -320,7 +321,7 @@ describe('SM-SF-21 — the drawing', () => {
   it('Happy path — the graph is drawn with ECharts\' aria off, and a press on a box or an arrow is handed on', async () => {
     let clicked: ((params: unknown) => void) | undefined;
     const options: unknown[] = [];
-    const instance: ChartInstance = { setOption: (o) => void options.push(o), resize: () => undefined, dispose: () => undefined, on: (_e, h) => void (clicked = h) };
+    const instance: ChartInstance = { setOption: (o) => void options.push(o), resize: () => undefined, dispose: () => undefined, on: (e, h) => void (e === 'click' && (clicked = h)) };
     const pressed: unknown[] = [];
     const target = document.createElement('div');
     document.body.appendChild(target);
@@ -331,6 +332,19 @@ describe('SM-SF-21 — the drawing', () => {
     clicked?.({ dataType: 'node', data: { id: `thing:${TOM.id}` } });
     clicked?.({ dataType: 'edge', data: { factId: uid('a') } });
     expect(pressed).toEqual([{ kind: 'thing', id: TOM.id }, { kind: 'fact', id: uid('a') }]);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-SF-28
+  it('SM-SF-28 — the diagram drawn with a selected fact draws that fact\'s arrow thicker, and no other', async () => {
+    const options: unknown[] = [];
+    const instance: ChartInstance = { setOption: (o) => void options.push(o), resize: () => undefined, dispose: () => undefined, on: () => undefined };
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    const part = mount(MemoryDiagram, { target, props: { view: view(KESTREL), diagnostics: undefined, selected: uid('w'), onpress: () => undefined, load: async () => instance } });
+    drawn = { target, part };
+    await flush();
+    const links = (options.at(-1) as { series: Array<{ links: Array<{ factId: string; lineStyle: { width: number } }> }> }).series[0]!.links;
+    expect(links.filter((l) => l.lineStyle.width === 3).map((l) => l.factId)).toEqual([uid('w')]);
   });
 
   it('Error path — a drawing failure records UI_CHART_RENDER_FAILED and hides the canvas, so the list stands alone', async () => {
@@ -344,7 +358,7 @@ describe('SM-SF-21 — the drawing', () => {
     drawn = { target, part };
     await flush();
     expect(record).toHaveBeenCalledWith('UI_CHART_RENDER_FAILED');
-    expect(target.querySelector<HTMLElement>('.diagram-canvas')?.hidden).toBe(true);
+    expect(target.querySelector<HTMLElement>('.diagram-frame')?.hidden).toBe(true);
     // The person is told in words why only the lists are there.
     expect(target.querySelector('.diagram-not-drawn')?.textContent).toBe('The diagram could not be drawn. The lists show the same facts.');
   });
@@ -357,7 +371,63 @@ describe('SM-SF-21 — the drawing', () => {
     drawn = { target, part };
     await flush();
     expect(target.querySelector('.diagram-not-drawn')).toBeNull();
-    expect(target.querySelector<HTMLElement>('.diagram-canvas')?.hidden).toBe(false);
+    expect(target.querySelector<HTMLElement>('.diagram-frame')?.hidden).toBe(false);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-SF-33
+  // spec: ordin-desktop/components/ScreensModule#SM-SF-34
+  it('SM-SF-33, SM-SF-34 — the boxes can be dragged, the zoom is held between a quarter and four, and the buttons zoom', async () => {
+    const options: Array<{ series: Array<Record<string, unknown>> }> = [];
+    const instance: ChartInstance = { setOption: (o) => void options.push(o as never), resize: () => undefined, dispose: () => undefined, on: () => undefined };
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    const part = mount(MemoryDiagram, { target, props: { view: view(KESTREL), diagnostics: undefined, onpress: () => undefined, load: async () => instance } });
+    drawn = { target, part };
+    await flush();
+    const series = options[0]!.series[0]!;
+    expect(series.draggable).toBe(true);
+    expect(series.scaleLimit).toEqual({ min: 0.25, max: 4 });
+    expect(series.zoom).toBe(1);
+    await press(target, 'Zoom in');
+    expect(options.at(-1)!.series[0]!.zoom).toBeCloseTo(1.25);
+    await press(target, 'Zoom out');
+    await press(target, 'Zoom out');
+    expect(options.at(-1)!.series[0]!.zoom).toBeCloseTo(0.8);
+    expect(options.at(-1)!.series[0]!.type).toBeUndefined();
+    for (let i = 0; i < 10; i++) buttonNamed(target, 'Zoom out')?.click();
+    await flush();
+    expect(buttonNamed(target, 'Zoom out')?.disabled).toBe(true);
+    await press(target, 'Fit');
+    expect(options.at(-1)!.series[0]!.zoom).toBe(1);
+    expect(options.at(-1)!.series[0]!.type).toBe('graph');
+  });
+});
+
+describe('SM-SF-30, SM-SF-31 — the thing page and Back on the diagram', () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-SF-31
+  it('Happy path — Back to the list is in the diagram\'s header row, before the heading', async () => {
+    const { target } = await memoryScreen((tr) => tr.on('memory.diagram', diagramReply()));
+    await openTab(target, 'Things');
+    await press(target, 'Show as diagram');
+    const head = target.querySelector('#memory-diagram-heading')!.parentElement!;
+    expect(words(head.firstElementChild)).toBe('Back to the list');
+    expect(target.querySelectorAll('.diagram button').length).toBeGreaterThan(0);
+    expect(Array.from(target.querySelectorAll('button')).filter((b) => words(b) === 'Back to the list')).toHaveLength(1);
+    expect(target.querySelector('section.memory')?.classList.contains('diagram-open')).toBe(true);
+    await press(target, 'Back to the list');
+    expect(target.querySelector('section.memory')?.classList.contains('diagram-open')).toBe(false);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-SF-30
+  it('Happy path — a thing\'s page: a header row, the facts under their heading, one actions row at the foot', async () => {
+    const { target } = await memoryScreen((tr) => tr.on('memory.diagram', diagramReply()));
+    await openTab(target, 'Things');
+    await press(target, 'Kestrel');
+    const head = target.querySelector('.thing-head')!;
+    expect(Array.from(head.children).map((e) => words(e))).toEqual(['Back', 'Kestrel', 'Show as diagram']);
+    expect(words(target.querySelector('#memory-thing-facts-heading'))).toBe('Facts');
+    const actions = target.querySelector('.thing-actions')!;
+    expect(Array.from(actions.querySelectorAll('button')).map((b) => words(b))).toEqual(['Same as…', 'Forget everything about this…']);
   });
 });
 
@@ -407,12 +477,12 @@ describe('SM-SF-14 — Keep this one in the screen', () => {
     });
     const lineA = target.querySelector(`#fact-line-${uid('A')}`)!;
     await details(lineA);
-    expect(words(lineA.querySelector('.conflict'))).toContain('Conflicts with: Kestrel · price · £120.00');
+    expect(words(lineA.querySelector('.conflict'))).toContain('Conflicts with: Kestrel price £120.00.');
     expect(lineA.querySelector('.conflict svg use')?.getAttribute('href')).toBe('#i-info');
     await press(lineA, 'Keep this one');
     const dialog = target.querySelector('[role="dialog"], [role="alertdialog"]');
     expect(words(dialog)).toContain('Keep this fact?');
-    expect(words(dialog)).toContain('Ordin will stop using “Kestrel · price · £120.00”.');
+    expect(words(dialog)).toContain('Ordin will stop using “Kestrel price £120.00.”.');
     await press(dialog!, 'Keep this one');
     expect(transport.sentOf('memory.keep_conflict_side')[0]?.input).toEqual({ keep: uid('A'), other: uid('B') });
     expect(live(target)).toBe('Kept. Ordin no longer uses the other fact.');
@@ -422,7 +492,7 @@ describe('SM-SF-14 — Keep this one in the screen', () => {
     const { target } = await memoryScreen((tr) => tr.on('memory.list', ok({ items: [A, B], next_cursor: null })));
     const lineA = target.querySelector(`#fact-line-${uid('A')}`)!;
     await details(lineA);
-    buttonNamed(lineA, 'Kestrel · price · £120.00')?.click();
+    buttonNamed(lineA, 'Kestrel price £120.00.')?.click();
     flushSync();
     expect(document.activeElement?.id).toBe(`fact-line-${uid('B')}`);
   });
@@ -474,7 +544,7 @@ describe('SM-SF-15 — Correct a value in the screen', () => {
     const { target } = await memoryScreen((tr) => tr.on('memory.list', ok({ items: [started], next_cursor: null })));
     const line = target.querySelector(`#fact-line-${uid('d')}`)!;
     // SM-SF-27: grouped by thing (the default), the line under the thing's heading reads word · value.
-    expect(words(line.querySelector('.claim'))).toBe('starts on · April 2026');
+    expect(words(line.querySelector('.claim'))).toBe('Starts on April 2026.');
     await details(line);
     await press(line, 'Correct');
     expect(words(line)).toContain('A year, a month (2026-04) or a day (2026-04-15)');

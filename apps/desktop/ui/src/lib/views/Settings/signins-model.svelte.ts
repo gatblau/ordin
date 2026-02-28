@@ -38,6 +38,8 @@ export class SignInsModel {
   expanded = $state.raw<ReadonlySet<string>>(new Set());
   /** `identity.list`'s `github_one_click`: this build carries a GitHub App, so one-click sign-in is offered. */
   githubOneClick = $state(false);
+  /** `identity.list`'s `microsoft_built_in`: Microsoft 365 can be signed in to with no company profile (SM-NS-2.12). */
+  microsoftBuiltIn = $state(false);
   /** The sign-in now waiting for the person, and the kind it is for (SM-NS-2.2). */
   challenge = $state.raw<SignInChallenge | null>(null);
   challengeKind = $state<CredentialKind | null>(null);
@@ -74,6 +76,7 @@ export class SignInsModel {
     if (out.kind === 'ok') {
       this.items = out.result.items;
       this.githubOneClick = out.result.github_one_click === true;
+      this.microsoftBuiltIn = out.result.microsoft_built_in === true;
       this.error = null;
     } else this.error = out.error;
   }
@@ -532,6 +535,55 @@ export class ConfluenceTokenModel {
 
   /** **Try again** after a refusal re-sends the same input. */
   async retry(): Promise<void> {
+    if (this.replacing) {
+      await this.replace(true);
+      return;
+    }
     await this.connect(true);
+  }
+
+  /** **Replace token…** is open: only the token is asked for (SM-NS-2.11, amended February 2026). */
+  replacing = $state(false);
+  #lastReplace: string | null = null;
+
+  openReplace(): void {
+    this.replacing = true;
+    this.token = '';
+    this.tokenEmpty = false;
+    this.error = null;
+  }
+
+  cancelReplace(): void {
+    this.replacing = false;
+    this.token = '';
+    this.tokenEmpty = false;
+    this.error = null;
+    this.#lastReplace = null;
+  }
+
+  /**
+   * **Save token**: `confluence.replace_token { token }`, which uses the site and email kept with the old
+   * token (ServiceApi.md SVC-CONF-TOKEN-2). The field is cleared whatever the reply; a refusal keeps the
+   * account connected with its old token. Returns whether the token was replaced.
+   */
+  // spec: ordin-desktop/components/ServiceApi#SVC-CONF-TOKEN-2
+  async replace(retry = false): Promise<boolean> {
+    const token = retry && this.#lastReplace !== null ? this.#lastReplace : this.token;
+    this.token = '';
+    this.tokenEmpty = token.trim() === '';
+    if (this.tokenEmpty) return false;
+    this.#lastReplace = token;
+    this.error = null;
+    this.busy = true;
+    const out = await this.#handle.call('confluence.replace_token', { token });
+    this.busy = false;
+    if (out.kind === 'error') {
+      this.error = out.error;
+      return false;
+    }
+    this.#lastReplace = null;
+    this.replacing = false;
+    await this.#signIns.load();
+    return true;
   }
 }

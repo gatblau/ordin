@@ -215,6 +215,17 @@ async fn service_api_answers_the_rows_of_svc_r1_1() {
         .await
         .expect_err("no Jira token");
     assert_eq!(from_jira.code, "JIRA_NOT_CONNECTED");
+    // SVC-CONF-TOKEN-2: with no Confluence API token there is nothing to replace, and the new token is
+    // never echoed.
+    let replace = call(
+        &api,
+        "confluence.replace_token",
+        json!({ "token": "secret-token" }),
+    )
+    .await
+    .expect_err("no Confluence token");
+    assert_eq!(replace.code, "CONF_SIGN_IN_NEEDED");
+    assert!(!replace.message.contains("secret-token"));
 }
 
 // SVC-R1-2: the rows whose arguments the program fills.
@@ -382,6 +393,55 @@ async fn service_api_answers_the_rows_of_svc_r1_4() {
         std::fs::read_to_string(folder.join("note.md")).expect("read"),
         "second"
     );
+    // DSK-CFP-2: a linked Confluence page is the File Service's page preview, not Markdown.
+    std::fs::write(
+        folder.join("Rates.confluence.xhtml"),
+        "<h1>Rates</h1><p>Kestrel Freight: 1,240 GBP.</p>",
+    )
+    .expect("page");
+    let preview = call(
+        &api,
+        "files.preview",
+        json!({ "place_id": place["id"], "path": "Rates.confluence.xhtml" }),
+    )
+    .await
+    .expect("previewed");
+    assert_eq!(preview["kind"], "page", "{preview}");
+    assert!(
+        preview["html"]
+            .as_str()
+            .expect("html")
+            .contains("<h1>Rates</h1>"),
+        "{preview}"
+    );
+    assert_eq!(
+        preview["source"],
+        "<h1>Rates</h1><p>Kestrel Freight: 1,240 GBP.</p>"
+    );
+    // SM-CE-5: the Confluence editor's storage text is saved as written, and the page preview's
+    // `source` is that text, so the editor opens on it again.
+    // spec: ordin-desktop/components/ScreensModule#SM-CE-5
+    let storage = "<h1>Rates</h1><p>Kestrel Freight: 1,100 GBP.</p>\n<ac:structured-macro ac:name=\"status\"><ac:parameter ac:name=\"title\">OK</ac:parameter></ac:structured-macro>";
+    call(
+        &api,
+        "files.save_edit",
+        json!({ "place_id": place["id"], "path": "Rates.confluence.xhtml", "text": storage }),
+    )
+    .await
+    .expect("storage saved");
+    let again = call(
+        &api,
+        "files.preview",
+        json!({ "place_id": place["id"], "path": "Rates.confluence.xhtml" }),
+    )
+    .await
+    .expect("previewed again");
+    assert_eq!(again["kind"], "page", "{again}");
+    assert_eq!(again["source"], storage);
+    assert_eq!(
+        std::fs::read_to_string(folder.join("Rates.confluence.xhtml")).expect("read"),
+        storage
+    );
     let outside = call(
         &api,
         "files.save_edit",
@@ -436,17 +496,18 @@ async fn sign_in_provider_follows_the_profile_for_each_kind() {
         K::MailServerSingleSignOn,
     ] {
         assert_eq!(
-            sign_in_provider(&document, kind, None, None).unwrap_err(),
+            sign_in_provider(&document, None, kind, None, None).unwrap_err(),
             "CRED_PROVIDER_NOT_CONFIGURED",
             "{kind:?}"
         );
     }
-    let (github, scopes) = sign_in_provider(&document, K::Github, None, None).expect("github");
+    let (github, scopes) =
+        sign_in_provider(&document, None, K::Github, None, None).expect("github");
     assert!(matches!(github, ProviderConfig::Github { ref host } if host == "github.com"));
     assert!(scopes.is_empty());
     for kind in [K::MailServerPassword, K::MailServerAppPassword] {
         assert_eq!(
-            sign_in_provider(&document, kind, None, None).unwrap_err(),
+            sign_in_provider(&document, None, kind, None, None).unwrap_err(),
             "CRED_FLOW_NOT_OFFERED",
             "{kind:?}"
         );
@@ -457,7 +518,8 @@ async fn sign_in_provider_follows_the_profile_for_each_kind() {
         client_id: "google-client".to_owned(),
         client_secret: Some("google-secret".to_owned()),
     });
-    let (google, scopes) = sign_in_provider(&document, K::Google, None, None).expect("google");
+    let (google, scopes) =
+        sign_in_provider(&document, None, K::Google, None, None).expect("google");
     assert!(matches!(
         google,
         ProviderConfig::Google { ref client_id, ref client_secret }
@@ -465,15 +527,31 @@ async fn sign_in_provider_follows_the_profile_for_each_kind() {
     ));
     assert!(scopes.is_empty());
 
+    // ID-MS-BUILT-2: no profile section, the build's own app with the `organizations` authority.
+    let (built_in, scopes) =
+        sign_in_provider(&document, Some("ms-app"), K::Microsoft, None, None).expect("built in");
+    assert!(matches!(
+        built_in,
+        ProviderConfig::Microsoft { ref tenant_id, ref client_id }
+            if tenant_id == "organizations" && client_id == "ms-app"
+    ));
+    assert_eq!(scopes.len(), ordin_sharepoint::SCOPES.len());
+
     // Microsoft: the SharePoint Adapter's scopes.
     document.microsoft = Some(MicrosoftSection {
         tenant_id: "tenant".to_owned(),
         client_id: "microsoft-client".to_owned(),
     });
     let (microsoft, scopes) =
-        sign_in_provider(&document, K::Microsoft, None, None).expect("microsoft");
+        sign_in_provider(&document, None, K::Microsoft, None, None).expect("microsoft");
     assert!(
         matches!(microsoft, ProviderConfig::Microsoft { ref tenant_id, .. } if tenant_id == "tenant")
+    );
+    // ID-MS-BUILT-2: a profile that names Microsoft wins over the build's own app.
+    let (company, _) =
+        sign_in_provider(&document, Some("ms-app"), K::Microsoft, None, None).expect("company");
+    assert!(
+        matches!(company, ProviderConfig::Microsoft { ref client_id, .. } if client_id == "microsoft-client")
     );
     assert_eq!(
         scopes,
@@ -485,7 +563,14 @@ async fn sign_in_provider_follows_the_profile_for_each_kind() {
 
     // Jira needs the site from the input and the Atlassian client id of the Confluence section.
     assert_eq!(
-        sign_in_provider(&document, K::Jira, Some("https://acme.atlassian.net"), None).unwrap_err(),
+        sign_in_provider(
+            &document,
+            None,
+            K::Jira,
+            Some("https://acme.atlassian.net"),
+            None
+        )
+        .unwrap_err(),
         "CRED_PROVIDER_NOT_CONFIGURED"
     );
 
@@ -497,6 +582,7 @@ async fn sign_in_provider_follows_the_profile_for_each_kind() {
     });
     let (mail, scopes) = sign_in_provider(
         &document,
+        None,
         K::MailServerSingleSignOn,
         None,
         Some("asha@example.com"),
@@ -530,4 +616,252 @@ async fn profile_get_document_restates_the_default_profile() {
         result["document"]["engineering"]["coding_tasks"]["max_attempts"],
         3
     );
+}
+
+// SVC-SB-1, SVC-SB-2: the person's own saved edit of a linked Confluence page is proposed for
+// sending back. The page is read from a `wiremock` stand-in through the adapter's test seam
+// (ConfluenceAdapter.md CONF-SEAM-2), as in the journeys' services stand-in.
+// spec: ordin-desktop/components/ServiceApi#SVC-SB-1
+// spec: ordin-desktop/components/ServiceApi#SVC-SB-2
+#[tokio::test]
+async fn service_api_sends_the_persons_own_edit_back() {
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    const CLOUD: &str = "cloud-sb";
+    let wiki = |tail: &str| format!("/ex/confluence/{CLOUD}/wiki{tail}");
+    let page = |id: &str, title: &str, parent: Option<&str>, body: &str| {
+        json!({
+            "id": id, "status": "current", "title": title, "spaceId": "65010", "parentId": parent,
+            "version": {"number": 2, "authorId": "acc-1", "createdAt": "2026-01-29T09:00:00.000Z"},
+            "body": {"storage": {"value": body, "representation": "storage"}},
+            "_links": {"webui": format!("/spaces/PROC/pages/{id}")},
+        })
+    };
+    let parent = page(
+        "4000",
+        "Supplier pages",
+        None,
+        "<p>Pages about our suppliers.</p>",
+    );
+    let rates = page(
+        "4001",
+        "Rates",
+        Some("4000"),
+        "<h1>Rates</h1><p>Kestrel Freight: 1,180 GBP per container.</p>",
+    );
+    let listing = |results: Vec<Value>| json!({ "results": results, "_links": {} });
+    let server = MockServer::start().await;
+    let replies = [
+        (
+            "/oauth/token/accessible-resources".to_owned(),
+            json!([{"id": CLOUD, "url": "https://acme.atlassian.net", "name": "acme",
+                    "scopes": ["read:confluence-content.all"]}]),
+        ),
+        (
+            wiki("/rest/api/user"),
+            json!({"accountId": "acc-1", "displayName": "Sam Lee"}),
+        ),
+        (
+            wiki("/rest/api/search"),
+            json!({"results": [
+                {"content": {"id": "4000", "type": "page", "title": "Supplier pages"},
+                 "resultGlobalContainer": {"title": "Procurement", "displayUrl": "/spaces/PROC"},
+                 "url": "/spaces/PROC/pages/4000"},
+                {"content": {"id": "4001", "type": "page", "title": "Rates"},
+                 "resultGlobalContainer": {"title": "Procurement", "displayUrl": "/spaces/PROC"},
+                 "url": "/spaces/PROC/pages/4001"}], "_links": {}}),
+        ),
+        (
+            wiki("/api/v2/spaces"),
+            listing(vec![
+                json!({"id": "65010", "key": "PROC", "name": "Procurement",
+                                "_links": {"webui": "/spaces/PROC"}}),
+            ]),
+        ),
+        (
+            wiki("/api/v2/spaces/65010/pages"),
+            listing(vec![parent.clone()]),
+        ),
+        (wiki("/api/v2/pages/4000"), parent),
+        (
+            wiki("/api/v2/pages/4000/children"),
+            listing(vec![rates.clone()]),
+        ),
+        (wiki("/api/v2/pages/4000/attachments"), listing(vec![])),
+        (wiki("/api/v2/pages/4001"), rates),
+        (wiki("/api/v2/pages/4001/children"), listing(vec![])),
+        (wiki("/api/v2/pages/4001/attachments"), listing(vec![])),
+    ];
+    for (at, body) in replies {
+        Mock::given(method("GET"))
+            .and(path(at))
+            .respond_with(ResponseTemplate::new(200).set_body_json(body))
+            .mount(&server)
+            .await;
+    }
+
+    let dir = TempDir::new("service-api-send-back");
+    let runner = wire_all(&dir).await;
+    let api = runner.modules.service_api.clone().expect("row 3.48");
+    // The core starts the Workspace Service after wiring (core.rs); it follows the File Service's
+    // changes, which is how a saved edit makes an item changed.
+    runner
+        .modules
+        .workspaces
+        .clone()
+        .expect("row 3.6")
+        .start()
+        .await
+        .expect("started");
+    runner
+        .modules
+        .confluence
+        .clone()
+        .expect("row 3.30")
+        .use_test_seam(ordin_confluence::ConfluenceTestSeam {
+            gateway: server.uri(),
+            site: "https://acme.atlassian.net".parse().expect("the site"),
+            token: "confluence-send-back-token".to_owned(),
+        })
+        .expect("the seam");
+    let workspace = call(&api, "workspaces.create", json!({ "name": "Northwind" }))
+        .await
+        .expect("created");
+    let link = call(
+        &api,
+        "workspaces.add_link",
+        json!({ "workspace_id": workspace["id"],
+                "location": {"kind": "confluence", "location": {
+                    "space_key": "PROC", "space_name": "Procurement", "page_id": "4000",
+                    "title": "Supplier pages",
+                    "web_url": "https://acme.atlassian.net/wiki/spaces/PROC/pages/4000"}},
+                "display_name": "Supplier pages" }),
+    )
+    .await;
+    let link = match link {
+        Ok(link) => link,
+        Err(e) => {
+            let seen: Vec<String> = server
+                .received_requests()
+                .await
+                .unwrap_or_default()
+                .iter()
+                .map(|r| format!("{} {}", r.method, r.url))
+                .collect();
+            panic!("linked: {e:?}; asked {seen:#?}");
+        }
+    };
+    let place = link["place_id"].clone();
+    // The read is in the background; the item appears once Rates is in the working copy.
+    let mut item = Value::Null;
+    for _ in 0..200 {
+        let items = call(
+            &api,
+            "workspaces.working_copy_items",
+            json!({ "source_link_id": link["id"] }),
+        )
+        .await
+        .expect("items");
+        if let Some(found) = items.as_array().and_then(|a| {
+            a.iter()
+                .find(|i| {
+                    i["origin_path"]
+                        .as_str()
+                        .is_some_and(|p| p.ends_with("Rates.confluence.xhtml"))
+                })
+                .cloned()
+        }) {
+            if found["state"] == "read" {
+                item = found;
+                break;
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert!(item.is_object(), "Rates was read into the working copy");
+    let rates_path = item["origin_path"].as_str().expect("path").to_owned();
+
+    // workspaces.working_copy_item_at: the item at the page's path; null for a path with none.
+    let at = call(
+        &api,
+        "workspaces.working_copy_item_at",
+        json!({ "place_id": place, "path": rates_path }),
+    )
+    .await
+    .expect("read");
+    assert_eq!(at["id"], item["id"]);
+    let none = call(
+        &api,
+        "workspaces.working_copy_item_at",
+        json!({ "place_id": place, "path": "Nothing.confluence.xhtml" }),
+    )
+    .await
+    .expect("read");
+    assert!(none.is_null(), "{none}");
+
+    // The person saves an edit; the item becomes changed.
+    let storage = "<h1>Rates</h1><p>Kestrel Freight: 1,100 GBP per container.</p>";
+    call(
+        &api,
+        "files.save_edit",
+        json!({ "place_id": place, "path": rates_path, "text": storage }),
+    )
+    .await
+    .expect("saved");
+    let mut changed = false;
+    for _ in 0..200 {
+        let now = call(
+            &api,
+            "workspaces.working_copy_item_at",
+            json!({ "place_id": place, "path": rates_path }),
+        )
+        .await
+        .expect("read");
+        if now["state"] == "changed" {
+            changed = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert!(changed, "the saved edit makes the item changed");
+
+    // push.send_back: a pending push in state proposed, with no run; the item awaits the push.
+    let pending = call(
+        &api,
+        "push.send_back",
+        json!({ "place_id": place, "path": rates_path, "summary": "Rates for 2026" }),
+    )
+    .await
+    .expect("proposed");
+    assert_eq!(pending["state"], "proposed", "{pending}");
+    assert!(pending["run_id"].is_null(), "{pending}");
+    let after = call(
+        &api,
+        "workspaces.working_copy_item_at",
+        json!({ "place_id": place, "path": rates_path }),
+    )
+    .await
+    .expect("read");
+    assert_eq!(after["state"], "awaiting_push", "{after}");
+
+    // Sent again while open: the Push Service's own refusal.
+    let again = call(
+        &api,
+        "push.send_back",
+        json!({ "place_id": place, "path": rates_path, "summary": "Rates for 2026" }),
+    )
+    .await
+    .expect_err("already pending");
+    assert_eq!(again.code, "PUSH_ITEM_ALREADY_PENDING");
+
+    // A path with no working-copy item.
+    let missing = call(
+        &api,
+        "push.send_back",
+        json!({ "place_id": place, "path": "Nothing.confluence.xhtml", "summary": "x" }),
+    )
+    .await
+    .expect_err("no item");
+    assert_eq!(missing.code, "WS_WORKING_COPY_ITEM_NOT_FOUND");
 }

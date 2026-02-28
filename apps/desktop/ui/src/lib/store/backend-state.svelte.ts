@@ -3,7 +3,7 @@
 // (apart from view preferences). Views derive what they draw from it.
 //
 // spec: ordin-desktop/components/ScreensModule#SM-UP-1
-import { SvelteMap } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 import type { BackendHandle, BackendId, DiagnosticSink, EventEnvelope, ServiceEvent } from '../backend/backend';
 import type { HasGroups } from '../backend/groups';
@@ -26,6 +26,8 @@ import type {
 } from '../service-api/types.gen';
 
 export const PROGRESS_LINES_KEPT = 200;
+/** The run states that end a run: its elapsed time stops there (SM-PG-4). */
+const RUN_ENDED: ReadonlySet<string> = new Set(['completed', 'failed', 'stopped_at_limit', 'cancelled', 'interrupted', 'abandoned', 'no_reply']);
 const SUPPORTED_MAJOR = 1;
 
 export type ProgressLine = { kind: 'line'; line: string } | { kind: 'plan_changed'; plan_version: number };
@@ -38,6 +40,10 @@ export interface RunView {
   count: ProgressCount | null;
   plan: { plan_version: number; steps: RunStep[] } | null;
   startUp: StartUpReportItem[];
+  /** When this window first saw the run, from its first event's time (SM-PG-4). */
+  startedAt?: string;
+  /** When the run reached a state that ends it (SM-PG-4). */
+  endedAt?: string;
 }
 export interface CrewView {
   round: number;
@@ -121,17 +127,32 @@ export class BackendState implements HasGroups {
   crews = new SvelteMap<string, CrewView>();
   pendingApprovals = new SvelteMap<string, ApprovalCard>();
   decided = new SvelteMap<string, DecidedView>();
+  /** Approvals this window approved for their task, so the conversation draws `card-decided-for-task` (SM-TA-2). */
+  approvedForTask = new SvelteSet<string>();
   /** Every approval card seen since start, kept after it is decided so the conversation can draw `card-decided`. */
   seenCards = new SvelteMap<string, ApprovalCard>();
   conversation = new SvelteMap<string, ConversationItem[]>();
   /** SM-WK-1: per workspace, whether Ordin is working (`ordin_turn_changed`); never stored. */
   ordinWorking = new SvelteMap<string, OrdinWorking>();
+  /** SM-RF-2: per workspace, the `failure` word of the last `idle` (SVC-WK-2); read when a turn fails. */
+  ordinTurnFailure = new Map<string, string>();
+  /** SM-RF-3: per workspace, the shown blocks still being fetched; never stored. */
+  pendingBlocks = new SvelteMap<string, number>();
 
   /** Bumped when the matching event arrives, so a view can `$effect` on it and re-read (sign-ins, setup, one workspace). */
   signInRevision = $state(0);
   setupRevision = $state(0);
   needsYouRevision = $state(0);
   workspaceRevisions = new SvelteMap<string, number>();
+  // spec: ordin-desktop/components/ScreensModule#SM-FE-3
+  /** Raised each time memory is forgotten from any screen; an open Memory screen then reads its memory again. */
+  memoryForgotten = $state(0);
+  /**
+   * SM-FO-11: per place, the folders that changed most recently (`""` the root, `"*"` every folder), raised by
+   * `place_changed` and by the screens' own folder actions. A view showing one of those folders reads it again.
+   */
+  // spec: ordin-desktop/components/ScreensModule#SM-FO-11
+  placeChanges = new SvelteMap<string, { rev: number; folders: string[] }>();
 
   #diagnostics: DiagnosticSink | undefined;
   #expanded: () => string[];
@@ -165,6 +186,12 @@ export class BackendState implements HasGroups {
 
   workspaceRevision(workspaceId: string): number {
     return this.workspaceRevisions.get(workspaceId) ?? 0;
+  }
+
+  /** SM-FO-11: these folders of a place changed; the views showing them read them again. */
+  touchPlace(placeId: string, folders: string[]): void {
+    const rev = (this.placeChanges.get(placeId)?.rev ?? 0) + 1;
+    this.placeChanges.set(placeId, { rev, folders });
   }
 
   // ---- derived -------------------------------------------------------------------------------
@@ -250,21 +277,21 @@ export class BackendState implements HasGroups {
     const e: ServiceEvent = env;
     switch (e.kind) {
       case 'run_state_changed':
-        this.#patchRun(e.run_id, (r) => ({ ...r, state: e.state }));
+        this.#patchRun(e.run_id, (r) => ({ ...r, state: e.state, endedAt: RUN_ENDED.has(e.state) ? (r.endedAt ?? env.at) : undefined }), env.at);
         return true;
       case 'run_progress':
         this.#patchRun(e.run_id, (r) => {
           const lines: ProgressLine[] = [...r.progressLines, { kind: 'line', line: e.progress.line }];
           const over = Math.max(0, lines.length - PROGRESS_LINES_KEPT);
           return { ...r, progressLines: lines.slice(over), folded: r.folded + over, count: e.progress.count ?? null };
-        });
+        }, env.at);
         return true;
       case 'plan_changed':
         this.#patchRun(e.run_id, (r) => ({
           ...r,
           plan: { plan_version: e.plan_version, steps: e.steps },
           progressLines: [...r.progressLines, { kind: 'plan_changed', plan_version: e.plan_version }],
-        }));
+        }), env.at);
         return true;
       case 'step_marked':
         this.#patchRun(e.run_id, (r) =>
@@ -277,6 +304,7 @@ export class BackendState implements HasGroups {
                 },
               }
             : r,
+          env.at,
         );
         return true;
       case 'start_up_report_ready':
@@ -327,9 +355,16 @@ export class BackendState implements HasGroups {
         return true;
       // spec: ordin-desktop/components/ScreensModule#SM-WK-1
       case 'ordin_turn_changed':
+        // spec: ordin-desktop/components/ScreensModule#SM-RF-2
+        if (e.state === 'idle' && e.failure != null) this.ordinTurnFailure.set(e.workspace_id, e.failure);
+        else this.ordinTurnFailure.delete(e.workspace_id);
         if (e.state === 'working') this.ordinWorking.set(e.workspace_id, { since: e.since, ...(e.doing != null ? { doing: e.doing } : {}) });
         else this.ordinWorking.delete(e.workspace_id);
         return true;
+      case 'place_changed': // ScreensModule.md SM-FO-11
+        this.touchPlace(e.place_id, e.folders);
+        return true;
+      case 'knowledge_pages_changed': // ScreensModule.md SM-KT-3
       case 'knowledge_agents_changed':
         this.workspaceRevisions.set(e.workspace_id, this.workspaceRevision(e.workspace_id) + 1);
         return true;
@@ -348,9 +383,10 @@ export class BackendState implements HasGroups {
   }
 
   // Views are replaced, never mutated: a `SvelteMap` tracks `set`, not changes inside its values.
-  #patchRun(id: string, change: (run: RunView) => RunView): void {
+  #patchRun(id: string, change: (run: RunView) => RunView, at?: string): void {
     const current = this.runs.get(id) ?? { state: 'queued', progressLines: [], folded: 0, count: null, plan: null, startUp: [] };
-    this.runs.set(id, change(current));
+    const next = change(current);
+    this.runs.set(id, at !== undefined && next.startedAt === undefined ? { ...next, startedAt: at } : next);
   }
   #patchCrew(id: string, change: (crew: CrewView) => CrewView): void {
     this.crews.set(id, change(this.crews.get(id) ?? { round: 0, state: 'starting', startUp: [] }));
@@ -401,7 +437,19 @@ export class BackendState implements HasGroups {
     this.conversation.set(workspaceId, items.sort(byPlace));
   }
 
+  // spec: ordin-desktop/components/ScreensModule#SM-RF-3
   async #fetchBlock(workspaceId: string, blockId: string, seq: number, at: string): Promise<void> {
+    this.pendingBlocks.set(workspaceId, (this.pendingBlocks.get(workspaceId) ?? 0) + 1);
+    try {
+      await this.#fetchBlockNow(workspaceId, blockId, seq, at);
+    } finally {
+      const left = (this.pendingBlocks.get(workspaceId) ?? 1) - 1;
+      if (left > 0) this.pendingBlocks.set(workspaceId, left);
+      else this.pendingBlocks.delete(workspaceId);
+    }
+  }
+
+  async #fetchBlockNow(workspaceId: string, blockId: string, seq: number, at: string): Promise<void> {
     const out = await this.handle.call('ordin.block', { block_id: blockId, workspace_id: workspaceId });
     if (out.kind !== 'ok') return;
     this.#addItem({
@@ -438,9 +486,11 @@ export class BackendState implements HasGroups {
     this.crews.clear();
     this.pendingApprovals.clear();
     this.decided.clear();
+    this.approvedForTask.clear();
     this.seenCards.clear();
     this.conversation.clear();
     this.ordinWorking.clear();
+    this.ordinTurnFailure.clear();
     this.trees.clear();
     this.workspaces = [];
     this.needsYouRows = [];
@@ -466,6 +516,7 @@ export class BackendState implements HasGroups {
     this.loading = true;
     // SM-WK-1: the working line is cleared when the backend reloads; a turn still running says so again.
     this.ordinWorking.clear();
+    this.ordinTurnFailure.clear();
     try {
       const hello = await this.handle.call('service.hello', {});
       if (hello.kind !== 'ok') return false;

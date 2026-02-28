@@ -37,6 +37,17 @@ approval-approve-needs-version = Approve is off because { $product } can't show 
 # safety
 card-decided = Approved: { $verb }.
 
+# ScreensModule.md SM-TA-1, SM-TA-2.
+card-approve-for-task = Approve for this task
+# safety
+card-decided-for-task = Approved for this task: { $verb }. Ordin won't ask again for this until the task ends.
+
+# ScreensModule.md SM-FD-3, SM-FD-4.
+card-fold = { $approved } approved · { $declined } declined
+card-fold-approved = { $approved } approved
+card-fold-declined = { $declined } declined
+card-declined = Declined: { $verb }.
+
 # ---- Blocks (11 §5.15) ----------------------------------------------------------------------------------
 block-cannot-show = This part can't be shown.
 report-as-of = as of { $time }
@@ -135,7 +146,10 @@ block-email-drafted-by-an-agent = Drafted by an agent
 
 # Offers, checklists, agents, crews, memory.
 block-offer-save-question = Save this as a workflow so you can run it again?
+block-offer-save-question-named = Save “{ $name }” so you can run it again?
+block-workflow-saved = Saved the workflow “{ $name }”.
 block-offer-update-question = Update the workflow with what changed this time?
+block-offer-update-question-named = Update “{ $name }” with what changed this time?
 block-offer-save = Save as workflow…
 block-offer-update = Update the workflow…
 block-publish-checked = Publish checked items…
@@ -178,8 +192,38 @@ progress-show-what-happened = Show what happened
 progress-no-activity = Done — the agent reports no activity for this step
 progress-count-of = Items worked through: { $done } of { $total }
 progress-count-so-far = Actions taken so far: { $done }
+progress-count-percent = Items worked through: { $done } of { $total } · { $percent }%
+progress-running-for-seconds = Running for { $seconds } s
+progress-doing = Doing: { $line }
 progress-stop-note = Stop — files written so far are kept
 progress-every-week = Every week…
 
 # ---- Ready to publish (SM-SF-8) -----------------------------------------------------------------------
 ready-kind-changed = Changed since it was published
+
+# A Markdown table's scrolling region (ScreensModule.md SM-MT-5, SM-MT-7).
+markdown-table = Table
+
+# A Mermaid diagram in a Markdown document, and the line when it cannot be drawn (ScreensModule.md SM-MM-3, SM-MM-7, SM-MM-10).
+markdown-diagram = Diagram
+markdown-diagram-failed = This diagram can't be drawn. Its text is shown below.
+
+# ---- Undo the changes a task made (ScreensModule.md SM-UR-1 to SM-UR-6) -------------------------------
+run-change-changed = changed
+run-change-created = new
+run-change-deleted = deleted
+run-change-not-undoable = { $reason }
+run-undo = Undo these changes…
+run-undo-too-many = The agent changed too many files to undo them here.
+run-undo-done = These changes were undone.
+run-undo-title = Undo the changes { $agent } made to { $count } files?
+run-undo-title-unnamed = Undo the agent's changes to { $count } files?
+run-undo-body = Changed files go back to how they were before it started, new files go to the Bin, and deleted files come back. Anything changed since it finished is left as it is.
+run-undo-body-some-kept = { $kept } of the files it changed can't be undone and stay as they are.
+run-undo-verb = Undo changes
+run-undone = { $count ->
+    [one] Put back 1 file.
+   *[other] Put back { $count } files.
+}
+run-undone-skipped = { $skipped } left as they were:
+run-undone-skipped-file = { $file }: { $reason }

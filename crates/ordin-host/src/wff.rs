@@ -43,6 +43,9 @@ pub(crate) enum Presence {
     Missing,
 }
 
+/// The key `repository_ref` gives the bundled catalogue.
+const BUNDLED_PROFILE_KEY: &str = "ordin";
+
 /// What the pure check needs from outside: gathered by the host before it runs.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct CheckFacts {
@@ -295,7 +298,11 @@ pub(crate) fn check(
             ));
         }
         let repository_ok = match &agent.repository {
-            AgentRepositoryRef::ProfileKey(k) => facts.profile_keys.iter().any(|p| p == k),
+            // The bundled catalogue is named by the reserved key `ordin` (CatalogueService `repository_ref`);
+            // no profile entry may use that key, so it is accepted beside the profile's own keys.
+            AgentRepositoryRef::ProfileKey(k) => {
+                k == BUNDLED_PROFILE_KEY || facts.profile_keys.iter().any(|p| p == k)
+            }
             AgentRepositoryRef::Address(a) => a.starts_with("https://") && a.len() > 8,
         };
         if !repository_ok {

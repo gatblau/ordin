@@ -75,6 +75,21 @@ describe('The run screen (SM-RS-1)', () => {
     expect(text(target)).toContain('Kestrel is cheapest at 1,240 GBP per container.');
   });
 
+  // A result given in the reply (CatalogueService.md CAT-RES-1 (c)) is cut to 2,000 characters on the
+  // conversation's card (OrdinHost.md OH-RC-1); this screen is where the person reads it whole.
+  // spec: ordin-desktop/components/CatalogueService#CAT-RES-1
+  it('Happy path — a reply longer than the conversation card keeps is shown whole', async () => {
+    const reply = `${Array.from({ length: 250 }, (_, i) => `Point ${i + 1} of the summary is kept.`).join(' ')} The last sentence of the summary.`;
+    expect(reply.length).toBeGreaterThan(8_000);
+    const { target } = await draw((t) =>
+      t
+        .on('runs.get', runView('completed', reply.slice(0, 500)))
+        .on('agents.get', ok({ instance: { display_name: 'Document agent' }, tasks: [], uses: [], workspaces: [WS] }))
+        .on('journal.list_entries', ok({ items: [{ id: uid('entry'), kind: 'run_result', component: 'session_supervisor', recorded_at: '2026-01-10T10:44:00.000Z', summary: 'run result', run_id: RUN, data: { reason: 'completed', final_message: reply, artefacts: [] } }], next_cursor: null })),
+    );
+    expect(text(target)).toContain(reply);
+  });
+
   it('Edge case — with no journal entry the run keeps its first words', async () => {
     const { target } = await draw((t) => t.on('runs.get', runView('completed', 'Kestrel is cheapest.')).on('agents.get', ok({ instance: { display_name: 'Document agent' }, tasks: [], uses: [], workspaces: [WS] })).on('journal.list_entries', ok({ items: [], next_cursor: null })),
     );
@@ -145,5 +160,56 @@ describe('Try again on a run that stopped (SM-RS-8)', () => {
     tryAgainButton(target)?.click();
     await settle(20);
     expect(text(target)).toContain("This work can't be started again from here.");
+  });
+});
+
+// What was asked, folded to two lines (ScreensModule.md, amendment 2026-02-28, SM-RS-9).
+describe('What was asked, folded (SM-RS-9)', () => {
+  /** Makes the asked paragraph lay out `height` px of text in a 40 px box, as a long brief does. */
+  function layOut(height: number): () => void {
+    const proto = HTMLElement.prototype;
+    const scroll = Object.getOwnPropertyDescriptor(proto, 'scrollHeight');
+    const client = Object.getOwnPropertyDescriptor(proto, 'clientHeight');
+    Object.defineProperty(proto, 'scrollHeight', { configurable: true, get(this: HTMLElement) { return this.classList.contains('asked') ? height : 0; } });
+    Object.defineProperty(proto, 'clientHeight', { configurable: true, get(this: HTMLElement) { return this.classList.contains('asked') ? 40 : 0; } });
+    return () => {
+      if (scroll) Object.defineProperty(proto, 'scrollHeight', scroll);
+      if (client) Object.defineProperty(proto, 'clientHeight', client);
+    };
+  }
+  const toggle = (target: HTMLElement) => target.querySelector<HTMLButtonElement>('.asked-toggle');
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RS-9
+  it('Edge case — a long brief folds, with Show all and Show less', async () => {
+    const restore = layOut(200);
+    try {
+      const { target } = await draw((tr) => tr.on('runs.get', runView('completed', 'completed')));
+      const asked = target.querySelector('.asked')!;
+      expect(asked.classList.contains('folded')).toBe(true);
+      expect(text(toggle(target)!)).toBe('Show all');
+      expect(toggle(target)?.getAttribute('aria-expanded')).toBe('false');
+      toggle(target)?.click();
+      await settle(5);
+      expect(asked.classList.contains('folded')).toBe(false);
+      expect(text(toggle(target)!)).toBe('Show less');
+      expect(toggle(target)?.getAttribute('aria-expanded')).toBe('true');
+      toggle(target)?.click();
+      await settle(5);
+      expect(asked.classList.contains('folded')).toBe(true);
+    } finally {
+      restore();
+    }
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RS-9
+  it('Edge case — a brief that fits in two lines draws no button', async () => {
+    const restore = layOut(40);
+    try {
+      const { target } = await draw((tr) => tr.on('runs.get', runView('completed', 'completed')));
+      expect(text(target)).toContain('Summarise the meeting notes');
+      expect(toggle(target)).toBeNull();
+    } finally {
+      restore();
+    }
   });
 });

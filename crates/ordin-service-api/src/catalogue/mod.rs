@@ -219,6 +219,8 @@ pub const PERSON_ONLY_COMMANDS: &[&str] = &[
     "knowledge_agents.remove",
     "setup.update_server",
     "setup.install_update",
+    // spec: ordin-desktop/components/ServiceApi#SVC-CHO-1
+    "setup.choose_harness",
     // spec: ordin-desktop/components/ServiceApi#SVC-SCR-2
     "memory.keep_held",
     "memory.discard_held",
@@ -227,6 +229,9 @@ pub const PERSON_ONLY_COMMANDS: &[&str] = &[
     "memory.rename_term",
     "memory.merge_term",
     "memory.keep_conflict_side",
+    // spec: ordin-desktop/components/ServiceApi#SVC-ST-1
+    "memory.merge_stance",
+    "memory.stances_not_alike",
     // spec: ordin-desktop/components/ServiceApi#SVC-TOP-1
     "memory.set_thing_topic",
     // spec: ordin-desktop/components/ServiceApi#SVC-TF-1
@@ -242,9 +247,19 @@ pub const PERSON_ONLY_COMMANDS: &[&str] = &[
     // spec: ordin-desktop/components/ServiceApi#SVC-SSH-1
     "app.create_ssh_key",
     "app.choose_ssh_key",
+    "app.move_to_applications",
     // spec: ordin-desktop/components/ServiceApi#SVC-CONF-TOKEN-1
     "confluence.connect_token",
     "confluence.connect_with_jira",
+    // spec: ordin-desktop/components/ServiceApi#SVC-CONF-TOKEN-2
+    "confluence.replace_token",
+    // spec: ordin-desktop/components/ServiceApi#SVC-LF-3
+    "workspaces.file_link",
+    // spec: ordin-desktop/components/ServiceApi#SVC-GR-7
+    "workspaces.create_group",
+    "workspaces.rename_group",
+    "workspaces.bin_group",
+    "workspaces.restore_group",
     // spec: ordin-desktop/components/ServiceApi#SVC-MIN-2
     #[cfg(feature = "minutes")]
     "minutes.record",

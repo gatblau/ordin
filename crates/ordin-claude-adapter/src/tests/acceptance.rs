@@ -527,6 +527,28 @@ async fn happy_path_the_start_requests_effort_reaches_the_command() {
     assert!(!h.fake.has_args(1, &["--effort"]));
 }
 
+// CLA-SUB-1: sub-agents run on the step's model and effort; no `--agents` flag is ever passed.
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-SUB-1
+#[tokio::test]
+async fn no_sub_agent_flag_is_passed() {
+    let h = Harness::new();
+    h.fake.script("version.sh", "say '2.1.304 (Claude Code)'");
+    h.setup.setup.lock().unwrap().model = None;
+    h.setup.setup.lock().unwrap().effort = None;
+    let adapter = h.adapter();
+    let mut req = command_request();
+    req.model = Some(ordin_types::wire::run::ModelChoice {
+        level: ordin_types::wire::run::ModelLevel::Standard,
+        model: Some("sonnet".to_owned()),
+    });
+    req.effort = Some("high".to_owned());
+    let handle = adapter.start(&ctx(), req).await.expect("start");
+    let _ = all_events(&adapter, &handle).await;
+    assert!(h.fake.has_args(1, &["--model", "sonnet"]));
+    assert!(h.fake.has_args(1, &["--effort", "high"]));
+    assert!(!h.fake.args(1).iter().any(|a| a == "--agents"));
+}
+
 // Scenario: Happy path — the start request's attachments reach the session setup (CLA-REC-2)
 #[tokio::test]
 async fn happy_path_the_start_requests_attachments_reach_the_session_setup() {

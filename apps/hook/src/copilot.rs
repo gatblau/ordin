@@ -92,7 +92,9 @@ pub fn read_event(stdin: &[u8], event: Event) -> Result<HookMessage, HookFailure
 
 pub fn write_decision(event: Event, outcome: &Outcome, out: &mut dyn Write) -> io::Result<()> {
     let line = match (event, outcome) {
-        (Event::PreToolUse, Outcome::Allow) => Some(json!({"permissionDecision": "allow"})),
+        (Event::PreToolUse, Outcome::Allow | Outcome::AllowWith(_)) => {
+            Some(json!({"permissionDecision": "allow"}))
+        }
         (Event::PreToolUse, Outcome::Deny(reason)) => Some(json!({
             "permissionDecision": "deny", "permissionDecisionReason": reason})),
         _ => None,

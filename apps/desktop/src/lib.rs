@@ -4,15 +4,19 @@
 
 pub mod agent_settings;
 pub mod bundled;
-mod confluence_preview;
 pub mod core;
 pub mod dashboard_export;
+pub mod document_tools;
 pub mod error;
 pub mod groups;
 pub mod hosts;
+#[cfg(feature = "copilot")]
+pub mod hosts_copilot;
 pub mod hosts_home;
 pub mod hosts_knowledge;
 pub mod hosts_run;
+#[cfg(feature = "sandbox")]
+pub mod hosts_sandbox;
 #[cfg(feature = "team-knowledge")]
 pub mod hosts_team;
 pub mod http;
@@ -20,8 +24,10 @@ pub mod install_kind;
 pub mod log_files;
 pub mod memory_models;
 pub mod migrations;
+pub mod move_app;
 pub mod notifier;
 pub mod paths;
+mod place_events;
 pub mod plan;
 pub mod prefs;
 pub mod recovery;
@@ -37,6 +43,22 @@ pub mod window;
 // The real construction covers the rows no build switch names, and row 3.41a of `team-knowledge`,
 // which is on by default (DSK-TW-1), and the rows of `minutes` (3.16a, 3.16b, 3.41a; DSK-MIN-1), which
 // is on by default too (DSK-MIN-6); a build with another switch has rows the runner does not construct yet.
+#[cfg(all(
+    test,
+    not(any(
+        feature = "sandbox",
+        feature = "dictation",
+        feature = "copilot",
+        feature = "slack",
+        feature = "mail",
+        feature = "authoring",
+        feature = "handover",
+        feature = "telegram",
+        feature = "hosted-agents",
+        feature = "knowledge-agents"
+    ))
+))]
+mod clone_tests;
 #[cfg(all(
     test,
     not(any(
@@ -85,10 +107,11 @@ mod lifecycle_tests;
     ))
 ))]
 mod service_api_rows_tests;
+// The wiring tests also run with `sandbox`, whose row 3.27 is constructed (plan 08 Phase 5).
 #[cfg(all(
     test,
+    feature = "sandbox",
     not(any(
-        feature = "sandbox",
         feature = "dictation",
         feature = "copilot",
         feature = "slack",
@@ -100,7 +123,53 @@ mod service_api_rows_tests;
         feature = "knowledge-agents"
     ))
 ))]
+mod sandbox_tests;
+// The wiring tests also run with `copilot`, whose row 3.33 is constructed (plan 08 Phase 7).
+#[cfg(all(
+    test,
+    feature = "copilot",
+    not(any(
+        feature = "sandbox",
+        feature = "dictation",
+        feature = "slack",
+        feature = "mail",
+        feature = "authoring",
+        feature = "handover",
+        feature = "telegram",
+        feature = "hosted-agents",
+        feature = "knowledge-agents"
+    ))
+))]
+mod copilot_tests;
+#[cfg(all(
+    test,
+    not(any(
+        feature = "dictation",
+        feature = "slack",
+        feature = "mail",
+        feature = "authoring",
+        feature = "handover",
+        feature = "telegram",
+        feature = "hosted-agents",
+        feature = "knowledge-agents"
+    ))
+))]
 mod wiring_tests;
+// The assistant chosen at first start (DSK-CHO), over the same helpers as the wiring tests.
+#[cfg(all(
+    test,
+    not(any(
+        feature = "dictation",
+        feature = "slack",
+        feature = "mail",
+        feature = "authoring",
+        feature = "handover",
+        feature = "telegram",
+        feature = "hosted-agents",
+        feature = "knowledge-agents"
+    ))
+))]
+mod choice_tests;
 
 pub use crate::core::{construct, AfterQuit, Core, QuitReason, ShutdownSummary, StepRunner, Wired};
 pub use error::{StartError, ALL_CODES};

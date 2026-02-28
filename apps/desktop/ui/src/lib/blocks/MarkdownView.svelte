@@ -2,15 +2,20 @@
   // A Markdown document as a formatted page. The text becomes a tree (markdown.ts) and the tree becomes
   // elements, so markup in the text is shown literally and a link is never a link (2C §7).
   import { parseMarkdown } from './markdown';
+  import MermaidFigure from './MermaidFigure.svelte';
   import type { Inline } from './markdown';
+  import { t } from '../i18n/fluent';
 
   interface Props {
     source: string;
     /** Draw each link's target after its words, as text (an approval's content view, SM-SF-1.5). */
     showTargets?: boolean;
+    /** Draw a Mermaid block as a diagram (the document page and knowledge pages); otherwise it stays code (SM-MM-2). */
+    diagrams?: boolean;
   }
-  let { source, showTargets = false }: Props = $props();
-  const blocks = $derived(parseMarkdown(source));
+  // spec: ordin-desktop/components/ScreensModule#SM-MM-2
+  let { source, showTargets = false, diagrams = false }: Props = $props();
+  const blocks = $derived(parseMarkdown(source, { diagrams }));
 </script>
 
 {#snippet inlines(list: Inline[])}
@@ -33,6 +38,25 @@
       <blockquote>{@render inlines(block.inlines)}</blockquote>
     {:else if block.kind === 'code'}
       <pre><code>{block.text}</code></pre>
+    {:else if block.kind === 'diagram'}
+      <!-- A component is never a direct child of .markdown: its scoped rules would then reach every element (SM-MM-3). -->
+      <div class="diagram-wrap"><MermaidFigure text={block.text} /></div>
+    {:else if block.kind === 'table'}
+      <!-- SM-MT-5: a table scrolls sideways in its own labelled region, never the page. -->
+      <!-- A scrolling region must take focus so a keyboard can scroll it (SM-MT-5). -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="table-wrap" role="region" aria-label={t('markdown-table')} tabindex="0">
+        <table>
+          <thead>
+            <tr>{#each block.header as cell, k (k)}<th scope="col" style:text-align={block.align[k]}>{@render inlines(cell)}</th>{/each}</tr>
+          </thead>
+          <tbody>
+            {#each block.rows as row, r (r)}
+              <tr>{#each row as cell, k (k)}<td style:text-align={block.align[k]}>{@render inlines(cell)}</td>{/each}</tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
     {:else}
       <hr />
     {/if}
@@ -41,8 +65,25 @@
 
 <style>
   .markdown {
-    max-inline-size: 70ch;
     line-height: 1.5;
+  }
+  /* The reading width holds every block but a table (SM-MT-5). */
+  .markdown > :not(.table-wrap) {
+    max-inline-size: 70ch;
+  }
+  .table-wrap {
+    overflow-x: auto;
+    max-inline-size: 100%;
+    margin-block: var(--space-sm);
+  }
+  table {
+    border-collapse: collapse;
+  }
+  th,
+  td {
+    border: 1px solid var(--color-line);
+    padding: var(--space-04) var(--space-sm);
+    vertical-align: top;
   }
   blockquote {
     margin-inline: 0;

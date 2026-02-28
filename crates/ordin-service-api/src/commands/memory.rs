@@ -119,6 +119,28 @@ pub struct TripleView {
     pub subject: ThingRef,
     pub predicate: TermRef,
     pub object: ObjectView,
+    /// How the statement is held (MemoryService.md MEM-ST-9); absent for a plain observation.
+    // spec: ordin-desktop/components/MemoryService#MEM-ST-9
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stance: Option<StanceRef>,
+}
+
+/// A fact's stance as it reads (MemoryService.md MEM-ST-9).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct StanceRef {
+    pub key: String,
+    pub label: String,
+}
+
+/// One stance of a place (MemoryService.md MEM-ST-9).
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct StanceView {
+    pub key: String,
+    pub label: String,
+    pub added_by: TermOrigin,
+    pub fact_count: u32,
 }
 
 /// A link word as a fact names it.
@@ -231,6 +253,12 @@ pub struct TermView {
 #[serde(rename_all = "snake_case")]
 pub struct VocabularyView {
     pub terms: Vec<TermView>,
+    /// At most 100, by label (MemoryService.md MEM-ST-9).
+    #[serde(default)]
+    pub stances: Vec<StanceView>,
+    /// Key pairs of stances that look alike, smaller key first, at most 20 (MEM-ST-7).
+    #[serde(default)]
+    pub alike: Vec<(String, String)>,
 }
 
 /// Who set a thing's topic (WIRE-TOP-1).
@@ -691,6 +719,31 @@ pub struct MemoryMergeTermInput {
     pub into: String,
 }
 
+/// *place*, `key`, `into` (MemoryService.md MEM-ST-7; ServiceApi.md SVC-ST-1).
+// spec: ordin-desktop/components/ServiceApi#SVC-ST-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct MemoryMergeStanceInput {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace_id: Option<WorkspaceId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope_id: Option<ScopeId>,
+    pub key: String,
+    pub into: String,
+}
+
+/// *place*, `a`, `b` (MemoryService.md MEM-ST-7; ServiceApi.md SVC-ST-1).
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct MemoryStancesNotAlikeInput {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace_id: Option<WorkspaceId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope_id: Option<ScopeId>,
+    pub a: String,
+    pub b: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct MemoryKeepConflictSideInput {
@@ -935,6 +988,22 @@ impl CommandInput for MemoryMergeTermInput {
     }
 }
 
+impl CommandInput for MemoryMergeStanceInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::exactly_one(&self.workspace_id, &self.scope_id, "")?;
+        rules::text(&self.key, 1, KEY_MAX_CHARS, "/key")?;
+        rules::text(&self.into, 1, KEY_MAX_CHARS, "/into")
+    }
+}
+
+impl CommandInput for MemoryStancesNotAlikeInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::exactly_one(&self.workspace_id, &self.scope_id, "")?;
+        rules::text(&self.a, 1, KEY_MAX_CHARS, "/a")?;
+        rules::text(&self.b, 1, KEY_MAX_CHARS, "/b")
+    }
+}
+
 impl CommandInput for MemoryListInput {
     fn check(&mut self) -> Result<(), InputRejection> {
         rules::cursor_text(&self.cursor, "/cursor")
@@ -978,6 +1047,60 @@ impl CommandInput for MemoryUsedInput {
 impl CommandInput for MemoryCorrectLinkInput {
     fn check(&mut self) -> Result<(), InputRejection> {
         rules::text(&self.kind, 1, LINK_KIND_MAX_CHARS, "/kind")
+    }
+}
+
+// spec: ordin-desktop/components/ServiceApi#SVC-FE-1
+/// What `memory.count_everything` and `memory.forget_everything` act on: `{ "workspace": W }` or
+/// `"every_workspace"`. Any other value is refused, so a missing or misspelt target never means
+/// every workspace.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ForgetTarget {
+    Workspace(WorkspaceId),
+    EveryWorkspace,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct MemoryCountEverythingInput {
+    pub of: ForgetTarget,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct MemoryForgetEverythingInput {
+    pub of: ForgetTarget,
+}
+
+/// The numbers the **Forget everything** confirmation shows (MemoryService.md MEM-FE-2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct EverythingCount {
+    pub workspaces: u32,
+    pub facts: u64,
+    pub everywhere: u64,
+    pub to_check: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct EverythingForgotten {
+    pub workspaces: u32,
+    pub facts_removed: u64,
+    pub everywhere_removed: u64,
+    pub forgotten_at: Timestamp,
+}
+
+impl CommandInput for MemoryCountEverythingInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
+}
+
+impl CommandInput for MemoryForgetEverythingInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
     }
 }
 
@@ -1168,6 +1291,28 @@ mod tests {
 
     fn invalid(at: &str) -> Option<(&'static str, String)> {
         Some(("SVC_INPUT_INVALID", at.to_owned()))
+    }
+
+    // spec: ordin-desktop/components/ServiceApi#SVC-FE-1
+    #[test]
+    fn forget_everything_targets() {
+        let ws = WorkspaceId::new().to_string();
+        for command in ["memory.count_everything", "memory.forget_everything"] {
+            assert!(crate::check_request(command, json!({ "of": { "workspace": ws } })).is_ok());
+            assert!(crate::check_request(command, json!({ "of": "every_workspace" })).is_ok());
+            for bad in [
+                json!({}),
+                json!({ "of": null }),
+                json!({ "of": "every" }),
+                json!({ "of": "workspace" }),
+                json!({ "of": { "workspace": "nope" } }),
+                json!({ "of": { "everywhere": ws } }),
+                json!({ "of": "every_workspace", "also": 1 }),
+            ] {
+                let refused = crate::check_request(command, bad.clone()).expect_err("refused");
+                assert_eq!(refused.code, "SVC_INPUT_INVALID", "{command} {bad}");
+            }
+        }
     }
 
     #[test]

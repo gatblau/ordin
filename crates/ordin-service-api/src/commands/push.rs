@@ -100,6 +100,23 @@ pub struct PushUpdateCopiesInput {
     pub workspace_id: WorkspaceId,
 }
 
+/// `push.send_back`: the person proposes their own changed linked file (SVC-SB-2). `summary` is
+/// checked by the Push Service's `propose` alone.
+// spec: ordin-desktop/components/ServiceApi#SVC-SB-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct PushSendBackInput {
+    pub place_id: PlaceId,
+    pub path: String,
+    pub summary: String,
+}
+
+impl CommandInput for PushSendBackInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        place_path(&self.path, "/path")
+    }
+}
+
 /// A path relative to its place: 1–4,096 bytes, no leading `/`, no `..` segment.
 fn place_path(value: &str, at: &str) -> Result<(), InputRejection> {
     rules::bytes(value, 1, PLACE_PATH_MAX_BYTES, at)?;

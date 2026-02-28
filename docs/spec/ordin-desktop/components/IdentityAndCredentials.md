@@ -723,6 +723,7 @@ Status for in-process calls: `Err(retryable)` or `Err(permanent)`; the Service A
 | More than 4 sign-ins pending | Err(retryable) | `CRED_TOO_MANY_SIGN_INS` | `{"code":…,"action":"try_again"}` |
 | Unknown challenge id | Err(permanent) | `CRED_CHALLENGE_UNKNOWN` | `{"code":…,"action":null}` |
 | Person cancelled or denied at the provider | Err(permanent) | `CRED_SIGN_IN_CANCELLED` | `{"code":…,"action":"sign_in_again"}` |
+| Microsoft answered that the person's organisation must approve the app (`AADSTS65001` or `AADSTS90094`, ID-MS-BUILT-4) *Amended February 2026 (ADR-126).* | Err(permanent) | `CRED_ADMIN_CONSENT_REQUIRED` | `{"code":…,"action":null}` |
 | Sign-in not finished in time (10 min / device expiry) | Err(retryable) | `CRED_SIGN_IN_TIMEOUT` | `{"code":…,"action":"sign_in_again"}` |
 | Relayed sign-in's `state` differs from the challenge's | Err(permanent) | `CRED_RELAY_STATE_MISMATCH` | `{"code":"CRED_RELAY_STATE_MISMATCH","action":"sign_in_again"}`; the paired desktop shows "That sign-in didn't match. Try signing in to Slack again." |
 | Provider refused the client or the grant (incl. C-12/C-14 failing) | Err(permanent) | `CRED_PROVIDER_REFUSED` | `{"code":…}` |
@@ -1518,6 +1519,86 @@ Feature: The OBS password (ID-OBS-1)
   Scenario: Edge — the password appears nowhere else
     Given "fixture-pass" was saved and used
     Then no log line, settings file or journal row under the data folder holds "fixture-pass"
+```
+
+### Gaps
+
+None.
+
+
+## Amendment February 2026 — One keychain entry unlocks every secret (SA-CRED-VAULT-1 to SA-CRED-VAULT-3)
+
+> **Status:** Approved by the user, February 2026 ("yes to both, go ahead"). Source: after installing 0.2.1-test.11 the person was asked for their macOS password three times. macOS lets an app read a keychain entry when the entry trusts that app's code signature; ordin is signed with the maintainer's own key (no Apple certificate), so each new build is a stranger to the entries an earlier build made, and macOS asks once per entry read. One entry per secret (Internal Logic D.1) meant one prompt per secret after every update. Every section above stays in force except where this amendment changes D.1 and D.2.
+
+- **SA-CRED-VAULT-1 The vault.** With `SecretBackendConfig::OsKeychain` (desktop) or `SecretService` (a server with a Secret Service), the keychain holds one entry, `vault/key`, under the build's keychain service: 32 random bytes. Every named secret is kept in `<data_root>/secrets/secrets.enc`, the file of Internal Logic D.3 (format 1, XChaCha20-Poly1305, associated data `ordin-secrets-v1`, folder `0700`, file `0600`, whole-file rewrite), sealed with that key. The file is opened the first time a secret is read, written or deleted, and kept open, with the key in memory, until the program ends; so the keychain is read at most once per start, and a start that needs no secret reads it not at all. When the keychain holds no `vault/key`, 32 bytes from the operating system's random source are stored as it (`cred.vault_key_made`) after SA-CRED-VAULT-3. A locked, refused or unreachable keychain is `CRED_KEYCHAIN_UNAVAILABLE` for the call that needed it, as before, and the next call tries again. `backend()` still answers `OsKeychain` or `SecretService`. `SecretBackendConfig::EncryptedFile` (D.3, a key file or systemd credential) is unchanged.
+- **SA-CRED-VAULT-2 Secrets an earlier build left.** A name absent from the file is looked up once per start in its own keychain entry (D.1's layout). Found, the value is written into the file, the entry is deleted (a failed delete is logged `cred.vault_old_entry_kept` and the value is still answered), and `cred.vault_secret_moved` is logged; absent, the name is remembered as absent until the program ends, so no entry is asked for twice. A `put` remembers its name the same way. A `delete` removes the name from the file and, unless it was already looked up, its old entry too, so a deleted secret is gone from both. Each old entry is therefore read at most once, ever: the last prompt for it.
+- **SA-CRED-VAULT-3 A file without its key.** When the keychain holds no `vault/key` but `secrets.enc` exists (the keychain was reset, or the entry deleted), the file cannot be read: it is renamed `secrets.enc.unreadable-<unix ms>` (`cred.vault_file_set_aside`), never overwritten or deleted, and a new key and an empty file are made. The secrets it held are then asked for again where they are needed (`CRED_KEYCHAIN_MISSING` for an active credential, as D.1 states for a missing entry).
+
+No log line carries a secret's name or value.
+
+```gherkin
+Feature: One keychain entry unlocks every secret (SA-CRED-VAULT-1 to SA-CRED-VAULT-3)
+
+  Scenario: Happy path — the keychain is read once
+    Given a desktop with no vault yet
+    When ordin stores three secrets and reads them back
+    Then the keychain holds only vault/key
+    And it was read once
+
+  Scenario: Edge case — a secret an earlier build left in its own entry
+    Given the keychain holds vault/key and an entry telegram/bot-token
+    When ordin reads telegram/bot-token
+    Then the value is answered, kept in the file, and the old entry is gone
+    And a second read does not touch the keychain
+
+  Scenario: Error — the keychain is locked at start
+    Given the keychain refuses access
+    When ordin reads a secret
+    Then the call fails with CRED_KEYCHAIN_UNAVAILABLE, retryable
+
+  Scenario: Edge case — the key is gone but the file remains
+    Given secrets.enc exists and the keychain holds no vault/key
+    When ordin reads a secret
+    Then secrets.enc is renamed secrets.enc.unreadable-<time> and a new empty vault is used
+```
+
+### Gaps
+
+None.
+
+## Amendment February 2026 — Microsoft 365 through the build's own app (ID-MS-BUILT-1 to ID-MS-BUILT-4) (amended February 2026, from ADR-126; user decision; Approved by the user February 2026)
+
+Every section above stays in force; ID-R1-5's Microsoft row is extended by ID-MS-BUILT-2.
+
+- **ID-MS-BUILT-1 The build's Microsoft client id.** `IdentityConfig` gains `microsoft_client_id: Option<String>`, set by the desktop program from `option_env!("MICROSOFT_CLIENT_ID")` (Playbook PB-REL-36) and `None` on the server. A value that fails C.1's client-id check (1–256 characters) is treated as `None`. `IdentityService::microsoft_built_in()` answers whether it is set.
+- **ID-MS-BUILT-2 Which Microsoft app signs in.** `identity.sign_in { kind: microsoft }` builds `ProviderConfig::Microsoft` from, in order: the profile's `microsoft` section (`tenant_id`, `client_id`), unchanged; else the build's client id with `tenant_id = "organizations"`; else it answers `CRED_PROVIDER_NOT_CONFIGURED`, as before. The scopes are the SharePoint Adapter's (`ordin_sharepoint::SCOPES`) on both routes. The authorize, token and device endpoints are those of C.4 with `organizations` as the tenant segment.
+- **ID-MS-BUILT-3 `identity.list` says the build carries it.** `identity.list` answers `microsoft_built_in: bool` beside `github_one_click`, true when ID-MS-BUILT-1's value is set.
+- **ID-MS-BUILT-4 An organisation that must approve the app.** On either Microsoft route, a loopback callback with `error=access_denied` whose `error_description` contains `AADSTS65001` or `AADSTS90094` answers `CRED_ADMIN_CONSENT_REQUIRED` (not retryable) in place of `CRED_SIGN_IN_CANCELLED`. Nothing of the description is logged or stored beyond the code. *(Assumed here, SA-MS-BUILT-01: Microsoft returns one of these two codes when user consent is blocked; the operator check of plan 09 Phase 4 confirms it with a real tenant.)*
+
+```gherkin
+Feature: Microsoft 365 through the build's own app (ID-MS-BUILT-1 to ID-MS-BUILT-4)
+
+  Scenario: Happy path — no profile, the build carries a Microsoft client id
+    Given no company profile and a build with MICROSOFT_CLIENT_ID "ms-app"
+    When the person signs in with Microsoft
+    Then the browser opens login.microsoftonline.com/organizations/oauth2/v2.0/authorize with client_id "ms-app"
+    And the credential is saved as a Microsoft credential
+
+  Scenario: Edge case — the company profile names Microsoft
+    Given a profile whose microsoft section names tenant "contoso-tenant" and client "company-app"
+    And a build with MICROSOFT_CLIENT_ID "ms-app"
+    When the person signs in with Microsoft
+    Then the sign-in uses tenant "contoso-tenant" and client "company-app"
+
+  Scenario: Error path — neither a profile nor a built-in app
+    Given no company profile and a build without MICROSOFT_CLIENT_ID
+    When the person signs in with Microsoft
+    Then the call fails with CRED_PROVIDER_NOT_CONFIGURED
+
+  Scenario: Error path — the organisation requires an administrator's approval
+    Given the sign-in has opened the browser
+    When the loopback receives error=access_denied with a description containing AADSTS90094
+    Then the call fails with CRED_ADMIN_CONSENT_REQUIRED
 ```
 
 ### Gaps

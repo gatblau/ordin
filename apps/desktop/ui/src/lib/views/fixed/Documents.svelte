@@ -9,6 +9,11 @@
   // spec: ordin-desktop/components/ScreensModule#SM-DS-3
   // spec: ordin-desktop/components/ScreensModule#SM-DS-4
   // spec: ordin-desktop/components/ScreensModule#SM-DS-6
+  //
+  // SM-FO-2: a folder's **Open** sets the folder this screen shows (the screen key stays `documents:<place id>`:
+  // one screen per place, switched to the folder asked for). SM-FO-11: the folder shown is read again when it
+  // changes.
+  // spec: ordin-desktop/components/ScreensModule#SM-FO-2
   import { onMount } from 'svelte';
 
   import { formatDate } from '../../format/intl';
@@ -25,9 +30,28 @@
   import { appOrNull } from './util';
   import { openScreen } from '../../shell/open-item';
   import { makeKey, SCREEN_IDS } from '../../shell/screens';
+  import { isOwnFolder } from '../../shell/own-folder';
+  import { changedHere, documentsFolder, documentsFolderKey } from '../../shell/folders.svelte';
 
   let { backend, workspaceId, instance }: ScreenProps = $props();
   let folder = $state('');
+  // SM-FO-2: the folder asked for by **Open**, now and each time it is asked again.
+  $effect(() => {
+    if (instance === null) return;
+    const asked = documentsFolder.get(documentsFolderKey(backend.handle.id, instance));
+    if (asked !== undefined) folder = asked.folder;
+  });
+  // SM-FO-11: the folder shown changed; the list is drawn again.
+  let reread = $state(0);
+  // svelte-ignore state_referenced_locally
+  let seenChange = instance === null ? 0 : (backend.placeChanges.get(instance)?.rev ?? 0);
+  $effect(() => {
+    if (instance === null) return;
+    const change = backend.placeChanges.get(instance);
+    if (change === undefined || change.rev === seenChange) return;
+    seenChange = change.rev;
+    if (changedHere(change.folders, folder)) reread++;
+  });
   let query = $state('');
   // The app context is read while the screen is set up; Svelte's getContext answers nothing inside a click handler.
   const app = appOrNull();
@@ -96,12 +120,12 @@
   </section>
 {:else}
   <!-- A folder row changes `folder`; the list is drawn again for it, since it loads only when it opens. -->
-  {#key folder}
+  {#key `${folder}\n${reread}`}
     <LoadedList
       {backend}
       {workspaceId}
       heading={t('tree-documents')}
-      load={() => loadFolder(backend.handle, instance, folder)}
+      load={() => loadFolder(backend.handle, instance, folder, isOwnFolder(backend, instance))}
       onopen={open}
     />
   {/key}

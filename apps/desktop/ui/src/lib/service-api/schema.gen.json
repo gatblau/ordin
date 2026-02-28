@@ -1357,6 +1357,21 @@
       ],
       "type": "object"
     },
+    "AppPickFilesResult": {
+      "description": "`app.pick_files` (OrdinDesktop.md DSK-FO-1, 2C W-FO-4): the absolute paths chosen, in the\npicker's order; empty when the person cancelled.",
+      "properties": {
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "files"
+      ],
+      "type": "object"
+    },
     "AppPickFolderResult": {
       "properties": {
         "folder": {
@@ -1548,6 +1563,10 @@
         },
         "created_at": {
           "$ref": "#/$defs/Timestamp"
+        },
+        "for_task": {
+          "description": "True when the card may be approved for the rest of its task (W-TA-1).",
+          "type": "boolean"
         },
         "question": {
           "description": "\"[Verb] [object]?\": the question in plain words, e.g. \"Publish the revised account brief?\"",
@@ -2816,6 +2835,13 @@
                     "string",
                     "null"
                   ]
+                },
+                "workflow_name": {
+                  "description": "The workflow the offer is about, by name, so the question names it (ScreensModule.md\nSM-WF-20); omitted when there is none yet (a crew's `SaveAsWorkflow`).",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -2853,6 +2879,29 @@
                 "of",
                 "title",
                 "items"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "A workflow Ordin proposed, saved as version 1, named with **Open** (OrdinHost.md OH-WF-2,\nScreensModule.md SM-WF-17).",
+              "properties": {
+                "name": {
+                  "description": "1–80 characters, as a workflow's name.",
+                  "type": "string"
+                },
+                "of": {
+                  "const": "workflow_saved",
+                  "type": "string"
+                },
+                "workflow_id": {
+                  "format": "uuid",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "of",
+                "workflow_id",
+                "name"
               ],
               "type": "object"
             }
@@ -4131,7 +4180,8 @@
         "agent_folders",
         "programs",
         "craft_apps",
-        "second_install"
+        "second_install",
+        "harness_choice"
       ],
       "type": "string"
     },
@@ -4515,6 +4565,31 @@
       ],
       "type": "string"
     },
+    "ChooseHarness": {
+      "additionalProperties": false,
+      "description": "`setup.choose_harness`: the person's answer to the first-start question.",
+      "properties": {
+        "harness": {
+          "$ref": "#/$defs/HarnessKind"
+        }
+      },
+      "required": [
+        "harness"
+      ],
+      "type": "object"
+    },
+    "ChooseHarnessResult": {
+      "description": "`restarting` is true when the program starts again to use the chosen harness.",
+      "properties": {
+        "restarting": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "restarting"
+      ],
+      "type": "object"
+    },
     "ChooseSshKey": {
       "additionalProperties": false,
       "description": "`app.choose_ssh_key` (SVC-SSH-1): one of the listed keys' `path`, or `null` to stop using SSH.",
@@ -4582,6 +4657,100 @@
         "not_after"
       ],
       "type": "object"
+    },
+    "CloneId": {
+      "description": "One clone (W-CL-2): the owner's UUIDv7, carried as its text as `StreamId` is (SPEC-GAP-26).",
+      "type": "string"
+    },
+    "CloneProgress": {
+      "description": "How far a clone has got (W-CL-2): `path` only with `done`, `error` only with `failed`.",
+      "properties": {
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ServiceError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "existing": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "received_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "received_objects": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "state": {
+          "$ref": "#/$defs/CloneState"
+        },
+        "total_objects": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "state",
+        "received_objects",
+        "total_objects",
+        "received_bytes",
+        "existing"
+      ],
+      "type": "object"
+    },
+    "CloneRemovalFacts": {
+      "description": "What removing a link would leave behind (W-CL-3).",
+      "properties": {
+        "downloaded_by_ordin": {
+          "type": "boolean"
+        },
+        "stashes": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "uncommitted_files": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unpushed_commits": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "downloaded_by_ordin",
+        "uncommitted_files",
+        "unpushed_commits",
+        "stashes"
+      ],
+      "type": "object"
+    },
+    "CloneState": {
+      "description": "The state of a clone (W-CL-2).",
+      "enum": [
+        "running",
+        "done",
+        "failed",
+        "cancelled"
+      ],
+      "type": "string"
     },
     "CodingTask": {
       "properties": {
@@ -5163,6 +5332,20 @@
       ],
       "type": "object"
     },
+    "ConfluenceReplaceTokenInput": {
+      "additionalProperties": false,
+      "description": "`confluence.replace_token`: a new Atlassian API token for the Confluence already connected with one;\nthe site and email kept with the old token are used again, so only the token is typed (SVC-CONF-TOKEN-2;\namended February 2026; user decision). The input carries a secret: its `Debug` hides the token.",
+      "properties": {
+        "token": {
+          "description": "1–1,024 characters; never logged.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "token"
+      ],
+      "type": "object"
+    },
     "ConfluenceSection": {
       "additionalProperties": false,
       "properties": {
@@ -5470,6 +5653,10 @@
         },
         "started_at": {
           "$ref": "#/$defs/Timestamp"
+        },
+        "started_from_menu": {
+          "description": "SVC-MENU-1: the message `first_request` is taken from was sent from a menu; serialised only\nwhen true, so an older reader takes it as false.",
+          "type": "boolean"
         },
         "state": {
           "$ref": "#/$defs/ConversationState"
@@ -8174,6 +8361,67 @@
         }
       ]
     },
+    "EverythingCount": {
+      "description": "The numbers the **Forget everything** confirmation shows (MemoryService.md MEM-FE-2).",
+      "properties": {
+        "everywhere": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "facts": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "to_check": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "workspaces": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "workspaces",
+        "facts",
+        "everywhere",
+        "to_check"
+      ],
+      "type": "object"
+    },
+    "EverythingForgotten": {
+      "properties": {
+        "everywhere_removed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "facts_removed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "forgotten_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "workspaces": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "workspaces",
+        "facts_removed",
+        "everywhere_removed",
+        "forgotten_at"
+      ],
+      "type": "object"
+    },
     "ExpectationOutcome": {
       "enum": [
         "met",
@@ -9114,6 +9362,33 @@
       ],
       "type": "object"
     },
+    "FilesCreateFolderInput": {
+      "additionalProperties": false,
+      "description": "`files.create_folder` (ServiceApi.md SVC-FO-1): `parent` \"\" is the place's root.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "parent": {
+          "type": "string"
+        },
+        "place_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "place_id",
+        "parent",
+        "name"
+      ],
+      "type": "object"
+    },
     "FilesDownloadInput": {
       "additionalProperties": false,
       "description": "`files.download`.",
@@ -9209,6 +9484,67 @@
       ],
       "type": "object"
     },
+    "FilesMoveFolderToBinInput": {
+      "additionalProperties": false,
+      "description": "`files.move_folder_to_bin` (ServiceApi.md SVC-FO-3).",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "place_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "place_id",
+        "path"
+      ],
+      "type": "object"
+    },
+    "FilesMoveInput": {
+      "additionalProperties": false,
+      "description": "`files.move` (FileService.md FS-MV, *Service API command (added)*).",
+      "properties": {
+        "from": {
+          "description": "Relative to `from_place`; a folder ends with `/`.",
+          "type": "string"
+        },
+        "from_place": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "on_clash": {
+          "$ref": "#/$defs/OnClash"
+        },
+        "to_folder": {
+          "description": "The folder it goes into, relative to `to_place`; \"\" is the place's root.",
+          "type": "string"
+        },
+        "to_place": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "from_place",
+        "from",
+        "to_place",
+        "to_folder",
+        "on_clash"
+      ],
+      "type": "object"
+    },
     "FilesMoveToBinInput": {
       "additionalProperties": false,
       "description": "`files.move_to_bin`.",
@@ -9288,6 +9624,33 @@
       ],
       "type": "object"
     },
+    "FilesRenameInput": {
+      "additionalProperties": false,
+      "description": "`files.rename` (ServiceApi.md SVC-FO-2): a file or folder takes a new name in its folder.",
+      "properties": {
+        "new_name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "place_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "place_id",
+        "path",
+        "new_name"
+      ],
+      "type": "object"
+    },
     "FilesRenamePlaceInput": {
       "additionalProperties": false,
       "description": "`files.rename_place`.",
@@ -9303,6 +9666,27 @@
       "required": [
         "place_id",
         "friendly_name"
+      ],
+      "type": "object"
+    },
+    "FilesRestoreFolderFromBinInput": {
+      "additionalProperties": false,
+      "description": "`files.restore_folder_from_bin` (ServiceApi.md SVC-FO-3).",
+      "properties": {
+        "ticket": {
+          "$ref": "#/$defs/FolderBinTicket"
+        },
+        "workspace_id": {
+          "description": "When given, the workspace's links filed in the folder go back after the restore (SVC-LF-6).",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ticket"
       ],
       "type": "object"
     },
@@ -9330,6 +9714,27 @@
       },
       "required": [
         "file_version_id"
+      ],
+      "type": "object"
+    },
+    "FilesRunChangesInput": {
+      "additionalProperties": false,
+      "description": "`files.run_changes` (FileService.md FS-UR-5, FS-UR-8): what a run changed in plain folders.",
+      "properties": {
+        "limit": {
+          "description": "1 to 200; another value is refused with `FILE_LIMIT_INVALID`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "run_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "limit"
       ],
       "type": "object"
     },
@@ -9372,6 +9777,23 @@
       ],
       "type": "object"
     },
+    "FilesSaveExportsInput": {
+      "additionalProperties": false,
+      "description": "`files.save_exports` (OrdinDesktop.md DSK-EXA-1): one folder picker, then a local write of each file.",
+      "properties": {
+        "files": {
+          "description": "1–200 files, each as `files.save_export` takes it.",
+          "items": {
+            "$ref": "#/$defs/FilesSaveExportInput"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "files"
+      ],
+      "type": "object"
+    },
     "FilesSearchInput": {
       "additionalProperties": false,
       "description": "`files.search`.",
@@ -9396,6 +9818,24 @@
         "place_ids",
         "query",
         "limit"
+      ],
+      "type": "object"
+    },
+    "FilesShowInFolderInput": {
+      "additionalProperties": false,
+      "description": "`files.show_in_folder` (OrdinDesktop.md DSK-SIF-1): `path` \"\" is the place's own folder.",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "place_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "place_id",
+        "path"
       ],
       "type": "object"
     },
@@ -9778,6 +10218,40 @@
       ],
       "type": "string"
     },
+    "FolderBinTicket": {
+      "description": "Undo record of one `files.move_folder_to_bin` (FileService.md FS-FO-7, 2C W-FO-1).",
+      "properties": {
+        "files": {
+          "description": "One ticket per file that was in the folder, each as `files.move_to_bin` returns it.",
+          "items": {
+            "$ref": "#/$defs/BinTicket"
+          },
+          "type": "array"
+        },
+        "folders": {
+          "description": "Every folder under `path` (and `path` itself), so empty folders come back on restore.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "path": {
+          "description": "The binned folder, relative to `place_id`, ending with `/`.",
+          "type": "string"
+        },
+        "place_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "place_id",
+        "path",
+        "files",
+        "folders"
+      ],
+      "type": "object"
+    },
     "FolderDescription": {
       "properties": {
         "path": {
@@ -9902,6 +10376,30 @@
         "summaries_removed"
       ],
       "type": "object"
+    },
+    "ForgetTarget": {
+      "description": "What `memory.count_everything` and `memory.forget_everything` act on: `{ \"workspace\": W }` or\n`\"every_workspace\"`. Any other value is refused, so a missing or misspelt target never means\nevery workspace.",
+      "oneOf": [
+        {
+          "enum": [
+            "every_workspace"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "workspace": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspace"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "FormField": {
       "oneOf": [
@@ -10292,6 +10790,53 @@
           "type": "object"
         }
       ]
+    },
+    "GroupBinTicket": {
+      "description": "What `workspaces.restore_group` needs to bring a binned group back (2C W-GR-2);\n`folder_ticket` is absent when the group had no folder on disk.",
+      "properties": {
+        "folder_ticket": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FolderBinTicket"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "path"
+      ],
+      "type": "object"
+    },
+    "GroupEntry": {
+      "description": "A group of the Documents tree (2C W-GR-1): `path` a group path without a trailing `/`;\n`has_folder` whether its folder is on disk in the workspace's own folder.",
+      "properties": {
+        "has_folder": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "name",
+        "has_folder"
+      ],
+      "type": "object"
     },
     "Guardrails": {
       "properties": {
@@ -11822,6 +12367,11 @@
             "$ref": "#/$defs/CredentialView"
           },
           "type": "array"
+        },
+        "microsoft_built_in": {
+          "default": false,
+          "description": "True when this build carries its own Microsoft app, so Microsoft 365 can be signed in to with\nno company profile (ID-MS-BUILT-3, SM-NS-2.12).",
+          "type": "boolean"
         }
       },
       "required": [
@@ -12166,6 +12716,22 @@
         "name",
         "location",
         "version_read"
+      ],
+      "type": "object"
+    },
+    "InstallPlace": {
+      "description": "`app.install_place` (SVC-MOVE-1): whether ordin runs from an Applications folder, and where\n`app.move_to_applications` would put it.",
+      "properties": {
+        "installed": {
+          "type": "boolean"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "installed",
+        "target"
       ],
       "type": "object"
     },
@@ -13483,6 +14049,13 @@
           "type": "string"
         },
         "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "folder": {
+          "description": "SVC-FO-5: a folder below `knowledge/`, `/`-separated, no leading or trailing `/`;\nabsent, null or \"\" = `knowledge/` itself. KnowledgeService.md KS-FO-2 holds the rules.",
           "type": [
             "string",
             "null"
@@ -15330,6 +15903,18 @@
       ],
       "type": "object"
     },
+    "MemoryCountEverythingInput": {
+      "additionalProperties": false,
+      "properties": {
+        "of": {
+          "$ref": "#/$defs/ForgetTarget"
+        }
+      },
+      "required": [
+        "of"
+      ],
+      "type": "object"
+    },
     "MemoryDiagramInput": {
       "additionalProperties": false,
       "properties": {
@@ -15407,6 +15992,18 @@
       },
       "required": [
         "id"
+      ],
+      "type": "object"
+    },
+    "MemoryForgetEverythingInput": {
+      "additionalProperties": false,
+      "properties": {
+        "of": {
+          "$ref": "#/$defs/ForgetTarget"
+        }
+      },
+      "required": [
+        "of"
       ],
       "type": "object"
     },
@@ -15612,6 +16209,37 @@
       },
       "required": [
         "workspace_id"
+      ],
+      "type": "object"
+    },
+    "MemoryMergeStanceInput": {
+      "additionalProperties": false,
+      "description": "*place*, `key`, `into` (MemoryService.md MEM-ST-7; ServiceApi.md SVC-ST-1).",
+      "properties": {
+        "into": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "scope_id": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "key",
+        "into"
       ],
       "type": "object"
     },
@@ -15860,6 +16488,37 @@
       ],
       "type": "object"
     },
+    "MemoryStancesNotAlikeInput": {
+      "additionalProperties": false,
+      "description": "*place*, `a`, `b` (MemoryService.md MEM-ST-7; ServiceApi.md SVC-ST-1).",
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "string"
+        },
+        "scope_id": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "a",
+        "b"
+      ],
+      "type": "object"
+    },
     "MemoryThingCountInput": {
       "additionalProperties": false,
       "properties": {
@@ -16057,6 +16716,15 @@
         }
       },
       "type": "object"
+    },
+    "MenuAction": {
+      "description": "SVC-MENU-1: the menu item a message came from.",
+      "enum": [
+        "ask_about",
+        "add_to_memory",
+        "add_to_knowledge"
+      ],
+      "type": "string"
     },
     "MergeTermReceipt": {
       "properties": {
@@ -16373,6 +17041,36 @@
         "unanswered",
         "done",
         "expired"
+      ],
+      "type": "object"
+    },
+    "Moved": {
+      "description": "`files.move`: where the file or folder now is.",
+      "properties": {
+        "path": {
+          "description": "Relative to `place_id`; a folder ends with `/`.",
+          "type": "string"
+        },
+        "place_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "place_id",
+        "path"
+      ],
+      "type": "object"
+    },
+    "MovedToApplications": {
+      "description": "`app.move_to_applications` (SVC-MOVE-1): the copy is made; ordin quits and the copy starts.",
+      "properties": {
+        "moved": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "moved"
       ],
       "type": "object"
     },
@@ -16939,6 +17637,14 @@
       "enum": [
         "desktop",
         "server"
+      ],
+      "type": "string"
+    },
+    "OnClash": {
+      "description": "`files.move` (FileService.md FS-MV-4): what to do when the target folder holds that name.",
+      "enum": [
+        "ask",
+        "keep_both"
       ],
       "type": "string"
     },
@@ -17606,42 +18312,6 @@
       ],
       "type": "object"
     },
-    "OrdinPrepareStartFreshInput": {
-      "additionalProperties": false,
-      "description": "`ordin.prepare_start_fresh`: Ordin shows its key points as a question block.",
-      "properties": {
-        "conversation_id": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/OrdinConversationId"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The conversation to continue after the key points (OH-WR-1); omitted for Clear."
-        },
-        "workspace_id": {
-          "format": "uuid",
-          "type": "string"
-        }
-      },
-      "required": [
-        "workspace_id"
-      ],
-      "type": "object"
-    },
-    "OrdinPrepareStartFreshResult": {
-      "properties": {
-        "accepted": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "accepted"
-      ],
-      "type": "object"
-    },
     "OrdinReadConversationInput": {
       "additionalProperties": false,
       "description": "`ordin.read_conversation`.",
@@ -17677,6 +18347,17 @@
             "array",
             "null"
           ]
+        },
+        "from_menu": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MenuAction"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "SVC-MENU-1: the menu item that sent this message; absent for a message the person typed."
         },
         "text": {
           "type": "string"
@@ -17780,6 +18461,36 @@
         "conversation_id"
       ],
       "type": "object"
+    },
+    "OrdinTurnFailure": {
+      "description": "Why a turn ended without an answer, carried by an `idle` `ordin_turn_changed` (SVC-WK-2). A closed\nset: any other word fails decoding and is refused with `SVC_EVENT_INVALID`.",
+      "oneOf": [
+        {
+          "const": "timeout",
+          "description": "No answer within the turn's limit.",
+          "type": "string"
+        },
+        {
+          "const": "not_sent",
+          "description": "The turn could not be handed to the run.",
+          "type": "string"
+        },
+        {
+          "const": "lost",
+          "description": "The run ended the turn without text.",
+          "type": "string"
+        },
+        {
+          "const": "empty_reply",
+          "description": "The run answered with no text.",
+          "type": "string"
+        },
+        {
+          "const": "run_ended",
+          "description": "The run of Ordin ended while it was working.",
+          "type": "string"
+        }
+      ]
     },
     "OrdinTurnState": {
       "description": "The state `ordin_turn_changed` carries (SVC-WK-1).",
@@ -18297,6 +19008,13 @@
         },
         "last_changed_at": {
           "$ref": "#/$defs/Timestamp"
+        },
+        "own_folder": {
+          "description": "SVC-FO-6: for a page of this workspace, its folder below `knowledge/` (\"\" at the top);\nabsent for every other page.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "past_stale_after": {
           "type": "boolean"
@@ -20023,11 +20741,20 @@
       "type": "object"
     },
     "PressDecision": {
-      "enum": [
-        "approve",
-        "reject"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "approve",
+            "reject"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "approve_for_task",
+          "description": "Approve, and every later call with the same task key in the same run (W-TA-1).",
+          "type": "string"
+        }
+      ]
     },
     "Preview": {
       "oneOf": [
@@ -20108,6 +20835,55 @@
           "required": [
             "kind",
             "png_b64"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An `html`, `htm` or `xhtml` file as a cleaned page; `source` is its text (FileService.md FS-HP-1).",
+          "properties": {
+            "html": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "page",
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "html",
+            "source",
+            "truncated"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A draw.io diagram: the file's `<mxfile>` document as saved, and its page names in order\n(FileService.md FS-DG-2).",
+          "properties": {
+            "kind": {
+              "const": "diagram",
+              "type": "string"
+            },
+            "pages": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "xml": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "xml",
+            "pages"
           ],
           "type": "object"
         },
@@ -20508,6 +21284,19 @@
       ],
       "type": "object"
     },
+    "ProjectsCancelCloneInput": {
+      "additionalProperties": false,
+      "description": "`projects.cancel_clone` (SVC-CL-3).",
+      "properties": {
+        "clone_id": {
+          "$ref": "#/$defs/CloneId"
+        }
+      },
+      "required": [
+        "clone_id"
+      ],
+      "type": "object"
+    },
     "ProjectsCheckNowInput": {
       "additionalProperties": false,
       "description": "`projects.check_now` (`fetch_followed` for one original).",
@@ -20523,6 +21312,33 @@
       "required": [
         "repo_place",
         "branch"
+      ],
+      "type": "object"
+    },
+    "ProjectsCloneProgressInput": {
+      "additionalProperties": false,
+      "description": "`projects.clone_progress` (SVC-CL-3).",
+      "properties": {
+        "clone_id": {
+          "$ref": "#/$defs/CloneId"
+        }
+      },
+      "required": [
+        "clone_id"
+      ],
+      "type": "object"
+    },
+    "ProjectsCloneRemovalFactsInput": {
+      "additionalProperties": false,
+      "description": "`projects.clone_removal_facts` (SVC-CL-4).",
+      "properties": {
+        "source_link_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_link_id"
       ],
       "type": "object"
     },
@@ -20626,6 +21442,19 @@
       "required": [
         "entry",
         "decision"
+      ],
+      "type": "object"
+    },
+    "ProjectsDeleteDownloadedCopyInput": {
+      "additionalProperties": false,
+      "description": "`projects.delete_downloaded_copy` (SVC-CL-5).",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
       ],
       "type": "object"
     },
@@ -20854,6 +21683,19 @@
       ],
       "type": "object"
     },
+    "ProjectsRemoteBranchesInput": {
+      "additionalProperties": false,
+      "description": "`projects.remote_branches` (SVC-CL-1 of the clone amendment).",
+      "properties": {
+        "address": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "address"
+      ],
+      "type": "object"
+    },
     "ProjectsRestartLanguageServerInput": {
       "additionalProperties": false,
       "description": "`projects.restart_language_server`.",
@@ -20999,6 +21841,41 @@
       "required": [
         "ide_id",
         "enabled"
+      ],
+      "type": "object"
+    },
+    "ProjectsStartCloneInput": {
+      "additionalProperties": false,
+      "description": "`projects.start_clone`: `parent` absent or `null` is the default folder (SVC-CL-2).",
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "parent": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "address",
+        "branch"
+      ],
+      "type": "object"
+    },
+    "ProjectsStartCloneResult": {
+      "description": "The answer of `projects.start_clone` (W-CL-2).",
+      "properties": {
+        "clone_id": {
+          "$ref": "#/$defs/CloneId"
+        }
+      },
+      "required": [
+        "clone_id"
       ],
       "type": "object"
     },
@@ -21380,6 +22257,28 @@
       "required": [
         "commit",
         "branch"
+      ],
+      "type": "object"
+    },
+    "PushSendBackInput": {
+      "additionalProperties": false,
+      "description": "`push.send_back`: the person proposes their own changed linked file (SVC-SB-2). `summary` is\nchecked by the Push Service's `propose` alone.",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "place_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "place_id",
+        "path",
+        "summary"
       ],
       "type": "object"
     },
@@ -21905,6 +22804,39 @@
       },
       "required": [
         "items"
+      ],
+      "type": "object"
+    },
+    "RemoteBranches": {
+      "description": "What `projects.remote_branches` found on GitHub (W-CL-1).",
+      "properties": {
+        "branches": {
+          "description": "The default first, the rest by byte order; at most 5 000.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "default_branch": {
+          "type": "string"
+        },
+        "default_parent": {
+          "type": "string"
+        },
+        "repository": {
+          "description": "`owner/name`.",
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "repository",
+        "default_branch",
+        "branches",
+        "truncated",
+        "default_parent"
       ],
       "type": "object"
     },
@@ -23381,6 +24313,79 @@
         }
       ]
     },
+    "RunChange": {
+      "description": "One file a run changed, as its net effect from before the run to the run's last change.",
+      "properties": {
+        "before_version_id": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/RunChangeKind"
+        },
+        "not_undoable": {
+          "description": "The code saying why `undo` would leave it; absent when it would act on it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "place_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "undone": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "place_id",
+        "path",
+        "kind",
+        "undone"
+      ],
+      "type": "object"
+    },
+    "RunChangeKind": {
+      "enum": [
+        "changed",
+        "created",
+        "deleted"
+      ],
+      "type": "string"
+    },
+    "RunChanges": {
+      "properties": {
+        "changes": {
+          "description": "At most `limit`, ordered by place, then path.",
+          "items": {
+            "$ref": "#/$defs/RunChange"
+          },
+          "type": "array"
+        },
+        "too_many": {
+          "description": "The run changed more files than are recorded; undo refuses.",
+          "type": "boolean"
+        },
+        "total": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "changes",
+        "total",
+        "too_many"
+      ],
+      "type": "object"
+    },
     "RunLimits": {
       "description": "One definition for the domain `Run.limits` and the wire `StartRun.limits`, with the union of both\n2C parts' derive lists (Internal Logic 6). `request_budget` is optional because\n`07-cross-cutting.md:49` sets no default ceiling until OQ-3; when present it is ≥ 1.",
       "properties": {
@@ -23624,6 +24629,39 @@
           "type": "object"
         }
       ]
+    },
+    "RunUndone": {
+      "description": "What `runs.undo_changes` put back (FileService.md FS-UR-6).",
+      "properties": {
+        "binned": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "brought_back": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "restored": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "skipped": {
+          "items": {
+            "$ref": "#/$defs/SkippedChange"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "restored",
+        "binned",
+        "brought_back",
+        "skipped"
+      ],
+      "type": "object"
     },
     "RunView": {
       "properties": {
@@ -23955,6 +24993,25 @@
         }
       ]
     },
+    "RunsUndoChangesInput": {
+      "additionalProperties": false,
+      "description": "`runs.undo_changes` (OrdinHost.md OH-UR-3): put back what an ended task changed in plain folders.",
+      "properties": {
+        "run_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "run_id"
+      ],
+      "type": "object"
+    },
     "SandboxSection": {
       "additionalProperties": false,
       "properties": {
@@ -24039,6 +25096,25 @@
       },
       "required": [
         "saved_path"
+      ],
+      "type": "object"
+    },
+    "SavedExports": {
+      "description": "What `files.save_exports` wrote: the folder chosen and how many files.",
+      "properties": {
+        "folder": {
+          "description": "The folder the person chose; shown only on this computer.",
+          "type": "string"
+        },
+        "saved": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "folder",
+        "saved"
       ],
       "type": "object"
     },
@@ -25005,6 +26081,17 @@
                 "null"
               ]
             },
+            "failure": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/OrdinTurnFailure"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Why the turn ended without an answer; only with `state` `idle` (SVC-WK-2)."
+            },
             "kind": {
               "const": "ordin_turn_changed",
               "type": "string"
@@ -25025,6 +26112,49 @@
             "workspace_id",
             "state",
             "since"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The pages of a workspace changed: written, edited, removed or restored. Reload with\n`knowledge.list`. Emitted by the Knowledge Service (KnowledgeService.md KS-PC-1).",
+          "properties": {
+            "kind": {
+              "const": "knowledge_pages_changed",
+              "type": "string"
+            },
+            "workspace_id": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "workspace_id"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Folders of a place changed on disk: reread those open folders, or every open folder of the\nplace when `folders` is `[\"*\"]`. At most once every 500 ms per place; `folders` sorted, at\nmost 50. Emitted by the program from the File Service's changes (ServiceApi.md SVC-FO-7).",
+          "properties": {
+            "folders": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "place_changed",
+              "type": "string"
+            },
+            "place_id": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "place_id",
+            "folders"
           ],
           "type": "object"
         }
@@ -25968,6 +27098,27 @@
         "description",
         "documents",
         "expectations"
+      ],
+      "type": "object"
+    },
+    "SkippedChange": {
+      "description": "One change `runs.undo_changes` left as it was, with the code saying why.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "place_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "place_id",
+        "path",
+        "code"
       ],
       "type": "object"
     },
@@ -26943,6 +28094,11 @@
         "display_name": {
           "type": "string"
         },
+        "filed_in": {
+          "default": "",
+          "description": "The folder of the workspace's own folder the link is filed in, `\"\"` at the top (amended\n2026-02-28). A value without the field reads as `\"\"`.",
+          "type": "string"
+        },
         "id": {
           "format": "uuid",
           "type": "string"
@@ -27286,6 +28442,48 @@
         "stage_name",
         "next",
         "hands_on"
+      ],
+      "type": "object"
+    },
+    "StanceRef": {
+      "description": "A fact's stance as it reads (MemoryService.md MEM-ST-9).",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "label"
+      ],
+      "type": "object"
+    },
+    "StanceView": {
+      "description": "One stance of a place (MemoryService.md MEM-ST-9).",
+      "properties": {
+        "added_by": {
+          "$ref": "#/$defs/TermOrigin"
+        },
+        "fact_count": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "added_by",
+        "fact_count"
       ],
       "type": "object"
     },
@@ -27743,6 +28941,16 @@
     "SupportExport": {
       "additionalProperties": false,
       "properties": {
+        "last_minutes": {
+          "description": "DSK-LOG-6: only the lines of the last this many minutes, 1 to 4,320; absent, the last 3 days.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "run_ids": {
           "items": {
             "format": "uuid",
@@ -30774,6 +31982,17 @@
         "predicate": {
           "$ref": "#/$defs/TermRef"
         },
+        "stance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StanceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the statement is held (MemoryService.md MEM-ST-9); absent for a plain observation."
+        },
         "subject": {
           "$ref": "#/$defs/ThingRef"
         }
@@ -31856,6 +33075,32 @@
     "VocabularyView": {
       "description": "At most 500, by label.",
       "properties": {
+        "alike": {
+          "default": [],
+          "description": "Key pairs of stances that look alike, smaller key first, at most 20 (MEM-ST-7).",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "stances": {
+          "default": [],
+          "description": "At most 100, by label (MemoryService.md MEM-ST-9).",
+          "items": {
+            "$ref": "#/$defs/StanceView"
+          },
+          "type": "array"
+        },
         "terms": {
           "items": {
             "$ref": "#/$defs/TermView"
@@ -32835,6 +34080,131 @@
         }
       ]
     },
+    "WorkflowRunFacts": {
+      "properties": {
+        "estimate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UsageEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maxima": {
+          "$ref": "#/$defs/WorkflowRunLimits"
+        }
+      },
+      "required": [
+        "maxima"
+      ],
+      "type": "object"
+    },
+    "WorkflowRunInput": {
+      "additionalProperties": false,
+      "description": "One input of `workflows.start` (ServiceApi.md, added 2026-02-28): the input's label and its value.",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/WorkflowRunInputValue"
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "type": "object"
+    },
+    "WorkflowRunInputValue": {
+      "oneOf": [
+        {
+          "description": "1–8,000 characters.",
+          "properties": {
+            "kind": {
+              "const": "text",
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "content": {
+              "$ref": "#/$defs/ContentRef"
+            },
+            "kind": {
+              "const": "document",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "content"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "1–100 items, each 1–500 characters.",
+          "properties": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "list",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "items"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "WorkflowRunLimits": {
+      "additionalProperties": false,
+      "description": "The three limits the workflow's screen changes for one run, or their maxima.",
+      "properties": {
+        "failure_repeat_limit": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_rounds": {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "wall_clock_minutes": {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_rounds",
+        "wall_clock_minutes",
+        "failure_repeat_limit"
+      ],
+      "type": "object"
+    },
     "WorkflowShare": {
       "properties": {
         "changed_here_not_sent": {
@@ -33370,6 +34740,26 @@
       ],
       "type": "object"
     },
+    "WorkflowsRunFactsInput": {
+      "additionalProperties": false,
+      "description": "`workflows.run_facts`: what the workflow's screen says before **Run** (OrdinHost.md step 18b).",
+      "properties": {
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "workflow_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workflow_id",
+        "version"
+      ],
+      "type": "object"
+    },
     "WorkflowsRunInput": {
       "additionalProperties": false,
       "description": "`workflows.run`: shows the crew plan; the run starts on `crews.start`.",
@@ -33526,6 +34916,55 @@
       },
       "required": [
         "submission_id"
+      ],
+      "type": "object"
+    },
+    "WorkflowsStartInput": {
+      "additionalProperties": false,
+      "description": "`workflows.start`: **Run** on the workflow's screen starts the run at once (OrdinHost.md step 18a).",
+      "properties": {
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/WorkflowRunInput"
+          },
+          "type": "array"
+        },
+        "limits": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkflowRunLimits"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "workflow_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workflow_id",
+        "version",
+        "inputs"
+      ],
+      "type": "object"
+    },
+    "WorkflowsStartResult": {
+      "properties": {
+        "crew_run_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "crew_run_id"
       ],
       "type": "object"
     },
@@ -33847,6 +35286,13 @@
             "null"
           ]
         },
+        "folder": {
+          "description": "The filing path to file the new link in; absent, `null` or `\"\"` is the top (SVC-LF-4).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "location": {
           "$ref": "#/$defs/LinkLocation"
         },
@@ -33872,6 +35318,24 @@
       },
       "required": [
         "workspace_id"
+      ],
+      "type": "object"
+    },
+    "WorkspacesBinGroupInput": {
+      "additionalProperties": false,
+      "description": "`workspaces.bin_group` (ServiceApi.md SVC-GR-4).",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "path"
       ],
       "type": "object"
     },
@@ -33928,6 +35392,28 @@
       },
       "required": [
         "confluence_link_id"
+      ],
+      "type": "object"
+    },
+    "WorkspacesCreateGroupInput": {
+      "additionalProperties": false,
+      "description": "`workspaces.create_group` (ServiceApi.md SVC-GR-1): `parent` \"\" is the top.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "parent": {
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "parent",
+        "name"
       ],
       "type": "object"
     },
@@ -34005,6 +35491,24 @@
       ],
       "type": "object"
     },
+    "WorkspacesFileLinkInput": {
+      "additionalProperties": false,
+      "description": "`workspaces.file_link` (ServiceApi.md SVC-LF-1): files one link in a folder of the workspace's\nown folder; `folder` is a filing path, `\"\"` for the top.",
+      "properties": {
+        "folder": {
+          "type": "string"
+        },
+        "source_link_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_link_id",
+        "folder"
+      ],
+      "type": "object"
+    },
     "WorkspacesGrantsInput": {
       "additionalProperties": false,
       "description": "`workspaces.grants`.",
@@ -34016,6 +35520,24 @@
       },
       "required": [
         "workspace_id"
+      ],
+      "type": "object"
+    },
+    "WorkspacesGroupsInput": {
+      "additionalProperties": false,
+      "description": "`workspaces.groups` (ServiceApi.md SVC-GR-2): the groups directly under `parent`.",
+      "properties": {
+        "parent": {
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "parent"
       ],
       "type": "object"
     },
@@ -34189,6 +35711,28 @@
       ],
       "type": "object"
     },
+    "WorkspacesRenameGroupInput": {
+      "additionalProperties": false,
+      "description": "`workspaces.rename_group` (ServiceApi.md SVC-GR-3).",
+      "properties": {
+        "new_name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "path",
+        "new_name"
+      ],
+      "type": "object"
+    },
     "WorkspacesRenameInput": {
       "additionalProperties": false,
       "description": "`workspaces.rename`.",
@@ -34218,6 +35762,19 @@
       },
       "required": [
         "workspace_id"
+      ],
+      "type": "object"
+    },
+    "WorkspacesRestoreGroupInput": {
+      "additionalProperties": false,
+      "description": "`workspaces.restore_group` (ServiceApi.md SVC-GR-5).",
+      "properties": {
+        "ticket": {
+          "$ref": "#/$defs/GroupBinTicket"
+        }
+      },
+      "required": [
+        "ticket"
       ],
       "type": "object"
     },
@@ -34397,6 +35954,24 @@
       ],
       "type": "object"
     },
+    "WorkspacesWorkingCopyItemAtInput": {
+      "additionalProperties": false,
+      "description": "`workspaces.working_copy_item_at`: the working-copy item at a place's path, if any.",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "place_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "place_id",
+        "path"
+      ],
+      "type": "object"
+    },
     "WorkspacesWorkingCopyItemsInput": {
       "additionalProperties": false,
       "description": "`workspaces.working_copy_items` (SVC-SCR-5).",
@@ -34456,6 +36031,19 @@
     {
       "effect": "read",
       "input": {
+        "$ref": "#/$defs/Done"
+      },
+      "ipc_name": "app_pick_files",
+      "name": "app.pick_files",
+      "rest_path": "/v1/app/pick_files",
+      "result": {
+        "$ref": "#/$defs/AppPickFilesResult"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
         "$ref": "#/$defs/SettingsSectionRef"
       },
       "ipc_name": "settings_get",
@@ -34502,6 +36090,19 @@
       "rest_path": "/v1/files/save_export",
       "result": {
         "$ref": "#/$defs/SavedCopy"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/FilesSaveExportsInput"
+      },
+      "ipc_name": "files_save_exports",
+      "name": "files.save_exports",
+      "rest_path": "/v1/files/save_exports",
+      "result": {
+        "$ref": "#/$defs/SavedExports"
       },
       "scope": "local"
     },
@@ -34580,6 +36181,32 @@
       "rest_path": "/v1/app/check_ssh_key",
       "result": {
         "$ref": "#/$defs/SshKeyCheck"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/Done"
+      },
+      "ipc_name": "app_install_place",
+      "name": "app.install_place",
+      "rest_path": "/v1/app/install_place",
+      "result": {
+        "$ref": "#/$defs/InstallPlace"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/Done"
+      },
+      "ipc_name": "app_move_to_applications",
+      "name": "app.move_to_applications",
+      "rest_path": "/v1/app/move_to_applications",
+      "result": {
+        "$ref": "#/$defs/MovedToApplications"
       },
       "scope": "local"
     },
@@ -35002,6 +36629,87 @@
       "scope": "any"
     },
     {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/WorkspacesFileLinkInput"
+      },
+      "ipc_name": "workspaces_file_link",
+      "name": "workspaces.file_link",
+      "rest_path": "/v1/workspaces/file_link",
+      "result": {
+        "$ref": "#/$defs/SourceLink"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/WorkspacesCreateGroupInput"
+      },
+      "ipc_name": "workspaces_create_group",
+      "name": "workspaces.create_group",
+      "rest_path": "/v1/workspaces/create_group",
+      "result": {
+        "$ref": "#/$defs/GroupEntry"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/WorkspacesGroupsInput"
+      },
+      "ipc_name": "workspaces_groups",
+      "name": "workspaces.groups",
+      "rest_path": "/v1/workspaces/groups",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/GroupEntry"
+        },
+        "type": "array"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/WorkspacesRenameGroupInput"
+      },
+      "ipc_name": "workspaces_rename_group",
+      "name": "workspaces.rename_group",
+      "rest_path": "/v1/workspaces/rename_group",
+      "result": {
+        "$ref": "#/$defs/GroupEntry"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/WorkspacesBinGroupInput"
+      },
+      "ipc_name": "workspaces_bin_group",
+      "name": "workspaces.bin_group",
+      "rest_path": "/v1/workspaces/bin_group",
+      "result": {
+        "$ref": "#/$defs/GroupBinTicket"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/WorkspacesRestoreGroupInput"
+      },
+      "ipc_name": "workspaces_restore_group",
+      "name": "workspaces.restore_group",
+      "rest_path": "/v1/workspaces/restore_group",
+      "result": {
+        "$ref": "#/$defs/GroupEntry"
+      },
+      "scope": "local"
+    },
+    {
       "effect": "read",
       "input": {
         "$ref": "#/$defs/WorkspacesLinkProgressInput"
@@ -35115,6 +36823,26 @@
           "$ref": "#/$defs/WorkingCopyItem"
         },
         "type": "array"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/WorkspacesWorkingCopyItemAtInput"
+      },
+      "ipc_name": "workspaces_working_copy_item_at",
+      "name": "workspaces.working_copy_item_at",
+      "rest_path": "/v1/workspaces/working_copy_item_at",
+      "result": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/WorkingCopyItem"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "scope": "any"
     },
@@ -35501,6 +37229,97 @@
     {
       "effect": "change",
       "input": {
+        "$ref": "#/$defs/FilesMoveInput"
+      },
+      "ipc_name": "files_move",
+      "name": "files.move",
+      "rest_path": "/v1/files/move",
+      "result": {
+        "$ref": "#/$defs/Moved"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/FilesCreateFolderInput"
+      },
+      "ipc_name": "files_create_folder",
+      "name": "files.create_folder",
+      "rest_path": "/v1/files/create_folder",
+      "result": {
+        "$ref": "#/$defs/FileEntry"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/FilesRenameInput"
+      },
+      "ipc_name": "files_rename",
+      "name": "files.rename",
+      "rest_path": "/v1/files/rename",
+      "result": {
+        "$ref": "#/$defs/Moved"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/FilesMoveFolderToBinInput"
+      },
+      "ipc_name": "files_move_folder_to_bin",
+      "name": "files.move_folder_to_bin",
+      "rest_path": "/v1/files/move_folder_to_bin",
+      "result": {
+        "$ref": "#/$defs/FolderBinTicket"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/FilesRestoreFolderFromBinInput"
+      },
+      "ipc_name": "files_restore_folder_from_bin",
+      "name": "files.restore_folder_from_bin",
+      "rest_path": "/v1/files/restore_folder_from_bin",
+      "result": {
+        "$ref": "#/$defs/FileEntry"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/FilesShowInFolderInput"
+      },
+      "ipc_name": "files_show_in_folder",
+      "name": "files.show_in_folder",
+      "rest_path": "/v1/files/show_in_folder",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/FilesRunChangesInput"
+      },
+      "ipc_name": "files_run_changes",
+      "name": "files.run_changes",
+      "rest_path": "/v1/files/run_changes",
+      "result": {
+        "$ref": "#/$defs/RunChanges"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
         "$ref": "#/$defs/CraftOpenInput"
       },
       "ipc_name": "craft_open",
@@ -35640,6 +37459,19 @@
       "scope": "any"
     },
     {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/PushSendBackInput"
+      },
+      "ipc_name": "push_send_back",
+      "name": "push.send_back",
+      "rest_path": "/v1/push/send_back",
+      "result": {
+        "$ref": "#/$defs/PendingPush"
+      },
+      "scope": "any"
+    },
+    {
       "effect": "read",
       "input": {
         "$ref": "#/$defs/ConfluenceFindInput"
@@ -35739,6 +37571,19 @@
     {
       "effect": "change",
       "input": {
+        "$ref": "#/$defs/ConfluenceReplaceTokenInput"
+      },
+      "ipc_name": "confluence_replace_token",
+      "name": "confluence.replace_token",
+      "rest_path": "/v1/confluence/replace_token",
+      "result": {
+        "$ref": "#/$defs/ConfluenceUser"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
         "$ref": "#/$defs/JiraConnectTokenInput"
       },
       "ipc_name": "jira_connect_token",
@@ -35830,19 +37675,6 @@
       "rest_path": "/v1/ordin/summarise",
       "result": {
         "$ref": "#/$defs/OrdinSummariseResult"
-      },
-      "scope": "any"
-    },
-    {
-      "effect": "change",
-      "input": {
-        "$ref": "#/$defs/OrdinPrepareStartFreshInput"
-      },
-      "ipc_name": "ordin_prepare_start_fresh",
-      "name": "ordin.prepare_start_fresh",
-      "rest_path": "/v1/ordin/prepare_start_fresh",
-      "result": {
-        "$ref": "#/$defs/OrdinPrepareStartFreshResult"
       },
       "scope": "any"
     },
@@ -36077,6 +37909,19 @@
       "rest_path": "/v1/runs/try_again",
       "result": {
         "$ref": "#/$defs/RunsTryAgainResult"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/RunsUndoChangesInput"
+      },
+      "ipc_name": "runs_undo_changes",
+      "name": "runs.undo_changes",
+      "rest_path": "/v1/runs/undo_changes",
+      "result": {
+        "$ref": "#/$defs/RunUndone"
       },
       "scope": "any"
     },
@@ -36418,6 +38263,32 @@
       "rest_path": "/v1/workflows/run",
       "result": {
         "$ref": "#/$defs/WorkflowsRunResult"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/WorkflowsRunFactsInput"
+      },
+      "ipc_name": "workflows_run_facts",
+      "name": "workflows.run_facts",
+      "rest_path": "/v1/workflows/run_facts",
+      "result": {
+        "$ref": "#/$defs/WorkflowRunFacts"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/WorkflowsStartInput"
+      },
+      "ipc_name": "workflows_start",
+      "name": "workflows.start",
+      "rest_path": "/v1/workflows/start",
+      "result": {
+        "$ref": "#/$defs/WorkflowsStartResult"
       },
       "scope": "any"
     },
@@ -39294,6 +41165,84 @@
     {
       "effect": "read",
       "input": {
+        "$ref": "#/$defs/ProjectsRemoteBranchesInput"
+      },
+      "ipc_name": "projects_remote_branches",
+      "name": "projects.remote_branches",
+      "rest_path": "/v1/projects/remote_branches",
+      "result": {
+        "$ref": "#/$defs/RemoteBranches"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ProjectsStartCloneInput"
+      },
+      "ipc_name": "projects_start_clone",
+      "name": "projects.start_clone",
+      "rest_path": "/v1/projects/start_clone",
+      "result": {
+        "$ref": "#/$defs/ProjectsStartCloneResult"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/ProjectsCloneProgressInput"
+      },
+      "ipc_name": "projects_clone_progress",
+      "name": "projects.clone_progress",
+      "rest_path": "/v1/projects/clone_progress",
+      "result": {
+        "$ref": "#/$defs/CloneProgress"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ProjectsCancelCloneInput"
+      },
+      "ipc_name": "projects_cancel_clone",
+      "name": "projects.cancel_clone",
+      "rest_path": "/v1/projects/cancel_clone",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/ProjectsCloneRemovalFactsInput"
+      },
+      "ipc_name": "projects_clone_removal_facts",
+      "name": "projects.clone_removal_facts",
+      "rest_path": "/v1/projects/clone_removal_facts",
+      "result": {
+        "$ref": "#/$defs/CloneRemovalFacts"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ProjectsDeleteDownloadedCopyInput"
+      },
+      "ipc_name": "projects_delete_downloaded_copy",
+      "name": "projects.delete_downloaded_copy",
+      "rest_path": "/v1/projects/delete_downloaded_copy",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
         "$ref": "#/$defs/UsageGetSettingsInput"
       },
       "ipc_name": "usage_get_settings",
@@ -39511,6 +41460,19 @@
         "$ref": "#/$defs/HarnessAttachment"
       },
       "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ChooseHarness"
+      },
+      "ipc_name": "setup_choose_harness",
+      "name": "setup.choose_harness",
+      "rest_path": "/v1/setup/choose_harness",
+      "result": {
+        "$ref": "#/$defs/ChooseHarnessResult"
+      },
+      "scope": "local"
     },
     {
       "effect": "read",
@@ -40262,6 +42224,32 @@
     {
       "effect": "read",
       "input": {
+        "$ref": "#/$defs/MemoryCountEverythingInput"
+      },
+      "ipc_name": "memory_count_everything",
+      "name": "memory.count_everything",
+      "rest_path": "/v1/memory/count_everything",
+      "result": {
+        "$ref": "#/$defs/EverythingCount"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/MemoryForgetEverythingInput"
+      },
+      "ipc_name": "memory_forget_everything",
+      "name": "memory.forget_everything",
+      "rest_path": "/v1/memory/forget_everything",
+      "result": {
+        "$ref": "#/$defs/EverythingForgotten"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
         "$ref": "#/$defs/KnowledgeAgentsListInput"
       },
       "ipc_name": "knowledge_agents_list",
@@ -40360,6 +42348,32 @@
       "rest_path": "/v1/memory/merge_term",
       "result": {
         "$ref": "#/$defs/MergeTermReceipt"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/MemoryMergeStanceInput"
+      },
+      "ipc_name": "memory_merge_stance",
+      "name": "memory.merge_stance",
+      "rest_path": "/v1/memory/merge_stance",
+      "result": {
+        "$ref": "#/$defs/StanceView"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/MemoryStancesNotAlikeInput"
+      },
+      "ipc_name": "memory_stances_not_alike",
+      "name": "memory.stances_not_alike",
+      "rest_path": "/v1/memory/stances_not_alike",
+      "result": {
+        "$ref": "#/$defs/Done"
       },
       "scope": "any"
     },
@@ -40632,6 +42646,18 @@
         "$ref": "#/$defs/ServiceEvent"
       },
       "kind": "ordin_turn_changed"
+    },
+    {
+      "data": {
+        "$ref": "#/$defs/ServiceEvent"
+      },
+      "kind": "knowledge_pages_changed"
+    },
+    {
+      "data": {
+        "$ref": "#/$defs/ServiceEvent"
+      },
+      "kind": "place_changed"
     }
   ]
 }

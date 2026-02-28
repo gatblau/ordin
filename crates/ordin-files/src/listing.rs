@@ -70,6 +70,8 @@ impl FileService {
             self.list_from_disk(&place, &folder, sort, after.as_ref())
                 .await?
         };
+        // spec: ordin-desktop/components/FileService#FS-GR-3
+        rows.retain(|entry| !paths::is_listing_path(place.kind, entry.path.trim_end_matches('/')));
         // The 101st row only sets `next_cursor`.
         let next_cursor = if rows.len() > PAGE_SIZE {
             rows.truncate(PAGE_SIZE);
@@ -321,6 +323,28 @@ impl FileService {
         let mut parts = vec![place.friendly_name];
         parts.extend(path.split('/').filter(|s| !s.is_empty()).map(str::to_owned));
         Ok(parts.join(" › "))
+    }
+
+    /// The absolute location of an item that exists, for the desktop's **Show in Finder**
+    /// (OrdinDesktop.md DSK-SIF-1): `path` "" is the place's own folder; an agent's folder is
+    /// refused. The path is never logged.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-SIF-1
+    pub async fn item_path(
+        &self,
+        place_id: PlaceId,
+        path: &str,
+    ) -> Result<std::path::PathBuf, FileError> {
+        let place = self.place_row(place_id).await?;
+        if place.kind == ordin_types::domain::places::PlaceKind::AgentFolder {
+            return Err(FileError::ProtectedLocation);
+        }
+        let path = normalise_relative(path)?;
+        let abs = paths::confine(&place.root, &path)?;
+        let probe = abs.clone();
+        if !blocking(move || std::fs::symlink_metadata(&probe).is_ok()).await? {
+            return Err(FileError::NotFound);
+        }
+        Ok(abs)
     }
 }
 

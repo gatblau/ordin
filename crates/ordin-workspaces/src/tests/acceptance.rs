@@ -1327,3 +1327,65 @@ async fn happy_path_a_linked_folder_keeps_its_plain_form_on_windows() {
     let place = env.files.place(link.place_id.unwrap()).await.unwrap();
     assert_eq!(place.path, plain.to_str().unwrap());
 }
+
+// Scenario: A linked page's item is found (WS-SB-1)
+// spec: ordin-desktop/components/WorkspaceService#WS-SB-1
+#[tokio::test]
+async fn ws_sb_1_the_item_at_a_places_path_is_found() {
+    let env = Env::new().await;
+    mount_library(
+        &env,
+        &[(
+            "F0001".to_owned(),
+            "Pricing.pptx".to_owned(),
+            "c4".to_owned(),
+        )],
+    )
+    .await;
+    let a = env.create_workspace("A").await;
+    let link = env
+        .service
+        .add_link(
+            a.id,
+            LinkLocation::Sharepoint {
+                location: contracts_folder(),
+            },
+            None,
+        )
+        .await
+        .unwrap();
+    env.wait_read(link.id).await;
+    let item = env
+        .service
+        .working_copy_items(link.id)
+        .await
+        .unwrap()
+        .remove(0);
+    let place = link.place_id.unwrap();
+    let found = env
+        .service
+        .working_copy_item_at(place, &item.origin_path)
+        .await
+        .unwrap();
+    assert_eq!(found.map(|i| i.id), Some(item.id));
+    assert!(env
+        .service
+        .working_copy_item_at(place, "No such file.docx")
+        .await
+        .unwrap()
+        .is_none());
+}
+
+// Scenario: Edge case — a place no link names (WS-SB-1)
+// spec: ordin-desktop/components/WorkspaceService#WS-SB-1
+#[tokio::test]
+async fn ws_sb_1_a_place_no_link_names_has_no_item() {
+    let env = Env::new().await;
+    let a = env.create_workspace("A").await;
+    let found = env
+        .service
+        .working_copy_item_at(a.own_folder_place_id, "Notes.md")
+        .await
+        .unwrap();
+    assert!(found.is_none());
+}

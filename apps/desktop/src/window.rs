@@ -119,6 +119,27 @@ impl Shell for TauriShell {
             .transpose()
     }
 
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-FO-1
+    async fn pick_files(&self) -> Result<Vec<PathBuf>, PickerUnavailable> {
+        if let Some(answer) = self.journeys_answer() {
+            return Ok(vec![answer]);
+        }
+        let mut dialog = self.app.dialog().file();
+        if let Some(window) = self.main_window() {
+            dialog = dialog.set_parent(&window);
+        }
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        dialog.pick_files(move |picked| {
+            let _ = tx.send(picked);
+        });
+        let picked = rx.await.map_err(|_| PickerUnavailable)?;
+        picked
+            .unwrap_or_default()
+            .into_iter()
+            .map(|path| path.into_path().map_err(|_| PickerUnavailable))
+            .collect()
+    }
+
     // spec: ordin-desktop/components/OrdinDesktop#DSK-MIN-2
     async fn pick_file_of(
         &self,
@@ -171,7 +192,8 @@ impl Shell for TauriShell {
         let Some(core) = self.core.get().cloned() else {
             return;
         };
-        match core.quit.decide(trigger, core.running_local_sessions()) {
+        let running = core.running_local_sessions();
+        match core.quit.decide(trigger, running) {
             QuitDecision::AlreadyRunning => {}
             QuitDecision::Ask { running_sessions } => {
                 let _ = self.app.emit_to(
@@ -181,6 +203,13 @@ impl Shell for TauriShell {
                 );
             }
             QuitDecision::Proceed(reason) => {
+                // DSK-QT-1: the window says it is closing before the shutdown steps run.
+                // spec: ordin-desktop/components/OrdinDesktop#DSK-QT-1
+                let _ = self.app.emit_to(
+                    MAIN,
+                    "ordin://quitting",
+                    serde_json::json!({ "running_sessions": running }),
+                );
                 let app = self.app.clone();
                 tauri::async_runtime::spawn(async move {
                     match core.quit(reason).await {
@@ -209,6 +238,16 @@ impl ordin_setup::UrlOpener for Opener {
         self.0
             .opener()
             .open_url(url, None::<&str>)
+            .map_err(|e| e.to_string())
+    }
+}
+
+// spec: ordin-desktop/components/OrdinDesktop#DSK-SIF-1
+impl crate::service_api::FolderRevealer for Opener {
+    fn reveal(&self, path: &std::path::Path) -> Result<(), String> {
+        self.0
+            .opener()
+            .reveal_item_in_dir(path)
             .map_err(|e| e.to_string())
     }
 }
@@ -355,7 +394,8 @@ fn inputs(app: &AppHandle, shell: Arc<TauriShell>) -> Result<CoreInputs, StartEr
         claude_path: claude_on_path(),
         // spec: ordin-desktop/components/OrdinDesktop#DSK-REC-39
         bundled_catalogue: resources.join("catalogue"),
-        url_opener: Some(opener),
+        url_opener: Some(opener.clone()),
+        folder_revealer: Some(opener),
         updater: Some(Arc::new(TauriUpdater::new(app.clone()))),
         shell: Some(shell),
         paths,
@@ -497,7 +537,12 @@ fn setup(app: &AppHandle, shell: Arc<TauriShell>, process_start: Instant) {
         .title(title)
         .inner_size(1280.0, 800.0)
         .min_inner_size(480.0, 560.0)
-        .focused(true);
+        .focused(true)
+        // The window shell's own drop handling takes every drop before the screens see it, so a row
+        // dragged in the tree was never moved (ScreensModule.md SM-MV-4). Ordin reads no dropped files
+        // from the operating system, so nothing is lost.
+        // spec: ordin-desktop/components/ScreensModule#SM-MV-4
+        .disable_drag_drop_handler();
     // A journeys test build only: the window shell's default browser arguments plus WebView2's debugging
     // port on the loopback address, for Playwright. Never in a release (DSK-JRN-2).
     // spec: ordin-desktop/components/OrdinDesktop#DSK-JRN-1
@@ -779,4 +824,26 @@ pub fn run() {
             _ => {}
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CLAUDE_MISSING_TEXT, START_FAILED_TEXT};
+
+    /// Whether a sentence names IT as a word, as "ask IT" or "tell IT" would.
+    fn names_it(text: &str) -> bool {
+        text.split(|c: char| !c.is_alphanumeric())
+            .any(|w| w == "IT")
+    }
+
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-IT-1
+    #[test]
+    fn the_start_failure_box_says_what_the_person_can_do() {
+        assert_eq!(
+            START_FAILED_TEXT,
+            "ordin couldn't start on this computer. Open it again; if this happens again, reinstall ordin."
+        );
+        assert!(!names_it(START_FAILED_TEXT));
+        assert!(!names_it(CLAUDE_MISSING_TEXT));
+    }
 }

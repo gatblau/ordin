@@ -62,11 +62,12 @@ test('settings and updates', async ({ app }) => {
 
   await app.step('Language offers only the languages ordin is complete in', async () => {
     await openSettingsSection(page, 'Language');
-    // Following the computer, and the one language ordin is complete in.
+    // Following the computer, and the two languages ordin is complete in (Localisation.md LOC-CMP-1).
     const options = screen.getByRole('radio');
-    await expect(options).toHaveCount(2);
+    await expect(options).toHaveCount(3);
     await expect(screen.getByRole('radio', { name: 'Same as this computer' })).toBeChecked();
     await expect(options.nth(1)).toHaveAccessibleName(/English \(UK\)/);
+    await expect(options.nth(2)).toHaveAccessibleName(/Español/);
   });
 
   await app.step('Updates checks for updates and says what it found', async () => {

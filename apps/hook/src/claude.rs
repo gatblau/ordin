@@ -67,10 +67,38 @@ pub fn read_event(stdin: &[u8], event: Event) -> Result<HookMessage, HookFailure
     })
 }
 
+/// The sub-agent tool of Claude Code (plan 10 Phase 15a).
+const SUBAGENT_TOOL: &str = "Agent";
+
+/// HK-SUB-1: for an `Agent` call whose input names a `model`, the input without it; `None` otherwise.
+/// HK-SUB-2: the message sent to the core keeps the whole input; only the output changes.
+// spec: ordin-desktop/components/OrdinHook#HK-SUB-1
+pub fn without_model(message: &HookMessage) -> Option<Value> {
+    let HookMessage::PreToolUse {
+        tool, arguments, ..
+    } = message
+    else {
+        return None;
+    };
+    if tool != SUBAGENT_TOOL {
+        return None;
+    }
+    let object = arguments.as_object()?;
+    if !object.contains_key("model") {
+        return None;
+    }
+    let mut kept = object.clone();
+    kept.remove("model");
+    Some(Value::Object(kept))
+}
+
 pub fn write_decision(event: Event, outcome: &Outcome, out: &mut dyn Write) -> io::Result<()> {
     let line = match (event, outcome) {
         (Event::PreToolUse, Outcome::Allow) => Some(json!({"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "permissionDecision": "allow"}})),
+        (Event::PreToolUse, Outcome::AllowWith(input)) => Some(json!({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "permissionDecision": "allow",
+            "updatedInput": input}})),
         (Event::PreToolUse, Outcome::Deny(reason)) => Some(json!({"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "permissionDecision": "deny",
             "permissionDecisionReason": reason}})),

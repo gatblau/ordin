@@ -34,6 +34,42 @@ impl Launcher for SystemLauncher {
     }
 }
 
+/// The name `open_in_app` reports for a draw.io diagram.
+const DRAWIO: &str = "draw.io";
+
+// spec: ordin-desktop/components/CraftToolkit#CT-DIO-1
+/// Whether `file` is a draw.io diagram, by its full ending, ignoring case.
+pub(crate) fn is_drawio(file: &Path) -> bool {
+    let Some(name) = file.file_name().and_then(OsStr::to_str) else {
+        return false;
+    };
+    let name = name.to_ascii_lowercase();
+    [".drawio", ".drawio.png", ".drawio.svg", ".drawio.xml"]
+        .iter()
+        .any(|ending| name.ends_with(ending))
+}
+
+// spec: ordin-desktop/components/CraftToolkit#CT-DIO-2
+/// Where draw.io's program is looked for on this platform, in order. An environment variable
+/// that is not set skips its place.
+pub(crate) fn drawio_places(platform: CraftPlatform) -> Vec<PathBuf> {
+    match platform {
+        CraftPlatform::MacosArm64 | CraftPlatform::MacosX86_64 => {
+            vec![PathBuf::from(
+                "/Applications/draw.io.app/Contents/MacOS/draw.io",
+            )]
+        }
+        CraftPlatform::WindowsX86_64 => [
+            ("LOCALAPPDATA", r"Programs\draw.io\draw.io.exe"),
+            ("ProgramFiles", r"draw.io\draw.io.exe"),
+        ]
+        .iter()
+        .filter_map(|(var, rest)| std::env::var_os(var).map(|root| PathBuf::from(root).join(rest)))
+        .collect(),
+        CraftPlatform::LinuxX86_64 => Vec::new(),
+    }
+}
+
 /// The command that opens `file` in the app in `folder`; `None` when the definition names no
 /// window for this platform.
 pub(crate) fn window_command(
@@ -313,6 +349,9 @@ impl CraftToolkit {
         path: &str,
     ) -> Result<OpenOutcome, CraftError> {
         let file = self.resolve(place_id, path).await?;
+        if is_drawio(&file) {
+            return self.open_in_drawio(&file).await;
+        }
         let Some((app, program, args)) = self.window_for(&file) else {
             return Ok(OpenOutcome::NoEditor);
         };
@@ -338,6 +377,51 @@ impl CraftToolkit {
                 Err(CraftError::StartBlocked {
                     program: app,
                     reason,
+                })
+            }
+            Err(_) => Err(CraftError::OpenFailed),
+        }
+    }
+
+    // spec: ordin-desktop/components/CraftToolkit#CT-DIO-3
+    // spec: ordin-desktop/components/CraftToolkit#CT-DIO-4
+    /// Opens a draw.io diagram in the person's own draw.io, looked for at each open; `NoEditor`
+    /// when it is not found. draw.io is not a pinned app, so a refusal keeps no Setup record.
+    async fn open_in_drawio(&self, file: &Path) -> Result<OpenOutcome, CraftError> {
+        let mut program = None;
+        for place in &self.drawio_places {
+            if tokio::fs::metadata(place)
+                .await
+                .is_ok_and(|meta| meta.is_file())
+            {
+                program = Some(place);
+                break;
+            }
+        }
+        let Some(program) = program else {
+            return Ok(OpenOutcome::NoEditor);
+        };
+        match self
+            .launcher
+            .launch(program.as_os_str(), &[file.as_os_str().to_owned()])
+        {
+            Ok(()) => {
+                self.record(
+                    "file_opened_in_app",
+                    None,
+                    format!("A file was opened in {DRAWIO}."),
+                    json!({ "app": DRAWIO }),
+                )
+                .await;
+                Ok(OpenOutcome::OpenedInApp {
+                    app: DRAWIO.to_owned(),
+                })
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
+                tracing::warn!(component = "craft", program = DRAWIO, "craft_start_blocked");
+                Err(CraftError::StartBlocked {
+                    program: DRAWIO.to_owned(),
+                    reason: "the operating system refused to start it".to_owned(),
                 })
             }
             Err(_) => Err(CraftError::OpenFailed),

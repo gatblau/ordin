@@ -58,6 +58,7 @@ pub const ALL_CODES: &[&str] = &[
     "OH_REMOVE_NOT_CONFIRMED",
     "OH_REPOSITORY_UNREACHABLE",
     "OH_RESTORE_SAME",
+    "OH_RUN_NOT_ENDED",
     "OH_RUN_NOT_INTERRUPTED",
     "OH_RUN_NOT_REPEATABLE",
     "OH_RUN_UNKNOWN",
@@ -197,6 +198,13 @@ pub enum OhError {
     /// OH-TA-1: the run did not end `interrupted` or `failed`.
     #[error("run not interrupted")]
     RunNotInterrupted,
+    /// OH-UR-1: undo is offered on an ended task only.
+    // spec: ordin-desktop/components/OrdinHost#OH-UR-1
+    #[error("run not ended")]
+    RunNotEnded,
+    /// OH-UR-1 step 2: the File Service refused the undo; the reply carries its own code.
+    #[error("undo refused")]
+    UndoRefused { code: &'static str, retryable: bool },
     /// OH-TA-1: the run is not a task an agent of the directory can be given again from here.
     #[error("run not repeatable")]
     RunNotRepeatable,
@@ -252,6 +260,8 @@ impl OhError {
             OhError::NothingToDraft => "OH_NOTHING_TO_DRAFT",
             OhError::RunUnknown => "OH_RUN_UNKNOWN",
             OhError::RunNotInterrupted => "OH_RUN_NOT_INTERRUPTED",
+            OhError::RunNotEnded => "OH_RUN_NOT_ENDED",
+            OhError::UndoRefused { code, .. } => code,
             OhError::RunNotRepeatable => "OH_RUN_NOT_REPEATABLE",
             OhError::AgentUnknown => "OH_AGENT_UNKNOWN",
             OhError::CommandUnknown => "OH_COMMAND_UNKNOWN",
@@ -267,6 +277,7 @@ impl OhError {
         match self {
             OhError::SessionStartFailed { retryable, .. } => *retryable,
             OhError::DependencyFailed { retryable, .. } => *retryable,
+            OhError::UndoRefused { retryable, .. } => *retryable,
             OhError::TooManyWaiting | OhError::DatastoreUnavailable => true,
             _ => false,
         }
@@ -320,6 +331,9 @@ impl OhError {
             }
             OhError::NothingToDraft => "Every message of that language already has its wording.",
             OhError::RunUnknown => "That work isn't in this workspace any more.",
+            OhError::RunNotEnded => {
+                "The agent is still working. Undo its changes when its task has ended."
+            }
             OhError::RunNotInterrupted => {
                 "Only work that was interrupted or couldn't finish can be tried again."
             }
@@ -354,6 +368,9 @@ impl OhError {
 
 impl CodedError for OhError {
     fn code(&self) -> &'static str {
+        if let OhError::UndoRefused { code, .. } = self {
+            return code;
+        }
         let code = OhError::code(self);
         ALL_CODES
             .iter()

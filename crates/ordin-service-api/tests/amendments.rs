@@ -11,8 +11,14 @@ use ordin_types::wire::ContentRef;
 use serde_json::{json, Value};
 use support::*;
 
-/// 451 rows; 471 with the twenty `minutes` rows (SVC-MIN-1, SVC-MIN-3).
-const ROWS: usize = if cfg!(feature = "minutes") { 471 } else { 451 };
+/// 452 rows (451, then setup.choose_harness, SVC-CHO-1); 472 with the twenty `minutes` rows (SVC-MIN-1,
+/// SVC-MIN-3); one fewer each without ordin.prepare_start_fresh (SVC-NKP-1); 459 and 479 with files.move
+/// and files.show_in_folder (FileService.md FS-MV, OrdinDesktop.md DSK-SIF-1).
+// 491 with files.create_folder, files.rename, files.move_folder_to_bin,
+// files.restore_folder_from_bin and app.pick_files (SVC-FO-1 to SVC-FO-3, DSK-FO-1).
+// 492 with files.save_exports (DSK-EXA-1); 493 with workspaces.file_link (SVC-LF-1).
+// 498 with the five group commands (SVC-GR-1 to SVC-GR-5).
+const ROWS: usize = if cfg!(feature = "minutes") { 504 } else { 484 };
 
 const WS: &str = "0192a0f1-1111-7222-8333-444455556666";
 const OTHER: &str = "0192a0f1-2222-7333-8444-555566667777";
@@ -936,6 +942,59 @@ fn happy_path_ordin_turn_changed_is_checked_and_decoded() {
     }
 }
 
+// Scenario: Happy path — an idle event with a failure is checked and decoded (SVC-WK-2)
+// spec: ordin-desktop/components/ServiceApi#SVC-WK-2
+#[test]
+fn happy_path_idle_event_with_a_failure_is_checked_and_decoded() {
+    let w = "0192a1c5-0000-7000-8000-000000000001";
+    let at = "2026-02-10T12:00:00.000Z";
+    let event = ServiceEvent::from_journal(
+        "ordin_turn_changed",
+        json!({ "workspace_id": w, "state": "idle", "since": at, "failure": "timeout" }),
+    )
+    .expect("decoded");
+    let ServiceEvent::OrdinTurnChanged { failure, .. } = &event else {
+        panic!("ordin_turn_changed");
+    };
+    assert_eq!(*failure, Some(ordin_service_api::OrdinTurnFailure::Timeout));
+    assert_eq!(event.to_journal_data()["failure"], json!("timeout"));
+    // Every word of the closed set decodes and round-trips.
+    for word in ["timeout", "not_sent", "lost", "empty_reply", "run_ended"] {
+        let event = ServiceEvent::from_journal(
+            "ordin_turn_changed",
+            json!({ "workspace_id": w, "state": "idle", "since": at, "failure": word }),
+        )
+        .expect("decoded");
+        assert_eq!(event.to_journal_data()["failure"], json!(word));
+    }
+}
+
+// Scenario: Error path — an unknown failure word is refused (SVC-WK-2)
+// spec: ordin-desktop/components/ServiceApi#SVC-WK-2
+#[test]
+fn error_path_unknown_failure_word_is_refused() {
+    let err = ServiceEvent::from_journal(
+        "ordin_turn_changed",
+        json!({ "workspace_id": "0192a1c5-0000-7000-8000-000000000001", "state": "idle",
+                "since": "2026-02-10T12:00:00.000Z", "failure": "whatever" }),
+    )
+    .unwrap_err();
+    assert_eq!(err.code, "SVC_EVENT_INVALID");
+}
+
+// Scenario: Edge case — failure on a working event is refused (SVC-WK-2)
+// spec: ordin-desktop/components/ServiceApi#SVC-WK-2
+#[test]
+fn edge_case_failure_on_a_working_event_is_refused() {
+    let err = ServiceEvent::from_journal(
+        "ordin_turn_changed",
+        json!({ "workspace_id": "0192a1c5-0000-7000-8000-000000000001", "state": "working",
+                "since": "2026-02-10T12:00:00.000Z", "failure": "lost" }),
+    )
+    .unwrap_err();
+    assert_eq!(err.code, "SVC_EVENT_INVALID");
+}
+
 // Scenario: Contract — runs.try_again starts a stopped run's task again (SVC-TA-1)
 // spec: ordin-desktop/components/ServiceApi#SVC-TA-1
 #[test]
@@ -1623,7 +1682,11 @@ fn contract_the_ssh_key_commands_are_local_and_person_only() {
 // spec: ordin-desktop/components/ServiceApi#SVC-CONF-TOKEN-1
 #[tokio::test]
 async fn contract_confluence_connects_with_an_api_token() {
-    let names = ["confluence.connect_token", "confluence.connect_with_jira"];
+    let names = [
+        "confluence.connect_token",
+        "confluence.connect_with_jira",
+        "confluence.replace_token",
+    ];
     assert_in_catalogue(&names);
     for name in names {
         let meta = command(name).expect("in the catalogue");
@@ -1649,6 +1712,16 @@ async fn contract_confluence_connects_with_an_api_token() {
         let refused = accept_local("confluence.connect_token", bad.clone()).expect_err("refused");
         assert_eq!(refused.code, "SVC_INPUT_INVALID", "{bad}");
     }
+    // SVC-CONF-TOKEN-2: only the token, 1–1,024 characters.
+    assert!(accept_local("confluence.replace_token", json!({ "token": "t" })).is_ok());
+    for bad in [
+        json!({}),
+        json!({ "token": "" }),
+        json!({ "token": "t", "site": "acme.atlassian.net" }),
+    ] {
+        let refused = accept_local("confluence.replace_token", bad.clone()).expect_err("refused");
+        assert_eq!(refused.code, "SVC_INPUT_INVALID", "{bad}");
+    }
     assert_eq!(
         accept_local("confluence.connect_with_jira", json!({ "token": "t" }))
             .expect_err("refused")
@@ -1668,4 +1741,387 @@ async fn contract_confluence_connects_with_an_api_token() {
     )
     .expect("the result's wire form");
     assert_eq!(user.display_name, "Sam Lee");
+}
+
+// ---- SVC-CHO-1: choosing the assistant at first start ----
+
+// Scenario: Contract — the command is in the catalogue as written
+// spec: ordin-desktop/components/ServiceApi#SVC-CHO-1
+#[test]
+fn svc_cho_contract_the_command_is_in_the_catalogue_as_written() {
+    assert_in_catalogue(&["setup.choose_harness"]);
+    let meta = command("setup.choose_harness").expect("row");
+    assert_eq!(meta.scope, Scope::Local);
+    assert_eq!(meta.effect, Effect::Change);
+    assert_eq!(meta.budget, Budget::Interactive);
+    assert!(PERSON_ONLY_COMMANDS.contains(&"setup.choose_harness"));
+    for harness in ["claude_code", "copilot_cli"] {
+        assert!(
+            accept_local("setup.choose_harness", json!({ "harness": harness })).is_ok(),
+            "{harness}"
+        );
+    }
+    let result: commands::setup::ChooseHarnessResult =
+        serde_json::from_value(json!({ "restarting": true })).expect("the result's wire form");
+    assert!(result.restarting);
+}
+
+// Scenario: Error path — an unknown harness is refused at the boundary
+// spec: ordin-desktop/components/ServiceApi#SVC-CHO-1
+#[test]
+fn svc_cho_error_path_an_unknown_harness_is_refused_at_the_boundary() {
+    let refusal = refused("setup.choose_harness", json!({ "harness": "gemini" }));
+    assert_eq!(
+        (refusal.code, refusal.at.as_deref()),
+        ("SVC_INPUT_INVALID", Some("/input/harness"))
+    );
+    let extra = refused(
+        "setup.choose_harness",
+        json!({ "harness": "copilot_cli", "restart": false }),
+    );
+    assert_eq!(extra.code, "SVC_INPUT_INVALID");
+}
+
+// ---- SVC-NKP-1 (amendment 2026-02-12) ----
+
+// Scenario: Edge case — the removed command is unknown
+// spec: ordin-desktop/components/ServiceApi#SVC-NKP-1
+#[test]
+fn svc_nkp_edge_case_the_removed_command_is_unknown() {
+    assert!(command("ordin.prepare_start_fresh").is_none());
+    let refusal = refused("ordin.prepare_start_fresh", json!({ "workspace_id": WS }));
+    assert_eq!(refusal.code, "SVC_COMMAND_UNKNOWN");
+    assert_eq!(CATALOGUE.len(), ROWS);
+    let mut names: Vec<_> = CATALOGUE.iter().map(|m| m.name).collect();
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(names.len(), ROWS, "names are unique");
+}
+
+// ---- plan 10 Phase 9: the pages of a workspace changed ----
+
+// Scenario: The event names the workspace
+// spec: ordin-desktop/components/ServiceApi#SVC-PC-1
+#[test]
+fn happy_path_knowledge_pages_changed_names_the_workspace() {
+    let event =
+        ServiceEvent::from_journal("knowledge_pages_changed", json!({"workspace_id": WS})).unwrap();
+    assert_eq!(event.kind(), EventKind::KnowledgePagesChanged);
+    assert_eq!(event.kind().as_str(), "knowledge_pages_changed");
+    assert_eq!(event.to_journal_data(), json!({"workspace_id": WS}));
+}
+
+// Scenario: Edge case — a missing workspace is refused
+// spec: ordin-desktop/components/ServiceApi#SVC-PC-1
+#[test]
+fn edge_case_knowledge_pages_changed_without_a_workspace_is_refused() {
+    let err = ServiceEvent::from_journal("knowledge_pages_changed", json!({})).unwrap_err();
+    assert_eq!(err.code, "SVC_EVENT_INVALID");
+}
+
+// ---- plan 12 Phase 5: the person sends their own edit back ----
+
+// spec: ordin-desktop/components/ServiceApi#SVC-SB-1
+// Scenario: The catalogue grows by two
+#[test]
+fn svc_sb_1_the_send_back_rows_are_in_the_catalogue() {
+    assert_in_catalogue(&["workspaces.working_copy_item_at", "push.send_back"]);
+    let read = command("workspaces.working_copy_item_at").expect("the row");
+    assert_eq!(read.effect, Effect::Read);
+    let send = command("push.send_back").expect("the row");
+    assert_eq!(send.effect, Effect::Change);
+    assert_eq!(send.budget, Budget::Interactive);
+}
+
+// spec: ordin-desktop/components/ServiceApi#SVC-SB-1
+#[test]
+fn svc_sb_1_send_back_inputs_are_checked() {
+    let ok = json!({"place_id": WS, "path": "Rates.confluence.xhtml", "summary": "Rates for 2026"});
+    assert!(accept_local("push.send_back", ok.clone()).is_ok());
+    for path in ["", "/Rates.confluence.xhtml", "../Rates.confluence.xhtml"] {
+        let mut input = ok.clone();
+        input["path"] = json!(path);
+        assert_eq!(
+            refused("push.send_back", input).code,
+            "SVC_INPUT_INVALID",
+            "{path:?}"
+        );
+    }
+    let mut extra = ok;
+    extra["run_id"] = json!(WS);
+    assert_eq!(refused("push.send_back", extra).code, "SVC_INPUT_INVALID");
+    assert!(accept_local(
+        "workspaces.working_copy_item_at",
+        json!({"place_id": WS, "path": "Rates.confluence.xhtml"})
+    )
+    .is_ok());
+    assert_eq!(
+        refused(
+            "workspaces.working_copy_item_at",
+            json!({"place_id": WS, "path": ""})
+        )
+        .code,
+        "SVC_INPUT_INVALID"
+    );
+}
+
+// Added 2026-02-28 (user decision): Run on the workflow's screen starts at once; its facts come first.
+// spec: ordin-desktop/components/ServiceApi#workflows.start
+#[test]
+fn contract_workflows_start_and_run_facts() {
+    assert_in_catalogue(&["workflows.start", "workflows.run_facts"]);
+    let wf = "0192a0f1-3333-7444-8555-666677778888";
+    assert!(accept_local(
+        "workflows.run_facts",
+        json!({ "workflow_id": wf, "version": 1 })
+    )
+    .is_ok());
+    let ok = json!({
+        "workflow_id": wf, "version": 2,
+        "inputs": [
+            { "label": "Topic", "value": { "kind": "text", "text": "Q3" } },
+            { "label": "Items", "value": { "kind": "list", "items": ["a", "b"] } }
+        ],
+        "limits": { "max_rounds": 10, "wall_clock_minutes": 60, "failure_repeat_limit": 2 }
+    });
+    assert!(accept_local("workflows.start", ok).is_ok());
+    for bad in [
+        json!({ "workflow_id": wf, "version": 2, "inputs": [{ "label": "T", "value": { "kind": "text", "text": "" } }], "limits": null }),
+        json!({ "workflow_id": wf, "version": 2, "inputs": [{ "label": "L", "value": { "kind": "list", "items": [] } }], "limits": null }),
+        json!({ "workflow_id": wf, "version": 2, "inputs": [], "limits": { "max_rounds": 0, "wall_clock_minutes": 60, "failure_repeat_limit": 2 } }),
+    ] {
+        let refused = accept_local("workflows.start", bad.clone()).expect_err("refused");
+        assert_eq!(refused.code, "SVC_INPUT_INVALID", "{bad}");
+    }
+}
+
+// ---- plan 23 Phase 6: folders (SVC-FO-1 to SVC-FO-7, W-FO-1 to W-FO-4) ----
+
+const PLACE: &str = "0192a1d0-1111-7222-8333-444455556666";
+
+// Scenario: one event for many changes, and more than 50 folders
+// spec: ordin-desktop/components/ServiceApi#SVC-FO-7
+#[test]
+fn place_changed_carries_the_folders_or_a_star() {
+    let event = ServiceEvent::from_journal(
+        "place_changed",
+        json!({"place_id": PLACE, "folders": ["", "inbox/"]}),
+    )
+    .unwrap();
+    assert_eq!(event.kind(), EventKind::PlaceChanged);
+    assert_eq!(event.kind().as_str(), "place_changed");
+    assert_eq!(
+        EventKind::parse("place_changed"),
+        Some(EventKind::PlaceChanged)
+    );
+    assert_eq!(
+        event.to_journal_data(),
+        json!({"place_id": PLACE, "folders": ["", "inbox/"]})
+    );
+    assert!(ServiceEvent::from_journal(
+        "place_changed",
+        json!({"place_id": PLACE, "folders": ["*"]})
+    )
+    .is_ok());
+    let fifty_one: Vec<String> = (0..51).map(|n| format!("f{n}/")).collect();
+    for folders in [json!([]), json!(fifty_one), json!(["*", "a/"])] {
+        let err = ServiceEvent::from_journal(
+            "place_changed",
+            json!({"place_id": PLACE, "folders": folders}),
+        )
+        .unwrap_err();
+        assert_eq!(err.code, "SVC_EVENT_INVALID");
+    }
+}
+
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-FO-1
+#[test]
+fn the_folder_wire_types_round_trip() {
+    use ordin_service_api::commands::files::{FilesRestoreFolderFromBinInput, FolderBinTicket};
+    let ticket: FolderBinTicket = serde_json::from_value(json!({
+        "place_id": PLACE,
+        "path": "old/",
+        "files": [{"place_id": PLACE, "path": "old/a.md", "file_version_id": "0192a1d0-1111-7222-8333-444455557777"}],
+        "folders": ["old/", "old/empty/"]
+    }))
+    .unwrap();
+    let again: FolderBinTicket =
+        serde_json::from_value(serde_json::to_value(&ticket).unwrap()).unwrap();
+    assert_eq!(again, ticket);
+    let mut input = FilesRestoreFolderFromBinInput {
+        ticket,
+        workspace_id: None,
+    };
+    assert!(input.check().is_ok());
+    input.ticket.folders.push("../escape/".to_owned());
+    assert!(input.check().is_err());
+}
+
+// spec: ordin-desktop/components/ServiceApi#SVC-FO-5
+#[test]
+fn knowledge_write_takes_an_optional_folder() {
+    use ordin_service_api::commands::knowledge::KnowledgeWriteInput;
+    let with: KnowledgeWriteInput = serde_json::from_value(json!({
+        "workspace_id": WS, "title": "Rates", "body_markdown": "Body.", "folder": "suppliers"
+    }))
+    .unwrap();
+    assert_eq!(with.folder.as_deref(), Some("suppliers"));
+    let without: KnowledgeWriteInput = serde_json::from_value(json!({
+        "workspace_id": WS, "title": "Rates", "body_markdown": "Body."
+    }))
+    .unwrap();
+    assert_eq!(without.folder, None);
+    assert!(serde_json::to_value(&without)
+        .unwrap()
+        .get("folder")
+        .is_none());
+}
+
+// ServiceApi.md SVC-LF-2 and SVC-LF-4, 2C W-LF-1 to W-LF-3: the filing fields are optional on the
+// wire, absent when not set, and an older reader of a link ignores `filed_in`.
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-LF-2
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-LF-3
+// spec: ordin-desktop/components/ServiceApi#SVC-LF-2
+#[test]
+fn the_filing_wire_types_round_trip() {
+    use ordin_service_api::commands::files::FilesRestoreFolderFromBinInput;
+    use ordin_service_api::commands::workspaces::{
+        SourceLink, WorkspacesAddLinkInput, WorkspacesFileLinkInput,
+    };
+    let add: WorkspacesAddLinkInput = serde_json::from_value(json!({
+        "workspace_id": WS, "location": {"kind": "local_folder", "path": "/tmp/x"}, "display_name": null
+    }))
+    .unwrap();
+    assert_eq!(add.folder, None);
+    assert!(serde_json::to_value(&add).unwrap().get("folder").is_none());
+    let mut add: WorkspacesAddLinkInput = serde_json::from_value(json!({
+        "workspace_id": WS, "location": {"kind": "local_folder", "path": "/tmp/x"},
+        "display_name": null, "folder": "designs"
+    }))
+    .unwrap();
+    assert_eq!(add.folder.as_deref(), Some("designs"));
+    assert!(add.check().is_ok());
+    add.folder = Some("x".repeat(2049));
+    assert!(add.check().is_err());
+
+    let mut file: WorkspacesFileLinkInput = serde_json::from_value(json!({
+        "source_link_id": "0192a1d0-1111-7222-8333-444455556666", "folder": ""
+    }))
+    .unwrap();
+    assert!(file.check().is_ok());
+    let again: WorkspacesFileLinkInput =
+        serde_json::from_value(serde_json::to_value(&file).unwrap()).unwrap();
+    assert_eq!(again.folder, file.folder);
+
+    let restore: FilesRestoreFolderFromBinInput = serde_json::from_value(json!({
+        "ticket": {"place_id": PLACE, "path": "old/", "files": [], "folders": ["old/"]},
+        "workspace_id": WS
+    }))
+    .unwrap();
+    assert!(restore.workspace_id.is_some());
+
+    // An older reader: a link with `filed_in` reads; one without it reads `filed_in` "".
+    let link = json!({
+        "id": "0192a1d0-1111-7222-8333-444455556666", "workspace_id": WS, "kind": "local_folder",
+        "origin_location": "/tmp/x", "display_name": "X", "state": "active",
+        "added_at": "2026-02-28T10:00:00.000Z"
+    });
+    let without: SourceLink = serde_json::from_value(link.clone()).unwrap();
+    assert_eq!(without.filed_in, "");
+    let mut with = link;
+    with["filed_in"] = json!("designs");
+    let read: SourceLink = serde_json::from_value(with).unwrap();
+    assert_eq!(read.filed_in, "designs");
+}
+
+// 2C W-GR-1 to W-GR-3, ServiceApi.md SVC-GR-1 to SVC-GR-5 and SVC-GR-7: the group types round trip,
+// `folder_ticket` is absent when the group had no folder, and the inputs are bounded.
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-GR-1
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-GR-2
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-GR-3
+// spec: ordin-desktop/components/ServiceApi#SVC-GR-7
+#[test]
+fn the_group_wire_types_round_trip() {
+    use ordin_service_api::commands::workspaces::{
+        GroupBinTicket, GroupEntry, WorkspacesBinGroupInput, WorkspacesCreateGroupInput,
+        WorkspacesGroupsInput, WorkspacesRenameGroupInput, WorkspacesRestoreGroupInput,
+    };
+    let entry = GroupEntry {
+        path: "designs/confluence".to_owned(),
+        name: "confluence".to_owned(),
+        has_folder: false,
+    };
+    let value = serde_json::to_value(&entry).unwrap();
+    assert_eq!(
+        value,
+        json!({"path": "designs/confluence", "name": "confluence", "has_folder": false})
+    );
+    assert_eq!(serde_json::from_value::<GroupEntry>(value).unwrap(), entry);
+
+    // A group with no folder on disk: no `folder_ticket` on the wire.
+    let bare: GroupBinTicket =
+        serde_json::from_value(json!({"workspace_id": WS, "path": "confluence"})).unwrap();
+    assert_eq!(bare.folder_ticket, None);
+    assert!(serde_json::to_value(&bare)
+        .unwrap()
+        .get("folder_ticket")
+        .is_none());
+    // A group with a folder: the folder's ticket goes with it.
+    let with: GroupBinTicket = serde_json::from_value(json!({
+        "workspace_id": WS, "path": "designs",
+        "folder_ticket": {"place_id": PLACE, "path": "designs/", "files": [], "folders": ["designs/"]}
+    }))
+    .unwrap();
+    let again: GroupBinTicket =
+        serde_json::from_value(serde_json::to_value(&with).unwrap()).unwrap();
+    assert_eq!(again, with);
+
+    let mut restore: WorkspacesRestoreGroupInput =
+        serde_json::from_value(json!({"ticket": {"workspace_id": WS, "path": "confluence"}}))
+            .unwrap();
+    assert!(restore.check().is_ok());
+    restore.ticket.path = "x".repeat(2049);
+    assert!(restore.check().is_err());
+
+    let mut create: WorkspacesCreateGroupInput =
+        serde_json::from_value(json!({"workspace_id": WS, "parent": "", "name": "confluence"}))
+            .unwrap();
+    assert!(create.check().is_ok());
+    create.name = "x".repeat(1025);
+    assert!(create.check().is_err());
+    create.name = "confluence".to_owned();
+    create.parent = "x".repeat(2049);
+    assert!(create.check().is_err());
+
+    let mut groups: WorkspacesGroupsInput =
+        serde_json::from_value(json!({"workspace_id": WS, "parent": ""})).unwrap();
+    assert!(groups.check().is_ok());
+
+    let mut rename: WorkspacesRenameGroupInput = serde_json::from_value(
+        json!({"workspace_id": WS, "path": "confluence", "new_name": "wiki"}),
+    )
+    .unwrap();
+    assert!(rename.check().is_ok());
+    rename.new_name = "x".repeat(1025);
+    assert!(rename.check().is_err());
+
+    let mut bin: WorkspacesBinGroupInput =
+        serde_json::from_value(json!({"workspace_id": WS, "path": "confluence"})).unwrap();
+    assert!(bin.check().is_ok());
+    assert!(serde_json::from_value::<WorkspacesBinGroupInput>(
+        json!({"workspace_id": WS, "path": "confluence", "extra": 1})
+    )
+    .is_err());
+
+    // The screens' requests pass the boundary (SVC-GR-1 to SVC-GR-5).
+    assert!(accept_local(
+        "workspaces.create_group",
+        json!({"workspace_id": WS, "parent": "", "name": "confluence"})
+    )
+    .is_ok());
+    assert!(accept_local(
+        "workspaces.groups",
+        json!({"workspace_id": WS, "parent": ""})
+    )
+    .is_ok());
 }

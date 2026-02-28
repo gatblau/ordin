@@ -27,8 +27,6 @@ use crate::store;
 use crate::tools::{fail, Delegated, Delegated8, Delegation, Stage};
 use crate::types::{StartTaskOutcome, TaskInputText};
 
-/// The shipped software-engineering agent: its tasks run in their own worktree (OH-TF-1 step 7 (c)).
-pub(crate) const SOFTWARE_ENGINEERING_PROFILE: &str = "urn:ordin:default:workspaces:cspa-431";
 /// The most linked repositories the repository question offers (OH-TF-1 step 7 (c)).
 const REPOSITORY_QUESTION_MAX: usize = 4;
 
@@ -41,6 +39,17 @@ pub(crate) struct ChosenDocument {
     pub media_type: String,
 }
 
+/// Where a task works (OH-TF-1 step 7 (c), OH-TF-7, OH-TF-8).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum TaskPlace {
+    /// Its own worktree in this linked repository (`owner/name`).
+    Repository(String),
+    /// Documents work on the chosen files (OH-TF-7).
+    Documents,
+    /// The person chooses among these repositories.
+    Choose(Vec<String>),
+}
+
 /// What a start from a form carries down step 8.3 to its start (OH-TF-1 steps 5–8).
 #[derive(Debug, Clone)]
 pub(crate) struct FormStart {
@@ -50,8 +59,9 @@ pub(crate) struct FormStart {
     pub documents: Vec<ChosenDocument>,
     /// The waiting form Ordin opened, when the form was sent from it.
     pub block_id: Option<BlockId>,
-    /// The task runs in its own worktree (step 7 (c)).
-    pub software_engineering: bool,
+    /// The agent's authority is `system_changing` (OH-TF-8 rule 4): with no chosen document in a
+    /// linked repository it may still work in an open project's worktree.
+    pub system_changing: bool,
     /// True when the person's press started it; false when Ordin did (OH-TF-3).
     pub by_person: bool,
     /// Grant the chosen documents' folders at the start (false for Ordin's start, which never
@@ -420,7 +430,7 @@ impl OrdinHost {
             arguments,
             documents,
             block_id: input.block_id,
-            software_engineering: false,
+            system_changing: false,
             by_person: true,
             grant: true,
             inputs,
@@ -436,11 +446,14 @@ impl OrdinHost {
                 );
                 Ok(StartTaskOutcome::Waiting { text: o.text })
             }
-            Delegated8::Failed(f) => Err(OhError::DependencyFailed {
-                dependency: "delegation",
-                code: f.code,
-                retryable: f.retryable,
-            }),
+            Delegated8::Failed(f) => {
+                self.delegation_failed(ws, agent.agent_instance_id, &f.code, "start");
+                Err(OhError::DependencyFailed {
+                    dependency: "delegation",
+                    code: f.code,
+                    retryable: f.retryable,
+                })
+            }
         }
     }
 
@@ -494,18 +507,38 @@ impl OrdinHost {
         command: &DirectoryCommand,
         mut start: FormStart,
     ) -> Result<Delegated8, OhError> {
-        let (_, identifier, _, _) = self
-            .ports
-            .catalogue
-            .agent_identity(agent.agent_instance_id)
-            .await
-            .map_err(|e| OhError::dependency("catalogue", &e))?;
-        start.software_engineering = identifier == SOFTWARE_ENGINEERING_PROFILE;
+        // OH-TF-8: the agent's authority, never its package id, informs where its task works.
+        // spec: ordin-desktop/components/OrdinHost#OH-TF-8
+        start.system_changing = agent.authority == "system_changing";
         self.ports
             .catalogue
             .ensure_ready(agent.agent_instance_id)
             .await
             .map_err(|e| OhError::dependency("catalogue", &e))?;
+        // OH-TF-7, OH-TF-8: a task of any agent that cannot start says so before any question.
+        // spec: ordin-desktop/components/OrdinHost#OH-TF-7
+        if let Err(Delegated8::Failed(f)) = self.task_place(ws, &start).await {
+            self.delegation_failed(ws, agent.agent_instance_id, &f.code, "repository");
+            if start.by_person {
+                if let Err(e) = self
+                    .show_block(
+                        ws,
+                        MessageAuthor::Ordin,
+                        crate::tools::message_block(&f.message),
+                        false,
+                    )
+                    .await
+                {
+                    tracing::warn!(
+                        component = COMPONENT,
+                        code = e.code(),
+                        "ordin_host.block_failed"
+                    );
+                }
+                return Ok(Delegated8::Waiting(crate::tools::out(f.message, None)));
+            }
+            return Ok(Delegated8::Failed(f));
+        }
         if start.documents.is_empty() {
             if let Some(asked) = self
                 .ask_for_access(ws, agent.agent_instance_id, &agent.display_name)
@@ -527,20 +560,24 @@ impl OrdinHost {
                 code_in: None,
                 run_again_of: None,
                 form: Some(Box::new(start)),
+                changes_documents: false,
+                kind: None,
+                title: Some(task_title(command)),
             },
             stage: Stage::Estimate,
         };
         Ok(self.proceed(delegation, true).await)
     }
 
-    /// OH-TF-1 step 7 (c): the repository a software-engineering task works in — the one holding the
-    /// first chosen document, else the only one. `Ok(None)` when the person is asked which one.
-    pub(crate) async fn task_repository(
+    /// OH-TF-1 step 7 (c) as OH-TF-7 and OH-TF-8 narrow it: where a task of any agent works. A chosen
+    /// document in a linked repository open as a project → that repository; a chosen document in a
+    /// linked repository not open as one → refused; no linked repository open as a project →
+    /// documents work; otherwise the only one, or the person chooses among two to four.
+    pub(crate) async fn task_place(
         &self,
-        d: &Delegation,
+        ws: WorkspaceId,
         start: &FormStart,
-    ) -> Result<Option<String>, Delegated8> {
-        let ws = d.workspace_id;
+    ) -> Result<TaskPlace, Delegated8> {
         let repos = self
             .ports
             .workspaces
@@ -548,10 +585,11 @@ impl OrdinHost {
             .await
             .map_err(|e| Delegated8::Failed(crate::tools::dep_fail(&e)))?;
         let mut projects: Vec<LinkedRepo> = Vec::new();
+        let mut closed: Vec<LinkedRepo> = Vec::new();
         for repo in repos {
             match self.ports.projects.project_for_place(repo.place_id).await {
                 Ok(Some((_, true))) => projects.push(repo),
-                Ok(_) => {}
+                Ok(_) => closed.push(repo),
                 Err(e) => return Err(Delegated8::Failed(crate::tools::dep_fail(&e))),
             }
         }
@@ -560,44 +598,69 @@ impl OrdinHost {
             .iter()
             .find_map(|doc| projects.iter().find(|r| r.place_id == doc.place_id))
         {
-            return Ok(Some(repo.repository.clone()));
+            return Ok(TaskPlace::Repository(repo.repository.clone()));
+        }
+        if let Some(repo) = start
+            .documents
+            .iter()
+            .find_map(|doc| closed.iter().find(|r| r.place_id == doc.place_id))
+        {
+            return Err(Delegated8::Failed(fail(
+                "OH_INPUT_INVALID",
+                &format!(
+                    "The chosen documents are in {}; open it as a project first.",
+                    repo.repository
+                ),
+                false,
+            )));
+        }
+        // OH-TF-8 rule 4: with no chosen document in a linked repository, a document-only agent
+        // works on documents; only a system-changing one is sent into an open project.
+        // spec: ordin-desktop/components/OrdinHost#OH-TF-8
+        if !start.system_changing {
+            return Ok(TaskPlace::Documents);
         }
         match projects.len() {
-            0 => Err(Delegated8::Failed(fail(
-                "OH_INPUT_INVALID",
-                "Link the project's repository to this workspace and open it as a project first.",
-                false,
-            ))),
-            1 => Ok(Some(projects[0].repository.clone())),
-            n if n <= REPOSITORY_QUESTION_MAX => {
-                let choices: Vec<String> = projects.iter().map(|r| r.repository.clone()).collect();
-                let kept = Delegation {
-                    stage: Stage::Repository,
-                    ..d.clone()
-                };
-                if let Err(e) = self
-                    .ask(
-                        ws,
-                        &format!("Which repository should {} work in?", d.name),
-                        choices,
-                        Some(Kept::Delegation(Box::new(kept))),
-                    )
-                    .await
-                {
-                    return Err(Delegated8::Failed(fail(
-                        &e.code(),
-                        "That did not work; try again.",
-                        e.retryable(),
-                    )));
-                }
-                Ok(None)
-            }
+            0 => Ok(TaskPlace::Documents),
+            1 => Ok(TaskPlace::Repository(projects[0].repository.clone())),
+            n if n <= REPOSITORY_QUESTION_MAX => Ok(TaskPlace::Choose(
+                projects.iter().map(|r| r.repository.clone()).collect(),
+            )),
             _ => Err(Delegated8::Failed(fail(
                 "OH_INPUT_INVALID",
                 "Choose a document in the repository this task should work in.",
                 false,
             ))),
         }
+    }
+
+    /// OH-TF-1 step 7 (c): the repository question for two to four repositories. `Err` carries the
+    /// failure when the question could not be asked.
+    pub(crate) async fn ask_repository(
+        &self,
+        d: &Delegation,
+        choices: Vec<String>,
+    ) -> Result<(), Delegated8> {
+        let kept = Delegation {
+            stage: Stage::Repository,
+            ..d.clone()
+        };
+        if let Err(e) = self
+            .ask(
+                d.workspace_id,
+                &format!("Which repository should {} work in?", d.name),
+                choices,
+                Some(Kept::Delegation(Box::new(kept))),
+            )
+            .await
+        {
+            return Err(Delegated8::Failed(fail(
+                &e.code(),
+                "That did not work; try again.",
+                e.retryable(),
+            )));
+        }
+        Ok(())
     }
 
     /// OH-TF-1 step 7, at the start and only then: read access to each chosen document's folder the
@@ -656,6 +719,75 @@ impl OrdinHost {
             }
         }
         Ok((made, artefacts))
+    }
+
+    /// OH-ATT-2: at the start of a task given as a brief or a command, each file the person's
+    /// latest message attached, in a folder the agent holds a grant on, is read and recorded as
+    /// an artefact, so the run's first turn names its full path (DSK-REC-26). A file in a folder the
+    /// agent may not read is left out; a file that cannot be read or recorded is left out and
+    /// logged. Nothing fails the start.
+    // spec: ordin-desktop/components/OrdinHost#OH-ATT-2
+    pub(crate) async fn attached_files_as_artefacts(
+        &self,
+        ws: WorkspaceId,
+        agent: AgentInstanceId,
+    ) -> Vec<ArtefactId> {
+        let files: Vec<(PlaceId, String)> = crate::host::lock(&self.state)
+            .convs
+            .get(&ws)
+            .map(|c| c.attached_files.clone())
+            .unwrap_or_default();
+        if files.is_empty() {
+            return Vec::new();
+        }
+        let folders = match self.ports.workspaces.agent_folders(ws, agent).await {
+            Ok(folders) => folders,
+            Err(e) => {
+                tracing::warn!(
+                    component = COMPONENT,
+                    code = e.code.as_str(),
+                    "ordin_host.attachment_not_passed"
+                );
+                return Vec::new();
+            }
+        };
+        let mut artefacts = Vec::new();
+        for (place_id, relative_path) in files {
+            if !folders.iter().any(|f| f.place_id == place_id && f.granted) {
+                continue;
+            }
+            let file = match self.ports.files.read_file(place_id, &relative_path).await {
+                Ok(file) => file,
+                Err(e) => {
+                    tracing::warn!(
+                        component = COMPONENT,
+                        code = e.code.as_str(),
+                        "ordin_host.attachment_not_passed"
+                    );
+                    continue;
+                }
+            };
+            match self
+                .ports
+                .journal
+                .record_artefact(ordin_journal::NewArtefact {
+                    location: ArtefactLocation::Place { place_id },
+                    path: relative_path,
+                    hash: file.hash,
+                    media_type: file.media_type,
+                    producing_run_id: None,
+                })
+                .await
+            {
+                Ok(id) => artefacts.push(id),
+                Err(e) => tracing::warn!(
+                    component = COMPONENT,
+                    code = e.code.as_str(),
+                    "ordin_host.attachment_not_passed"
+                ),
+            }
+        }
+        artefacts
     }
 
     /// Removes the grants a failed start made (OH-TF-1 step 7).
@@ -817,7 +949,7 @@ impl OrdinHost {
                     arguments: arguments.clone(),
                     documents: documents.clone(),
                     block_id: None,
-                    software_engineering: false,
+                    system_changing: false,
                     by_person: false,
                     grant: false,
                 };

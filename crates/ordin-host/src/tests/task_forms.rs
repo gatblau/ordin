@@ -139,10 +139,11 @@ struct World {
 }
 
 /// The document agent in W with the four commands, the linked folder "Docs" on which it holds no grant.
-async fn world(profile: &str, commands: Vec<DirectoryCommand>) -> World {
+async fn world(profile: &str, authority: &str, commands: Vec<DirectoryCommand>) -> World {
     let f = fixture().await;
     let mut agent = agent("Document agent");
     agent.commands = commands;
+    agent.authority = authority.to_owned();
     *f.inspector.agents.lock().unwrap() = vec![agent.clone()];
     let docs = PlaceId::new();
     *f.workspaces.folders.lock().unwrap() = vec![AgentFolder {
@@ -166,6 +167,7 @@ async fn world(profile: &str, commands: Vec<DirectoryCommand>) -> World {
 async fn documents_world() -> World {
     world(
         "urn:ordin:default:workspaces:document-agent",
+        "document_only",
         vec![summarise_command(), compare_command(), draft_command()],
     )
     .await
@@ -274,10 +276,12 @@ impl World {
     }
 }
 
+/// The task's arguments, less OH-PLF-1's `plan_first`, which its own tests check.
 fn argument_pairs(task: &SubmittedTask) -> Vec<(String, String)> {
     task.0
         .arguments
         .iter()
+        .filter(|a| a.name != "plan_first")
         .map(|a| (a.name.clone(), a.value.clone()))
         .collect()
 }
@@ -403,6 +407,7 @@ async fn error_a_document_in_another_place_is_gone() {
 async fn error_values_that_break_the_inputs() {
     let w = world(
         "urn:ordin:default:workspaces:document-agent",
+        "document_only",
         vec![apply_command()],
     )
     .await;
@@ -455,7 +460,12 @@ async fn error_the_other_value_rules() {
         ]),
         ..Default::default()
     };
-    let w = world("urn:ordin:default:workspaces:document-agent", vec![command]).await;
+    let w = world(
+        "urn:ordin:default:workspaces:document-agent",
+        "document_only",
+        vec![command],
+    )
+    .await;
     let id = "urn:ordin:default:commands:documents:note";
     let outcome = w
         .start(w.request(
@@ -840,7 +850,8 @@ fn repo(name: &str, place_id: PlaceId) -> LinkedRepo {
 
 async fn engineering_world() -> World {
     world(
-        crate::task_form::SOFTWARE_ENGINEERING_PROFILE,
+        "urn:ordin:default:workspaces:cspa-431",
+        "system_changing",
         vec![apply_command()],
     )
     .await
@@ -882,18 +893,119 @@ async fn happy_path_a_software_engineering_task_runs_in_its_own_worktree() {
     assert!(tasks[0].3.is_some(), "a coding task");
 }
 
-// Error-table rows: a software-engineering task with no repository open as a project, or more than
-// four and no chosen document in one; two to four ask which one.
+// Scenario: Happy path — a software-engineering task on files in a plain folder runs as documents
+// work (OH-TF-7)
+// spec: ordin-desktop/components/OrdinHost#OH-TF-7
 #[tokio::test]
-async fn error_a_software_engineering_task_needs_its_repository() {
+async fn happy_path_a_software_engineering_task_on_a_plain_folder_runs_as_documents_work() {
     let w = engineering_world().await;
+    let outcome = w
+        .start(w.request(
+            APPLY,
+            vec![document("plan", w.docs, "notes/03.md"), text("phase", "2")],
+        ))
+        .await
+        .unwrap();
+    assert!(
+        matches!(outcome, StartTaskOutcome::Started { .. }),
+        "{outcome:?}"
+    );
+    assert!(
+        w.f.projects.coding.lock().unwrap().is_empty(),
+        "no worktree"
+    );
+    let tasks = w.tasks();
+    assert_eq!(tasks.len(), 1);
+    assert_eq!(tasks[0].1, WorkKind::Documents);
+    assert!(tasks[0].3.is_none(), "no coding task");
+    assert!(w.holds_grant(), "read access to the chosen folder");
+}
+
+// Scenario: Error — documents in a linked repository not open as a project are refused before any
+// question (OH-TF-7)
+// spec: ordin-desktop/components/OrdinHost#OH-TF-7
+#[tokio::test]
+async fn error_documents_in_a_closed_repository_are_refused_before_any_question() {
+    let w = engineering_world().await;
+    w.f.open().await;
+    *w.f.workspaces.repos.lock().unwrap() = vec![repo("acme/payments", w.docs)];
+    *w.f.catalogue.pending.lock().unwrap() = vec![pack(w.agent.agent_instance_id)];
     let outcome = w
         .start(w.request(
             APPLY,
             vec![document("plan", w.docs, "plans/03.md"), text("phase", "2")],
         ))
-        .await;
-    assert_eq!(outcome.unwrap_err().code(), "OH_INPUT_INVALID");
+        .await
+        .unwrap();
+    let want = "The chosen documents are in acme/payments; open it as a project first.";
+    assert_eq!(
+        outcome,
+        StartTaskOutcome::Waiting {
+            text: want.to_owned()
+        }
+    );
+    assert!(waiting_of(&w.f, "question").is_empty(), "no pack question");
+    assert!(!w.holds_grant(), "nothing granted");
+    assert!(w.tasks().is_empty(), "nothing started");
+    assert_eq!(
+        w.f.count(
+            "SELECT count(*) FROM ordin_messages \
+             WHERE text = 'The chosen documents are in acme/payments; open it as a project first.'"
+        )
+        .await,
+        1,
+        "the sentence is shown in the conversation"
+    );
+}
+
+// Scenario: Error — a refusal after the last pack answer reaches Ordin with its sentence (OH-TF-7)
+// spec: ordin-desktop/components/OrdinHost#OH-TF-7
+#[tokio::test]
+async fn error_a_refusal_after_the_last_answer_reaches_ordin_with_its_sentence() {
+    let w = engineering_world().await;
+    w.f.open().await;
+    *w.f.workspaces.repos.lock().unwrap() = vec![repo("acme/payments", w.docs)];
+    w.f.projects
+        .projects
+        .lock()
+        .unwrap()
+        .insert(w.docs, (ordin_types::ProjectId::new(), true));
+    *w.f.catalogue.pending.lock().unwrap() = vec![pack(w.agent.agent_instance_id)];
+    let outcome = w
+        .start(w.request(
+            APPLY,
+            vec![document("plan", w.docs, "plans/03.md"), text("phase", "2")],
+        ))
+        .await
+        .unwrap();
+    assert!(
+        matches!(outcome, StartTaskOutcome::Waiting { .. }),
+        "{outcome:?}"
+    );
+    // The project is closed while the pack question waits.
+    w.f.projects.projects.lock().unwrap().clear();
+    w.f.catalogue.pending.lock().unwrap().clear();
+    let asked = waiting_of(&w.f, "question");
+    assert_eq!(asked.len(), 1);
+    w.f.host
+        .answer_block(
+            w.f.ws,
+            asked[0].block_id,
+            BlockAnswer::Choice {
+                choice: "Use Plain".to_owned(),
+            },
+        )
+        .await
+        .unwrap();
+    assert!(w.tasks().is_empty(), "nothing started");
+    let told = "The task could not start: The chosen documents are in acme/payments; open it as a project first. (OH_INPUT_INVALID).";
+    assert!(eventually(|| turns_with(&w, told) == 1).await);
+}
+
+// Error-table rows: more than four repositories and no chosen document in one; two to four ask
+// which one.
+#[tokio::test]
+async fn error_a_software_engineering_task_needs_its_repository() {
     // Two repositories, the plan in neither: the conversation asks which.
     let w = engineering_world().await;
     w.f.open().await;
@@ -959,8 +1071,16 @@ async fn error_a_software_engineering_task_needs_its_repository() {
             APPLY,
             vec![document("plan", w.docs, "plans/03.md"), text("phase", "2")],
         ))
-        .await;
-    assert_eq!(outcome.unwrap_err().code(), "OH_INPUT_INVALID");
+        .await
+        .unwrap();
+    // OH-TF-7: refused before any question, with the step's sentence.
+    assert_eq!(
+        outcome,
+        StartTaskOutcome::Waiting {
+            text: "Choose a document in the repository this task should work in.".to_owned()
+        }
+    );
+    assert!(w.tasks().is_empty(), "nothing started");
 }
 
 // Scenario: Error — a task whose inputs do not read (OH-TF-1)
@@ -972,7 +1092,12 @@ async fn error_a_task_whose_inputs_do_not_read() {
         form_unreadable: true,
         ..Default::default()
     };
-    let w = world("urn:ordin:acme:workspaces:analyst", vec![command]).await;
+    let w = world(
+        "urn:ordin:acme:workspaces:analyst",
+        "document_only",
+        vec![command],
+    )
+    .await;
     let e = w
         .start(w.request("urn:ordin:acme:commands:compare-quotes", vec![]))
         .await
@@ -1028,7 +1153,12 @@ async fn edge_a_task_without_inputs_takes_its_one_value() {
         argument_hint: Some("<error>".into()),
         ..Default::default()
     };
-    let w = world("urn:ordin:acme:workspaces:analyst", vec![command]).await;
+    let w = world(
+        "urn:ordin:acme:workspaces:analyst",
+        "document_only",
+        vec![command],
+    )
+    .await;
     w.f.workspaces.folders.lock().unwrap()[0].granted = true;
     w.start(w.request(
         "urn:ordin:default:commands:intent:rca",
@@ -1135,7 +1265,10 @@ async fn happy_path_a_task_in_a_team_workspace_names_the_results_folder() {
     );
     let tasks = w.tasks();
     assert_eq!(tasks.len(), 1);
-    let last = tasks[0].0.arguments.last().expect("arguments");
+    // OH-PLF-1: `plan_first` comes last, straight after the folder sentence.
+    let args = &tasks[0].0.arguments;
+    assert_eq!(args.last().expect("arguments").name, "plan_first");
+    let last = &args[args.len() - 2];
     assert_eq!(last.name, "results_folder");
     assert_eq!(
         last.value,
@@ -1242,7 +1375,12 @@ async fn edge_inputs_that_already_name_results_folder_get_no_second_one() {
         )]),
         ..Default::default()
     };
-    let w = world("urn:ordin:acme:workspaces:analyst", vec![command]).await;
+    let w = world(
+        "urn:ordin:acme:workspaces:analyst",
+        "document_only",
+        vec![command],
+    )
+    .await;
     team(&w, Some(FolderAccess::ReadAndChange));
     // The agent may use Docs, so no access card holds the task back (OH-ACC-1).
     w.f.workspaces.folders.lock().unwrap()[0].granted = true;
@@ -1409,10 +1547,12 @@ async fn error_an_unread_results_folder_leaves_the_argument_out_and_the_task_sta
         assert_eq!(tasks.len(), 1, "{call}: the task starts");
         assert!(results_arguments(&tasks[0]).is_empty(), "{call}");
         assert_eq!(
-            tasks[0].0.arguments.len(),
+            argument_pairs(&tasks[0]).len(),
             2,
             "{call}: the inputs as before"
         );
+        // OH-PLF-1: the plan sentence does not depend on the folder.
+        assert_eq!(plan_first_values(&tasks[0]).len(), 1, "{call}");
     }
 }
 
@@ -1828,7 +1968,7 @@ fn edge_the_directory_says_tasks_with_inputs_are_passed_only_when_named() {
 // spec: ordin-desktop/components/OrdinHost#OH-TOP-2
 #[test]
 fn edge_the_fixed_instructions_version_is_1_3_0() {
-    assert_eq!(crate::FIXED_INSTRUCTIONS_VERSION, "1.4.0");
+    assert_eq!(crate::FIXED_INSTRUCTIONS_VERSION, "1.5.0");
 }
 
 // Scenario: Happy path — Dismiss on a task's form starts nothing and Ordin is told (OH-DIS-2)
@@ -1897,4 +2037,558 @@ async fn edge_skip_on_the_folder_question_grants_nothing() {
         "{:?}",
         w.f.supervisor.turn_texts()
     );
+}
+
+// ---------------------------------------------------------------- OH-ACC-3
+
+fn change_brief(w: &World) -> serde_json::Value {
+    json!({
+        "agent": w.agent.agent_instance_id.to_string(),
+        "brief": "Update the rates table in CV.pdf (in Docs: CVs/CV.pdf).",
+        "changes_documents": true
+    })
+}
+
+// Scenario: Happy path — changing a linked document asks for read and change, and Allow grants it (OH-ACC-3)
+// spec: ordin-desktop/components/OrdinHost#OH-ACC-3
+#[tokio::test]
+async fn happy_path_changing_a_linked_document_asks_for_read_and_change() {
+    let w = documents_world().await;
+    w.f.files
+        .places
+        .lock()
+        .unwrap()
+        .insert(w.docs, "/wc/docs".to_owned());
+    ask_about_cv(&w).await;
+    w.f.tool("delegate", change_brief(&w)).await.unwrap();
+    let (block_id, q) = question_of(&w).await;
+    assert_eq!(
+        q.question,
+        "Document agent needs to change Docs. Changes go back only after you approve them."
+    );
+    answer(&w, block_id, "Allow").await;
+    assert_eq!(
+        w.grants(),
+        vec![(
+            w.agent.agent_instance_id,
+            w.docs,
+            Some(FolderAccess::ReadAndChange)
+        )],
+        "read and change on the working copy only"
+    );
+    assert_eq!(w.tasks().len(), 1, "the task starts");
+}
+
+// Scenario: Edge — a place that is not a linked document's working copy is only ever asked for reading (OH-ACC-3)
+// spec: ordin-desktop/components/OrdinHost#OH-ACC-3
+#[tokio::test]
+async fn edge_a_persons_folder_is_never_asked_for_change() {
+    let w = documents_world().await;
+    ask_about_cv(&w).await;
+    w.f.tool("delegate", change_brief(&w)).await.unwrap();
+    let (block_id, q) = question_of(&w).await;
+    assert_eq!(q.question, "Document agent needs to read Docs to answer.");
+    answer(&w, block_id, "Allow").await;
+    assert_eq!(
+        w.grants(),
+        vec![(w.agent.agent_instance_id, w.docs, Some(FolderAccess::Read))]
+    );
+}
+
+fn open_project(w: &World, place: PlaceId) {
+    w.f.projects
+        .projects
+        .lock()
+        .unwrap()
+        .insert(place, (ordin_types::ProjectId::new(), true));
+}
+
+// Scenario: Happy path — a document agent's document inside an open project gets a worktree (OH-TF-8)
+// spec: ordin-desktop/components/OrdinHost#OH-TF-8
+#[tokio::test]
+async fn happy_path_a_document_agents_document_in_an_open_project_gets_a_worktree() {
+    let w = documents_world().await;
+    *w.f.workspaces.repos.lock().unwrap() = vec![repo("acme/payments", w.docs)];
+    open_project(&w, w.docs);
+    let outcome = w
+        .start(w.request(
+            SUMMARISE,
+            vec![document("document", w.docs, "docs/design.md")],
+        ))
+        .await
+        .unwrap();
+    assert!(
+        matches!(outcome, StartTaskOutcome::Started { .. }),
+        "{outcome:?}"
+    );
+    assert_eq!(w.f.projects.coding.lock().unwrap().len(), 1);
+    let tasks = w.tasks();
+    assert_eq!(tasks[0].1, WorkKind::Code);
+}
+
+// Scenario: Happy path — a document agent's files in a plain folder run as documents work (OH-TF-8)
+// Scenario: Happy path — a document agent given no files is not sent into a project (OH-TF-8)
+// spec: ordin-desktop/components/OrdinHost#OH-TF-8
+#[tokio::test]
+async fn happy_path_a_document_agent_outside_a_project_runs_as_documents_work() {
+    let w = documents_world().await;
+    let project = PlaceId::new();
+    *w.f.workspaces.repos.lock().unwrap() = vec![repo("acme/payments", project)];
+    open_project(&w, project);
+    let outcome = w
+        .start(w.request(
+            SUMMARISE,
+            vec![document("document", w.docs, "notes/design.md")],
+        ))
+        .await
+        .unwrap();
+    assert!(
+        matches!(outcome, StartTaskOutcome::Started { .. }),
+        "{outcome:?}"
+    );
+    assert!(
+        waiting_of(&w.f, "question").is_empty(),
+        "no repository question"
+    );
+    assert!(
+        w.f.projects.coding.lock().unwrap().is_empty(),
+        "no worktree"
+    );
+    let tasks = w.tasks();
+    assert_eq!(tasks[0].1, WorkKind::Documents);
+    assert!(tasks[0].3.is_none(), "no coding task");
+}
+
+// Scenario: Happy path — a system-changing agent given no files keeps rule 4 (OH-TF-8)
+// spec: ordin-desktop/components/OrdinHost#OH-TF-8
+#[tokio::test]
+async fn happy_path_any_system_changing_agent_keeps_rule_four() {
+    // Not the software-engineering package: the place comes from authority, not the package id.
+    let w = world(
+        "urn:ordin:default:workspaces:other-engineer",
+        "system_changing",
+        vec![apply_command()],
+    )
+    .await;
+    let project = PlaceId::new();
+    *w.f.workspaces.repos.lock().unwrap() = vec![repo("acme/payments", project)];
+    open_project(&w, project);
+    let outcome = w
+        .start(w.request(
+            APPLY,
+            vec![document("plan", w.docs, "plans/03.md"), text("phase", "2")],
+        ))
+        .await
+        .unwrap();
+    assert!(
+        matches!(outcome, StartTaskOutcome::Started { .. }),
+        "{outcome:?}"
+    );
+    assert_eq!(w.f.projects.coding.lock().unwrap().len(), 1);
+    assert_eq!(w.tasks()[0].1, WorkKind::Code);
+}
+
+// Scenario: Error — documents in a closed repository are refused for any agent (OH-TF-8)
+// spec: ordin-desktop/components/OrdinHost#OH-TF-8
+#[tokio::test]
+async fn error_a_document_agents_document_in_a_closed_repository_is_refused() {
+    let w = documents_world().await;
+    *w.f.workspaces.repos.lock().unwrap() = vec![repo("acme/payments", w.docs)];
+    let outcome = w
+        .start(w.request(
+            SUMMARISE,
+            vec![document("document", w.docs, "docs/design.md")],
+        ))
+        .await
+        .unwrap();
+    let StartTaskOutcome::Waiting { text } = outcome else {
+        panic!("{outcome:?}");
+    };
+    assert_eq!(
+        text,
+        "The chosen documents are in acme/payments; open it as a project first."
+    );
+    assert!(!w.holds_grant(), "nothing granted");
+    assert!(w.tasks().is_empty(), "nothing started");
+}
+
+// ---------------------------------------------------------------- OH-OUT-1 to OH-OUT-4
+
+const OWN_ROOT: &str = "/Users/asha/Documents/ordin/Payments";
+
+fn today() -> String {
+    chrono::Local::now().format("%Y-%m-%d").to_string()
+}
+
+/// W has no results folder; its own folder is at OWN_ROOT. Returns the folder's place.
+fn own_folder(w: &World) -> PlaceId {
+    let place = PlaceId::new();
+    *w.f.workspaces.own_folder.lock().unwrap() = Some(place);
+    w.f.files
+        .places
+        .lock()
+        .unwrap()
+        .insert(place, OWN_ROOT.to_owned());
+    place
+}
+
+fn own_sentence(kind: &str, name: &str) -> String {
+    format!(
+        "Save the files this task makes in {OWN_ROOT}/{kind}/{name}/. Create that folder if it is missing. Do not change other files in {OWN_ROOT}."
+    )
+}
+
+// Scenario: Happy path — a task is told its folder and may write there (OH-OUT-1)
+// spec: ordin-desktop/components/OrdinHost#OH-OUT-1
+#[tokio::test]
+async fn happy_path_a_task_is_told_its_own_folder_and_may_write_there() {
+    let w = documents_world().await;
+    let own = own_folder(&w);
+    let outcome = w
+        .start(w.request(COMPARE, compare_values(&w)))
+        .await
+        .unwrap();
+    assert!(
+        matches!(outcome, StartTaskOutcome::Started { .. }),
+        "{outcome:?}"
+    );
+    let tasks = w.tasks();
+    assert_eq!(
+        results_arguments(&tasks[0]),
+        vec![own_sentence(
+            "reports",
+            &format!("Compare documents {}", today())
+        )]
+    );
+    assert!(w.grants().contains(&(
+        w.agent.agent_instance_id,
+        own,
+        Some(FolderAccess::ReadAndChange)
+    )));
+}
+
+// Scenario: Happy path — a second run the same day gets its own sub-folder (OH-OUT-1)
+#[tokio::test]
+async fn happy_path_a_second_run_the_same_day_is_numbered() {
+    let w = documents_world().await;
+    let own = own_folder(&w);
+    let first = format!("reports/Compare documents {}", today());
+    w.f.files.folders.lock().unwrap().push((own, first.clone()));
+    w.start(w.request(COMPARE, compare_values(&w)))
+        .await
+        .unwrap();
+    assert_eq!(
+        results_arguments(&w.tasks()[0]),
+        vec![own_sentence(
+            "reports",
+            &format!("Compare documents {} (2)", today())
+        )]
+    );
+}
+
+// OH-OUT-1 step 3: past (99) the task id's first 8 characters are used.
+#[tokio::test]
+async fn edge_past_ninety_nine_the_task_id_names_the_folder() {
+    let w = documents_world().await;
+    let own = own_folder(&w);
+    let base = format!("Compare documents {}", today());
+    {
+        let mut folders = w.f.files.folders.lock().unwrap();
+        folders.push((own, format!("reports/{base}")));
+        for n in 2..=99 {
+            folders.push((own, format!("reports/{base} ({n})")));
+        }
+    }
+    w.start(w.request(COMPARE, compare_values(&w)))
+        .await
+        .unwrap();
+    let task = &w.tasks()[0].0;
+    let id: String = task.id.to_string().chars().take(8).collect();
+    assert_eq!(
+        results_arguments(&w.tasks()[0]),
+        vec![own_sentence("reports", &format!("{base} {id}"))]
+    );
+}
+
+// Scenario: Happy path — Ordin's kind wins over the words (OH-OUT-2, OH-OUT-3)
+// spec: ordin-desktop/components/OrdinHost#OH-OUT-2
+// spec: ordin-desktop/components/OrdinHost#OH-OUT-3
+#[tokio::test]
+async fn happy_path_ordins_kind_wins_over_the_words() {
+    let w = documents_world().await;
+    own_folder(&w);
+    w.f.workspaces.folders.lock().unwrap()[0].granted = true;
+    w.f.open().await;
+    w.f.tool(
+        "delegate",
+        json!({
+            "agent": w.agent.agent_instance_id.to_string(),
+            "brief": "Turn these notes into something I can send",
+            "kind": "drafts"
+        }),
+    )
+    .await
+    .unwrap();
+    let expected = format!(
+        "Turn these notes into something I can send\n\n{}",
+        own_sentence(
+            "drafts",
+            &format!("Turn these notes into something I can send {}", today())
+        )
+    );
+    assert_eq!(w.tasks()[0].0.free_text.as_deref(), Some(expected.as_str()));
+}
+
+// Scenario: Happy path — a task the words do not place goes to other (OH-OUT-2)
+#[tokio::test]
+async fn happy_path_a_task_the_words_do_not_place_goes_to_other() {
+    let w = documents_world().await;
+    own_folder(&w);
+    w.f.workspaces.folders.lock().unwrap()[0].granted = true;
+    w.f.open().await;
+    w.f.tool(
+        "delegate",
+        json!({ "agent": w.agent.agent_instance_id.to_string(), "brief": "Tidy the folder" }),
+    )
+    .await
+    .unwrap();
+    let expected = format!(
+        "Tidy the folder\n\n{}",
+        own_sentence("other", &format!("Tidy the folder {}", today()))
+    );
+    assert_eq!(w.tasks()[0].0.free_text.as_deref(), Some(expected.as_str()));
+}
+
+// Scenario: Edge — a team workspace keeps its results folder (OH-OUT-1)
+#[tokio::test]
+async fn edge_a_team_workspace_keeps_its_results_folder() {
+    let w = documents_world().await;
+    let own = own_folder(&w);
+    team(&w, Some(FolderAccess::ReadAndChange));
+    w.start(w.request(COMPARE, compare_values(&w)))
+        .await
+        .unwrap();
+    assert_eq!(results_arguments(&w.tasks()[0]), vec![results_sentence(&w)]);
+    assert!(!w.grants().iter().any(|(_, p, _)| *p == own));
+    assert_eq!(w.f.f.count("workspaces.own_folder"), 0);
+}
+
+// Scenario: Edge — a coding task is not given an output folder (OH-OUT-1)
+#[tokio::test]
+async fn edge_a_coding_task_gets_no_own_folder() {
+    let w = engineering_world().await;
+    let own = own_folder(&w);
+    *w.f.workspaces.repos.lock().unwrap() = vec![repo("acme/payments", w.docs)];
+    w.f.projects
+        .projects
+        .lock()
+        .unwrap()
+        .insert(w.docs, (ordin_types::ProjectId::new(), true));
+    w.start(w.request(
+        APPLY,
+        vec![
+            document("plan", w.docs, "plans/03-key-rotation.md"),
+            text("phase", "2"),
+        ],
+    ))
+    .await
+    .unwrap();
+    let tasks = w.tasks();
+    assert_eq!(tasks[0].1, WorkKind::Code);
+    assert!(results_arguments(&tasks[0]).is_empty());
+    assert!(!w.grants().iter().any(|(_, p, _)| *p == own));
+}
+
+// An agent that already holds read and change on the own folder gets no second grant.
+#[tokio::test]
+async fn edge_a_held_grant_is_not_set_again() {
+    let w = documents_world().await;
+    let own = own_folder(&w);
+    let grant = agent_grant(
+        &w,
+        w.agent.agent_instance_id,
+        own,
+        FolderAccess::ReadAndChange,
+    );
+    w.f.workspaces.grants.lock().unwrap().push(grant);
+    w.start(w.request(COMPARE, compare_values(&w)))
+        .await
+        .unwrap();
+    assert_eq!(results_arguments(&w.tasks()[0]).len(), 1);
+    assert!(!w.grants().iter().any(|(_, p, _)| *p == own));
+}
+
+// Scenario: Error — the own folder, its name or the grant fails (OH-OUT-1, OH-OUT-4)
+// spec: ordin-desktop/components/OrdinHost#OH-OUT-4
+#[tokio::test]
+async fn error_a_failure_leaves_the_sentence_out_and_the_task_starts() {
+    for (call, code) in [
+        ("workspaces.own_folder", "WS_NOT_FOUND"),
+        ("files.place", "FILE_PLACE_NOT_FOUND"),
+        ("files.folder_exists", "FILE_IO"),
+        ("workspaces.grants", "WS_DATASTORE_UNAVAILABLE"),
+        ("workspaces.set_grant", "WS_NOT_ACTIVE"),
+    ] {
+        let w = documents_world().await;
+        let own = own_folder(&w);
+        w.f.f.always(call, code, false);
+        let outcome = w.start(w.request(COMPARE, compare_values(&w))).await;
+        if call == "workspaces.set_grant" {
+            // The form's own read grant on Docs fails too, so the form start itself is refused;
+            // check the step alone instead.
+            let mut args = Vec::new();
+            let mut text = None;
+            let naming = crate::tools::TaskNaming {
+                task_id: ordin_types::TaskId::new(),
+                title: Some("Compare documents".into()),
+                kind: None,
+                command: Some("compare-documents".into()),
+                brief: "Compare documents".into(),
+            };
+            w.f.host
+                .name_task_folder(
+                    w.f.ws,
+                    w.agent.agent_instance_id,
+                    &naming,
+                    &mut args,
+                    &mut text,
+                )
+                .await;
+            assert!(args.is_empty(), "{call}");
+            continue;
+        }
+        assert!(
+            matches!(outcome, Ok(StartTaskOutcome::Started { .. })),
+            "{call}: {outcome:?}"
+        );
+        let tasks = w.tasks();
+        assert_eq!(tasks.len(), 1, "{call}: the task starts");
+        assert!(results_arguments(&tasks[0]).is_empty(), "{call}");
+        assert!(
+            !w.grants().iter().any(|(_, p, _)| *p == own),
+            "{call}: no grant"
+        );
+    }
+}
+
+// Scenario: Error — an unknown kind is refused (OH-OUT-3)
+#[tokio::test]
+async fn error_an_unknown_kind_is_refused() {
+    let w = documents_world().await;
+    own_folder(&w);
+    w.f.open().await;
+    let err =
+        w.f.tool(
+            "delegate",
+            json!({
+                "agent": w.agent.agent_instance_id.to_string(),
+                "brief": "Draw me something",
+                "kind": "pictures"
+            }),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(err.code, "OH_INPUT_INVALID");
+    assert_eq!(
+        err.message,
+        "kind must be one of designs, specs, plans, reports, summaries, minutes, drafts, other."
+    );
+    assert!(w.tasks().is_empty());
+}
+
+const PLAN_FIRST: &str = "Plan first: state 3 to 7 steps in the person's words with `plan`, then mark each step now when you start it and done when it is finished.";
+
+fn plan_first_values(task: &SubmittedTask) -> Vec<String> {
+    task.0
+        .arguments
+        .iter()
+        .filter(|a| a.name == "plan_first")
+        .map(|a| a.value.clone())
+        .collect()
+}
+
+// Scenario: Happy path — the person starts a task from its form (OH-PLF-1)
+// spec: ordin-desktop/components/OrdinHost#OH-PLF-1
+#[tokio::test]
+async fn happy_path_a_task_from_its_form_is_asked_for_a_plan() {
+    let w = documents_world().await;
+    team(&w, Some(FolderAccess::ReadAndChange));
+    w.start(w.request(COMPARE, compare_values(&w)))
+        .await
+        .unwrap();
+    let task = &w.tasks()[0];
+    assert_eq!(plan_first_values(task), vec![PLAN_FIRST.to_owned()]);
+    let names: Vec<&str> = task.0.arguments.iter().map(|a| a.name.as_str()).collect();
+    assert_eq!(&names[names.len() - 2..], ["results_folder", "plan_first"]);
+}
+
+// Scenario: Happy path — Ordin starts a task whose inputs need no form (OH-PLF-1)
+#[tokio::test]
+async fn happy_path_ordin_s_start_without_a_form_is_asked_for_a_plan() {
+    let w = documents_world().await;
+    w.f.workspaces.folders.lock().unwrap()[0].granted = true;
+    w.f.open().await;
+    w.f.say(
+        "Run Summarise a document on strategy.pdf, a few lines",
+        vec![],
+    )
+    .await;
+    w.f.tool(
+        "delegate",
+        json!({
+            "agent": w.agent.agent_instance_id.to_string(),
+            "brief": "Summarise the strategy",
+            "command": "/summarise-document",
+            "inputs": { "document": "Docs: plans/strategy.pdf", "length": "A few lines" }
+        }),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        plan_first_values(&w.tasks()[0]),
+        vec![PLAN_FIRST.to_owned()]
+    );
+}
+
+// Scenario: Edge case — no room for another argument (OH-PLF-1)
+#[tokio::test]
+async fn edge_no_room_or_one_already_there_adds_no_plan_first() {
+    let ws = ordin_types::WorkspaceId::new();
+    let mut full = numbered_arguments(50);
+    assert!(!crate::tools::add_plan_first(ws, Some("t"), &mut full));
+    assert_eq!(full, numbered_arguments(50), "nothing is added");
+    let mut room = numbered_arguments(49);
+    assert!(crate::tools::add_plan_first(ws, Some("t"), &mut room));
+    assert_eq!(room[49].name, "plan_first");
+    assert!(
+        !crate::tools::add_plan_first(ws, None, &mut room),
+        "never twice"
+    );
+    assert_eq!(room.len(), 50);
+}
+
+// Scenario: Edge case — Ordin's own brief is unchanged (OH-PLF-1)
+#[tokio::test]
+async fn edge_a_delegated_command_without_a_form_gets_no_plan_first() {
+    let w = documents_world().await;
+    w.f.workspaces.folders.lock().unwrap()[0].granted = true;
+    w.f.inspector.agents.lock().unwrap()[0]
+        .commands
+        .push(DirectoryCommand {
+            name: "compare-quotes".into(),
+            ..Default::default()
+        });
+    w.f.open().await;
+    w.f.tool(
+        "delegate",
+        json!({
+            "agent": w.agent.agent_instance_id.to_string(),
+            "brief": "Compare the quotes",
+            "command": "compare-quotes",
+            "arguments": "Kestrel and Acme"
+        }),
+    )
+    .await
+    .unwrap();
+    assert!(plan_first_values(&w.tasks()[0]).is_empty());
 }

@@ -53,6 +53,7 @@ Reconciliation assumptions (Phase 3 reconciliation):
 - **SA-RECON-07** Journal writes use `Journal::append_entry` with kinds `knowledge_<name>`; migrations use the Journal's `MigrationStep` tuples (ruling R3).
 - **SA-RECON-08** The calls into other modules go through traits this crate owns and the program implements, each with its owner's exact signature (rulings R6, D3): File Service `write_version`, `read_file`, `current_version`, `move_to_bin`, `restore_from_bin`, `subscribe_changes` (`PlaceChange`); Workspace Service `get`, `origin_version(link_kind, origin_path)`, `subscribe_origin_changes`; Package Catalogue `agents_in_workspace`; Memory Service `index_page_sections` (version as a string), `remove_page`, `source_changed` (`MemoryError`); Push Service `publish_copy`. The agent's `knowledge/` folder is read through `list_agent_knowledge` and `read_agent_knowledge`, which this crate defines on `KnowledgeFiles` and the program implements over the Agent Folder Manager's folder (owner of the reads: this service).
 - **SA-RECON-09** The Rules Engine has no `may_read_source`: the program implements `KnowledgeRules::may_read_source` by resolving a SharePoint or Confluence source to its working-copy place and calling `RulesEngine::may_read` (RulesEngine.md SA-RECON-03).
+- **KS-VIS-1 Which session finds a page** (amended February 2026; user decision). Ordin's own session (`ToolCaller::Ordin`) acts for the person, who sees every page of the workspace in the tree, so `knowledge_search_pages`, `knowledge_read_page` and the link fields never withhold a page from it, whatever the page's sources. Any other session (an agent's task, a crew member, the hosted agent) still has a page withheld when `may_read_source` answers `false` for one of its sources. A source that resolves to nothing — its place or link was removed from the workspace, or it has no working copy — no longer exists, so there is nothing for a rule to protect: `may_read_source` answers `true` for it and it never withholds a page. `RulesUnavailable` still withholds (fail closed).
 - **SA-CLOSE-01** (*chosen here*; closing decision K22, PushService G-PUSH-5) `publish_to_confluence` passes `PublishCopyRequest.page_file = Some((place_id, relative_path))` from the page's `knowledge_pages` row, because 2C `CopyOriginal::KnowledgePage` carries only the page id and the Push Service reads the original through the page's file. The Push Service refuses a knowledge-page request without it (`PUSH_REQUEST_INVALID`).
 - **SA-CLOSE-02** (*chosen here*; closing decision K17, Telemetry.md SA-CLOSE-01) `KnowledgeMetrics` gains the counters of Telemetry families 36 and 37, which this service feeds from its chat-history ingest step: `items_written(source, count)` → `wrightrun_knowledge_items_written_total{source}`, called once per step after `upsert` succeeds, with the page's item count (not called for an empty page); `ingest_thread_failed(source)` → `wrightrun_ingest_thread_failures_total{source}`, called once per step that fails while reading the chat history (section I step 4) or indexing it (section I step 5). A step refused before any read (unknown source, scope not enabled, checkpoint of another shape) counts nothing. The server program's sink adapter turns both into `record(event_from_named(…))`.
 - **SA-RECON-10** **Publish to Confluence** carries the destination the person picks and whether to keep the copy up to date, because the Push Service's `publish_copy` needs both; the result is the `PublishedCopyId`.
@@ -3040,6 +3041,221 @@ None.
 - **KS-TW-1 Withdrawn.** `okf::LogEntry` gains no field and `append_log` writes no `- Done:` line. The identifier is kept so that no later amendment reuses it; when the ADR-112 log is built, whether it lists what was done is decided then.
 
 No error row, scenario or code is added.
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-12 — The screens hear when pages change (KS-PC-1) (plan 10 Phase 9; Approved by the user 2026-02-12)
+
+> **Status:** Approved by the user, 2026-02-12 ("approve phase 9 as written, build it"). Source: the user's report of 2026-02-11 that a page Ordin wrote did not appear on an open Knowledge screen or in the tree; user decisions of 2026-02-12 (the tree row keeps opening the screen; one folder level). Counterparts: ServiceApi.md SVC-PC-1, ScreensModule.md SM-KT-1. Evidence read: `crates/ordin-knowledge/src/pages.rs:156` (`commit_page`, used by `write_page`, `save_edit`, `use_update`, `copy_to_workspace`, `outside.rs:555`, `read.rs:1148`, `suggest.rs:492`), `:952` (`remove_page`), `:1032` (`undo_remove`), `crates/ordin-knowledge/src/service.rs:53` (the service holds the Journal), `crates/ordin-journal/src/journal.rs:288` (`append_event`).
+
+- **KS-PC-1 One event after a change to the page list.** After the transaction of `commit_page` commits, and after `remove_page` and `undo_remove` succeed, the service calls `journal.append_event("knowledge_pages_changed", { workspace_id })` with the workspace of the page's row. One event per successful call; a call that fails sends none. A failure to append is logged `knowledge_event_failed` (warning, with `code`) and does not fail the call, as `knowledge_journal_failed` does not. The event carries no title, path or body.
+- Where a page is written is unchanged: a new page's file is `knowledge/<file name>` in the workspace's own folder (`pages.rs:378-384`), so pages the person or Ordin writes have no sub-folders. A team folder's page carries its folder's name in `PageSummary.folder` as before; its path inside the bundle is not sent.
+
+| Condition | Error code | Behaviour |
+|---|---|---|
+| The event cannot be appended | — (none returned) | The page change stands; warning `knowledge_event_failed` logged; the screens catch up on their next read |
+
+```gherkin
+Feature: The screens hear when pages change (KS-PC-1)
+
+  Scenario: Writing a page sends the event
+    Given workspace W
+    When Ordin writes the page "Budget 2026" in W
+    Then one event knowledge_pages_changed {workspace_id: W} is appended
+
+  Scenario: Removing and restoring a page each send the event
+    Given the page P in W
+    When the person removes P and then undoes the removal
+    Then two events knowledge_pages_changed {workspace_id: W} are appended
+
+  Scenario: Error — a refused write sends nothing
+    When a page is written with an empty title
+    Then the call fails with the title error
+    And no knowledge_pages_changed event is appended
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-12 — Pages are indexed again after memory is forgotten (KS-FE-1) (plan 10 Phase 10; Approved)
+
+> **Status:** Approved by the user 2026-02-12. Source: plan 10 Phase 10 ("knowledge pages stay and their passages are indexed again straight after"). Counterparts: MemoryService.md MEM-FE-1 to MEM-FE-4, ServiceApi.md SVC-FE-1. Evidence read: `crates/ordin-knowledge/src/sql/sqlite_v1.sql:18-21` and `sqlite_v5.sql:19-21` (the index columns of `knowledge_pages` and `knowledge_read_pages`), `sqlite_v7.sql:5-6` (the same reset done once for every page), `crates/ordin-knowledge/src/pages.rs` (`wake_indexer`).
+
+- **KS-FE-1 `index_again(workspace_id)`.** Desktop only (`desktop_only`). In one transaction: `UPDATE knowledge_pages SET memory_indexed_version = NULL, memory_index_attempts = 0, memory_next_attempt_at = NULL WHERE workspace_id = ?1 AND state <> 'removed'`, and `UPDATE knowledge_read_pages SET memory_indexed_version = NULL, memory_index_attempts = 0, memory_next_attempt_at = NULL WHERE workspace_id = ?1`. Then `wake_indexer()`. It returns the number of pages marked. It writes no file and changes no page; the indexer's existing pass then writes each page's passages and facts again. Journal `knowledge_pages_to_index_again { workspace_id, pages }`.
+
+| Condition | Error code | Behaviour |
+|---|---|---|
+| Not the desktop | the existing `desktop_only` refusal | Nothing marked |
+| The store cannot be written | the existing store error | Nothing marked; the pages are indexed again the next time each changes |
+
+```gherkin
+Feature: Pages are indexed again (KS-FE-1)
+
+  Scenario: Every page of the workspace is indexed again
+    Given workspace W has the pages "Rates" and "Budget", both indexed, and a removed page "Old"
+    When index_again(W) is called
+    Then it returns 2
+    And after the next index pass both pages are indexed at their current version
+    And "Old" is not indexed
+
+  Scenario: Edge case — another workspace is untouched
+    Given workspace V has the indexed page "Plan"
+    When index_again(W) is called
+    Then "Plan" keeps its indexed version
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-18 — An agent's task session writes knowledge pages (KS-AW-1 to KS-AW-4) (plan 13 Phase 4; Approved)
+
+> **Status:** Approved by the user 2026-02-18 ("approve spec"). Source: plan 13 Phase 4. The tree's **Add to knowledge** made no page on 0.2.1-test.22: Ordin hands the reading to an agent, and no agent session is offered a tool that writes a page. User decision 2026-02-18 (OA-10: "1"): the agent writes the page, recorded as written by Ordin; ADR-057 is amended accordingly (09 — Decisions, ADR-057 amendment of 2026-02-18).
+>
+> Evidence read:
+> - `crates/ordin-knowledge/src/tools.rs`: the desktop `knowledge` server offers `knowledge_search_pages` and `knowledge_read_page` only (`desktop_specs`); `offer` (:980) gives them to every caller on the desktop.
+> - `crates/ordin-knowledge/src/pages.rs:339` `write_page(by, req)`, with `WritePage.run_id` journalled (`crates/ordin-knowledge/src/model.rs:36-46`); `propose_update` (:820).
+> - `crates/ordin-knowledge/src/names.rs:62-83` `check_sources`; a place source is `place:<place id>:<relative path>` (`place_location`, :86).
+> - `crates/ordin-knowledge/src/ports.rs:118-128` `may_read_source(SourceReadCheck { workspace_id, caller, agent_instance_id, origin, location })`.
+> - `crates/ordin-knowledge/src/sql/sqlite_v1.sql:3-24` `knowledge_pages` (`written_by IN ('ordin','person')`, `edited_by_person`, `sources` as JSON text, `last_changed_at`).
+> - `crates/ordin-types/src/session.rs:13-22` `ToolCaller { Ordin, Agent, CrewMember, HostedAgent }`.
+>
+> This amendment supersedes, for `ToolCaller::Agent` sessions only, the sentence "Only Ordin and the person write pages" in *Purpose* item 1 and the rule "no tool on the `knowledge` server writes a page" in *Performance, Security, Observability*. Every other section stays in force. No schema change.
+
+- **KS-AW-1 The tool.** On the desktop, the `knowledge` server gains `knowledge_write_page`, offered by `offer` only when `grant.caller == ToolCaller::Agent`. Crew members, Ordin (which keeps the Ordin Host's `write_page`) and the agent profile are not offered it. Input schema, `additionalProperties: false`:
+  - `title`: string, 1–200 characters;
+  - `body`: Markdown string, at most 1,048,576 bytes;
+  - `sources`: array of `{ name: "place" | "sharepoint" | "confluence", location: string 1–2048, version_read: string 1–256 }`, 1 item or more (an agent's page always cites what it read);
+  - `description`: one sentence, 1–200 characters, no line break;
+  - `type`: optional, one of the page types `write_page` takes, default `Explanation`;
+  - `page_id`: optional, a page id to change.
+
+  Its `plain` line: "Can write knowledge pages from what it read."
+- **KS-AW-2 Every source must be readable by the agent.** Before writing, each source is checked with `may_read_source(SourceReadCheck { workspace_id, caller: Agent, agent_instance_id, origin: name, location })` from the session's grant. A source that answers `false` refuses the whole call with `KNOW_SOURCE_INVALID` and the message "A source names a place this agent cannot read. Cite only documents you were given or can read." `RulesUnavailable` refuses with `KNOW_DB_UNAVAILABLE`, retryable. Nothing is written in either case.
+- **KS-AW-3 What is written.**
+  - Without `page_id`: `write_page(KnowledgeAuthor::Ordin, WritePage { run_id: Some(session run id), tags: None, aliases: None, … })`. The page reads as written by Ordin; the journal row names the agent's run, and through it the agent. The answer is `{ "page_id": "<id>" }` with the text "Written."
+  - With `page_id` of a page whose `written_by = 'ordin'`, `edited_by_person = 0` and `state <> 'removed'`: the page is rewritten through `write_page` as above with that `page_id`, as a new version.
+  - With any other existing `page_id` (written or edited by the person): `propose_update(page_id, body, sources, run_id)`; the page is unchanged until the person chooses **Use the update**. The answer text is "Proposed as an update; the person decides."
+  - An unknown or removed `page_id` → `KNOW_PAGE_NOT_FOUND`.
+  - Every refusal `write_page` already gives (`KNOW_TITLE_DUPLICATE`, `KNOW_DESCRIPTION_INVALID`, `KNOW_TYPE_INVALID`, `KNOW_SOURCE_INVALID`, the body and title checks) is returned to the agent as is, not retryable, with the message saying what to change. For `KNOW_TITLE_DUPLICATE` the message adds: "Search for the page and give its page_id to change it."
+- **KS-AW-4 Pages citing a document.** A new read for the Ordin Host: `pages_citing(workspace_id, location, since: Option<Timestamp>) -> Result<Vec<CitingPage>, KnowledgeError>`, where `CitingPage { id: KnowledgePageId, title: String, last_changed_at: Timestamp }`. Desktop only. Returns the pages of the workspace with `state <> 'removed'` whose `sources` JSON holds an item with that exact `location`, and, when `since` is given, `last_changed_at >= since`; newest first, at most 20. SQLite: `SELECT p.id, p.title, p.last_changed_at FROM knowledge_pages p, json_each(p.sources) s WHERE p.workspace_id = ?1 AND p.state <> 'removed' AND json_extract(s.value, '$.location') = ?2 AND (?3 IS NULL OR p.last_changed_at >= ?3) GROUP BY p.id ORDER BY p.last_changed_at DESC LIMIT 20`, every value bound.
+
+### Error Table (rows added)
+
+| Condition | Error code | Behaviour |
+|---|---|---|
+| A source the agent cannot read (KS-AW-2) | `KNOW_SOURCE_INVALID` | Nothing written; the agent is told to cite only what it can read |
+| The rules cannot be asked (KS-AW-2) | `KNOW_DB_UNAVAILABLE` (retryable) | Nothing written |
+| `page_id` unknown or removed (KS-AW-3) | `KNOW_PAGE_NOT_FOUND` | Nothing written |
+| A title another page already has (KS-AW-3) | `KNOW_TITLE_DUPLICATE` | Nothing written; the agent is told to give that page's id |
+| The store cannot be read (KS-AW-4) | `KNOW_DB_UNAVAILABLE` | The Ordin Host reports it cannot check (OrdinHost.md OH-AK-4) |
+| Not the desktop (KS-AW-1, KS-AW-4) | the existing `desktop_only` refusal | Tool not offered; read refused |
+
+```gherkin
+Feature: An agent's task session writes knowledge pages (KS-AW-1 to KS-AW-4)
+
+  Scenario: Happy path — the agent writes a new page from a document it read
+    Given an agent's task session that may read "place:P:docs/design.pdf"
+    When it calls knowledge_write_page with that source, a title "Payments design" and a description
+    Then a page "Payments design" exists, written by Ordin
+    And the journal row for the write names the agent's run
+
+  Scenario: Error case — a source the agent cannot read
+    Given an agent's task session that may not read "place:Q:hr/salaries.xlsx"
+    When it calls knowledge_write_page citing that source
+    Then the call is refused with KNOW_SOURCE_INVALID
+    And no page is written
+
+  Scenario: Edge case — changing a page the person edited
+    Given a page "Rates" that the person has edited
+    When the agent calls knowledge_write_page with that page's id
+    Then the page is unchanged
+    And a proposed update waits for the person
+
+  Scenario: Edge case — only task sessions are offered the tool
+    When a crew member's session or Ordin's session opens
+    Then neither is offered knowledge_write_page
+
+  Scenario: Pages citing a document
+    Given pages "A" and "B" cite "place:P:docs/design.pdf" and page "C" is removed and cites it too
+    When pages_citing is called for that location with no since
+    Then it returns "A" and "B", newest first
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-28 — Pages in sub-folders of `knowledge/` (KS-FO-1 to KS-FO-6) (Approved)
+
+> **Status:** Approved by the user 2026-02-28 ("approve all, go with your recommendations"; FOLDER_BIN_MAX_FILES kept at 5 000). Source: the user's request of 2026-02-28 (choose a folder when adding a knowledge page, create one if missing; folders under Knowledge are first-class). **derivedFromHld:** 0.78.1. Counterparts: FileService.md FS-FO-1 to FS-FO-9, ServiceApi.md SVC-FO-5 and SVC-FO-6, ScreensModule.md SM-FO-7 to SM-FO-10.
+>
+> Evidence read: SA-KLINK-06 (a page file may sit up to 4 folder levels below `knowledge/`), built as `crates/ordin-knowledge/src/names.rs:295-310` `is_page_path`, with `folder_of` and `below_knowledge` beside it; C-1 steps 1 to 5 (changes from the File Service); the amendment KS-PC-1, whose line "a new page's file is `knowledge/<file name>` … so pages the person or Ordin writes have no sub-folders" this amendment replaces; `crates/ordin-knowledge/src/pages.rs:370-390` (a new page's path comes from `free_file_name(conn, own_folder_place_id, "knowledge", &title)`); `crates/ordin-knowledge/src/model.rs:36-46` `WritePage { workspace_id, page_id, title, body_markdown, sources, run_id, … }`; `crates/ordin-knowledge/src/tools.rs:33` (`knowledge_write_page`, the agent tool).
+>
+> Every section above stays in force except the replaced line. Pages already in sub-folders (written by another app and adopted, §R) are unchanged; this amendment lets the person and Ordin write them there too.
+
+```rust
+pub struct WritePage {
+    // … existing fields unchanged …
+    /// Folder below `knowledge/`, `/`-separated, no leading or trailing `/`; None or "" = `knowledge/` itself.
+    /// Used only when `page_id` is None (a new page); ignored when replacing a page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
+}
+// PageSummary gains:
+    /// For a page of this workspace: its folder below `knowledge/` ("" at the top). None for other pages.
+    pub own_folder: Option<String>,
+// KnowledgeError gains:
+    #[error("KNOW_FOLDER_INVALID")] FolderInvalid,
+```
+
+- **KS-FO-1 Where a new page goes.** A new page's file is `knowledge/<folder>/<file name>` when `folder` is given and not empty, otherwise `knowledge/<file name>` as before. `free_file_name` looks for a free name inside that folder. Missing folders of `folder` are created through the File Service's `write_version`, whose `atomic_write` creates the parents of the file it writes (`crates/ordin-files/src/versions.rs:43-48`). Replacing a page (`page_id` set) keeps its file where it is; `folder` is ignored.
+- **KS-FO-2 A valid folder.** `folder` is refused as `KNOW_FOLDER_INVALID`, and nothing is written, when: any segment breaks FileService.md FS-FO-2's name rule; it has more than 4 segments (a page there would break SA-KLINK-06 and not be a page); or it starts or ends with `/`, or holds an empty segment.
+- **KS-FO-3 The agent tool.** `knowledge_write_page` gains an optional `folder` argument with the same meaning and the same refusal, returned to the agent as KS-AW-3 returns other refusals, with the sentence of `KNOW_FOLDER_INVALID`. The `folder` property of the tool's input schema carries the description "Optional folder below the knowledge folder, for example suppliers/rates; leave it out to write at the top." The tool's own description and argument form are unchanged: the desktop profile limits a tool description to 120 characters (MCP Front's tool-spec check) and an argument form to 300, and both are already near their limit (112 and 297).
+- **KS-FO-4 The page's own folder in listings.** `knowledge.list` sets `own_folder` on every page of `this_workspace` to `folder_of(below_knowledge(relative_path))` (`""` for a page at the top), and leaves it `None` for pages of other teams' folders and agents' reference pages.
+- **KS-FO-5 A folder renamed or moved.** A folder under `knowledge/` renamed or moved by the person (FS-FO-6, FS-MV) or by another app reaches this service as one `Renamed { from }` per file (FS-FO-9), so C-1 step 3 updates each page's `relative_path`. A page moved out of `knowledge/` is removed with Undo (C-1 step 3, unchanged). After the batch, one `knowledge_pages_changed` is emitted (KS-PC-1).
+- **KS-FO-6 A folder binned and restored.** Binning a folder under `knowledge/` (FS-FO-7) reaches this service as `Removed` per page file, so each page becomes `removed` (C-1 step 4). When the folder is restored (FS-FO-8), a `Created` page file whose header `page_id` names a page in state `removed` of the same workspace brings that page back: `state` = `state_before_removal`, `relative_path` = the new path, and names, tags, links and memory sections rebuilt as on **Undo** (E-2). A header `page_id` held by a live page at another path is adopted as a new page (§R), as today.
+
+```gherkin
+Feature: Pages in sub-folders (KS-FO)
+
+  Scenario: Happy path — a new page in a folder (KS-FO-1)
+    Given workspace K with no folder "knowledge/suppliers/"
+    When write_page(K, title "Rates", folder "suppliers") is called by the person
+    Then "knowledge/suppliers/Rates.md" exists and knowledge.list shows the page with own_folder "suppliers"
+
+  Scenario: Edge — no folder keeps today's place (KS-FO-1)
+    When write_page(K, title "Glossary") is called with no folder
+    Then "knowledge/Glossary.md" exists and own_folder is ""
+
+  Scenario: Error — too deep (KS-FO-2)
+    When write_page(K, title "X", folder "a/b/c/d/e") is called
+    Then it fails with KNOW_FOLDER_INVALID and nothing is written
+
+  Scenario: Error — a forbidden name (KS-FO-2)
+    When write_page(K, title "X", folder "../outside") is called
+    Then it fails with KNOW_FOLDER_INVALID
+
+  Scenario: Happy path — a folder renamed keeps its pages (KS-FO-5)
+    Given page R at "knowledge/suppliers/Rates.md"
+    When the person renames "knowledge/suppliers/" to "vendors"
+    Then page R has relative_path "knowledge/vendors/Rates.md", the same id and its links
+
+  Scenario: Happy path — bin and restore a folder of pages (KS-FO-6)
+    Given pages R and S in "knowledge/vendors/"
+    When the folder is binned and then restored
+    Then R and S are listed again with their ids, tags and links
+```
+
+### Error table additions
+
+| Condition | Result | Code | Message (en-GB) |
+|---|---|---|---|
+| `folder` with a forbidden name, an empty segment, or more than 4 levels | `Err(permanent)`, nothing written | `KNOW_FOLDER_INVALID` (new) | `{"error":"That folder can't hold knowledge pages. Use at most 4 folder levels with names that have no / \\ : * ? \" < > \| and don't start with a dot.","code":"KNOW_FOLDER_INVALID","action":null}` |
+| The File Service cannot create the folder or write the file | `Err(retryable)` | `KNOW_FILE_UNAVAILABLE` (existing) | (existing) |
 
 ### Gaps
 

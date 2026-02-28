@@ -19,6 +19,7 @@ pub const ALL_CODES: &[&str] = &[
     "KNOW_ENTRY_INVALID",
     "KNOW_ENTRY_NOT_FOUND",
     "KNOW_FILE_UNAVAILABLE",
+    "KNOW_FOLDER_INVALID",
     "KNOW_HEADER_INVALID",
     "KNOW_HISTORY_UNAVAILABLE",
     "KNOW_LANGUAGE_UNKNOWN",
@@ -87,6 +88,9 @@ pub enum KnowledgeError {
     NotOutOfDate,
     #[error("KNOW_FILE_UNAVAILABLE")]
     FileUnavailable,
+    /// KS-FO-2: a folder below `knowledge/` that can't hold pages.
+    #[error("KNOW_FOLDER_INVALID")]
+    FolderInvalid,
     #[error("KNOW_HEADER_INVALID")]
     HeaderInvalid,
     #[error("KNOW_AGENT_PAGE_NOT_FOUND")]
@@ -180,6 +184,7 @@ impl KnowledgeError {
             E::NoPendingUpdate => "KNOW_NO_PENDING_UPDATE",
             E::NotOutOfDate => "KNOW_NOT_OUT_OF_DATE",
             E::FileUnavailable => "KNOW_FILE_UNAVAILABLE",
+            E::FolderInvalid => "KNOW_FOLDER_INVALID",
             E::HeaderInvalid => "KNOW_HEADER_INVALID",
             E::AgentPageNotFound => "KNOW_AGENT_PAGE_NOT_FOUND",
             E::PublishFailed => "KNOW_PUBLISH_FAILED",

@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
-use ordin_approval::{ApprovalRequest, WaitOutcome};
+use ordin_approval::{ApprovalRequest, ApprovedFor, WaitOutcome};
 use ordin_types::domain::places::Grantee;
 use ordin_types::domain::runs::{ApprovalState, ToolRequestDecision};
 use ordin_types::encoding::canonical_json;
@@ -16,6 +16,7 @@ use ordin_types::{ApprovalId, PlaceId, RunId, ToolRequestId};
 use regex::Regex;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+use sqlx::SqlitePool;
 
 use crate::args;
 use crate::engine::{
@@ -27,6 +28,7 @@ use crate::facts::RunFacts;
 use crate::load::{bare, ControlSet};
 use crate::policy;
 use crate::store;
+use crate::task_scope;
 use crate::types::{
     ApprovalNeed, ApprovalWait, CallContext, CommandOrigin, CommandRequest, EmailCheck,
     EmailVerdict, EmailViolation, ProgramKind, Proposal, RulesOutcome, ToolClass,
@@ -102,6 +104,8 @@ struct Asking {
     leaves_company: bool,
     /// A pause by an argument rule, for metric family 13.
     rule_source: Option<crate::types::ControlSource>,
+    /// What a press of Approve for this task would cover (RE-TA-1); None when it is not offered.
+    task_key: Option<String>,
 }
 
 /// What the evaluation of one call produced.
@@ -676,12 +680,32 @@ impl RulesEngine {
                 return Ok((denied, None));
             }
         }
-        // D.6 Approved once (C-80).
-        // spec: ordin-desktop/components/RulesEngine#C-80
+        // D.7 Ask checks, read here so D.6a knows what would be asked.
+        drop(evaluator);
+        let asking = self
+            .ask_checks(
+                call,
+                origin,
+                tool,
+                &command,
+                facts,
+                set,
+                package_unless_passed,
+                external_class,
+            )
+            .map(|asking| with_task_key(asking, &call.tool, tool, &command));
         let pool = self
             .pool()
             .map_err(|_| fail_closed("app.internal", INTERNAL, codes::STATE_UNAVAILABLE))?;
         let run = facts.run_id.to_string();
+        // D.6a Approved for this task (RE-TA-4).
+        if let Some(key) = asking.as_ref().and_then(|a| a.task_key.as_deref()) {
+            if let Some(decided) = self.approved_for_task(pool, &run, key).await? {
+                return Ok((decided, None));
+            }
+        }
+        // D.6 Approved once (C-80).
+        // spec: ordin-desktop/components/RulesEngine#C-80
         let mut reuse: Option<(ApprovalId, ActionProposal)> = None;
         if let Some(approval) = store::open_approved_call(pool, &run, &call.tool, digest)
             .await
@@ -709,18 +733,6 @@ impl RulesEngine {
                 Once::Gone => {}
             }
         }
-        // D.7 Ask checks.
-        drop(evaluator);
-        let asking = self.ask_checks(
-            call,
-            origin,
-            tool,
-            &command,
-            facts,
-            set,
-            package_unless_passed,
-            external_class,
-        );
         let Some(asking) = asking else {
             if let Some((id, proposal)) = reuse {
                 return Ok((
@@ -739,6 +751,12 @@ impl RulesEngine {
             } else {
                 RuleSource::AppApprovalPolicy
             };
+            if shell && task_scope::read_only(tool, &command) {
+                return Ok((
+                    Decided::allow(RuleSource::AppShellPolicy, "app.shell.read_only"),
+                    None,
+                ));
+            }
             let rule = if asking_git_allowed(tool, &command, shell, self, facts, set) {
                 "app.git_host_setting"
             } else {
@@ -862,6 +880,30 @@ impl RulesEngine {
         ))
     }
 
+    /// D.6a (RE-TA-4): an allow when the run holds a task approval for this key.
+    // spec: ordin-desktop/components/RulesEngine#RE-TA-4
+    async fn approved_for_task(
+        &self,
+        pool: &SqlitePool,
+        run: &str,
+        key: &str,
+    ) -> Result<Option<Decided>, Decided> {
+        let found = store::task_approval(pool, run, key)
+            .await
+            .map_err(|_| fail_closed("app.internal", INTERNAL, codes::STATE_UNAVAILABLE))?;
+        Ok(found.map(|approval| {
+            // The Journal takes an approval id only on an ask, so the press that allowed the call
+            // is named in this log line.
+            // spec: ordin-desktop/components/RulesEngine#RE-TA-6
+            tracing::info!(
+                run_id = run,
+                approval_id = approval.as_str(),
+                "rules_approved_for_task"
+            );
+            Decided::allow(RuleSource::AppApprovalPolicy, "app.approved_for_task")
+        }))
+    }
+
     async fn approved_once(&self, approval: &str) -> Result<Once, Decided> {
         let unavailable =
             || fail_closed("app.approval", APPROVAL_DOWN, codes::APPROVAL_UNAVAILABLE);
@@ -877,6 +919,9 @@ impl RulesEngine {
                 store::mark_used(pool, approval)
                     .await
                     .map_err(state_error)?;
+                if record.approved_for == ApprovedFor::Task {
+                    keep_task_approval(pool, approval).await;
+                }
                 Once::Allow
             }
             ApprovalState::Pending => Once::Pending(id, record.proposal),
@@ -912,6 +957,7 @@ impl RulesEngine {
             content: None,
             leaves_company: leaves,
             rule_source: None,
+            task_key: None,
         };
         // D.7.1 Argument rules with outcome pause.
         for (rule, source) in set
@@ -982,8 +1028,11 @@ impl RulesEngine {
         }
         // D.7.4 Shell (SA-RULE-02, K.3).
         // spec: ordin-desktop/components/RulesEngine#SA-RULE-02
+        // RE-RO-2: a read-only command does not ask.
+        // spec: ordin-desktop/components/RulesEngine#RE-RO-2
         if shell
             && Self::is_system_changing(set)
+            && !task_scope::read_only(tool, command)
             && !(package_unless_passed && policy::one_plain_command(tool, command))
             && !self.git_allows(tool, command, facts, set, None)
         {
@@ -1128,6 +1177,8 @@ impl RulesEngine {
             proposal: wording.proposal.clone(),
             asker: facts.asker.clone(),
             leaves_company: asking.leaves_company,
+            // spec: ordin-desktop/components/RulesEngine#RE-TA-2
+            for_task: asking.task_key.is_some(),
         };
         let card = match self.approvals.request(request).await {
             Ok(card) => card,
@@ -1142,6 +1193,7 @@ impl RulesEngine {
                 tool,
                 digest,
                 &card.approval_id.to_string(),
+                asking.task_key.as_deref(),
                 now_ms(),
             )
             .await
@@ -1187,7 +1239,21 @@ impl RulesEngine {
             .map_err(|_| RulesError::ApprovalUnavailable)?;
         Ok(match outcome {
             WaitOutcome::Decided(ApprovalState::Approved) => {
-                store::mark_used(self.pool()?, &approval_id.to_string()).await?;
+                let pool = self.pool()?;
+                store::mark_used(pool, &approval_id.to_string()).await?;
+                // RE-TA-3: a task approval read after the wait; a failed read only loses the
+                // wider approval, never this call.
+                match self.approvals.get(approval_id).await {
+                    Ok(record) if record.approved_for == ApprovedFor::Task => {
+                        keep_task_approval(pool, &approval_id.to_string()).await
+                    }
+                    Ok(_) => {}
+                    Err(_) => tracing::warn!(
+                        approval_id = approval_id.to_string(),
+                        error_code = codes::APPROVAL_UNAVAILABLE,
+                        "rules_task_approval_unsaved"
+                    ),
+                }
                 ApprovalWait::Approved
             }
             WaitOutcome::Decided(ApprovalState::Rejected) => ApprovalWait::Rejected,
@@ -1216,7 +1282,9 @@ impl RulesEngine {
                 MALFORMED,
                 codes::COMMAND_INVALID,
             ))
-        } else if policy::absolute(None, &req.working_dir).is_some_and(|dir| self.protected(&dir)) {
+        } else if policy::absolute(None, &req.working_dir)
+            .is_some_and(|dir| self.command_folder_refused(&dir))
+        {
             Some(Decided::deny(
                 RuleSource::AppFolderPolicy,
                 "app.folder_grant",
@@ -1370,6 +1438,15 @@ impl RulesEngine {
             Ok(pool) => pool,
             Err(_) => return fail_closed("app.internal", INTERNAL, codes::STATE_UNAVAILABLE),
         };
+        // D.6a in K.1.4 (RE-TA-4): both asks below may be approved for the task.
+        let task_key = task_scope::shell_key(COMMAND_TOOL, &req.command);
+        if let Some(key) = task_key.as_deref() {
+            match self.approved_for_task(pool, &run_id.to_string(), key).await {
+                Ok(Some(decided)) => return decided,
+                Ok(None) => {}
+                Err(decided) => return decided,
+            }
+        }
         let mut reuse = None;
         match store::open_approved_call(pool, &run_id.to_string(), COMMAND_TOOL, digest).await {
             Err(_) => return fail_closed("app.internal", INTERNAL, codes::STATE_UNAVAILABLE),
@@ -1403,6 +1480,10 @@ impl RulesEngine {
         ) {
             return Decided::allow(RuleSource::AppApprovalPolicy, "app.git_host_setting");
         }
+        // RE-RO-2 in K.1.4.
+        if task_scope::read_only(COMMAND_TOOL, &req.command) {
+            return Decided::allow(RuleSource::AppShellPolicy, "app.shell.read_only");
+        }
         let runs_in = req.working_dir.display().to_string();
         let verb_hit = policy::verbs(&req.command)
             .into_iter()
@@ -1423,6 +1504,7 @@ impl RulesEngine {
                 content: Some((req.command.clone(), runs_in.clone())),
                 leaves_company: false,
                 rule_source: None,
+                task_key: None,
             },
             None => Asking {
                 source: RuleSource::AppShellPolicy,
@@ -1434,12 +1516,43 @@ impl RulesEngine {
                 content: Some((req.command.clone(), runs_in)),
                 leaves_company: false,
                 rule_source: None,
+                task_key: None,
             },
         };
+        let asking = Asking { task_key, ..asking };
         if let Some((id, proposal)) = reuse {
             return ask_decided(asking.source, &asking.rule_id, id, proposal);
         }
         self.open_ask(&facts, COMMAND_TOOL, digest, asking).await
+    }
+}
+
+/// RE-TA-1: the task key of an ask, or None when Approve for this task is not offered.
+// spec: ordin-desktop/components/RulesEngine#RE-TA-1
+fn with_task_key(mut asking: Asking, call_tool: &str, tool: &str, command: &str) -> Asking {
+    let offered = !asking.leaves_company
+        && asking.source != RuleSource::DeclarationArgumentRule
+        && asking.rule_id != "app.external_action";
+    asking.task_key = if !offered {
+        None
+    } else if policy::is_shell_tool(tool) {
+        task_scope::shell_key(tool, command)
+    } else {
+        task_scope::tool_key(call_tool)
+    };
+    asking
+}
+
+/// RE-TA-3: keeps a task approval for the approved row's run and task key. A failure is logged and
+/// the call that was approved still runs.
+// spec: ordin-desktop/components/RulesEngine#RE-TA-3
+async fn keep_task_approval(pool: &SqlitePool, approval_id: &str) {
+    if let Err(error) = store::insert_task_approval(pool, approval_id, now_ms()).await {
+        tracing::warn!(
+            approval_id,
+            error_code = ordin_types::CodedError::code(&error),
+            "rules_task_approval_unsaved"
+        );
     }
 }
 

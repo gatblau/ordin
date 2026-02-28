@@ -69,9 +69,10 @@ ui-contract-check:
 ## Start the real core on an empty data root with the agents the release bundles
 ## (RELEASE_BUNDLED_AGENTS_SOURCE at RELEASE_BUNDLED_AGENTS_COMMIT, release/release.conf): both bundled
 ## agents must be ready and nothing may be logged at WARN or above outside
-## apps/desktop/tests/fixtures/first-start-expected.txt (plan 04, safety net C).
+## apps/desktop/tests/fixtures/first-start-expected.txt (plan 04, safety net C). The check-secrets switch keeps
+## secrets in an encrypted file, so the Sandbox starts with no keychain (OrdinDesktop.md DSK-CHK-3).
 first-start-check:
-	cargo test -p ordin-desktop --test first_start -- --ignored --nocapture
+	cargo test -p ordin-desktop --features check-secrets --test first_start -- --ignored --nocapture
 
 .PHONY: journeys-windows
 ## Build COMMIT (default HEAD) on the Windows build machine with the test-only journeys switch and run
@@ -141,8 +142,11 @@ test:
 .PHONY: harness-test
 ## Run the harness test job against the real Claude Code at the pinned version. Not in `check`:
 ## Claude Code updates itself, and that must not break every commit.
+## The Copilot half needs the Copilot CLI at the pinned version on PATH, signed in with a
+## Copilot licence (plan 08 Phase 8).
 harness-test:
 	cargo test -p ordin-claude-adapter --test harness -- --ignored
+	cargo test -p ordin-copilot-adapter --test harness -- --ignored
 
 .PHONY: e2e-test
 ## Run the R1 scripted end-to-end job (plan 01 Phase 13): the desktop core driven through the Service API with the
@@ -164,7 +168,7 @@ memory-model-test:
 # computer; no CI job builds, signs or publishes. Each takes VERSION=<version>. release-build and
 # release-publish need TAURI_SIGNING_PRIVATE_KEY (a file path) and TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 # (see release/README.md).
-.PHONY: release publish release-check release-build release-build-windows release-build-windows-remote release-publish release-test memory-models gate-record
+.PHONY: release publish release-check release-build release-build-windows release-build-windows-remote release-publish release-full release-test release-key-keychain memory-models gate-record
 ## Asks once for the update key's password, checks it, then release-build and release-publish. PUBLISH=0 stops after the build.
 release:
 	scripts/release/release.sh
@@ -195,9 +199,19 @@ release-build-windows:
 release-build-windows-remote:
 	scripts/release/build-windows-remote.sh
 
+## The whole release from the Mac: macOS built here, Windows on the Windows build machine, then published.
+## Earlier installers in the release folder are removed first. Needs VERSION=<version> RELEASE_CHANNEL=test|real.
+release-full:
+	scripts/release/release-full.sh
+
 ## Steps 5 to 7 over the folder both computers filled. The maintainer's action.
 release-publish:
 	scripts/release/publish.sh
+
+## Gives the update key a new password kept in the macOS keychain, so release and publish ask for nothing.
+## Run in a Terminal window: it asks for the current password, then the new one (PB-REL-35).
+release-key-keychain:
+	scripts/release/key-keychain.sh
 
 ## On the computer that runs the tests: run `make check` on the clean commit checked out and, only when it
 ## passes, record that in a git note (refs/notes/ordin-gate) the release build reads (Playbook PB-REL-22).

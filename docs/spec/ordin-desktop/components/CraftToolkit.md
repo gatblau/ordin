@@ -811,3 +811,52 @@ Feature: Craft Toolkit
 ## Gaps
 
 None.
+
+## Amendment 2026-02-13 — Draw.io diagrams open in draw.io (CT-DIO-1 to CT-DIO-4) (plan 10 Phase 13b; Approved)
+
+> **Status:** Approved by the user 2026-02-13 ("approve phase 13b as written, build it"). Source: the user's report on 0.2.1-test.19 (a Confluence link's working copy holds `*.drawio.png` diagrams that open in a PNG viewer). Evidence: plan 10 Phase 13a (2026-02-13) — draw.io desktop 28.1.2 installs at `/Applications/draw.io.app/Contents/MacOS/draw.io` (macOS), `%LOCALAPPDATA%\Programs\draw.io\draw.io.exe` (Windows MSI, per person) and `%ProgramFiles%\draw.io\draw.io.exe` (Windows installer, whole machine); each read the diagram from a `.drawio`, `.drawio.png`, `.drawio.svg` and `.drawio.xml` file given as its one argument. draw.io registers only `.drawio` and `.vsdx` with the operating system, so the system default sends the other three elsewhere. Code read: `crates/ordin-craft-toolkit/src/opening.rs` (`window_for` uses the last extension only; `open_in_app` returns `NoEditor` when no ArtCraft app is found). draw.io is the person's own install, never bundled or downloaded (as for the Copilot CLI, ADR-123).
+
+- **CT-DIO-1 A draw.io file is recognised by its full ending.** In Internal Logic 4, before step 2, a file whose name ends, ignoring case, `.drawio`, `.drawio.png`, `.drawio.svg` or `.drawio.xml` is a draw.io diagram. For such a file the file-type map is not consulted. Every other file follows steps 2 and 3 unchanged; a plain `.png`, `.svg` or `.xml` is not a draw.io diagram.
+- **CT-DIO-2 Where draw.io is looked for.** At each `open_in_app` of a draw.io diagram, the first of these that is an existing regular file is draw.io's program, checked in this order:
+  - macOS: `/Applications/draw.io.app/Contents/MacOS/draw.io`.
+  - Windows: `%LOCALAPPDATA%\Programs\draw.io\draw.io.exe`, then `%ProgramFiles%\draw.io\draw.io.exe`. An environment variable that is not set skips its place.
+  - Linux: no place (*chosen here*: not checked by Phase 13a); the outcome is `NoEditor`.
+  The places are a list the toolkit is constructed with (*chosen here*, so tests give their own folders); production builds it from the platform and the environment as above. Nothing is cached: a draw.io installed or removed while Ordin runs is seen at the next open.
+- **CT-DIO-3 Opening.** When draw.io is found, its program is started detached with the file's absolute path as its one argument, as an argument list (never through a shell, and on macOS the program itself, not `open -a`, which Phase 13a did not test). → `OpenedInApp { app: "draw.io" }`, Journal `file_opened_in_app {app: "draw.io"}`. A start refused by the operating system → `CRAFT_START_BLOCKED` with program `draw.io`, as Internal Logic 4.2; no Setup Assistant record is kept (draw.io is not a pinned app). Any other start failure → `CRAFT_OPEN_FAILED`.
+- **CT-DIO-4 Not found.** When no place holds draw.io, the outcome is `NoEditor`, as today, and the screens offer **Open in your usual app** (Internal Logic 4.3) unchanged.
+
+The screens need no change: **Open in its app** (`doc-open-in-app`) and `opened_in_app` draw nothing new, and `no_editor` draws the existing question (ScreensModule.md SM-RL-4 unchanged). VisualDesign.md has no diagram icon, so the tree row keeps the icon its last extension gives it.
+
+| Condition | Error code | Behaviour |
+|---|---|---|
+| draw.io diagram, draw.io found, the operating system refuses the start | `CRAFT_START_BLOCKED` (existing) | Nothing opened; program named `draw.io` |
+| draw.io diagram, draw.io found, the start fails for another reason | `CRAFT_OPEN_FAILED` (existing) | Nothing opened |
+| draw.io diagram, draw.io not found | none | `NoEditor` |
+
+```gherkin
+  Scenario: Happy path — a draw.io PNG opens in draw.io
+    Given draw.io's program exists at the first place looked in
+    When open_in_app is called for "flow.drawio.png"
+    Then draw.io's program is started with the file's absolute path as its one argument
+    And the outcome is opened_in_app with app "draw.io"
+
+  Scenario: Happy path — every draw.io ending, in any case, opens in draw.io
+    Given draw.io's program exists at the second place looked in only
+    When open_in_app is called for "a.drawio", "b.DRAWIO.SVG", "c.drawio.xml" and "d.drawio.png"
+    Then each starts draw.io's program from the second place with that file
+
+  Scenario: Edge case — draw.io is not installed
+    Given no place looked in holds draw.io's program
+    When open_in_app is called for "flow.drawio.png"
+    Then the outcome is no_editor and nothing is started
+
+  Scenario: Edge case — a plain PNG is unchanged
+    Given draw.io's program exists at the first place looked in
+    When open_in_app is called for "photo.png"
+    Then draw.io is not started and the file-type map decides as before
+
+  Scenario: Error path — the operating system refuses draw.io
+    Given draw.io's program exists and the operating system refuses to start it
+    When open_in_app is called for "flow.drawio.svg"
+    Then it fails with CRAFT_START_BLOCKED naming draw.io
+```

@@ -4141,3 +4141,233 @@ Feature: Settings › Memory, enforced here (MEM-SET-1 to MEM-SET-5)
 ### Gaps
 
 None.
+
+## Amendment 2026-02-12 — Forget everything, for one workspace or every workspace (MEM-FE-1 to MEM-FE-4) (plan 10 Phase 10; Approved)
+
+> **Status:** Approved by the user 2026-02-12. Source: the user's request of 2026-02-11 ("there should be a way to clear the whole memory graph"; both per workspace and for all workspaces); user decision of 2026-02-12: facts remembered everywhere that were kept from the workspace are forgotten with it, and the confirmation counts them (option A). Counterparts: ServiceApi.md SVC-FE-1, ScreensModule.md SM-FE-1 to SM-FE-3, KnowledgeService.md KS-FE-1, TeamKnowledgeService.md TK-FE-1. Evidence read: `crates/ordin-memory-service/src/person.rs:1046-1140` (`count_scope`, `erase_scope`: the store's `ScopeErasure::erase_scope`, then this service's rows, then a re-count), `crates/ordin-memory-service/src/store.rs:17-22` (`scope_key`: `ws:<W>`), `person.rs:548-575` (`remember_everywhere` keeps the row's `scope_key` and sets `everywhere`), `crates/ordin-memory-service/src/team.rs:398-401` (a team file's facts are written under `ws:<W>`), `memory/src/store/sql/mod.rs:985` (`SCOPE_ERASURE_SET`: facts, entities, names, relationships, sources, quarantine, jobs, grants, dead letters, audit), the tables in `crates/ordin-memory-service/src/sql/sqlite_*.sql`.
+
+- **MEM-FE-1 What one workspace holds.** `count_everything(target)` and `forget_everything(target)` take `ForgetTarget = Workspace(WorkspaceId) | EveryWorkspace`. `EveryWorkspace` is every workspace id with at least one row in `memory_fact_refs.workspace_id`, plus every workspace id named by `memory_recalls.workspace_id`, each once. Both are refused with `MEM_NOT_SUPPORTED` unless the program is the desktop (`ProgramKind::Desktop`); a personal server and an agent profile are refused. A conversation's own memory (`MemoryPlace::Scope`) is not a target: it has `erase_scope`.
+- **MEM-FE-2 The count.** `count_everything` returns `EverythingCount { workspaces: u32, facts: u64, everywhere: u64, to_check: u64 }`, summed over the target's workspaces, from `memory_fact_refs` rows with that `workspace_id`: `facts` the rows in state `kept`; `everywhere` the `kept` rows with `everywhere = 1`; `to_check` the rows in state `pending`. It reads this service's rows only and makes no store call.
+- **MEM-FE-3 The forgetting.** For each workspace W of the target, in workspace-id order:
+  1. `ScopeErasure::erase_scope(TENANT, "ws:<W>")` — the store's facts, links, things, sources, held writes (quarantine), queued jobs and audit rows of `ws:<W>`, in one transaction that re-counts before committing; a `PartialDelete` is `MEM_DELETE_UNVERIFIED` and stops here.
+  2. In one transaction of this service's database: `DELETE FROM memory_recalls WHERE workspace_id = W` (its items and wider rows cascade); `DELETE FROM memory_consolidations WHERE workspace_id = W`; `DELETE FROM memory_made_from` whose `fact_ref` or `origin_ref` is a row of W; `UPDATE memory_fact_refs SET replaces_id = NULL WHERE workspace_id = W`; `DELETE FROM memory_fact_refs WHERE workspace_id = W` (confirmed citations cascade); `DELETE FROM memory_thing_topics` and `DELETE FROM memory_topic_hints` `WHERE place_key = 'ws:<W>'`.
+  3. A re-count of `memory_fact_refs` for W; any row left → `MEM_DELETE_UNVERIFIED`.
+  4. Journal `memory_workspace_forgotten { workspace_id: W, facts, everywhere, digest }` (counts from MEM-FE-2 taken before step 1, `digest` the store proof's), summary "The person forgot everything Ordin remembered in a workspace."; log `memory.workspace_forgotten` (`workspace_id`, `facts`) at info.
+  Kept as they are: `memory_terms` of `ws:<W>` (the workspace's link words), the memory settings, and every other workspace's rows. A workspace finished before a failure stays forgotten; the call returns the failure and the person can forget again, which finishes the rest. The result is `EverythingForgotten { workspaces: u32, facts_removed: u64, everywhere_removed: u64, forgotten_at: Timestamp }`.
+- **MEM-FE-4 Facts remembered everywhere go with their workspace.** A `kept` row with `everywhere = 1` whose `workspace_id` is W is erased with W (user decision, option A): it is stored under `ws:<W>`, and the store's scope erasure cannot keep part of a scope. MEM-FE-2's `everywhere` count is what the confirmation shows.
+
+| Condition | Error code | Behaviour |
+|---|---|---|
+| Not the desktop program | `MEM_NOT_SUPPORTED` | Nothing forgotten |
+| The store leaves rows, or rows of W remain after step 2 | `MEM_DELETE_UNVERIFIED` | Workspaces before W stay forgotten; W and those after are as they were or partly erased; forgetting again completes them |
+| The store cannot be reached | the existing store error mapping (`store_error_of`) | As above |
+
+```gherkin
+Feature: Forget everything in a workspace (MEM-FE-1 to MEM-FE-4)
+
+  Scenario: One workspace is emptied and another is untouched
+    Given workspace A has 3 kept facts, one of them remembered everywhere, and 1 fact to check
+    And workspace B has 2 kept facts
+    When count_everything(Workspace A) is called
+    Then it returns 1 workspace, 3 facts, 1 everywhere, 1 to check
+    When forget_everything(Workspace A) is called
+    Then A has no facts, no held writes and no recalls
+    And B still has 2 kept facts
+    And the fact remembered everywhere is no longer found from B
+    And the journal holds memory_workspace_forgotten for A
+
+  Scenario: The workspace's link words stay
+    Given workspace A has the link word "supplies"
+    When forget_everything(Workspace A) is called
+    Then the link word "supplies" of A is still listed
+
+  Scenario: Every workspace
+    Given workspaces A and B each have kept facts
+    When forget_everything(EveryWorkspace) is called
+    Then it returns 2 workspaces
+    And neither A nor B has a fact
+
+  Scenario: Error — not the desktop
+    Given the program is a personal server
+    When forget_everything(Workspace A) is called
+    Then the call fails with MEM_NOT_SUPPORTED
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-13 — One remember call keeps all its facts (MEM-RL-1) (plan 10 Phase 12; Approved)
+
+> **Status:** Approved by the user 2026-02-13 ("approve phase 12 as written, build it"); amended the same day by the user's decision that an agent over its own quota is refused, not made to wait. Source: the user's report of 2026-02-11 (after a knowledge page was written, only some of its facts reached memory because `remember` was rate-limited). Evidence read: `memory/src/api/ratelimit.rs:1-24` (one write bucket per caller, 30 a minute with a burst of 10, `WRITE_BURST`), `crates/ordin-memory-service/src/pages.rs:20-62` (`PACE_LIMIT` 60 seconds, `PACE_STEP` 120 ms, `write_paced`: a page's passages wait for the bucket), `crates/ordin-memory-service/src/triples.rs:994-1059` (T1 step 4 writes each fact of one call with `write_triple` and returns at the first error), `triples.rs:1110-1127` (`write_triple` ends in one `self.write`).
+
+- **MEM-RL-1 Each fact of one call waits for the write budget.** In T1 step 4, when `write_triple`'s write fails with `MEM_RATE_LIMITED`, the same write (same idempotency key, same correlation id) is sent again after `PACE_STEP` (120 ms), as `write_paced` does for a page's passages, until it succeeds, fails with any other error, or 60 seconds (`PACE_LIMIT`) have passed since that fact's first attempt. Each fact has its own 60 seconds. Past the limit the call returns `MEM_RATE_LIMITED` (retryable) as today; the facts already written stay written, and because each fact's key is a hash of its content (MEM-TR-12), calling again with the same facts writes only the missing ones. Waiting is silent: no tool result and no journal entry while it waits; one log line `memory.remember_paced { waited_ms, facts }` at debug when a call waited at all. Only the shared write budget is waited for: an agent past its own quota (SA-QUOTA-01) is refused with `MEM_RATE_LIMITED` at once, as before, and the facts before it stay written (user decision 2026-02-13). A call of 16 facts does not reach the quota of 60 a minute.
+
+| Condition | Error code | Behaviour |
+|---|---|---|
+| The bucket is empty for 60 seconds on one fact | `MEM_RATE_LIMITED` (existing, retryable) | Facts before it stay written; that fact and those after are not written; calling again writes only those |
+| An agent past its own quota (SA-QUOTA-01) | `MEM_RATE_LIMITED` (existing, retryable) | Refused at once, not waited for; facts before it stay written |
+| Any other error while waiting | that error, unchanged | As today |
+
+```gherkin
+Feature: One remember call keeps all its facts (MEM-RL-1)
+
+  Scenario: A call larger than the burst keeps every fact
+    Given the write bucket allows a burst of 10 and refills quickly
+    When remember is called with 16 facts
+    Then the receipt lists 16 items
+    And memory holds all 16 facts
+
+  Scenario: The budget stays empty
+    Given the write bucket does not refill within 60 seconds
+    When remember is called with 16 facts
+    Then the call fails with MEM_RATE_LIMITED marked retryable
+    And the first 10 facts are kept
+
+  Scenario: Calling again writes only the missing facts
+    Given a call of 16 facts kept the first 10 and failed with MEM_RATE_LIMITED
+    When the same call is made again once the bucket refills
+    Then the receipt lists 16 items
+    And memory holds each of the 16 facts once
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-18 — A fact reads as a sentence: stance, subject, link word, value (MEM-ST-1 to MEM-ST-9) (plan 13 Phase 13; Approved)
+
+> **Status:** Approved by the user 2026-02-18 ("approve 11 and 13 as drafted"). Source: plan 13 Phase 13 and the user's decisions of 2026-02-17: a fact has four parts, **stance – subject – link word – value**; the stance is optional, drawn from the place's own vocabulary, which grows without the person's approval; the agent builds all four parts by written rules; the person only accepts or declines an occasional "these stances look alike — merge?" suggestion. Counterparts: OrdinHost.md OH-ST-1 to OH-ST-3, ScreensModule.md SM-STN-1 to SM-STN-5, ServiceApi.md SVC-ST-1, ADR-118 amendment of 2026-02-18 (Draft).
+>
+> Evidence read:
+> - This file: MEM-TR-1 to MEM-TR-13, the `remember` tool row and the texts `REMEMBER_LINE`, `REMEMBER_MORE`, `REMEMBER_TEXT_VALUE`, `REMEMBER_LINK_WORD`, `TripleInput`, `TripleView`, `TermView`, `VocabularyView`, `merge_term`, T1 steps 2–3, the Error Table rows for `MEM_TERM_PROPOSAL_INVALID`.
+> - `crates/ordin-memory-service/src/sql/sqlite_triples.sql:1-24`: `memory_fact_refs.subject_norm`, `.term_key` and the table `memory_terms` (`place_key`, `term_key`, `label`, `label_norm`, `meaning`, `object_kind`, `single_valued`, `origin`, `agent_instance_id`, `merged_into`, `created_at`, `renamed_at`); `crates/ordin-memory-service/src/sql/mod.rs:68` registers it as the step "facts as triples".
+> - `crates/ordin-memory-service/src/triples.rs:1185-1190`: a fact's predicate label is resolved for display from the place's term, else the raw key.
+> - `crates/ordin-host/src/tools.rs:337`: Ordin's `remember` takes `subject`, `predicate`, `object` per fact; no stance.
+>
+> **Settled here (plan 13 Phase 13 open items):**
+> 1. *Where the stance is kept.* On this service's side only: a new column `memory_fact_refs.stance_key` and a new table `memory_stances`. The memory component's triple is unchanged, so the stance is never part of the fact's identity: "prefer X" and "commit to X" are the same claim to memory, MEM-TR-5 and the conflict rules (C0) compare them as before, and no memory spec change is needed. Rejected: a stance in the memory component's triple — every existing fact's identity and the conflict check would change, for a part the person reads, not one memory reasons with.
+> 2. *How alike stances are found.* By label, deterministically (MEM-ST-7), with no model call. Rejected: meaning by embedding — the place holds at most 100 stances of two to four words, where a label rule finds the cases the user named ("pledge to" / "commit to" is reuse by the agent, MEM-ST-4; "commit to" / "commits to" is the canonical form, MEM-ST-3) and an embedding adds a model call and a threshold to tune.
+> 3. *Where the suggestion appears.* On the Memory screen's **Kinds of fact** tab (ScreensModule.md SM-STN-4), which already holds **Merge into…** for link words.
+>
+> Every section above stays in force except where named. Facts already stored keep their wording and have no stance.
+
+- **MEM-ST-1 A stance.** A fact may carry one **stance**: how the statement is held, as a base-form verb phrase of 1 to 4 words and 1 to 40 characters ("commit to", "prefer", "avoid", "must not"). A plain observation has none. The stance is kept beside the fact (MEM-ST-5) and is not part of the triple sent to memory.
+- **MEM-ST-2 The stance vocabulary.** Each place (MEM-TR-3) holds its own stances, a second vocabulary beside its link words. Seeded the first time the place's vocabulary is read or a fact is remembered there, in the same transaction as MEM-TR-3's seed (`INSERT … ON CONFLICT DO NOTHING`): `commitTo` "commit to", `prefer` "prefer", `avoid` "avoid", `must` "must", `mustNot` "must not". A stance's key follows MEM-TR-1's rule for a proposed term's key. A place holds at most 100 stances, merged ones included; a proposal beyond that → `MEM_TOO_MANY_STANCES`. A new stance needs no approval from the person; its label passes MEM-TR-11's two checks (personal-data scan and instruction check) on the JSON `{"label": <label>}`, refused → `MEM_TERM_PROPOSAL_REFUSED`.
+- **MEM-ST-3 Canonical form.** A proposed stance label is trimmed, lower-cased and its inner runs of white space made one space. It is then refused with `MEM_STANCE_INVALID` naming `facts[i].stance.propose.label` when: it is empty or longer than 40 characters, or has more than 4 words; it has a character that is not a letter, a space, `-` or `'`; or its first word is in a tensed form — it ends in `ed`, or ends in `s` but not in `ss`, `us` or `is` ("committed to", "commits to", "prefers"). Nothing is rewritten for the agent beyond case and spacing; the refusal's text says to use the base form ("commit to", not "committed to").
+- **MEM-ST-4 Reuse first.** A proposal whose canonical label, normalised by `memory::text::normalise_name`, equals a live stance's of the place uses that stance. The `remember` schema lists the place's live stances (MEM-ST-8), so an agent uses an existing one with the same meaning ("pledge to" → `commitTo`) instead of proposing.
+- **MEM-ST-5 Kept beside the fact.** `TripleInput` gains `stance: Option<StanceInput>`, where `StanceInput` is `Key(String)` (a stance key) or `Propose { propose: { label } }`. T1 step 2 gains, after the predicate: a key → the place's stance with that key, `merged_into` followed once; none → `MEM_STANCE_UNKNOWN`; a proposal → MEM-ST-3, then MEM-ST-4, then a new stance (`origin` as MEM-TR's terms: `ordin`, `agent` with the agent instance, or `hosted_agent`). On a kept receipt the fact's `memory_fact_refs` row gets `stance_key`; a fact memory finds already held (the same triple) takes the newest write's `stance_key`, and a write with no stance leaves an existing one unchanged. The person's correction (§9 step 4) keeps the fact's stance. Older notes and passages never carry one; a `stance` on a write whose `fact_class` is `passage` is refused with `MEM_CLASS_INVALID`.
+- **MEM-ST-6 A stance word is not a link word** (extends MEM-TR-13 (c) and (d)). The words that name a kind of stated position — `commitment`, `preference`, `rule`, `principle`, `policy`, `stance`, `belief`, `decision`, `guideline`, `requirement` — and each with a final `s`, normalised as MEM-TR-13 (c) normalises, are refused as a proposed link word's label (`MEM_TERM_PROPOSAL_INVALID` naming `facts[i].predicate.propose.label`) and, by key, as MEM-TR-13 (d) refuses (naming `facts[i].predicate`). The refusal text says to put the position in the stance and use a verb phrase as the link word (Error Table). Words kept before this amendment stay, as MEM-TR-13 says for its own list, and the screens mark them (ScreensModule.md SM-STN-5).
+- **MEM-ST-7 Stances that look alike.** Two live stances of a place are suggested for merging when their canonical labels differ only in one word that is the other's with `ing` or `e` added or removed, or when their Levenshtein distance is 1 or 2 and both are longer than 4 characters — and the person has not declined that pair. The suggestions are computed on each `memory.vocabulary` read (at most 100 stances, so at most 4,950 pairs), never by a model. `memory.merge_stance { place, key, into }` (person only) sets the first's `merged_into` and rewrites `memory_fact_refs.stance_key` from `key` to `into` in one transaction; `memory.stances_not_alike { place, a, b }` (person only) records the pair in `memory_stance_pairs_declined`, so it is not suggested again. Merging a stance into itself, into a merged stance, or with an unknown key → `MEM_STANCE_UNKNOWN`.
+- **MEM-ST-8 The `remember` schema states the four rules.** In the `remember` tool of the `memory` server and in Ordin's `remember` (OrdinHost.md OH-ST-1), each fact gains the optional property `stance`: a string (a stance key) or `{"propose": {"label": string 1–40}}`, whose `description` lists, at `offer` time, the place's live stances as `key (label)`, at most 100, followed by `REMEMBER_STANCE`. The texts:
+
+  | Name | Text |
+  |---|---|
+  | `REMEMBER_STANCE` (the `stance` property's `description`) | `How the statement is held, in base form: "commit to", "prefer", "avoid", "must not". Leave it out for a plain observation. "We ___ ..." must read naturally. Use a listed stance with the same meaning before proposing one.` |
+  | `REMEMBER_SUBJECT` (the `subject.name` `description`) | `What the fact is about, worded to follow the stance: "Commit to ___" reads naturally (making the correct way the easy way).` |
+  | `REMEMBER_LINK_WORD` (replaces the text above) | `A verb phrase joining subject and value, carrying any hedge ("often using", "target year", "supplies"); "subject ___ value" reads as a sentence. Never a kind of note ("key fact", "known issue") or a stated position ("commitment", "preference"): put the position in the stance.` |
+  | `REMEMBER_TEXT_VALUE` (replaces the text above) | `One claim, at most 120 characters, with its qualifiers kept; nothing of the source's meaning dropped. Several claims are several facts.` |
+  | `REMEMBER_MORE` (replaces the text above) | `A fact reads as one sentence: stance (optional), subject, link word, value — "Commit to / making the correct way the easy way / often using / the simplest, most boring solution". Use a listed word or stance, or propose one. A link word is a verb phrase, never a kind of note ("key fact", "known issue", "note", "issue", "fact", "summary", "detail", "point", "info") or a stated position ("commitment", "preference", "rule"). A text value is at most 120 characters; values that disagree are separate facts. Set changed when the earlier value stopped being true, ended when this fact stopped being true, and valid_from to the date it became true when you know it. Without source, the source is this run.` |
+- **MEM-ST-9 What reads it.** `TripleView` gains `stance: Option<StanceRef>`, `StanceRef { key: String, label: String }`, the label after `merged_into` is followed. `VocabularyView` gains `stances: Vec<StanceView>` (`StanceView { key, label, added_by: TermOrigin, fact_count: u32 }`, by label, ≤ 100) and `alike: Vec<(String, String)>` (key pairs of MEM-ST-7, smaller key first, ≤ 20). `FactView.statement` for a triple with a stance holds `"<stance> · <subject> · <label> · <object text>"`; without one, as before.
+
+### Data Model (additions; SQLite step "fact stances", after "topics of things"; PostgreSQL the same with `TIMESTAMPTZ` for `created_at`)
+
+```sql
+-- spec: ordin-desktop/components/MemoryService#MEM-ST-5
+ALTER TABLE memory_fact_refs ADD COLUMN stance_key TEXT CHECK (stance_key IS NULL OR length(stance_key) BETWEEN 1 AND 64);
+-- spec: ordin-desktop/components/MemoryService#MEM-ST-2
+CREATE TABLE memory_stances (
+    place_key         TEXT NOT NULL,
+    stance_key        TEXT NOT NULL CHECK (length(stance_key) BETWEEN 1 AND 64),
+    label             TEXT NOT NULL CHECK (length(label) BETWEEN 1 AND 40),
+    label_norm        TEXT NOT NULL,
+    origin            TEXT NOT NULL CHECK (origin IN ('seed','ordin','agent','hosted_agent','team','person')),
+    agent_instance_id TEXT,
+    merged_into       TEXT,
+    created_at        TEXT NOT NULL,
+    PRIMARY KEY (place_key, stance_key),
+    CHECK ((origin = 'agent') = (agent_instance_id IS NOT NULL))
+);
+CREATE UNIQUE INDEX memory_stances_label ON memory_stances (place_key, label_norm) WHERE merged_into IS NULL;
+-- spec: ordin-desktop/components/MemoryService#MEM-ST-7
+CREATE TABLE memory_stance_pairs_declined (
+    place_key TEXT NOT NULL,
+    a         TEXT NOT NULL,
+    b         TEXT NOT NULL CHECK (a < b),
+    declined_at TEXT NOT NULL,
+    PRIMARY KEY (place_key, a, b)
+);
+```
+
+Rollback: drop the two tables and the column (SQLite: rebuild of `memory_fact_refs` without `stance_key`); no fact's triple changes, so nothing in the memory component is touched.
+
+### Service API (additions)
+
+| Command | Input | Output | Method |
+|---|---|---|---|
+| `memory.merge_stance` | *place*, `"key"`, `"into"` | `StanceView` (the kept stance) | `merge_stance` |
+| `memory.stances_not_alike` | *place*, `"a"`, `"b"` | `{}` | `stances_not_alike` |
+
+Both are person-only (`PERSON_ONLY_COMMANDS`).
+
+### Error Table (rows added)
+
+| Condition | Result | Code | Text |
+|---|---|---|---|
+| A stance key not in the place (MEM-ST-5, MEM-ST-7) | `Err(permanent)` | `MEM_STANCE_UNKNOWN` | Tool: "facts[i].stance: not a stance of this place. Use a listed stance or propose one." / Service API `{"error":"That stance is not in this memory.","code":"MEM_STANCE_UNKNOWN","action":null}` |
+| A stance proposal out of bounds or tensed (MEM-ST-3) | `Err(permanent)` | `MEM_STANCE_INVALID` | Tool: "facts[i].stance.propose.label: a stance is 1 to 4 words in base form, such as "commit to", not "committed to" or "commits to"." |
+| A place full at 100 stances (MEM-ST-2) | `Err(permanent)` | `MEM_TOO_MANY_STANCES` | Tool: "This place holds 100 stances. Use a listed stance." |
+| A stance word proposed or used as a link word (MEM-ST-6) | `Err(permanent)` | `MEM_TERM_PROPOSAL_INVALID` | Tool: "facts[i].predicate.propose.label: "<label>" is a stated position, not how the subject relates to the value. Put it in stance (such as "commit to" or "prefer") and use a verb phrase as the link word, such as "often using"." |
+| A stance on a passage (MEM-ST-5) | `Err(permanent)` | `MEM_CLASS_INVALID` | as the existing row |
+| A stance label refused by MEM-TR-11's checks (MEM-ST-2) | `Err(permanent)` | `MEM_TERM_PROPOSAL_REFUSED` | as the existing row |
+
+```gherkin
+Feature: A fact reads as a sentence (MEM-ST-1 to MEM-ST-9)
+
+  Scenario: Happy path — a fact with a stance
+    When an agent remembers subject "making the correct way the easy way", stance "commitTo", link word proposal "often using", text "the simplest, most boring solution"
+    Then the fact is kept with stance "commit to"
+    And the triple sent to memory has no stance
+
+  Scenario: Happy path — a fact without a stance
+    When an agent remembers "Manchester zero carbon goal" "target year" 2038 with no stance
+    Then the fact is kept with no stance
+
+  Scenario: Error case — "commitment" as a link word
+    When an agent proposes the link word "commitment"
+    Then the call is refused with MEM_TERM_PROPOSAL_INVALID
+    And the text says to put it in stance
+
+  Scenario: Edge case — a stance in non-canonical form
+    When an agent proposes the stance "  Prefer   To "
+    Then the stance "prefer to" is kept
+
+  Scenario: Error case — a tensed stance
+    When an agent proposes the stance "committed to"
+    Then the call is refused with MEM_STANCE_INVALID
+
+  Scenario: Edge case — an existing stance is reused
+    Given the place holds the stance "commit to"
+    When an agent proposes the stance "Commit to"
+    Then no new stance is added and the fact carries "commitTo"
+
+  Scenario: Edge case — the stance is not part of the fact's identity
+    Given a fact "prefer" X "uses" Y
+    When an agent remembers "commit to" X "uses" Y from the same source
+    Then memory holds one fact, and its stance is "commit to"
+
+  Scenario: Edge case — stances that look alike are suggested and merged
+    Given the stances "rely on" and "relying on"
+    When the vocabulary is read
+    Then the pair is in alike
+    When the person merges "relying on" into "rely on"
+    Then every fact that had "relying on" reads "rely on"
+
+  Scenario: Edge case — a declined pair is not suggested again
+    When the person says the two stances are not alike
+    Then the pair is not in alike on the next read
+```
+
+### Gaps
+
+None.

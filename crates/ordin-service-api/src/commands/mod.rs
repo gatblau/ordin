@@ -86,6 +86,8 @@ pub mod limits {
     pub const CURSOR_MAX_CHARS: usize = 1024;
     /// `files.save_export.text`: at most 8 MiB of UTF-8.
     pub const SAVE_EXPORT_TEXT_MAX_BYTES: usize = 8 * 1024 * 1024;
+    /// `files.save_exports.files`: 1–200 entries (OrdinDesktop.md DSK-EXA-1).
+    pub const SAVE_EXPORTS_MAX_FILES: usize = 200;
 }
 
 // ---- references ----
@@ -140,6 +142,15 @@ pub struct AppQuitResult {
 pub struct AppPickFolderResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub folder: Option<String>,
+}
+
+/// `app.pick_files` (OrdinDesktop.md DSK-FO-1, 2C W-FO-4): the absolute paths chosen, in the
+/// picker's order; empty when the person cancelled.
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-FO-4
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct AppPickFilesResult {
+    pub files: Vec<String>,
 }
 
 /// The state of memory's models on this computer (ServiceApi.md amendment 2026-01-28, SVC-MD-1;
@@ -375,6 +386,24 @@ pub struct FilesSaveExportInput {
     pub text: String,
 }
 
+/// `files.save_exports` (OrdinDesktop.md DSK-EXA-1): one folder picker, then a local write of each file.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-EXA-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct FilesSaveExportsInput {
+    /// 1–200 files, each as `files.save_export` takes it.
+    pub files: Vec<FilesSaveExportInput>,
+}
+
+/// What `files.save_exports` wrote: the folder chosen and how many files.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct SavedExports {
+    /// The folder the person chose; shown only on this computer.
+    pub folder: String,
+    pub saved: u32,
+}
+
 /// `app.open_slack_link` (ADR-102): opens a Slack permalink the core produced.
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
@@ -433,6 +462,24 @@ pub struct SshKey {
 pub struct SshKeysView {
     pub keys: Vec<SshKey>,
     pub chosen: Option<String>,
+}
+
+/// `app.install_place` (SVC-MOVE-1): whether ordin runs from an Applications folder, and where
+/// `app.move_to_applications` would put it.
+// spec: ordin-desktop/components/ServiceApi#SVC-MOVE-1
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct InstallPlace {
+    pub installed: bool,
+    pub target: String,
+}
+
+/// `app.move_to_applications` (SVC-MOVE-1): the copy is made; ordin quits and the copy starts.
+// spec: ordin-desktop/components/ServiceApi#SVC-MOVE-1
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct MovedToApplications {
+    pub moved: bool,
 }
 
 /// `app.choose_ssh_key` (SVC-SSH-1): one of the listed keys' `path`, or `null` to stop using SSH.
@@ -511,6 +558,10 @@ pub struct DiagnosticLine {
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct SupportExport {
     pub run_ids: Vec<RunId>,
+    /// DSK-LOG-6: only the lines of the last this many minutes, 1 to 4,320; absent, the last 3 days.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-LOG-6
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_minutes: Option<u16>,
 }
 
 /// `diagnostics.clear_logs` (SVC-LOG-1): how many past log files were deleted; the current one is
@@ -642,6 +693,24 @@ impl CommandInput for FilesSaveExportInput {
     }
 }
 
+impl CommandInput for FilesSaveExportsInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        if self.files.is_empty() || self.files.len() > limits::SAVE_EXPORTS_MAX_FILES {
+            return Err(rules::reject("/files"));
+        }
+        for (i, f) in self.files.iter().enumerate() {
+            rules::file_name(&f.file_name, &format!("/files/{i}/file_name"))?;
+            rules::bytes(
+                &f.text,
+                0,
+                limits::SAVE_EXPORT_TEXT_MAX_BYTES,
+                &format!("/files/{i}/text"),
+            )?;
+        }
+        Ok(())
+    }
+}
+
 impl CommandInput for AppOpenSlackLinkInput {
     fn check(&mut self) -> Result<(), InputRejection> {
         // OrdinDesktop.md: refused unless `https://<name>.slack.com/archives/…`.
@@ -684,7 +753,13 @@ impl CommandInput for SupportExport {
             0,
             limits::SUPPORT_EXPORT_MAX_RUNS,
             "/run_ids",
-        )
+        )?;
+        // DSK-LOG-6: a window of 1 to 4,320 minutes (3 days).
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-LOG-6
+        match self.last_minutes {
+            Some(minutes) if !(1..=4320).contains(&minutes) => Err(rules::reject("/last_minutes")),
+            _ => Ok(()),
+        }
     }
 }
 
@@ -808,6 +883,22 @@ mod tests {
             text: String::new(),
         };
         assert_eq!(export.check().unwrap_err().at, "/input/file_name");
+        // DSK-EXA-1: none, too many, or one bad name is refused.
+        let mut none = FilesSaveExportsInput { files: vec![] };
+        assert_eq!(none.check().unwrap_err().at, "/input/files");
+        let mut bad = FilesSaveExportsInput {
+            files: vec![
+                FilesSaveExportInput {
+                    file_name: "A.workflow.yaml".into(),
+                    text: String::new(),
+                },
+                FilesSaveExportInput {
+                    file_name: "a/b".into(),
+                    text: String::new(),
+                },
+            ],
+        };
+        assert_eq!(bad.check().unwrap_err().at, "/input/files/1/file_name");
         let mut link = AppOpenSlackLinkInput {
             url: "https://acme.slack.com/archives/C1/p2".into(),
         };
@@ -823,8 +914,22 @@ mod tests {
         }
         let mut export_runs = SupportExport {
             run_ids: (0..21).map(|_| RunId::new()).collect(),
+            last_minutes: None,
         };
         assert!(export_runs.check().is_err());
+        for (minutes, ok) in [
+            (Some(0), false),
+            (Some(1), true),
+            (Some(4320), true),
+            (Some(4321), false),
+            (None, true),
+        ] {
+            let mut window = SupportExport {
+                run_ids: vec![RunId::new()],
+                last_minutes: minutes,
+            };
+            assert_eq!(window.check().is_ok(), ok, "{minutes:?}");
+        }
         let mut copy = SaveCopy {
             backend: BackendId::new(),
             workspace_id: WorkspaceId::new(),

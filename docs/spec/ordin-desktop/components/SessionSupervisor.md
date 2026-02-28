@@ -1,6 +1,6 @@
 # SPEC: Session Supervisor
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (the person's own input, SA-SUP-INPUT-01; the current pause for a late subscriber, SA-SUP-PAUSE-01; approved by the user on 2026-01-10) · amended January 2026 (`RunView.workspace_id` and `RunView.task`, SUP-REC-1; Approved by the user January 2026) · amended January 2026 (several named values in one command run, SUP-TF-1, ADR-119; Approved by the user January 2026)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (the person's own input, SA-SUP-INPUT-01; the current pause for a late subscriber, SA-SUP-PAUSE-01; approved by the user on 2026-01-10) · amended January 2026 (`RunView.workspace_id` and `RunView.task`, SUP-REC-1; Approved by the user January 2026) · amended January 2026 (several named values in one command run, SUP-TF-1, ADR-119; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-session-supervisor` · **Build phase:** 3 · **Programs:** D P A
@@ -1056,8 +1056,83 @@ None.
 
 None.
 
-## Amendment 2026-11-21 — A run limited to named tool servers (SUP-SRV-1)
+## Amendment 2026-01-31 — A run limited to named tool servers (SUP-SRV-1)
 
-> **Status:** Approved by the user, 2026-11-21 ("approve as written"). Every section above stays in force.
+> **Status:** Approved by the user, 2026-01-31 ("approve as written"). Every section above stays in force.
 
 - **SUP-SRV-1** `StartRequest` gains `only_servers: Option<Vec<ServerName>>` (default `None`), set only by the Ordin Host for a minutes run (OrdinHost.md OH-MIN-10). Step B.2 copies it into `StartRun.only_servers` unchanged; nothing else in this component reads it. `None` for every other run.
+
+## Amendment February 2026 — the quit question counts no idle conversation (SUP-QUIT-1) (amended February 2026; user decision; Approved by the user)
+
+The 0.2.1-test.9 smoke test: quitting asked "1 agents are still working" with no agent at work. The one session counted was Ordin's own conversation run, which holds its local session between turns while it waits for the person's next message (`Paused { reason: Person }`).
+
+- **SUP-QUIT-1** `running_local_sessions()` counts the local runs holding a local session, as before, less every run whose origin is `RunOrigin::Conversation` and which is paused for the person (`PauseReason::Person`). Ordin's conversation mid-turn is still counted, and so is every agent run, paused or not. The FIFO's slot accounting (B.5) is unchanged: the conversation keeps its local session between turns.
+
+```gherkin
+Feature: The quit question counts no idle conversation (SUP-QUIT-1)
+
+  Scenario: Happy path — Ordin waiting for the person
+    Given Ordin's conversation run has ended its turn with Paused { reason: Person }
+    And no other local run
+    When the desktop program asks running_local_sessions()
+    Then it is 0, and quitting asks nothing
+
+  Scenario: Edge case — Ordin mid-turn
+    Given Ordin's conversation run is running a turn
+    Then running_local_sessions() is 1
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-26 — Tell a running run (SUP-TELL-1 to SUP-TELL-4) (ADR-128; Approved)
+
+> **Status:** Approved by the user 2026-02-26 ("approve all, go with your recommendations"). Source: HLD ADR-128; RuntimeAdapterInterface.md RA-TELL-1 to RA-TELL-5. **derivedFromHld:** 0.78.0. Every section above stays in force except where this amendment changes it.
+>
+> Evidence read: `crates/ordin-session-supervisor/src/supervisor.rs:764-800` (`resume_with_decision`: the live entry gives `adapter`, `handle`, `paused_on`; a run that is not live is `RunEnded` when its row has ended, otherwise `RunNotPaused`; `check_verb` → `VerbNotOffered`); `:674` (`cancel`); `crates/ordin-session-supervisor/src/error.rs:51-74` (`SupervisorError`), `:35-37` (`SUP_RUN_ENDED`, `SUP_RUN_NOT_PAUSED`).
+
+- **SUP-TELL-1 The method.**
+
+  ```rust
+  /// One more message for a run that is working and not paused (ADR-128). Called by the Crew
+  /// Orchestrator only, when the person changes a decision Ordin made for a member.
+  pub async fn tell(&self, run_id: RunId, text: &str) -> Result<(), SupervisorError>
+  ```
+- **SUP-TELL-2 Steps.** (1) `text` 1–4,000 characters, else `StartInvalid { code: "SUP_TELL_TEXT_INVALID" }`. (2) On the agent profile (`config.program.is_agent()`) → `VerbNotOffered(AdapterVerb::Tell)` (*chosen here*: runs there may move between workers). (3) Look up the live entry as `resume_with_decision` does; not live → `RunNotFound` when no row, `RunEnded` when its row has ended, otherwise `RunNotRunning`. (4) `paused_on` is `Some` → `RunNotRunning`. (5) `check_verb(adapter, AdapterVerb::Tell)` → `VerbNotOffered(AdapterVerb::Tell)`. (6) `adapter.tell(ctx, handle, text)` with a 10 s deadline; an error → `Adapter(e)`. (7) Log `supervisor.run.told { run_id }`; journal `run_told { run_id }` with no text.
+- **SUP-TELL-3 New error.** `SupervisorError::RunNotRunning`, code `SUP_RUN_NOT_RUNNING`, not retryable: the run exists and has not ended, but is paused or not live in this instance.
+- **SUP-TELL-4 Start-up report.** An adapter listing `Tell` among its unsupported verbs is named in the start-up report like any other verb (ADR-003); nothing else in start-up changes.
+
+### Error Table (rows added)
+
+| Condition | Error | Code |
+|---|---|---|
+| Text empty or over 4,000 characters | `StartInvalid` | `SUP_TELL_TEXT_INVALID` |
+| Agent profile, or the adapter does not offer `Tell` | `VerbNotOffered(Tell)` | `SUP_VERB_NOT_OFFERED` |
+| The run is paused or not live here | `RunNotRunning` | `SUP_RUN_NOT_RUNNING` |
+| The run has ended | `RunEnded` | `SUP_RUN_ENDED` |
+| The adapter refuses or times out | `Adapter(e)` | the adapter's code |
+
+```gherkin
+Feature: Tell a running run (SUP-TELL-1 to SUP-TELL-4)
+
+  Scenario: Happy path — the adapter is told (SUP-TELL-2)
+    Given a running run on a test adapter that offers tell
+    When tell is called with "use casual"
+    Then the adapter's tell receives "use casual"
+    And the journal holds run_told without the text
+
+  Scenario: Error case — a paused run (SUP-TELL-2, SUP-TELL-3)
+    Given a run paused on a person's question
+    When tell is called
+    Then the error is RunNotRunning
+
+  Scenario: Error case — an adapter without tell (SUP-TELL-2)
+    Given a running run on an adapter listing tell as unsupported
+    When tell is called
+    Then the error is VerbNotOffered with tell
+```
+
+### Gaps
+
+None.

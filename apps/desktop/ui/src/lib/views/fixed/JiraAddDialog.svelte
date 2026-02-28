@@ -12,13 +12,16 @@
   interface Props {
     backend: BackendState;
     workspaceId: string;
+    /** SM-LF-6: the folder the issue is filed in, "" for the top. */
+    folder?: string;
     onadded?: (link: SourceLink | undefined) => void;
     onclose: () => void;
     onopensettings?: () => void;
   }
-  let { backend, workspaceId, onadded, onclose, onopensettings }: Props = $props();
+  let { backend, workspaceId, folder = '', onadded, onclose, onopensettings }: Props = $props();
 
-  const c = new JiraAddController(backend.handle, workspaceId);
+  // svelte-ignore state_referenced_locally
+  const c = new JiraAddController(backend.handle, workspaceId, folder);
   const offered = jiraOffered(backend.handle);
 </script>
 

@@ -9,6 +9,10 @@ use std::sync::Mutex;
 use crate::core::QuitReason;
 use crate::prefs::Appearance;
 
+/// At most this many paths come back from `app.pick_files` (OrdinDesktop.md DSK-FO-1).
+// spec: ordin-desktop/components/OrdinDesktop#DSK-FO-1
+pub const PICK_FILES_MAX: usize = 500;
+
 /// The folder picker could not open (`DSK_PICKER_UNAVAILABLE`, retryable).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PickerUnavailable;
@@ -26,6 +30,12 @@ pub enum QuitTrigger {
     Update,
     /// The operating system ends the session (`RunEvent::ExitRequested` without a person's quit).
     OperatingSystemEnding,
+    /// `setup.choose_harness` changed the harness to use (DSK-CHO-2 step 3). First start is still
+    /// drawn, so no session runs and nothing is asked.
+    HarnessChosen,
+    /// `app.move_to_applications` made the copy (DSK-MOVE-2). First start is still drawn, so no
+    /// session runs and nothing is asked.
+    MovedToApplications,
 }
 
 /// The window shell's part of the commands and of the quit flow.
@@ -37,6 +47,9 @@ pub trait Shell: Send + Sync {
     /// The operating system's file picker on the main window, with `title` (OrdinDesktop.md
     /// DSK-R1-1). `Ok(None)` when the person cancelled.
     async fn pick_file(&self, title: &str) -> Result<Option<PathBuf>, PickerUnavailable>;
+    /// `app.pick_files`: the operating system's file picker allowing several files and no folders,
+    /// in the picker's order. Empty when the person cancelled (DSK-FO-1).
+    async fn pick_files(&self) -> Result<Vec<PathBuf>, PickerUnavailable>;
     /// The file picker with one filter, `filter_name` over `extensions` (OrdinDesktop.md DSK-MIN-2).
     /// `Ok(None)` when the person cancelled.
     async fn pick_file_of(
@@ -93,6 +106,10 @@ impl QuitControl {
         }
         let reason = match trigger {
             QuitTrigger::OperatingSystemEnding => QuitReason::OperatingSystemEnding,
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-CHO-2
+            QuitTrigger::HarnessChosen => QuitReason::HarnessChosen,
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-2
+            QuitTrigger::MovedToApplications => QuitReason::MovedToApplications,
             QuitTrigger::Update => {
                 state.update_requested = true;
                 if running_sessions > 0 {
@@ -182,6 +199,24 @@ pub fn is_slack_permalink(url: &str) -> bool {
 }
 
 /// `files.save_export`'s `file_name`: 1–255 characters with no `/`, `\` or NUL.
+/// DSK-EXA-1: `file_name` in `folder`, or, when a file of that name is already there, the name with
+/// " (2)", " (3)" and so on before its first `.`, so nothing is overwritten.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-EXA-1
+pub fn free_path(folder: &std::path::Path, file_name: &str) -> std::path::PathBuf {
+    let first = folder.join(file_name);
+    if !first.exists() {
+        return first;
+    }
+    let (stem, rest) = match file_name.find('.') {
+        Some(0) | None => (file_name, ""),
+        Some(i) => file_name.split_at(i),
+    };
+    (2u32..)
+        .map(|n| folder.join(format!("{stem} ({n}){rest}")))
+        .find(|p| !p.exists())
+        .unwrap_or(first)
+}
+
 pub fn export_name_valid(file_name: &str) -> bool {
     let count = file_name.chars().count();
     (1..=255).contains(&count) && !file_name.contains(['/', '\\', '\0'])
@@ -291,6 +326,17 @@ mod tests {
             control.decide(QuitTrigger::AppQuit, 2),
             QuitDecision::Proceed(QuitReason::PersonQuit)
         );
+    }
+
+    // DSK-CHO-2 step 3: the first-start answer restarts without asking.
+    #[test]
+    fn a_harness_chosen_at_first_start_proceeds_without_asking() {
+        let control = QuitControl::default();
+        assert_eq!(
+            control.decide(QuitTrigger::HarnessChosen, 0),
+            QuitDecision::Proceed(QuitReason::HarnessChosen)
+        );
+        assert_eq!(QuitReason::HarnessChosen.log_name(), "harness_chosen");
     }
 
     #[test]

@@ -421,6 +421,39 @@ describe("A task's form (SM-TF-1 to SM-TF-8)", () => {
     expect(app.screens.tabs(scope()).map((t) => t.key)).not.toContain(`block:${blockId}`);
   });
 
+  // spec: ordin-desktop/components/ScreensModule#SM-DIS-2
+  it('Error — a waiting form whose task is gone can still be dismissed, so it leaves Needs you (SM-DIS-2)', async () => {
+    const { app, transport } = await backend((t) => t.on('ordin.answer_block', ok({ accepted: true })));
+    const blockId = uid('block');
+    const block = {
+      kind: 'form',
+      title: 'Map regulatory obligations',
+      verb: 'Map regulatory obligations',
+      target: { kind: 'agent_instance', agent_instance_id: AGENT },
+      command: '/gone',
+      task: { agent_instance_id: AGENT, command_id: 'urn:x:gone' },
+      fields: [],
+    };
+    app.local.conversation.set(WS, [{ block_id: blockId, workspace_id: WS, block, seq: 1, at: 'x', waiting: true }] as never);
+    app.screens.open(scope(), `block:${blockId}`);
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    drawn = mount(BlockBody as never, { target, props: { backend: app.local, workspaceId: WS, blockId, block } as never, context: new Map<unknown, unknown>([[APP_KEY, app]]) });
+    await flush();
+    expect(text(target)).toContain("This task isn't available any more.");
+    await press(target, 'Dismiss');
+    expect(transport.sentOf('ordin.answer_block').map((e) => e.input)).toEqual([
+      { block_id: blockId, workspace_id: WS, answer: { kind: 'dismissed' } },
+    ]);
+    expect(app.local.conversation.get(WS)?.[0]?.waiting).toBe(false);
+    expect(app.screens.tabs(scope()).map((t) => t.key)).not.toContain(`block:${blockId}`);
+  });
+
+  it('Edge — a task no longer offered, opened from the tree, has Close and no Dismiss (SM-DIS-2)', async () => {
+    const { target } = await drawForm('urn:x:gone');
+    expect([...target.querySelectorAll('button')].map((b) => text(b))).toEqual(['Close']);
+  });
+
   it('Edge — a form opened from the tree has no Dismiss (SM-DIS-1)', async () => {
     const { target } = await drawForm(SUMMARISE);
     expect([...target.querySelectorAll('button')].some((b) => text(b) === 'Dismiss')).toBe(false);

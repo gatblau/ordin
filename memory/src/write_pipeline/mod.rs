@@ -40,7 +40,7 @@ use crate::error::{AppError, ValidationKind};
 use crate::text::normalise_name;
 use crate::types::api::{EntityAssertion, LinkAssertion, SourceInput, Triple, TripleObject};
 use crate::types::domain::{
-    AliasFolder, Entity, Fact, MemoryClass, Relationship, Source, TripleKey, Visibility,
+    AliasFolder, Entity, Fact, MemoryClass, ObjectKind, Relationship, Source, TripleKey, Visibility,
 };
 use crate::types::job::{JobKind, WorkJob};
 use crate::types::ports::{
@@ -1096,13 +1096,61 @@ impl WritePipeline {
             .into_iter()
             .filter(|f| f.id != fact.id)
             .collect();
-        let same_object = |f: &Fact| {
-            f.triple_key.as_ref().is_some_and(|k| {
-                k.object_kind == key.object_kind
-                    && k.object_value == key.object_value
-                    && k.object_unit == key.object_unit
-            })
+        // spec: phase-1-analysis#SA-TRIPLE-16
+        // Step 8″.7: the same object exactly, or by a folded shown form; a thing reads by its name.
+        let exact = |k: &TripleKey| {
+            k.object_kind == key.object_kind
+                && k.object_value == key.object_value
+                && k.object_unit == key.object_unit
         };
+        let new_name = match a.triple.as_ref().map(|t| &t.object) {
+            Some(crate::types::api::TripleObject::Entity { name }) => Some(name.clone()),
+            _ => None,
+        };
+        let new_forms = crate::triple::shown_forms(
+            key.object_kind,
+            &key.object_value,
+            key.object_unit.as_deref(),
+            new_name.as_deref(),
+        );
+        let mut same_ids: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let mut folded = 0u32;
+        for f in &live {
+            let Some(k) = f.triple_key.as_ref() else {
+                continue;
+            };
+            if exact(k) {
+                same_ids.insert(f.id.clone());
+                continue;
+            }
+            if new_forms.is_empty() {
+                continue;
+            }
+            let name = match &k.object_entity {
+                Some(id) if k.object_kind == ObjectKind::Entity => self
+                    .storage
+                    .get_entity(ctx, id)
+                    .await
+                    .ok()
+                    .flatten()
+                    .map(|e| e.canonical_name),
+                _ => None,
+            };
+            let forms = crate::triple::shown_forms(
+                k.object_kind,
+                &k.object_value,
+                k.object_unit.as_deref(),
+                name.as_deref(),
+            );
+            if forms.iter().any(|x| new_forms.contains(x)) {
+                same_ids.insert(f.id.clone());
+                folded += 1;
+            }
+        }
+        if folded > 0 {
+            tracing::info!(target: "memory", job_id = %job.id, count = folded, "write.same_object_folded");
+        }
+        let same_object = |f: &Fact| same_ids.contains(&f.id);
         // A change or an end is stated for the writer's own visibility and collection (ADR-022 (3)),
         // and the owner alone changes its facts (SA-AUTHZ-07). Among the owner's callers, a write
         // with an author ends only facts of that author; one with none ends any (step 8″.6).
@@ -2500,4 +2548,4 @@ fn deterministic_uuid(seed: &str) -> Uuid {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

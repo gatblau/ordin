@@ -3,6 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
+use ordin_types::domain::places::PlaceKind;
+
 use crate::error::FileError;
 use crate::PATH_MAX_BYTES;
 
@@ -162,6 +164,10 @@ pub(crate) fn is_text_kind(kind: &str) -> bool {
             | "sh"
             | "sql"
             | "html"
+            // FileService.md FS-HP-1.
+            | "htm"
+            // A Confluence page in a working copy, `<title>.confluence.xhtml` (FileService.md SA-FS-DOC-7).
+            | "xhtml"
             | "css"
             | "svelte"
     )
@@ -224,6 +230,20 @@ pub(crate) fn is_temp_name(name: &str) -> bool {
     name.starts_with(TEMP_PREFIX)
 }
 
+/// The folder at a workspace's own folder root that holds Ordin's listing for agents (FS-GR-3).
+pub(crate) const LISTING_FOLDER: &str = ".ordin";
+
+/// FS-GR-3: `rel` (normalised, relative to the place root) is the listing folder of a workspace's
+/// own folder, or lies below it. Only the root's `.ordin` counts, and only in a workspace's own
+/// folder: a `.ordin` folder deeper down, or in any other place, is the person's and is kept.
+// spec: ordin-desktop/components/FileService#FS-GR-3
+pub(crate) fn is_listing_path(kind: PlaceKind, rel: &str) -> bool {
+    kind == PlaceKind::WorkspaceFolder
+        && rel
+            .strip_prefix(LISTING_FOLDER)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -260,6 +280,21 @@ mod tests {
         assert_eq!(media_type("pdf"), "application/pdf");
         assert_eq!(media_type("zzz"), "application/octet-stream");
         assert!(is_text_kind("rs") && !is_text_kind("pdf"));
+    }
+
+    #[test]
+    fn only_the_own_folder_root_listing_is_excluded() {
+        let own = PlaceKind::WorkspaceFolder;
+        assert!(is_listing_path(own, ".ordin"));
+        assert!(is_listing_path(own, ".ordin/"));
+        assert!(is_listing_path(own, ".ordin/groups.md"));
+        assert!(!is_listing_path(own, ".ordinary"));
+        assert!(!is_listing_path(own, "a/.ordin"));
+        assert!(!is_listing_path(own, "a/.ordin/groups.md"));
+        assert!(!is_listing_path(
+            PlaceKind::PersonsFolder,
+            ".ordin/groups.md"
+        ));
     }
 
     #[test]

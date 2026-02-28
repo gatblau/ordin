@@ -810,3 +810,51 @@ fn every_code_of_the_enum_is_in_all_codes() {
         assert!(crate::ALL_CODES.contains(&value.code()), "{value}");
     }
 }
+
+/// PRJ-CL error rows: code, retryability and no repair action. Each is also provoked in `clone.rs`,
+/// except `PROJ_CLONE_DISK`, which needs a full or read-only disk.
+// spec: ordin-desktop/components/ProjectService#PRJ-CL-5
+#[test]
+fn proj_clone_rows_have_their_code_and_retryability() {
+    let rows = [
+        (
+            ProjectError::CloneAddressInvalid,
+            "PROJ_CLONE_ADDRESS_INVALID",
+            false,
+        ),
+        (ProjectError::CloneNotFound, "PROJ_CLONE_NOT_FOUND", false),
+        (ProjectError::CloneEmpty, "PROJ_CLONE_EMPTY", false),
+        (
+            ProjectError::CloneBranchGone,
+            "PROJ_CLONE_BRANCH_GONE",
+            false,
+        ),
+        (
+            ProjectError::CloneTargetTaken,
+            "PROJ_CLONE_TARGET_TAKEN",
+            false,
+        ),
+        (
+            ProjectError::CloneTargetRefused,
+            "PROJ_CLONE_TARGET_REFUSED",
+            false,
+        ),
+        (ProjectError::CloneDisk, "PROJ_CLONE_DISK", false),
+        (ProjectError::CloneBusy, "PROJ_CLONE_BUSY", true),
+        (ProjectError::CloneUnknown, "PROJ_CLONE_UNKNOWN", false),
+        (
+            ProjectError::CloneNotDownloaded,
+            "PROJ_CLONE_NOT_DOWNLOADED",
+            false,
+        ),
+        (
+            ProjectError::CloneBinUnavailable,
+            "PROJ_CLONE_BIN_UNAVAILABLE",
+            false,
+        ),
+    ];
+    for (error, code, retryable) in rows {
+        assert_row(&error, code, retryable, None);
+        assert!(crate::ALL_CODES.contains(&code), "{code}");
+    }
+}

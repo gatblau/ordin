@@ -108,9 +108,16 @@ impl KnowledgeService {
                         drop(conn);
                         self.outside_edit(row, change).await
                     }
-                    Some(_) => Ok(()),
+                    Some(_) => {
+                        // KS-FO-6: a removed page's file put back where it was.
+                        drop(conn);
+                        self.revive_restored(workspace, change).await.map(|_| ())
+                    }
                     None => {
                         drop(conn);
+                        if self.revive_restored(workspace, change).await? {
+                            return Ok(());
+                        }
                         self.adopt_file(
                             workspace,
                             change.place_id,
@@ -165,6 +172,56 @@ impl KnowledgeService {
                 }
             }
         }
+    }
+
+    /// KS-FO-6: a page file that appears (a binned folder put back) whose header names a removed
+    /// page of this workspace brings that page back at the new path. `false` when it does not.
+    // spec: ordin-desktop/components/KnowledgeService#KS-FO-6
+    async fn revive_restored(
+        &self,
+        workspace: WorkspaceId,
+        change: &PlaceChange,
+    ) -> Result<bool, KnowledgeError> {
+        let file = match self.files.read_file(change.place_id, &change.path).await {
+            Ok(f) => f,
+            Err(_) => return Ok(false),
+        };
+        let Ok(text) = std::str::from_utf8(&file.bytes) else {
+            return Ok(false);
+        };
+        let concept_path = pagefile::concept_path(&change.path);
+        let Some(page_id) = pagefile::read_concept_file(&concept_path, text)
+            .ok()
+            .and_then(|h| h.page_id)
+        else {
+            return Ok(false);
+        };
+        let mut conn = self.conn().await?;
+        let Some(old) = store::page(&mut conn, page_id).await? else {
+            return Ok(false);
+        };
+        if old.workspace_id != workspace
+            || old.state != KnowledgePageState::Removed
+            || !self
+                .name_free(&mut conn, workspace, &old.title, Some(page_id))
+                .await?
+        {
+            return Ok(false);
+        }
+        drop(conn);
+        let version = match change.version {
+            Some(v) => v,
+            None => match self
+                .files
+                .current_version(change.place_id, &change.path)
+                .await
+            {
+                Ok(Some(v)) => v.version,
+                _ => old.file_version,
+            },
+        };
+        self.bring_back(old, change.path.clone(), version).await?;
+        Ok(true)
     }
 
     /// C-1 step 1: a known page file changed by another app.

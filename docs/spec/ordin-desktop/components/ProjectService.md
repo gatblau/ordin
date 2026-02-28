@@ -1,6 +1,6 @@
 # SPEC: Project Service
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (`FetchOutcome` and `CheckResult` are named `ProjectFetchOutcome` and `ProjectCheckResult`, apart from the Catalogue Service's and the Setup Assistant's types) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-01-29 (the push host a test may override, PROJ-SEAM-1 to PROJ-SEAM-3; Approved by the user 2026-01-29)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (`FetchOutcome` and `CheckResult` are named `ProjectFetchOutcome` and `ProjectCheckResult`, apart from the Catalogue Service's and the Setup Assistant's types) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-01-29 (the push host a test may override, PROJ-SEAM-1 to PROJ-SEAM-3; Approved by the user 2026-01-29) · amended 2026-02-28 (a GitHub repository downloaded to this computer, PRJ-CL-1 to PRJ-CL-9; Approved)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-projects` · **Build phase:** 5 · **Programs:** D P
@@ -1351,6 +1351,9 @@ None.
 - **PROJ-SSH-4 Making a key (amended January 2026; user decision; Approved by the user January 2026).** `ssh::create_key(folder, program)` creates the folder with mode 0700 when absent, picks the first free name of `ordin_github_ed25519`, `ordin_github_ed25519_2`, `ordin_github_ed25519_3` and so on, and runs `ssh-keygen -q -t ed25519 -N "" -C ordin -f <path>` with no input or output. No pure-Rust crate in the tree writes the OpenSSH private key format, so the computer's `ssh-keygen` is used. A missing program is `KeygenError::Missing`; a run that fails or leaves no readable public key is `KeygenError::Failed`.
 - **PROJ-SSH-5 Checking a key (amended January 2026; user decision; Approved by the user January 2026).** `ssh::check_key(key, limit)` connects to `git@github.com:github/gitignore.git` for fetch with the PROJ-SSH-2 callbacks, as `git ls-remote` would, on its own thread. A connection that lists the remote is `Works`; an authentication failure is `Refused`; any other failure, or no answer within `limit`, is `Unreachable`.
 
+- **PROJ-SSH-6 The check's failure is logged (amended February 2026; user decision; Approved by the user February 2026).** Each failed connection of PROJ-SSH-2 and PROJ-SSH-5 writes one `warn` line, with no key material, path or libgit2 message: a refused host key writes `ssh.host_key_refused` with `github` (whether the host was `github.com`) and `key_type` (the host key type libssh2 reports, or none); a failed connection writes `ssh.check_failed` with libgit2's error `code` and `class`; no answer within `limit` writes `ssh.check_timed_out` with `limit_ms`. The outcome each answers is unchanged.
+- **PROJ-SSH-7 GitHub on port 443 when port 22 does not answer (amended February 2026; user decision; Approved by the user February 2026).** Plan 09 Phase 5: on the test Mac the check answered `ssh.check_timed_out` while the same key worked from the terminal, whose `~/.ssh/config` sends `github.com` to `ssh.github.com` port 443; the company network opens a TCP connection to port 22 and then stops SSH on it. Before **Check it works** connects, and before a Git operation over SSH when no probe ran in the last 10 minutes, ordin connects to `github.com:22` and waits up to 3 seconds for the SSH greeting (the first four bytes `SSH-`), sending nothing; a connection that does not open or stays silent counts as not answering, and `ssh.github.com:443` is tried the same way. Port 443 answering and port 22 not → every GitHub SSH address is `ssh://git@ssh.github.com:443/<owner>/<name>.git` and `ssh.port_443_used` is logged once per probe; otherwise the address stays `git@github.com:<owner>/<name>.git`. The host key check of PROJ-SSH-2 accepts the host `ssh.github.com` with the same built-in fingerprints. An origin of the port-443 form reads as GitHub's (SA-CLOSE-01). The person's `~/.ssh/config` is still not read.
+
 ```gherkin
 Feature: GitHub with an SSH key (PROJ-SSH-1 to PROJ-SSH-5)
 
@@ -1371,3 +1374,236 @@ Feature: GitHub with an SSH key (PROJ-SSH-1 to PROJ-SSH-5)
     Then the reply is PROJ_SIGN_IN_NEEDED
 ```
 
+
+## Amendment 2026-02-24 — Issues in an agent's repository (PRJ-SI-1) (ADR-127; design approved by the user 2026-02-24)
+
+- **PRJ-SI-1 Three issue methods, GitHub only, with the person's own sign-in,** over the same `gh api` route as the Project Service's other GitHub REST calls. Called only by Self Improvement, and only after the person approved the approval card.
+  - `find_issue(repo: GithubRepo, fingerprint: String) -> Result<Option<IssueRef>, ProjectError>`: `GET repos/{owner}/{name}/issues?state=open&per_page=100`, up to 5 pages; returns the first issue whose body contains the line `ordin-fingerprint: <fingerprint>`.
+  - `open_issue(repo, title: String /* 1–120 chars */, body: String /* 1–8,000 chars */) -> Result<IssueRef, ProjectError>`: `POST repos/{owner}/{name}/issues`.
+  - `comment_issue(repo, number: u64, body: String /* 1–4,000 chars */) -> Result<(), ProjectError>`: `POST repos/{owner}/{name}/issues/{number}/comments`.
+  - `IssueRef { number: u64, url: String }`. Timeout 15 s per call; one retry after 2 s on a 5xx; no retry on 4xx.
+
+### Error Table — rows added
+
+| Code | Condition | Result |
+|---|---|---|
+| `PROJ_SIGN_IN_NEEDED` (existing) | No GitHub sign-in | Nothing sent |
+| `PROJ_ISSUES_DISABLED` | GitHub answers 410, or 404 on the issues path of a readable repository | Nothing sent |
+| `PROJ_ISSUE_HOST_UNSUPPORTED` | The repository is not on github.com | Nothing sent |
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-28 — Getting a GitHub repository onto this computer (PRJ-CL-1 to PRJ-CL-9) (Approved)
+
+> **Status:** Approved by the user 2026-02-28 ("approve all, go with your recommendations"), with the HLD changes of revision 0.79.0. Source: the user's request of 2026-02-28 (add a code repository to a workspace from its GitHub address, choosing the branch). User decisions 2026-02-28: a downloaded repository goes in `~/ordin/code` by default and the person may choose another folder; when its link is removed the person is offered to keep or delete the copy. **derivedFromHld:** 0.79.0 (ADR-129). Counterparts: ServiceApi.md SVC-CL-1 to SVC-CL-7, ScreensModule.md SM-CL-1 to SM-CL-9, ErrorHandling.md EH-CL-1, phase 2C W-CL-1 to W-CL-3.
+>
+> Evidence read: this spec's §3 *Credentials and remotes* (HTTPS on the remote's host, token from `identity.access_token(CredentialKind::Github, None)` per operation, `GIT_NETWORK_TIMEOUT`, `PROJ_SIGN_IN_NEEDED`, `PROJ_REMOTE_UNREACHABLE`, `PROJ_RATE_LIMITED`); PROJ-SSH-1 (a chosen SSH key carries every git network operation on a GitHub repository); `crates/ordin-projects/src/ssh.rs:195` `github_repository(url) -> Option<String>` (`owner/name` of the SSH forms and `https://github.com/owner/name[.git]`); `crates/ordin-projects/src/sql/` (`sqlite_v1.sql` to `sqlite_v3.sql`); Data Model (`projects`, `language_server_answers`); SA-RECON-11 (a language server asks once per place); WorkspaceService.md:826 (a `git_repository_folder` link needs `<path>/.git`); `Cargo.toml:171` (`trash = "5.2.9"`, a workspace dependency already used by `ordin-files`).
+
+- **PRJ-CL-1 What is added.** Ordin can make a local copy of a GitHub repository (a *downloaded repository*): it lists the repository's branches, clones one branch into a folder on the person's computer, reports progress, can be cancelled, remembers which folders it made, and can later move such a folder to the operating system's bin. The copy is an ordinary repository: it is then linked to a workspace as a `git_repository_folder` exactly as a folder the person chose (WorkspaceService.md, unchanged), and every later operation (open, tasks, editor, terminal, commit, push, language-server question) is the existing one. Only github.com is served; a GitLab address is refused with `PROJ_CLONE_ADDRESS_INVALID` (*assumed here*, SA-CL-01). Desktop program only: the personal server has no person's computer to clone onto.
+
+- **PRJ-CL-2 Constants** (*chosen here*).
+
+  | Constant | Value | Reason |
+  |---|---|---|
+  | `CLONE_PARENT_DEFAULT` | `<home>/ordin/code` (`%USERPROFILE%\ordin\code` on Windows), home from `std::env::home_dir()` (no new crate), in `ordin_types::paths::plain_form` | User decision 2026-02-28 |
+  | `CLONE_BRANCHES_MAX` | 5 000 | A branch list beyond this is truncated, `truncated = true` |
+  | `CLONES_RUNNING_MAX` | 3 | Clones running at once; a fourth → `PROJ_CLONE_BUSY` |
+  | `CLONE_PROGRESS_KEPT` | 10 minutes after a clone ends | Then `clone_progress` → `PROJ_CLONE_UNKNOWN` |
+  | `CLONE_NETWORK_ATTEMPTS` | 3, 2 s then 4 s apart, ±20 % jitter | A network failure before any object arrived; none after objects arrived |
+
+- **PRJ-CL-3 Public interface** (added to `ProjectService`):
+
+  ```rust
+  pub async fn remote_branches(&self, address: &str) -> Result<RemoteBranches, ProjectError>;
+  pub async fn start_clone(&self, address: &str, branch: &str, parent: Option<std::path::PathBuf>) -> Result<CloneId, ProjectError>;
+  pub fn clone_progress(&self, id: CloneId) -> Result<CloneProgress, ProjectError>;
+  pub fn cancel_clone(&self, id: CloneId) -> Result<(), ProjectError>;
+  pub async fn clone_removal_facts(&self, path: &std::path::Path) -> Result<CloneRemovalFacts, ProjectError>;
+  pub async fn delete_downloaded_copy(&self, path: &std::path::Path) -> Result<(), ProjectError>;
+  ```
+
+  The types are phase 2C W-CL-1 to W-CL-3: `RemoteBranches { repository, default_branch, branches, truncated, default_parent }`, `CloneId` (UUIDv7), `CloneProgress { state, received_objects, total_objects, received_bytes, path, existing, error }` with `state` one of `running`, `done`, `failed`, `cancelled`, and `CloneRemovalFacts { downloaded_by_ordin, uncommitted_files, unpushed_commits, stashes }`.
+
+- **PRJ-CL-4 `remote_branches`.** (1) `github_repository(address)` → `owner/name`, else `PROJ_CLONE_ADDRESS_INVALID` with no network call. (2) Open an anonymous remote at `https://github.com/<owner>/<name>.git` (at the SSH address of PROJ-SSH-1/PROJ-SSH-7 when a key is chosen) and connect for fetch, as `git ls-remote` would, on a blocking thread with `GIT_NETWORK_TIMEOUT`. Over HTTPS the first attempt sends no credential (a public repository needs none, SA-CL-02); when GitHub asks for one, the §3 step 2 callback answers once with the token, and `CRED_SIGN_IN_REQUIRED` → `PROJ_SIGN_IN_NEEDED`. (3) An authentication failure with a token, or a 404, → `PROJ_CLONE_NOT_FOUND` (GitHub answers a private repository the person cannot read as not found). (4) `branches` = the names under `refs/heads/`, sorted with the default first and the rest by byte order, at most `CLONE_BRANCHES_MAX`; `default_branch` = the target of the remote `HEAD` symbolic reference, else `main` when listed, else the first name; no branch at all → `PROJ_CLONE_EMPTY`. (5) `default_parent` = `CLONE_PARENT_DEFAULT`. Network failures and rate limits map as §3 step 3. Nothing is written to disk.
+
+- **PRJ-CL-5 `start_clone`.** Checks, in order, before the call returns: (1) the address as PRJ-CL-4 step 1; `branch` 1–255 bytes with no control character and valid as `refs/heads/<branch>` (`git2::Reference::is_valid_name`), else `PROJ_CLONE_BRANCH_GONE`. (2) `parent` = the given path or `CLONE_PARENT_DEFAULT`; it must be absolute, else `PROJ_CLONE_TARGET_REFUSED`; `rules.is_protected_location(parent)` → `PROJ_CLONE_TARGET_REFUSED`; `CLONE_PARENT_DEFAULT` is created with `create_dir_all` when absent, a chosen parent must already exist (`PROJ_CLONE_TARGET_REFUSED`). (3) The target is `<parent>/<name>`. When it exists: a repository whose `origin` URL gives the same `owner/name` through `github_repository` → no clone is made; a clone record (PRJ-CL-7) is **not** written, since Ordin did not make it; the clone id answers `done` at once with `existing = true` and its `path`; its checked-out branch is left as it is (SA-CL-03). Anything else at the target (a file, a folder holding anything, another repository) → `PROJ_CLONE_TARGET_TAKEN`. (4) A target already being cloned by a running clone → `PROJ_CLONE_BUSY`, and `CLONES_RUNNING_MAX` running → `PROJ_CLONE_BUSY`. Then the call returns the `CloneId` and the clone runs on a blocking thread:
+  1. Clone into `<parent>/.<name>.ordin-partial-<CloneId>` with `git2::build::RepoBuilder`, `branch(branch)`, the fetch options of PRJ-CL-4 step 2 (credentials as there; SSH under PROJ-SSH-1) and a `transfer_progress` callback that stores `received_objects`, `total_objects`, `received_bytes` and returns `false` once `cancel_clone` was called.
+  2. Set `origin`'s URL to `https://github.com/<owner>/<name>.git` (no user, no token; SA-CL-04), whatever address form was typed. A chosen SSH key still carries later operations (PROJ-SSH-1).
+  3. Rename the partial folder to the target. The rename is the only step that makes the target appear, so no partial repository is ever at the target; a target that appeared meanwhile → `PROJ_CLONE_TARGET_TAKEN`.
+  4. Write the clone record (PRJ-CL-7); `state = done`, `path` = the target in plain form.
+  On failure or cancel, the partial folder is removed (`remove_dir_all`, a failure logged `clone.cleanup_failed` with the clone id only) and `state` is `failed` with `error` or `cancelled`. Error mapping: the branch not on the remote → `PROJ_CLONE_BRANCH_GONE`; not found or no access → `PROJ_CLONE_NOT_FOUND`; sign-in → `PROJ_SIGN_IN_NEEDED`; network, after `CLONE_NETWORK_ATTEMPTS` when no object had arrived → `PROJ_REMOTE_UNREACHABLE`; rate limit → `PROJ_RATE_LIMITED`; no space or a write refused (`ENOSPC`, `EACCES`, `EROFS` and their Windows equivalents) → `PROJ_CLONE_DISK`; any other libgit2 error → `PROJ_GIT_FAILED`. No time limit applies to the whole clone; `GIT_NETWORK_TIMEOUT` applies to each network read.
+
+- **PRJ-CL-6 `clone_progress` and `cancel_clone`.** Progress lives in memory only, per `CloneId`, until `CLONE_PROGRESS_KEPT` after the end; an unknown or expired id → `PROJ_CLONE_UNKNOWN`. `cancel_clone` on a running clone sets the cancel flag and returns at once; on an ended clone it does nothing and returns `Ok`. A program that stops during a clone leaves `.<name>.ordin-partial-*` folders: at start, every such folder directly inside `CLONE_PARENT_DEFAULT` is removed (chosen parents are not scanned; SA-CL-05).
+
+- **PRJ-CL-7 The clone record.** Migration step 4, `(4, "downloaded repositories", include_str!("sql/sqlite_v4.sql"))`, appended to this crate's SQLite migrations; steps 1 to 3 are not edited. It only adds a table, so it is not destructive. Rollback: forward-only (SA-XC-07); the SQLite backup taken before migrating restores the earlier version.
+
+  ```sql
+  -- spec: ordin-desktop/components/ProjectService#PRJ-CL-7
+  CREATE TABLE downloaded_repositories (
+      path         TEXT PRIMARY KEY CHECK (length(path) BETWEEN 1 AND 4096),
+      repository   TEXT NOT NULL CHECK (length(repository) BETWEEN 3 AND 201),
+      branch       TEXT NOT NULL CHECK (length(branch) BETWEEN 1 AND 255),
+      cloned_at    TEXT NOT NULL
+  );
+  ```
+
+  `path` is the target in plain form, `repository` the `owner/name`. A clone onto a path that has a row (the earlier folder was deleted outside Ordin) replaces the row.
+
+- **PRJ-CL-8 `clone_removal_facts`.** `downloaded_by_ordin` is true only when `path` (in plain form) has a `downloaded_repositories` row **and** the folder's `origin` still gives that row's `repository`; otherwise every count is 0 and nothing else is read. When true: `uncommitted_files` = the `git2` status entries that are not ignored and not `CURRENT` (untracked included); `unpushed_commits` = for each local branch, the commits reachable from it and from no `refs/remotes/origin/*` reference, counted once across branches; `stashes` = the stash count. Read-only; no network.
+
+- **PRJ-CL-9 `delete_downloaded_copy`.** Refuses with `PROJ_CLONE_NOT_DOWNLOADED` unless PRJ-CL-8 gives `downloaded_by_ordin = true`. A project open on the place of that folder is closed first (`close_project`, with its language servers and terminals). The folder goes to the operating system's bin with `trash::delete`; a failure (no bin on that volume, or refused) → `PROJ_CLONE_BIN_UNAVAILABLE` and the folder is left untouched. Coding-task worktrees of that project under `WORKTREE_ROOT` are removed as at the project's close. The row is deleted after the move. Journal `downloaded_repository_deleted {}` (no path or name). Whether another workspace still links the folder is the Service API's check (ServiceApi.md SVC-CL-5), since this crate does not read workspaces.
+
+### Assumptions
+
+| ID | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|
+| SA-CL-01 | github.com only | The request names GitHub; GitLab can follow on the same path | GitLab addresses are refused until added |
+| SA-CL-02 | A public repository is listed and cloned with no credential | A person who has not signed in can still add a public repository | One extra round trip for private repositories |
+| SA-CL-03 | An existing copy of the same repository is linked as it is, without switching its branch | Switching could disturb the person's own work in that folder | The person switches branch in the git views after adding |
+| SA-CL-04 | `origin` is always stored as the HTTPS address | Keeps the token out of `.git/config` and matches §3; a chosen SSH key still applies | None for git; another tool reading `origin` sees HTTPS |
+| SA-CL-05 | Leftover partial folders are cleaned only under the default parent | A chosen parent is the person's own folder; Ordin does not scan it | A `.…ordin-partial-…` folder may remain in a chosen parent after a crash |
+
+### Error Table — rows added
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The address is not a GitHub repository address | `Err(permanent)` | `PROJ_CLONE_ADDRESS_INVALID` | `{"error":"That isn't a GitHub repository address. Paste the address from the repository's page on github.com.","code":"PROJ_CLONE_ADDRESS_INVALID","action":null}` |
+| Not found, or the person cannot read it | `Err(permanent)` | `PROJ_CLONE_NOT_FOUND` | `{"error":"GitHub can't find that repository, or you don't have access to it.","code":"PROJ_CLONE_NOT_FOUND","action":null}` |
+| The repository has no branches | `Err(permanent)` | `PROJ_CLONE_EMPTY` | `{"error":"That repository is empty, so there's nothing to get yet.","code":"PROJ_CLONE_EMPTY","action":null}` |
+| The branch is not on GitHub (deleted since listing, or invalid) | `Err(permanent)` | `PROJ_CLONE_BRANCH_GONE` | `{"error":"That branch isn't on GitHub any more. Choose another branch.","code":"PROJ_CLONE_BRANCH_GONE","action":null}` |
+| The target holds something else | `Err(permanent)` | `PROJ_CLONE_TARGET_TAKEN` | `{"error":"There's already a folder with that name there. Choose another folder.","code":"PROJ_CLONE_TARGET_TAKEN","action":null}` |
+| The parent is protected, relative or missing | `Err(permanent)` | `PROJ_CLONE_TARGET_REFUSED` | `{"error":"Ordin can't put a repository in that folder. Choose another folder.","code":"PROJ_CLONE_TARGET_REFUSED","action":null}` |
+| No space, or writing refused | `Err(permanent)` | `PROJ_CLONE_DISK` | `{"error":"There isn't enough space, or Ordin can't write to that folder.","code":"PROJ_CLONE_DISK","action":null}` |
+| Three clones running, or this target being cloned | `Err(retryable)` | `PROJ_CLONE_BUSY` | `{"error":"Ordin is already getting this or other repositories. Try again when they finish.","code":"PROJ_CLONE_BUSY","action":null}` |
+| Unknown or expired clone id | `Err(permanent)` | `PROJ_CLONE_UNKNOWN` | `{"error":"That download isn't running any more.","code":"PROJ_CLONE_UNKNOWN","action":null}` |
+| Deleting a folder Ordin did not download | `Err(permanent)` | `PROJ_CLONE_NOT_DOWNLOADED` | `{"error":"Ordin only deletes copies it downloaded itself.","code":"PROJ_CLONE_NOT_DOWNLOADED","action":null}` |
+| The bin cannot take the folder | `Err(permanent)` | `PROJ_CLONE_BIN_UNAVAILABLE` | `{"error":"The folder couldn't be moved to the bin, so it was left where it is.","code":"PROJ_CLONE_BIN_UNAVAILABLE","action":null}` |
+| Sign-in needed / network / rate limit | as §3 | `PROJ_SIGN_IN_NEEDED` / `PROJ_REMOTE_UNREACHABLE` / `PROJ_RATE_LIMITED` (existing) | existing bodies |
+
+### Security, performance and observability
+
+- The token is used only inside the §3 credentials callback and never reaches `origin`, a log, an error, `CloneProgress` or the record (SA-CL-04). Logs: `clone.started {clone_id}`, `clone.ended {clone_id, state, code, objects, elapsed_ms}`, `clone.cleanup_failed {clone_id}`; no address, owner, name, branch or path.
+- The cloned repository runs no code: libgit2 runs no hooks, and language servers still wait for the person's answer (SA-RECON-11). Checkout writes only below the partial folder; libgit2's path checks refuse `..` and `.git` entries.
+- `remote_branches` p95 < 3 s for a repository of 1 000 branches on a 20 ms link. `clone_progress` answers from memory in < 5 ms.
+
+```gherkin
+Feature: Getting a GitHub repository onto this computer (PRJ-CL)
+
+  Scenario: Happy path — list branches of a public repository
+    Given a wiremock'd GitHub serving acme/portal with branches main, release and HEAD -> main
+    When remote_branches("https://github.com/acme/portal") is called while signed out
+    Then the result has repository "acme/portal", default_branch "main", branches ["main","release"], truncated false
+    And no token was read
+
+  Scenario Outline: Every accepted address form
+    When remote_branches("<address>") is called
+    Then the repository is "acme/portal"
+    Examples:
+      | address                               |
+      | https://github.com/acme/portal        |
+      | https://github.com/acme/portal.git    |
+      | git@github.com:acme/portal.git        |
+
+  Scenario: Error — not a GitHub address
+    When remote_branches("https://gitlab.com/acme/portal") is called
+    Then it fails with PROJ_CLONE_ADDRESS_INVALID and no connection was made
+
+  Scenario: Error — private repository while signed out
+    Given acme/secret asks for credentials and no GitHub sign-in exists
+    When remote_branches("https://github.com/acme/secret") is called
+    Then it fails with PROJ_SIGN_IN_NEEDED
+
+  Scenario: Error — no access
+    Given the person is signed in and GitHub answers 404 for acme/secret
+    When remote_branches("https://github.com/acme/secret") is called
+    Then it fails with PROJ_CLONE_NOT_FOUND
+
+  Scenario: Error — empty repository
+    Given acme/blank has no branches
+    When remote_branches("https://github.com/acme/blank") is called
+    Then it fails with PROJ_CLONE_EMPTY
+
+  Scenario: Happy path — clone a chosen branch into the default folder
+    Given ~/ordin/code does not exist
+    When start_clone("https://github.com/acme/portal", "release", None) runs to the end
+    Then ~/ordin/code/portal exists with branch "release" checked out
+    And its origin is "https://github.com/acme/portal.git"
+    And downloaded_repositories holds a row for that path
+    And no file under it, and no log line, contains the token
+
+  Scenario: Happy path — a chosen folder
+    When start_clone("git@github.com:acme/portal.git", "main", Some("/Users/sam/src")) runs to the end
+    Then /Users/sam/src/portal exists with branch "main" checked out
+
+  Scenario: Edge — the same repository is already there
+    Given /Users/sam/src/portal is a clone of acme/portal on branch "main"
+    When start_clone("https://github.com/acme/portal", "release", Some("/Users/sam/src")) is called
+    Then clone_progress answers done with existing true and path "/Users/sam/src/portal"
+    And the checked-out branch is still "main" and no row is written
+
+  Scenario: Error — the target is taken
+    Given /Users/sam/src/portal is a folder holding notes.txt
+    When start_clone("https://github.com/acme/portal", "main", Some("/Users/sam/src")) is called
+    Then it fails with PROJ_CLONE_TARGET_TAKEN
+
+  Scenario: Error — a protected parent
+    When start_clone("https://github.com/acme/portal", "main", Some("/System")) is called
+    Then it fails with PROJ_CLONE_TARGET_REFUSED
+
+  Scenario: Error — the branch was deleted after listing
+    Given branch "release" is removed from acme/portal after remote_branches
+    When start_clone("https://github.com/acme/portal", "release", None) runs
+    Then clone_progress answers failed with PROJ_CLONE_BRANCH_GONE
+    And neither ~/ordin/code/portal nor any .portal.ordin-partial-* folder exists
+
+  Scenario: Error — the network drops part-way
+    Given the connection closes after 40% of the objects
+    When the clone runs
+    Then clone_progress answers failed with PROJ_REMOTE_UNREACHABLE and no folder is left
+
+  Scenario: Error — the disk is full
+    Given writing below ~/ordin/code fails with ENOSPC
+    When the clone runs
+    Then clone_progress answers failed with PROJ_CLONE_DISK and no folder is left
+
+  Scenario: Error — a fourth clone
+    Given three clones are running
+    When start_clone is called again
+    Then it fails with PROJ_CLONE_BUSY
+
+  Scenario: Cancel
+    Given a clone is running
+    When cancel_clone is called
+    Then clone_progress answers cancelled and no folder is left at the target
+
+  Scenario: Error — unknown clone id
+    When clone_progress is called with an id never issued
+    Then it fails with PROJ_CLONE_UNKNOWN
+
+  Scenario: Removal facts of a downloaded copy with work in it
+    Given ~/ordin/code/portal was downloaded by Ordin, has 2 changed files, 1 commit not on origin and 1 stash
+    When clone_removal_facts("~/ordin/code/portal") is called
+    Then the facts are downloaded_by_ordin true, uncommitted_files 2, unpushed_commits 1, stashes 1
+
+  Scenario: A folder the person chose is never offered for deletion
+    Given /Users/sam/src/portal has no downloaded_repositories row
+    When clone_removal_facts is called for it
+    Then downloaded_by_ordin is false
+    And delete_downloaded_copy for it fails with PROJ_CLONE_NOT_DOWNLOADED
+
+  Scenario: Delete moves the copy to the bin
+    Given ~/ordin/code/portal was downloaded by Ordin
+    When delete_downloaded_copy is called
+    Then the folder is in the operating system's bin and its row is gone
+
+  Scenario: Error — the bin refuses
+    Given the bin cannot take ~/ordin/code/portal
+    When delete_downloaded_copy is called
+    Then it fails with PROJ_CLONE_BIN_UNAVAILABLE and the folder is unchanged
+```
+
+### Gaps
+
+None.

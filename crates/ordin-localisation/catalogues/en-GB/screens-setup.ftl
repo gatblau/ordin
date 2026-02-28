@@ -5,6 +5,11 @@
 
 # ---- Getting ready ----------------------------------------------------------------------------------
 setup-getting-ready = Getting you ready…
+setup-move-title = Move ordin to your Applications folder?
+setup-move-line = It goes in the Applications folder in your home folder. No administrator is needed.
+setup-move-do = Move ordin
+setup-move-later = Not now
+setup-move-moving = Moving ordin…
 setup-progress-count = { $done } of { $total } done
 setup-sends-to = To do the work, Ordin sends what it reads to { $harness }. Your documents stay where they live.
 
@@ -26,6 +31,17 @@ setup-step-programs = Checking the programs ordin uses
 setup-step-craft-apps = Checking the company's apps
 # Only in the start checks on the desktop (ScreensModule.md SM-FS-8).
 setup-step-second-install = Checking for another copy of ordin
+# Only while the person chooses the assistant (ScreensModule.md SM-FS-12).
+setup-step-harness-choice = Choosing your assistant
+
+# ---- Which assistant (ScreensModule.md SM-FS-10 to SM-FS-12) -----------------------------------------
+setup-choose-heading = Which assistant should ordin use?
+setup-choose-note = Both are on this computer. You can change this later in Settings › Agents and models.
+setup-choose-signed-in = Signed in
+setup-choose-sign-in-next = You'll sign in next
+setup-choose-pick-first = Choose an assistant
+setup-choose-use = Use { $harness }
+setup-choose-restarting = Starting ordin again with { $harness }…
 
 # ---- Signing in --------------------------------------------------------------------------------------
 setup-sign-in = Sign in to { $harness }
@@ -47,6 +63,8 @@ setup-no-profile-address = ordin can't reach your company's settings.
 setup-profile-unreachable = Your company's settings can't be reached just now. ordin goes on with the last ones it has.
 setup-harness-missing = Claude Code isn't on this computer yet. Install it, then choose Check again.
 setup-harness-untested = This version of Claude Code hasn't been checked with ordin yet. Install a checked version, then try again.
+setup-harness-missing-copilot = GitHub Copilot isn't on this computer yet. Install it, then choose Check again.
+setup-harness-untested-copilot = This version of GitHub Copilot hasn't been checked with ordin yet. Install a checked version, then try again.
 setup-harness-check-failed = Claude Code couldn't be checked.
 setup-no-harness-access = You don't have Claude access yet.
 setup-sign-in-timeout = The sign-in wasn't finished in time.
@@ -60,3 +78,7 @@ setup-program-failed = A program ordin needs couldn't be set up.
 setup-craft-app-failed = One of the company's apps couldn't be set up.
 # The second-install result (ScreensModule.md SM-UP-9, SM-FS-8).
 setup-second-install = ordin is also installed in { $folder }. Remove one copy, because updates reach only the copy installed for you.
+# The answers of setup.choose_harness (ScreensModule.md SM-FS-11, SM-FS-12).
+setup-no-choice-pending = That question has already been answered.
+setup-harness-not-offered = That assistant isn't available any more. Choose again.
+setup-choice-not-saved = ordin couldn't save your choice. Try again.

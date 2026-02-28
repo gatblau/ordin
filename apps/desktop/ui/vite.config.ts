@@ -8,7 +8,7 @@ import { echartsFrozenPrototype, echartsFrozenPrototypeDeps } from './echarts-fr
 // The tests run in Node with no DOM: stores and helpers directly, components through
 // `svelte/server`'s `render`. A test that needs a DOM opts in with `// @vitest-environment happy-dom`.
 export default defineConfig({
-  // ECharts loads under the window's frozen `Object.prototype` (see the file).
+  // ECharts loads under the window's frozen `Object.prototype` (see the file); Pele needs no rewrite (SM-MM-6).
   plugins: [svelte(), echartsFrozenPrototype()],
   optimizeDeps: { rolldownOptions: { plugins: [echartsFrozenPrototypeDeps()] } },
   // Tests that need Svelte's reactivity (a DOM environment, see tests/support/reactive.svelte.ts) load its browser build. Set only under Vitest: setting

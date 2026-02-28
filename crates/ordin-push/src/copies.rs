@@ -227,6 +227,7 @@ impl PushService {
             },
             asker: None,
             leaves_company: false,
+            for_task: false,
         };
         let card = match self.deps.approvals.request(request).await {
             Ok(card) => card,
@@ -1092,6 +1093,7 @@ impl PushService {
             },
             asker: None,
             leaves_company: false,
+            for_task: false,
         };
         match self.deps.approvals.request(request).await {
             Ok(card) => {
@@ -1367,6 +1369,7 @@ impl PushService {
             },
             asker: None,
             leaves_company: false,
+            for_task: false,
         };
         let card = self
             .deps

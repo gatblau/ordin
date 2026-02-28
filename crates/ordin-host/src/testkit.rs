@@ -623,6 +623,8 @@ pub struct FakeWorkspaces {
     pub results_folder: Mutex<Option<PlaceId>>,
     /// OH-TW-1: what `grants` answers.
     pub grants: Mutex<Vec<ordin_types::domain::places::FolderGrant>>,
+    /// OH-OUT-4: what `own_folder` answers; None answers `WS_NOT_FOUND`.
+    pub own_folder: Mutex<Option<PlaceId>>,
 }
 
 #[async_trait::async_trait]
@@ -687,6 +689,13 @@ impl WorkspacesPort for FakeWorkspaces {
     ) -> Result<Vec<ordin_types::domain::places::FolderGrant>, DepError> {
         self.f.check("workspaces.grants")?;
         Ok(self.grants.lock().unwrap().clone())
+    }
+    async fn own_folder(&self, _id: WorkspaceId) -> Result<PlaceId, DepError> {
+        self.f.check("workspaces.own_folder")?;
+        self.own_folder
+            .lock()
+            .unwrap()
+            .ok_or_else(|| DepError::new("WS_NOT_FOUND", false))
     }
 }
 
@@ -994,7 +1003,11 @@ impl MemoryPort for FakeMemory {
             .lock()
             .unwrap()
             .clone()
-            .unwrap_or(VocabularyView { terms: vec![] }))
+            .unwrap_or(VocabularyView {
+                terms: vec![],
+                stances: vec![],
+                alike: vec![],
+            }))
     }
     async fn remember(
         &self,
@@ -1078,6 +1091,8 @@ pub struct FakeKnowledge {
     pub written: Mutex<Vec<ordin_knowledge::WritePage>>,
     pub pages: Mutex<HashMap<KnowledgePageId, PageText>>,
     pub proposed: Mutex<Vec<(KnowledgePageId, String, RunId)>>,
+    /// OH-AK-3, OH-AK-5: the pages `pages_citing` answers, by location.
+    pub citing: Mutex<HashMap<String, Vec<ordin_knowledge::CitingPage>>>,
 }
 
 #[async_trait::async_trait]
@@ -1109,6 +1124,21 @@ impl KnowledgePort for FakeKnowledge {
         self.f.check("knowledge.propose_update")?;
         self.proposed.lock().unwrap().push((page_id, body, run_id));
         Ok(())
+    }
+    async fn pages_citing(
+        &self,
+        _workspace_id: WorkspaceId,
+        location: &str,
+        _since: Option<Timestamp>,
+    ) -> Result<Vec<ordin_knowledge::CitingPage>, DepError> {
+        self.f.check("knowledge.pages_citing")?;
+        Ok(self
+            .citing
+            .lock()
+            .unwrap()
+            .get(location)
+            .cloned()
+            .unwrap_or_default())
     }
 }
 
@@ -1241,6 +1271,16 @@ pub struct FakeFiles {
     pub missing: Mutex<Vec<String>>,
     /// OH-TW-1: the places `place` knows, with their paths; any other answers `FILE_PLACE_NOT_FOUND`.
     pub places: Mutex<HashMap<PlaceId, String>>,
+    /// OH-OUT-4: the folders `folder_exists` finds, as (place, relative folder).
+    pub folders: Mutex<Vec<(PlaceId, String)>>,
+    /// OH-RF-1: the files each run wrote, newest first, as (place, relative path).
+    pub written: Mutex<HashMap<RunId, Vec<(PlaceId, String)>>>,
+    /// OH-UR-2: what `undo_run` answers per run; a run not here answers zero counts.
+    pub undone: Mutex<HashMap<RunId, ordin_files::RunUndone>>,
+    /// OH-UR-2: the runs `undo_run` was called for, in order.
+    pub undo_calls: Mutex<Vec<RunId>>,
+    /// OH-AK-7: a file's bytes by path; any other path reads as its own path's bytes.
+    pub contents: Mutex<HashMap<String, Vec<u8>>>,
 }
 
 #[async_trait::async_trait]
@@ -1252,9 +1292,17 @@ impl FilesPort for FakeFiles {
         }
         use sha2::Digest;
         let hex = format!("{:x}", sha2::Sha256::digest(path.as_bytes()));
+        let bytes = self
+            .contents
+            .lock()
+            .unwrap()
+            .get(path)
+            .cloned()
+            .unwrap_or_else(|| path.as_bytes().to_vec());
         Ok(PlaceFile {
             hash: ordin_types::num::Sha256Hex::parse(&hex).expect("a sha-256 in hex"),
             media_type: "text/plain".to_owned(),
+            bytes,
         })
     }
     async fn place(
@@ -1276,6 +1324,60 @@ impl FilesPort for FakeFiles {
             kind: ordin_types::domain::places::PlaceKind::WorkingCopy,
             added_at: Timestamp::now(),
         })
+    }
+    async fn folder_exists(&self, place_id: PlaceId, folder: &str) -> Result<bool, DepError> {
+        self.f.check("files.folder_exists")?;
+        Ok(self
+            .folders
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(p, f)| *p == place_id && f == folder))
+    }
+    async fn files_written_by_run(
+        &self,
+        run_id: RunId,
+        _since: Timestamp,
+        limit: u32,
+    ) -> Result<Vec<(PlaceId, String)>, DepError> {
+        self.f.check("files.files_written_by_run")?;
+        let mut w = self
+            .written
+            .lock()
+            .unwrap()
+            .get(&run_id)
+            .cloned()
+            .unwrap_or_default();
+        w.truncate(limit as usize);
+        Ok(w)
+    }
+    async fn run_changes(
+        &self,
+        _run_id: RunId,
+        _limit: u32,
+    ) -> Result<ordin_files::RunChanges, DepError> {
+        self.f.check("files.run_changes")?;
+        Ok(ordin_files::RunChanges {
+            changes: vec![],
+            total: 0,
+            too_many: false,
+        })
+    }
+    async fn undo_run(&self, run_id: RunId) -> Result<ordin_files::RunUndone, DepError> {
+        self.undo_calls.lock().unwrap().push(run_id);
+        self.f.check("files.undo_run")?;
+        Ok(self
+            .undone
+            .lock()
+            .unwrap()
+            .get(&run_id)
+            .cloned()
+            .unwrap_or(ordin_files::RunUndone {
+                restored: 0,
+                binned: 0,
+                brought_back: 0,
+                skipped: vec![],
+            }))
     }
 }
 
@@ -1319,6 +1421,16 @@ impl LocalisationPort for FakeLocalisation {
             if let Some(word) = word {
                 return word.to_owned();
             }
+        }
+        // OH-SIL-4: the en-GB words, so tests read the messages as a person would.
+        match message {
+            LocMessage::TurnNoAnswer => {
+                return "I didn't get an answer back this time. Please send your message again. If it keeps happening, choose Save logs for support… in Settings › Diagnostics.".to_owned();
+            }
+            LocMessage::TaskLost { agent } => {
+                return format!("Ordin lost track of {agent}'s task, so its end won't be shown here. Its files are still saved in the workspace's folder.");
+            }
+            _ => {}
         }
         format!("{message:?}")
     }
@@ -1428,6 +1540,7 @@ impl Fakes {
             grants_set: Mutex::new(vec![]),
             results_folder: Mutex::new(None),
             grants: Mutex::new(vec![]),
+            own_folder: Mutex::new(None),
         });
         let journal = Arc::new(FakeJournal {
             f: f.clone(),
@@ -1474,6 +1587,7 @@ impl Fakes {
             written: Mutex::new(vec![]),
             pages: Mutex::new(HashMap::new()),
             proposed: Mutex::new(vec![]),
+            citing: Mutex::new(HashMap::new()),
         });
         let push = Arc::new(FakePush {
             f: f.clone(),
@@ -1507,6 +1621,11 @@ impl Fakes {
             f: f.clone(),
             missing: Mutex::new(vec![]),
             places: Mutex::new(HashMap::new()),
+            folders: Mutex::new(vec![]),
+            written: Mutex::new(HashMap::new()),
+            undone: Mutex::new(HashMap::new()),
+            undo_calls: Mutex::new(vec![]),
+            contents: Mutex::new(HashMap::new()),
         });
         let ports = Ports {
             supervisor: supervisor.clone(),

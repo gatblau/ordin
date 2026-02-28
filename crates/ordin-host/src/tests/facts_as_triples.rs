@@ -296,7 +296,11 @@ async fn edge_the_seed_lists_the_link_words() {
         ObjectKindInput::Thing,
         true,
     ));
-    *f.memory.vocabulary.lock().unwrap() = Some(VocabularyView { terms });
+    *f.memory.vocabulary.lock().unwrap() = Some(VocabularyView {
+        terms,
+        stances: vec![],
+        alike: vec![],
+    });
     f.host
         .send_message(f.ws, "hello".to_owned(), vec![])
         .await
@@ -330,7 +334,11 @@ fn the_link_words_section_is_bounded() {
             )
         })
         .collect();
-    let text = crate::seed::link_words_text(&VocabularyView { terms });
+    let text = crate::seed::link_words_text(&VocabularyView {
+        terms,
+        stances: vec![],
+        alike: vec![],
+    });
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines.len(), 1 + 500 + 1);
     assert_eq!(*lines.last().unwrap(), "… and 3 more");
@@ -432,8 +440,9 @@ async fn happy_path_the_tool_texts_stay_within_the_mcp_fronts_limits() {
         .flat_map(|s| s.tools.iter())
         .find(|t| t.name == "remember")
         .unwrap();
-    assert_eq!(remember.description.chars().count(), 119);
-    assert_eq!(remember.argument_form.chars().count(), 298);
+    // OH-ST-1 (plan 13 Phase 13): the sentence description; the form at the Front's 300 (SPEC-GAP-6).
+    assert_eq!(remember.description.chars().count(), 116);
+    assert_eq!(remember.argument_form.chars().count(), 300);
     assert_eq!(remember.plain.chars().count(), 67);
     let facts = &remember.input_schema["properties"]["facts"];
     assert_eq!(facts["maxItems"], 16);
@@ -454,7 +463,7 @@ async fn happy_path_the_tool_texts_stay_within_the_mcp_fronts_limits() {
 #[test]
 fn edge_the_fixed_instructions_version() {
     // Advanced to 1.3.0 by OH-TF-6, then to 1.4.0 by OH-TOP-2 (topics of things).
-    assert_eq!(crate::FIXED_INSTRUCTIONS_VERSION, "1.4.0");
+    assert_eq!(crate::FIXED_INSTRUCTIONS_VERSION, "1.5.0");
 }
 
 // Scenario: Happy path — the remember schema states the one-claim rule (OH-TR-3)
@@ -479,7 +488,7 @@ async fn happy_path_the_remember_schema_states_the_one_claim_rule() {
     assert!(text["description"]
         .as_str()
         .unwrap()
-        .contains("several claims are several facts"));
+        .contains("Several claims are several facts"));
     let label = item["predicate"]["oneOf"]
         .as_array()
         .unwrap()
@@ -490,7 +499,7 @@ async fn happy_path_the_remember_schema_states_the_one_claim_rule() {
     assert!(label["description"]
         .as_str()
         .unwrap()
-        .contains("never a kind of note"));
+        .contains("Never a kind of note"));
 }
 
 // Error Table row: remember whose facts the Memory Service refuses — Ordin reads what to do instead
@@ -530,6 +539,103 @@ fn a_refused_fact_reaches_ordin_with_the_memory_services_sentence() {
     );
     assert!(
         e.message.contains("how the thing relates to the value"),
+        "{}",
+        e.message
+    );
+}
+
+// ---------------------------------------------------------------- OH-ST-1 to OH-ST-3
+
+// Scenario: Happy path — Ordin remembers a fact with a stance
+// spec: ordin-desktop/components/OrdinHost#OH-ST-1
+#[tokio::test]
+async fn happy_path_ordin_remembers_a_fact_with_a_stance() {
+    let f = fixture().await;
+    f.open().await;
+    let args = json!({
+        "source": "conversation",
+        "facts": [{
+            "stance": "commitTo",
+            "subject": { "name": "making the correct way the easy way" },
+            "predicate": "oftenUsing",
+            "object": { "text": "the simplest, most boring solution" }
+        }]
+    });
+    f.host
+        .tool_provider()
+        .check_arguments(&remember_key(), &args)
+        .expect("the arguments pass");
+    f.tool("remember", args).await.unwrap();
+    let sent = f.memory.facts_remembered.lock().unwrap();
+    let (_, input) = sent.last().expect("memory.remember_facts was called");
+    assert_eq!(
+        input.facts[0].stance,
+        Some(ordin_memory_service::StanceInput::Key(
+            "commitTo".to_owned()
+        ))
+    );
+    // A proposal passes through unchanged.
+    let proposal: ordin_memory_service::TripleInput = serde_json::from_value(json!({
+        "stance": { "propose": { "label": "aim for" } },
+        "subject": { "name": "x" }, "predicate": "p", "object": { "text": "y" }
+    }))
+    .unwrap();
+    assert!(matches!(
+        proposal.stance,
+        Some(ordin_memory_service::StanceInput::Propose { .. })
+    ));
+}
+
+// Scenario: Edge case — the schema lists the place's stances (in Ordin's seed: MemoryService.md
+// SPEC-GAP-5, one `remember` schema for every session)
+// spec: ordin-desktop/components/OrdinHost#OH-ST-1
+#[test]
+fn edge_case_the_places_stances_are_listed_for_ordin() {
+    let stance = |key: &str, label: &str| ordin_memory_service::StanceView {
+        key: key.to_owned(),
+        label: label.to_owned(),
+        added_by: TermOrigin::Seed,
+        fact_count: 0,
+    };
+    let text = crate::seed::link_words_text(&VocabularyView {
+        terms: vec![],
+        stances: vec![stance("commitTo", "commit to"), stance("prefer", "prefer")],
+        alike: vec![],
+    });
+    assert!(
+        text.contains("## Stances\ncommitTo (commit to)\nprefer (prefer)\n"),
+        "{text}"
+    );
+    let schema = serde_json::to_string(&f_schema()).unwrap();
+    assert!(
+        schema.contains("\"stance\""),
+        "the remember schema takes a stance"
+    );
+    assert!(
+        schema.contains("Leave it out for a plain observation"),
+        "REMEMBER_STANCE"
+    );
+}
+
+fn f_schema() -> serde_json::Value {
+    let mut generator = schemars::SchemaGenerator::default();
+    serde_json::to_value(crate::tools::triple_inputs_schema(&mut generator)).unwrap()
+}
+
+// Scenario: Error case — a tensed stance
+// spec: ordin-desktop/components/OrdinHost#OH-ST-2
+#[test]
+fn error_case_a_tensed_stance_reaches_ordin_with_the_base_form() {
+    let tensed = ordin_memory_service::MemoryError::Fact {
+        code: "MEM_STANCE_INVALID",
+        index: 0,
+        field: "stance.propose.label",
+    };
+    let e = crate::ports::memory_refusal(&tensed);
+    assert_eq!(e.code, "MEM_STANCE_INVALID");
+    assert!(!e.retryable);
+    assert!(
+        e.message.contains("in base form, such as \"commit to\""),
         "{}",
         e.message
     );

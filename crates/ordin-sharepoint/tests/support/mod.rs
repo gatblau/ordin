@@ -91,6 +91,7 @@ fn identity_config(dir: &Path, key_file: &Path) -> IdentityConfig {
             key_source: KeySource::KeyFile(key_file.to_path_buf()),
         },
         github_app_client_id: None,
+        microsoft_client_id: None,
         http: reqwest::Client::new(),
         browser: None,
     }
@@ -388,6 +389,7 @@ pub fn link_for(loc: &SharePointLocation) -> SourceLink {
         state: SourceLinkState::Active,
         added_at: Timestamp::now(),
         last_read_at: None,
+        filed_in: String::new(),
     }
 }
 

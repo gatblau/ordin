@@ -739,6 +739,7 @@ impl RulesEngine {
             proposal: wording.proposal,
             asker: facts.asker.clone(),
             leaves_company: false,
+            for_task: false,
         };
         match self.approvals.request(request).await {
             Ok(card) => Some(card.approval_id),

@@ -967,6 +967,72 @@ async fn a_file_already_exists_where_a_binned_file_would_be_restored() {
     assert_eq!(std::fs::read(&abs).unwrap(), b"new");
 }
 
+// FS-FO error table additions (Amendment 2026-02-28).
+
+#[tokio::test]
+async fn a_name_that_is_empty_too_long_forbidden_reserved_or_hidden() {
+    let fx = fixture().await;
+    let p = fx.place("P", PlaceKind::WorkspaceFolder).await;
+    let error = fx.service.create_folder(p.id, "", "a/b").await.unwrap_err();
+    assert_eq!(error.code(), "FILE_NAME_INVALID");
+    assert!(!error.retryable());
+    assert_eq!(
+        lookup("FILE_NAME_INVALID").unwrap().sentence_id,
+        "file-name-invalid"
+    );
+}
+
+#[tokio::test]
+async fn a_linked_page_a_code_repository_an_agent_folder_or_a_worktree() {
+    let fx = fixture().await;
+    for kind in [
+        PlaceKind::WorkingCopy,
+        PlaceKind::AgentFolder,
+        PlaceKind::CodingTaskWorktree,
+    ] {
+        let w = fx.place(&format!("{kind:?}"), kind).await;
+        let error = fx.service.create_folder(w.id, "", "x").await.unwrap_err();
+        assert_eq!(error.code(), "FILE_FOLDER_PLACE_REFUSED", "{kind:?}");
+    }
+    let repo = fx.place("R", PlaceKind::WorkspaceFolder).await;
+    std::fs::create_dir_all(fx.root(&repo).join(".git")).unwrap();
+    let error = fx
+        .service
+        .create_folder(repo.id, "", "x")
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "FILE_FOLDER_PLACE_REFUSED");
+    assert!(!fx.root(&repo).join("x").exists());
+}
+
+#[tokio::test]
+async fn a_new_folder_deeper_than_20_levels() {
+    let fx = fixture().await;
+    let p = fx.place("P", PlaceKind::WorkspaceFolder).await;
+    let parent = vec!["d"; crate::MAX_FOLDER_DEPTH].join("/");
+    let error = fx
+        .service
+        .create_folder(p.id, &parent, "x")
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "FILE_FOLDER_TOO_DEEP");
+    assert!(!fx.root(&p).join("d").exists());
+}
+
+#[tokio::test]
+async fn renaming_or_binning_the_workspace_s_knowledge_folder() {
+    let fx = fixture().await;
+    let p = fx.place("P", PlaceKind::WorkspaceFolder).await;
+    fx.put(&p, "knowledge/a.md", b"a");
+    let error = fx
+        .service
+        .rename_entry(p.id, "knowledge/", "wiki")
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "FILE_FOLDER_KEPT");
+    assert!(fx.root(&p).join("knowledge/a.md").exists());
+}
+
 #[tokio::test]
 async fn agent_file_tool_refused_by_the_work_folder() {
     let fx = fixture().await;
@@ -1287,6 +1353,14 @@ fn x4_every_code_is_registered_to_this_crate() {
         },
         FileError::RestoreTargetExists,
         FileError::MoveTargetExists,
+        FileError::RunStillWriting,
+        FileError::RunTooManyChanges,
+        FileError::NameInvalid,
+        FileError::FolderPlaceRefused,
+        FileError::FolderTooDeep,
+        FileError::FolderKept,
+        FileError::FolderNotEmpty,
+        FileError::FolderTooLarge { files: 5_001 },
         FileError::Invalid("FVER_VERSION_GAP"),
         FileError::WorkFolder("WF_NOT_FOUND"),
     ];

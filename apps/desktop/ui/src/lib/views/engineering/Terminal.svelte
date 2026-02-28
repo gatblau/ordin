@@ -33,6 +33,8 @@
   async function start(): Promise<void> {
     if (app === null || host === null) return;
     const { Terminal } = await loadXterm();
+    // The screen may have closed while xterm loaded: a detached host takes no terminal.
+    if (host?.isConnected !== true) return;
     const term = new Terminal({
       cursorBlink: true,
       convertEol: false,

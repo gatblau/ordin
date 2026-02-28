@@ -156,3 +156,70 @@ describe('Confluence with an API token (SM-NS-2.11)', () => {
     expect(text(draw())).toContain('Not available in this version yet');
   });
 });
+
+// SM-NS-2.11 (amended February 2026; user decision): Replace token… asks for the token only and sends
+// confluence.replace_token (ServiceApi.md SVC-CONF-TOKEN-2); the site and email are never asked for again.
+describe('Replace token… (SM-NS-2.11, SVC-CONF-TOKEN-2)', () => {
+  const connected = (tr: FakeTransport) => tr.on('identity.list', ok({ items: [credential('confluence')] })).on('profile.get_document', DEFAULT_PROFILE);
+
+  it('Happy path — the connected row offers Replace token…; the form asks for the token only', async () => {
+    const { confluence, draw } = await opened(connected, [...GROUPS]);
+    let row = draw();
+    expect(text(row)).toContain('Replace token…');
+    expect(text(row)).toContain('Disconnect');
+    expect(row).not.toContain('id="signin-confluence-replace"');
+    confluence.openReplace();
+    row = draw();
+    expect(row).toContain('id="signin-confluence-replace"');
+    expect(text(row)).toContain('Paste a new API token for acme.atlassian.net.');
+    expect(text(row)).toContain('Save token');
+    expect(text(row)).not.toContain('Replace token…');
+    expect(text(row)).not.toContain('Your Confluence site');
+    expect(text(row)).not.toContain('The email address you sign in to Atlassian with');
+  });
+
+  it('Happy path — Save token sends the token only, clears it, closes the form and reads the list again', async () => {
+    const { t, model, confluence, draw } = await opened((tr) => connected(tr).on('confluence.replace_token', ok({ account_id: '5b10a2844c20165700ede21g', display_name: 'Sam Lee' })));
+    const reads = t.transport.sentOf('identity.list').length;
+    confluence.openReplace();
+    confluence.token = SECRET;
+    expect(await confluence.replace()).toBe(true);
+    expect(t.transport.sentOf('confluence.replace_token').map((r) => r.input)).toEqual([{ token: SECRET }]);
+    expect(confluence.token).toBe('');
+    expect(confluence.replacing).toBe(false);
+    expect(t.transport.sentOf('identity.list').length).toBe(reads + 1);
+    expect(model.items.some((c) => c.kind === 'confluence')).toBe(true);
+    expect(draw()).not.toContain(SECRET);
+  });
+
+  it('Error path — an empty token sends nothing and says so', async () => {
+    const { t, confluence, draw } = await opened(connected);
+    confluence.openReplace();
+    expect(await confluence.replace()).toBe(false);
+    expect(confluence.tokenEmpty).toBe(true);
+    expect(text(draw())).toContain('Paste a token first.');
+    expect(t.transport.sentOf('confluence.replace_token')).toEqual([]);
+  });
+
+  it('Error path — a refused token keeps the form open with its sentence; Try again re-sends the same token; Cancel closes it', async () => {
+    const { t, confluence, draw } = await opened((tr) => connected(tr).on('confluence.replace_token', err('CONF_TOKEN_REFUSED', "Confluence didn't accept those sign-in details. Check them and try again.")));
+    confluence.openReplace();
+    confluence.token = SECRET;
+    expect(await confluence.replace()).toBe(false);
+    const row = draw();
+    expect(confluence.replacing).toBe(true);
+    expect(text(row)).toContain("Confluence didn't accept those sign-in details.");
+    expect(row).not.toContain(SECRET);
+    await confluence.retry();
+    expect(t.transport.sentOf('confluence.replace_token').map((r) => r.input)).toEqual([{ token: SECRET }, { token: SECRET }]);
+    expect(t.transport.sentOf('confluence.connect_token')).toEqual([]);
+    confluence.cancelReplace();
+    expect(confluence.replacing).toBe(false);
+    expect(draw()).not.toContain('id="signin-confluence-replace"');
+  });
+
+  it('a backend that does not answer confluence.replace_token offers no Replace token…', async () => {
+    const { draw } = await opened(connected, [...R1_GROUPS, 'profile']);
+    expect(text(draw())).not.toContain('Replace token…');
+  });
+});

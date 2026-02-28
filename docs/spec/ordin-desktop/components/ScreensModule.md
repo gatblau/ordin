@@ -1,6 +1,6 @@
 # SPEC: App Shell, Block Renderer (drawing side) · amended January 2026 (user decision; Approved by the user January 2026): one what-you-see editor wherever a person writes Markdown — the document editor, a knowledge page's body and an adopted page's body (SM-NS-4.6, the Edit of the ADR-104 amendment's item 3, SM-NS-13); an email draft keeps a plain text box
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (the dictation type is `DictationAvailability`) · amended January 2026 (ADR-115) · amended January 2026 (ADR-072) · amended January 2026 (FU-089, FU-127; approved by the user 2026-01-10) · amended January 2026 (FU-135, FU-136, FU-142; approved by the user 2026-01-10) · amended January 2026 (run-state message ids; Approved by the user 2026-01-10) · amended January 2026 (`confluencePublishing` wired to `workspaces.confluence_publishing`, SM-SF-10, closing G-SF-3; Approved by the user 2026-01-10) · amended January 2026 (screens wired to the commands of Phase 11, SM-WR-1 to SM-WR-10; Approved by the user 2026-01-10) · amended January 2026 (OQ-WR-1, OQ-WR-2 and OQ-WR-3 resolved, SM-WR-11 to SM-WR-14; Approved by the user 2026-01-10) · amended January 2026 (the crew plan's words and Start, SM-WR-15, closing SPEC-GAP-4 now that ServiceApi.md G-SCR-1 is closed; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (ADR-116; promoted to Approved by the user January 2026) · amended January 2026 (ADR-117, icons; promoted to Approved by the user January 2026) · amended 2026-01-28 (the memory models download on first use, SM-MD-1 to SM-MD-6; Approved by the user 2026-01-28) · amended 2026-01-29 (the labels of a crew run's states, SM-RS-6 and SM-RS-7; Approved 2026-01-29, user decision: complete the high and medium follow-ups) · amended 2026-01-29 (the second-install step's words, SM-FS-8; Approved 2026-01-29, user decision: complete the high and medium follow-ups) · amended January 2026 (a task's form opens from the tree, SM-AT-2 and SM-TF-1 to SM-TF-8, ADR-119; Approved by the user January 2026) · amended January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the memory diagram; Approved by the user January 2026) · amended January 2026 (a team workspace: share and open dialogs, the access card, Team activity, Leave, SM-TW-1 to SM-TW-12, ADR-121; Approved by the user January 2026) · amended January 2026 (the screen is called Memory and its Words tab Kinds of fact, SM-SF-25; user decision) · amended January 2026 (the support note names the logs, SM-NS-3; a kind of fact named by a kind of note, SM-SF-26; the walk-through's web pages and server address, G-SW-1 and G-SW-3 closed; user decision) · amended January 2026 (Install Claude Code and Check again on first start, SM-FS-9; no sentence sends the person to IT; user decision) · amended January 2026 (user decision; Approved by the user January 2026): one way into sharing, the **Share** link on the workspace's tree row (SM-TW-13); knowledge-only sharing is no longer offered on its own, a workspace with nothing shared shows one pointer line (SM-TK-2) and a workspace that shares its knowledge only is offered **Share the whole workspace** (SM-TW-14) · amended January 2026 (user decision; Approved by the user January 2026) (Skip, Dismiss and Not now on what waits, SM-DIS-1) · amended January 2026 (user decision; Approved by the user January 2026): actions in menus, content in panes — sharing moves into the workspace's ⋯ menu and the row keeps a team icon (SM-TW-1, SM-TW-13); a document's actions move into its ⋯ menu in the tree and the document page shows its name, location and preview (SM-NS-4, SM-RL-4, SM-ASK-1); a PDF is drawn with pdf.js (SM-PDF-1) · amended January 2026 (user decision; Approved by the user January 2026) (the Facts list at scale and topics of things: SM-SF-4, SM-SF-12, SM-SF-27)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (the dictation type is `DictationAvailability`) · amended January 2026 (ADR-115) · amended January 2026 (ADR-072) · amended January 2026 (FU-089, FU-127; approved by the user 2026-01-10) · amended January 2026 (FU-135, FU-136, FU-142; approved by the user 2026-01-10) · amended January 2026 (run-state message ids; Approved by the user 2026-01-10) · amended January 2026 (`confluencePublishing` wired to `workspaces.confluence_publishing`, SM-SF-10, closing G-SF-3; Approved by the user 2026-01-10) · amended January 2026 (screens wired to the commands of Phase 11, SM-WR-1 to SM-WR-10; Approved by the user 2026-01-10) · amended January 2026 (OQ-WR-1, OQ-WR-2 and OQ-WR-3 resolved, SM-WR-11 to SM-WR-14; Approved by the user 2026-01-10) · amended January 2026 (the crew plan's words and Start, SM-WR-15, closing SPEC-GAP-4 now that ServiceApi.md G-SCR-1 is closed; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (ADR-116; promoted to Approved by the user January 2026) · amended January 2026 (ADR-117, icons; promoted to Approved by the user January 2026) · amended 2026-01-28 (the memory models download on first use, SM-MD-1 to SM-MD-6; Approved by the user 2026-01-28) · amended 2026-01-29 (the labels of a crew run's states, SM-RS-6 and SM-RS-7; Approved 2026-01-29, user decision: complete the high and medium follow-ups) · amended 2026-01-29 (the second-install step's words, SM-FS-8; Approved 2026-01-29, user decision: complete the high and medium follow-ups) · amended January 2026 (a task's form opens from the tree, SM-AT-2 and SM-TF-1 to SM-TF-8, ADR-119; Approved by the user January 2026) · amended January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the memory diagram; Approved by the user January 2026) · amended January 2026 (a team workspace: share and open dialogs, the access card, Team activity, Leave, SM-TW-1 to SM-TW-12, ADR-121; Approved by the user January 2026) · amended January 2026 (the screen is called Memory and its Words tab Kinds of fact, SM-SF-25; user decision) · amended January 2026 (the support note names the logs, SM-NS-3; a kind of fact named by a kind of note, SM-SF-26; the walk-through's web pages and server address, G-SW-1 and G-SW-3 closed; user decision) · amended January 2026 (Install Claude Code and Check again on first start, SM-FS-9; no sentence sends the person to IT; user decision) · amended January 2026 (user decision; Approved by the user January 2026): one way into sharing, the **Share** link on the workspace's tree row (SM-TW-13); knowledge-only sharing is no longer offered on its own, a workspace with nothing shared shows one pointer line (SM-TK-2) and a workspace that shares its knowledge only is offered **Share the whole workspace** (SM-TW-14) · amended January 2026 (user decision; Approved by the user January 2026) (Skip, Dismiss and Not now on what waits, SM-DIS-1) · amended January 2026 (user decision; Approved by the user January 2026): actions in menus, content in panes — sharing moves into the workspace's ⋯ menu and the row keeps a team icon (SM-TW-1, SM-TW-13); a document's actions move into its ⋯ menu in the tree and the document page shows its name, location and preview (SM-NS-4, SM-RL-4, SM-ASK-1); a PDF is drawn with pdf.js (SM-PDF-1) · amended January 2026 (user decision; Approved by the user January 2026) (the Facts list at scale and topics of things: SM-SF-4, SM-SF-12, SM-SF-27) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-02-25 (Mermaid diagrams drawn in Markdown, SM-MM-1 to SM-MM-10; Approved by the user 2026-02-25) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (a code repository from GitHub, SM-CL-1 to SM-CL-9; Approved) · amended 2026-02-28 (Documents as one filing tree, SM-LF-1 to SM-LF-10, replacing SM-OF-1; Approved) · amended 2026-02-28 (the Documents tree as groups, SM-GR-1 to SM-GR-8, ADR-130; Approved) · amended 2026-02-28 (a group without a folder: no Move to…, dragging or Publish this folder automatically…; its Documents screen shows no files, SM-GR-4; user decision 2026-02-28)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.72.0
 > **Crate:** `apps/desktop/ui/` (screens module, TypeScript; npm package `@ordin/screens`, private) · **Build phase:** 12 · **Programs:** D
@@ -18,6 +18,7 @@
 - [Acceptance Criteria (Gherkin)](#acceptance-criteria-gherkin)
 - [Performance, Security, Observability](#performance-security-observability)
 - [Gaps](#gaps)
+- [Amendment 2026-02-28 — Workflows as the prototype draws them (SM-WF-1 to SM-WF-14)](#amendment-2026-02-28--workflows-as-the-prototype-draws-them-sm-wf-1-to-sm-wf-14-approved)
 - [Amendment January 2026 — Slack for working together (ADR-102)](#amendment-january-2026--slack-for-working-together-adr-102)
 - [Amendment January 2026 — Team knowledge (ADR-103)](#amendment-january-2026--team-knowledge-adr-103)
 - [Amendment January 2026 — Page links (ADR-104)](#amendment-january-2026--page-links-adr-104)
@@ -304,6 +305,7 @@ Wording is 11's where 11 quotes it; rows marked ‡ are *chosen here* where 11 q
 | `rail-home` | Home | 11 §4 |
 | `rail-home-count` | Home, { $count } new | 11 §10 |
 | `rail-search` | Search or go to… | 11 §4 |
+| `rail-language` / `rail-language-settings` | Language / Language settings… | 11 §5.19a, UX-A91; amended February 2026 (user decision) |
 | `rail-new-workspace` | New workspace | 11 §4 |
 | `rail-collapse-all` / `rail-expand` | Collapse all / Expand | 11 §4 |
 | `rail-back` | Back to your workspace | 11 §4 |
@@ -2324,6 +2326,11 @@ New messages (en-GB; *chosen here* unless a source is named; `{ $… }` are Flue
 | `memory-citation-confirm` | Confirm source | |
 | `memory-citation-confirmed` | Confirmed. This fact can now be shared with your team. | |
 | `memory-citations-empty` | No sources are waiting for you to confirm. | |
+| `memory-citation-select` | Select “{ $statement }” | SM-SF-29 |
+| `memory-citations-select-all` | Select all | SM-SF-29 |
+| `memory-citations-select-none` | Select none | SM-SF-29 |
+| `memory-citations-confirm-selected` | Confirm selected ({ $count }) | SM-SF-29 |
+| `memory-citations-confirmed-count` | { $count } sources confirmed. These facts can now be shared with your team. | SM-SF-29 |
 | `confluence-auto-on` | Your own changes here are published to Confluence automatically. | 11 §5.14; WorkspaceService.md SA-WS-AUTO-01 |
 | `confluence-auto-off` | Changes here are not published automatically. They wait in Ready to publish, because { $names } can run programs that could change these files. | WorkspaceService.md SA-WS-AUTO-01, SA-WS-AUTO-03 |
 | `confluence-auto-off-more` | { $names } and { $count } more | |
@@ -2943,7 +2950,7 @@ Each screen below is a fixed screen of the application (11 §5.15). It opens as 
     8. **Code** (11 §4, §5.11, UX-A25, UX-A26). Commands: `projects.ides`, `projects.set_ide_enabled`, `projects.language_plugins`, `projects.configure_language`, `projects.restart_language_server`. Drawn in order: **Open code in** (`settings-code-open-in`): one switch per `Ide` by `name`, on when `enabled`, sending `projects.set_ide_enabled { ide_id, enabled }`; `settings-code-no-ide` when the list is empty; **Code checking by language** (`settings-code-languages`): one row per `LanguagePlugin` by `language`, with the server in use (`chosen_server`, else `default_server`), `settings-code-pinned` with `pinned_version` when present, `settings-code-from-company` when `source = organisation_profile` or `settings-code-from-agent` when `agent_package`, a switch **On** (`settings-code-on`) sending `projects.configure_language { language, enabled, chosen_server, server_settings }` with the row's current `chosen_server` and `server_settings` unchanged, a choice of server among `approved_servers` when it holds more than one, and **Restart** (`settings-code-restart`, `projects.restart_language_server { language }`) while `enabled`. `server_settings` is not drawn (G-CU-7).
     9. **What Ordin remembers**, titled *Memory* (11 §4, §5.10; amended January 2026; user decision; Approved by the user January 2026). The section holds settings only, never a list of facts; facts are seen and changed on the `memory` screen in the side tree. Its body is SM-MS-1 to SM-MS-5 of the amendment *Settings › Memory holds settings only*. Commands: `settings.get { section: what_ordin_remembers }` and `settings.change`.
 
-15. **SM-NS-2 Sign-ins** (closes `SignIns.svelte` SPEC-GAP-4; adds to SA-CLOSE-03). Commands: `identity.list`, `identity.sign_in`, `identity.sign_in_wait`, `identity.sign_in_cancel`, `identity.sign_out`, `identity.save_gitlab_token`, `identity.save_github_token`, `identity.save_mail_password`, `identity.import_client_certificate`, `profile.get_document`, `app.open_web_page`, `confluence.connect_token`, `confluence.connect_with_jira` (SM-NS-2.11). Every service ordin can use is always listed, and a service with nothing saved signs in through the same `identity.sign_in` (SM-SW-3, SM-NS-2.5; amended January 2026 (user decision; Approved by the user January 2026)). A service this version cannot sign in to is greyed out (SM-NS-2.9), and Jira is connected in Settings › Jira only (SM-NS-2.10) (amended January 2026; user decision; Approved by the user January 2026).
+15. **SM-NS-2 Sign-ins** (closes `SignIns.svelte` SPEC-GAP-4; adds to SA-CLOSE-03). Commands: `identity.list`, `identity.sign_in`, `identity.sign_in_wait`, `identity.sign_in_cancel`, `identity.sign_out`, `identity.save_gitlab_token`, `identity.save_github_token`, `identity.save_mail_password`, `identity.import_client_certificate`, `profile.get_document`, `app.open_web_page`, `confluence.connect_token`, `confluence.connect_with_jira`, `confluence.replace_token` (SM-NS-2.11). Every service ordin can use is always listed, and a service with nothing saved signs in through the same `identity.sign_in` (SM-SW-3, SM-NS-2.5; amended January 2026 (user decision; Approved by the user January 2026)). A service this version cannot sign in to is greyed out (SM-NS-2.9), and Jira is connected in Settings › Jira only (SM-NS-2.10) (amended January 2026; user decision; Approved by the user January 2026).
     1. One row per `CredentialView` in the order given: the account's product name by `kind` (`signin-kind-<kind>`, the kinds of the generated `CredentialKind`, with `_` written `-`), then `account_label` in secondary text; the state by `state`: `signed_in` → `signin-state-signed-in`, with `signin-expires` and `expires_at` when present, and **Sign out** (`signin-sign-out`, `identity.sign_out { credential_id }` at once); `needs_sign_in` → `signin-state-needs-sign-in` and **Sign in** (`signin-sign-in`); `signed_out` → `signin-state-signed-out` and **Sign in**.
     2. **Sign in** sends `identity.sign_in { kind }` (with `site` for `jira`, from Settings › Jira). By `SignInChallenge.kind`: `browser_opened` → `signin-browser-opened` and **Cancel** (`identity.sign_in_cancel { challenge_id }`), then `identity.sign_in_wait { challenge_id }` until it answers; `device_code` → `signin-device-code` with `verification_uri` drawn as text, the `user_code` in a large monospaced line with **Copy the code** (`signin-copy-code`, the system clipboard through the WebView), then `identity.sign_in_wait`; `already_signed_in` → the row redraws from `identity.list`; `relayed_browser` arises only on a personal server (Slack) and is drawn as `browser_opened`. A reply `CRED_PROVIDER_NOT_CONFIGURED` for `gitlab` draws no sentence, since the row's block already offers the token (SA-CLOSE-03); for `github` it draws no sentence and the block offers the token in place of one-click sign-in (SM-NS-2.6) (amended January 2026; user decision; Approved by the user January 2026); for `jira` it is answered by Settings › Jira; for any other kind (`slack`, the others) its sentence is drawn under the list with `ErrorLine`, so **Sign in** never does nothing (amended January 2026; user decision; Approved by the user January 2026). `CRED_SIGN_IN_CANCELLED` draws nothing; `CRED_SIGN_IN_TIMEOUT` draws its sentence with **Try again**.
     3. A mail password kind opens the sign-in screen of 11 §5.22 in a dialog: title `signin-mail-title`; `signin-mail-password-note`; **Email address** (`signin-mail-address`, preset to the `account_label` of the credential when one exists) with `signin-mail-address-hint`; **App password** (`signin-mail-app-password`) or **Password** (`signin-mail-password`) by `MailPasswordKind`, a password field with **Show** (`signin-show`); `signin-mail-keychain-note`; **Sign in** sends `identity.save_mail_password { account_label, kind, password }`; the password field is cleared after sending.
@@ -2953,7 +2960,8 @@ Each screen below is a fixed screen of the application (11 §5.15). It opens as 
     8. **SM-NS-2.8 GitHub with an SSH key** (amended January 2026; user decision; Approved by the user January 2026). On a backend that answers `app.ssh_keys`, GitHub's shown block (SM-NS-2.7) holds the sub-section **With an SSH key** (`signin-way-ssh`, `id` `signin-ssh-github`) (amended January 2026; user decision; Approved by the user January 2026); it has no chevron of its own, and showing GitHub's block reads `app.ssh_keys` again. The sub-section is drawn in order: the heading; `signin-github-ssh-why`, which says in one line that some features, such as pull requests, still need the token; the key list (`signin-github-ssh-choose`), a choice of `signin-github-ssh-none` and each key by name, whose change sends `app.choose_ssh_key { path }` (`null` for none), or `signin-github-ssh-no-keys` when the folder holds none; **Make a new key** (`signin-github-ssh-create`), which sends `app.create_ssh_key`. With a listed key chosen: `signin-github-ssh-public` with a Copy icon button (`signin-github-ssh-copy`, the system clipboard; `signin-github-ssh-copied` after), the public key in a monospaced block, `signin-github-ssh-add`, **Open GitHub's SSH key page** (`signin-github-ssh-open-page`, `app.open_web_page { page: github_ssh_keys }`) and **Check it works** (`signin-github-ssh-check`, `app.check_ssh_key`), whose answer is drawn as one polite status line: `signin-github-ssh-checking` while it runs, then `signin-github-ssh-works`, `signin-github-ssh-refused` or `signin-github-ssh-unreachable`. A refusal of any of these commands is drawn with `ErrorLine`. A new choice clears the last check.
     9. **SM-NS-2.9 Services not available in this version** (amended January 2026; user decision; Approved by the user January 2026). A service row is available when this version can complete its sign-in, decided from the build and the profile: GitHub and GitLab always (a token the person makes); Confluence whenever the backend answers `confluence.connect_token` (an API token the person makes, SM-NS-2.11; amended January 2026; user decision; Approved by the user January 2026), and otherwise when `profile.get_document` names `confluence`; Microsoft 365 and Google when `profile.get_document` names `microsoft` or `google`; Slack when the backend answers `slack.status` (build switch `slack`) and the profile's `slack` names `workspace` and `client_id` with `tools_enabled` not `false`; the company's mail server when the backend answers `mail.settings` (build switch `mail`) and the profile's `email` is enabled with `system = company_server`; the company account when the profile names `identity_provider` (otherwise it is not listed). With no profile read, the profile's part counts as present. A row with a saved account is always available, so it can be signed out. Any other row is drawn greyed out with `aria-disabled="true"`, its product and `signin-for-*` line, and the one line `signin-not-available`; it has no control. This replaces `signin-not-used`, and nothing on the screen names the organisation or its IT staff.
     10. **SM-NS-2.10 Jira in one place** (amended January 2026; user decision; Approved by the user January 2026). Sign-ins has no Jira row: Jira's only way in needs the site, and Settings › Jira holds the site, the API token and **Sign in with Atlassian…** (ADR-106). Settings › Jira draws **Sign in with Atlassian…** only when `profile.get_document` names `confluence` (the Atlassian app); with no app named only the API token is offered. A `CRED_PROVIDER_NOT_CONFIGURED` reply draws `settings-jira-oauth-unavailable`, which names no company or IT staff.
-    11. **SM-NS-2.11 Confluence with an API token** (amended January 2026; user decision; Approved by the user January 2026). Confluence is no longer "not available in this version" with the default profile: its row is active wherever the backend answers `confluence.connect_token`. Its shown block (SM-NS-2.7) holds, while the account is not `signed_in`: **With one click** (`signin-way-one-click`, **Sign in** sending `identity.sign_in { kind: confluence }`) only when the profile names `confluence.oauth_client_id`; then **With an API token** (`signin-way-api-token`), a form `#signin-confluence-token` with `signin-confluence-token-why`, the site field (`signin-confluence-site`, placeholder `signin-confluence-site-placeholder`), the email field (`signin-confluence-email`), the one line `signin-confluence-token-how`, **Open Atlassian's token page** (`signin-confluence-open-token-page`, `app.open_web_page { page: atlassian_api_tokens }`, which opens id.atlassian.com's API token page), the token field (a password field, `signin-confluence-token`, hint `signin-confluence-token-hint`), **Connect** (`signin-confluence-connect`) and, when a Jira account is `signed_in`, **Use my Jira sign-in for {site}** (`signin-confluence-use-jira`, `confluence.connect_with_jira {}`). **Connect** reads the site as Settings › Jira does (SM-JS-1) and sends `confluence.connect_token { site, email, token }`; the token field is cleared whatever the reply. An empty site sends nothing and draws `signin-confluence-site-needed`; an empty token sends nothing and the hint becomes `signin-confluence-token-empty`. A refusal is drawn as its sentence under the form (`CONF_TOKEN_REFUSED`, `CONF_SITE_INVALID`, `CONF_UNAVAILABLE` with **Try again**, which re-sends the same input). On success the list is read again; the signed-in block reads `signin-confluence-connected` (site and name) with **Disconnect** (`signin-confluence-disconnect`), which sends `identity.sign_out { credential_id }` at once and draws `signin-confluence-disconnected`. The token is never drawn and nothing on the screen names the organisation or its IT staff.
+    11. **SM-NS-2.11 Confluence with an API token** (amended January 2026; user decision; Approved by the user January 2026). Confluence is no longer "not available in this version" with the default profile: its row is active wherever the backend answers `confluence.connect_token`. Its shown block (SM-NS-2.7) holds, while the account is not `signed_in`: **With one click** (`signin-way-one-click`, **Sign in** sending `identity.sign_in { kind: confluence }`) only when the profile names `confluence.oauth_client_id`; then **With an API token** (`signin-way-api-token`), a form `#signin-confluence-token` with `signin-confluence-token-why`, the site field (`signin-confluence-site`, placeholder `signin-confluence-site-placeholder`), the email field (`signin-confluence-email`), the one line `signin-confluence-token-how`, **Open Atlassian's token page** (`signin-confluence-open-token-page`, `app.open_web_page { page: atlassian_api_tokens }`, which opens id.atlassian.com's API token page), the token field (a password field, `signin-confluence-token`, hint `signin-confluence-token-hint`), **Connect** (`signin-confluence-connect`) and, when a Jira account is `signed_in`, **Use my Jira sign-in for {site}** (`signin-confluence-use-jira`, `confluence.connect_with_jira {}`). **Connect** reads the site as Settings › Jira does (SM-JS-1) and sends `confluence.connect_token { site, email, token }`; the token field is cleared whatever the reply. An empty site sends nothing and draws `signin-confluence-site-needed`; an empty token sends nothing and the hint becomes `signin-confluence-token-empty`. A refusal is drawn as its sentence under the form (`CONF_TOKEN_REFUSED`, `CONF_SITE_INVALID`, `CONF_UNAVAILABLE` with **Try again**, which re-sends the same input). On success the list is read again; the signed-in block reads `signin-confluence-connected` (site and name) with **Disconnect** (`signin-confluence-disconnect`), which sends `identity.sign_out { credential_id }` at once and draws `signin-confluence-disconnected`. While Confluence is connected and the backend answers `confluence.replace_token`, the signed-in block also holds **Replace token…** (`signin-confluence-replace-token`) before **Disconnect** (amended February 2026; user decision). It opens, under the block, a form `#signin-confluence-replace` with `signin-confluence-replace-why` (naming the site), **Open Atlassian's token page** as above, the token field (a password field, `signin-confluence-token`, hint `signin-confluence-token-hint`), **Save token** (`signin-confluence-replace-save`) and **Cancel** (`confirm-cancel`); the site and email are never asked for again. **Save token** sends `confluence.replace_token { token }` (ServiceApi.md SVC-CONF-TOKEN-2); the token field is cleared whatever the reply, and an empty token sends nothing and the hint becomes `signin-confluence-token-empty`. A refusal is drawn as its sentence under the form, as for **Connect**, and the account stays connected with its old token. On success the form closes, the list is read again and `signin-confluence-token-replaced` is announced. The token is never drawn and nothing on the screen names the organisation or its IT staff.
+    12. **SM-NS-2.12 Microsoft 365 without a company profile** (amended February 2026, from ADR-126; user decision; Approved by the user February 2026). SM-NS-2.9's Microsoft 365 row is also available when `identity.list` answers `microsoft_built_in: true`, whatever the profile says; its block (SM-NS-2.7) offers **Sign in** as any other service. While a sign-in through the build's app waits (no profile `microsoft` section), the waiting line gains `signin-microsoft-work-account` (sign in with your work or school account; a personal Microsoft account won't work). `CRED_ADMIN_CONSENT_REQUIRED` is drawn with `ErrorLine` under the row as its own sentence (`error-cred-admin-consent-required`: your organisation has to approve ordin before you can sign in; ask whoever manages your Microsoft 365, or use a company profile), with no **Try again** (its action is `null`). The Add screen's **Sign in with Microsoft** (SM-AW) draws the same refusal the same way. Words: `signin-microsoft-work-account` in `screens-settings.ftl`, the error's line in `errors-identity.ftl` (en-GB).
 
 16. **SM-NS-3 Diagnostics, support export** (closes `Diagnostics.svelte` SPEC-GAP-8; adds to the Diagnostics row of step 9). Diagnostics is the one view that shows codes and technical names (02:326), so its words are plain but its rows are technical. Headings: `diagnostics-journal-title` above `diagnostics.lines`, 100 lines a page with **Show more** while `next_cursor` is present, each line `at`, `level`, `code`, `summary`, `reference`, and no **Send to IT** or other button *(amended January 2026, the user's decision "send to IT in diagnostics should be removed": every feature is self-service; plan 05 Phase 9)*; `diagnostics-window-title` ("This window", step 12) above the window's ring. **Save logs for support…** (`diagnostics-support-export`) opens a panel: `diagnostics-support-pick` above the runs of `runs.list {}` (newest first, 50 a page), each with a tick, its `id`, `state` and `queued_at`; the newest runs, up to 20, start ticked when the panel opens, so **Save…** works at once (amended January 2026 (user decision; Approved by the user January 2026): with every tick off at first, **Save…** stayed disabled and the person saw nothing happen); at most 20 ticked (`diagnostics-support-limit` shown when the 21st is ticked, which stays unticked); `diagnostics-support-note`, which names the last 3 days of ordin's logs as part of the file (OrdinDesktop.md DSK-LOG-5; amended January 2026 (user decision; Approved by the user January 2026)); **Save…** (`diagnostics-support-save`, disabled with no tick) sends `diagnostics.support_export { run_ids }`; `SavedCopy` draws `diagnostics-support-saved` with `saved_path`; `DSK_DIALOG_CANCELLED` draws nothing. Local backend only (scope `Local`). *Amended January 2026 (user decision; Approved by the user January 2026):* the journal's lines are one compact table with the column headings `diagnostics-col-time` ("Time"), `diagnostics-col-level` ("Level") and `diagnostics-col-summary` ("What happened") and a last column named `diagnostics-col-details` for screen readers; each row draws `at`, `level` and `summary` and a small icon button (`i-chev`, `aria-expanded`, `diagnostics-line-more` "Show the details" / `diagnostics-line-less` "Hide the details" as `aria-label` and `title`) that opens, under the row, its `code` and `reference`. No line is in the journal → `diagnostics-journal-none` ("No events to show."). `DiagnosticLine` carries no workspace or agent, so the table has no such column. The screen's buttons — **Save logs for support…** (`i-save`, `aria-expanded` while its panel is open), **Clear logs…** (`i-bin`), **Save…** (`i-check`) and each **Show more** (`settings-show-more`, `i-unfold`) — are small icon buttons in the editor toolbar's style (SM-NS-4.6, 1.75 rem square), each with its words as `aria-label` and `title`. *Superseded in part (amended January 2026; user decision; Approved by the user January 2026):* **Save logs for support…** is one action with no panel and no ticks: pressing it reads `runs.list {}`, takes the newest runs, up to 20, and sends `diagnostics.support_export { run_ids }`, whose file also holds the last 3 days of ordin's logs; `diagnostics-support-note` ("The file holds your newest 20 runs' records and the last 3 days of ordin's logs. It holds no document or conversation text.") is the button's second `title` line; the button is disabled while saving; no run → `diagnostics-support-nothing` ("There is nothing to save yet.") as a status line and nothing is sent; `SavedCopy` draws `diagnostics-support-saved`; `DSK_DIALOG_CANCELLED` draws nothing; any other refusal is `ErrorLine`. `diagnostics-support-pick`, `diagnostics-support-limit` and `diagnostics-support-save` are withdrawn, and so are the 21-tick error row and the scenario *a 21st run is refused*. The journal table gains a first column `diagnostics-col-reference` ("Reference"), each cell the line's `reference` — the first 8 characters of the entry's `JournalEntryId` — with `diagnostics-col-reference-hint` ("A short code for this event. Quote it to support so they can find it.") as the heading's and the cell's `title`, drawn quieter on `info` rows; the row's details now show `code` only.
 
@@ -2963,7 +2971,7 @@ Each screen below is a fixed screen of the application (11 §5.15). It opens as 
     3. **The page**: the `Preview` drawn as step 6 draws `preview` (text as text nodes; a `text` preview with `markdown = true` as a formatted page from the Markdown, never as Markdown symbols outside a workspace that links code; image, PDF, thumbnail or nothing), `truncated` adding `doc-cut`.
     4. **Versions** (`doc-versions`, a folded heading): one line per `FileVersion`, newest first, `doc-version-line` with `version`, `created_at` and the origin words of 2; **Restore** (`doc-restore`) on every line but the newest, sending `files.restore_version { file_version_id }` after `ConfirmDialog` `doc-restore-title` / `doc-restore-body`.
     5. **Published as** (`doc-published-as`, a folded heading with its count; shown only for a Markdown document): `files.published_copies { original: { kind: 'place_file', place_id, path } }`, one line per `PublishedCopy` with its `audience` and `doc-copy-kept` when `keep_up_to_date`.
-    6. **Edit** (`doc-edit`, only on a `text` preview with `markdown = true` and `truncated = false`) turns the page into its editor on the full pane (UX-A59): a bar with **Save** (`doc-save`), **Cancel** (`doc-cancel`), the save status, and under it the what-you-see editor (*amended January 2026 (user decision; Approved by the user January 2026)*, replacing the five-button toolbar over the raw text): the document is shown and edited as formatted text and the person never sees a Markdown code. The editor (`apps/desktop/ui/src/lib/editor/MarkdownEditor.svelte`) takes and gives Markdown; its toolbar (`role="toolbar"`, named `editor-toolbar`, one tab stop, arrow keys, Home and End between buttons) holds Heading, Bold, Italic, Bulleted list, Numbered list, Link, Quote, Table, Undo and Redo (`editor-heading`, `-bold`, `-italic`, `-bullets`, `-numbers`, `-link`, `-quote`, `-table`, `-undo`, `-redo`), with Cmd/Ctrl+B, I, K, Z and Shift+Z; the editable area is named by the document's name. Link opens a small box (`editor-link-address`, **Apply**, **Remove link**, **Cancel**) that accepts an http(s) or mailto address only, else `editor-link-invalid`. Headings, bold, italic, strikethrough, lists, links, quotes, tables, code and rules come back as Markdown; a part it cannot show (raw HTML, a picture, front matter, a task list, a link definition, a link of another scheme) is kept word for word, drawn as its words with `editor-kept`, and written back unchanged. Pasted HTML (from Word, a web page or a mail) is cleaned before it is read: no scripts, styles, event handlers or other attributes, links only when http(s) or mailto. The same editor is used wherever a person writes Markdown (UX guidelines §5.33). *amended January 2026 (user decision; Approved by the user January 2026):* the toolbar is a row of icon-only buttons in four groups divided by a `role="separator"` line — Heading, Bold, Italic | Bulleted list, Numbered list | Link, Quote, Table | Undo, Redo — drawing `i-heading`, `i-bold`, `i-italic`, `i-bullets`, `i-numbers`, `i-link`, `i-quote`, `i-sheet`, `i-undo` and `i-redo` (VisualDesign.md V8); each button carries its name as `aria-label` and a `title` tooltip, `editor-tip` with the shortcut where it has one ("Bold (⌘B)" on macOS, "Bold (Ctrl+B)" elsewhere), and Bold, Italic, Bulleted list, Numbered list, Link and Quote carry `aria-pressed` for the format at the cursor. Heading is a menu button (`aria-haspopup="menu"`, `aria-expanded`) opening a `role="menu"` of four `menuitemradio`s, `editor-heading-normal`, `editor-heading-1`, `-2`, `-3`, the level at the cursor `aria-checked`; arrow keys move in it and Escape closes it alone, focus going back to Heading. **Done** (`edit-done`, the default button) sends `files.save_edit { place_id, path, text }`, draws `doc-saved-not-sent` and goes back to the page; **Cancel** (`edit-cancel`) and Escape anywhere in the editor go back without saving, and when the text was changed first open `ConfirmDialog` titled `edit-discard-title` with **Discard** (`edit-discard-verb`) and **Keep editing** (`edit-keep-editing`) (*amended January 2026 (user decision; Approved by the user January 2026)*, replacing **Save**, **Cancel** and the question on the bar). `FILE_CHANGED_MEANWHILE` keeps the editor open with its sentence and the text typed.
+    6. **Edit** (`doc-edit`, only on a `text` preview with `markdown = true` and `truncated = false`) turns the page into its editor on the full pane (UX-A59): a bar with **Save** (`doc-save`), **Cancel** (`doc-cancel`), the save status, and under it the what-you-see editor (*amended January 2026 (user decision; Approved by the user January 2026)*, replacing the five-button toolbar over the raw text): the document is shown and edited as formatted text and the person never sees a Markdown code. The editor (`apps/desktop/ui/src/lib/editor/MarkdownEditor.svelte`) takes and gives Markdown; its toolbar (`role="toolbar"`, named `editor-toolbar`, one tab stop, arrow keys, Home and End between buttons) holds Heading, Bold, Italic, Bulleted list, Numbered list, Link, Quote, Table, Undo and Redo (`editor-heading`, `-bold`, `-italic`, `-bullets`, `-numbers`, `-link`, `-quote`, `-table`, `-undo`, `-redo`), with Cmd/Ctrl+B, I, K, Z and Shift+Z; the editable area is named by the document's name. Link opens a small box (`editor-link-address`, **Apply**, **Remove link**, **Cancel**) that accepts an http(s) or mailto address only, else `editor-link-invalid`. Headings, bold, italic, strikethrough, lists, links, quotes, tables, code and rules come back as Markdown; a part it cannot show (raw HTML, a picture, front matter, a task list, a link definition, a link of another scheme) is kept word for word, drawn as its words with `editor-kept`, and written back unchanged. Pasted HTML (from Word, a web page or a mail) is cleaned before it is read: no scripts, styles, event handlers or other attributes, links only when http(s) or mailto. The same editor is used wherever a person writes Markdown (UX guidelines §5.33). *amended January 2026 (user decision; Approved by the user January 2026):* the toolbar is a row of icon-only buttons in four groups divided by a `role="separator"` line — Heading, Bold, Italic | Bulleted list, Numbered list | Link, Quote, Table | Undo, Redo — drawing `i-heading`, `i-bold`, `i-italic`, `i-bullets`, `i-numbers`, `i-link`, `i-quote`, `i-sheet`, `i-undo` and `i-redo` (VisualDesign.md V8); each button carries its name as `aria-label` and a `title` tooltip, `editor-tip` with the shortcut where it has one ("Bold (⌘B)" on macOS, "Bold (Ctrl+B)" elsewhere), and Bold, Italic, Bulleted list, Numbered list, Link and Quote carry `aria-pressed` for the format at the cursor. Heading is a menu button (`aria-haspopup="menu"`, `aria-expanded`) opening a `role="menu"` of four `menuitemradio`s, `editor-heading-normal`, `editor-heading-1`, `-2`, `-3`, the level at the cursor `aria-checked`; arrow keys move in it and Escape closes it alone, focus going back to Heading. **Done** (`edit-done`, the default button) sends `files.save_edit { place_id, path, text }`, draws `doc-saved-not-sent` and goes back to the page; **Cancel** (`edit-cancel`) and Escape anywhere in the editor go back without saving, and when the text was changed first open `ConfirmDialog` titled `edit-discard-title` with **Discard** (`edit-discard-verb`) and **Keep editing** (`edit-keep-editing`) (*amended January 2026 (user decision; Approved by the user January 2026)*, replacing **Save**, **Cancel** and the question on the bar). `FILE_CHANGED_MEANWHILE` keeps the editor open with its sentence and the text typed. *Amended February 2026 (user report: on a long document the toolbar scrolled away, and the shortcuts could not be found; user decision):* the toolbar, the Heading menu, the link box and the shortcuts list sit in one bar that stays at the top of the editor's view (`position: sticky`) while the text scrolls under it. A fifth group holds one more icon button, **Keyboard shortcuts** (`editor-shortcuts`, `i-info`), enabled even when the editor is read-only; it opens and closes a list under the toolbar of every shortcut the editor answers, each name beside its keys as the keyboard writes them: Normal text, Heading 1, 2, 3 (Cmd/Ctrl+Alt+0 to 3), Bold, Italic, Bulleted list (Cmd/Ctrl+Shift+8), Numbered list (Cmd/Ctrl+Shift+7), Link, Quote (Cmd/Ctrl+Shift+B), Undo and Redo; Escape or **Close** (`editor-shortcuts-close`) closes it, focus going back to the button. The tooltips of Bulleted list, Numbered list and Quote now carry their shortcuts too.
     7. *amended January 2026 (user decision; Approved by the user January 2026): the page has no ⋯; **Move to Bin…** is the document row's menu entry of SM-RL-4, which also closes the document's tab on `ok`.* Formerly, in the page's **⋯**: **Move to Bin…** (`doc-move-to-bin`); `ConfirmDialog` `doc-bin-title` / `doc-bin-body`, verbs **Move to Bin** (`doc-bin-verb`) and **Cancel**, then `files.move_to_bin { place_id, path }`; the tab closes on `ok`; a refusal for a place that is not on this computer draws its owner's sentence.
     8. **Send back…**, **Publish a copy…** and a copy's own actions are not drawn in this build (G-CU-3).
 
@@ -2971,7 +2979,7 @@ Each screen below is a fixed screen of the application (11 §5.15). It opens as 
     1. On opening, `workflows.get { workflow_id }`. Drawn top to bottom: `file.name` as heading; `file.purpose`; `file.origin` as text; when `workflow.state = not_saved_yet`, `workflow-imported-band` with **Save to this workspace** (`workflow-save-to-workspace`, `workflows.save` with `change_note` `workflow-imported-note-text`) and **Discard** (`workflow-discard`, `workflows.discard_draft`); **Asks for** (`workflow-asks-for`): each `file.inputs` entry; **Agents** (`workflow-agents`): each `file.agents` entry, marked `workflow-agent-missing` when its `AgentPresence.presence` is `missing` and `workflow-agent-other-version` when `other_version`; **Steps** (`workflow-steps`): `file.steps` as a nested numbered list; **Limits** (`workflow-limits`); **Versions** (`workflow-versions`): each `VersionLine`, `workflow-version-line` with `version`, `saved_at` and `change_note`, with **Restore** (`workflow-restore`) on earlier ones (`workflows.restore`).
     2. Actions at the foot, in this order: **Run…** (`workflow-run`, unavailable with `workflow-run-missing-agent` while an agent is `missing`), **Change** (`workflow-change`), **Duplicate…** (`workflow-duplicate`), **Export…** (`workflow-export`), **Rename…** (`workflow-rename`), **Remove…** (`workflow-remove`). **Run…** sends `workflows.run { workflow_id }`; its `crew_charter_id` opens the crew plan as Ordin Host shows it. **Rename…**: a panel with `workflow-rename-field` (1–80 characters), **Rename** (`workflow-rename-verb`) / **Cancel** (`confirm-cancel`); an empty name is refused in place with `workflow-rename-empty`; `WFF_NAME_DUPLICATE` draws its sentence under the field; `ok` draws `workflow-renamed-from`. **Duplicate…**: a panel with the name preset to `workflow-copy-of`, a workspace choice `workflow-duplicate-to` (this one first, then `workspaces.list`) and **Duplicate** (`workflow-duplicate-verb`), sending `workflows.duplicate { workflow_id, version, name, to_workspace_id }`. **Export…**: `workflow-export-note`, then `workflows.export { workflow_id, version }` and `files.save_export { file_name, text: yaml }`. **Remove…**: `ConfirmDialog` `workflow-remove-title` with `workflow-remove-body`, then `workflows.remove { workflow_id, confirmed: true }` (D11).
     3. **Change** turns the same screen into its editor: each step's line a text field with **Move up**, **Move down**, **Remove step** (`workflow-move-up`, `workflow-move-down`, `workflow-remove-step`); limits with − and +; inputs renamed or removed; then **Save** (`doc-save`) sends `workflows.check { workspace_id, file }`: each `CheckProblem` of `problems` is drawn from its `message_id` with `args` on the step or field `at` names, and nothing is saved; with no problems, `workflows.save { workflow_id, base_version, change_note, file }` with the change note from the field `workflow-change-note` (required), then `workflow-saved-as` with the returned `version`. `notices` are drawn above the steps. **Cancel** (`doc-cancel`) with changes asks on the screen, `doc-discard-question` with **Discard changes** (`doc-discard-verb`) and **Keep changing** (`doc-keep-changing`).
-    4. Control blocks, **Show as diagram**, shared workflows and **Share…** are not drawn in this build (G-CU-4).
+    4. *Amended 2026-02-28 (SM-WF-1 to SM-WF-14):* control blocks, **Show as diagram**, shared workflows and **Share…** are drawn as SM-WF-6 to SM-WF-12 say; the tree draws each workflow as SM-WF-1 to SM-WF-4 say.
 
 19. **SM-NS-6 The agent draft** (11 §5.26; screen `agent-draft:<agent draft id>`). Commands: `authoring.agent_draft`, `authoring.update_agent_draft`, `authoring.apply_fix`, `authoring.rehearse`, `authoring.try_it`, `authoring.set_publish_to`, `authoring.publish`, `authoring.send_change`, `authoring.discard`, `catalogue.list_repositories`.
     1. On opening, `authoring.agent_draft` with the draft id. Heading `draft-agent-title` with `draft.name`. Drawn in order: the band by `draft.state` (`draft-band-draft`, `-waiting`, `-changes-asked`, `-approved-not-signed`, `-published`); `reviewer_words` as quoted text under the band; the **Next** bar (`draft-next`) holding the one next action: **Fix [N] checks** (`draft-next-fix`) while a `Finding` of severity failure remains, else **Rehearse** (`draft-next-rehearse`) while `draft.rehearsal_id` is absent, else **Try it here — only you** (`draft-try`) while `can_try` and not `draft.trial`, else **Publish…** (`draft-publish`) while `can_publish`; `draft.purpose`; **Checked by ordin** (`check-checked-by-ordin`) with `draft-checked-line`, the failed `checks` first, each from its `message_id` and `args` with its `fixes` as buttons (**Fix it** `check-fix-it` → `authoring.apply_fix`; **Ask Ordin to fix it** `check-ask-ordin-to-fix`; **Change it yourself** `check-change-it-yourself`), the passed ones folded under `draft-passed` with the count; `tidied` under **ordin tidied N things in the wording** (`draft-tidied`); **What it is** (`draft-what-it-is`): `will`, `wont`, `needs`, `tasks` as lists under `draft-will`, `draft-wont`, `draft-needs`, `draft-tasks`; **Publish to** (`draft-publish-to`) listing `publish_to` by the `display_name` of the matching `catalogue.list_repositories` entry, the choice sending `authoring.set_publish_to`; at the foot **Discard** (`draft-discard`, `ConfirmDialog` `draft-discard-title` / `draft-discard-body`, then `authoring.discard { kind: 'agent', id }`).
@@ -3178,6 +3186,7 @@ New messages (en-GB; *chosen here* unless a source is named; a source "11 §…"
 | `doc-copy-kept` | Kept up to date | 11 §5.6 |
 | `doc-edit` / `doc-save` / `doc-cancel` | Edit / Save / Cancel | 11 §5.6 |
 | `editor-toolbar` (`$name`) / `editor-heading` / `-bold` / `-italic` / `-bullets` / `-numbers` / `-link` / `-quote` / `-table` / `-undo` / `-redo` | Formatting for { $name } / Heading / Bold / Italic / Bulleted list / Numbered list / Link / Quote / Table / Undo / Redo | 11 §5.33; amended January 2026 (user decision; Approved by the user January 2026), replacing `doc-tool-*` |
+| `editor-shortcuts` / `editor-shortcuts-close` | Keyboard shortcuts / Close | 11 §5.33; amended February 2026 (user decision) |
 | `editor-placeholder` / `editor-kept` | Start writing… / Kept as it was written — this part can't be changed here | 11 §5.33; amended January 2026 (user decision; Approved by the user January 2026) |
 | `editor-link-address` / `-apply` / `-remove` / `-cancel` / `-invalid` | Link address / Apply / Remove link / Cancel / Use a web address (https://…) or an email address. | 11 §5.33; amended January 2026 (user decision; Approved by the user January 2026) |
 | `doc-saved-not-sent` | Changed by you — not yet sent back | 11 §5.6 |
@@ -3508,7 +3517,7 @@ Each gap blocks only the part named; everything else in this amendment can be bu
 - **G-CU-1** *A hosted agent's memory section* (SM-NS-14). No Service API command reaches the Caller API's operator route; the screens cannot draw the section. Needs a Service API command of the `hosted` group carrying the memory verbs, or a decision that the section stays out of this build. **Settled by the user 2026-01-10:** the section stays out of this build.
 - **G-CU-2** *A part's own form and text by kind.* `PartDraftView.form`, `PartDraft.fields`, `UpdatePartDraftInput.fields` and `PartDocument.body` are `unknown` in the generated types, so the part draft's form (SM-NS-7.3) and a library part's text laid out by kind (SM-NS-15.2) cannot be specified field by field. Needs the Service API to restate their shapes.
 - **G-CU-3** *(Publish a copy… closed by SM-PUB-1 and SM-PUB-2 (amended January 2026; user decision; Approved by the user January 2026); Send back… and a copy's own actions stay open.)* *Send back… and Publish a copy… on the document page*, and a published copy's own actions (SM-NS-4.8). They need the destination picker and the Push Service's copy commands specified on screen; not stated here.
-- **G-CU-4** *Workflow control blocks, Show as diagram, shared workflows and Share…* (SM-NS-5.4), and the lifecycle draft and its diagram (SM-NS-9). `WorkflowFileStep` and the lifecycle draft's form were not read for this amendment.
+- **G-CU-4** The lifecycle draft and its diagram (SM-NS-9); the lifecycle draft's form was not read for this amendment. *Amended 2026-02-28: the workflow half (control blocks, Show as diagram, shared workflows, Share…) is closed by SM-WF-1 to SM-WF-14.*
 - **G-CU-5** *The preview "How Ordin would say it"* in How Ordin talks to you: no command returns the example message.
 - **G-CU-6** *The model level per kind and the daily pause* in Using your plan: `model_level_per_kind` is a `Record<string, string>` whose kinds and levels are not named in the generated types, and the daily pause is stored in requests while 11 §5.18 says it is shown as a share of a typical day, with no conversion visible.
 - **G-CU-7** *A language server's own settings* (`LanguagePlugin.server_settings`, `unknown`) in Settings › Code.
@@ -4985,6 +4994,12 @@ None.
 - **SM-PG-1 A working run shows movement** *(amended January 2026, the user's report on the 0.1.1 build: \"Working in progress should show some movement?\")*. Wherever a run's state is `running` and its label `state-running` (\"Working\") is drawn, a small ring (`ActivityDot`, class `activity`, `aria-hidden`) turns beside it: on the progress card (`plan_progress` of a run, before its *Now* line or its state label), on **Home**'s *Running now* rows and on the *Running now* screen. It carries no words, and other states draw none. When the person has asked for reduced motion (`prefers-reduced-motion: reduce`) the ring stands still. *Status: Approved by the user, January 2026. Source: plan 05 Phase 9.*
 - **SM-PG-2 A completed run shows every step done** *(amended January 2026, the user's report on the 0.1.1 build: "the next items are never changing nor the bullets next to them showing a check")*. On the progress card of a run whose state is `completed`, a step whose stored mark is `next` or `now` is drawn as `done` (✓, `progress-step-done`), because the agent finished its work without marking it; the stored marks are not changed, and a run in any other state draws its steps as stored. *Status: Approved by the user, January 2026. Source: plan 05 Phase 9; with MCP-PLAN-START (McpFront.md), which marks step 1 now when the steps are stated.*
 - **SM-PG-3 Review is drawn only where it leads somewhere** *(amended January 2026, the user's report on the 0.1.1 build: "the Review button does nothing")*. The progress card's **Review** (`block-review`) opens the run's screen (`run:<run id>`, or `crew:<crew run id>`) in the screen area. When that screen is already the front tab of the area the card is drawn in, as on the run screen itself, the card draws no **Review**, because pressing it would change nothing. *Status: Approved by the user, January 2026. Source: plan 05 Phase 9.*
+- **SM-PG-4 The progress card says where the work is, what it is doing and for how long** *(amended February 2026, the user's review of the progress card on 0.2.1-test.14 to test.16: "Actions taken so far" gives no sense of how far along the work is; user decision: steps, not a percentage, for agent work)*. The `plan_progress` card of a run draws, top to bottom:
+  1. **Now** — as today (`progress-now`, or the state label), with the elapsed time beside it: `progress-running-for-seconds` ("Running for { $seconds } s") under 60 seconds, then `progress-running-for` ("Running for { $minutes } min", whole minutes, rounded down). Elapsed is measured from the time (`at`) of the first event the window received for the run to the time of the `run_state_changed` that ended it (`completed`, `failed`, `stopped_at_limit`, `cancelled`, `interrupted`, `abandoned` or `no_reply`), or to now while the run is not ended; while the run is `running` it is redrawn once a second. A run for which the window has received no event draws no elapsed time. *(Corrected while building, February 2026: the window's run view carries no `started_at`; the events' own times stand in for it.)*
+  2. **The step bar** — when the run has a plan: one segment per step, in step order, each drawn in the colour of its mark (done: `--color-done`; now: `--color-accent`; next and skipped: `--color-line-strong`), with the marks of SM-PG-2. The bar is `aria-hidden`: the step list below carries the same facts in words. No percentage is drawn for a plan.
+  3. **Doing** — the run's newest progress line (the last `line` of its progress lines), as `progress-doing` ("Doing: { $line }"), in the muted style, while the run is `running`; nothing in any other state.
+  4. **The count line** — as today when no total is known (`progress-count-so-far`); when a total is known and above zero, `progress-count-percent` ("Items worked through: { $done } of { $total } · { $percent }%"), the percentage rounded down to a whole number and never above 100. When the run has no plan and no count, only Now, the elapsed time and Doing are drawn.
+  The steps list, **Show what happened** and the actions are unchanged. New en-GB words: `progress-running-for-seconds`, `progress-doing`, `progress-count-percent`; `progress-count-of` is no longer drawn by the card. *Status: Approved by the user, February 2026 ("approve as written, build it"). Source: plan 10 Phase 2.*
 
 - **SM-FL-1 Form fields stand one to a line** *(amended January 2026; first for Settings, then for every form after the user's report on the knowledge page's edit form: "fix the layout when editing knowledge around line returns")*. In every form of the window, a `label` that holds a text, email or password field, a selection list or a text area is drawn as its own block: the label's words above the control, with a gap of `--space-sm` below. A field is at most 460 px wide; a text area takes the width of its form up to 860 px, keeps the line returns the person types and shows them as typed. A label that holds a check box, a radio button or a slider stays in the line it is in. The rule is one style of the window (`tokens.css`), so a form added later follows it. *Status: Approved by the user, January 2026 ("this is not displaying correctly, line returns are not there", the Jira form; "also fix the layout when editing knowledge around line returns"). Source: plan 05 Phase 9.*
 
@@ -5103,6 +5118,19 @@ None.
     Given the local backend's groups do not include settings.get
     When the side rail is drawn
     Then it has no Settings
+```
+
+- **SM-RAIL-2 Language in the side rail** *(amended February 2026; user decision; UX-A91)*. The side rail's top row draws, after **Home** and **Search or go to…**, a small icon button **Language** (`i-globe`; `rail-language` as `aria-label` and `title`; `aria-haspopup="menu"`, `aria-expanded`), drawn only when the local backend answers `localisation.set_locale`. Pressing it sends `localisation.get_settings` and `localisation.list_languages` (the model of SM-LG-2) and opens a `role="menu"` holding, as `menuitemradio`s, `language-follow-computer` then each of SM-LG-2's choices by `languageLabel` (its own name and tag), the one in use `aria-checked`, then a separator and the `menuitem` **Language settings…** (`rail-language-settings`). Focus goes to the checked item; the arrow keys move in the menu, Escape closes it and gives focus back to the button, Tab or a press outside closes it. Choosing a language closes the menu and sends `localisation.set_locale` with its tag (`null` for Same as this computer), as SM-LG-2's picker does; **Language settings…** opens the screen `settings` at its `language` section, where the person is (SM-OS-1).
+
+```gherkin
+  Scenario: Happy path — change the language from the side rail (SM-RAIL-2)
+    Given English (UK) and Español are offered and English (UK) is in use
+    When the person presses Language in the side rail and chooses "Español — es-ES"
+    Then localisation.set_locale is sent with locale "es-ES" and the menu closes
+
+  Scenario: Edge case — Language settings… (SM-RAIL-2)
+    When the person presses Language and chooses Language settings…
+    Then Settings opens at Language
 ```
 
 ### Gaps
@@ -5459,6 +5487,8 @@ None. Dragging a document onto a field is not in scope: ADR-119 item 3 makes it 
 - **SM-SF-22 Using it** (ADR-120 items 4, 6). Pressing a thing node sends `memory.diagram { workspace_id, centre: <that thing> }` and redraws. Beside the diagram, the list **Facts about {thing}** (`memory-diagram-facts-title`) holds the centre's facts, read with `memory.thing` and drawn by `FactLine` (with SM-SF-13 to SM-SF-15). Under it, the list **Things in the diagram** (`memory-diagram-things-title`) holds every thing of `DiagramView.things` as a button, in the order of `things` (the centre first, then step 1, then step 2); without a centre it is the only list. Inside a fact line beside the diagram, the subject and a thing object centre the diagram on that thing instead of opening its page (ADR-120 item 6), and the thing's page is reached from the line's thing menu as **Open {thing}** (`memory-diagram-open-thing`). Pressing an edge or a value node opens that fact's line (by `fact_id`, read with `memory.get`) in a panel under the diagram, with its source line and **Correct**, **Forget** and **History**; the diagram itself changes nothing, and after any change on the line the diagram is read again. Accessibility: the list beside the diagram is the diagram's equivalent; the canvas has `aria-hidden="true"`, ECharts' `aria` is off for it, and each drawn thing, up to two steps away, is a button of **Things in the diagram** reachable with Tab in the list's order whose **Enter** centres on it (the same call as pressing the node), so every box of the drawing can be reached from the keyboard; the drawn edges are the facts of the lists. The screen announces `memory-diagram-centred { thing }` after each centring. *Amended January 2026 (user decision; Approved by the user January 2026):* the fact lines beside the diagram and in the panel under it are collapsed and expanded as SM-SF-13 says; **Correct**, **Forget** and **History** are among the expanded line's actions. *Amended January 2026 (user decision; Approved by the user January 2026):* the fact line opened in the panel under the diagram, by pressing an edge or a value node, starts expanded. *Amended January 2026 (user decision; Approved by the user January 2026):* under **Facts about {thing}** a fact whose subject is the centre drops the subject, since the heading names it, and reads word · value; its accessible name keeps the three parts. The facts are grouped by word, each word's group in the order the word is first met: first the groups whose value is written (a text, number, money, date or yes/no), then the groups whose value is another thing, and last the facts whose subject is another thing. **Things in the diagram** is a compact run of small buttons that wraps, the centre marked by `aria-current` and bold text. The panel opened by pressing an edge or a value node is no longer under the diagram: it opens at the top of the lists column (beside the drawing, or directly under it in a narrow window), framed, with the title **The fact you pressed** (`memory-diagram-fact-title`), which takes the focus, and a **Close** button (`memory-diagram-fact-close`) that closes the panel only. The diagram screen is simplified: the drawing spans the whole width of the pane; directly under it, **Things in the diagram** stays as the compact run of buttons that is the drawing's keyboard equivalent; under that the screen draws only what the person selected — the fact pressed (its panel, titled **The fact you pressed**) and the facts of the thing pressed or centred (**Facts about {thing}**, grouped as above). With nothing selected (no centre and no fact pressed) it draws the one line `memory-diagram-select-hint` in its place. No column is drawn beside the drawing in any window width (amended January 2026; user decision; Approved by the user January 2026).
 - **SM-SF-23 Errors.** `MEM_THING_NOT_FOUND` on centring (the thing was forgotten) draws its sentence through `ErrorLine` and reads the diagram again without a centre; `MEM_STORE_UNAVAILABLE` and `MEM_STORE_TIMEOUT` draw their sentences and **Try again** (`memory-diagram-retry`); `not_wired` (no `memory.diagram` in the backend) hides **Show as diagram**.
 - **SM-SF-24 Bounds shown.** When `left_out` is 0 the left-out line is not drawn; `DiagramView.joins` is at most 200 and `values` at most 40, so the drawing holds at most 240 edges (200 joins and 40 value edges) and 80 nodes (40 things and 40 values).
+- **SM-SF-28 The selected fact stands out in the diagram** *(amended February 2026, the user's request: "when you select a fact in the diagram of what Ordin remembers, the selected fact changes colour")*. `MemoryDiagram` takes `selected: string | null`, the id of the fact whose panel is open (`c.diagramFact?.id`, SM-SF-22). The edge of that fact is drawn in `--color-accent` with a line width of 3 (the others keep their line colour and width 1); when the fact is a value, its small box has a `--color-accent` border of width 2 and its text in `--color-text`. Pressing another fact moves the mark to it; **Close** on the panel, centring on another thing, or a diagram that no longer holds the fact clears it. The drawing is redrawn with the mark. The canvas stays hidden from assistive technology: the open panel's heading names the selected fact. *Status: Approved by the user, February 2026 ("approve phase 4 as written, build it"). Source: plan 10 Phase 4.*
+- **SM-SF-29 Confirm several sources at once** *(amended February 2026, the user's request: "in memory, have a way to select multiple sources to confirm them together")*. Extends SM-SF-5.2. When **Sources to confirm** lists two or more entries, each entry gains a tick box before its **Confirm source**, whose accessible name is `memory-citation-select { statement }` with the fact's statement, and the section gains a line under `memory-citations-intro` with **Select all** (`memory-citations-select-all`; **Select none**, `memory-citations-select-none`, while every entry is ticked) and **Confirm selected** (`memory-citations-confirm-selected { count }`, "Confirm selected ({ $count })"), off while nothing is ticked. Pressing **Confirm selected** turns both off and sends one `confirmCitation(backend, workspace_id, id)` per ticked entry, in the list's order, one after the other (no new command). Each `ok` removes its entry as SM-SF-5.2 says, without its own announcement. The first refusal stops the run: its sentence is drawn on that entry through `ErrorLine` (`MEM_NOT_HELD` reads the section again, as SM-SF-5.2 says), the entries not yet sent stay ticked, and the line's actions turn on again. At the end one announcement, in the polite live region, says `memory-citations-confirmed-count { count }` ("{ $count } sources confirmed. These facts can now be shared with your team.") with the number confirmed, when at least one was; focus moves to the first entry left, or to the section heading when the list is empty. Ticks are kept only while the section is drawn; reading the section again keeps the ticks of the ids it still lists. With one entry, no tick box and no line are drawn. Tab reaches, in reading order, **Select all**, **Confirm selected**, then each entry's tick box and **Confirm source**; Space toggles a tick box. *Status: Approved by the user, February 2026 ("approve phase 5 as written, build it"). Source: plan 10 Phase 5.*
 
 ### Strings added (`crates/ordin-localisation/catalogues/en-GB/screens-fixed.ftl`)
 
@@ -6652,6 +6682,19 @@ Feature: Settings › Agents and models (SM-AGM-1)
     Given Copilot is shown
     Then its effort card says it decides for itself and shows no list
 ```
+
+> **Change addendum (February 2026; user decision) — SM-AGM-1 a tool not on this computer.**
+> *what:* in **What runs your agents**, each harness whose readiness is `not_found` and that is not otherwise shown gets one line: *<name> can also run your agents, but it isn't on this computer yet. Install it, then open Ordin again to choose it here.* (`settings-agents-not-found`). It is not added to **Run my agents with** and gets no Models or Effort card. A `not_in_this_version` harness still gets nothing.
+> *why:* with only Claude Code installed the section showed no sign that Copilot is supported at all; the person installs the Copilot CLI themselves, so the screen must say so.
+> *gaps:* none. *tests touched:* `apps/desktop/ui/tests/settings-agents.test.ts`. *surface impact:* none — `app.agent_settings` already returns every harness with its readiness.
+
+```gherkin
+  Scenario: Edge case — Copilot not on this computer
+    Given Copilot's readiness is not_found and it is neither in use, chosen nor the organisation's
+    When the person opens Settings › Agents and models
+    Then What runs your agents says Copilot isn't on this computer yet and to install it
+    And there is no Copilot option, Models card or Effort card
+```
 - **SM-SW-NTF Settings ids that act (amended January 2026; user decision; Approved by the user January 2026).** **Notifications** (`settings-notify-approvals`, `settings-notify-finished-work`, `settings-notify-questions`) draws the switches `settings.get { section: notifications }` returns; the desktop program returns only the kinds it raises (OrdinDesktop.md DSK-NTF-1), so `settings-notify-draft-reviews` and `settings-notify-handovers` are not drawn while their notices are not raised. **Using your plan**: **−** (`settings-plan-agents-fewer`) is disabled while the number of agents at the same time is 1, the least it can be, as well as when the company set it. The dead-controls sweep (`apps/desktop/ui/tests/dead-controls.test.ts`) opens every Settings section on its own and clicks each control of the open section; a ticked radio button counts as the choice already made.
 
 ## Amendment January 2026 — A dashboard's menu: Refresh, Export and Remove (SM-DB-5 to SM-DB-8) (amended January 2026; user decision; Approved by the user January 2026)
@@ -6769,15 +6812,15 @@ Feature: Meeting minutes on the screens (SM-MIN-1 to SM-MIN-10)
 
 None.
 
-## Amendment 2026-11-21 — Text for Ordin in Minutes › In progress (SM-MIN-11)
+## Amendment 2026-01-31 — Text for Ordin in Minutes › In progress (SM-MIN-11)
 
-> **Status:** Approved by the user, 2026-11-21 ("approve as written"). Every section above stays in force. Source: MinutesService.md MIN-TR-1 to MIN-TR-5 (jobs of purpose `transcript` started by Ordin's `transcribe_recording`).
+> **Status:** Approved by the user, 2026-01-31 ("approve as written"). Every section above stays in force. Source: MinutesService.md MIN-TR-1 to MIN-TR-5 (jobs of purpose `transcript` started by Ordin's `transcribe_recording`).
 
 - **SM-MIN-11 A job that turns a recording into text for Ordin.** In SM-MIN-2's **In progress**, a job of purpose `transcript` shows its file name followed by " — text for Ordin" (`minutes-job-for-ordin`), with the same stage lines, progress, **Cancel** and **Try again**, so the person sees and can stop work Ordin started, and the speech-model question (SM-MIN-3) and the one-time notice (SM-MIN-4) open for it exactly as for minutes. `transcript_ready` counts as finished: the row leaves **In progress** like `done`, nothing is announced, and no minutes row appears. The 2-second reading of SM-MIN-2 treats `transcript_ready` as not moving. en-GB: `minutes-job-for-ordin` = "text for Ordin"; `minutes-stage-transcript-ready` = "Ready for Ordin" (used by Ordin's `list_minutes_jobs`, OrdinHost.md OH-MIN-7).
 
-## Amendment 2026-11-22 — The speech model chosen by the machine (SM-MIN-12)
+## Amendment 2026-02-01 — The speech model chosen by the machine (SM-MIN-12)
 
-> **Status:** Approved by the user, 2026-11-22 ("approve as written"). Every section above stays in force except where this section replaces it. Source: MinutesService.md MIN-MACH-1 to MIN-MACH-3; 2C wire WIRE-MIN-8.
+> **Status:** Approved by the user, 2026-02-01 ("approve as written"). Every section above stays in force except where this section replaces it. Source: MinutesService.md MIN-MACH-1 to MIN-MACH-3; 2C wire WIRE-MIN-8.
 
 - **SM-MIN-12 The Speech model card.** Replaces the two options of SM-MIN-9's **Speech model** card with three, in this order: *Recommended for this computer* (`minutes-model-recommended`, the default) with the line "{ $model } — the one this computer handles well" (`minutes-model-recommended-line`, `$model` the localised name of `MinutesStatus.recommended_model`: `minutes-model-name-larger` "Larger, about 1.5 GB" or `minutes-model-name-smaller` "Smaller, about 470 MB"); *Larger — more accurate, about 1.5 GB*; *Smaller — faster, about 470 MB*. When the person picks *Larger* while `recommended_model` is `smaller`, the line `minutes-model-larger-slow` shows under the card: "On this computer the larger model may take more than an hour for each hour of meeting." The chosen model's state line ("Downloaded" with **Remove the speech model**, or "Not downloaded yet") describes `MinutesStatus.model`, the model in use. Each pick sends one `minutes.change_settings` with `speech_model` `recommended`, `larger` or `smaller`. SM-MIN-3's consent prompt is unchanged: `$size` comes from `MinutesStatus.model`.
 
@@ -6795,9 +6838,9 @@ Feature: The speech model chosen by the machine (SM-MIN-12)
     Then one minutes.change_settings is sent with speech_model "larger"
     And the line "On this computer the larger model may take more than an hour for each hour of meeting." shows
 
-## Amendment 2026-11-22 — Minutes follow the app's menus and icon buttons (SM-MIN-13)
+## Amendment 2026-02-01 — Minutes follow the app's menus and icon buttons (SM-MIN-13)
 
-> **Status:** Approved by the user, 2026-11-22 ("go with A"). Every section above stays in force except where this section replaces it. Source: the Phase 12 smoke test of plan 07 — the user: "the new minutes feature does not align with the UX approach of the rest of the system because it does not make proper use of context menus and icon-buttons". The pattern followed is a dashboard's (SM-DB-5, SM-DB-7, SM-DB-8): actions on an item live in its ⋯ menu, also opened by right-click; a page header holds small icon buttons and a ⋯.
+> **Status:** Approved by the user, 2026-02-01 ("go with A"). Every section above stays in force except where this section replaces it. Source: the Phase 12 smoke test of plan 07 — the user: "the new minutes feature does not align with the UX approach of the rest of the system because it does not make proper use of context menus and icon-buttons". The pattern followed is a dashboard's (SM-DB-5, SM-DB-7, SM-DB-8): actions on an item live in its ⋯ menu, also opened by right-click; a page header holds small icon buttons and a ⋯.
 >
 > Evidence read: `apps/desktop/ui/src/lib/views/minutes/MinutesPage.svelte` (five text buttons in the header), `apps/desktop/ui/src/lib/shell/MinutesTreeGroup.svelte` (a row menu of Export and Remove only), the Minutes screen of that time, since removed by SM-MIN-19 (list rows with no menu, text **Cancel** and **Try again**), `apps/desktop/ui/src/lib/views/fixed/Dashboards.svelte` and `DashboardExportItems.svelte` (the pattern).
 
@@ -6832,9 +6875,9 @@ Feature: Minutes follow the app's menus and icon buttons (SM-MIN-13 to SM-MIN-15
     And the screen's ⋯ menu and the Minutes tree row's menu each hold "Make minutes from a file…"
 ```
 
-## Amendment 2026-11-22 — The agent's files in two panes (SM-IF-1 to SM-IF-4)
+## Amendment 2026-02-01 — The agent's files in two panes (SM-IF-1 to SM-IF-4)
 
-> **Status:** Approved by the user, 2026-11-22 ("go with A for the agent files screen"). Every section above stays in force except where this section replaces it. Source: the user — "in what (agent) is made of treeview, render selected content artefacts from treeview in separate pane". Evidence read: `apps/desktop/ui/src/lib/views/parts/InstalledFilesView.svelte` — below 40 rem of screen width, the reader of SM-NS-11 dropped under the tree, so with the conversation panel open a chosen file was drawn further down the same page. Checked against the UX guidelines: §4 *Actions in menus, content in panes* (the tree and the file are content; the two buttons below are controls of that content and stay with it, as a Markdown document's **Edit** does), and the icon buttons are drawn as the screen's existing **Open all folders** and **Close all folders** (`.md-tool`).
+> **Status:** Approved by the user, 2026-02-01 ("go with A for the agent files screen"). Every section above stays in force except where this section replaces it. Source: the user — "in what (agent) is made of treeview, render selected content artefacts from treeview in separate pane". Evidence read: `apps/desktop/ui/src/lib/views/parts/InstalledFilesView.svelte` — below 40 rem of screen width, the reader of SM-NS-11 dropped under the tree, so with the conversation panel open a chosen file was drawn further down the same page. Checked against the UX guidelines: §4 *Actions in menus, content in panes* (the tree and the file are content; the two buttons below are controls of that content and stay with it, as a Markdown document's **Edit** does), and the icon buttons are drawn as the screen's existing **Open all folders** and **Close all folders** (`.md-tool`).
 
 - **SM-IF-1 Two panes at every width.** Replaces SM-NS-11's layout: the tree of files and the reader of the chosen file sit side by side at every width of the screen area. From 40 rem the tree column is 12–18 rem wide; below it, from 8 rem up to 40 % of the width. The reader never moves under the tree.
 - **SM-IF-2 Hide the files.** The tree's toolbar begins with the icon button **Hide the files** (`installed-files-hide-tree`, icon `back`, its words as accessible name and tooltip), which hides the tree so the reader has the whole width; the reader then begins with **Show the files** (`installed-files-show-tree`, icon `folder`), which brings the tree back as it was. The choice lasts while the screen is open.
@@ -6855,9 +6898,9 @@ Feature: The agent's files in two panes (SM-IF-1 to SM-IF-3)
     Then the tree is not drawn, the file stays open, and "Show the files" brings the tree back
 ```
 
-## Amendment 2026-11-22 — Minutes live in the tree; no Minutes screen (SM-MIN-17 to SM-MIN-22)
+## Amendment 2026-02-01 — Minutes live in the tree; no Minutes screen (SM-MIN-17 to SM-MIN-22)
 
-> **Status:** Approved by the user, 2026-11-22 ("go with the recommendation"). Every section above stays in force except where this section replaces it. Source: the Phase 12 smoke test of plan 07 — the user: "the central pane is meaningless, minutes already show in the treeview, why repeating in the central pane? also record button can be moved to the treeview context menu". Checked against the UX guidelines: §4 *Actions in menus, content in panes* (actions on a node live in its ⋯ and right-click menu), UX-A14 (tree rows and their menus), UX-A36 (every decision waits in *Needs you*), UX-A87 (icon buttons).
+> **Status:** Approved by the user, 2026-02-01 ("go with the recommendation"). Every section above stays in force except where this section replaces it. Source: the Phase 12 smoke test of plan 07 — the user: "the central pane is meaningless, minutes already show in the treeview, why repeating in the central pane? also record button can be moved to the treeview context menu". Checked against the UX guidelines: §4 *Actions in menus, content in panes* (actions on a node live in its ⋯ and right-click menu), UX-A14 (tree rows and their menus), UX-A36 (every decision waits in *Needs you*), UX-A87 (icon buttons).
 
 - **SM-MIN-17 No Minutes screen.** The screen `minutes-home:<workspace id>` of SM-MIN-2 is removed, with SM-MIN-15's header and list. The minutes page (SM-MIN-8, SM-MIN-14) and Settings › Meeting minutes (SM-MIN-9, SM-MIN-12) stay.
 - **SM-MIN-18 The Minutes row.** Replaces SM-MIN-1's main action: choosing **Minutes** (`minutes-tree`) unfolds or folds it and opens no screen. Its ⋯ and right-click menu holds, in this order, **Record…** (`minutes-record-menu`, icon `mic`; not drawn while a recording runs, when the header's **Stop** of SM-MIN-7 is the way out) and **Make minutes from a file…** (`minutes-import`, icon `plus`; the program's file dialog, then the row unfolds to show the job). Under the row, when unfolded: the jobs of SM-MIN-19, then one row per kept minutes as SM-MIN-1 and SM-MIN-13 say.
@@ -6893,3 +6936,2151 @@ Feature: Minutes live in the tree (SM-MIN-17 to SM-MIN-21)
     Then minutes.give_model_consent is sent and the line goes
 ```
 
+
+## Amendment 2026-02-02 — Copilot's own words when it is not installed (SM-CPX-1)
+
+> **Status:** Approved by the user, 2026-02-02 ("approve, and allow Copilot without a company profile"). Source: SetupAssistant.md SET-CPX-4; HLD ADR-123. **derivedFromHld:** 0.73.0. Every section above stays in force.
+
+- **SM-CPX-1** The words table gains `setup-harness-missing-copilot` "GitHub Copilot isn't on this computer yet. Install it, then choose Check again." and `setup-harness-untested-copilot` "This version of GitHub Copilot hasn't been checked with ordin yet. Install a checked version, then try again." `FirstStart` draws them as any failed `CheckResult` (SM-FS-5) with **Check again** only: there is no **Install GitHub Copilot** button, as SM-FS-9 already draws none for Copilot. Settings › Agents and models keeps its marks unchanged (SM-AGM-1: *Not found on this computer*, *Needs setting up*), so Copilot is offered to run agents only when it is `ready`.
+
+```gherkin
+  Scenario: Error path — GitHub Copilot is not installed (SM-CPX-1)
+    Given setup.run_guided answers ready false with a failed result SETUP_HARNESS_MISSING for copilot_cli with message id setup-harness-missing-copilot
+    Then FirstStart shows "GitHub Copilot isn't on this computer yet. Install it, then choose Check again."
+    And the button "Check again" and no install button
+
+  Scenario: Edge case — Copilot not found is not offered to run agents (SM-CPX-1, SM-AGM-1)
+    Given app.agent_settings lists copilot_cli with state not_found
+    When Settings › Agents and models is opened
+    Then GitHub Copilot is listed with the mark "Not found on this computer"
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-04 — Which assistant, asked at first start (SM-FS-10 to SM-FS-12)
+
+> **Status:** Approved by the user, 2026-02-04 ("approve as written"). Source: HLD ADR-125 and UX-A88; SetupAssistant.md SET-CHO-3; OrdinDesktop.md DSK-CHO-2; 11 §3 (button words), §4 (one main action), §5.1 *Getting ready*, UX-A14. **derivedFromHld:** 0.75.0. This amendment adds a part to `FirstStart` (`apps/desktop/ui/src/lib/views/setup/FirstStart.svelte`) and no new screen.
+
+- **SM-FS-10 The question.** While a step `harness_choice` is in state `needs_you`, `FirstStart` keeps its frame, brand tile, heading and step rows (SM-FS-2). In place of the sign-in button of SM-FS-3 it draws:
+  - the question `setup-choose-heading`, followed by `setup-choose-note` in small muted type;
+  - a group of choices (a radio group, with `setup-choose-heading` as its accessible name), one row per offered attachment from the latest `setup.status` answer (offered: state `ready` or `needs_sign_in`, SET-CHO-3), with Claude Code first. Each row shows the harness's name (`harness-claude-code` or `harness-copilot`) in bold, and under it, in small muted type, `setup-choose-signed-in` when the attachment is `ready` or `setup-choose-sign-in-next` when it is `needs_sign_in`. No row is chosen at the start: ordin does not steer the person towards either assistant;
+  - one primary button, the screen's one main action (11 §4). With nothing chosen it reads `setup-choose-pick-first` and is disabled. Once a row is chosen it reads **Use { $harness }** (`setup-choose-use`, 11 §3: the button says what happens).
+
+  Pressing it disables the button and sends `setup.choose_harness { harness }`. Keyboard: the arrow keys move between choices, and Enter on a chosen row presses the button.
+- **SM-FS-11 The answer.**
+  - `restarting: false` → the question is removed, and the step rows go on as the guided run's `setup_progress` events arrive (SM-FS-2 to SM-FS-4).
+  - `restarting: true` → the question and the button are removed, and `setup-choose-restarting` with `$harness` is drawn under the steps. Nothing else can be pressed. The window closes when the program restarts (DSK-CHO-2), and first start is drawn again by SM-FS-1.
+  - An error answer → drawn by step 11 under the button, which is enabled again. `SETUP_CHOICE_NOT_SAVED` keeps the person's row chosen, so pressing the button again sends the same choice. `SETUP_HARNESS_NOT_OFFERED` and `SETUP_NO_CHOICE_PENDING` also send `setup.status {}` and redraw from its answer.
+- **SM-FS-12 Words.** SM-FS-5's catalogue table gains these rows (en-GB, `screens-setup.ftl`):
+
+| Message id | en-GB |
+|---|---|
+| `setup-step-harness-choice` | Choosing your assistant |
+| `setup-choose-heading` | Which assistant should ordin use? |
+| `setup-choose-note` | Both are on this computer. You can change this later in Settings › Agents and models. |
+| `setup-choose-signed-in` | Signed in |
+| `setup-choose-sign-in-next` | You'll sign in next |
+| `setup-choose-pick-first` | Choose an assistant |
+| `setup-choose-use` | Use { $harness } |
+| `setup-choose-restarting` | Starting ordin again with { $harness }… |
+| `setup-no-choice-pending` | That question has already been answered. |
+| `setup-harness-not-offered` | That assistant isn't available any more. Choose again. |
+| `setup-choice-not-saved` | ordin couldn't save your choice. Try again. |
+
+Every sentence says what the person can do (SetupAssistant.md SET-R1-9); none mentions IT, accounts or passwords (SM-FS-2).
+
+- **SM-FS-13 Which assistant the words name** *(amended 2026-02-05, found in the 0.2.1-test.3 smoke test: after choosing Copilot and the restart, first start named Claude Code and signed in to it, while the guided run waited for Copilot; approved by the user 2026-02-05)*. When `setup.status` says `needs_guided`, `FirstStart` also sends `app.agent_settings {}` once and keeps `harness_in_use` (`copilot` → `copilot_cli`). The harness SM-FS-2 and SM-FS-3 name, and the one `setup.sign_in_harness` is sent for, is the chosen row once the question is answered, else that harness in use when the `setup.status` answer holds an attachment for it (a default `claude_code` with only Copilot installed has none), else the first attachment of the `setup.status` answer as before. When the question appears during the guided run, `setup.status {}` is sent again once and its attachments give the rows of SM-FS-10, because the assistants are looked for after the first answer.
+
+```gherkin
+Feature: Which assistant, asked at first start (SM-FS-10 to SM-FS-12)
+
+  Scenario: Happy path — the person picks Copilot (SM-FS-10, SM-FS-11)
+    Given first start with step harness_choice needs_you and attachments claude_code ready and copilot_cli ready
+    Then the question "Which assistant should ordin use?" offers Claude Code and GitHub Copilot, each "Signed in", none chosen
+    And the main button reads "Choose an assistant" and is disabled
+    When the person chooses GitHub Copilot
+    Then the main button reads "Use GitHub Copilot"
+    When the person presses it
+    Then setup.choose_harness {"harness": "copilot_cli"} is sent
+    And on the answer {"restarting": true} "Starting ordin again with GitHub Copilot…" is drawn and nothing can be pressed
+
+  Scenario: Edge case — an assistant that needs signing in is marked (SM-FS-10)
+    Given step harness_choice needs_you, claude_code ready and copilot_cli needs_sign_in
+    Then GitHub Copilot's row reads "You'll sign in next"
+
+  Scenario: Edge case — choosing the assistant already in use goes on in place (SM-FS-11)
+    When the answer is {"restarting": false}
+    Then the question is removed and the step rows go on
+
+  Scenario: Edge case — no question without the step (SM-FS-10)
+    Given first start with no step harness_choice
+    Then no question is drawn
+
+  Scenario: Error path — the choice could not be saved (SM-FS-11)
+    Given the person chose GitHub Copilot and pressed the main button
+    When the answer is the error SETUP_CHOICE_NOT_SAVED
+    Then "ordin couldn't save your choice. Try again." is drawn and the button is enabled with GitHub Copilot still chosen
+```
+
+### Gaps
+
+None.
+
+
+## Amendment 2026-02-05 — A turn that fails before any reply says so (SM-RF-1)
+
+> **Status:** Approved by the user, 2026-02-05 ("approve as written"). Source: the 0.2.1-test.5 smoke test: "who are you?" got neither a reply nor an error; Diagnostics held `RA_UNREACHABLE`. The run's state reaches the screens (`run_state_changed`), its reason does not (no error on `Run` or the event), so the sentence is general and points at Diagnostics. **derivedFromHld:** 0.75.0. Every section above stays in force except where this amendment changes it.
+
+- **SM-RF-1 The failed turn.** The panel remembers the person's last message sent with `send` while the working line (SM-WK-1, from `ordin_turn_changed`) is shown for the workspace. When `ordin_turn_changed` then arrives with `state` `idle` and no Ordin item has been drawn in the conversation since that message, the panel's error line (step 11) draws `conv-turn-failed` with **Try again**, which sends the same message again as `send` does. An Ordin item drawn after the message, a new `send`, or opening another conversation clears it. `ordin_turn_changed` carries no run id, so the rule reads the turn, not a run's state.
+- Catalogue (en-GB, `screens.ftl`): `conv-turn-failed` = "Ordin couldn't get an answer this time. Try again; if it happens again, choose Save logs for support… in Settings › Diagnostics."
+
+```gherkin
+Feature: A turn that fails before any reply says so (SM-RF-1)
+
+  Scenario: Error path — the run fails before a reply
+    Given the person sent "who are you?" and the working line is shown
+    When ordin_turn_changed arrives with state idle and no Ordin item was drawn
+    Then the working line is gone and "Ordin couldn't get an answer this time." is drawn with Try again
+    When the person presses Try again
+    Then the message is sent again
+
+  Scenario: Edge case — a failure after a reply draws nothing
+    Given Ordin's reply to the turn is drawn
+    When ordin_turn_changed arrives with state idle
+    Then no error line is drawn
+```
+
+### Gaps
+
+None. The working line's source is `ordin_turn_changed` (`apps/desktop/ui/src/lib/store/backend-state.svelte.ts:329-331`), which carries `workspace_id`, `state` and `since` only.
+
+## Amendment February 2026 — The failed turn's cause reaches Diagnostics (SM-RF-2) (amended February 2026; user decision; Approved by the user)
+
+- **SM-RF-2 The cause in Diagnostics.** When SM-RF-1 draws `conv-turn-failed` and the `idle` event carries `failure` (ServiceApi.md SVC-WK-2), the panel records `UI_TURN_FAILED` in this window's diagnostics ring (step 12) with the `failure` word as its detail, for the backend the conversation belongs to; with no `failure` the detail is `unknown`. The conversation's sentence is unchanged and shows no code: Diagnostics stays the only view that shows codes (SM-NS-3), and it lists the ring in the order recorded, so the last failed turn's cause is its lowest `UI_TURN_FAILED` line.
+
+```gherkin
+Feature: The failed turn's cause reaches Diagnostics (SM-RF-2)
+
+  Scenario: Error path — the turn timed out
+    Given the person sent "who are you?" and the working line is shown
+    When ordin_turn_changed arrives with state idle and failure "timeout"
+    Then "Ordin couldn't get an answer this time." is drawn
+    And the diagnostics ring holds UI_TURN_FAILED with detail "timeout"
+
+  Scenario: Edge case — an older service sends no failure
+    Given the working line is shown
+    When ordin_turn_changed arrives with state idle and no failure
+    Then the diagnostics ring holds UI_TURN_FAILED with detail "unknown"
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-11 — A Confluence link row offers the document menu (SM-RL-5) (user decision 2026-02-11)
+
+Plan 09 Phase 7: a Confluence link's own row in the Documents tree offered only **Remove**, while a PDF's row offers the document menu (SM-RL-4).
+
+- **SM-RL-5 The page's menu on the link row.** For a `confluence_location` link with a place, when `ordin.send_message` is answered, the link row's menu holds, in order: **Ask Ordin about this**, **Add to knowledge**, **Add to memory**, then **Remove from this workspace…** when `workspaces.remove_link` is answered. Each of the first three reads the working copy's root (`files.list_folder { place_id, folder: "" }`), takes the file ending `.confluence.xhtml` there (the linked page, WorkspaceService.md WS-RD-1), and sends the same message SM-RL-4 sends for a file, named by the link's display name, with that file attached as a `place_file`. When no such file is there yet, the row draws `tree-link-page-not-read` and sends nothing. **Open in its app** and **Move to Bin…** stay on the file row only: the page lives in Confluence. Other link kinds are unchanged.
+
+```gherkin
+Feature: A Confluence link row offers the document menu (SM-RL-5)
+
+  Scenario: Happy path — Add to memory from the link row
+    Given the Confluence link "Supplier pages" whose working copy holds "Supplier pages.confluence.xhtml"
+    When the person chooses Add to memory on the link row
+    Then Ordin is sent "Add the facts in “Supplier pages” to memory." with that file attached
+```
+
+## Amendment 2026-02-11 — A linked Confluence page is one row (SM-RL-6) (user decision 2026-02-11)
+
+The 0.2.1-test.18 smoke test: a link to a single Confluence page opened to a second row, the page's own `.confluence.xhtml` file, under the link row. The user's decision: one page is one item, working as a PDF's row does.
+
+- **SM-RL-6 The link row is the page.** For a `confluence_location` link with a place whose working copy's root holds a file ending `.confluence.xhtml` (the linked page, WorkspaceService.md WS-RD-1), read with `files.list_folder { place_id, folder: "" }` when the links are listed: pressing the link row opens `document:<place id>:<that file's path>` titled with the link's display name (the page rendered, OrdinDesktop.md DSK-CFP-1), not `documents:<place id>`. The folder the page's child pages and attachments sit in, the file's path without `.confluence.xhtml`, is read once with `files.list_folder`; when it has items the row also opens and closes, under it, that folder's contents as SM-RL-3 draws a folder's (the page's own file is not drawn again); when it has none the row has no `aria-expanded` and shows nothing under it. The row's menu is SM-RL-5's. A link to a whole space, or a page whose file is not there yet, keeps SM-RL-3.
+
+```gherkin
+Feature: A linked Confluence page is one row (SM-RL-6)
+
+  Scenario: Happy path — a page with no children
+    Given the Confluence link "Rates" whose working copy holds only "Rates.confluence.xhtml"
+    When the person presses the link row
+    Then the page "Rates" opens and no row is drawn under the link
+
+  Scenario: A page with a child page
+    Given the Confluence link "Rates" whose working copy holds "Rates.confluence.xhtml" and "Rates/2026.confluence.xhtml"
+    When the person presses the link row
+    Then the page "Rates" opens and "2026.confluence.xhtml" is drawn under the link
+```
+
+## Amendment 2026-02-11 — Closing says it is closing (SM-QT-1) (user decision 2026-02-11)
+
+- **SM-QT-1 The closing line.** On `ordin://quitting { running_sessions }` (OrdinDesktop.md DSK-QT-1) the quit question, if open, closes and the window is covered by one centred line, `role="status"`, above every dialog, with nothing under it pressable: `quitting-sessions` ("Closing ordin — stopping agent sessions, please wait…") when `running_sessions` is above 0, else `quitting` ("Closing ordin…"). It stays until the window goes.
+
+```gherkin
+Feature: Closing says it is closing (SM-QT-1)
+
+  Scenario: Happy path — agent sessions are running
+    Given two agent sessions are running
+    When the person quits and confirms
+    Then the window shows "Closing ordin — stopping agent sessions, please wait…" until it goes
+```
+
+## Amendment 2026-02-11 — How far back the support file goes (SM-NS-3b) (user decision 2026-02-11)
+
+- **SM-NS-3b The window.** Beside **Save logs for support…** (SM-NS-3a) Diagnostics draws a select named `diagnostics-support-window` with four choices: Last 5 minutes (the default), Last 15 minutes, Last hour, Last 3 days, kept while the window is open. Saving sends `diagnostics.support_export { run_ids, last_minutes }` with 5, 15 or 60, and no `last_minutes` for Last 3 days, so the file is as before (OrdinDesktop.md DSK-LOG-6). The save button's tooltip `diagnostics-support-note` says the file holds the logs "for the time you choose".
+
+```gherkin
+Feature: How far back the support file goes (SM-NS-3b)
+
+  Scenario: Happy path — the default and another window
+    Given Diagnostics is open
+    Then the window choice shows Last 5 minutes
+    When the person saves logs for support
+    Then diagnostics.support_export is sent with last_minutes 5
+    When the person chooses Last 3 days and saves
+    Then diagnostics.support_export is sent with no last_minutes
+```
+
+## Amendment 2026-02-11 — A search that finds nothing says so (SM-AW-5) (user decision 2026-02-11)
+
+Plan 09 Phase 2: on **Add to workspace**, a SharePoint or Confluence search that found nothing drew nothing, so the person could not tell "nothing found" from "not working".
+
+- **SM-AW-5 Nothing found.** When `sharepoint.find` or `confluence.find` answers an empty list, the screen draws one line under the field, `add-search-none` ("Nothing found for “<query>”. Try other words.", `role="status"`, muted text), for the query that answer was for. The line is not drawn while the field holds a different query, while an error is shown, or when the field is empty.
+
+```gherkin
+Feature: A search that finds nothing says so (SM-AW-5)
+
+  Scenario: Edge case — an empty answer
+    Given the person searches Confluence for "Supplier policy"
+    When confluence.find answers an empty list
+    Then "Nothing found for “Supplier policy”. Try other words." is drawn under the field
+```
+
+## Amendment 2026-02-11 — A file's tree row shows its kind's icon (SM-IC-5) (user decision 2026-02-11)
+
+The 0.2.1-test.14 smoke test: a PDF in the Documents tree showed the plain page icon, while its screen tab showed the PDF icon. `apps/desktop/ui/src/lib/shell/TreeFolder.svelte` drew `i-page` for every file.
+
+- **SM-IC-5 A file's icon in the tree.** A file row of the Documents tree draws `fileKindIcon(name)` (`apps/desktop/ui/src/lib/icons/kinds.ts`) in the tile tint `fileKindTint` gives, the icon and tint its screen tab and chips use; a file of no known kind draws `i-page`, untinted, as before. Folder rows are unchanged (`i-folder`).
+
+```gherkin
+Feature: A file's tree row shows its kind's icon (SM-IC-5)
+
+  Scenario: Happy path — a PDF shows the PDF icon
+    Given the Documents tree lists "Quarterly plan.pdf"
+    Then its row draws i-pdf in the pdf tint
+```
+
+## Amendment 2026-02-11 — A reply still on its way is not a failed turn (SM-RF-3) (user decision 2026-02-11)
+
+The 0.2.1-test.13 smoke test: "Ordin couldn't get an answer this time." was drawn after turns whose replies the log records (`copilot.event.turn_ended has_final_text: true`), and the reply then appeared under it. `block_available` and the `idle` `ordin_turn_changed` arrive together; the panel draws an available block only after `ordin.block` answers, so SM-RF-1 saw the turn end with no new Ordin item.
+
+- **SM-RF-3 Judge once shown blocks are drawn.** `BackendState` counts, per workspace, the available blocks whose `ordin.block` has not answered (`pendingBlocks`, never stored); the count falls when the call answers or fails. SM-RF-1 draws `conv-turn-failed` only when that count is 0; while it is above 0 the panel waits, and judges again when it falls. A block whose fetch fails is not drawn, so a turn whose only reply failed to fetch still ends in `conv-turn-failed`.
+
+```gherkin
+Feature: A reply still on its way is not a failed turn (SM-RF-3)
+
+  Scenario: Edge case — the reply is still on its way when the turn ends
+    Given the person sent "read this PDF" and the working line is shown
+    And block_available arrives for Ordin's reply, whose ordin.block has not answered
+    When ordin_turn_changed arrives with state idle
+    Then "Ordin couldn't get an answer this time." is not drawn
+    And when ordin.block answers, the reply is drawn and no failure is drawn
+```
+
+### Gaps
+
+None.
+
+## Amendment February 2026 — A question's short choices sit side by side, coloured by what they do (SM-QB-1) (amended February 2026; user decision; Approved by the user)
+
+The 0.2.1-test.9 smoke test: the folder question of SM-FA-4 showed **Allow** above **Not now**, both alike, so the main answer did not stand out. This amendment changes the "one button per choice, one under another" layout of a `question` block (scenes `ambiguous`, `agentAsks`; SM-FA-4); every other rule of the block stays.
+
+- **SM-QB-1 Choice layout and colour.** `apps/desktop/ui/src/lib/blocks/kinds/Question.svelte` draws the choices:
+  1. **Row or column.** On one wrapping row when there are at most 3 choices and none is longer than 24 characters (after trimming); otherwise one under another, as before.
+  2. **Way out.** A choice whose trimmed, lower-cased text is `not now`, `skip`, `cancel`, `later` or `no` is a plain button.
+  3. **Danger.** A choice whose trimmed, lower-cased text starts with `reject`, `delete`, `remove`, `discard` or `stop` is a `danger` button (outlined in `--color-danger`).
+  4. **Main action.** When at least one choice is a way out, the first choice that is neither a way out nor danger is the `primary` button (the filled button, UX guideline §4: one main action). With no way-out choice the question offers options of equal weight, and no choice is primary.
+  5. Order, wording, the **Skip** button of SM-DIS-1 and what a press sends are unchanged.
+
+```gherkin
+Feature: A question's short choices sit side by side (SM-QB-1)
+
+  Scenario: Happy path — the folder question
+    Given the question "Document agent needs to read Docs to answer." with choices Allow and Not now
+    When it is drawn
+    Then Allow and Not now are on one row
+    And Allow is the primary button and Not now a plain button
+
+  Scenario: Edge case — options of equal weight
+    Given a question with choices "Monthly" and "Weekly"
+    When it is drawn
+    Then neither choice is the primary button
+
+  Scenario: Edge case — a long choice stacks the choices
+    Given a question with a choice longer than 24 characters
+    When it is drawn
+    Then the choices are one under another
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-12 — SharePoint through a folder OneDrive syncs (SM-AW-6) (user decision 2026-02-12, "add the OneDrive fallback"; ADR-126)
+
+Plan 09 Phase 4: a person whose organisation blocks ordin's Microsoft app, or whose build carries none and who has no company profile, could not use SharePoint at all. Most such people already have OneDrive signed in to their work account, and OneDrive can sync a SharePoint library to a folder on the computer. Adding that folder needs no sign-in in ordin.
+
+- **SM-AW-6 Use a folder OneDrive syncs.** On **Add to workspace**, with the SharePoint entry chosen, on a backend that answers `app.pick_folder`:
+  1. The search step and the sign-in step each draw, below their own controls, the secondary button **Use a folder OneDrive syncs** (`add-onedrive-open`), which opens the OneDrive step.
+  2. The SharePoint entry goes straight to the OneDrive step, instead of `not_configured`, when `sharepoint.find` answers `WS_SOURCE_NOT_CONFIGURED`, or `identity.sign_in { kind: microsoft }` answers `CRED_PROVIDER_NOT_CONFIGURED`, since no sign-in can complete there. `CRED_ADMIN_CONSENT_REQUIRED` stays on the sign-in step with its sentence, where the button of item 1 is drawn.
+  3. The OneDrive step is one panel: the heading `add-onedrive-title`; `add-onedrive-line` (OneDrive can keep a SharePoint library on your computer, and ordin reads it from there); three numbered steps `add-onedrive-step-1` (open the library in your browser), `add-onedrive-step-2` (select **Sync**, and OneDrive adds it to your computer), `add-onedrive-step-3` (choose that folder here; on a Mac it is under your OneDrive folder in Finder's sidebar, on Windows under your organisation's name in File Explorer); the one main action **Choose the synced folder…** (`add-onedrive-choose`), which sends `app.pick_folder {}` and adds the answer as a `local_folder` link exactly as **Choose a folder…** does (SM-AW-3); and **Back** (`add-back`) to *Where it lives*. A refusal is drawn under the main action with `ErrorLine`.
+  4. The link is an ordinary folder on this computer: the *Linked* label, *Added*, reading progress and folder access are those of a local folder. OneDrive keeps it in step with SharePoint; ordin does not search SharePoint for it.
+
+```gherkin
+Feature: SharePoint through a folder OneDrive syncs (SM-AW-6)
+
+  Scenario: Happy path — the person adds a synced library
+    Given the SharePoint entry is chosen on Add to workspace
+    When the person presses "Use a folder OneDrive syncs" and then "Choose the synced folder…"
+    And the picker answers "/Users/asha/Library/CloudStorage/OneDrive-SharedLibraries-Contoso/Finance - Documents"
+    Then workspaces.add_link is sent with a local_folder link of that path
+    And Added is drawn
+
+  Scenario: Edge case — no Microsoft sign-in is possible in this version
+    Given no company profile names Microsoft and the build carries no Microsoft app
+    When the person presses "Sign in with Microsoft"
+    And identity.sign_in answers CRED_PROVIDER_NOT_CONFIGURED
+    Then the OneDrive step is drawn
+
+  Scenario: Error path — the organisation blocks ordin's app
+    Given the sign-in answers CRED_ADMIN_CONSENT_REQUIRED
+    Then its sentence is drawn on the sign-in step
+    And "Use a folder OneDrive syncs" is drawn below it
+
+  Scenario: Edge case — the person closes the picker
+    Given the OneDrive step is drawn
+    When the picker answers no folder
+    Then nothing is sent and the step stays drawn
+```
+
+## Amendment 2026-02-12 — The question to move ordin (SM-FS-14) (plan 08 Phase 19; user decision; Approved by the user February 2026)
+
+- **SM-FS-14 Move ordin to your Applications folder?** On macOS, when `app.install_place` answers `installed: false`, first start draws one panel before anything else of SM-FS (before the assistant question of SM-FS-10 and before the checks): the heading `setup-move-title` ("Move ordin to your Applications folder?"), the line `setup-move-line` ("It goes in the Applications folder in your home folder. No administrator is needed."), the one main action **Move ordin** (`setup-move-do`) and **Not now** (`setup-move-later`). **Move ordin** sends `app.move_to_applications {}` and draws `setup-move-moving` ("Moving ordin…", `role="status"`) while it waits; the program then quits by itself. A refusal is drawn with `ErrorLine` under the main action, with **Try again** when retryable, and **Not now** stays. **Not now** carries on with first start; the question is drawn again at the next start while ordin is not installed. A backend that does not answer `app.install_place`, and every other platform, draws nothing new. Words in `screens-setup.ftl` (en-GB). UX: one main action in words (11 §4).
+
+```gherkin
+Feature: The question to move ordin (SM-FS-14)
+
+  Scenario: Happy path — the person moves ordin
+    Given app.install_place answers installed false
+    When first start is drawn
+    Then "Move ordin to your Applications folder?" is drawn before the checks
+    When the person presses Move ordin
+    Then app.move_to_applications is sent and "Moving ordin…" is drawn
+
+  Scenario: Edge case — not now
+    When the person presses Not now
+    Then first start carries on and nothing is sent
+
+  Scenario: Error path — the copy fails
+    Given app.move_to_applications answers DSK_MOVE_COPY_FAILED
+    Then its sentence is drawn with Try again, and Not now stays
+```
+
+## Amendment 2026-02-12 — Menu items say they came from a menu (SM-RL-7) (plan 10 Phase 7; Approved by the user 2026-02-12)
+
+> **Status:** Approved by the user, 2026-02-12 ("approve phase 7 as written, build it"). Source: the user's decisions of 2026-02-11 (a repeated **Add to memory** gives the same answer; search does not list menu actions). Amends SM-RL-4, SM-RL-5, SM-PUB-1's overview menu and SM-ASK-1; ServiceApi.md SVC-MENU-1 defines the field.
+
+- **SM-RL-7 `from_menu` on menu messages.** Every `ordin.send_message` sent by a menu item adds `from_menu`: **Ask Ordin about this** (SM-ASK-1, wherever it is drawn) sends `"ask_about"`; **Add to memory** (SM-RL-4, SM-RL-5, the Documents overview of SM-PUB-1) sends `"add_to_memory"`; **Add to knowledge** (the same places, and a folder row's menu) sends `"add_to_knowledge"`. The text, the attachment and the conversation brought into view are unchanged. A message typed in the conversation sends no `from_menu`. When the answer is the question of OrdinHost.md OH-MENU-3 ("already in memory"), it is drawn as any waiting `QuestionBlock`; no screen change is needed.
+
+```gherkin
+Feature: Menu items say they came from a menu (SM-RL-7)
+
+  Scenario: Happy path — Add to memory from the tree
+    When the person chooses Add to memory on "Quarterly plan.pdf"
+    Then ordin.send_message carries from_menu "add_to_memory" with the file attached
+
+  Scenario: Edge case — a typed message
+    When the person types a message and sends it
+    Then ordin.send_message carries no from_menu
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-12 — Clear and Continue offer no key points (SM-NKP-1) (plan 10 Phase 8; Approved by the user 2026-02-12)
+
+> **Status:** Approved by the user, 2026-02-12 ("approve phase 8 as written, build it"). Source: the user's decision of 2026-02-11 on **Keep the key points first** ("remove it"; **Summarise** keeps a conversation's substance); HLD 11 §5.12, UX-A21 and UX-A76 (revision 0.76.2). Counterparts: ServiceApi.md SVC-NKP-1, OrdinHost.md OH-NKP-1. Evidence read: `apps/desktop/ui/src/lib/shell/ConversationPanel.svelte:176-180`, `:363`; `apps/desktop/ui/src/lib/views/ContinueDialog.svelte:51`; `apps/desktop/ui/src/lib/views/earlier.svelte.ts:198-210`, `:262-268`; `crates/ordin-localisation/catalogues/en-GB/screens.ftl:155`, `screens-settings.ftl:246`.
+
+- **SM-NKP-1 No Keep the key points first.** It replaces SM-WR-12 and the parts of SM-CC-3 and SM-CC-14 that name it.
+  1. Clear's confirmation draws `confirm-clear-body`, the verb **Clear** and **Cancel**, and no third choice. **Clear** sends `ordin.start_fresh { workspace_id, kept_points: [] }` as before.
+  2. Continue's confirmation (SM-CC-3) draws `confirm-continue-body`, **Continue** and **Cancel**; focus still goes to **Cancel**. **Continue** sends `ordin.continue_conversation { workspace_id, conversation_id, kept_points: [] }` as before.
+  3. No screen sends `ordin.prepare_start_fresh`. The string `confirm-clear-keep-points` is removed from every catalogue.
+  4. `confirm-clear-body` changes to the text below: it drops the key-points sentence and keeps the pointer to **Summarise**.
+
+| Id | Text |
+|---|---|
+| `confirm-clear-body` | Ordin forgets what was said here and starts a new conversation. This one stays readable in Earlier conversations. Summarise instead keeps this conversation going. |
+
+```gherkin
+Feature: Clear and Continue offer no key points (SM-NKP-1)
+
+  Scenario: Clear asks with two buttons
+    Given the live conversation of W has messages
+    When the person presses Clear
+    Then the dialog "Clear this conversation?" shows Clear and Cancel only
+
+  Scenario: Continue asks with two buttons
+    Given the live conversation of W has 2 messages
+    When the person presses Continue this conversation on X
+    Then the dialog "Continue this conversation?" shows Continue and Cancel only
+    When the person presses Continue
+    Then ordin.continue_conversation is sent with W, X and no kept points
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-12 — Knowledge pages in the tree, and screens that keep up (SM-KT-1 to SM-KT-3) (plan 10 Phase 9; Approved by the user 2026-02-12)
+
+> **Status:** Approved by the user, 2026-02-12 ("approve phase 9 as written, build it"). Source: the user's reports of 2026-02-11 (a page Ordin wrote did not appear in the tree or on the Knowledge screen; list pages in the tree under **Knowledge**, in their folders); user decisions of 2026-02-12: choosing **Knowledge** still opens the Knowledge screen and its arrow unfolds the pages (1A); one folder level — the person's and Ordin's pages at the top, each team folder's pages under the folder's name (2A). HLD 11 §4, UX-A14. Counterparts: KnowledgeService.md KS-PC-1, ServiceApi.md SVC-PC-1. Evidence read: `apps/desktop/ui/src/lib/shell/WorkspaceTree.svelte:48`, `:167`; `apps/desktop/ui/src/lib/shell/MinutesTreeGroup.svelte` (a group row that unfolds); `apps/desktop/ui/src/lib/views/fixed/Knowledge.svelte:80`; `apps/desktop/ui/src/lib/store/backend-state.svelte.ts:347-349`; `PageListing` and `PageSummary` (`crates/ordin-knowledge/src/model.rs`); the screen key `knowledge` with `<page id>` (this spec, table of screens).
+
+- **SM-KT-1 The Knowledge row unfolds.** The row keeps its icon, its label `tree-knowledge` and its action: choosing the label opens the Knowledge screen, as before. It gains an arrow (`aria-expanded`), like any node that has children (UX-A14); the arrow, and Right/Left on the focused row, unfold and fold it. Whether it is unfolded is kept with the tree's other unfolded nodes. It is drawn only when the backend answers `knowledge.list`, as now. The row gains no ⋯ menu.
+- **SM-KT-2 What it lists.** When unfolded, the row sends `knowledge.list { workspace_id }` and draws, from `this_workspace` and `from_other_teams`, every page whose `state` is not `removed`:
+  1. One folder row per distinct `folder` in `from_other_teams`, ordered by name; the folder row has the `folder` icon, its name, `folder_description` as its tooltip when present, and unfolds and folds (its state not kept). Under it, its pages.
+  2. Then the pages of `this_workspace`, at the top level.
+  3. At each level, pages are ordered by title (case-insensitive). When a level holds more than 10 pages, it draws the 10 most recently changed (`last_changed_at`), still ordered by title, then a row `tree-show-all` ("Show all…") which draws the rest at that level in place.
+  4. A page row shows its title with the `page` icon; choosing it opens the screen `knowledge:<page id>`. It has no ⋯ menu: a page's actions are on its screen.
+  5. Pages from agents (`from_agents`) and files not adopted (`not_adopted`) are not listed in the tree; they stay on the Knowledge screen.
+  6. No page at all → one muted line `tree-knowledge-none` ("No pages yet."). A failed read → the error line with **Try again**, as the Minutes group draws it.
+- **SM-KT-3 Screens keep up.** On `knowledge_pages_changed` for a workspace (ServiceApi.md SVC-PC-1), the desktop raises that workspace's revision, as for `knowledge_agents_changed`. An unfolded Knowledge row and an open Knowledge screen for that workspace read `knowledge.list` again when the revision changes; a page that is no longer listed is drawn no more, and an open page screen is left as it is.
+
+| Id | Text |
+|---|---|
+| `tree-show-all` | Show all… |
+| `tree-knowledge-none` | No pages yet. |
+
+| Condition | Error code | Behaviour |
+|---|---|---|
+| `knowledge.list` fails when the row unfolds or reloads | as returned | Error line under the row with **Try again**; the rows already drawn are left as they were |
+
+```gherkin
+Feature: Knowledge pages in the tree (SM-KT-1 to SM-KT-3)
+
+  Scenario: Choosing Knowledge still opens the screen
+    When the person chooses Knowledge under workspace W
+    Then the Knowledge screen of W opens
+    And the Knowledge row is not unfolded
+
+  Scenario: Unfolding lists team folders, then the workspace's pages
+    Given W has the pages "Budget" and "Agenda" and the team folder "Finance" with the page "Rates"
+    When the person unfolds Knowledge under W
+    Then the rows are "Finance", then "Agenda", then "Budget"
+    And "Rates" is under "Finance"
+
+  Scenario: A page written while the row is unfolded appears
+    Given Knowledge under W is unfolded
+    When the event knowledge_pages_changed {workspace_id: W} arrives
+    Then knowledge.list is read again for W
+    And the new page is drawn
+
+  Scenario: An open Knowledge screen shows a new page
+    Given the Knowledge screen of W is open
+    When the event knowledge_pages_changed {workspace_id: W} arrives
+    Then the screen reads knowledge.list again
+
+  Scenario: Edge case — more than 10 pages at a level
+    Given W has 12 pages
+    When the person unfolds Knowledge under W
+    Then the 10 most recently changed are drawn by title, then "Show all…"
+    When the person chooses "Show all…"
+    Then all 12 are drawn by title
+
+  Scenario: Error — the list cannot be read
+    Given knowledge.list fails for W
+    When the person unfolds Knowledge under W
+    Then an error line with Try again is drawn under the row
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-12 — Forget everything, for one workspace or every workspace (SM-FE-1 to SM-FE-3) (plan 10 Phase 10; Approved)
+
+> **Status:** Approved by the user 2026-02-12. Source: the user's request of 2026-02-11 ("there should be a way to clear the whole memory graph"; per workspace and for all workspaces); user decision of 2026-02-12 (facts remembered everywhere go with their workspace, and the confirmation counts them). HLD 11 §4 (actions in menus; one main action per screen), UX-A87 (an icon-only ⋯ beside a screen's heading). Counterparts: ServiceApi.md SVC-FE-1, MemoryService.md MEM-FE-1 to MEM-FE-4. Evidence read: `apps/desktop/ui/src/lib/views/fixed/Memory.svelte:273` (the heading; no ⋯ menu today), `apps/desktop/ui/src/lib/views/fixed/Agents.svelte:120-123` and SM-AG-8 (a ⋯ menu beside a page's heading), `crates/ordin-localisation/catalogues/en-GB/screens-settings.ftl:47` (Settings › Memory, `settings-section-what-ordin-remembers`), `:576-598` (its groups), `apps/desktop/ui/src/lib/backend/backend.ts` (`COMMAND_TIMEOUT_MS`, the 10-second command deadline; `LONG_DEADLINES_MS`, the commands given a longer one).
+
+- **SM-FE-1 Where it is offered.**
+  1. The Memory screen of a workspace gains a ⋯ menu beside its heading (as SM-AG-8 draws one), drawn only for the local backend when it answers `memory.forget_everything`; its one item is **Forget everything in this workspace…** (`memory-forget-workspace`). It is not drawn when the screen is embedded.
+  2. Settings › Memory gains, after its last group, the group `settings-memory-group-forget` with one button **Forget everything in every workspace…** (`settings-memory-forget-all`), under the same condition.
+  3. **SM-MRC-1 The Memory row in the tree** (amended February 2026; user decision). The workspace tree's Memory row (`tree-memory`) gains a ⋯ action and a right-click menu, drawn under the same condition as item 1 (the local backend answers `memory.forget_everything`); its one item is **Clear memory…** (`tree-memory-clear`, danger style), which opens the same confirmation for that workspace (SM-FE-2) and, when it is done, does what item 1's does (SM-FE-3). The row's main action still opens What Ordin remembers. A count that fails is drawn as its sentence under the row.
+- **SM-FE-2 The confirmation.** Choosing either item sends `memory.count_everything` with `{ "of": { "workspace": W } }` or `{ "of": "every_workspace" }`, then opens a dialog:
+  1. Title `forget-everything-title-workspace` (with the workspace's name) or `forget-everything-title-all`.
+  2. When `facts` and `to_check` are both 0: `forget-everything-nothing` and one button, **Close**; nothing else.
+  3. Otherwise: `forget-everything-body` with `facts`; `forget-everything-to-check` with `to_check` when it is above 0; `forget-everything-everywhere` with `everywhere` when it is above 0; then `forget-everything-keeps`.
+  4. A text field labelled `forget-everything-type-name` (with the workspace's name) or `forget-everything-type-all` (with `forget-everything-all-phrase`). **Forget everything** (`forget-everything-confirm`, the dialog's danger button) is enabled only while the field, trimmed, equals the workspace's name or `forget-everything-all-phrase`, ignoring case. **Cancel** has the focus when the dialog opens; Escape cancels.
+  5. **Forget everything** sends `memory.forget_everything` with the same target and a deadline of 60 seconds: the command's entry in `LONG_DEADLINES_MS`, which overrides `COMMAND_TIMEOUT_MS` for the commands it names. While it runs both buttons are disabled.
+  6. A failure keeps the dialog open with the error line under the field (with **Try again** when the error carries it); the field keeps what was typed.
+- **SM-FE-3 After forgetting.** The dialog closes; `forget-everything-done` with `facts_removed` is announced; an open Memory screen of a forgotten workspace reads its memory again (as it does when it opens). Nothing else changes on screen.
+
+| Id | Text |
+|---|---|
+| `memory-forget-workspace` | Forget everything in this workspace… |
+| `settings-memory-group-forget` | Forget |
+| `settings-memory-forget-all` | Forget everything in every workspace… |
+| `forget-everything-title-workspace` | Forget everything in { $name }? |
+| `forget-everything-title-all` | Forget everything in every workspace? |
+| `forget-everything-nothing` | Ordin remembers nothing here yet. |
+| `forget-everything-body` | Ordin forgets { $facts -> [one] the one fact *[other] all { $facts } facts } it remembers. |
+| `forget-everything-to-check` | { $count -> [one] The fact waiting for you to check goes too. *[other] The { $count } facts waiting for you to check go too. } |
+| `forget-everything-everywhere` | { $count -> [one] This includes 1 fact you chose to remember everywhere; it leaves your other workspaces too. *[other] This includes { $count } facts you chose to remember everywhere; they leave your other workspaces too. } |
+| `forget-everything-keeps` | Knowledge pages, link words and your memory settings stay. Ordin reads the pages again straight after. This cannot be undone. |
+| `forget-everything-type-name` | Type { $name } to confirm |
+| `forget-everything-type-all` | Type “{ $phrase }” to confirm |
+| `forget-everything-all-phrase` | every workspace |
+| `forget-everything-confirm` | Forget everything |
+| `forget-everything-done` | { $facts -> [one] Forgot 1 fact. *[other] Forgot { $facts } facts. } |
+
+| Condition | Error code | Behaviour |
+|---|---|---|
+| `memory.count_everything` fails | as returned | No dialog; the error line under the menu's owner (the Memory heading, or the Settings group) |
+| `memory.forget_everything` fails or passes its deadline | as returned, or `UI_COMMAND_TIMEOUT` | The dialog stays open with the error line; forgetting again finishes what is left (MEM-FE-3) |
+
+```gherkin
+Feature: Forget everything (SM-FE-1 to SM-FE-3)
+
+  Scenario: Forgetting one workspace after typing its name
+    Given the Memory screen of "Q3 supplier review" is open, and memory.count_everything answers 12 facts, 2 everywhere, 0 to check
+    When the person chooses Forget everything in this workspace… from the ⋯ menu
+    Then the dialog says Ordin forgets all 12 facts and that 2 were remembered everywhere
+    And Forget everything is disabled
+    When the person types "q3 supplier review"
+    Then Forget everything is enabled
+    When the person presses Forget everything
+    Then memory.forget_everything is sent with {"of": {"workspace": W}}
+    And "Forgot 12 facts." is announced
+
+  Scenario: Every workspace from Settings
+    Given Settings › Memory is open
+    When the person chooses Forget everything in every workspace… and types "every workspace" and confirms
+    Then memory.forget_everything is sent with {"of": "every_workspace"}
+
+  Scenario: Edge case — nothing to forget
+    Given memory.count_everything answers 0 facts and 0 to check
+    When the person chooses Forget everything in this workspace…
+    Then the dialog says "Ordin remembers nothing here yet." with Close only
+
+  Scenario: Error — the forgetting fails
+    Given memory.forget_everything fails with MEM_DELETE_UNVERIFIED
+    When the person confirms
+    Then the dialog stays open with the error line and the typed name
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-14 — HTML pages drawn in a sandboxed frame (SM-HP-1 to SM-HP-3) (plan 10 Phase 14b; Approved)
+
+> **Status:** Approved by the user 2026-02-14 ("approve phase 14b as written, check the frame first"). Source: FileService.md FS-HP-1 to FS-HP-5 (`Preview::Page`). Amends SM-PV-1's pane (`PreviewPane.svelte`).
+
+- **SM-HP-1 The frame.** A `Preview` of kind `page` is drawn in an `iframe` with `sandbox=""` (no `allow-scripts`, no `allow-same-origin`, no other token), `srcdoc` set to a document of: `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">`, one `<style>` element made by the pane from the theme tokens (text and background colours, font, link-free), then the page's `html`. The frame fills the pane's width; its height follows the theme's preview height with the frame's own scrolling. The pane never inserts `html` into its own document.
+- **SM-HP-2 Show the source / Show the page.** Above the frame, a quiet button `doc-show-source` ("Show the source") replaces the frame with the `source` drawn as `Text` is (`pre`); there it reads `doc-show-page` ("Show the page") and switches back. The choice resets when another file opens.
+- **SM-HP-3 Older backend.** A backend that answers `Text` for an HTML file is drawn as today (source), with no switch.
+
+```gherkin
+Feature: HTML pages drawn in a sandboxed frame (SM-HP)
+
+  Scenario: Happy path — a page is drawn in a frame without scripts (SM-HP-1)
+    Given a Preview of kind page
+    When the preview pane draws it
+    Then one iframe holds it, with an empty sandbox attribute and a srcdoc that begins with the Content-Security-Policy meta
+    And the pane's own document holds none of the page's elements
+
+  Scenario: Happy path — the switch (SM-HP-2)
+    Given a page drawn in the pane
+    When the person presses "Show the source"
+    Then the source is drawn as text and the button reads "Show the page"
+
+  Scenario: Edge case — an older backend (SM-HP-3)
+    Given a Preview of kind text for "page.html"
+    When the pane draws it
+    Then the text is drawn as source and no switch is shown
+```
+
+### Gaps
+
+None. *(G-HP-1 settled 2026-02-14: under the app's policy, `frame-src 'none'` included, WKWebView on macOS draws the `srcdoc` frame, shows its data image and runs none of its scripts; no policy violation is reported. The app's policy is unchanged. WebView2 on Windows is checked by the operator with the first test build.)*
+
+## Amendment 2026-02-14 — A linked Confluence page edited in its own format (SM-CE-1 to SM-CE-7) (plan 12 Phase 2; Approved)
+
+> **Status:** Approved by the user 2026-02-14 ("approve both drafts"). Source: plan 12 (`docs/wip/plan/12-confluence-page-editor.md`), from plan 10 FU-014. The user decided on 2026-02-14 to "build an editor for Confluence's format" and, after the Phase 1 measurement, said "yes to locked pieces". Amends SM-NS-4 for a linked Confluence page, which since OrdinDesktop.md DSK-CFP-2 is drawn as a `Preview::Page` (FileService.md FS-HP-4) and offers no **Edit**. Measured basis (plan 12 Phase 1, 30 pages):
+>
+> - split into top-level parts and joined, every page came back identical;
+> - through the editor's schema, 28 of 36 editable parts came back identical;
+> - all 36 read back to themselves on a second pass.
+>
+> A part is therefore written back from its source unless the person changed it. The editor and its toolbar follow SM-NS-4.6 and UX guidelines §4 (one main action, **Done**, in words; formatting buttons icon-only as in the Markdown editor). No menu or screen is added.
+
+- **SM-CE-1 Which pages offer Edit.** The document page draws **Edit** (`doc-edit`) on a `Preview` of kind `page` only when all four hold:
+  - its path ends `.confluence.xhtml` (any case);
+  - `truncated` is false;
+  - `source` splits into parts by SM-CE-2 without error;
+  - the exactness check of SM-CE-3 passes.
+
+  When the first two hold but either of the others fails, the page draws `doc-edit-not-exact` under **At a glance** in place of **Edit**. Any other page preview (an `.html`, `.htm` or `.xhtml` file that is not a linked page) offers no **Edit** and draws no sentence. A page over `PREVIEW_TEXT_BYTES` is a `text` preview with `markdown = false` and offers no **Edit** (SM-NS-4.6).
+
+- **SM-CE-2 Parts.** `source` is read as a sequence of top-level parts, each an exact slice of `source`; the slices joined in order are `source` byte for byte. A part is one of these:
+  1. **Space:** whitespace between elements, written back as read.
+  2. **Locked block:** a comment, a CDATA section, text outside any element, or a top-level element that is not in the editable set or holds a block-level element not in it. Examples: `ac:structured-macro`, `ac:layout`, `ac:task-list`, `ac:placeholder`.
+  3. **Editable block:** a top-level element in the editable set.
+     - **Editable set:** `p`, `h1`–`h6`, `ul`, `ol`, `li`, `blockquote`, `pre`, `hr`, `table`, `tbody`, `tr`, `th`, `td`, `strong`, `em`, `u`, `s`, `code`, `br`, and `a` whose `href` is http(s) or mailto.
+     - **Locked inline piece:** inside an editable block, any other element, with everything in it, is kept by its exact slice. Examples: `ac:link`, `ac:image`, `ac:emoticon`, an inline `ac:structured-macro`, `sub`, `sup`, an `a` of another scheme.
+     - **Table layout:** a table's `colgroup` is kept verbatim as part of the table.
+     - **Attributes:** an editable element keeps every attribute it carries (`local-id`, `style`, `data-layout`, `ac:local-id`, `title`, `start`, `colspan`, `rowspan` and any other), written back unchanged.
+
+  A closing tag with no opening tag, or an element left open, is an error of the split. SM-CE-1 then offers no **Edit**.
+
+- **SM-CE-3 The exactness check.** Before **Edit** is drawn, `source` is read into the editor's content by SM-CE-2 and written back by SM-CE-5 with no change. **Edit** is drawn only when the result equals `source` byte for byte. The check runs in the screens, on the `source` already received; it sends no command.
+
+- **SM-CE-4 The editor.** **Edit** turns the page into the editor on the full pane, as SM-NS-4.6.
+  - **Bar and toolbar:** the same bar (**Done** `edit-done`, **Cancel** `edit-cancel`, Escape, the discard question `edit-discard-title`) and the same toolbar (`editor-toolbar` and its eleven buttons, keys and names, in the bar that stays at the top as SM-NS-4.6 says). Every toolbar format is one of the editable set.
+  - **Locked parts on screen:** a locked block or a locked inline piece is drawn as its words, with `editor-kept` as its tooltip and accessible description. When it has no words, its element name without the `ac:` or `ri:` prefix is drawn through `editor-kept-piece` (for example "emoticon").
+  - **What the person can do with them:** a locked part can be selected and deleted, which Undo restores. Its content cannot be changed and it is never re-serialised.
+  - **Paste:** pasted HTML is cleaned as SM-NS-4.6 states, and nothing pasted becomes an `ac:` or `ri:` element.
+  - **Links:** the Link box accepts http(s) or mailto only (`editor-link-invalid`).
+
+- **SM-CE-5 Writing the page back.** **Done** writes the content as storage format:
+  - **Unchanged block:** an editable block whose content equals its content at load (compared as the editor's document content, not as text) is written as its source slice.
+  - **Locked part or space:** written as its slice.
+  - **Changed or new block:** written as storage format by these rules:
+    - elements of the editable set only;
+    - text with `&`, `<` and `>` written as entities and every other character as itself;
+    - `br` and `hr` as `<br />` and `<hr />`;
+    - `pre` without an inner `code`;
+    - a list item without a `p` when its source item had none, and new items without one;
+    - a table without the editor's `style` or `col` widths, with its source `colgroup`;
+    - each kept element's attributes as read;
+    - each locked inline piece as its slice.
+  - **Well-formedness check:** the result is parsed as XML inside a wrapper element that declares the `ac` and `ri` prefixes. When it does not parse, nothing is saved, the editor stays open with the text typed, and its bar draws `edit-not-saved-format`.
+  - **Saving:** otherwise `files.save_edit { place_id, path, text }` is sent, and the page goes back to its preview and draws `doc-saved-not-sent`, as SM-NS-4.6. `FILE_CHANGED_MEANWHILE` keeps the editor open with its sentence and the text typed.
+
+- **SM-CE-6 Sending the change back.** The page draws no **Send back…** (SM-NS-4.8, G-CU-3 stays open). The saved file is a changed working-copy item that Ordin is told of (OrdinHost.md OH-WC-1). It goes back to Confluence only through Ordin's **Send back** card, approved by the person (PushService.md `propose`). The Push Service sends the file's text as storage format (`update_page_storage`, which refuses malformed XML).
+
+- **SM-CE-7 Texts (en-GB, `screens-fixed.ftl`).**
+  - `doc-edit-not-exact` = "This page can't be edited here without changing parts of it. Edit it in Confluence."
+  - `editor-kept-piece` = "Confluence { $name }"
+  - `edit-not-saved-format` = "This page couldn't be saved as a Confluence page. Nothing was saved — undo the last change and try again."
+
+| Case | Where | Drawn |
+|---|---|---|
+| The page does not split, or does not come back exactly | SM-CE-1 | `doc-edit-not-exact` in place of **Edit** |
+| The written page is not well-formed XML | SM-CE-5 | `edit-not-saved-format` on the editor's bar; nothing saved; editor stays open |
+| The file changed while it was being edited | SM-CE-5 | `FILE_CHANGED_MEANWHILE`'s sentence; editor stays open with the text typed |
+| The page is larger than `PREVIEW_TEXT_BYTES` | SM-CE-1 | no **Edit**, no sentence |
+
+```gherkin
+Feature: A linked Confluence page edited in its own format (SM-CE)
+
+  Scenario: Happy path — one paragraph changed, the rest written back as it was (SM-CE-4, SM-CE-5)
+    Given the linked page Rates.confluence.xhtml holds a heading, a paragraph and a status macro
+    And the document page offers Edit
+    When the person changes the paragraph's words and presses Done
+    Then files.save_edit is sent with the heading's and the macro's source text unchanged and the new paragraph
+    And the page draws "Changed by you — not yet sent back"
+
+  Scenario: Edge case — Done with no change saves the same text (SM-CE-3, SM-CE-5)
+    Given the document page of a linked page that offers Edit
+    When the person presses Edit and then Done without a change
+    Then the text sent equals the page's source byte for byte
+
+  Scenario: Happy path — a mention stays inside an editable paragraph (SM-CE-2)
+    Given a paragraph holding words and a person mention
+    When the person changes the words
+    Then the mention is written back as its source slice
+
+  Scenario: Happy path — a locked block can be deleted, not changed (SM-CE-4)
+    Given a page with a Jira macro between two paragraphs
+    When the person selects the macro and presses Delete, then Done
+    Then the text sent holds both paragraphs and not the macro
+
+  Scenario: Error path — a page that does not come back exactly (SM-CE-1, SM-CE-3)
+    Given a linked page whose load and save with no change would differ from its source
+    Then the document page shows "This page can't be edited here without changing parts of it. Edit it in Confluence." and no Edit
+
+  Scenario: Error path — a link of another scheme (SM-CE-4)
+    Given the editor is open
+    When the person enters "javascript:alert(1)" in the Link box
+    Then the box shows its invalid sentence and no link is made
+
+  Scenario: Edge case — a page over 256 KiB (SM-CE-1)
+    Given a linked page larger than PREVIEW_TEXT_BYTES
+    Then the document page offers no Edit
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-15 — Send back… on a linked page (SM-SB-1 to SM-SB-4) (plan 12 Phase 5; Approved)
+
+> **Status:** Approved by the user 2026-02-15 ("approve the drafts and keep the read command"). Source: plan 12 FU-004; user decision of 2026-02-14 ("add the Send back button"). Amends SM-CE-6 and closes the **Send back…** half of G-CU-3 (a published copy's own actions stay open). Counterpart: ServiceApi.md SVC-SB-1, SVC-SB-2. UX guidelines §4: **Send back…** is a second action beside **Edit**, in words; it opens no menu and no new screen. The approval stays the Push Service's card, so the page itself sends nothing to Confluence.
+
+- **SM-SB-1 When it is drawn.** On opening a linked page (and after each **Done**), the document page sends `workspaces.working_copy_item_at { place_id, path }`. **Send back…** (`doc-send-back`) is drawn only when the reply is an item whose `state` is `changed`, and not while the editor is open. A failed read draws no button and no sentence.
+- **SM-SB-2 Sending.** **Send back…** opens a field under the bar: `doc-send-back-summary` as its label, one line, 1–120 characters, with **Send** and **Cancel**. **Send** is enabled only for 1–120 characters. It sends `push.send_back { place_id, path, summary }`. On success the field closes, the button is no longer drawn (the item is now `awaiting_push`), and the line `doc-send-back-sent` is shown. The card that follows is the Push Service's, approved where cards are.
+- **SM-SB-3 SM-CE-6 amended.** The first sentence of SM-CE-6 ("The page draws no **Send back…**") is replaced by SM-SB-1. The rest stands: Ordin may still propose the same item through its card.
+- **SM-SB-4 Texts (en-GB, `screens-fixed.ftl`).**
+  - `doc-send-back` = "Send back…"
+  - `doc-send-back-summary` = "What changed"
+  - `doc-send-back-send` = "Send"
+  - `doc-send-back-sent` = "Waiting for your approval to send it back."
+
+| Case | Code | Drawn |
+|---|---|---|
+| The item is already in an open push | `PUSH_ITEM_ALREADY_PENDING` | the code's sentence; field closes |
+| The file is no longer a changed linked item | `WS_WORKING_COPY_ITEM_NOT_FOUND`, `PUSH_ITEM_NOT_CHANGED` | the code's sentence; field closes; SM-SB-1 read again |
+| The summary is refused | `PUSH_SUMMARY_INVALID` | the code's sentence; field stays open with the text |
+
+```gherkin
+Feature: Send back… on a linked page (SM-SB)
+
+  Scenario: Happy path — the person sends their saved edit back
+    Given the linked page Rates.confluence.xhtml whose item is changed
+    When the person presses Send back…, types "Rates for 2026" and presses Send
+    Then push.send_back is sent with that place, path and summary
+    And the page shows "Waiting for your approval to send it back."
+    And Send back… is no longer drawn
+
+  Scenario: Edge case — an unchanged page offers no Send back…
+    Given a linked page whose item is read
+    Then the document page draws no Send back…
+
+  Scenario: Error path — already waiting
+    Given the item is already in a proposed push
+    When the person sends it back
+    Then the sentence for PUSH_ITEM_ALREADY_PENDING is shown
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-17 — The workspace's own folder is drawn under Documents (SM-OF-1) (plan 13 Phase 1; user decisions 2026-02-17)
+
+> **Status:** Approved by the user 2026-02-17 ("approve phase 1 spec as written, build it").
+>
+> **Source:** OrdinHost.md OH-OUT-1 sends a task's files into the workspace's own folder. The tree's Documents row draws only active links (SM-RL-1), so that folder, and the `Inbox/` and `Results/` files of SA-CLOSE-02, could not be seen.
+>
+> Evidence read:
+> - SM-RL-1 and SM-RL-3;
+> - `apps/desktop/ui/src/lib/shell/DocumentsTreeGroup.svelte` (rows from `workspaces.links`);
+> - `apps/desktop/ui/src/lib/shell/TreeFolder.svelte:155` (`backend.trees` places carry `kind`, and `workspace_folder` is already told apart);
+> - `PlaceKind::WorkspaceFolder`.
+>
+> Every section above stays in force.
+
+- **SM-OF-1 The own folder is the first row under Documents.** Under each workspace's Documents row, before the link groups of SM-RL-1, the tree draws one row for the workspace's place of kind `workspace_folder` from `backend.trees`. The row has:
+  - the folder icon (V8);
+  - the label `tree-own-folder` ("Workspace folder");
+  - a tooltip giving the folder's path.
+
+  It opens as SM-RL-3 opens a place: its sub-folders and documents, by `files.list_folder`, refreshed on the place's changes. Its menu is that of a **This computer** folder row, without remove: a workspace's own folder is never unlinked. A workspace with no such place draws no row. One new en-GB string: `tree-own-folder = Workspace folder`.
+
+```gherkin
+Feature: The workspace's own folder in the tree (SM-OF-1)
+
+  Scenario: Happy path — the own folder and a task's files are drawn (SM-OF-1)
+    Given workspace "Payments" whose own folder holds "designs/Design 2026-02-17/design.md"
+    When the person opens the Documents row
+    Then the first row is "Workspace folder"
+    And opening it shows "designs", then "Design 2026-02-17", then "design.md"
+
+  Scenario: Edge — no own folder, no row (SM-OF-1)
+    Given a workspace whose places hold no workspace_folder
+    When the person opens the Documents row
+    Then only the link rows of SM-RL-1 are drawn
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-17 — Approve for this task on the card (SM-TA-1 to SM-TA-3) (plan 13 Phase 5)
+
+> **Status:** Approved by the user 2026-02-17 ("approve phase 5 spec as written, build it"). Counterparts: RulesEngine.md RE-TA-1 to RE-TA-6, ApprovalService.md AS-TA-1 to AS-TA-4, phase-2c-shared-types-wire.md W-TA-1.
+>
+> Evidence read: `apps/desktop/ui/src/lib/approval/ApprovalCardLine.svelte` (the card and `card-decided`), `apps/desktop/ui/src/lib/approval/decide.ts` (the press sends the approve or reject reference).
+
+- **SM-TA-1 The button.** When `card.for_task` is true, the card shows a third button after the approve button, `card-approve-for-task` "Approve for this task", in the secondary style, so the approve button stays the card's one main action (UX guidelines §4). Pressing it sends `approval.decide { card_ref: card.buttons.approve, decision: "approve_for_task" }`; the reply is read as for Approve. With `for_task` false the card is unchanged.
+- **SM-TA-2 The decided line.** A card approved for its task shows `card-decided-for-task` "Approved for this task: { $verb }. Ordin won't ask again for this until the task ends." instead of `card-decided`. The line is drawn from the press the panel itself made; a card decided elsewhere keeps `card-decided`.
+- **SM-TA-3 Catalogue** (en-GB): `card-approve-for-task`, `card-decided-for-task` as above.
+
+```gherkin
+  Scenario: The card offers Approve for this task (SM-TA-1)
+    Given a card with for_task true and verb "Run"
+    Then it shows "Run", "Approve for this task" and "Reject"
+    When "Approve for this task" is pressed
+    Then approval.decide is sent with the approve reference and decision approve_for_task
+    And the card reads "Approved for this task: Run. Ordin won't ask again for this until the task ends."
+
+  Scenario: Edge case — not offered (SM-TA-1)
+    Given a card with for_task false
+    Then it shows no "Approve for this task" button
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-17 — Decided approval cards fold into one line (SM-FD-1 to SM-FD-5) (plan 13 Phase 7; Approved)
+
+> **Status:** Approved by the user 2026-02-17 ("approve phase 7 spec as written, build it"). Amends step 7's last sentence on the conversation's card and SM-TA-2's place of drawing; nothing else above changes.
+>
+> Evidence read: `apps/desktop/ui/src/lib/shell/ConversationPanel.svelte` (`cards` keeps a card only while it is pending or approved, and the cards are drawn after every item), `apps/desktop/ui/src/lib/approval/ApprovalCardLine.svelte` (the waiting line and `card-decided` / `card-decided-for-task`), `apps/desktop/ui/src/lib/store/backend-state.svelte.ts` (`seenCards`, `decided` with `state`, `ConversationItem.at`), `types.gen.ts` (`ApprovalCard.created_at`; `ApprovalState` is `pending | approved | rejected | expired`).
+
+- **SM-FD-1 Conversation order.** The conversation draws each approval card of the workspace in front at its place in time: after every item whose `at` is earlier than or equal to the card's `created_at`, and before the first item that is later. Cards with the same `created_at` keep the order they arrived in. This replaces "drawn after all items".
+- **SM-FD-2 Waiting cards stay whole.** A card whose approval is pending is drawn as today: the question, *Waiting for you* and **Open**. It is never folded.
+- **SM-FD-3 Decided cards fold.** Approved and rejected cards that stand next to each other in that order, with no item or waiting card between them, are drawn as one line: `card-fold` "{ $approved } approved · { $declined } declined", where a part whose count is 0 is left out (`card-fold-approved` "{ $approved } approved", `card-fold-declined` "{ $declined } declined"). A single decided card folds too. Expired cards are not drawn, as today. A rejected card is no longer dropped: it counts in the fold.
+- **SM-FD-4 Expanding.** The fold line is a button with `aria-expanded`. Pressing it shows, under it and in the same order, one line per card: the question and its decided line — `card-decided` or `card-decided-for-task` (SM-TA-2, unchanged) for an approved card, `card-declined` "Declined: { $verb }." for a rejected one. Pressing it again folds them. Whether a fold is open is kept only while the panel shows that workspace; switching workspace or reopening folds it.
+- **SM-FD-5 Catalogue** (en-GB, `screens-blocks.ftl`): `card-fold`, `card-fold-approved`, `card-fold-declined`, `card-declined` as above. Counts use Fluent plural selection only if the en-GB words need it; "1 approved" and "3 approved" read the same, so no selector.
+
+```gherkin
+  Scenario: Happy path — decided cards fold into one line (SM-FD-3)
+    Given a conversation with a message at 10:00, cards approved at 10:01 and 10:02, a card rejected at 10:03, and a message at 10:05
+    Then the conversation shows the 10:00 message, one line "2 approved · 1 declined", then the 10:05 message
+
+  Scenario: Expanding and folding (SM-FD-4)
+    Given the line "2 approved · 1 declined"
+    When it is pressed
+    Then it reads aria-expanded true and shows "Approved: Write.", "Approved: Run." and "Declined: Write." in that order
+    When it is pressed again
+    Then the three lines are hidden
+
+  Scenario: A waiting card stays whole and splits the folds (SM-FD-1, SM-FD-2)
+    Given an approved card at 10:01, a pending card at 10:02 and an approved card at 10:03
+    Then the conversation shows "1 approved", the pending card with Open, then "1 approved"
+
+  Scenario: Edge case — a card approved for its task keeps its line (SM-FD-4, SM-TA-2)
+    Given a card this window approved for its task, folded
+    When the fold is expanded
+    Then its line reads "Approved for this task: Run. Ordin won't ask again for this until the task ends."
+
+  Scenario: Edge case — only declined cards (SM-FD-3)
+    Given two rejected cards next to each other
+    Then the line reads "2 declined"
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-18 — Markdown tables are drawn as tables when reading (SM-MT-1 to SM-MT-7) (plan 13 Phase 8; Approved)
+
+> **Status:** Approved by the user 2026-02-18 ("approve phase 8 spec as written"). Amends the Markdown reader of step 6 (`apps/desktop/ui/src/lib/blocks/markdown.ts`) and SM-KN-1's list of what that reader draws; nothing else above changes. Edit mode is unchanged: the what-you-see editor of SM-NS-4.6 already draws tables.
+>
+> Evidence read: `apps/desktop/ui/src/lib/blocks/markdown.ts` (`MdBlock` has heading, paragraph, list, quote, code and rule; any other line joins a paragraph, so a pipe table reads as one line of raw text), `apps/desktop/ui/src/lib/blocks/MarkdownView.svelte` (draws `MdBlock`, `max-inline-size: 70ch`, `pre` scrolls with `overflow: auto`), `apps/desktop/ui/src/lib/views/fixed/wikilinks.ts` (`pageBlocks` maps each `MdBlock` to a `PageBlock`, pairing page links with `links_out` in body order). Readers through `MarkdownView`: `PreviewPane.svelte`, `kinds/Message.svelte`, `kinds/Result.svelte`, `ConversationPanel.svelte`, `InstalledFilesView.svelte`; the knowledge page through `pageBlocks` in `Knowledge.svelte`.
+
+- **SM-MT-1 What a table is.** A table starts at a line holding at least one `|` that is not escaped, followed at once by a delimiter row: cells of `---` (three or more dashes), each optionally with `:` at its start, its end or both, separated by `|`, with or without a leading and trailing `|`. The header row and the delimiter row must have the same number of cells; when they do not, neither line is a table and both are read as before. The table holds every following line that is not blank and holds at least one `|` that is not escaped; it ends at a blank line, at a line without a pipe, at a line that starts another block (heading, fenced code, quote, list item, rule), or at the end of the input. A table may follow a paragraph line directly: the paragraph ends before the header row.
+- **SM-MT-2 Cells.** A row is split on `|` that is not escaped; one leading and one trailing `|` are dropped, and each cell is trimmed. `\|` in a cell is drawn as `|` and does not split. Each cell takes the same inline marks as a paragraph (bold, italic, code span, link's words); markup in a cell stays text, and nothing is set as HTML.
+- **SM-MT-3 Alignment.** `:---` aligns its column to the start, `---:` to the end, `:---:` to the centre, and `---` leaves the default (start). The alignment applies to the header cell and every body cell of that column.
+- **SM-MT-4 Ragged rows.** Every row is drawn with the header's number of cells: a body row with fewer cells is filled with empty cells at its end, and cells beyond the header's number are not drawn. A table with a header and no body rows draws its header only.
+- **SM-MT-5 Drawing.** The block is drawn as `<table>` with a `<thead>` row of `<th scope="col">` and a `<tbody>` of `<td>`, in the theme's line colour for borders. A table wider than its block scrolls sideways inside a wrapper of its own (`overflow-x: auto`); the page itself never scrolls sideways, and the table is not held to the 70-character reading width. The wrapper always carries `tabindex="0"` and `role="region"` with `aria-label` `markdown-table` ("Table"), so a keyboard user can scroll it.
+- **SM-MT-6 Knowledge pages (amends SM-KN-1).** A table in a knowledge page's body is drawn as in SM-MT-5. Page links in its cells are kept and paired with `links_out` in body order — header cells left to right, then each body row left to right — and act as in SM-KN-1; cells dropped by SM-MT-4 pair no link. SM-KN-1's list of what the reader draws gains tables.
+- **SM-MT-7 Catalogue** (en-GB, `screens-blocks.ftl`): `markdown-table` "Table".
+
+```gherkin
+  Scenario: Happy path — a pipe table is drawn as a table (SM-MT-1, SM-MT-5)
+    Given a document "| Name | Size |\n|---|---|\n| a.md | 2 KB |"
+    When it is read in the preview pane
+    Then it shows a table with column headers "Name" and "Size" and one row "a.md", "2 KB"
+    And no paragraph contains "|---|"
+
+  Scenario: Alignment (SM-MT-3)
+    Given the delimiter row "| :--- | :---: | ---: | --- |"
+    Then the four columns align to the start, the centre, the end and the start
+
+  Scenario: Escaped pipe (SM-MT-2)
+    Given the row "| a \| b | c |" under a two-column header
+    Then the first cell reads "a | b" and the second "c"
+
+  Scenario: Ragged rows (SM-MT-4)
+    Given a three-column header, a body row of one cell and a body row of four cells
+    Then the first body row shows its cell then two empty cells, and the second shows its first three cells only
+
+  Scenario: Edge case — a table at the end of the input (SM-MT-1)
+    Given a document whose last line is a table row with no newline after it
+    Then that row is the table's last body row
+
+  Scenario: Edge case — a pipe that is not a table (SM-MT-1)
+    Given the paragraph "Use a | b to pipe." with no delimiter row after it
+    Then it is drawn as a paragraph reading "Use a | b to pipe."
+
+  Scenario: Edge case — header and delimiter disagree (SM-MT-1)
+    Given "| a | b |" followed by "|---|"
+    Then both lines are read as a paragraph, not a table
+
+  Scenario: A wide table scrolls inside its block (SM-MT-5)
+    Given a table of twelve columns in a message
+    Then the table sits in a region labelled "Table" that scrolls sideways, and the conversation does not
+
+  Scenario: A page link in a knowledge page's table (SM-MT-6)
+    Given a knowledge page body "[[Rates]]\n\n| Topic | Page |\n|---|---|\n| Pay | [[Suppliers]] |" and links_out for Rates then Suppliers
+    Then the cell's link opens Suppliers and the first link opens Rates
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-18 — Move to…, drag in the tree, and Show in Finder (SM-MV-1 to SM-MV-8) (plan 13 Phase 9; Approved)
+
+> **Status:** Approved by the user 2026-02-18 ("approve phase 9 spec as written"). Counterparts: FileService.md FS-MV-1 to FS-MV-7 (`files.move`), OrdinDesktop.md DSK-SIF-1 to DSK-SIF-3 (`files.show_in_folder`). Replaces SM-RL-4's sentence "**Show in folder** and **Copy path** are not offered" for **Show in folder** only; **Copy path** stays not offered.
+>
+> UX check (project rule; `docs/design/ordin-desktop/11-ux-guidelines.md` §4 *Actions in menus, content in panes* and UX-A14): both actions act on a file or folder, so they live in the row's ⋯ and right-click menu, never as a button on the row or on the document page. Dragging is a second way to do what **Move to…** does, never the only way, so a keyboard user loses nothing. The Move dialog has one main action, **Move here**.
+>
+> Evidence read: SM-RL-3, SM-RL-4, SM-OF-1, SM-PUB-1; `apps/desktop/ui/src/lib/shell/TreeFolder.svelte` (the document menu: Ask, Add to knowledge, Add to memory, Open in its app, Publish to…, Move to Bin…; the folder menu: Add to knowledge, Publish folder); `apps/desktop/ui/src/lib/shell/DocumentsTreeGroup.svelte` (rows from `workspaces.links`, the own folder first).
+
+- **SM-MV-1 Where the items sit.** A document row's menu becomes: Ask Ordin about this, Add to knowledge, Add to memory, Open in its app, **Show in Finder**, **Move to…**, Publish to…, Move to Bin…. A folder row's menu becomes: Add to knowledge, Publish folder, **Show in Finder**, **Move to…**. **Show in Finder** is drawn when the backend answers `files.show_in_folder`; **Move to…** when it answers `files.move` and the row's place is one FS-MV-1 allows (the own folder or a **This computer** folder that is not a code repository; the screens take a code repository from its link kind `git_repository_folder`). The same rule hides it on rows of linked pages, Jira issues and code repositories.
+- **SM-MV-2 Show in Finder.** Sends `files.show_in_folder { place_id, path }`. Nothing is drawn on success. A refusal is drawn as an error line under the row with **Try again** for `FILE_REVEAL_FAILED`.
+- **SM-MV-3 The Move dialog.** **Move to…** opens a dialog titled `move-title` ("Move { $name }") listing, as a tree of folders only, the open workspace's own folder and each **This computer** folder FS-MV-1 allows, read with `files.list_folder` as the tree reads them. The folder the item is in and, for a folder, the folder itself and those under it are shown but cannot be chosen. One main action **Move here** (`move-verb`), enabled once a folder is chosen; **Cancel** sends nothing. Pressing **Move here** sends `files.move { workspace_id, from_place, from, to_place, to_folder, on_clash: "ask" }`.
+- **SM-MV-4 Dragging.** A document or folder row of a place FS-MV-1 allows can be dragged onto a folder row, or onto the row of a place FS-MV-1 allows (its root). While dragging, a row that would accept the drop is marked; a row that would not shows the not-allowed pointer. Dropping sends the same `files.move` as **Move here**. Escape cancels the drag. Files dragged in from outside Ordin keep their meaning (`files.import`, unchanged).
+- **SM-MV-5 A name already there.** On `FILE_MOVE_NAME_TAKEN`, the question `move-clash` ("There's already something called { $name } there.") offers **Keep both** (`move-keep-both`) and **Cancel**. Keep both resends the move with `on_clash` `keep_both`. No **Replace** is offered (FileService.md FS-MV-4, narrowed 2026-02-18).
+- **SM-MV-6 After a move.** Both folders are read again, an open document tab of a moved file takes its new place and path, and `move-done` ("Moved { $name } to { $folder }.") is announced; after the Move dialog it is shown under the rows, and after a drag it is announced only and not drawn, since the row in its new place shows the move (user decision 2026-02-28). Any other refusal is drawn in the dialog, which stays open, or under the dropped-on row after a drag, with the error's own en-GB sentence.
+- **SM-MV-7 Words by platform.** The item reads `show-in-finder` ("Show in Finder") on macOS and `show-in-folder` ("Show in folder") on Windows and Linux.
+- **SM-MV-8 Catalogue** (en-GB, `screens.ftl`): `show-in-finder`, `show-in-folder`, `move-to` ("Move to…"), `move-title`, `move-verb` ("Move here"), `move-clash`, `move-keep-both` ("Keep both"), `move-done`.
+
+```gherkin
+Feature: Moving and showing files in the tree (SM-MV)
+
+  Scenario: Happy path — Move to… (SM-MV-3)
+    Given "a.md" in the workspace folder
+    When the person chooses Move to… on its row, picks "designs" and presses Move here
+    Then files.move is sent with to_folder "designs/" and on_clash "ask"
+    And "a.md" is drawn under "designs" and "Moved a.md to designs." is shown
+
+  Scenario: Happy path — drag onto a folder (SM-MV-4)
+    When the person drags "a.md" onto the "designs" row
+    Then the same files.move is sent
+
+  Scenario: Edge — a name already there (SM-MV-5)
+    Given files.move answers FILE_MOVE_NAME_TAKEN for "a.md"
+    Then the question offers Keep both and Cancel
+    And Keep both resends with on_clash "keep_both"
+
+  Scenario: Edge — not offered on a linked page or a code repository (SM-MV-1)
+    Given a row under a confluence_location link and a row under a git_repository_folder link
+    Then neither menu holds Move to…, and neither row can be dragged
+
+  Scenario: Happy path — Show in Finder (SM-MV-2, SM-MV-7)
+    Given the app runs on macOS
+    When the person chooses Show in Finder on "a.md"
+    Then files.show_in_folder is sent with the row's place and path
+
+  Scenario: Error — the move is refused (SM-MV-6)
+    Given files.move answers FILE_MOVE_IN_USE
+    Then the dialog stays open and shows "An agent is working on it. Try again when its task ends."
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-18 — Draw.io diagrams are drawn in the centre pane (SM-DG-1 to SM-DG-8) (plan 13 Phase 11; Approved)
+
+> **Status:** Approved by the user 2026-02-18 ("approve 11 and 13 as drafted"). Source: plan 13 Phase 11. User decisions 2026-02-17: OA-8 option (c), draw.io's own viewer bundled into the app ("option C, run the spike first"), spike 11a passed on the Mac; OA-9, no maths typesetting bundled ("don't bundle maths"). Counterpart: FileService.md FS-DG-1 to FS-DG-6 (`Preview::Diagram`). Amends SM-PV-1's pane (`apps/desktop/ui/src/lib/blocks/PreviewPane.svelte`) and the app's content security policy; nothing else above changes.
+>
+> Evidence read:
+> - `apps/desktop/ui/src/lib/blocks/PreviewPane.svelte:72-103` draws `page` in an `iframe` with `sandbox=""` (SM-HP-1), and `text`, `image`, `thumbnail`, `pdf`, then the SM-PV-1 line for anything else.
+> - `apps/desktop/tauri.conf.json:14` the app policy: `… script-src 'self'; … connect-src ipc: http://ipc.localhost; … object-src 'none'; frame-src 'none'; …`.
+> - `apps/desktop/tauri.conf.json:6` `frontendDist: "ui/dist"` (the screens' static files, bundled with the app).
+> - The Phase 11a spike (plan 13 Trail, 2026-02-17): draw.io viewer v28.1.2, Apache-2.0, `viewer-static.min.js` 3,634,005 bytes and `stencils.min.js` 7,435,870 bytes; under `frame-src 'self'` a sandboxed frame's origin is opaque, so the viewer page's `script-src` must name the app's scheme origin; with that, plain and compressed diagrams, two pages, an inline image and an HTML label draw offline; a label's `onerror` did not run; the viewer's maths typesetter fetch is blocked and nothing else leaves the machine.
+>
+> UX check (project rule; `docs/design/ordin-desktop/11-ux-guidelines.md` §4 *Actions in menus, content in panes* and UX-A14): the diagram is content, so it is drawn in the document pane; the page tabs choose what the pane shows and are part of the content, not an action. **Open in its app** stays where SM-RL-4 puts it, in the document's ⋯ menu. No new button is added beside the diagram other than **Show the source**, as SM-HP-2 gives a page.
+
+- **SM-DG-1 The viewer is part of the app.** The app carries, with the screens' static files, three files: the viewer page (`drawio-viewer.html`), draw.io's `viewer-static.min.js` and `stencils.min.js`, both v28.1.2, unchanged, with draw.io's Apache-2.0 licence text added to the repository's `NOTICE`. Nothing is fetched at run time. The maths typesetter is not carried (OA-9).
+- **SM-DG-2 The app's policy.** The app policy in `apps/desktop/tauri.conf.json` changes `frame-src 'none'` to `frame-src 'self'`; every other directive is unchanged. The pane frames only the viewer page; no other code of the screens creates a frame with a `src`.
+- **SM-DG-3 The viewer page's own policy.** The viewer page carries `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src tauri://localhost http://tauri.localhost; style-src 'unsafe-inline'; img-src data: blob:; font-src data:">`. `tauri://localhost` is the app's origin on macOS and `http://tauri.localhost` on Windows; both are named so one file serves both. It loads `viewer-static.min.js` and `stencils.min.js` by `<script src>` from the app's origin and nothing else. It has no `connect-src`, so the viewer cannot fetch: a stencil not in `stencils.min.js` and a maths formula are left undrawn (SM-DG-6).
+- **SM-DG-4 The frame.** A `Preview` of kind `diagram` is drawn in an `iframe` with `sandbox="allow-scripts"` (no `allow-same-origin`, no other token) and `src` the viewer page. It fills the pane's width; its height is the preview height SM-HP-1 uses, with the frame's own scrolling and the viewer's own zoom. The pane never puts the diagram's text into its own document.
+- **SM-DG-5 The hand-off.** When the frame has loaded, the pane sends it one message with `postMessage({ type: "ordin-diagram", xml, page, theme: "light" | "dark" }, "*")` (`"*"` because the frame's origin is opaque). `page` is the index of the chosen page, from 0. The viewer page draws `xml` at `page` with the viewer's toolbar showing zoom only (no edit, no export, no links out) and answers `{ type: "ordin-diagram-drawn" }` or `{ type: "ordin-diagram-failed" }` to `parent`. The pane accepts a message only when `event.source` is that frame's window and `type` is one of the two; every other message is ignored. The viewer page accepts a message only when `event.source` is `parent`.
+- **SM-DG-6 What is drawn.** Shapes, connectors, text and HTML labels, inline images and the stencils in `stencils.min.js`, plain or compressed. A maths formula shows as its source text. A shape whose stencil is not carried shows as the viewer's empty outline. Links in the diagram do not navigate.
+- **SM-DG-7 Pages.** When `pages` has two or more names, a row of tabs above the frame shows one tab per name, in order, the first chosen. Choosing a tab sends SM-DG-5's message again with that `page`; the frame is not reloaded. With one page no tab is shown. The tabs are a `role="tablist"`, reachable by keyboard (arrow keys move, Enter or Space chooses). The choice resets to the first page when another file opens.
+- **SM-DG-8 When it cannot be drawn.** When the frame answers `ordin-diagram-failed`, or answers nothing within 10 s of the hand-off, the frame is replaced by the line `doc-diagram-not-drawn` ("This diagram can't be drawn here. It opens in its own app.") and the diagram's text drawn as `Text` is (`pre`). **Show the source** / **Show the page** (SM-HP-2's `doc-show-source` / `doc-show-page`) above the frame switch between the drawing and the `xml` as text in every case; the choice resets when another file opens.
+
+### Error Table (rows added)
+
+| Condition | Person sees | Log |
+|---|---|---|
+| The viewer answers `ordin-diagram-failed` (SM-DG-8) | "This diagram can't be drawn here. It opens in its own app." and the source | `screens.diagram_not_drawn { reason: "failed" }` |
+| No answer within 10 s (SM-DG-8) | The same | `screens.diagram_not_drawn { reason: "timeout" }` |
+| A message from any window other than the frame, or of another type (SM-DG-5) | Nothing | — |
+| A maths formula or a stencil not carried (SM-DG-6) | Its source text, or an empty outline | — |
+
+```gherkin
+Feature: Draw.io diagrams are drawn in the centre pane (SM-DG-1 to SM-DG-8)
+
+  Scenario: Happy path — a diagram is drawn in a frame
+    Given the preview of "flow.drawio" is a Diagram with one page
+    When the document page opens
+    Then an iframe with sandbox "allow-scripts" shows the viewer page
+    And the pane sends it the diagram for page 0
+    And no page tabs are shown
+
+  Scenario: Happy path — choosing a page
+    Given the preview of "flow.drawio" is a Diagram with pages "Overview" and "Detail"
+    When the person chooses the tab "Detail"
+    Then the pane sends the diagram for page 1
+    And the frame is not reloaded
+
+  Scenario: Error case — the viewer cannot draw it
+    Given the frame answers "ordin-diagram-failed"
+    Then the pane shows "This diagram can't be drawn here. It opens in its own app."
+    And the diagram's text below it
+
+  Scenario: Error case — the viewer does not answer
+    Given the frame answers nothing for 10 seconds
+    Then the pane shows the same line and the text
+
+  Scenario: Edge case — a message from elsewhere is ignored
+    When a window other than the frame posts "ordin-diagram-failed"
+    Then the diagram stays drawn
+
+  Scenario: Edge case — Show the source
+    When the person chooses Show the source
+    Then the diagram's xml is shown as text
+    And the button reads Show the page
+
+  Scenario: Edge case — the app's policy frames only the viewer
+    Then the app policy has frame-src 'self'
+    And every other directive is as before
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-18 — A fact reads as one sentence (SM-STN-1 to SM-STN-5) (plan 13 Phase 13; Approved)
+
+> **Status:** Approved by the user 2026-02-18 ("approve 11 and 13 as drafted"). Source: plan 13 Phase 13; the user's reading of the memory screen grouped by source, where a fact showed as three fragments joined by dashes. Counterpart: MemoryService.md MEM-ST-1 to MEM-ST-9 (`TripleView.stance`, `VocabularyView.stances`, `.alike`, `memory.merge_stance`, `memory.stances_not_alike`).
+>
+> Evidence read: SM-SF-13 (a fact line: subject · word · value, collapsed and expanded, its accessible name), SM-SF-22, SM-SF-25, SM-SF-26; `apps/desktop/ui/src/lib/views/fixed/facts.ts:197-208` (`tripleParts`, `tripleName`, `tripleLine` joining by `·`); `apps/desktop/ui/src/lib/views/fixed/FactLine.svelte` (draws SM-SF-13); `apps/desktop/ui/src/lib/views/fixed/Memory.svelte:189` (the keep-this dialog names facts by `tripleLine`).
+>
+> Replaces, in SM-SF-13, the separators `·` between a fact's parts and the collapsed line's order; every other part of SM-SF-13 to SM-SF-27 stays in force.
+
+- **SM-STN-1 One sentence.** A fact with `triple` is drawn as `<Stance> <subject> <link word> <value>.`: the stance's label with its first letter in upper case; the subject's name (still the link button of SM-SF-13); `triple.predicate.label`; the value as SM-SF-13 writes it, in semibold; then a full stop, unless the value already ends in `.`, `!` or `?`. No `·` and no dash. Without a stance the sentence starts with the subject, its first letter in upper case for display only (the thing's name is unchanged, the link opens it). Example: "Commit to making the correct way the easy way often using **the simplest, most boring solution, which is not the same as bad or tech debt**."
+- **SM-STN-2 Where.** The collapsed and the expanded line of SM-SF-13, the lists beside the diagram (SM-SF-22, where a fact about the centre still drops the subject, reading `<Stance> <link word> <value>.`), the conflict line of SM-SF-14, the keep-this dialog, and every grouping of SM-SF-27, including by source. The diagram's edge and value labels (SM-SF-21) keep the link word alone. The accessible name is the sentence as drawn.
+- **SM-STN-3 Facts already stored.** A fact with no stance reads as the three-part sentence of SM-STN-1. An older note draws its `statement` as before.
+- **SM-STN-4 Stances that look alike.** On **Kinds of fact** (SM-SF-25), a section **Stances** (`memory-stances-title`) lists `VocabularyView.stances` by label with each one's fact count. Above it, each pair of `alike` is one line `memory-stances-alike { a, b }` ("“{a}” and “{b}” look alike. Merge them?") with **Merge** (`memory-stances-merge`, which sends `memory.merge_stance { key: <the one with fewer facts>, into: <the other> }`, the earlier-added on a tie) and **Not alike** (`memory-stances-not-alike`, which sends `memory.stances_not_alike`). After either, the vocabulary is read again and `memory-stances-merged` or nothing is announced. `MEM_STANCE_UNKNOWN` draws its sentence through `ErrorLine` and reads the vocabulary again. Nothing else about a stance is editable by the person.
+- **SM-STN-5 A link word that is a stated position.** A word whose label MEM-ST-6 names (kept before that rule) shows `memory-word-a-stance` under its meaning, as SM-SF-26 shows `memory-word-not-a-kind`.
+
+| Message id | en-GB |
+|---|---|
+| `memory-stances-title` | Stances |
+| `memory-stances-alike` | “{ $a }” and “{ $b }” look alike. Merge them? |
+| `memory-stances-merge` | Merge |
+| `memory-stances-not-alike` | Not alike |
+| `memory-stances-merged` | Stances merged. |
+| `memory-word-a-stance` | A stated position, not a kind of fact. Use Merge into… to move these facts to a better kind. |
+
+### Error Table (rows added)
+
+| Condition | Code | Person sees |
+|---|---|---|
+| A merge or decline names a stance gone since the read (SM-STN-4) | `MEM_STANCE_UNKNOWN` | its sentence through `ErrorLine`; the list is read again |
+
+```gherkin
+Feature: A fact reads as one sentence (SM-STN-1 to SM-STN-5)
+
+  Scenario: Happy path — a fact with a stance
+    Given a fact with stance "commit to", subject "making the correct way the easy way", link word "often using" and value "the simplest, most boring solution"
+    Then it reads "Commit to making the correct way the easy way often using the simplest, most boring solution."
+    And no "·" or dash is drawn
+
+  Scenario: Happy path — a fact without a stance
+    Given a fact "Manchester zero carbon goal" "target year" 2038
+    Then it reads "Manchester zero carbon goal target year 2038."
+
+  Scenario: Edge case — grouped by source
+    When the Facts list is grouped by source
+    Then each fact reads as one sentence
+
+  Scenario: Edge case — stances that look alike
+    Given the vocabulary lists "rely on" and "relying on" as alike
+    When the person presses Merge
+    Then memory.merge_stance is sent with the stance with fewer facts as key
+
+  Scenario: Error case — the stance is gone
+    Given memory.merge_stance answers MEM_STANCE_UNKNOWN
+    Then its sentence is shown and the vocabulary is read again
+```
+
+### Gaps
+
+None.
+
+
+## Amendment 2026-02-18 — Settings says helpers follow the same choices (SM-AGM-2) (plan 10 Phase 15b)
+
+> **Status:** Approved by the user 2026-02-18 ("approve phase 15b as written, build it").
+>
+> **Source:** user decisions 2026-02-18 (plan 10 Phase 15). Counterparts: OrdinHook.md HK-SUB-1, ClaudeLocalAdapter.md CLA-SUB-1. SM-AGM-1 stays in force except where SM-AGM-2 extends it.
+
+- **SM-AGM-2 One line about helpers.** Under SM-AGM-1's group 3 (**Effort for <name>**), for Claude Code only, one line after its hint: `settings-agents-helpers` "Helpers your agents start use the same model and effort as the work they help with." Copilot shows no such line until plan 10 Phase 15d settles what it does. Words: `crates/ordin-localisation/catalogues/en-GB/screens-settings.ftl`.
+
+```gherkin
+Feature: Settings says helpers follow the same choices (SM-AGM-2)
+
+  Scenario: The line is shown for Claude Code
+    Given Settings › Agents and models shows Claude Code
+    Then under Effort for Claude Code the line "Helpers your agents start use the same model and effort as the work they help with." is shown
+
+  Scenario: The line is not shown for Copilot
+    Given Settings › Agents and models shows Copilot
+    Then under Effort for Copilot no line about helpers is shown
+```
+
+## Amendment 2026-02-20 — Undo the changes a task made, from its card (SM-UR-1 to SM-UR-6) (plan 14 Phase 2; Approved)
+
+> **Status:** Approved by the user 2026-02-20 ("approve phase 2 spec as written"). Counterparts: FileService.md FS-UR-5 and FS-UR-8 (`files.run_changes`, `RunChanges`, the per-file codes), OrdinHost.md OH-UR-1 and OH-UR-3 (`runs.undo_changes`, `RunUndone`).
+>
+> Evidence read: `apps/desktop/ui/src/lib/blocks/kinds/Result.svelte` (a `produced` result draws `MarkdownView` for `summary`, one `ContentRefLine` per item, then `AskButton` and `ErrorLine`; the block carries `run_id`); SM-RES-1 and SM-RS-1 (the same `produced` result is drawn on the run screen); SM-RS-8 (a run-screen action, disabled until the reply, its refusal drawn by the error line); the `ConfirmDialog` row of the shell components table (title is the question; the verb and **Cancel**; a verb that removes, discards or stops is never the default); HLD 11 §3 (buttons are verbs; "…" means a confirmation comes first, UX-A14), §4 *Actions in menus, content in panes*, §5.5 *Confirmations* (UX-A57: an action that changes only this computer uses a confirmation, and a new one joins the list), §5.6 (**Move to Bin…**).
+>
+> **UX check (11 §3, §4, §5.5).** The card has no ⋯ menu and its one action today is **Ask Ordin about this**; **Undo these changes…** is a second action in words, drawn only when there is something to undo, and ends in "…" because a confirmation comes first. It changes only this computer, so it is a confirmation, not an approval card; the HLD's confirmation list gains it (11 §5.5, this amendment's HLD note). Every section above stays in force.
+
+- **SM-UR-1 The card reads what the run changed.** A `result` block with `of: 'produced'`, wherever it is drawn (the conversation's card, the run screen), sends `files.run_changes { run_id: block.run_id, limit: 200 }` once when first drawn, when the backend answers both `files.run_changes` and `runs.undo_changes`. Otherwise, or on a refused read, the card is drawn exactly as before and nothing of this amendment shows; a refused read is not shown to the person.
+- **SM-UR-2 The kind of each change.** Each `PlaceFile` line of `items` whose place and path are in `changes` gains, after its `ContentRefLine`, the word `run-change-changed` ("changed"), `run-change-created` ("new") or `run-change-deleted` ("deleted"). A change not among `items` (a deleted file; a file beyond the 20 lines of OH-RF-2) is not added as a line: `items` stays the host's list. A change whose `not_undoable` is set and that is not undone gains, after its word, the line `run-change-not-undoable` with the code's sentence (FileService.md FS-UR error table; for example "Ordin didn't keep a copy of it from before the agent changed it.").
+- **SM-UR-3 The action.** When at least one change is neither undone nor `not_undoable`, and `too_many` is false, the card draws **Undo these changes…** (`run-undo`) as a button in words after **Ask Ordin about this**. When `too_many` is true it draws instead the line `run-undo-too-many` ("The agent changed too many files to undo them here."). When every change is undone it draws the line `run-undo-done` ("These changes were undone."). Otherwise nothing.
+- **SM-UR-4 The confirmation.** Pressing it opens `ConfirmDialog` with the title `run-undo-title` — "Undo the changes { $agent } made to { $count } files?" when the run's agent name is known (`runs.get` then `agents.get`, as SM-RS-1 reads it), else `run-undo-title-unnamed` "Undo the agent's changes to { $count } files?", `$count` being the changes that would be acted on — the body `run-undo-body` "Changed files go back to how they were before it started, new files go to the Bin, and deleted files come back. Anything changed since it finished is left as it is.", and when any change is `not_undoable`, the line `run-undo-body-some-kept` "{ $kept } of the files it changed can't be undone and stay as they are." The verb is **Undo changes** (`run-undo-verb`), not the default button, and **Cancel**. **Cancel** sends nothing.
+- **SM-UR-5 The undo and its result.** **Undo changes** sends `runs.undo_changes { workspace_id, run_id: block.run_id }` with the card's button disabled until the reply. `Ok(u)` → in a polite live region under the card, `run-undone` "Put back { $count } files." (a Fluent plural: "Put back 1 file.") (`$count` = `restored + binned + brought_back`), followed, when `skipped` is not empty, by `run-undone-skipped` "{ $skipped } left as they were:" and one line per skipped file, "<file name>: <the code's sentence>"; then `files.run_changes` is read again and SM-UR-2 and SM-UR-3 redraw from it. A refusal (`OH_RUN_UNKNOWN`, `OH_RUN_NOT_ENDED`, `FILE_RUN_STILL_WRITING`, `FILE_RUN_TOO_MANY_CHANGES`, or another code) is drawn by the card's `ErrorLine` with its sentence and action.
+- **SM-UR-6 Words.** The ids above are added to the en-GB Fluent catalogue; every new string is drawn by interpolation only (step 6). Nothing new is drawn from a path's absolute form: a file is named by its last segment.
+
+```gherkin
+Feature: Undo the changes a task made, from its card (SM-UR)
+
+  Scenario: Happy path — kinds, confirmation, result (SM-UR-1 to SM-UR-5)
+    Given a produced card for run R listing "a.md" and "b.md"
+    And files.run_changes answers "a.md" changed and "b.md" created, both undoable
+    Then "a.md" shows "changed", "b.md" shows "new", and "Undo these changes…" is shown
+    When the person presses it
+    Then a confirmation asks "Undo the changes Designer made to 2 files?" with "Undo changes" and "Cancel"
+    When the person presses "Undo changes"
+    Then runs.undo_changes is sent for R
+    And "Put back 2 files." is announced and "These changes were undone." replaces the button
+
+  Scenario: Edge case — some files left as they were (SM-UR-5)
+    Given runs.undo_changes answers restored 1 and "c.md" skipped with FILE_CHANGED_SINCE_RUN
+    Then the card shows "Put back 1 file." (the Fluent message chooses one or many) and "c.md: It was changed after the agent finished, so it was left as it is."
+
+  Scenario: Edge case — nothing undoable draws no action (SM-UR-2, SM-UR-3)
+    Given files.run_changes answers one change with not_undoable FILE_NOT_KEPT_BEFORE_RUN
+    Then no "Undo these changes…" is shown
+    And the change shows "Ordin didn't keep a copy of it from before the agent changed it."
+
+  Scenario: Edge case — an older backend (SM-UR-1)
+    Given the backend does not answer runs.undo_changes
+    Then the card is drawn as before and files.run_changes is not sent
+
+  Scenario: Edge case — too many changes (SM-UR-3)
+    Given files.run_changes answers too_many true
+    Then the card shows "The agent changed too many files to undo them here." and no action
+
+  Scenario: Error path — Cancel sends nothing (SM-UR-4)
+    When the person presses "Undo these changes…" then "Cancel"
+    Then runs.undo_changes is not sent
+
+  Scenario: Error path — the agent is still writing (SM-UR-5)
+    Given runs.undo_changes fails with FILE_RUN_STILL_WRITING
+    Then the card's error line shows "The agent is still working. Undo its changes when its task has ended."
+```
+
+### Error table additions
+
+| Condition | Behaviour | Code | Drawn |
+|---|---|---|---|
+| `files.run_changes` refused or not answered | Card as before, nothing shown | the owner's code | — |
+| `runs.undo_changes` refused | Error line on the card; button enabled again | `OH_RUN_UNKNOWN`, `OH_RUN_NOT_ENDED`, `FILE_RUN_STILL_WRITING`, `FILE_RUN_TOO_MANY_CHANGES`, other owners' codes | the code's sentence and action |
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-24 — Settings › Self improvement and the suggestion card (SM-SI-1) (ADR-127, UX-A89; design approved by the user 2026-02-24)
+
+- **SM-SI-1** `SettingsSection` gains `self_improvement`, placed after **What Ordin remembers**, shown only with build switch `self_improvement`. Layout and wording follow UX-A89: the switch (off), its confirmation when turning on and when turning off (which says how many agents go back to the original); with the switch on, the controls **Try changes on this computer first** (off; turning it on first shows its risks and needs **I understand, turn on**), **Suggestions per week** (0–7, default 2), **Raise issues** (on), **Watch for worse work** (on), **Ask my verdict** (off), **Keep records for** (30–3,650 days, default 365); the memory list of problems with their lessons, **Rename**, **Merge**, **Forget**, **Forget all of it** with the count. A suggestion is one *Needs you* card with **Raise an issue** as the main action, **Try it here** only when trials are on (never the default), **Edit** and **Decline**. An agent with a trial shows "Changed on this computer" and **Back to the original** on its card and its page.
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-25 — Mermaid diagrams are drawn in Markdown (SM-MM-1 to SM-MM-10) (user decision 2026-02-25; Approved)
+
+> **Status:** Approved by the user 2026-02-25 ("approve all, go with your recommendations"); chat messages keep showing Mermaid as code. Source: the user's request and decision of 2026-02-25 that diagrams appear everywhere a Markdown document, knowledge page or adopted page is shown, including while it is being edited. **derivedFromHld:** 0.77.1. Amends SM-NS-4.3 and SM-NS-4.6 (the document page and its editor), SM-KN-1 and the Edit of SM-KN-1 item 3 (a knowledge page and its body), the adopted page drawn by the same Knowledge screen (SM-NS-13), and the Markdown reader of step 6 (`apps/desktop/ui/src/lib/blocks/markdown.ts`); nothing else above changes.
+>
+> Evidence read:
+> - `apps/desktop/ui/src/lib/blocks/markdown.ts:126-135` reads a fenced block as `{ kind: 'code', text }` and drops the fence's info string. Its readers through `MarkdownView.svelte`: `PreviewPane.svelte:88-89` (the document page), `kinds/Message.svelte`, `kinds/Result.svelte`, `ConversationPanel.svelte`, `InstalledFilesView.svelte`; the knowledge page, an adopted page included, through `pageBlocks` in `apps/desktop/ui/src/lib/views/fixed/wikilinks.ts` and `Knowledge.svelte`. So read-only views do **not** use the editor; they use this reader, and both paths change here.
+> - `apps/desktop/ui/src/lib/editor/markdown.ts:20` lists `code` among the blocks the editor shows formatted; `:64-67` accepts every `code` block. `apps/desktop/ui/src/lib/editor/setup.ts` defines `KeptBlock`, an atom node that keeps its `raw` text and writes it back unchanged — the pattern SM-MM-4 follows.
+> - `apps/desktop/ui/package.json`: no diagram library; `dompurify` 3.4.17 is pinned under `overrides`. `apps/desktop/tauri.conf.json` policy: `script-src 'self'`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: blob:`, `connect-src ipc: http://ipc.localhost`, `worker-src 'self' blob:`.
+> - `apps/desktop/ui/src/styles/tokens.css:125`, `:211`: the theme is `:root[data-theme='light' | 'dark']`, else the system's preference.
+> - npm registry, 2026-12-03: `mermaid` 12.3.0, published 2026-11-03, licence MIT, depends on `dompurify ^3.4.17`.
+>
+> UX check (project rule; `docs/design/ordin-desktop/11-ux-guidelines.md` §4 *Actions in menus, content in panes* and UX-A14): the diagram is content and is drawn where its block is. Changing it is done inside the block — the block itself opens its text — so no toolbar button and no menu entry is added; the editor's one main action stays **Done**.
+
+- **SM-MM-1 What a diagram block is.** A fenced block (as each reader already finds one: a line starting with three backticks in `markdown.ts`, a `code` token from `marked` in the editor) whose info string's first word is `mermaid`, compared without regard to case. Any other info string, or none, leaves the block a code block as before. The block's text is the lines between the fences, unchanged.
+- **SM-MM-2 Where diagrams are drawn.** In the document page's preview (SM-NS-4.3, `PreviewPane`), a knowledge page and an adopted page when read (SM-KN-1, `pageBlocks`), and in the what-you-see editor wherever it is used (SM-NS-4.6, the Edit of SM-KN-1 item 3). `MarkdownView` takes a property `diagrams` (default `false`); `PreviewPane` and `Knowledge.svelte` pass `true`. Messages, results, the conversation panel and the installed-files view leave it `false` and keep showing the block as code.
+- **SM-MM-3 The reader.** `MdBlock` gains `{ kind: 'diagram'; text: string }`, produced for a block of SM-MM-1 only when the caller asked for diagrams; otherwise the block stays `{ kind: 'code' }`. `MarkdownView` draws it as a figure (`role="img"`, `aria-label` `markdown-diagram`) holding the drawn SVG.
+- **SM-MM-4 The editor node.** The editor gains an atom block node `diagramBlock` with the attribute `raw` (the whole fenced block as read, fences included) and `text`. Its Markdown out is `raw` unchanged while the text was not edited, so a document opened and saved without touching a diagram is written back byte for byte. After an edit it is written as the opening fence line as read, the new text, and the closing fence line as read. `blockSupported` keeps returning `true` for `code`; the split into parts sends a SM-MM-1 block to `diagramBlock` rather than to the code block.
+- **SM-MM-5 Changing a diagram in the editor.** The node draws the diagram. Clicking it, or pressing Enter while it has focus, opens its text in a plain text box (`editor-diagram-text`, monospace, at least as many rows as the text) above the drawing, which stays shown and is drawn again from the text 400 ms after the person stops typing. Escape, or focus leaving the block, closes the box and keeps the text; an unchanged text leaves `raw` untouched. The node is focusable (`tabindex="0"`), with `aria-label` `editor-diagram` and `title` `editor-diagram-tip`. In a read-only editor the box never opens.
+- **SM-MM-6 The drawing library.** *Amended 2026-02-28 (user decision): Pele replaces Mermaid, because `mermaid` 12.3.0 depends on `elkjs`, whose licence (EPL-2.0 OR GPL-3.0-or-later) the licence check refuses.* `pele` 1.13.0 (MIT, no runtime dependencies) is a pinned dependency of `apps/desktop/ui/package.json`, and `dompurify` 3.4.17 a direct one at the version already pinned. Pele reads the Mermaid diagram language and draws its own layout. The library is loaded with a dynamic `import()` the first time a diagram is to be drawn, so a document without one never loads it. Each drawing calls `render(text, options)` with `links: false`, `images: false`, `limit` 50,000 characters, `outputLimit` 4,000,000 characters and `maxEdges` 5,000, and an `idPrefix` unique to the drawing. Pele never turns diagram text into a script, an event handler or an HTML label. Its SVG string is still passed through DOMPurify with the SVG profile and no `foreignObject`, then inserted. Nothing is fetched: the library is bundled in the app's static files, and `apps/desktop/tauri.conf.json` is not changed. Pele draws under the window's frozen `Object.prototype` as it ships, so the build does not rewrite it.
+- **SM-MM-7 When a diagram cannot be drawn.** *Amended 2026-02-28 (user decision):* when `render` throws (a text that is not a diagram, a diagram type Pele does not draw, or a diagram over one of the limits of SM-MM-6), or when the library cannot be loaded, the block shows the line `markdown-diagram-failed` ("This diagram can't be drawn. Its text is shown below.") and the text as a code block. The other blocks of the document are drawn as usual. The error's own message is not shown; it is logged as `screens.mermaid_not_drawn { reason }` (`invalid`, `too_large` or `load_failed`), without the diagram's text. Pele draws synchronously, so a drawing has no time limit of its own; the limits of SM-MM-6 bound its work.
+- **SM-MM-8 Theme.** *Amended 2026-02-28 (user decision):* the diagram's colours and fonts come from Pele's CSS variables (`--pele-bg`, `--pele-fg`, `--pele-muted`, `--pele-line`, `--pele-surface`, `--pele-surface-alt`, `--pele-accent`, `--pele-border`, `--pele-font`, `--pele-font-mono`), which the app's stylesheet sets from its own diagram and text tokens for the light and the dark theme. When the theme changes (the `data-theme` attribute, or the system's preference), every diagram on the screen is drawn again, so text widths are measured in the new theme's font.
+- **SM-MM-9 Time.** On the reference machine of the test lab, the first diagram of a document is drawn within 1 s of the document opening, and a document of 20 diagrams has every one drawn within 3 s. Diagrams are drawn one after another in document order, so typing and scrolling are never held up for more than one drawing.
+- **SM-MM-10 Catalogue** (en-GB): in `screens-blocks.ftl`, `markdown-diagram` "Diagram" and `markdown-diagram-failed` "This diagram can't be drawn. Its text is shown below."; in `screens-fixed.ftl`, `editor-diagram` "Diagram", `editor-diagram-tip` "Click to change the diagram's text" and `editor-diagram-text` "Diagram text".
+
+### Error Table (rows added)
+
+| Condition | Person sees | Log |
+|---|---|---|
+| The text is not a valid diagram (SM-MM-7) | "This diagram can't be drawn. Its text is shown below." and the text | `screens.mermaid_not_drawn { reason: "invalid" }` |
+| The diagram is over a limit of SM-MM-6 (SM-MM-7, amended 2026-02-28) | The same | `screens.mermaid_not_drawn { reason: "too_large" }` |
+| The library cannot be loaded (SM-MM-6) | The same, on every diagram | `screens.mermaid_not_drawn { reason: "load_failed" }` |
+| The drawing holds a script, an event handler or a `javascript:` link (SM-MM-6) | The diagram without it | — |
+
+```gherkin
+Feature: Mermaid diagrams are drawn in Markdown (SM-MM-1 to SM-MM-10)
+
+  Scenario: Happy path — a document's diagram is drawn (SM-MM-1, SM-MM-2, SM-MM-3)
+    Given a document holding "```mermaid\nflowchart TD; A-->B\n```"
+    When its document page opens
+    Then an svg is drawn where the block is, labelled "Diagram"
+    And no pre or code element holds "flowchart TD"
+
+  Scenario: Happy path — knowledge and adopted pages (SM-MM-2)
+    Given a knowledge page and an adopted page each holding the same diagram
+    When each is read, and when each is opened in Edit
+    Then each shows the drawn svg
+
+  Scenario: Edge case — another language stays code (SM-MM-1)
+    Given a fenced block in the language "js"
+    Then it is drawn as a code block
+
+  Scenario: Edge case — messages keep code (SM-MM-2)
+    Given a conversation message holding a mermaid block
+    Then it is drawn as a code block
+
+  Scenario: Happy path — opening and saving keeps the file (SM-MM-4)
+    Given a document with front matter, three diagrams, a table and a kept HTML block
+    When it is opened in Edit and Done is pressed with nothing changed
+    Then the text saved equals the text read, byte for byte
+
+  Scenario: Happy path — changing the text redraws it (SM-MM-5)
+    When the person clicks a diagram, changes "A-->B" to "A-->C" and presses Escape
+    Then the drawing shows C
+    And the saved text holds "A-->C" inside the same mermaid fence
+
+  Scenario: Error case — invalid text (SM-MM-7)
+    Given a document holding "```mermaid\nnot a diagram\n```" and a paragraph after it
+    Then the block shows "This diagram can't be drawn. Its text is shown below." and "not a diagram"
+    And the paragraph is drawn
+
+  Scenario: Security — no script from a diagram (SM-MM-6)
+    Given a diagram whose label holds "<script>" and a click link to "javascript:alert(1)"
+    Then the page holds no script element from the diagram and no link whose address starts with "javascript:"
+
+  Scenario: Security — nothing leaves the machine (SM-MM-6)
+    Given fetch and XMLHttpRequest fail the test when called
+    When a document of three diagrams is drawn
+    Then the test passes, and the app policy's script-src and connect-src are as before
+
+  Scenario: Edge case — the theme changes (SM-MM-8)
+    Given a drawn diagram in the light theme
+    When the theme changes to dark
+    Then the diagram is drawn again in the dark theme's colours
+
+  Scenario: Edge case — no diagram, no library (SM-MM-6)
+    Given a document without a mermaid block
+    When it is opened
+    Then the drawing library is not loaded
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-26 — Principles, autonomous decisions and Choose differently (SM-AU-1 to SM-AU-10) (ADR-128; Approved)
+
+> **Status:** Approved by the user 2026-02-26 ("approve all, go with your recommendations"). Source: HLD ADR-128, G51, UX-A90. **derivedFromHld:** 0.78.0. Every section above stays in force except where this amendment changes it.
+>
+> Evidence read: `apps/desktop/ui/src/lib/shell/WorkspaceTree.svelte:57-100` (the workspace's ⋯ menu and right-click menu; `hasMenu`; the lifecycle entries of SM-WS-2 offered for the local backend's workspaces); `apps/desktop/ui/src/lib/shell/screens.ts:31-53` (`SCREEN_IDS`); `apps/desktop/ui/src/lib/views/Settings/` (one panel and model per section; `memory-settings-model.svelte.ts:63`, `:107` call `settings.get` and `settings.change`); `apps/desktop/ui/src/lib/blocks/kinds/Question.svelte` (the question card); `crates/ordin-localisation/catalogues/en-GB/screens-settings.ftl`, `screens-fixed.ftl`, `screens-blocks.ftl`.
+>
+> UX check (project rule; `docs/design/ordin-desktop/11-ux-guidelines.md` §4 *Actions in menus, content in panes*, UX-A14, UX-A90): **Principles…** is an action on a workspace, so it lives in the workspace's ⋯ menu and right-click menu and never as a control on the row; the principles are content, shown in the central pane; the screen has one main action, **Save**. **Choose differently** sits on the note it changes.
+
+- **SM-AU-1 Settings › Autonomous decisions.** A section after **What Ordin remembers** (`SettingsSection` `autonomous_decisions`), drawn by `AutonomousDecisions.svelte` with `autonomy-settings-model.svelte.ts` over `settings.get` and `settings.change { key: "autonomy.enabled" }`. It shows one switch, **Let Ordin decide agents' questions using a workspace's principles** (off), and one line under it: "Ordin never decides approvals, actions that leave your company, or questions a workflow asks you." Turning it on shows no confirmation; turning it off says nothing more.
+- **SM-AU-2 The menu entry.** While `autonomy.enabled` is true, the ⋯ menu and right-click menu of a local backend's `Active` workspace offer **Principles…**, after **Rename…**. While it is false, or for a server's workspace, the entry is absent. The tree reads the setting with `settings.get` when it is drawn and after every `settings.change` of that key.
+- **SM-AU-3 The principles screen.** **Principles…** opens screen id `principles` (added to `SCREEN_IDS`) in the central pane, titled "Principles — {workspace}", one per workspace (opening it again focuses the open one). It shows, in order:
+  1. The switch **Let Ordin decide using these principles**, disabled with the hint "Add a principle first" while the *Principles* list is empty.
+  2. *Principles* — "What Ordin should favour, most important first." A list of plain-text rows (each a text box, 300 characters at most, with a counter from 250), each with **Move up**, **Move down** and **Remove** (icon buttons with their verbs as accessible name and tooltip, UX-A14 as amended in 0.72.0), and **Add a principle** under the list (absent at 20).
+  3. *Boundaries* — "What Ordin must never choose." The same list form, with **Add a boundary**.
+  4. **Save**, the screen's one main action, enabled while something differs from what is stored. It sends `workspaces.set_principles` with both lists in order; a refusal shows its message under the list it concerns.
+  The switch sends `workspaces.set_autonomy` at once. After a save that empties *Principles*, the switch shows off.
+- **SM-AU-4 Leaving with changes.** Closing the screen with unsaved changes asks "Save your changes to the principles?" with **Save**, **Discard** and **Cancel**.
+- **SM-AU-5 The choice note.** `Choice.svelte` draws a `choice` block in the conversation as a note, never in *Needs you*: "Ordin chose **{chosen}** for {member}" on its first line; under it "Question: {question}"; "Because: {deciding principle}" when there is one, then "{reason}"; and "Not chosen: {rejected, joined}". While `can_change` is true it shows **Choose differently**.
+- **SM-AU-6 Choose differently.** Opens a small menu with each rejected option and **Something else…** (a text box of at most 500 characters with **Send**). Picking one sends `crews.choose_differently`. On `told` the note adds "Sent to {member}: {choice}"; on `step_redone` it adds "{member} is doing this step again with your choice". `CREW_DECISION_CLOSED` adds "This step has finished, so the decision can't be changed." Afterwards **Choose differently** is gone.
+- **SM-AU-7 The question card's recommendation.** When `recommended` is set, `Question.svelte` draws that choice first-of-equals with the label "Recommended" beside it (text, not colour alone); no choice is preselected. Without it the card is drawn as before.
+- **SM-AU-8 A re-sent block.** A `block_shown` for a `block_id` already drawn replaces the drawn block in place, keeping the conversation's scroll position.
+- **SM-AU-9 Accessibility.** The note is a `role="note"` with `aria-label` `choice-note-label`; the switch states are announced; every list row's controls are reachable by keyboard in order.
+- **SM-AU-10 Catalogue** (en-GB):
+  - `screens-settings.ftl`: `settings-autonomy` "Autonomous decisions"; `settings-autonomy-switch` "Let Ordin decide agents' questions using a workspace's principles"; `settings-autonomy-never` "Ordin never decides approvals, actions that leave your company, or questions a workflow asks you."
+  - `screens-fixed.ftl`: `tree-principles` "Principles…"; `principles-title` "Principles — { $workspace }"; `principles-switch` "Let Ordin decide using these principles"; `principles-switch-needs` "Add a principle first"; `principles-list` "Principles"; `principles-list-hint` "What Ordin should favour, most important first."; `boundaries-list` "Boundaries"; `boundaries-list-hint` "What Ordin must never choose."; `principles-add` "Add a principle"; `boundaries-add` "Add a boundary"; `principles-move-up` "Move up"; `principles-move-down` "Move down"; `principles-remove` "Remove"; `principles-save` "Save"; `principles-leave` "Save your changes to the principles?"; `principles-discard` "Discard"; `principles-cancel` "Cancel".
+  - `screens-blocks.ftl`: `choice-note-label` "Decision Ordin made"; `choice-chosen` "Ordin chose { $chosen } for { $member }"; `choice-question` "Question: { $question }"; `choice-because` "Because: { $principle }"; `choice-not-chosen` "Not chosen: { $options }"; `choice-change` "Choose differently"; `choice-other` "Something else…"; `choice-send` "Send"; `choice-told` "Sent to { $member }: { $choice }"; `choice-redone` "{ $member } is doing this step again with your choice"; `choice-closed` "This step has finished, so the decision can't be changed."; `question-recommended` "Recommended".
+
+### Error Table (rows added)
+
+| Condition | Person sees | Log |
+|---|---|---|
+| Saving fails with `WS_PRINCIPLES_INVALID` or `SVC_INPUT_INVALID` | The message under the list concerned; nothing saved | — |
+| The switch is turned on with no principle (`WS_AUTONOMY_NEEDS_PRINCIPLE`) | The switch returns to off with "Add a principle first" | — |
+| Saving fails with `WS_DATASTORE_UNAVAILABLE` | "Couldn't save. Try again." with **Save** still enabled | `screens.principles_not_saved { code }` |
+| Choose differently after the step ended (`CREW_DECISION_CLOSED`) | "This step has finished, so the decision can't be changed." | — |
+
+```gherkin
+Feature: Principles, autonomous decisions and Choose differently (SM-AU-1 to SM-AU-10)
+
+  Scenario: Edge case — no entry while the app's switch is off (SM-AU-2)
+    Given autonomy.enabled is false
+    When the workspace's ⋯ menu and its right-click menu are opened
+    Then neither contains "Principles…"
+
+  Scenario: Happy path — the entry appears with the switch (SM-AU-2)
+    Given autonomy.enabled is true
+    Then both menus contain "Principles…"
+
+  Scenario: Happy path — the screen opens in the central pane (SM-AU-3)
+    When "Principles…" is chosen
+    Then the principles screen shows the switch, the Principles list and the Boundaries list
+
+  Scenario: Error case — the switch needs a principle (SM-AU-3)
+    Given the Principles list is empty
+    Then the switch is disabled with "Add a principle first"
+
+  Scenario: Happy path — a note with Choose differently (SM-AU-5, SM-AU-6)
+    Given a choice block with chosen "Formal", rejected ["Casual"] and can_change true
+    When the person picks "Casual" under Choose differently
+    Then crews.choose_differently is sent with option 2
+    And on "told" the note shows "Sent to Writer: Casual" and no Choose differently
+
+  Scenario: Edge case — the step has ended (SM-AU-8)
+    When block_shown arrives again for that block with can_change false
+    Then the note is redrawn without Choose differently
+
+  Scenario: Happy path — the card marks the recommendation (SM-AU-7)
+    Given a question block with choices Formal and Casual and recommended 1
+    Then "Recommended" is shown beside Formal and no choice is selected
+
+  Scenario: Happy path — every string is in the catalogue (SM-AU-10)
+    Then the localisation tests pass with the keys of SM-AU-10
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-28 — Folders as first-class rows under Documents and Knowledge (SM-FO-1 to SM-FO-13) (Approved)
+
+> **Status:** Approved by the user 2026-02-28 ("approve all, go with your recommendations"; FOLDER_BIN_MAX_FILES kept at 5 000). Source: the user's request of 2026-02-28: create nested folders, rename and delete them, drag files and folders onto folders, choose (or create) the folder when adding documents or knowledge pages, open a folder from its menu, keep knowledge pages out of Documents, and have the tree follow files added or removed on disk. User decision 2026-02-28: a folder's **Open** opens the Documents screen at that folder. **derivedFromHld:** 0.78.1. Counterparts: FileService.md FS-FO-1 to FS-FO-9, ServiceApi.md SVC-FO-1 to SVC-FO-7, KnowledgeService.md KS-FO-1 to KS-FO-6, OrdinDesktop.md DSK-FO-1.
+>
+> UX check (project rule; `docs/design/ordin-desktop/11-ux-guidelines.md` §4 *Actions in menus, content in panes* and UX-A14): every new action acts on a folder, a place or the Knowledge row, so each lives in that row's ⋯ and right-click menu; each dialog has one main action. Dragging stays a second way to do what **Move to…** does (SM-MV-4).
+>
+> Evidence read: SM-MV-1 to SM-MV-8 (folder menu: Add to knowledge, Publish folder, Show in Finder, Move to…; dragging; the Move dialog as a tree of folders only); SM-RL-3, SM-RL-4; SM-DS-3 (the screen `documents:<place id>` reads one folder at a time); SM-KT-1 to SM-KT-3; SM-AW-1; `apps/desktop/ui/src/lib/shell/TreeFolder.svelte:1-29,77-100,202-243`; `apps/desktop/ui/src/lib/shell/DocumentsTreeGroup.svelte:162-164,219-258`; `apps/desktop/ui/src/lib/shell/KnowledgeTreeGroup.svelte:1-10`; `apps/desktop/ui/src/lib/shell/knowledge-tree.ts` (own pages drawn flat at the top level); `apps/desktop/ui/src/lib/shell/own-folder.ts:1-27` (`isKnowledgePath`, `withoutKnowledge`); `apps/desktop/ui/src/lib/views/fixed/Documents.svelte:28-109` (`folder` state starts at `""`); `apps/desktop/ui/src/lib/views/add/add-model.svelte.ts:214-222` (`app.pick_folder`); `apps/desktop/ui/src/lib/shell/move.svelte.ts:59` (a drag from outside is `files.import`).
+>
+> Every section above stays in force. Where a place is "allowed" below, it is a place FS-MV-1 allows (the own folder, or a **This computer** folder whose link kind is not `git_repository_folder`).
+
+- **SM-FO-1 The menus.** A folder row of an allowed place: **Open**, **New folder…**, **Add files…**, Add to knowledge, Publish folder, Show in Finder, Move to…, **Rename…**, **Move to Bin…**, in that order; Move to Bin… is drawn last and as `danger`. The own folder's row and an allowed place's root row gain a ⋯ menu with **Open**, **New folder…**, **Add files…**, Show in Finder. Each item is drawn only when the backend answers its command (`files.create_folder`, `files.import` with `app.pick_files`, `files.rename`, `files.move_folder_to_bin`); **Open** is always drawn. Rows of other places keep their menus unchanged.
+- **SM-FO-2 Open.** Opens, or brings to the front, the screen `documents:<place id>` with its folder set to the row's folder (`""` for a root row). When that screen is already open on another folder of the same place, it switches to the row's folder; no second tab is opened. The screen's existing folder rows keep working (SM-DS-3).
+- **SM-FO-3 New folder…** Opens the dialog `folder-new-title` ("New folder in { $folder }") with one field, **Name**, and one main action **Create** (`folder-create`), enabled once the field holds a non-blank name; **Cancel** sends nothing. **Create** sends `files.create_folder { workspace_id, place_id, parent, name }`. On success the dialog closes, the parent row unfolds and is read again, and the new folder's row takes focus. A refusal is drawn in the dialog under the field, with the error's en-GB sentence, and the dialog stays open.
+- **SM-FO-4 Rename…** Opens the dialog `folder-rename-title` ("Rename { $name }") with **Name** holding the current name, selected, and one main action **Rename** (`folder-rename`). It sends `files.rename { workspace_id, place_id, path, new_name }`. On success: the parent folder is read again, every open document tab under the old path takes the new path (as SM-MV-6 does for a move), and every unfolded row under it stays unfolded under the new path. A refusal is drawn in the dialog, which stays open.
+- **SM-FO-5 Move to Bin…** Asks `folder-bin-confirm` ("Move { $name } and everything in it to the Bin?") with **Move to Bin** (destructive) and **Cancel**. Confirming sends `files.move_folder_to_bin { workspace_id, place_id, path }`. On success the parent is read again, every open document tab under the folder closes (SM-OS-3's rule), and `folder-binned` ("Moved { $name } and { $count } files to the Bin.", `$count` = the ticket's `files` length) is shown under the parent row and announced, with **Undo** (`folder-undo`). **Undo** sends `files.restore_folder_from_bin { ticket }` and reads the parent again. The **Undo** line stays until the next action in that tree group or 30 s, whichever comes first. A refusal is drawn under the row with its en-GB sentence.
+- **SM-FO-6 The folder picker.** One dialog, `folder-pick-title` ("Choose a folder"), used by SM-FO-7 and SM-FO-9: a tree of folders only, read with `files.list_folder` as the tree reads them, rooted at the places it is given; its first chosen folder is the one it is opened with. Beside the tree, **New folder…** opens SM-FO-3's dialog for the chosen folder and, on success, chooses the new folder. One main action, named by the caller; **Cancel** sends nothing. Folders more than 20 levels deep are not drawn (FS-FO-3).
+- **SM-FO-7 Add files…** Sends `app.pick_files {}` (OrdinDesktop.md DSK-FO-1). No files chosen → nothing happens. Otherwise the folder picker opens on the row's folder, listing the open workspace's allowed places, with main action **Add here** (`files-add-here`); pressing it sends `files.import { place_id, folder, sources }`. On success the chosen folder is read again and `files-added` ("Added { $count } files to { $folder }.") is shown under its row. The Add to workspace screen (SM-AW-1) gains the entry **Copy files from this computer…** (`add-copy-files`) with the same steps, its picker opened on the own folder's root.
+- **SM-FO-8 Knowledge folders in the tree.** The workspace's own pages are drawn by folder: a page with `own_folder` `""` at the top level, as today; a page with `own_folder` `"a/b"` under the folder row `a`, then `b`. Folder rows are ordered by name before the pages of their level, and team folders keep their place above (SM-KT-2). Each own folder level follows SM-KT-2.3 (the 10 most recently changed first, **Show all…**). A folder row unfolds and folds with its arrow and Right/Left, as other folder rows do, and which rows are unfolded is kept between starts as SM-KT-1 keeps the Knowledge row's state. An empty folder under `knowledge/` is drawn too: the Knowledge row also reads `files.list_folder` on the own folder's `knowledge/` folder and its sub-folders, one level at a time as rows unfold.
+- **SM-FO-9 New page…** The Knowledge row's ⋯ menu and each own knowledge folder row's menu hold **New page…**. It opens the dialog `knowledge-new-title` ("New knowledge page") with **Title** and **Folder**: the folder shows the row's folder (the top for the Knowledge row) with **Change…**, which opens the folder picker rooted at `knowledge/` of the own folder, limited to 4 levels below it (KS-FO-2), with main action **Choose**. One main action **Create page** (`knowledge-create`) sends `knowledge.write { workspace_id, title, body_markdown: "# " + title + "\n", folder }`. On success the page opens in its tab ready to edit (as **Edit** on the page), and the tree draws it under its folder. A refusal (`KNOW_FOLDER_INVALID`, a taken name, the page limit) is drawn in the dialog, which stays open.
+- **SM-FO-10 Knowledge folder actions.** An own knowledge folder row's menu holds **New page…**, **New folder…**, **Show in Finder**, **Rename…**, **Move to Bin…**, with SM-FO-3 to SM-FO-5's dialogs and commands on the own folder's place and the path `knowledge/<folder>/`; **New folder…** is not drawn on a folder already 4 levels below `knowledge/`. The Knowledge row's own menu gains **New folder…** (into `knowledge/`). An own page row and an own knowledge folder row can be dragged onto another own knowledge folder row or onto the Knowledge row (its top), sending `files.move` with `to_folder` `knowledge/<folder>/`; a drop target outside `knowledge/`, or a team folder or its pages, shows the not-allowed pointer. The tree is read again on `knowledge_pages_changed` (KS-FO-5) and on `place_changed` for the own folder (SM-FO-11).
+- **SM-FO-11 The tree follows the disk.** On `place_changed { place_id, folders }`, every unfolded folder level of that place in the Documents tree, the Knowledge tree's own folders, and an open `documents:<place id>` screen showing one of those folders are read again; `["*"]` reads every unfolded level of that place again. A row that is gone is removed and a tab on a document that is gone closes (SM-OS-3). Reads for one level are not overlapped: a change that arrives while that level is being read causes one more read after it ends. Focus and the scroll position stay on the same row when it is still there.
+- **SM-FO-12 Knowledge stays out of Documents.** Every Documents surface that lists the own folder — the Documents tree, the `documents:<place id>` screen, the Documents overview's recent list and search results, the Move dialog, the folder picker of SM-FO-7, and the task's document browser — leaves out the own folder's `knowledge/` folder and everything under it (`withoutKnowledge`). The Knowledge tree, the Knowledge screen and SM-FO-9's picker are where it is shown.
+- **SM-FO-13 Catalogue** (en-GB, `screens.ftl`): `folder-open` ("Open"), `folder-new` ("New folder…"), `folder-new-title`, `folder-create` ("Create"), `folder-rename-item` ("Rename…"), `folder-rename-title`, `folder-rename` ("Rename"), `folder-bin` ("Move to Bin…"), `folder-bin-confirm`, `folder-binned`, `folder-undo` ("Undo"), `folder-pick-title`, `folder-name` ("Name"), `files-add` ("Add files…"), `files-add-here` ("Add here"), `files-added`, `add-copy-files`, `knowledge-new-page` ("New page…"), `knowledge-new-title`, `knowledge-folder` ("Folder"), `knowledge-folder-top` ("Top level"), `knowledge-folder-change` ("Change…"), `knowledge-create` ("Create page"), `folder-choose` ("Choose").
+
+```gherkin
+Feature: Folders in the tree (SM-FO)
+
+  Scenario: Happy path — a nested folder (SM-FO-3)
+    Given the own folder holds "designs/"
+    When the person chooses New folder… on "designs", types "2026" and presses Create
+    Then files.create_folder is sent with parent "designs/" and name "2026"
+    And "designs" is unfolded and the row "2026" has focus
+
+  Scenario: Error — a name already there (SM-FO-3)
+    Given files.create_folder answers FILE_MOVE_NAME_TAKEN
+    Then the dialog stays open and shows "There's already something called 2026 there."
+
+  Scenario: Happy path — rename follows open tabs (SM-FO-4)
+    Given "old/a.md" is open in a tab
+    When the person renames "old" to "new"
+    Then the tab shows "new/a.md"
+
+  Scenario: Happy path — bin and undo (SM-FO-5)
+    When the person confirms Move to Bin on "old" holding 3 files
+    Then "Moved old and 3 files to the Bin." is shown with Undo
+    And Undo sends files.restore_folder_from_bin with the ticket and "old" is drawn again
+
+  Scenario: Edge — not offered on a linked page or a code repository (SM-FO-1)
+    Given a folder row under a confluence_location link and one under a git_repository_folder link
+    Then neither menu holds New folder…, Rename… or Move to Bin…
+
+  Scenario: Happy path — Open shows the folder (SM-FO-2)
+    When the person chooses Open on "designs/2026"
+    Then the screen documents:<own folder> shows the contents of "designs/2026/"
+
+  Scenario: Happy path — add files into a new folder (SM-FO-6, SM-FO-7)
+    Given app.pick_files answers two files
+    When the person creates "inbox" in the folder picker and presses Add here
+    Then files.import is sent with folder "inbox/" and both sources
+
+  Scenario: Edge — no files chosen (SM-FO-7)
+    Given app.pick_files answers no files
+    Then no dialog opens and nothing is sent
+
+  Scenario: Happy path — a new page in a knowledge folder (SM-FO-9)
+    When the person chooses New page… on the knowledge folder "suppliers", types "Rates" and presses Create page
+    Then knowledge.write is sent with folder "suppliers" and the page opens for editing
+
+  Scenario: Error — a knowledge folder refused (SM-FO-9)
+    Given knowledge.write answers KNOW_FOLDER_INVALID
+    Then the dialog stays open and shows the error's sentence
+
+  Scenario: Happy path — nested knowledge pages (SM-FO-8)
+    Given own pages with own_folder "", "suppliers" and "suppliers/rates"
+    Then the Knowledge row draws the folder "suppliers" holding the folder "rates" and their pages
+
+  Scenario: Edge — a page cannot be dropped into Documents (SM-FO-10)
+    When the person drags an own knowledge page onto a Documents folder row
+    Then the not-allowed pointer is shown and nothing is sent
+
+  Scenario: Happy path — a file added by another app appears (SM-FO-11)
+    Given the folder "inbox" is unfolded
+    When place_changed { place_id: own folder, folders: ["inbox/"] } arrives
+    Then "inbox" is read again and the new file's row is drawn
+
+  Scenario: Edge — knowledge never under Documents (SM-FO-12)
+    Given the own folder holds "knowledge/a.md" and "notes.md"
+    Then the Documents tree, the documents screen, recent documents, search results, the Move dialog and the folder picker of Add files… list "notes.md" and nothing under "knowledge/"
+```
+
+### Error table additions
+
+| Condition | Where it is drawn | Code |
+|---|---|---|
+| A name refused | In the dialog, which stays open | `FILE_NAME_INVALID` |
+| A name already there | In the dialog | `FILE_MOVE_NAME_TAKEN` |
+| A place where folders cannot change | Under the row | `FILE_FOLDER_PLACE_REFUSED` |
+| Too deep | In the dialog | `FILE_FOLDER_TOO_DEEP` |
+| Too many files to bin | Under the row | `FILE_FOLDER_TOO_LARGE` |
+| The workspace's knowledge folder | Not reachable from the screens (the Documents side hides it, SM-FO-12; the Knowledge row has no Rename or Move to Bin); if answered, under the row | `FILE_FOLDER_KEPT` |
+| An agent is writing inside | Under the row, or in the dialog | `FILE_MOVE_IN_USE` |
+| Something is already where the folder is restored | Under the parent row, replacing the Undo line | `FILE_RESTORE_TARGET_EXISTS` |
+| A knowledge folder refused | In the New page dialog | `KNOW_FOLDER_INVALID` |
+| Any other refusal | In the dialog or under the row, with its own en-GB sentence | (the error's own code) |
+
+- **Performance.** A `place_changed` reread of one unfolded level draws within 300 ms p95 of the event for a level of up to 500 entries; the tree draws no frame longer than 100 ms while rereading.
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-28 — A code repository from GitHub, and keeping or deleting a downloaded copy (SM-CL-1 to SM-CL-9) (Approved)
+
+> **Status:** Approved by the user 2026-02-28 ("approve all, go with your recommendations"), with the HLD changes of revision 0.79.0. Source: the user's request of 2026-02-28 (add a code repository to a workspace from its GitHub address, choosing the branch). User decisions 2026-02-28: the copy goes in `~/ordin/code` by default and the person can choose another folder; removing its link offers to keep or delete the copy. **derivedFromHld:** 0.79.0 (ADR-129). Counterparts: ProjectService.md PRJ-CL-1 to PRJ-CL-9, ServiceApi.md SVC-CL-1 to SVC-CL-7, ErrorHandling.md EH-CL-1.
+>
+> Evidence read: SM-AW-1 (the entry table, `AddToWorkspace.svelte`, `add-code` with `i-code`), SM-AW-3 (a folder on this computer, `app.pick_folder`, `workspaces.add_link`), SM-AW-4 (*Added*), SM-RL-2 (the link row's **Remove from this workspace…** confirmation), step 11 (`ErrorLine`, `sign_in_again`), SM-AW-2's `add-open-settings` (opens Settings › Sign-ins); `apps/desktop/ui/src/lib/views/add/AddToWorkspace.svelte:46` (the code entry is offered when `backend.kind === 'local'` and the backend answers `app.pick_folder`); `crates/ordin-localisation/catalogues/en-GB/screens.ftl:204-263`. UX check: 11 §4 — each step of the dialog has one main action; UX-A14 — plain words, no git terms beyond "branch".
+
+- **SM-CL-1 The entry.** SM-AW-1's table gains a row after *A code repository on this computer*:
+
+  | Entry | Name, line | Icon | Next step |
+  |---|---|---|---|
+  | A code repository on GitHub | `add-github`, `add-github-line` | `i-code` | SM-CL-2 |
+
+  Offered only when the backend is local and answers `projects.start_clone` (as the existing code entry checks `app.pick_folder`); never on a server's workspace. `add-linked` follows the existing rule for kind `git_repository_folder`.
+
+- **SM-CL-2 Step *From GitHub*: the address.** Heading `add-github-title`; a text field (label `add-github-address-label`, placeholder `add-github-address-placeholder`) with the spaces at the ends removed; one primary button **Show branches** (`add-github-show-branches`), disabled while the field is empty, which sends `projects.remote_branches { address }`; Enter in the field does the same. While waiting, the button shows the busy state and the field stays editable; a new press supersedes the earlier answer. **Back** (`add-back`) returns to *Where it lives*.
+
+- **SM-CL-3 The branch and the folder.** A successful answer draws, under the field: the line `add-github-found` with `$repository`; a select **Branch** (`add-github-branch-label`) listing `branches` in the given order with `default_branch` selected, the default marked with `add-github-branch-default`; when `truncated`, the muted line `add-github-branches-truncated`; the line `add-github-destination` with `$path` = `<default_parent>/<name>` and a secondary **Choose another folder…** (`add-github-choose-folder`), which sends `app.pick_folder {}` and, when a folder is chosen, sets the parent to it and redraws `$path`; and the one primary button **Get repository** (`add-github-get`). Changing the address clears this block. **Show branches** stops being the primary button once the block is drawn (one main action per step).
+
+- **SM-CL-4 Getting it.** **Get repository** sends `projects.start_clone { address, branch, parent }` (`parent` only when the person chose one). Then the block shows `add-github-getting` with `$repository` and `$branch`, a progress bar from `received_objects / total_objects` (indeterminate while `total_objects` is 0), and **Stop** (`add-github-stop`, secondary), which sends `projects.cancel_clone { clone_id }`. `projects.clone_progress { clone_id }` is sent every 500 ms while the screen is open; closing the screen stops polling but not the clone, and reopening the screen does not show it again (*assumed here*, SA-SM-CL-01: the copy appears in the folder; the person adds it with *A code repository on this computer*).
+
+- **SM-CL-5 Done.** `state = done` → `workspaces.add_link { workspace_id, location: { kind: "git_repository_folder", path } }`, then SM-AW-4 *Added* as today. With `existing = true`, *Added* also draws the muted line `add-github-existing` with `$path`. A failure of `add_link` is drawn by step 11 under the block; the copy stays on disk.
+
+- **SM-CL-6 Failure and stop.** `state = cancelled` → the block returns to SM-CL-3 with the muted line `add-github-stopped`. `state = failed` → the block returns to SM-CL-3 with the error drawn by step 11. Refusals of `projects.remote_branches` and `projects.start_clone` are drawn by step 11 under the field or the block. `PROJ_SIGN_IN_NEEDED` draws `add-github-sign-in-line` with **Open Settings** (`add-open-settings`, opening Settings › Sign-ins with GitHub's row shown, SM-NS-2.7); back on this screen, **Show branches** is pressed again. `PROJ_CLONE_BRANCH_GONE` also re-sends `projects.remote_branches` once so the select reflects GitHub.
+
+- **SM-CL-7 Removing a downloaded copy's link.** SM-RL-2's confirmation, for a `git_repository_folder` link, first sends `projects.clone_removal_facts { source_link_id }`. When `downloaded_by_ordin` is false, or the read fails, the dialog is exactly SM-RL-2's. When true, under `remove-link-body` it draws a radio group (label `remove-copy-label`) with **Keep the copy on this computer** (`remove-copy-keep`, selected) and **Move the copy to the bin** (`remove-copy-delete`). While **Move the copy to the bin** is selected and any count is non-zero, the warning line `remove-copy-unsaved` with `$files`, `$commits`, `$stashes` is drawn (`warning` tone). The verb stays `remove-link-verb`. Confirming sends `workspaces.remove_link { source_link_id }`; on success with the delete choice, `projects.delete_downloaded_copy { path: origin_location }`. Success of both adds `remove-copy-deleted` with `$name` to the status line; a refusal of the second (`PROJ_CLONE_STILL_LINKED`, `PROJ_CLONE_BIN_UNAVAILABLE`, any other) adds `remove-copy-kept` with `$name` and the refusal's sentence, and closes the dialog (the link is already gone). Keep adds `remove-link-done` as today.
+
+- **SM-CL-8 Words** (en-GB, `screens.ftl`):
+
+  | Key | Text |
+  |---|---|
+  | `add-github` | A code repository on GitHub |
+  | `add-github-line` | Get a copy from its GitHub address and choose the branch; it appears under Code |
+  | `add-github-title` | Get a repository from GitHub |
+  | `add-github-address-label` | Repository address |
+  | `add-github-address-placeholder` | https://github.com/owner/name |
+  | `add-github-show-branches` | Show branches |
+  | `add-github-found` | Found { $repository } |
+  | `add-github-branch-label` | Branch |
+  | `add-github-branch-default` | (default) |
+  | `add-github-branches-truncated` | Only the first 5 000 branches are listed. |
+  | `add-github-destination` | It will be saved in { $path } |
+  | `add-github-choose-folder` | Choose another folder… |
+  | `add-github-get` | Get repository |
+  | `add-github-getting` | Getting { $repository } on { $branch }… |
+  | `add-github-stop` | Stop |
+  | `add-github-stopped` | Stopped. Nothing was saved. |
+  | `add-github-existing` | { $path } already had this repository, so it was linked as it is. |
+  | `add-github-sign-in-line` | This repository needs you to sign in to GitHub. |
+  | `remove-copy-label` | The copy Ordin downloaded |
+  | `remove-copy-keep` | Keep the copy on this computer |
+  | `remove-copy-delete` | Move the copy to the bin |
+  | `remove-copy-unsaved` | The copy has { $files } changed files, { $commits } commits not on GitHub and { $stashes } stashes. They go to the bin with it. |
+  | `remove-copy-deleted` | Removed “{ $name }” and moved its copy to the bin. |
+  | `remove-copy-kept` | Removed “{ $name }”, but kept its copy: |
+
+- **SM-CL-9 Accessibility and performance.** The progress bar carries `role="progressbar"` with `aria-valuenow` as a percentage and an `aria-label` of `add-github-getting`; the radio group is a `fieldset` with `legend` `remove-copy-label`; the warning line is tied to the delete radio by `aria-describedby`. Polling stops when the screen closes. No screen state is kept beyond the screen.
+
+```gherkin
+Feature: A code repository from GitHub (SM-CL)
+
+  Scenario: Happy path — add a branch from GitHub
+    Given a local backend and workspace K
+    When the person chooses "A code repository on GitHub", types "https://github.com/acme/portal" and presses Show branches
+    Then the Branch select shows "main (default)" selected and "release"
+    And the line reads "It will be saved in ~/ordin/code/portal"
+    When the person selects "release" and presses Get repository
+    Then the progress bar is shown with Stop
+    And when the clone is done, workspaces.add_link is sent with kind git_repository_folder and that path
+    And the Added step is shown
+
+  Scenario: Choose another folder
+    When the person presses Choose another folder… and picks /Users/sam/src
+    Then the line reads "It will be saved in /Users/sam/src/portal"
+    And Get repository sends parent "/Users/sam/src"
+
+  Scenario: Not offered on a server
+    Given a server's workspace
+    Then "A code repository on GitHub" is not drawn
+
+  Scenario: Sign-in needed
+    Given projects.remote_branches answers PROJ_SIGN_IN_NEEDED
+    Then "This repository needs you to sign in to GitHub." is drawn with Open Settings
+
+  Scenario: Stop
+    Given a clone is running
+    When the person presses Stop
+    Then projects.cancel_clone is sent and "Stopped. Nothing was saved." is drawn
+
+  Scenario: Error — the folder name is taken
+    Given projects.start_clone answers PROJ_CLONE_TARGET_TAKEN
+    Then its sentence is drawn under the block and Choose another folder… stays available
+
+  Scenario: Removing a downloaded copy's link keeps the copy by default
+    Given link L to ~/ordin/code/portal and clone_removal_facts answers downloaded_by_ordin true with all counts 0
+    When the person opens Remove from this workspace… on L
+    Then "Keep the copy on this computer" is selected
+    When the person confirms
+    Then only workspaces.remove_link is sent
+
+  Scenario: Removing and deleting a copy with unsaved work
+    Given clone_removal_facts answers downloaded_by_ordin true, uncommitted_files 2, unpushed_commits 1, stashes 0
+    When the person selects "Move the copy to the bin"
+    Then the warning names 2 changed files, 1 commit not on GitHub and 0 stashes
+    When the person confirms
+    Then workspaces.remove_link then projects.delete_downloaded_copy are sent
+
+  Scenario: A folder the person linked themselves
+    Given clone_removal_facts answers downloaded_by_ordin false
+    Then the dialog is SM-RL-2's with no choice about the copy
+
+  Scenario: Error — the copy is still used elsewhere
+    Given projects.delete_downloaded_copy answers PROJ_CLONE_STILL_LINKED
+    Then the status line reads "Removed “portal”, but kept its copy:" with the refusal's sentence
+```
+
+### Error table additions
+
+| Condition | Code | Shown |
+|---|---|---|
+| Address not GitHub | `PROJ_CLONE_ADDRESS_INVALID` | Under the field |
+| Not found or no access | `PROJ_CLONE_NOT_FOUND` | Under the field |
+| Empty repository | `PROJ_CLONE_EMPTY` | Under the field |
+| Sign-in needed | `PROJ_SIGN_IN_NEEDED` | `add-github-sign-in-line` with Open Settings |
+| Branch gone | `PROJ_CLONE_BRANCH_GONE` | Under the block; branches re-read once |
+| Target taken or refused | `PROJ_CLONE_TARGET_TAKEN`, `PROJ_CLONE_TARGET_REFUSED` | Under the block |
+| Disk, network, rate limit, busy | `PROJ_CLONE_DISK`, `PROJ_REMOTE_UNREACHABLE`, `PROJ_RATE_LIMITED`, `PROJ_CLONE_BUSY` | Under the block, with Try again for retryable codes |
+| Copy kept on removal | `PROJ_CLONE_STILL_LINKED`, `PROJ_CLONE_BIN_UNAVAILABLE` | Status line `remove-copy-kept` |
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-28 — Workflows as the prototype draws them (SM-WF-1 to SM-WF-14) (Approved)
+
+> **Status:** Approved by the user 2026-02-28 ("approve all, go with your recommendations"), with the HLD changelog line of revision 0.79.1; assumptions SA-SM-WF-01 to SA-SM-WF-05 accepted as recommended. Source: the user's report that the workflow build does not follow the UI prototype (workflows are not items in the tree; no workflow diagram); scope chosen by the user: everything the prototype draws for workflows (option B). **derivedFromHld:** 0.79.1. HLD 11 §5.20, UX-A14, UX-A38, UX-A39, UX-A40; ADR-064, ADR-065, ADR-066; the prototype `docs/design/ordin-desktop/user-interface.html:1421-1424` (tree rows and menus), `:1206-1207` (Show as diagram), `:3563-3575` (key and drawing). This amendment replaces SM-NS-5 item 4 and closes the workflow half of G-CU-4; the lifecycle draft and its diagram (SM-NS-9) stay under G-CU-4. No other component changes: every command used here is already served.
+>
+> Evidence read: `apps/desktop/ui/src/lib/shell/WorkspaceTree.svelte:44` (Workflows is one row in `GROUPS`, with no children); `apps/desktop/ui/src/lib/shell/DashboardsTreeGroup.svelte` (SM-DB-3: a group row with item rows, ⋯ menus and re-reading on `workspace_changed`); `apps/desktop/ui/src/lib/views/fixed/Workflows.svelte:20`; `apps/desktop/ui/src/lib/views/authoring/WorkflowScreen.svelte:34-40` (only `agent`, `for_each` and `repeat_until` drawn); `apps/desktop/ui/src/lib/views/authoring/workflow.svelte.ts:1-3` (the editor keeps blocks it does not draw); `apps/desktop/ui/src/lib/service-api/types.gen.ts` — `WorkflowSummary` (`workflow_id`, `name`, `state`, `shared`, `latest_version`), `WorkflowView`, `Workflow`, `WorkflowShare` (`host`, `repository`, `folder`, `file_name`, `followed_by`, `followed_date`, `newer_in_repository`, `changed_here_not_sent`), `WorkflowFileStep` (kinds `agent`, `if`, `for_each`, `repeat_until`, `run_workflow`), `Decider` (`application` with `ApplicationCheck`, `ordin`, `person`), `NamedPath2`, `ListSource`, `StepUse2`, `IfItFails` (`ordin_takes_over`, `ask_me`, `skip_it`), `CheckProblem.at` (a position such as "2.1"), `RepositoryWorkflowFile`, `RepositoryFolder`, `WorkflowsImportInput { workspace_id, file_name, yaml }`, `WorkflowsShareInput { workflow_id, version, folder }`, `WorkflowsAddFromRepositoryInput`; `commands.gen.ts:1123-1140` (`workflows.import`, `list_in_repositories`, `add_from_repository`, `share`, `send_back`, `use_newer`, `keep_as_own`); `crates/ordin-host/src/workflows.rs:166-1080` (every one of those commands implemented; `workspace_changed` raised by save, discard, restore, rename, duplicate, remove, import, add from repository and use newer, not by share, send back or keep as own); SM-LG-5 (a file read through the WebView's file input); SM-SB-2 (a send whose card the Push Service raises).
+
+- **SM-WF-1 The Workflows row unfolds.** In `WorkspaceTree.svelte`'s groups, **Workflows** keeps its label `tree-workflows` and the `crew` icon, and is drawn when the backend answers `workflows.list` and the workspace has at least one workflow, saved or not saved yet (11 §4: "Workflows, when there are any"; drafts counted by user decision 2026-02-28). Choosing its label opens the Workflows screen, as now. It gains an arrow (`aria-expanded`), as SM-KT-1's row does, and no count after the label (*amended 2026-02-28, user decision: no other group row in the tree shows a count*); the arrow, and Right/Left on the focused row, unfold and fold it; whether it is unfolded is kept with the tree's other unfolded nodes.
+- **SM-WF-2 What it lists.** The row sends `workflows.list { workspace_id }` (following `next_cursor` until it is `null`) when the tree draws the workspace, and again on each `workspace_changed` for it and after each change the person makes from a workflow's menu or screen. Unfolded, it draws one row per `WorkflowSummary`, ordered by `name` (case-insensitive): icon `keptcrew`, the name, and choosing it opens `workflow:<workflow_id>` with the name as tab title. *Amended 2026-02-28 (user decision):* a summary whose `state` is `not_saved_yet` is listed too, with the muted mark `tree-workflow-draft-mark` after its name and the accessible name `tree-workflow-draft` (`$name`); its ⋯ and right-click menu holds only **Open** (`card-open`), because the other actions need a saved version. Choosing it opens its screen, where the person saves it. A summary with `shared` has the accessible name `tree-workflow-shared` (`$name`, `$origin` = `signin-kind-<host>`) and the tooltip `workflow-shared-in` with `$origin`, `$repository` and `$folder`; otherwise its accessible name is `tree-workflow` with `$name`. A failed read draws the error line with **Try again** under the row, as the Minutes group does; the rows already drawn stay.
+- **SM-WF-3 A workflow row's menu.** Each workflow row has a ⋯ button and the same menu on right-click (SM-TW-1's pattern), in this order: **Run…** (`workflow-run`, icon `play`, the main action), **Open** (`card-open`), **Change** (`workflow-change`), **Duplicate…** (`workflow-duplicate`), **Export…** (`workflow-export`), **Rename…** (`workflow-rename`), a separator, **Remove…** (`workflow-remove`). **Open** opens the screen; each of the other items opens the screen and starts the same action there (**Change** opens the editor; **Duplicate…**, **Export…**, **Share…** and **Rename…** open their panel; **Remove…** opens its confirmation; **Run…** opens the screen with focus on its first required input without a value, or on **Run** when there is none, since the inputs are filled there; SM-WF-16). *Amended 2026-02-28 (user decision, SM-WF-16):* the screen has no ⋯ menu, so this menu is the only place for these actions, and it also holds **Share…** (`workflow-share`, after **Export…**, while the workflow is not shared and the backend answers `workflows.share`). An item is drawn only when the backend answers its command.
+- **SM-WF-4 The group's menu.** The Workflows row has a ⋯ button and right-click menu with **Import workflow…** (`workflow-import`, icon `plus`, SM-WF-5) and **Workflows in linked repositories…** (`workflow-found`, icon `search`, SM-WF-12). The workspace's own ⋯ menu (SM-TW-1) also offers **Import workflow…**, so a workspace with no workflow, whose Workflows row is not drawn, can import one.
+- **SM-WF-5 Importing.** **Import workflow…** reads the person's chosen file with the WebView's file input (`accept=".yaml,.yml"`, as SM-LG-5 reads a language file; no path crosses to the core). A file larger than 1,048,576 bytes is not read: `workflow-import-too-large` is drawn and nothing is sent. Otherwise `workflows.import { workspace_id, file_name, yaml }` is sent; the result's `workflow_id` opens `workflow:<workflow_id>`, which SM-NS-5 item 1 draws with `workflow-imported-band`; each `check.notices` entry is drawn at the top of that screen as one line from its `message_id` and `args`. A refusal is drawn by step 11 where the import was chosen (under the Workflows row, or as the status line under the workspace when chosen from the workspace's menu), and nothing is added.
+- **SM-WF-6 The outline.** SM-NS-5 item 1's **Steps** draws `file.steps` as one nested ordered list, every kind:
+  1. `agent` — `position`, the agent's name (from `file.agents` by `agent`), `line`; under it, `workflow-uses` with the uses joined by ", " (`input` → its label in quotes, `step` → `workflow-uses-step` with `$step`, `item` → `workflow-uses-item`); the marks `workflow-asks-first` when `asks_first` and `workflow-ordin-checks` when `ordin_checks`, each a word with an icon that never carries the meaning alone; `workflow-if-fails-skip` or `workflow-if-fails-ask` when `if_it_fails` is `skip_it` or `ask_me` (nothing for `ordin_takes_over`). Steps whose positions share a number with letters (2a, 2b) run at the same time. *Amended 2026-02-28 (user decision, after a smoke test; branching drawn as the prototype `docs/design/ordin-desktop/user-interface.html` draws an If's paths, `.wfpaths.fork`):* consecutive such steps of one list are drawn as one group, a block headed by the muted line `workflow-same-time` whose steps each sit in a path of their own, every one alike: with the path's rule, side by side when the screen is 720 px wide or wider and one under the other below that. No step of the group is drawn as the one the others hang from.
+  2. `if` with `decided_by.by` `ordin` or `application` — `workflow-block-if` with `$words` (the `words`, or `workflow-check-<check>` (the check's name with `_` written `-`, as catalogue keys are kebab-case) with `$step`) and `workflow-decided-by-ordin` or `workflow-decided-by-app`; `if` with `by: person` — `workflow-block-ask-me` with `$words`. Then its `paths`, each with its `name`, side by side when the screen is 720 px wide or wider and one under the other below that; an empty path reads `workflow-path-empty`. *Amended 2026-02-28 (user decision, as the prototype's `.wfpath`):* each path has a 3 px rule in `--color-line-strong` down its leading edge, 8 px before its contents, so the branch reads as a branch.
+  3. `for_each` — `workflow-block-for-each` with `$list` (`input` → its label; `step` → `workflow-uses-step`) and `$max` = `max_items`, then its `steps`.
+  4. `repeat_until` — `workflow-block-repeat` with `$words` and `$max` = `max_times`, then its `steps`.
+  5. `run_workflow` — `workflow-block-run` with `$name` = `workflow`.
+  Every block and step carries its `position` as given; a nested step's position ("2.1", "2.1.1") is the service's, never recomputed by the screens.
+- **SM-WF-7 Changing blocks.** In the editor (SM-NS-5 item 3), at the end of every list and every path, **Add…** (`workflow-add`) is a select of: `workflow-add-agent` (puts `workflow-add-agent-ask` into the message box; Ordin proposes the step), `workflow-add-if`, `workflow-add-ask-me`, `workflow-add-for-each`, `workflow-add-repeat`, `workflow-add-run`. A new block is inserted with empty words, one empty path (two for **If**: `workflow-path-yes` and `workflow-path-otherwise`), the maximum 3 and, for **Run another workflow**, the first other workflow of `workflows.list`. A block's fields change in place: **Decided by** (`workflow-decided-by`: Ordin, the application with the four `ApplicationCheck` values as `workflow-check-<check>`, or you — the last turns an **If** into **Ask me**), its words (1–200 characters), the list of a **For each** (the inputs whose kind is `list`, and earlier steps), the maximum with − and + (1 up to `file.limits`' company maximum for that kind), the workflow of **Run another workflow** (the workspace's other workflows), the path names (1–40 characters), **Add a choice** (`workflow-add-choice`, on **Ask me**, at most the company maximum of paths), and **Remove block** (`workflow-remove-block`), which asks `workflow-remove-block-question` on the screen with **Remove block** and **Keep it** before removing the block and the steps inside. Moves (**Move up**, **Move down**) apply to blocks as to steps, within their own list. Positions are renumbered by `workflows.check`, whose `CheckProblem.at` places each problem on the step or block of that position; a problem whose `at` matches no drawn position is drawn above the steps.
+  *Amended 2026-02-28 (user decision):* when **Decided by** is one of the application's checks, a select beside it names the step the check reads (`Decider.step`): the positions of the agent steps before the block in its own list and in the lists that hold it, each shown as `workflow-uses-step` with `$step`, with accessible name `workflow-decided-by`. Choosing a check keeps the step already named, else the select starts on the nearest earlier step; with no earlier step it is empty and `workflows.check` refuses the block.
+- **SM-WF-8 Show as diagram.** When not editing, the **Steps** heading carries **Show as diagram** (`workflow-show-diagram`, `aria-pressed=false`), which replaces the list with the diagram of SM-WF-9, the key, and the muted line `workflow-diagram-note`; the same button then reads **Show as a list** (`workflow-show-list`, `aria-pressed=true`) and restores the list. The choice lasts while the screen is open; opening the editor shows the list. The diagram is an `<svg role="img">` whose accessible name is `workflow-diagram-name` with `$name`; the list stays in the page for screen readers (`visually-hidden` while the diagram shows), so the diagram never replaces it.
+- **SM-WF-9 Drawing the diagram.** Drawn on the device from `file.steps`, top to bottom, no layout library: each step or block a shape 210 × 40 px with 22 px between rows, its position and its text cut to 34 characters with "…"; an arrow between consecutive rows; a block's inner steps drawn inside its frame; an **If** or **Ask me**'s paths side by side under the shape, each headed by its name in a pill, meeting again under the widest path; an empty path drawn as the muted text `workflow-diagram-carry-on`. *Amended 2026-02-28 (user decision, after a smoke test in which a workflow with steps 2a and 2b read as a straight line):* consecutive steps of one list whose positions share a number followed by a letter (2a, 2b) run at the same time and are drawn side by side in one row, 16 px apart: a line from the row above splits to an arrow into each of them, and their lines join again under the tallest before the next row's arrow. Kinds, each with its own shape **and** its own colour token (both themes; text on and beside each shape at a contrast of 4.5:1 or more): agent step — a rounded box, `--wf-agent` (blue); asks you first — the same box with a corner flag, `--wf-ask` (amber); **If** (Ordin or the application) — a diamond, `--wf-if` (violet); **Ask me** — a hexagon, `--wf-me` (orange); **For each** — a dashed frame, `--wf-each` (teal); **Repeat until** — a frame with round ends, `--wf-until` (green); **Run another workflow** — a double box, `--wf-call` (indigo); path names — a grey pill, `--wf-path`. Under the diagram, the key (`workflow-diagram-key` as the list's accessible name) names each of the seven shapes with `workflow-key-agent`, `workflow-key-ask`, `workflow-key-if`, `workflow-key-me`, `workflow-key-each`, `workflow-key-until`, `workflow-key-call`. The diagram has no handlers: it is for reading only (UX-A38, UX-A39).
+- **SM-WF-10 A shared workflow's screen.** When `workflow.shared` is present and the screen is not editing, a band is drawn above the purpose: the origin's icon and `workflow-shared-band` with `$origin`, `$repository`, `$folder`, `$date` = `followed_date` and `$by` = `followed_by`.
+  1. `changed_here_not_sent` — the band adds `workflow-changed-here`, with **Send back…** (`workflow-send-back`, primary; `workflows.send_back { workflow_id }`) and **Keep it as my own** (`workflow-keep-own`; `workflows.keep_as_own { workflow_id }`, then the screen reads `workflows.get` again). A successful **Send back…** draws `workflow-sent-back`; the card that follows is the Push Service's, approved where cards are (as SM-SB-2).
+  2. `newer_in_repository` — a second band `workflow-newer` with **Use the newer version** (`workflow-use-newer`, primary; `workflows.use_newer { workflow_id }`, then the saved version announced as SM-NS-5 item 3 announces a save) and, when `changed_here_not_sent` is also true, the line `workflow-newer-both`, which says both changed and that **Use the newer version** replaces the change made here; the screen keeps this version's outline under the band for comparison. *The newer outline itself is not drawn: no served command returns it (SA-SM-WF-02).*
+  3. **Share…** (`workflow-share`) is drawn among the foot actions, after **Export…**, only when `workflow.shared` is absent and `workflow.state = saved`.
+- **SM-WF-11 Share….** **Share…** opens a panel: the line `workflow-share-note`; a select **Repository folder** (`workflow-share-folder`) of the distinct `RepositoryFolder`s that `workflows.list_in_repositories { workspace_id }` returns, shown as `workflow-share-folder-line` (`$origin`, `$repository`, `$folder`); **Share…** (`workflow-share-verb`, primary) and **Cancel** (`confirm-cancel`); the muted line `workflow-share-asks`. **Share…** sends `workflows.share { workflow_id, version, folder }` with the version on screen; success closes the panel and draws `workflow-share-sent`; the approval card that follows is the Push Service's. No folder returned → the select is replaced by `workflow-share-no-folder` and **Share…** is unavailable.
+- **SM-WF-12 Workflows in linked repositories.** A screen `workflows-found:<workspace id>` (title `workflow-found-title`) sends `workflows.list_in_repositories { workspace_id }` and lists each `RepositoryWorkflowFile`: `file_name`, `workflow-found-where` (`$origin`, `$repository`, `$folder`, or `workflow-found-company` when `company`), and `workflow-found-changed` (`$by`, `$date`); with **Add…** (`workflow-found-add`), which sends `workflows.add_from_repository { workspace_id, host, repository, folder, file_name }` and opens `workflow:<workflow_id>` with the check's notices at its top as SM-WF-5 draws them. A file whose name matches a workflow of the workspace that is shared from that same folder shows **Open** (`card-open`) instead. No file → `workflow-found-none`. A failed read → the error line with **Try again**.
+- **SM-WF-13 Words** (en-GB, `screens-fixed.ftl`, beside the existing `workflow-*` keys):
+
+  | Key | Text |
+  |---|---|
+  | `tree-workflow` | { $name }, workflow |
+  | `tree-workflow-shared` | { $name }, workflow, shared in { $origin } |
+  | `workflow-shared-in` | Shared in { $origin } — { $repository } › { $folder } |
+  | `tree-workflow-draft` | { $name }, workflow, not saved yet |
+  | `tree-workflow-draft-mark` | not saved yet |
+  | `workflow-import` | Import workflow… |
+  | `workflow-import-too-large` | This file is too large to be a workflow. |
+  | `workflow-found` | Workflows in linked repositories… |
+  | `workflow-uses` | uses: { $uses } |
+  | `workflow-uses-step` | step { $step }'s result |
+  | `workflow-uses-item` | the item |
+  | `workflow-asks-first` | Asks you first |
+  | `workflow-ordin-checks` | Ordin checks the result |
+  | `workflow-if-fails-skip` | If it fails: skip it and carry on |
+  | `workflow-if-fails-ask` | If it fails: ask me |
+  | `workflow-same-time` | At the same time |
+  | `workflow-run-heading` | This run |
+  | `workflow-run-preparing` | Preparing the run… |
+  | `workflow-block-if` | If { $words } |
+  | `workflow-decided-by-ordin` | decided by Ordin, from these words |
+  | `workflow-decided-by-app` | decided by the application |
+  | `workflow-block-ask-me` | Ask me: { $words } |
+  | `workflow-block-for-each` | For each item in { $list } — at most { $max } items |
+  | `workflow-block-repeat` | Repeat until “{ $words }” — at most { $max } times |
+  | `workflow-block-run` | Run the workflow “{ $name }” |
+  | `workflow-path-empty` | Carry on with the next step |
+  | `workflow-check-list-has-items` | the list has items |
+  | `workflow-check-step-failed` | step { $step } failed |
+  | `workflow-check-check-found-shortfall` | the check found something missing |
+  | `workflow-check-document-changed` | the document changed |
+  | `workflow-add` | Add… |
+  | `workflow-add-agent` | An agent step — ask Ordin |
+  | `workflow-add-agent-ask` | Add a step to this workflow that |
+  | `workflow-add-if` | If… / otherwise |
+  | `workflow-add-ask-me` | Ask me… |
+  | `workflow-add-for-each` | For each… |
+  | `workflow-add-repeat` | Repeat until… |
+  | `workflow-add-run` | Run another workflow… |
+  | `workflow-path-yes` | Yes |
+  | `workflow-path-otherwise` | Otherwise |
+  | `workflow-decided-by` | Decided by |
+  | `workflow-add-choice` | Add a choice |
+  | `workflow-remove-block` | Remove block |
+  | `workflow-remove-block-question` | Remove this block and the steps inside it? |
+  | `workflow-keep-block` | Keep it |
+  | `workflow-show-diagram` | Show as diagram |
+  | `workflow-show-list` | Show as a list |
+  | `workflow-diagram-note` | For reading. The numbered list is the same workflow; change it there. |
+  | `workflow-diagram-name` | Diagram of the workflow { $name } |
+  | `workflow-diagram-carry-on` | carry on |
+  | `workflow-diagram-key` | Key to the diagram |
+  | `workflow-key-agent` | Agent step |
+  | `workflow-key-ask` | Asks you first |
+  | `workflow-key-if` | If — decided by the application or Ordin |
+  | `workflow-key-me` | Ask me — your answer decides |
+  | `workflow-key-each` | For each |
+  | `workflow-key-until` | Repeat until |
+  | `workflow-key-call` | Run another workflow |
+  | `workflow-shared-band` | Shared in { $origin } — { $repository } › { $folder }, version from { $date } by { $by } |
+  | `workflow-changed-here` | Changed here — not yet sent back. |
+  | `workflow-send-back` | Send back… |
+  | `workflow-keep-own` | Keep it as my own |
+  | `workflow-sent-back` | Sent for your approval. |
+  | `workflow-newer` | A newer version is in { $origin }. |
+  | `workflow-newer-both` | You changed it here too. Using the newer version replaces your change. |
+  | `workflow-use-newer` | Use the newer version |
+  | `workflow-share` | Share… |
+  | `workflow-share-note` | Share it as a file in a repository folder. Everyone who can open the repository can add it to their own workspace; each person's ordin checks it first. |
+  | `workflow-share-folder` | Repository folder |
+  | `workflow-share-folder-line` | { $origin } — { $repository } › { $folder } |
+  | `workflow-share-verb` | Share… |
+  | `workflow-share-asks` | Sharing asks for your approval first. |
+  | `workflow-share-sent` | Sent for your approval. |
+  | `workflow-share-no-folder` | This workspace links no repository folder for workflows. |
+  | `workflow-found-title` | Workflows in linked repositories |
+  | `workflow-found-where` | { $origin } — { $repository } › { $folder } |
+  | `workflow-found-company` | Company workflows |
+  | `workflow-found-changed` | Changed by { $by } on { $date } |
+  | `workflow-found-add` | Add… |
+  | `workflow-found-none` | No workflow files in the linked repositories. |
+  | `workflow-run-now` | Run |
+  | `workflow-version-of` | Version { $version } |
+  | `workflow-run-needs-input` | Fill in “{ $label }” first. |
+  | `workflow-what-happens` | What happens when you run it |
+  | `workflow-happens-agents` | { $agents ->  [one] One agent works  *[other] { $agents } agents work } through { $steps ->  [one] one step  *[other] { $steps } steps }: { $names }. |
+  | `workflow-happens-together` | Steps { $steps } run at the same time. |
+  | `workflow-happens-limits` | Stops after { $minutes } minutes or { $rounds } rounds. |
+  | `workflow-happens-asks` | Asks you before step { $steps }. |
+  | `workflow-happens-estimate` | { $band } — about { $percent } of a typical day's use. |
+  | `workflow-input-required` | required |
+  | `workflow-limits-summary` | Limits · { $band } |
+  | `workflow-limits-summary-plain` | Limits |
+  | `workflow-limit-minutes` | Stop after { $minutes } minutes |
+  | `workflow-limit-rounds` | Stop after { $rounds } rounds — a round is one step by one agent |
+  | `workflow-limit-failures` | Ask me if the same agent fails { $count } times |
+  | `workflow-limit-lower` | Lower |
+  | `workflow-limit-raise` | Raise |
+  | `workflow-limit-at-maximum` | This is the maximum limit. |
+  | `workflow-estimate-basis` | Based on { $steps } saved steps and { $checks } checks by Ordin. |
+  | `workflow-estimate-details` | Details |
+  | `workflow-history-summary` | History · { $versions ->  [one] 1 version  *[other] { $versions } versions } |
+  | `workflow-started` | Started. Its progress is open. |
+
+  *Amended 2026-02-28 (SM-WF-16):* `workflow-run-heading` and `workflow-run-preparing` (SM-WF-15) are removed.
+
+  Reused as they are: `card-open` ("Open"), `signin-kind-github` / `signin-kind-gitlab` ("GitHub" / "GitLab", one per `ShareHost` value), `confirm-cancel`, and the existing `workflow-*` keys of SM-NS-5.
+
+- **SM-WF-14 Accessibility and performance.** The workflow rows are `treeitem`s of SM-TW's tree with `aria-level` one deeper than the group; menus follow SM-TW-1's keyboard pattern. Blocks and paths are nested `ol`/`li`; every block field, move, **Add…** and **Remove block** is reachable by keyboard and announced. The diagram is drawn within 100 ms for a workflow of 50 steps and blocks on the reference machine, and only when shown. `workflows.list` is not sent while the workspace's row is folded away in the tree.
+- **SM-WF-15 The run on the workflow's screen.** *Superseded 2026-02-28 by SM-WF-16 (user decision, after a smoke test: pressing **Run…** to see a crew plan and a form, with nothing running, was confusing; the agents it listed repeated the workflow's own).* Was: after **Run…** answered `{crew_charter_id}`, the screen drew the run's inputs form and crew plan under its actions, headed `workflow-run-heading`.
+- **SM-WF-16 One page, and Run runs.** *Added 2026-02-28 (user decision, after a smoke test; supersedes SM-NS-5 items 1 and 2 for the screen's layout and actions, and SM-WF-15).* A saved workflow is explained, filled in and started on its own screen; no crew plan, form or **Start** follows **Run**. Commands: `workflows.get`, `workflows.run_facts`, `workflows.start`, and `workspaces.links` with the document browser of SM-TF-9 for a document input, as the `form` block chooses one. Drawn top to bottom, when not editing:
+  1. **Header.** `file.name` as heading, `file.purpose`, `file.origin` and `workflow-version-of` with the shown version, and on the right **Run** (`workflow-run-now`, icon `play`, the screen's one main action, a button in words). **Run** is unavailable while an agent is `missing` (reason `workflow-run-missing-agent`), while a required input has no value (reason `workflow-run-needs-input` with the first such input's label), or while the workflow is `not_saved_yet` (the imported band's **Save to this workspace** is then the main action); the reason is drawn under the button and is its accessible description. The screen has no ⋯ menu and no action buttons at its foot: **Change**, **Duplicate…**, **Export…**, **Share…**, **Rename…** and **Remove…** are in the workflow's tree menu only (SM-WF-3), and each opens this screen and starts its action here as before (panels, confirmation, editor).
+  2. **What happens when you run it** (`workflow-what-happens`, a note box, `role=note`): `workflow-happens-agents` with the number of agents, the number of steps (every agent step of the outline, blocks counted by their steps) and the agents' names joined in the window's list format; `workflow-happens-together` naming the first group of same-time steps when there is one; `workflow-happens-limits` with the minutes and rounds in force (the limits of item 4); `workflow-happens-asks` with the numbers of the steps marked **Asks you first**, when there are any; `workflow-happens-estimate` with the estimate's band (`block-estimate-<band>`) and `typical_day_permille` as a percentage, when `workflows.run_facts` gave one.
+  3. **Asks for** (`workflow-asks-for`): one field per `file.inputs` entry, labelled with its `label` and `workflow-input-required` when required: `text` a text field; `list` a text area, one item per line; `document` the chosen document's name and **Choose a document…** / **Change document…** (`task-form-choose-document` / `task-form-change-document`), which opens the document browser of SM-TF-9. Values live on the screen only and are cleared when it closes. A workflow without inputs draws no section.
+  4. **Steps** as SM-WF-6, with **Show as diagram** on the heading (SM-WF-8).
+  5. **Limits** folded (`details`), its summary `workflow-limits-summary` with the estimate's band words (or `workflow-limits-summary-plain` without one). Open: three lines with − and +, as the crew plan's limits once were: `workflow-limit-minutes`, `workflow-limit-rounds`, `workflow-limit-failures`, starting at `file.limits`' `wall_clock_minutes`, `max_rounds` and `failure_repeat_limit`, from 1 to the maxima of `workflows.run_facts`; the screen never names the company or its maxima (user decision 2026-02-28); + is unavailable at the maximum, its tooltip `workflow-limit-at-maximum`. A changed value applies to the next **Run** only and is not saved in the workflow. Under them the estimate: `block-estimate-<band>`, `block-estimate-day`, `workflow-estimate-basis` with the numbers of agent steps and Ordin checks, and **Details** folding `block-estimate-turns`. There is no **Agents** section: the agents are named in item 2, and a missing or other-version agent is drawn as a line above item 2 (`workflow-agent-missing`, `workflow-agent-other-version`).
+  6. **History** folded (`details`), its summary `workflow-history-summary` with the number of versions: the versions as SM-NS-5 item 1 drew them, with **Restore** on earlier ones.
+
+  **Run** sends `workflows.start { workflow_id, version, inputs, limits }` once at a time: `inputs` one `RunInput` per filled field (`text` → `Text`, `list` → `List` of the non-empty lines, `document` → `Document` with the chosen `ContentRef`), `limits` the three values of item 5. `ok` opens the crew run's progress screen (`crew:<crew_run_id>`) in front, as a started crew does (11 §5.7), and the screen announces `workflow-started`; an error is drawn under **Run** by its code's sentence (`OH_CREW_RUNNING`, `OH_INPUT_MISSING`, `OH_INPUT_UNREADABLE`, `OH_CHECK_FAILED` with its problems, `OH_NEEDS_AGENTS`). `workflows.run_facts { workflow_id, version }` is sent once on opening and after a save; while it has not answered, or when the backend does not answer it, items 2 and 5 draw without the estimate and the + of a limit stops at the workflow's own value.
+
+
+### Assumptions
+
+| ID | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|
+| SA-SM-WF-01 | *Superseded 2026-02-28 (user decision, after a smoke test): a workflow with `state = not_saved_yet` is listed in the tree with a mark, as SM-WF-2 now says.* Was: a workflow with `state = not_saved_yet` is not listed in the tree | 11 §5.20: an imported or drafted workflow is never run before it is saved | Without the mark, a workspace whose only workflows were drafted by Ordin drew no Workflows row, so the drafts could not be reached from the tree |
+| SA-SM-WF-02 | **See what changed** (the newer outline) is not drawn | No served command returns the repository's newer outline; inventing one is not allowed. **Use the newer version** is drawn | A later amendment adds a command to ServiceApi.md and the outline here |
+| SA-SM-WF-03 | The tree and the screen re-read after `workflows.share`, `send_back` and `keep_as_own` themselves | `workflows.rs` raises no `workspace_changed` for these three | None visible: the person's own actions are the only source of these changes |
+| SA-SM-WF-04 | Import reads at most 1,048,576 bytes | A workflow file is a few kilobytes; SM-LG-5 uses the same WebView reading | A larger file would be refused before sending |
+| SA-SM-WF-05 | Dropping a `.workflow.yaml` on the tree or the conversation is not part of this amendment | The RFC kept it out of scope; menus give the same action | It stays missing until a later amendment |
+
+### Error table additions
+
+| Condition | Code | Shown |
+|---|---|---|
+| `workflows.list` fails | as returned | Error line with **Try again** under the Workflows row; rows already drawn stay |
+| File larger than 1,048,576 bytes | — (screens) | `workflow-import-too-large`; nothing sent |
+| `workflows.import` or `add_from_repository` refuses the file (newer format, not a workflow) | `WFF_…` as returned | Its sentence by step 11; nothing added |
+| `workflows.check` problem on a block | `WFF_…` as returned | On the block at `at`; above the steps when `at` matches nothing drawn |
+| `workflows.share`, `send_back`, `use_newer` or `keep_as_own` fails | as returned | Its sentence by step 11 in the panel or band; the screen is unchanged |
+| `workflows.list_in_repositories` fails | as returned | Error line with **Try again** on the screen or in the Share panel |
+
+```gherkin
+Feature: Workflows as the prototype draws them (SM-WF)
+
+  Scenario: Happy path — workflows are rows in the tree
+    Given workspace W has the saved workflows "Supplier rates refresh" and "Contract review"
+    Then the tree under W shows "Workflows" with the count 2
+    When the person unfolds Workflows
+    Then the rows are "Contract review", then "Supplier rates refresh"
+    When the person chooses "Contract review"
+    Then the screen workflow:<id of Contract review> opens
+
+  Scenario: No workflows, no row
+    Given workspace W has no workflow
+    Then no Workflows row is drawn under W
+    And the workspace's ⋯ menu offers Import workflow…
+
+  Scenario: Keyboard folds and unfolds
+    Given the Workflows row is focused and folded
+    When the person presses Right
+    Then aria-expanded is true and the workflow rows are drawn
+    When the person presses Left
+    Then aria-expanded is false
+
+  Scenario: The row's menu
+    When the person opens the ⋯ menu of "Contract review"
+    Then the items are Run…, Open, Change, Duplicate…, Export…, Rename…, Remove…
+
+  Scenario: The tree keeps up
+    Given Workflows under W is unfolded
+    When the person renames "Contract review" to "Contract check" on its screen
+    Then workflows.list is read again
+    And the row reads "Contract check"
+
+  Scenario: Importing a file
+    When the person chooses Import workflow… and picks "Team plan.workflow.yaml"
+    Then workflows.import is sent with its text
+    And the workflow's screen opens with "Imported — not saved yet"
+
+  Scenario: Error — a file too large
+    When the person picks a 2 MB file
+    Then "This file is too large to be a workflow." is drawn
+    And nothing is sent
+
+  Scenario: Every block in the outline
+    Given a workflow with an agent step, an If decided by Ordin, a For each over "Contracts" at most 20, a Repeat until at most 3 and a Run the workflow "Supplier rates refresh"
+    Then the outline shows "If … — decided by Ordin, from these words", "For each item in “Contracts” — at most 20 items", "Repeat until … — at most 3 times" and "Run the workflow “Supplier rates refresh”"
+    And nested steps carry their positions such as "2.1"
+
+  Scenario: Saving keeps every block
+    Given the person opens Change on a workflow with every block kind and changes nothing but the change note
+    When the person presses Save
+    Then workflows.save is sent with steps equal to those workflows.get returned
+
+  Scenario: Adding an Ask me block
+    Given the editor is open
+    When the person chooses Add… › Ask me… at the end of the steps and types "Send the review deck now?"
+    And presses Save
+    Then workflows.check is sent with an if step decided by person
+
+  Scenario: Error — a problem on a block
+    Given workflows.check answers a problem at "2" with message "Say what decides the path."
+    Then the sentence is drawn on block 2 and nothing is saved
+
+  Scenario: Show as diagram
+    Given a saved workflow is open
+    When the person presses Show as diagram
+    Then an svg with the name "Diagram of the workflow …" is drawn with the key of seven shapes
+    And "For reading. The numbered list is the same workflow; change it there." is shown
+    And the numbered list stays available to screen readers
+    When the person presses Show as a list
+    Then the list is drawn again
+
+  Scenario: The diagram is hidden while changing
+    When the person presses Change
+    Then Show as diagram is not drawn
+
+  Scenario: A shared workflow changed here
+    Given workflows.get answers shared with changed_here_not_sent true
+    Then "Changed here — not yet sent back." is drawn with Send back… and Keep it as my own
+    When the person presses Send back…
+    Then workflows.send_back is sent and "Sent for your approval." is drawn
+
+  Scenario: A newer version
+    Given workflows.get answers shared with newer_in_repository true
+    When the person presses Use the newer version
+    Then workflows.use_newer is sent and the saved version is announced
+
+  Scenario: Share… asks first
+    Given a saved workflow that is not shared, and one linked repository folder
+    When the person presses Share…, keeps the folder and presses Share…
+    Then workflows.share is sent with that folder and the version on screen
+    And "Sent for your approval." is drawn
+
+  Scenario: Share… is not offered on a shared workflow
+    Given workflows.get answers shared
+    Then Share… is not drawn
+
+  Scenario: Adding from a linked repository
+    Given workflows.list_in_repositories answers one file "Contract review.workflow.yaml"
+    When the person presses Add… on it
+    Then workflows.add_from_repository is sent and the new workflow's screen opens
+
+  Scenario: Error — the repositories cannot be read
+    Given workflows.list_in_repositories fails
+    Then an error line with Try again is drawn
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-28 — Zoom on Markdown documents and pages (SM-ZM-1 to SM-ZM-4) (user decision 2026-02-28; Approved)
+
+> **Status:** Approved by the user 2026-02-28 ("yes, go ahead, don't remember zoom level"). Amends SM-HP-1 (the frame's style) and the document page's preview (SM-NS-4, SM-PV-1). Reuses SM-PDF-1's control and wording.
+
+- **SM-ZM-1 Where zoom is offered.** On the document page of SM-NS-4 only, a `Preview` of kind `text` with `markdown` true, and a `Preview` of kind `page` while the page is shown (not its source, SM-HP-2), are drawn under the same **Zoom out** / percentage / **Zoom in** group as a PDF (SM-PDF-1): the same buttons, the same wording (`doc-pdf-zoom-out`, `doc-pdf-zoom-in`, `doc-pdf-zoom`) and the same steps (50%, 75%, 100%, 125%, 150%, 200%, 300%). **Zoom out** is disabled at 50% and **Zoom in** at 300%. Elsewhere (an approval card's content, a `preview` block) no zoom is drawn.
+- **SM-ZM-2 What zoom changes.** Zoom scales the drawn content only — text, headings, tables, images and diagrams together — with the CSS `zoom` property: on the Markdown content's container, and for a `page` as an `html{zoom:<step>}` rule in the frame's own `<style>` (SM-HP-1; the value is one of the steps, never text from the page). The frame's size, the page's policy and sandbox are unchanged. A Markdown document's diagrams (SM-MM) scale with it: each diagram is drawn at its width at 100% (its own width, held to the narrower of the pane and the 70ch reading column) times the step, and a diagram wider than the pane scrolls sideways in its own figure. Zoom never changes the file or the editor.
+- **SM-ZM-3 Not remembered.** Every document opens at 100%. The zoom goes back to 100% whenever another preview arrives; it is not saved in view preferences.
+- **SM-ZM-4 A page frame redraws.** Changing the zoom of a `page` gives the frame a new `srcdoc`, so the page is drawn again from its top.
+
+```gherkin
+Feature: Zoom on Markdown documents and pages (SM-ZM)
+
+  Scenario: Happy path — a Markdown document zooms in (SM-ZM-1, SM-ZM-2)
+    Given a Preview of kind text with markdown true on the document page
+    When the person presses Zoom in
+    Then "125%" is drawn and the content is drawn at zoom 1.25
+    And each diagram is drawn at 125% of its width at 100%
+
+  Scenario: Happy path — a page zooms in its frame (SM-ZM-2)
+    Given a Preview of kind page on the document page
+    When the person presses Zoom in
+    Then the frame's srcdoc holds html{zoom:1.25}
+
+  Scenario: Edge case — the limits (SM-ZM-1)
+    Given a Markdown document drawn at 100%
+    When the person presses Zoom out twice
+    Then "50%" is drawn and Zoom out is disabled
+
+  Scenario: Edge case — not remembered (SM-ZM-3)
+    Given a Markdown document drawn at 125%
+    When another preview arrives
+    Then "100%" is drawn
+
+  Scenario: Edge case — no zoom outside the document page (SM-ZM-1)
+    Given a Preview of kind text with markdown true in an approval card
+    Then no Zoom in is drawn
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-28 — Smoke-test feedback on 0.2.1-test.24 (SM-RF-4, SM-RF-5, SM-DIS-2, SM-WF-17 to SM-WF-22, SM-RS-9, SM-PG-5, SM-SF-30 to SM-SF-34) (plan 26; user decisions 2026-02-28; Approved)
+
+> **Status:** Approved by the user 2026-02-28 with the three decisions of plan 26: (a) a workflow Ordin proposes is saved at once as version 1, and imported files keep their review stage; (b) Add to knowledge puts the file's text in Ordin's message (OrdinHost.md OH-AK-7); (c) once a later plan step has started, earlier steps the agent never marked are drawn as done. **derivedFromHld:** 0.79.2 (11 §5.3, §5.10, §5.20, UX-A38). Counterparts: OrdinHost.md OH-WF-2 and OH-AK-7; phase 2C `ResultBlock::WorkflowSaved`.
+
+**The failed turn (replaces SM-RF-1 and SM-RF-3; SM-RF-2 keeps its Diagnostics record).**
+
+- **SM-RF-4 Only a reported failure is a failed turn.** The panel no longer judges a turn failed from the absence of a reply. It remembers the person's last message sent with `send` while the working line (SM-WK-1) is shown, as before. When `ordin_turn_changed` arrives for the workspace in front with `state` `idle` **and** a `failure` word (ServiceApi.md SVC-WK-2), and a message is remembered, the panel records `UI_TURN_FAILED` with the `failure` word in this window's diagnostics ring (SM-RF-2) and keeps that message as the one to send again. An `idle` with no `failure` ends the turn with nothing drawn, whatever was or was not drawn before it. The panel's error line (step 11) never draws `conv-turn-failed`; the sentence the person reads is the Ordin message of OrdinHost.md OH-SIL-1, which the host shows in the conversation. `pendingBlocks` is no longer read by this rule.
+- **SM-RF-5 Try again in the conversation.** While a message is kept by SM-RF-4, **Try again** (`error-try-again`) is drawn in the conversation's item list directly under its last item (normally the OH-SIL-1 message), with the item list's spacing and no frame. Pressing it sends the kept message again as `send` does. A new `send`, an Ordin item other than the OH-SIL-1 message, opening another conversation, or a `working` `ordin_turn_changed` for the workspace removes it. After the conversation is closed and opened again the OH-SIL-1 message is still drawn (it is stored) and **Try again** is not.
+
+**A form whose task is gone.**
+
+- **SM-DIS-2 Dismiss when the task is gone.** When the task form opened from Ordin's waiting `form` block (SM-TF-8) cannot be drawn — its task is no longer offered (`task-form-gone`) or cannot be started (`task-form-unreadable`), for example after the workflow or agent behind it was removed — the screen draws **Dismiss** (`block-dismiss`) beside **Close** while the block still waits. **Dismiss** does what SM-DIS-1's **Dismiss** does: the block stops waiting, its *Needs you* entry goes, Ordin is told, and the tab closes; a refusal is drawn as the error line and the tab stays. **Close** still only closes the tab.
+
+**Workflows.**
+
+- **SM-WF-17 A saved workflow named in the conversation.** A `result` block with `of: 'workflow_saved'` (`workflow_id`, `name`) is drawn as one line, `block-workflow-saved` ("Saved the workflow “{ $name }”."), with **Open** (`card-open`), which opens `workflow:<workflow_id>` with `name` as tab title. It waits for nothing and has no *Needs you* entry.
+- **SM-WF-18 Only imports carry the draft mark.** SM-WF-2's mark `tree-workflow-draft-mark` is unchanged for a summary whose `state` is `not_saved_yet`; after OrdinHost.md OH-WF-2 only imported, repository and problem-holding drafts are in that state, so a workflow Ordin proposes is listed like any saved one. SA-SM-WF-01 stays superseded as SM-WF-2 says.
+- **SM-WF-19 A missing input at its field.** On the workflow screen, when **Run** is unavailable because a required input has no value (`workflow-run-needs-input`), the sentence is drawn under that input's field, in `--color-danger`, with `role="alert"`, and the field carries `aria-invalid="true"` and `aria-describedby` pointing at it; **Run** stays disabled and its `aria-describedby` points at the same sentence. Nothing is drawn beside **Run** for this reason. Every other reason **Run** is unavailable (a missing agent) is drawn beside **Run** as before.
+
+- **SM-WF-20 An offer names its workflow.** A `result` block with `of: 'offer'` that carries `workflow_name` (OrdinHost.md OH-WF-3) asks `block-offer-update-question-named` ("Update “{ $name }” with what changed this time?") for `update_the_workflow` and `block-offer-save-question-named` ("Save “{ $name }” so you can run it again?") for `save_as_workflow`; without it the question is unchanged. The buttons are unchanged.
+
+- **SM-WF-21 Export all workflows….** The Workflows row's own menu (⋯ and right-click), after **Import workflow…**, holds **Export all workflows…** (`workflow-export-all`) when the backend answers `workflows.export` and `files.save_exports` and the workspace has at least one summary that is not `not_saved_yet`. Choosing it sends `workflows.export { workflow_id, version: latest_version }` for each such summary in the tree's order, then `files.save_exports` with every `{ file_name, yaml }` as `{ file_name, text }`. On `ok` the row draws the status line `workflow-export-all-done` ("Exported { $count } workflows to { $folder }.") under it; `DSK_DIALOG_CANCELLED` draws nothing; any other refusal draws the error line under the row, and nothing is saved when an export fails.
+- **SM-WF-22 Remove all workflows….** The same menu holds, last and as a danger item, **Remove all workflows…** (`workflow-remove-all`) when the backend answers `workflows.remove` and the workspace has at least one workflow. Choosing it opens the confirmation dialog of SM-SF's **Forget everything** pattern (`ConfirmDialog`): title `workflow-remove-all-title` ("Remove all { $count } workflows from this workspace?"), body `workflow-remove-all-body` ("Their versions and last runs go too. Shared workflows stay in their repositories."), **Cancel** in focus and **Remove all** (`workflow-remove-all-confirm`, danger). **Remove all** sends `workflows.remove { workflow_id, confirmed: true }` for each summary in turn, then reads the list again. A refusal for one workflow (for example one that is running) leaves it and goes on; when any were left, the status line `workflow-remove-all-left` ("{ $left } workflows were not removed.") is drawn under the row with the first refusal's error line.
+
+**A run's screen.**
+
+- **SM-RS-9 What was asked, folded.** The run screen draws `run-screen-asked` in a paragraph clamped to two lines (`-webkit-line-clamp: 2`). When the text is longer than two lines, **Show all** (`run-screen-show-all`) follows it and unfolds the whole text, then reads **Show less** (`run-screen-show-less`) and folds it again; the button carries `aria-expanded`. A text that fits in two lines draws no button. The text is the task's `free_text`, or its `command` when it has none, as before.
+
+**Progress.**
+
+- **SM-PG-5 A started later step means the earlier ones are done.** On a progress card of a run in any state, a step whose stored mark is `next` is drawn as `done` (✓, `progress-step-done`) when a step with a higher position is marked `now` or `done`. The stored marks are not changed. SM-PG-2 still draws every `next` and `now` step done once the run is `completed`.
+
+**Memory.**
+
+- **SM-SF-30 The thing's page laid out.** A thing's page (SM-SF-4) is drawn in three parts. (1) A header row: **Back** (`fixed-back`) first, then the heading (the thing's name), and at the row's end **Show as diagram** (when offered); under it one secondary line with `memory-thing-also-called` and `memory-explained-in` when present, and the topic line of SM-SF-27. (2) The facts (heading `memory-tab-facts`), Ordin's summaries (`memory-summaries-title`) and the links (`memory-thing-links-title`, drawn only when there are links), each a list with its own heading, spaced with `--space-md`. (3) One actions row at the foot: **Same as…** then **Forget everything about this…** (`danger`), with the **Same as…** and **Correct** forms drawn above that row when open.
+- **SM-SF-31 Back on the diagram.** The diagram screen draws **Back to the list** (`memory-diagram-back`) in its header row, before the heading, as SM-SF-20 says; it does what Escape does (`closeDiagram`), returning to the Things tab or to the thing's page.
+- **SM-SF-32 The diagram fills the centre.** While the diagram screen is shown the Memory section is not held to the 860 px of a screen (`.screen-panel > section`, `styles/tokens.css`); the canvas is as wide as the centre and `70vh` high, never under 420 px.
+- **SM-SF-33 Boxes can be moved.** The graph series is drawn with `draggable: true`: a thing's or value's box can be dragged, and the force layout keeps the others apart. Dragging changes no stored data, and a redraw (centring, reloading) lays the drawing out again.
+- **SM-SF-34 Zoom with limits.** The series has `scaleLimit { min: 0.25, max: 4 }`, so wheel and pinch zoom stop at a quarter and four times the size. Over the canvas's top right corner three small buttons — **Zoom out** (`doc-pdf-zoom-out`), **Zoom in** (`doc-pdf-zoom-in`) and **Fit** (`memory-diagram-fit`) — change the series' `zoom` by a factor of 1.25 within the same limits; **Fit** sets `zoom` 1 and clears the pan. The buttons are reachable by keyboard; the canvas itself stays `aria-hidden` (SM-SF-21).
+
+```gherkin
+Feature: Smoke-test feedback on 0.2.1-test.24
+
+  Scenario: Happy path — an offer mid-turn is not a failure (SM-RF-4)
+    Given the person sent "Draft a workflow" and the working line is shown
+    When an Offer block is drawn and the working line is shown again
+    And ordin_turn_changed arrives idle with no failure
+    Then no "couldn't get an answer" line is drawn and no Try again is drawn
+
+  Scenario: Error — a reported failure (SM-RF-4, SM-RF-5)
+    Given the person sent "Hello" and the working line is shown
+    When ordin_turn_changed arrives idle with failure "timeout"
+    And the Ordin message "I didn't get an answer back this time. …" is drawn
+    Then Try again is drawn under that message
+    And UI_TURN_FAILED with "timeout" is recorded in Diagnostics
+    When the person presses Try again
+    Then ordin.send_message is sent with "Hello"
+
+  Scenario: Error — the task behind a waiting form is gone (SM-DIS-2)
+    Given Ordin's waiting form for a task whose workflow was removed
+    When the person opens it from Needs you
+    Then "This task isn't available any more." is drawn with Dismiss and Close
+    When the person presses Dismiss
+    Then the form no longer waits and its Needs you entry goes
+
+  Scenario: A proposed workflow is named (SM-WF-17)
+    Given a result block of workflow_saved named "Supplier rates refresh"
+    Then "Saved the workflow “Supplier rates refresh”." is drawn with Open
+    When the person presses Open
+    Then the workflow's screen opens
+
+  Scenario: Error — a missing input at its field (SM-WF-19)
+    Given a workflow whose required input "Supplier list" is empty
+    Then "Fill in “Supplier list” first." is drawn under that field with role alert
+    And Run is disabled and described by that sentence
+
+  Scenario: Edge case — a long brief folds (SM-RS-9)
+    Given a run whose free text is ten lines long
+    Then two lines are drawn with Show all
+    When the person presses Show all
+    Then the whole text is drawn with Show less
+
+  Scenario: Edge case — an unmarked earlier step (SM-PG-5)
+    Given a running run whose step 2 is next and step 3 is now
+    Then step 2 is drawn done
+
+  Scenario: The diagram's controls (SM-SF-31 to SM-SF-34)
+    Given the memory diagram is shown
+    Then Back to the list, Zoom out, Zoom in and Fit are drawn
+    And the series is draggable with scaleLimit 0.25 to 4
+    When the person presses Back to the list
+    Then the Things tab is shown
+```
+
+| Key (en-GB) | Text |
+|---|---|
+| `block-workflow-saved` | Saved the workflow “{ $name }”. |
+| `block-offer-update-question-named` | Update “{ $name }” with what changed this time? |
+| `block-offer-save-question-named` | Save “{ $name }” so you can run it again? |
+| `run-screen-show-all` | Show all |
+| `run-screen-show-less` | Show less |
+| `memory-diagram-fit` | Fit |
+| `workflow-export-all` | Export all workflows… |
+| `workflow-export-all-done` | Exported { $count } workflows to { $folder }. |
+| `workflow-remove-all` | Remove all workflows… |
+| `workflow-remove-all-title` | Remove all { $count } workflows from this workspace? |
+| `workflow-remove-all-body` | Their versions and last runs go too. Shared workflows stay in their repositories. |
+| `workflow-remove-all-confirm` | Remove all |
+| `workflow-remove-all-left` | { $left } workflows were not removed. (one: "1 workflow was not removed."; `workflow-export-all-done` and `workflow-remove-all-title` have the same singular form) |
+| `memory-thing-links-title` | Links |
+
+## Amendment 2026-02-28 — Documents as one filing tree (SM-LF-1 to SM-LF-10) (Approved)
+
+> **Status:** Approved by the user 2026-02-28 ("approved, run /breakdown"). Source: the user's request of 2026-02-28, after using first-class folders: links showed as roots beside the own folder, and the "Workspace folder" row was an extra, confusing level. User decisions 2026-02-28: folders stay real folders on disk and each link stores the folder it is filed in; the "Workspace folder" row goes; a binned folder's links go to its parent; This computer and repository links stay openable as their own trees; the own folder is called "Documents" wherever a name is needed. **derivedFromHld:** 0.80.0. Counterparts: WorkspaceService.md WS-LF-1 to WS-LF-9, ServiceApi.md SVC-LF-1 to SVC-LF-6.
+>
+> UX check (project rule; `docs/design/ordin-desktop/11-ux-guidelines.md` §4 and UX-A14): filing is **Move to…** in the link row's menu, with dragging as the second way (SM-MV-4); no new pane; every dialog keeps one main action.
+>
+> Evidence read: SM-OF-1 (the `tree-own-folder` row); SM-RL-1, SM-RL-3 to SM-RL-6 (link rows, their opening and menus); SM-MV-1, SM-MV-4 (Move to…, dragging); SM-FO-1 to SM-FO-13; `apps/desktop/ui/src/lib/shell/DocumentsTreeGroup.svelte` (the `ownFolder` row, then `{#each model.links as link}`); `apps/desktop/ui/src/lib/shell/MoveDialog.svelte` `loadPlaces`; `apps/desktop/ui/src/lib/shell/folder-actions.svelte.ts` `documentRoots`; `apps/desktop/ui/src/lib/shell/FolderPicker.svelte` (roots drawn as rows); `crates/ordin-localisation/catalogues/en-GB/screens.ftl:27`.
+>
+> SM-OF-1 is replaced by SM-LF-1; every other section above stays in force.
+
+- **SM-LF-1 No "Workspace folder" row.** Unfolding a workspace's Documents row draws, at the top level, the own folder's top-level entries and every active link with `filed_in = ""`; the own folder is not drawn as a row of its own. The Documents row's ⋯ menu gains the own folder's root items of SM-FO-1 (**Open**, **New folder…**, **Add files…**, Show in Finder), acting on the own folder's root. A workspace with no own folder draws its links only, as before.
+- **SM-LF-2 Order in a level.** In each level (the top, or an unfolded folder): folder rows by name, then the links filed there by display name, then files by name. The links are read once per tree with `workspaces.links` and grouped by `filed_in`; a link whose `filed_in` names a folder the tree has not drawn is drawn at the top (*assumed here*, SA-SM-LF-01). Proposed links keep their SM-RL drawing at the top.
+- **SM-LF-3 A link row stays a link.** Its icon, label, opening (SM-RL-3, SM-RL-6) and menu (SM-RL-4, SM-RL-5) are unchanged; a This computer or code repository link unfolds into its own folders as today and is never a filing folder (nothing can be filed inside it).
+- **SM-LF-4 Move to… on a link.** A link row's menu gains **Move to…** (`move-to`, existing), drawn when the backend answers `workspaces.file_link`, before **Remove from this workspace…**. It opens the folder picker of SM-FO-6 rooted at the own folder only (the root row labelled `tree-documents-root`, "Documents"), opened on the link's folder, with main action **Move here** (`move-verb`, existing). It sends `workspaces.file_link { source_link_id, folder }`; on success the tree redraws both levels; an error stays in the picker.
+- **SM-LF-5 Dragging a link.** A link row can be dragged onto a folder row of the own folder, or onto the Documents row (the top). Dropping sends the same `workspaces.file_link`. A link dropped on a file, on a link row, or on anything outside the own folder's folders shows the not-allowed pointer and sends nothing. Escape cancels.
+- **SM-LF-6 Adding a link where it was asked for.** A folder row of the own folder gains **Add link…** (`folder-add-link`) after **Add files…**, opening Add to workspace (SM-AW-1) with that folder; every `workspaces.add_link` it sends carries `folder`. Add to workspace opened from the Documents row's **+** sends no `folder` (the top).
+- **SM-LF-7 Bin a folder holding links.** When links are filed at or below the folder, SM-FO-5's question becomes `folder-bin-confirm-links` ("Move { $name } and everything in it to the Bin? Its { $links } links move to { $parent }."), counting from the links already read. After success the links are drawn at the parent. **Undo** sends `files.restore_folder_from_bin { ticket, workspace_id }` and the links are drawn back in the folder.
+- **SM-LF-8 Pickers and the Move dialog.** The Move dialog (SM-MV) and the folder picker (SM-FO-6) draw the own folder's root as one row labelled `tree-documents-root` ("Documents") instead of "Workspace folder"; for files, each allowed This computer folder stays a root row named by its link's display name (SM-MV-1 unchanged). Nothing under `knowledge/` is listed (SM-FO-12 unchanged).
+- **SM-LF-9 The tree follows changes.** On `workspace_changed` for the workspace (a refiling by WS-LF-4 to WS-LF-7), the links are read again and every drawn level is regrouped; on `place_changed` the levels follow SM-FO-11 unchanged.
+- **SM-LF-10 Catalogue** (en-GB, `screens.ftl`): `tree-own-folder = Documents` (the label wherever the own folder still needs a name, such as the Documents screen's title); new `tree-documents-root = Documents`, `folder-add-link = Add link…`, `folder-bin-confirm-links` as SM-LF-7.
+
+```gherkin
+Feature: Documents as one filing tree (SM-LF)
+
+  Scenario: Happy path — a link inside a folder (SM-LF-1, SM-LF-2)
+    Given the own folder holds the folder "designs" holding "a.md"
+    And a Confluence link C filed in "designs"
+    When Documents is unfolded
+    Then no "Workspace folder" row is drawn and "designs" is drawn
+    When "designs" is unfolded
+    Then C is drawn before "a.md"
+
+  Scenario: Happy path — drag a link onto a folder (SM-LF-5)
+    When link C is dropped on the folder row "plans"
+    Then workspaces.file_link { source_link_id: C, folder: "plans" } is sent
+
+  Scenario: Happy path — Move to… on a link (SM-LF-4)
+    When Move to… is chosen on link C
+    Then the picker lists only the own folder's folders under "Documents"
+    And choosing "plans" and Move here sends workspaces.file_link with folder "plans"
+
+  Scenario: Happy path — bin a folder holding links (SM-LF-7)
+    Given links C and J filed in "designs"
+    When Move to Bin… is chosen on "designs"
+    Then the question says 2 links move to "Documents"
+    And after confirming C and J are drawn at the top
+
+  Scenario: Happy path — add a link from a folder (SM-LF-6)
+    When Add link… on "designs" adds a SharePoint location
+    Then workspaces.add_link carries folder "designs"
+    And from the Documents row's + it carries no folder
+
+  Scenario: Edge — knowledge stays out (SM-FO-12, SM-LF-8)
+    Then the tree, the Move dialog and the picker list nothing under "knowledge/"
+```
+
+### Assumptions
+
+| ID | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|
+| SA-SM-LF-01 | A link filed in a folder the tree has not drawn (for example one hidden by SM-FO-12, or not yet listed) is drawn at the top | WS-LF-3 refuses such filings and WS-LF-5 refiles removed folders, so this occurs only in the moment before a change arrives | The link would briefly be missing from the tree |
+
+### Error table additions
+
+| Condition | Where it is drawn | Code |
+|---|---|---|
+| The folder chosen for a link is gone | In the picker, or under the row dropped on | `WS_LINK_FOLDER_NOT_FOUND` |
+| The link is gone | Under the link row; links read again | `WS_LINK_NOT_FOUND` |
+
+### Gaps
+
+None.
+
+## Amendment 2026-02-28 — Folders of the Documents tree are groups (SM-GR-1 to SM-GR-8) (Approved)
+
+> **Status:** Approved by the user 2026-02-28 ("approved, run /breakdown"). Source: HLD revision 0.81.0, ADR-130. **derivedFromHld:** 0.81.0. Counterparts: ServiceApi.md SVC-GR-1 to SVC-GR-7, WorkspaceService.md WS-GR-1 to WS-GR-13. UX check (`docs/design/ordin-desktop/11-ux-guidelines.md` §4, UX-A14): no new item, pane or dialog; a group looks and acts as a folder. Evidence read: SM-FO-1 to SM-FO-13 and SM-LF-1 to SM-LF-10 above; `apps/desktop/ui/src/lib/shell/TreeFolder.svelte`, `DocumentsTreeGroup.svelte`, `folder-actions.svelte.ts`, `FolderPicker.svelte`, `MoveDialog.svelte`.
+>
+> SM-FO and SM-LF stay in force for the look; in the own folder, the commands behind folder rows change as below. This computer folders keep SM-FO's `files.*` commands.
+
+- **SM-GR-1 A level of the own folder.** A level draws the folders `files.list_folder` returns together with the groups `workspaces.groups { workspace_id, parent }` returns (each drawn as a folder row), sorted together by name; then the links filed there (SM-LF-2); then files. A group with no folder looks exactly like a folder.
+- **SM-GR-2 New folder… in the own folder** (the Documents row's ⋯ and the own folder's folder rows) sends `workspaces.create_group`; the new row takes focus (SM-FO-3). `WS_GROUP_EXISTS` is drawn in the name dialog as "There's already a folder called { $name } here." (`group-exists`).
+- **SM-GR-3 Rename… and Move to Bin…** on an own folder's folder row send `workspaces.rename_group` and `workspaces.bin_group`; **Undo** sends `workspaces.restore_group { ticket }`. The bin question stays SM-FO-5's, or SM-LF-7's when links are filed there; for a group with no folder on disk, SM-FO-5's count of files is 0 and the done line is `group-binned` ("Moved { $name } to the Bin.").
+- **SM-GR-4 A group without a folder.** **Show in Finder**, **Move to…** and **Publish this folder automatically…** are not drawn on its row, and the row cannot be dragged (amended 2026-02-28, user decision); **Open** opens the Documents screen at it, which shows no files and no refusal (its links are drawn in the tree, SM-LF-2; amended 2026-02-28, user decision); **Add files…**, dropping files on it and **Move to…** of an own file into it work as for a folder (SVC-GR-6 makes the folder).
+- **SM-GR-5 Pickers.** The folder picker (SM-FO-6) and the Move dialog (SM-MV-3) list the groups of the own folder under **Documents** with the folders, read with `workspaces.groups` one level at a time.
+- **SM-GR-6 The listing is never drawn.** `.ordin/` at the own folder's root is never drawn in the tree, a picker or the Documents screen (FileService.md FS-GR-3).
+- **SM-GR-7 Following changes.** On `workspace_changed` for the workspace, every drawn level of the own folder reads its groups again; on `place_changed` it reads its folder (SM-FO-11).
+- **SM-GR-8 Catalogue** (en-GB, `screens.ftl`): `group-exists = There's already a folder called { $name } here.`, `group-binned = Moved { $name } to the Bin.`
+
+```gherkin
+Feature: Groups in the tree (SM-GR)
+
+  Scenario: Happy path — a group for Confluence pages (SM-GR-1, SM-GR-2)
+    When New folder… on Documents names "confluence"
+    Then workspaces.create_group { parent: "", name: "confluence" } is sent
+    And "confluence" is drawn among the folders at once
+    When link C is dropped on "confluence"
+    Then C is drawn inside "confluence"
+
+  Scenario: A group without a folder has no Show in Finder (SM-GR-4)
+    Given the group "confluence" with has_folder false
+    When its ⋯ menu opens
+    Then Show in Finder, Move to… and Publish this folder automatically… are not offered
+    And its row cannot be dragged
+    When Open is chosen
+    Then the Documents screen at "confluence" shows no files and no refusal
+
+  Scenario: Bin and Undo a group (SM-GR-3)
+    When Move to Bin… on "confluence" is confirmed
+    Then workspaces.bin_group is sent and "Moved confluence to the Bin." is drawn with Undo
+    When Undo is pressed
+    Then workspaces.restore_group is sent with the ticket
+
+  Scenario: The listing stays out of sight (SM-GR-6)
+    Given the own folder holds ".ordin/groups.md"
+    Then ".ordin" is drawn nowhere
+```
+
+Gaps: none.

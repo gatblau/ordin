@@ -1247,6 +1247,66 @@ async fn a_persons_undeclared_command_is_refused() {
     assert_eq!(rule(&outcome), "app.shell.person_undeclared");
 }
 
+/// A command request from a run whose working folder is `folder`.
+fn command_in(r: &Running, command: &str, declared: bool, folder: PathBuf) -> CommandRequest {
+    CommandRequest {
+        working_dir: folder,
+        ..self::command(r, command, declared)
+    }
+}
+
+fn worktree() -> PathBuf {
+    PathBuf::from(APP_ROOT).join("worktrees/0192-project/0192-task")
+}
+
+// spec: ordin-desktop/components/RulesEngine#RE-WT-1
+#[tokio::test]
+async fn happy_path_a_declared_check_runs_in_a_coding_tasks_worktree() {
+    let f = fixture().await;
+    let r = running(&f, engineer(&f), None).await;
+    let outcome = f
+        .engine
+        .decide_command(command_in(&r, "cargo test", true, worktree()))
+        .await;
+    assert_eq!(verdict(&outcome), "allow");
+    assert_eq!(rule(&outcome), "app.shell.declared_check");
+}
+
+// spec: ordin-desktop/components/RulesEngine#RE-WT-1
+#[tokio::test]
+async fn happy_path_an_undeclared_command_in_a_worktree_asks_instead_of_being_refused() {
+    let f = fixture().await;
+    let r = running(&f, engineer(&f), None).await;
+    let outcome = f
+        .engine
+        .decide_command(command_in(&r, "make deploy", false, worktree()))
+        .await;
+    assert_eq!(verdict(&outcome), "ask");
+    assert_eq!(rule(&outcome), "app.shell");
+}
+
+// spec: ordin-desktop/components/RulesEngine#RE-WT-1
+#[tokio::test]
+async fn error_the_rest_of_the_data_root_stays_refused_for_a_command() {
+    let f = fixture().await;
+    let r = running(&f, engineer(&f), None).await;
+    let data = PathBuf::from(APP_ROOT);
+    for folder in [
+        data.join("worktrees"),
+        data.join("agents/0192-instance/folder"),
+        data.clone(),
+        worktree().join("../../../db"),
+        PathBuf::from(abs!("/Users/asha/.ssh")),
+    ] {
+        let outcome = f
+            .engine
+            .decide_command(command_in(&r, "cargo test", true, folder.clone()))
+            .await;
+        assert_eq!(verdict(&outcome), "deny", "{}", folder.display());
+        assert_eq!(rule(&outcome), "app.folder_grant", "{}", folder.display());
+    }
+}
+
 #[tokio::test]
 async fn waiting_past_the_deadline_leaves_the_approval_open() {
     let f = fixture().await;

@@ -443,6 +443,11 @@ pub enum ResultBlock {
     Offer {
         offer: ResultOffer,
         run_id: Option<RunId>,
+        /// The workflow the offer is about, by name, so the question names it (ScreensModule.md
+        /// SM-WF-20); omitted when there is none yet (a crew's `SaveAsWorkflow`).
+        // spec: ordin-desktop/components/OrdinHost#OH-WF-3
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        workflow_name: Option<String>,
     },
     /// A list to tick (Ready to publish, §5.14).
     Checklist {
@@ -453,6 +458,14 @@ pub enum ResultBlock {
         // spec: ordin-desktop/phase-2c-shared-types-wire#confluence_link_id
         #[serde(default, skip_serializing_if = "Option::is_none")]
         confluence_link_id: Option<ConfluenceLinkId>,
+    },
+    /// A workflow Ordin proposed, saved as version 1, named with **Open** (OrdinHost.md OH-WF-2,
+    /// ScreensModule.md SM-WF-17).
+    // spec: ordin-desktop/components/OrdinHost#OH-WF-2
+    WorkflowSaved {
+        workflow_id: WorkflowId,
+        /// 1–80 characters, as a workflow's name.
+        name: String,
     },
 }
 

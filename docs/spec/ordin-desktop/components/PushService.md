@@ -1068,3 +1068,13 @@ None.
 ### Gaps
 
 None.
+
+## Amendment 2026-02-15 — `propose` is called for the person's own edit (PS-SB-1) (plan 12 Phase 5; Approved)
+
+> **Status:** Approved by the user 2026-02-15 ("approve the drafts and keep the read command"). Source: plan 12 FU-004. Counterpart: ServiceApi.md SVC-SB-2.
+
+- **PS-SB-1 Called by.** `propose` gains a caller: the desktop and server programs, for Service API `push.send_back`, with `run_id: None` and one item whose `summary` is also the `request`. The sentence "there is no `push.send_back`" of §Callers is superseded. `propose` is unchanged: its rules, errors and card are the same for the person as for Ordin, so the person approves their own change on the same **Send back** card.
+
+### Gaps
+
+None.

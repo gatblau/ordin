@@ -227,6 +227,7 @@ fn identity_config(dir: &Path, key_file: &Path) -> IdentityConfig {
             key_source: KeySource::KeyFile(key_file.to_path_buf()),
         },
         github_app_client_id: None,
+        microsoft_client_id: None,
         http: reqwest::Client::new(),
         browser: None,
     }
@@ -1584,6 +1585,12 @@ impl Stack {
     /// A tracked Confluence link over the parent page and one child page `Rates` at `version`; returns the
     /// working-copy item for `Supplier pages/Rates.confluence.xhtml`.
     pub async fn confluence_item(&self, version: u64) -> WorkingCopyItemId {
+        self.confluence_item_holding(version, b"<p>New rates</p>")
+            .await
+    }
+
+    /// `confluence_item` whose working-copy file holds `bytes`.
+    pub async fn confluence_item_holding(&self, version: u64, bytes: &[u8]) -> WorkingCopyItemId {
         self.mount_confluence_site().await;
         for id in [PARENT, PAGE] {
             self.confluence_reply(
@@ -1623,6 +1630,7 @@ impl Stack {
             state: ordin_types::domain::places::SourceLinkState::Active,
             added_at: Timestamp::now(),
             last_read_at: None,
+            filed_in: String::new(),
         };
         self.confluence
             .track_link(&link)
@@ -1638,7 +1646,7 @@ impl Stack {
         entry.item.origin_version_read = version.to_string();
         entry.relative_path = "Supplier pages/Rates.confluence.xhtml".to_owned();
         let id = entry.item.id;
-        self.working.add(entry, b"<p>New rates</p>");
+        self.working.add(entry, bytes);
         id
     }
 

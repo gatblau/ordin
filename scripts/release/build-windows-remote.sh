@@ -30,10 +30,21 @@ COMMIT=$(git -C "$ROOT" rev-parse --verify "HEAD^{commit}")
 # PB-REL-31: the GitHub App client id goes with the build, checked here so it cannot break the quoting.
 GITHUB_APP_ID="${RELEASE_GITHUB_APP_CLIENT_ID:-}"
 [[ "$GITHUB_APP_ID" =~ ^[A-Za-z0-9._-]{0,128}$ ]] || die "RELEASE_GITHUB_APP_CLIENT_ID may hold only letters, digits, '.', '_' and '-' (at most 128)"
+# PB-REL-36: the Microsoft app client id, checked as the GitHub one.
+MICROSOFT_APP_ID="${RELEASE_MICROSOFT_CLIENT_ID:-}"
+[[ "$MICROSOFT_APP_ID" =~ ^[A-Za-z0-9._-]{0,128}$ ]] || die "RELEASE_MICROSOFT_CLIENT_ID may hold only letters, digits, '.', '_' and '-' (at most 128)"
 read -r -a WIN <<< "${RELEASE_WINDOWS_SSH:-${JOURNEYS_WINDOWS_SSH:-ssh -p 2222 ordin@127.0.0.1}}"
 REPO="${RELEASE_WINDOWS_REPO:-/c/o}"
 REMOTE="${RELEASE_WINDOWS_REMOTE:-server}"
 GATE_REMOTE="${RELEASE_GATE_REMOTE:-server}"
+# PB-REL-32: the gate choice and the channel go with the build, so a test build may skip the gate there too.
+# spec: ordin-desktop/phase-5-playbook#PB-REL-32
+GATE="${RELEASE_GATE:-evidence}"
+case "$GATE" in evidence|local|none) ;; *) die "RELEASE_GATE must be evidence, local or none (it is ${GATE}). Nothing was built." ;; esac
+CHANNEL="${RELEASE_CHANNEL:-test}"
+case "$CHANNEL" in test|real) ;; *) die "RELEASE_CHANNEL must be test or real" ;; esac
+[ "$GATE" != none ] || [ "$CHANNEL" = test ] \
+  || die "RELEASE_GATE=none is for the test channel only; a real release needs the gate and the journeys. Nothing was built."
 OUT="${RELEASE_OUT_DIR:-$ROOT/target/release-out/$VERSION}"
 REMOTE_KEY='~/.ordin-release-key'
 
@@ -86,11 +97,13 @@ read -r TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 export TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 export TAURI_SIGNING_PRIVATE_KEY=\$HOME/.ordin-release-key
 export RELEASE_GATE_REMOTE='$GATE_REMOTE'
+export RELEASE_GATE='$GATE'
+export RELEASE_CHANNEL='$CHANNEL'
 cd '$REPO'
 git checkout -q -f '$COMMIT'
 git clean -fdq -e node_modules -e target
 rm -rf 'target/release-out/$VERSION'
-RELEASE_GITHUB_APP_CLIENT_ID='$GITHUB_APP_ID' make release-build VERSION='$VERSION'" \
+RELEASE_GITHUB_APP_CLIENT_ID='$GITHUB_APP_ID' RELEASE_MICROSOFT_CLIENT_ID='$MICROSOFT_APP_ID' make release-build VERSION='$VERSION'" \
   || die "the build on the Windows machine failed; see its output above. The update key was removed from that machine."
 remove_remote_key
 trap - EXIT

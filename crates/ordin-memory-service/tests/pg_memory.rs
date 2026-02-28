@@ -492,5 +492,5 @@ async fn postgresql_holds_the_fixed_step_numbers() {
     };
     assert_eq!(rows, numbered(migrations.postgres));
     assert_eq!(rows, numbered(migrations.sqlite));
-    assert_eq!(rows.len(), 15);
+    assert_eq!(rows.len(), 16);
 }

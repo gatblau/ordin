@@ -1,6 +1,6 @@
 # SPEC: Minutes Service
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** added (amended January 2026; user decision; Approved by the user January 2026; amended November 2026: the recording folder comes from `RecordingStarted.record_folder`, user decision) — meeting minutes from transcripts, recordings and OBS
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** added (amended January 2026; user decision; Approved by the user January 2026; amended January 2026: the recording folder comes from `RecordingStarted.record_folder`, user decision) — meeting minutes from transcripts, recordings and OBS
 > **Mode:** greenfield
 > **derivedFromHld:** 0.72.0
 > **Crate:** `ordin-minutes` · **Build phase:** 4 · **Programs:** D · **Build switch:** `minutes`
@@ -333,9 +333,9 @@ Feature: Minutes Service
 
 None.
 
-## Amendment 2026-11-21 — Text for Ordin from any recording (MIN-TR-1 to MIN-TR-5)
+## Amendment 2026-01-31 — Text for Ordin from any recording (MIN-TR-1 to MIN-TR-5)
 
-> **Status:** Approved by the user, 2026-11-21 ("approve as written"). Every section above stays in force. Caller: the desktop program's `MinutesPort` for Ordin's tools (OrdinHost.md OH-MIN-5, OrdinDesktop.md DSK-MIN-6). Why a job: Ordin's tool calls are stopped after 300 s (McpFront.md `call_timeout`), and a 60-minute recording takes up to 45 minutes to transcribe (SA-MIN-03), so the work runs in the job loop the person already sees, and Ordin reads the result later.
+> **Status:** Approved by the user, 2026-01-31 ("approve as written"). Every section above stays in force. Caller: the desktop program's `MinutesPort` for Ordin's tools (OrdinHost.md OH-MIN-5, OrdinDesktop.md DSK-MIN-6). Why a job: Ordin's tool calls are stopped after 300 s (McpFront.md `call_timeout`), and a 60-minute recording takes up to 45 minutes to transcribe (SA-MIN-03), so the work runs in the job loop the person already sees, and Ordin reads the result later.
 
 - **MIN-TR-1 `transcribe`.**
 
@@ -387,9 +387,9 @@ Feature: Text for Ordin from any recording (MIN-TR-1 to MIN-TR-5)
     Then the error is TRX_FORMAT_UNSUPPORTED and no job starts
 ```
 
-## Amendment 2026-11-22 — The speech model chosen by the machine (MIN-MACH-1 to MIN-MACH-4)
+## Amendment 2026-02-01 — The speech model chosen by the machine (MIN-MACH-1 to MIN-MACH-4)
 
-> **Status:** Approved by the user, 2026-11-22 ("approve as written"). Every section above stays in force except where this section replaces it. Source: the user's decision of 2026-11-22 (plan 07 FU-022); TranscriptionService.md TRX-MACH-1 to TRX-MACH-4.
+> **Status:** Approved by the user, 2026-02-01 ("approve as written"). Every section above stays in force except where this section replaces it. Source: the user's decision of 2026-02-01 (plan 07 FU-022); TranscriptionService.md TRX-MACH-1 to TRX-MACH-4.
 
 - **MIN-MACH-1 The setting.** In *Settings (`settings.json`)*, `speech_model` becomes `"recommended"` \| `"larger"` \| `"smaller"`, default `"recommended"` (2C wire WIRE-MIN-8). `"recommended"` means the model `TranscriptionService::recommended_model()` names; `"larger"` and `"smaller"` are the person's own choice and win over the recommendation. A file written before this amendment keeps its `"larger"` or `"smaller"`, read as the person's choice. Any other value → `settings.json.bad` as for an unparsable file (§A1).
 - **MIN-MACH-2 The model in use.** Wherever this spec reads `speech_model` to pick a model — B3 (`transcribe_audio`), C1 (`download_model`), C4 (`remove_model`) and `MinutesStatus.model` — it uses the *model in use*: the recommendation for `"recommended"`, else the chosen value. It is resolved when it is read, so a change of setting applies to the next job as C3 says.

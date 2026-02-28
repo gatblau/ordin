@@ -48,6 +48,8 @@ sequenceDiagram
 
 *Amended in revision 0.36.0: redrawn to match the prototype. Sign-in goes through the vendor harness's own flow, Claude first and Copilot as the alternative, and ordin never holds the credential (ADR-038, ADR-044). Setup ends in Ordin's conversation, not in a Start view (ADR-027). Until this revision the diagram showed only the bundled Copilot CLI and a GitHub sign-in.*
 
+*Amended in revision 0.75.0 (ADR-125):* with no company profile, both Claude Code and the Copilot CLI found, and no choice made yet, the Setup Assistant asks the person which one to use after checking both, before any sign-in. The answer becomes the person's choice. If it differs from the assistant the program started with, the program starts again once and getting ready continues with the chosen assistant, signing in to it if needed.
+
 - **Trigger:** the first start after installation, or a start after the organisation profile changed what setup requires.
 - **Result:** the person is in the conversation with Ordin, which introduces itself and offers three things it can do now. The only action asked of them was signing in to the harness on the vendor's own page, and nothing at all when the harness was already signed in. Sign-ins to the organisation's identity provider and to Slack are asked for later, the first time a remote agent needs them.
 - **Error posture:**
@@ -627,6 +629,54 @@ sequenceDiagram
   - The person's token for an origin has expired: the push pauses at that file with "Sign in again", then resumes.
   - The application stops during a push: on restart, the Push Service reads the journal; a file whose external action is recorded without a result is checked against its origin's version before anything is resent, so nothing is pushed twice (G8).
   - A git push is rejected because the remote moved: treated as *origin changed*; nothing is forced.
+
+### Sequence: A member asks a question while autonomy is on (revision 0.78.0)
+
+*Added in revision 0.78.0 (ADR-128).* Replaces the member-question `opt` block of the sequence above when the app's switch and the workspace's switch are on and the workspace has at least one principle; otherwise that block applies unchanged.
+
+```mermaid
+sequenceDiagram
+    participant M as Member agent
+    participant CO as Crew Orchestrator
+    participant OH as Ordin Host
+    participant WS as Workspace Service
+    participant SH as Screens
+    participant P as Person
+    M-->>CO: question
+    CO->>OH: principles for the workspace?
+    OH->>WS: principles, boundaries, switch
+    OH-->>CO: principles (both switches on)
+    CO->>M: answer: ask again as 2–4 options
+    M-->>CO: options with recommendation and justification
+    CO->>OH: judge the options
+    OH-->>CO: per option: boundary broken; per principle: option favoured
+    alt exactly one option chosen by the fixed rules
+        CO->>M: answer: the chosen option
+        CO->>OH: show the choice
+        OH-->>SH: note with Choose differently
+        opt the person chooses differently while the member works
+            P->>SH: another option
+            SH->>CO: choose differently
+            alt the member's route offers tell
+                CO->>M: tell: the person's choice
+            else
+                CO->>M: cancel, then start the step again with the person's choice
+            end
+        end
+    else no option within the boundaries, a tie, a conflict, or too few options
+        CO->>OH: ask the person with the options
+        OH-->>SH: question card, options as choices, recommendation marked
+        P->>SH: answer
+        OH-->>CO: answer
+        CO->>M: answer
+    end
+```
+
+- **Trigger:** a crew member asks a question while autonomy is on.
+- **Result:** the member carries on with an option Ordin chose and the conversation shows the choice, or the person answers a question card with the options as choices.
+- **Rules:**
+  - Whether the person is asked is decided by fixed rules from Ordin's judgement, never by the model alone (ADR-128).
+  - Approvals, the Rules Engine's *ask*, actions that leave the company, a workflow's *Ask me* questions and guardrails never take this path (ADR-128).
 
 ### Sequence: Run a saved workflow (revision 0.11.0)
 
@@ -2351,3 +2401,11 @@ sequenceDiagram
 - **Steps:** the reminder to tell participants → **Start recording** → OBS starts recording in Ordin's own profile and scene → the recording indicator shows on every screen → **Stop** → OBS stops; the file moves into the workspace's recordings folder → the Transcription Service turns it into text on the computer (asking once before the speech model downloads) → the first time only, the notice naming the AI service → Ordin writes the minutes and keeps them → they appear under **Minutes**.
 - **Rules:** a reminder on every Record; Stop asks nothing more; audio never leaves the computer; recordings are kept until deleted unless the person turned on deleting after the minutes are saved.
 - **Error posture:** OBS missing, closed or refusing the password each show one sentence with the step that fixes it, and Record stays unavailable until it works.
+
+### Sequence: Try a suggested change, then report or reset (*added in revision 0.77.0, ADR-127*)
+
+Trigger: the person chooses **Try it here** on a suggestion. Flow: Screens → Self Improvement → Package Catalogue `apply_local_change` (Checker) → runs → Self Improvement scores after 5 runs → `trial_ended` → card: **Raise an issue** (Approval Service → Project Service → GitHub issue) or **Back to the original** (Package Catalogue `reset_to_installed`). Error posture: a failed check refuses the trial; a failed reset leaves the agent marked, with a retry.
+
+### Sequence: Add a repository from GitHub (*added in revision 0.79.0, ADR-129*)
+
+Trigger: the person chooses **A code repository on GitHub** in *Add to this workspace*. Flow: Screens → Service API `projects.remote_branches` → Project Service lists the remote's branches (anonymous first, then the person's GitHub sign-in) → the person picks the branch and, optionally, another folder → `projects.start_clone` → Project Service downloads into a hidden partial folder, then renames it into place and records it → Screens poll `projects.clone_progress` → `workspaces.add_link` as a code repository → *Added*. Error posture: any failure or Stop removes the partial folder and links nothing; sign-in needed sends the person to Settings › Sign-ins. On removal: `projects.clone_removal_facts` → keep (default) or `projects.delete_downloaded_copy` to the bin, refused while another workspace links the folder.

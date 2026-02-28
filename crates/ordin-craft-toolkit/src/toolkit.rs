@@ -29,7 +29,7 @@ use crate::model::{
     BlockedProgram, CraftAppPin, CraftDeps, CraftPinnedAsset, CraftPlatform, CraftProfile,
     CraftProgramCheck, ProgramCheckState,
 };
-use crate::opening::{Launcher, SystemLauncher};
+use crate::opening::{drawio_places, Launcher, SystemLauncher};
 use crate::profile::{self, display_name};
 use crate::provider::CraftAppsProvider;
 use crate::servers::{Owner, ServerPool};
@@ -120,6 +120,8 @@ pub struct CraftToolkit {
     pub(crate) pool: SqlitePool,
     pub(crate) limits: Limits,
     pub(crate) launcher: Arc<dyn Launcher>,
+    /// Where draw.io's program is looked for, in order (CT-DIO-2).
+    pub(crate) drawio_places: Vec<PathBuf>,
     pub(crate) state: Mutex<State>,
     pub(crate) servers: ServerPool,
     pub(crate) sync_lock: tokio::sync::Mutex<()>,
@@ -163,7 +165,14 @@ impl CraftToolkit {
 
     pub async fn new(deps: CraftDeps) -> Result<Arc<CraftToolkit>, CraftError> {
         let feed = deps.profile.subscribe();
-        Self::build(deps, feed, Limits::default(), Arc::new(SystemLauncher))
+        let drawio = drawio_places(deps.platform);
+        Self::build(
+            deps,
+            feed,
+            Limits::default(),
+            Arc::new(SystemLauncher),
+            drawio,
+        )
     }
 
     /// The tables are SQLite only: another datastore is `CRAFT_DATASTORE_UNAVAILABLE`.
@@ -172,6 +181,7 @@ impl CraftToolkit {
         profile_feed: watch::Receiver<Arc<ProfileSnapshot>>,
         limits: Limits,
         launcher: Arc<dyn Launcher>,
+        drawio_places: Vec<PathBuf>,
     ) -> Result<Arc<CraftToolkit>, CraftError> {
         let Datastore::Sqlite(pool) = deps.journal.datastore().clone() else {
             return Err(CraftError::DatastoreUnavailable);
@@ -188,6 +198,7 @@ impl CraftToolkit {
             pool,
             limits,
             launcher,
+            drawio_places,
             state: Mutex::new(State::default()),
             servers: ServerPool::default(),
             sync_lock: tokio::sync::Mutex::new(()),

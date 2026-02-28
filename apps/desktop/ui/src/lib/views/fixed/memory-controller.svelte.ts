@@ -30,6 +30,7 @@ import type {
   ObjectInput,
   OriginsView,
   ServiceError,
+  StanceView,
   TermView,
   ThingCount,
   ThingDetail,
@@ -114,6 +115,12 @@ export class MemoryController {
   /** `null`: not wired, the section is not drawn (SM-SF-4.1). */
   held = $state.raw<HeldWrite[] | null>(null);
   citations = $state.raw<FactView[] | null>(null);
+  /** SM-SF-29: the ids of the sources ticked to confirm together. */
+  ticked = $state.raw<ReadonlySet<string>>(new Set());
+  /** SM-SF-29: true while Confirm selected is sending. */
+  confirmingSelected = $state(false);
+  /** SM-SF-29: the element id to focus after Confirm selected, read once by the view. */
+  citationFocus = $state<string | null>(null);
   pending = $state.raw<PendingForget | null>(null);
   /** The error of the last action, and the entry it belongs on (`''` for the screen). */
   error = $state.raw<{ error: ServiceError; on: string } | null>(null);
@@ -123,6 +130,9 @@ export class MemoryController {
   keepPending = $state.raw<PendingKeep | null>(null);
   /** The words of the place (SM-SF-17); `null` until the Words tab is first shown. */
   words = $state.raw<TermView[] | null>(null);
+  /** SM-STN-4: the place's stances, by label, and the pairs that look alike. */
+  stances = $state.raw<StanceView[]>([]);
+  alike = $state.raw<[string, string][]>([]);
   /** The diagram screen, when open (SM-SF-20 to SM-SF-23). */
   diagramPlace = $state.raw<DiagramPlace | null>(null);
   diagram = $state.raw<DiagramView | null>(null);
@@ -354,6 +364,61 @@ export class MemoryController {
       }
     }
     this.citations = facts;
+    // SM-SF-29: reading the section again keeps the ticks of the ids it still lists.
+    const listed = new Set(facts.map((f) => f.id));
+    this.ticked = new Set([...this.ticked].filter((id) => listed.has(id)));
+  }
+
+  // spec: ordin-desktop/components/ScreensModule#SM-SF-29
+  toggleTick(id: string): void {
+    const next = new Set(this.ticked);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    this.ticked = next;
+  }
+
+  /** SM-SF-29: true when every listed source is ticked. */
+  get allTicked(): boolean {
+    const list = this.citations ?? [];
+    return list.length > 0 && list.every((f) => this.ticked.has(f.id));
+  }
+
+  // spec: ordin-desktop/components/ScreensModule#SM-SF-29
+  toggleAll(): void {
+    this.ticked = this.allTicked ? new Set() : new Set((this.citations ?? []).map((f) => f.id));
+  }
+
+  /** SM-SF-29: one confirmation per ticked source, in the list's order; the first refusal stops the run. */
+  // spec: ordin-desktop/components/ScreensModule#SM-SF-29
+  async confirmSelected(): Promise<void> {
+    if (this.confirmingSelected) return;
+    const order = (this.citations ?? []).filter((f) => this.ticked.has(f.id)).map((f) => f.id);
+    if (order.length === 0) return;
+    this.confirmingSelected = true;
+    let done = 0;
+    try {
+      for (const id of order) {
+        const out = settle(await confirmCitation(this.#handle, this.workspaceId, id));
+        if (out.ok) {
+          done += 1;
+          this.citations = (this.citations ?? []).filter((f) => f.id !== id);
+          const rest = new Set(this.ticked);
+          rest.delete(id);
+          this.ticked = rest;
+          continue;
+        }
+        if ('error' in out) {
+          this.error = { error: out.error, on: id };
+          if (out.error.code === 'MEM_NOT_HELD') await this.loadToCheck();
+        }
+        break;
+      }
+    } finally {
+      this.confirmingSelected = false;
+    }
+    if (done > 0) this.announcer.say(t('memory-citations-confirmed-count', { count: done }));
+    const first = this.citations?.[0];
+    this.citationFocus = first !== undefined ? `memory-citation-${first.id}` : 'memory-citations-title';
   }
 
   // ---- facts -------------------------------------------------------------------------------
@@ -474,6 +539,52 @@ export class MemoryController {
     const out = await this.#handle.call('memory.vocabulary', { workspace_id: this.workspaceId });
     if (out.kind === 'error') return void (this.error = { error: out.error, on: 'words' });
     this.words = out.result.terms;
+    this.stances = out.result.stances ?? [];
+    this.alike = out.result.alike ?? [];
+  }
+
+  /** SM-STN-4: a stance's label by key, or the key when it is not listed. */
+  stanceLabel(key: string): string {
+    return this.stances.find((s) => s.key === key)?.label ?? key;
+  }
+
+  /**
+   * SM-STN-4 **Merge**: `memory.merge_stance` with the stance that has fewer facts as `key` (on a tie, the
+   * one added later), then the vocabulary is read again. `MEM_STANCE_UNKNOWN` draws its sentence and reads
+   * the vocabulary again.
+   */
+  // spec: ordin-desktop/components/ScreensModule#SM-STN-4
+  async mergeStances(a: string, b: string): Promise<void> {
+    const sa = this.stances.find((s) => s.key === a);
+    const sb = this.stances.find((s) => s.key === b);
+    const countA = sa?.fact_count ?? 0;
+    const countB = sb?.fact_count ?? 0;
+    // `stances` comes by label, so the order of addition is not known here; on a tie the second of the
+    // pair (the larger key) is merged into the first.
+    const [key, into] = countA < countB ? [a, b] : [b, a];
+    const out = await this.#handle.call('memory.merge_stance', { workspace_id: this.workspaceId, key, into });
+    if (out.kind === 'error') {
+      this.error = { error: out.error, on: 'stances' };
+      await this.loadWords();
+      return;
+    }
+    this.error = null;
+    this.announcer.say(t('memory-stances-merged'));
+    await this.loadWords();
+  }
+
+  /** SM-STN-4 **Not alike**: `memory.stances_not_alike`, then the vocabulary is read again. */
+  async stancesNotAlike(a: string, b: string): Promise<void> {
+    const out = await this.#handle.call('memory.stances_not_alike', { workspace_id: this.workspaceId, a, b });
+    if (out.kind === 'error') this.error = { error: out.error, on: 'stances' };
+    else this.error = null;
+    await this.loadWords();
+  }
+
+  /** SM-STN-5: the word's label names a stated position (MemoryService.md MEM-ST-6). */
+  // spec: ordin-desktop/components/ScreensModule#SM-STN-5
+  aStance(term: TermView): boolean {
+    return namesAStatedPosition(term.label);
   }
 
   /** Rename: `memory.rename_term`; the sentence of a refusal is drawn under the box. */
@@ -827,4 +938,30 @@ export function namesAKindOfNote(label: string): boolean {
   return NOTE_WORDS.some(
     (w) => norm === w || norm === `${w}s` || (w.endsWith('y') && norm === `${w.slice(0, -1)}ies`),
   );
+}
+
+/** MemoryService.md MEM-ST-6: the words that name a kind of stated position. */
+const STANCE_WORDS = [
+  'commitment',
+  'preference',
+  'rule',
+  'principle',
+  'policy',
+  'stance',
+  'belief',
+  'decision',
+  'guideline',
+  'requirement',
+];
+
+/** SM-STN-5: a label read as MEM-ST-6 reads it names a stated position, singular or with a final `s`. */
+// spec: ordin-desktop/components/ScreensModule#SM-STN-5
+export function namesAStatedPosition(label: string): boolean {
+  const norm = label
+    .replace(/[_-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .toLowerCase()
+    .replace(/^[!-/:-@[-`{-~]+|[!-/:-@[-`{-~]+$/g, '')
+    .trim();
+  return STANCE_WORDS.some((w) => norm === w || norm === `${w}s`);
 }

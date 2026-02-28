@@ -160,7 +160,7 @@ impl WorkShared {
             Ok(_) => {}
             Err(error) => tracing::warn!(
                 component = "mcp_front",
-                run_id = %run_id,
+                run_id = run_id.to_string().as_str(),
                 code = CodedError::code(&error),
                 "mcp_front.plan_rebuild_failed"
             ),
@@ -254,8 +254,8 @@ impl WorkShared {
         let Some(store) = self.block_store.get() else {
             tracing::error!(
                 component = "mcp_front",
-                run_id = %ctx.run_id,
-                correlation_id = %ctx.correlation_id,
+                run_id = ctx.run_id.to_string().as_str(),
+                correlation_id = ctx.correlation_id.to_string().as_str(),
                 "mcp_front.block_store_missing"
             );
             return Err(WorkFailure::plain(
@@ -270,8 +270,8 @@ impl WorkShared {
             .map_err(|failure| {
                 tracing::warn!(
                     component = "mcp_front",
-                    run_id = %ctx.run_id,
-                    correlation_id = %ctx.correlation_id,
+                    run_id = ctx.run_id.to_string().as_str(),
+                    correlation_id = ctx.correlation_id.to_string().as_str(),
                     code = failure.code.as_str(),
                     "mcp_front.block_keep_failed"
                 );
@@ -304,8 +304,8 @@ impl WorkShared {
         let journal_failed = |_: JournalError| {
             tracing::error!(
                 component = "mcp_front",
-                run_id = %ctx.run_id,
-                correlation_id = %ctx.correlation_id,
+                run_id = ctx.run_id.to_string().as_str(),
+                correlation_id = ctx.correlation_id.to_string().as_str(),
                 code = "MCP_JOURNAL_FAILED",
                 "mcp_front.journal_failed"
             );
@@ -422,8 +422,8 @@ impl WorkShared {
         let journal_failed = |_: JournalError| {
             tracing::error!(
                 component = "mcp_front",
-                run_id = %ctx.run_id,
-                correlation_id = %ctx.correlation_id,
+                run_id = ctx.run_id.to_string().as_str(),
+                correlation_id = ctx.correlation_id.to_string().as_str(),
                 code = "MCP_JOURNAL_FAILED",
                 "mcp_front.journal_failed"
             );
@@ -458,9 +458,9 @@ impl WorkShared {
                     Err(error) => {
                         tracing::warn!(
                             component = "mcp_front",
-                            run_id = %ctx.run_id,
-                            correlation_id = %ctx.correlation_id,
-                            error = %error,
+                            run_id = ctx.run_id.to_string().as_str(),
+                            correlation_id = ctx.correlation_id.to_string().as_str(),
+                            code = ordin_types::CodedError::code(&error),
                             "mcp_front.plan_start_failed"
                         );
                         None
@@ -729,6 +729,47 @@ fn merge_field(properties: &mut serde_json::Map<String, Value>, name: String, sc
     }
 }
 
+/// The work server's tools. They are not registered through `McpFront::register`, so its
+/// spec check never sees them; `the_work_tools_pass_the_registration_check` does (plan 15 FU-001).
+pub(crate) fn work_servers() -> Vec<ServerSpec> {
+    let Ok(name) = ServerName::new(WORK_SERVER) else {
+        return Vec::new();
+    };
+    vec![ServerSpec {
+        name,
+        tools: vec![
+            ToolSpec {
+                name: "report".to_owned(),
+                description: "Show a report, table, chart or key figures to the person."
+                    .to_owned(),
+                input_schema: object_schema::<ReportToolArgs>(),
+                argument_form: "report(kind: \"report\"|\"table\"|\"chart\"|\"key_figures\", …the block's fields)".to_owned(),
+                sandbox_callable: false,
+                plain: "Can show you reports, tables and charts.".to_owned(),
+            },
+            ToolSpec {
+                name: "plan".to_owned(),
+                description:
+                    "State your 3–7 steps before other tools, then mark each now or done."
+                        .to_owned(),
+                input_schema: object_schema::<PlanToolArgs>(),
+                argument_form: "plan(action: \"state\", steps: [3–7 lines of ≤80 characters]) or plan(action: \"mark\", position: 1–7, mark: \"now\"|\"done\"|\"skipped\")".to_owned(),
+                sandbox_callable: false,
+                plain: "Tells you its steps as it works.".to_owned(),
+            },
+            ToolSpec {
+                name: "read_rest".to_owned(),
+                description: "Read more of an output that was cut short.".to_owned(),
+                input_schema: object_schema::<ReadRestArgs>(),
+                argument_form:
+                    "read_rest(reference: \"rest:<id>\", from: <offset>)".to_owned(),
+                sandbox_callable: true,
+                plain: "Reads long documents in parts.".to_owned(),
+            },
+        ],
+    }]
+}
+
 /// The built-in provider.
 pub(crate) struct WorkProvider {
     pub(crate) shared: Arc<WorkShared>,
@@ -741,42 +782,7 @@ impl ToolProvider for WorkProvider {
     }
 
     fn servers(&self) -> Vec<ServerSpec> {
-        let Ok(name) = ServerName::new(WORK_SERVER) else {
-            return Vec::new();
-        };
-        vec![ServerSpec {
-            name,
-            tools: vec![
-                ToolSpec {
-                    name: "report".to_owned(),
-                    description: "Show a report, table, chart or key figures to the person."
-                        .to_owned(),
-                    input_schema: object_schema::<ReportToolArgs>(),
-                    argument_form: "report(kind: \"report\"|\"table\"|\"chart\"|\"key_figures\", …the block's fields)".to_owned(),
-                    sandbox_callable: false,
-                    plain: "Can show you reports, tables and charts.".to_owned(),
-                },
-                ToolSpec {
-                    name: "plan".to_owned(),
-                    description:
-                        "State your 3–7 steps before other tools, then mark each now or done."
-                            .to_owned(),
-                    input_schema: object_schema::<PlanToolArgs>(),
-                    argument_form: "plan(action: \"state\", steps: [3–7 lines of ≤80 characters]) or plan(action: \"mark\", position: 1–7, mark: \"now\"|\"done\"|\"skipped\")".to_owned(),
-                    sandbox_callable: false,
-                    plain: "Tells you its steps as it works.".to_owned(),
-                },
-                ToolSpec {
-                    name: "read_rest".to_owned(),
-                    description: "Read more of an output that was cut short.".to_owned(),
-                    input_schema: object_schema::<ReadRestArgs>(),
-                    argument_form:
-                        "read_rest(reference: \"rest:<id>\", from: <offset>)".to_owned(),
-                    sandbox_callable: true,
-                    plain: "Reads long documents in parts.".to_owned(),
-                },
-            ],
-        }]
+        work_servers()
     }
 
     // spec: ordin-desktop/components/McpFront#SA-RECON-04
@@ -935,6 +941,29 @@ mod tests {
             json!(["state", "mark"])
         );
         assert_eq!(plan["required"], json!(["action"]));
+    }
+
+    #[test]
+    fn the_work_tools_pass_the_registration_check() {
+        for profile in [
+            ProgramProfile::Desktop,
+            ProgramProfile::PersonalServer,
+            ProgramProfile::AgentProfile,
+        ] {
+            for server in work_servers() {
+                let mut seen = std::collections::BTreeSet::new();
+                for tool in &server.tools {
+                    assert_eq!(
+                        crate::front::check_tool_spec(profile, tool, &seen),
+                        Ok(()),
+                        "{profile:?} {}",
+                        tool.name
+                    );
+                    seen.insert(tool.name.clone());
+                }
+            }
+        }
+        assert_eq!(work_servers()[0].tools.len(), 3);
     }
 
     #[test]

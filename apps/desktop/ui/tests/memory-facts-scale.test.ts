@@ -338,7 +338,7 @@ describe('SM-SF-27 — the Facts list on screen', () => {
     expect(heads).toEqual([`${STRATEGY.name} (2)`, 'Kestrel (1)', 'Loose (1)']);
     const first = target.querySelector('.fact-group .fact-list');
     expect(words(first)).not.toContain(STRATEGY.name);
-    expect(words(first)).toContain('budget');
+    expect(words(first)).toContain('Budget');
     const toggle = target.querySelector<HTMLButtonElement>('.group-toggle')!;
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     toggle.click();

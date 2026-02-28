@@ -95,7 +95,8 @@ describe('The workspace’s actions and the rail’s foot (SM-WS-2, SM-WS-5, SM-
     labelled(target, 'More actions for Supplier review')!.click();
     flushSync();
     const items = [...target.querySelectorAll('[role="menuitem"]')].map((el) => text(el).trim());
-    expect(items).toEqual(['Add to this workspace…', 'Rename…', 'Archive', 'Remove workspace…']);
+    // SM-WF-4: Import workflow… follows Add to this workspace…, so a workspace with no workflow can import one.
+    expect(items).toEqual(['Add to this workspace…', 'Import workflow…', 'Rename…', 'Archive', 'Remove workspace…']);
     button(target, 'Rename…').click();
     await tick();
     expect((target.querySelector('.rename-workspace input') as HTMLInputElement).value).toBe('Supplier review');

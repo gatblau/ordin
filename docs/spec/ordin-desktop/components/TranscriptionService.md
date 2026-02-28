@@ -318,16 +318,16 @@ Feature: Transcription Service
 
 None. The model list's addresses and checksums, the binding's licence and the time budgets are bounded by confirmation items C-108 to C-110 (Generation Playbook §7.8), each with a stated fallback.
 
-## Amendment 2026-11-21 — Recordings Ordin asks to have turned into text (TRX-ORD-1, TRX-ORD-2)
+## Amendment 2026-01-31 — Recordings Ordin asks to have turned into text (TRX-ORD-1, TRX-ORD-2)
 
-> **Status:** Approved by the user, 2026-11-21 ("approve as written"). Every section above stays in force. Source: the user's decision of 2026-11-20 that Ordin may turn any recording into text, on this computer, after the person's consent to the model.
+> **Status:** Approved by the user, 2026-01-31 ("approve as written"). Every section above stays in force. Source: the user's decision of 2026-01-30 that Ordin may turn any recording into text, on this computer, after the person's consent to the model.
 
 - **TRX-ORD-1 Still one caller.** The service is still called only by the Minutes Service. Ordin's `transcribe_recording` (OrdinHost.md OH-MIN-7) reaches it as a Minutes Service job of purpose `transcript` (MinutesService.md MIN-TR-1), so the model consent, the one-at-a-time rule (`Busy`) and cancellation are the ones above, unchanged. No interface of this service changes.
 - **TRX-ORD-2 Any Matroska file.** `.mkv` is accepted from any folder, not only from Ordin's own recordings; a Matroska file with more than one audio track is read as one mixed track unless the caller passes `YouAndOthers` (only Ordin's own recordings do). The *Purpose* line "the `.mkv` files of Ordin's own recordings" reads "`.mkv` files" from this amendment on. The service still sends no audio or text anywhere: the text leaves the computer only when Ordin reads it (the one-time notice, MinutesService.md §B6).
 
-## Amendment 2026-11-22 — The speech model chosen by the machine (TRX-MACH-1 to TRX-MACH-4)
+## Amendment 2026-02-01 — The speech model chosen by the machine (TRX-MACH-1 to TRX-MACH-4)
 
-> **Status:** Approved by the user, 2026-11-22 ("approve as written"). Every section above stays in force except where this section replaces it. Source: the user's decision of 2026-11-22 that Ordin recommends the larger or the smaller model from the computer it runs on (plan 07 FU-022). Evidence: on an 8-processor x86 machine (Ryzen 9 9950X, Windows 11, an optimised build) the larger model took 45.7 s per 60 s of audio, about 46 minutes per hour of meeting — at the x86 budget of SA-MIN-03 — so a machine with fewer processors would miss it.
+> **Status:** Approved by the user, 2026-02-01 ("approve as written"). Every section above stays in force except where this section replaces it. Source: the user's decision of 2026-02-01 that Ordin recommends the larger or the smaller model from the computer it runs on (plan 07 FU-022). Evidence: on an 8-processor x86 machine (Ryzen 9 9950X, Windows 11, an optimised build) the larger model took 45.7 s per 60 s of audio, about 46 minutes per hour of meeting — at the x86 budget of SA-MIN-03 — so a machine with fewer processors would miss it.
 
 - **TRX-MACH-1 Replaces Shared Context "Default model".** There is no fixed default. The Minutes Service uses the model `recommended_model()` names unless the person chose one (MinutesService.md MIN-MACH-1). `SpeechModelChoice` keeps its two values; the comment `// default Larger` no longer applies.
 - **TRX-MACH-2 What the computer is.** `pub struct MachineFacts { pub apple_silicon: bool, pub logical_processors: u32, pub memory_gib: u32, pub avx2: bool }` and `pub fn machine_facts() -> MachineFacts`, read without the network and without a permission prompt:

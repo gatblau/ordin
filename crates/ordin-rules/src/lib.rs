@@ -32,6 +32,7 @@ mod setting;
 mod shell;
 mod start;
 mod store;
+mod task_scope;
 mod types;
 mod vocab;
 

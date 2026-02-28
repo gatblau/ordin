@@ -30,6 +30,7 @@ mod remember;
 mod service;
 mod settings;
 mod sql;
+mod stances;
 mod store;
 mod team;
 mod things;
@@ -48,10 +49,14 @@ pub use memory::service::{ContentCheck, PersonalDataFinding};
 pub use memory::types::ports::{EmbeddingClient, ProviderError, RerankClient};
 pub use model::*;
 /// The `remember` schema's texts for a text value and a proposed word's label (MEM-TR-13).
-pub use provider::{LINK_WORD as REMEMBER_LINK_WORD, TEXT_VALUE as REMEMBER_TEXT_VALUE};
+pub use provider::{
+    stance_schema as remember_stance_schema, LINK_WORD as REMEMBER_LINK_WORD,
+    STANCE as REMEMBER_STANCE, SUBJECT as REMEMBER_SUBJECT, TEXT_VALUE as REMEMBER_TEXT_VALUE,
+};
 pub use service::MemoryService;
 #[doc(hidden)]
 pub use service::TestSeams;
+pub use stances::SEED_STANCES;
 pub use topics::TOPIC_MAX_CHARS;
 pub use triples::{SeedTerm, SEED_TERMS};
 

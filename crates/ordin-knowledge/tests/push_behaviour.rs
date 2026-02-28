@@ -42,6 +42,7 @@ async fn a_knowledge_page_pushed_to_a_local_bare_repository_is_journalled_as_one
                 aliases: None,
                 page_type: None,
                 description: None,
+                folder: None,
             },
         )
         .await

@@ -6,13 +6,17 @@
 // spec: ordin-desktop/components/ScreensModule#SM-NS-4
 import type { Editor } from '@tiptap/core';
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import MarkdownEditor from '../src/lib/editor/MarkdownEditor.svelte';
-import { documentHrefAllowed, escapeText, keptReading, normaliseTypedHref, sanitisePastedHtml, tidyMarkdown } from '../src/lib/editor/markdown';
+import { diagramMarkdown, documentHrefAllowed, escapeText, keptReading, normaliseTypedHref, sanitisePastedHtml, splitFence, tidyMarkdown } from '../src/lib/editor/markdown';
 import { createEditor, getMarkdown } from '../src/lib/editor/setup';
 import { settle } from './support/fake-backend';
 import { loadWindowCatalogue } from './support/ssr';
+
+// Mermaid cannot draw under happy-dom (plan 21, OA-2): the library and DOMPurify are test doubles here.
+vi.mock('pele', () => import('./support/mermaid-double').then((m) => m.peleModule));
+vi.mock('dompurify', () => import('./support/mermaid-double').then((m) => m.purifyModule));
 
 beforeAll(loadWindowCatalogue);
 
@@ -25,7 +29,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-const HOOKS = { label: 'Body', placeholder: 'Start writing…', keptLabel: 'Kept', onlink: () => undefined, onchange: () => undefined, onselection: () => undefined };
+const HOOKS = { label: 'Body', placeholder: 'Start writing…', keptLabel: 'Kept', diagram: { label: 'Diagram', tip: 'Change it', text: 'Diagram text', failed: 'Not drawn' }, onlink: () => undefined, onchange: () => undefined, onselection: () => undefined };
 function roundTrip(markdown: string): string {
   const host = document.createElement('div');
   document.body.appendChild(host);
@@ -267,13 +271,13 @@ describe('accessibility', () => {
     const bar = target.querySelector('[role="toolbar"]') as HTMLElement;
     expect(bar.getAttribute('aria-label')?.replace(/[\u2068\u2069]/g, '')).toBe('Formatting for Body');
     const all = [...bar.querySelectorAll('button')];
-    expect(all.map((b) => b.getAttribute('aria-label'))).toEqual(['Heading', 'Bold', 'Italic', 'Bulleted list', 'Numbered list', 'Link', 'Quote', 'Table', 'Undo', 'Redo']);
+    expect(all.map((b) => b.getAttribute('aria-label'))).toEqual(['Heading', 'Bold', 'Italic', 'Bulleted list', 'Numbered list', 'Link', 'Quote', 'Table', 'Undo', 'Redo', 'Keyboard shortcuts']);
     // Icons only: no words in the buttons, one drawing each from the sprite.
     expect(all.every((b) => b.textContent?.trim() === '' && b.querySelectorAll('svg.icon use').length === 1)).toBe(true);
-    expect(all.map((b) => b.querySelector('use')?.getAttribute('href'))).toEqual(['#i-heading', '#i-bold', '#i-italic', '#i-bullets', '#i-numbers', '#i-link', '#i-quote', '#i-sheet', '#i-undo', '#i-redo']);
-    // Groups: Heading, Bold, Italic | Bulleted list, Numbered list | Link, Quote, Table | Undo, Redo.
+    expect(all.map((b) => b.querySelector('use')?.getAttribute('href'))).toEqual(['#i-heading', '#i-bold', '#i-italic', '#i-bullets', '#i-numbers', '#i-link', '#i-quote', '#i-sheet', '#i-undo', '#i-redo', '#i-info']);
+    // Groups: Heading, Bold, Italic | Bulleted list, Numbered list | Link, Quote, Table | Undo, Redo | Keyboard shortcuts.
     const groups = [...bar.children].map((el) => (el.getAttribute('role') === 'separator' ? '|' : el.getAttribute('data-tool'))).join(' ');
-    expect(groups).toBe('heading bold italic | bullets numbers | link quote table | undo redo');
+    expect(groups).toBe('heading bold italic | bullets numbers | link quote table | undo redo | shortcuts');
     expect(all.filter((b) => b.tabIndex === 0)).toHaveLength(1);
     all[0]?.focus();
     bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
@@ -281,8 +285,12 @@ describe('accessibility', () => {
     expect(document.activeElement).toBe(all[1]);
     bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     flushSync();
-    // Undo and Redo are disabled with nothing to undo, so End and the arrows pass over them.
+    expect(document.activeElement).toBe(all[10]);
+    // Undo and Redo are disabled with nothing to undo, so the arrows pass over them.
+    bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    flushSync();
     expect(document.activeElement).toBe(all[7]);
+    bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     flushSync();
     expect(document.activeElement).toBe(all[0]);
@@ -296,10 +304,27 @@ describe('accessibility', () => {
     const tips = [...target.querySelectorAll('[role="toolbar"] button')].map((b) => b.getAttribute('title')?.replace(/[\u2068\u2069]/g, ''));
     expect(tips).toEqual(
       mac
-        ? ['Heading', 'Bold (⌘B)', 'Italic (⌘I)', 'Bulleted list', 'Numbered list', 'Link (⌘K)', 'Quote', 'Table', 'Undo (⌘Z)', 'Redo (⇧⌘Z)']
-        : ['Heading', 'Bold (Ctrl+B)', 'Italic (Ctrl+I)', 'Bulleted list', 'Numbered list', 'Link (Ctrl+K)', 'Quote', 'Table', 'Undo (Ctrl+Z)', 'Redo (Ctrl+Shift+Z)'],
+        ? ['Heading', 'Bold (⌘B)', 'Italic (⌘I)', 'Bulleted list (⇧⌘8)', 'Numbered list (⇧⌘7)', 'Link (⌘K)', 'Quote (⇧⌘B)', 'Table', 'Undo (⌘Z)', 'Redo (⇧⌘Z)', 'Keyboard shortcuts']
+        : ['Heading', 'Bold (Ctrl+B)', 'Italic (Ctrl+I)', 'Bulleted list (Ctrl+Shift+8)', 'Numbered list (Ctrl+Shift+7)', 'Link (Ctrl+K)', 'Quote (Ctrl+Shift+B)', 'Table', 'Undo (Ctrl+Z)', 'Redo (Ctrl+Shift+Z)', 'Keyboard shortcuts'],
     );
     expect(button(target, 'bold').getAttribute('aria-keyshortcuts')).toBe(mac ? 'Meta+B' : 'Control+B');
+  });
+
+  it('the Keyboard shortcuts button lists every shortcut, and Escape closes the list', async () => {
+    const { target } = await draw('Plan');
+    const mac = /Mac|iP(hone|ad|od)/.test(navigator.platform);
+    expect(target.querySelector('.md-shortcuts')).toBeNull();
+    button(target, 'shortcuts').click();
+    flushSync();
+    const list = target.querySelector('.md-shortcuts') as HTMLElement;
+    const names = [...list.querySelectorAll('dt')].map((d) => d.textContent);
+    expect(names).toEqual(['Normal text', 'Heading 1', 'Heading 2', 'Heading 3', 'Bold', 'Italic', 'Bulleted list', 'Numbered list', 'Link', 'Quote', 'Undo', 'Redo']);
+    expect(list.querySelectorAll('kbd')[1]?.textContent).toBe(mac ? '⌥⌘1' : 'Ctrl+Alt+1');
+    // The list sits inside the bar that stays at the top of the view.
+    expect(list.closest('.md-bar')).not.toBeNull();
+    list.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    flushSync();
+    expect(target.querySelector('.md-shortcuts')).toBeNull();
   });
 });
 
@@ -339,5 +364,157 @@ describe('paste and links', () => {
     expect(documentHrefAllowed('Notes/plan.md')).toBe(true);
     expect(documentHrefAllowed('//evil.example')).toBe(false);
     expect(documentHrefAllowed('data:text/html,x')).toBe(false);
+  });
+});
+
+// spec: ordin-desktop/components/ScreensModule#SM-MM-4
+// spec: ordin-desktop/components/ScreensModule#SM-MM-5
+describe('Mermaid diagrams in the editor (SM-MM-4, SM-MM-5)', () => {
+  async function drawnSoon(): Promise<void> {
+    for (let i = 0; i < 6; i++) {
+      await settle();
+      flushSync();
+    }
+  }
+  const FILE = [
+    '---',
+    'title: Flows',
+    '---',
+    '',
+    '# Flows',
+    '',
+    '```mermaid',
+    'flowchart TD; A-->B',
+    '```',
+    '',
+    '~~~mermaid',
+    'sequenceDiagram',
+    '  Alice->>Bob: Hi',
+    '~~~',
+    '',
+    // A table as the editor writes it, so the file is one it already wrote.
+    '| A   | B   |',
+    '| --- | --- |',
+    '| 1   | 2   |',
+    '',
+    '<div align="center">Centred</div>',
+    '',
+    '````Mermaid title',
+    'flowchart LR',
+    '',
+    '  x-->y',
+    '````',
+    '',
+  ].join('\n');
+
+  it('a file with front matter, three diagrams, a table and kept HTML is written back byte for byte', () => {
+    expect(roundTrip(FILE)).toBe(FILE);
+  });
+
+  it('a mermaid block is a diagram node, other fences and an indented block stay code (SM-MM-1)', () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const editor = createEditor(host, '```mermaid\nflowchart TD; A-->B\n```\n\n```js\nlet a = 1;\n```\n\n    mermaid\n', HOOKS);
+    made.push(editor);
+    const types: string[] = [];
+    // The empty paragraphs the editor leaves where one part meets another are not blocks of the text.
+    editor.state.doc.forEach((n) => {
+      if (n.type.name !== 'paragraph' || n.content.size > 0) types.push(n.type.name);
+    });
+    expect(types).toEqual(['diagramBlock', 'codeBlock', 'codeBlock']);
+  });
+
+  it('a changed text is written inside the fences as read', () => {
+    expect(splitFence('~~~~ Mermaid\nA-->B\n~~~~')).toEqual({ open: '~~~~ Mermaid', text: 'A-->B', close: '~~~~' });
+    expect(diagramMarkdown('~~~~ Mermaid\nA-->B\n~~~~', 'A-->B')).toBe('~~~~ Mermaid\nA-->B\n~~~~');
+    expect(diagramMarkdown('~~~~ Mermaid\nA-->B\n~~~~', 'A-->C')).toBe('~~~~ Mermaid\nA-->C\n~~~~');
+    expect(diagramMarkdown('```mermaid\nA-->B', 'A-->C')).toBe('```mermaid\nA-->C');
+  });
+
+  it('the diagram is drawn; a click opens its text, Escape closes it, redraws and saves inside the same fence', async () => {
+    const { target, changes } = await draw('Intro.\n\n```mermaid\nflowchart TD; A-->B\n```\n');
+    await drawnSoon();
+    const node = target.querySelector('.diagram-node') as HTMLElement;
+    expect(node.getAttribute('tabindex')).toBe('0');
+    expect(node.getAttribute('aria-label')).toBe('Diagram');
+    expect(node.title).toBe("Click to change the diagram's text");
+    expect(node.querySelector('figure[role="img"] svg')?.textContent).toBe('B');
+    node.click();
+    flushSync();
+    const box = node.querySelector('textarea') as HTMLTextAreaElement;
+    expect(box.getAttribute('aria-label')).toBe('Diagram text');
+    expect(box.value).toBe('flowchart TD; A-->B');
+    box.value = 'flowchart TD; A-->C';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    flushSync();
+    // The drawing stays while typing.
+    expect(node.querySelector('svg')?.textContent).toBe('B');
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    box.dispatchEvent(esc);
+    flushSync();
+    expect(esc.defaultPrevented).toBe(true);
+    expect(node.querySelector('textarea')).toBeNull();
+    await drawnSoon();
+    expect(node.querySelector('svg')?.textContent).toBe('C');
+    expect(changes.at(-1)).toBe('Intro.\n\n```mermaid\nflowchart TD; A-->C\n```\n');
+  });
+
+  it('typing redraws 400 ms after the person stops', async () => {
+    const { target } = await draw('```mermaid\nflowchart TD; A-->B\n```\n');
+    await drawnSoon();
+    const node = target.querySelector('.diagram-node') as HTMLElement;
+    node.click();
+    flushSync();
+    vi.useFakeTimers();
+    try {
+      const box = node.querySelector('textarea') as HTMLTextAreaElement;
+      box.value = 'flowchart TD; A-->C';
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      vi.advanceTimersByTime(399);
+      await Promise.resolve();
+      expect(node.querySelector('svg')?.textContent).toBe('B');
+      vi.advanceTimersByTime(1);
+    } finally {
+      vi.useRealTimers();
+    }
+    await drawnSoon();
+    expect(node.querySelector('svg')?.textContent).toBe('C');
+    expect(node.querySelector('textarea')).not.toBeNull();
+  });
+
+  it('Enter on the focused diagram opens its text; in a read-only editor it never opens', async () => {
+    const { target } = await draw('```mermaid\nflowchart TD; A-->B\n```\n');
+    const node = target.querySelector('.diagram-node') as HTMLElement;
+    node.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    flushSync();
+    expect(node.querySelector('textarea')).not.toBeNull();
+
+    if (drawn !== null) void unmount(drawn);
+    drawn = null;
+    document.body.innerHTML = '';
+    const ro = document.createElement('div');
+    document.body.appendChild(ro);
+    drawn = mount(MarkdownEditor as never, { target: ro, props: { value: '```mermaid\nflowchart TD; A-->B\n```\n', label: 'Body', disabled: true } as never });
+    await drawnSoon();
+    const locked = ro.querySelector('.diagram-node') as HTMLElement;
+    locked.click();
+    locked.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    flushSync();
+    expect(locked.querySelector('textarea')).toBeNull();
+    expect(locked.querySelector('svg')).not.toBeNull();
+  });
+
+  it('a text that cannot be drawn shows the line and the text as code (SM-MM-7)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const { target } = await draw('```mermaid\nnot a diagram\n```\n\nAfter.\n');
+      await drawnSoon();
+      const node = target.querySelector('.diagram-node') as HTMLElement;
+      expect(node.textContent).toContain("This diagram can't be drawn. Its text is shown below.");
+      expect(node.querySelector('pre code')?.textContent).toBe('not a diagram');
+      expect(target.textContent).toContain('After.');
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

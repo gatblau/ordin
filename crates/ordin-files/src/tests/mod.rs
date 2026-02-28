@@ -5,7 +5,13 @@
 
 mod acceptance;
 mod behaviour;
+mod diagrams;
+mod documents;
 mod error_table;
+mod folders;
 mod moving;
+mod moving_entry;
+mod run_undo;
 mod support;
 mod workfolder;
+mod written;

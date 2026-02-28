@@ -1,8 +1,9 @@
 // Asking about a document on a fresh installation (plan 05 Phases 2 to 6B): the person has just installed
 // ordin, links a folder holding a PDF, opens the PDF and presses Ask Ordin about this. Ordin is told which
 // folder and file (OH-ATT-1), hands the work to the document agent that came installed (DSK-DOC-1), the
-// person allows it to read the folder with one card (OH-ACC-2), the task starts, and the agent writes its
-// summary in its own folder: Allow lets it read the person's folder, not change it. Then the person removes the agent,
+// person allows it to read the folder with one card (OH-ACC-2), the task starts, and the agent gives its
+// summary in its answer: Allow lets it read the person's folder, not change it, and a result is never left in the
+// agent's own folder (CatalogueService.md CAT-RES-1). Then the person removes the agent,
 // and it stays removed after a restart (PKG-DOC-3). Runs after journey 09 and makes its own data root, so
 // nothing the earlier journeys made is needed or changed.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -17,9 +18,9 @@ import { createWorkspace, linkFolder, openWorkspace, openWorkspacePart, ordinSho
 const agentRow = (page: Page) => workspaceGroup(page, 'Reports').locator('button.tree-agent', { hasText: words('Document agent') });
 
 const SUMMARY = 'Quarterly plan - summary.md';
-// The agent writes its files by a plain name, which land in its own folder ("the run's folder" of its role), the
-// way the real document agent saves what it makes; the folder policy must allow it (RulesEngine.md H.2).
-const RUN_NOTES = 'Quarterly plan — run notes.md';
+// The summary the agent gives in its answer, as the real document agent does when it may change no folder
+// (CAT-RES-1 item 1 (c)).
+const SUMMARY_TEXT = 'The plan holds three goals for the quarter.';
 const LOCATION_LINE = 'Attached: Quarterly plan.pdf (in Sample documents: Quarterly plan.pdf)';
 
 test('asking about a document on a fresh installation', async ({ app }) => {
@@ -46,17 +47,17 @@ test('asking about a document on a fresh installation', async ({ app }) => {
       {
         // After Allow the task starts by itself, and Ordin is told so (OH-ACC-2 item 3).
         when: 'Started:',
-        steps: [{ text: "I've given the quarterly plan to the **document agent**.\n\n- It reads the PDF.\n- It writes a summary in its own folder." }],
+        steps: [{ text: "I've given the quarterly plan to the **document agent**.\n\n- It reads the PDF.\n- It answers here with the summary." }],
       },
       {
-        // The stand-in model cannot read a PDF, so the agent writes the summary without reading it: this
-        // journey proves the route to the agent and its write, not the agent's reading.
+        // The stand-in model cannot read a PDF, so the agent answers without reading it: this journey proves
+        // the route to the agent and where its result goes, not the agent's reading.
         who: 'agent',
         when: 'Summarise Quarterly plan.pdf',
         steps: [
-          { tool: 'Write', input: { file_path: SUMMARY, content: '# Quarterly plan - summary\n\nThe plan holds three goals for the quarter.\n' } },
-          { tool: 'Write', input: { file_path: RUN_NOTES, content: 'Run notes: read the folder, wrote the summary.\n' } },
-          { text: `I wrote ${SUMMARY} and ${RUN_NOTES}.` },
+          {
+            text: `${SUMMARY_TEXT}\n\nLet me change a folder of this workspace and I will save the summary there as a file.`,
+          },
         ],
       },
     ],
@@ -90,26 +91,27 @@ test('asking about a document on a fresh installation', async ({ app }) => {
     await ordinShows(page, 'Document agent needs to read Sample documents to answer.');
   });
 
-  await app.step('they press Allow; the task starts, the summary is in the agent\'s folder, and Ordin answers formatted', async () => {
+  await app.step('they press Allow; the task starts, Ordin answers formatted, and the summary is in the conversation', async () => {
     await conversation.getByRole('button', { name: 'Allow', exact: true }).last().click();
     await ordinShows(page, "I've given the quarterly plan to the document agent.");
     const answer = conversation.locator('li', { hasText: "I've given the quarterly plan" }).last();
     await expect(answer.locator('strong', { hasText: 'document agent' })).toBeVisible();
     await expect(answer.locator('li')).toHaveCount(2);
     await expect(answer).not.toContainText('**');
-    // Files by a plain name are in the agent's own folder ("the run's folder" of its role), and the folder
-    // policy refused nothing; the person's folder is left as it was, since Allow lets the agent read it only.
+    // The task's result shows the summary (OH-RC-1); no file is left in the agent's own folder, the person's
+    // folder is left as it was, since Allow lets the agent read it only, and the folder policy refused nothing.
+    // spec: ordin-desktop/components/CatalogueService#CAT-RES-1
+    await ordinShows(page, SUMMARY_TEXT, 180_000);
     const agentsDir = join(where.dataRoot, 'agents');
-    const ownFile = (name: string) => readdirSync(agentsDir).map((id) => join(agentsDir, id, 'folder', name)).find((f) => existsSync(f));
-    await expect.poll(() => ownFile(SUMMARY) !== undefined, { message: `${SUMMARY} is in the agent's own folder`, timeout: 180_000 }).toBe(true);
-    await expect.poll(() => ownFile(RUN_NOTES) !== undefined, { message: `${RUN_NOTES} is in the agent's own folder`, timeout: 60_000 }).toBe(true);
-    expect(existsSync(join(where.sampleDocuments, SUMMARY)), "nothing was written into the person's folder").toBe(false);
+    // An agent's own folder also holds its installed files, so the check looks for the summary by name.
+    const leftInOwnFolder = readdirSync(agentsDir).filter((id) => existsSync(join(agentsDir, id, 'folder', SUMMARY)));
+    expect(leftInOwnFolder, "no result is left in the agent's own folder").toEqual([]);
+    expect(readdirSync(where.sampleDocuments), "nothing was written into the person's folder").not.toContain(SUMMARY);
     const logs = join(where.dataRoot, 'logs');
     const refused = readdirSync(logs)
       .flatMap((n) => readFileSync(join(logs, n), 'utf8').split('\n'))
       .filter((l) => l.includes('"event":"rules_decided"') && l.includes('"decision":"deny"'));
     expect(refused, 'no tool call was refused by the rules').toEqual([]);
-    expect(readFileSync(ownFile(SUMMARY)!, 'utf8')).toContain('three goals');
   });
 
   await app.step('they remove the document agent from the workspace', async () => {

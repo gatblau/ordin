@@ -8,9 +8,13 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-NS-4
   // spec: ordin-desktop/components/ScreensModule#SM-RL-3
+  // spec: ordin-desktop/components/ScreensModule#SM-CE-1
+  // spec: ordin-desktop/components/ScreensModule#SM-SB-1
+  // spec: ordin-desktop/components/ScreensModule#SM-SB-2
   import { onMount } from 'svelte';
 
   import { answers } from '../../backend/groups';
+  import ConfluenceEditor from '../../editor/ConfluenceEditor.svelte';
   import MarkdownEditor from '../../editor/MarkdownEditor.svelte';
   import PreviewPane from '../../blocks/PreviewPane.svelte';
   import { formatDate } from '../../format/intl';
@@ -35,6 +39,7 @@
 
   let restoring = $state<number | null>(null);
   const canOpenInApp = $derived(answers(backend, 'craft.open'));
+  const canPropose = $derived(answers(backend, 'push.send_back'));
   // V8 *Document heading*: the file kind's icon, drawn only when the name's extension names one.
   const headingIcon = $derived(fileKindIcon(c.name));
   // V8 *Chips*: a copy kept of a document draws its file kind's icon, else `page`; an exact copy is the
@@ -73,10 +78,16 @@
         <button type="button" class="go" data-default="true" disabled={c.saving} onclick={() => void c.save()}>{t('edit-done')}</button>
         <button type="button" onclick={() => c.cancel()}>{t('edit-cancel')}</button>
       </div>
+      {#if c.notSavedFormat}<p class="invalid" role="alert">{t('edit-not-saved-format')}</p>{/if}
       <ErrorLine error={c.saveError} onretry={() => void c.save()} />
       <!-- Amended January 2026 (user decision; Approved by the user January 2026): the what-you-see editor
            (UX guidelines, Writing); the person never sees Markdown codes. -->
-      <MarkdownEditor bind:value={c.draft} label={c.name} minHeight="60vh" />
+      {#if c.editsStorage}
+        <!-- SM-CE-4: a linked Confluence page in its own format; locked parts are drawn as their words. -->
+        <ConfluenceEditor bind:value={c.draft} label={c.name} minHeight="60vh" />
+      {:else}
+        <MarkdownEditor bind:value={c.draft} label={c.name} minHeight="60vh" />
+      {/if}
     </div>
     {#if c.askingDiscard}
       <ConfirmDialog
@@ -90,11 +101,30 @@
   {:else}
     <ErrorLine error={c.error} onretry={() => void c.load()} />
     {#if c.glance !== null}<p class="secondary">{c.glance}</p>{/if}
-    {#if c.canEdit}
+    {#if c.canEdit || (canPropose && c.canSendBack)}
       <div class="actions">
-        <button type="button" onclick={() => c.startEdit()}>{t('doc-edit')}</button>
+        {#if c.canEdit}<button type="button" onclick={() => c.startEdit()}>{t('doc-edit')}</button>{/if}
+        {#if canPropose && c.canSendBack && !c.sendingBack}<button type="button" onclick={() => c.openSendBack()}>{t('doc-send-back')}</button>{/if}
       </div>
     {/if}
+    {#if !c.canEdit && c.notExact}
+      <p class="secondary">{t('doc-edit-not-exact')}</p>
+    {/if}
+    {#if c.sendingBack}
+      <form
+        class="bar"
+        onsubmit={(event) => {
+          event.preventDefault();
+          void c.sendBack();
+        }}
+      >
+        <label>{t('doc-send-back-summary')} <input type="text" maxlength="120" bind:value={c.summary} /></label>
+        <button type="submit" class="go" data-default="true" disabled={!c.summaryValid || c.sendBackBusy}>{t('doc-send-back-send')}</button>
+        <button type="button" onclick={() => c.cancelSendBack()}>{t('edit-cancel')}</button>
+      </form>
+    {/if}
+    <ErrorLine error={c.sendBackError} />
+    {#if c.sentBack}<p class="secondary" role="status">{t('doc-send-back-sent')}</p>{/if}
     {#if c.openState === 'no_editor'}
       <p>{t('doc-no-editor')}</p>
       <button type="button" onclick={() => void c.openUsualApp()}><Icon name="open" />{t('doc-open-usual-app')}</button>
@@ -165,6 +195,10 @@
     flex-wrap: wrap;
     gap: var(--space-sm);
     align-items: center;
+  }
+  .invalid {
+    margin: 0;
+    color: var(--color-danger);
   }
   .live {
     position: absolute;

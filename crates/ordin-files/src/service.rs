@@ -39,6 +39,11 @@ const SQLITE_MIGRATIONS: &[ordin_journal::MigrationStep] = &[
         "create agent write claims",
         include_str!("sql/sqlite_v3.sql"),
     ),
+    (
+        4,
+        "create run file changes",
+        include_str!("sql/sqlite_v4.sql"),
+    ),
 ];
 const POSTGRES_MIGRATIONS: &[ordin_journal::MigrationStep] = &[(
     1,
@@ -152,6 +157,14 @@ pub struct FileService {
     pub(crate) stopping: Arc<std::sync::atomic::AtomicBool>,
     /// A handle to this service for the tasks it spawns (`watch` takes `&self`).
     pub(crate) me: std::sync::Weak<FileService>,
+    /// The baseline places and their queued walks (FS-UR-3).
+    pub(crate) baseline: Mutex<crate::run_undo::BaselineState>,
+    /// Places whose rescan started from a ready index: their rows are complete meanwhile (FS-UR-1).
+    pub(crate) rescans_from_ready: Mutex<std::collections::HashSet<PlaceId>>,
+    /// Runs that reached `RUN_CHANGES_MAX`, so the warning is logged once (FS-UR-1).
+    pub(crate) run_changes_full: Mutex<std::collections::HashSet<RunId>>,
+    /// One `undo_run` at a time (FS-UR-6).
+    pub(crate) undoing: tokio::sync::Mutex<()>,
 }
 
 impl FileService {
@@ -205,6 +218,10 @@ impl FileService {
             watching: Mutex::new(crate::watch::WatchState::default()),
             extraction: Arc::new(Semaphore::new(2)),
             stopping: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            baseline: Mutex::new(crate::run_undo::BaselineState::default()),
+            rescans_from_ready: Mutex::new(std::collections::HashSet::new()),
+            run_changes_full: Mutex::new(std::collections::HashSet::new()),
+            undoing: tokio::sync::Mutex::new(()),
         }))
     }
 

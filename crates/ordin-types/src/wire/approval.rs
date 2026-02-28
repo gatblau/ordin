@@ -35,6 +35,10 @@ pub struct ApprovalCard {
     /// Single-use references the buttons carry (entity `CardReference`).
     pub buttons: ApprovalButtons,
     pub created_at: Timestamp,
+    /// True when the card may be approved for the rest of its task (W-TA-1).
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-TA-1
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub for_task: bool,
 }
 
 // SPEC-GAP-3: 2C derives `PartialEq` on the domain entities that hold this type (`Approval`)
@@ -207,4 +211,6 @@ pub struct ApprovalPress {
 pub enum PressDecision {
     Approve,
     Reject,
+    /// Approve, and every later call with the same task key in the same run (W-TA-1).
+    ApproveForTask,
 }

@@ -6,7 +6,7 @@ use ordin_journal::NewJournalEntry;
 use ordin_service_api::blocks::{Block, ResultBlock, ResultOffer};
 use ordin_service_api::commands::ordin::{
     BlockAnswer, ConversationBlock, ConversationEnd, ConversationMessage, ConversationState,
-    ConversationSummary, MessageAuthor, MessageKind, OrdinSendMessageResult,
+    ConversationSummary, MenuAction, MessageAuthor, MessageKind, OrdinSendMessageResult,
 };
 use ordin_service_api::commands::voice::VoiceUpdateInput;
 use ordin_types::common::SetBy;
@@ -18,9 +18,11 @@ use ordin_types::{BlockId, KeptSlackMessageId, KnowledgePageId, SlackLinkId, Wor
 
 use crate::error::OhError;
 use crate::host::{
-    cut_chars, lock, Carry, Kept, OrdinHost, Turn, TurnEnd, COMPONENT, MESSAGE_MAX_CHARS,
+    cut_chars, lock, turn_failure, Carry, Kept, OrdinHost, Turn, TurnEnd, COMPONENT,
+    MESSAGE_MAX_CHARS,
 };
 use crate::ids::{ConversationId, OrdinConversationId};
+use crate::menu::{KnowledgeCheck, MenuCheck};
 use crate::ports::LocMessage;
 use crate::store::{self, BlockRow};
 
@@ -43,8 +45,6 @@ const ASK_HISTORY_MAX_CHARS: usize = 32_000;
 const SLACK_BATCH_MAX: usize = 50;
 pub(crate) const SUMMARY_TURN: &str =
     "Write a summary of this conversation for a new session: decisions, open questions, what is waiting.";
-pub(crate) const KEY_POINTS_TURN: &str =
-    "List up to 5 key points worth keeping, with show(form): one choice field per point, options Keep and Drop.";
 
 fn page<T: Clone>(all: Vec<T>, cursor: Option<&Cursor>) -> Result<Page<T>, OhError> {
     let start: usize = match cursor {
@@ -92,12 +92,24 @@ const DISMISSED_TITLE_MAX_CHARS: usize = 200;
 const SKIPPED_ANSWER: &str = "The person skipped this question. Carry on without the answer.";
 
 impl OrdinHost {
-    /// `ordin.send_message` (step 4).
+    /// `ordin.send_message` (step 4) for a message the person typed.
     pub async fn send_message(
         &self,
         workspace_id: WorkspaceId,
         text: String,
         attachments: Vec<ContentRef>,
+    ) -> Result<OrdinSendMessageResult, OhError> {
+        self.send_message_from(workspace_id, text, attachments, None)
+            .await
+    }
+
+    /// `ordin.send_message` (step 4), with the menu item that sent it (OH-MENU-1).
+    pub async fn send_message_from(
+        &self,
+        workspace_id: WorkspaceId,
+        text: String,
+        attachments: Vec<ContentRef>,
+        from_menu: Option<MenuAction>,
     ) -> Result<OrdinSendMessageResult, OhError> {
         self.ports
             .workspaces
@@ -159,7 +171,9 @@ impl OrdinHost {
                 } else {
                     host.wait_for_break(workspace_id).await;
                 }
-                let delivered = host.deliver_message(workspace_id, text, attachments).await;
+                let delivered = host
+                    .deliver_message(workspace_id, text, attachments, from_menu)
+                    .await;
                 if after_break {
                     if let Some(conv) = lock(&host.state).convs.get_mut(&workspace_id) {
                         conv.breaking = false;
@@ -178,7 +192,8 @@ impl OrdinHost {
                 position_in_queue: 0,
             });
         }
-        self.deliver_message(workspace_id, text, attachments).await
+        self.deliver_message(workspace_id, text, attachments, from_menu)
+            .await
     }
 
     /// OH-BRK-1: waits, at most a minute, until the summary after a break has delivered its message.
@@ -201,40 +216,30 @@ impl OrdinHost {
         workspace_id: WorkspaceId,
         text: String,
         attachments: Vec<ContentRef>,
+        from_menu: Option<MenuAction>,
     ) -> Result<OrdinSendMessageResult, OhError> {
         self.ensure_conversation(workspace_id).await?;
-        let now = Timestamp::now();
         // OH-MSG-1: the person's message is shown in the conversation as their own message block, stored
         // with it (author `person`) and announced as `block_shown` with that author.
         // spec: ordin-desktop/components/OrdinHost#OH-MSG-1
-        self.show_block(
-            workspace_id,
-            MessageAuthor::Person,
-            Block::Message(ordin_service_api::blocks::MessageBlock {
-                text: text.clone(),
-                attachments: vec![],
-                memory_used: vec![],
-            }),
-            false,
-        )
-        .await?;
-        if let Some(conv) = lock(&self.state).convs.get_mut(&workspace_id) {
-            conv.last_message_at = now;
-            // OH-TF-5, OH-ACC-2: what the person's latest message said and which folders its files
-            // are in; the folders asked about for the message before are forgotten.
-            // spec: ordin-desktop/components/OrdinHost#OH-TF-5
-            // spec: ordin-desktop/components/OrdinHost#OH-ACC-2
-            conv.persons_text = text.clone();
-            conv.attached_places = Vec::new();
-            for a in &attachments {
-                if let ContentRef::PlaceFile { place_id, .. } = a {
-                    if !conv.attached_places.contains(place_id) {
-                        conv.attached_places.push(*place_id);
-                    }
-                }
-            }
-            conv.folder_asked.clear();
+        let shown = self
+            .show_block(
+                workspace_id,
+                MessageAuthor::Person,
+                Block::Message(ordin_service_api::blocks::MessageBlock {
+                    text: text.clone(),
+                    attachments: vec![],
+                    memory_used: vec![],
+                }),
+                false,
+            )
+            .await?;
+        // spec: ordin-desktop/components/OrdinHost#OH-MENU-1
+        if let Some(menu) = from_menu {
+            let mut c = self.pool.acquire().await?;
+            store::set_message_from_menu(&mut c, shown, menu.word()).await?;
         }
+        self.note_persons_message(workspace_id, &text, &attachments);
         // Answered without the model: a single waiting question whose choice the text names.
         if self.ports.usage.answer_without_model() {
             let waiting = {
@@ -274,7 +279,167 @@ impl OrdinHost {
                 }
             }
         }
-        let mut turn_text = text;
+        // OH-MENU-3: Add to memory on one document is checked against its last menu read.
+        // spec: ordin-desktop/components/OrdinHost#OH-MENU-3
+        let mut prefix = None;
+        let mut suffix = None;
+        if from_menu == Some(MenuAction::AddToMemory) {
+            let files: Vec<(ordin_types::PlaceId, &str)> = attachments
+                .iter()
+                .filter_map(|a| match a {
+                    ContentRef::PlaceFile {
+                        place_id,
+                        relative_path,
+                    } => Some((*place_id, relative_path.as_str())),
+                    _ => None,
+                })
+                .collect();
+            if let [(place_id, path)] = files.as_slice() {
+                match self.menu_check(workspace_id, *place_id, path).await {
+                    MenuCheck::Unchanged(row, read) => {
+                        let question = crate::menu::already_question(
+                            crate::menu::file_name(path),
+                            &row.read_at,
+                        );
+                        self.ask(
+                            workspace_id,
+                            &question,
+                            vec![
+                                crate::menu::READ_AGAIN.into(),
+                                crate::menu::THATS_FINE.into(),
+                            ],
+                            Some(Kept::MenuRepeat {
+                                text,
+                                attachments,
+                                read,
+                            }),
+                        )
+                        .await?;
+                        return Ok(OrdinSendMessageResult {
+                            accepted: true,
+                            position_in_queue: 0,
+                        });
+                    }
+                    MenuCheck::Changed(row, read) => {
+                        prefix = Some(crate::menu::changed_line(&row.read_at));
+                        self.hold_menu_read(workspace_id, Some(read));
+                    }
+                    MenuCheck::New(read) => self.hold_menu_read(workspace_id, Some(read)),
+                    MenuCheck::Unknown => {}
+                }
+            }
+        }
+        // OH-AK-1, OH-AK-5: Add to knowledge on one document is checked against the pages citing it,
+        // and a message that goes on to Ordin holds a pending knowledge read.
+        // spec: ordin-desktop/components/OrdinHost#OH-AK-1
+        // spec: ordin-desktop/components/OrdinHost#OH-AK-5
+        if from_menu == Some(MenuAction::AddToKnowledge) {
+            let files: Vec<(ordin_types::PlaceId, &str)> = attachments
+                .iter()
+                .filter_map(|a| match a {
+                    ContentRef::PlaceFile {
+                        place_id,
+                        relative_path,
+                    } => Some((*place_id, relative_path.as_str())),
+                    _ => None,
+                })
+                .collect();
+            if let [(place_id, path)] = files.as_slice() {
+                match self.knowledge_check(workspace_id, *place_id, path).await {
+                    KnowledgeCheck::Unchanged(row, title, read) => {
+                        let question = crate::menu::already_in_knowledge(
+                            crate::menu::file_name(path),
+                            &title,
+                            &row.read_at,
+                        );
+                        self.ask(
+                            workspace_id,
+                            &question,
+                            vec![
+                                crate::menu::READ_AGAIN.into(),
+                                crate::menu::THATS_FINE.into(),
+                            ],
+                            Some(Kept::KnowledgeRepeat {
+                                text,
+                                attachments,
+                                read,
+                            }),
+                        )
+                        .await?;
+                        return Ok(OrdinSendMessageResult {
+                            accepted: true,
+                            position_in_queue: 0,
+                        });
+                    }
+                    KnowledgeCheck::Changed(row, read) => {
+                        prefix = Some(crate::menu::knowledge_changed_line(&row.read_at));
+                        self.hold_knowledge_read(workspace_id, Some(read));
+                    }
+                    KnowledgeCheck::New(read) | KnowledgeCheck::Unknown(Some(read)) => {
+                        self.hold_knowledge_read(workspace_id, Some(read));
+                    }
+                    KnowledgeCheck::Unknown(None) => {}
+                }
+                // OH-AK-7: the file's text goes to Ordin, which may not be able to open the file itself.
+                // spec: ordin-desktop/components/OrdinHost#OH-AK-7
+                suffix = self.knowledge_text(*place_id, path).await;
+            }
+        }
+        self.person_turn(workspace_id, text, &attachments, prefix, suffix)
+            .await
+    }
+
+    /// Step 4: what the person's latest message said and which files it attached (OH-TF-5,
+    /// OH-ACC-2, OH-ATT-2); a menu read held for the message before is dropped (OH-MENU-2).
+    fn note_persons_message(
+        &self,
+        workspace_id: WorkspaceId,
+        text: &str,
+        attachments: &[ContentRef],
+    ) {
+        let now = Timestamp::now();
+        if let Some(conv) = lock(&self.state).convs.get_mut(&workspace_id) {
+            conv.pending_menu_read = None;
+            conv.pending_knowledge_read = None;
+            conv.last_message_at = now;
+            // OH-TF-5, OH-ACC-2: what the person's latest message said and which folders its files
+            // are in; the folders asked about for the message before are forgotten.
+            // spec: ordin-desktop/components/OrdinHost#OH-TF-5
+            // spec: ordin-desktop/components/OrdinHost#OH-ACC-2
+            conv.persons_text = text.to_owned();
+            conv.attached_places = Vec::new();
+            conv.attached_files = Vec::new();
+            for a in attachments {
+                if let ContentRef::PlaceFile {
+                    place_id,
+                    relative_path,
+                } = a
+                {
+                    if !conv.attached_places.contains(place_id) {
+                        conv.attached_places.push(*place_id);
+                    }
+                    // spec: ordin-desktop/components/OrdinHost#OH-ATT-2
+                    conv.attached_files.push((*place_id, relative_path.clone()));
+                }
+            }
+            conv.folder_asked.clear();
+        }
+    }
+
+    /// Step 4: the person's message as Ordin's next turn, each attachment as an `Attached:` line;
+    /// `prefix` goes first (OH-MENU-3) and `suffix` after the `Attached:` lines (OH-AK-7).
+    async fn person_turn(
+        &self,
+        workspace_id: WorkspaceId,
+        text: String,
+        attachments: &[ContentRef],
+        prefix: Option<String>,
+        suffix: Option<String>,
+    ) -> Result<OrdinSendMessageResult, OhError> {
+        let mut turn_text = match prefix {
+            Some(line) => format!("{line}\n{text}"),
+            None => text,
+        };
         // OH-ATT-1: a file in a linked folder says which folder and where in it, so Ordin can name
         // that exact document in a brief. The folders are read once, only when a file is attached.
         // spec: ordin-desktop/components/OrdinHost#OH-ATT-1
@@ -301,7 +466,7 @@ impl OrdinHost {
         } else {
             Vec::new()
         };
-        for a in &attachments {
+        for a in attachments {
             let line = match a {
                 ContentRef::Artefact { artefact_id } => crate::host::cut_chars(
                     &artefact_id.to_string(),
@@ -317,6 +482,10 @@ impl OrdinHost {
                 ),
             };
             turn_text.push_str(&format!("\nAttached: {line}"));
+        }
+        if let Some(lines) = suffix {
+            turn_text.push('\n');
+            turn_text.push_str(&lines);
         }
         let position = self
             .send_turn(workspace_id, Turn::person(turn_text))
@@ -469,7 +638,7 @@ impl OrdinHost {
                 let _ = tx.send(SKIPPED_ANSWER.to_owned());
                 Ok(())
             }
-            // A kept delegation, key-points form or send-back is dropped: nothing starts.
+            // A kept delegation or send-back is dropped: nothing starts.
             _ => self
                 .send_turn(workspace_id, Turn::fixed(note))
                 .await
@@ -510,18 +679,41 @@ impl OrdinHost {
                 let _ = tx.send(text);
                 Ok(())
             }
-            Some(Kept::KeyPoints { continues }) => {
-                let points = match &answer {
-                    BlockAnswer::Form { fields } => Self::kept_points_of(&row.block, fields),
-                    _ => vec![],
-                };
-                match continues {
-                    None => self.start_fresh(workspace_id, points).await.map(|_| ()),
-                    Some(id) => self
-                        .continue_conversation(workspace_id, id, points)
-                        .await
-                        .map(|_| ()),
+            // spec: ordin-desktop/components/OrdinHost#OH-MENU-4
+            Some(Kept::MenuRepeat {
+                text: message,
+                attachments,
+                read,
+            }) => {
+                if text == crate::menu::READ_AGAIN {
+                    self.note_persons_message(workspace_id, &message, &attachments);
+                    self.hold_menu_read(workspace_id, Some(read));
+                    self.person_turn(workspace_id, message, &attachments, None, None)
+                        .await?;
                 }
+                Ok(())
+            }
+            // spec: ordin-desktop/components/OrdinHost#OH-AK-5
+            Some(Kept::KnowledgeRepeat {
+                text: message,
+                attachments,
+                read,
+            }) => {
+                if text == crate::menu::READ_AGAIN {
+                    self.note_persons_message(workspace_id, &message, &attachments);
+                    let read = crate::menu::KnowledgeRead {
+                        since: Timestamp::now(),
+                        ..read
+                    };
+                    // spec: ordin-desktop/components/OrdinHost#OH-AK-7
+                    let suffix = self
+                        .knowledge_text(read.place_id, &read.relative_path)
+                        .await;
+                    self.hold_knowledge_read(workspace_id, Some(read));
+                    self.person_turn(workspace_id, message, &attachments, None, suffix)
+                        .await?;
+                }
+                Ok(())
             }
             Some(Kept::SendBack {
                 pending_push_id,
@@ -621,7 +813,16 @@ impl OrdinHost {
         .await;
         let summary = match end {
             Some(Ok(TurnEnd::Text(t))) if !t.trim().is_empty() => cut_chars(&t, SUMMARY_MAX_CHARS),
-            _ => return Err(failed),
+            other => {
+                let reason = match other {
+                    None => "timeout",
+                    Some(Err(_)) => "not_sent",
+                    Some(Ok(TurnEnd::Lost)) => "lost",
+                    Some(Ok(TurnEnd::Text(_))) => "empty_reply",
+                };
+                crate::host::log_summary_not_written(workspace_id, reason);
+                return Err(failed);
+            }
         };
         self.replace_conversation(
             workspace_id,
@@ -671,78 +872,6 @@ impl OrdinHost {
         Ok(id)
     }
 
-    /// `ordin.prepare_start_fresh` (step 33, OH-WR-1): with `conversation_id`, the key points lead
-    /// to continuing that conversation.
-    // spec: ordin-desktop/components/OrdinHost#OH-WR-1
-    pub async fn prepare_start_fresh(
-        &self,
-        workspace_id: WorkspaceId,
-        conversation_id: Option<OrdinConversationId>,
-    ) -> Result<(), OhError> {
-        if let Some(conversation_id) = conversation_id {
-            self.check_continuable(workspace_id, conversation_id)
-                .await?;
-        }
-        self.refuse_while_crew(workspace_id).await?;
-        self.ensure_conversation(workspace_id).await?;
-        self.send_turn(workspace_id, Turn::fixed(KEY_POINTS_TURN.to_owned()))
-            .await?;
-        lock(&self.state)
-            .key_points
-            .insert(workspace_id, conversation_id);
-        Ok(())
-    }
-
-    /// OH-CC-1 (the workspace) and OH-CC-2 (a conversation of this workspace that can be
-    /// continued), with their codes.
-    async fn check_continuable(
-        &self,
-        workspace_id: WorkspaceId,
-        conversation_id: OrdinConversationId,
-    ) -> Result<(), OhError> {
-        self.ports
-            .workspaces
-            .ensure_active(workspace_id)
-            .await
-            .map_err(|_| OhError::WorkspaceUnknown)?;
-        let mut c = self.pool.acquire().await?;
-        let target = store::conversation(&mut c, conversation_id)
-            .await?
-            .filter(|r| r.workspace_id == workspace_id)
-            .ok_or(OhError::ConversationUnknown)?;
-        if target.current || store::is_continued(&mut c, conversation_id).await? {
-            return Err(OhError::NotContinuable);
-        }
-        Ok(())
-    }
-
-    /// OH-WR-1.3: the first form Ordin shows while a key-points request is pending is the
-    /// key-points form.
-    pub(crate) fn mark_key_points_form(&self, workspace_id: WorkspaceId, block_id: BlockId) {
-        let mut state = lock(&self.state);
-        if let Some(continues) = state.key_points.remove(&workspace_id) {
-            state
-                .kept
-                .insert(block_id, (workspace_id, Kept::KeyPoints { continues }));
-        }
-    }
-
-    /// OH-WR-1.4: the label of each field answered "Keep", in the form's order, at most 10.
-    fn kept_points_of(
-        block: &Block,
-        fields: &std::collections::BTreeMap<String, serde_json::Value>,
-    ) -> Vec<String> {
-        let Block::Form(form) = block else {
-            return vec![];
-        };
-        form.fields
-            .iter()
-            .filter(|f| fields.get(&f.name).and_then(|v| v.as_str()) == Some("Keep"))
-            .map(|f| f.label.clone())
-            .take(KEPT_POINTS_MAX)
-            .collect()
-    }
-
     async fn refuse_while_crew(&self, workspace_id: WorkspaceId) -> Result<(), OhError> {
         match self.ports.orchestrator.running_crew(workspace_id).await {
             Ok(Some(_)) => Err(OhError::CrewRunning),
@@ -789,6 +918,7 @@ impl OrdinHost {
             tracing::info!(
                 component = COMPONENT,
                 count = points.len(),
+                reason = turn_failure(&ended),
                 "ordin_host.points_not_kept"
             );
         }
@@ -802,7 +932,6 @@ impl OrdinHost {
     ) -> Result<OrdinConversationId, OhError> {
         let points = Self::check_points(&kept_points)?;
         self.refuse_while_crew(workspace_id).await?;
-        lock(&self.state).key_points.remove(&workspace_id);
         let conv = self.ensure_conversation(workspace_id).await?;
         self.current_run(workspace_id)
             .ok_or(OhError::ConversationUnknown)?;
@@ -833,7 +962,6 @@ impl OrdinHost {
             .await
             .map_err(|_| OhError::WorkspaceUnknown)?;
         let points = Self::check_points(&kept_points)?;
-        lock(&self.state).key_points.remove(&workspace_id);
         // spec: ordin-desktop/components/OrdinHost#OH-CC-2
         let (target, current) = {
             let mut c = self.pool.acquire().await?;
@@ -900,7 +1028,7 @@ impl OrdinHost {
         let events = match self.ports.supervisor.subscribe(run_id) {
             Ok(e) => e,
             Err(e) => {
-                let _ = self.ports.supervisor.cancel(run_id).await;
+                self.cancel_logged(run_id).await;
                 return Err(OhError::SessionStartFailed {
                     cause: e.code,
                     retryable: e.retryable,
@@ -933,7 +1061,7 @@ impl OrdinHost {
         }
         .await;
         if switched.is_err() {
-            let _ = self.ports.supervisor.cancel(run_id).await;
+            self.cancel_logged(run_id).await;
             return Err(OhError::DatastoreUnavailable);
         }
         self.register(&row, events, true, Some(locale));
@@ -1013,6 +1141,7 @@ impl OrdinHost {
         for head in heads {
             let mut count = 0;
             let mut first: Option<String> = None;
+            let mut from_menu = false;
             let mut next = Some(head.id);
             let mut hops = 0;
             while let Some(id) = next {
@@ -1026,6 +1155,8 @@ impl OrdinHost {
                         .into_iter()
                         .find(|m| m.author == MessageAuthor::Person)
                         .map(|m| first_request(&m.text));
+                    // spec: ordin-desktop/components/OrdinHost#OH-MENU-1
+                    from_menu = store::first_person_from_menu(&mut c, row.id).await?;
                 }
                 next = row.continues_id;
                 hops += 1;
@@ -1043,6 +1174,7 @@ impl OrdinHost {
                 message_count: count,
                 continues: head.continues_id.map(|c| c.wire()).transpose()?,
                 first_request: first,
+                started_from_menu: from_menu,
             });
         }
         page(out, cursor.as_ref())

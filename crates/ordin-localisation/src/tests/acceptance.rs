@@ -456,12 +456,27 @@ async fn profile_driven_events_are_logged_with_their_fields() {
         .any(|l| l.field("locale") == "qq-QQ" && !l.field("profile_version").is_empty()));
     let fallback = super::support::capture::event("localisation.fallback_not_bundled");
     assert!(fallback.iter().any(|l| l.field("locale") == "zz-QQ"));
+    // Lines are logged once per profile version, and the world started on the defaults' version, so
+    // the change comes as a verified profile of its own version; with the defaults' version again it
+    // would log nothing, and the test would pass only on a line another test left in the recorder.
+    let mut withdrawn = (*snapshot(&["qq-QQ"], "en-GB")).clone();
+    withdrawn.source = ordin_organisation_profile::SnapshotSource::Verified {
+        profile_id: ordin_types::OrganisationProfileId::new(),
+        profile_version: "offered-empty-test".to_owned(),
+        activated_at: Timestamp::now(),
+    };
     world
         .profile
-        .send(snapshot(&["qq-QQ"], "en-GB"))
+        .send(std::sync::Arc::new(withdrawn))
         .expect("profile changes");
-    let mut subscriber = world.loc.subscribe();
-    let _ = tokio::time::timeout(std::time::Duration::from_millis(100), subscriber.changed()).await;
+    // The service logs it when it takes the profile change in, on its own task: look for the line
+    // until it appears, for up to 5 s, rather than for one fixed moment a busy machine may miss.
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while super::support::capture::event("localisation.offered_empty").is_empty()
+        && std::time::Instant::now() < until
+    {
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
     assert!(!super::support::capture::event("localisation.offered_empty").is_empty());
 
     // A person's choice the profile withdraws is logged with the locale and the version.

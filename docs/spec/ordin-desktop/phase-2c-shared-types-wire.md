@@ -1,6 +1,6 @@
 # Phase 2C — Shared Types Catalogue, part 2: wire and file-format types
 
-> **Spec set:** `ordin-desktop` · **Mode:** greenfield · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended 2026-01-10 (`StartRun.started_by_person`; approved by the user on 2026-01-10) · amended January 2026 (`ResultBlock::Checklist.confluence_link_id`, closing ScreensModule.md OQ-WR-2; Approved by the user 2026-01-10) · amended January 2026 (`Person.question` 0–16,000 characters, WIRE-PQ-1; Approved by the user 2026-01-29) · amended January 2026 (`Answer.text` 1–16,384 characters, WIRE-ANS-1; Approved by the user 2026-01-29) · amended January 2026 (a form for an agent's task, WIRE-TF-1 and WIRE-TF-2, ADR-119; Approved by the user January 2026) · amended January 2026 (a team workspace, §18 WIRE-TW-1 to WIRE-TW-4, ADR-121; Approved by the user January 2026)
+> **Spec set:** `ordin-desktop` · **Mode:** greenfield · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended 2026-01-10 (`StartRun.started_by_person`; approved by the user on 2026-01-10) · amended January 2026 (`ResultBlock::Checklist.confluence_link_id`, closing ScreensModule.md OQ-WR-2; Approved by the user 2026-01-10) · amended January 2026 (`Person.question` 0–16,000 characters, WIRE-PQ-1; Approved by the user 2026-01-29) · amended January 2026 (`Answer.text` 1–16,384 characters, WIRE-ANS-1; Approved by the user 2026-01-29) · amended January 2026 (a form for an agent's task, WIRE-TF-1 and WIRE-TF-2, ADR-119; Approved by the user January 2026) · amended January 2026 (a team workspace, §18 WIRE-TW-1 to WIRE-TW-4, ADR-121; Approved by the user January 2026) · amended 2026-02-28 (`ResultBlock::WorkflowSaved`, OrdinHost.md OH-WF-2; plan 26; Approved by the user 2026-02-28)
 > **derivedFromHld:** 0.69.0 · **Source HLD:** `docs/design/ordin-desktop/` · **Authored:** January 2026 · **Amended:** January 2026 (HLD-impact edits approved, decision 79; C-61 result); January 2026 (Phase 3 corrections, decision 80); January 2026 (ADR-103: team_knowledge commands noted); January 2026 (ADR-106: command count 354 in 38 groups, the `jira` group); January 2026 (ADR-108: command count 355; promoted to Approved by the user January 2026); January 2026 (ADR-109: command count 368, event kind `language_changed`, 19 kinds); January 2026 (ADR-110: command count 377, `TeamFolderStatus`, typed recall sub-queries and folder filters, the M-8 memory types, three team folder files); January 2026 (ADR-111: command count 390, `MessageBlock.memory_used`, the memory view types, the M-9 memory types); January 2026 (ADR-112, ADR-113: §12 the module `wire::knowledge_query` with `PageTier` and `PageStatus`, command count 395 in 39 groups, event kinds `knowledge_agents_changed` and `more_found`, the page and recall view additions); January 2026 (ADR-115: §12 per-document read access types); January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the diagram; Approved by the user January 2026); January 2026 (ADR-121: a team workspace, §18; Approved by the user January 2026)
 > **Index:** `phase-2-architecture.md` §2C · **Part 1:** `phase-2c-shared-types-domain.md`
 
@@ -1760,9 +1760,11 @@ pub enum ResultBlock {
     /// What a task produced, with where it is.
     Produced { run_id: RunId, summary: String, items: Vec<ContentRef> },
     /// An offer that waits for an answer; the offers are a closed list.
-    Offer { offer: ResultOffer, run_id: Option<RunId> },
+    Offer { offer: ResultOffer, run_id: Option<RunId>, workflow_name: Option<String> /* OH-WF-3, 2026-02-28 */ },
     /// A list to tick (Ready to publish, §5.14).
     Checklist { title: String, items: Vec<ContentRef> },
+    /// A workflow Ordin proposed, saved as version 1 (OrdinHost.md OH-WF-2; amended 2026-02-28, plan 26).
+    WorkflowSaved { workflow_id: WorkflowId, name: String },
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -2647,6 +2649,74 @@ Types of the `minutes` group (ServiceApi.md SVC-MIN-1), defined once here and co
 - **WIRE-MIN-4 Status and settings.** `MinutesSettings { speech_model: "larger" | "smaller", delete_recordings_after_save: bool, obs_port: 1024–65535 }`; `MinutesSettingsChange` (each field optional, at least one); `SpeechModelInfo { choice, file_name, size_mb, folder, present }`; `ObsState` tagged by `state` (`not_installed`, `not_reachable`, `password_needed`, `password_refused`, `version_unsupported { obs_version }`, `ready { obs_version, others_heard }`, `recording { started_at, others_heard }`); `RecordingView { id, workspace_id, started_at, others_heard }`; `MinutesStatus { settings, model, model_consent_given, writer_notice_seen, writer_name, recorder, recording? }`. `SpeechModelInfo.folder` is the one path that crosses the boundary, read-only, for the consent prompt. Used by: Minutes Service, Transcription Service, OBS Recorder Adapter, screens.
 - **WIRE-MIN-5 Transcript.** `Transcript { format: 1, source_kind, source_name, language?, duration_ms, utterances: [Utterance { start_ms, end_ms, speaker?, text }] }` (TranscriptionService.md). Used by: Transcription Service (owner), Minutes Service, screens.
 - **WIRE-MIN-6 Inputs.** `MinutesExportInput { minutes_id, format: "pdf" | "docx" }`; `MinutesSaveEditInput { minutes_id, body, base_revision }`; `ObsPasswordInput { password (1–256) }` with a `Debug` that hides `password`; the one-field inputs of SVC-MIN-1.
-- **WIRE-MIN-7 Jobs for Ordin** *(Approved by the user, 2026-11-21 ("approve as written"))*. `MinutesJobPurpose` (`minutes` | `transcript`); `MinutesJob` gains `purpose` (`#[serde(default)]` → `minutes`, so a job written without it reads as minutes); `MinutesJobState` gains `transcript_ready`. Used by: Minutes Service, Ordin Host (`MinutesPort`), screens (MinutesService.md MIN-TR-5).
-- **WIRE-MIN-8 The speech model setting** *(Approved by the user, 2026-11-22 ("approve as written"))*. `SpeechModelSetting` (`recommended` | `larger` | `smaller`, `#[serde(rename_all = "snake_case")]`); `MinutesSettings.speech_model` and `MinutesSettingsChange.speech_model` become `SpeechModelSetting`; `MinutesStatus` gains `recommended_model: SpeechModelChoice`. `SpeechModelChoice` (`larger` | `smaller`) is unchanged and stays the type of `SpeechModelInfo.choice`. Used by: Minutes Service, screens (MinutesService.md MIN-MACH-1, MIN-MACH-3).
-- **WIRE-RUN-SRV-1 Named tool servers** *(Approved by the user, 2026-11-21 ("approve as written"))*. `StartRun` gains `only_servers: Option<Vec<ServerName>>` (`#[serde(default, skip_serializing_if = "Option::is_none")]`): the only MCP servers whose tools the run's session is offered; absent offers every server as before. Set only for a minutes run (OrdinHost.md OH-MIN-10); copied into the MCP Front's `SessionGrant` (McpFront.md SA-MCP-SRV-01).
+- **WIRE-MIN-7 Jobs for Ordin** *(Approved by the user, 2026-01-31 ("approve as written"))*. `MinutesJobPurpose` (`minutes` | `transcript`); `MinutesJob` gains `purpose` (`#[serde(default)]` → `minutes`, so a job written without it reads as minutes); `MinutesJobState` gains `transcript_ready`. Used by: Minutes Service, Ordin Host (`MinutesPort`), screens (MinutesService.md MIN-TR-5).
+- **WIRE-MIN-8 The speech model setting** *(Approved by the user, 2026-02-01 ("approve as written"))*. `SpeechModelSetting` (`recommended` | `larger` | `smaller`, `#[serde(rename_all = "snake_case")]`); `MinutesSettings.speech_model` and `MinutesSettingsChange.speech_model` become `SpeechModelSetting`; `MinutesStatus` gains `recommended_model: SpeechModelChoice`. `SpeechModelChoice` (`larger` | `smaller`) is unchanged and stays the type of `SpeechModelInfo.choice`. Used by: Minutes Service, screens (MinutesService.md MIN-MACH-1, MIN-MACH-3).
+- **WIRE-RUN-SRV-1 Named tool servers** *(Approved by the user, 2026-01-31 ("approve as written"))*. `StartRun` gains `only_servers: Option<Vec<ServerName>>` (`#[serde(default, skip_serializing_if = "Option::is_none")]`): the only MCP servers whose tools the run's session is offered; absent offers every server as before. Set only for a minutes run (OrdinHost.md OH-MIN-10); copied into the MCP Front's `SessionGrant` (McpFront.md SA-MCP-SRV-01).
+
+## Amendment 2026-02-17 — Approve for this task (W-TA-1) (plan 13 Phase 5)
+
+> **Status:** Approved by the user 2026-02-17 ("approve phase 5 spec as written, build it"). Counterparts: RulesEngine.md RE-TA-1 to RE-TA-6, ApprovalService.md AS-TA-1 to AS-TA-4, ScreensModule.md SM-TA-1 to SM-TA-3.
+
+- **W-TA-1** Additive, and an older reader ignores both:
+  - `PressDecision` gains `ApproveForTask` (`"approve_for_task"`);
+  - `ApprovalCard` gains `#[serde(default)] pub for_task: bool`, true when the card may be approved for the rest of its task.
+
+```rust
+#[serde(rename_all = "snake_case")]
+pub enum PressDecision { Approve, Reject, ApproveForTask }
+```
+
+A round trip of each value through JSON gives the same value; a card without `for_task` reads `false`.
+
+## Amendment 2026-02-26 — Autonomous decisions (W-AU-1 to W-AU-4) (ADR-128; Approved)
+
+> **Status:** Approved by the user 2026-02-26 ("approve all, go with your recommendations"). **derivedFromHld:** 0.78.0. Counterparts: RuntimeAdapterInterface.md RA-TELL-1, CrewOrchestrator.md CO-AU types, ServiceApi.md SVC-AU-1 to SVC-AU-6.
+
+- **W-AU-1** `DecisionId`, a new identifier in `crates/ordin-types/src/id.rs`, made as `CrewRunId` is (a UUID v4, its canonical lower-case text on the wire).
+- **W-AU-2** `AdapterVerb` (`crates/ordin-types/src/wire/run.rs:53`) gains `Tell` (`"tell"`). The start-up report and `unsupported_verbs` lists carry it; an older reader never receives it from an older adapter.
+- **W-AU-3** `Block` gains `Choice(ChoiceBlock)` (`"choice"`); `QuestionBlock` gains `recommended: Option<u8>`, absent when `None`, so a stored or older block reads unchanged.
+- **W-AU-4** `ChangedChoice` (`{"kind":"option","option":n}` | `{"kind":"other","text":"…"}`), `ChangeDelivery` (`"told"` | `"step_redone"`) and `WorkspacePrinciplesView { workspace_id, principles, boundaries, autonomy_on }`, as ServiceApi.md SVC-AU-1 and SVC-AU-2 define them.
+
+A round trip of each new value through JSON gives the same value.
+
+## Amendment 2026-02-28 — Folders (W-FO-1 to W-FO-4) (Approved)
+
+> Approved by the user 2026-02-28 ("approve all, go with your recommendations"; FOLDER_BIN_MAX_FILES kept at 5 000). derivedFromHld: 0.78.1. Owners: FileService.md FS-FO, ServiceApi.md SVC-FO, KnowledgeService.md KS-FO, OrdinDesktop.md DSK-FO-1.
+
+- **W-FO-1** `FolderBinTicket { place_id: PlaceId, path: String, files: Vec<BinTicket>, folders: Vec<String> }` (FileService.md FS-FO-7), with the input types `FilesCreateFolderInput { workspace_id, place_id, parent, name }`, `FilesRenameInput { workspace_id, place_id, path, new_name }`, `FilesMoveFolderToBinInput { workspace_id, place_id, path }`, `FilesRestoreFolderFromBinInput { ticket: FolderBinTicket }`.
+- **W-FO-2** `KnowledgeWriteInput` gains `folder: Option<String>` and `PageSummary` gains `own_folder: Option<String>`; both are absent when `None`, so stored or older values read unchanged.
+- **W-FO-3** `EventKind::PlaceChanged` (`"place_changed"`) and `ServiceEvent::PlaceChanged { place_id: PlaceId, folders: Vec<String> }`.
+- **W-FO-4** `AppPickFilesResult { files: Vec<String> }`.
+
+A round trip of each new value through JSON gives the same value.
+
+## Amendment 2026-02-28 — Getting a GitHub repository (W-CL-1 to W-CL-3) (Approved)
+
+> Approved by the user 2026-02-28 ("approve all, go with your recommendations"), with the HLD changes of revision 0.79.0. derivedFromHld: 0.79.0. Owners: ProjectService.md PRJ-CL, ServiceApi.md SVC-CL.
+
+- **W-CL-1** `RemoteBranches { repository: String /* owner/name */, default_branch: String, branches: Vec<String> /* ≤ 5 000 */, truncated: bool, default_parent: String }`, with the input `ProjectsRemoteBranchesInput { address: String }`.
+- **W-CL-2** `CloneId(pub uuid::Uuid)` (UUIDv7, serialised as a string); `CloneState { Running, Done, Failed, Cancelled }` (`snake_case`); `CloneProgress { state: CloneState, received_objects: u64, total_objects: u64, received_bytes: u64, path: Option<String>, existing: bool, error: Option<ServiceError> }`, `path` set only with `Done`, `error` only with `Failed`; inputs `ProjectsStartCloneInput { address: String, branch: String, parent: Option<String> }`, result `ProjectsStartCloneResult { clone_id: CloneId }`, `ProjectsCloneProgressInput { clone_id }`, `ProjectsCancelCloneInput { clone_id }`.
+- **W-CL-3** `CloneRemovalFacts { downloaded_by_ordin: bool, uncommitted_files: u32, unpushed_commits: u32, stashes: u32 }`; inputs `ProjectsCloneRemovalFactsInput { source_link_id: SourceLinkId }`, `ProjectsDeleteDownloadedCopyInput { path: String }`.
+
+A round trip of each new value through JSON gives the same value.
+
+## Amendment 2026-02-28 — Links filed in folders (W-LF-1 to W-LF-3) (Approved)
+
+> Approved by the user 2026-02-28. derivedFromHld: 0.80.0. Owners: WorkspaceService.md WS-LF, ServiceApi.md SVC-LF.
+
+- **W-LF-1** `SourceLink` (2C domain) gains `#[serde(default)] pub filed_in: String` — a filing path (WorkspaceService.md *Filing path*), `""` at the top. A value without the field reads as `""`; an older reader ignores it.
+- **W-LF-2** `WorkspacesFileLinkInput { source_link_id: SourceLinkId, folder: String }`, result `SourceLink`; `WorkspacesAddLinkInput` gains `folder: Option<String>` (absent when `None`).
+- **W-LF-3** `FilesRestoreFolderFromBinInput` gains `workspace_id: Option<WorkspaceId>` (absent when `None`).
+
+A round trip of each new value through JSON gives the same value.
+
+## Amendment 2026-02-28 — Groups (W-GR-1 to W-GR-4) (Approved)
+
+> Approved by the user 2026-02-28 ("approved, run /breakdown"). derivedFromHld: 0.81.0. Owners: WorkspaceService.md WS-GR, ServiceApi.md SVC-GR.
+
+- **W-GR-1** `GroupEntry { path: String, name: String, has_folder: bool }` — `path` a *Group path* without a trailing `/`.
+- **W-GR-2** `GroupBinTicket { workspace_id: WorkspaceId, path: String, folder_ticket: Option<FolderBinTicket> }` (`folder_ticket` absent when `None`; `FolderBinTicket` is W-FO-1's).
+- **W-GR-3** Inputs: `WorkspacesCreateGroupInput { workspace_id, parent: String, name: String }`, `WorkspacesGroupsInput { workspace_id, parent: String }`, `WorkspacesRenameGroupInput { workspace_id, path: String, new_name: String }`, `WorkspacesBinGroupInput { workspace_id, path: String }`, `WorkspacesRestoreGroupInput { ticket: GroupBinTicket }`.
+- **W-GR-4** No existing type changes; `SourceLink.filed_in` (W-LF-1) now names a group.
+
+A round trip of each new value through JSON gives the same value.

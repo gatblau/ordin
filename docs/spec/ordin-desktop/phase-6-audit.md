@@ -94,9 +94,9 @@ None outstanding for the spec set. The plan's own open assumptions (confirmation
 - **Seventh audit (first after the Slack amendment): Failed**, D-1…D-5 — fixed.
 - **Sixth audit (January 2026): Passed** for the set before the Slack amendment. Earlier runs: every defect fixed and still fixed.
 
-## Amendment audit, 2026-11-21 — Ordin's minutes and transcription tools (approved)
+## Amendment audit, 2026-01-31 — Ordin's minutes and transcription tools (approved)
 
-> **Scope:** amended — `components/OrdinHost.md` (OH-MIN-4 to OH-MIN-11; OH-MIN-1 step 4), `components/MinutesService.md` (MIN-TR-1 to MIN-TR-5), `components/TranscriptionService.md` (TRX-ORD-1, TRX-ORD-2), `components/ServiceApi.md` (SVC-MIN-2 amended, SVC-MIN-5), `components/ScreensModule.md` (SM-MIN-11), `components/OrdinDesktop.md` (DSK-MIN-6), `components/McpFront.md` (SA-MCP-SRV-01), `components/SessionSupervisor.md` (SUP-SRV-1), `components/ClaudeLocalAdapter.md` and `components/CopilotLocalAdapter.md` (the copy into `SessionGrant`), `cross-cutting/ErrorHandling.md` (6 codes), `phase-2c-shared-types-wire.md` (WIRE-MIN-7, WIRE-RUN-SRV-1), `phase-5-playbook.md` (PB-MIN-4). HLD: `09-decisions.md` ADR-122 amended, revision 0.70.0. **Status:** self-audit passed; Approved by the user, 2026-11-21 ("approve as written").
+> **Scope:** amended — `components/OrdinHost.md` (OH-MIN-4 to OH-MIN-11; OH-MIN-1 step 4), `components/MinutesService.md` (MIN-TR-1 to MIN-TR-5), `components/TranscriptionService.md` (TRX-ORD-1, TRX-ORD-2), `components/ServiceApi.md` (SVC-MIN-2 amended, SVC-MIN-5), `components/ScreensModule.md` (SM-MIN-11), `components/OrdinDesktop.md` (DSK-MIN-6), `components/McpFront.md` (SA-MCP-SRV-01), `components/SessionSupervisor.md` (SUP-SRV-1), `components/ClaudeLocalAdapter.md` and `components/CopilotLocalAdapter.md` (the copy into `SessionGrant`), `cross-cutting/ErrorHandling.md` (6 codes), `phase-2c-shared-types-wire.md` (WIRE-MIN-7, WIRE-RUN-SRV-1), `phase-5-playbook.md` (PB-MIN-4). HLD: `09-decisions.md` ADR-122 amended, revision 0.70.0. **Status:** self-audit passed; Approved by the user, 2026-01-31 ("approve as written").
 
 | # | Item | Result |
 |---|---|---|
@@ -107,7 +107,7 @@ None outstanding for the spec set. The plan's own open assumptions (confirmation
 | 5 | Gherkin per behaviour | Pass — OrdinHost 9 scenarios, MinutesService 4, McpFront 1 |
 | 6 | No unverified identifier | Pass — ports, types, crates and ids read in this run (Evidence lines) |
 | 7 | No banned phrase | Pass — after one fix in OH-MIN-8 |
-| 8 | Security for every entry point | Pass — tools offered to Ordin only; person-only set widened (SVC-MIN-2); paths confined to the folder after link resolution; export never replaces a file; a minutes run limited to server `ordin` in the MCP Front, closing the 2026-11-21 finding |
+| 8 | Security for every entry point | Pass — tools offered to Ordin only; person-only set widened (SVC-MIN-2); paths confined to the folder after link resolution; export never replaces a file; a minutes run limited to server `ordin` in the MCP Front, closing the 2026-01-31 finding |
 | 9 | Long work never holds a tool call | Pass — transcription is a job (MIN-TR-1); tool calls stay within McpFront.md's 300 s |
 | 10 | Build switch | Pass — every tool and type behind `minutes`; `only_servers` in every build, unused without it |
 | 11 | Playbook | Pass — PB-MIN-4 names the steps and the gate |
@@ -123,9 +123,9 @@ None outstanding for the spec set. The plan's own open assumptions (confirmation
 - **A-5** A recording turned into text for Ordin passes the one-time notice, because Ordin sends the text to the AI service when it reads it.
 - **A-6** Ordin gets no tool to stop a recording.
 
-## Amendment audit, 2026-11-22 — The speech model chosen by the machine (approved)
+## Amendment audit, 2026-02-01 — The speech model chosen by the machine (approved)
 
-> **Scope:** amended — `components/TranscriptionService.md` (TRX-MACH-1 to TRX-MACH-4), `components/MinutesService.md` (MIN-MACH-1 to MIN-MACH-4), `components/ScreensModule.md` (SM-MIN-12), `phase-2c-shared-types-wire.md` (WIRE-MIN-8), `phase-1-analysis.md` (SA-MIN-01, SA-MIN-03, C-110), `phase-5-playbook.md` (PB-MIN-5). HLD: `09-decisions.md` ADR-122 and the `00-overview.md` glossary amended, revision 0.71.0. **Status:** self-audit passed; Approved by the user, 2026-11-22 ("approve as written").
+> **Scope:** amended — `components/TranscriptionService.md` (TRX-MACH-1 to TRX-MACH-4), `components/MinutesService.md` (MIN-MACH-1 to MIN-MACH-4), `components/ScreensModule.md` (SM-MIN-12), `phase-2c-shared-types-wire.md` (WIRE-MIN-8), `phase-1-analysis.md` (SA-MIN-01, SA-MIN-03, C-110), `phase-5-playbook.md` (PB-MIN-5). HLD: `09-decisions.md` ADR-122 and the `00-overview.md` glossary amended, revision 0.71.0. **Status:** self-audit passed; Approved by the user, 2026-02-01 ("approve as written").
 
 | # | Item | Result |
 |---|---|---|
@@ -149,3 +149,273 @@ None outstanding for the spec set. The plan's own open assumptions (confirmation
 - **A-2** The recommendation is worked out again on every start, so moving to another computer changes it; the person's own choice is never overwritten.
 - **A-3** A settings file written before this amendment keeps its value as the person's choice.
 - **A-4** Choosing the larger model on a computer it does not suit is allowed, with a one-line warning, not refused.
+
+## Amendment audit, 2026-02-02 — The Copilot CLI is the person's own install (approved)
+
+> **Scope:** amended — `components/SetupAssistant.md` (SET-CPX-1 to SET-CPX-6), `components/CopilotLocalAdapter.md` (CPA-CPX-1 to CPA-CPX-5), `components/OrdinDesktop.md` (DSK-CPX-1 to DSK-CPX-5), `components/OrdinServer.md` (SRV-CPX-1), `components/ScreensModule.md` (SM-CPX-1), `phase-1-analysis.md` (C-112), `phase-2-architecture.md` (diagram node and external-programs line), `cross-cutting/LicenceCheck.md` (*Internal Logic* 6), `phase-5-playbook.md` (§7.5). Source: HLD ADR-123, revision 0.73.0.
+
+| # | Item | Result |
+|---|---|---|
+| 1 | Complete data models | Pass — `CopilotCliSource`, `CopilotCli { path, version }`; `CopilotAdapterConfig` without `cli_path`, `cli_version`; `DesktopPaths` without `copilot_cli` |
+| 2 | Every action has trigger, inputs, outputs, side effects, errors | Pass — `find_copilot_cli`, the probe's `locate`, `CopilotCliSource::current`, `start` step 3, the probe calls |
+| 3 | Error table per changed component | Pass — SetupAssistant (3 rows), CopilotLocalAdapter (3 rows), OrdinDesktop (row narrowed to `ordin-hook`) |
+| 4 | Codes registered | Pass — none added: `SETUP_HARNESS_MISSING`, `SETUP_HARNESS_UNTESTED`, `SETUP_HARNESS_CHECK_FAILED`, `CPA_SERVER_START_FAILED`, `CPA_PROBE_FAILED`, `CPA_HARNESS_UNTESTED`, `DSK_SIDECAR_MISSING` exist |
+| 5 | Gherkin per behaviour | Pass — SetupAssistant 7, CopilotLocalAdapter 4 (plus the amended background), OrdinDesktop 2 plus the rewritten sidecar scenario, ScreensModule 2 |
+| 6 | No unverified identifier | Pass — every type and code above is visible in the amended specs or the existing ones (`HarnessLocation { path, version }` SetupAssistant.md `:335`; `not_found` OrdinDesktop.md `:3119`; `find_claude_code` `crates/ordin-setup/src/process.rs:225`). The install folders are bound to C-112, sourced from GitHub's install documentation |
+| 7 | No banned phrase | Pass |
+| 8 | Security for every entry point | Pass — no new entry point; `COPILOT_GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` stay out of the CLI's environment (2D-1c); ordin reads no Copilot credential (ADR-044) |
+| 9 | Long work never holds a tool call | Pass — `copilot --version` runs with a 10 s limit, as Claude Code's |
+| 10 | Build switch | Pass — the probe and `CopilotCliSource` exist only with `copilot`; a build without it is unchanged (DSK-UP-5) |
+| 11 | Playbook | Pass — §7.5 amended; Step 47's gate is unchanged (the adapter is tested against its doubles) |
+| 12 | HLD consistency | Pass — ADR-123 amends ADR-001; 02, 05, 08 and 10 amended in the same review; revision 0.73.0 |
+| 13 | Spec anchors | Not run — `make doc-ref-check` runs on the server once the draft is approved and committed |
+
+### Assumptions chosen here (the user may change any)
+
+- **A-1** The CLI is asked for at every session start (`CopilotCliSource`), so installing Copilot needs no restart; Claude Code keeps its path fixed at start (OrdinDesktop.md OQ-REC-4 (b)), unchanged here.
+- **A-2** A missing CLI at session start reuses `CPA_SERVER_START_FAILED`; no new code.
+- **A-3** No install button for Copilot, matching what Claude Code had before SM-FS-9 (ADR-123).
+- **A-4** The personal server keeps the operator's install at the profile's pinned path (SRV-CPX-1).
+
+### Open question — resolved
+
+- **OQ-CPX-1** *Resolved 2026-02-02 by the user ("allow Copilot without a company profile"), option (b):* with no company profile, every harness with a registered probe is checked, Claude Code first (SetupAssistant.md SET-CPX-6).
+
+### Verdict
+
+Passed. Approved by the user 2026-02-02 ("approve, and allow Copilot without a company profile"), with the HLD changes of revision 0.73.0.
+
+## Amendment audit, 2026-02-04 — Copilot receives ordin's own tools as declared tools (approved)
+
+> **Scope:** amended — `components/CopilotLocalAdapter.md` (CPA-HT-1 to CPA-HT-7), `components/McpFront.md` (SA-MCP-HT-1 to SA-MCP-HT-4). `components/OrdinDesktop.md` is unchanged: the adapter already receives the `McpFront` it needs (CPA-CPX-2), and nothing new is wired. Source: HLD ADR-124, revision 0.74.0.
+
+| # | Item | Result |
+|---|---|---|
+| 1 | Complete data models | Pass — `HostTool`, `HostToolAnswer`, `HostToolHandler`, `SessionOptions` fields; `ToolDispatch::harness_tools`, `dispatch_harness` |
+| 2 | Every action has trigger, inputs, outputs, side effects, errors | Pass — declaration at `start` and `resume`, answering a call, cancel |
+| 3 | Error table per changed component | Pass — no new rows: every outcome maps to existing `MCP_` and `CPA_` codes (CPA-HT-7, SA-MCP-HT-4) |
+| 4 | Codes registered | Pass — none added |
+| 5 | Gherkin per behaviour | Pass — CopilotLocalAdapter 5, McpFront 3 |
+| 6 | No unverified identifier | Pass — `ToolDispatch`, `ToolSpec`, `ToolCallResult`, `CallVia` (`crates/ordin-mcp-front/src/provider.rs:35-56`, `:202`; `crates/ordin-mcp-front/src/types.rs:172`); the CLI wire names `tools`, `external_tool.requested`, `session.tools.handlePendingToolCall`, `textResultForLlm`, `resultType` were read from the published `github-copilot-sdk` 1.0.35 crate (its session and types modules) and confirmed against CLI 1.0.115 by `crates/ordin-copilot-adapter/tests/harness.rs` `host_probe_a_tool_ordin_declares_reaches_ordin` |
+| 7 | No banned phrase | Pass |
+| 8 | Security for every entry point | Pass — the new entry is the CLI connection ordin already owns; every call is decided by the Rules Engine in the pipeline (ADR-037 enforcement at the server kept); arguments and outputs are never logged (step 21) |
+| 9 | Long work never holds a tool call | Pass — the pipeline's `call_timeout` and cancel apply unchanged |
+| 10 | Build switch | Pass — behind `copilot`, as the adapter |
+| 11 | Playbook | Pass — no new step; plan 08 gains a build phase before Phase 11 |
+| 12 | HLD consistency | Pass — ADR-124 amends ADR-037 for Copilot; 02, 08, 10 amended; revision 0.74.0 |
+| 13 | Spec anchors | Not run — `make doc-ref-check` runs on the server once approved and committed |
+
+### Assumptions chosen here (the user may change any)
+
+- **A-1** Host tool names are `mcp__<server>__<tool>`, the name the Rules Engine and the Hook Relay already match, so one rule covers both harnesses (the user's decision of 2026-02-04). A name over 64 characters is skipped and logged. The 64-character limit is the common model-API function-name limit, assumed for the CLI.
+- **A-2** Tools added mid-session reach the next session. Withdrawn ones are refused by the pipeline (the user's decision of 2026-02-04). Whether the CLI can replace declared tools during a session is unverified.
+- **A-3** Progress reaches the journal and screens only (the user's decision of 2026-02-04).
+- **A-4** If the CLI asks permission for a declared tool, the existing classification as `OrdinMcpFront` answers it (the user's decision of 2026-02-04). The proof run records whether it asks.
+
+### Verdict
+
+Passed. Approved by the user 2026-02-04 ("proceed with recommendations"), with the HLD changes of revision 0.74.0.
+
+
+## Amendment audit, 2026-02-04 — The assistant chosen at first start (approved)
+
+> **Scope:** amended — `components/SetupAssistant.md` (SET-CHO-1 to SET-CHO-7), `components/OrdinDesktop.md` (DSK-CHO-1 to DSK-CHO-4; DSK-AGM-1 *Harness* sentence replaced), `components/ServiceApi.md` (SVC-CHO-1), `components/ScreensModule.md` (SM-FS-10 to SM-FS-12). Source: HLD ADR-125, UX-A88, revision 0.75.0. Licence detection (an assistant signed in without a licence) is out of this audit by the user's decision of 2026-02-04 and follow as a separate amendment.
+
+| # | Item | Result |
+|---|---|---|
+| 1 | Complete data models | Pass — `HarnessChoice`, `ChoiceError`, `CheckKind::HarnessChoice`, `ChooseHarness`, `ChooseHarnessResult`, `QuitReason::HarnessChosen`; no attachment state added (offered = `ready` or `needs_sign_in`) |
+| 2 | Every action has trigger, inputs, outputs, side effects, errors | Pass — the question (SET-CHO-3), `choose_harness` (SET-CHO-4), `setup.choose_harness` and the restart (DSK-CHO-2), the screen (SM-FS-10, SM-FS-11) |
+| 3 | Error table per changed component | Pass — three rows in SetupAssistant and OrdinDesktop; Screens draw them (SM-FS-11) |
+| 4 | Codes registered | Pass — `SETUP_NO_CHOICE_PENDING`, `SETUP_HARNESS_NOT_OFFERED`, `SETUP_CHOICE_NOT_SAVED`, each with its message id in SM-FS-12 |
+| 5 | Gherkin per behaviour | Pass — SetupAssistant 10, OrdinDesktop 6, ServiceApi 2, ScreensModule 5; each behaviour of ADR-125 has a scenario |
+| 6 | No unverified identifier | Pass — existing names read this session: `listed_harnesses`, `ready_harness`, `guided_harness` (`crates/ordin-setup/src/assistant.rs:416`, `:498`; `checks.rs:497`), `CheckKind`, `CheckTrigger`, `ProgressStep` (`crates/ordin-setup/src/types.rs:60`, `:261`, `:369`), `HarnessAttachmentState` (`crates/ordin-types/src/domain/identity.rs:117`), `in_this_version`, `harness_to_use` (`apps/desktop/src/agent_settings.rs:139`, `:146`), `QuitReason`, `AfterQuit` (`apps/desktop/src/core.rs:29`, `:54`), `PERSON_ONLY_COMMANDS` (ServiceApi SVC-MIN-2), the catalogue count 471 (ServiceApi SVC-MIN-5). New names are marked as introduced by these amendments |
+| 7 | No banned phrase | Pass |
+| 8 | Security for every entry point | Pass — `setup.choose_harness` is `Local` and person-only, its input is a closed enum with `deny_unknown_fields`, and it writes only the person's own preference |
+| 9 | Backward compatibility | Pass — a company profile, one assistant found, or an existing choice gives the earlier behaviour (SET-CHO-2, SET-CHO-3, SET-CHO-5); `preferences.json` keeps `format` 1 |
+| 10 | Build switch | Pass — a build without `copilot` registers no Copilot probe, so the question is never asked, and a stored Copilot choice reads `not_in_this_version` (DSK-CHO-1) |
+| 11 | UX (UX-A88) | Pass — one main action whose words say what happens (11 §3, §4); no preselection; the layout stays inside the first-start frame (SM-FS-2); no icon-only button, so UX-A14 is not engaged |
+| 12 | Playbook | Pass — no new component; plan 08 gains the build phases through `/breakdown` |
+| 13 | HLD consistency | Pass — ADR-125, 03 *First start* note, 11 §5.1 UX-A88, changelog line; revision 0.75.0; every amendment carries `derivedFromHld: 0.75.0` |
+| 14 | Spec anchors | Not run — `make doc-ref-check` runs on the server once the amendments are approved and committed |
+
+### Assumptions chosen here (the user may change any)
+
+- **A-1** An installed but signed-out assistant is offered and marked "You'll sign in next" (the user's decision of 2026-02-04).
+- **A-2** An assistant reporting no access is not offered (SA-CHO-02).
+- **A-3** The restart follows only a first-start answer that changes the assistant in use; Settings keeps "next start".
+- **A-4** The question's words (SM-FS-12) are drafts for the user's approval.
+
+### Verdict
+
+Passed. Approved by the user 2026-02-04 ("approve as written"), with the HLD changes of revision 0.75.0.
+
+## Re-run 2026-02-24 — Self improvement (ADR-127)
+
+Scope: SelfImprovement.md (new); amendments PKG-SI-1 to PKG-SI-3, PRJ-SI-1, OH-SI-1, OH-SI-2, SVC-SI-1, SM-SI-1; inventory row; playbook §7.16.
+
+| Item | Result |
+|---|---|
+| Every component has purpose, interface, logic, data model, error table, Gherkin | Pass (14 error rows, 11 scenarios) |
+| Every error-table row has a scenario or a stated outcome | Pass |
+| Gaps empty in every changed spec | Pass |
+| No banned phrases | Pass |
+| No RFC citations in specs; no private vendors named | Pass |
+| derivedFromHld matches the HLD revision (0.77.0) | Pass |
+| Every new component is in the inventory and the Playbook | Pass |
+| HLD changelog line present for revision 0.77.0 | Pass |
+| `scripts/check-doc-refs.sh` | Pass (0 dangling) |
+
+Verdict: **passed**.
+
+## Re-run 2026-02-26 — Autonomous decisions (ADR-128)
+
+Scope: amendments RA-TELL-1 to RA-TELL-5, CLA-TELL-1 to CLA-TELL-5, CPA-TELL-1 to CPA-TELL-5, SUP-TELL-1 to SUP-TELL-4, WS-PR-1 to WS-PR-7, CO-AU-1 to CO-AU-14, OH-AU-1 to OH-AU-9, SVC-AU-1 to SVC-AU-6, DSK-AU-1 to DSK-AU-4, SM-AU-1 to SM-AU-10; phase-2c W-AU-1 to W-AU-4; phase-1 SA-AU-01 to SA-AU-08, C-114, C-115, three glossary terms; phase-2 note; playbook §7.17.
+
+| Item | Result |
+|---|---|
+| Every amendment has its rules, data, error table and Gherkin | Pass (10 amendments; 46 error rows; 52 scenarios) |
+| Every error-table row has a scenario or a stated outcome | Pass |
+| Every identifier cited as existing was read in this session (evidence lines in each amendment) | Pass |
+| Gaps empty in every changed spec | Pass |
+| No banned phrases | Pass |
+| No RFC citations in specs; no private vendors named | Pass |
+| RFC acceptance criteria 1–17 each traced: 1 DSK-AU-1; 2 SM-AU-2; 3 SM-AU-3; 4 WS-PR-3/4; 5 WS-PR-4/5, SM-AU-3; 6 CO-AU-1; 7 CO-AU-5 step 4; 8 CO-AU-5 step 1; 9 CO-AU-5 steps 3, 6; 10 CO-AU-3; 11 OH-AU-4, OH-AU-8, SM-AU-7; 12 CO-AU-7, SM-AU-5; 13 CO-AU-9/10, SM-AU-6 (changed: told, else redone — user decision 2026-02-26); 14 CO-AU-8; 15 CO-AU-1, OH-AU-9; 16 OH-AU-3, CO-AU-5; 17 SM-AU-10 | Pass |
+| Safety design unchanged: approvals, the Rules Engine's *ask*, actions that leave the company, `ask_person`, guardrails | Pass (CO-AU-1, RA-TELL-4, OH-AU-9) |
+| Migration additive and forward-only, existing steps untouched | Pass (WS-PR-2) |
+| derivedFromHld matches the HLD revision (0.78.0) | Pass |
+| HLD changelog line present for revision 0.78.0 | Pass |
+| UX check: §4 menus and one main action; UX-A14 | Pass (SM-AU-2, SM-AU-3) |
+| Spikes are their own plan phases ahead of the steps they gate | Pass (PB-AU-1) |
+| `scripts/check-doc-refs.sh` | Not run — runs on the server once approved |
+
+### Verdict
+
+**Passed.** Approved by the user 2026-02-26 ("approve all, go with your recommendations"), with the HLD changes of revision 0.78.0. SA-AU-04 confirmed: principles that point to different options ask the person.
+
+## Re-run 2026-02-28 — First-class folders under Documents and Knowledge
+
+Scope: amendments FS-FO-1 to FS-FO-9, SVC-FO-1 to SVC-FO-7, KS-FO-1 to KS-FO-6, SM-FO-1 to SM-FO-13, DSK-FO-1, EH-FO-1; phase-2c W-FO-1 to W-FO-4.
+
+| Item | Result |
+|---|---|
+| Every amendment has its rules, data, error table and Gherkin | Pass (5 component amendments; 30 error rows; 40 scenarios) |
+| Every error-table row has a scenario or a stated outcome | Pass |
+| Every new client-visible code is in the registry with its retryability (enumerated from the amendments: `FILE_NAME_INVALID`, `FILE_FOLDER_PLACE_REFUSED`, `FILE_FOLDER_TOO_DEEP`, `FILE_FOLDER_TOO_LARGE`, `FILE_FOLDER_KEPT`, `KNOW_FOLDER_INVALID`; reused: `FILE_MOVE_NAME_TAKEN`, `FILE_MOVE_IN_USE`, `FILE_BIN_UNAVAILABLE`, `FILE_RESTORE_TARGET_EXISTS`, `FILE_VERSION_COPY_MISSING`, `FILE_WRITE_FAILED`, `FILE_PLACE_NOT_FOUND`, `KNOW_FILE_UNAVAILABLE`, `DSK_PICKER_UNAVAILABLE`, each read in `crates/ordin-files/src/error.rs` or ErrorHandling.md) | Pass (EH-FO-1) |
+| Every cross-component interaction documented on both sides | Pass (each amendment names its counterparts; FS↔SVC↔SM, KS↔SVC↔SM, DSK↔SM) |
+| Every identifier cited as existing was read in this session (evidence lines in each amendment) | Pass |
+| Gaps empty in every changed spec | Pass |
+| No banned phrases | Pass (one "manages" replaced) |
+| No RFC citations in specs; no private vendors named | Pass |
+| Security for every entry point | Pass (FS-FO-3 path confinement, SVC-FO-4 workspace check, person-only commands; logs carry counts only) |
+| Performance targets for latency-sensitive paths | Pass (FS-FO perf line, SVC-FO-7 coalescing, SM-FO perf line) |
+| Schema | Pass (no schema change) |
+| Shared types defined once in 2C | Pass (W-FO-1 to W-FO-4) |
+| Assumptions recorded | Pass (SA-FO-01) |
+| derivedFromHld matches the HLD revision (0.78.1) | Pass |
+| HLD changelog line present for revision 0.78.1 | Pass |
+| UX check: §4 menus and one main action; UX-A14 | Pass (SM-FO header; every dialog one main action) |
+| Request acceptance criteria 1–18 each traced: 1 FS-FO-5, SM-FO-3; 2 FS-FO-5; 3 FS-FO-2, FS-FO-3; 4 FS-FO-6, SM-FO-4; 5 FS-FO-6 (FS-MV-4); 6 FS-FO-7/8, SM-FO-5 (**narrowed**: the file count is shown after binning, in the Undo line, not in the question, since no command counts a folder's files before binning); 7 FS-FO-1, SVC-FO-4, SM-FO-1; 8 SM-MV-4 and FS-MV-2 (existing); 9 SM-MV-2 (existing), SM-FO-10; 10 SM-FO-2; 11 SM-FO-6, SM-FO-7, DSK-FO-1; 12 KS-FO-1, SM-FO-9; 13 SA-KLINK-06 (existing) with KS-FO-1; 14 KS-FO-5, KS-FO-6; 15 SM-FO-12; 16 FS-FO-9, SVC-FO-7, SM-FO-11; 17 SVC-FO-7, SM-FO-11 performance; 18 SM-FO-13 and each error table | Pass |
+| `scripts/check-doc-refs.sh` | Pass for these amendments (1 dangling reference, pre-existing in CopilotLocalAdapter.md, a path of the Copilot SDK's own repository, no longer written as a local path (2026-02-28, plan 26)) |
+
+### Verdict
+
+**Passed.** Approved by the user 2026-02-28 ("approve all, go with your recommendations"), with the HLD changes of revision 0.78.1. SA-FO-01 confirmed (5 000 files).
+
+## Re-run 2026-02-28 — A code repository from GitHub
+
+Scope: amendments PRJ-CL-1 to PRJ-CL-9, SVC-CL-1 to SVC-CL-7, SM-CL-1 to SM-CL-9, EH-CL-1; phase-2c W-CL-1 to W-CL-3. The Workspace Service is unchanged: a downloaded copy is linked as an ordinary `git_repository_folder`.
+
+| Item | Result |
+|---|---|
+| Every amendment has its rules, data, error table and Gherkin | Pass (3 component amendments; 23 error rows; 35 scenarios) |
+| Every error-table row has a scenario or a stated outcome | Pass |
+| Every new client-visible code is in the registry with its retryability (12 new `PROJ_CLONE_*` codes; reused `PROJ_SIGN_IN_NEEDED`, `PROJ_REMOTE_UNREACHABLE`, `PROJ_RATE_LIMITED`, `PROJ_GIT_FAILED`, `WS_LINK_NOT_FOUND`, each read in ProjectService.md or WorkspaceService.md) | Pass (EH-CL-1) |
+| Every cross-component interaction documented on both sides | Pass (PRJ↔SVC↔SM; SVC reads WS `list` and `source_links`) |
+| Every identifier cited as existing was read in this session (evidence lines in each amendment) | Pass |
+| Gaps empty in every changed spec | Pass |
+| No banned phrases | Pass |
+| No RFC citations in specs; no private vendors named | Pass |
+| Security for every entry point | Pass (token only in the credentials callback, HTTPS `origin`, no names in logs, person-only local commands, delete only of recorded copies, to the bin) |
+| Performance targets for latency-sensitive paths | Pass (PRJ-CL perf line, SM-CL-9) |
+| Schema | Pass (Project Service step 4 adds `downloaded_repositories`; additive, not destructive; forward-only with the SQLite backup) |
+| Shared types defined once in 2C | Pass (W-CL-1 to W-CL-3) |
+| Assumptions recorded | Pass (SA-CL-01 to SA-CL-05, SA-SVC-CL-01, SA-SM-CL-01) |
+| derivedFromHld matches the HLD revision (0.79.0) | Pass
+| HLD changelog line present for revision 0.79.0 | Pass
+| UX check: §4 menus and one main action; UX-A14 | Pass (each step of *From GitHub* has one primary button) |
+| Request acceptance criteria traced: entry shown locally only SM-CL-1; branches and address forms PRJ-CL-4, SM-CL-2/3; branch checked out and linked PRJ-CL-5, SM-CL-5; opens with the branch (existing `open_project`); sign-in PRJ-CL-4, SM-CL-6; distinct errors PRJ-CL error table; no partial folder PRJ-CL-5; no duplicate PRJ-CL-5 step 3 and SA-CL-03; token never stored PRJ-CL security line; default folder and override PRJ-CL-2, SM-CL-3; keep-or-delete PRJ-CL-8/9, SVC-CL-5, SM-CL-7; `make check` is the build gate | Pass |
+
+### Verdict
+
+**Passed.** Approved by the user 2026-02-28 ("approve all, go with your recommendations"), with the HLD changes of revision 0.79.0 (ADR-129). Assumptions SA-CL-01 to SA-CL-05, SA-SVC-CL-01 and SA-SM-CL-01 accepted as recommended.
+
+## Re-run 2026-02-28 — Workflows as the prototype draws them
+
+Scope: amendment SM-WF-1 to SM-WF-14 of ScreensModule.md; SM-NS-5 item 4 and G-CU-4 amended; playbook §7.18 (PB-WF-1, PB-WF-2). No other component changes: every command used (`workflows.list`, `get`, `check`, `save`, `run`, `import`, `list_in_repositories`, `add_from_repository`, `share`, `send_back`, `use_newer`, `keep_as_own`) is served, read in `crates/ordin-host/src/workflows.rs` and `commands.gen.ts`.
+
+| Item | Result |
+|---|---|
+| The amendment has its rules, data, error table and Gherkin | Pass (14 rules; 6 error rows; 20 scenarios) |
+| Every error-table row has a scenario or a stated outcome | Pass |
+| Every identifier cited as existing was read in this session (the amendment's evidence line) | Pass (word keys checked against `screens-fixed.ftl`; 76 new keys, none colliding) |
+| Identifiers chosen here are marked as such | Pass (the screen `workflows-found:<workspace id>`, the colour tokens `--wf-*`, the new word keys) |
+| No invented command or field | Pass (the newer outline is not drawn, SA-SM-WF-02, because no command returns it) |
+| Gaps empty in the changed spec | Pass (G-CU-4 keeps only the lifecycle half, outside this change) |
+| No banned phrases | Pass |
+| No RFC citations in specs; no private vendors named | Pass |
+| Security for every entry point | Pass (file read in the WebView, no path to the core; every send to a repository through an approval card) |
+| Performance targets | Pass (SM-WF-14: diagram within 100 ms for 50 steps; no list read while folded away) |
+| Schema | Pass (none) |
+| Assumptions recorded | Pass (SA-SM-WF-01 to SA-SM-WF-05) |
+| derivedFromHld matches the HLD revision (0.79.1) | Pass |
+| HLD changelog line present for revision 0.79.1 | Pass |
+| UX check: §4 menus and one main action; UX-A14 | Pass (**Run…** is a workflow row's main action; the group row unfolds like Knowledge) |
+| Request acceptance criteria traced: rows and count SM-WF-1/2; keyboard SM-WF-1; opens screen SM-WF-2; row menu SM-WF-3; group menu SM-WF-4; tree keeps up SM-WF-2; diagram SM-WF-8/9; seven shapes and contrast SM-WF-9; blocks round-trip SM-WF-6 and scenario; Add… and block problems SM-WF-7; shared bands SM-WF-10; Share… SM-WF-10.3/11; linked repositories SM-WF-12; spec gap closed (G-CU-4); gate PB-WF-2 | Pass, with one narrowing: **See what changed** is not drawn (SA-SM-WF-02) |
+
+### Verdict
+
+**Passed.** Approved by the user 2026-02-28 ("approve all, go with your recommendations"), with the HLD changelog line of revision 0.79.1. Assumptions SA-SM-WF-01 to SA-SM-WF-05 accepted as recommended.
+
+
+## Audit 2026-02-28 — Documents as one filing tree (WS-LF, SVC-LF, SM-LF, W-LF)
+
+Scope: WorkspaceService.md WS-LF-1 to WS-LF-9, ServiceApi.md SVC-LF-1 to SVC-LF-6, ScreensModule.md SM-LF-1 to SM-LF-10 (replacing SM-OF-1), phase 2C W-LF-1 to W-LF-3; HLD revision 0.80.0 (04 *Source link*, changelog).
+
+| Item | Result |
+|---|---|
+| Every identifier traced to the repo or an Approved spec | Pass (`source_links` columns and migration steps 1 to 4 read in `sqlite_v3.sql` and `lib.rs`; `own_folder_place_id`; `list_folder`; FS-FO-7 to FS-FO-9; `move-to`, `move-verb`, `tree-own-folder`, `tree-documents` read in `screens.ftl`) |
+| Error table for every new path | Pass (`WS_LINK_FOLDER_NOT_FOUND` added; existing codes reused) |
+| Gherkin per requirement | Pass |
+| Schema change additive with rollback stated | Pass (two added columns, default `''` and null; WS-LF-9) |
+| No banned phrases | Pass |
+| No RFC citations in specs; no private vendors named | Pass |
+| Security for every entry point | Pass (`workspaces.file_link` person-only, scope local; no path or name in logs) |
+| Performance targets | Pass (refile within 50 ms) |
+| Assumptions recorded | Pass (SA-SM-LF-01) |
+| Open Questions | One, non-blocking (OQ-WS-LF-1, team workspaces) |
+| derivedFromHld matches the HLD revision (0.80.0) | Pass |
+| HLD changelog line present for revision 0.80.0 | Pass |
+| UX check: §4 menus and one main action; UX-A14 | Pass (Move to… in the link menu, dragging second; Add link… in the folder menu) |
+| Request acceptance criteria traced: migration WS-LF-9; filing and refusal WS-LF-2/3; rename WS-LF-4; bin and restore WS-LF-6/7, SVC-LF-5/6; removed outside WS-LF-5; catalogue and compatibility SVC-LF-1 to 3; tree drawing SM-LF-1/2; drag and Move to… SM-LF-4/5; bin question SM-LF-7; add from a folder SM-LF-6; knowledge out SM-LF-8; `make ui-contract-check` covers SM-LF requests (plan exit criterion) | Pass |
+
+### Verdict
+
+**Passed.** Approved by the user 2026-02-28 ("approved, run /breakdown"): WS-LF, SVC-LF, SM-LF and W-LF promoted with HLD revision 0.80.0.
+
+## Audit 2026-02-28 — The Documents tree as groups (WS-GR, FS-GR, SVC-GR, SM-GR, W-GR, EH-GR)
+
+Scope: WorkspaceService.md WS-GR-1 to WS-GR-13, FileService.md FS-GR-1 to FS-GR-3, ServiceApi.md SVC-GR-1 to SVC-GR-7, ScreensModule.md SM-GR-1 to SM-GR-8, phase 2C W-GR-1 to W-GR-4, ErrorHandling.md EH-GR-1; HLD revision 0.81.0 (ADR-130, 04 *Group*, glossary *Group*, changelog).
+
+| Check | Result |
+|---|---|
+| Every HLD rule of ADR-130 has an assertion | Pass (1 WS-GR-1/3, 2 WS-GR-2/5/9, 3 WS-GR-6/7/8 and SVC-GR-6, 4 WS-GR-10, 5 WS-GR-11 and FS-GR-3) |
+| Every new command has input, result, scope, effect | Pass (SVC-GR-1 to SVC-GR-5) |
+| Every error path has a code and a test scenario | Pass (WS_GROUP_EXISTS, WS_GROUP_NOT_FOUND, FILE_FOLDER_NOT_EMPTY) |
+| Schema change additive with rollback stated | Pass (one new table; WS-GR-12) |
+| Identifiers cited exist or are introduced here | Pass (`create_folder`, `rename_entry`, `move_folder_to_bin`, `restore_folder_from_bin`, `list_folder`, `check_name`, `filed_in` read in code; new ones declared in Public Interface) |
+| Banned phrases | Pass |
+| Assumptions recorded | Pass (SA-WS-GR-01, SA-WS-GR-02) |
+| Open Questions | None |
+| Gaps | None |
+
+**Passed.** Approved by the user 2026-02-28 ("approved, run /breakdown"): WS-GR, FS-GR, SVC-GR, SM-GR, W-GR and EH-GR promoted with HLD revision 0.81.0.

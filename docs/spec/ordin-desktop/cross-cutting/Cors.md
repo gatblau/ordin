@@ -25,7 +25,7 @@ Refuse instead of configure. A CORS policy would only matter if a browser page w
 - **SA-ENV-01 body (Remote API)**: `{"request_id": "<id>", "kind": "error", "error": {"code": "<CODE>", "message": "<sentence>"}}`; for a pre-check refusal no request id has been read, so `request_id` is omitted (RemoteApi.md Error Table row: `{"kind":"error","error":{"code":"SRV_REFUSED","message":"…"}}`).
 - **SA-ENV-02 body (Caller API)**: exactly `{"error": "<sentence>", "code": "<CODE>"}`; the `SRV_REFUSED` sentence is "the request was refused" (CallerApi.md Error Table).
 - **Remote API response headers on every answer** (RemoteApi.md): `Ordin-Api-Version: 1.0`, `Cache-Control: no-store`, `Content-Type: application/json` or `text/event-stream`, and no CORS header.
-- **Desktop content security policy** (OrdinDesktop.md, copied): `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ipc: http://ipc.localhost; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'`.
+- **Desktop content security policy** (OrdinDesktop.md, copied): `default-src 'self'; script-src 'self' tauri://localhost http://tauri.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ipc: http://ipc.localhost; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'`.
 
 ## Public Interface
 

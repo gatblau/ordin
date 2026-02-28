@@ -1,6 +1,6 @@
 # SPEC: OBS Recorder Adapter
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** added (amended January 2026; user decision; Approved by the user January 2026; amended November 2026: `RecordingStarted.record_folder`, user decision; amended 2026-11-22: OBS-PRO-1 to OBS-PRO-3 and OBS-STOP-1, user decision) — meeting minutes from transcripts, recordings and OBS
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** added (amended January 2026; user decision; Approved by the user January 2026; amended January 2026: `RecordingStarted.record_folder`, user decision; amended 2026-02-01: OBS-PRO-1 to OBS-PRO-3 and OBS-STOP-1, user decision) — meeting minutes from transcripts, recordings and OBS
 > **Mode:** greenfield
 > **derivedFromHld:** 0.72.0
 > **Crate:** `ordin-obs` · **Build phase:** 3 · **Programs:** D · **Build switch:** `minutes`
@@ -238,9 +238,9 @@ Feature: OBS Recorder Adapter
 - **Security:** connects to `127.0.0.1` only, never to another host; the password is read from Identity per connection, used for the hash, and dropped (`SecretString`, zeroised); the `Hello` salt, challenge and the computed string are never logged; inputs bounded (port range, frame size ≤ 1 MiB, answers parsed with `deny_unknown_fields` off but every used field checked for type).
 - **Observability** (`component = "obs"`): `obs.state` (debug: `state`), `obs.recording_started` (info: `obs_version`, `others_heard`), `obs.recording_stopped` (info: `duration_ms`), `obs.restore_failed` (warn: `what`), `obs.profile_not_reloaded` (warn, OBS-PRO-2), `obs.failed` (warn: `code`, `request_type`). Never logged: password, authentication strings, paths.
 
-## Amendment 2026-11-22 — OBS loads Ordin's profile after its settings are written (OBS-PRO-1 to OBS-PRO-3)
+## Amendment 2026-02-01 — OBS loads Ordin's profile after its settings are written (OBS-PRO-1 to OBS-PRO-3)
 
-> **Status:** Approved by the user, 2026-11-22 ("fix it, amend the spec"). Every section above stays in force except where this section replaces it. Source: the Phase 12 smoke test of plan 07 on macOS with OBS 33.0.1. The **Ordin meeting** profile was created and selected, then given `Output/Mode = Advanced` and `AdvOut/RecFormat2 = mkv`; its `basic.ini` held them, yet OBS recorded `hybrid_mov`, the *Simple* mode format of a new profile. OBS builds its recording output from a profile's settings when the profile is selected; `SetProfileParameter` writes the file and does not rebuild it.
+> **Status:** Approved by the user, 2026-02-01 ("fix it, amend the spec"). Every section above stays in force except where this section replaces it. Source: the Phase 12 smoke test of plan 07 on macOS with OBS 33.0.1. The **Ordin meeting** profile was created and selected, then given `Output/Mode = Advanced` and `AdvOut/RecFormat2 = mkv`; its `basic.ini` held them, yet OBS recorded `hybrid_mov`, the *Simple* mode format of a new profile. OBS builds its recording output from a profile's settings when the profile is selected; `SetProfileParameter` writes the file and does not rebuild it.
 
 - **OBS-PRO-1 Replaces C3's order.** After the six `SetProfileParameter` requests of C3, the adapter selects **Ordin meeting** again so that OBS builds its recording output from them: `SetCurrentProfile` to a *partner* profile, then `SetCurrentProfile` to **Ordin meeting**. The partner is the profile remembered in C2 when that is not **Ordin meeting**; otherwise the first other name in `GetProfileList.profiles`, in list order. This runs on every `start`, not only when the profile was just created, because the person may have changed the profile's settings in OBS since the last recording.
 - **OBS-PRO-2 No partner.** When **Ordin meeting** is the only profile, no reload is possible: the recording goes ahead with OBS's current settings and `obs.profile_not_reloaded` (warn) is logged. The fallback of C3 then applies to whatever OBS records: a file the Minutes Service cannot move is read where OBS wrote it (MinutesService.md D3), and a format the Transcription Service does not read fails the job with `TRX_FORMAT_UNSUPPORTED`.
@@ -267,9 +267,9 @@ Feature: OBS loads Ordin's profile after its settings are written (OBS-PRO-1 to 
     Then the recording starts and obs.profile_not_reloaded is logged
 ```
 
-## Amendment 2026-11-22 — `stop` waits for OBS to finish the file (OBS-STOP-1)
+## Amendment 2026-02-01 — `stop` waits for OBS to finish the file (OBS-STOP-1)
 
-> **Status:** Approved by the user, 2026-11-22 ("fix the stop timing"). Every section above stays in force except where this section replaces it. Source: the Phase 12 smoke test of plan 07 on macOS with OBS 33.0.1: the job failed with `TRX_AUDIO_UNDECODABLE` 2 ms after `stop`, while the same file, read a minute later, held a video track and two complete 48 kHz AAC tracks. OBS answers `StopRecord` with `outputPath` before it has closed the file.
+> **Status:** Approved by the user, 2026-02-01 ("fix the stop timing"). Every section above stays in force except where this section replaces it. Source: the Phase 12 smoke test of plan 07 on macOS with OBS 33.0.1: the job failed with `TRX_AUDIO_UNDECODABLE` 2 ms after `stop`, while the same file, read a minute later, held a video track and two complete 48 kHz AAC tracks. OBS answers `StopRecord` with `outputPath` before it has closed the file.
 
 - **OBS-STOP-1 Replaces D2's "The path must exist and be a file within 10 s".** After `StopRecord`, the file counts as finished when it is a file, its size is above 0 bytes, and its size has stayed the same across 1 s of reads every 100 ms. All of this must happen within 10 s of the `StopRecord` answer, else `OutputMissing`. No new error.
 

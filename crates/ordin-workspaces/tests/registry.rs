@@ -8,7 +8,7 @@ const PACKAGE: &str = "ordin-workspaces";
 
 #[test]
 fn every_code_of_this_crate_is_registered_under_a_prefix_it_owns() {
-    assert_eq!(ALL_CODES.len(), 56);
+    assert_eq!(ALL_CODES.len(), 59);
     for code in ALL_CODES {
         let entry = lookup(code).unwrap_or_else(|| panic!("{code} is not registered"));
         assert_eq!(entry.owner_crate, PACKAGE, "{code}");
@@ -72,6 +72,9 @@ fn the_error_type_reports_the_registrys_codes_and_retry_flags() {
         WorkspaceError::ResultPathInvalid,
         WorkspaceError::ResultPathTaken,
         WorkspaceError::GrantNotFound,
+        WorkspaceError::LinkFolderNotFound,
+        WorkspaceError::GroupExists,
+        WorkspaceError::GroupNotFound,
     ];
     let mut seen = Vec::new();
     for error in &errors {

@@ -111,6 +111,12 @@ impl FileService {
         if held.is_empty() {
             return Ok(None);
         }
+        // FS-UR-2: an edit with no earlier content is what keeping the file first prevents, so a
+        // failure to keep it means the claim does not open.
+        // spec: ordin-desktop/components/FileService#FS-UR-2
+        for (place_id, rel) in &held {
+            self.keep_before_path_claim(*place_id, &path, rel).await?;
+        }
         let claim = uuid::Uuid::now_v7().to_string();
         let now = Timestamp::now().to_wire();
         let mut tx = self.begin_write().await?;

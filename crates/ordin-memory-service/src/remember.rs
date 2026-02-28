@@ -16,6 +16,7 @@ use sha2::{Digest, Sha256};
 use unicode_normalization::UnicodeNormalization;
 use uuid::Uuid;
 
+use crate::db::q;
 use crate::error::{map_remember_error, MemoryError};
 use crate::model::{
     FactSource, FactState, LinkInput, MemoryCaller, MemoryPlace, RememberInput, RememberReceipt,
@@ -131,6 +132,7 @@ impl RowSeed {
 }
 
 /// One write through `Service::remember` (§4 steps 3 to 7).
+#[derive(Clone)]
 pub(crate) struct Write {
     pub(crate) place: MemoryPlace,
     pub(crate) context: ScopeContext,
@@ -844,6 +846,18 @@ impl Inner {
         if !made_from.is_empty() {
             let origins: Vec<MemoryFactId> = made_from.iter().map(|r| r.id).collect();
             store::insert_made_from(&self.db, row.id, &origins).await?;
+        }
+        // MEM-ST-5: a new version of a fact (the person's correction, a merge of words) keeps its stance.
+        // spec: ordin-desktop/components/MemoryService#MEM-ST-5
+        if let Some(old) = row.replaces_id {
+            self.db
+                .exec(
+                    q("UPDATE memory_fact_refs SET stance_key = \
+                       (SELECT stance_key FROM memory_fact_refs WHERE id = $1) WHERE id = $2")
+                    .uuid(old.0)
+                    .uuid(row.id.0),
+                )
+                .await?;
         }
 
         // Step 7. A replay wrote nothing new.

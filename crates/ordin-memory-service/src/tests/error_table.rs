@@ -26,7 +26,7 @@ fn call_error(error: AppError) -> CallError {
 
 #[test]
 fn x4_every_code_is_registered_under_this_crate() {
-    assert_eq!(ALL_CODES.len(), 77);
+    assert_eq!(ALL_CODES.len(), 80);
     for code in ALL_CODES {
         let entry = lookup(code).unwrap_or_else(|| panic!("{code} is not registered"));
         assert_eq!(entry.owner_crate, "ordin-memory-service", "{code}");

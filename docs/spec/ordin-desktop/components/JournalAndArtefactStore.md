@@ -1941,7 +1941,7 @@ pub async fn remove_workspace_minutes(&self, workspace_id: WorkspaceId) -> Resul
 | Minutes.source_name | 1–255 chars, no path separator | `MINUTES_SOURCE_NAME_INVALID` |
 
   An unreachable datastore → `JRNL_DATASTORE_UNAVAILABLE`; an unknown id in `set_minutes_recording` → `JRNL_NOT_FOUND`.
-- **JA-MIN-3 Export and erasure (amended January 2026; user decision; Approved by the user January 2026).** Minutes are workspace content. They are exported as a knowledge page is: one minutes at a time, as a PDF or Word file, by the desktop program's `minutes.export` (OrdinDesktop.md DSK-MIN-4, which shares `knowledge.export`'s writer, DSK-KEX-1); the Journal adds no export of its own *(amended November 2026; user decision: minutes export mirrors the export of knowledge documents)*. Removing a workspace's rows removes its minutes as it removes its dashboards.
+- **JA-MIN-3 Export and erasure (amended January 2026; user decision; Approved by the user January 2026).** Minutes are workspace content. They are exported as a knowledge page is: one minutes at a time, as a PDF or Word file, by the desktop program's `minutes.export` (OrdinDesktop.md DSK-MIN-4, which shares `knowledge.export`'s writer, DSK-KEX-1); the Journal adds no export of its own *(amended January 2026; user decision: minutes export mirrors the export of knowledge documents)*. Removing a workspace's rows removes its minutes as it removes its dashboards.
 
 ### Error Table (rows added)
 

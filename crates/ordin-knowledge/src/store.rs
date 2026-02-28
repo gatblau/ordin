@@ -335,6 +335,37 @@ pub(crate) async fn count_live(
     Ok(u32_of(n))
 }
 
+/// KS-AW-4: the workspace's live pages citing `location`, changed at or after `since`, newest first.
+pub(crate) async fn pages_citing(
+    conn: &mut Conn,
+    workspace: WorkspaceId,
+    location: &str,
+    since: Option<Timestamp>,
+) -> Result<Vec<crate::model::CitingPage>, KnowledgeError> {
+    let rows = sqlx::query(
+        "SELECT p.id, p.title, p.last_changed_at FROM knowledge_pages p, json_each(p.sources) s \
+         WHERE p.workspace_id = ?1 AND p.state <> 'removed' \
+         AND json_extract(s.value, '$.location') = ?2 \
+         AND (?3 IS NULL OR p.last_changed_at >= ?3) \
+         GROUP BY p.id ORDER BY p.last_changed_at DESC LIMIT 20",
+    )
+    .bind(workspace.to_string())
+    .bind(location)
+    .bind(since.map(|s| s.to_wire()))
+    .fetch_all(&mut *conn)
+    .await?;
+    rows.iter()
+        .map(|r| {
+            Ok(crate::model::CitingPage {
+                id: KnowledgePageId::parse(&r.try_get::<String, _>("id")?)
+                    .map_err(|_| corrupt())?,
+                title: r.try_get::<String, _>("title")?,
+                last_changed_at: ts(&r.try_get::<String, _>("last_changed_at")?)?,
+            })
+        })
+        .collect()
+}
+
 /// The FTS title column: the title and every alias on lines of their own (B-6, S-4).
 pub(crate) fn fts_title(title: &str, aliases: &[String]) -> String {
     let mut t = title.to_owned();

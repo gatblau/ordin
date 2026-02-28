@@ -7,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { stripIsolates } from '../src/lib/i18n/fluent';
 import AgentsSettings from '../src/lib/views/Settings/AgentsSettings.svelte';
-import { AgentsSettingsModel, isModelName, shownHarnesses } from '../src/lib/views/Settings/agents-settings-model.svelte';
+import { AgentsSettingsModel, isModelName, missingHarnesses, shownHarnesses } from '../src/lib/views/Settings/agents-settings-model.svelte';
 import { visibleSections } from '../src/lib/views/Settings/sections';
 import type { AgentSettingsView } from '../src/lib/service-api/types.gen';
 import { backendWith } from './fixed-support';
@@ -85,6 +85,28 @@ describe('Settings › Agents and models — the section', () => {
     expect(shownHarnesses(found).map((h) => h.harness)).toEqual(['claude_code', 'copilot']);
   });
 
+  it('says a tool this version runs is not on this computer yet, without drawing its cards', async () => {
+    const view = clone();
+    view.harnesses[1]!.readiness = 'not_found';
+    expect(missingHarnesses(view).map((h) => h.harness)).toEqual(['copilot']);
+    const { target } = await draw(view);
+    const line = target.querySelector('[data-line="not-found"]');
+    expect(line?.getAttribute('data-missing')).toBe('copilot');
+    expect(words(line!)).toBe("Copilot can also run your agents, but it isn't on this computer yet. Install it, then open Ordin again to choose it here.");
+    expect(target.querySelector('[data-harness="copilot"]')).toBeNull();
+    expect([...target.querySelectorAll('select[data-control="harness"] option')].map(words)).not.toContain('Copilot — Not found on this computer');
+  });
+
+  it('says nothing about a tool this version cannot run, or one already drawn', async () => {
+    expect(missingHarnesses(DEFAULT)).toEqual([]);
+    const chosen = clone();
+    chosen.harnesses[1]!.readiness = 'not_found';
+    chosen.chosen_harness = 'copilot';
+    expect(missingHarnesses(chosen)).toEqual([]);
+    const { target } = await draw();
+    expect(target.querySelector('[data-line="not-found"]')).toBeNull();
+  });
+
   it('one row per level, with the default as the placeholder', async () => {
     const { target } = await draw();
     const inputs = [...target.querySelectorAll<HTMLInputElement>('[data-harness="claude_code"] input')];
@@ -115,6 +137,23 @@ describe('Settings › Agents and models — the section', () => {
     // Its model rows have no default: the tool chooses.
     const placeholder = target.querySelector<HTMLInputElement>('[data-harness="copilot"] input')!.placeholder;
     expect(stripIsolates(placeholder)).toBe('Chosen by Copilot');
+  });
+});
+
+// spec: ordin-desktop/components/ScreensModule#SM-AGM-2
+describe('Settings › Agents and models — helpers (SM-AGM-2)', () => {
+  it('the line is shown for Claude Code', async () => {
+    const { target } = await draw();
+    const line = target.querySelector('[data-effort="claude_code"] [data-line="helpers"]');
+    expect(words(line!)).toBe('Helpers your agents start use the same model and effort as the work they help with.');
+  });
+
+  it('the line is not shown for Copilot', async () => {
+    const view = clone();
+    view.harnesses[1]!.readiness = 'ready';
+    const { target } = await draw(view);
+    expect(target.querySelector('[data-effort="copilot"]')).not.toBeNull();
+    expect(target.querySelector('[data-effort="copilot"] [data-line="helpers"]')).toBeNull();
   });
 });
 

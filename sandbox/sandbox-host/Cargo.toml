@@ -54,8 +54,8 @@ base64 = "0.22"
 getrandom = "0.2"
 # C12 SandboxRuntime: the WASM isolation boundary (hardened config, fuel/epoch/memory,
 # single host import). async_support is used so the broker call shim can be async.
-wasmtime = "49.0.4"
-wasmtime-wasi = "49.0.4"
+wasmtime = "48.0.11"
+wasmtime-wasi = "48.0.11"
 # ADR-040: OS secure store for keychain-backed api_key secrets (C1 KeychainSecretResolver,
 # C18 credential CLI). Native backends per platform; no non-file resolver was shipped before.
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }

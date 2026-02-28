@@ -54,6 +54,20 @@ pub struct WritePage {
     pub page_type: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// Folder below `knowledge/`, `/`-separated, no leading or trailing `/`; None or "" =
+    /// `knowledge/` itself. Used only when `page_id` is None (a new page); ignored when replacing
+    /// a page (KS-FO-1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
+}
+
+/// KS-AW-4: a live page whose sources cite one location.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct CitingPage {
+    pub id: KnowledgePageId,
+    pub title: String,
+    pub last_changed_at: Timestamp,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -171,6 +185,10 @@ pub struct PageSummary {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<PageStatus>,
     pub past_stale_after: bool,
+    /// For a page of this workspace: its folder below `knowledge/` ("" at the top). None for
+    /// other pages (KS-FO-4).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub own_folder: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

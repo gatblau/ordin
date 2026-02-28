@@ -1,6 +1,6 @@
 # SPEC: Runtime Adapter interface
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (`StartRun.started_by_person`, SA-RA-INPUT-01; approved by the user on 2026-01-10) · amended January 2026 (`Person.question` 0–16,000 characters, RA-PQ-1; Approved by the user 2026-01-29) · amended January 2026 (`Answer.text` 1–16,384 characters, RA-ANS-1; Approved by the user 2026-01-29)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (`StartRun.started_by_person`, SA-RA-INPUT-01; approved by the user on 2026-01-10) · amended January 2026 (`Person.question` 0–16,000 characters, RA-PQ-1; Approved by the user 2026-01-29) · amended January 2026 (`Answer.text` 1–16,384 characters, RA-ANS-1; Approved by the user 2026-01-29) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-runtime-adapter` · **Build phase:** 1 · **Programs:** D P A
@@ -781,3 +781,58 @@ None.
 ## Amendment January 2026 — `StartRun.effort` (C-37) (amended January 2026; user decision; Approved by the user January 2026)
 
 - **C-37 (effort) (amended January 2026; user decision; Approved by the user January 2026).** `StartRun` gains `effort: Option<String>` with `#[serde(default, skip_serializing_if = "Option::is_none")]`, so older JSON parses and serialises unchanged: the person's effort for the step's kind of work in the harness's own words, from `LevelChoice.effort` (`components/UsagePlanner.md` SA-AGM-01). The Session Supervisor sets it for local adapters only, as it does `model` and `thinking`; remote adapters ignore it. The Claude Local Adapter maps it to `--effort` (`components/ClaudeLocalAdapter.md` CLA-REC-3).
+
+## Amendment 2026-02-26 — Tell a running agent (RA-TELL-1 to RA-TELL-5) (ADR-128; Approved)
+
+> **Status:** Approved by the user 2026-02-26 ("approve all, go with your recommendations"). Source: HLD ADR-128 (autonomous decisions guided by a workspace's principles) and the user's decision of 2026-02-26 to deliver a changed decision to a member that is still working, with redoing the step as the fallback. **derivedFromHld:** 0.78.0. Every section above stays in force except where this amendment changes it.
+>
+> Evidence read: `crates/ordin-runtime-adapter/src/adapter.rs:20-54` (the trait: `kind`, `unsupported_verbs`, `start`, `events`, `resume`, `read`, `cancel`; `resume` accepts a `ResumeDecision` only for a paused run, `:216-228`); `crates/ordin-types/src/wire/run.rs:53-60` (`AdapterVerb`: `Start`, `Progress`, `Pause`, `Resume`, `Read`, `Cancel`); `crates/ordin-runtime-adapter/src/error.rs:50-76` (`AdapterError::VerbNotOffered { verb }`). The implementations of the trait are `crates/ordin-claude-adapter/src/adapter.rs` and `crates/ordin-copilot-adapter/src/adapter.rs` (both `unsupported_verbs` → `&[]`), and the test doubles. No verb today reaches a run that is working and not paused.
+
+- **RA-TELL-1 The verb.** `AdapterVerb` gains `Tell` (serialised `"tell"`), after `Cancel`. It means: give a run that is working, and not paused, one more message from the person, which the agent reads while it carries on.
+- **RA-TELL-2 The method.** `RuntimeAdapter` gains
+
+  ```rust
+  /// tell: one more message for a run that is working and not paused (ADR-128). The agent reads it
+  /// at its next step; it never ends, pauses or restarts the run. Where the route cannot do this,
+  /// `AdapterError::VerbNotOffered { verb: AdapterVerb::Tell }`.
+  async fn tell(&self, ctx: &AdapterContext, run: &RunHandle, text: &str) -> Result<(), AdapterError> {
+      let _ = (ctx, run, text);
+      Err(AdapterError::VerbNotOffered { verb: AdapterVerb::Tell })
+  }
+  ```
+
+  The default body keeps every adapter that does not implement it (the Hosted Agent and Slack Thread adapters, and the test doubles) correct without change. An adapter that does not offer `Tell` also lists it in `unsupported_verbs`, so the start-up report names it (ADR-003).
+- **RA-TELL-3 Its contract.** `text` is 1–4,000 characters (Unicode scalar values); otherwise `AdapterError::InvalidRequest { code: "RA_INPUT_TOO_LARGE" }`. A run that has ended or is not known → `AdapterError::UnknownRun`. A run that is paused → `AdapterError::InvalidRequest { code: "RA_RUN_PAUSED" }` (a new code of this table). `tell` returns once the route has accepted the message; it does not wait for the agent to read it. The run's `events` stream carries no event for a `tell`, and the run still ends with exactly one `RunEvent::Ended`, after the agent has read every message told to it (each adapter's amendment states how).
+- **RA-TELL-4 What is not changed.** `tell` is never used to approve, reject or answer: those stay `resume` (D1 of ADR-128). Every tool call the agent makes after reading the message still passes the Rules Engine and the Hook Relay as before.
+- **RA-TELL-5 Logs.** Each adapter logs `<adapter>.run.told { run_id, chars }` at info; the text is never logged or journalled.
+
+### Error Table (rows added)
+
+| Condition | Error | Retryable |
+|---|---|---|
+| The route cannot tell a running agent | `AdapterError::VerbNotOffered { verb: Tell }` (`RA_VERB_NOT_OFFERED`) | No |
+| The text is empty or longer than 4,000 characters | `AdapterError::InvalidRequest { code: "RA_INPUT_TOO_LARGE" }` | No |
+| The run is paused | `AdapterError::InvalidRequest { code: "RA_RUN_PAUSED" }` | No |
+| The run has ended or is unknown | `AdapterError::UnknownRun` | No |
+
+```gherkin
+Feature: Tell a running agent (RA-TELL-1 to RA-TELL-5)
+
+  Scenario: Edge case — an adapter without tell refuses it (RA-TELL-2)
+    Given the test adapter of crates/ordin-runtime-adapter/src/testkit.rs, which does not implement tell
+    When tell is called on a running run
+    Then the result is VerbNotOffered with verb tell
+
+  Scenario: Error case — a paused run is not told (RA-TELL-3)
+    Given an adapter offering tell and a run paused on a person's question
+    When tell is called
+    Then the result is InvalidRequest with code RA_RUN_PAUSED
+
+  Scenario: Error case — empty text (RA-TELL-3)
+    When tell is called with ""
+    Then the result is InvalidRequest with code RA_INPUT_TOO_LARGE
+```
+
+### Gaps
+
+None.

@@ -12,6 +12,7 @@ error-know-description-invalid = The description must be one line of plain text,
 error-know-entry-invalid = The entry must have some text and be no longer than 20,000 characters.
 error-know-entry-not-found = That entry couldn't be found. It may have been removed.
 error-know-file-unavailable = The page's file couldn't be saved or opened. Try again.
+error-know-folder-invalid = That folder can't hold knowledge pages. Use at most 4 folder levels with names that have no / \ : * ? " < > | and don't start with a dot.
 error-know-header-invalid = The top of this page's file can't be read, probably because it was edited outside ordin.
 error-know-history-unavailable = The chat history couldn't be read. Try again in a moment.
 error-know-language-unknown = Messages in that language can't be searched yet, so they weren't saved.

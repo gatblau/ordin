@@ -166,6 +166,24 @@ pub enum ServiceEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         doing: Option<String>,
         since: Timestamp,
+        /// Why the turn ended without an answer; only with `state` `idle` (SVC-WK-2).
+        // spec: ordin-desktop/components/ServiceApi#SVC-WK-2
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        failure: Option<OrdinTurnFailure>,
+    },
+    /// The pages of a workspace changed: written, edited, removed or restored. Reload with
+    /// `knowledge.list`. Emitted by the Knowledge Service (KnowledgeService.md KS-PC-1).
+    // spec: ordin-desktop/components/ServiceApi#SVC-PC-1
+    KnowledgePagesChanged {
+        workspace_id: WorkspaceId,
+    },
+    /// Folders of a place changed on disk: reread those open folders, or every open folder of the
+    /// place when `folders` is `["*"]`. At most once every 500 ms per place; `folders` sorted, at
+    /// most 50. Emitted by the program from the File Service's changes (ServiceApi.md SVC-FO-7).
+    // spec: ordin-desktop/components/ServiceApi#SVC-FO-7
+    PlaceChanged {
+        place_id: PlaceId,
+        folders: Vec<String>,
     },
 }
 
@@ -175,6 +193,37 @@ pub enum ServiceEvent {
 pub enum OrdinTurnState {
     Working,
     Idle,
+}
+
+/// Why a turn ended without an answer, carried by an `idle` `ordin_turn_changed` (SVC-WK-2). A closed
+/// set: any other word fails decoding and is refused with `SVC_EVENT_INVALID`.
+// spec: ordin-desktop/components/ServiceApi#SVC-WK-2
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OrdinTurnFailure {
+    /// No answer within the turn's limit.
+    Timeout,
+    /// The turn could not be handed to the run.
+    NotSent,
+    /// The run ended the turn without text.
+    Lost,
+    /// The run answered with no text.
+    EmptyReply,
+    /// The run of Ordin ended while it was working.
+    RunEnded,
+}
+
+impl OrdinTurnFailure {
+    /// The word as it is logged and sent.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            OrdinTurnFailure::Timeout => "timeout",
+            OrdinTurnFailure::NotSent => "not_sent",
+            OrdinTurnFailure::Lost => "lost",
+            OrdinTurnFailure::EmptyReply => "empty_reply",
+            OrdinTurnFailure::RunEnded => "run_ended",
+        }
+    }
 }
 
 /// An event refused before it is sent (`SVC_EVENT_INVALID`, `SVC_EVENT_TOO_LARGE`).
@@ -225,6 +274,8 @@ impl ServiceEvent {
             ServiceEvent::MoreFound { .. } => EventKind::MoreFound,
             ServiceEvent::MemoryModelsChanged { .. } => EventKind::MemoryModelsChanged,
             ServiceEvent::OrdinTurnChanged { .. } => EventKind::OrdinTurnChanged,
+            ServiceEvent::KnowledgePagesChanged { .. } => EventKind::KnowledgePagesChanged,
+            ServiceEvent::PlaceChanged { .. } => EventKind::PlaceChanged,
         }
     }
 
@@ -292,9 +343,23 @@ impl ServiceEvent {
                         .all(|u| (1..=200).contains(&u.agent.chars().count()))
             }
             // spec: ordin-desktop/components/ServiceApi#SVC-WK-1
-            ServiceEvent::OrdinTurnChanged { doing, .. } => doing
-                .as_ref()
-                .is_none_or(|d| (1..=80).contains(&d.chars().count())),
+            // spec: ordin-desktop/components/ServiceApi#SVC-WK-2
+            ServiceEvent::OrdinTurnChanged {
+                doing,
+                state,
+                failure,
+                ..
+            } => {
+                doing
+                    .as_ref()
+                    .is_none_or(|d| (1..=80).contains(&d.chars().count()))
+                    && (failure.is_none() || *state == OrdinTurnState::Idle)
+            }
+            // SVC-FO-7: at most 50 folders, or `["*"]`.
+            ServiceEvent::PlaceChanged { folders, .. } => {
+                (1..=50).contains(&folders.len())
+                    && (folders.len() == 1 || !folders.iter().any(|f| f == "*"))
+            }
             _ => true,
         };
         if ok {

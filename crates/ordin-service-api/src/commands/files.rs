@@ -79,6 +79,15 @@ pub enum Preview {
     },
     /// A platform thumbnail (macOS Quick Look); PNG.
     Thumbnail { png_b64: String },
+    /// An `html`, `htm` or `xhtml` file as a cleaned page; `source` is its text (FileService.md FS-HP-1).
+    Page {
+        html: String,
+        source: String,
+        truncated: bool,
+    },
+    /// A draw.io diagram: the file's `<mxfile>` document as saved, and its page names in order
+    /// (FileService.md FS-DG-2).
+    Diagram { xml: String, pages: Vec<String> },
     /// No preview for this kind on this platform; the screens show the kind's icon.
     None,
 }
@@ -221,6 +230,147 @@ pub struct FilesRestoreFromBinInput {
     pub ticket: BinTicket,
 }
 
+/// `files.move` (FileService.md FS-MV-4): what to do when the target folder holds that name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OnClash {
+    Ask,
+    KeepBoth,
+}
+
+/// `files.move` (FileService.md FS-MV, *Service API command (added)*).
+// spec: ordin-desktop/components/FileService#FS-MV-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct FilesMoveInput {
+    pub workspace_id: WorkspaceId,
+    pub from_place: PlaceId,
+    /// Relative to `from_place`; a folder ends with `/`.
+    pub from: String,
+    pub to_place: PlaceId,
+    /// The folder it goes into, relative to `to_place`; "" is the place's root.
+    pub to_folder: String,
+    pub on_clash: OnClash,
+}
+
+/// `files.move`: where the file or folder now is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct Moved {
+    pub place_id: PlaceId,
+    /// Relative to `place_id`; a folder ends with `/`.
+    pub path: String,
+}
+
+/// Undo record of one `files.move_folder_to_bin` (FileService.md FS-FO-7, 2C W-FO-1).
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-FO-1
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct FolderBinTicket {
+    pub place_id: PlaceId,
+    /// The binned folder, relative to `place_id`, ending with `/`.
+    pub path: String,
+    /// One ticket per file that was in the folder, each as `files.move_to_bin` returns it.
+    pub files: Vec<BinTicket>,
+    /// Every folder under `path` (and `path` itself), so empty folders come back on restore.
+    pub folders: Vec<String>,
+}
+
+/// `files.create_folder` (ServiceApi.md SVC-FO-1): `parent` "" is the place's root.
+// spec: ordin-desktop/components/ServiceApi#SVC-FO-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct FilesCreateFolderInput {
+    pub workspace_id: WorkspaceId,
+    pub place_id: PlaceId,
+    pub parent: String,
+    pub name: String,
+}
+
+/// `files.rename` (ServiceApi.md SVC-FO-2): a file or folder takes a new name in its folder.
+// spec: ordin-desktop/components/ServiceApi#SVC-FO-2
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct FilesRenameInput {
+    pub workspace_id: WorkspaceId,
+    pub place_id: PlaceId,
+    pub path: String,
+    pub new_name: String,
+}
+
+/// `files.move_folder_to_bin` (ServiceApi.md SVC-FO-3).
+// spec: ordin-desktop/components/ServiceApi#SVC-FO-3
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct FilesMoveFolderToBinInput {
+    pub workspace_id: WorkspaceId,
+    pub place_id: PlaceId,
+    pub path: String,
+}
+
+/// `files.restore_folder_from_bin` (ServiceApi.md SVC-FO-3).
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct FilesRestoreFolderFromBinInput {
+    pub ticket: FolderBinTicket,
+    /// When given, the workspace's links filed in the folder go back after the restore (SVC-LF-6).
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-LF-3
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace_id: Option<WorkspaceId>,
+}
+
+/// `files.show_in_folder` (OrdinDesktop.md DSK-SIF-1): `path` "" is the place's own folder.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-SIF-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct FilesShowInFolderInput {
+    pub place_id: PlaceId,
+    pub path: String,
+}
+
+/// `files.run_changes` (FileService.md FS-UR-5, FS-UR-8): what a run changed in plain folders.
+// spec: ordin-desktop/components/FileService#FS-UR-8
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct FilesRunChangesInput {
+    pub run_id: RunId,
+    /// 1 to 200; another value is refused with `FILE_LIMIT_INVALID`.
+    pub limit: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RunChangeKind {
+    Changed,
+    Created,
+    Deleted,
+}
+
+/// One file a run changed, as its net effect from before the run to the run's last change.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct RunChange {
+    pub place_id: PlaceId,
+    pub path: String,
+    pub kind: RunChangeKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before_version_id: Option<FileVersionId>,
+    /// The code saying why `undo` would leave it; absent when it would act on it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_undoable: Option<String>,
+    pub undone: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct RunChanges {
+    /// At most `limit`, ordered by place, then path.
+    pub changes: Vec<RunChange>,
+    pub total: u32,
+    /// The run changed more files than are recorded; undo refuses.
+    pub too_many: bool,
+}
+
 /// `files.save_edit` (9 MiB body).
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
@@ -317,6 +467,62 @@ impl CommandInput for FilesImportInput {
 impl CommandInput for FilesRestoreFromBinInput {
     fn check(&mut self) -> Result<(), InputRejection> {
         place_path(&self.ticket.path, 1, "/ticket/path")
+    }
+}
+
+impl CommandInput for FilesMoveInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        place_path(&self.from, 1, "/from")?;
+        place_path(&self.to_folder, 0, "/to_folder")
+    }
+}
+
+/// A file or folder name sent with a folder command: bounded here; FileService.md FS-FO-2's
+/// name rule is the File Service's (`FILE_NAME_INVALID`).
+const FOLDER_NAME_MAX_BYTES: usize = 1024;
+
+impl CommandInput for FilesCreateFolderInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        place_path(&self.parent, 0, "/parent")?;
+        rules::bytes(&self.name, 0, FOLDER_NAME_MAX_BYTES, "/name")
+    }
+}
+
+impl CommandInput for FilesRenameInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        place_path(&self.path, 1, "/path")?;
+        rules::bytes(&self.new_name, 0, FOLDER_NAME_MAX_BYTES, "/new_name")
+    }
+}
+
+impl CommandInput for FilesMoveFolderToBinInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        place_path(&self.path, 1, "/path")
+    }
+}
+
+impl CommandInput for FilesRestoreFolderFromBinInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        place_path(&self.ticket.path, 1, "/ticket/path")?;
+        for (n, file) in self.ticket.files.iter().enumerate() {
+            place_path(&file.path, 1, &format!("/ticket/files/{n}/path"))?;
+        }
+        for (n, folder) in self.ticket.folders.iter().enumerate() {
+            place_path(folder, 1, &format!("/ticket/folders/{n}"))?;
+        }
+        Ok(())
+    }
+}
+
+impl CommandInput for FilesRunChangesInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
+}
+
+impl CommandInput for FilesShowInFolderInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        place_path(&self.path, 0, "/path")
     }
 }
 
@@ -461,6 +667,40 @@ mod tests {
         }
         .check()
         .is_ok());
+    }
+
+    #[test]
+    fn move_and_show_in_folder() {
+        let place_id = PlaceId::new();
+        let mut m = FilesMoveInput {
+            workspace_id: WorkspaceId::new(),
+            from_place: place_id,
+            from: "old/".into(),
+            to_place: place_id,
+            to_folder: String::new(),
+            on_clash: OnClash::Ask,
+        };
+        assert!(m.check().is_ok());
+        m.to_folder = "../x".into();
+        assert_eq!(refused_at(m.check()), "/input/to_folder");
+        m.to_folder = "designs/".into();
+        m.from = String::new();
+        assert_eq!(refused_at(m.check()), "/input/from");
+        let read: FilesMoveInput = serde_json::from_value(serde_json::json!({
+            "workspace_id": "0192a0f2-2222-7333-8444-555566667777",
+            "from_place": "0192a0f2-2222-7333-8444-555566667777", "from": "a.md",
+            "to_place": "0192a0f2-2222-7333-8444-555566667777", "to_folder": "",
+            "on_clash": "keep_both"
+        }))
+        .unwrap();
+        assert_eq!(read.on_clash, OnClash::KeepBoth);
+        let mut show = FilesShowInFolderInput {
+            place_id,
+            path: String::new(),
+        };
+        assert!(show.check().is_ok());
+        show.path = "/abs".into();
+        assert_eq!(refused_at(show.check()), "/input/path");
     }
 
     #[test]

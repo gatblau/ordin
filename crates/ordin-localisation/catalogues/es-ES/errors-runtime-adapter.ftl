@@ -1,0 +1,24 @@
+# Assistant programs (Runtime Adapter Interface)
+error-ra-adapter-duplicate = Ese tipo de asistente ya se ha añadido.
+error-ra-adapter-unknown = ordin no tiene ese tipo de asistente en este ordenador.
+error-ra-allowance-exhausted = Se ha agotado la cuota de tu plan para el asistente. Espera a que se renueve o cambia de plan.
+error-ra-attachment-not-granted = El asistente no tiene acceso a ese adjunto. Compártelo e inténtalo de nuevo.
+error-ra-command-unknown = Este agente no tiene ninguna tarea con ese nombre. Revisa el nombre e inténtalo de nuevo.
+error-ra-deadline = Tardó demasiado y se ha detenido. Inténtalo de nuevo.
+error-ra-event-invalid = El asistente envió una actualización que no encaja con el trabajo, así que ordin la ha ignorado.
+error-ra-event-order = Las actualizaciones del asistente llegaron en un orden incorrecto, así que ordin dejó de seguir el trabajo. Inténtalo de nuevo.
+error-ra-handle-invalid = ordin no pudo relacionar este trabajo con el registro que el asistente tiene de él. Empiézalo de nuevo.
+error-ra-harness-untested = Esta versión de Claude Code no se ha probado con ordin. Puede que no funcione como se espera.
+error-ra-input-too-large = Lo que enviaste al asistente es demasiado largo. Deja el texto y cada entrada en 16.384 caracteres o menos, y vuelve a intentarlo.
+error-ra-limit-out-of-range = Uno de los límites es demasiado bajo o demasiado alto. Cámbialo e inténtalo de nuevo.
+error-ra-model-invalid = Ese nombre de modelo no es válido. Revisa cómo está escrito.
+error-ra-model-unknown = No se puede elegir un modelo para este tipo de asistente. Quita el modelo e inténtalo de nuevo.
+error-ra-plan-invalid = El plan del asistente no tenía la forma esperada, así que ordin lo ha omitido. El trabajo continúa.
+error-ra-resume-mismatch = Esa respuesta es para una aprobación distinta de la que espera este trabajo. Responde a la actual.
+error-ra-signed-out = Claude Code ha cerrado la sesión. Inicia sesión de nuevo.
+error-ra-snapshot-inconsistent = El registro guardado de este trabajo no es coherente consigo mismo. Inténtalo de nuevo.
+error-ra-target-mismatch = Ese asistente no es el adecuado para este trabajo. Elige uno que corresponda.
+error-ra-thread-busy = La conversación está ocupada con otra cosa. Inténtalo de nuevo en un momento.
+error-ra-unknown-run = El asistente no conoce ese trabajo.
+error-ra-unreachable = ordin no pudo conectar con el asistente. Comprueba tu conexión o que se inicie, y luego inténtalo de nuevo.
+error-ra-verb-not-offered = Este asistente no puede hacer eso.

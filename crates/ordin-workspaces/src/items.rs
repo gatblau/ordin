@@ -4,7 +4,7 @@
 use ordin_files::{PlaceChange, PlaceChangeKind};
 use ordin_types::domain::places::{SourceLink, SourceLinkKind, WorkingCopyItem, WorkingCopyState};
 use ordin_types::time::Timestamp;
-use ordin_types::{SourceLinkId, WorkingCopyItemId, WorkspaceId};
+use ordin_types::{PlaceId, SourceLinkId, WorkingCopyItemId, WorkspaceId};
 use sqlx::Row;
 use tokio::sync::broadcast;
 
@@ -49,6 +49,28 @@ impl WorkspaceService {
         id: WorkingCopyItemId,
     ) -> Result<WorkingCopyItem, WorkspaceError> {
         store::load_item(&self.pool, id).await
+    }
+
+    /// The working-copy item at `path` in the working copy `place_id` names, or `None` when no link
+    /// names the place (a plain folder) or the link holds no item at that origin path.
+    // spec: ordin-desktop/components/WorkspaceService#WS-SB-1
+    pub async fn working_copy_item_at(
+        &self,
+        place_id: PlaceId,
+        path: &str,
+    ) -> Result<Option<WorkingCopyItem>, WorkspaceError> {
+        let link: Option<String> =
+            sqlx::query_scalar("SELECT id FROM source_links WHERE place_id = ?1 LIMIT 1")
+                .bind(place_id.to_string())
+                .fetch_optional(&self.pool)
+                .await?;
+        let Some(link) = link else {
+            return Ok(None);
+        };
+        let link = link
+            .parse()
+            .map_err(|_| WorkspaceError::DatastoreUnavailable)?;
+        store::item_at(&self.pool, link, path).await
     }
 
     /// Internal Logic 6.5.
@@ -204,6 +226,11 @@ impl WorkspaceService {
         self.schedule_folder_syncs(&change).await;
         // WS-TW-3: a change on a results folder is recorded with the run that wrote it.
         self.results_place_change(&change).await;
+        // WS-GR-9 and WS-GR-10: an emptied folder Ordin made goes; a folder renamed or removed in
+        // another app takes its groups' rows with it, before WS-LF-4 and WS-LF-5 refile the links.
+        self.groups_for_place_change(&change).await;
+        // WS-LF-4 and WS-LF-5: links filed in a renamed or removed folder of an own folder.
+        self.refile_for_place_change(&change).await;
         let rows =
             sqlx::query("SELECT * FROM source_links WHERE place_id = ?1 AND state = 'active'")
                 .bind(change.place_id.to_string())

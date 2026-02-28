@@ -8,8 +8,11 @@
 // spec: ordin-desktop/components/ScreensModule#SM-AW-2
 // spec: ordin-desktop/components/ScreensModule#SM-AW-3
 // spec: ordin-desktop/components/ScreensModule#SM-AW-4
+//
+// A code repository on GitHub (SM-CL-1 to SM-CL-6): the address, its branches, the folder, then the download
+// with progress and Stop, and the link once it is done.
 import type { BackendHandle } from '../../backend/backend';
-import type { ConfluenceLocation, CredentialKind, LinkLocation, LinkProgress, ServiceError, SharePointLocation, SourceLink, SourceLinkKind } from '../../service-api/types.gen';
+import type { CloneProgress, ConfluenceLocation, CredentialKind, LinkLocation, LinkProgress, RemoteBranches, ServiceError, SharePointLocation, SourceLink, SourceLinkKind } from '../../service-api/types.gen';
 
 /** The screen's identifier: one per workspace (SM-AW-1). */
 export const ADD_TO_WORKSPACE_SCREEN = 'add-to-workspace';
@@ -21,10 +24,12 @@ export const ADD_SEARCH_MIN = 2;
 export const ADD_SEARCH_MAX = 200;
 /** `workspaces.link_progress` is asked again this often while the screen is in front (SM-AW-4). */
 export const LINK_PROGRESS_EVERY_MS = 2000;
+/** `projects.clone_progress` is asked this often while the screen is open (SM-CL-4). */
+export const CLONE_PROGRESS_EVERY_MS = 500;
 
 /** The entries of *Where it lives* this screen opens itself (Jira opens its own dialog). */
-export type AddEntry = 'sharepoint' | 'confluence' | 'local' | 'code';
-export type AddStep = 'where' | 'search' | 'sign_in' | 'not_configured' | 'folder' | 'jira' | 'added';
+export type AddEntry = 'sharepoint' | 'confluence' | 'local' | 'code' | 'github';
+export type AddStep = 'where' | 'search' | 'sign_in' | 'not_configured' | 'folder' | 'onedrive' | 'jira' | 'github' | 'added';
 
 /** The link kind each entry adds, for the *Linked* label. */
 export const ENTRY_LINK_KIND: Readonly<Record<AddEntry | 'jira', SourceLinkKind>> = {
@@ -32,6 +37,7 @@ export const ENTRY_LINK_KIND: Readonly<Record<AddEntry | 'jira', SourceLinkKind>
   confluence: 'confluence_location',
   local: 'local_folder',
   code: 'git_repository_folder',
+  github: 'git_repository_folder',
   jira: 'jira_issue',
 };
 
@@ -62,6 +68,9 @@ export class AddToWorkspaceModel {
   /** The workspace's links, for *Linked* (`workspaces.links`). */
   links = $state.raw<SourceLink[]>([]);
   query = $state('');
+  /** SM-AW-5: the query the last answer was for, so an empty answer can say nothing was found. */
+  // spec: ordin-desktop/components/ScreensModule#SM-AW-5
+  searched = $state<string | null>(null);
   results = $state.raw<FoundPlace[]>([]);
   /** An error drawn by step 11: under the field, under **Add** or under **Choose a folder…**. */
   error = $state.raw<ServiceError | null>(null);
@@ -75,9 +84,37 @@ export class AddToWorkspaceModel {
   #timer: ReturnType<typeof setTimeout> | undefined;
   #lastQuery = '';
 
-  constructor(handle: Pick<BackendHandle, 'call'>, workspaceId: string) {
+  // ---- A code repository on GitHub (SM-CL-2 to SM-CL-6) ----
+  // spec: ordin-desktop/components/ScreensModule#SM-CL-2
+  /** The address as typed. */
+  address = $state('');
+  /** The answer of `projects.remote_branches` for the address, or null before it. */
+  found = $state.raw<RemoteBranches | null>(null);
+  /** The branch the person selected. */
+  branch = $state('');
+  /** A folder the person chose instead of `default_parent`. */
+  chosenParent = $state<string | null>(null);
+  /** `projects.remote_branches` is waiting. */
+  finding = $state(false);
+  /** The running download, and how far it has got. */
+  cloneId = $state<string | null>(null);
+  clone = $state.raw<CloneProgress | null>(null);
+  /** `add-github-stopped` is drawn. */
+  stopped = $state(false);
+  /** `add-github-sign-in-line` with **Open Settings** is drawn. */
+  githubSignIn = $state(false);
+  /** The path of a copy that was already there, for `add-github-existing` on *Added*. */
+  existingPath = $state<string | null>(null);
+  #findSeq = 0;
+
+  /** SM-LF-6: the folder of the own folder the links are added in, "" for the top (no `folder` sent). */
+  // spec: ordin-desktop/components/ScreensModule#SM-LF-6
+  readonly folder: string;
+
+  constructor(handle: Pick<BackendHandle, 'call'>, workspaceId: string, folder = '') {
     this.#handle = handle;
     this.workspaceId = workspaceId;
+    this.folder = folder;
   }
 
   /** `workspaces.links { workspace_id }`; a failure leaves the labels as they were. */
@@ -98,7 +135,19 @@ export class AddToWorkspaceModel {
     this.query = '';
     this.results = [];
     this.#lastQuery = '';
-    this.step = entry === 'sharepoint' || entry === 'confluence' ? 'search' : 'folder';
+    this.#resetGithub();
+    this.address = '';
+    this.step = entry === 'sharepoint' || entry === 'confluence' ? 'search' : entry === 'github' ? 'github' : 'folder';
+  }
+
+  /** SM-AW-6: **Use a folder OneDrive syncs**, the SharePoint entry's way in with no sign-in in ordin. */
+  // spec: ordin-desktop/components/ScreensModule#SM-AW-6
+  openOneDrive(): void {
+    clearTimeout(this.#timer);
+    this.entry = 'sharepoint';
+    this.error = null;
+    this.results = [];
+    this.step = 'onedrive';
   }
 
   openJira(): void {
@@ -117,6 +166,150 @@ export class AddToWorkspaceModel {
     this.query = '';
     this.added = null;
     this.progress = null;
+    this.#resetGithub();
+    this.address = '';
+  }
+
+  #resetGithub(): void {
+    this.#findSeq++;
+    this.found = null;
+    this.branch = '';
+    this.chosenParent = null;
+    this.finding = false;
+    this.cloneId = null;
+    this.clone = null;
+    this.stopped = false;
+    this.githubSignIn = false;
+    this.existingPath = null;
+  }
+
+  /** SM-CL-2: a new address clears the branch block. */
+  // spec: ordin-desktop/components/ScreensModule#SM-CL-2
+  typeAddress(address: string): void {
+    if (this.cloneId !== null) return;
+    this.address = address;
+    this.error = null;
+    this.#resetGithub();
+  }
+
+  /** **Show branches**: `projects.remote_branches { address }`; a later press supersedes an earlier answer. */
+  // spec: ordin-desktop/components/ScreensModule#SM-CL-3
+  async showBranches(): Promise<void> {
+    const address = this.address.trim();
+    if (address === '') return;
+    const seq = ++this.#findSeq;
+    this.finding = true;
+    this.githubSignIn = false;
+    try {
+      const out = await this.#handle.call('projects.remote_branches', { address });
+      if (seq !== this.#findSeq) return;
+      if (out.kind === 'error') {
+        this.found = null;
+        this.#githubRefused(out.error);
+        return;
+      }
+      this.error = null;
+      this.found = out.result;
+      if (!out.result.branches.includes(this.branch)) this.branch = out.result.default_branch;
+    } finally {
+      if (seq === this.#findSeq) this.finding = false;
+    }
+  }
+
+  /** The repository's folder name: the `name` of `owner/name`. */
+  get repositoryName(): string {
+    return this.found?.repository.split('/').pop() ?? '';
+  }
+
+  /** `<parent>/<name>`, with the parent's own separator. */
+  get destination(): string {
+    const parent = this.chosenParent ?? this.found?.default_parent ?? '';
+    const sep = parent.includes('\\') && !parent.includes('/') ? '\\' : '/';
+    return parent.endsWith(sep) ? `${parent}${this.repositoryName}` : `${parent}${sep}${this.repositoryName}`;
+  }
+
+  /** **Choose another folder…**: `app.pick_folder {}`; no folder → nothing changes. */
+  async chooseCloneFolder(): Promise<void> {
+    const picked = await this.#handle.call('app.pick_folder', {});
+    if (picked.kind === 'error') {
+      this.error = picked.error;
+      return;
+    }
+    const folder = picked.result.folder;
+    if (folder === undefined || folder === null || folder === '') return;
+    this.chosenParent = folder;
+  }
+
+  /** **Get repository**: `projects.start_clone { address, branch, parent }` (`parent` only when chosen). */
+  // spec: ordin-desktop/components/ScreensModule#SM-CL-4
+  async getRepository(): Promise<void> {
+    if (this.found === null || this.cloneId !== null) return;
+    this.stopped = false;
+    this.error = null;
+    const out = await this.#handle.call('projects.start_clone', {
+      address: this.address.trim(),
+      branch: this.branch,
+      ...(this.chosenParent === null ? {} : { parent: this.chosenParent }),
+    });
+    if (out.kind === 'error') {
+      this.#githubRefused(out.error);
+      return;
+    }
+    this.cloneId = out.result.clone_id;
+    this.clone = { state: 'running', received_objects: 0, total_objects: 0, received_bytes: 0, path: null, existing: false, error: null };
+  }
+
+  /** **Stop**: `projects.cancel_clone { clone_id }`; the next answer says it stopped. */
+  async stopClone(): Promise<void> {
+    if (this.cloneId === null) return;
+    await this.#handle.call('projects.cancel_clone', { clone_id: this.cloneId });
+  }
+
+  /** `projects.clone_progress { clone_id }`; true while the download runs (SM-CL-4 to SM-CL-6). */
+  // spec: ordin-desktop/components/ScreensModule#SM-CL-5
+  // spec: ordin-desktop/components/ScreensModule#SM-CL-6
+  async pollClone(): Promise<boolean> {
+    const id = this.cloneId;
+    if (id === null) return false;
+    const out = await this.#handle.call('projects.clone_progress', { clone_id: id });
+    if (this.cloneId !== id) return false;
+    if (out.kind === 'error') {
+      this.cloneId = null;
+      this.clone = null;
+      this.error = out.error;
+      return false;
+    }
+    const progress = out.result;
+    this.clone = progress;
+    if (progress.state === 'running') return true;
+    this.cloneId = null;
+    if (progress.state === 'done' && progress.path !== null && progress.path !== undefined) {
+      this.existingPath = progress.existing ? progress.path : null;
+      const path = progress.path;
+      this.clone = null;
+      await this.#add({ kind: 'git_repository_folder', path });
+      return false;
+    }
+    this.clone = null;
+    if (progress.state === 'cancelled') this.stopped = true;
+    else if (progress.error !== null && progress.error !== undefined) this.#githubRefused(progress.error);
+    return false;
+  }
+
+  /** SM-CL-6: sign-in draws its own line; a branch gone reads the branches again once. */
+  #githubRefused(error: ServiceError): void {
+    if (error.code === 'PROJ_SIGN_IN_NEEDED') {
+      this.error = null;
+      this.githubSignIn = true;
+      return;
+    }
+    this.error = error;
+    if (error.code === 'PROJ_CLONE_BRANCH_GONE' && this.found !== null) {
+      const kept = error;
+      void this.showBranches().then(() => {
+        if (this.error === null) this.error = kept;
+      });
+    }
   }
 
   /** The search sends 300 ms after the last keystroke; empty clears the list. */
@@ -136,6 +329,7 @@ export class AddToWorkspaceModel {
     const text = query.trim();
     if (text === '') {
       this.results = [];
+      this.searched = null;
       return;
     }
     if (text.length < ADD_SEARCH_MIN || text.length > ADD_SEARCH_MAX) return;
@@ -145,11 +339,13 @@ export class AddToWorkspaceModel {
       if (out.kind === 'error') return this.#refuse(out.error, 'field');
       this.error = null;
       this.results = out.result.map((location) => ({ kind: 'sharepoint', location }));
+      this.searched = text;
     } else if (this.entry === 'confluence') {
       const out = await this.#handle.call('confluence.find', { query: text, limit: ADD_SEARCH_LIMIT });
       if (out.kind === 'error') return this.#refuse(out.error, 'field');
       this.error = null;
       this.results = out.result.map((location) => ({ kind: 'confluence', location }));
+      this.searched = text;
     }
   }
 
@@ -169,7 +365,9 @@ export class AddToWorkspaceModel {
     try {
       const out = await this.#handle.call('identity.sign_in', { kind: this.signInKind, reason });
       if (out.kind === 'error') {
-        this.error = out.error;
+        // SM-AW-6: no Microsoft sign-in can complete in this version, so the synced folder is the way in.
+        if (this.entry === 'sharepoint' && out.error.code === 'CRED_PROVIDER_NOT_CONFIGURED') this.openOneDrive();
+        else this.error = out.error;
         return;
       }
       if (out.result.kind !== 'already_signed_in') {
@@ -217,7 +415,7 @@ export class AddToWorkspaceModel {
   }
 
   async #add(location: LinkLocation): Promise<void> {
-    const out = await this.#handle.call('workspaces.add_link', { workspace_id: this.workspaceId, location });
+    const out = await this.#handle.call('workspaces.add_link', { workspace_id: this.workspaceId, location, ...(this.folder === '' ? {} : { folder: this.folder }) });
     if (out.kind === 'error') {
       if (location.kind === 'sharepoint' || location.kind === 'confluence') this.#refuse(out.error, 'add');
       else this.error = out.error;
@@ -250,6 +448,9 @@ export class AddToWorkspaceModel {
       this.error = null;
       this.results = [];
       this.step = 'sign_in';
+    } else if (NOT_CONFIGURED.has(error.code) && this.entry === 'sharepoint') {
+      // SM-AW-6: SharePoint without a way to sign in opens the OneDrive step.
+      this.openOneDrive();
     } else if (NOT_CONFIGURED.has(error.code)) {
       this.error = null;
       this.results = [];
