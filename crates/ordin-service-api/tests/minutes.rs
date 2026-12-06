@@ -14,7 +14,7 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // files.save_exports (OrdinDesktop.md DSK-EXA-1), which waits for the person, so `interactive` is unchanged.
     // 493 with workspaces.file_link (SVC-LF-1).
     // 498 with the five group commands (SVC-GR-1 to SVC-GR-5); 504 with the six clone commands (SVC-CL-7).
-    assert_eq!(CATALOGUE.len(), 505);
+    assert_eq!(CATALOGUE.len(), 506);
     let rows: Vec<_> = CATALOGUE.iter().filter(|m| m.module == "minutes").collect();
     assert_eq!(rows.len(), 20);
     for meta in &rows {
@@ -36,8 +36,8 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // and runs.undo_changes (FileService.md FS-UR-8, OrdinHost.md OH-UR-3); 466 with
     // confluence.replace_token (SVC-CONF-TOKEN-2); 472 with the four folder commands (SVC-FO-1 to
     // SVC-FO-3); 473 with workspaces.file_link (SVC-LF-1); 478 with the five group commands
-    // (SVC-GR-1 to SVC-GR-5); 485 with projects.set_language_server_path (SVC-CG-1).
-    assert_eq!(interactive, 485);
+    // (SVC-GR-1 to SVC-GR-5); 485 with projects.set_language_server_path (SVC-CG-1); 486 with projects.for_place (SVC-CG-1).
+    assert_eq!(interactive, 486);
 }
 
 // spec: ordin-desktop/components/ServiceApi#SVC-MIN-3

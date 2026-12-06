@@ -18,7 +18,7 @@ use support::*;
 // files.restore_folder_from_bin and app.pick_files (SVC-FO-1 to SVC-FO-3, DSK-FO-1).
 // 492 with files.save_exports (DSK-EXA-1); 493 with workspaces.file_link (SVC-LF-1).
 // 498 with the five group commands (SVC-GR-1 to SVC-GR-5).
-const ROWS: usize = if cfg!(feature = "minutes") { 505 } else { 485 };
+const ROWS: usize = if cfg!(feature = "minutes") { 506 } else { 486 };
 
 const WS: &str = "0192a0f1-1111-7222-8333-444455556666";
 const OTHER: &str = "0192a0f1-2222-7333-8444-555566667777";
@@ -2140,4 +2140,14 @@ fn svc_cg_catalogue_lists_projects_set_language_server_path_with_scope_any() {
         json!({ "language": "", "path": "/opt/tools/gopls" }),
     );
     assert_eq!(empty.code, "SVC_INPUT_INVALID");
+}
+
+// Scenario: Catalogue (SVC-CG-1), the row plan 29 Phase 5 builds for the Code group (PRJ-CG-1).
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-1
+#[test]
+fn svc_cg_catalogue_lists_projects_for_place_as_a_local_read() {
+    let row = command("projects.for_place").expect("listed");
+    assert_eq!((row.scope, row.effect), (Scope::Local, Effect::Read));
+    let bad = refused("projects.for_place", json!({ "place_id": "not-an-id" }));
+    assert_eq!(bad.code, "SVC_INPUT_INVALID");
 }

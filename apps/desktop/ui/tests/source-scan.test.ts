@@ -149,6 +149,9 @@ describe('icons — the whole window', () => {
       // 2026-02-12); a tree node's arrow, as the workspace row draws it (UX-A14).
       // spec: ordin-desktop/components/ScreensModule#SM-KT-1
       'src/lib/shell/KnowledgeTreeGroup.svelte',
+      // The ⋯ of the Code row, each repository and each file in the side tree (SM-CG-1 to SM-CG-3).
+      // spec: ordin-desktop/components/ScreensModule#SM-CG-1
+      'src/lib/shell/CodeTreeGroup.svelte',
       // The Workflows row's arrow and the ⋯ of the row and of each workflow (SM-WF-1, SM-WF-3, SM-WF-4).
       'src/lib/shell/WorkflowsTreeGroup.svelte',
       // The Minutes row's ⋯ (Record…, Make minutes from a file…) and a job row's ⋯ in the side tree

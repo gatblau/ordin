@@ -5,6 +5,7 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-UP-1
   // spec: ordin-desktop/components/ScreensModule#SM-AW-1
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-1
   import { onMount } from 'svelte';
 
   import { answers, answersAll } from '../backend/groups';
@@ -18,6 +19,7 @@
   import RenameWorkspace from '../views/workspaces/RenameWorkspace.svelte';
   import { getApp } from './context';
   import AgentsTreeGroup from './AgentsTreeGroup.svelte';
+  import CodeTreeGroup from './CodeTreeGroup.svelte';
   import DashboardsTreeGroup from './DashboardsTreeGroup.svelte';
   import DocumentsTreeGroup from './DocumentsTreeGroup.svelte';
   import KnowledgeTreeGroup from './KnowledgeTreeGroup.svelte';
@@ -269,6 +271,8 @@
       {#if open}
         <div role="group" class="tree-group" class:on-server={backend.kind === 'server'}>
           {#if answers(backend, 'files.list_folder')}<DocumentsTreeGroup {backend} workspaceId={workspace.id} />{/if}
+          <!-- SM-CG-1: Code, after Documents, while the workspace links a code repository and Code is shown. -->
+          {#if answersAll(backend, ['workspaces.links', 'projects.for_place', 'files.list_folder']) && app.prefs.treeShow(workspace.id).code}<CodeTreeGroup {backend} workspaceId={workspace.id} />{/if}
           {#if answers(backend, 'agents.list')}<AgentsTreeGroup {backend} workspaceId={workspace.id} />{/if}
           {#each GROUPS.slice(0, TEAM_AT).filter((g) => answersAll(backend, g.commands)) as group (group.screen)}
             {@render groupRow(backend, workspace.id, group)}

@@ -5566,6 +5566,11 @@ export interface ProjectsEditorOpenInput {
   project_id: string;
 }
 
+/** `projects.for_place` (ProjectService.md PRJ-CG-1): `project_for_place(place_id)`, `None` when the place is not open as a project. */
+export interface ProjectsForPlaceInput {
+  place_id: string;
+}
+
 /** `projects.get` (SVC-SCR-4): `project(project_id)`. */
 export interface ProjectsGetInput {
   project_id: string;

@@ -359,6 +359,7 @@ service_catalogue! {
     handover open_link handover_open_link => ::ordin_service_api::commands::handover::HandoverOpenLinkInput => ::ordin_service_api::commands::handover::LinkOpened, Local, Change, Interactive;
     projects open projects_open => ::ordin_service_api::commands::projects::ProjectsOpenInput => ::ordin_service_api::commands::projects::Project, Local, Change, Interactive;
     projects get projects_get => ::ordin_service_api::commands::projects::ProjectsGetInput => ::ordin_service_api::commands::projects::Project, Local, Read, Interactive;
+    projects for_place projects_for_place => ::ordin_service_api::commands::projects::ProjectsForPlaceInput => Option<::ordin_service_api::commands::projects::Project>, Local, Read, Interactive;
     projects close projects_close => ::ordin_service_api::commands::projects::ProjectsCloseInput => ::ordin_service_api::commands::projects::Project, Local, Change, Interactive;
     projects status projects_status => ::ordin_service_api::commands::projects::ProjectsStatusInput => Vec<::ordin_service_api::commands::projects::StatusEntry>, Local, Read, Interactive;
     projects diff projects_diff => ::ordin_service_api::commands::projects::ProjectsDiffInput => String, Local, Read, Interactive;

@@ -259,6 +259,10 @@ input!(/// `projects.open` (`open_project`).
     ProjectsOpenInput { place_id: PlaceId, workspace_id: WorkspaceId });
 input!(/// `projects.get` (SVC-SCR-4): `project(project_id)`.
     ProjectsGetInput { project_id: ProjectId });
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-1
+input!(/// `projects.for_place` (ProjectService.md PRJ-CG-1): `project_for_place(place_id)`, `None` when the
+    /// place is not open as a project.
+    ProjectsForPlaceInput { place_id: PlaceId });
 input!(/// `projects.close` (`close_project`).
     ProjectsCloseInput { project_id: ProjectId });
 input!(/// `projects.status`.
@@ -495,6 +499,7 @@ macro_rules! no_rules {
 no_rules!(
     ProjectsOpenInput,
     ProjectsGetInput,
+    ProjectsForPlaceInput,
     ProjectsCloseInput,
     ProjectsStatusInput,
     ProjectsDiffInput,

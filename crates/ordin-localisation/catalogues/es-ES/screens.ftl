@@ -404,3 +404,15 @@ bin-emptied = Papelera vaciada: { $count ->
     [one] un espacio de trabajo eliminado
    *[other] { $count } espacios de trabajo eliminados
   }.
+
+## El grupo Código del árbol lateral (ScreensModule.md SM-CG-1 a SM-CG-4)
+tree-code = Código
+code-row-waiting = { $count } { $count ->
+    [one] cambio espera
+   *[other] cambios esperan
+} tu revisión
+code-open-changes = Revisar cambios
+code-open-terminal = Abrir terminal
+code-open-settings = Ajustes del proyecto
+code-open-in-editor = Abrir en el editor
+code-copy-path = Copiar ruta

@@ -21543,6 +21543,20 @@
       ],
       "type": "object"
     },
+    "ProjectsForPlaceInput": {
+      "additionalProperties": false,
+      "description": "`projects.for_place` (ProjectService.md PRJ-CG-1): `project_for_place(place_id)`, `None` when the\nplace is not open as a project.",
+      "properties": {
+        "place_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "place_id"
+      ],
+      "type": "object"
+    },
     "ProjectsGetInput": {
       "additionalProperties": false,
       "description": "`projects.get` (SVC-SCR-4): `project(project_id)`.",
@@ -40790,6 +40804,26 @@
       "rest_path": "/v1/projects/get",
       "result": {
         "$ref": "#/$defs/Project"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/ProjectsForPlaceInput"
+      },
+      "ipc_name": "projects_for_place",
+      "name": "projects.for_place",
+      "rest_path": "/v1/projects/for_place",
+      "result": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Project"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "scope": "local"
     },

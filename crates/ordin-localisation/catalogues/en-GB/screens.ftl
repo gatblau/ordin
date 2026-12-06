@@ -404,3 +404,15 @@ bin-emptied = Emptied the Bin: { $count ->
     [one] one workspace
    *[other] { $count } workspaces
   } deleted.
+
+## The Code group in the side tree (ScreensModule.md SM-CG-1 to SM-CG-4)
+tree-code = Code
+code-row-waiting = { $count } { $count ->
+    [one] change
+   *[other] changes
+} waiting for your review
+code-open-changes = Review changes
+code-open-terminal = Open terminal
+code-open-settings = Project settings
+code-open-in-editor = Open in editor
+code-copy-path = Copy path

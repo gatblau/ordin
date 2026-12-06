@@ -445,6 +445,7 @@ import type {
   ProjectsDiffInput,
   ProjectsEditorCloseInput,
   ProjectsEditorOpenInput,
+  ProjectsForPlaceInput,
   ProjectsGetInput,
   ProjectsGitHostSettingsInput,
   ProjectsHistoryInput,
@@ -1044,6 +1045,7 @@ export type Commands = {
   "projects.diff": { input: ProjectsDiffInput; result: string; scope: "local"; effect: "read" };
   "projects.editor_close": { input: ProjectsEditorCloseInput; result: Done; scope: "local"; effect: "change" };
   "projects.editor_open": { input: ProjectsEditorOpenInput; result: EditorSession; scope: "local"; effect: "change" };
+  "projects.for_place": { input: ProjectsForPlaceInput; result: (Project | null); scope: "local"; effect: "read" };
   "projects.get": { input: ProjectsGetInput; result: Project; scope: "local"; effect: "read" };
   "projects.git_host_settings": { input: ProjectsGitHostSettingsInput; result: GithubOperationSetting[]; scope: "local"; effect: "read" };
   "projects.history": { input: ProjectsHistoryInput; result: CommitSummary[]; scope: "local"; effect: "read" };
@@ -1532,6 +1534,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "projects.diff": "projects_diff",
   "projects.editor_close": "projects_editor_close",
   "projects.editor_open": "projects_editor_open",
+  "projects.for_place": "projects_for_place",
   "projects.get": "projects_get",
   "projects.git_host_settings": "projects_git_host_settings",
   "projects.history": "projects_history",

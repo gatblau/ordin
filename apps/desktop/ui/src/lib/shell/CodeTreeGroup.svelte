@@ -1,0 +1,254 @@
+<script lang="ts">
+  // The Code group under a workspace (closes G-SW-2): drawn after Documents while the workspace links a code
+  // repository. Its row opens Changes waiting for the first repository; under it, one row per repository
+  // opens to its folders and files. A file row opens the code editor. Actions live in each row's ⋯ menu and
+  // on a right-click (11 §4, UX-A22).
+  //
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-1
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-2
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-3
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-4
+  import { onMount } from 'svelte';
+
+  import { answers } from '../backend/groups';
+  import { t } from '../i18n/fluent';
+  import Icon from '../icons/Icon.svelte';
+  import type { IconName } from '../icons/sprite';
+  import type { FileEntry, Ide, ServiceError } from '../service-api/types.gen';
+  import type { BackendState } from '../store/backend-state.svelte';
+  import ErrorLine from '../views/ErrorLine.svelte';
+  import { ENGINEERING_SCREENS } from '../views/engineering/register';
+  import { OpenInIdeModel } from '../views/engineering/open-in-ide.svelte';
+  import { appOrNull } from '../views/fixed/util';
+  import { CodeTreeModel, type CodeRepository } from './code-tree.svelte';
+  import { openScreen } from './open-item';
+  import { makeKey } from './screens';
+
+  interface Props {
+    backend: BackendState;
+    workspaceId: string;
+    model?: CodeTreeModel;
+    ide?: OpenInIdeModel;
+    initiallyOpen?: boolean;
+  }
+  let { backend, workspaceId, model: given, ide: givenIde, initiallyOpen = false }: Props = $props();
+
+  const app = appOrNull();
+  // svelte-ignore state_referenced_locally
+  const model = given ?? new CodeTreeModel(backend.handle, workspaceId);
+  // svelte-ignore state_referenced_locally
+  const ides = givenIde ?? new OpenInIdeModel(backend.handle);
+  // svelte-ignore state_referenced_locally
+  let open = $state(initiallyOpen);
+  let menuFor = $state<string | null>(null);
+  /** The repositories and folders unfolded, by `<place id>:<folder>`. */
+  let unfolded = $state<string[]>([]);
+  let ideError = $state<ServiceError | null>(null);
+  let copyNotice = $state('');
+  const offersIde = $derived(answers(backend, 'projects.ides') && answers(backend, 'projects.open_in_ide'));
+  const revision = $derived(backend.workspaceRevision(workspaceId));
+
+  onMount(() => {
+    if (offersIde && givenIde === undefined) void ides.load();
+  });
+  $effect(() => {
+    void revision;
+    if (given === undefined) void model.load();
+  });
+
+  const first = $derived(model.repositories.find((r) => r.project !== null) ?? null);
+
+  function show(key: string): void {
+    menuFor = null;
+    if (app !== null) openScreen(app, backend.id, workspaceId, key);
+  }
+  const changesOf = (projectId: string): string => makeKey(ENGINEERING_SCREENS.changesWaiting, projectId);
+  const terminalOf = (projectId: string): string => makeKey(ENGINEERING_SCREENS.terminal, projectId);
+  const settingsOf = (projectId: string): string => makeKey(ENGINEERING_SCREENS.projectSettings, projectId);
+  const editorOf = (projectId: string, path: string): string => makeKey(ENGINEERING_SCREENS.codeEditor, `${projectId}:${path}`);
+
+  // SM-CG-1: choosing Code opens Changes waiting for its first repository and unfolds the group.
+  function chooseCode(): void {
+    open = !open;
+    if (first?.project != null) show(changesOf(first.project.id));
+  }
+
+  async function toggle(placeId: string, folder: string): Promise<void> {
+    const key = `${placeId}:${folder}`;
+    if (unfolded.includes(key)) {
+      unfolded = unfolded.filter((k) => k !== key);
+      return;
+    }
+    unfolded = [...unfolded, key];
+    await model.list(placeId, folder);
+  }
+
+  // SM-CG-4: nothing is written to the conversation; the notice or the refusal is a polite status line.
+  async function openIn(choice: Ide, projectId: string, path: string | null, name: string): Promise<void> {
+    menuFor = null;
+    const notice = t('open-in-ide-opened', { name, ide: choice.name });
+    const opened = await ides.open(choice, projectId, path, notice);
+    ideError = opened ? null : ides.error;
+    if (opened) app?.shell.announce(notice);
+  }
+
+  async function copyPath(text: string): Promise<void> {
+    menuFor = null;
+    try {
+      await navigator.clipboard.writeText(text);
+      copyNotice = text;
+    } catch {
+      copyNotice = '';
+    }
+  }
+
+  function hostIcon(repo: CodeRepository): IconName {
+    const where = repo.link.origin_location.toLowerCase();
+    if (where.includes('github.com')) return 'gh';
+    if (where.includes('gitlab')) return 'gl';
+    return 'project';
+  }
+  const join = (root: string, path: string): string => (path === '' ? root : `${root.replace(/[\\/]+$/, '')}/${path}`);
+  const indent = (depth: number): string => `padding-inline-start: calc(2px + 28px + ${23 + depth * 14}px)`;
+
+  function focusFirst(node: HTMLElement): void {
+    node.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  }
+  function menuKey(event: KeyboardEvent): void {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    menuFor = null;
+  }
+  function contextMenu(event: MouseEvent, key: string): void {
+    event.preventDefault();
+    event.stopPropagation();
+    menuFor = key;
+  }
+</script>
+
+{#snippet ideItems(projectId: string, path: string | null, name: string)}
+  {#if offersIde}
+    {#each ides.ides as choice (choice.id)}
+      <button type="button" role="menuitem" onclick={() => void openIn(choice, projectId, path, name)}><Icon name="open" />{t('open-in-ide', { ide: choice.name })}</button>
+    {/each}
+  {/if}
+{/snippet}
+
+{#snippet menuButton(key: string, name: string)}
+  <span class="tree-actions" class:shown={menuFor === key}>
+    <button type="button" class="tree-action" aria-haspopup="menu" aria-expanded={menuFor === key} aria-label={t('more-actions-for', { name })} title={t('more-actions-tip')} onclick={() => (menuFor = menuFor === key ? null : key)}><Icon name="more" /></button>
+  </span>
+{/snippet}
+
+{#snippet level(repo: CodeRepository, projectId: string, placeId: string, folder: string, depth: number)}
+  {@const read = model.level(placeId, folder)}
+  {#if read !== undefined && !read.ok}
+    <ErrorLine error={read.error} onretry={() => void model.list(placeId, folder)} />
+  {:else if read !== undefined}
+    {#each read.items as item (item.path)}
+      {@render entryRow(repo, projectId, placeId, item, depth)}
+    {/each}
+  {/if}
+{/snippet}
+
+{#snippet entryRow(repo: CodeRepository, projectId: string, placeId: string, item: FileEntry, depth: number)}
+  {@const key = `${placeId}:${item.path}`}
+  {#if item.is_folder}
+    <!-- SM-CG-3: a folder row expands only; its menu holds no Open in item (SM-CG-4). -->
+    <div role="treeitem" aria-selected="false" aria-expanded={unfolded.includes(key)} tabindex="-1" class="tree-leaf">
+      <div class="tree-line">
+        <button type="button" class="tree-row" style={indent(depth)} onclick={() => void toggle(placeId, item.path)}><span class="icon-tile"><Icon name="folder" /></span><span class="tree-name">{item.name.replace(/\/$/, '')}</span></button>
+      </div>
+      {#if unfolded.includes(key)}{@render level(repo, projectId, placeId, item.path, depth + 1)}{/if}
+    </div>
+  {:else}
+    {@const waiting = repo.pendingByFile.get(item.path) ?? 0}
+    <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf">
+      <div class="tree-line">
+        <button type="button" class="tree-row leaf" style={indent(depth)} onclick={() => show(editorOf(projectId, item.path))} oncontextmenu={(e) => contextMenu(e, key)}><span class="icon-tile"><Icon name="code" /></span><span class="tree-name">{item.name}</span>{#if waiting > 0}<span class="count" aria-label={t('code-row-waiting', { count: waiting })}>{waiting}</span>{/if}</button>
+        {@render menuButton(key, item.name)}
+        {#if menuFor === key}
+          <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: item.name })} onkeydown={menuKey} use:focusFirst>
+            <button type="button" role="menuitem" onclick={() => show(editorOf(projectId, item.path))}><Icon name="edit" />{t('code-open-in-editor')}</button>
+            {@render ideItems(projectId, item.path, item.name)}
+            {#if waiting > 0}<button type="button" role="menuitem" onclick={() => show(changesOf(projectId))}><Icon name="eye" />{t('code-open-changes')}</button>{/if}
+            <button type="button" role="menuitem" onclick={() => void copyPath(join(repo.link.origin_location, item.path))}><Icon name="copy" />{t('code-copy-path')}</button>
+          </div>
+        {/if}
+      </div>
+    </div>
+  {/if}
+{/snippet}
+
+{#if model.repositories.length > 0}
+  <div role="treeitem" aria-selected="false" aria-expanded={open} tabindex="-1" class="tree-leaf" data-testid="tree-code">
+    <div class="tree-line">
+      <button type="button" class="tree-row" onclick={chooseCode} oncontextmenu={(e) => contextMenu(e, 'code')}><span class="icon-tile"><Icon name="code" /></span><span class="tree-name">{t('tree-code')}</span>{#if model.pending > 0}<span class="count" aria-label={t('code-row-waiting', { count: model.pending })}>{model.pending}</span>{/if}</button>
+      {@render menuButton('code', t('tree-code'))}
+      {#if menuFor === 'code'}
+        <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: t('tree-code') })} onkeydown={menuKey} use:focusFirst>
+          {#if first?.project != null}
+            {@const project = first.project}
+            <button type="button" role="menuitem" onclick={() => show(changesOf(project.id))}><Icon name="eye" />{t('code-open-changes')}</button>
+            {@render ideItems(project.id, null, project.display_name)}
+            <button type="button" role="menuitem" onclick={() => show(terminalOf(project.id))}><Icon name="term" />{t('code-open-terminal')}</button>
+          {/if}
+        </div>
+      {/if}
+    </div>
+    <ErrorLine error={ideError} />
+    {#if copyNotice !== ''}<p class="visually-hidden" role="status">{copyNotice}</p>{/if}
+    {#if open}
+      <ErrorLine error={model.error} onretry={() => void model.load()} />
+      {#each model.repositories as repo (repo.link.id)}
+        {@const placeId = repo.link.place_id ?? ''}
+        {@const key = `${placeId}:`}
+        <div role="treeitem" aria-selected="false" aria-expanded={repo.project === null ? undefined : unfolded.includes(key)} tabindex="-1" class="tree-leaf">
+          {#if repo.project === null}
+            <ErrorLine error={repo.error} onretry={() => void model.load()} />
+          {:else}
+            {@const project = repo.project}
+            <div class="tree-line">
+              <button type="button" class="tree-row" style={indent(0)} onclick={() => void toggle(placeId, '')} oncontextmenu={(e) => contextMenu(e, key)}><span class="icon-tile"><Icon name={hostIcon(repo)} /></span><span class="tree-name">{project.display_name}{#if project.current_branch}<span class="branch">{project.current_branch}</span>{/if}</span>{#if repo.pending > 0}<span class="count" aria-label={t('code-row-waiting', { count: repo.pending })}>{repo.pending}</span>{/if}</button>
+              {@render menuButton(key, project.display_name)}
+              {#if menuFor === key}
+                <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: project.display_name })} onkeydown={menuKey} use:focusFirst>
+                  <button type="button" role="menuitem" onclick={() => show(changesOf(project.id))}><Icon name="eye" />{t('code-open-changes')}</button>
+                  {@render ideItems(project.id, null, project.display_name)}
+                  <button type="button" role="menuitem" onclick={() => show(terminalOf(project.id))}><Icon name="term" />{t('code-open-terminal')}</button>
+                  <button type="button" role="menuitem" onclick={() => show(settingsOf(project.id))}><Icon name="info" />{t('code-open-settings')}</button>
+                  <button type="button" role="menuitem" onclick={() => void copyPath(repo.link.origin_location)}><Icon name="copy" />{t('code-copy-path')}</button>
+                </div>
+              {/if}
+            </div>
+            {#if unfolded.includes(key)}{@render level(repo, project.id, placeId, '', 1)}{/if}
+          {/if}
+        </div>
+      {/each}
+    {/if}
+  </div>
+{/if}
+
+<style>
+  .tree-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* SM-CG-2: the branch in the row's second, quieter text. */
+  .branch {
+    margin-inline-start: var(--space-06, 6px);
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+  .visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

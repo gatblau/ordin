@@ -1888,6 +1888,15 @@ macro_rules! delegate {
         let out = m.project(input.project_id).await.map_err(|e| $api.module_error(e))?;
         $api.restate(out)
     }};
+    ($api:expr, $ctx:expr, $input:expr, projects_for_place) => {{
+        // projects.for_place: ordin-projects `project_for_place` (PRJ-CG-1, SVC-CG-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0 = $api.restate(input.place_id)?;
+        let out = m.project_for_place(p0).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
     ($api:expr, $ctx:expr, $input:expr, projects_close) => {{
         // projects.close: ordin-projects `close_project`
         let _ = $ctx;
