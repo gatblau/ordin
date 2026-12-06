@@ -15,10 +15,10 @@ mod helper_health;
 mod hosts;
 mod languages;
 mod remotes;
+mod rust_toolchain;
 mod several_runs;
 #[cfg(unix)]
 mod standin;
 mod tools;
-mod rust_toolchain;
 mod tsserver;
 mod workflow_branches;
