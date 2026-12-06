@@ -1668,7 +1668,7 @@ pub async fn set_language_server_path(&self, language: &str, path: Option<String
 | Condition | Status | Code | Response Body |
 |---|---|---|---|
 | The language's server is not on this computer (SET-LSF-7) | `Err(permanent)` | `PROJ_SERVER_NOT_FOUND` | `{"error":"<the sentence of setup-language-server-missing-<language>, naming its install command>","code":"PROJ_SERVER_NOT_FOUND","action":null}` |
-| The set program path is invalid, at `set_language_server_path` or at start | `Err(permanent)` | `PROJ_SERVER_PATH_INVALID` | `{"error":"There's no program at the path you set for this language server. Choose its file again in Settings › Code.","code":"PROJ_SERVER_PATH_INVALID","action":null}` |
+| The set program path is invalid, at `set_language_server_path` or at start | `Err(permanent)` | `PROJ_SERVER_PATH_INVALID` | `{"error":"There's no program at the path you set for this language helper. Choose its file again in Settings › Code.","code":"PROJ_SERVER_PATH_INVALID","action":null}` |
 | The server's version could not be read, or is not the tested version | `Err(retryable)` for an unreadable version, `Err(permanent)` for an untested one | `PROJ_SERVER_CHECK_FAILED` | `{"error":"Ordin couldn't check the language server's version.","code":"PROJ_SERVER_CHECK_FAILED","action":"try_again"}` (retryable) / `…,"action":null}` (permanent) |
 | A language Ordin does not offer (Java, or any other) | `Err(permanent)` | `PROJ_LANGUAGE_NOT_OFFERED` | — (internal; the screens list offered languages only) |
 | A root marker could not be read when the project opened | logged, not returned | — | log `projects.check_defaults_unreadable` |
