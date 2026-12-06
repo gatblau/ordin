@@ -3816,16 +3816,30 @@ Feature: Several exported files into one folder (DSK-EXA-1)
 
 None.
 
-## Amendment 2026-12-06 — The moved copy is the one macOS opens (DSK-MOVE-4) (user smoke test 2026-12-06; Draft)
+## Amendment 2026-12-06 — The moved copy is the one macOS opens (DSK-MOVE-5) (user smoke test 2026-12-06; Approved 2026-12-06)
 
-> **Status:** Draft, awaiting the user's approval. Source: the user's smoke test of 2026-12-06: after **Move ordin**, ordin started from `~/Applications` (the log shows `move.start` `after_exit` and a new `start` 3 s later), but ordin opened later from the Dock, Spotlight or Finder was the old copy again, so the question to move came back and the next move sent the moved copy to the Bin (`move.older_copy` `moved_to_bin` at 13:45:45). macOS keeps both copies registered under the same bundle identifier and may open either. DSK-MOVE-2 copies the bundle but never tells Launch Services which copy is now the program.
+> **Status:** Approved by the user 2026-12-06 (drafted as DSK-MOVE-4; renumbered DSK-MOVE-5 because DSK-MOVE-4 already names the February 2026 updates rule). Source: the user's smoke test of 2026-12-06: after **Move ordin**, ordin started from `~/Applications` (the log shows `move.start` `after_exit` and a new `start` 3 s later), but ordin opened later from the Dock, Spotlight or Finder was the old copy again, so the question to move came back and the next move sent the moved copy to the Bin (`move.older_copy` `moved_to_bin` at 13:45:45). macOS keeps both copies registered under the same bundle identifier and may open either. DSK-MOVE-2 copies the bundle but never tells Launch Services which copy is now the program.
 
-- **DSK-MOVE-4 Register the copy.** After the quarantine step of DSK-MOVE-2 and before the detached start, run `/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f <target>` to register the copy, then, when the running bundle is not on a read-only volume (a disk image), `lsregister -u <bundle>` to remove the old copy's registration. The old copy's files are not touched (DSK-MOVE-2: nothing outside `$HOME/Applications` and `$HOME/.Trash` changes). Each run has DSK-MOVE-2's 120-second limit; a failure is logged as `move.register` with `outcome` `failed` and the exit code, and the move goes on (as the quarantine step). No new error code.
+- **DSK-MOVE-5 Register the copy.** After the quarantine step of DSK-MOVE-2 and before the detached start, run `/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f <target>` to register the copy, then, when the folder holding the running bundle is writable (`/bin/test -w <folder>`; a mounted disk image is read-only, so its copy is never unregistered), `lsregister -u <bundle>` to remove the old copy's registration. The old copy's files are not touched (DSK-MOVE-2: nothing outside `$HOME/Applications` and `$HOME/.Trash` changes). Each run has DSK-MOVE-2's 120-second limit; a failure is logged as `move.register` with `outcome` `failed` and the exit code, and the move goes on (as the quarantine step). No new error code.
 
 ```gherkin
-Scenario: Edge — ordin opened again after the move is the moved copy (DSK-MOVE-4)
+Scenario: Edge — ordin opened again after the move is the moved copy (DSK-MOVE-5)
   Given ordin runs from a folder outside the Applications folders and the person chooses Move ordin
   When the copy is made
   Then the copy in ~/Applications is registered with Launch Services and the old copy's registration is removed
   And ordin opened later from the Dock, Spotlight or Finder is the copy in ~/Applications
+```
+
+```gherkin
+Scenario: Edge — opened from the disk image, only the copy is registered (DSK-MOVE-5)
+  Given ordin runs from a mounted disk image and the person chooses Move ordin
+  When the copy is made
+  Then the copy in ~/Applications is registered with Launch Services
+  And no registration is removed
+
+Scenario: Error — registering fails and the move goes on (DSK-MOVE-5)
+  Given registering the copy with Launch Services fails
+  When the copy is made
+  Then move.register is logged with outcome failed and the exit code
+  And the copy is still started once ordin has quit
 ```
