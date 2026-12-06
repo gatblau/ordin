@@ -13,6 +13,7 @@ use ordin_journal::{
 use ordin_organisation_profile::{CrewLimits, OrganisationProfileService};
 use ordin_rules::RulesEngine;
 use ordin_session_supervisor::SessionSupervisor;
+use ordin_types::common::AgentRef;
 use ordin_types::domain::runs::{CrewCharter, CrewPauseReason, CrewRun, CrewRunState, Round};
 use ordin_types::time::Timestamp;
 use ordin_types::wire::events::EventKind;
@@ -147,6 +148,28 @@ impl CrewOrchestrator {
         }
         // B.2
         validate_charter(&charter).map_err(|code| CrewError::CharterInvalid { code })?;
+        // spec: ordin-desktop/components/CrewOrchestrator#CO-CODE-1
+        for step in crate::saved::coding_steps(&charter.steps) {
+            let valid = match (step.agent, step.code_in) {
+                (AgentRef::AgentInstance { .. }, Some(place_id)) => o
+                    .host
+                    .coding_project(charter.workspace_id, place_id)
+                    .await
+                    .is_some(),
+                _ => false,
+            };
+            if !valid {
+                crew_log!(
+                    info,
+                    position = step.position.as_str(),
+                    code = "CHRT_CODE_STEP_INVALID",
+                    "crew_start_refused"
+                );
+                return Err(CrewError::CharterInvalid {
+                    code: "CHRT_CODE_STEP_INVALID",
+                });
+            }
+        }
         let plan = self.check_plan(&charter, &inputs).await;
         if !plan.fits {
             let first = plan

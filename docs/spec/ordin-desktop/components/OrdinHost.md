@@ -4897,7 +4897,7 @@ None.
 
 - **OH-OUT-4 Dependency rows.**
   - X-7 (Ordin Host → Workspace Service) gains `own_folder(&self, id) -> Result<PlaceId, WorkspaceError>`, which is `get(id)?.own_folder_place_id` (WorkspaceService.md `get`, existing).
-  - X-27 (Ordin Host → File Service) gains `folder_exists(&self, place_id, folder: &str) -> Result<bool, FileError>`: `list_folder(place_id, folder, NameAsc, None)` gives `Ok(_)` → `true`, and `FileError::NotFound` → `false` (FileService.md `list_folder`, existing).
+  - ~~X-27 (Ordin Host → File Service) gains `folder_exists(&self, place_id, folder: &str) -> Result<bool, FileError>`.~~ *Withdrawn 2026-12-06: OH-SUB-1 to OH-SUB-4 (filing by subject) replaced OH-OUT-1 step 3, its only caller, so the row and the method are removed; a tidy-up following the approved OH-SUB amendment.*
   - Any other error of either → OH-OUT-1's failure line.
 
 ### Error table additions
@@ -4905,7 +4905,7 @@ None.
 | Condition | Behaviour | Code | Message |
 |---|---|---|---|
 | The own folder cannot be read (OH-OUT-1 step 1) | Task starts without the sentence; `warn` `ordin_host.output_folder_unread` stage `own_folder` | the dependency's code (logged) | — |
-| `folder_exists` fails (step 3) | As above, stage `name` | the dependency's code (logged) | — |
+| ~~`folder_exists` fails (step 3)~~ withdrawn 2026-12-06 with OH-OUT-4's X-27 row | — | — | — |
 | The grant cannot be set (step 4) | As above, stage `grant` | the dependency's code (logged) | — |
 | `delegate` with a `kind` outside the eight (OH-OUT-3) | Delegation refused, nothing starts | `OH_INPUT_INVALID` | "kind must be one of designs, specs, plans, reports, summaries, minutes, drafts, other." |
 

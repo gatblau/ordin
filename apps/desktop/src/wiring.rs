@@ -1117,6 +1117,7 @@ impl ModuleRunner {
                 late: self.late.clone(),
             }),
         );
+        let _ = self.late.projects.set(projects.clone());
         self.modules.projects = Some(projects);
         Ok(())
     }

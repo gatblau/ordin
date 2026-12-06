@@ -794,6 +794,20 @@ impl OrdinHost {
     }
 
     /// One saved version's inputs; `None` when the workflow or that version does not exist.
+    /// OH-WFC-4: the version's "Commit when it finishes", read by the Crew Orchestrator from the
+    /// version the crew run started from; an unknown version reads as off.
+    // spec: ordin-desktop/components/OrdinHost#OH-WFC-4
+    pub async fn commit_when_finishes(&self, workflow_id: WorkflowId, version: u32) -> bool {
+        let Ok(mut c) = self.pool.acquire().await else {
+            return false;
+        };
+        store::version(&mut c, workflow_id, version)
+            .await
+            .ok()
+            .flatten()
+            .is_some_and(|v| v.file.commit_when_finishes)
+    }
+
     pub async fn workflow_version(
         &self,
         workflow_id: WorkflowId,

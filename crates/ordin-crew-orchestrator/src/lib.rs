@@ -28,8 +28,8 @@ mod types;
 pub use error::{CrewError, ALL_CODES};
 pub use orchestrator::CrewOrchestrator;
 pub use types::{
-    AgentAvailability, AnsweredBy, CheckVerdict, Coordinator, CoordinatorError, CoordinatorTurn,
-    CrewHost, CrewInput, CrewInputValue, CrewMode, CrewOutcome, CrewStart, CrewToolCall, CrewView,
-    LimitLowered, MemberAnswer, PathDecision, PersonQuestion, PersonQuestionKind, PlanCheck,
-    PlanProblem, StepOutcome, TakeOverReason,
+    AgentAvailability, AnsweredBy, CheckVerdict, CodingStepStart, Coordinator, CoordinatorError,
+    CoordinatorTurn, CrewHost, CrewInput, CrewInputValue, CrewMode, CrewOutcome, CrewStart,
+    CrewToolCall, CrewView, LimitLowered, MemberAnswer, PathDecision, PersonQuestion,
+    PersonQuestionKind, PlanCheck, PlanProblem, StepOutcome, TakeOverReason,
 };

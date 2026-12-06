@@ -688,6 +688,7 @@ fn file(
             external_action_agents: vec![],
         },
         origin: "Drafted by Ordin".to_owned(),
+        commit_when_finishes: false,
     }
 }
 
@@ -700,6 +701,7 @@ fn step(position: &str, agent: &str) -> ordin_types::wire::workflow_file::Workfl
         asks_first: false,
         ordin_checks: false,
         if_it_fails: Default::default(),
+        code_in: None,
     }
 }
 
@@ -2334,7 +2336,6 @@ async fn a_rehearsal_returns_its_evidence() {
             f: f.f.clone(),
             missing: std::sync::Mutex::new(vec![]),
             places: std::sync::Mutex::new(std::collections::HashMap::new()),
-            folders: std::sync::Mutex::new(vec![]),
             written: std::sync::Mutex::new(std::collections::HashMap::new()),
             undone: std::sync::Mutex::new(std::collections::HashMap::new()),
             undo_calls: std::sync::Mutex::new(vec![]),
@@ -5455,4 +5456,139 @@ mod proposed_workflows {
         assert!(shown.iter().any(|s| s.contains("save_as_workflow")));
         assert!(!shown.iter().any(|s| s.contains("workflow_saved")));
     }
+}
+
+// ---- OH-WFC-1 to OH-WFC-4: a workflow's "Commit when it finishes"
+
+fn coding_step(
+    position: &str,
+    agent: &str,
+    place: PlaceId,
+) -> ordin_types::wire::workflow_file::WorkflowFileStep {
+    let mut s = step(position, agent);
+    if let ordin_types::wire::workflow_file::WorkflowFileStep::Agent { code_in, .. } = &mut s {
+        *code_in = Some(place);
+    }
+    s
+}
+
+async fn rates_with_commit(
+    f: &Fixture,
+    a: &DirectoryAgent,
+    place: PlaceId,
+) -> ordin_types::WorkflowId {
+    install(f, &[("coder", a)]);
+    let mut wf = file(
+        "Rates",
+        &[("coder", a)],
+        vec![coding_step("1", "coder", place)],
+    );
+    wf.commit_when_finishes = true;
+    saved(f, &wf).await
+}
+
+fn code_in_of(file: &ordin_types::wire::WorkflowFile) -> Option<PlaceId> {
+    match &file.steps[0] {
+        ordin_types::wire::workflow_file::WorkflowFileStep::Agent { code_in, .. } => *code_in,
+        _ => None,
+    }
+}
+
+// Scenario: Happy path — saved with the workflow (OH-WFC-1)
+// spec: ordin-desktop/components/OrdinHost#OH-WFC-1
+#[tokio::test]
+async fn happy_path_commit_when_finishes_is_saved_with_the_workflow() {
+    let (f, a, _) = background().await;
+    let place = PlaceId::new();
+    let id = rates_with_commit(&f, &a, place).await;
+    let view = f.host.workflows_get(id, Some(1)).await.unwrap();
+    assert!(view.file.commit_when_finishes);
+    assert_eq!(code_in_of(&view.file), Some(place));
+    // OH-WFC-4: the crew reads it from the version.
+    assert!(f.host.commit_when_finishes(id, 1).await);
+    assert!(!f.host.commit_when_finishes(id, 9).await);
+}
+
+// Scenario: Edge case — a duplicate starts off (OH-WFC-2)
+// spec: ordin-desktop/components/OrdinHost#OH-WFC-2
+#[tokio::test]
+async fn edge_case_a_duplicate_starts_off() {
+    let (f, a, _) = background().await;
+    let place = PlaceId::new();
+    let id = rates_with_commit(&f, &a, place).await;
+    let copy = f
+        .host
+        .workflows_duplicate(id, 1, "Rates copy".to_owned(), f.ws)
+        .await
+        .unwrap();
+    let view = f.host.workflows_get(copy, Some(1)).await.unwrap();
+    assert!(!view.file.commit_when_finishes);
+    // Same workspace: the coding step keeps its repository.
+    assert_eq!(code_in_of(&view.file), Some(place));
+}
+
+// Scenario: Edge case — export and share never carry it (OH-WFC-2)
+// spec: ordin-desktop/components/OrdinHost#OH-WFC-2
+#[tokio::test]
+async fn edge_case_export_never_carries_the_switch_or_the_repository() {
+    let (f, a, _) = background().await;
+    let id = rates_with_commit(&f, &a, PlaceId::new()).await;
+    let (_, yaml) = f.host.workflows_export(id, 1).await.unwrap();
+    assert!(!yaml.contains("commit_when_finishes"), "{yaml}");
+    assert!(!yaml.contains("code_in"), "{yaml}");
+}
+
+// Scenario: Security — an imported file cannot turn commits on (OH-WFC-2)
+// spec: ordin-desktop/components/OrdinHost#OH-WFC-2
+#[tokio::test]
+async fn security_an_imported_file_cannot_turn_commits_on() {
+    let (f, a, _) = background().await;
+    install(&f, &[("coder", &a)]);
+    let mut wf = file(
+        "Imported",
+        &[("coder", &a)],
+        vec![coding_step("1", "coder", PlaceId::new())],
+    );
+    wf.commit_when_finishes = true;
+    let yaml = crate::wff::to_yaml(&wf);
+    assert!(yaml.contains("commit_when_finishes: true"), "{yaml}");
+    let (id, _) = f
+        .host
+        .workflows_import(f.ws, "imported.workflow.yaml".to_owned(), yaml)
+        .await
+        .unwrap();
+    let view = f.host.workflows_get(id, None).await.unwrap();
+    assert!(!view.file.commit_when_finishes);
+    assert_eq!(code_in_of(&view.file), None);
+}
+
+// Scenario: Edge case — no coding step (OH-WFC-3)
+// Row: Saved on with no coding step
+// spec: ordin-desktop/components/OrdinHost#OH-WFC-3
+#[tokio::test]
+async fn edge_case_no_coding_step_stores_the_switch_off() {
+    let (f, a, _) = background().await;
+    install(&f, &[("analyst", &a)]);
+    let mut wf = file("Brief", &[("analyst", &a)], vec![step("1", "analyst")]);
+    wf.commit_when_finishes = true;
+    let id = saved(&f, &wf).await;
+    let view = f.host.workflows_get(id, Some(1)).await.unwrap();
+    assert!(!view.file.commit_when_finishes);
+}
+
+// Row: An older stored version has no field
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-1
+#[test]
+fn row_an_older_file_reads_with_the_switch_off_and_no_repository() {
+    // A file written before the fields existed: neither key appears in its text.
+    let wf = file("Old", &[], vec![step("1", "a")]);
+    let yaml = crate::wff::to_yaml(&wf);
+    assert!(
+        !yaml.contains("commit_when_finishes") && !yaml.contains("code_in"),
+        "{yaml}"
+    );
+    let file: ordin_types::wire::WorkflowFile =
+        ordin_types::yaml::read_restricted(&yaml, crate::wff::FILE_MAX_BYTES).expect("reads");
+    assert!(!file.commit_when_finishes);
+    assert_eq!(code_in_of(&file), None);
 }

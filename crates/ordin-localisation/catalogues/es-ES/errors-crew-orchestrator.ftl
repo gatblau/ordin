@@ -34,3 +34,4 @@ error-step-position-invalid = El número de un paso no es válido. Usa dígitos 
 error-step-too-many = Un plan puede tener como máximo 50 pasos y bloques en total. Quita algunos e inténtalo de nuevo.
 error-step-until-max-out-of-range = El número máximo de veces que un paso puede repetirse hasta completarse está entre 1 y 10. Elige un número dentro de ese rango.
 error-step-uses-later-or-absent = Un paso solo puede usar entradas y resultados de pasos anteriores de su propio camino.
+error-chrt-code-step-invalid = Un paso que cambia código necesita un agente de tu biblioteca y un repositorio vinculado a este espacio de trabajo y abierto como proyecto.

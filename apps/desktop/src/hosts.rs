@@ -63,6 +63,8 @@ pub struct Late {
     pub orchestrator: OnceLock<Arc<ordin_crew_orchestrator::CrewOrchestrator>>,
     /// Row 3.35.
     pub workspaces: OnceLock<Arc<ordin_workspaces::WorkspaceService>>,
+    /// Row 3.31: for the Crew Orchestrator's coding steps (CrewOrchestrator.md CO-CODE-2, CO-CODE-5).
+    pub projects: OnceLock<Arc<ordin_projects::ProjectService>>,
     /// Row 3.37.
     pub push: OnceLock<Arc<ordin_push::PushService>>,
     /// Row 3.38.

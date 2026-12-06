@@ -880,6 +880,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `CREW_TAKE_OVER_REFUSED` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | Ordin asks for a take-over the orchestrator does not accept (D.8) | ET |
 | `CREW_TOO_MANY_MEMBERS` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | More than 8 members (A.1) | ET |
 | `CREW_WORKFLOW_MISMATCH` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | workflow_id, workflow_version: both present or both absent | 2C |
+| `CHRT_CODE_STEP_INVALID` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | a coding step's agent is not an agent instance, or its `code_in` is not a linked repository open as a project (CrewOrchestrator.md CO-CODE-1, added 2026-12-06) | 2C |
 | `CSET_DUPLICATE` | Project Service | Service API | 200 (`kind: error`) | no | coding_task_id: unique (one change set per coding task, 04:147) | 2C |
 | `CSET_HUNK_TOO_LARGE` | Project Service | Service API | 200 (`kind: error`) | no | entries.hunk: ≤ 1 MiB each (assumed) | 2C |
 | `CSET_UNDECIDED_ENTRIES` | Project Service | Service API | 200 (`kind: error`) | no | state = settled: no entry `pending` | 2C |

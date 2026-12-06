@@ -34,3 +34,4 @@ error-step-position-invalid = A step's number isn't valid. Use digits and dots, 
 error-step-too-many = A plan can have at most 50 steps and blocks in all. Remove some and try again.
 error-step-until-max-out-of-range = The most times a step can repeat until done is between 1 and 10. Choose a number in that range.
 error-step-uses-later-or-absent = A step can only use inputs and results from earlier steps on its own path.
+error-chrt-code-step-invalid = A step that changes code needs an agent from your library and a repository linked to this workspace and open as a project.

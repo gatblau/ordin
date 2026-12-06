@@ -980,3 +980,27 @@ fn approve_for_task_round_trips_w_ta_1() {
 }"#,
     );
 }
+
+// Scenario: Edge case — a stored step reads unchanged (D-CG-1)
+// spec: ordin-desktop/phase-2c-shared-types-domain#D-CG-1
+#[test]
+fn edge_case_a_stored_agent_step_reads_with_no_repository() {
+    let json = serde_json::json!({
+        "position": "1",
+        "agent": { "kind": "agent_instance", "agent_instance_id": ordin_types::AgentInstanceId::new() },
+        "line": "Do the work",
+        "uses": [],
+        "asks_first": false,
+        "ordin_checks_result": false,
+        "if_it_fails": "ordin_takes_over"
+    });
+    let step: ordin_types::domain::runs::AgentStep = serde_json::from_value(json).expect("reads");
+    assert_eq!(step.code_in, None);
+    let back = serde_json::to_value(&step).unwrap();
+    assert!(back.get("code_in").is_none(), "omitted when absent");
+    let mut coding = step.clone();
+    coding.code_in = Some(ordin_types::PlaceId::new());
+    let round: ordin_types::domain::runs::AgentStep =
+        serde_json::from_value(serde_json::to_value(&coding).unwrap()).unwrap();
+    assert_eq!(round, coding);
+}

@@ -1389,9 +1389,6 @@ pub trait FilesPort: Send + Sync {
         &self,
         place_id: PlaceId,
     ) -> Result<ordin_types::domain::places::Place, DepError>;
-    /// OH-OUT-4 (X-27 `list_folder`): whether `folder` exists in the place; `FILE_NOT_FOUND` is false.
-    // spec: ordin-desktop/components/OrdinHost#OH-OUT-4
-    async fn folder_exists(&self, place_id: PlaceId, folder: &str) -> Result<bool, DepError>;
     /// OH-RF-4 (X-27 `files_written_by_run`): the files the run kept a version of since `since`,
     /// newest first, at most `limit`, as (place, relative path).
     // spec: ordin-desktop/components/OrdinHost#OH-RF-4
@@ -1453,17 +1450,6 @@ impl FilesPort for RealFiles {
         place_id: PlaceId,
     ) -> Result<ordin_types::domain::places::Place, DepError> {
         self.0.place(place_id).await.map_err(|e| DepError::of(&e))
-    }
-    async fn folder_exists(&self, place_id: PlaceId, folder: &str) -> Result<bool, DepError> {
-        match self
-            .0
-            .list_folder(place_id, folder, ordin_files::FolderSort::NameAsc, None)
-            .await
-        {
-            Ok(_) => Ok(true),
-            Err(ordin_files::FileError::NotFound) => Ok(false),
-            Err(e) => Err(DepError::of(&e)),
-        }
     }
     async fn files_written_by_run(
         &self,

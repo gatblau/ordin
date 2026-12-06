@@ -121,6 +121,87 @@ impl CrewHost for DesktopCrewHost {
     /// path and never skips work the person asked for (G-REC-2: no owner keeps the versions an
     /// input had at the workflow's previous run).
     // spec: ordin-desktop/components/OrdinDesktop#DSK-REC-6
+    /// CO-CODE-1: a `git_repository_folder` link of the workspace that is open as a git project.
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-CODE-1
+    async fn coding_project(
+        &self,
+        workspace_id: WorkspaceId,
+        place_id: ordin_types::PlaceId,
+    ) -> Option<ordin_types::ProjectId> {
+        let workspaces = self.late.workspaces.get()?;
+        let linked = workspaces.code_settings(workspace_id).await.ok()?;
+        if !linked.iter().any(|s| s.place_id == place_id) {
+            return None;
+        }
+        let projects = self.late.projects.get()?;
+        projects
+            .project_for_place(place_id)
+            .await
+            .ok()
+            .flatten()
+            .map(|p| p.id)
+    }
+
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-CODE-2
+    async fn start_coding_task(
+        &self,
+        start: ordin_crew_orchestrator::CodingStepStart,
+    ) -> Result<ordin_types::CodingTaskId, String> {
+        let projects = self
+            .late
+            .projects
+            .get()
+            .ok_or_else(|| "CHRT_CODE_STEP_INVALID".to_owned())?;
+        projects
+            .start_coding_task(ordin_projects::StartCodingTask {
+                project_id: start.project_id,
+                origin: RunOrigin::CrewRound {
+                    crew_run_id: start.crew_run_id,
+                    round_number: start.round_number,
+                },
+                agent_instance_id: start.agent_instance_id,
+                request: start.request,
+                task_name: start.task_name,
+                attempt_group_id: None,
+                based_on: start.based_on,
+            })
+            .await
+            .map(|started| started.task.id)
+            .map_err(|e| e.code().to_owned())
+    }
+
+    // spec: ordin-desktop/components/OrdinHost#OH-WFC-4
+    async fn commit_when_finishes(&self, workflow_id: WorkflowId, version: u32) -> bool {
+        match self.late.ordin_host.get() {
+            Some(host) => host.commit_when_finishes(workflow_id, version).await,
+            None => false,
+        }
+    }
+
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-CODE-5
+    async fn commit_workflow_run(
+        &self,
+        crew_run_id: ordin_types::CrewRunId,
+        coding_task_id: ordin_types::CodingTaskId,
+        workflow_name: &str,
+    ) -> Result<(), String> {
+        let projects = self
+            .late
+            .projects
+            .get()
+            .ok_or_else(|| "PROJ_WORKFLOW_COMMIT_OFF".to_owned())?;
+        projects
+            .commit_workflow_run(ordin_projects::CommitWorkflowRun {
+                crew_run_id,
+                coding_task_id,
+                workflow_name: workflow_name.to_owned(),
+                workflow_commit_on: true,
+            })
+            .await
+            .map(|_| ())
+            .map_err(|e| e.code().to_owned())
+    }
+
     async fn document_changed(&self, workspace_id: WorkspaceId, input: &CrewInput) -> bool {
         tracing::debug!(
             component = "desktop",

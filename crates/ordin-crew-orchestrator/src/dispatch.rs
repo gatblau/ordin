@@ -43,6 +43,16 @@ pub(crate) struct Step {
     pub(crate) earlier: Vec<(String, Option<String>, Vec<ArtefactId>)>,
     pub(crate) attachments: Vec<ArtefactId>,
     pub(crate) model_override: Option<LevelChoice>,
+    /// CO-CODE-2: the repository a coding step changes; `None` for every other step.
+    pub(crate) code: Option<CodingStep>,
+}
+
+/// CO-CODE-2, CO-CODE-3: a coding step's repository, the copy it builds on, and its task name.
+#[derive(Clone, Debug)]
+pub(crate) struct CodingStep {
+    pub(crate) place_id: ordin_types::PlaceId,
+    pub(crate) based_on: Option<ordin_types::CodingTaskId>,
+    pub(crate) task_name: String,
 }
 
 /// E.2. The conversation is never included.
@@ -116,6 +126,11 @@ pub(crate) fn input_lines(
 
 impl Crew {
     /// A step whose run never started counts as a failed attempt with the supervisor's code.
+    /// As [`Self::not_started`], for a code another component answered (CO-CODE-2).
+    fn not_started_owned(&self, step: &Step, code: String) -> StepOutcome {
+        self.not_started(step, &code)
+    }
+
     fn not_started(&self, step: &Step, code: &str) -> StepOutcome {
         crew_log!(
             warn,
@@ -171,6 +186,35 @@ impl Crew {
         };
         // E.2
         let text = build_brief(&self.charter.purpose, step, (remaining / 60).max(1));
+        // CO-CODE-2: a coding step's run works in its own copy, from the Project Service.
+        // spec: ordin-desktop/components/CrewOrchestrator#CO-CODE-2
+        let coding_task_id = match (&step.code, &target) {
+            (Some(code), RunTarget::AgentInstance { agent_instance_id }) => {
+                let Some(project_id) = self
+                    .o
+                    .host
+                    .coding_project(self.charter.workspace_id, code.place_id)
+                    .await
+                else {
+                    return Ok(self.not_started(step, "CHRT_CODE_STEP_INVALID"));
+                };
+                let start = crate::types::CodingStepStart {
+                    project_id,
+                    crew_run_id: self.id,
+                    round_number: round.number,
+                    agent_instance_id: *agent_instance_id,
+                    request: text.clone(),
+                    task_name: cut(&code.task_name, 120),
+                    based_on: code.based_on,
+                };
+                match self.o.host.start_coding_task(start).await {
+                    Ok(task) => Some(task),
+                    Err(code) => return Ok(self.not_started_owned(step, code)),
+                }
+            }
+            (Some(_), _) => return Ok(self.not_started(step, "CHRT_CODE_STEP_INVALID")),
+            (None, _) => None,
+        };
         // E.4
         // spec: ordin-desktop/components/CrewOrchestrator#SA-CREW-05
         let request = StartRequest {
@@ -189,13 +233,17 @@ impl Crew {
             thread: None,
             started_by_person: false,
             model_override: step.model_override.clone(),
-            coding_task_id: None,
+            // spec: ordin-desktop/components/CrewOrchestrator#CO-CODE-4
+            coding_task_id,
             only_servers: None,
         };
         let run_id = match self.o.supervisor.start_run(request).await {
             Ok(id) => id,
             Err(e) => return Ok(self.not_started(step, e.code())),
         };
+        if let Some(task) = coding_task_id {
+            self.state().coding_by_run.insert(run_id, task);
+        }
         // Subscribed before any await: the Supervisor replays only a run's current pause
         // (SessionSupervisor.md SA-SUP-PAUSE-01), so usage and other events reported while the
         // round is being recorded would otherwise be missed.

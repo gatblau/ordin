@@ -333,6 +333,15 @@ impl OrdinHost {
             CheckMode::Save
         };
         file.format = 3;
+        // spec: ordin-desktop/components/OrdinHost#OH-WFC-3
+        if file.commit_when_finishes && !wff::has_coding_step(&file.steps) {
+            file.commit_when_finishes = false;
+            tracing::info!(
+                component = COMPONENT,
+                workflow_id = workflow_id.to_string().as_str(),
+                "ordin_host.workflow_commit_ignored"
+            );
+        }
         let (report, needs) = self
             .check_file(
                 row.workspace_id,
@@ -481,6 +490,8 @@ impl OrdinHost {
         let wanted: String = wanted.chars().take(80).collect();
         let (name, _) = self.unique_name(to_workspace_id, &wanted).await?;
         file.name = name.clone();
+        // spec: ordin-desktop/components/OrdinHost#OH-WFC-2
+        wff::keep_local_out(&mut file, to_workspace_id == row.workspace_id);
         let (report, needs) = self
             .check_file(
                 to_workspace_id,
@@ -556,6 +567,8 @@ impl OrdinHost {
         };
         file.format = 3;
         file.name = row.name.clone();
+        // spec: ordin-desktop/components/OrdinHost#OH-WFC-2
+        wff::keep_local_out(&mut file, false);
         let yaml = wff::to_yaml(&file);
         if yaml.len() > wff::FILE_MAX_BYTES {
             return Err(OhError::FileRefused {
@@ -616,6 +629,9 @@ impl OrdinHost {
                 (file, problems, unmatched, format)
             }
         };
+        // OH-WFC-2: import, add from a repository and use newer never take the switch or a place.
+        // spec: ordin-desktop/components/OrdinHost#OH-WFC-2
+        wff::keep_local_out(&mut file, false);
         let (mut report, needs) = self
             .check_file(ws, &mut file, mode, None, unmatched)
             .await?;
@@ -1272,6 +1288,7 @@ impl OrdinHost {
             steps: a.steps,
             limits: a.limits.unwrap_or_else(|| self.default_limits()),
             origin: origin_line(&origin, date.as_ref()),
+            commit_when_finishes: false,
         };
         self.offer_draft(ws, run_id, file, origin).await
     }
@@ -1333,6 +1350,7 @@ impl OrdinHost {
                 asks_first: false,
                 ordin_checks: false,
                 if_it_fails: Default::default(),
+                code_in: None,
             });
             agents.push(WorkflowFileAgent {
                 key,
@@ -1355,6 +1373,7 @@ impl OrdinHost {
             steps,
             limits: self.default_limits(),
             origin: origin_line(&origin, Some(&row.charter.written_at)),
+            commit_when_finishes: false,
         };
         self.offer_draft(ws, run_id, file, origin).await
     }

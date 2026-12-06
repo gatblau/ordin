@@ -1295,8 +1295,6 @@ pub struct FakeFiles {
     pub missing: Mutex<Vec<String>>,
     /// OH-TW-1: the places `place` knows, with their paths; any other answers `FILE_PLACE_NOT_FOUND`.
     pub places: Mutex<HashMap<PlaceId, String>>,
-    /// OH-OUT-4: the folders `folder_exists` finds, as (place, relative folder).
-    pub folders: Mutex<Vec<(PlaceId, String)>>,
     /// OH-RF-1: the files each run wrote, newest first, as (place, relative path).
     pub written: Mutex<HashMap<RunId, Vec<(PlaceId, String)>>>,
     /// OH-UR-2: what `undo_run` answers per run; a run not here answers zero counts.
@@ -1354,15 +1352,6 @@ impl FilesPort for FakeFiles {
             kind: ordin_types::domain::places::PlaceKind::WorkingCopy,
             added_at: Timestamp::now(),
         })
-    }
-    async fn folder_exists(&self, place_id: PlaceId, folder: &str) -> Result<bool, DepError> {
-        self.f.check("files.folder_exists")?;
-        Ok(self
-            .folders
-            .lock()
-            .unwrap()
-            .iter()
-            .any(|(p, f)| *p == place_id && f == folder))
     }
     async fn files_written_by_run(
         &self,
@@ -1690,7 +1679,6 @@ impl Fakes {
             f: f.clone(),
             missing: Mutex::new(vec![]),
             places: Mutex::new(HashMap::new()),
-            folders: Mutex::new(vec![]),
             written: Mutex::new(HashMap::new()),
             undone: Mutex::new(HashMap::new()),
             undo_calls: Mutex::new(vec![]),

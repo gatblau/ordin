@@ -1253,6 +1253,14 @@
         "asks_first": {
           "type": "boolean"
         },
+        "code_in": {
+          "description": "The linked repository a coding step changes (CO-CODE-1); absent on every stored step.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "group": {
           "description": "Steps sharing a group start at the same time; derived from the position's letters.",
           "format": "uint32",
@@ -33993,6 +34001,10 @@
           },
           "type": "array"
         },
+        "commit_when_finishes": {
+          "description": "\"Commit when it finishes\" (UX-A95). Read only when the workflow has a coding step and the\nworkspace allows it; never written to an exported or shared file (OH-WFC-2).",
+          "type": "boolean"
+        },
         "format": {
           "description": "Format version; this release writes 3 and reads 1, 2 and 3.",
           "format": "uint8",
@@ -34156,6 +34168,14 @@
             },
             "asks_first": {
               "type": "boolean"
+            },
+            "code_in": {
+              "description": "The linked repository a coding step changes; never carried out of the workspace (OH-WFC-2).",
+              "format": "uuid",
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "if_it_fails": {
               "$ref": "#/$defs/IfItFails",

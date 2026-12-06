@@ -1278,6 +1278,7 @@ fn file3(name: &str) -> WorkflowFile {
             asks_first: false,
             ordin_checks: false,
             if_it_fails: IfItFails::OrdinTakesOver,
+            code_in: None,
         }],
         limits: WorkflowFileLimits {
             max_rounds: 10,
@@ -1288,6 +1289,7 @@ fn file3(name: &str) -> WorkflowFile {
             external_action_agents: vec![],
         },
         origin: String::new(),
+        commit_when_finishes: false,
     }
 }
 

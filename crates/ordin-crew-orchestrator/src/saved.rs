@@ -10,7 +10,10 @@ use ordin_types::domain::runs::{
     AgentStep, CallBlock, Condition, CrewRunState, EachBlock, IfBlock, IfItFails, RunState,
     StepUse, UntilBlock, WorkflowStep,
 };
-use ordin_types::ArtefactId;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use ordin_types::{ArtefactId, CodingTaskId, PlaceId};
 use ordin_usage_planner::{LevelChoice, WorkKind};
 
 use crate::dispatch::{input_lines, is_failure, Step};
@@ -43,6 +46,9 @@ pub(crate) struct Ctx {
     item: Option<String>,
     item_artefact: Option<ArtefactId>,
     depth: usize,
+    /// CO-CODE-3: the last completed coding task per repository a For each item builds on; `None`
+    /// outside a For each, where the crew's own record is used.
+    coding: Option<Arc<Mutex<HashMap<PlaceId, CodingTaskId>>>>,
 }
 
 impl Ctx {
@@ -290,8 +296,11 @@ impl Crew {
                 cut(&first.line, 200)
             ))
             .await?;
+        // CO-CODE-3: steps of one group each build on the same earlier copy, never on each other.
+        let base = self.coding_done(ctx);
         let results =
-            futures::future::join_all(group.iter().map(|s| self.run_step(s, ctx, &round))).await;
+            futures::future::join_all(group.iter().map(|s| self.run_step(s, ctx, &round, &base)))
+                .await;
         self.close_round(&round).await?;
         results.into_iter().collect()
     }
@@ -340,6 +349,7 @@ impl Crew {
             earlier,
             attachments,
             model_override: None,
+            code: None,
         })
     }
 
@@ -380,7 +390,13 @@ impl Crew {
             .step_up(&previous, WorkKind::Documents, adapter)
     }
 
-    async fn run_step(&self, step: &AgentStep, ctx: &Ctx, round: &RoundCtx) -> Flow<()> {
+    async fn run_step(
+        &self,
+        step: &AgentStep,
+        ctx: &Ctx,
+        round: &RoundCtx,
+        base: &HashMap<PlaceId, CodingTaskId>,
+    ) -> Flow<()> {
         let key = ctx.key(&step.position);
         let position = step.position.clone();
         self.state()
@@ -400,6 +416,19 @@ impl Crew {
                 });
             }
         };
+        // spec: ordin-desktop/components/CrewOrchestrator#CO-CODE-2
+        brief.code = step.code_in.map(|place_id| crate::dispatch::CodingStep {
+            place_id,
+            based_on: base.get(&place_id).copied(),
+            task_name: format!(
+                "{} step {}",
+                self.charter
+                    .name
+                    .as_deref()
+                    .unwrap_or(&self.charter.purpose),
+                step.position
+            ),
+        });
         self.check_agent(step).await?;
         if (step.asks_first || self.needs_approval(Some(&position), &step.agent))
             && !self
@@ -500,6 +529,13 @@ impl Crew {
         // Settled: the cursor row, the results.
         self.settle(&key, &position, attempts, "done", &outcome)
             .await?;
+        // CO-CODE-3, CO-CODE-5: the completed coding step is what later steps and the end build on.
+        if let Some(place_id) = step.code_in {
+            let task = self.state().coding_by_run.get(&outcome.run_id).copied();
+            if let Some(task) = task {
+                self.coding_completed(ctx, place_id, task);
+            }
+        }
         if step.ordin_checks_result {
             let view = self.view();
             let verdict = match self
@@ -792,6 +828,8 @@ impl Crew {
                 item: Some(item.clone()),
                 item_artefact: ArtefactId::parse(item).ok(),
                 depth: ctx.depth,
+                // spec: ordin-desktop/components/CrewOrchestrator#CO-CODE-3
+                coding: Some(Arc::new(Mutex::new(self.coding_done(ctx)))),
             })
             .collect();
         let results =
@@ -912,4 +950,44 @@ fn reason_kind(reason: &TakeOverReason) -> String {
         TakeOverReason::OrdinAsked { .. } => "ordin_asked",
     }
     .to_owned()
+}
+
+/// CO-CODE-1: every agent step, at any depth, that changes a repository.
+// spec: ordin-desktop/components/CrewOrchestrator#CO-CODE-1
+pub(crate) fn coding_steps(steps: &[WorkflowStep]) -> Vec<&AgentStep> {
+    let mut out = Vec::new();
+    for step in steps {
+        match step {
+            WorkflowStep::Agent(a) if a.code_in.is_some() => out.push(a),
+            WorkflowStep::Agent(_) | WorkflowStep::Call(_) => {}
+            WorkflowStep::If(b) => {
+                for p in &b.paths {
+                    out.extend(coding_steps(&p.steps));
+                }
+            }
+            WorkflowStep::Each(b) => out.extend(coding_steps(&b.steps)),
+            WorkflowStep::Until(b) => out.extend(coding_steps(&b.steps)),
+        }
+    }
+    out
+}
+
+impl Crew {
+    /// CO-CODE-3: the last completed coding task per repository this walk builds on.
+    fn coding_done(&self, ctx: &Ctx) -> HashMap<PlaceId, CodingTaskId> {
+        match &ctx.coding {
+            Some(own) => lock(own).clone(),
+            None => self.state().coding_done.clone(),
+        }
+    }
+
+    /// Records a completed coding step: for later steps (CO-CODE-3) and the end (CO-CODE-5).
+    fn coding_completed(&self, ctx: &Ctx, place_id: PlaceId, task: CodingTaskId) {
+        if let Some(own) = &ctx.coding {
+            lock(own).insert(place_id, task);
+        }
+        let mut st = self.state();
+        st.coding_done.insert(place_id, task);
+        st.coding_last.insert(place_id, task);
+    }
 }

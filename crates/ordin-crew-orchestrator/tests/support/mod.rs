@@ -503,6 +503,20 @@ pub struct TestHost {
     pub changed: Mutex<bool>,
     pub routes: Mutex<HashMap<RemoteAgentId, AdapterKind>>,
     pub cards: Mutex<Vec<String>>,
+    /// CO-CODE-1: the repositories linked and open as a project.
+    pub projects: Mutex<HashMap<ordin_types::PlaceId, ordin_types::ProjectId>>,
+    /// CO-CODE-2: every coding task asked for, and the one each got.
+    pub coding_starts: Mutex<
+        Vec<(
+            ordin_crew_orchestrator::CodingStepStart,
+            ordin_types::CodingTaskId,
+        )>,
+    >,
+    /// OH-WFC-4: the workflow version's switch.
+    pub commit_on: Mutex<bool>,
+    /// CO-CODE-5: the tasks committed, and the refusal to answer instead.
+    pub commits: Mutex<Vec<ordin_types::CodingTaskId>>,
+    pub commit_refusal: Mutex<Option<String>>,
 }
 
 impl TestHost {
@@ -515,6 +529,11 @@ impl TestHost {
             changed: Mutex::new(false),
             routes: Mutex::new(HashMap::new()),
             cards: Mutex::new(vec![]),
+            projects: Mutex::new(HashMap::new()),
+            coding_starts: Mutex::new(vec![]),
+            commit_on: Mutex::new(false),
+            commits: Mutex::new(vec![]),
+            commit_refusal: Mutex::new(None),
         })
     }
 }
@@ -577,6 +596,36 @@ impl CrewHost for TestHost {
     }
     fn remote_route(&self, remote_agent_id: RemoteAgentId) -> Option<AdapterKind> {
         self.routes.lock().unwrap().get(&remote_agent_id).copied()
+    }
+    async fn coding_project(
+        &self,
+        _workspace_id: WorkspaceId,
+        place_id: ordin_types::PlaceId,
+    ) -> Option<ordin_types::ProjectId> {
+        self.projects.lock().unwrap().get(&place_id).copied()
+    }
+    async fn start_coding_task(
+        &self,
+        start: ordin_crew_orchestrator::CodingStepStart,
+    ) -> Result<ordin_types::CodingTaskId, String> {
+        let task = ordin_types::CodingTaskId::new();
+        self.coding_starts.lock().unwrap().push((start, task));
+        Ok(task)
+    }
+    async fn commit_when_finishes(&self, _workflow_id: WorkflowId, _version: u32) -> bool {
+        *self.commit_on.lock().unwrap()
+    }
+    async fn commit_workflow_run(
+        &self,
+        _crew_run_id: CrewRunId,
+        coding_task_id: ordin_types::CodingTaskId,
+        _workflow_name: &str,
+    ) -> Result<(), String> {
+        if let Some(code) = self.commit_refusal.lock().unwrap().clone() {
+            return Err(code);
+        }
+        self.commits.lock().unwrap().push(coding_task_id);
+        Ok(())
     }
 }
 
@@ -1193,6 +1242,7 @@ pub fn step(position: &str, agent: AgentRef, line: &str) -> AgentStep {
         asks_first: false,
         ordin_checks_result: false,
         if_it_fails: IfItFails::OrdinTakesOver,
+        code_in: None,
     }
 }
 

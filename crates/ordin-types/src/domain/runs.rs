@@ -633,6 +633,10 @@ pub struct AgentStep {
     pub asks_first: bool,
     pub ordin_checks_result: bool,
     pub if_it_fails: IfItFails,
+    /// The linked repository a coding step changes (CO-CODE-1); absent on every stored step.
+    // spec: ordin-desktop/phase-2c-shared-types-domain#D-CG-1
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code_in: Option<PlaceId>,
 }
 
 /// `domain::runs::StepUse` — the saved workflow's step input. A distinct type from

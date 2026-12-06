@@ -22,6 +22,11 @@ pub struct WorkflowFile {
     pub limits: WorkflowFileLimits,
     /// One line of text ("Saved from the run of 13 Jan").
     pub origin: String,
+    /// "Commit when it finishes" (UX-A95). Read only when the workflow has a coding step and the
+    /// workspace allows it; never written to an exported or shared file (OH-WFC-2).
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-1
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub commit_when_finishes: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -102,6 +107,10 @@ pub enum WorkflowFileStep {
         ordin_checks: bool,
         #[serde(default)]
         if_it_fails: IfItFails,
+        /// The linked repository a coding step changes; never carried out of the workspace (OH-WFC-2).
+        // spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-2
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        code_in: Option<PlaceId>,
     },
     If {
         position: String,

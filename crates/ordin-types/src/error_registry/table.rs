@@ -5,7 +5,7 @@
 use super::RegistryEntry;
 
 #[rustfmt::skip]
-pub(super) static REGISTRY: [RegistryEntry; 2212] = [
+pub(super) static REGISTRY: [RegistryEntry; 2213] = [
     RegistryEntry { code: "ADRAFT_BRANCH_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-branch-invalid" },
     RegistryEntry { code: "ADRAFT_LIST_TOO_LONG", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-list-too-long" },
     RegistryEntry { code: "ADRAFT_NAME_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-name-invalid" },
@@ -308,6 +308,7 @@ pub(super) static REGISTRY: [RegistryEntry; 2212] = [
     RegistryEntry { code: "CHK_SOURCE_NOT_BOUND", owner_crate: "ordin-checker", http_status: Some(200), retryable: false, sentence_id: "chk-source-not-bound" },
     RegistryEntry { code: "CHK_SOURCE_UNAVAILABLE", owner_crate: "ordin-checker", http_status: Some(200), retryable: false, sentence_id: "chk-source-unavailable" },
     RegistryEntry { code: "CHK_TOO_MANY_FINDINGS", owner_crate: "ordin-checker", http_status: Some(200), retryable: false, sentence_id: "chk-too-many-findings" },
+    RegistryEntry { code: "CHRT_CODE_STEP_INVALID", owner_crate: "ordin-crew-orchestrator", http_status: Some(200), retryable: false, sentence_id: "chrt-code-step-invalid" },
     RegistryEntry { code: "CHRT_EXTERNAL_NOT_MEMBER", owner_crate: "ordin-host", http_status: Some(200), retryable: false, sentence_id: "chrt-external-not-member" },
     RegistryEntry { code: "CHRT_GUARDRAIL_ABOVE_MAX", owner_crate: "ordin-host", http_status: Some(200), retryable: false, sentence_id: "chrt-guardrail-above-max" },
     RegistryEntry { code: "CHRT_HANDOFF_INVALID", owner_crate: "ordin-host", http_status: Some(200), retryable: false, sentence_id: "chrt-handoff-invalid" },
@@ -2243,7 +2244,7 @@ pub(super) static PREFIX_OWNERS: [(&str, &[&str]); 141] = [
     ("CHAN", &["ordin-channel-gateway"]),
     ("CHAT", &["ordin-channel-gateway"]),
     ("CHK", &["ordin-checker"]),
-    ("CHRT", &["ordin-host"]),
+    ("CHRT", &["ordin-crew-orchestrator", "ordin-host"]),
     ("CLA", &["ordin-claude-adapter"]),
     ("CMD", &["ordin-agent-loader"]),
     ("CODE", &["ordin-projects"]),

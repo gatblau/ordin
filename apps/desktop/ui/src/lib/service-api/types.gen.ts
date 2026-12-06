@@ -304,6 +304,8 @@ export interface AgentSettingsView {
 export interface AgentStep {
   agent: AgentRef;
   asks_first: boolean;
+  /** The linked repository a coding step changes (CO-CODE-1); absent on every stored step. */
+  code_in?: string | null;
   /** Steps sharing a group start at the same time; derived from the position's letters. */
   group?: number | null;
   if_it_fails: IfItFails;
@@ -8765,6 +8767,8 @@ export interface WorkflowCheckReport {
 
 export interface WorkflowFile {
   agents: WorkflowFileAgent[];
+  /** "Commit when it finishes" (UX-A95). Read only when the workflow has a coding step and the workspace allows it; never written to an exported or shared file (OH-WFC-2). */
+  commit_when_finishes?: boolean;
   /** Format version; this release writes 3 and reads 1, 2 and 3. */
   format: number;
   inputs: WorkflowFileInput[];
@@ -8808,6 +8812,8 @@ export interface WorkflowFileLimits {
 export type WorkflowFileStep = ({
   agent: string;
   asks_first: boolean;
+  /** The linked repository a coding step changes; never carried out of the workspace (OH-WFC-2). */
+  code_in?: string | null;
   if_it_fails?: IfItFails;
   kind: "agent";
   line: string;
