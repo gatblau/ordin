@@ -12,7 +12,7 @@ use base64::Engine as _;
 use ordin_agent_folders::AgentFolderManager;
 use ordin_approval::{ApprovalConfig, ApprovalService};
 use ordin_confluence::{ConfluenceAdapter, ConfluenceDeps, ConfluenceSettings, WordToMarkdown};
-use ordin_files::{AddPlace, FileService, FileServiceDeps, WriteVersion};
+use ordin_files::{AddPlace, FileService, FileServiceDeps, RunLiveness, WriteVersion};
 use ordin_identity::{
     IdentityConfig, IdentityService, KeySource, Program, SecretBackendConfig, SecretName,
 };
@@ -416,6 +416,9 @@ impl Env {
         })
         .await
         .expect("file service");
+        // The program sets the Supervisor's liveness at start (FileService.md FS-LIVE-6); here every run
+        // a scenario opens is still running, so its write claim counts (FS-LIVE-1).
+        files.set_run_liveness(Arc::new(EveryRunLive));
 
         let folder = dir.path().join("work");
         std::fs::create_dir_all(&folder).expect("linked folder");
@@ -858,4 +861,13 @@ pub async fn mount_where(env: &Env) {
         }}),
     )
     .await;
+}
+
+/// A liveness for these scenarios: every run is still running.
+struct EveryRunLive;
+
+impl RunLiveness for EveryRunLive {
+    fn is_live(&self, _: ordin_types::RunId) -> bool {
+        true
+    }
 }
