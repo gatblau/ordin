@@ -9506,9 +9506,9 @@ Feature: Dragging, refusals and what was asked (SM-DND, SM-LIVE, SM-RS-10)
 
 None.
 
-## Amendment 2026-12-06 — The editor's language helper and Settings › Code's helper lines (SM-ED-1 to SM-ED-5, SM-LH-1 to SM-LH-4) (ProjectService.md PRJ-LSF-4, PRJ-LSF-5, PRJ-ED-1; UX-A25, UX-A26; Draft)
+## Amendment 2026-12-06 — The editor's language helper and Settings › Code's helper lines (SM-ED-1 to SM-ED-5, SM-LH-1 to SM-LH-4) (ProjectService.md PRJ-LSF-4, PRJ-LSF-5, PRJ-ED-1; UX-A25, UX-A26; Approved 2026-12-06)
 
-> **Status:** Draft, awaiting the user's approval. Source: plan 29 Phase 6 found the code editor sends nothing to its language helper (no completion, no problems), and FU-008: Settings › Code has no line for a helper found or missing nor a control for PRJ-LSF-4's program file (SPEC-GAP-1 in `CodeSection.svelte`). Person-facing words say "language helper" (user decision 2026-12-06), never "server".
+> **Status:** Approved by the user 2026-12-06. Source: plan 29 Phase 6 found the code editor sends nothing to its language helper (no completion, no problems), and FU-008: Settings › Code has no line for a helper found or missing nor a control for PRJ-LSF-4's program file (SPEC-GAP-1 in `CodeSection.svelte`). Person-facing words say "language helper" (user decision 2026-12-06), never "server".
 
 **The editor (amends the Engineering views' code editor and SM-SF-3).**
 
