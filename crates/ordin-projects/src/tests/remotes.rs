@@ -672,3 +672,55 @@ async fn two_attempts_one_kept_accepted_checked_committed_and_pushed() {
     );
     assert_eq!(r.place, project.place_id);
 }
+
+/// Plan 29 Phase 8 (ScreensModule.md SM-CG-5.2, SM-CG-5.3): a Markdown original in the repository is
+/// edited as a document (`save_file`), committed and pushed by the engineer, and the next fetch tells
+/// the Push Service of the change, so its published copies are remade.
+// spec: ordin-desktop/components/ScreensModule#SM-CG-5
+// spec: ordin-desktop/components/ProjectService#ADR-069
+#[tokio::test]
+async fn a_repository_document_edited_committed_and_pushed_is_told_to_the_push_service() {
+    let f = fixture().await;
+    let r = remote(&f).await;
+    f.service
+        .follow_original(r.place, "rates.md", "main")
+        .await
+        .unwrap();
+    let first = f.service.fetch_followed(r.place, "main").await.unwrap();
+    assert!(first.changes.is_empty(), "the first fetch records the blob");
+    let mut changes = f.service.subscribe_original_changes();
+
+    f.service
+        .save_file(
+            r.project,
+            "rates.md",
+            "edited as a document\n".to_owned(),
+            None,
+        )
+        .await
+        .unwrap();
+    let status = f.service.status(r.project).await.unwrap();
+    assert!(
+        status.iter().any(|s| s.path == "rates.md"),
+        "the engineer's own change"
+    );
+    let commit = f
+        .service
+        .commit(r.project, "New rates", None)
+        .await
+        .unwrap();
+    f.service.push(r.project, None).await.unwrap();
+
+    let outcome = f.service.fetch_followed(r.place, "main").await.unwrap();
+    let change = changes.try_recv().expect("the Push Service is told");
+    assert_eq!(change.path, "rates.md");
+    assert_eq!(change.commit, commit.commit);
+    assert_eq!(change.branch, "main");
+    assert_eq!(outcome.changes.len(), 1);
+    let text = f
+        .service
+        .read_at_commit(r.place, &change.commit, "rates.md")
+        .await
+        .unwrap();
+    assert_eq!(text, b"edited as a document\n");
+}

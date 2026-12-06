@@ -6,6 +6,8 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import CodeTreeGroup from '../src/lib/shell/CodeTreeGroup.svelte';
 import { APP_KEY } from '../src/lib/shell/context';
+import TreeShowSwitch from '../src/lib/shell/TreeShowSwitch.svelte';
+import { takeChangesFocus } from '../src/lib/views/engineering/changes-focus';
 import { ScreenAreaState } from '../src/lib/shell/screen-area.svelte';
 import type { SourceLink } from '../src/lib/service-api/types.gen';
 import { err, hello, LOCAL, ok, R1_GROUPS, settle } from './support/fake-backend';
@@ -53,9 +55,12 @@ async function draw(options: { links?: SourceLink[]; replies?: Record<string, Re
       .on('projects.review', ok(review(['internal/invoice.go', 'go.mod'])))
       .on('projects.ides', ok([IDEA]))
       .on('projects.open_in_ide', ok({}))
+      .on('projects.status', ok([]))
+      .on('ordin.send_message', ok({ message_id: uid('msg') }))
+      .on('workspaces.remove_link', ok({}))
       .on('files.list_folder', (input) => {
         const folder = (input as { folder: string }).folder;
-        const items = folder === '' ? [entry('internal', 'internal/', true), entry('go.mod', 'go.mod', false)] : [entry('invoice.go', 'internal/invoice.go', false)];
+        const items = folder === '' ? [entry('internal', 'internal/', true), entry('go.mod', 'go.mod', false), entry('rates.md', 'rates.md', false)] : [entry('invoice.go', 'internal/invoice.go', false)];
         return ok({ items, next_cursor: null });
       });
     for (const [command, reply] of Object.entries(options.replies ?? {})) t.on(command as never, reply);
@@ -180,5 +185,99 @@ describe('The Code group (SM-CG-1 to SM-CG-4)', () => {
     await click(row(target, 'Code'));
     await click(row(target, 'supplier-portal'));
     expect(clean(target.textContent)).toContain('That file or folder is no longer there.');
+  });
+
+  // FU-012 (plan 29 Phase 8): the Code group's items that wait on the document side and the code check.
+  // Scenario: Happy path — check the code against the documents (SM-CG-6)
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-6
+  it('sends the question to the conversation from Check the code against the documents and opens no screen', async () => {
+    const { app, transport, target } = await draw();
+    await openMenu(target, 'Code');
+    expect(items()).toEqual(['Review changes', 'Open in IntelliJ IDEA', 'Open terminal', 'Check the code against the documents', 'Remove from this workspace…']);
+    const before = front(app);
+    await pick('Check the code against the documents');
+    const sent = transport.sent.find((s) => s.command === 'ordin.send_message');
+    expect(sent?.input).toEqual({ workspace_id: WS, text: 'Does the code match the documents in this workspace?' });
+    expect(front(app)).toBe(before);
+  });
+
+  // SM-CG-1: Remove [repository] from this workspace… asks first, then removes the link.
+  it('removes the repository from the workspace after the confirmation', async () => {
+    const { transport, target } = await draw();
+    await openMenu(target, 'Code');
+    await pick('Remove from this workspace…');
+    expect(clean(document.body.textContent)).toContain('Remove “supplier-portal” from this workspace?');
+    expect(transport.sent.some((s) => s.command === 'workspaces.remove_link')).toBe(false);
+    const confirm = [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => clean(b.textContent) === 'Remove') as HTMLButtonElement;
+    await click(confirm);
+    const sent = transport.sent.find((s) => s.command === 'workspaces.remove_link');
+    expect((sent?.input as { source_link_id: string }).source_link_id).toBeTruthy();
+  });
+
+  // SM-CG-3 and SM-CG-5.2: a Markdown file opens as a document, and its menu leads with Show as a document.
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-3
+  it('opens a Markdown file as a document and offers Show as a document first', async () => {
+    const { app, target } = await draw();
+    await click(row(target, 'Code'));
+    await click(row(target, 'supplier-portal'));
+    await openMenu(target, 'rates.md');
+    expect(items()[0]).toBe('Show as a document');
+    await pick('Show as a document');
+    expect(front(app)).toBe(`document:${PLACE}:rates.md`);
+    await click(row(target, 'rates.md'));
+    expect(front(app)).toBe(`document:${PLACE}:rates.md`);
+  });
+
+  // SM-CG-3: Review changes on a file opens Changes waiting at the file's first entry.
+  it("opens Changes waiting at the file's first entry from Review changes", async () => {
+    const { app, target } = await draw();
+    await unfoldToFile(target);
+    await openMenu(target, 'invoice.go');
+    await pick('Review changes');
+    expect(front(app)).toBe(`changes-waiting:${PROJECT}`);
+    expect(takeChangesFocus(PROJECT)).toBe('internal/invoice.go');
+    expect(takeChangesFocus(PROJECT)).toBeNull();
+  });
+
+  // SM-CG-3: the engineer's and an agent's change to the same file is marked code-row-both-changed.
+  it('marks a file both the engineer and an agent changed', async () => {
+    const { target } = await draw({ replies: { 'projects.status': ok([{ path: 'internal/invoice.go', status: 'modified' }]) } });
+    await unfoldToFile(target);
+    expect(clean(row(target, 'invoice.go').querySelector('.count')?.getAttribute('aria-label'))).toBe('1 change waiting — you and the agent both changed this file');
+  });
+});
+
+describe('Show: Documents · Code (SM-CG-5.1)', () => {
+  async function drawSwitch(links: SourceLink[], show = { documents: true, code: true }) {
+    const changes: { documents: boolean; code: boolean }[] = [];
+    const { app } = await appWith((t) => t.on('service.hello', ok(hello(LOCAL, [...R1_GROUPS]))).on('workspaces.links', ok(links)));
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    drawn = mount(TreeShowSwitch as never, { target, props: { backend: app.local, workspaceId: WS, show, onchange: (s: { documents: boolean; code: boolean }) => changes.push(s) } as never, context: new Map<unknown, unknown>([[APP_KEY, app]]) });
+    await flush();
+    return { target, changes };
+  }
+
+  // Scenario: Edge — one group always stays shown (SM-CG-5.1)
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-5
+  it('keeps Code on when it is the only one pressed', async () => {
+    const { target, changes } = await drawSwitch([repoLink()], { documents: false, code: true });
+    const code = [...target.querySelectorAll<HTMLButtonElement>('button')].find((b) => clean(b.textContent) === 'Code') as HTMLButtonElement;
+    expect(code.getAttribute('aria-pressed')).toBe('true');
+    await click(code);
+    expect(changes).toEqual([]);
+  });
+
+  it('hides Documents when Documents is pressed off', async () => {
+    const { target, changes } = await drawSwitch([repoLink()]);
+    expect(target.querySelector('[data-testid=rail-show-documents-code]')?.getAttribute('aria-label')).toBe('Show: Documents · Code');
+    const docs = [...target.querySelectorAll<HTMLButtonElement>('button')].find((b) => clean(b.textContent) === 'Documents') as HTMLButtonElement;
+    await click(docs);
+    expect(changes).toEqual([{ documents: false, code: true }]);
+  });
+
+  it('is not drawn without a code repository', async () => {
+    const { target } = await drawSwitch([docLink()]);
+    expect(target.querySelector('[data-testid=rail-show-documents-code]')).toBeNull();
   });
 });

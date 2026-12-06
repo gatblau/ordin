@@ -416,3 +416,14 @@ code-open-terminal = Abrir terminal
 code-open-settings = Ajustes del proyecto
 code-open-in-editor = Abrir en el editor
 code-copy-path = Copiar ruta
+
+## Los elementos de la fase 8 del grupo Código, el selector Documentos · Código y un documento del repositorio (ScreensModule.md SM-CG-1, SM-CG-3, SM-CG-5, SM-CG-6)
+rail-show-documents-code = Mostrar: Documentos · Código
+code-row-both-changed = { $count } { $count ->
+    [one] cambio espera
+   *[other] cambios esperan
+} — tú y el agente cambiasteis este archivo
+code-check-documents = Comprobar el código con los documentos
+code-show-as-document = Mostrar como documento
+code-also-in-code = También { $path } en Código
+code-check-question = ¿El código coincide con los documentos de este espacio de trabajo?

@@ -28,6 +28,8 @@
   import { openScreen } from './open-item';
   import { SCREEN_IDS } from './screens';
   import TeamActivityTreeRow from './TeamActivityTreeRow.svelte';
+  import TreeShowSwitch from './TreeShowSwitch.svelte';
+  import type { TreeShow } from '../store/view-prefs';
   import WorkflowsTreeGroup from './WorkflowsTreeGroup.svelte';
   import { importWorkflowFile, pickWorkflowFile } from './workflow-import';
   import ErrorLine from '../views/ErrorLine.svelte';
@@ -63,6 +65,13 @@
 
   // The workspace row's ⋯ menu (`tree-add`): the workspace whose menu is open.
   let menuFor = $state<string | null>(null);
+  // SM-CG-5.1: what each workspace's tree shows, read from and written to `ordin.view.tree.show`.
+  let shows = $state<Record<string, TreeShow>>({});
+  const showOf = (workspaceId: string): TreeShow => shows[workspaceId] ?? app.prefs.treeShow(workspaceId);
+  function setShow(workspaceId: string, show: TreeShow): void {
+    app.prefs.setTreeShow(workspaceId, show);
+    shows = { ...shows, [workspaceId]: app.prefs.treeShow(workspaceId) };
+  }
 
   // SM-TW-1 and SM-TW-13 (amended January 2026, user decision; Approved by the user January 2026): actions
   // on a workspace live in its ⋯ menu (and on a right-click of its row), never as controls on the row. The
@@ -270,9 +279,10 @@
       {#if lifecycle(backend).renaming === workspace.id}<RenameWorkspace model={lifecycle(backend)} {workspace} />{/if}
       {#if open}
         <div role="group" class="tree-group" class:on-server={backend.kind === 'server'}>
-          {#if answers(backend, 'files.list_folder')}<DocumentsTreeGroup {backend} workspaceId={workspace.id} />{/if}
+          {#if answers(backend, 'workspaces.links')}<TreeShowSwitch {backend} workspaceId={workspace.id} show={showOf(workspace.id)} onchange={(show) => setShow(workspace.id, show)} />{/if}
+          {#if answers(backend, 'files.list_folder') && showOf(workspace.id).documents}<DocumentsTreeGroup {backend} workspaceId={workspace.id} />{/if}
           <!-- SM-CG-1: Code, after Documents, while the workspace links a code repository and Code is shown. -->
-          {#if answersAll(backend, ['workspaces.links', 'projects.for_place', 'files.list_folder']) && app.prefs.treeShow(workspace.id).code}<CodeTreeGroup {backend} workspaceId={workspace.id} />{/if}
+          {#if answersAll(backend, ['workspaces.links', 'projects.for_place', 'files.list_folder']) && showOf(workspace.id).code}<CodeTreeGroup {backend} workspaceId={workspace.id} />{/if}
           {#if answers(backend, 'agents.list')}<AgentsTreeGroup {backend} workspaceId={workspace.id} />{/if}
           {#each GROUPS.slice(0, TEAM_AT).filter((g) => answersAll(backend, g.commands)) as group (group.screen)}
             {@render groupRow(backend, workspace.id, group)}

@@ -10,6 +10,7 @@
   import type { ScreenProps } from '../../shell/screens';
   import ErrorLine from '../ErrorLine.svelte';
   import { ChangesController } from './changes.svelte';
+  import { takeChangesFocus } from './changes-focus';
   import OpenInIde from './OpenInIde.svelte';
   import ProblemsLine from './ProblemsLine.svelte';
   import { projectOf } from './projects';
@@ -27,12 +28,23 @@
     return [...by.values()];
   });
 
+  let root = $state<HTMLElement | null>(null);
+
   onMount(() => {
-    void controller.load();
+    // SM-CG-3: opened from a file row's Review changes, the screen scrolls to that file's first entry.
+    // spec: ordin-desktop/components/ScreensModule#SM-CG-3
+    const file = takeChangesFocus(instance ?? '');
+    void controller.load().then(() => {
+      if (file === null || root === null) return;
+      requestAnimationFrame(() => {
+        const first = [...(root?.querySelectorAll<HTMLElement>('[data-entry-file]') ?? [])].find((el) => el.dataset['entryFile'] === file);
+        first?.scrollIntoView({ block: 'start' });
+      });
+    });
   });
 </script>
 
-<section class="changes-waiting" aria-labelledby="changes-heading">
+<section class="changes-waiting" aria-labelledby="changes-heading" bind:this={root}>
   <h2 id="changes-heading" tabindex="-1" data-region-focus>{t('engineering-changes-title')}</h2>
   <!-- Open in [IDE] for the repository (UX-A25); the Code group of the side tree is not drawn in this build. -->
   {#if (instance ?? '') !== ''}
@@ -55,7 +67,7 @@
           {#if review.change_set}
             <ul class="entries">
               {#each review.change_set.entries as entry (entry.id)}
-                <li>
+                <li data-entry-file={entry.file}>
                   <span class="entry-file">{entry.file}</span>
                   <pre class="entry-hunk">{#each entry.hunk.split('\n') as line, i (i)}{#if i > 0}{'\n'}{/if}<span class:added={line.startsWith('+')} class:removed={line.startsWith('-')}>{line}</span>{/each}</pre>
                   {#if entry.state === 'pending'}

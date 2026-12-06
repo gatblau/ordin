@@ -11,6 +11,7 @@
   // spec: ordin-desktop/components/ScreensModule#SM-CE-1
   // spec: ordin-desktop/components/ScreensModule#SM-SB-1
   // spec: ordin-desktop/components/ScreensModule#SM-SB-2
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-5
   import { onMount } from 'svelte';
 
   import { answers } from '../../backend/groups';
@@ -29,6 +30,8 @@
   import { DocumentController, originWords } from './document.svelte';
   import { closeScreen, splitDocumentInstance } from './support';
   import { appOrNull } from '../fixed/util';
+  import { ENGINEERING_SCREENS } from '../engineering/register';
+  import { openScreen } from '../../shell/open-item';
 
   let { backend, workspaceId, instance }: ScreenProps = $props();
   const { placeId, path } = splitDocumentInstance(instance);
@@ -59,6 +62,14 @@
     <h2 id="document-heading" tabindex="-1" data-region-focus>{c.name}</h2>
   </div>
   {#if c.location !== null}<p class="secondary location">{t('doc-location', { location: c.location })}</p>{/if}
+  <!-- SM-CG-5.2: a repository's Markdown file opened as a document says it is also in Code. -->
+  {#if c.repositoryProjectId !== null}
+    {@const projectId = c.repositoryProjectId}
+    <p class="secondary also-in-code">
+      {t('code-also-in-code', { path })}
+      <button type="button" class="small" onclick={() => { if (app !== null) openScreen(app, backend.id, workspaceId, makeKey(ENGINEERING_SCREENS.codeEditor, `${projectId}:${path}`)); }}>{t('code-open-in-editor')}</button>
+    </p>
+  {/if}
   {#if c.editing}
     <!-- Amended January 2026 (user decision; Approved by the user January 2026): a clear way out of the
          editor. **Done** saves and goes back to the page; **Cancel** goes back without saving, asking

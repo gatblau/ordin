@@ -8,21 +8,26 @@
   // spec: ordin-desktop/components/ScreensModule#SM-CG-2
   // spec: ordin-desktop/components/ScreensModule#SM-CG-3
   // spec: ordin-desktop/components/ScreensModule#SM-CG-4
-  import { onMount } from 'svelte';
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-5
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-6
+  import { onMount, tick } from 'svelte';
 
   import { answers } from '../backend/groups';
+  import { askOrdin, canAsk } from '../blocks/ask';
   import { t } from '../i18n/fluent';
   import Icon from '../icons/Icon.svelte';
   import type { IconName } from '../icons/sprite';
-  import type { FileEntry, Ide, ServiceError } from '../service-api/types.gen';
+  import type { FileEntry, Ide, ServiceError, SourceLink } from '../service-api/types.gen';
   import type { BackendState } from '../store/backend-state.svelte';
+  import ConfirmDialog from '../views/ConfirmDialog.svelte';
   import ErrorLine from '../views/ErrorLine.svelte';
+  import { focusChangesOn } from '../views/engineering/changes-focus';
   import { ENGINEERING_SCREENS } from '../views/engineering/register';
   import { OpenInIdeModel } from '../views/engineering/open-in-ide.svelte';
   import { appOrNull } from '../views/fixed/util';
   import { CodeTreeModel, type CodeRepository } from './code-tree.svelte';
   import { openScreen } from './open-item';
-  import { makeKey } from './screens';
+  import { makeKey, SCREEN_IDS } from './screens';
 
   interface Props {
     backend: BackendState;
@@ -45,6 +50,10 @@
   let unfolded = $state<string[]>([]);
   let ideError = $state<ServiceError | null>(null);
   let copyNotice = $state('');
+  let removing = $state<SourceLink | null>(null);
+  let actionError = $state<ServiceError | null>(null);
+  const offersCheck = $derived(canAsk(backend));
+  const offersRemove = $derived(answers(backend, 'workspaces.remove_link'));
   const offersIde = $derived(answers(backend, 'projects.ides') && answers(backend, 'projects.open_in_ide'));
   const revision = $derived(backend.workspaceRevision(workspaceId));
 
@@ -66,6 +75,55 @@
   const terminalOf = (projectId: string): string => makeKey(ENGINEERING_SCREENS.terminal, projectId);
   const settingsOf = (projectId: string): string => makeKey(ENGINEERING_SCREENS.projectSettings, projectId);
   const editorOf = (projectId: string, path: string): string => makeKey(ENGINEERING_SCREENS.codeEditor, `${projectId}:${path}`);
+  // SM-CG-5.2: a repository's Markdown file opens as a document, on its repository's place.
+  const documentOf = (placeId: string, path: string): string => makeKey(SCREEN_IDS.document, `${placeId}:${path}`);
+  const isMarkdown = (path: string): boolean => /\.md$/i.test(path);
+
+  // SM-CG-3: Review changes on a file opens Changes waiting at the file's first entry.
+  function reviewFile(projectId: string, path: string): void {
+    focusChangesOn(projectId, path);
+    show(changesOf(projectId));
+  }
+
+  // SM-CG-6: the question goes to the open workspace's conversation as if typed; focus moves to the messages.
+  async function checkAgainstDocuments(): Promise<void> {
+    menuFor = null;
+    if (app !== null) {
+      app.shell.openWorkspaceTab(backend.id, workspaceId);
+      if (app.shell.narrow) app.shell.conversationOverlayOpen = true;
+    }
+    const out = await askOrdin(backend, workspaceId, t('code-check-question'));
+    actionError = out.kind === 'error' ? out.error : null;
+    if (out.kind === 'error') return;
+    await tick();
+    const list = document.querySelector<HTMLElement>('.conversation-scroll');
+    if (list !== null) {
+      if (!list.hasAttribute('tabindex')) list.setAttribute('tabindex', '-1');
+      list.focus();
+    }
+  }
+
+  // SM-CG-1: Remove [repository] from this workspace…, after the confirmation (11 §5.5, UX-A57).
+  function askRemove(link: SourceLink): void {
+    menuFor = null;
+    removing = link;
+  }
+  async function confirmRemove(): Promise<void> {
+    const link = removing;
+    removing = null;
+    if (link === null) return;
+    const out = await backend.handle.call('workspaces.remove_link', { source_link_id: link.id });
+    if (out.kind === 'error') {
+      actionError = out.error;
+      return;
+    }
+    actionError = null;
+    // 11 §4: removing the repository closes its engineering screens.
+    const project = model.repositories.find((r) => r.link.id === link.id)?.project ?? null;
+    if (project !== null) app?.screens.closeWhere((key) => key.endsWith(`:${project.id}`) || key.includes(`:${project.id}:`));
+    app?.shell.announce(t('remove-link-done', { name: link.display_name }));
+    await model.load();
+  }
 
   // SM-CG-1: choosing Code opens Changes waiting for its first repository and unfolds the group.
   function chooseCode(): void {
@@ -165,13 +223,14 @@
     {@const waiting = repo.pendingByFile.get(item.path) ?? 0}
     <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf">
       <div class="tree-line">
-        <button type="button" class="tree-row leaf" style={indent(depth)} onclick={() => show(editorOf(projectId, item.path))} oncontextmenu={(e) => contextMenu(e, key)}><span class="icon-tile"><Icon name="code" /></span><span class="tree-name">{item.name}</span>{#if waiting > 0}<span class="count" aria-label={t('code-row-waiting', { count: waiting })}>{waiting}</span>{/if}</button>
+        <button type="button" class="tree-row leaf" style={indent(depth)} onclick={() => show(isMarkdown(item.path) ? documentOf(placeId, item.path) : editorOf(projectId, item.path))} oncontextmenu={(e) => contextMenu(e, key)}><span class="icon-tile"><Icon name={isMarkdown(item.path) ? 'page' : 'code'} /></span><span class="tree-name">{item.name}</span>{#if waiting > 0}<span class="count" aria-label={t(repo.bothChanged.has(item.path) ? 'code-row-both-changed' : 'code-row-waiting', { count: waiting })}>{waiting}</span>{/if}</button>
         {@render menuButton(key, item.name)}
         {#if menuFor === key}
           <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: item.name })} onkeydown={menuKey} use:focusFirst>
+            {#if isMarkdown(item.path)}<button type="button" role="menuitem" onclick={() => show(documentOf(placeId, item.path))}><Icon name="page" />{t('code-show-as-document')}</button>{/if}
             <button type="button" role="menuitem" onclick={() => show(editorOf(projectId, item.path))}><Icon name="edit" />{t('code-open-in-editor')}</button>
             {@render ideItems(projectId, item.path, item.name)}
-            {#if waiting > 0}<button type="button" role="menuitem" onclick={() => show(changesOf(projectId))}><Icon name="eye" />{t('code-open-changes')}</button>{/if}
+            {#if waiting > 0}<button type="button" role="menuitem" onclick={() => reviewFile(projectId, item.path)}><Icon name="eye" />{t('code-open-changes')}</button>{/if}
             <button type="button" role="menuitem" onclick={() => void copyPath(join(repo.link.origin_location, item.path))}><Icon name="copy" />{t('code-copy-path')}</button>
           </div>
         {/if}
@@ -192,11 +251,18 @@
             <button type="button" role="menuitem" onclick={() => show(changesOf(project.id))}><Icon name="eye" />{t('code-open-changes')}</button>
             {@render ideItems(project.id, null, project.display_name)}
             <button type="button" role="menuitem" onclick={() => show(terminalOf(project.id))}><Icon name="term" />{t('code-open-terminal')}</button>
+            {#if offersCheck}<button type="button" role="menuitem" onclick={() => void checkAgainstDocuments()}><Icon name="check" />{t('code-check-documents')}</button>{/if}
+          {/if}
+          {#if offersRemove && model.repositories[0] !== undefined}
+            {@const link = model.repositories[0].link}
+            <span class="menu-sep" role="separator"></span>
+            <button type="button" role="menuitem" onclick={() => askRemove(link)}><Icon name="remove" />{t('tree-remove-link')}</button>
           {/if}
         </div>
       {/if}
     </div>
     <ErrorLine error={ideError} />
+    <ErrorLine error={actionError} />
     {#if copyNotice !== ''}<p class="visually-hidden" role="status">{copyNotice}</p>{/if}
     {#if open}
       <ErrorLine error={model.error} onretry={() => void model.load()} />
@@ -229,6 +295,10 @@
   </div>
 {/if}
 
+{#if removing !== null}
+  <ConfirmDialog title={t('remove-link-title', { name: removing.display_name })} body={t('remove-link-body')} verb={t('remove-link-verb')} onconfirm={() => void confirmRemove()} oncancel={() => (removing = null)} />
+{/if}
+
 <style>
   .tree-name {
     flex: 1;
@@ -242,6 +312,12 @@
     margin-inline-start: var(--space-06, 6px);
     color: var(--color-text-muted);
     font-size: 12px;
+  }
+  .menu-sep {
+    display: block;
+    block-size: 1px;
+    margin-block: var(--space-04);
+    background: var(--color-line-strong);
   }
   .visually-hidden {
     position: absolute;

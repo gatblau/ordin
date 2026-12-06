@@ -21,6 +21,11 @@ export interface CodeRepository {
   pending: number;
   /** Changes still `pending`, by repository-relative file (SM-CG-3's mark). */
   pendingByFile: ReadonlyMap<string, number>;
+  /**
+   * Files with `pending` entries that the engineer also changed in the working copy (`projects.status`): the
+   * engineer's and an agent's change to the same file (SM-CG-3, 11 §5.11).
+   */
+  bothChanged: ReadonlySet<string>;
 }
 
 /** A folder level of a repository: its entries, or the refusal to list it. */
@@ -57,7 +62,7 @@ export class CodeTreeModel {
   }
 
   async #repository(link: SourceLink): Promise<CodeRepository> {
-    const none = { link, project: null, pending: 0, pendingByFile: new Map<string, number>() };
+    const none = { link, project: null, pending: 0, pendingByFile: new Map<string, number>(), bothChanged: new Set<string>() };
     const found = await this.#handle.call('projects.for_place', { place_id: link.place_id ?? '' });
     if (found.kind === 'error') return { ...none, error: found.error };
     if (found.result === null || found.result === undefined) return { ...none, error: notFound() };
@@ -74,7 +79,13 @@ export class CodeTreeModel {
         }
       }
     }
-    return { link, project, error: null, pending, pendingByFile: byFile };
+    // spec: ordin-desktop/components/ScreensModule#SM-CG-3
+    const both = new Set<string>();
+    if (byFile.size > 0) {
+      const status = await this.#handle.call('projects.status', { project_id: project.id });
+      if (status.kind === 'ok') for (const entry of status.result) if (byFile.has(entry.path)) both.add(entry.path);
+    }
+    return { link, project, error: null, pending, pendingByFile: byFile, bothChanged: both };
   }
 
   /** The Code group's mark: the pending changes across every repository. */

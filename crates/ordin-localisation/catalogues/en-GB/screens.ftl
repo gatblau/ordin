@@ -416,3 +416,14 @@ code-open-terminal = Open terminal
 code-open-settings = Project settings
 code-open-in-editor = Open in editor
 code-copy-path = Copy path
+
+## The Code group's Phase 8 items, the Documents · Code switch and a repository document (ScreensModule.md SM-CG-1, SM-CG-3, SM-CG-5, SM-CG-6)
+rail-show-documents-code = Show: Documents · Code
+code-row-both-changed = { $count } { $count ->
+    [one] change
+   *[other] changes
+} waiting — you and the agent both changed this file
+code-check-documents = Check the code against the documents
+code-show-as-document = Show as a document
+code-also-in-code = Also { $path } in Code
+code-check-question = Does the code match the documents in this workspace?
