@@ -123,6 +123,11 @@ describe('Terminal', () => {
     expect(decodeBytes({})).toBeNull();
     expect(decodeBytes(null)).toBeNull();
     expect(decodeBytes({ bytes_b64: '***' })).toBeNull();
+    // The desktop sends base64url with no padding (CommandBridge.md StreamMessage): 0xfb 0xff 0xbf is `-_-_`,
+    // and 0xfb 0xff is `-_8`, which `atob` alone refuses.
+    expect([...(decodeBytes({ bytes_b64: '-_-_' }) ?? [])]).toEqual([0xfb, 0xff, 0xbf]);
+    expect([...(decodeBytes({ bytes_b64: '-_8' }) ?? [])]).toEqual([0xfb, 0xff]);
+    expect([...(decodeBytes({ bytes_b64: 'aGk' }) ?? [])]).toEqual([104, 105]);
   });
 
   it('opens a terminal, draws only the stream the open command returned, sends input and resize, and closes', async () => {

@@ -563,3 +563,112 @@ async fn error_path_a_test_host_off_loopback_over_http_is_refused() {
     assert_eq!(refused.code(), "PROJ_REMOTE_UNREACHABLE");
     assert!(lock(&f.service.tunables).test_host.is_none());
 }
+
+/// The Rust fixture as a project whose `origin` is a local bare repository.
+async fn rust_remote(f: &Fixture) -> Remote {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/rust");
+    let manifest = std::fs::read_to_string(fixture.join("Cargo.toml")).unwrap();
+    let lib = std::fs::read_to_string(fixture.join("src/lib.rs")).unwrap();
+    let bare = f.dir.0.join("remote.git");
+    let mut init = git2::RepositoryInitOptions::new();
+    init.bare(true).initial_head("main");
+    Repository::init_opts(&bare, &init).unwrap();
+    let seed = f.dir.0.join("seed");
+    let start = repository(
+        &seed,
+        &[
+            ("Cargo.toml", manifest.as_str()),
+            ("src/lib.rs", lib.as_str()),
+            (".gitignore", "/target\nCargo.lock\n"),
+        ],
+    );
+    start.remote("origin", bare.to_str().unwrap()).unwrap();
+    push(&start, "refs/heads/main:refs/heads/main");
+    let folder = f.dir.0.join("supplier-portal");
+    let repo = clone_of(&bare, &folder);
+    {
+        let mut config = repo.config().unwrap();
+        config.set_str("remote.origin.url", ORIGIN).unwrap();
+        let key = format!("url.{}.insteadOf", file_url(&bare));
+        config.set_str(&key, ORIGIN).unwrap();
+    }
+    lock(&f.service.tunables).local_remote = Some(file_url(&bare));
+    let place = f.place(&folder).await;
+    let project = f.service.open_project(place, f.workspace).await.unwrap();
+    Remote {
+        bare,
+        folder,
+        place,
+        project: project.id,
+    }
+}
+
+/// Plan 29 Phase 7: two attempts at one change on the Rust fixture; one is kept and the other's
+/// worktree is removed; the kept change is accepted entry by entry, checked with the project's
+/// default check command, committed and pushed to the bare repository.
+#[tokio::test]
+async fn two_attempts_one_kept_accepted_checked_committed_and_pushed() {
+    let f = fixture().await;
+    let r = rust_remote(&f).await;
+    let project = f.service.project(r.project).await.unwrap();
+    assert_eq!(project.check_commands, vec!["cargo test".to_owned()]);
+
+    let group = crate::AttemptGroupId::new();
+    let kept = f.start_in_group(&project, "greeting", Some(group)).await;
+    let other = f.start_in_group(&project, "greeting", Some(group)).await;
+    let lib = read(&r.folder, "src/lib.rs");
+    let exclaimed = lib
+        .replace("hello, {name}", "hello, {name}!")
+        .replace("\"hello, world\"", "\"hello, world!\"");
+    let shorter = lib
+        .replace("hello, {name}", "hi, {name}")
+        .replace("\"hello, world\"", "\"hi, world\"");
+    write(&support::worktree(&kept.task), "src/lib.rs", &exclaimed);
+    write(&support::worktree(&other.task), "src/lib.rs", &shorter);
+    let set = f
+        .service
+        .end_coding_run(kept.task.id, RunId::new())
+        .await
+        .unwrap();
+    f.service
+        .end_coding_run(other.task.id, RunId::new())
+        .await
+        .unwrap();
+    assert!(!set.entries.is_empty());
+
+    f.service.keep_attempt(kept.task.id).await.unwrap();
+    assert!(
+        !support::worktree(&other.task).exists(),
+        "the attempt not kept has its worktree removed"
+    );
+    assert!(support::worktree(&kept.task).exists());
+
+    for entry in &set.entries {
+        f.service
+            .decide_entry(entry.id, crate::EntryDecision::Accept)
+            .await
+            .unwrap();
+    }
+    assert_eq!(read(&r.folder, "src/lib.rs"), exclaimed);
+
+    let check = f
+        .service
+        .run_check(r.project, None, "cargo test", crate::CommandOrigin::Person)
+        .await
+        .unwrap();
+    assert_eq!(check.exit_code, Some(0), "{}", check.output);
+
+    let commit = f
+        .service
+        .commit(r.project, "Greet with feeling", None)
+        .await
+        .unwrap();
+    let pushed = f.service.push(r.project, None).await.unwrap();
+    assert_eq!(pushed.commit, commit.commit);
+    let bare = Repository::open_bare(&r.bare).unwrap();
+    assert_eq!(
+        bare.refname_to_id("refs/heads/main").unwrap().to_string(),
+        commit.commit
+    );
+    assert_eq!(r.place, project.place_id);
+}

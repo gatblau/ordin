@@ -7,13 +7,17 @@ import type { StreamMessage } from '../../backend/backend';
 import type { ServiceError } from '../../service-api/types.gen';
 import type { Handle } from '../fixed/util';
 
-/** Decodes the base64 of one stream payload; `null` when the payload is not `{ bytes_b64 }`. */
+/**
+ * Decodes the base64url (no padding) of one stream payload; `null` when the payload is not `{ bytes_b64 }`.
+ * `atob` reads only the standard alphabet, so `-` and `_` become `+` and `/` and the padding is restored (CommandBridge.md `StreamMessage`: base64url, no padding).
+ */
 export function decodeBytes(payload: unknown): Uint8Array | null {
   if (typeof payload !== 'object' || payload === null) return null;
   const b64 = (payload as { bytes_b64?: unknown }).bytes_b64;
   if (typeof b64 !== 'string') return null;
   try {
-    const raw = atob(b64);
+    const standard = b64.replace(/-/g, '+').replace(/_/g, '/');
+    const raw = atob(standard + '='.repeat((4 - (standard.length % 4)) % 4));
     const out = new Uint8Array(raw.length);
     for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
