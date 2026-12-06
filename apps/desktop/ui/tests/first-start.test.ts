@@ -216,7 +216,7 @@ describe('First start (SM-FS-1 to SM-FS-4)', () => {
     await settle();
     const out = text(html(FirstStart, { model: app.firstStart }, app));
     expect(out).toContain('Your shared settings can\'t be reached just now. ordin goes on with the last ones it has.');
-    expect(out).toContain('Can\'t reach the company\'s agent library right now.');
+    expect(out).toContain('Can\'t reach the shared agent library right now.');
     expect(out.match(/Try again/g)).toHaveLength(1);
     void app.firstStart.runGuided();
     await settle();
