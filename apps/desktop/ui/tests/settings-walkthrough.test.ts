@@ -477,16 +477,27 @@ describe('Other sections (finding 38, 40, 41, 45, 50, 53, 55, 56)', () => {
   });
 
   it('Code: the line on what ticking does, each control named with its language, Restart says it restarted, no languages says so', async () => {
-    const plugin = { id: uid('lp1'), language: 'Rust', default_server: 'rust-analyzer', chosen_server: null, approved_servers: ['rust-analyzer', 'other'], enabled: true, pinned_version: null, server_settings: {}, source: 'organisation_profile' };
-    const t = await loaded(GROUPS, (tr) => tr.on('projects.ides', ok([{ id: 'vscode', name: 'VS Code', enabled: true }])).on('projects.language_plugins', ok([plugin])).on('projects.restart_language_server', ok({})));
+    const plugin = { id: uid('lp1'), language: 'rust', default_server: 'rust-analyzer', chosen_server: null, approved_servers: ['rust-analyzer', 'other'], enabled: true, pinned_version: '1.96.1', server_settings: {}, source: 'organisation_profile' };
+    const t = await loaded(GROUPS, (tr) => tr.on('projects.ides', ok([{ id: 'vscode', name: 'VS Code', enabled: true }])).on('projects.language_plugins', ok([plugin])).on('projects.restart_language_server', ok({ restarted: 1 })));
     const model = new CodeModel(t.handle);
     await model.load();
-    await model.restart(model.plugins[0]!, 'Restarted the language server for Rust.');
+    await model.restart(model.plugins[0]!, 'Restarted the language helper for Rust.', 'none');
     const markup = clean(html(CodeSection, { backend: t.state, model })).replace(/[⁨⁩]/g, '');
     expect(text(markup)).toContain('Each one ticked appears as "Open in …" on the Code group, its repository and each file.');
     expect(markup).toContain('aria-label="Code checking for Rust"');
-    expect(markup).toContain('aria-label="Language server for Rust"');
-    expect(text(markup)).toContain('Restarted the language server for Rust.');
+    expect(markup).toContain('aria-label="Language helper for Rust"');
+    expect(text(markup)).toContain('Restarted the language helper for Rust.');
+    // SM-LH-5: with no file of the language open, nothing restarted, and the line says so.
+    const idle = await loaded(GROUPS, (tr) => tr.on('projects.ides', ok([])).on('projects.language_plugins', ok([{ ...plugin, language: 'typescript' }])).on('projects.restart_language_server', ok({ restarted: 0 })));
+    const idleModel = new CodeModel(idle.handle);
+    await idleModel.load();
+    await idleModel.restart(idleModel.plugins[0]!, 'Restarted the language helper for TypeScript.', 'No TypeScript file is open, so there was nothing to restart. The language helper starts when you open one.');
+    expect(idleModel.done).toBe('No TypeScript file is open, so there was nothing to restart. The language helper starts when you open one.');
+    const idleMarkup = text(clean(html(CodeSection, { backend: idle.state, model: idleModel })).replace(/[⁨⁩]/g, ''));
+    expect(idleMarkup).toContain('TypeScript');
+    // SM-LH-6: the row names no company and no other source.
+    expect(text(markup)).not.toContain('company');
+    expect(text(markup)).not.toContain('From an agent');
     const none = Object.assign(new CodeModel(t.handle), { ides: [], plugins: [] });
     expect(text(clean(html(CodeSection, { backend: t.state, model: none })))).toContain('No language has code checking yet.');
   });

@@ -5671,6 +5671,11 @@ export interface ProjectsRestartLanguageServerInput {
   language: string;
 }
 
+/** The answer of `projects.restart_language_server`: how many open editors' language helpers were started again; 0 when no file of the language was open (ProjectService.md PRJ-LSF-7). */
+export interface ProjectsRestartLanguageServerResult {
+  restarted: number;
+}
+
 /** `projects.review`. */
 export interface ProjectsReviewInput {
   project_id: string;

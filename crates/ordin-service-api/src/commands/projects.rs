@@ -278,6 +278,14 @@ pub struct CloneProgress {
     pub error: Option<crate::ServiceError>,
 }
 
+/// The answer of `projects.restart_language_server`: how many open editors' language helpers were
+/// started again; 0 when no file of the language was open (ProjectService.md PRJ-LSF-7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct ProjectsRestartLanguageServerResult {
+    pub restarted: u32,
+}
+
 /// The answer of `projects.start_clone` (W-CL-2).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]

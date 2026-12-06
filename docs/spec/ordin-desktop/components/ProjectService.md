@@ -2006,3 +2006,24 @@ None.
 > **Status:** Approved by the user 2026-12-06. Source: plan 29 Phase 6: the screens send `textDocument/didOpen` and match `publishDiagnostics`, but `EditorSession` carries no address of the file, and the screens hold no project folder, so they cannot write a URI that `lsp_send` accepts.
 
 - **PRJ-ED-1** `EditorSession` gains `pub document_uri: String`: the `file://` URI of the opened file as `uri_of` writes it (PROJ-PATH-1), inside the project folder, so a message naming it passes `lsp_send`'s document check. Wire: `document_uri: string` (phase-2c-shared-types-wire.md, additive). Diagnostics kept for the code-intelligence tools are keyed by one form of the URI (percent-encoding undone and written again, drive letter in lower case), so a server answering `file:///c%3A/x` for `file:///C:/x` is found (plan 29 FU-007; built 2026-12-06 in `crates/ordin-projects/src/lsp.rs` `document_key`).
+
+## Amendment 2026-12-06 — Restart says whether anything restarted (PRJ-LSF-7) (ScreensModule.md SM-LH-5; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06. Source: the user's smoke test — **Restart** in Settings › Code said "Restarted the language server for typescript." at once, with no TypeScript file open, so nothing had restarted.
+
+- **PRJ-LSF-7** `restart_language_server(language) -> Result<u32, ProjectError>` answers how many editor instances of `language` were stopped and started again; `0` when no file of the language was open, so no instance ran. A task or base instance it stops is not started again and is not counted (a coding task's next request starts it). The errors are unchanged. `projects.restart_language_server` answers `ProjectsRestartLanguageServerResult { restarted: u32 }` in place of `Done`.
+
+```gherkin
+  Scenario: Happy path — a restart with an open file starts its helper again (PRJ-LSF-7)
+    Given a Rust file is open in the editor and its helper runs
+    When the person restarts the Rust language helper
+    Then the editor's helper is a new instance
+    And the answer is restarted 1
+
+  Scenario: Edge — a restart with no file of the language open (PRJ-LSF-7)
+    Given no TypeScript file is open
+    When the person restarts the TypeScript language helper
+    Then no instance is started
+    And the answer is restarted 0
+```
+

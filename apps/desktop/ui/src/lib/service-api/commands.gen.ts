@@ -463,6 +463,7 @@ import type {
   ProjectsRemoteBranchesInput,
   ProjectsRemoveBranchInput,
   ProjectsRestartLanguageServerInput,
+  ProjectsRestartLanguageServerResult,
   ProjectsReviewInput,
   ProjectsRunCheckInput,
   ProjectsSaveFileInput,
@@ -1070,7 +1071,7 @@ export type Commands = {
   "projects.push_branch": { input: ProjectsPushBranchInput; result: ProjectsPushBranchResult; scope: "local"; effect: "change" };
   "projects.remote_branches": { input: ProjectsRemoteBranchesInput; result: RemoteBranches; scope: "local"; effect: "read" };
   "projects.remove_branch": { input: ProjectsRemoveBranchInput; result: Done; scope: "local"; effect: "change" };
-  "projects.restart_language_server": { input: ProjectsRestartLanguageServerInput; result: Done; scope: "local"; effect: "change" };
+  "projects.restart_language_server": { input: ProjectsRestartLanguageServerInput; result: ProjectsRestartLanguageServerResult; scope: "local"; effect: "change" };
   "projects.review": { input: ProjectsReviewInput; result: ReviewTask[]; scope: "local"; effect: "read" };
   "projects.run_check": { input: ProjectsRunCheckInput; result: ProjectCheckResult; scope: "local"; effect: "change" };
   "projects.save_file": { input: ProjectsSaveFileInput; result: string; scope: "local"; effect: "change" };

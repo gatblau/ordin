@@ -262,15 +262,19 @@ impl ProjectService {
         Ok(plugin)
     }
 
-    /// Stops the language's editor instances and starts them again. A server not found or not
-    /// accepted fails as PRJ-LSF-3 maps it; the next file opened tries again.
-    pub async fn restart_language_server(&self, language: &str) -> Result<(), ProjectError> {
+    /// Stops the language's editor instances and starts them again, and answers how many editor
+    /// instances were started again: 0 when no file of the language was open, so nothing ran. A server
+    /// not found or not accepted fails as PRJ-LSF-3 maps it; the next file opened tries again.
+    // spec: ordin-desktop/components/ProjectService#PRJ-LSF-7
+    pub async fn restart_language_server(&self, language: &str) -> Result<u32, ProjectError> {
         let running = self.stop_language_instances(language).await;
+        let mut restarted = 0u32;
         for (key, root) in running {
             if matches!(key, InstanceKey::Editor(..)) {
                 self.instance(key, &root, language).await?;
+                restarted += 1;
             }
         }
-        Ok(())
+        Ok(restarted)
     }
 }

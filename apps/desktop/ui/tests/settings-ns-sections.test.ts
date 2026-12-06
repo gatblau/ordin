@@ -468,7 +468,8 @@ describe('Settings › Code (SM-NS-1.8)', () => {
     pinned_version: null, source: 'agent_package', status: 'running', server_settings: { a: 1 }, ...over,
   });
 
-  it('Happy path — IDE switches, and a row per language with its server, source and Restart', async () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-LH-6
+  it('Happy path — IDE switches, and a row per language with its name, server and Restart, naming no company', async () => {
     const t = await loaded(GROUPS, (tr) =>
       tr.on('projects.ides', ok([{ id: 'i1', name: 'VS Code', enabled: true }])).on('projects.language_plugins', ok([plugin({ pinned_version: '1.2', source: 'organisation_profile', approved_servers: ['rust-analyzer', 'other'] })])),
     );
@@ -481,7 +482,8 @@ describe('Settings › Code (SM-NS-1.8)', () => {
     expect(out).toContain('Code checking by language');
     expect(out).toContain('rust-analyzer');
     expect(out).toContain('version 1.2');
-    expect(out).toContain('From your company');
+    expect(out).not.toContain('company');
+    expect(out).toContain('Rust');
     expect(out).toContain('Restart');
     expect(markup).toContain('<select');
   });
@@ -560,7 +562,7 @@ describe('Settings › Code (SM-NS-1.8)', () => {
         .on('projects.language_plugins', ok([plugin({ chosen_server: 'x' })]))
         .on('projects.set_ide_enabled', ok({}))
         .on('projects.configure_language', ok(plugin({ enabled: false, chosen_server: 'x' })))
-        .on('projects.restart_language_server', ok({})),
+        .on('projects.restart_language_server', ok({ restarted: 1 })),
     );
     const model = new CodeModel(t.handle);
     await model.load();

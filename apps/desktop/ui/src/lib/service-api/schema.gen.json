@@ -21857,6 +21857,20 @@
       ],
       "type": "object"
     },
+    "ProjectsRestartLanguageServerResult": {
+      "description": "The answer of `projects.restart_language_server`: how many open editors' language helpers were\nstarted again; 0 when no file of the language was open (ProjectService.md PRJ-LSF-7).",
+      "properties": {
+        "restarted": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "restarted"
+      ],
+      "type": "object"
+    },
     "ProjectsReviewInput": {
       "additionalProperties": false,
       "description": "`projects.review`.",
@@ -41429,7 +41443,7 @@
       "name": "projects.restart_language_server",
       "rest_path": "/v1/projects/restart_language_server",
       "result": {
-        "$ref": "#/$defs/Done"
+        "$ref": "#/$defs/ProjectsRestartLanguageServerResult"
       },
       "scope": "local"
     },

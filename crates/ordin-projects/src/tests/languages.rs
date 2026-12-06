@@ -277,9 +277,24 @@ async fn a_restart_starts_the_editor_instances_again() {
     f.service.editor_open(project.id, "main.rs").await.unwrap();
     let key = InstanceKey::Editor(project.id, "rust".to_owned());
     let before = lock(&f.service.lsp.instances).get(&key).unwrap().number;
-    f.service.restart_language_server("rust").await.unwrap();
+    // spec: ordin-desktop/components/ProjectService#PRJ-LSF-7
+    assert_eq!(f.service.restart_language_server("rust").await.unwrap(), 1);
     let after = lock(&f.service.lsp.instances).get(&key).unwrap().number;
     assert_ne!(before, after);
+}
+
+// Scenario: Edge — a restart with no file of the language open (PRJ-LSF-7)
+#[tokio::test]
+async fn a_restart_with_no_file_open_restarts_nothing() {
+    let f = ready().await;
+    assert_eq!(
+        f.service
+            .restart_language_server("typescript")
+            .await
+            .unwrap(),
+        0
+    );
+    assert!(lock(&f.service.lsp.instances).is_empty());
 }
 
 #[tokio::test]

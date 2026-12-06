@@ -18,7 +18,7 @@
   import { t } from '../../i18n/fluent';
   import type { BackendState } from '../../store/backend-state.svelte';
   import ErrorLine from '../ErrorLine.svelte';
-  import { CodeModel, serverInUse } from './code-model.svelte';
+  import { CodeModel, languageName, serverInUse } from './code-model.svelte';
 
   interface Props {
     backend: BackendState;
@@ -58,9 +58,10 @@
     {#each model.plugins.filter((p) => p.language !== 'java') as plugin (plugin.id)}
       <li class="list-row" data-language={plugin.language}>
         <span class="grow">
-          <b class="language">{plugin.language}</b>
+          <b class="language">{languageName(plugin.language)}</b>
           <small>
-            <span class="server">{serverInUse(plugin)}</span>{#if plugin.pinned_version} · {t('settings-code-pinned', { version: plugin.pinned_version })}{/if} · <span class="tag">{t(plugin.source === 'organisation_profile' ? 'settings-code-from-company' : 'settings-code-from-agent')}</span>
+            <!-- SM-LH-6: no tag naming where the tested version came from. -->
+            <span class="server">{serverInUse(plugin)}</span>{#if plugin.pinned_version} · {t('settings-code-pinned', { version: plugin.pinned_version })}{/if}
           </small>
           <!-- SM-LH-1, SM-LH-2; SM-LH-4: neither line before the helper was looked for. -->
           {#if plugin.server_found}
@@ -76,11 +77,11 @@
         </span>
         <span class="row-actions">
           <label class="switch-line">
-            <input type="checkbox" role="switch" checked={plugin.enabled} aria-label={t('settings-code-on-for', { language: plugin.language })} onchange={(e) => void model.configure(plugin, { enabled: e.currentTarget.checked })} />
+            <input type="checkbox" role="switch" checked={plugin.enabled} aria-label={t('settings-code-on-for', { language: languageName(plugin.language) })} onchange={(e) => void model.configure(plugin, { enabled: e.currentTarget.checked })} />
             {t('settings-code-on')}
           </label>
           {#if plugin.approved_servers.length > 1}
-            <select value={serverInUse(plugin)} aria-label={t('settings-code-server-for', { language: plugin.language })} onchange={(e) => void model.configure(plugin, { chosen_server: e.currentTarget.value })}>
+            <select value={serverInUse(plugin)} aria-label={t('settings-code-server-for', { language: languageName(plugin.language) })} onchange={(e) => void model.configure(plugin, { chosen_server: e.currentTarget.value })}>
               {#each plugin.approved_servers as server (server)}<option value={server}>{server}</option>{/each}
             </select>
           {/if}
@@ -90,7 +91,7 @@
             <button type="button" class="small" onclick={() => void model.setPath(plugin, null)}>{t('settings-code-helper-clear')}</button>
           {/if}
           {#if plugin.enabled}
-            <button type="button" class="small" onclick={() => void model.restart(plugin, t('settings-code-restarted', { language: plugin.language }))}>{t('settings-code-restart')}</button>
+            <button type="button" class="small" onclick={() => void model.restart(plugin, t('settings-code-restarted', { language: languageName(plugin.language) }), t('settings-code-restart-none', { language: languageName(plugin.language) }))}>{t('settings-code-restart')}</button>
           {/if}
         </span>
       </li>

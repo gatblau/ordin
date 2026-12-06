@@ -2154,9 +2154,8 @@ macro_rules! delegate {
         let m = $api.handle(&$api.modules.projects)?;
         let input = $input;
         let p0: String = $api.restate(input.language)?;
-        let out = m.restart_language_server(&p0).await.map_err(|e| $api.module_error(e))?;
-        let _ = out;
-        Ok(::ordin_service_api::Done {})
+        let restarted = m.restart_language_server(&p0).await.map_err(|e| $api.module_error(e))?;
+        Ok(::ordin_service_api::commands::projects::ProjectsRestartLanguageServerResult { restarted })
     }};
     ($api:expr, $ctx:expr, $input:expr, projects_set_language_server_path) => {{
         // projects.set_language_server_path: ordin-projects `set_language_server_path` (SVC-CG-1)

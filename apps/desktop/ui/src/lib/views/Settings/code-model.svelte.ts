@@ -9,6 +9,11 @@ import type { Ide, LanguagePlugin, ServiceError } from '../../service-api/types.
 /** The server a row uses: the chosen one, else the default. */
 export const serverInUse = (plugin: LanguagePlugin): string => plugin.chosen_server ?? plugin.default_server;
 
+/** The language's own name, as its makers write it; a language with no known name shows its id (SM-LH-5). */
+const LANGUAGE_NAMES: Record<string, string> = { go: 'Go', rust: 'Rust', typescript: 'TypeScript' };
+// spec: ordin-desktop/components/ScreensModule#SM-LH-5
+export const languageName = (language: string): string => LANGUAGE_NAMES[language.toLowerCase()] ?? language;
+
 export class CodeModel {
   ides = $state.raw<Ide[]>([]);
   plugins = $state.raw<LanguagePlugin[]>([]);
@@ -99,11 +104,15 @@ export class CodeModel {
     return this.setPath(plugin, file);
   }
 
-  /** **Restart**, then the line that says it restarted. */
-  async restart(plugin: LanguagePlugin, doneLine = ''): Promise<void> {
+  /**
+   * **Restart**, then the line that says it restarted — or, when no file of the language was open so
+   * nothing ran, the line that says there was nothing to restart (SM-LH-5).
+   */
+  // spec: ordin-desktop/components/ScreensModule#SM-LH-5
+  async restart(plugin: LanguagePlugin, doneLine = '', noneLine = ''): Promise<void> {
     this.done = '';
     const out = await this.#handle.call('projects.restart_language_server', { language: plugin.language });
     this.error = out.kind === 'error' ? out.error : null;
-    if (out.kind === 'ok') this.done = doneLine;
+    if (out.kind === 'ok') this.done = out.result.restarted > 0 ? doneLine : noneLine;
   }
 }

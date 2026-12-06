@@ -3125,8 +3125,8 @@ New messages (en-GB; *chosen here* unless a source is named; a source "11 §…"
 | `settings-code-no-ide` | No IDE was found on this computer. | |
 | `settings-code-languages` | Code checking by language | 11 §4 (UX-A26) |
 | `settings-code-pinned` | version { $version } | 11 UX-A26 |
-| `settings-code-from-company` | From your company | 11 UX-A26 |
-| `settings-code-from-agent` | From an agent | 11 UX-A26 |
+| `settings-code-from-company` | ~~From your company~~ — withdrawn 2026-12-06 (SM-LH-6) | 11 UX-A26 |
+| `settings-code-from-agent` | ~~From an agent~~ — withdrawn 2026-12-06 (SM-LH-6) | 11 UX-A26 |
 | `settings-code-on` | On | 11 UX-A26 |
 | `settings-code-restart` | Restart | 11 UX-A26 |
 | `settings-memory-intro` … `settings-memory-say-which-hint` | the 27 messages of SM-MS-5 (amended January 2026; user decision; Approved by the user January 2026) | 11 §4 |
@@ -9552,3 +9552,34 @@ Feature: The editor's language helper and Settings › Code (SM-ED, SM-LH)
     When the person chooses "/opt/bin/gopls" for "go"
     Then projects.set_language_server_path is sent with language "go" and that path
 ```
+
+## Amendment 2026-12-06 — Restart says what it did; the language rows name no company (SM-LH-5, SM-LH-6) (ProjectService.md PRJ-LSF-7; UX-A26; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06. Source: the user's smoke test — a language row read "From your company" ("ordin is not meant to mean anything about any company"), and **Restart** said "Restarted the language server for typescript." at once with no TypeScript file open.
+
+- **SM-LH-5 Restart's line.** **Restart** sends `projects.restart_language_server`. When the answer's `restarted` is above 0 the status line says `settings-code-restarted` ("Restarted the language helper for { $language }."); when it is 0, `settings-code-restart-none` ("No { $language } file is open, so there was nothing to restart. The language helper starts when you open one."). `{ $language }`, the row's heading and the switch and server-choice names use the language's own name — Go, Rust, TypeScript — never its id; a language with no known name shows its id. `settings-code-server-for` reads "Language helper for { $language }".
+- **SM-LH-6 No source tag.** A language row draws its server and, when pinned, its version, and no tag saying where they came from: `settings-code-from-company` and `settings-code-from-agent` are withdrawn. `LanguagePlugin.source` stays on the wire and is not drawn.
+
+| Message id | en-GB | Source |
+|---|---|---|
+| `settings-code-server-for` | Language helper for { $language } | SM-LH-5 |
+| `settings-code-restarted` | Restarted the language helper for { $language }. | SM-LH-5 |
+| `settings-code-restart-none` | No { $language } file is open, so there was nothing to restart. The language helper starts when you open one. | SM-LH-5 |
+
+```gherkin
+  Scenario: Happy path — Restart with an open file says it restarted (SM-LH-5)
+    Given a Rust file is open and Rust's language helper is on
+    When the person chooses Restart on the Rust row
+    Then the status line reads "Restarted the language helper for Rust."
+
+  Scenario: Edge — Restart with no file open says there was nothing to restart (SM-LH-5)
+    Given no TypeScript file is open
+    When the person chooses Restart on the TypeScript row
+    Then the status line reads "No TypeScript file is open, so there was nothing to restart. The language helper starts when you open one."
+
+  Scenario: Happy path — a language row names no company (SM-LH-6)
+    Given a language whose tested version comes from the organisation profile
+    When Settings › Code is drawn
+    Then its row shows its server and version and no "From your company"
+```
+
