@@ -7,6 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { where } from '../support/ordin';
 import { expect, test } from '../support/test';
 import { createWorkspace, linkFolder, openWorkspace, regions, words, workspaceGroup, workspaceRow } from '../support/ui';
@@ -19,7 +20,7 @@ function goRepository(): string {
   const folder = join(where.run, REPOSITORY);
   if (!existsSync(join(folder, '.git'))) {
     mkdirSync(folder, { recursive: true });
-    cpSync(resolve(__dirname, '../../../../crates/ordin-projects/tests/fixtures/go'), folder, { recursive: true });
+    cpSync(resolve(fileURLToPath(new URL('.', import.meta.url)), '../../../../crates/ordin-projects/tests/fixtures/go'), folder, { recursive: true });
     const git = (...args: string[]) => execFileSync('git', ['-C', folder, ...args], { encoding: 'utf8' });
     git('init', '-q', '-b', 'main');
     git('-c', 'user.name=Journeys', '-c', 'user.email=journeys@example.invalid', 'add', '.');

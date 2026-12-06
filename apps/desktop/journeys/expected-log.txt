@@ -1,3 +1,5 @@
 # Log messages any journey may meet at WARNING or ERROR. One per line: <message> <reason>. A journey that
 # expects a message only it causes names it with app.expectLog instead. Anything else fails the journey.
 obs.failed The program checks for OBS Studio when a workspace's Minutes row is drawn; the Windows test machine runs no OBS, so the check answers OBS_NOT_REACHABLE at warn (ObsRecorderAdapter.md, Observability). Journey 13 runs its own fake OBS.
+ordin_host.subject_unread The journeys' stand-in model does not answer the one question that files a task's output by subject, so the task's files go to Unsorted and the end-of-task retry is tried, logged at warn (OrdinHost.md OH-SUB-5, OH-SUB-6).
+knowledge.subject_unread The same for a new knowledge page with no folder chosen: it goes to knowledge/Unsorted, logged at warn (KnowledgeService.md KS-SUB-3).
