@@ -140,9 +140,20 @@ pub fn move_bundle(
 // spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-5
 fn register(bundle: &Path, target: &Path, tools: &dyn MoveTools) {
     let logged = |step: &'static str, result: Result<(), i32>| match result {
-        Ok(()) => tracing::info!(component = "desktop", step, outcome = "done", "move.register"),
+        Ok(()) => tracing::info!(
+            component = "desktop",
+            step,
+            outcome = "done",
+            "move.register"
+        ),
         Err(code) => {
-            tracing::warn!(component = "desktop", step, outcome = "failed", code, "move.register")
+            tracing::warn!(
+                component = "desktop",
+                step,
+                outcome = "failed",
+                code,
+                "move.register"
+            )
         }
     };
     logged(
@@ -353,7 +364,10 @@ mod tests {
         let target = move_bundle(&app, &home, "s", 9, &tools).unwrap();
         assert_eq!(
             *tools.lsregister.borrow(),
-            [("-f".to_owned(), target.clone()), ("-u".to_owned(), app.clone())]
+            [
+                ("-f".to_owned(), target.clone()),
+                ("-u".to_owned(), app.clone())
+            ]
         );
         assert!(app.exists(), "the old copy's files are not touched");
         assert_eq!(*tools.opened.borrow(), Some((9, target)));
