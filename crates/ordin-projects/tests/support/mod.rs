@@ -193,6 +193,16 @@ pub struct StandInInstaller {
     pub set_paths: Mutex<Vec<Option<PathBuf>>>,
     /// The code returned when `program` is `None`.
     pub refusal: Mutex<String>,
+    /// Whether the language's toolchain is here (PRJ-LHC-6).
+    pub toolchain: Mutex<bool>,
+    /// The lines an install writes, its failure code (`None` installs), the program it places, and
+    /// how many installs ran.
+    pub install_lines: Mutex<Vec<String>>,
+    pub install_failure: Mutex<Option<String>>,
+    pub installs_program: Mutex<Option<PathBuf>>,
+    pub installs: Mutex<u32>,
+    /// When set, an install waits for it before it ends.
+    pub install_hold: Mutex<Option<std::sync::Arc<tokio::sync::Notify>>>,
 }
 
 impl StandInInstaller {
@@ -203,6 +213,12 @@ impl StandInInstaller {
             calls: Mutex::new(Vec::new()),
             set_paths: Mutex::new(Vec::new()),
             refusal: Mutex::new("SETUP_LANGUAGE_SERVER_NOT_FOUND".to_owned()),
+            toolchain: Mutex::new(true),
+            install_lines: Mutex::new(Vec::new()),
+            install_failure: Mutex::new(None),
+            installs_program: Mutex::new(None),
+            installs: Mutex::new(0),
+            install_hold: Mutex::new(None),
         }
     }
 }
@@ -235,6 +251,34 @@ impl ServerInstaller for StandInInstaller {
             }),
             None => Err(self.refusal.lock().unwrap().clone()),
         }
+    }
+
+    async fn toolchain(&self, _language: &str) -> bool {
+        *self.toolchain.lock().unwrap()
+    }
+
+    async fn install(
+        &self,
+        _language: &str,
+        line: &(dyn Fn(String) + Send + Sync),
+    ) -> Result<(), String> {
+        *self.installs.lock().unwrap() += 1;
+        let lines = self.install_lines.lock().unwrap().clone();
+        for text in lines {
+            line(text);
+        }
+        let hold = self.install_hold.lock().unwrap().clone();
+        if let Some(hold) = hold {
+            hold.notified().await;
+        }
+        if let Some(code) = self.install_failure.lock().unwrap().clone() {
+            return Err(code);
+        }
+        let placed = self.installs_program.lock().unwrap().clone();
+        if placed.is_some() {
+            *self.program.lock().unwrap() = placed;
+        }
+        Ok(())
     }
 }
 

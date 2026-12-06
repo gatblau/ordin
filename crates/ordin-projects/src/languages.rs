@@ -1,7 +1,10 @@
 //! Language plug-ins (ADR-024, ADR-055; Internal Logic 9.1, 9.2).
 
+use std::collections::VecDeque;
+
 use ordin_types::domain::{
-    LanguagePlugin, LanguagePluginSource, LanguagePluginStatus, ServerFound,
+    LanguageHelperHealth, LanguageHelperProblem, LanguageHelperState, LanguagePlugin,
+    LanguagePluginSource, LanguagePluginStatus, ServerFound,
 };
 use ordin_types::LanguagePluginId;
 use serde_json::json;
@@ -48,6 +51,55 @@ pub(crate) fn server_failure(language: &str, code: &str) -> (ProjectError, Optio
         }
         "SETUP_LANGUAGE_SERVER_NOT_APPROVED" => (ProjectError::LanguageNotOffered, None),
         _ => (ProjectError::LspUnavailable, None),
+    }
+}
+
+/// PRJ-LHC-4: the install lines kept.
+const INSTALL_LINES_KEPT: usize = 20;
+
+/// An install running, or ended and not yet shown (PRJ-LHC-3, PRJ-LHC-4).
+#[derive(Debug, Clone, Default)]
+pub(crate) struct HelperInstall {
+    pub running: bool,
+    pub lines: VecDeque<String>,
+    pub failed: Option<bool>,
+}
+
+fn health_of(language: &str, state: LanguageHelperState) -> LanguageHelperHealth {
+    LanguageHelperHealth {
+        language: language.to_owned(),
+        state,
+        version: None,
+        source: None,
+        answer_ms: None,
+        problem: None,
+        toolchain_page: None,
+        install_lines: Vec::new(),
+        install_failed: None,
+    }
+}
+
+fn problem(language: &str, why: LanguageHelperProblem) -> LanguageHelperHealth {
+    LanguageHelperHealth {
+        problem: Some(why),
+        ..health_of(language, LanguageHelperState::NotWorking)
+    }
+}
+
+fn installing(language: &str, install: &HelperInstall) -> LanguageHelperHealth {
+    LanguageHelperHealth {
+        install_lines: install.lines.iter().cloned().collect(),
+        ..health_of(language, LanguageHelperState::Installing)
+    }
+}
+
+/// SetupAssistant.md SET-LSI-1: the toolchain's download page, a `WebPage` value.
+fn toolchain_page(language: &str) -> Option<&'static str> {
+    match language {
+        "go" => Some("go_download"),
+        "rust" => Some("rustup_install"),
+        "typescript" => Some("node_download"),
+        _ => None,
     }
 }
 
@@ -260,6 +312,191 @@ impl ProjectService {
         )
         .await;
         Ok(plugin)
+    }
+
+    /// Settings › Code's health of `language`'s helper (PRJ-LHC-1 to PRJ-LHC-4).
+    // spec: ordin-desktop/components/ProjectService#PRJ-LHC-1
+    // spec: ordin-desktop/components/ProjectService#PRJ-LHC-8
+    pub async fn check_language_helper(
+        &self,
+        language: &str,
+    ) -> Result<LanguageHelperHealth, ProjectError> {
+        let plugin = self.offered_plugin(language).await?;
+        // Step 1: an install is running.
+        if let Some(running) = self.install_running(language) {
+            return Ok(running);
+        }
+        // spec: ordin-desktop/components/ProjectService#PRJ-LHC-4
+        let ended = lock(&self.helper_installs).remove(language);
+        let mut health = if !plugin.enabled {
+            // Step 2: off.
+            health_of(language, LanguageHelperState::Off)
+        } else {
+            self.helper_health(&plugin).await
+        };
+        if let Some(ended) = ended {
+            health.install_failed = ended.failed;
+            health.install_lines = ended.lines.into_iter().collect();
+        }
+        crate::log::language_helper_checked(
+            language,
+            health.state,
+            health.problem,
+            health.answer_ms,
+        );
+        Ok(health)
+    }
+
+    /// Step 3 and step 4 of PRJ-LHC-1 for an enabled plug-in.
+    async fn helper_health(&self, plugin: &LanguagePlugin) -> LanguageHelperHealth {
+        let language = plugin.language.as_str();
+        let Some(pin) = pin_of(&self.current_settings(), plugin) else {
+            return problem(language, LanguageHelperProblem::NoAnswer);
+        };
+        let set_path = plugin.server_path.as_deref().map(std::path::Path::new);
+        let found = match self.installer.ensure(language, &pin, set_path).await {
+            Ok(launch) => launch,
+            Err(code) => {
+                let (_, missing) = server_failure(language, &code);
+                self.keep_server_outcome(language, missing.map(ServerOutcome::Missing));
+                return match code.as_str() {
+                    "SETUP_LANGUAGE_SERVER_NOT_FOUND" => self.not_found(language).await,
+                    "SETUP_LANGUAGE_SERVER_PATH_INVALID" => {
+                        problem(language, LanguageHelperProblem::PathInvalid)
+                    }
+                    "SETUP_LANGUAGE_SERVER_CHECK_FAILED" => {
+                        problem(language, LanguageHelperProblem::VersionUnreadable)
+                    }
+                    "SETUP_LANGUAGE_SERVER_UNTESTED" => {
+                        problem(language, LanguageHelperProblem::VersionUntested)
+                    }
+                    _ => problem(language, LanguageHelperProblem::NoAnswer),
+                };
+            }
+        };
+        // Step 4: start it on an empty folder of Ordin's own, time the answer, stop it.
+        // spec: ordin-desktop/components/ProjectService#PRJ-LHC-2
+        let folder = std::env::temp_dir().join(format!(
+            "ordin-helper-check-{}",
+            uuid::Uuid::now_v7().simple()
+        ));
+        if std::fs::create_dir_all(&folder).is_err() {
+            return problem(language, LanguageHelperProblem::NoAnswer);
+        }
+        let key = InstanceKey::Check(language.to_owned());
+        let started = std::time::Instant::now();
+        let answered = {
+            let _start = self.lsp.starts.lock().await;
+            self.start_locked(key.clone(), &folder, language).await
+        };
+        let answer_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        self.stop_instance(&key).await;
+        let _ = std::fs::remove_dir_all(&folder);
+        match answered {
+            Ok(_) => LanguageHelperHealth {
+                version: Some(found.version),
+                source: Some(found.source),
+                answer_ms: Some(answer_ms),
+                ..health_of(language, LanguageHelperState::Ready)
+            },
+            Err(_) => problem(language, LanguageHelperProblem::NoAnswer),
+        }
+    }
+
+    /// Not installed when the toolchain is here, else can't install yet (PRJ-LHC-1 step 3).
+    async fn not_found(&self, language: &str) -> LanguageHelperHealth {
+        if self.installer.toolchain(language).await {
+            health_of(language, LanguageHelperState::NotInstalled)
+        } else {
+            LanguageHelperHealth {
+                toolchain_page: toolchain_page(language).map(str::to_owned),
+                ..health_of(language, LanguageHelperState::CannotInstall)
+            }
+        }
+    }
+
+    /// Installs `language`'s helper in the background with the person's own toolchain (PRJ-LHC-3).
+    // spec: ordin-desktop/components/ProjectService#PRJ-LHC-3
+    // spec: ordin-desktop/components/ProjectService#PRJ-LHC-5
+    // spec: ordin-desktop/components/ProjectService#PRJ-LHC-7
+    pub async fn install_language_helper(
+        &self,
+        language: &str,
+    ) -> Result<LanguageHelperHealth, ProjectError> {
+        self.offered_plugin(language).await?;
+        if let Some(running) = self.install_running(language) {
+            return Ok(running);
+        }
+        if !self.installer.toolchain(language).await {
+            return Ok(self.not_found(language).await);
+        }
+        {
+            let mut installs = lock(&self.helper_installs);
+            if let Some(running) = installs.get(language).filter(|i| i.running) {
+                return Ok(installing(language, running));
+            }
+            installs.insert(
+                language.to_owned(),
+                HelperInstall {
+                    running: true,
+                    ..HelperInstall::default()
+                },
+            );
+        }
+        let Some(me) = self.me.upgrade() else {
+            return Err(ProjectError::LspUnavailable);
+        };
+        let language = language.to_owned();
+        tokio::spawn(async move {
+            let installs = me.helper_installs.clone();
+            let key = language.clone();
+            let sink = move |text: String| {
+                if let Some(install) = lock(&installs).get_mut(&key) {
+                    if install.lines.len() == INSTALL_LINES_KEPT {
+                        install.lines.pop_front();
+                    }
+                    install.lines.push_back(text);
+                }
+            };
+            let outcome = me.installer.install(&language, &sink).await;
+            me.keep_server_outcome(&language, None);
+            let failed = outcome.is_err();
+            if let Some(install) = lock(&me.helper_installs).get_mut(&language) {
+                install.running = false;
+                install.failed = Some(failed);
+            }
+            me.record(
+                "language_helper_installed",
+                None,
+                None,
+                "A language helper was installed with the person's own tools.",
+                json!({
+                    "language": language,
+                    "outcome": if failed { "failed" } else { "installed" },
+                }),
+            )
+            .await;
+        });
+        Ok(self
+            .install_running(&language)
+            .unwrap_or_else(|| health_of(&language, LanguageHelperState::Installing)))
+    }
+
+    fn install_running(&self, language: &str) -> Option<LanguageHelperHealth> {
+        lock(&self.helper_installs)
+            .get(language)
+            .filter(|install| install.running)
+            .map(|install| installing(language, install))
+    }
+
+    async fn offered_plugin(&self, language: &str) -> Result<LanguagePlugin, ProjectError> {
+        if !offered(language) {
+            return Err(ProjectError::LanguageNotOffered);
+        }
+        store::plugin(&self.pool, language)
+            .await?
+            .filter(|p| p.status != LanguagePluginStatus::Removed)
+            .ok_or(ProjectError::LanguageNotOffered)
     }
 
     /// Stops the language's editor instances and starts them again, and answers how many editor

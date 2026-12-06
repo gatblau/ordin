@@ -91,6 +91,7 @@ pub(crate) struct Tunables {
     pub diagnostics_settle: Duration,
     pub lsp_start_timeout: Duration,
     pub lsp_request_timeout: Duration,
+    pub language_check_timeout: Duration,
     // Started by name, from the `PATH` of 2D-1c (ProjectService.md SA-RECON-13).
     pub gh_program: PathBuf,
     pub glab_program: PathBuf,
@@ -157,6 +158,7 @@ impl Default for Tunables {
             diagnostics_settle: crate::DIAGNOSTICS_SETTLE,
             lsp_start_timeout: crate::LSP_START_TIMEOUT,
             lsp_request_timeout: crate::LSP_REQUEST_TIMEOUT,
+            language_check_timeout: crate::LANGUAGE_CHECK_TIMEOUT,
             gh_program: PathBuf::from("gh"),
             glab_program: PathBuf::from("glab"),
             shell: None,
@@ -203,6 +205,8 @@ pub struct ProjectService {
     pub(crate) clones: Mutex<crate::clone::Clones>,
     /// Per language, the last outcome of looking for its server since Ordin started (PRJ-LSF-5).
     pub(crate) server_outcomes: Mutex<HashMap<String, crate::languages::ServerOutcome>>,
+    /// Per language, the install running or just ended (PRJ-LHC-3, PRJ-LHC-4).
+    pub(crate) helper_installs: Arc<Mutex<HashMap<String, crate::languages::HelperInstall>>>,
     /// The approval card a workflow branch is pushed through (PRJ-CG-6); set by the program.
     pub(crate) approvals: std::sync::OnceLock<Arc<ordin_approval::ApprovalService>>,
     /// The workspace's switch read at commit time (PRJ-CG-8); set by the program.
@@ -283,6 +287,7 @@ impl ProjectService {
             coverage_checked: Mutex::new(HashMap::new()),
             clones: Mutex::new(crate::clone::Clones::default()),
             server_outcomes: Mutex::new(HashMap::new()),
+            helper_installs: Arc::new(Mutex::new(HashMap::new())),
             approvals: std::sync::OnceLock::new(),
             commit_gate: std::sync::OnceLock::new(),
         }))

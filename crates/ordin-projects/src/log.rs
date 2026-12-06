@@ -149,6 +149,24 @@ pub(crate) fn branch_review_answer(host_kind: &'static str, answer: &'static str
     );
 }
 
+/// PRJ-LHC-8: a health check's outcome, never a path.
+// spec: ordin-desktop/components/ProjectService#PRJ-LHC-8
+pub(crate) fn language_helper_checked(
+    language: &str,
+    state: ordin_types::domain::LanguageHelperState,
+    problem: Option<ordin_types::domain::LanguageHelperProblem>,
+    answer_ms: Option<u64>,
+) {
+    tracing::info!(
+        component = COMPONENT,
+        language,
+        state = ?state,
+        problem = ?problem,
+        answer_ms,
+        "projects.language_helper_checked"
+    );
+}
+
 pub(crate) fn language_server(
     event: LanguageServerEvent,
     language: &str,

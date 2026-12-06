@@ -56,6 +56,23 @@ pub trait ServerInstaller: Send + Sync {
         server: &ServerPin,
         set_path: Option<&std::path::Path>,
     ) -> Result<ServerLaunch, String>;
+
+    /// Whether `language`'s toolchain (`go`, `rustup`, `npm`) is on this computer (PRJ-LHC-6,
+    /// SetupAssistant.md SET-LSI-2). Answers false when not implemented.
+    // spec: ordin-desktop/components/ProjectService#PRJ-LHC-6
+    async fn toolchain(&self, _language: &str) -> bool {
+        false
+    }
+
+    /// Runs `language`'s toolchain to install its helper (SetupAssistant.md SET-LSI-3), each output
+    /// line passed to `line`. On failure the `String` is the Setup Assistant's error code.
+    async fn install(
+        &self,
+        _language: &str,
+        _line: &(dyn Fn(String) + Send + Sync),
+    ) -> Result<(), String> {
+        Err("SETUP_LANGUAGE_TOOLCHAIN_MISSING".to_owned())
+    }
 }
 
 pub struct ServerLaunch {

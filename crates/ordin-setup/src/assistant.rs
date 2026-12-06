@@ -103,6 +103,8 @@ pub(crate) struct Tuning {
     pub update_key: Option<String>,
     /// The environment `ensure_language_server` searches (SET-LSF-4); `None` reads this process's.
     pub language_env: Option<crate::language::LanguageEnv>,
+    /// A test's stand-in for `LANGUAGE_INSTALL_TIMEOUT` (SET-LSI-5); `None` uses the constant.
+    pub language_install_timeout: Option<Duration>,
 }
 
 /// The build's language-server table (SA-CLOSE-01).
@@ -131,6 +133,7 @@ impl Default for Tuning {
             // SPEC-GAP-4: no committed key file yet (SetupAssistant.md SET-UP-18); archives fail closed.
             update_key: None,
             language_env: None,
+            language_install_timeout: None,
         }
     }
 }

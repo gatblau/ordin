@@ -1046,6 +1046,30 @@ impl ServerInstaller for SetupLanguageServers {
             source: launch.source,
         })
     }
+
+    // spec: ordin-desktop/components/ProjectService#PRJ-LHC-6
+    async fn toolchain(&self, language: &str) -> bool {
+        self.late
+            .setup
+            .get()
+            .is_some_and(|setup| setup.language_toolchain_found(language))
+    }
+
+    async fn install(
+        &self,
+        language: &str,
+        line: &(dyn Fn(String) + Send + Sync),
+    ) -> Result<(), String> {
+        let setup = self
+            .late
+            .setup
+            .get()
+            .ok_or_else(|| "SETUP_LANGUAGE_TOOLCHAIN_MISSING".to_owned())?;
+        setup
+            .install_language_server(language, line)
+            .await
+            .map_err(|e| e.code().to_owned())
+    }
 }
 
 /// `WorkflowCommitGate` over the Workspace Service's switch (ProjectService.md PRJ-CG-8; WorkspaceService.md

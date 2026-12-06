@@ -67,6 +67,8 @@ const ROWS: &[(&str, bool, Option<RepairAction>)] = &[
         Some(RepairAction::TryAgain),
     ),
     ("SETUP_LANGUAGE_SERVER_UNTESTED", false, None),
+    // Install amendment row (SET-LSI).
+    ("SETUP_LANGUAGE_TOOLCHAIN_MISSING", false, None),
     ("SETUP_PROFILE_UNREACHABLE", true, None),
     ("SETUP_HARNESS_MISSING", false, None),
     ("SETUP_HARNESS_UNTESTED", false, None),

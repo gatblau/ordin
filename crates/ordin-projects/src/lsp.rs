@@ -37,6 +37,9 @@ pub(crate) enum InstanceKey {
     Editor(ProjectId, String),
     Task(CodingTaskId, String),
     Base(CodingTaskId, String),
+    /// Settings › Code's health check: started on an empty folder of Ordin's own, stopped at once
+    /// (PRJ-LHC-1).
+    Check(String),
 }
 
 impl InstanceKey {
@@ -44,7 +47,8 @@ impl InstanceKey {
         match self {
             InstanceKey::Editor(_, language)
             | InstanceKey::Task(_, language)
-            | InstanceKey::Base(_, language) => language,
+            | InstanceKey::Base(_, language)
+            | InstanceKey::Check(language) => language,
         }
     }
 }
@@ -510,7 +514,7 @@ impl ProjectService {
         self.start_locked(key, root, language).await
     }
 
-    async fn start_locked(
+    pub(crate) async fn start_locked(
         &self,
         key: InstanceKey,
         root: &Path,
@@ -584,7 +588,10 @@ impl ProjectService {
             child,
             stdout,
         ));
-        let limit = lock(&self.tunables).lsp_start_timeout;
+        let limit = match key {
+            InstanceKey::Check(_) => lock(&self.tunables).language_check_timeout,
+            _ => lock(&self.tunables).lsp_start_timeout,
+        };
         let initialised = instance
             .request(
                 "initialize",
@@ -631,6 +638,9 @@ impl ProjectService {
             InstanceKey::Task(task, _) | InstanceKey::Base(task, _) => {
                 self.task_row(*task).await?.task.project_id
             }
+            // spec: ordin-desktop/components/ProjectService#PRJ-LHC-2
+            // The check runs on an empty folder of Ordin's own, never a repository's code.
+            InstanceKey::Check(_) => return Ok(()),
         };
         match self.language_servers_answer(project).await? {
             Some(true) => Ok(()),

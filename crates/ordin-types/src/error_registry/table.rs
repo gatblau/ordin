@@ -1698,6 +1698,7 @@ pub(super) static REGISTRY: [RegistryEntry; 2213] = [
     RegistryEntry { code: "SETUP_LANGUAGE_SERVER_PATH_INVALID", owner_crate: "ordin-setup", http_status: Some(200), retryable: false, sentence_id: "setup-language-server-path-invalid" },
     RegistryEntry { code: "SETUP_LANGUAGE_SERVER_PLATFORM_UNSUPPORTED", owner_crate: "ordin-setup", http_status: Some(200), retryable: false, sentence_id: "setup-language-server-platform-unsupported" },
     RegistryEntry { code: "SETUP_LANGUAGE_SERVER_UNTESTED", owner_crate: "ordin-setup", http_status: Some(200), retryable: false, sentence_id: "setup-language-server-untested" },
+    RegistryEntry { code: "SETUP_LANGUAGE_TOOLCHAIN_MISSING", owner_crate: "ordin-setup", http_status: Some(200), retryable: false, sentence_id: "setup-language-toolchain-missing" },
     RegistryEntry { code: "SETUP_NO_CHOICE_PENDING", owner_crate: "ordin-setup", http_status: Some(200), retryable: false, sentence_id: "setup-no-choice-pending" },
     RegistryEntry { code: "SETUP_NO_HARNESS_ACCESS", owner_crate: "ordin-setup", http_status: Some(200), retryable: false, sentence_id: "setup-no-harness-access" },
     RegistryEntry { code: "SETUP_NO_PROFILE_ADDRESS", owner_crate: "ordin-setup", http_status: Some(200), retryable: false, sentence_id: "setup-no-profile-address" },

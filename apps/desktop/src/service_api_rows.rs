@@ -2168,6 +2168,24 @@ macro_rules! delegate {
         let out = m.set_language_server_path(&p0, p1).await.map_err(|e| $api.module_error(e))?;
         $api.restate(out)
     }};
+    ($api:expr, $ctx:expr, $input:expr, projects_check_language_helper) => {{
+        // projects.check_language_helper: ordin-projects `check_language_helper` (SVC-LH-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0: String = $api.restate(input.language)?;
+        let out = m.check_language_helper(&p0).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_install_language_helper) => {{
+        // projects.install_language_helper: ordin-projects `install_language_helper` (SVC-LH-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0: String = $api.restate(input.language)?;
+        let out = m.install_language_helper(&p0).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
     ($api:expr, $ctx:expr, $input:expr, projects_language_servers_answer) => {{
         // projects.language_servers_answer: ordin-projects `language_servers_answer`
         let _ = $ctx;

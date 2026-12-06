@@ -115,6 +115,9 @@ pub const CLONE_NETWORK_ATTEMPTS: u32 = 3;
 pub const GIT_NETWORK_TIMEOUT: Duration = Duration::from_secs(120);
 /// 60 s for `initialize`.
 pub const LSP_START_TIMEOUT: Duration = Duration::from_secs(60);
+/// 20 s for Settings › Code's health check to be answered (PRJ-LHC-1).
+// spec: ordin-desktop/components/ProjectService#PRJ-LHC-1
+pub const LANGUAGE_CHECK_TIMEOUT: Duration = Duration::from_secs(20);
 /// 10 s per code-intelligence request.
 pub const LSP_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// 3 s without a new `publishDiagnostics` before diagnostics are read.

@@ -264,6 +264,8 @@ pub const PERSON_ONLY_COMMANDS: &[&str] = &[
     "projects.remove_branch",
     // spec: ordin-desktop/components/ServiceApi#SVC-CG-4
     "workspaces.set_workflow_commit",
+    // spec: ordin-desktop/components/ServiceApi#SVC-LH-1
+    "projects.install_language_helper",
     // spec: ordin-desktop/components/ServiceApi#SVC-GR-7
     "workspaces.create_group",
     "workspaces.rename_group",

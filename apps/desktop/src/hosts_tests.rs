@@ -338,6 +338,98 @@ async fn a_server_on_a_temporary_path_is_found_checked_and_answers_initialize() 
     runner.shutdown.cancel();
 }
 
+// ADR-134 exit criterion: Settings › Code's health check runs the whole find, check, start and
+// `initialize` path through the real Setup Assistant and Project Service; with no helper it says not
+// installed (toolchain here) or can't install yet (toolchain missing); Install runs the person's own
+// toolchain (a stand-in `go` on a temporary PATH that writes gopls), then the helper is ready.
+// spec: ordin-desktop/components/ProjectService#PRJ-LHC-1
+// spec: ordin-desktop/components/ProjectService#PRJ-LHC-3
+// spec: ordin-desktop/components/SetupAssistant#SET-LSI-3
+#[cfg(unix)]
+#[tokio::test]
+async fn a_helper_is_checked_and_installed_with_a_stand_in_toolchain() {
+    use std::os::unix::fs::PermissionsExt;
+
+    use ordin_types::domain::{LanguageHelperProblem, LanguageHelperState};
+
+    let dir = TempDir::new("lhc");
+    let runner = wire_all(&dir).await;
+    let setup = runner.late.setup.get().expect("setup").clone();
+    let projects = runner.modules.projects.clone().expect("projects");
+    let home = dir.path().join("empty-home");
+    std::fs::create_dir_all(&home).expect("home");
+    let with_path = |path: &std::path::Path| {
+        let mut joined = std::ffi::OsString::from(path.as_os_str());
+        joined.push(":/usr/bin:/bin");
+        vec![
+            ("PATH".to_owned(), joined),
+            ("HOME".to_owned(), home.as_os_str().to_owned()),
+            // No go found outside PATH: GOROOT points at an empty folder.
+            ("GOROOT".to_owned(), dir.path().join("no-goroot").into_os_string()),
+        ]
+    };
+    let executable = |file: &std::path::Path, body: &str| {
+        std::fs::write(file, body).expect("script");
+        std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o755)).expect("mode");
+    };
+
+    // Can't install yet: neither gopls nor go.
+    let empty = dir.path().join("empty-bin");
+    std::fs::create_dir_all(&empty).expect("empty");
+    setup.use_language_env(with_path(&empty));
+    let health = projects.check_language_helper("go").await.expect("checked");
+    assert_eq!(health.state, LanguageHelperState::CannotInstall);
+    assert_eq!(health.toolchain_page.as_deref(), Some("go_download"));
+
+    // Not installed: go is here, gopls is not; Install runs go, which writes gopls beside it.
+    let bin = dir.path().join("go-bin");
+    std::fs::create_dir_all(&bin).expect("bin");
+    let gopls = bin.join("gopls");
+    let fake_gopls = dir.path().join("fake-gopls");
+    executable(&fake_gopls, FAKE_GOPLS);
+    executable(
+        &bin.join("go"),
+        &format!(
+            "#!/bin/sh\necho 'go: downloading gopls'\ncp '{}' '{}'\nexit 0\n",
+            fake_gopls.display(),
+            gopls.display()
+        ),
+    );
+    setup.use_language_env(with_path(&bin));
+    let health = projects.check_language_helper("go").await.expect("checked");
+    assert_eq!(health.state, LanguageHelperState::NotInstalled);
+    let started = projects.install_language_helper("go").await.expect("install");
+    assert_eq!(started.state, LanguageHelperState::Installing);
+    let mut health = started;
+    for _ in 0..200 {
+        health = projects.check_language_helper("go").await.expect("checked");
+        if health.state != LanguageHelperState::Installing {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert_eq!(health.state, LanguageHelperState::Ready, "{health:?}");
+    assert_eq!(health.version.as_deref(), Some("0.20.0"));
+    assert!(health.answer_ms.is_some());
+    assert_eq!(health.install_failed, Some(false));
+    assert!(health.install_lines.iter().any(|l| l == "go: downloading gopls"));
+    // The install's lines are shown once.
+    let again = projects.check_language_helper("go").await.expect("checked");
+    assert_eq!(again.state, LanguageHelperState::Ready);
+    assert!(again.install_lines.is_empty());
+    assert_eq!(again.install_failed, None);
+
+    // Found but not answering: a gopls that reads its version and then never answers.
+    executable(
+        &gopls,
+        "#!/bin/sh\nif [ \"$1\" = version ]; then echo 'golang.org/x/tools/gopls v0.20.0'; exit 0; fi\nexit 3\n",
+    );
+    let health = projects.check_language_helper("go").await.expect("checked");
+    assert_eq!(health.state, LanguageHelperState::NotWorking);
+    assert_eq!(health.problem, Some(LanguageHelperProblem::NoAnswer));
+    runner.shutdown.cancel();
+}
+
 fn knowledge_parts(
     runner: &ModuleRunner,
 ) -> (

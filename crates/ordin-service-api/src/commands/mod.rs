@@ -433,6 +433,13 @@ pub enum WebPage {
     /// SVC-MIN-4; amended January 2026; user decision; Approved by the user January 2026).
     // spec: ordin-desktop/components/ServiceApi#SVC-MIN-4
     ObsDownload,
+    /// Go's download page, when Go is not on this computer (ServiceApi.md SVC-LH-2).
+    // spec: ordin-desktop/components/ServiceApi#SVC-LH-2
+    GoDownload,
+    /// rustup's install page (SVC-LH-2).
+    RustupInstall,
+    /// Node.js's download page (SVC-LH-2).
+    NodeDownload,
 }
 
 /// `app.open_web_page` (SVC-WEB-1): a person-only command that opens one named page.

@@ -11,7 +11,7 @@ use super::rules;
 use crate::api::{CommandInput, InputRejection};
 
 pub use ordin_types::domain::{
-    ChangeSet, CodingTask, GithubOperationSetting, LanguagePlugin, Project,
+    ChangeSet, CodingTask, GithubOperationSetting, LanguageHelperHealth, LanguagePlugin, Project,
 };
 pub use ordin_types::num::Sha256Hex;
 pub use ordin_types::time::Timestamp;
@@ -389,6 +389,11 @@ input!(/// `projects.restart_language_server`.
 // spec: ordin-desktop/components/ServiceApi#SVC-CG-1
 input!(/// `projects.set_language_server_path` (ProjectService.md PRJ-LSF-4): `path` absent or `null` clears it.
     ProjectsSetLanguageServerPathInput { language: String, path: Option<String> });
+// spec: ordin-desktop/components/ServiceApi#SVC-LH-1
+input!(/// `projects.check_language_helper` (ProjectService.md PRJ-LHC-1).
+    ProjectsCheckLanguageHelperInput { language: String });
+input!(/// `projects.install_language_helper` (ProjectService.md PRJ-LHC-3): person-only.
+    ProjectsInstallLanguageHelperInput { language: String });
 input!(/// `projects.language_servers_answer`.
     ProjectsLanguageServersAnswerInput { project_id: ProjectId });
 input!(/// `projects.answer_language_servers`.
@@ -525,6 +530,19 @@ impl CommandInput for ProjectsRestartLanguageServerInput {
 /// trim and accept is never refused.
 // spec: ordin-desktop/components/ServiceApi#SVC-CG-1
 impl CommandInput for ProjectsSetLanguageServerPathInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::text(&self.language, 1, 40, "/language")
+    }
+}
+
+// spec: ordin-desktop/components/ServiceApi#SVC-LH-1
+impl CommandInput for ProjectsCheckLanguageHelperInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::text(&self.language, 1, 40, "/language")
+    }
+}
+
+impl CommandInput for ProjectsInstallLanguageHelperInput {
     fn check(&mut self) -> Result<(), InputRejection> {
         rules::text(&self.language, 1, 40, "/language")
     }
