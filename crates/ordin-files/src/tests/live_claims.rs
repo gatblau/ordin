@@ -70,8 +70,16 @@ async fn a_run_not_alive_is_met_once_per_process() {
     claim_file(&fx, &own, "page.md", x).await;
     fx.runs.end(x);
 
-    assert!(!fx.service.agent_write_open(own.id, "page.md").await.unwrap());
-    assert!(!fx.service.agent_write_open(own.id, "page.md").await.unwrap());
+    assert!(!fx
+        .service
+        .agent_write_open(own.id, "page.md")
+        .await
+        .unwrap());
+    assert!(!fx
+        .service
+        .agent_write_open(own.id, "page.md")
+        .await
+        .unwrap());
 
     assert_eq!(fx.service.orphans_met.lock().unwrap().len(), 1);
 }
@@ -101,7 +109,10 @@ async fn error_a_live_runs_claim_still_refuses() {
 fn the_in_use_refusal_names_its_run_and_no_other_error_does() {
     use ordin_types::CodedError;
     let run = RunId::new();
-    assert_eq!(FileError::MoveInUse { by_run: run }.held_by_run(), Some(run));
+    assert_eq!(
+        FileError::MoveInUse { by_run: run }.held_by_run(),
+        Some(run)
+    );
     assert_eq!(FileError::MoveIntoItself.held_by_run(), None);
 }
 
@@ -143,11 +154,19 @@ async fn edge_pushes_are_not_held_by_a_run_that_is_gone() {
     fx.put(&place, "page.md", b"a");
     let x = RunId::new();
     claim_file(&fx, &place, "page.md", x).await;
-    assert!(fx.service.agent_write_open(place.id, "page.md").await.unwrap());
+    assert!(fx
+        .service
+        .agent_write_open(place.id, "page.md")
+        .await
+        .unwrap());
 
     fx.runs.end(x);
 
-    assert!(!fx.service.agent_write_open(place.id, "page.md").await.unwrap());
+    assert!(!fx
+        .service
+        .agent_write_open(place.id, "page.md")
+        .await
+        .unwrap());
 }
 
 // spec: ordin-desktop/components/FileService#FS-LIVE-4
@@ -181,7 +200,11 @@ async fn edge_one_unreadable_place_does_not_keep_every_claim() {
         .await
         .expect("the wide claim closes for P and a row stays for Q");
 
-    assert!(next.claim_at_or_under(q.id, "a.md").await.unwrap().is_none());
+    assert!(next
+        .claim_at_or_under(q.id, "a.md")
+        .await
+        .unwrap()
+        .is_none());
     next.shutdown().await;
 }
 

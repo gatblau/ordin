@@ -103,7 +103,11 @@ fn process_var(name: &str) -> Option<OsString> {
 }
 
 /// SET-LSF-4 steps 2 to 5: the folders searched after `PATH`, in order, for `language`.
-fn own_folders(language: &str, home: Option<&Path>, env: &dyn Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
+fn own_folders(
+    language: &str,
+    home: Option<&Path>,
+    env: &dyn Fn(&str) -> Option<OsString>,
+) -> Vec<PathBuf> {
     // Step 2: the folders of SET-R1-7.
     let mut folders = claude_code_folders(home);
     match language {
@@ -179,9 +183,7 @@ pub fn find_language_server(
 
 /// SET-LSF-4: the person's set path is an absolute path to an executable regular file.
 fn set_path_ok(path: &Path) -> bool {
-    path.is_absolute()
-        && std::fs::symlink_metadata(path).is_ok()
-        && is_executable_file(path)
+    path.is_absolute() && std::fs::symlink_metadata(path).is_ok() && is_executable_file(path)
 }
 
 /// SET-LSF-5: the version without a leading `v` and without punctuation after the number.
@@ -256,7 +258,11 @@ impl SetupAssistant {
         let folder = program.parent().map(Path::to_path_buf);
         let run_path = path_with_folder(path.clone(), folder.as_deref());
         // spec: ordin-desktop/components/SetupAssistant#SET-LSF-5
-        let args: Vec<String> = server.version_args.iter().map(|a| (*a).to_owned()).collect();
+        let args: Vec<String> = server
+            .version_args
+            .iter()
+            .map(|a| (*a).to_owned())
+            .collect();
         let read_version = match run(&program, &args, run_path.as_deref(), COMMAND_TIMEOUT).await {
             Ran::Exited {
                 code: Some(0),

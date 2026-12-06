@@ -464,9 +464,13 @@ impl ProjectService {
         language: &str,
     ) -> Result<(), ProjectError> {
         self.reconcile_settings().await?;
-        self.start_instance(InstanceKey::Editor(project, language.to_owned()), root, language)
-            .await
-            .map(|_| ())
+        self.start_instance(
+            InstanceKey::Editor(project, language.to_owned()),
+            root,
+            language,
+        )
+        .await
+        .map(|_| ())
     }
 
     /// `instance` without the person's answer, for tests of what happens after it.

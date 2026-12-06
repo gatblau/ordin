@@ -144,7 +144,10 @@ mod tests {
         let json = serde_json::to_value(&error).unwrap();
         assert_eq!(json["held_by_run"], serde_json::to_value(run).unwrap());
         error.held_by_run = None;
-        assert!(serde_json::to_value(&error).unwrap().get("held_by_run").is_none());
+        assert!(serde_json::to_value(&error)
+            .unwrap()
+            .get("held_by_run")
+            .is_none());
         let read: ServiceError =
             serde_json::from_value(serde_json::json!({"code": "X", "message": "m"})).unwrap();
         assert_eq!(read.held_by_run, None);

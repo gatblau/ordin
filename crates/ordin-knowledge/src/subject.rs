@@ -251,9 +251,15 @@ mod tests {
             parse("```json\n{\"category\":\"Finance\",\"sub_category\":\"Budgets\"}\n```"),
             Some(("Finance".into(), Some("Budgets".into())))
         );
-        assert_eq!(parse("{\"category\":\"Finance\",\"sub_category\":null}"), Some(("Finance".into(), None)));
+        assert_eq!(
+            parse("{\"category\":\"Finance\",\"sub_category\":null}"),
+            Some(("Finance".into(), None))
+        );
         assert_eq!(parse("nothing"), None);
-        assert_eq!(folder_part("finance", &["Finance".into()]).as_deref(), Some("Finance"));
+        assert_eq!(
+            folder_part("finance", &["Finance".into()]).as_deref(),
+            Some("Finance")
+        );
         assert_eq!(folder_part("reports", &[]), None);
         assert_eq!(folder_part("a:b", &[]), None);
         assert_eq!(folder_part(&"x".repeat(41), &[]), None);

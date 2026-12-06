@@ -87,7 +87,10 @@ async fn edge_the_callers_folder_wins() {
         .write_page(KnowledgeAuthor::Person, req)
         .await
         .unwrap();
-    assert_eq!(rig.row(id).await.relative_path, "knowledge/suppliers/Rates.md");
+    assert_eq!(
+        rig.row(id).await.relative_path,
+        "knowledge/suppliers/Rates.md"
+    );
     assert!(asker.inputs.lock().unwrap().is_empty(), "no question asked");
 }
 

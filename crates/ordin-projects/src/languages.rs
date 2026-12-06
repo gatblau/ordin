@@ -184,9 +184,7 @@ impl ProjectService {
             .await?
             .filter(|p| offered(language) && p.status != LanguagePluginStatus::Removed)
             .ok_or(ProjectError::LanguageNotOffered)?;
-        let path = path
-            .map(|p| p.trim().to_owned())
-            .filter(|p| !p.is_empty());
+        let path = path.map(|p| p.trim().to_owned()).filter(|p| !p.is_empty());
         if let Some(given) = &path {
             if !std::path::Path::new(given).is_absolute()
                 || given.len() > SERVER_PATH_MAX_BYTES

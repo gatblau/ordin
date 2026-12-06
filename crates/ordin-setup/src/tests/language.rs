@@ -18,10 +18,7 @@ const ERRORS_SETUP: &str =
 fn stand_in(env: &Env, path: &[&Path], home: &Path, more: &[(&str, &Path)]) {
     let mut vars: BTreeMap<String, OsString> = BTreeMap::new();
     if !path.is_empty() {
-        vars.insert(
-            "PATH".to_owned(),
-            std::env::join_paths(path).expect("join"),
-        );
+        vars.insert("PATH".to_owned(), std::env::join_paths(path).expect("join"));
     }
     vars.insert("HOME".to_owned(), home.as_os_str().to_owned());
     for (name, value) in more {
@@ -166,7 +163,11 @@ async fn error_the_set_path_holds_no_program() {
             .ensure_language_server("go", "gopls", "", Some(&given))
             .await
             .expect_err("invalid");
-        assert_eq!(error.code(), "SETUP_LANGUAGE_SERVER_PATH_INVALID", "{given:?}");
+        assert_eq!(
+            error.code(),
+            "SETUP_LANGUAGE_SERVER_PATH_INVALID",
+            "{given:?}"
+        );
         assert!(!error.retryable());
         assert_eq!(error.repair(), None);
     }
@@ -183,7 +184,11 @@ async fn error_a_missing_server_names_its_install_command() {
     stand_in(&env, &[&empty], &env.dir.path().join("home"), &[]);
     for (language, file, command) in [
         ("go", "gopls", "go install golang.org/x/tools/gopls@latest"),
-        ("rust", "rust-analyzer", "rustup component add rust-analyzer"),
+        (
+            "rust",
+            "rust-analyzer",
+            "rustup component add rust-analyzer",
+        ),
         (
             "typescript",
             "typescript-language-server",
@@ -195,7 +200,11 @@ async fn error_a_missing_server_names_its_install_command() {
             .ensure_language_server(language, file, "", None)
             .await
             .expect_err("missing");
-        assert_eq!(error.code(), "SETUP_LANGUAGE_SERVER_NOT_FOUND", "{language}");
+        assert_eq!(
+            error.code(),
+            "SETUP_LANGUAGE_SERVER_NOT_FOUND",
+            "{language}"
+        );
         assert!(!error.retryable());
         let id = format!("error-setup-language-server-missing-{language} = ");
         let line = ERRORS_SETUP
@@ -325,8 +334,18 @@ async fn the_installers_own_folders_follow_their_variables() {
         assert_eq!(launch.source, "own_folder");
     }
     let cargo_home = env.dir.path().join("cargo-home");
-    let in_cargo = program(&cargo_home.join("bin"), "rust-analyzer", "rust-analyzer 1.87.0", 0);
-    program(&home.join(".cargo").join("bin"), "rust-analyzer", "rust-analyzer 1.86.0", 0);
+    let in_cargo = program(
+        &cargo_home.join("bin"),
+        "rust-analyzer",
+        "rust-analyzer 1.87.0",
+        0,
+    );
+    program(
+        &home.join(".cargo").join("bin"),
+        "rust-analyzer",
+        "rust-analyzer 1.86.0",
+        0,
+    );
     stand_in(&env, &[], &home, &[("CARGO_HOME", &cargo_home)]);
     let launch = env
         .setup
@@ -340,7 +359,10 @@ async fn the_installers_own_folders_follow_their_variables() {
         crate::find_language_server("rust", None, Some(&home), &lookup),
         Some(in_cargo)
     );
-    assert_eq!(crate::find_language_server("java", None, Some(&home), &lookup), None);
+    assert_eq!(
+        crate::find_language_server("java", None, Some(&home), &lookup),
+        None
+    );
 }
 
 /// SET-LSF-5: the first token of the version form, without a leading `v` or trailing punctuation.
@@ -348,13 +370,20 @@ async fn the_installers_own_folders_follow_their_variables() {
 fn the_version_token_is_read_as_stated() {
     for (output, expected) in [
         ("golang.org/x/tools/gopls v0.20.0", Some("0.20.0")),
-        ("golang.org/x/tools/gopls v0.24.0\n    golang.org/x/tools/gopls@v0.24.0", Some("0.24.0")),
+        (
+            "golang.org/x/tools/gopls v0.24.0\n    golang.org/x/tools/gopls@v0.24.0",
+            Some("0.24.0"),
+        ),
         ("rust-analyzer 1.87.0 (17067e9 2025-05-09)", Some("1.87.0")),
         ("4.3.4", Some("4.3.4")),
         ("version 1.2.3,", Some("1.2.3")),
         ("gopls devel", None),
         ("", None),
     ] {
-        assert_eq!(version_of_for_tests(output).as_deref(), expected, "{output:?}");
+        assert_eq!(
+            version_of_for_tests(output).as_deref(),
+            expected,
+            "{output:?}"
+        );
     }
 }

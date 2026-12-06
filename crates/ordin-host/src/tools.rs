@@ -2315,7 +2315,10 @@ impl OrdinHost {
                 .await;
         } else {
             // OH-SUB-1: a coding task asks for the summary only.
-            filed.summary = self.ask_subject(ws, &request, &[], &[], true).await.and_then(|a| a.summary);
+            filed.summary = self
+                .ask_subject(ws, &request, &[], &[], true)
+                .await
+                .and_then(|a| a.summary);
         }
         // OH-PLF-1: a task started from its form is asked for a plan, after the folder sentence.
         // spec: ordin-desktop/components/OrdinHost#OH-PLF-1
@@ -2474,7 +2477,10 @@ impl OrdinHost {
                 self.results_folder_unread(ws, &e);
                 return filed;
             }
-            Ok(None) => match self.own_folder_sentence(ws, agent, naming, &mut filed).await {
+            Ok(None) => match self
+                .own_folder_sentence(ws, agent, naming, &mut filed)
+                .await
+            {
                 Ok(sentence) => sentence,
                 Err((stage, e)) => {
                     tracing::warn!(
@@ -2637,9 +2643,8 @@ impl OrdinHost {
             .ask_subject(ws, &naming.request, &heads, &offered, false)
             .await;
         let chosen = answer.as_ref().and_then(|a| {
-            let folder = crate::subject::folder_of(a, &tops, |c| {
-                subs.get(c).cloned().unwrap_or_default()
-            });
+            let folder =
+                crate::subject::folder_of(a, &tops, |c| subs.get(c).cloned().unwrap_or_default());
             if folder.is_none() {
                 self.subject_unread(ws, "invalid");
             }
@@ -2710,18 +2715,18 @@ impl OrdinHost {
             return;
         };
         let prefix = format!("{}/", unsorted.folder);
-        let written: Vec<(String, String)> =
-            match self.ports.files.run_written_hashes(run_id).await {
-                Ok(rows) => rows
-                    .into_iter()
-                    .filter(|(place, path, _)| *place == unsorted.own && path.starts_with(&prefix))
-                    .map(|(_, path, hash)| (path, hash))
-                    .collect(),
-                Err(e) => {
-                    log_subject_move_skipped(&e.code);
-                    return;
-                }
-            };
+        let written: Vec<(String, String)> = match self.ports.files.run_written_hashes(run_id).await
+        {
+            Ok(rows) => rows
+                .into_iter()
+                .filter(|(place, path, _)| *place == unsorted.own && path.starts_with(&prefix))
+                .map(|(_, path, hash)| (path, hash))
+                .collect(),
+            Err(e) => {
+                log_subject_move_skipped(&e.code);
+                return;
+            }
+        };
         if written.is_empty() {
             return;
         }
@@ -2737,9 +2742,9 @@ impl OrdinHost {
         else {
             return;
         };
-        let Some(folder) = crate::subject::folder_of(&answer, &tops, |c| {
-            subs.get(c).cloned().unwrap_or_default()
-        }) else {
+        let Some(folder) =
+            crate::subject::folder_of(&answer, &tops, |c| subs.get(c).cloned().unwrap_or_default())
+        else {
             self.subject_unread(ws, "invalid");
             return;
         };
@@ -3820,5 +3825,9 @@ type SubjectFolders = (
 
 /// OH-SUB-6: a file of `Unsorted/` that stays where it is.
 fn log_subject_move_skipped(code: &str) {
-    tracing::info!(component = COMPONENT, code, "ordin_host.subject_move_skipped");
+    tracing::info!(
+        component = COMPONENT,
+        code,
+        "ordin_host.subject_move_skipped"
+    );
 }

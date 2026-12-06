@@ -387,7 +387,11 @@ impl FileService {
         place_id: PlaceId,
         path: &str,
     ) -> Result<Option<Claim>, FileError> {
-        Ok(self.claims_covering(place_id, path).await?.into_iter().next())
+        Ok(self
+            .claims_covering(place_id, path)
+            .await?
+            .into_iter()
+            .next())
     }
 
     /// Every claim covering a path, path claims before wide ones, oldest first.

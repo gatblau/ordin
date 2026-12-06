@@ -373,16 +373,36 @@ async fn proj_server_rows_follow_the_setup_assistant_s_code() {
     let (project, _) = f.project().await;
     let stand_in = f.installer.program.lock().unwrap().clone();
     for (code, expected, retryable, action) in [
-        ("SETUP_LANGUAGE_SERVER_NOT_FOUND", "PROJ_SERVER_NOT_FOUND", false, None),
-        ("SETUP_LANGUAGE_SERVER_PATH_INVALID", "PROJ_SERVER_PATH_INVALID", false, None),
-        ("SETUP_LANGUAGE_SERVER_UNTESTED", "PROJ_SERVER_CHECK_FAILED", false, None),
+        (
+            "SETUP_LANGUAGE_SERVER_NOT_FOUND",
+            "PROJ_SERVER_NOT_FOUND",
+            false,
+            None,
+        ),
+        (
+            "SETUP_LANGUAGE_SERVER_PATH_INVALID",
+            "PROJ_SERVER_PATH_INVALID",
+            false,
+            None,
+        ),
+        (
+            "SETUP_LANGUAGE_SERVER_UNTESTED",
+            "PROJ_SERVER_CHECK_FAILED",
+            false,
+            None,
+        ),
         (
             "SETUP_LANGUAGE_SERVER_CHECK_FAILED",
             "PROJ_SERVER_CHECK_FAILED",
             true,
             Some(RepairAction::TryAgain),
         ),
-        ("SETUP_LANGUAGE_SERVER_NOT_APPROVED", "PROJ_LANGUAGE_NOT_OFFERED", false, None),
+        (
+            "SETUP_LANGUAGE_SERVER_NOT_APPROVED",
+            "PROJ_LANGUAGE_NOT_OFFERED",
+            false,
+            None,
+        ),
     ] {
         *f.installer.program.lock().unwrap() = stand_in.clone();
         f.service.editor_open(project.id, "a.go").await.unwrap();
@@ -391,7 +411,10 @@ async fn proj_server_rows_follow_the_setup_assistant_s_code() {
         let error = f.service.restart_language_server("go").await.unwrap_err();
         assert_row(&error, expected, retryable, action);
         let session = f.service.editor_open(project.id, "b.go").await.unwrap();
-        assert_eq!(session.server_line, "highlighted · no language server", "{code}");
+        assert_eq!(
+            session.server_line, "highlighted · no language server",
+            "{code}"
+        );
     }
 }
 

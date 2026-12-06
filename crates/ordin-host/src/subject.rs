@@ -55,7 +55,8 @@ it reads follow FILE:, and the existing folders follow FOLDERS:, one per line.";
 
 /// OH-SUB-1: a coding task asks for the summary only.
 // spec: ordin-desktop/components/OrdinHost#OH-SUB-1
-const SUMMARY_ONLY_INSTRUCTIONS: &str = "You write a one-line summary of a request a person gave to \
+const SUMMARY_ONLY_INSTRUCTIONS: &str =
+    "You write a one-line summary of a request a person gave to \
 an assistant. Do not carry out the request and do not answer it. Answer with exactly one JSON \
 object and nothing else: {\"summary\": \"...\"}. The summary says in at most 80 characters, in \
 the language named after LANGUAGE:, what the request asks to be done, with no line break. The \
@@ -223,7 +224,8 @@ mod tests {
         assert_eq!(a.category.as_deref(), Some("Suppliers"));
         assert_eq!(a.sub_category.as_deref(), Some("Acme"));
         assert_eq!(parse("no json here"), None);
-        let a = parse("{\"summary\":\"s\",\"category\":\"Finance\",\"sub_category\":null}").unwrap();
+        let a =
+            parse("{\"summary\":\"s\",\"category\":\"Finance\",\"sub_category\":null}").unwrap();
         assert_eq!(a.sub_category, None);
     }
 
@@ -268,10 +270,14 @@ mod tests {
             "en-GB",
             false,
         );
-        assert!(q.input.starts_with("REQUEST:\nRead the document\nFILE: a.md\n"));
+        assert!(q
+            .input
+            .starts_with("REQUEST:\nRead the document\nFILE: a.md\n"));
         assert!(q.input.contains("FILE: c.md") && !q.input.contains("FILE: d.md"));
         assert_eq!(q.input.matches('y').count(), FILE_HEAD_CHARS);
-        assert!(q.input.contains("FOLDERS:\nSuppliers\n") && q.input.ends_with("LANGUAGE: en-GB\n"));
+        assert!(
+            q.input.contains("FOLDERS:\nSuppliers\n") && q.input.ends_with("LANGUAGE: en-GB\n")
+        );
         assert_eq!(q.level, ModelLevel::Smaller);
         let q = question(&"z".repeat(30_000), &[], &[], "en-GB", true);
         assert_eq!(q.input.chars().count(), MAX_INPUT);

@@ -2270,7 +2270,10 @@ const ACME: &str =
 async fn happy_path_a_request_about_a_suppliers_contract_is_filed_by_subject() {
     let w = documents_world().await;
     let own = own_folder(&w);
-    own_folders(&w, &[("", &["Suppliers", "other"]), ("Suppliers", &["Acme"])]);
+    own_folders(
+        &w,
+        &[("", &["Suppliers", "other"]), ("Suppliers", &["Acme"])],
+    );
     answers(&w, &[Ok(&format!("```json\n{ACME}\n```"))]);
     let outcome = w
         .start(w.request(COMPARE, compare_values(&w)))
@@ -2299,7 +2302,8 @@ async fn happy_path_a_request_about_a_suppliers_contract_is_filed_by_subject() {
     assert!(q.input.starts_with("REQUEST:\n"), "{}", q.input);
     assert!(q.input.contains("FILE: acme.pdf\n"), "{}", q.input);
     assert!(
-        q.input.contains("FOLDERS:\nSuppliers\nSuppliers/Acme\nLANGUAGE: "),
+        q.input
+            .contains("FOLDERS:\nSuppliers\nSuppliers/Acme\nLANGUAGE: "),
         "{}",
         q.input
     );
@@ -2458,7 +2462,12 @@ async fn happy_path_an_unsorted_task_is_filed_when_it_ends() {
 #[tokio::test]
 async fn edge_a_file_the_person_changed_is_not_moved() {
     let w = documents_world().await;
-    unsorted_task_ends(&w, "Unsorted/Notes on rates.md", sha256_of("the run's text")).await;
+    unsorted_task_ends(
+        &w,
+        "Unsorted/Notes on rates.md",
+        sha256_of("the run's text"),
+    )
+    .await;
     assert!(w.f.files.moved.lock().unwrap().is_empty());
 }
 
@@ -2524,7 +2533,12 @@ async fn edge_a_coding_task_gets_no_own_folder() {
         .lock()
         .unwrap()
         .insert(w.docs, (ordin_types::ProjectId::new(), true));
-    answers(&w, &[Ok(r#"{"summary":"Apply phase 2 of the key rotation plan"}"#)]);
+    answers(
+        &w,
+        &[Ok(
+            r#"{"summary":"Apply phase 2 of the key rotation plan"}"#,
+        )],
+    );
     w.start(w.request(
         APPLY,
         vec![

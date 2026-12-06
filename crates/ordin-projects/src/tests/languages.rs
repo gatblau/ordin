@@ -441,7 +441,11 @@ async fn prj_lsf_gopls_is_missing() {
     assert_eq!(session.server_line, "highlighted · no language server");
     let error = f
         .service
-        .start_instance(InstanceKey::Editor(project.id, "go".to_owned()), &folder, "go")
+        .start_instance(
+            InstanceKey::Editor(project.id, "go".to_owned()),
+            &folder,
+            "go",
+        )
         .await
         .err()
         .expect("not found");
@@ -478,7 +482,13 @@ async fn prj_lsf_the_person_sets_the_server_s_program_file() {
     );
     f.service.editor_open(project.id, "lib.rs").await.unwrap();
     assert_eq!(
-        f.installer.set_paths.lock().unwrap().last().cloned().flatten(),
+        f.installer
+            .set_paths
+            .lock()
+            .unwrap()
+            .last()
+            .cloned()
+            .flatten(),
         Some(file)
     );
     let entries = f.entries_of("language_server_path_set").await;
@@ -500,7 +510,11 @@ async fn prj_lsf_the_person_sets_the_server_s_program_file() {
 #[tokio::test]
 async fn prj_lsf_a_relative_program_path_is_refused() {
     let f = ready().await;
-    for bad in ["bin/gopls".to_owned(), format!("/{}", "x".repeat(4096)), "/a\0b".to_owned()] {
+    for bad in [
+        "bin/gopls".to_owned(),
+        format!("/{}", "x".repeat(4096)),
+        "/a\0b".to_owned(),
+    ] {
         let error = f
             .service
             .set_language_server_path("go", Some(bad))
@@ -555,7 +569,11 @@ async fn prj_lsf_a_version_the_company_did_not_test() {
     *f.installer.refusal.lock().unwrap() = "SETUP_LANGUAGE_SERVER_UNTESTED".to_owned();
     let error = f
         .service
-        .start_instance(InstanceKey::Editor(project.id, "go".to_owned()), &folder, "go")
+        .start_instance(
+            InstanceKey::Editor(project.id, "go".to_owned()),
+            &folder,
+            "go",
+        )
         .await
         .err()
         .expect("untested");
