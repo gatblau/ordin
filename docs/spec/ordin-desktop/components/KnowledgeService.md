@@ -1,6 +1,6 @@
 # SPEC: Knowledge Service
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112; promoted to Approved by the user January 2026) · amended January 2026 (`KnowledgeMemory` carries the workspace and read folder, KNOW-REC-1; Approved by the user January 2026) · amended January 2026 (ADR-118; Approved by the user January 2026) · amended January 2026 (activity lines in a team folder's log, KS-TW-1, ADR-121; withdrawn, Approved by the user January 2026)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112; promoted to Approved by the user January 2026) · amended January 2026 (`KnowledgeMemory` carries the workspace and read folder, KNOW-REC-1; Approved by the user January 2026) · amended January 2026 (ADR-118; Approved by the user January 2026) · amended January 2026 (activity lines in a team folder's log, KS-TW-1, ADR-121; withdrawn, Approved by the user January 2026) · amended 2026-12-06 (ADR-133: a new page with no folder filed by subject, KS-SUB-1 to KS-SUB-4; Approved by the user 2026-12-06)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.68.0
 > **Crate:** `ordin-knowledge` · **Build phase:** 7 · **Programs:** D P A
@@ -3256,6 +3256,38 @@ Feature: Pages in sub-folders (KS-FO)
 |---|---|---|---|
 | `folder` with a forbidden name, an empty segment, or more than 4 levels | `Err(permanent)`, nothing written | `KNOW_FOLDER_INVALID` (new) | `{"error":"That folder can't hold knowledge pages. Use at most 4 folder levels with names that have no / \\ : * ? \" < > \| and don't start with a dot.","code":"KNOW_FOLDER_INVALID","action":null}` |
 | The File Service cannot create the folder or write the file | `Err(retryable)` | `KNOW_FILE_UNAVAILABLE` (existing) | (existing) |
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-06 — A new page with no folder is filed by subject (KS-SUB-1 to KS-SUB-4) (ADR-133; UX-A97; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06 (10 s limit on the start question accepted). Source: user decisions 2026-12-06 (knowledge filed by subject as `<category>/<sub-category>`, the page's title its file name). **derivedFromHld:** 0.85.0. Counterparts: SessionSupervisor.md SUP-ASK-1; OrdinHost.md OH-SUB-2 to OH-SUB-4 (the same instructions and name rules).
+>
+> Evidence read: KS-FO-1 to KS-FO-3 (a new page goes to `knowledge/<folder>/<file name>`; `folder` at most 4 segments; the agent tool `knowledge_write_page` takes `folder`); `WritePage.folder` (KS-FO amendment); `crates/ordin-knowledge/src/pages.rs:370-390` (`free_file_name`).
+
+- **KS-SUB-1 When it applies.** `write_page` for a new page (`page_id` None) with `folder` None or empty, by the person or by an agent's `knowledge_write_page`. A folder the caller gives is used as before (KS-FO-1); the caller's choice always wins.
+- **KS-SUB-2 The question.** `SessionSupervisor::ask_once(workspace_id, …, 10 s)` with OH-SUB-2's instructions, asking for the category and sub-category only, and as `input`: the title, the first 4 000 characters of `body_markdown`, the folders below `knowledge/` to two levels (names only, at most 200, leaving out `Unsorted`). The answer passes OH-SUB-4's name rules; `folder` becomes `<category>/<sub_category>` or `<category>`, then KS-FO-1 and KS-FO-2 apply unchanged. The page's file name stays its title (`free_file_name`, " (2)" on a clash).
+- **KS-SUB-3 No answer.** As OH-SUB-5: `folder` = `Unsorted` and `warn` `knowledge.subject_unread` {workspace_id, reason}. The page is written either way; the question never stops a write.
+- **KS-SUB-4 Logging.** `info` `knowledge.subject_filed` {workspace_id, outcome, new_category: bool, ms}; never the title, body or names.
+
+```gherkin
+Feature: A new page with no folder is filed by subject (KS-SUB)
+
+  Scenario: Happy path — a page about budgets (KS-SUB-2)
+    Given "knowledge/Finance/" exists
+    When write_page(K, title "2027 budget", no folder) is called and the answer is Finance / Budgets
+    Then "knowledge/Finance/Budgets/2027 budget.md" exists
+
+  Scenario: Edge — the caller's folder wins (KS-SUB-1)
+    When write_page(K, title "Rates", folder "suppliers") is called
+    Then no question is asked and the page is "knowledge/suppliers/Rates.md"
+
+  Scenario: Error — no answer (KS-SUB-3)
+    Given the question times out
+    Then the page is "knowledge/Unsorted/<title>.md"
+```
 
 ### Gaps
 

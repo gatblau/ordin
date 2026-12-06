@@ -1717,6 +1717,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `PROJ_GIT_FAILED` | Project Service | Service API | 200 (`kind: error`) | no | Other git2 error | ET |
 | `PROJ_IDE_NOT_FOUND` | Project Service | Service API | 200 (`kind: error`) | no | IDE not found / failed to start | ET |
 | `PROJ_IDE_START_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | IDE not found / failed to start | ET |
+| `PROJ_LANGUAGE_NOT_OFFERED` | Project Service | Service API | 200 (`kind: error`) | no | A language Ordin does not offer, Java included (PRJ-LSF-1) | ET |
 | `PROJ_LSP_METHOD_NOT_ALLOWED` | Project Service | Service API | 200 (`kind: error`) | no | Editor sent an LSP method outside the list | ET |
 | `PROJ_LSP_UNAVAILABLE` | Project Service | Service API | 200 (`kind: error`) | yes | Language server off, failed, or not confirmed for worktrees (C-33) | ET |
 | `PROJ_NOTHING_TO_COMMIT` | Project Service | Service API | 200 (`kind: error`) | no | Nothing to commit | ET |
@@ -1727,7 +1728,10 @@ Each prefix with the component specs that raise codes under it and the number of
 | `PROJ_PUSH_REFUSED` | Project Service | Service API | 200 (`kind: error`) | yes | Push rejected (permission, protected branch, non-fast-forward) | ET |
 | `PROJ_RATE_LIMITED` | Project Service | Service API | 200 (`kind: error`) | yes | Host rate limit | ET |
 | `PROJ_REMOTE_UNREACHABLE` | Project Service | Service API | 200 (`kind: error`) | yes | Remote unreachable, unsupported host, SSH remote | ET |
+| `PROJ_SERVER_CHECK_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | Language server's version unreadable (retryable) or untested (returned permanent) (PRJ-LSF-3) | ET |
 | `PROJ_SERVER_INSTALL_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | Language server could not be installed | ET |
+| `PROJ_SERVER_NOT_FOUND` | Project Service | Service API | 200 (`kind: error`) | no | The language's server is not on this computer (PRJ-LSF-3) | ET |
+| `PROJ_SERVER_PATH_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | The set language-server program path is invalid (PRJ-LSF-4) | ET |
 | `PROJ_SIGN_IN_NEEDED` | Project Service | Service API | 200 (`kind: error`) | no | No GitHub or GitLab sign-in | ET |
 | `PROJ_TASK_NOT_FOUND` | Project Service | Service API | 200 (`kind: error`) | no | Task id unknown / wrong state for the call | ET |
 | `PROJ_TASK_STATE_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | Task id unknown / wrong state for the call | ET |
@@ -2047,10 +2051,14 @@ Each prefix with the component specs that raise codes under it and the number of
 | `SETUP_HARNESS_NOT_OFFERED` | Setup Assistant | Service API | 200 (`kind: error`) | no | `choose_harness` with a harness the first-start question did not offer (SET-CHO-4, DSK-CHO-2) | ET |
 | `SETUP_HARNESS_UNKNOWN` | Setup Assistant | Service API | 200 (`kind: error`) | no | No probe registered for the harness | ET |
 | `SETUP_HARNESS_UNTESTED` | Setup Assistant | Service API | 200 (`kind: error`) | no | Harness version not in `tested_versions` | ET |
+| `SETUP_LANGUAGE_SERVER_CHECK_FAILED` | Setup Assistant | Service API | 200 (`kind: error`) | yes | Language server's version command failed, timed out, was refused or printed no version (SET-LSF-5) | ET |
 | `SETUP_LANGUAGE_SERVER_DIGEST_MISMATCH` | Setup Assistant | Service API | 200 (`kind: error`) | no | Downloaded language server's SHA-256 differs from the pinned one | ET |
 | `SETUP_LANGUAGE_SERVER_INSTALL_FAILED` | Setup Assistant | Service API | 200 (`kind: error`) | yes | Language server install failed (download, unpack, missing binary) | ET |
 | `SETUP_LANGUAGE_SERVER_NOT_APPROVED` | Setup Assistant | Service API | 200 (`kind: error`) | no | Language server not approved by the profile | ET |
+| `SETUP_LANGUAGE_SERVER_NOT_FOUND` | Setup Assistant | Service API | 200 (`kind: error`) | no | The person's language server is not on this computer (SET-LSF-4, SET-LSF-7) | ET |
+| `SETUP_LANGUAGE_SERVER_PATH_INVALID` | Setup Assistant | Service API | 200 (`kind: error`) | no | The set language-server path is not an absolute path to an executable file (SET-LSF-4) | ET |
 | `SETUP_LANGUAGE_SERVER_PLATFORM_UNSUPPORTED` | Setup Assistant | Service API | 200 (`kind: error`) | no | No download for this computer's platform | ET |
+| `SETUP_LANGUAGE_SERVER_UNTESTED` | Setup Assistant | Service API | 200 (`kind: error`) | no | Language server's version differs from the tested one (SET-LSF-6) | ET |
 | `SETUP_NO_CHOICE_PENDING` | Setup Assistant | Service API | 200 (`kind: error`) | no | `choose_harness` with no first-start question waiting (SET-CHO-4, DSK-CHO-2) | ET |
 | `SETUP_NO_HARNESS_ACCESS` | Setup Assistant | Service API | 200 (`kind: error`) | no | Harness reports no access / no seat | ET |
 | `SETUP_NO_PROFILE_ADDRESS` | Setup Assistant | Service API | 200 (`kind: error`) | no | Installer carried no profile address | ET |

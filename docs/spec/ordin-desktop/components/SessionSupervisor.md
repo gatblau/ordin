@@ -1,6 +1,6 @@
 # SPEC: Session Supervisor
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (the person's own input, SA-SUP-INPUT-01; the current pause for a late subscriber, SA-SUP-PAUSE-01; approved by the user on 2026-01-10) · amended January 2026 (`RunView.workspace_id` and `RunView.task`, SUP-REC-1; Approved by the user January 2026) · amended January 2026 (several named values in one command run, SUP-TF-1, ADR-119; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (at most three coding runs at once, SUP-CODE-1 to SUP-CODE-5; Approved by the user 2026-12-06)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (the person's own input, SA-SUP-INPUT-01; the current pause for a late subscriber, SA-SUP-PAUSE-01; approved by the user on 2026-01-10) · amended January 2026 (`RunView.workspace_id` and `RunView.task`, SUP-REC-1; Approved by the user January 2026) · amended January 2026 (several named values in one command run, SUP-TF-1, ADR-119; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (at most three coding runs at once, SUP-CODE-1 to SUP-CODE-5; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-133: a task's summary and the one question, SUP-ASK-1 to SUP-ASK-5; Approved by the user 2026-12-06)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-session-supervisor` · **Build phase:** 3 · **Programs:** D P A
@@ -1193,3 +1193,42 @@ Feature: At most three coding runs at once (SUP-CODE-1 to SUP-CODE-5)
 ### Gaps
 
 - **SUP-CODE-G1** `coding_run_limit` and `running_coding` are new names introduced by this amendment; neither exists in the crate yet. The agent profile's value is not set by UX-A94 (a desktop decision); until it is decided the agent profile uses no coding limit.
+
+## Amendment 2026-12-06 — A task's summary and the one question (SUP-ASK-1 to SUP-ASK-5) (ADR-133; UX-A98; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06 (10 s limit on the start question accepted). Source: the user asked for "a simple, brief, easy to read, executive summary of the task" in place of the request after **Asked:** (2026-12-06). **derivedFromHld:** 0.85.0. Counterparts: RuntimeAdapterInterface.md RA-ASK; OrdinHost.md OH-SUB; KnowledgeService.md KS-SUB; phase-2c-shared-types-domain.md D-SUM-1; ScreensModule.md SM-RS-10.
+>
+> Evidence read: `is_live` (line 322; `crates/ordin-session-supervisor/src/supervisor.rs:913`); the `tasks` table (`crates/ordin-session-supervisor/src/sql/sqlite_v1.sql:1-12`; the crate has migration 1 only); `Task` (`crates/ordin-types/src/domain/runs.rs:14-27`); `HarnessKind { ClaudeCode, CopilotCli }` (`crates/ordin-types/src/domain/identity.rs:109-112`).
+
+- **SUP-ASK-1 The one way to ask.** `SessionSupervisor::ask_once(workspace_id: WorkspaceId, req: AskOnce, within: Duration) -> Result<AskAnswer, SupervisorError>` sends `req` to the adapter of the harness the workspace's tasks run on; for a workspace with none yet, the first installed and signed-in local harness, Claude Code before the Copilot command line. `within` sets `AdapterContext.deadline`. Any adapter error is returned as `SupervisorError` with the adapter's code; the callers fall back and never fail their own work on it. Ordin Host and Knowledge Service call it through their ports (OH-SUB-1, KS-SUB-1).
+- **SUP-ASK-2 The summary is stored with the task.** Migration 2 adds `summary TEXT CHECK (summary IS NULL OR length(summary) BETWEEN 1 AND 80)` to `tasks`. `start_task` accepts `Task.summary` (D-SUM-1) when the caller gives one, after SUP-ASK-4's checks; a summary that fails them is dropped, not refused.
+- **SUP-ASK-3 A task started with no summary.** When the request has more than one line or more than 80 characters and no summary was given, `start_task` asks (SUP-ASK-1) with the summary instructions of OH-SUB-2 and `within` 10 s before it stores the task; on any error or timeout the task is stored with no summary and starts. A request of one line of at most 80 characters is not asked about: it is its own summary.
+- **SUP-ASK-4 A valid summary.** Trimmed; one line; 1 to 80 characters; no control character. Anything else counts as no answer.
+- **SUP-ASK-5 Logging.** `info` `supervisor.task_summary` {task_id, outcome: `given` | `asked` | `short` | `none`, ms}; never the text.
+
+| Condition | Result | Code |
+|---|---|---|
+| The question times out, the harness is signed out or offers no `Ask` | Task stored with no summary and started | — (logged `outcome: none`) |
+| The answer is not a valid summary | As above | — |
+
+```gherkin
+Feature: A task's summary (SUP-ASK)
+
+  Scenario: Happy path — a long request gets a summary (SUP-ASK-3)
+    Given a request of three paragraphs
+    When start_task is called with no summary
+    Then the task is stored with a summary of at most 80 characters and the run starts
+
+  Scenario: Edge — a short request is not asked about (SUP-ASK-3)
+    Given the request "Summarise the contract"
+    When start_task is called
+    Then no question is asked and the summary is empty
+
+  Scenario: Error — the question times out (SUP-ASK-3)
+    Given the harness does not answer within 10 s
+    Then the task is stored with no summary and the run starts
+```
+
+### Gaps
+
+None.

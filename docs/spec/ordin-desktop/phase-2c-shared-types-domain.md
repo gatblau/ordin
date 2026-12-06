@@ -1,6 +1,6 @@
 # Phase 2C — Shared Types Catalogue, part 1: domain entities
 
-> **Spec set:** `ordin-desktop` · **Mode:** greenfield · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended 2026-12-06 (a coding step, D-CG-1; Approved by the user 2026-12-06)
+> **Spec set:** `ordin-desktop` · **Mode:** greenfield · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended 2026-12-06 (a coding step, D-CG-1; Approved by the user 2026-12-06) · amended 2026-12-06 (a task's summary, D-SUM-1; Approved by the user 2026-12-06)
 > **derivedFromHld:** 0.66.0 · **Source HLD:** `docs/design/ordin-desktop/` · **Authored:** January 2026 · **Amended:** January 2026 (HLD-impact edits approved, decision 79; C-61 result); January 2026 (Phase 3 corrections, decision 80); January 2026 (ADR-103: TeamShareId, TeamKnowledgeBinding, team-knowledge notes on MemoryFact and KnowledgePage); January 2026 (ADR-104: KnowledgeSuggestionId, header properties and links on KnowledgePage); January 2026 (ADR-106: `CredentialKind::Jira`, `SourceLinkKind::JiraIssue`, `WorkingCopyItem.origin_newer_at`, `HandoverReceiver.jira_account_id`, `HandoverEvent.event_id`, `HandoverPlaceType::Jira`); January 2026 (ADR-109: `LocalePreference.locale` may name a language the person made or imported); January 2026 (ADR-110: TeamFolderId, TeamFolderRole, TeamKnowledgeBinding keyed by folder with role and origins, TeamAdoption, read-folder notes on MemoryFact and KnowledgePage); January 2026 (ADR-111: MemoryRecallId, MemoryThingId, MemoryLinkId, things, links, kinds, summaries and the recall log on MemoryFact); January 2026 (ADR-112, ADR-113: KnowledgeConnectionId, KnowledgeAnswerId, ScopeKind::Knowledge with SCOPE_KNOWLEDGE_DUPLICATE and the knowledge scope note, Open Knowledge Format keys and trust tier on KnowledgePage); January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the diagram; Approved by the user January 2026)
 > **Index:** `phase-2-architecture.md` §2C · **Part 2:** `phase-2c-shared-types-wire.md`
 
@@ -5198,3 +5198,9 @@ Feature: A coding step (D-CG-1)
 ```
 
 Gaps: none.
+
+## Amendment 2026-12-06 — A task's summary (D-SUM-1) (ADR-133, UX-A98; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06 (10 s limit on the start question accepted). Counterparts: SessionSupervisor.md SUP-ASK-2; ScreensModule.md SM-RS-10.
+
+- **D-SUM-1** `Task` gains `#[serde(default, skip_serializing_if = "Option::is_none")] pub summary: Option<String>`: what was asked, in one line of at most 80 characters in the person's language (SUP-ASK-4). Absent on every stored task, so earlier tasks read as before; the UI's generated types follow.

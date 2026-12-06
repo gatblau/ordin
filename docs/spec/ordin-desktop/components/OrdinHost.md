@@ -1,6 +1,6 @@
 # SPEC: Ordin Host
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended 2026-01-10 (a block the MCP Front announces by id is kept in `ordin_blocks`, SA-OH-BLOCK-01 to 03; approved by the user on 2026-01-10) · amended January 2026 (tool descriptions within 120 characters, `FIXED_INSTRUCTIONS_VERSION`, OH-REC-1 and OH-REC-2; Approved by the user 2026-01-10; the value `1.0.0` Approved by the user 2026-01-10) · amended January 2026 (bundled instance ids, the agent maker's folder check, OH-REC-3; Approved by the user 2026-01-10) · amended January 2026 (one object schema for `decide` and `change_setting`, OH-REC-4; Approved by the user 2026-01-10) · amended January 2026 (Keep the key points first, OH-WR-1, closing ScreensModule.md OQ-WR-1; Approved by the user 2026-01-10) · amended January 2026 (Reading one crew plan, OH-WR-2, closing ServiceApi.md G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (a turn within the answer's bound, OH-ANS-1..3; Approved by the user 2026-01-29) · amended January 2026 (a crew that ends before its start is recorded, OH-CL-1 and OH-CL-2; Approved by the user 2026-01-29) · amended January 2026 (ADR-118: Ordin remembers facts as triples, OH-TR-1, `FIXED_INSTRUCTIONS_VERSION` 1.1.0; Approved by the user January 2026) · amended January 2026 (a task started from its form, OH-TF-1 to OH-TF-4, ADR-119; Approved by the user January 2026) · amended January 2026 (the results folder named in a team workspace's tasks, OH-TW-1 and OH-TW-2, ADR-121; Approved by the user January 2026) · amended January 2026 (one claim per fact and a link word that is not a kind of note, OH-TR-3, `FIXED_INSTRUCTIONS_VERSION` 1.2.0; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (a task's form only when the person names the task, one card in the conversation to ask for a folder, and the name a task's command runs under: OH-TF-5, OH-TF-6, OH-ACC-2, OH-DLG-3, `FIXED_INSTRUCTIONS_VERSION` 1.3.0) · amended January 2026 (user decision; Approved by the user January 2026) (setting aside what waits, `BlockAnswer::Dismissed`: OH-DIS-1 to OH-DIS-4) · amended January 2026 (user decision; Approved by the user January 2026) (topics of things: OH-TOP-1, OH-TOP-2, `FIXED_INSTRUCTIONS_VERSION` 1.4.0) · amended 2026-02-16 (user decision) (a software-engineering task's place decided by where its files are, checked before any question, and the reason told to Ordin: OH-TF-7) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (steering one run, OH-STEER-1 to OH-STEER-4; a workflow's Commit when it finishes, OH-WFC-1 to OH-WFC-4; Approved by the user 2026-12-06)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended 2026-01-10 (a block the MCP Front announces by id is kept in `ordin_blocks`, SA-OH-BLOCK-01 to 03; approved by the user on 2026-01-10) · amended January 2026 (tool descriptions within 120 characters, `FIXED_INSTRUCTIONS_VERSION`, OH-REC-1 and OH-REC-2; Approved by the user 2026-01-10; the value `1.0.0` Approved by the user 2026-01-10) · amended January 2026 (bundled instance ids, the agent maker's folder check, OH-REC-3; Approved by the user 2026-01-10) · amended January 2026 (one object schema for `decide` and `change_setting`, OH-REC-4; Approved by the user 2026-01-10) · amended January 2026 (Keep the key points first, OH-WR-1, closing ScreensModule.md OQ-WR-1; Approved by the user 2026-01-10) · amended January 2026 (Reading one crew plan, OH-WR-2, closing ServiceApi.md G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (a turn within the answer's bound, OH-ANS-1..3; Approved by the user 2026-01-29) · amended January 2026 (a crew that ends before its start is recorded, OH-CL-1 and OH-CL-2; Approved by the user 2026-01-29) · amended January 2026 (ADR-118: Ordin remembers facts as triples, OH-TR-1, `FIXED_INSTRUCTIONS_VERSION` 1.1.0; Approved by the user January 2026) · amended January 2026 (a task started from its form, OH-TF-1 to OH-TF-4, ADR-119; Approved by the user January 2026) · amended January 2026 (the results folder named in a team workspace's tasks, OH-TW-1 and OH-TW-2, ADR-121; Approved by the user January 2026) · amended January 2026 (one claim per fact and a link word that is not a kind of note, OH-TR-3, `FIXED_INSTRUCTIONS_VERSION` 1.2.0; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (a task's form only when the person names the task, one card in the conversation to ask for a folder, and the name a task's command runs under: OH-TF-5, OH-TF-6, OH-ACC-2, OH-DLG-3, `FIXED_INSTRUCTIONS_VERSION` 1.3.0) · amended January 2026 (user decision; Approved by the user January 2026) (setting aside what waits, `BlockAnswer::Dismissed`: OH-DIS-1 to OH-DIS-4) · amended January 2026 (user decision; Approved by the user January 2026) (topics of things: OH-TOP-1, OH-TOP-2, `FIXED_INSTRUCTIONS_VERSION` 1.4.0) · amended 2026-02-16 (user decision) (a software-engineering task's place decided by where its files are, checked before any question, and the reason told to Ordin: OH-TF-7) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (steering one run, OH-STEER-1 to OH-STEER-4; a workflow's Commit when it finishes, OH-WFC-1 to OH-WFC-4; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-133: a task's files filed by subject, OH-SUB-1 to OH-SUB-9, replacing OH-OUT-2; Approved by the user 2026-12-06)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.69.0
 > **Crate:** `ordin-host` · **Build phase:** 8 · **Programs:** D P
@@ -5598,3 +5598,73 @@ Feature: A workflow's Commit when it finishes (OH-WFC-1 to OH-WFC-4)
 ### Gaps
 
 None. The 2C wire copy of `WorkflowFile` gains the same field in phase-2c-shared-types-wire.md W-CG-1.
+
+## Amendment 2026-12-06 — A task's files are filed by subject (OH-SUB-1 to OH-SUB-9) (ADR-133; UX-A97, UX-A98; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06 (10 s limit on the start question accepted). Source: user decisions 2026-12-06 — classify by "the content subject and not the content type"; "the path should be more like `<category>/<sub-category>`"; the title is not a folder; agent work is filed the same way as documents the person adds. **derivedFromHld:** 0.85.0. Counterparts: SessionSupervisor.md SUP-ASK-1 to SUP-ASK-4; KnowledgeService.md KS-SUB-1 to KS-SUB-4; FileService.md FS-MV (moves of OH-SUB-6); ScreensModule.md SM-RS-10.
+>
+> Evidence read: OH-OUT-1 to OH-OUT-4 (amendment 2026-02-17); `crates/ordin-host/src/output_folder.rs` (`OUTPUT_KINDS`, `kind_of`, `free_text_title`, `folder_name`, `output_sentence`, `MAX_NUMBERED`); `crates/ordin-host/src/tools.rs:2472-2510` (`own_folder_sentence`); FileService.md FS-FO-2 (the name rule), FS-MV-4 (`on_clash`), FS-UR-1 (`run_file_changes`: the paths a run changed, with `after_hash`); WorkspaceService.md WS-LF-3 (`Inbox/`, `Results/` and `knowledge/` are not filing folders).
+>
+> OH-OUT-1 steps 1, 4 and 5's limits, and OH-OUT-4, stay in force. OH-OUT-1 steps 2 and 3 and OH-OUT-2 are replaced by OH-SUB-1 to OH-SUB-4.
+
+- **OH-SUB-1 One question at the start.** In OH-OUT-1, after step 1, the Ordin Host asks `SessionSupervisor::ask_once(workspace_id, AskOnce { level: Smaller, … }, 10 s)` (SUP-ASK-1) once per task. `input` holds, in this order and cut to 24 000 characters in all: the request (`free_text`, or the command's title and its argument values); for each of the first 3 inputs or attached artefacts that are text files in a granted place, its name and its first 4 000 characters; the subject folders of OH-SUB-3, one per line; the person's language (the locale the screens are drawn in, as the Localisation component reports it). The answer is taken as the summary for the task (OH-SUB-2) and the folder (OH-SUB-4). A coding task (with `coding_task_id`) asks for the summary only.
+- **OH-SUB-2 The instructions.** Fixed text, versioned as `SUBJECT_INSTRUCTIONS_VERSION` beside `FIXED_INSTRUCTIONS_VERSION`: answer with one JSON object `{"summary": …, "category": …, "sub_category": …}`; the summary says in at most 80 characters, in the person's language, what the task is asked to do; the category and sub-category name what the work is about — a subject, never a document type such as report, draft or summary; choose an existing folder when one fits; leave `sub_category` null when the category needs no split. `max_answer_chars` 600.
+- **OH-SUB-3 The subject folders offered.** The own folder's top-level folders and their direct sub-folders, names only, at most 200 entries, leaving out `knowledge`, `Inbox`, `Results`, `Unsorted` and the eight kind folders of the earlier rule (`designs`, `specs`, `plans`, `reports`, `summaries`, `minutes`, `drafts`, `other`), so the answer never revives a type folder.
+- **OH-SUB-4 The folder.** `category` and `sub_category` are each trimmed, must pass FileService.md FS-FO-2's name rule and be 1 to 40 characters, and may not be one of the names OH-SUB-3 leaves out; a name equal to an existing folder's but for case takes the existing spelling. The folder is `<category>/<sub_category>/`, or `<category>/` when `sub_category` is null. The sentence of OH-OUT-1 step 5 becomes: "Save the files this task makes in `<root>/<folder>`. Create that folder if it is missing. Name each file by what it holds, in a few words; if the name is taken, add (2). Do not change other files in `<root>`." No task sub-folder, no date and no id are added.
+- **OH-SUB-5 No answer.** A timeout, an adapter error, an answer that is not that JSON object, or a category that fails OH-SUB-4 → the folder is `Unsorted/` (the en-GB name; `output-folder-unsorted` in the person's language), and `warn` `ordin_host.subject_unread` {workspace_id, reason: `timeout` | `unavailable` | `invalid`}. The task starts either way: choosing a folder never stops a task (as OH-OUT-1).
+- **OH-SUB-6 One more try at the end.** When a task filed to `Unsorted/` ends (any end state), the Ordin Host asks once more (OH-SUB-1, with the names and first 4 000 characters of the first 3 files the run wrote there, from FS-UR-1's `run_file_changes`, in place of the inputs). On a valid folder, each file the run wrote in `Unsorted/` whose current hash still equals the run's `after_hash` (the person has not changed it) and that is still at the path the run left it, is moved with `files.move` to the folder, `on_clash: KeepBoth` (FS-MV-4's " (2)"). Nothing else is moved; a refusal is logged `info` `ordin_host.subject_move_skipped` {reason code} and the file stays.
+- **OH-SUB-7 The person's order wins.** Apart from OH-SUB-6, the Ordin Host never moves, renames or removes a file or folder in the own folder. A folder the person renamed or binned is not recreated by Ordin unless an answer names it again as a subject.
+- **OH-SUB-8 The type folders.** OH-OUT-2 is withdrawn. `delegate`'s `kind` (OH-OUT-3) is still accepted, so running sessions keep working, and is ignored. Existing type folders and their files stay where they are; nothing is migrated. Since nothing writes into them any more, the person may rename or bin them, `other` included, and they are not made again.
+- **OH-SUB-9 The summary.** The answer's `summary`, when it passes SUP-ASK-4, is given to `start_task` as `Task.summary` (D-SUM-1). Log `info` `ordin_host.subject_filed` {workspace_id, outcome: `subject` | `unsorted`, new_category: bool, ms}; never the names or the text.
+
+### Error Table (additions)
+
+| Condition | Result | Code |
+|---|---|---|
+| The question times out (10 s), the harness offers no `Ask`, or is signed out | Folder `Unsorted/`, no summary; the task starts | — (`subject_unread`) |
+| The answer is not the JSON object, or a name fails OH-SUB-4 | As above | — (`subject_unread`, `invalid`) |
+| At the end, a file in `Unsorted/` was changed or moved by the person | Not moved | — |
+| At the end, `files.move` refuses | File stays; logged | — (`subject_move_skipped`) |
+
+```gherkin
+Feature: A task's files are filed by subject (OH-SUB)
+
+  Scenario: Happy path — a request about a supplier's contract (OH-SUB-1, OH-SUB-4)
+    Given the own folder holds "Suppliers/Acme/"
+    And the request is "Read the document" with the attachment "Acme supply agreement.pdf"
+    When the task starts and the answer is {"summary":"Read Acme's supply agreement","category":"Suppliers","sub_category":"Acme"}
+    Then the agent is told to save its files in "<root>/Suppliers/Acme"
+    And the task's summary is "Read Acme's supply agreement"
+
+  Scenario: Edge — a new subject (OH-SUB-4)
+    Given no folder "Finance"
+    When the answer is {"category":"Finance","sub_category":"Budgets", …}
+    Then the agent is told "<root>/Finance/Budgets" and Ordin creates nothing itself
+
+  Scenario: Edge — a type is not a subject (OH-SUB-3, OH-SUB-4)
+    When the answer's category is "reports"
+    Then the folder is "Unsorted/"
+
+  Scenario: Error — no answer (OH-SUB-5)
+    Given the question times out
+    Then the agent is told "<root>/Unsorted" and the task starts
+
+  Scenario: Happy path — filed at the end (OH-SUB-6)
+    Given a task filed to "Unsorted/" wrote "Unsorted/Notes on rates.md"
+    When the task ends and the answer names "Suppliers/Acme"
+    Then the file is moved to "Suppliers/Acme/Notes on rates.md"
+
+  Scenario: Edge — the person's change is kept (OH-SUB-6, OH-SUB-7)
+    Given the person edited "Unsorted/Notes on rates.md" after the task wrote it
+    When the task ends
+    Then the file is not moved
+
+  Scenario: Edge — other can go (OH-SUB-8)
+    Given the person binned "other/"
+    When later tasks run
+    Then no task is told to write into "other/"
+```
+
+### Gaps
+
+None.

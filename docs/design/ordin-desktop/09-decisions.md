@@ -3315,3 +3315,38 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
   - *Keep downloading pinned servers (ADR-055 and ADR-056 as written).* Rejected by the user: the download data does not exist, and a server whose version differs from the person's toolchain gives worse results.
   - *Bundle the servers in the installer.* Rejected: it grows every installer and redistributes third-party programs, the question ADR-123 avoided for Copilot.
   - *Look on `PATH` only.* Rejected: a program opened from the Dock or a desktop menu gets a short `PATH`, which is why the assistants are also looked for in their installers' folders.
+
+### ADR-132: A lock lasts only while its owner is alive
+
+- **Status.** Approved by the user 2026-12-06. Source: the user could not rename or bin the `other` folder ("An agent is working on it. Try again when its task ends.") when no agent was running, and asked that this and every similar case be made resilient (2026-12-06). **Amends ADR-104** (moving a file is refused while an agent writes it) and the write claims of the File Service.
+- **Decision.**
+  - **Owner alive.** Anything in Ordin that refuses an action because something else holds the item — a write claim, a lease, a slot, a lock — refuses only while the holder is alive. For a run's claim, alive means the Session Supervisor still has the run queued, running or paused. A claim whose run is not alive is ignored by the check, logged once and settled in the background; the person's action goes ahead.
+  - **A restart frees everything.** No run survives the app's end, so after a start no run's claim can refuse anything, whatever the start-up rescan managed to do.
+  - **A refusal names the holder and offers a way out.** When a live run does hold the item, the refusal names its task and offers **Stop task**; after the task stops, the action can be tried again.
+  - **What the claims record is unchanged.** A claim still says whose a change is (an agent's change goes to a card, a person's does not); only its power to refuse ends with its run.
+- **Context.** A run's write claims are rows in the File Service's database so that they survive a crash. They were cleared when the run ended, and at start-up only when every watched place was rescanned. A crashed run, a killed session, a failed end-of-run step or one unreadable place left rows that refused moves, renames and the bin for ever.
+- **Consequences.**
+  - The File Service asks the Session Supervisor whether a run is alive before it refuses.
+  - The other holders in the code were checked against the rule (2026-12-06): the Rules Engine's control locks and the run queue's leases expire by time (`expires_at`, `lease_expires_at`); the Rules Engine's intake slots ask whether their run ended before they count (`crates/ordin-rules/src/engine.rs:741`); the Agent Folder Manager's folder locks live in the process and in an operating-system file lock, both released when the process ends. Only the write claims broke the rule. Any new lock must follow it.
+- **Alternatives considered.**
+  - *Expire claims after a fixed time.* Rejected: a long build is a legitimate writer for hours, and a short expiry would let the person move files under it.
+  - *Delete every claim at start-up.* Rejected: the claims of a place not yet rescanned still say which changes were the agent's; ignoring them for refusals gives the person the same freedom without losing that.
+
+### ADR-133: Knowledge is filed by subject, chosen by one small model question
+
+- **Status.** Approved by the user 2026-12-06. Source: user decisions 2026-12-06 — "ordin should classify the knowledge and place it in a folder that follows the classification"; "the classifier should work out a category based on the content of the document that is related to the content subject and not the content type"; "the path should be more like `<category>/<sub-category>`"; agent work is filed the same way ("both"); the progress pane shows "a simple, brief, easy to read, executive summary of the task" instead of the request. **Replaces** the kind folders of the Ordin Host's output filing (OH-OUT-2, user decision 2026-02-17) and the task sub-folder `<title> <date>`.
+- **Decision.**
+  - **Folders say what a document is about.** A task's files and a new knowledge page with no folder chosen go into `<category>/<sub-category>/`, where both names are subjects (`Suppliers/Acme`, `Finance/Budgets`). The sub-category is left out when the category does not need one. Folders go two levels deep at most. Existing folders are reused; a new one is made only when none fits. A file keeps its own name (a page's is its title); a clash adds " (2)".
+  - **One question, asked once, to the smallest model.** When a task starts, Ordin asks the smallest model level of the person's own assistant one question with no tools: here is the request, the start of each document it reads, and the subject folders that already exist; answer with a summary of at most 80 characters and a category and sub-category. The same question files a new knowledge page from its title and opening text. The person's assistant answers it, so no new account or key is needed.
+  - **The summary is shown instead of the request.** The run screen shows the summary after **Asked:**, with the full request a click away.
+  - **Nothing is lost when the model cannot answer.** The files go to `Unsorted/`. When the task ends, Ordin asks once more with the files the task wrote, and moves those still as the task left them. A summary that cannot be had leaves the first line of the request.
+  - **The person's order wins.** Ordin never moves a file the person moved, renamed or changed, and never files into the type folders (`designs`, `reports`, `other` and the rest) again; the person can bin them.
+- **Context.** Output went into `<kind>/<title> <date>/`, with the kind guessed from words in the command or title. A request such as "Read the document" matched no word and became `other/Read the document <date>/`: one folder per task, named after the request, under a type nobody chose.
+- **Consequences.**
+  - The runtime adapters gain a one-shot question with no tools and no session (RA-ASK).
+  - A task's start waits for the answer for at most 10 seconds.
+  - Existing folders and files stay where they are; nothing is migrated.
+- **Alternatives considered.**
+  - *File after the task ends, from what it wrote.* Rejected as the main path: the agent would write into a holding folder and every file would be moved afterwards, so the person would see files jump. The request and the documents it reads name the subject at the start; the end-of-task question remains only as the fallback.
+  - *Classify by kind (reference, notes, research and the existing eight).* Rejected by the user: a folder should say what a document is about.
+  - *A local classifier with no model.* Rejected: keyword rules are what produced `other`.

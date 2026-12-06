@@ -1,6 +1,6 @@
 # SPEC: Runtime Adapter interface
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (`StartRun.started_by_person`, SA-RA-INPUT-01; approved by the user on 2026-01-10) · amended January 2026 (`Person.question` 0–16,000 characters, RA-PQ-1; Approved by the user 2026-01-29) · amended January 2026 (`Answer.text` 1–16,384 characters, RA-ANS-1; Approved by the user 2026-01-29) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (`StartRun.started_by_person`, SA-RA-INPUT-01; approved by the user on 2026-01-10) · amended January 2026 (`Person.question` 0–16,000 characters, RA-PQ-1; Approved by the user 2026-01-29) · amended January 2026 (`Answer.text` 1–16,384 characters, RA-ANS-1; Approved by the user 2026-01-29) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (ADR-133: one question with no tools, RA-ASK-1 to RA-ASK-6; Approved by the user 2026-12-06)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-runtime-adapter` · **Build phase:** 1 · **Programs:** D P A
@@ -836,3 +836,62 @@ Feature: Tell a running agent (RA-TELL-1 to RA-TELL-5)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-06 — One question with no tools (RA-ASK-1 to RA-ASK-6) (ADR-133; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06 (10 s limit on the start question accepted). Source: ADR-133 (a task's summary and its subject folder come from one question to the smallest model of the person's assistant). **derivedFromHld:** 0.85.0. Counterparts: SessionSupervisor.md SUP-ASK-1 to SUP-ASK-4; ClaudeLocalAdapter.md and CopilotLocalAdapter.md (the flags, confirmed by plan 30 Phase 4's spike, SA-ASK-01).
+>
+> Evidence read: `RuntimeAdapter::start` and `AdapterContext { correlation_id, deadline, cancel }` (`crates/ordin-runtime-adapter/src/adapter.rs:59-63`); `AdapterVerb` (`crates/ordin-types/src/wire/run.rs:53-60`) and RA-TELL-1, which added a verb the same way; `AdapterError::VerbNotOffered { verb }` (`crates/ordin-runtime-adapter/src/error.rs:50-52`); `ModelLevel::Smaller` and `HarnessModels::default_level_models` (`crates/ordin-claude-adapter/src/models.rs:16-22`: `Smaller` → `haiku`); `session_args` (`crates/ordin-claude-adapter/src/command.rs:63`: the harness is run with `-p`).
+
+```rust
+// AdapterVerb gains, after Tell:
+    Ask,
+/// One question, answered once, with no tools and no session kept (RA-ASK-1).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct AskOnce {
+    pub level: ModelLevel,          // always Smaller from Ordin's callers
+    pub instructions: String,       // 1..=4 000 characters
+    pub input: String,              // 1..=24 000 characters
+    pub max_answer_chars: u32,      // 1..=2 000
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct AskAnswer { pub text: String }
+// RuntimeAdapter gains, with a default body:
+    /// RA-ASK-1. Default: Err(AdapterError::VerbNotOffered { verb: AdapterVerb::Ask }).
+    async fn ask_once(&self, ctx: &AdapterContext, req: AskOnce) -> Result<AskAnswer, AdapterError>;
+```
+
+- **RA-ASK-1 The verb.** `ask_once` gives the harness `instructions` and `input`, at the model the adapter maps `level` to (C-37), and returns its answer text, cut to `max_answer_chars`. An adapter that cannot answers `VerbNotOffered { verb: Ask }`; the hosted, Slack and NATS adapters keep the default.
+- **RA-ASK-2 Nothing but an answer.** The harness runs with no tools, no MCP server, no hooks of the person's own, no session saved and no resume, in a new empty temporary folder that is removed afterwards. Nothing is written to any place; no run, no journal entry, no card.
+- **RA-ASK-3 Time.** `ctx.deadline` bounds the whole call; past it, the process is ended and `Unreachable` is returned. `ctx.cancel` ends it the same way.
+- **RA-ASK-4 Claude Code.** The Claude Local Adapter runs the found `claude` (SET-R1-7) with `-p`, `--model <the Smaller model>`, `--restricted` (C-26), and the flags that give no tools and no saved session, which plan 30 Phase 4's spike names (SA-ASK-01); the question goes on standard input, the answer is standard output's text. Signed out → `SignedOut`.
+- **RA-ASK-5 Copilot.** The Copilot Local Adapter answers the same way when the spike confirms a one-shot run with no tools (SA-ASK-01); until then it keeps the default.
+- **RA-ASK-6 Logging.** `debug` `adapter.ask_once` {harness, level, input_chars, answer_chars, ms}; never the question or the answer.
+
+### Assumptions
+
+- **SA-ASK-01** Claude Code, and the Copilot command line, can answer one question at a named model with no tools and no saved session from flags alone. Confirmed or refuted by plan 30 Phase 4's spike before RA-ASK-4 and RA-ASK-5 are built; until then the callers' fallbacks (OH-SUB-5, SUP-ASK-3, KS-SUB-3) are what the person sees.
+
+```gherkin
+Feature: One question with no tools (RA-ASK)
+
+  Scenario: Happy path — an answer (RA-ASK-1, RA-ASK-4)
+    Given Claude Code is signed in
+    When ask_once is called with level Smaller
+    Then the harness is run once with the Smaller model and no tools
+    And the answer text is returned and the temporary folder is gone
+
+  Scenario: Error — past the deadline (RA-ASK-3)
+    Given the harness does not answer before ctx.deadline
+    Then the process is ended and Unreachable is returned
+
+  Scenario: Edge — an adapter with no one-shot run (RA-ASK-1)
+    When ask_once is called on the hosted agent adapter
+    Then it fails with VerbNotOffered { verb: Ask }
+```
+
+### Gaps
+
+None (the flags of RA-ASK-4 and RA-ASK-5 are an assumption with a named spike, SA-ASK-01).

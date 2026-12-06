@@ -1,6 +1,6 @@
 # SPEC: File Service
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-02-28 (the Documents tree as groups, FS-GR-1 to FS-GR-3, ADR-130; Approved)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-02-28 (the Documents tree as groups, FS-GR-1 to FS-GR-3, ADR-130; Approved) · amended 2026-12-06 (ADR-132: a write claim refuses only while its run is alive, FS-LIVE-1 to FS-LIVE-6; Approved by the user 2026-12-06)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-files` · **Build phase:** 4 · **Programs:** D P A
@@ -2258,3 +2258,80 @@ Feature: Folders of groups (FS-GR)
 ```
 
 Gaps: none.
+
+## Amendment 2026-12-06 — A write claim refuses only while its run is alive (FS-LIVE-1 to FS-LIVE-6) (ADR-132; UX-A99; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06 (10 s limit on the start question accepted). Source: the user could not rename or bin the own folder's `other` folder (`FILE_MOVE_IN_USE`, "An agent is working on it. Try again when its task ends.") with no agent running (2026-12-06). **derivedFromHld:** 0.85.0. Counterparts: SessionSupervisor.md `is_live` (existing, line 322); ScreensModule.md SM-LIVE-1; ADR-132.
+>
+> Evidence read: FS-MV-3; FS-FO-6 step 1 and FS-FO-7 step 1 (rename and bin apply FS-MV-3); Internal Logic 6a steps 4 to 6; `crates/ordin-files/src/moving_entry.rs:216-230` and `:404-430` (`claim_at_or_under`), `crates/ordin-files/src/folders.rs:247-251`, `crates/ordin-files/src/attribution.rs:209-210` ("On an error the claims stay until the next start"), `:254-268` (`close_wide` keeps a row per uncovered place), `:314-335` (`agent_write_open`, `claim_over`); `crates/ordin-files/src/watch.rs:160-172` (`close_left_over` runs only when every rescan succeeded); `crates/ordin-session-supervisor/src/supervisor.rs:913` (`is_live`: queued, running or paused); `crates/ordin-hook-relay/src/ports.rs:84-98` (the Hook Relay already asks `is_live` through a port); `apps/desktop/src/hosts.rs:426-431` (`run_ended` → `agent_run_ended`).
+>
+> Every section above stays in force; step 6a.2 (who a change is recorded as) is unchanged. Only the power of a claim to refuse is bound to its run.
+
+```rust
+/// Whether a run is alive (ADR-132). Set once by the program after the Session Supervisor starts.
+#[async_trait::async_trait]
+pub trait RunLiveness: Send + Sync {
+    /// `SessionSupervisor::is_live`: the run is queued, running or paused.
+    fn is_live(&self, run_id: RunId) -> bool;
+}
+impl FileService {
+    /// FS-LIVE-1. Late-bound: until it is set, no run is alive.
+    pub fn set_run_liveness(&self, liveness: Arc<dyn RunLiveness>);
+}
+```
+
+- **FS-LIVE-1 Only a live run's claim refuses.** FS-MV-3 (and through it FS-FO-6 rename and FS-FO-7 bin) refuses with `FILE_MOVE_IN_USE` only for a claim whose `run_id` is alive by `RunLiveness::is_live`. Before `set_run_liveness` is called, no run is alive. `claim_at_or_under` looks past a claim of a run not alive to the next matching claim, so a live run's claim further down is still found.
+- **FS-LIVE-2 A claim of a run not alive.** When the check meets one, it logs `info` `files.claim_orphaned` {run_id, place_id} once per run per process, and starts `agent_run_ended(run_id)` in the background, without waiting for it; a failure there is logged as today (`files.claims_left_open`) and changes nothing for the person. The person's move, rename or bin goes ahead in the same call.
+- **FS-LIVE-3 Pushes are not held by a run not alive.** `agent_write_open` (step 6a.6, read by the Confluence Adapter to hold automatic pushes) applies FS-LIVE-1 and FS-LIVE-2 in the same way.
+- **FS-LIVE-4 Start-up closes place by place.** Step 6a.5 changes: the wide claims the last process left close for each place whose rescan succeeded, whatever happened to the other places; a place whose rescan failed keeps its row (step 6a.4) so its changes still go to a card. Path claims settle as before. By FS-LIVE-1 none of the kept rows refuses anything, since no run survives a restart.
+- **FS-LIVE-5 The refusal names the run.** `FILE_MOVE_IN_USE` keeps `by_run` (the live run), so a screen can name the task and offer to stop it (ScreensModule.md SM-LIVE-1). Its sentence is unchanged for callers that cannot name the task.
+- **FS-LIVE-6 Wiring.** The program sets the liveness after the Session Supervisor starts, with an adapter over `SessionSupervisor::is_live`, as `crates/ordin-hook-relay/src/ports.rs` does for the Hook Relay.
+
+### Error Table (additions)
+
+| Condition | Result | Code | Sentence |
+|---|---|---|---|
+| A claim over the path belongs to a run that is not alive | The move, rename or bin goes ahead; the claim is settled in the background | — | — |
+| A claim over the path belongs to a live run | Refused, nothing moved (FS-MV-3, unchanged) | `FILE_MOVE_IN_USE` with `by_run` | (existing) |
+| Liveness not yet set (during start-up) | Treated as no run alive | — | — |
+
+```gherkin
+Feature: A write claim refuses only while its run is alive (FS-LIVE)
+
+  Scenario: Happy path — a claim left by a crashed run does not refuse a rename (FS-LIVE-1, FS-LIVE-2)
+    Given a claim of run X over "other/a.md" and run X is not alive
+    When rename_entry(own, "other", "Old outputs") is called
+    Then the folder is renamed
+    And "files.claim_orphaned" is logged once for run X
+    And agent_run_ended(X) is started in the background
+
+  Scenario: Error — a live run's claim still refuses (FS-LIVE-1)
+    Given a claim of run Y over "other/b.md" and run Y is running
+    When move_to_bin is called for the folder "other"
+    Then it fails with FILE_MOVE_IN_USE naming run Y and nothing moves
+
+  Scenario: Edge — a dead run's claim does not hide a live one beneath it (FS-LIVE-1)
+    Given a wide claim of run X, not alive, and a path claim of run Y, running, over "notes/c.md"
+    When move_entry is called for "notes"
+    Then it fails with FILE_MOVE_IN_USE naming run Y
+
+  Scenario: Edge — pushes are not held by a run that is gone (FS-LIVE-3)
+    Given a claim of run X over "page.md" and run X is not alive
+    Then agent_write_open(place, "page.md") is false
+
+  Scenario: Edge — one unreadable place does not keep every claim (FS-LIVE-4)
+    Given the last process left wide claims, and places P and Q are watched
+    And the rescan of Q fails
+    When the service starts
+    Then the wide claim closes for P and a row stays for Q
+    And no move in Q is refused because of that row
+
+  Scenario: Edge — before liveness is set nothing refuses (FS-LIVE-1)
+    Given set_run_liveness has not been called
+    When rename_entry is called on a folder under a left-over claim
+    Then the folder is renamed
+```
+
+### Gaps
+
+None.
