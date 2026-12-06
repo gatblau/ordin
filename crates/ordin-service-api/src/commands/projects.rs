@@ -593,6 +593,7 @@ no_rules!(
     ProjectsGetInput,
     ProjectsForPlaceInput,
     ProjectsWorkflowBranchesInput,
+    ProjectsCodingTaskInput,
     ProjectsBringInBranchInput,
     ProjectsPushBranchInput,
     ProjectsRemoveBranchInput,
