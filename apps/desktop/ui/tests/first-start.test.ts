@@ -215,7 +215,7 @@ describe('First start (SM-FS-1 to SM-FS-4)', () => {
     guided.answer(ok(report(false, [failed('SETUP_PROFILE_UNREACHABLE', null, 'company_settings'), failed('SETUP_CATALOGUE_FAILED', 'try_again', 'agent_repositories')])));
     await settle();
     const out = text(html(FirstStart, { model: app.firstStart }, app));
-    expect(out).toContain('Your company\'s settings can\'t be reached just now. ordin goes on with the last ones it has.');
+    expect(out).toContain('Your shared settings can\'t be reached just now. ordin goes on with the last ones it has.');
     expect(out).toContain('Can\'t reach the company\'s agent library right now.');
     expect(out.match(/Try again/g)).toHaveLength(1);
     void app.firstStart.runGuided();

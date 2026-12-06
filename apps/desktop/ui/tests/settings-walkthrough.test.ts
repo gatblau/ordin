@@ -118,7 +118,7 @@ describe('Sign-ins lists every service (finding 1, 16, 17)', () => {
     model.openMailFor('single_sign_on');
     expect(model.mailSingleSignOn).toBe(true);
     const out = text(clean(html(SignIns, { backend: t.state, model })));
-    expect(out).toContain("Your company's mail server uses your company account.");
+    expect(out).toContain("Your mail server uses your work account.");
     expect(out).not.toContain('App password');
     model.mailAddress = 'asha@example.com';
     expect(await model.saveMailPassword()).toBe(true);
@@ -245,7 +245,7 @@ describe('Settings › History asks before lowering (finding 4, 54)', () => {
     expect(out).toContain('They are removed from this computer at the next clean-up, within a day. An approval still waiting and work still running are never removed.');
     // The removing verb is never the default button.
     expect(markup).toMatch(/<button[^>]*class="danger"[^>]*>\s*Remove older conversations/);
-    expect(out).toContain('Your company keeps history for at most 120 days.');
+    expect(out).toContain('Your shared settings keep history for at most 120 days.');
     expect(await model.confirmLower()).toBe(true);
     expect(t.transport.sentOf('history.set_days')[0]?.input).toEqual({ days: 9 });
     expect(text(clean(html(History, { backend: t.state, model })))).toContain('Saved. Conversations and history are kept for 9 days.');
