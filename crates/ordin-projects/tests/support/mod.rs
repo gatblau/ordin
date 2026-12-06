@@ -186,6 +186,8 @@ impl ToolRegistry for RecordingRegistry {
 /// The installer: a program to start, or a refusal.
 pub struct StandInInstaller {
     pub program: Mutex<Option<PathBuf>>,
+    /// The arguments of the program; empty for the stand-in, `--stdio` for some real servers.
+    pub args: Mutex<Vec<String>>,
     pub calls: Mutex<Vec<(String, String)>>,
 }
 
@@ -197,10 +199,11 @@ impl ServerInstaller for StandInInstaller {
             .unwrap()
             .push((language.to_owned(), server.name.clone()));
         let program = self.program.lock().unwrap().clone();
+        let args = self.args.lock().unwrap().clone();
         program
             .map(|program| ServerLaunch {
                 program,
-                args: Vec::new(),
+                args,
                 env: vec![("STAND_IN".to_owned(), "1".to_owned())],
             })
             .ok_or_else(|| "refused".to_owned())
@@ -490,6 +493,7 @@ pub async fn fixture_with(signed_in: SignedIn) -> Fixture {
     let tool_registry = Arc::new(RecordingRegistry::default());
     let installer = Arc::new(StandInInstaller {
         program: Mutex::new(lsp_stand_in()),
+        args: Mutex::new(Vec::new()),
         calls: Mutex::new(Vec::new()),
     });
     let service = ProjectService::new(ProjectDeps {

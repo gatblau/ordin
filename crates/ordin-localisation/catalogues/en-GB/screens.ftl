@@ -8,6 +8,12 @@ rail-home-count = Home, { $count } new
 rail-search = Search or go to…
 rail-language = Language
 rail-language-settings = Language settings…
+# SM-TS-1: the side rail's Text size button and its menu; $percent is the size in use.
+rail-text-size = Text size, { $percent }%
+rail-text-size-menu = Text size
+text-size-larger = Larger text
+text-size-smaller = Smaller text
+text-size-default = Default size
 rail-new-workspace = New workspace
 rail-new-workspace-create = Create
 # SM-TW-3: under New workspace, on this computer only (ADR-121).

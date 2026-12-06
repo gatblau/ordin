@@ -1,6 +1,6 @@
 # SPEC: Crew Orchestrator
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended 2026-01-10 (as-built readings) · amended January 2026 (a member's question cut to 500 characters, CO-PQ-1; Approved by the user 2026-01-29) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended 2026-01-10 (as-built readings) · amended January 2026 (a member's question cut to 500 characters, CO-PQ-1; Approved by the user 2026-01-29) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (coding steps in workflows, CO-CODE-1 to CO-CODE-7; Approved by the user 2026-12-06)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-crew-orchestrator` · **Build phase:** 4 · **Programs:** D P
@@ -899,3 +899,62 @@ Feature: Autonomous decisions guided by the workspace's principles (CO-AU-1 to C
 ### Gaps
 
 None.
+
+## Amendment 2026-12-06 — Coding steps in workflows (CO-CODE-1 to CO-CODE-7) (UX-A95; Approved)
+
+> **Status:** Approved by the user 2026-12-06 ("approve, go with your recommendations"). Source: HLD revision 0.83.0, UX-A95 (workflows that change code), approved by the user 2026-12-05; UX-A94 (at most three coding runs at once). **derivedFromHld:** 0.83.0. Amends Internal Logic E (dispatch) and ProjectService.md SA-RECON-08 ("the Session Supervisor and the Crew Orchestrator do not call this service"), which this amendment supersedes for the Crew Orchestrator only. Every other section above stays in force. Counterparts: SessionSupervisor.md SUP-CODE-1 to SUP-CODE-5; ProjectService.md amendment 2026-12-06 (`StartCodingTask.based_on`, the workflow's branch).
+>
+> Evidence read: this file's `AgentStep { position, group, agent, line, uses, asks_first, ordin_checks_result, if_it_fails }` and `AgentRef`; the dependency line for `start_run(StartRequest { … coding_task_id: Option<CodingTaskId> })` ("this crate passes `coding_task_id: None`"); Internal Logic step 3 (For each, items in parallel up to min(`max_members_running`, `usage.agents_at_once()`)); `crates/ordin-projects/src/tasks.rs:86` (`start_coding_task(StartCodingTask) -> Result<StartedTask, ProjectError>`); OrdinHost.md step 8.3 (c) (`StartCodingTask { project_id, origin, agent_instance_id, request, task_name, attempt_group_id }`).
+
+- **CO-CODE-1 A coding step.** `AgentStep` gains `code_in: Option<PlaceId>` (omitted when absent, so stored workflows read as before): the linked repository the step changes. Validation at charter time: the step's agent is `AgentRef::AgentInstance` (a remote agent cannot code here) else `CHRT_CODE_STEP_INVALID`; `code_in` is among the workspace's linked repositories and open as a git project, else `CHRT_CODE_STEP_INVALID`.
+- **CO-CODE-2 Its copy.** Before starting a coding step's run, the orchestrator calls `projects.start_coding_task(StartCodingTask { project_id, origin: RunOrigin::CrewRound { crew_run_id, round_number }, agent_instance_id, request: the step's line and inputs, task_name: "<workflow name> step <position>", attempt_group_id: None, based_on })` and passes the returned task's id as `coding_task_id` in `start_run`. A `ProjectError` fails the step with its code, and the step's `if_it_fails` applies.
+- **CO-CODE-3 A later step builds on the earlier one.** `based_on` is the coding task of the latest coding step on the same repository that ran before this step in the outline and has ended `completed`; `None` when there is none, so the copy starts from the repository's current branch as today. Steps of one `group` (at the same time) and items of one For each never base on each other: each gets its own copy from the same earlier step (or from none).
+- **CO-CODE-4 They count toward three.** Each coding step's run is a coding run (SessionSupervisor.md SUP-CODE-1); a step past the limit waits "Waiting to start" in the supervisor and is not refused, exactly as a member past `max_members_running` waits (D.1).
+- **CO-CODE-5 Where the changes go.** At the end of the crew run, each coding step's change set joins *Changes waiting* under the crew run's name; the orchestrator commits nothing. When the workflow version the crew run started from holds `commit_when_finishes: true` (OrdinHost.md OH-WFC-1, OH-WFC-4), the orchestrator calls `projects.commit_workflow_run(CommitWorkflowRun { crew_run_id, coding_task_id: the last completed coding task per repository, workflow_name, workflow_commit_on: true })` (ProjectService.md PRJ-CG-8), which also reads the workspace's switch for that repository (WorkspaceService.md WS-CC-3) and refuses with `PROJ_WORKFLOW_COMMIT_OFF` when it is off; with the workflow's switch off it does not call. A refusal leaves the changes waiting and the crew's end message says why.
+- **CO-CODE-6 One run.** A crew run with coding steps is still one crew run: its coding steps' runs are `CrewRound` runs, shown as one line among the agent runs; nothing here starts a separate `Task` run.
+- **CO-CODE-7 Imports and copies.** A charter built from an imported, duplicated or shared workflow is unaffected here; the switch "Commit when it finishes" is stored in the workflow definition and is `false` in every imported, duplicated or shared copy (OrdinHost.md OH-WFC-2); it is read only at CO-CODE-5.
+
+### Error Table (rows added)
+
+| Condition | Outcome | Code |
+|---|---|---|
+| A coding step names a remote agent, an unlinked repository or one not open as a project | Charter refused | `CHRT_CODE_STEP_INVALID` |
+| `start_coding_task` refuses | The step fails; `if_it_fails` applies | the `ProjectError` code |
+| The coding limit is reached | The step's run waits "Waiting to start" | — (SessionSupervisor.md `sup_run_waiting`) |
+| The earlier coding step failed or was skipped | `based_on` is the last *completed* earlier coding step, else `None` | — |
+| Committing at the end is refused (checks fail, a switch off) | Changes stay in *Changes waiting*; the end message says why | the `ProjectError` code |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Coding steps in workflows (CO-CODE-1 to CO-CODE-7)
+
+  Scenario: Happy path — a later step starts from the earlier step's copy (CO-CODE-3)
+    Given a workflow with coding step 1 then coding step 2 on repository "app"
+    When step 1 completes with coding task T1
+    Then step 2's start_coding_task carries based_on T1
+
+  Scenario: Edge case — steps at the same time each have their own copy (CO-CODE-3)
+    Given coding steps 2 and 3 in one group after coding step 1 (task T1)
+    Then steps 2 and 3 each get a new coding task based on T1, and neither bases on the other
+
+  Scenario: Error case — a coding step on a remote agent (CO-CODE-1)
+    Given a coding step whose agent is a remote agent
+    When the charter is validated
+    Then it is refused with CHRT_CODE_STEP_INVALID
+
+  Scenario: Happy path — coding steps count toward three (CO-CODE-4)
+    Given three coding runs are running
+    When the workflow reaches a coding step
+    Then the step's run waits and starts when a coding run ends
+
+  Scenario: Happy path — by default nothing is committed (CO-CODE-5)
+    Given the workspace's switch is off
+    When the crew run ends
+    Then every coding step's changes are in Changes waiting and commit_workflow_run is not called
+```
+
+### Gaps
+
+- **CO-CODE-G1** Closed by phase-2c-shared-types-domain.md D-CG-1 and phase-2c-shared-types-wire.md W-CG-1 to W-CG-8 (2026-12-06); the names remain to be built. `AgentStep.code_in`, `StartCodingTask.based_on`, `commit_workflow_run` and `CHRT_CODE_STEP_INVALID` are new names introduced by this amendment and its ProjectService counterpart; none exists in code yet, and the 2C shared types must carry `code_in` (phase 2C amendment not yet drafted); the same 2C amendment carries `WorkflowFile.commit_when_finishes` (OrdinHost.md OH-WFC-1).
+- **CO-CODE-G2** Closed by OrdinHost.md OH-WFC-1 to OH-WFC-4, WorkspaceService.md WS-CC-1 to WS-CC-6 and ProjectService.md PRJ-CG-8 (user decision 2026-12-06), as CO-CODE-5 now states. How the orchestrator reads the two switches ("Workflows may commit…" on the workspace, "Commit when it finishes" on the workflow) is not settled: their storage owner is not named by UX-A95. CO-CODE-5 assumes `commit_workflow_run` checks both and refuses otherwise.

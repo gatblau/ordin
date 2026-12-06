@@ -19,12 +19,16 @@
   import { offersTeamWorkspace } from '../views/fixed/team-workspace.svelte';
   import WorkspaceTree from './WorkspaceTree.svelte';
   import LanguageMenu from './LanguageMenu.svelte';
+  import TextSizeMenu from './TextSizeMenu.svelte';
+  import { textSizeFor } from './text-size.svelte';
   import LifecycleFoot from '../views/workspaces/LifecycleFoot.svelte';
 
   // The pane's collapse button, drawn by the window at the end of the Home and Search row.
   let { toggle }: { toggle?: Snippet | undefined } = $props();
 
   const app = getApp();
+  // SM-TS-1: the window's text size, shared with the window's Ctrl/⌘ +, − and 0 (SM-TS-4).
+  const textSize = textSizeFor(app.prefs);
   const local = $derived(app.local);
   const backends = $derived(app.stores.all().sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'local' ? -1 : 1)));
   const homeCount = $derived(backends.reduce((n, b) => n + b.needsYouCount, 0));
@@ -139,6 +143,7 @@
     {#if answers(local, 'localisation.set_locale')}
       <LanguageMenu handle={local.handle} onsettings={() => openScreen(app, local.id, null, makeKey(SCREEN_IDS.settings, 'language'))} />
     {/if}
+    <TextSizeMenu size={textSize} />
     <span class="find-gap"></span>
     {@render toggle?.()}
   </div>
@@ -227,7 +232,10 @@
     flex: 1;
   }
   /* The editor toolbar's icon button (MarkdownEditor.svelte `.md-tool`). */
-  .icon-btn {
+  /* LanguageMenu's and TextSizeMenu's buttons are drawn by child components, so the scoped rule is extended to them. */
+  .icon-btn,
+  .find-row :global(.rail-language),
+  .find-row :global(.rail-text-size) {
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -238,7 +246,9 @@
     padding: 0;
   }
   .icon-btn[aria-pressed='true'],
-  .icon-btn[aria-expanded='true'] {
+  .icon-btn[aria-expanded='true'],
+  .find-row :global(.rail-language[aria-expanded='true']),
+  .find-row :global(.rail-text-size[aria-expanded='true']) {
     background: var(--color-accent-soft);
     color: var(--color-accent-ink);
   }

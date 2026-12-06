@@ -1,6 +1,6 @@
 # SPEC: Session Supervisor
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (the person's own input, SA-SUP-INPUT-01; the current pause for a late subscriber, SA-SUP-PAUSE-01; approved by the user on 2026-01-10) · amended January 2026 (`RunView.workspace_id` and `RunView.task`, SUP-REC-1; Approved by the user January 2026) · amended January 2026 (several named values in one command run, SUP-TF-1, ADR-119; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (the person's own input, SA-SUP-INPUT-01; the current pause for a late subscriber, SA-SUP-PAUSE-01; approved by the user on 2026-01-10) · amended January 2026 (`RunView.workspace_id` and `RunView.task`, SUP-REC-1; Approved by the user January 2026) · amended January 2026 (several named values in one command run, SUP-TF-1, ADR-119; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (at most three coding runs at once, SUP-CODE-1 to SUP-CODE-5; Approved by the user 2026-12-06)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-session-supervisor` · **Build phase:** 3 · **Programs:** D P A
@@ -1136,3 +1136,60 @@ Feature: Tell a running run (SUP-TELL-1 to SUP-TELL-4)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-06 — At most three coding runs at once (SUP-CODE-1 to SUP-CODE-5) (UX-A94, UX-A95; Approved)
+
+> **Status:** Approved by the user 2026-12-06 ("approve, go with your recommendations"; SUP-CODE-3: a waiting coding run keeps its place and non-coding work behind it may start, no strict order). Source: HLD revision 0.83.0, UX-A94 (several coding runs at once, at most three, the fourth waits) and UX-A95 (a running workflow's coding steps count toward the three), both approved by the user 2026-12-05. **derivedFromHld:** 0.83.0. Every section above stays in force except where this amendment changes it. Counterparts: CrewOrchestrator.md CO-CODE-1 to CO-CODE-7; OrdinHost.md OH-STEER-1 to OH-STEER-4; ProjectService.md amendment 2026-12-06.
+>
+> Evidence read: `crates/ordin-session-supervisor/src/types.rs:34-35` (`coding_task_id: Option<CodingTaskId>` on the start request), `:153-154` (`local_session_limit`, 8); `crates/ordin-session-supervisor/src/supervisor.rs:139-156` (`State { live, fifo: VecDeque<RunId>, running_local, … }`), `:529-545` (B.5: a local run waits in the FIFO, `sup_run_waiting { run_id, position }`), `:548-563` (`spawn_locked` takes a local slot), `:566-589` (`release_slot`, `launch_waiting`), `:674` (`cancel`); Internal Logic B step 5 and D step 4 above; ScreensModule.md row `queued` → "Waiting to start", **Cancel**.
+
+- **SUP-CODE-1 A coding run.** A run whose start carries `coding_task_id: Some(_)` is a coding run, whatever its origin (`RunOrigin::Task` from the Ordin Host, `RunOrigin::CrewRound` from a workflow's coding step, CO-CODE-3). No other run is a coding run.
+- **SUP-CODE-2 The limit.** `SupervisorConfig` gains `coding_run_limit: u32`, 3 on the desktop profile (UX-A94: matches the three repository copies made at once, ProjectService.md `PROJ_CLONE_BUSY`). `State` gains `running_coding: u32`. A coding run holds one coding slot from `spawn_locked` until `release_slot` or `forget` frees its local slot, in the same place. The local-session limit of 8 and its FIFO are unchanged, and a coding run still holds a local slot: it starts only when both a local slot and a coding slot are free.
+- **SUP-CODE-3 Waiting.** B step 5 becomes: a local run waits in the FIFO when `running_local >= local_session_limit`, or when it is a coding run and `running_coding >= coding_run_limit`. It is recorded `queued` (shown "Waiting to start", with **Cancel**) and logged `sup_run_waiting { run_id, position }` as before, with `reason` `local_limit` or `coding_limit`. `launch_waiting` walks the FIFO from its head and starts, in order, every waiting run that now fits; a coding run that does not fit keeps its place, and a non-coding run behind it may start (user decision 2026-12-06: three busy coding runs must not hold back a conversation or a document task). The FIFO order among coding runs is kept.
+- **SUP-CODE-4 Cancel.** A waiting coding run is cancelled as any queued run (D step 4: removed from the FIFO, `cancelled`); it frees no slot because it held none.
+- **SUP-CODE-5 Restart.** On restart (D step 2), re-queued `Task` runs with a coding task are coding runs and wait as SUP-CODE-3 says; a queued crew-round coding run is `interrupted` as any queued crew-round run, and the Crew Orchestrator starts it again.
+
+### Error Table (rows added)
+
+| Condition | Outcome | Code / log |
+|---|---|---|
+| A fourth coding run is started while three run | Not refused: `queued`, waits in the FIFO | `sup_run_waiting { reason: coding_limit }` |
+| A waiting coding run is cancelled | `cancelled`, removed from the FIFO | — |
+| A waiting coding run is cancelled after it has ended | `RunEnded` | `SUP_RUN_ENDED` |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: At most three coding runs at once (SUP-CODE-1 to SUP-CODE-5)
+
+  Scenario: Happy path — the fourth coding run waits and then starts (SUP-CODE-2, SUP-CODE-3)
+    Given three coding runs are running on a local adapter
+    When a fourth run is submitted with a coding task
+    Then its state is queued and sup_run_waiting is logged with reason coding_limit
+    When one of the three ends
+    Then the fourth run starts
+
+  Scenario: Edge case — a document task is not held back by waiting coding runs (SUP-CODE-3)
+    Given three coding runs are running and a fourth coding run waits
+    When a run with no coding task is submitted and a local session is free
+    Then it starts at once and the fourth coding run still waits
+
+  Scenario: Edge case — both limits apply (SUP-CODE-2)
+    Given eight local runs are running, one of them a coding run
+    When a coding run is submitted
+    Then it waits with reason local_limit until a local session is free
+
+  Scenario: Happy path — a workflow's coding step counts (SUP-CODE-1)
+    Given two coding tasks and one workflow coding step are running
+    When another workflow coding step is started
+    Then it waits with reason coding_limit
+
+  Scenario: Error case — cancelling a waiting coding run (SUP-CODE-4)
+    Given a coding run waits in the FIFO
+    When cancel is called on it
+    Then its state is cancelled and the three running coding runs are unchanged
+```
+
+### Gaps
+
+- **SUP-CODE-G1** `coding_run_limit` and `running_coding` are new names introduced by this amendment; neither exists in the crate yet. The agent profile's value is not set by UX-A94 (a desktop decision); until it is decided the agent profile uses no coding limit.

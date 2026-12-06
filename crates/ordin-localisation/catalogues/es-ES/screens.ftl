@@ -8,6 +8,12 @@ rail-home-count = Inicio, { $count } sin leer
 rail-search = Buscar o ir a…
 rail-language = Idioma
 rail-language-settings = Ajustes de idioma…
+# SM-TS-1: the side rail's Text size button and its menu; $percent is the size in use.
+rail-text-size = Tamaño del texto, { $percent } %
+rail-text-size-menu = Tamaño del texto
+text-size-larger = Texto más grande
+text-size-smaller = Texto más pequeño
+text-size-default = Tamaño predeterminado
 rail-new-workspace = Nuevo espacio de trabajo
 rail-new-workspace-create = Crear
 # SM-TW-3: under New workspace, on this computer only (ADR-121).

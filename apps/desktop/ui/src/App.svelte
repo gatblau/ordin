@@ -11,6 +11,7 @@
   import { overlays } from './lib/shell/screens';
   import SideRail from './lib/shell/SideRail.svelte';
   import { CONVERSATION, RAIL } from './lib/store/view-prefs';
+  import { textSizeFor } from './lib/shell/text-size.svelte';
   import QuitDialog from './lib/views/QuitDialog.svelte';
   import FirstStart from './lib/views/setup/FirstStart.svelte';
   import MoveToApplications from './lib/views/setup/MoveToApplications.svelte';
@@ -30,6 +31,8 @@
   $effect(() => app.onDesktop('open-target', (payload) => void openNotificationTarget(app, payload)));
   // svelte-ignore state_referenced_locally
   const prefs = app.prefs;
+  // The window's text size, applied from the view preferences as the window opens (SM-TS-2, SM-TS-3).
+  const textSize = textSizeFor(prefs);
   // First start (ScreensModule.md SM-FS-1, SM-FS-4): while the guided setup runs, only `FirstStart` is
   // drawn; the side rail, the screen area and the conversation are not, and take no keys.
   // spec: ordin-desktop/components/ScreensModule#SM-FS-1
@@ -91,6 +94,12 @@
   });
 
   function onkeydown(event: KeyboardEvent): void {
+    // SM-TS-4: Ctrl/⌘ +, − and 0 change the text size everywhere in the window, first start included.
+    // spec: ordin-desktop/components/ScreensModule#SM-TS-4
+    if (textSize.key(event)) {
+      event.preventDefault();
+      return;
+    }
     if (!regions) return;
     if (event.key === 'F6') {
       event.preventDefault();

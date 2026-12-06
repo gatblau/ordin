@@ -302,12 +302,6 @@
           }
         }}
       >
-        <!-- Amended November 2026 (user decision): **Done** and **Cancel** are small icon buttons at the top of
-             the form, each with its word as a tooltip, and the details button sits beside the title box. -->
-        <div class="edit-tools">
-          <button type="submit" class="icon-btn" data-default="true" aria-label={t('edit-done')} title={t('edit-done')}><Icon name="check" size="small" /></button>
-          <button type="button" class="icon-btn" aria-label={t('edit-cancel')} title={t('edit-cancel')} onclick={cancel}><Icon name="remove" size="small" /></button>
-        </div>
         <div class="title-row">
           <label>{t('knowledge-title')}<input type="text" bind:value={title} /></label>
           <!-- The page's details — its kind, its summary, its other names and its tags (the Open Knowledge
@@ -350,7 +344,14 @@
              what-you-see editor (UX guidelines, Writing), never as Markdown codes. -->
         <div class="body-field">
           <span class="field-name" aria-hidden="true">{t('knowledge-body')}</span>
-          <MarkdownEditor bind:value={body} label={t('knowledge-body')} />
+          {#snippet editActions()}
+            <!-- Amended December 2026 (user decision): **Done** and **Cancel** are icon buttons at the end of the
+                 editor toolbar, so they stay in view while the page scrolls; the details button sits beside the
+                 title box. -->
+            <button type="submit" class="md-tool" data-default="true" aria-label={t('edit-done')} title={t('edit-done')}><Icon name="check" /></button>
+            <button type="button" class="md-tool" aria-label={t('edit-cancel')} title={t('edit-cancel')} onclick={cancel}><Icon name="remove" /></button>
+          {/snippet}
+          <MarkdownEditor bind:value={body} label={t('knowledge-body')} actions={editActions} />
         </div>
         <div id="knowledge-edit-error"><ErrorLine error={c.editError} /></div>
       </form>
@@ -515,11 +516,6 @@
   .icon-btn[aria-expanded='true'] {
     background: var(--color-accent-soft);
     color: var(--color-accent-ink);
-  }
-  .edit-tools {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--space-04);
   }
   /* The details button sits on the title box's centre line and is as tall as the box: the label lays its
      word and its box out on one line, so its height is the box's height. */

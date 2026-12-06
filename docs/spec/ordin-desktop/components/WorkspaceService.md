@@ -1,6 +1,6 @@
 # SPEC: Workspace Service
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (the SharePoint item types are named `SharePointItem`, `SharePointItemRef` and `SharePointVersion`, apart from the Confluence Adapter's `RemoteItem` family, so each has one name in the generated screen types) · amended 2026-01-10 (automatic Confluence publishing off where an agent that can run commands may change a linked folder, SA-WS-AUTO-01 to 03; approved by the user on 2026-01-10; G-AUTO-1 closed by ServiceApi.md SVC-AUTO-1 and ScreensModule.md SM-SF-7 and SM-SF-10, Approved by the user 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended January 2026 (a team workspace: the results folder, links from a description, waiting grants, WS-TW-1 to WS-TW-9, ADR-121; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (links filed in the own folder's folders, WS-LF-1 to WS-LF-9; Approved) · amended 2026-02-28 (the Documents tree as groups, WS-GR-1 to WS-GR-13, ADR-130; Approved)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (the SharePoint item types are named `SharePointItem`, `SharePointItemRef` and `SharePointVersion`, apart from the Confluence Adapter's `RemoteItem` family, so each has one name in the generated screen types) · amended 2026-01-10 (automatic Confluence publishing off where an agent that can run commands may change a linked folder, SA-WS-AUTO-01 to 03; approved by the user on 2026-01-10; G-AUTO-1 closed by ServiceApi.md SVC-AUTO-1 and ScreensModule.md SM-SF-7 and SM-SF-10, Approved by the user 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended January 2026 (a team workspace: the results folder, links from a description, waiting grants, WS-TW-1 to WS-TW-9, ADR-121; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (links filed in the own folder's folders, WS-LF-1 to WS-LF-9; Approved) · amended 2026-02-28 (the Documents tree as groups, WS-GR-1 to WS-GR-13, ADR-130; Approved) · amended 2026-12-06 (workflows may commit to their own branch, WS-CC-1 to WS-CC-6; Approved by the user 2026-12-06)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-workspaces` · **Build phase:** 6 · **Programs:** D P
@@ -2454,6 +2454,93 @@ Feature: The Documents tree as groups (WS-GR)
 ### Open Questions
 
 None. (The HLD's two non-blocking questions are settled by SA-WS-GR-01 and SA-WS-GR-02.)
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-06 — Workflows may commit to their own branch, a switch per linked repository (WS-CC-1 to WS-CC-6) (UX-A95; Approved)
+
+> **Status:** Approved by the user 2026-12-06 ("approve, go with your recommendations": the workspace's switch is stored with the workspace's settings, and turning it on asks for confirmation). Source: HLD revision 0.83.0, UX-A95 (committing configurable at workspace and workflow level, off by default); plan 29 FU-004; ScreensModule.md G-CG-5 and SM-CG-8.1. **derivedFromHld:** 0.83.0. Every section above stays in force. Counterparts: ProjectService.md PRJ-CG-8 (reads the switch at commit time); OrdinHost.md OH-WFC-1 to OH-WFC-4 (the workflow's own switch); ServiceApi.md SVC-CG-3.
+>
+> Evidence read: WS-PR-1 to WS-PR-7 above (the pattern of a per-workspace setting: its own table keyed by `workspace_id REFERENCES workspaces(id) ON DELETE CASCADE`, `Active` only through `WS_NOT_ACTIVE`, `self.changed(workspace_id)`); WS-GR-12 (migration step 6, the latest); `SourceLink { place_id: Option<PlaceId>, kind: SourceLinkKind::GitRepositoryFolder, … }`; the codes `WS_NOT_FOUND`, `WS_NOT_ACTIVE`, `WS_LINK_NOT_FOUND`, `WS_NOT_A_REPOSITORY`, `WS_DATASTORE_UNAVAILABLE`; OrdinHost.md step 24 (`workflows.remove(workflow_id, confirmed)`, `OH_REMOVE_NOT_CONFIRMED`: a confirmation carried as a flag).
+
+- **WS-CC-1 The data.** One switch per linked repository of a workspace, off unless stored on:
+
+  ```rust
+  #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+  #[serde(rename_all = "snake_case")]
+  pub struct RepositoryCodeSetting {
+      pub workspace_id: WorkspaceId,
+      /// The `place_id` of a `git_repository_folder` link of the workspace.
+      pub place_id: PlaceId,
+      /// "Workflows may commit to their own branch in [repository]" (UX-A95).
+      pub workflows_may_commit: bool,
+      #[serde(skip_serializing_if = "Option::is_none")]
+      pub changed_at: Option<Timestamp>,
+  }
+  ```
+- **WS-CC-2 Migration step 7,** `(7, "code settings", include_str!("sql/sqlite_v7.sql"))`, added to `SQLITE_MIGRATIONS`; additive, so not destructive; steps 1 to 6 are not edited. Rollback: forward-only as every step (SA-XC-07); the SQLite backup taken before migrating restores the earlier version.
+
+  ```sql
+  CREATE TABLE workspace_code_settings (
+      workspace_id          TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+      place_id              TEXT NOT NULL,
+      workflows_may_commit  INTEGER NOT NULL CHECK (workflows_may_commit IN (0, 1)),
+      changed_at            TEXT NOT NULL,
+      PRIMARY KEY (workspace_id, place_id)
+  );
+  ```
+
+  A repository with no row reads as `workflows_may_commit: false`, so every stored workspace keeps today's behaviour after upgrading.
+- **WS-CC-3 Reads.** `code_settings(workspace_id) -> Result<Vec<RepositoryCodeSetting>, WorkspaceError>`: one entry per `git_repository_folder` link with a `place_id`, in the links' order, from the table or off; unknown workspace → `WS_NOT_FOUND`. `workflow_commit_allowed(workspace_id, place_id) -> Result<bool, WorkspaceError>`: true only when the workspace is `Active`, the place is the `place_id` of one of its `git_repository_folder` links, and the row is on; every other case is `Ok(false)`, except a store error → `WS_DATASTORE_UNAVAILABLE`. Called by the Project Service at commit time (ProjectService.md PRJ-CG-8).
+- **WS-CC-4 `set_workflow_commit(workspace_id, place_id, on: bool, confirmed: bool) -> Result<RepositoryCodeSetting, WorkspaceError>`.** Unknown workspace → `WS_NOT_FOUND`; not `Active` → `WS_NOT_ACTIVE`; the place is not the `place_id` of a link of the workspace → `WS_LINK_NOT_FOUND`; the link is not of kind `git_repository_folder` → `WS_NOT_A_REPOSITORY`; `on = true` with `confirmed = false` → `WS_COMMIT_NOT_CONFIRMED` and nothing changes (the screens send `true` only after the confirmation of SM-CG-8.1). `on = false` needs no confirmation. Upsert the row with `changed_at` now; return it; call `self.changed(workspace_id)` so the screens reload.
+- **WS-CC-5 Removal and team workspaces.** Removing the link (`remove_link`) deletes its row in the same transaction, so a repository linked again starts off. The switch is kept in this computer's store only and is never shared, published or sent to a team's server (as WS-PR-6).
+- **WS-CC-6 New error and logs.** `WorkspaceError::CommitNotConfirmed` (`WS_COMMIT_NOT_CONFIRMED`), permanent. Log `workspaces.workflow_commit_set { workspace_id, place_id, on }`.
+
+### Error Table (rows added)
+
+| Condition | Code | Retryable |
+|---|---|---|
+| Turning the switch on without confirmation | `WS_COMMIT_NOT_CONFIRMED` | No |
+| The place is not a link of the workspace | `WS_LINK_NOT_FOUND` | No |
+| The link is not a code repository | `WS_NOT_A_REPOSITORY` | No |
+| The workspace is archived or in the Bin | `WS_NOT_ACTIVE` | No |
+| The workspace does not exist | `WS_NOT_FOUND` | No |
+| The store cannot be read or written | `WS_DATASTORE_UNAVAILABLE` | Yes |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Workflows may commit to their own branch (WS-CC-1 to WS-CC-6)
+
+  Scenario: Edge case — off by default after upgrading (WS-CC-2, WS-CC-3)
+    Given a store migrated from step 6 with a workspace linking repository place P
+    Then code_settings returns P with workflows_may_commit false
+
+  Scenario: Happy path — turned on with confirmation (WS-CC-4)
+    When set_workflow_commit(W, P, true, true) is called
+    Then workflow_commit_allowed(W, P) is true
+
+  Scenario: Error case — turning it on needs confirmation (WS-CC-4)
+    When set_workflow_commit(W, P, true, false) is called
+    Then it fails with WS_COMMIT_NOT_CONFIRMED and workflow_commit_allowed(W, P) stays false
+
+  Scenario: Happy path — turning it off needs no confirmation (WS-CC-4)
+    Given the switch for P is on
+    When set_workflow_commit(W, P, false, false) is called
+    Then workflow_commit_allowed(W, P) is false
+
+  Scenario: Error case — a folder that is not a repository (WS-CC-4)
+    Given place F is a local_folder link of W
+    When set_workflow_commit(W, F, true, true) is called
+    Then it fails with WS_NOT_A_REPOSITORY
+
+  Scenario: Edge case — removing the link clears the switch (WS-CC-5)
+    Given the switch for P is on
+    When the link of P is removed and linked again
+    Then workflow_commit_allowed(W, P) is false
+```
 
 ### Gaps
 

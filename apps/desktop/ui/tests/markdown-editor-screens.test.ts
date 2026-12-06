@@ -174,7 +174,7 @@ describe('leaving the editor — the document page', () => {
 
   it('Done is the primary button; it saves, then goes back to reading', async () => {
     const { target, transport } = await open();
-    const done = [...target.querySelectorAll('button')].find((b) => clean(b.textContent) === 'Done') as HTMLButtonElement;
+    const done = [...target.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Done') as HTMLButtonElement;
     expect(done.getAttribute('data-default')).toBe('true');
     typeAtEnd(target, ' New.');
     press('Done');

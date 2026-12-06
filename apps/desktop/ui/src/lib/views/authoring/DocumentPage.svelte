@@ -74,19 +74,21 @@
         }
       }}
     >
-      <div class="bar" role="toolbar" aria-label={c.name}>
-        <button type="button" class="go" data-default="true" disabled={c.saving} onclick={() => void c.save()}>{t('edit-done')}</button>
-        <button type="button" onclick={() => c.cancel()}>{t('edit-cancel')}</button>
-      </div>
       {#if c.notSavedFormat}<p class="invalid" role="alert">{t('edit-not-saved-format')}</p>{/if}
       <ErrorLine error={c.saveError} onretry={() => void c.save()} />
       <!-- Amended January 2026 (user decision; Approved by the user January 2026): the what-you-see editor
            (UX guidelines, Writing); the person never sees Markdown codes. -->
+      {#snippet editActions()}
+          <!-- Amended December 2026 (user decision): **Done** and **Cancel** are icon buttons at the end of the
+               editor toolbar, the size of its buttons, so they stay in view while the text scrolls. -->
+          <button type="button" class="md-tool" data-default="true" disabled={c.saving} aria-label={t('edit-done')} title={t('edit-done')} onclick={() => void c.save()}><Icon name="check" /></button>
+          <button type="button" class="md-tool" aria-label={t('edit-cancel')} title={t('edit-cancel')} onclick={() => c.cancel()}><Icon name="remove" /></button>
+        {/snippet}
       {#if c.editsStorage}
         <!-- SM-CE-4: a linked Confluence page in its own format; locked parts are drawn as their words. -->
-        <ConfluenceEditor bind:value={c.draft} label={c.name} minHeight="60vh" />
+        <ConfluenceEditor bind:value={c.draft} label={c.name} minHeight="60vh" actions={editActions} />
       {:else}
-        <MarkdownEditor bind:value={c.draft} label={c.name} minHeight="60vh" />
+        <MarkdownEditor bind:value={c.draft} label={c.name} minHeight="60vh" actions={editActions} />
       {/if}
     </div>
     {#if c.askingDiscard}

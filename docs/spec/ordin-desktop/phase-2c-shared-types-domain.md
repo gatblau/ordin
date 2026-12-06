@@ -1,6 +1,6 @@
 # Phase 2C — Shared Types Catalogue, part 1: domain entities
 
-> **Spec set:** `ordin-desktop` · **Mode:** greenfield · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026)
+> **Spec set:** `ordin-desktop` · **Mode:** greenfield · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended 2026-12-06 (a coding step, D-CG-1; Approved by the user 2026-12-06)
 > **derivedFromHld:** 0.66.0 · **Source HLD:** `docs/design/ordin-desktop/` · **Authored:** January 2026 · **Amended:** January 2026 (HLD-impact edits approved, decision 79; C-61 result); January 2026 (Phase 3 corrections, decision 80); January 2026 (ADR-103: TeamShareId, TeamKnowledgeBinding, team-knowledge notes on MemoryFact and KnowledgePage); January 2026 (ADR-104: KnowledgeSuggestionId, header properties and links on KnowledgePage); January 2026 (ADR-106: `CredentialKind::Jira`, `SourceLinkKind::JiraIssue`, `WorkingCopyItem.origin_newer_at`, `HandoverReceiver.jira_account_id`, `HandoverEvent.event_id`, `HandoverPlaceType::Jira`); January 2026 (ADR-109: `LocalePreference.locale` may name a language the person made or imported); January 2026 (ADR-110: TeamFolderId, TeamFolderRole, TeamKnowledgeBinding keyed by folder with role and origins, TeamAdoption, read-folder notes on MemoryFact and KnowledgePage); January 2026 (ADR-111: MemoryRecallId, MemoryThingId, MemoryLinkId, things, links, kinds, summaries and the recall log on MemoryFact); January 2026 (ADR-112, ADR-113: KnowledgeConnectionId, KnowledgeAnswerId, ScopeKind::Knowledge with SCOPE_KNOWLEDGE_DUPLICATE and the knowledge scope note, Open Knowledge Format keys and trust tier on KnowledgePage); January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the diagram; Approved by the user January 2026)
 > **Index:** `phase-2-architecture.md` §2C · **Part 2:** `phase-2c-shared-types-wire.md`
 
@@ -5179,3 +5179,22 @@ Every entry below becomes a Phase 1A assumption.
 | LD-54 | Telegram draft ≤ 10 files. |
 | LD-55 | Handover place display name ≤ 120. |
 | LD-56 | Field-type choices where 04 is vague: brand design tokens as a string map; `UsageSettings.model_level_per_kind` as a string map; `PartDraft.fields` and `LanguagePlugin.server_settings` as JSON values; `AgentInstance.parsed_declaration_ref` and `check_results_ref` as opaque string keys; `Run.usage` cache share as two integers. |
+
+## Amendment 2026-12-06 — A coding step (D-CG-1) (UX-A95; Approved)
+
+> Approved by the user 2026-12-06 ("approve, go with your recommendations"). derivedFromHld: 0.83.0. Owner: CrewOrchestrator.md CO-CODE-1. Wire counterpart: phase-2c-shared-types-wire.md W-CG-1 to W-CG-8.
+
+- **D-CG-1** `AgentStep` gains `#[serde(skip_serializing_if = "Option::is_none")] pub code_in: Option<PlaceId>`: the linked repository the step changes; absent on every stored step, so saved workflows read as before. Validation is the Crew Orchestrator's (`CHRT_CODE_STEP_INVALID`, CO-CODE-1).
+
+| Condition | Code | Behaviour |
+|---|---|---|
+| A step's agent is not an agent instance, or `code_in` is not a linked, open repository | `CHRT_CODE_STEP_INVALID` | Charter refused |
+
+```gherkin
+Feature: A coding step (D-CG-1)
+  Scenario: Edge case — a stored step reads unchanged
+    Given an AgentStep stored before this amendment
+    Then it reads with code_in None
+```
+
+Gaps: none.

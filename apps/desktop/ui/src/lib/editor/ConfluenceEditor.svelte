@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   // The Confluence page editor (ScreensModule.md SM-CE-4, SM-CE-5): a linked Confluence page edited in its own
   // storage format. The bar, toolbar, keys, link box and paste cleaning are those of the Markdown editor
   // (SM-NS-4.6, `MarkdownEditor.svelte`). A locked block or locked inline piece is drawn as its words with
@@ -27,8 +28,11 @@
     /** The smallest height of the editable area (a CSS length). */
     minHeight?: string;
     onchange?: (storage: string) => void;
+    /** Buttons drawn at the end of the toolbar (the screen's Done and Cancel), so they stay in view while
+     *  the text scrolls (amended December 2026, user decision). */
+    actions?: Snippet;
   }
-  let { value = $bindable(''), label, disabled = false, minHeight = '12rem', onchange }: Props = $props();
+  let { value = $bindable(''), label, disabled = false, minHeight = '12rem', onchange, actions }: Props = $props();
 
   type Tool = 'heading' | 'bold' | 'italic' | 'bullets' | 'numbers' | 'link' | 'quote' | 'table' | 'undo' | 'redo' | 'shortcuts';
   /** The buttons in order; `group` starts a new group (a thin line is drawn before it). */
@@ -354,6 +358,7 @@
         onmousedown={(e) => e.preventDefault()}
         onclick={() => run(item.tool)}><Icon name={item.icon} /></button>
     {/each}
+    {#if actions}<span class="md-gap"></span>{@render actions()}{/if}
   </div>
   {#if headingOpen}
     <div bind:this={menu} class="md-menu" role="menu" tabindex="-1" aria-label={t('editor-heading')} onkeydown={headingKey}
@@ -416,7 +421,6 @@
           <dd><kbd>{shownKeys(item.keys)}</kbd></dd>
         {/each}
       </dl>
-      <button type="button" onclick={() => { shortcutsOpen = false; buttons[TOOLS.length - 1]?.focus(); }}>{t('editor-shortcuts-close')}</button>
     </div>
   {/if}
   </div>
@@ -473,12 +477,17 @@
     gap: var(--space-04);
     align-items: center;
   }
-  .md-tool {
+  .md-gap {
+    flex: 1;
+  }
+  /* Global within the toolbar: the screen's own buttons (`actions`) take the same size. */
+  .md-toolbar :global(.md-tool) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     inline-size: 1.75rem;
     block-size: 1.75rem;
+    min-height: 0;
     padding: 0;
   }
   .md-toolbar button[aria-pressed='true'],

@@ -1,6 +1,6 @@
 # SPEC: Setup Assistant
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (ADR-072) · amended January 2026 (`bundled_language_servers`, SET-REC-1; Draft, awaiting the user's approval) · amended January 2026 (the highest version started, SET-REC-2, closing OrdinDesktop.md OQ-REC-11; Approved by the user 2026-01-10) · amended January 2026 (Claude Code found outside the short PATH, SET-R1-7 and SET-R1-8; no sentence sends the person to IT, SET-R1-9; user decision) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (ADR-072) · amended January 2026 (`bundled_language_servers`, SET-REC-1; Draft, awaiting the user's approval) · amended January 2026 (the highest version started, SET-REC-2, closing OrdinDesktop.md OQ-REC-11; Approved by the user 2026-01-10) · amended January 2026 (Claude Code found outside the short PATH, SET-R1-7 and SET-R1-8; no sentence sends the person to IT, SET-R1-9; user decision) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-12-06 (ADR-131: language servers are the person's own, found and checked, SET-LSF-1 to SET-LSF-9; Approved by the user 2026-12-06)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-setup` · **Build phase:** 8 · **Programs:** D P
@@ -1710,6 +1710,141 @@ None. An assistant that is signed in without a licence is outside this amendment
     Given a Claude Code whose `--version` does not end within 10 seconds
     When locate runs
     Then it ends with ProbeError::Timeout after one command and no setup.harness_probe_ended line
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-06 — Language servers are the person's own, found and checked like the assistants (SET-LSF-1 to SET-LSF-9)
+
+> **Status:** Approved by the user 2026-12-06 ("approve, go with your recommendations"). Source: user decision 2026-12-05 ("apply recommendations": Ordin stops downloading language servers and uses the ones the person installs); HLD ADR-131 (amends ADR-055 and ADR-056); 05 — Tech stack, *Language servers* row as amended 2026-12-06. Counterpart: ProjectService.md amendment 2026-12-06 (PRJ-LSF-1 to PRJ-LSF-6). Every section above stays in force except where this amendment changes it.
+>
+> Evidence read: this spec's SA-CLOSE-01, SA-RECON-05, step H, D.1 (the probe's environment), SET-R1-7 to SET-R1-9 (where `claude` is looked for; no sentence sends the person to IT), SET-CPX-2, SET-CPX-3 and SET-CPX-7 (where `copilot` is looked for, its version token, the Node version manager's folders), SET-REC-1 (`bundled_language_servers`); ProjectService.md SA-CLOSE-02, SA-RECON-11, SA-RECON-12, the `ServerInstaller` trait and `ServerLaunch`.
+
+- **SET-LSF-1 No download.** `ensure_language_server` installs nothing. Step H and SA-CLOSE-01's install recipe (download `asset_url`, SHA-256 check, unpack under `<data root>/language-servers/`) are withdrawn; the codes `SETUP_LANGUAGE_SERVER_INSTALL_FAILED`, `SETUP_LANGUAGE_SERVER_DIGEST_MISMATCH` and `SETUP_LANGUAGE_SERVER_PLATFORM_UNSUPPORTED` are no longer produced, and their Error Table rows and the scenarios *Happy — a language server from the build's table is installed once*, *Error — a download whose digest differs* and *Edge — no download for this platform* are replaced by those below. Folders already under `<data root>/language-servers/` are neither read nor removed. `bundled_language_servers` (SET-REC-1) stays and still returns the embedded table, which the Project Service reads for each language's server name and tested version only.
+- **SET-LSF-2 The signature.** The call gains the program file the person named:
+
+```rust
+/// Finds the person's own language server for `language` and checks its version (SET-LSF-3 to
+/// SET-LSF-6). Installs nothing. `set_path` is the program file the person named in Settings › Code,
+/// when there is one. The program implements the Project Service's `ServerInstaller` over this call.
+pub async fn ensure_language_server(&self, language: &str, server_name: &str, version: &str,
+                                    set_path: Option<&std::path::Path>)
+    -> Result<LanguageServerLaunch, SetupError>;
+```
+
+  `version` is the tested version: an empty string means any readable version is accepted. SA-RECON-05 becomes: the program's `ServerInstaller::ensure(language, &ServerPin { name, version }, set_path)` → `ensure_language_server(language, &name, &version, set_path)`.
+- **SET-LSF-3 The servers.** Only these languages have a server; any other `language`, `java` included, or a `server_name` that is not the language's own, → `SETUP_LANGUAGE_SERVER_NOT_APPROVED` (permanent, no action):
+
+  | `language` | `server_name` | File names looked for (Windows in brackets) | Version command | Start arguments |
+  |---|---|---|---|---|
+  | `go` | `gopls` | `gopls` (`gopls.exe`) | `gopls version` | none |
+  | `rust` | `rust-analyzer` | `rust-analyzer` (`rust-analyzer.exe`) | `rust-analyzer --version` | none |
+  | `typescript` | `typescript-language-server` | `typescript-language-server` (`typescript-language-server.cmd`, then `typescript-language-server.exe`) | `typescript-language-server --version` | `--stdio` |
+
+- **SET-LSF-4 Where the server is looked for.** `ordin_setup::find_language_server(language, path, home, env) -> Option<PathBuf>`, kept in this crate beside `find_claude_code` (SET-R1-7) and `find_copilot_cli` (SET-CPX-2), is the one list. When `set_path` is given, it alone is used: it must be an absolute path to an existing regular file (on macOS and Linux, with an execute bit set) → else `SETUP_LANGUAGE_SERVER_PATH_INVALID` (permanent, no action), and `PATH` is not searched. Otherwise, in order, the first executable file with a SET-LSF-3 name:
+  1. each `PATH` entry, in order;
+  2. `<home>/.local/bin`; on macOS also `/opt/homebrew/bin` and `/usr/local/bin` (the order of SET-R1-7);
+  3. for `go`: `<GOBIN>` when set, else `<GOPATH>/bin` for the first entry of `GOPATH` when set, else `<home>/go/bin` (where `go install` writes);
+  4. for `rust`: `<CARGO_HOME>/bin` when set, else `<home>/.cargo/bin` (where `rustup component add rust-analyzer` places its proxy);
+  5. for `typescript`: off Windows, the Node version manager's folders of SET-CPX-7, newest first; on Windows, `<APPDATA>\npm` (where `npm install -g` writes).
+
+  `<home>` is `HOME` (`USERPROFILE` on Windows); `GOBIN`, `GOPATH`, `CARGO_HOME` and `APPDATA` are the program's own variables; an absent variable or a missing folder adds nothing. Nothing found → `SETUP_LANGUAGE_SERVER_NOT_FOUND` (SET-LSF-7). Nothing is cached between calls, so a server installed while Ordin is open is found by the next call (as SET-CPX-5).
+- **SET-LSF-5 The version check.** The found file runs with its SET-LSF-3 version command, without a shell, with D.1's environment and the found folder added at the end of `PATH` as SET-R1-8 adds Claude Code's, null stdin and a 10 s timeout. Version = the first whitespace-separated token of standard output that matches `^v?[0-9]+\.[0-9]+\.[0-9]+`, without a leading `v` and without punctuation that ends the token after the number (as SET-CPX-3) *(assumed here, SA-LSF-01)*: `gopls version` prints `golang.org/x/tools/gopls v0.20.0` → `0.20.0`; `rust-analyzer --version` prints `rust-analyzer 1.87.0 (17067e9 2025-05-09)` → `1.87.0`; `typescript-language-server --version` prints `4.3.4` → `4.3.4`. No match, a non-zero exit, a refusal by the operating system or the timeout → `SETUP_LANGUAGE_SERVER_CHECK_FAILED` (retryable, action Try again).
+- **SET-LSF-6 Tested version.** `version` empty → any version read by SET-LSF-5 passes. `version` not empty and different from the version read (both compared without a leading `v`) → `SETUP_LANGUAGE_SERVER_UNTESTED` (permanent, no action).
+- **SET-LSF-7 The words when a server is missing (SET-R1-9).** `SETUP_LANGUAGE_SERVER_NOT_FOUND` carries a message id per language; each names the install command and sends no one to IT; Ordin opens no install page:
+
+  | `language` | Message id | Sentence |
+  |---|---|---|
+  | `go` | `setup-language-server-missing-go` | "The Go language server (gopls) isn't on this computer yet. Install it with `go install golang.org/x/tools/gopls@latest`, then open the file again." |
+  | `rust` | `setup-language-server-missing-rust` | "The Rust language server (rust-analyzer) isn't on this computer yet. Install it with `rustup component add rust-analyzer`, then open the file again." |
+  | `typescript` | `setup-language-server-missing-typescript` | "The TypeScript language server isn't on this computer yet. Install it with `npm install -g typescript-language-server typescript`, then open the file again." |
+
+  `SETUP_LANGUAGE_SERVER_PATH_INVALID` carries `setup-language-server-path-invalid`, "There's no program at the path you set for this language server. Choose its file again in Settings › Code." `SETUP_LANGUAGE_SERVER_UNTESTED` carries `setup-language-server-untested`, "This version of the language server hasn't been checked for your company yet. Install the version your company lists, then open the file again."
+- **SET-LSF-8 The launch.** Found and passed → `LanguageServerLaunch { program: <found file>, args: <SET-LSF-3 start arguments>, env: [("PATH", <the program's own PATH with the found folder added at the end when no entry is already that folder; the found folder alone when PATH is absent>)], version: <the version read>, source: <"set_path" | "path" | "own_folder"> }`. `LanguageServerLaunch` gains the fields `pub version: String` and `pub source: String` for this (ProjectService.md PRJ-LSF-5, SA-LSF-02); `source` is `set_path` for the person's file, `path` for a `PATH` entry, `own_folder` for any other SET-LSF-4 folder. The Project Service adds `env` over the environment it builds (ProjectService.md SA-RECON-12), so an npm-installed server finds the `node` beside it. Log `setup.language_server.found` (`language`, `server`, `version`, `source`: `set_path` | `path` | `own_folder`), never the full path.
+- **SET-LSF-9 Concurrency.** Calls for the same language may run at the same time; each does its own find and check. Step H.2's one-install-at-a-time lock is withdrawn with the install.
+
+### Assumptions
+
+- **SA-LSF-01** The version outputs quoted in SET-LSF-5 are those of the servers' current releases; a server whose output changes so that no token matches is reported as `SETUP_LANGUAGE_SERVER_CHECK_FAILED`, never started unchecked. Confirmed per language by the Phase 3 spike of plan 29 before the build of SET-LSF-5.
+
+### Error Table (added and changed rows)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| Language outside `go`, `rust`, `typescript`, or a server name that is not the language's own (SET-LSF-3) | Err(permanent) | `SETUP_LANGUAGE_SERVER_NOT_APPROVED` | `{"code":…,"action":null}` |
+| No server file found at any SET-LSF-4 place | Err(permanent) | `SETUP_LANGUAGE_SERVER_NOT_FOUND` | `{"code":…,"message_id":"setup-language-server-missing-<language>","action":null}` |
+| The person's set path is not an absolute path to an executable regular file | Err(permanent) | `SETUP_LANGUAGE_SERVER_PATH_INVALID` | `{"code":…,"message_id":"setup-language-server-path-invalid","action":null}` |
+| Version command failed, timed out, was refused, or printed no version | Err(retryable) | `SETUP_LANGUAGE_SERVER_CHECK_FAILED` | `{"code":…,"action":"try_again"}` |
+| Version read differs from the tested version | Err(permanent) | `SETUP_LANGUAGE_SERVER_UNTESTED` | `{"code":…,"message_id":"setup-language-server-untested","action":null}` |
+| `SETUP_LANGUAGE_SERVER_INSTALL_FAILED`, `SETUP_LANGUAGE_SERVER_DIGEST_MISMATCH`, `SETUP_LANGUAGE_SERVER_PLATFORM_UNSUPPORTED` | — | withdrawn (SET-LSF-1) | no longer produced |
+
+### Acceptance Criteria (Gherkin) — added scenarios
+
+```gherkin
+  Scenario: Happy path — gopls on PATH is found and its version read (SET-LSF-4, SET-LSF-5, SET-LSF-8)
+    Given PATH holds "/usr/local/go/bin" with an executable "gopls" that prints "golang.org/x/tools/gopls v0.20.0"
+    When ensure_language_server("go", "gopls", "", None) is called
+    Then the result's program is "/usr/local/go/bin/gopls" with no args
+    And its env PATH ends with "/usr/local/go/bin"
+    And nothing is written under <data root>/language-servers/
+
+  Scenario: Happy path — rust-analyzer in the person's cargo folder is found from a short PATH (SET-LSF-4)
+    Given PATH is "/usr/bin:/bin" and CARGO_HOME is not set
+    And "<home>/.cargo/bin/rust-analyzer" prints "rust-analyzer 1.87.0 (17067e9 2025-05-09)"
+    When ensure_language_server("rust", "rust-analyzer", "", None) is called
+    Then the result's program is "<home>/.cargo/bin/rust-analyzer"
+
+  Scenario: Happy path — an npm-installed TypeScript server starts with --stdio and finds node (SET-LSF-4, SET-LSF-8)
+    Given PATH is "/usr/bin:/bin" on macOS
+    And "<home>/.nvm/versions/node/v22.11.0/bin" holds "typescript-language-server" printing "4.3.4" and "node"
+    When ensure_language_server("typescript", "typescript-language-server", "", None) is called
+    Then the result's args are ["--stdio"]
+    And its env PATH ends with "<home>/.nvm/versions/node/v22.11.0/bin"
+
+  Scenario: Happy path — the person's set path is used and PATH is not searched (SET-LSF-4)
+    Given "/opt/tools/gopls" is an executable that prints "golang.org/x/tools/gopls v0.19.1"
+    And PATH also holds a gopls
+    When ensure_language_server("go", "gopls", "", Some("/opt/tools/gopls")) is called
+    Then the result's program is "/opt/tools/gopls"
+
+  Scenario: Error path — the set path holds no program (SET-LSF-4, SET-LSF-7)
+    When ensure_language_server("go", "gopls", "", Some("/opt/tools/missing")) is called
+    Then it fails with SETUP_LANGUAGE_SERVER_PATH_INVALID and message id "setup-language-server-path-invalid"
+
+  Scenario Outline: Error path — a missing server names its install command (SET-LSF-7)
+    Given no "<file>" in any SET-LSF-4 place
+    When ensure_language_server("<language>", "<file>", "", None) is called
+    Then it fails with SETUP_LANGUAGE_SERVER_NOT_FOUND and message id "setup-language-server-missing-<language>"
+    And the sentence contains "<command>"
+    And no sentence names IT
+
+    Examples:
+      | language   | file                       | command                                                 |
+      | go         | gopls                      | go install golang.org/x/tools/gopls@latest              |
+      | rust       | rust-analyzer              | rustup component add rust-analyzer                      |
+      | typescript | typescript-language-server | npm install -g typescript-language-server typescript    |
+
+  Scenario: Error path — Java is not offered (SET-LSF-3)
+    When ensure_language_server("java", "jdtls", "", None) is called
+    Then it fails with SETUP_LANGUAGE_SERVER_NOT_APPROVED
+
+  Scenario: Error path — a version the company did not test (SET-LSF-6)
+    Given gopls on PATH prints "golang.org/x/tools/gopls v0.19.1"
+    When ensure_language_server("go", "gopls", "0.20.0", None) is called
+    Then it fails with SETUP_LANGUAGE_SERVER_UNTESTED
+
+  Scenario: Error path — a server that prints no version (SET-LSF-5)
+    Given gopls on PATH exits with status 2 and no output
+    When ensure_language_server("go", "gopls", "", None) is called
+    Then it fails with SETUP_LANGUAGE_SERVER_CHECK_FAILED, retryable, with action try_again
+
+  Scenario: Edge case — a server installed while Ordin is open is found by the next call (SET-LSF-4)
+    Given ensure_language_server("rust", "rust-analyzer", "", None) failed with SETUP_LANGUAGE_SERVER_NOT_FOUND
+    And the person then runs "rustup component add rust-analyzer"
+    When ensure_language_server("rust", "rust-analyzer", "", None) is called again
+    Then it returns a launch for "<home>/.cargo/bin/rust-analyzer"
 ```
 
 ### Gaps

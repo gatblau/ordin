@@ -180,6 +180,10 @@ describe('icons — the whole window', () => {
       // a thing's Change topic… (SM-SF-17, SM-SF-27), and Open all, Close all and Copy on what an agent is made of
       // (SM-NS-11), amended January 2026; user decision; Approved by the user January 2026.
       'src/lib/shell/SideRail.svelte',
+      // Text size in the side rail's top row, beside Language (SM-TS-1, Draft 2026-12-06; G-TS-1 asks the
+      // user to extend UX-A91's allowance to it).
+      // spec: ordin-desktop/components/ScreensModule#SM-TS-1
+      'src/lib/shell/TextSizeMenu.svelte',
       'src/lib/views/fixed/Memory.svelte',
       'src/lib/views/parts/InstalledFilesView.svelte',
       // Settings › Agents and models: a model row's Use the default (SM-AGM-1, amended January 2026; user

@@ -28,7 +28,15 @@ export const KEYS = {
   knowledgeUnfolded: 'ordin.view.tree.knowledge_unfolded',
   /** The workspaces whose Workflows row is unfolded, as `<backend id>:<workspace id>` (ScreensModule.md SM-WF-1). */
   workflowsUnfolded: 'ordin.view.tree.workflows_unfolded',
+  /** The window's text size, as a percentage of the default (ScreensModule.md SM-TS-3). */
+  textSize: 'ordin.view.text_size',
 } as const;
+
+/** The steps of the window's text size, in percent (ScreensModule.md SM-TS-2). */
+export const TEXT_SIZES = [90, 100, 115, 130, 150] as const;
+export type TextSizePercent = (typeof TEXT_SIZES)[number];
+export const TEXT_SIZE_DEFAULT: TextSizePercent = 100;
+const isTextSize = (v: unknown): v is TextSizePercent => (TEXT_SIZES as readonly unknown[]).includes(v);
 
 /** The choices of "Facts shown before Show more" (SM-NS-1.9). */
 export const MEMORY_PAGE_SIZES = [10, 25, 50, 100] as const;
@@ -225,6 +233,15 @@ export class ViewPrefs {
   }
   setWorkflowsUnfolded(nodeKeys: string[]): void {
     this.#write(KEYS.workflowsUnfolded, nodeKeys);
+  }
+
+  /** The window's text size (SM-TS-3); a value that is not one of the steps reads as the default. */
+  // spec: ordin-desktop/components/ScreensModule#SM-TS-3
+  textSize(): TextSizePercent {
+    return this.#read<TextSizePercent>(KEYS.textSize, TEXT_SIZE_DEFAULT, isTextSize);
+  }
+  setTextSize(percent: TextSizePercent): void {
+    this.#write(KEYS.textSize, percent);
   }
 }
 

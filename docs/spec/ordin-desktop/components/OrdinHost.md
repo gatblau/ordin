@@ -1,6 +1,6 @@
 # SPEC: Ordin Host
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended 2026-01-10 (a block the MCP Front announces by id is kept in `ordin_blocks`, SA-OH-BLOCK-01 to 03; approved by the user on 2026-01-10) · amended January 2026 (tool descriptions within 120 characters, `FIXED_INSTRUCTIONS_VERSION`, OH-REC-1 and OH-REC-2; Approved by the user 2026-01-10; the value `1.0.0` Approved by the user 2026-01-10) · amended January 2026 (bundled instance ids, the agent maker's folder check, OH-REC-3; Approved by the user 2026-01-10) · amended January 2026 (one object schema for `decide` and `change_setting`, OH-REC-4; Approved by the user 2026-01-10) · amended January 2026 (Keep the key points first, OH-WR-1, closing ScreensModule.md OQ-WR-1; Approved by the user 2026-01-10) · amended January 2026 (Reading one crew plan, OH-WR-2, closing ServiceApi.md G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (a turn within the answer's bound, OH-ANS-1..3; Approved by the user 2026-01-29) · amended January 2026 (a crew that ends before its start is recorded, OH-CL-1 and OH-CL-2; Approved by the user 2026-01-29) · amended January 2026 (ADR-118: Ordin remembers facts as triples, OH-TR-1, `FIXED_INSTRUCTIONS_VERSION` 1.1.0; Approved by the user January 2026) · amended January 2026 (a task started from its form, OH-TF-1 to OH-TF-4, ADR-119; Approved by the user January 2026) · amended January 2026 (the results folder named in a team workspace's tasks, OH-TW-1 and OH-TW-2, ADR-121; Approved by the user January 2026) · amended January 2026 (one claim per fact and a link word that is not a kind of note, OH-TR-3, `FIXED_INSTRUCTIONS_VERSION` 1.2.0; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (a task's form only when the person names the task, one card in the conversation to ask for a folder, and the name a task's command runs under: OH-TF-5, OH-TF-6, OH-ACC-2, OH-DLG-3, `FIXED_INSTRUCTIONS_VERSION` 1.3.0) · amended January 2026 (user decision; Approved by the user January 2026) (setting aside what waits, `BlockAnswer::Dismissed`: OH-DIS-1 to OH-DIS-4) · amended January 2026 (user decision; Approved by the user January 2026) (topics of things: OH-TOP-1, OH-TOP-2, `FIXED_INSTRUCTIONS_VERSION` 1.4.0) · amended 2026-02-16 (user decision) (a software-engineering task's place decided by where its files are, checked before any question, and the reason told to Ordin: OH-TF-7) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended 2026-01-10 (a block the MCP Front announces by id is kept in `ordin_blocks`, SA-OH-BLOCK-01 to 03; approved by the user on 2026-01-10) · amended January 2026 (tool descriptions within 120 characters, `FIXED_INSTRUCTIONS_VERSION`, OH-REC-1 and OH-REC-2; Approved by the user 2026-01-10; the value `1.0.0` Approved by the user 2026-01-10) · amended January 2026 (bundled instance ids, the agent maker's folder check, OH-REC-3; Approved by the user 2026-01-10) · amended January 2026 (one object schema for `decide` and `change_setting`, OH-REC-4; Approved by the user 2026-01-10) · amended January 2026 (Keep the key points first, OH-WR-1, closing ScreensModule.md OQ-WR-1; Approved by the user 2026-01-10) · amended January 2026 (Reading one crew plan, OH-WR-2, closing ServiceApi.md G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (a turn within the answer's bound, OH-ANS-1..3; Approved by the user 2026-01-29) · amended January 2026 (a crew that ends before its start is recorded, OH-CL-1 and OH-CL-2; Approved by the user 2026-01-29) · amended January 2026 (ADR-118: Ordin remembers facts as triples, OH-TR-1, `FIXED_INSTRUCTIONS_VERSION` 1.1.0; Approved by the user January 2026) · amended January 2026 (a task started from its form, OH-TF-1 to OH-TF-4, ADR-119; Approved by the user January 2026) · amended January 2026 (the results folder named in a team workspace's tasks, OH-TW-1 and OH-TW-2, ADR-121; Approved by the user January 2026) · amended January 2026 (one claim per fact and a link word that is not a kind of note, OH-TR-3, `FIXED_INSTRUCTIONS_VERSION` 1.2.0; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (a task's form only when the person names the task, one card in the conversation to ask for a folder, and the name a task's command runs under: OH-TF-5, OH-TF-6, OH-ACC-2, OH-DLG-3, `FIXED_INSTRUCTIONS_VERSION` 1.3.0) · amended January 2026 (user decision; Approved by the user January 2026) (setting aside what waits, `BlockAnswer::Dismissed`: OH-DIS-1 to OH-DIS-4) · amended January 2026 (user decision; Approved by the user January 2026) (topics of things: OH-TOP-1, OH-TOP-2, `FIXED_INSTRUCTIONS_VERSION` 1.4.0) · amended 2026-02-16 (user decision) (a software-engineering task's place decided by where its files are, checked before any question, and the reason told to Ordin: OH-TF-7) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (steering one run, OH-STEER-1 to OH-STEER-4; a workflow's Commit when it finishes, OH-WFC-1 to OH-WFC-4; Approved by the user 2026-12-06)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.69.0
 > **Crate:** `ordin-host` · **Build phase:** 8 · **Programs:** D P
@@ -5479,3 +5479,122 @@ Feature: Proposed workflows are saved; Add to knowledge reads the file
 ### Gaps
 
 None.
+
+## Amendment 2026-12-06 — Steering one run from its task screen (OH-STEER-1 to OH-STEER-4) (UX-A94; Approved)
+
+> **Status:** Approved by the user 2026-12-06 ("approve, go with your recommendations"). Source: HLD revision 0.83.0, UX-A94 ("each run has its own task screen … a message box that steers that run only"; "a run's own messages stay on its screen; Ordin still answers questions about every run in the main conversation"), approved by the user 2026-12-05. **derivedFromHld:** 0.83.0. Every section above stays in force. Counterparts: SessionSupervisor.md SUP-TELL-1 to SUP-TELL-4 (the `tell` this calls), SUP-CODE-1; ScreensModule.md SM-CG-7.1 (the task screen's box); ServiceApi.md SVC-CG-2 (`runs.steer`).
+>
+> Evidence read: SessionSupervisor.md SUP-TELL-1 to SUP-TELL-3 (`tell(run_id, text)`, text 1–4,000 characters, `RunNotRunning`, `RunEnded`, `VerbNotOffered(Tell)`); `resume_with_decision(run_id, ResumeDecision::Answer { text })` (X-1); step 8.3 (c) and (d) (a coding task's run from `delegate` with `code_in`); `crates/ordin-host/src/conversation.rs:96` (`send_message`, the main conversation's path).
+
+- **OH-STEER-1 The method.** `steer_run(workspace_id, run_id, text) -> Result<SteerOutcome, OrdinHostError>`, `SteerOutcome { Told, Answered }`; Service API command `runs.steer { workspace_id, run_id, text }` (scope `Local`). Only the run named receives the text; it is never sent to Ordin's conversation run nor to any other run.
+- **OH-STEER-2 Steps.** (1) `text` 1–4,000 characters, else `OH_INPUT_INVALID`. (2) `supervisor.run_task(run_id)` (X-1); unknown, or `workspace_id` not the run's → `OH_RUN_UNKNOWN` (the existing code, as OH-TA-1). The run must be a coding run (its start carried a coding task, SUP-CODE-1), else `OH_INPUT_INVALID`. (3) The run is paused on a person's question → `supervisor.resume_with_decision(run_id, Answer { text })` → `Answered`. (4) Otherwise `supervisor.tell(run_id, text)` → `Told`. (5) The text is stored as the person's message on the run's task screen, never in the workspace's conversation; the conversation's one line for the run is unchanged.
+- **OH-STEER-3 Refusals.** `RunEnded` → `OH_RUN_ENDED` ("This run has finished; start a new one to change it."); `VerbNotOffered(Tell)` → `OH_STEER_UNSUPPORTED` ("This agent can't take a message while it works. Stop it and start again with your change."); `RunNotRunning` while the run waits to start → `OH_STEER_NOT_STARTED` ("It hasn't started yet; your message can go once it does."). Nothing is queued for later.
+- **OH-STEER-4 Ordin still sees every run.** A question about a run asked in the main conversation goes to Ordin as today; `steer_run` adds nothing to Ordin's turn, and journals `run_steered { run_id }` without the text.
+
+### Error Table (rows added)
+
+| Condition | Error | Code |
+|---|---|---|
+| Text empty or over 4,000 characters, or not a coding run | `OrdinHostError::Invalid` | `OH_INPUT_INVALID` |
+| The run is unknown or of another workspace | refused | `OH_RUN_UNKNOWN` (existing) |
+| The run has ended | refused | `OH_RUN_ENDED` |
+| The adapter does not offer `Tell` | refused | `OH_STEER_UNSUPPORTED` |
+| The run waits to start | refused | `OH_STEER_NOT_STARTED` |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Steering one run from its task screen (OH-STEER-1 to OH-STEER-4)
+
+  Scenario: Happy path — the message reaches that run only (OH-STEER-1, OH-STEER-2)
+    Given two coding runs A and B are running in one workspace
+    When steer_run is called on A with "Leave the tests alone"
+    Then the supervisor's tell receives the text for A only
+    And B and Ordin's conversation run receive nothing
+
+  Scenario: Happy path — a paused run is answered (OH-STEER-2)
+    Given coding run A is paused on a person's question
+    When steer_run is called on A with "Use the existing helper"
+    Then resume_with_decision is called with that answer and the outcome is Answered
+
+  Scenario: Error case — the run has ended (OH-STEER-3)
+    Given coding run A has ended
+    When steer_run is called on A
+    Then it is refused with OH_RUN_ENDED
+
+  Scenario: Error case — the run waits to start (OH-STEER-3)
+    Given coding run D waits to start behind three coding runs
+    When steer_run is called on D
+    Then it is refused with OH_STEER_NOT_STARTED and nothing is queued
+
+  Scenario: Security — the text is not journalled (OH-STEER-4)
+    When steer_run succeeds
+    Then the journal holds run_steered without the text
+```
+
+### Gaps
+
+- **OH-STEER-G1** `SessionSupervisor::tell` (SUP-TELL-1) is specified but not found in `crates/ordin-session-supervisor/src`; OH-STEER depends on it being built.
+- **OH-STEER-G2** Closed 2026-12-06: `OH_RUN_ENDED` reconciled — an unknown run or one of another workspace now answers the existing `OH_RUN_UNKNOWN` (OH-STEER-2); `OH_RUN_ENDED` is kept as a new code, because neither existing code means "has already ended" (`OH_RUN_NOT_ENDED` is its opposite, OH-UR-1's refusal to undo a run still going; `OH_RUN_NOT_INTERRUPTED` is Try again's); the ServiceApi.md entry is SVC-CG-2 and the ScreensModule.md counterpart is SM-CG-7.1. Original text: `steer_run`, `SteerOutcome`, `runs.steer`, `OH_STEER_UNSUPPORTED`, `OH_STEER_NOT_STARTED`, `OH_RUN_ENDED` and `run_steered` are new names introduced here; `OH_RUN_ENDED` was not checked against the host's existing error codes and must be reconciled with them (or replaced by an existing code) before approval. The ServiceApi.md and ScreensModule.md counterparts are not drafted.
+
+## Amendment 2026-12-06 — A workflow's "Commit when it finishes" is stored in the workflow (OH-WFC-1 to OH-WFC-4) (UX-A95; Approved)
+
+> **Status:** Approved by the user 2026-12-06 ("approve, go with your recommendations": the workflow's switch is stored in the workflow definition itself, and imports, duplicates and shares reset it to off). Source: HLD revision 0.83.0, UX-A95; plan 29 FU-004; ScreensModule.md G-CG-5 and SM-CG-8.2; CrewOrchestrator.md CO-CODE-G2; ProjectService.md PRJ-WFC-G2. **derivedFromHld:** 0.83.0. Every section above stays in force except where a bullet below amends a step. Counterparts: WorkspaceService.md WS-CC-1 to WS-CC-6 (the workspace's switch); ProjectService.md PRJ-CG-8 (`CommitWorkflowRun.workflow_commit_on`); CrewOrchestrator.md CO-CODE-5 and CO-CODE-7 as amended.
+>
+> Evidence read: *Workflow file, format 3* above (`WorkflowFile { format, name, purpose, inputs, agents, steps, limits, origin }`, `deny_unknown_fields`); Internal Logic F step 20 (`workflows.save` stores the file as the version's content JSON), 21 (`restore`), 23 (`duplicate`: content copied as version 1), 25 (`export`: YAML, keys in the order of the struct), 26 (`import`), and G step 29 (`add_from_repository`), 30 (`share`: serialised as in step 25), 31 (`use_newer`).
+
+- **OH-WFC-1 The field.** `WorkflowFile` gains, after `origin`:
+
+  ```rust
+  /// "Commit when it finishes" (UX-A95). Read only when the workflow has a coding step
+  /// (CrewOrchestrator.md CO-CODE-1) and the workspace allows it (WorkspaceService.md WS-CC-3).
+  #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+  pub commit_when_finishes: bool,
+  ```
+
+  It is stored with each version's content by `workflows.save` (step 20), so it is part of the workflow definition and versioned with it; `restore` (step 21) brings back the value the restored version held. A stored version without the field reads as `false`.
+- **OH-WFC-2 Never carried out of the workspace.** Every path that copies a workflow writes `false`: `duplicate` (step 23) sets it `false` in the copied version 1; `export` (step 25) and `share` (step 30) serialise the version with the field `false`, so the YAML never holds the key and an earlier Ordin, whose format 3 has `deny_unknown_fields`, still reads the file; `import` (step 26), `add_from_repository` (step 29) and `use_newer` (step 31) set it `false` after parsing, whatever the file says. The person turns it on again in the workflow's editor (ScreensModule.md SM-CG-8.2). A coding step's `code_in` (phase-2c-shared-types-wire.md W-CG-2) is cleared on the same paths, except a duplicate into the same workspace, because a place belongs to one workspace on one computer.
+- **OH-WFC-3 Saving.** `workflows.save` with `commit_when_finishes: true` on a workflow with no coding step stores `false` and logs `ordin_host.workflow_commit_ignored { workflow_id }`; this is not a check problem. Saving does not read the workspace's switch: it is read at commit time (ProjectService.md PRJ-CG-8), so turning the workspace's switch off later needs no change to any workflow.
+- **OH-WFC-4 Read for the crew run.** `workflow_version(workflow_id, version)` returns the field with the rest of the file; the Crew Orchestrator reads it from the version the crew run started from (CrewOrchestrator.md CO-CODE-5), so saving a new version while a crew runs does not change that run.
+
+### Error Table (rows added)
+
+| Condition | Outcome | Code |
+|---|---|---|
+| A file to import carries `commit_when_finishes: true` | Imported with it `false` | — |
+| Saved on with no coding step | Stored `false`, logged | `ordin_host.workflow_commit_ignored` (log) |
+| An older stored version has no field | Read as `false` | — |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: A workflow's Commit when it finishes (OH-WFC-1 to OH-WFC-4)
+
+  Scenario: Happy path — saved with the workflow (OH-WFC-1)
+    Given the workflow "Rates" has a coding step
+    When workflows.save is called with commit_when_finishes true
+    Then version 2's content holds commit_when_finishes true
+
+  Scenario: Edge case — a duplicate starts off (OH-WFC-2)
+    Given "Rates" version 2 holds commit_when_finishes true
+    When workflows.duplicate is called for version 2
+    Then the copy's version 1 holds commit_when_finishes false
+
+  Scenario: Edge case — export and share never carry it (OH-WFC-2)
+    When workflows.export is called for "Rates" version 2
+    Then the YAML has no key commit_when_finishes
+
+  Scenario: Security — an imported file cannot turn commits on (OH-WFC-2)
+    Given a workflow file whose text holds commit_when_finishes true
+    When workflows.import is called with it
+    Then the imported draft holds commit_when_finishes false
+
+  Scenario: Edge case — no coding step (OH-WFC-3)
+    Given the workflow "Brief" has no coding step
+    When workflows.save is called with commit_when_finishes true
+    Then the version holds commit_when_finishes false and workflow_commit_ignored is logged
+```
+
+### Gaps
+
+None. The 2C wire copy of `WorkflowFile` gains the same field in phase-2c-shared-types-wire.md W-CG-1.

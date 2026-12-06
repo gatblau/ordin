@@ -1,6 +1,6 @@
 # Phase 2C — Shared Types Catalogue, part 2: wire and file-format types
 
-> **Spec set:** `ordin-desktop` · **Mode:** greenfield · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended 2026-01-10 (`StartRun.started_by_person`; approved by the user on 2026-01-10) · amended January 2026 (`ResultBlock::Checklist.confluence_link_id`, closing ScreensModule.md OQ-WR-2; Approved by the user 2026-01-10) · amended January 2026 (`Person.question` 0–16,000 characters, WIRE-PQ-1; Approved by the user 2026-01-29) · amended January 2026 (`Answer.text` 1–16,384 characters, WIRE-ANS-1; Approved by the user 2026-01-29) · amended January 2026 (a form for an agent's task, WIRE-TF-1 and WIRE-TF-2, ADR-119; Approved by the user January 2026) · amended January 2026 (a team workspace, §18 WIRE-TW-1 to WIRE-TW-4, ADR-121; Approved by the user January 2026) · amended 2026-02-28 (`ResultBlock::WorkflowSaved`, OrdinHost.md OH-WF-2; plan 26; Approved by the user 2026-02-28)
+> **Spec set:** `ordin-desktop` · **Mode:** greenfield · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended 2026-01-10 (`StartRun.started_by_person`; approved by the user on 2026-01-10) · amended January 2026 (`ResultBlock::Checklist.confluence_link_id`, closing ScreensModule.md OQ-WR-2; Approved by the user 2026-01-10) · amended January 2026 (`Person.question` 0–16,000 characters, WIRE-PQ-1; Approved by the user 2026-01-29) · amended January 2026 (`Answer.text` 1–16,384 characters, WIRE-ANS-1; Approved by the user 2026-01-29) · amended January 2026 (a form for an agent's task, WIRE-TF-1 and WIRE-TF-2, ADR-119; Approved by the user January 2026) · amended January 2026 (a team workspace, §18 WIRE-TW-1 to WIRE-TW-4, ADR-121; Approved by the user January 2026) · amended 2026-02-28 (`ResultBlock::WorkflowSaved`, OrdinHost.md OH-WF-2; plan 26; Approved by the user 2026-02-28) · amended 2026-12-06 (coding runs and workflows that change code, W-CG-1 to W-CG-8; Approved by the user 2026-12-06)
 > **derivedFromHld:** 0.69.0 · **Source HLD:** `docs/design/ordin-desktop/` · **Authored:** January 2026 · **Amended:** January 2026 (HLD-impact edits approved, decision 79; C-61 result); January 2026 (Phase 3 corrections, decision 80); January 2026 (ADR-103: team_knowledge commands noted); January 2026 (ADR-106: command count 354 in 38 groups, the `jira` group); January 2026 (ADR-108: command count 355; promoted to Approved by the user January 2026); January 2026 (ADR-109: command count 368, event kind `language_changed`, 19 kinds); January 2026 (ADR-110: command count 377, `TeamFolderStatus`, typed recall sub-queries and folder filters, the M-8 memory types, three team folder files); January 2026 (ADR-111: command count 390, `MessageBlock.memory_used`, the memory view types, the M-9 memory types); January 2026 (ADR-112, ADR-113: §12 the module `wire::knowledge_query` with `PageTier` and `PageStatus`, command count 395 in 39 groups, event kinds `knowledge_agents_changed` and `more_found`, the page and recall view additions); January 2026 (ADR-115: §12 per-document read access types); January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the diagram; Approved by the user January 2026); January 2026 (ADR-121: a team workspace, §18; Approved by the user January 2026)
 > **Index:** `phase-2-architecture.md` §2C · **Part 1:** `phase-2c-shared-types-domain.md`
 
@@ -2720,3 +2720,39 @@ A round trip of each new value through JSON gives the same value.
 - **W-GR-4** No existing type changes; `SourceLink.filed_in` (W-LF-1) now names a group.
 
 A round trip of each new value through JSON gives the same value.
+
+## Amendment 2026-12-06 — Coding runs and workflows that change code (W-CG-1 to W-CG-8) (UX-A94, UX-A95; Approved)
+
+> Approved by the user 2026-12-06 ("approve, go with your recommendations"). derivedFromHld: 0.83.0. Owners: CrewOrchestrator.md CO-CODE-1, OrdinHost.md OH-WFC-1 to OH-WFC-4 and OH-STEER-1, ProjectService.md PRJ-WFC-1 and PRJ-CG-1 to PRJ-CG-9, WorkspaceService.md WS-CC-1, HomeAndSearch.md HS-RUN-1, ServiceApi.md SVC-CG-1 to SVC-CG-4. Closes CrewOrchestrator.md CO-CODE-G1's 2C part. Domain counterpart: phase-2c-shared-types-domain.md D-CG-1.
+
+- **W-CG-1** `WorkflowFile` (§8) gains, after `origin`, `#[serde(default, skip_serializing_if = "std::ops::Not::not")] pub commit_when_finishes: bool` (OH-WFC-1). A file without the key reads as `false`; a file is never written with it (OH-WFC-2), so earlier readers with `deny_unknown_fields` still read every exported file.
+- **W-CG-2** `WorkflowFileStep::Agent` gains `#[serde(default, skip_serializing_if = "Option::is_none")] code_in: Option<PlaceId>` — the linked repository a coding step changes (CO-CODE-1). A place belongs to one computer's workspace, so export, share, import, add-from-repository, use-newer and a duplicate into another workspace write it `None`, and the step is drawn as needing a repository again (OrdinHost.md OH-WFC-2 applies to it as to `commit_when_finishes`).
+- **W-CG-3** `StartCodingTask` gains `#[serde(skip_serializing_if = "Option::is_none")] based_on: Option<CodingTaskId>` (PRJ-WFC-1); `CommitWorkflowRun { crew_run_id, coding_task_id, workflow_name, workflow_commit_on }` (PRJ-CG-8) is in-process only and crosses no wire.
+- **W-CG-4** `ReviewTask.overlaps: Vec<EntryOverlap>` (omitted when empty) and `EntryOverlap { entry_id: ChangeSetEntryId, also_changed_by: Vec<CodingTaskId>, conflicts_with_accepted: bool }` (PRJ-CG-2).
+- **W-CG-5** `WorkflowBranch { project_id, branch, crew_run_id, coding_task_id, workflow_name, state: WorkflowBranchState, approval_id?, last_error?, created_at }` and `WorkflowBranchState { waiting, push_asked, pushed, brought_in, removed }` (snake_case, PRJ-CG-4).
+- **W-CG-6** `RepositoryCodeSetting { workspace_id, place_id, workflows_may_commit: bool, changed_at? }` (WS-CC-1).
+- **W-CG-7** `WaitingRun { run_id: RunId, request: String }` (request ≤ 80 characters) and `HomeRow.run: Option<WaitingRun>` (omitted when `None`) (HS-RUN-1); `SteerOutcome { told, answered }` (snake_case, OH-STEER-1).
+- **W-CG-8** Inputs: `ProjectsForPlaceInput { place_id }`, `ProjectsSetLanguageServerPathInput { language, path: Option<String> }`, `ProjectsWorkflowBranchesInput { project_id }`, `ProjectsBringInBranchInput { project_id, branch }`, `ProjectsPushBranchInput { project_id, branch }` → `ProjectsPushBranchResult { approval_id }`, `ProjectsRemoveBranchInput { project_id, branch, confirmed: bool }`, `RunsSteerInput { workspace_id, run_id, text }`, `WorkspacesCodeSettingsInput { workspace_id }`, `WorkspacesSetWorkflowCommitInput { workspace_id, place_id, on: bool, confirmed: bool }`.
+
+| Condition | Code | Behaviour |
+|---|---|---|
+| A workflow file or stored version without `commit_when_finishes` or `code_in` | — | Read as `false` / `None` |
+| `WaitingRun.request` over 80 characters | — | Cut to 80 by the producer (HS-RUN-1) |
+
+```gherkin
+Feature: Shared types for coding runs and workflows that change code (W-CG-1 to W-CG-8)
+
+  Scenario: Round trip (W-CG-1 to W-CG-8)
+    Then a round trip of each new value through JSON gives the same value
+
+  Scenario: Edge case — an older file reads unchanged (W-CG-1, W-CG-2)
+    Given a format 3 workflow file with neither commit_when_finishes nor code_in
+    Then it reads with commit_when_finishes false and every code_in None
+
+  Scenario: Security — an exported file carries neither (W-CG-1, W-CG-2)
+    Given a stored version with commit_when_finishes true and a step with code_in P
+    When it is serialised for export
+    Then the YAML holds neither key
+```
+
+Gaps: none.

@@ -333,6 +333,79 @@ impl Core {
                 setup.start_background_checks().await;
             });
         }
+        // Localisation's changes reach the screens as `locale_changed` (each new value of
+        // `subscribe()`) and `language_changed` (each item of `language_changes()`), both through
+        // `Journal::append_event`; the screens reload their text on either.
+        // spec: ordin-desktop/components/Localisation#SA-RECON-05
+        if let (Some(localisation), Some(journal)) = (m.localisation.clone(), m.journal.clone()) {
+            let mut active = localisation.subscribe();
+            let mut changes = localisation.language_changes();
+            let shutdown = self.shutdown_token.clone();
+            tokio::spawn(async move {
+                loop {
+                    let (kind, data) = tokio::select! {
+                        _ = shutdown.cancelled() => return,
+                        changed = active.changed() => {
+                            if changed.is_err() {
+                                return;
+                            }
+                            let current = active.borrow_and_update().clone();
+                            ("locale_changed", serde_json::json!({ "active": current }))
+                        }
+                        change = changes.recv() => match change {
+                            Ok(change) => ("language_changed", serde_json::json!(change)),
+                            Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                            Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+                        },
+                    };
+                    if let Err(e) = journal.append_event(kind, data).await {
+                        tracing::warn!(
+                            component = "desktop",
+                            code = e.code(),
+                            kind,
+                            "localisation.event_failed"
+                        );
+                    }
+                }
+            });
+        }
+        // Each new pack from the Brand's `subscribe()` — a new active pack, or the same pack published
+        // again after a locale change — reaches the screens as `brand_changed`, and the coordinator's
+        // name reaches the Ordin Host through `set_policy`.
+        // spec: ordin-desktop/components/Brand#SA-RECON-04
+        if let (Some(brand), Some(journal)) = (m.brand.clone(), m.journal.clone()) {
+            let mut packs = brand.subscribe();
+            let host = m.ordin_host.clone();
+            let profile = m.profile.clone();
+            let shutdown = self.shutdown_token.clone();
+            tokio::spawn(async move {
+                loop {
+                    tokio::select! {
+                        _ = shutdown.cancelled() => return,
+                        changed = packs.changed() => if changed.is_err() { return },
+                    }
+                    let pack = Arc::clone(&packs.borrow_and_update());
+                    if let (Some(host), Some(profile)) = (&host, &profile) {
+                        host.set_policy(crate::wiring::host_policy(
+                            &profile.current().document,
+                            brand.coordinator_name(),
+                        ));
+                    }
+                    let data = serde_json::json!({
+                        "brand_identifier": pack.brand_identifier,
+                        "version": pack.version,
+                        "source": pack.source,
+                    });
+                    if let Err(e) = journal.append_event("brand_changed", data).await {
+                        tracing::warn!(
+                            component = "desktop",
+                            code = e.code(),
+                            "brand.event_failed"
+                        );
+                    }
+                }
+            });
+        }
         self.paths.log_missing_sidecars();
         Ok(())
     }

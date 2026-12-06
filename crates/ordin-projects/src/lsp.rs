@@ -535,7 +535,14 @@ impl ProjectService {
                 json!({
                     "processId": std::process::id(),
                     "rootUri": uri_of(root),
-                    "capabilities": {},
+                    // The client says what it uses: pushed diagnostics and completion. With
+                    // none, typescript-language-server pushes no diagnostics (spike C-33).
+                    "capabilities": {
+                        "textDocument": {
+                            "publishDiagnostics": {},
+                            "completion": { "completionItem": {} },
+                        },
+                    },
                     "initializationOptions": plugin.server_settings,
                 }),
                 limit,

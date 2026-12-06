@@ -1,6 +1,6 @@
 # SPEC: App Shell, Block Renderer (drawing side) · amended January 2026 (user decision; Approved by the user January 2026): one what-you-see editor wherever a person writes Markdown — the document editor, a knowledge page's body and an adopted page's body (SM-NS-4.6, the Edit of the ADR-104 amendment's item 3, SM-NS-13); an email draft keeps a plain text box
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (the dictation type is `DictationAvailability`) · amended January 2026 (ADR-115) · amended January 2026 (ADR-072) · amended January 2026 (FU-089, FU-127; approved by the user 2026-01-10) · amended January 2026 (FU-135, FU-136, FU-142; approved by the user 2026-01-10) · amended January 2026 (run-state message ids; Approved by the user 2026-01-10) · amended January 2026 (`confluencePublishing` wired to `workspaces.confluence_publishing`, SM-SF-10, closing G-SF-3; Approved by the user 2026-01-10) · amended January 2026 (screens wired to the commands of Phase 11, SM-WR-1 to SM-WR-10; Approved by the user 2026-01-10) · amended January 2026 (OQ-WR-1, OQ-WR-2 and OQ-WR-3 resolved, SM-WR-11 to SM-WR-14; Approved by the user 2026-01-10) · amended January 2026 (the crew plan's words and Start, SM-WR-15, closing SPEC-GAP-4 now that ServiceApi.md G-SCR-1 is closed; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (ADR-116; promoted to Approved by the user January 2026) · amended January 2026 (ADR-117, icons; promoted to Approved by the user January 2026) · amended 2026-01-28 (the memory models download on first use, SM-MD-1 to SM-MD-6; Approved by the user 2026-01-28) · amended 2026-01-29 (the labels of a crew run's states, SM-RS-6 and SM-RS-7; Approved 2026-01-29, user decision: complete the high and medium follow-ups) · amended 2026-01-29 (the second-install step's words, SM-FS-8; Approved 2026-01-29, user decision: complete the high and medium follow-ups) · amended January 2026 (a task's form opens from the tree, SM-AT-2 and SM-TF-1 to SM-TF-8, ADR-119; Approved by the user January 2026) · amended January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the memory diagram; Approved by the user January 2026) · amended January 2026 (a team workspace: share and open dialogs, the access card, Team activity, Leave, SM-TW-1 to SM-TW-12, ADR-121; Approved by the user January 2026) · amended January 2026 (the screen is called Memory and its Words tab Kinds of fact, SM-SF-25; user decision) · amended January 2026 (the support note names the logs, SM-NS-3; a kind of fact named by a kind of note, SM-SF-26; the walk-through's web pages and server address, G-SW-1 and G-SW-3 closed; user decision) · amended January 2026 (Install Claude Code and Check again on first start, SM-FS-9; no sentence sends the person to IT; user decision) · amended January 2026 (user decision; Approved by the user January 2026): one way into sharing, the **Share** link on the workspace's tree row (SM-TW-13); knowledge-only sharing is no longer offered on its own, a workspace with nothing shared shows one pointer line (SM-TK-2) and a workspace that shares its knowledge only is offered **Share the whole workspace** (SM-TW-14) · amended January 2026 (user decision; Approved by the user January 2026) (Skip, Dismiss and Not now on what waits, SM-DIS-1) · amended January 2026 (user decision; Approved by the user January 2026): actions in menus, content in panes — sharing moves into the workspace's ⋯ menu and the row keeps a team icon (SM-TW-1, SM-TW-13); a document's actions move into its ⋯ menu in the tree and the document page shows its name, location and preview (SM-NS-4, SM-RL-4, SM-ASK-1); a PDF is drawn with pdf.js (SM-PDF-1) · amended January 2026 (user decision; Approved by the user January 2026) (the Facts list at scale and topics of things: SM-SF-4, SM-SF-12, SM-SF-27) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-02-25 (Mermaid diagrams drawn in Markdown, SM-MM-1 to SM-MM-10; Approved by the user 2026-02-25) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (a code repository from GitHub, SM-CL-1 to SM-CL-9; Approved) · amended 2026-02-28 (Documents as one filing tree, SM-LF-1 to SM-LF-10, replacing SM-OF-1; Approved) · amended 2026-02-28 (the Documents tree as groups, SM-GR-1 to SM-GR-8, ADR-130; Approved) · amended 2026-02-28 (a group without a folder: no Move to…, dragging or Publish this folder automatically…; its Documents screen shows no files, SM-GR-4; user decision 2026-02-28)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (the dictation type is `DictationAvailability`) · amended January 2026 (ADR-115) · amended January 2026 (ADR-072) · amended January 2026 (FU-089, FU-127; approved by the user 2026-01-10) · amended January 2026 (FU-135, FU-136, FU-142; approved by the user 2026-01-10) · amended January 2026 (run-state message ids; Approved by the user 2026-01-10) · amended January 2026 (`confluencePublishing` wired to `workspaces.confluence_publishing`, SM-SF-10, closing G-SF-3; Approved by the user 2026-01-10) · amended January 2026 (screens wired to the commands of Phase 11, SM-WR-1 to SM-WR-10; Approved by the user 2026-01-10) · amended January 2026 (OQ-WR-1, OQ-WR-2 and OQ-WR-3 resolved, SM-WR-11 to SM-WR-14; Approved by the user 2026-01-10) · amended January 2026 (the crew plan's words and Start, SM-WR-15, closing SPEC-GAP-4 now that ServiceApi.md G-SCR-1 is closed; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (ADR-116; promoted to Approved by the user January 2026) · amended January 2026 (ADR-117, icons; promoted to Approved by the user January 2026) · amended 2026-01-28 (the memory models download on first use, SM-MD-1 to SM-MD-6; Approved by the user 2026-01-28) · amended 2026-01-29 (the labels of a crew run's states, SM-RS-6 and SM-RS-7; Approved 2026-01-29, user decision: complete the high and medium follow-ups) · amended 2026-01-29 (the second-install step's words, SM-FS-8; Approved 2026-01-29, user decision: complete the high and medium follow-ups) · amended January 2026 (a task's form opens from the tree, SM-AT-2 and SM-TF-1 to SM-TF-8, ADR-119; Approved by the user January 2026) · amended January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the memory diagram; Approved by the user January 2026) · amended January 2026 (a team workspace: share and open dialogs, the access card, Team activity, Leave, SM-TW-1 to SM-TW-12, ADR-121; Approved by the user January 2026) · amended January 2026 (the screen is called Memory and its Words tab Kinds of fact, SM-SF-25; user decision) · amended January 2026 (the support note names the logs, SM-NS-3; a kind of fact named by a kind of note, SM-SF-26; the walk-through's web pages and server address, G-SW-1 and G-SW-3 closed; user decision) · amended January 2026 (Install Claude Code and Check again on first start, SM-FS-9; no sentence sends the person to IT; user decision) · amended January 2026 (user decision; Approved by the user January 2026): one way into sharing, the **Share** link on the workspace's tree row (SM-TW-13); knowledge-only sharing is no longer offered on its own, a workspace with nothing shared shows one pointer line (SM-TK-2) and a workspace that shares its knowledge only is offered **Share the whole workspace** (SM-TW-14) · amended January 2026 (user decision; Approved by the user January 2026) (Skip, Dismiss and Not now on what waits, SM-DIS-1) · amended January 2026 (user decision; Approved by the user January 2026): actions in menus, content in panes — sharing moves into the workspace's ⋯ menu and the row keeps a team icon (SM-TW-1, SM-TW-13); a document's actions move into its ⋯ menu in the tree and the document page shows its name, location and preview (SM-NS-4, SM-RL-4, SM-ASK-1); a PDF is drawn with pdf.js (SM-PDF-1) · amended January 2026 (user decision; Approved by the user January 2026) (the Facts list at scale and topics of things: SM-SF-4, SM-SF-12, SM-SF-27) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-02-25 (Mermaid diagrams drawn in Markdown, SM-MM-1 to SM-MM-10; Approved by the user 2026-02-25) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (a code repository from GitHub, SM-CL-1 to SM-CL-9; Approved) · amended 2026-02-28 (Documents as one filing tree, SM-LF-1 to SM-LF-10, replacing SM-OF-1; Approved) · amended 2026-02-28 (the Documents tree as groups, SM-GR-1 to SM-GR-8, ADR-130; Approved) · amended 2026-02-28 (a group without a folder: no Move to…, dragging or Publish this folder automatically…; its Documents screen shows no files, SM-GR-4; user decision 2026-02-28) · amended 2026-12-06 (the Code group, coding runs and workflows that commit, SM-CG-1 to SM-CG-9; Approved by the user 2026-12-06)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.72.0
 > **Crate:** `apps/desktop/ui/` (screens module, TypeScript; npm package `@ordin/screens`, private) · **Build phase:** 12 · **Programs:** D
@@ -6118,7 +6118,7 @@ Feature: The Settings walk-through (SM-SW-1 to SM-SW-17)
 ### Gaps
 
 - **G-SW-1** *Opening a web page or another app.* Closed, amended January 2026 (user decision; Approved by the user January 2026): `app.open_web_page` (ServiceApi.md SVC-WEB-1) opens the two pages ordin names, and SM-SW-5 and SM-SW-11 draw **Open BotFather in Telegram** and **Open Atlassian's token page**.
-- **G-SW-2** *The side tree's Code group.* 11 §5.11 puts **Open in [IDE]** on the Code group, its repository and each file; the Code group is not drawn in this build, so SM-SW-7.1 draws it on the code editor's bar and on *Changes waiting*. When the Code group is built, its group, repository and file rows carry it as SM-SW-7.1 states.
+- **G-SW-2** *The side tree's Code group.* Closed 2026-12-06 by SM-CG-1 to SM-CG-4 (Approved by the user 2026-12-06). 11 §5.11 puts **Open in [IDE]** on the Code group, its repository and each file; the Code group is not drawn in this build, so SM-SW-7.1 draws it on the code editor's bar and on *Changes waiting*. When the Code group is built, its group, repository and file rows carry it as SM-SW-7.1 states.
 - **G-SW-3** *Connect again with the address filled in.* Closed, amended January 2026 (user decision; Approved by the user January 2026): `ServerView` carries `address` (ServiceApi.md SVC-SRV-1), and **Connect again…** fills it in (SM-SW-12).
 - **G-SW-4** *Read the terms of reference* in About (11 §4, UX-A70). No terms document or command that returns one exists in this build.
 
@@ -6444,6 +6444,82 @@ Feature: Collapsing the side panes (SM-PC-1)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-06 — the agent layout follows the work, and focus on one screen (SM-WL-1 to SM-WL-4; Approved by the user 2026-12-05; 11 §4, UX-A92, UX-A93)
+
+Amends SM-PC-1's paragraph on `pane-agent-work`: the fixed 60/40 split is replaced by SM-WL-1 and SM-WL-2. Everything else in SM-PC-1 stands — the button, its place, `aria-pressed`, and that pressing it again restores the panes' collapsed state and widths exactly.
+
+- **SM-WL-1 The split follows what is in front.** While the agent layout is on (`ordin.view.panel.agent_work` set, window not narrow), the layout has two states. *Talking* (the default): the conversation takes the talking share of the width left after the side panel's strip (default 60%). *Reviewing*: the screen area takes the reviewing share (default 60%; the conversation the rest). The layout enters *reviewing* when the person brings the `changes-waiting` screen, or the `run` screen of a run that has ended (SM-RS-1, a task's results), to the front (opening it, choosing its tab, or **Open** on its card or on an SM-WL-3 line), and returns to *talking* when focus moves into the conversation's message box or the person chooses a conversation tab. A screen Ordin opens without coming to the front (11 §4, "Results that arrive later open as a new tab marked *new*") changes nothing. The change of width is not animated when the computer asks for reduced motion (§10).
+- **SM-WL-2 The person drags the split.** In the agent layout the separator between the screen area and the conversation is the window splitter of UX-A16 (arrow keys, Home and End to the limits, Enter or double-click to restore), with the conversation's share limited to 30%–75%. Dragging in *talking* sets the talking share; dragging in *reviewing* sets the reviewing share. Both are remembered as `ordin.view.panel.agent_work_split`. The conversation's own width, `ordin.view.panel.conversation`, is never changed by it.
+- **SM-WL-3 Agent runs at the top of the conversation.** While the agent layout is on and the side panel is a strip, the conversation draws, above its messages and under its tabs, one line per row of the open workspace's **Running now** (SM-RN-1: `home.view` with the workspace filter, the same `HomeRow`s), each with its state label (11 §8), the number of changes waiting where it has any, and **Open** (`agent-runs-open`), which opens the row's target as SM-RN-1 does. The lines are a list with accessible name `agent-runs-heading`; with no rows, nothing is drawn. Leaving the agent layout, or restoring the side panel, removes them. It reads the rows; it never marks Home opened.
+- **SM-WL-4 Focus on this screen.** An icon button (`i-expand`, see Gaps) at the end of the screen tabs row, after **More tabs (N)**, with `aria-pressed` and the words `pane-focus-screen` as `aria-label` and `title`. Pressed, it collapses the side panel and the conversation to their strips together, keeping their earlier collapsed state to restore, as the agent layout does; pressed again, or **Show the conversation** or **Show the side panel** pressed on a strip, restores both exactly. While on, a waiting item that arrives (a new entry in *Needs you*) draws a mark and its count on the button, and its accessible name becomes `pane-focus-screen-waiting`. It is independent of the agent layout: pressing it while the agent layout is on leaves the agent layout (as collapsing the conversation does under SM-PC-1). Remembered as `ordin.view.panel.focus`. In a narrow window it collapses the side panel only, because the conversation already slides over.
+
+### Strings (added; en-GB)
+
+| Id | Text |
+|---|---|
+| `pane-agent-work` | Work with agents: a wide conversation, the side panel folded *(replaces "Make the conversation wide for working with agents")* |
+| `agent-runs-heading` | Agent work in this workspace |
+| `agent-runs-open` | Open |
+| `pane-focus-screen` | Focus on this screen |
+| `pane-focus-screen-waiting` | Focus on this screen · { $count } waiting for you |
+
+### View preferences (added to the table of view preferences)
+
+| Key | Value | Default |
+|---|---|---|
+| `ordin.view.panel.agent_work_split` | `{ "talking": number, "reviewing": number }`, the conversation's share of the width left, in percent, 30–75 each | `{ "talking": 60, "reviewing": 40 }` |
+| `ordin.view.panel.focus` | `null`, or `{ "restore": { "rail": boolean, "conversation": boolean } }` | `null` |
+
+```gherkin
+Feature: The agent layout follows the work (SM-WL-1 to SM-WL-4)
+
+  Scenario: Happy path — a review turns the split over (SM-WL-1)
+    Given the agent layout is on
+    When the person chooses the Changes waiting tab
+    Then the screen area has 60% of the width left and the conversation 40%
+    When the person clicks in the message box
+    Then the conversation has 60% again
+
+  Scenario: Edge — a result that arrives later moves nothing (SM-WL-1)
+    Given the agent layout is on and the person is reading the conversation
+    When a task's results open as a new tab marked new
+    Then the split stays as it was
+
+  Scenario: Happy path — dragging is kept per state (SM-WL-2)
+    Given the agent layout is on and the split is in reviewing
+    When the person drags the separator so the conversation has 30%
+    Then reviewing keeps 30% after the window opens again, and talking stays at 60%
+
+  Scenario: Edge — the split's limits (SM-WL-2)
+    When the person presses End on the separator
+    Then the conversation has 75% and no more
+
+  Scenario: Happy path — agent runs in view while the tree is folded (SM-WL-3)
+    Given the agent layout is on and two tasks run in the open workspace
+    Then the conversation shows two lines under "Agent work in this workspace", each with its state and Open
+
+  Scenario: Edge — nothing running (SM-WL-3)
+    Given the agent layout is on and nothing runs or waits
+    Then no agent work lines are drawn
+
+  Scenario: Happy path — focus and back (SM-WL-4)
+    When the person presses Focus on this screen
+    Then the side panel and the conversation become strips
+    When the person presses it again
+    Then both are as they were before
+
+  Scenario: Edge — something waits while focused (SM-WL-4)
+    Given focus on this screen is on
+    When an approval arrives in Needs you
+    Then the button shows a count of 1 and reads "Focus on this screen · 1 waiting for you"
+```
+
+### Gaps
+
+- **G-WL-1.** Closed 2026-12-06: a task's results screen is `run` (SM-RS-1; `apps/desktop/ui/src/lib/shell/screens.ts` `SCREEN_IDS.run`), and SM-WL-1 names it for a run that has ended. Two attempts are part of `changes-waiting` (11 §5.11).
+- **G-WL-2.** Open. Checked 2026-12-06: `i-expand` is not among the prototype's icons (`user-interface.html` defines `i-fold` and `i-unfold`, not `i-expand`); the icon is chosen from that set or added to it by a prototype amendment.
+- **G-WL-3.** Open. Checked 2026-12-06: `HomeRow` (`apps/desktop/ui/src/lib/service-api/types.gen.ts`) carries `at`, `is_new`, `line`, `opens`, `run_again`, `workspace_id` and `workspace_name`, and no number of changes waiting; until it does, the line shows the state only.
 
 ## Amendment January 2026 — Publish to…, the Documents overview, one agent's page, Keep as dashboard
 
@@ -9084,3 +9160,287 @@ Feature: Groups in the tree (SM-GR)
 ```
 
 Gaps: none.
+
+## Amendment 2026-12-06 — the Code group, a repository document, code against the documents, coding runs and workflows that commit (SM-CG-1 to SM-CG-9) (Approved; plan 29 Phase 1; 11 §4, §5.11, §5.20, UX-A19, UX-A92, UX-A94, UX-A95; revision 0.83.0)
+
+> **Status:** Approved by the user 2026-12-06 ("approve, go with your recommendations"; plan 29, assumption A1). Source: 11 §4 and §5.11 (*Code appears when a workspace links a code repository*, UX-A19, *A repository document is both a document and a file*), UX-A94 and UX-A95 of revision 0.83.0, and the prototype scenes `eng`, `engTwo`, `engLang`, `engEdit`, `engLs`, `engCheck` and `engMd` (`docs/design/ordin-desktop/user-interface.html`, `codeGroup`, `projNode`, `codeCheck`). Closes G-SW-2. Evidence read: `apps/desktop/ui/src/lib/views/engineering/register.ts` (screens `code-editor`, `changes-waiting`, `terminal`, `project-settings`; a screen key is `<id>:<instance>`, the editor's instance `<project id>:<path>`, the others' the project id), `apps/desktop/ui/src/lib/views/engineering/projects.ts` (SM-WR-4), `apps/desktop/ui/src/lib/service-api/commands.gen.ts` (every command cited below), `crates/ordin-localisation/catalogues/en-GB/screens.ftl` (`state-queued`, the `engineering-*` and `open-in-ide*` strings). Every rule above stays in force except where a bullet below says it amends one.
+
+- **SM-CG-1 The Code group (closes G-SW-2; 11 §4, UX-A22).** In a workspace with a link of kind `git_repository_folder` (`workspaces.links`), the side tree draws, after the *Documents* group, a group row **Code** (`tree-code`, icon `i-code`) while `ordin.view.tree.show[<workspace id>].code` is true. It holds one repository row per such link. Its mark is the number of change-set entries still `pending` across its repositories (`projects.review { project_id }` per repository), drawn as the tree's waiting mark with the accessible name `code-row-waiting`; none, no mark. Choosing the row opens `changes-waiting:<project id>` for its first repository. Its ⋯ and right-click menu holds, in this order: **Review changes** (`code-open-changes`, opens `changes-waiting:<project id>`), **Open in [IDE]** (SM-CG-4), **Open terminal** (`code-open-terminal`, opens `terminal:<project id>`), **Check the code against the documents** (`code-check-documents`, SM-CG-6), a separator, and **Remove [repository] from this workspace…** (11 §5.11 *Removing the repository*, unchanged). With two or more repositories, the items that name one repository act on the first; each repository row carries its own.
+- **SM-CG-2 A repository row.** Under **Code**, one row per linked repository: the repository's `Project.display_name`, its `current_branch` in the row's second, quieter text, and the host's icon (`i-gh` for github.com, `i-gl` for a GitLab host, `i-project` otherwise). Its project is read as SM-WR-4 states (`projects.get`), its project id read with `projects.for_place { place_id: the link's place_id }` (ProjectService.md PRJ-CG-1); `None` draws the `PROJ_NOT_FOUND` row below. Its children are the repository's folders and files, read with `files.list_folder { place_id: Project.place_id, folder, sort }` one folder at a time as it is expanded. Its menu holds: **Review changes** (as SM-CG-1, for this repository), **Open in [IDE]** (SM-CG-4, `path` absent), **Open terminal** (`terminal:<project id>`), **Project settings** (`code-open-settings`, opens `project-settings:<project id>`; the screen of step 9's Project settings row, unchanged), and **Copy path** (`code-copy-path`, the repository's folder). Its mark is the number of its `pending` entries, as SM-CG-1.
+- **SM-CG-3 Folder and file rows.** A folder row expands only. A file row's own choice opens `code-editor:<project id>:<path>`; a Markdown file (`.md`) opens as a document instead (SM-CG-5). A file's menu holds, in this order: **Show as a document** (`code-show-as-document`, `.md` files only), **Open in editor** (`code-open-in-editor`), **Open in [IDE]** (SM-CG-4, with the file's path), **Review changes** (only while the file has `pending` entries; opens `changes-waiting:<project id>` scrolled to the file's first entry), and **Copy path**. A file with `pending` entries draws their number as its mark; where an entry is the engineer's and an agent's change to the same file (11 §5.11), the mark's accessible name is `code-row-both-changed`.
+- **SM-CG-4 Open in [IDE] on the Code group, the repository and each file (extends SM-SW-7.1).** SM-SW-7.1's actions — one IDE as `open-in-ide`, two or more as the `open-in-ide-menu` items, each sending `projects.open_in_ide { project_id, ide_id, path }` — are also drawn in the menus of SM-CG-1 (repository root, `path` absent), SM-CG-2 (`path` absent) and SM-CG-3 (the file's repository-relative `path`; never on a folder row). The code editor's bar and *Changes waiting* keep theirs. Nothing is written to the conversation; `open-in-ide-opened` is drawn in a polite status line; `PROJ_IDE_NOT_FOUND` and `PROJ_IDE_START_FAILED` draw their sentences beside the tree in a polite status line. With no IDE ticked, no item is drawn.
+- **SM-CG-5 Documents · Code, and a repository document edited as a document (UX-A19; 11 §5.11 *A repository document is both a document and a file*; prototype `engMd`).**
+    1. **The switch.** While the open workspace has a `git_repository_folder` link, the side rail draws above the tree **Show:** with two toggle buttons, **Documents** and **Code** (`rail-show-documents-code`, `aria-pressed` each), stored as `ordin.view.tree.show` (unchanged key). Pressing the only one pressed changes nothing: one always stays on. Hiding a group hides its rows only; *Needs you*, Home and *Changes waiting* are unchanged. With no such link the switch is not drawn and both groups are shown.
+    2. **The document side.** A Markdown file of a linked repository opened as a document (from the *Documents* group where its folder is filed there, from **Show as a document**, or from the file row) opens the document page of step 9 for it, with the line `code-also-in-code` ("Also [path] in Code") and **Open in editor** (`code-open-in-editor`). **Edit** and **Show Markdown** work as for any Markdown document. **Save** sends `projects.save_file { project_id, path, text, expected_hash }` — never `files.save_edit` — so the edit is written into the working copy and joins *Changes waiting* as the engineer's own change (ProjectService.md, `save_file` step 7). `PROJ_FILES_FAILED` keeps the unsaved text and draws its sentence with **Try again**.
+    3. **Commit.** The edit goes back only with the engineer's commit on *Changes waiting* (`projects.commit` then `projects.push`, unchanged); the document page draws no publish or send-back button for a repository file. After a push, what happens to its published copies is the Publish Service's (ADR-069), and the conversation's line about it is Ordin's; nothing on this screen changes for it.
+- **SM-CG-6 Check the code against the documents (prototype `engCheck`; 11 §5.11, UX-A18).** **Check the code against the documents** (SM-CG-1) sends `ordin.send_message` with the text `code-check-question` ("Does the code match the documents in this workspace?") in the open workspace's conversation, as if the person had typed it, and moves focus to the message list. Ordin answers in the conversation; nothing opens as a screen. The answer is drawn as a `result` card titled `code-check-title` with one row per file: the file's path, one line saying which document it follows or departs from, and its actions — **Review changes** where the file has `pending` entries, otherwise **Open in editor** and **Ask for a change** (`code-check-ask-change`). **Ask for a change** sends `ordin.send_message` with `code-check-ask-change-text` (the file's path and the line), so Ordin hands a coding task to an agent as for any coding request; its result joins *Changes waiting* as a change set of its own, and the button reads `code-check-asked` and is disabled for that row. Until the comparison card's block exists (G-CG-2), Ordin's answer is drawn as an ordinary `message` block, and **Ask for a change** is not drawn.
+- **SM-CG-7 Several coding runs: a task screen per run, Needs you by run, overlap marks (UX-A94).**
+    1. **The task screen.** A coding run opens on the screen `run:<run id>` (SM-RS-1). For a run that has a coding task, the screen also draws, under its progress, the run's changes waiting with whether its tests pass (`engineering-tests-passed`, `engineering-tests-failed`) and **Review changes** (opens `changes-waiting:<project id>` scrolled to the run's change set), and, while the run is `queued`, `running` or `paused`, a message box labelled `run-steer` with **Send** (`run-steer-send`). The box steers that run only: **Send** sends `runs.steer { workspace_id, run_id, text }` (OrdinHost.md OH-STEER-1; ServiceApi.md SVC-CG-2); an empty box sends nothing; a refusal draws its sentence under the box and keeps the text (Error Table rows `OH_RUN_ENDED`, `OH_STEER_UNSUPPORTED`, `OH_STEER_NOT_STARTED`). The run's own messages are drawn on this screen, not in the workspace's conversation, which draws one line per run with **Open** (SM-WL-3's lines).
+    2. **Waiting to start.** A coding run in state `queued` reads `state-queued` ("Waiting to start", 11 §8) with **Cancel** (`runs.stop { run_id }`), on its screen and on its line.
+    3. **Needs you by run.** In *Needs you*, inside each workspace's group, items whose `HomeRow.run` is present (HomeAndSearch.md HS-RUN-1) are grouped under `run.request` (`run-group-heading`, at most 80 characters), one group per `run.run_id`; other items keep their order above them.
+    4. **Overlap marks.** On *Changes waiting*, a file entry that another run's pending change set also changes draws `changes-also-changed-by` with the other run's request, on both runs' entries. Once one run's entry for that file is accepted, the other's offers **Keep the accepted one** (`changes-keep-accepted`) and **Use this one** (`changes-use-this`), each sending `projects.decide_entry` for that entry; nothing is applied over an accepted change without one of the two. The overlap itself is `ReviewTask.overlaps` (ProjectService.md PRJ-CG-2): `also_changed_by` draws `changes-also-changed-by`, `conflicts_with_accepted` offers the two buttons.
+- **SM-CG-8 Code settings… and Commit when it finishes (UX-A95).**
+    1. **Code settings….** In a workspace with a `git_repository_folder` link, the workspace's actions menu holds **Code settings…** (`code-settings`), a screen `code-settings:<workspace id>` with one switch per linked repository: `code-settings-commit` ("Workflows may commit to their own branch in [repository]"), off by default. Turning it on opens the confirmation pattern titled `code-settings-commit-title`, body `code-settings-commit-body`, verb `code-settings-commit-verb` (not destructive) and **Cancel**; **Cancel** sends nothing and the switch stays off. Turning it off acts at once and draws `code-settings-commit-off` in a polite status line. The screen reads `workspaces.code_settings { workspace_id }` and sends `workspaces.set_workflow_commit { workspace_id, place_id, on, confirmed }` (WorkspaceService.md WS-CC-3, WS-CC-4; ServiceApi.md SVC-CG-3): `confirmed: true` only after the confirmation's verb, `on: false` with `confirmed: false`.
+    2. **The workflow's switch.** On the workflow screen's editor (SM-WF), a workflow with a coding step draws, only where the workspace's switch is on for that step's repository, the switch `workflow-commit-when-finishes` ("Commit when it finishes"), off by default; where the workspace's switch is off it is drawn disabled with `workflow-commit-not-allowed` ("Not allowed in this workspace"). It is saved with the workflow as `WorkflowFile.commit_when_finishes` (`workflows.save`; OrdinHost.md OH-WFC-1). An imported, duplicated or shared workflow is drawn with it off (OH-WFC-2).
+    3. **A coding step's line.** A coding step reads `workflow-step-changes-code` ("Changes code in [repository]"), and **What happens when you run it** reads `workflow-code-review-at-end` or, with both switches on, `workflow-code-commits-to-branch` with the branch.
+- **SM-CG-9 A workflow run's branch in Changes waiting (UX-A95).** A workflow run that committed to its own branch draws, at the top of *Changes waiting*, one entry `changes-branch-line` (the workflow's name and the branch) with **Bring in** (`changes-bring-in`), **Push…** (`changes-push-branch`) and **Remove branch…** (`changes-remove-branch`). **Bring in** brings the branch's changes into the working copy as pending entries for review as usual. **Push…** opens the approval card (11 §5.5), never pushes from the button. **Remove branch…** uses the confirmation pattern (`changes-remove-branch-title`, `changes-remove-branch-body`, verb `changes-remove-branch-verb`, a removing verb, never the default). A run whose checks failed commits nothing: its changes are pending entries as for any coding run and its screen says why (`workflow-commit-checks-failed`). The lines are `projects.workflow_branches { project_id }`; **Bring in** sends `projects.bring_in_branch`, **Push…** `projects.push_branch` (which opens the card and answers its `approval_id`), and **Remove branch…** `projects.remove_branch { …, confirmed: true }` after the confirmation (ProjectService.md PRJ-CG-4 to PRJ-CG-7). A line whose `last_error` is `PROJ_PUSH_DENIED` or `PROJ_PUSH_REFUSED` draws that code's sentence under it, with **Push…** still offered.
+
+### Strings (added; en-GB)
+
+| Id | Text | Source |
+|---|---|---|
+| `tree-code` | Code | 11 §4; prototype `codeGroup` |
+| `code-row-waiting` | { $count } { $count -> [one] change [*] changes } waiting for your review | prototype `codeGroup` |
+| `code-row-both-changed` | { $count } change waiting — you and the agent both changed this file | prototype `projNode` |
+| `code-open-changes` | Review changes | prototype `codeGroup` |
+| `code-open-terminal` | Open terminal | prototype `codeGroup` |
+| `code-open-settings` | Project settings | `engineering-settings-title` |
+| `code-check-documents` | Check the code against the documents | prototype `codeGroup` |
+| `code-open-in-editor` | Open in editor | prototype `projNode` |
+| `code-copy-path` | Copy path | prototype `projNode` |
+| `code-show-as-document` | Show as a document | prototype `projNode` |
+| `code-also-in-code` | Also { $path } in Code | 11 §5.11 |
+| `code-check-question` | Does the code match the documents in this workspace? | prototype `codeCheck` |
+| `code-check-title` | Code compared with the documents | prototype `codeCheck` |
+| `code-check-ask-change` | Ask for a change | prototype `codeCheck` |
+| `code-check-ask-change-text` | Change { $path } so it follows the documents: { $line } | chosen here |
+| `code-check-asked` | Asked | chosen here |
+| `run-steer` | Message for this run only | chosen here, from 11 UX-A94 |
+| `run-steer-send` | Send | chosen here |
+| `run-group-heading` | { $request } | 11 UX-A94 |
+| `changes-also-changed-by` | Also changed by { $run } | 11 UX-A94 |
+| `changes-keep-accepted` | Keep the accepted one | 11 UX-A94 |
+| `changes-use-this` | Use this one | 11 UX-A94 |
+| `code-settings` | Code settings… | 11 UX-A95 |
+| `code-settings-commit` | Workflows may commit to their own branch in { $repository } | 11 UX-A95 |
+| `code-settings-commit-title` | Let workflows commit in { $repository }? | chosen here |
+| `code-settings-commit-body` | Each workflow still needs its own "Commit when it finishes" turned on. It commits only to a branch of its own, after its checks pass. Pushing always asks you. | 11 UX-A95 |
+| `code-settings-commit-verb` | Let workflows commit | chosen here |
+| `code-settings-commit-off` | Workflows no longer commit in { $repository }. | chosen here |
+| `workflow-commit-when-finishes` | Commit when it finishes | 11 UX-A95 |
+| `workflow-commit-not-allowed` | Not allowed in this workspace | 11 UX-A95 |
+| `workflow-step-changes-code` | Changes code in { $repository } | 11 UX-A95 |
+| `workflow-code-review-at-end` | You review the code changes at the end | 11 UX-A95 |
+| `workflow-code-commits-to-branch` | Commits to its own branch, { $branch } | 11 UX-A95 |
+| `workflow-commit-checks-failed` | The checks failed, so nothing was committed. The changes wait for you in Changes waiting. | 11 UX-A95 |
+| `changes-branch-line` | { $workflow } committed to { $branch } | chosen here |
+| `changes-bring-in` | Bring in | 11 UX-A95 |
+| `changes-push-branch` | Push… | 11 UX-A95 |
+| `changes-remove-branch` | Remove branch… | 11 UX-A95 |
+| `changes-remove-branch-title` | Remove the branch { $branch }? | chosen here |
+| `changes-remove-branch-body` | Its commits are removed from this computer. Nothing on GitHub or GitLab changes. | chosen here |
+| `changes-remove-branch-verb` | Remove branch | chosen here |
+
+### Error Table (rows added)
+
+| Condition | Result | Code | Drawn |
+|---|---|---|---|
+| A repository row's project cannot be read | `Err` from the core | `PROJ_NOT_FOUND` | its sentence through `ErrorLine` in place of the row's name; no children (SM-CG-2) |
+| A folder of a repository cannot be listed | `Err` from the core | the `files.list_folder` refusal's code | its sentence under the folder row with **Try again** (SM-CG-2) |
+| **Open in [IDE]** from a tree row and the IDE cannot be found or started | `Err` from the core | `PROJ_IDE_NOT_FOUND`, `PROJ_IDE_START_FAILED` | its sentence in a polite status line; nothing in the conversation (SM-CG-4) |
+| Pressing the only pressed button of **Show: Documents · Code** | not sent | — | nothing changes; one group stays shown (SM-CG-5.1) |
+| Saving a repository document that changed on disk meanwhile, or a refused write | `Err(retryable)` | `PROJ_FILES_FAILED` | its sentence with **Try again**; the unsaved text is kept (SM-CG-5.2) |
+| Commit with undecided changes, including a repository document's edit | `Err(permanent)` | `PROJ_UNDECIDED_CHANGES` | its sentence on *Changes waiting* (SM-CG-5.3, unchanged) |
+| **Check the code against the documents** or **Ask for a change** refused | `Err` from the core | the `ordin.send_message` refusal's code | its sentence under the message box; the text is kept in the box (SM-CG-6) |
+| An empty steering message | not sent | — | nothing sent; focus stays in the box (SM-CG-7.1) |
+| A coding run beyond the third | queued | — | `state-queued` with **Cancel** (SM-CG-7.2) |
+| **Cancel** on the confirmation of **Code settings…** | not sent | — | the switch stays off (SM-CG-8.1) |
+| A workflow run's checks fail with both switches on | nothing committed | — | `workflow-commit-checks-failed` on its screen; its changes are pending entries (SM-CG-9) |
+| **Cancel** on **Remove branch…** | not sent | — | the branch's entry stays (SM-CG-9) |
+| Steering a run that has ended, whose agent takes no message, or that waits to start | `Err` from the core | `OH_RUN_ENDED`, `OH_STEER_UNSUPPORTED`, `OH_STEER_NOT_STARTED` | its sentence under the box; the text is kept (SM-CG-7.1) |
+| The push card was rejected, or the remote refused the push | recorded on the line | `PROJ_PUSH_DENIED`, `PROJ_PUSH_REFUSED` | its sentence under the branch's line; **Push…** offered again (SM-CG-9) |
+| Bring in, Push… or Remove branch… on a branch already gone | `Err` from the core | `PROJ_WORKFLOW_BRANCH_NOT_FOUND` | its sentence in a polite status line; the lines are read again (SM-CG-9) |
+| Remove branch… on the branch the engineer has checked out | `Err` from the core | `PROJ_BRANCH_IN_USE` | its sentence under the line; the branch stays (SM-CG-9) |
+
+### Acceptance Criteria (Gherkin) — added scenarios
+
+```gherkin
+Feature: The Code group, a repository document, code against the documents, coding runs and workflows that commit (SM-CG-1 to SM-CG-9)
+
+  Scenario: Happy path — the Code group opens Changes waiting (SM-CG-1)
+    Given the workspace links the repository "supplier-portal" with 2 changes waiting
+    Then the tree shows Code after Documents with "2 changes waiting for your review"
+    When the person chooses Code
+    Then the Changes waiting screen opens for supplier-portal
+
+  Scenario: Edge — no repository, no Code group (SM-CG-1)
+    Given the workspace links no code repository
+    Then the tree draws no Code group and no Show: Documents · Code
+
+  Scenario: Happy path — a repository row's menu (SM-CG-2)
+    When the person opens the ⋯ menu of supplier-portal
+    Then it offers Review changes, Open terminal, Project settings and Copy path
+    When the person chooses Project settings
+    Then the Project settings screen opens for supplier-portal
+
+  Scenario: Error — the repository cannot be read (SM-CG-2)
+    Given projects.get answers PROJ_NOT_FOUND
+    Then the repository row shows its sentence and no children
+
+  Scenario: Happy path — a file opens in the editor (SM-CG-3)
+    When the person chooses internal/invoice.go
+    Then the code editor opens on internal/invoice.go
+
+  Scenario: Happy path — Open in IntelliJ IDEA from a file row (SM-CG-4)
+    Given IntelliJ IDEA is the only IDE ticked
+    When the person chooses Open in IntelliJ IDEA on internal/invoice.go
+    Then projects.open_in_ide is sent with the project, the IDE and the path "internal/invoice.go"
+    And nothing is written to the conversation
+
+  Scenario: Edge — Open in IDE on a folder row (SM-CG-4)
+    When the person opens the ⋯ menu of the folder internal/
+    Then no Open in item is offered
+
+  Scenario: Error — the IDE cannot be started (SM-CG-4)
+    Given projects.open_in_ide answers PROJ_IDE_START_FAILED
+    Then its sentence is drawn in a status line and nothing is written to the conversation
+
+  Scenario: Edge — one group always stays shown (SM-CG-5.1)
+    Given Show: Documents is off and Code is on
+    When the person presses Code
+    Then Code stays on and nothing changes
+
+  Scenario: Happy path — rates.md edited as a document (SM-CG-5.2)
+    When the person chooses Show as a document on docs/rates.md, edits it and saves
+    Then projects.save_file is sent for docs/rates.md, and files.save_edit is not sent
+    And docs/rates.md shows in Changes waiting as the engineer's own change
+
+  Scenario: Error — the file changed meanwhile (SM-CG-5.2)
+    Given projects.save_file answers PROJ_FILES_FAILED
+    Then the sentence is drawn with Try again and the edited text is kept
+
+  Scenario: Happy path — check the code against the documents (SM-CG-6)
+    When the person chooses Check the code against the documents on Code
+    Then ordin.send_message is sent with "Does the code match the documents in this workspace?"
+    And Ordin's answer is drawn in the conversation and no screen opens
+
+  Scenario: Happy path — Ask for a change (SM-CG-6)
+    Given the comparison card lists internal/invoice.go with no changes waiting
+    When the person presses Ask for a change on its row
+    Then ordin.send_message is sent naming internal/invoice.go
+    And the row's button reads Asked and is disabled
+
+  Scenario: Happy path — steering one run (SM-CG-7.1)
+    Given two coding runs are running in the workspace
+    When the person types "Leave the tests alone" in the first run's task screen and presses Send
+    Then the message goes to the first run only, and the second run's screen is unchanged
+
+  Scenario: Edge — a fourth coding run waits (SM-CG-7.2)
+    Given three coding runs are running
+    When a fourth starts
+    Then its line reads "Waiting to start" with Cancel
+
+  Scenario: Happy path — Needs you grouped by run (SM-CG-7.3)
+    Given two coding runs each wait for an approval in one workspace
+    Then Needs you shows each approval under its run's request inside the workspace
+
+  Scenario: Happy path — overlap shown before either is accepted (SM-CG-7.4)
+    Given two runs both change internal/invoice.go
+    Then both entries read "Also changed by" with the other run's request
+    When the person accepts the first run's entry
+    Then the second run's entry offers Keep the accepted one and Use this one
+
+  Scenario: Happy path — allowing workflows to commit asks first (SM-CG-8.1)
+    When the person turns on "Workflows may commit to their own branch in supplier-portal"
+    Then a confirmation asks "Let workflows commit in supplier-portal?"
+    When the person presses Cancel
+    Then nothing is sent and the switch stays off
+
+  Scenario: Edge — the workflow's switch where the workspace does not allow it (SM-CG-8.2)
+    Given the workspace's switch is off
+    Then the workflow editor shows Commit when it finishes disabled with "Not allowed in this workspace"
+
+  Scenario: Edge — an imported workflow starts with commits off (SM-CG-8.2)
+    When the person imports a workflow saved with Commit when it finishes on
+    Then the imported workflow shows it off
+
+  Scenario: Happy path — a workflow's branch in Changes waiting (SM-CG-9)
+    Given a workflow run committed to workflow/rates/2026-12-06
+    Then Changes waiting shows its line with Bring in, Push… and Remove branch…
+    When the person presses Push…
+    Then the approval card opens and nothing is pushed from the button
+
+  Scenario: Error — the checks failed (SM-CG-9)
+    Given a workflow run with both switches on and failing checks
+    Then nothing is committed, its changes wait in Changes waiting and its screen reads "The checks failed, so nothing was committed."
+```
+
+### Gaps
+
+- **G-CG-1** Closed by ProjectService.md PRJ-CG-1 (2026-12-06). *From a link to its project.* The `git_repository_folder` link does not carry its project id in the types read (`LinkLocation` holds `path` only), and there is no command that lists a workspace's projects; `projects.open { place_id }` opens one and answers `PROJ_PLACE_ALREADY_OPEN` when it is open. SM-CG-1 and SM-CG-2 need the project id of each link: the Project Service and Service API amendments name the read.
+- **G-CG-2** Open (not part of FU-003). *The comparison card.* No `result` block form carries per-file rows with a note and actions (`of` is `produced`, `offer`, `checklist` or `workflow_saved`). SM-CG-6's card needs one from the Ordin Host and Service API amendments; until then the answer is an ordinary message.
+- **G-CG-3** Closed by ServiceApi.md SVC-CG-2 and OrdinHost.md OH-STEER (Approved 2026-12-06); the refusals' rows are in the Error Table above. The box is drawn once `runs.steer` is generated into `commands.gen.ts` (plan 29's build phase). *Steering one run.* The command is drafted, not approved: `runs.steer { workspace_id, run_id, text }` (OrdinHost.md OH-STEER-1, Draft 2026-12-06), with no ServiceApi.md entry yet and not in `commands.gen.ts`. SM-CG-7.1's box is not drawn until the command is approved and generated; its refusals' sentences (`OH_STEER_*`) are added to the Error Table then.
+- **G-CG-4** Closed by ProjectService.md PRJ-CG-2 and PRJ-CG-3 (2026-12-06). *Overlap across change sets.* `projects.review` carries no mark that another run's change set changes the same file. The Project Service amendment names the field; until then SM-CG-7.4 draws nothing.
+- **G-CG-5** Closed by WorkspaceService.md WS-CC-1 to WS-CC-6 (the workspace's switch, with its confirmation) and OrdinHost.md OH-WFC-1 to OH-WFC-4 (the workflow's, stored in the workflow) (user decision 2026-12-06). *The two commit switches.* No command or field holds the workspace's "Workflows may commit" per repository, nor a workflow's "Commit when it finishes". The Project Service and Crew Orchestrator amendments name them; SM-CG-8's switches are not drawn until they exist.
+- **G-CG-6** Closed by ProjectService.md PRJ-CG-4 to PRJ-CG-7 (2026-12-06; push through the approval card). *A workflow run's branch.* No command brings a branch into the working copy, pushes a named branch through the approval card, or removes a branch (`projects.*` has `branches`, `create_branch`, `switch_branch`, `push`). The Project Service amendment names them; SM-CG-9's entry is not drawn until they exist.
+- **G-CG-7** Closed by HomeAndSearch.md HS-RUN-1 to HS-RUN-4 and ProjectService.md PRJ-CG-9 (2026-12-06). *Run grouping in Needs you.* The *Needs you* items (`home.needs_you`) are not verified to carry the originating run's id and request; SM-CG-7.3 groups by run only once they do.
+
+## Amendment 2026-12-06 — Text size for the whole window (SM-TS-1 to SM-TS-4) (Approved by the user 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06 ("yes to all, go with your recommendations"), written at the user's request ("there is no way to increase the text size"). 11 §10 asks that interface text scale with the operating system's text size; until now the window offered no control of its own. Amends the side rail's top row (SM-RAIL-2) and the table of view preferences (*Data Model*). Uses an icon of the existing set (`i-heading`, SM-IC-1); no icon is added.
+
+- **SM-TS-1 Text size in the side rail.** The side rail's top row draws, after **Language** (SM-RAIL-2) and before the pane's collapse button, a small icon button **Text size** (`i-heading`; drawn in the rail's icon-button style; `aria-haspopup="menu"`, `aria-expanded`), whose `aria-label` and `title` are `rail-text-size` with the size in use ("Text size, 115%"). It is always drawn: it sends no command. Pressing it opens a `role="menu"` named `rail-text-size-menu` holding the `menuitem`s **Larger text** (`text-size-larger`), **Smaller text** (`text-size-smaller`), a separator, and **Default size** (`text-size-default`), each with its shortcut in `aria-keyshortcuts` (`Control` on Windows, `Meta` on a Mac). Focus goes to the first item; the arrow keys move in the menu, Escape closes it and gives focus back to the button, Tab or a press outside closes it. **Larger text** and **Smaller text** take one step and leave the menu open; at the largest or the smallest step the item is `aria-disabled="true"` and does nothing. **Default size** sets 100%, closes the menu and gives focus back to the button. *Chosen here:* it sits beside **Language**, the other control of the whole window in the rail's top row (11 §4, UX-A91). 11 §4 allows an icon-only button in the rail's top row for **Language** only (UX-A91); drawing **Text size** the same way needs that allowance extended (G-TS-1).
+- **SM-TS-2 What it changes.** Five steps: 90%, 100% (the default), 115%, 130% and 150%. The step applies to the whole window — text, controls, spacing and icons together — with the CSS `zoom` property on the document's root element (`zoom: 1.15`; at 100% the property is removed), as SM-ZM-2 zooms a document's content. *Chosen here:* the screens size their text in CSS pixels, so a change of the root font size would leave most text unchanged. The panels' widths in the view preferences are kept in CSS pixels and are not rescaled. The zoom of a document (SM-ZM), a PDF (SM-PDF-1) and the memory diagram (SM-SF-34) works on top of it, unchanged.
+- **SM-TS-3 Remembered on this computer.** The step is a view preference, `ordin.view.text_size`, written on every change and applied when the window opens, before first start (SM-FS-1) draws. A stored value that is not one of the five steps reads as 100%, with `UI_STORAGE_UNAVAILABLE` recorded once, as for every view preference.
+- **SM-TS-4 Keyboard.** Anywhere in the window, first start included, Ctrl (⌘ on a Mac) with **+** (or **=**) takes one step larger, with **−** (or **_**) one step smaller, and with **0** sets 100%; the key is taken (its default prevented) and the WebView's own handling does not run. With Alt held, the keys are not taken. At the largest or smallest step the key does nothing more.
+
+### Strings (added; en-GB)
+
+| Id | Text |
+|---|---|
+| `rail-text-size` | Text size, { $percent }% |
+| `rail-text-size-menu` | Text size |
+| `text-size-larger` | Larger text |
+| `text-size-smaller` | Smaller text |
+| `text-size-default` | Default size |
+
+### View preferences (added to the table of view preferences)
+
+| Key | Value | Default |
+|---|---|---|
+| `ordin.view.text_size` | the window's text size in percent: one of 90, 100, 115, 130, 150 (SM-TS-3) | 100 |
+
+### Error Table (added rows)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| `ordin.view.text_size` holds a value that is not one of the five steps, or `localStorage` throws when it is read or written | 100% used (or the step chosen is applied but not kept) | `UI_STORAGE_UNAVAILABLE` | nothing shown; the window draws at 100% |
+
+```gherkin
+Feature: Text size for the whole window (SM-TS-1 to SM-TS-4)
+
+  Scenario: Happy path — the menu makes the text larger (SM-TS-1, SM-TS-2)
+    Given the window is drawn at 100%
+    When the person presses Text size and chooses Larger text
+    Then the window is drawn at zoom 1.15
+    And the button is named "Text size, 115%"
+    And the menu stays open
+
+  Scenario: Happy path — remembered on this computer (SM-TS-3)
+    Given the person chose 130%
+    When the window opens again
+    Then the window is drawn at zoom 1.3
+
+  Scenario: Happy path — keyboard (SM-TS-4)
+    Given the window is drawn at 100%
+    When the person presses Ctrl and +
+    Then the window is drawn at zoom 1.15
+    When the person presses Ctrl and 0
+    Then the window is drawn at 100% and no zoom is set
+
+  Scenario: Edge case — the limits (SM-TS-1)
+    Given the window is drawn at 150%
+    Then Larger text is marked disabled
+    When the person presses Ctrl and +
+    Then the window stays at 150%
+
+  Scenario: Error — a stored value that is not a step (SM-TS-3)
+    Given ordin.view.text_size holds 400
+    When the window opens
+    Then the window is drawn at 100%
+    And UI_STORAGE_UNAVAILABLE is recorded once
+```
+
+### Gaps
+
+- **G-TS-1** Closed 2026-12-06 by UX-A96: the user approved **Text size** as an icon-only button in the side rail's top row, beside **Language**.
