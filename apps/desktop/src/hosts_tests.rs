@@ -376,10 +376,11 @@ async fn a_helper_is_checked_and_installed_with_a_stand_in_toolchain() {
         std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o755)).expect("mode");
     };
 
-    // Can't install yet: neither gopls nor go.
+    // Can't install yet: neither gopls nor go. The settings are reconciled as the program's start does.
     let empty = dir.path().join("empty-bin");
     std::fs::create_dir_all(&empty).expect("empty");
     setup.use_language_env(with_path(&empty));
+    projects.start().await.expect("started");
     let health = projects.check_language_helper("go").await.expect("checked");
     assert_eq!(health.state, LanguageHelperState::CannotInstall);
     assert_eq!(health.toolchain_page.as_deref(), Some("go_download"));
