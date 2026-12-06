@@ -96,7 +96,7 @@ pub(crate) fn now_hhmm() -> String {
 pub(crate) fn problem_sentence(error: &KqError) -> String {
     match error {
         KqError::SignInNeeded => {
-            "Sign in to your company account again to use this knowledge agent.".to_owned()
+            "Sign in to your work account again to use this knowledge agent.".to_owned()
         }
         KqError::NotInAudience => "This knowledge agent serves another group of people.".to_owned(),
         KqError::OtherCompany => {

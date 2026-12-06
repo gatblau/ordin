@@ -26,7 +26,6 @@ describe('ViewPrefs', () => {
     const prefs = new ViewPrefs(new MemoryStorage());
     expect(prefs.railWidth()).toBe(290);
     expect(prefs.conversationWidth()).toBe(420);
-    expect(prefs.treeShow('w')).toEqual({ documents: true, code: true });
     expect(prefs.tabs('b:w')).toEqual([]);
     expect(prefs.expanded(['w'])).toEqual(['w']);
   });
@@ -40,12 +39,10 @@ describe('ViewPrefs', () => {
     expect(prefs.railWidth()).toBe(200);
   });
 
-  it('keeps at most 6 tabs and always one of Documents and Code', () => {
+  it('keeps at most 6 tabs', () => {
     const prefs = new ViewPrefs(new MemoryStorage());
     prefs.setTabs('b:w', ['a', 'b', 'c', 'd', 'e', 'f', 'g']);
     expect(prefs.tabs('b:w')).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
-    prefs.setTreeShow('w', { documents: false, code: false });
-    expect(prefs.treeShow('w')).toEqual({ documents: true, code: true });
   });
 
   it('Error path — localStorage throws: defaults are used and UI_STORAGE_UNAVAILABLE is recorded once', () => {

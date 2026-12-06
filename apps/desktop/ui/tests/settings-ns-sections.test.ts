@@ -67,7 +67,7 @@ describe('Settings › Agent repositories (SM-NS-1.1)', () => {
     expect(out).toContain('3 agents');
     expect(out).toContain('1 agent');
     expect(out).toContain("Can't be removed");
-    expect(out).not.toContain('Set by your company');
+    expect(out).not.toContain('Set in your shared settings');
     expect(out).toContain('Add an agent repository…');
     // Rename… and Remove… only on the row that is not set by the company.
     expect(out.match(/Rename…/g)).toHaveLength(1);
@@ -179,7 +179,7 @@ describe('Settings › Email (SM-NS-1.2)', () => {
     const model = new EmailModel(t.handle);
     await model.load();
     const out = text(clean(html(Email, { backend: t.state, model })));
-    expect(out).toContain('Signed in with your company account');
+    expect(out).toContain('Signed in with your work account');
     expect(out).not.toContain('Change password');
   });
 
@@ -214,7 +214,7 @@ describe('Settings › Email (SM-NS-1.2)', () => {
     const model = new EmailModel(t.handle);
     await model.load();
     const markup = clean(html(Email, { backend: t.state, model }));
-    expect(text(markup)).toContain('Required by your company');
+    expect(text(markup)).toContain('Required by your shared settings');
     expect(markup).toMatch(/<input[^>]*type="checkbox"[^>]*checked[^>]*disabled/);
   });
 
@@ -228,7 +228,7 @@ describe('Settings › Email (SM-NS-1.2)', () => {
     expect(text(html(Email, { backend: t.state, model }))).toContain("Your mail server didn't accept this password. Check it and try again.");
     t.transport.on('mail.verify_sign_in', ok('not_reachable_securely'));
     await model.load();
-    expect(text(html(Email, { backend: t.state, model }))).toContain("Your company's mail server can't be reached securely, so ordin didn't connect. Try again later.");
+    expect(text(html(Email, { backend: t.state, model }))).toContain("Your mail server can't be reached securely, so ordin didn't connect. Try again later.");
     await model.signOut();
     expect(t.transport.sentOf('identity.sign_out')[0]?.input).toEqual({ credential_id: uid('c1') });
   });
@@ -237,7 +237,7 @@ describe('Settings › Email (SM-NS-1.2)', () => {
 describe('Settings › Telegram (SM-NS-1.3)', () => {
   it('table: a section not offered says why and nothing more', async () => {
     const rows: [string, string][] = [
-      ['not_allowed_by_company', "Your company doesn't allow Telegram here."],
+      ['not_allowed_by_company', "Your shared settings don't allow Telegram here."],
       ['tools_turned_off', "Telegram isn't available here."],
       ['app_not_on_computer', "Telegram isn't on this computer. Install it to link Telegram groups here."],
       ['no_bot', 'No Telegram bot is set up for ordin.'],
@@ -317,7 +317,7 @@ describe('Settings › How Ordin talks to you (SM-NS-1.5)', () => {
     const out = text(markup);
     expect(out).toContain('Ordin always uses plain words and keeps it short. Choose how it sounds.');
     for (const word of ['Tone', 'Friendly', 'Neutral', 'Warm', 'Direct', 'Formality', 'Everyday', 'Formal', 'Length', 'Brief', 'Shortest', 'Call me', 'Notes for Ordin']) expect(out).toContain(word);
-    expect(out.match(/Your company's default/g)).toHaveLength(1);
+    expect(out.match(/Default from your shared settings/g)).toHaveLength(1);
     expect(markup).toMatch(/value="friendly" checked/);
   });
 
@@ -431,7 +431,7 @@ describe('Settings › Notifications (SM-NS-1.7)', () => {
     expect(order.every((i) => i >= 0)).toBe(true);
     expect(markup).not.toContain('notifications.other');
     expect(markup).toMatch(/data-key="notifications.handovers"[\s\S]*?<input[^>]*disabled/);
-    expect(out).toContain('Set by your company');
+    expect(out).toContain('Set in your shared settings');
   });
 
   it('a change sends settings.change with a boolean', async () => {
@@ -462,28 +462,161 @@ describe('Settings › Notifications (SM-NS-1.7)', () => {
   });
 });
 
-describe('Settings › Code (SM-NS-1.8)', () => {
+describe('Settings › Code (SM-NS-1.8; SM-LHS-1 to SM-LHS-7)', () => {
   const plugin = (over: Record<string, unknown> = {}) => ({
-    id: 'p1', language: 'rust', enabled: true, default_server: 'rust-analyzer', chosen_server: null, approved_servers: ['rust-analyzer'],
+    id: 'p1', language: 'go', enabled: true, default_server: 'gopls', chosen_server: null, approved_servers: ['gopls'],
     pinned_version: null, source: 'agent_package', status: 'running', server_settings: { a: 1 }, ...over,
   });
+  const health = (over: Record<string, unknown> = {}) => ({ language: 'go', state: 'ready', install_lines: [], ...over });
+  /** A model whose rows were checked (SM-LHS-1 runs on mount; SSR draws what the model holds). */
+  const checked = async (answers: Record<string, unknown>[], plugins = [plugin()]) => {
+    const t = await loaded(GROUPS, (tr) => {
+      tr.on('projects.ides', ok([])).on('projects.language_plugins', ok(plugins));
+      for (const answer of answers) tr.on('projects.check_language_helper', ok(answer));
+      return tr;
+    });
+    const model = new CodeModel(t.handle, 5);
+    await model.load();
+    await model.checkAll();
+    return { t, model };
+  };
 
-  it('Happy path — IDE switches, and a row per language with its server, source and Restart', async () => {
+  it('Happy path — IDE switches, and a row per language with its display name and switch; Java is never listed', async () => {
     const t = await loaded(GROUPS, (tr) =>
-      tr.on('projects.ides', ok([{ id: 'i1', name: 'VS Code', enabled: true }])).on('projects.language_plugins', ok([plugin({ pinned_version: '1.2', source: 'organisation_profile', approved_servers: ['rust-analyzer', 'other'] })])),
+      tr
+        .on('projects.ides', ok([{ id: 'i1', name: 'VS Code', enabled: true }]))
+        .on('projects.language_plugins', ok([plugin({ approved_servers: ['gopls', 'other'] }), plugin({ id: 'p3', language: 'java', default_server: 'jdtls', approved_servers: ['jdtls'] })]))
+        .on('projects.check_language_helper', ok(health())),
     );
     const model = new CodeModel(t.handle);
     await model.load();
-    const markup = clean(html(CodeSection, { backend: t.state, model }));
+    await model.checkAll();
+    const markup = clean(html(CodeSection, { backend: t.state, model })).replace(/[⁨⁩]/g, '');
     const out = text(markup);
     expect(out).toContain('Open code in');
     expect(out).toContain('VS Code');
-    expect(out).toContain('Code checking by language');
-    expect(out).toContain('rust-analyzer');
-    expect(out).toContain('version 1.2');
-    expect(out).toContain('From your company');
-    expect(out).toContain('Restart');
+    expect(out).toContain('Go');
     expect(markup).toContain('<select');
+    expect(markup).toContain('aria-label="Code checking for Go"');
+    expect(markup).toContain('aria-label="Language helper for Go"');
+    expect(out).not.toContain('jdtls');
+    expect(out).not.toContain('company');
+    expect(out).not.toContain('Restart');
+    expect(t.transport.sentOf('projects.check_language_helper').map((s) => s.input)).toEqual([{ language: 'go' }]);
+  });
+
+  // Scenario: Happy path — a ready helper (SM-LHS-1, SM-LHS-2)
+  // spec: ordin-desktop/components/ScreensModule#SM-LHS-2
+  it('Happy path — a ready helper names its version and answer time, with Check again', async () => {
+    const { t, model } = await checked([health({ version: '0.24.0', answer_ms: 412, source: 'path' })]);
+    const out = text(clean(html(CodeSection, { backend: t.state, model }))).replace(/[⁨⁩]/g, '');
+    expect(out).toContain('Ready · gopls 0.24.0 · answered in 0.4 s');
+    expect(out).toContain('Check again');
+    expect(out).not.toContain('Install');
+  });
+
+  it('a row reads Checking… until its answer (SM-LHS-1, SM-LHS-5)', async () => {
+    const { t, model } = await checked([health()]);
+    model.health = { go: 'checking' };
+    expect(text(clean(html(CodeSection, { backend: t.state, model })))).toContain('Checking…');
+  });
+
+  // Scenario: Happy path — install from the row (SM-LHS-2, SM-LHS-3, SM-LHS-4)
+  // spec: ordin-desktop/components/ScreensModule#SM-LHS-3
+  it('Happy path — Install from the row, Installing… with the latest line, then ready and "is installed."', async () => {
+    const { t, model } = await checked([health({ state: 'not_installed' })]);
+    let out = text(clean(html(CodeSection, { backend: t.state, model }))).replace(/[⁨⁩]/g, '');
+    expect(out).toContain("gopls isn't installed.");
+    expect(out).toContain('Install');
+    t.transport.on('projects.install_language_helper', ok(health({ state: 'installing', install_lines: ['go: downloading gopls'] })));
+    t.transport.on('projects.check_language_helper', ok(health({ state: 'installing', install_lines: ['go: downloading gopls v0.24.0'] })));
+    await model.install(model.plugins[0]!);
+    expect(t.transport.sentOf('projects.install_language_helper')[0]?.input).toEqual({ language: 'go' });
+    out = text(clean(html(CodeSection, { backend: t.state, model }))).replace(/[⁨⁩]/g, '');
+    expect(out).toContain('Installing gopls…');
+    expect(out).toContain('go: downloading gopls');
+    expect(model.polling('go')).toBe(true);
+    model.close();
+    expect(model.polling('go')).toBe(false);
+    t.transport.on('projects.check_language_helper', ok(health({ version: '0.24.0', answer_ms: 300, install_failed: false })));
+    await model.check(model.plugins[0]!);
+    out = text(clean(html(CodeSection, { backend: t.state, model }))).replace(/[⁨⁩]/g, '');
+    expect(out).toContain('Ready · gopls 0.24.0');
+    expect(model.done.replace(/[⁨⁩]/g, '')).toContain('gopls is installed.');
+    model.close();
+  });
+
+  // Scenario: Error path — no toolchain (SM-LHS-2)
+  it('Error path — no toolchain says so and Get Node.js opens its page', async () => {
+    const ts = plugin({ id: 'p2', language: 'typescript', default_server: 'typescript-language-server', approved_servers: ['typescript-language-server'] });
+    const { t, model } = await checked([health({ language: 'typescript', state: 'cannot_install', toolchain_page: 'node_download' })], [ts]);
+    t.transport.on('app.open_web_page', ok({}));
+    const out = text(clean(html(CodeSection, { backend: t.state, model }))).replace(/[⁨⁩]/g, '');
+    expect(out).toContain("Node.js isn't on this computer, so typescript-language-server can't be installed yet.");
+    expect(out).toContain('Get Node.js');
+    await model.openToolchainPage('node_download');
+    expect(t.transport.sentOf('app.open_web_page')[0]?.input).toEqual({ page: 'node_download' });
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-LHS-2
+  it('Error path — found but not working names the reason, with Check again and Reinstall (none for a chosen file that is not a program)', async () => {
+    const { t, model } = await checked([health({ state: 'not_working', problem: 'no_answer' })]);
+    let out = text(clean(html(CodeSection, { backend: t.state, model }))).replace(/[⁨⁩]/g, '');
+    expect(out).toContain("gopls is installed but didn't answer.");
+    expect(out).toContain('Check again');
+    expect(out).toContain('Reinstall');
+    model.health = { go: health({ state: 'not_working', problem: 'path_invalid' }) as never };
+    out = text(clean(html(CodeSection, { backend: t.state, model }))).replace(/[⁨⁩]/g, '');
+    expect(out).toContain("The file you chose for gopls isn't a program.");
+    expect(out).not.toContain('Reinstall');
+  });
+
+  // Scenario: Error path — the install failed (SM-LHS-4)
+  // spec: ordin-desktop/components/ScreensModule#SM-LHS-4
+  it('Error path — an install that failed says so, with its lines behind Show details', async () => {
+    const { t, model } = await checked([health({ state: 'not_installed', install_failed: true, install_lines: ['network unreachable'] })]);
+    let out = text(clean(html(CodeSection, { backend: t.state, model }))).replace(/[⁨⁩]/g, '');
+    expect(out).toContain("Installing gopls didn't work.");
+    expect(out).toContain('Show details');
+    expect(out).not.toContain('network unreachable');
+    model.toggleDetails('go');
+    out = text(clean(html(CodeSection, { backend: t.state, model }))).replace(/[⁨⁩]/g, '');
+    expect(out).toContain('network unreachable');
+  });
+
+  // Scenario: Edge — More holds the chosen file (SM-LHS-6)
+  // spec: ordin-desktop/components/ScreensModule#SM-LHS-6
+  it('Edge — More holds Use a different gopls…; choosing sends the file and checks the row again', async () => {
+    const { t, model } = await checked([health({ version: '0.24.0', answer_ms: 100 })], [plugin({ server_path: '/opt/bin/gopls' })]);
+    t.transport.on('app.pick_files', ok({ files: ['/opt/bin/gopls'] })).on('projects.set_language_server_path', ok({}));
+    let out = text(clean(html(CodeSection, { backend: t.state, model }))).replace(/[⁨⁩]/g, '');
+    expect(out).not.toContain('Use a different gopls…');
+    expect(out).toContain('More');
+    model.toggleMore('go');
+    out = text(clean(html(CodeSection, { backend: t.state, model }))).replace(/[⁨⁩]/g, '');
+    expect(out).toContain('Use a different gopls…');
+    expect(out).toContain('Uses /opt/bin/gopls');
+    expect(out).toContain('Use the one Ordin finds');
+    const before = t.transport.sentOf('projects.check_language_helper').length;
+    expect(await model.choosePath(model.plugins[0]!)).toBe(true);
+    expect(t.transport.sentOf('projects.set_language_server_path')[0]?.input).toEqual({ language: 'go', path: '/opt/bin/gopls' });
+    expect(t.transport.sentOf('projects.check_language_helper').length).toBe(before + 1);
+    expect(await model.setPath(model.plugins[0]!, null)).toBe(true);
+    expect(t.transport.sentOf('projects.set_language_server_path')[1]?.input).toEqual({ language: 'go', path: null });
+    t.transport.on('app.pick_files', ok({ files: [] }));
+    expect(await model.choosePath(model.plugins[0]!)).toBe(false);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-LHS-7
+  it('a refused check is drawn under its row', async () => {
+    const t = await loaded(GROUPS, (tr) =>
+      tr.on('projects.ides', ok([])).on('projects.language_plugins', ok([plugin()])).on('projects.check_language_helper', err('PROJ_LANGUAGE_NOT_OFFERED', 'Code checking is not offered for this language.')),
+    );
+    const model = new CodeModel(t.handle);
+    await model.load();
+    await model.checkAll();
+    expect(model.pathErrors['go']?.code).toBe('PROJ_LANGUAGE_NOT_OFFERED');
+    expect(text(clean(html(CodeSection, { backend: t.state, model })))).toContain('Code checking is not offered for this language.');
   });
 
   it('Edge case — no IDE found says so', async () => {
@@ -493,14 +626,13 @@ describe('Settings › Code (SM-NS-1.8)', () => {
     expect(text(html(CodeSection, { backend: t.state, model }))).toContain('No IDE was found on this computer.');
   });
 
-  it('switches send their commands; the language switch sends the row\'s chosen_server and server_settings unchanged', async () => {
+  it('switches send their commands; the language switch sends the row\'s chosen_server and server_settings unchanged; a row turned off draws no state', async () => {
     const t = await loaded(GROUPS, (tr) =>
       tr
         .on('projects.ides', ok([{ id: 'i1', name: 'VS Code', enabled: true }]))
-        .on('projects.language_plugins', ok([plugin({ chosen_server: 'x' })]))
+        .on('projects.language_plugins', ok([plugin({ language: 'rust', chosen_server: 'x' })]))
         .on('projects.set_ide_enabled', ok({}))
-        .on('projects.configure_language', ok(plugin({ enabled: false, chosen_server: 'x' })))
-        .on('projects.restart_language_server', ok({})),
+        .on('projects.configure_language', ok(plugin({ language: 'rust', enabled: false, chosen_server: 'x' }))),
     );
     const model = new CodeModel(t.handle);
     await model.load();
@@ -508,8 +640,8 @@ describe('Settings › Code (SM-NS-1.8)', () => {
     expect(t.transport.sentOf('projects.set_ide_enabled')[0]?.input).toEqual({ ide_id: 'i1', enabled: false });
     await model.configure(model.plugins[0]!, { enabled: false });
     expect(t.transport.sentOf('projects.configure_language')[0]?.input).toEqual({ language: 'rust', enabled: false, chosen_server: 'x', server_settings: { a: 1 } });
-    await model.restart(model.plugins[0]!);
-    expect(t.transport.sentOf('projects.restart_language_server')[0]?.input).toEqual({ language: 'rust' });
+    expect(t.transport.sentOf('projects.check_language_helper')).toHaveLength(0);
+    expect(model.health['rust']).toEqual({ language: 'rust', state: 'off', install_lines: [] });
   });
 
   it('Error path — a refused IDE switch returns to the stored value', async () => {

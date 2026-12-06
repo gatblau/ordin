@@ -159,7 +159,7 @@ impl RulesEngine {
         .await;
         if let Some(sink) = self.metrics() {
             sink.add(
-                "wrightrun_content_checks_total",
+                "ordin_content_checks_total",
                 &[("point", point_text(point)), ("verdict", verdict)],
                 1,
             );

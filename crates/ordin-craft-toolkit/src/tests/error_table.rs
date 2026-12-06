@@ -69,7 +69,10 @@ async fn row_app_not_approved() {
         .unwrap_err();
     assert_eq!(failure.code, "CRAFT_NOT_APPROVED");
     assert!(!failure.retryable);
-    assert_eq!(failure.message, "Your company hasn't approved this app.");
+    assert_eq!(
+        failure.message,
+        "Your shared settings don't allow this app."
+    );
     assert_error(&CraftError::NotApproved, "CRAFT_NOT_APPROVED", false);
 }
 
@@ -207,7 +210,7 @@ async fn row_the_operating_system_refused_to_start_the_program() {
     };
     assert_eq!(
         named.sentence(),
-        "Your company's settings stopped PhotoCraft from opening on this computer."
+        "Your shared settings stopped PhotoCraft from opening on this computer."
     );
 }
 

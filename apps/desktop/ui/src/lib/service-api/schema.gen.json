@@ -171,21 +171,35 @@
         },
         {
           "const": "hosted_agent",
-          "description": "The wrightrun HTTP Adapter; the Hosted Agent Adapter from revision 0.43.0.",
+          "description": "The Hosted Agent Adapter.",
           "type": "string"
         }
       ]
     },
     "AdapterVerb": {
-      "enum": [
-        "start",
-        "progress",
-        "pause",
-        "resume",
-        "read",
-        "cancel"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "start",
+            "progress",
+            "pause",
+            "resume",
+            "read",
+            "cancel"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "tell",
+          "description": "One more message for a run that is working and not paused, which the agent reads while it\ncarries on (ADR-128).",
+          "type": "string"
+        },
+        {
+          "const": "ask",
+          "description": "One question, answered once, with no tools and no session kept (RA-ASK-1).",
+          "type": "string"
+        }
+      ]
     },
     "AddAgentInput": {
       "additionalProperties": false,
@@ -1243,6 +1257,14 @@
         },
         "asks_first": {
           "type": "boolean"
+        },
+        "code_in": {
+          "description": "The linked repository a coding step changes (CO-CODE-1); absent on every stored step.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "group": {
           "description": "Steps sharing a group start at the same time; derived from the position's letters.",
@@ -4936,7 +4958,7 @@
           "default": "team_knowledge"
         },
         "display_name": {
-          "description": "Shown as the front door's name, with *Set by your company*.",
+          "description": "Shown as the front door's name, with *Set in your shared settings*.",
           "type": "string"
         },
         "key": {
@@ -4966,7 +4988,7 @@
           "type": "string"
         },
         "display_name": {
-          "description": "Shown as the folder's name, with *Set by your company*.",
+          "description": "Shown as the folder's name, with *Set in your shared settings*.",
           "type": "string"
         },
         "folder": {
@@ -7666,6 +7688,10 @@
         "asks_to_start_servers": {
           "type": "boolean"
         },
+        "document_uri": {
+          "description": "The opened file's `file://` URI inside the project folder (PRJ-ED-1).",
+          "type": "string"
+        },
         "language": {
           "type": [
             "string",
@@ -7682,7 +7708,8 @@
       "required": [
         "stream",
         "server_line",
-        "asks_to_start_servers"
+        "asks_to_start_servers",
+        "document_uri"
       ],
       "type": "object"
     },
@@ -8253,6 +8280,30 @@
       },
       "type": "object"
     },
+    "EntryOverlap": {
+      "properties": {
+        "also_changed_by": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "conflicts_with_accepted": {
+          "type": "boolean"
+        },
+        "entry_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entry_id",
+        "also_changed_by",
+        "conflicts_with_accepted"
+      ],
+      "type": "object"
+    },
     "EstimateBand": {
       "enum": [
         "light",
@@ -8585,11 +8636,11 @@
       "type": "object"
     },
     "ExternalActionKind": {
-      "description": "Kinds named across 04: Slack post (04:198), declared-connection write (04:198), wrightrun run start (04:198),\nemail send (04:98), origin push (04:103), copy publish (04:125), Telegram post (04:295);\npull request opened and handover written (amended January 2026, decision 80: C-7).",
+      "description": "Kinds named across 04: Slack post (04:198), declared-connection write (04:198), hosted agent run start (04:198),\nemail send (04:98), origin push (04:103), copy publish (04:125), Telegram post (04:295);\npull request opened and handover written (amended January 2026, decision 80: C-7).",
       "enum": [
         "slack_post",
         "connection_write",
-        "wrightrun_run_start",
+        "hosted_run_start",
         "email_send",
         "origin_push",
         "copy_publish",
@@ -12140,6 +12191,17 @@
         "opens": {
           "$ref": "#/$defs/OpenTarget"
         },
+        "run": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WaitingRun"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The coding run the item waits for; omitted for every other item (HomeAndSearch.md HS-RUN-1)."
+        },
         "run_again": {
           "type": "boolean"
         },
@@ -12724,6 +12786,13 @@
       "properties": {
         "installed": {
           "type": "boolean"
+        },
+        "older_copy": {
+          "description": "An older copy in an Applications folder the person's account cannot write to, which the move\nleaves in place (OrdinDesktop.md DSK-MOVE-6); absent when there is none.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "target": {
           "type": "string"
@@ -14124,6 +14193,109 @@
       ],
       "type": "object"
     },
+    "LanguageHelperHealth": {
+      "description": "One offered language's helper, as Settings › Code shows it (ProjectService.md PRJ-LHC-1).",
+      "properties": {
+        "answer_ms": {
+          "description": "Ready: milliseconds from start to the answer to `initialize`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "install_failed": {
+          "description": "Once, after an install ended: whether it failed.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "install_lines": {
+          "default": [],
+          "description": "Installing: the latest lines; after an install, once, its last lines (at most 20).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "language": {
+          "type": "string"
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LanguageHelperProblem"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Not working: why."
+        },
+        "source": {
+          "description": "Ready: `set_path`, `path` or `own_folder`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/LanguageHelperState"
+        },
+        "toolchain_page": {
+          "description": "Can't install yet: the toolchain's download page, a `WebPage` value.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "description": "Ready: the version read.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "language",
+        "state"
+      ],
+      "type": "object"
+    },
+    "LanguageHelperProblem": {
+      "description": "D-LH-1: why a found helper is not working.",
+      "oneOf": [
+        {
+          "enum": [
+            "no_answer",
+            "version_unreadable",
+            "version_untested",
+            "path_invalid"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "typescript_missing",
+          "description": "The TypeScript helper is installed but no TypeScript is beside it or in the folder (PRJ-LHC-9).",
+          "type": "string"
+        }
+      ]
+    },
+    "LanguageHelperState": {
+      "description": "D-LH-1: the state of one language's helper.",
+      "enum": [
+        "ready",
+        "not_installed",
+        "cannot_install",
+        "not_working",
+        "installing",
+        "off"
+      ],
+      "type": "string"
+    },
     "LanguageKind": {
       "enum": [
         "shipped",
@@ -14160,6 +14332,31 @@
           "type": "string"
         },
         "pinned_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "server_found": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ServerFound"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The server found and checked the last time it was looked for since Ordin started\n(PRJ-LSF-5)."
+        },
+        "server_missing": {
+          "description": "The message id saying why the server was not found or not accepted the last time it was\nlooked for since Ordin started (PRJ-LSF-5).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "server_path": {
+          "description": "The program file of the server the person set in Settings › Code (ProjectService.md\nPRJ-LSF-4).",
           "type": [
             "string",
             "null"
@@ -21284,6 +21481,24 @@
       ],
       "type": "object"
     },
+    "ProjectsBringInBranchInput": {
+      "additionalProperties": false,
+      "description": "`projects.bring_in_branch` (PRJ-CG-5); person only (SVC-CG-4).",
+      "properties": {
+        "branch": {
+          "type": "string"
+        },
+        "project_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "branch"
+      ],
+      "type": "object"
+    },
     "ProjectsCancelCloneInput": {
       "additionalProperties": false,
       "description": "`projects.cancel_clone` (SVC-CL-3).",
@@ -21294,6 +21509,19 @@
       },
       "required": [
         "clone_id"
+      ],
+      "type": "object"
+    },
+    "ProjectsCheckLanguageHelperInput": {
+      "additionalProperties": false,
+      "description": "`projects.check_language_helper` (ProjectService.md PRJ-LHC-1).",
+      "properties": {
+        "language": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "language"
       ],
       "type": "object"
     },
@@ -21356,12 +21584,37 @@
       ],
       "type": "object"
     },
+    "ProjectsCodingTaskInput": {
+      "additionalProperties": false,
+      "description": "`projects.coding_task` (ProjectService.md PRJ-CG-9): one coding task, for the run screen's\nchanges (ScreensModule.md SM-CG-7.1).",
+      "properties": {
+        "task_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id"
+      ],
+      "type": "object"
+    },
     "ProjectsCommitInput": {
       "additionalProperties": false,
       "description": "`projects.commit`.",
       "properties": {
         "message": {
           "type": "string"
+        },
+        "paths": {
+          "default": null,
+          "description": "ProjectService.md PRJ-CP-1: the paths to commit; absent or `null` commits every change.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
         },
         "project_id": {
           "format": "uuid",
@@ -21509,6 +21762,20 @@
       ],
       "type": "object"
     },
+    "ProjectsForPlaceInput": {
+      "additionalProperties": false,
+      "description": "`projects.for_place` (ProjectService.md PRJ-CG-1): `project_for_place(place_id)`, `None` when the\nplace is not open as a project.",
+      "properties": {
+        "place_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "place_id"
+      ],
+      "type": "object"
+    },
     "ProjectsGetInput": {
       "additionalProperties": false,
       "description": "`projects.get` (SVC-SCR-4): `project(project_id)`.",
@@ -21566,6 +21833,19 @@
     "ProjectsIdesInput": {
       "additionalProperties": false,
       "description": "`projects.ides`.",
+      "type": "object"
+    },
+    "ProjectsInstallLanguageHelperInput": {
+      "additionalProperties": false,
+      "description": "`projects.install_language_helper` (ProjectService.md PRJ-LHC-3): person-only.",
+      "properties": {
+        "language": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "language"
+      ],
       "type": "object"
     },
     "ProjectsKeepAttemptInput": {
@@ -21659,6 +21939,37 @@
       ],
       "type": "object"
     },
+    "ProjectsPushBranchInput": {
+      "additionalProperties": false,
+      "description": "`projects.push_branch` (PRJ-CG-6), always through the approval card; person only (SVC-CG-4).",
+      "properties": {
+        "branch": {
+          "type": "string"
+        },
+        "project_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "branch"
+      ],
+      "type": "object"
+    },
+    "ProjectsPushBranchResult": {
+      "description": "`projects.push_branch`'s answer (W-CG-8).",
+      "properties": {
+        "approval_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "approval_id"
+      ],
+      "type": "object"
+    },
     "ProjectsPushInput": {
       "additionalProperties": false,
       "description": "`projects.push`.",
@@ -21696,6 +22007,28 @@
       ],
       "type": "object"
     },
+    "ProjectsRemoveBranchInput": {
+      "additionalProperties": false,
+      "description": "`projects.remove_branch` (PRJ-CG-7); person only (SVC-CG-4).",
+      "properties": {
+        "branch": {
+          "type": "string"
+        },
+        "confirmed": {
+          "type": "boolean"
+        },
+        "project_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "branch",
+        "confirmed"
+      ],
+      "type": "object"
+    },
     "ProjectsRestartLanguageServerInput": {
       "additionalProperties": false,
       "description": "`projects.restart_language_server`.",
@@ -21706,6 +22039,20 @@
       },
       "required": [
         "language"
+      ],
+      "type": "object"
+    },
+    "ProjectsRestartLanguageServerResult": {
+      "description": "The answer of `projects.restart_language_server`: how many open editors' language helpers were\nstarted again; 0 when no file of the language was open (ProjectService.md PRJ-LSF-7).",
+      "properties": {
+        "restarted": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "restarted"
       ],
       "type": "object"
     },
@@ -21841,6 +22188,25 @@
       "required": [
         "ide_id",
         "enabled"
+      ],
+      "type": "object"
+    },
+    "ProjectsSetLanguageServerPathInput": {
+      "additionalProperties": false,
+      "description": "`projects.set_language_server_path` (ProjectService.md PRJ-LSF-4): `path` absent or `null` clears it.",
+      "properties": {
+        "language": {
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "language"
       ],
       "type": "object"
     },
@@ -21999,6 +22365,20 @@
         "terminal",
         "cols",
         "rows"
+      ],
+      "type": "object"
+    },
+    "ProjectsWorkflowBranchesInput": {
+      "additionalProperties": false,
+      "description": "`projects.workflow_branches` (PRJ-CG-4): the rows not removed and not brought in, newest first.",
+      "properties": {
+        "project_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id"
       ],
       "type": "object"
     },
@@ -23697,6 +24077,38 @@
       ],
       "type": "object"
     },
+    "RepositoryCodeSetting": {
+      "description": "One linked repository's \"Workflows may commit to their own branch\" switch (2C W-CG-6).",
+      "properties": {
+        "changed_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "place_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "workflows_may_commit": {
+          "type": "boolean"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "place_id",
+        "workflows_may_commit"
+      ],
+      "type": "object"
+    },
     "RepositoryFolder": {
       "description": "A folder of a GitHub or GitLab repository that holds workflow files.",
       "properties": {
@@ -24040,6 +24452,13 @@
         "new_problems": {
           "items": {
             "$ref": "#/$defs/Problem"
+          },
+          "type": "array"
+        },
+        "overlaps": {
+          "description": "Entries another run also changes, or whose path another run's accepted change holds.",
+          "items": {
+            "$ref": "#/$defs/EntryOverlap"
           },
           "type": "array"
         },
@@ -24665,6 +25084,14 @@
     },
     "RunView": {
       "properties": {
+        "coding_task_id": {
+          "description": "The run's coding task; `None` for a run with no coding task.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "run": {
           "$ref": "#/$defs/Run"
         },
@@ -24919,6 +25346,29 @@
           "type": "object"
         }
       ]
+    },
+    "RunsSteerInput": {
+      "additionalProperties": false,
+      "description": "`runs.steer` (OrdinHost.md OH-STEER-1): one message for one coding run, from its task screen. The\ntext's limits are the Ordin Host's, so an empty or long text answers `OH_INPUT_INVALID`.",
+      "properties": {
+        "run_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "run_id",
+        "text"
+      ],
+      "type": "object"
     },
     "RunsStopInput": {
       "additionalProperties": false,
@@ -25348,6 +25798,23 @@
       ],
       "type": "string"
     },
+    "ServerFound": {
+      "description": "A language server found and checked (ProjectService.md PRJ-LSF-5).",
+      "properties": {
+        "source": {
+          "description": "`set_path`, `path` or `own_folder`.",
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "source"
+      ],
+      "type": "object"
+    },
     "ServerLanguage": {
       "enum": [
         "go",
@@ -25529,6 +25996,14 @@
         "code": {
           "description": "Stable code, never shown to the person (07 — Error handling).",
           "type": "string"
+        },
+        "held_by_run": {
+          "description": "The run whose task holds the item the command was refused on; set only with\n`FILE_MOVE_IN_USE` (2C wire W-HOLD-1).",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "message": {
           "description": "One plain-language sentence in the person's locale, built by Localisation.",
@@ -26234,7 +26709,7 @@
           "type": "string"
         },
         "person_may_change": {
-          "description": "False when the organisation profile locks it (\"Set by your company\").",
+          "description": "False when the organisation profile locks it (\"Set in your shared settings\").",
           "type": "boolean"
         },
         "set_by": {
@@ -28721,6 +29196,14 @@
       ],
       "type": "object"
     },
+    "SteerOutcome": {
+      "description": "What `runs.steer` did: the running run was told, or the run paused on a question was answered.",
+      "enum": [
+        "told",
+        "answered"
+      ],
+      "type": "string"
+    },
     "StepMark": {
       "enum": [
         "next",
@@ -29099,6 +29582,13 @@
         },
         "run_again_of": {
           "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "summary": {
+          "description": "What was asked, in one line of at most 80 characters in the person's language (SUP-ASK-4).\nAbsent on every task stored before it, so earlier tasks read as before.",
           "type": [
             "string",
             "null"
@@ -33261,6 +33751,24 @@
       },
       "type": "object"
     },
+    "WaitingRun": {
+      "description": "A coding run an item of *Needs you* belongs to (HomeAndSearch.md HS-RUN-1).",
+      "properties": {
+        "request": {
+          "description": "The coding task's request, at most 80 characters.",
+          "type": "string"
+        },
+        "run_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "request"
+      ],
+      "type": "object"
+    },
     "WebPage": {
       "description": "A page ordin itself names, which `app.open_web_page` opens; never a free address (SVC-WEB-1).",
       "oneOf": [
@@ -33292,6 +33800,21 @@
         {
           "const": "obs_download",
           "description": "OBS Studio's download page, for the Minutes screen when OBS is not installed (ServiceApi.md\nSVC-MIN-4; amended January 2026; user decision; Approved by the user January 2026).",
+          "type": "string"
+        },
+        {
+          "const": "go_download",
+          "description": "Go's download page, when Go is not on this computer (ServiceApi.md SVC-LH-2).",
+          "type": "string"
+        },
+        {
+          "const": "rustup_install",
+          "description": "rustup's install page (SVC-LH-2).",
+          "type": "string"
+        },
+        {
+          "const": "node_download",
+          "description": "Node.js's download page (SVC-LH-2).",
           "type": "string"
         }
       ]
@@ -33633,6 +34156,68 @@
       ],
       "type": "object"
     },
+    "WorkflowBranch": {
+      "description": "A branch a workflow run committed to (ProjectService.md PRJ-CG-4).",
+      "properties": {
+        "approval_id": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "branch": {
+          "type": "string"
+        },
+        "coding_task_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "crew_run_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "last_error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "project_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/WorkflowBranchState"
+        },
+        "workflow_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "branch",
+        "crew_run_id",
+        "coding_task_id",
+        "workflow_name",
+        "state",
+        "created_at"
+      ],
+      "type": "object"
+    },
+    "WorkflowBranchState": {
+      "enum": [
+        "waiting",
+        "push_asked",
+        "pushed",
+        "brought_in",
+        "removed"
+      ],
+      "type": "string"
+    },
     "WorkflowCheckReport": {
       "properties": {
         "notices": {
@@ -33664,6 +34249,10 @@
             "$ref": "#/$defs/WorkflowFileAgent"
           },
           "type": "array"
+        },
+        "commit_when_finishes": {
+          "description": "\"Commit when it finishes\" (UX-A95). Read only when the workflow has a coding step and the\nworkspace allows it; never written to an exported or shared file (OH-WFC-2).",
+          "type": "boolean"
         },
         "format": {
           "description": "Format version; this release writes 3 and reads 1, 2 and 3.",
@@ -33828,6 +34417,14 @@
             },
             "asks_first": {
               "type": "boolean"
+            },
+            "code_in": {
+              "description": "The linked repository a coding step changes; never carried out of the workspace (OH-WFC-2).",
+              "format": "uuid",
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "if_it_fails": {
               "$ref": "#/$defs/IfItFails",
@@ -35353,6 +35950,20 @@
       ],
       "type": "object"
     },
+    "WorkspacesCodeSettingsInput": {
+      "additionalProperties": false,
+      "description": "`workspaces.code_settings` (SVC-CG-3, 2C W-CG-8).",
+      "properties": {
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id"
+      ],
+      "type": "object"
+    },
     "WorkspacesConfirmLinkInput": {
       "additionalProperties": false,
       "description": "`workspaces.confirm_link`.",
@@ -35923,6 +36534,33 @@
       "required": [
         "workspace_id",
         "agent_instance_id"
+      ],
+      "type": "object"
+    },
+    "WorkspacesSetWorkflowCommitInput": {
+      "additionalProperties": false,
+      "description": "`workspaces.set_workflow_commit` (SVC-CG-3, 2C W-CG-8): `on = true` is sent only with `confirmed`.",
+      "properties": {
+        "confirmed": {
+          "type": "boolean"
+        },
+        "on": {
+          "type": "boolean"
+        },
+        "place_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "place_id",
+        "on",
+        "confirmed"
       ],
       "type": "object"
     },
@@ -36706,6 +37344,35 @@
       "rest_path": "/v1/workspaces/restore_group",
       "result": {
         "$ref": "#/$defs/GroupEntry"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/WorkspacesCodeSettingsInput"
+      },
+      "ipc_name": "workspaces_code_settings",
+      "name": "workspaces.code_settings",
+      "rest_path": "/v1/workspaces/code_settings",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/RepositoryCodeSetting"
+        },
+        "type": "array"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/WorkspacesSetWorkflowCommitInput"
+      },
+      "ipc_name": "workspaces_set_workflow_commit",
+      "name": "workspaces.set_workflow_commit",
+      "rest_path": "/v1/workspaces/set_workflow_commit",
+      "result": {
+        "$ref": "#/$defs/RepositoryCodeSetting"
       },
       "scope": "local"
     },
@@ -37911,6 +38578,19 @@
         "$ref": "#/$defs/RunsTryAgainResult"
       },
       "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/RunsSteerInput"
+      },
+      "ipc_name": "runs_steer",
+      "name": "runs.steer",
+      "rest_path": "/v1/runs/steer",
+      "result": {
+        "$ref": "#/$defs/SteerOutcome"
+      },
+      "scope": "local"
     },
     {
       "effect": "change",
@@ -40709,6 +41389,94 @@
       "scope": "local"
     },
     {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/ProjectsForPlaceInput"
+      },
+      "ipc_name": "projects_for_place",
+      "name": "projects.for_place",
+      "rest_path": "/v1/projects/for_place",
+      "result": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Project"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/ProjectsCodingTaskInput"
+      },
+      "ipc_name": "projects_coding_task",
+      "name": "projects.coding_task",
+      "rest_path": "/v1/projects/coding_task",
+      "result": {
+        "$ref": "#/$defs/CodingTask"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/ProjectsWorkflowBranchesInput"
+      },
+      "ipc_name": "projects_workflow_branches",
+      "name": "projects.workflow_branches",
+      "rest_path": "/v1/projects/workflow_branches",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/WorkflowBranch"
+        },
+        "type": "array"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ProjectsBringInBranchInput"
+      },
+      "ipc_name": "projects_bring_in_branch",
+      "name": "projects.bring_in_branch",
+      "rest_path": "/v1/projects/bring_in_branch",
+      "result": {
+        "$ref": "#/$defs/ReviewTask"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ProjectsPushBranchInput"
+      },
+      "ipc_name": "projects_push_branch",
+      "name": "projects.push_branch",
+      "rest_path": "/v1/projects/push_branch",
+      "result": {
+        "$ref": "#/$defs/ProjectsPushBranchResult"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ProjectsRemoveBranchInput"
+      },
+      "ipc_name": "projects_remove_branch",
+      "name": "projects.remove_branch",
+      "rest_path": "/v1/projects/remove_branch",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "local"
+    },
+    {
       "effect": "change",
       "input": {
         "$ref": "#/$defs/ProjectsCloseInput"
@@ -40970,7 +41738,46 @@
       "name": "projects.restart_language_server",
       "rest_path": "/v1/projects/restart_language_server",
       "result": {
-        "$ref": "#/$defs/Done"
+        "$ref": "#/$defs/ProjectsRestartLanguageServerResult"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ProjectsSetLanguageServerPathInput"
+      },
+      "ipc_name": "projects_set_language_server_path",
+      "name": "projects.set_language_server_path",
+      "rest_path": "/v1/projects/set_language_server_path",
+      "result": {
+        "$ref": "#/$defs/LanguagePlugin"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/ProjectsCheckLanguageHelperInput"
+      },
+      "ipc_name": "projects_check_language_helper",
+      "name": "projects.check_language_helper",
+      "rest_path": "/v1/projects/check_language_helper",
+      "result": {
+        "$ref": "#/$defs/LanguageHelperHealth"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ProjectsInstallLanguageHelperInput"
+      },
+      "ipc_name": "projects_install_language_helper",
+      "name": "projects.install_language_helper",
+      "rest_path": "/v1/projects/install_language_helper",
+      "result": {
+        "$ref": "#/$defs/LanguageHelperHealth"
       },
       "scope": "local"
     },

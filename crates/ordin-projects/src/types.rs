@@ -6,7 +6,10 @@ use std::path::PathBuf;
 
 use ordin_types::domain::{ChangeSet, CodingTask, PullRequestRef, PullRequestState, RunOrigin};
 use ordin_types::time::Timestamp;
-use ordin_types::{AgentInstanceId, AttemptGroupId, FileVersionId, PlaceId, ProjectId};
+use ordin_types::{
+    AgentInstanceId, ApprovalId, AttemptGroupId, CodingTaskId, CrewRunId, FileVersionId, PlaceId,
+    ProjectId,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::error::GithubError;
@@ -14,11 +17,9 @@ use crate::error::GithubError;
 /// Settings injected by the program (B7 contract D-4).
 #[derive(Debug, Clone)]
 pub struct ProjectSettings {
-    /// Keyed by `go`, `rust`, `java`, `typescript`. Built by the program from the profile's
-    /// `language_servers[]` entries `{ language, name, version, platforms }` (2D-2, K12): every entry
-    /// of a language is approved and the first in profile order is the default; a language with no
-    /// profile entry takes the entries of the build's `language-servers.json` table (same shape,
-    /// pinned at release) (SA-CLOSE-02).
+    /// Keyed by `go`, `rust` and `typescript`, each with its one server (PRJ-LSF-1, PRJ-LSF-2). Built
+    /// by the program: the pin's version is the profile's `language_servers[]` entry's for the
+    /// language, else the build table's, else empty, which accepts any readable version.
     pub language_servers: BTreeMap<String, ApprovedServers>,
     /// `engineering.github.always_approved_kinds[]` (2D-2): the ceiling.
     pub always_approved_kinds: Vec<String>,
@@ -43,17 +44,46 @@ pub struct ServerPin {
 }
 
 /// Mine (owned here; implemented by the program over `SetupAssistant::ensure_language_server(language,
-/// &pin.name, &pin.version) -> LanguageServerLaunch`, Setup Assistant SA-RECON-05): installs a
-/// pinned language server or its toolchain on first use and returns how to start it.
+/// &pin.name, &pin.version, set_path) -> LanguageServerLaunch`, SetupAssistant.md SET-LSF-2): finds the
+/// person's own language server and checks its version. Installs nothing. On failure the `String` is
+/// the Setup Assistant's error code.
+// spec: ordin-desktop/components/ProjectService#PRJ-LSF-3
 #[async_trait::async_trait]
 pub trait ServerInstaller: Send + Sync {
-    async fn ensure(&self, language: &str, server: &ServerPin) -> Result<ServerLaunch, String>;
+    async fn ensure(
+        &self,
+        language: &str,
+        server: &ServerPin,
+        set_path: Option<&std::path::Path>,
+    ) -> Result<ServerLaunch, String>;
+
+    /// Whether `language`'s toolchain (`go`, `rustup`, `npm`) is on this computer (PRJ-LHC-6,
+    /// SetupAssistant.md SET-LSI-2). Answers false when not implemented.
+    // spec: ordin-desktop/components/ProjectService#PRJ-LHC-6
+    async fn toolchain(&self, _language: &str) -> bool {
+        false
+    }
+
+    /// Runs `language`'s toolchain to install its helper (SetupAssistant.md SET-LSI-3), each output
+    /// line passed to `line`. On failure the `String` is the Setup Assistant's error code.
+    async fn install(
+        &self,
+        _language: &str,
+        _line: &(dyn Fn(String) + Send + Sync),
+    ) -> Result<(), String> {
+        Err("SETUP_LANGUAGE_TOOLCHAIN_MISSING".to_owned())
+    }
 }
 
 pub struct ServerLaunch {
     pub program: PathBuf,
     pub args: Vec<String>,
     pub env: Vec<(String, String)>,
+    /// The version the check read (PRJ-LSF-5, SA-LSF-02).
+    // spec: ordin-desktop/components/ProjectService#SA-LSF-02
+    pub version: String,
+    /// `set_path`, `path` or `own_folder` (PRJ-LSF-5).
+    pub source: String,
 }
 
 /// Mine: an unjournalled stream to the screens for terminal bytes and LSP messages (terminal content
@@ -122,6 +152,10 @@ pub struct StartCodingTask {
     pub request: String,
     pub task_name: String,
     pub attempt_group_id: Option<AttemptGroupId>,
+    /// Build on an earlier task's copy: the new worktree starts from that task's head, its uncommitted
+    /// changes first committed to its own branch (PRJ-WFC-1).
+    // spec: ordin-desktop/components/ProjectService#PRJ-WFC-1
+    pub based_on: Option<CodingTaskId>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -154,6 +188,23 @@ pub struct ReviewTask {
     pub task: CodingTask,
     pub change_set: Option<ChangeSet>,
     pub new_problems: Vec<Problem>,
+    /// One per entry of `change_set` whose path another open change set of the project also changes.
+    // spec: ordin-desktop/components/ProjectService#PRJ-CG-2
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub overlaps: Vec<EntryOverlap>,
+}
+
+/// An entry another run also changes (PRJ-MR-1), or whose path another run's accepted change
+/// already holds (PRJ-MR-2).
+// spec: ordin-desktop/components/ProjectService#PRJ-CG-2
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct EntryOverlap {
+    pub entry_id: ordin_types::ChangeSetEntryId,
+    /// The other coding tasks whose open change sets change the same path; never this task.
+    pub also_changed_by: Vec<CodingTaskId>,
+    /// True when an entry of another change set for the same path is `accepted` (PRJ-MR-2).
+    pub conflicts_with_accepted: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -201,6 +252,8 @@ pub struct EditorSession {
     pub server_line: String,
     /// The screens ask whether language servers may run on this repository (SA-RECON-11).
     pub asks_to_start_servers: bool,
+    /// The opened file's `file://` URI inside the project folder (PRJ-ED-1).
+    pub document_uri: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -528,4 +581,82 @@ pub struct CloneRemovalFacts {
     pub uncommitted_files: u32,
     pub unpushed_commits: u32,
     pub stashes: u32,
+}
+
+/// The request of `commit_workflow_run` (PRJ-CG-8).
+// spec: ordin-desktop/components/ProjectService#PRJ-CG-8
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct CommitWorkflowRun {
+    pub crew_run_id: CrewRunId,
+    pub coding_task_id: CodingTaskId,
+    /// The workflow's name, for the branch `workflow/<slug>/<YYYY-MM-DD>`; 1–120 characters.
+    pub workflow_name: String,
+    /// The workflow version's `commit_when_finishes` (OrdinHost.md OH-WFC-1), read by the Crew Orchestrator.
+    pub workflow_commit_on: bool,
+}
+
+/// A branch a workflow run committed to (PRJ-CG-4; wire W-CG-5).
+// spec: ordin-desktop/components/ProjectService#PRJ-CG-4
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct WorkflowBranch {
+    pub project_id: ProjectId,
+    pub branch: String,
+    pub crew_run_id: CrewRunId,
+    pub coding_task_id: CodingTaskId,
+    pub workflow_name: String,
+    pub state: WorkflowBranchState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approval_id: Option<ApprovalId>,
+    /// The code of the last refused push (`PROJ_PUSH_DENIED` or `PROJ_PUSH_REFUSED`); cleared by the next push.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+    pub created_at: Timestamp,
+}
+
+// spec: ordin-desktop/components/ProjectService#PRJ-CG-4
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkflowBranchState {
+    Waiting,
+    PushAsked,
+    Pushed,
+    BroughtIn,
+    Removed,
+}
+
+impl WorkflowBranchState {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            WorkflowBranchState::Waiting => "waiting",
+            WorkflowBranchState::PushAsked => "push_asked",
+            WorkflowBranchState::Pushed => "pushed",
+            WorkflowBranchState::BroughtIn => "brought_in",
+            WorkflowBranchState::Removed => "removed",
+        }
+    }
+    pub(crate) fn parse(raw: &str) -> Option<Self> {
+        Some(match raw {
+            "waiting" => WorkflowBranchState::Waiting,
+            "push_asked" => WorkflowBranchState::PushAsked,
+            "pushed" => WorkflowBranchState::Pushed,
+            "brought_in" => WorkflowBranchState::BroughtIn,
+            "removed" => WorkflowBranchState::Removed,
+            _ => return None,
+        })
+    }
+}
+
+/// The workspace's "Workflows may commit to their own branch in [repository]" switch, read at commit
+/// time (WorkspaceService.md WS-CC-3; PRJ-CG-8). The program sets it after it builds the Workspace
+/// Service, which is built after this service.
+#[async_trait::async_trait]
+pub trait WorkflowCommitGate: Send + Sync {
+    /// `Err` is any failure to read the switch; the caller reports `PROJ_DATASTORE_UNAVAILABLE`.
+    async fn workflow_commit_allowed(
+        &self,
+        workspace_id: ordin_types::WorkspaceId,
+        place_id: PlaceId,
+    ) -> Result<bool, String>;
 }

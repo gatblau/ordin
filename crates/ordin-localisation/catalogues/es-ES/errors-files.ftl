@@ -56,3 +56,9 @@ error-wf-invalid-path = Esa ubicación dentro de la carpeta de trabajo no es vá
 error-wf-not-found = Ese archivo no está en la carpeta de trabajo.
 error-wf-store-unavailable = La carpeta de trabajo no está disponible en este momento. Inténtalo de nuevo en un momento.
 error-wf-too-large = Ese archivo es demasiado grande para la carpeta de trabajo. El límite es de 10 MB.
+
+# A refusal that names the task holding the item (SM-LIVE-1, SM-LIVE-2).
+# spec: ordin-desktop/components/ScreensModule#SM-LIVE-3
+file-move-in-use-named = “{ $task }” está trabajando aquí.
+file-move-stop-task = Detener la tarea
+file-move-try-again = La tarea se ha detenido. Inténtalo de nuevo.

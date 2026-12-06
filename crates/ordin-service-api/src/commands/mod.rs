@@ -352,7 +352,7 @@ pub struct SettingView {
     pub key: String,
     pub value: serde_json::Value,
     pub set_by: SetBy,
-    /// False when the organisation profile locks it ("Set by your company").
+    /// False when the organisation profile locks it ("Set in your shared settings").
     pub person_may_change: bool,
 }
 
@@ -433,6 +433,13 @@ pub enum WebPage {
     /// SVC-MIN-4; amended January 2026; user decision; Approved by the user January 2026).
     // spec: ordin-desktop/components/ServiceApi#SVC-MIN-4
     ObsDownload,
+    /// Go's download page, when Go is not on this computer (ServiceApi.md SVC-LH-2).
+    // spec: ordin-desktop/components/ServiceApi#SVC-LH-2
+    GoDownload,
+    /// rustup's install page (SVC-LH-2).
+    RustupInstall,
+    /// Node.js's download page (SVC-LH-2).
+    NodeDownload,
 }
 
 /// `app.open_web_page` (SVC-WEB-1): a person-only command that opens one named page.
@@ -472,6 +479,11 @@ pub struct SshKeysView {
 pub struct InstallPlace {
     pub installed: bool,
     pub target: String,
+    /// An older copy in an Applications folder the person's account cannot write to, which the move
+    /// leaves in place (OrdinDesktop.md DSK-MOVE-6); absent when there is none.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-6
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub older_copy: Option<String>,
 }
 
 /// `app.move_to_applications` (SVC-MOVE-1): the copy is made; ordin quits and the copy starts.

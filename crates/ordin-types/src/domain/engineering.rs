@@ -74,6 +74,85 @@ pub struct LanguagePlugin {
     /// The engineer's server settings (JSON object).
     pub server_settings: serde_json::Value,
     pub status: LanguagePluginStatus,
+    /// The program file of the server the person set in Settings › Code (ProjectService.md
+    /// PRJ-LSF-4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_path: Option<String>,
+    /// The server found and checked the last time it was looked for since Ordin started
+    /// (PRJ-LSF-5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_found: Option<ServerFound>,
+    /// The message id saying why the server was not found or not accepted the last time it was
+    /// looked for since Ordin started (PRJ-LSF-5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_missing: Option<String>,
+}
+
+/// A language server found and checked (ProjectService.md PRJ-LSF-5).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub struct ServerFound {
+    pub version: String,
+    /// `set_path`, `path` or `own_folder`.
+    pub source: String,
+}
+
+/// One offered language's helper, as Settings › Code shows it (ProjectService.md PRJ-LHC-1).
+// spec: ordin-desktop/phase-2c-shared-types-domain#D-LH-1
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub struct LanguageHelperHealth {
+    pub language: String,
+    pub state: LanguageHelperState,
+    /// Ready: the version read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// Ready: `set_path`, `path` or `own_folder`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    /// Ready: milliseconds from start to the answer to `initialize`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer_ms: Option<u64>,
+    /// Not working: why.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub problem: Option<LanguageHelperProblem>,
+    /// Can't install yet: the toolchain's download page, a `WebPage` value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub toolchain_page: Option<String>,
+    /// Installing: the latest lines; after an install, once, its last lines (at most 20).
+    #[serde(default)]
+    pub install_lines: Vec<String>,
+    /// Once, after an install ended: whether it failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub install_failed: Option<bool>,
+}
+
+/// D-LH-1: the state of one language's helper.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum LanguageHelperState {
+    Ready,
+    NotInstalled,
+    CannotInstall,
+    NotWorking,
+    Installing,
+    Off,
+}
+
+/// D-LH-1: why a found helper is not working.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum LanguageHelperProblem {
+    NoAnswer,
+    VersionUnreadable,
+    VersionUntested,
+    PathInvalid,
+    /// The TypeScript helper is installed but no TypeScript is beside it or in the folder (PRJ-LHC-9).
+    TypescriptMissing,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

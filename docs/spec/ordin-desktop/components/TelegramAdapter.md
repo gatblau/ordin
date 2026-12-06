@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-telegram-adapter` · **Build phase:** 10 · **Programs:** D P
 > **Dependencies:** Channel Gateway, Identity, Journal
 

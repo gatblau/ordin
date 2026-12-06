@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-retention` · **Build phase:** 8 · **Programs:** A
 > **Dependencies:** Knowledge Service, Memory Service, File Service, Run Queue, Settings Store, Journal
 
@@ -25,13 +25,13 @@ Retention and Erasure removes a hosted agent's stored content in two ways (02:82
 
 ## Approach
 
-Every delete is a method of the module that owns the rows, so no statement here names another module's table (2B-1 rule 5): the Run Queue, Settings Store, Knowledge Service, Memory Service and Journal are called directly (they are this crate's dependencies); content kept by modules in later build phases — chat reply records and pending questions (Channel Gateway), job records (Job Runner), the Rules Engine's per-asker counts — reaches this crate through the trait `RetainedContent` it owns, implemented by those modules or by the program and registered at start (ADR-100, 2B-1 rule 4). The retention step works through the stages in a fixed order, at most 500 rows per call, and returns a checkpoint so the Job Runner can resume after a lease lapse. Error prefixes: `ERASE_` (wrightrun's) and the 2C `SCOPE_` codes. Rejected: cascading foreign keys across modules — modules do not share tables. Rejected: one transaction around a whole erasure — the stores use their own connections, and an erasure repeated after a failure finishes what was left because every delete is safe to repeat.
+Every delete is a method of the module that owns the rows, so no statement here names another module's table (2B-1 rule 5): the Run Queue, Settings Store, Knowledge Service, Memory Service and Journal are called directly (they are this crate's dependencies); content kept by modules in later build phases — chat reply records and pending questions (Channel Gateway), job records (Job Runner), the Rules Engine's per-asker counts — reaches this crate through the trait `RetainedContent` it owns, implemented by those modules or by the program and registered at start (ADR-100, 2B-1 rule 4). The retention step works through the stages in a fixed order, at most 500 rows per call, and returns a checkpoint so the Job Runner can resume after a lease lapse. Error prefixes: `ERASE_` and the 2C `SCOPE_` codes. Rejected: cascading foreign keys across modules — modules do not share tables. Rejected: one transaction around a whole erasure — the stores use their own connections, and an erasure repeated after a failure finishes what was left because every delete is safe to repeat.
 
 ### Reconciliation assumptions
 
 - **SA-RECON-01** Retention and Erasure owns the `scopes` table and `ScopeRegistry` (ruling R13, X4). The Channel Gateway enables, disables and reads scopes only through `ScopeRegistry`; the re-add-after-erasure rule (step 2) is the one rule (reconciliation rows 533–534).
-- **SA-RECON-02** The `ControlState` content is provided by the program over `RulesEngine::forget_asker` (reconciliation O48, O123); its counts are 0 by design, as in wrightrun.
-- **SA-RECON-03** This crate emits `wrightrun_retention_items_deleted_total` and `wrightrun_erased_items_total` (with the `memory-items` kind) through `MetricsSink`, which the program forwards to Telemetry; Telemetry names this crate as their source (reconciliation rows 448, 536). Telemetry defines `ErasedKind::MemoryItems` (`memory-items`, Telemetry.md SA-CLOSE-01, K17), which this crate emits for `ErasureCounts.memory_items`.
+- **SA-RECON-02** The `ControlState` content is provided by the program over `RulesEngine::forget_asker` (reconciliation O48, O123); its counts are 0 by design.
+- **SA-RECON-03** This crate emits `ordin_retention_items_deleted_total` and `ordin_erased_items_total` (with the `memory-items` kind) through `MetricsSink`, which the program forwards to Telemetry; Telemetry names this crate as their source (reconciliation rows 448, 536). Telemetry defines `ErasedKind::MemoryItems` (`memory-items`, Telemetry.md SA-CLOSE-01, K17), which this crate emits for `ErasureCounts.memory_items`.
 - **SA-RECON-04** The callees are used under their own names (ruling R6): the Knowledge Service's `KnowledgeIndex` (`ItemKind`, `chrono` cutoff, `Option<ScopeId>` with `None` for the agent-wide notes), the Memory Service's `erase_scope`/`count_scope` (the agent-wide scope by its `ScopeId`), and the Journal's `count_for_runs`/`delete_for_runs` over `RunId`. Migrations are `MigrationStep` tuples (R3).
 - **SA-CLOSE-01** (*chosen here*) The Journal's `count_for_runs` is called by the Count step of both erasures (Internal Logic 13a), which reports what an erasure will remove: the journal rows of the counted runs, as `journal_rows` in the `erase_dry_run` and `erased` log lines (`ErasureCounts` and its metric kinds are unchanged). The retention step does not call it.
 
@@ -119,7 +119,7 @@ Each callee error type exposes `code() -> &'static str` and `retryable() -> bool
 
 The File Service (a listed dependency) is not called: the agent's work folder is outside retention and erasure (04 Data Lifecycle, *A hosted agent's work folder*: "until removed by the agent … or by an operator"), and both statements say so.
 
-### Retention periods (owned here; the program fills them from the agent configuration's `retention` key, wrightrun's `RetentionConfig`)
+### Retention periods (owned here; the program fills them from the agent configuration's `retention` key)
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -133,18 +133,18 @@ pub struct RetentionPeriods {
 }
 ```
 
-`None` = kept. Memory pages have no period in the configuration and are removed only by erasure *(assumed here: wrightrun's configuration names no memory period and ADR-097 adds none)*. The `retention.cron` timer is the Job Runner's (02:822 "the configuration's job timers").
+`None` = kept. Memory pages have no period in the configuration and are removed only by erasure *(assumed here: the configuration names no memory period and ADR-097 adds none)*. The `retention.cron` timer is the Job Runner's (02:822 "the configuration's job timers").
 
 ### Constants
 
 | Constant | Value | Source |
 |---|---|---|
-| `RETENTION_BATCH` | 500 | wrightrun `RetentionAndErasure.md` |
-| `CHECKPOINT_VERSION` | 1 | wrightrun |
-| `RETENTION_STAGES` | `chat-history`, `entries`, `notes`, `chat-replies`, `runs`, `jobs` | wrightrun |
-| `MAX_CONNECTION_CHARS` | 64, slug `^[a-z0-9]+(-[a-z0-9]+)*$` | wrightrun |
-| `MAX_CHAT_ID_CHARS` | 64 (2C `Scope.chat_identifier`), no white space or control character | 2C; wrightrun allows 128 for a person |
-| `MAX_USER_CHARS` | 128, no white space or control character | wrightrun `USER` |
+| `RETENTION_BATCH` | 500 | this spec |
+| `CHECKPOINT_VERSION` | 1 | this spec |
+| `RETENTION_STAGES` | `chat-history`, `entries`, `notes`, `chat-replies`, `runs`, `jobs` | this spec |
+| `MAX_CONNECTION_CHARS` | 64, slug `^[a-z0-9]+(-[a-z0-9]+)*$` | this spec |
+| `MAX_CHAT_ID_CHARS` | 64 (2C `Scope.chat_identifier`), no white space or control character | 2C |
+| `MAX_USER_CHARS` | 128, no white space or control character | this spec |
 
 ## Public Interface
 
@@ -266,9 +266,9 @@ impl RetentionError { pub fn code(&self) -> &'static str; pub fn retryable(&self
 | `retention_step` | Job Runner (`retention` job, one call per step) |
 | `erase_person`, `erase_scope` | Caller API route 25 (`POST /operator/erase`) |
 
-**The `ControlState` provider.** The program implements `RetainedContent` with `content() = ControlState` over the Rules Engine: `delete_for_asker(connection, asker)` = `RulesEngine::forget_asker(connection, asker)`; `count_for_asker` returns 0, because the control rows are covered but not counted (step 14 and wrightrun's `not counted:` line); `delete_older_than`, `count_scope` and `delete_scope` return 0 (control counts carry their own windows in the Rules Engine). A `RulesError` maps to `ProviderFailed { code }` with the Rules Engine's code (reconciliation O48, O123).
+**The `ControlState` provider.** The program implements `RetainedContent` with `content() = ControlState` over the Rules Engine: `delete_for_asker(connection, asker)` = `RulesEngine::forget_asker(connection, asker)`; `count_for_asker` returns 0, because the control rows are covered but not counted (step 14); `delete_older_than`, `count_scope` and `delete_scope` return 0 (control counts carry their own windows in the Rules Engine). A `RulesError` maps to `ProviderFailed { code }` with the Rules Engine's code (reconciliation O48, O123).
 
-**What an erasure by person covers** (`ERASE_PERSON_COVERS`, in this order and wording; wrightrun's lines with ordin's saved sessions and journal entries in place of checkpoints):
+**What an erasure by person covers** (`ERASE_PERSON_COVERS`, in this order and wording):
 
 1. `Knowledge items of chat history that the chat system attributes to this person, in every channel of the connection.`
 2. `The records of replies to this person's questions, with the text of each question and the content of each reply, and this person's questions that still await a reply.`
@@ -349,7 +349,7 @@ A sqlx error on this crate's own tables becomes `Unavailable` (log `retention_un
    - `runs`: `found = runs.count_ended_before(cutoff, 500)`; `found.run_ids` empty → batch empty. Else `journal.delete_for_runs(<found.run_ids as RunId>)` first, then `gone = runs.delete_ended_before(cutoff, 500)`; `journal.delete_for_runs(<gone.run_ids − found.run_ids, as RunId>)` for runs that joined between the calls; `n = gone.runs`. A stop between the two calls leaves run records whose journal entries are gone, never journal entries no record names; the next step deletes those records. Saved sessions go with their run rows (Run Queue `session_record` column).
    - `jobs`: `n = provider(Jobs).delete_older_than(cutoff, 500)`; the provider deletes ended jobs only, so the running retention job is never among them.
 9. Batch empty (`n == 0` and nothing selected) → the stage is done: `stage += 1`, go to step 7 within the same call. `n == 0` with rows selected (every selected thread gained a run between the two Run Queue calls) → repeat the batch at most 3 times, then treat the stage as done for this job *(chosen here: bounds a call; the next job deletes the rest)*.
-10. `n > 0` → `deleted[stage] += n`; `metrics.add("wrightrun_retention_items_deleted_total", [("kind", stage_name)], n)`; return `RetentionStep { checkpoint: {"v":1,"started":…,"stage":…,"deleted":{…}}, items_deleted: <sum of deleted>, done: false }`. Each returned checkpoint differs from the one before (a count rose), which the Job Runner requires.
+10. `n > 0` → `deleted[stage] += n`; `metrics.add("ordin_retention_items_deleted_total", [("kind", stage_name)], n)`; return `RetentionStep { checkpoint: {"v":1,"started":…,"stage":…,"deleted":{…}}, items_deleted: <sum of deleted>, done: false }`. Each returned checkpoint differs from the one before (a count rose), which the Job Runner requires.
 11. A callee error with `retryable() == true` (a datastore away) is returned unchanged in code: `StoreFailed(stage)` is used only for a callee error that is not retryable; the message names the stage and never the callee's text. In both cases the Job Runner records the job failed with that code, and the next firing starts a new job that deletes what is left.
 
 ### Erasure
@@ -361,7 +361,7 @@ A sqlx error on this crate's own tables becomes `Unavailable` (log `retention_un
     - Count: `knowledge.count_by_sender`, `provider(ChatReplies)?.count_for_asker` (0 if absent), `provider(PendingQuestions)?.count_for_asker`, `runs.count_started_by_asker` (runs and threads), then `journal.count_for_runs` over those runs (step 13a), `provider(Jobs)?.count_for_asker`. The control-state rows are not counted (the statement says they are covered).
     - `dry_run` → log `erase_dry_run` (INFO; `request="person"`, `connection`, counts, `journal_rows`); return the report. Nothing deleted, nothing counted in metrics.
     - Else, in this order: `knowledge.delete_by_sender`; `ChatReplies.delete_for_asker`; `PendingQuestions.delete_for_asker` (before the runs, so no chat instance delivers a reply for a run about to go); runs per step 13; `Jobs.delete_for_asker` (removes the identifier, records stay); `ControlState.delete_for_asker` (its count is logged as `control_rows`, not a report field).
-    - Build counts (`settings`, `channels`, `memory_items` = 0). `metrics.add("wrightrun_erased_items_total", [("kind", k), ("request", "person")], count)` once per field. Insert an `erasure_records` row (step 17). Log `erased` (WARN; `request="person"`, `connection`, counts, `journal_rows`, `operator`); the person's identifier is never logged.
+    - Build counts (`settings`, `channels`, `memory_items` = 0). `metrics.add("ordin_erased_items_total", [("kind", k), ("request", "person")], count)` once per field. Insert an `erasure_records` row (step 17). Log `erased` (WARN; `request="person"`, `connection`, counts, `journal_rows`, `operator`); the person's identifier is never logged.
 15. **`erase_scope(address, dry_run, operator)`** for a channel or direct chat (`resolve(address)`; none → all counts 0):
     - Count: `knowledge.count_scope(Some(id))`, `memory.count_scope(id)`, `ChatReplies.count_scope`, `PendingQuestions.count_scope`, `runs.count_in_scope`, then `journal.count_for_runs` over those runs (step 13a), `settings.count`, `Jobs.count_scope`, `channels` = 1 when the scope is `enabled`, else 0.
     - `dry_run` → log `erase_dry_run` (INFO; `request="scope"`, `scope_text`, counts, `journal_rows`) and return.
@@ -539,7 +539,7 @@ Feature: Retention and Erasure
     When retention_step is called with None and then with each returned checkpoint until done
     Then the steps deleted 500, 500 and 200 chat-history items, then the replies, then the runs
     And no two returned checkpoints are equal
-    And wrightrun_retention_items_deleted_total{kind="chat-history"} rose by 1200
+    And ordin_retention_items_deleted_total{kind="chat-history"} rose by 1200
 
   Scenario: Edge case — no period set deletes nothing
     Given RetentionPeriods::default()
@@ -563,9 +563,9 @@ Feature: Retention and Erasure
 
 ## Performance / Security / Observability
 
-- **Performance targets:** one retention batch of 500 knowledge items within 2 s, of 500 threads (with their journal entries) within 10 s on PostgreSQL — far below the Job Runner's 600 s stall limit. An erasure makes one count and one delete per store; for 100,000 knowledge items the target is 30 s, within the operator command's 300 s limit (wrightrun `OperatorRoutes.md`). Scope registry calls: one primary-key or unique-index statement each, p95 under 5 ms.
-- **Security:** the eraser is reached only through `POST /operator/erase` (operator role) and the operator command. The person's identifier is passed to stores as a parameter, never logged, never a metric label, never stored in `erasure_records`, never in an error message. Deleted content cannot be restored by ordin. A dry run is available for every target and the statements say what is not covered (wrightrun R-45). No agent tool reaches this crate.
-- **Observability:** agent profile only. Counters (names unchanged, SA-OBS-02): `wrightrun_retention_items_deleted_total{kind}` (`chat-history`, `entries`, `notes`, `chat-replies`, `runs`, `jobs`); `wrightrun_erased_items_total{kind, request}` (`kind` ∈ `knowledge-items`, `memory-items`, `chat-replies`, `pending-questions`, `runs`, `threads`, `settings`, `jobs`, `channels`; `request` ∈ `person`, `scope`); a dry run counts nothing. Log events (target `ordin_retention`): `retention_finished`, `erase_dry_run`, `erased` (WARN), `scope_enabled`, `scope_disabled`, `scope_erased_silent`, `retention_unavailable` (WARN). No trace span.
+- **Performance targets:** one retention batch of 500 knowledge items within 2 s, of 500 threads (with their journal entries) within 10 s on PostgreSQL — far below the Job Runner's 600 s stall limit. An erasure makes one count and one delete per store; for 100,000 knowledge items the target is 30 s, within the operator command's 300 s limit. Scope registry calls: one primary-key or unique-index statement each, p95 under 5 ms.
+- **Security:** the eraser is reached only through `POST /operator/erase` (operator role) and the operator command. The person's identifier is passed to stores as a parameter, never logged, never a metric label, never stored in `erasure_records`, never in an error message. Deleted content cannot be restored by ordin. A dry run is available for every target and the statements say what is not covered. No agent tool reaches this crate.
+- **Observability:** agent profile only. Counters (names unchanged, SA-OBS-02): `ordin_retention_items_deleted_total{kind}` (`chat-history`, `entries`, `notes`, `chat-replies`, `runs`, `jobs`); `ordin_erased_items_total{kind, request}` (`kind` ∈ `knowledge-items`, `memory-items`, `chat-replies`, `pending-questions`, `runs`, `threads`, `settings`, `jobs`, `channels`; `request` ∈ `person`, `scope`); a dry run counts nothing. Log events (target `ordin_retention`): `retention_finished`, `erase_dry_run`, `erased` (WARN), `scope_enabled`, `scope_disabled`, `scope_erased_silent`, `retention_unavailable` (WARN). No trace span.
 
 ## Gaps
 

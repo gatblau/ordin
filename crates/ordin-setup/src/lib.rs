@@ -10,6 +10,7 @@ mod assistant;
 mod checks;
 mod error;
 mod language;
+mod language_install;
 mod ports;
 mod process;
 mod store;
@@ -22,6 +23,8 @@ mod tests;
 
 pub use assistant::{bundled_language_servers, migrations, SetupAssistant};
 pub use error::{SetupError, ALL_CODES};
+pub use language::find_language_server;
+pub use language_install::{find_language_toolchain, LANGUAGE_INSTALL_TIMEOUT};
 pub use ordin_journal::{MigrationStep, ModuleMigrations};
 pub use ordin_types::domain::identity::{HarnessAttachment, HarnessAttachmentState, HarnessKind};
 pub use process::{find_claude_code, find_copilot_cli, ClaudeCodeProbe};

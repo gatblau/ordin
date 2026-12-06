@@ -390,7 +390,7 @@ async fn voice_fixed_by_company() {
         .unwrap_err();
     assert_eq!(e.code(), "VOICE_FIXED_BY_COMPANY");
     assert!(!e.retryable());
-    assert_eq!(e.message(), "Your company sets this.");
+    assert_eq!(e.message(), "Your shared settings set this.");
 }
 
 // Voice notes over 300 / name over 60.
@@ -1278,6 +1278,7 @@ fn file3(name: &str) -> WorkflowFile {
             asks_first: false,
             ordin_checks: false,
             if_it_fails: IfItFails::OrdinTakesOver,
+            code_in: None,
         }],
         limits: WorkflowFileLimits {
             max_rounds: 10,
@@ -1288,6 +1289,7 @@ fn file3(name: &str) -> WorkflowFile {
             external_action_agents: vec![],
         },
         origin: String::new(),
+        commit_when_finishes: false,
     }
 }
 
@@ -2357,7 +2359,7 @@ async fn change_setting_voice_refused() {
         "VOICE_FIXED_BY_COMPANY",
         false,
     );
-    assert_eq!(e.message, "Your company sets this.");
+    assert_eq!(e.message, "Your shared settings set this.");
     let e = assert_tool(
         f.tool(
             "change_setting",

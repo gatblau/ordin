@@ -33,7 +33,7 @@ use crate::{ClaudeAdapterError, ALL_CODES, DESKTOP_BUILT_IN_TOOLS};
 #[test]
 fn all_codes_are_registered_and_the_prefix_is_owned() {
     assert!(ALL_CODES.windows(2).all(|pair| pair[0] < pair[1]), "sorted");
-    assert_eq!(ALL_CODES.len(), 33);
+    assert_eq!(ALL_CODES.len(), 34);
     for code in ALL_CODES {
         let entry = lookup(code).unwrap_or_else(|| panic!("{code} is not registered"));
         assert_eq!(entry.owner_crate, "ordin-claude-adapter");

@@ -66,27 +66,32 @@ async fn edge_message_missing_in_the_active_locale_falls_back() {
     let _serial = SERIAL.lock().await;
     capture::install();
     let dir = Dir::new();
-    let loc = start_over(open_store(&dir).await, &["fr-FR"], "1.4.0").await;
-    // The bundled fr-FR catalogue is short, so it is offered only once the person has taken it up
-    // (LOC-CMP-1): one edited message, then the person's choice.
-    loc.edit_message(
-        "fr-FR",
-        READ,
-        "run-progress-documents-read = { $count } documents lus",
-    )
-    .await
-    .expect("edit");
-    loc.set_locale(Some("fr-FR")).await.expect("chosen");
-    assert_eq!(loc.active().locale, "fr-FR");
+    let loc = start_over(open_store(&dir).await, &[], "1.4.0").await;
+    // Every bundled catalogue is whole since plan 31, so the short language is the person's own
+    // Japanese, which holds a few messages only.
+    loc.begin_draft("ja-JP", "Japanese", 5)
+        .await
+        .expect("begin");
+    loc.add_drafted("ja-JP", &JAPANESE.join("\n"))
+        .await
+        .expect("batch");
+    loc.end_draft("ja-JP", DraftEnd::Finished)
+        .await
+        .expect("end");
+    let ids: Vec<String> = SAFETY_IDS.iter().map(|s| (*s).to_string()).collect();
+    loc.mark_reviewed("ja-JP", &ids).await.expect("review");
+    loc.confirm_language("ja-JP").await.expect("confirm");
+    loc.set_locale(Some("ja-JP")).await.expect("chosen");
+    assert_eq!(loc.active().locale, "ja-JP");
     capture::clear();
-    // "approval-card-discard-button" exists in en-GB but not in fr-FR.
+    // "approval-card-discard-button" exists in en-GB but not in ja-JP.
     let text = loc.message(id::APPROVAL_CARD_DISCARD_BUTTON, &MessageArgs::new());
     assert_eq!(text, "Don't send");
     let lines = capture::event("localisation.message_fallback");
     assert_eq!(lines.len(), 1);
     assert_eq!(lines[0].level, tracing::Level::DEBUG);
     assert_eq!(lines[0].field("message_id"), "approval-card-discard-button");
-    assert_eq!(lines[0].field("locale"), "fr-FR");
+    assert_eq!(lines[0].field("locale"), "ja-JP");
     assert_eq!(lines[0].field("served_by"), "en-GB");
 }
 

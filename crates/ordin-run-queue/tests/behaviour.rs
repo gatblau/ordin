@@ -41,7 +41,7 @@ async fn end_writes_each_wire_state_and_the_summary() {
         assert_eq!(events.last().unwrap().data["state"], wire);
         assert_eq!(
             h.metrics
-                .total("wrightrun_runs_ended_total", &[("state", wire)]),
+                .total("ordin_runs_ended_total", &[("state", wire)]),
             1
         );
     }
@@ -174,7 +174,7 @@ async fn a_firing_is_recorded_once_per_entry_and_due_instant() {
     );
     assert_eq!(
         h.metrics
-            .total("wrightrun_runs_queued_total", &[("started_by", "schedule")]),
+            .total("ordin_runs_queued_total", &[("started_by", "schedule")]),
         1
     );
     // Another entry at the same instant, and the same entry at another instant, are new firings.

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One email (SM-NS-12.2), in the order the spec gives: subject, From (with **Outside the company**), To,
+  // One email (SM-NS-12.2), in the order the spec gives: subject, From (with **Outside your email domain**), To,
   // Cc, date, the hidden-text and cut notes, the text as paragraphs, the attachments with **Save
   // attachment**, then **Reply with Ordin** and **Ask Ordin about this**. The text is never markup.
   //

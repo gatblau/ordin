@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · added January 2026 (ADR-113) · amended January 2026 (the `knowledge_agents.*` commands take the Service API catalogue's shapes; `add_connection` also returns `about`, `remove_connection` and `details` take the connection id alone) · amended January 2026 (ADR-115) · amended 2026-01-10 (as-built readings)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-knowledge-query-client` · **Build phase:** 2 · **Programs:** D P A
 > **Dependencies:** Identity and Credentials, Journal
 
@@ -183,7 +183,7 @@ The profile's `identity_provider` section, `IdentityProviderSection { issuer: St
 ```rust
 pub struct CompanyFrontDoor {
     pub key: String,            // stable key
-    pub display_name: String,   // shown as the connection's name, with "Set by your company"
+    pub display_name: String,   // shown as the connection's name, with "Set in your shared settings"
     pub url: String,            // https
     pub applies_to: AppliesTo,  // TeamKnowledge (default) | Code — as team_knowledge.read_folders[] uses it
 }
@@ -499,7 +499,7 @@ Additive only; no destructive change. Rollback: the pre-migration backup copy (S
 | Front door already connected to the workspace | 409 | `KQ_ALREADY_CONNECTED` | `{"error": "This knowledge agent is already connected.", "code": "KQ_ALREADY_CONNECTED"}` |
 | `about` answers, but not as a knowledge agent | 422 | `KQ_NOT_A_KNOWLEDGE_AGENT` | `{"error": "That address is not a knowledge agent.", "code": "KQ_NOT_A_KNOWLEDGE_AGENT"}` |
 | The agent trusts another identity provider | 422 | `KQ_OTHER_COMPANY` | `{"error": "This knowledge agent accepts another company's sign-in.", "code": "KQ_OTHER_COMPANY"}` |
-| The person must sign in again, or the token is refused twice | 401 | `KQ_SIGN_IN_NEEDED` | `{"error": "Sign in to your company account again to use this knowledge agent.", "code": "KQ_SIGN_IN_NEEDED"}` |
+| The person must sign in again, or the token is refused twice | 401 | `KQ_SIGN_IN_NEEDED` | `{"error": "Sign in to your work account again to use this knowledge agent.", "code": "KQ_SIGN_IN_NEEDED"}` |
 | The person is not in the agent's audience | 403 | `KQ_NOT_IN_AUDIENCE` | `{"error": "This knowledge agent serves another group of people.", "code": "KQ_NOT_IN_AUDIENCE"}` |
 | Agent unreachable, timed out, or the sign-in service failed temporarily | 503 | `KQ_UNREACHABLE` | `{"error": "The knowledge agent could not be reached. Try again in a minute.", "code": "KQ_UNREACHABLE"}` |
 | Connection id absent for the workspace | 404 | `KQ_CONNECTION_NOT_FOUND` | `{"error": "No such knowledge agent connection.", "code": "KQ_CONNECTION_NOT_FOUND"}` |

@@ -688,6 +688,7 @@ fn file(
             external_action_agents: vec![],
         },
         origin: "Drafted by Ordin".to_owned(),
+        commit_when_finishes: false,
     }
 }
 
@@ -700,6 +701,7 @@ fn step(position: &str, agent: &str) -> ordin_types::wire::workflow_file::Workfl
         asks_first: false,
         ordin_checks: false,
         if_it_fails: Default::default(),
+        code_in: None,
     }
 }
 
@@ -2334,11 +2336,13 @@ async fn a_rehearsal_returns_its_evidence() {
             f: f.f.clone(),
             missing: std::sync::Mutex::new(vec![]),
             places: std::sync::Mutex::new(std::collections::HashMap::new()),
-            folders: std::sync::Mutex::new(vec![]),
             written: std::sync::Mutex::new(std::collections::HashMap::new()),
             undone: std::sync::Mutex::new(std::collections::HashMap::new()),
             undo_calls: std::sync::Mutex::new(vec![]),
             contents: std::sync::Mutex::new(std::collections::HashMap::new()),
+            subfolders: std::sync::Mutex::new(std::collections::HashMap::new()),
+            written_hashes: std::sync::Mutex::new(std::collections::HashMap::new()),
+            moved: std::sync::Mutex::new(vec![]),
         }),
         localisation: f.localisation.clone(),
         blocks: f.blocks.clone(),
@@ -3323,6 +3327,7 @@ fn stopped_task(
         attached_artefacts: vec![],
         run_again_of: None,
         requested_at: Timestamp::now(),
+        summary: None,
     };
     let run_id = RunId::new();
     let run: ordin_types::domain::runs::Run = serde_json::from_value(json!({
@@ -3441,6 +3446,7 @@ async fn edge_case_try_again_refuses_a_coding_task_and_a_departed_agent() {
             request: "Add retry".to_owned(),
             task_name: "retry".to_owned(),
             attempt_group_id: None,
+            based_on: None,
         });
     let e = f.host.try_again_run(f.ws, coding_run).await.unwrap_err();
     assert_eq!(e.code(), "OH_RUN_NOT_REPEATABLE");
@@ -5450,4 +5456,332 @@ mod proposed_workflows {
         assert!(shown.iter().any(|s| s.contains("save_as_workflow")));
         assert!(!shown.iter().any(|s| s.contains("workflow_saved")));
     }
+}
+
+// ---- OH-WFC-1 to OH-WFC-4: a workflow's "Commit when it finishes"
+
+fn coding_step(
+    position: &str,
+    agent: &str,
+    place: PlaceId,
+) -> ordin_types::wire::workflow_file::WorkflowFileStep {
+    let mut s = step(position, agent);
+    if let ordin_types::wire::workflow_file::WorkflowFileStep::Agent { code_in, .. } = &mut s {
+        *code_in = Some(place);
+    }
+    s
+}
+
+async fn rates_with_commit(
+    f: &Fixture,
+    a: &DirectoryAgent,
+    place: PlaceId,
+) -> ordin_types::WorkflowId {
+    install(f, &[("coder", a)]);
+    let mut wf = file(
+        "Rates",
+        &[("coder", a)],
+        vec![coding_step("1", "coder", place)],
+    );
+    wf.commit_when_finishes = true;
+    saved(f, &wf).await
+}
+
+fn code_in_of(file: &ordin_types::wire::WorkflowFile) -> Option<PlaceId> {
+    match &file.steps[0] {
+        ordin_types::wire::workflow_file::WorkflowFileStep::Agent { code_in, .. } => *code_in,
+        _ => None,
+    }
+}
+
+// Scenario: Happy path — saved with the workflow (OH-WFC-1)
+// spec: ordin-desktop/components/OrdinHost#OH-WFC-1
+#[tokio::test]
+async fn happy_path_commit_when_finishes_is_saved_with_the_workflow() {
+    let (f, a, _) = background().await;
+    let place = PlaceId::new();
+    let id = rates_with_commit(&f, &a, place).await;
+    let view = f.host.workflows_get(id, Some(1)).await.unwrap();
+    assert!(view.file.commit_when_finishes);
+    assert_eq!(code_in_of(&view.file), Some(place));
+    // OH-WFC-4: the crew reads it from the version.
+    assert!(f.host.commit_when_finishes(id, 1).await);
+    assert!(!f.host.commit_when_finishes(id, 9).await);
+}
+
+// Scenario: Edge case — a duplicate starts off (OH-WFC-2)
+// spec: ordin-desktop/components/OrdinHost#OH-WFC-2
+#[tokio::test]
+async fn edge_case_a_duplicate_starts_off() {
+    let (f, a, _) = background().await;
+    let place = PlaceId::new();
+    let id = rates_with_commit(&f, &a, place).await;
+    let copy = f
+        .host
+        .workflows_duplicate(id, 1, "Rates copy".to_owned(), f.ws)
+        .await
+        .unwrap();
+    let view = f.host.workflows_get(copy, Some(1)).await.unwrap();
+    assert!(!view.file.commit_when_finishes);
+    // Same workspace: the coding step keeps its repository.
+    assert_eq!(code_in_of(&view.file), Some(place));
+}
+
+// Scenario: Edge case — export and share never carry it (OH-WFC-2)
+// spec: ordin-desktop/components/OrdinHost#OH-WFC-2
+#[tokio::test]
+async fn edge_case_export_never_carries_the_switch_or_the_repository() {
+    let (f, a, _) = background().await;
+    let id = rates_with_commit(&f, &a, PlaceId::new()).await;
+    let (_, yaml) = f.host.workflows_export(id, 1).await.unwrap();
+    assert!(!yaml.contains("commit_when_finishes"), "{yaml}");
+    assert!(!yaml.contains("code_in"), "{yaml}");
+}
+
+// Scenario: Security — an imported file cannot turn commits on (OH-WFC-2)
+// spec: ordin-desktop/components/OrdinHost#OH-WFC-2
+#[tokio::test]
+async fn security_an_imported_file_cannot_turn_commits_on() {
+    let (f, a, _) = background().await;
+    install(&f, &[("coder", &a)]);
+    let mut wf = file(
+        "Imported",
+        &[("coder", &a)],
+        vec![coding_step("1", "coder", PlaceId::new())],
+    );
+    wf.commit_when_finishes = true;
+    let yaml = crate::wff::to_yaml(&wf);
+    assert!(yaml.contains("commit_when_finishes: true"), "{yaml}");
+    let (id, _) = f
+        .host
+        .workflows_import(f.ws, "imported.workflow.yaml".to_owned(), yaml)
+        .await
+        .unwrap();
+    let view = f.host.workflows_get(id, None).await.unwrap();
+    assert!(!view.file.commit_when_finishes);
+    assert_eq!(code_in_of(&view.file), None);
+}
+
+// Scenario: Edge case — no coding step (OH-WFC-3)
+// Row: Saved on with no coding step
+// spec: ordin-desktop/components/OrdinHost#OH-WFC-3
+#[tokio::test]
+async fn edge_case_no_coding_step_stores_the_switch_off() {
+    let (f, a, _) = background().await;
+    install(&f, &[("analyst", &a)]);
+    let mut wf = file("Brief", &[("analyst", &a)], vec![step("1", "analyst")]);
+    wf.commit_when_finishes = true;
+    let id = saved(&f, &wf).await;
+    let view = f.host.workflows_get(id, Some(1)).await.unwrap();
+    assert!(!view.file.commit_when_finishes);
+}
+
+// Row: An older stored version has no field
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-1
+#[test]
+fn row_an_older_file_reads_with_the_switch_off_and_no_repository() {
+    // A file written before the fields existed: neither key appears in its text.
+    let wf = file("Old", &[], vec![step("1", "a")]);
+    let yaml = crate::wff::to_yaml(&wf);
+    assert!(
+        !yaml.contains("commit_when_finishes") && !yaml.contains("code_in"),
+        "{yaml}"
+    );
+    let file: ordin_types::wire::WorkflowFile =
+        ordin_types::yaml::read_restricted(&yaml, crate::wff::FILE_MAX_BYTES).expect("reads");
+    assert!(!file.commit_when_finishes);
+    assert_eq!(code_in_of(&file), None);
+}
+
+/// OH-STEER: a coding run of `agent` in the fixture's workspace in `state` (and `pause`), as the
+/// Supervisor stand-in keeps it, with its task registered as a coding task.
+fn coding_run(f: &Fixture, agent: &DirectoryAgent, state: &str, pause: Option<&str>) -> RunId {
+    let (run_id, task) = stopped_task(f, f.ws, agent, state);
+    if let Some(reason) = pause {
+        let mut stored = f.supervisor.stored.lock().unwrap();
+        let entry = stored.get_mut(&run_id).expect("stored");
+        entry.0.pause_reason = serde_json::from_value(json!(reason)).unwrap();
+    }
+    f.projects
+        .coding
+        .lock()
+        .unwrap()
+        .push(ordin_projects::StartCodingTask {
+            project_id: ProjectId::new(),
+            origin: ordin_types::domain::RunOrigin::Task { task_id: task.id },
+            agent_instance_id: agent.agent_instance_id,
+            request: "Add retry".to_owned(),
+            task_name: "retry".to_owned(),
+            attempt_group_id: None,
+            based_on: None,
+        });
+    run_id
+}
+
+// Scenario: Happy path — the message reaches that run only (OH-STEER-1, OH-STEER-2)
+// spec: ordin-desktop/components/OrdinHost#OH-STEER-2
+#[tokio::test]
+async fn happy_path_steering_reaches_that_run_only() {
+    let (f, a, b) = background().await;
+    f.open().await;
+    let run_a = coding_run(&f, &a, "running", None);
+    let _run_b = coding_run(&f, &b, "running", None);
+    let turns_before = f.supervisor.turns.lock().unwrap().len();
+    let outcome = f
+        .host
+        .steer_run(f.ws, run_a, "Leave the tests alone".to_owned())
+        .await
+        .unwrap();
+    assert_eq!(outcome, crate::SteerOutcome::Told);
+    assert_eq!(
+        f.supervisor.told.lock().unwrap().as_slice(),
+        &[(run_a, "Leave the tests alone".to_owned())]
+    );
+    assert_eq!(
+        f.supervisor.turns.lock().unwrap().len(),
+        turns_before,
+        "Ordin's conversation run receives nothing"
+    );
+}
+
+// Scenario: Happy path — a paused run is answered (OH-STEER-2)
+#[tokio::test]
+async fn happy_path_a_paused_run_is_answered() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = coding_run(&f, &a, "paused", Some("person"));
+    let outcome = f
+        .host
+        .steer_run(f.ws, run, "Use the existing helper".to_owned())
+        .await
+        .unwrap();
+    assert_eq!(outcome, crate::SteerOutcome::Answered);
+    assert!(f
+        .supervisor
+        .turns
+        .lock()
+        .unwrap()
+        .contains(&(run, "Use the existing helper".to_owned())));
+    assert!(f.supervisor.told.lock().unwrap().is_empty());
+}
+
+// Scenario: Error case — the run has ended (OH-STEER-3)
+// Row: The run has ended
+// spec: ordin-desktop/components/OrdinHost#OH-STEER-3
+#[tokio::test]
+async fn error_case_steering_a_run_that_has_ended() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = coding_run(&f, &a, "completed", None);
+    let e = f
+        .host
+        .steer_run(f.ws, run, "too late".to_owned())
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "OH_RUN_ENDED");
+    assert_eq!(
+        e.message(),
+        "This run has finished; start a new one to change it."
+    );
+    // The Supervisor's own answer for a run that ended between the read and the call.
+    let run = coding_run(&f, &a, "running", None);
+    f.f.always("supervisor.tell", "SUP_RUN_ENDED", false);
+    let e = f
+        .host
+        .steer_run(f.ws, run, "too late".to_owned())
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "OH_RUN_ENDED");
+}
+
+// Scenario: Error case — the run waits to start (OH-STEER-3)
+// Row: The run waits to start
+#[tokio::test]
+async fn error_case_steering_a_run_that_waits_to_start() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = coding_run(&f, &a, "queued", None);
+    let e = f
+        .host
+        .steer_run(f.ws, run, "first".to_owned())
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "OH_STEER_NOT_STARTED");
+    assert!(
+        f.supervisor.told.lock().unwrap().is_empty(),
+        "nothing is queued"
+    );
+}
+
+// Row: The adapter does not offer `Tell`
+#[tokio::test]
+async fn error_case_steering_an_agent_that_takes_no_message() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = coding_run(&f, &a, "running", None);
+    f.f.always("supervisor.tell", "SUP_VERB_NOT_OFFERED", false);
+    let e = f
+        .host
+        .steer_run(f.ws, run, "stop".to_owned())
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "OH_STEER_UNSUPPORTED");
+}
+
+// Row: Text empty or over 4,000 characters, or not a coding run
+#[tokio::test]
+async fn error_case_steering_with_bad_text_or_a_plain_run() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = coding_run(&f, &a, "running", None);
+    for text in [String::new(), "x".repeat(4_001)] {
+        let e = f.host.steer_run(f.ws, run, text).await.unwrap_err();
+        assert_eq!(e.code(), "OH_INPUT_INVALID");
+    }
+    let (plain, _) = stopped_task(&f, f.ws, &a, "running");
+    let e = f
+        .host
+        .steer_run(f.ws, plain, "hello".to_owned())
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "OH_INPUT_INVALID");
+    assert!(f.supervisor.told.lock().unwrap().is_empty());
+}
+
+// Row: The run is unknown or of another workspace
+#[tokio::test]
+async fn error_case_steering_another_workspace_s_run() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let (other, _) = stopped_task(&f, ordin_types::WorkspaceId::new(), &a, "running");
+    let e = f
+        .host
+        .steer_run(f.ws, other, "hello".to_owned())
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "OH_RUN_UNKNOWN");
+    let e = f
+        .host
+        .steer_run(f.ws, RunId::new(), "hello".to_owned())
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "OH_RUN_UNKNOWN");
+}
+
+// Scenario: Security — the text is not journalled (OH-STEER-4)
+// spec: ordin-desktop/components/OrdinHost#OH-STEER-4
+#[tokio::test]
+async fn security_the_steering_text_is_not_journalled() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = coding_run(&f, &a, "running", None);
+    f.host
+        .steer_run(f.ws, run, "secret plan".to_owned())
+        .await
+        .unwrap();
+    let entries = f.journal.entries.lock().unwrap();
+    let steered: Vec<_> = entries.iter().filter(|e| e.kind == "run_steered").collect();
+    assert_eq!(steered.len(), 1);
+    assert!(!steered[0].data.to_string().contains("secret plan"));
+    assert!(!steered[0].summary.contains("secret plan"));
 }

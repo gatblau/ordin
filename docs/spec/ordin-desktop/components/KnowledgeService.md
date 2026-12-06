@@ -1,8 +1,8 @@
 # SPEC: Knowledge Service
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112; promoted to Approved by the user January 2026) · amended January 2026 (`KnowledgeMemory` carries the workspace and read folder, KNOW-REC-1; Approved by the user January 2026) · amended January 2026 (ADR-118; Approved by the user January 2026) · amended January 2026 (activity lines in a team folder's log, KS-TW-1, ADR-121; withdrawn, Approved by the user January 2026)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112; promoted to Approved by the user January 2026) · amended January 2026 (`KnowledgeMemory` carries the workspace and read folder, KNOW-REC-1; Approved by the user January 2026) · amended January 2026 (ADR-118; Approved by the user January 2026) · amended January 2026 (activity lines in a team folder's log, KS-TW-1, ADR-121; withdrawn, Approved by the user January 2026) · amended 2026-12-06 (ADR-133: a new page with no folder filed by subject, KS-SUB-1 to KS-SUB-4; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.68.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-knowledge` · **Build phase:** 7 · **Programs:** D P A
 > **Dependencies:** MCP Front, File Service, Workspace Service, Memory Service, Rules Engine, Push Service, Journal
 
@@ -24,6 +24,7 @@
 - [Amendment January 2026 — Reading other teams' knowledge (ADR-110)](#amendment-january-2026--reading-other-teams-knowledge-adr-110)
 - [Amendment January 2026 — Agentic memory as a core capability (ADR-111)](#amendment-january-2026--agentic-memory-as-a-core-capability-adr-111)
 - [Amendment January 2026 — The wiki as an Open Knowledge Format bundle (ADR-112)](#amendment-january-2026--the-wiki-as-an-open-knowledge-format-bundle-adr-112)
+- [Amendment December 2026 — content stated after ADR-135](#amendment-december-2026--content-stated-after-adr-135)
 
 ---
 
@@ -32,15 +33,15 @@
 The Knowledge Service keeps knowledge in two forms, one per program family.
 
 1. **Workspace knowledge pages** (desktop and personal server; 02:359–368, ADR-057). Each workspace keeps Markdown pages in a `knowledge/` folder of its own folder, each with a header that records the title, who wrote it, when it last changed and every source with the version read (08:23). Only Ordin and the person write pages. The service writes and reads the page files through the File Service, which keeps every version; marks a page "may be out of date" when a cited source has a newer version; holds a proposed update until the person chooses **Use the update**; answers the knowledge tools *search pages* and *read page* for sessions in the workspace through the MCP Front, withholding a page that cites a place the session's agent cannot read (Rules Engine); gives the Memory Service each page's sections to index; and lists each installed agent's `knowledge/` folder as read-only reference pages.
-2. **Knowledge sources of a hosted agent** (agent profile; 02:360, ADR-098, 04:387). It keeps wrightrun's three kinds of knowledge item — chat history of enabled scopes (written by the Job Runner's ingest), entries operators add and verify, and the agent's notes — in one table with ranked full-text search, and serves wrightrun's knowledge tools (`search_<source>`, `recent_<source>`, `open_<source>`) and note tools (`note_write`, `note_replace`, `note_retire`) on the MCP Front with the names, argument forms and result texts of `agent-wright-runtime/docs/spec/components/KnowledgeIndex.md` (08:45). It owns the Knowledge entry and the Note entities (04:387, amended 0.48.0).
+2. **Knowledge sources of a hosted agent** (agent profile; 02:360, ADR-098, 04:387). It keeps three kinds of knowledge item — chat history of enabled scopes (written by the Job Runner's ingest), entries operators add and verify, and the agent's notes — in one table with ranked full-text search, and serves knowledge tools (`search_<source>`, `recent_<source>`, `open_<source>`) and note tools (`note_write`, `note_replace`, `note_retire`) on the MCP Front with the names, argument forms and result texts in *MCP server `knowledge`* below (08:45). It owns the Knowledge entry and the Note entities (04:387, amended 0.48.0).
 
 It makes no model call. It never sends anything outside the computer; publishing a page to Confluence is requested from the Push Service, which builds the approval card (ADR-057 *Leaving the computer*).
 
 ## Approach
 
-The page file in the workspace's `knowledge/` folder is the original; the `knowledge_pages` row is the service's index of it (metadata, a copy of the body for full-text search, freshness marks), rebuilt from the file whenever the File Service reports that the file changed. Freshness is event-driven (File Service and Workspace Service change streams) with a synchronous re-check on every *read page*, bounded at 5 s. The agent-profile half is a direct Rust port of wrightrun's KnowledgeIndex, keeping its tool names, result texts, visibility rules and error codes, with one storage trait implemented on PostgreSQL (scaled shape, the wrightrun statements unchanged in meaning) and on SQLite with FTS5 (single shape) (SA-DB-01). Rejected: keeping page bodies only in the database — 08:23 makes the Markdown file the page and the File Service its version keeper. Rejected: periodic polling of every cited source for freshness — at 500 pages × 100 sources (A-28, LD-25) it would read SharePoint and Confluence thousands of times an hour.
+The page file in the workspace's `knowledge/` folder is the original; the `knowledge_pages` row is the service's index of it (metadata, a copy of the body for full-text search, freshness marks), rebuilt from the file whenever the File Service reports that the file changed. Freshness is event-driven (File Service and Workspace Service change streams) with a synchronous re-check on every *read page*, bounded at 5 s. The agent-profile half is the knowledge index, with one storage trait implemented on PostgreSQL (scaled shape) and on SQLite with FTS5 (single shape) (SA-DB-01). Rejected: keeping page bodies only in the database — 08:23 makes the Markdown file the page and the File Service its version keeper. Rejected: periodic polling of every cited source for freshness — at 500 pages × 100 sources (A-28, LD-25) it would read SharePoint and Confluence thousands of times an hour.
 
-Error-code prefix: `KNOW_` (2C; wrightrun's `KNOW_*` codes carried unchanged).
+Error-code prefix: `KNOW_` (2C).
 
 Reconciliation assumptions (Phase 3 reconciliation):
 
@@ -55,7 +56,7 @@ Reconciliation assumptions (Phase 3 reconciliation):
 - **SA-RECON-09** The Rules Engine has no `may_read_source`: the program implements `KnowledgeRules::may_read_source` by resolving a SharePoint or Confluence source to its working-copy place and calling `RulesEngine::may_read` (RulesEngine.md SA-RECON-03).
 - **KS-VIS-1 Which session finds a page** (amended February 2026; user decision). Ordin's own session (`ToolCaller::Ordin`) acts for the person, who sees every page of the workspace in the tree, so `knowledge_search_pages`, `knowledge_read_page` and the link fields never withhold a page from it, whatever the page's sources. Any other session (an agent's task, a crew member, the hosted agent) still has a page withheld when `may_read_source` answers `false` for one of its sources. A source that resolves to nothing — its place or link was removed from the workspace, or it has no working copy — no longer exists, so there is nothing for a rule to protect: `may_read_source` answers `true` for it and it never withholds a page. `RulesUnavailable` still withholds (fail closed).
 - **SA-CLOSE-01** (*chosen here*; closing decision K22, PushService G-PUSH-5) `publish_to_confluence` passes `PublishCopyRequest.page_file = Some((place_id, relative_path))` from the page's `knowledge_pages` row, because 2C `CopyOriginal::KnowledgePage` carries only the page id and the Push Service reads the original through the page's file. The Push Service refuses a knowledge-page request without it (`PUSH_REQUEST_INVALID`).
-- **SA-CLOSE-02** (*chosen here*; closing decision K17, Telemetry.md SA-CLOSE-01) `KnowledgeMetrics` gains the counters of Telemetry families 36 and 37, which this service feeds from its chat-history ingest step: `items_written(source, count)` → `wrightrun_knowledge_items_written_total{source}`, called once per step after `upsert` succeeds, with the page's item count (not called for an empty page); `ingest_thread_failed(source)` → `wrightrun_ingest_thread_failures_total{source}`, called once per step that fails while reading the chat history (section I step 4) or indexing it (section I step 5). A step refused before any read (unknown source, scope not enabled, checkpoint of another shape) counts nothing. The server program's sink adapter turns both into `record(event_from_named(…))`.
+- **SA-CLOSE-02** (*chosen here*; closing decision K17, Telemetry.md SA-CLOSE-01) `KnowledgeMetrics` gains the counters of Telemetry families 36 and 37, which this service feeds from its chat-history ingest step: `items_written(source, count)` → `ordin_knowledge_items_written_total{source}`, called once per step after `upsert` succeeds, with the page's item count (not called for an empty page); `ingest_thread_failed(source)` → `ordin_ingest_thread_failures_total{source}`, called once per step that fails while reading the chat history (section I step 4) or indexing it (section I step 5). A step refused before any read (unknown source, scope not enabled, checkpoint of another shape) counts nothing. The server program's sink adapter turns both into `record(event_from_named(…))`.
 - **SA-RECON-10** **Publish to Confluence** carries the destination the person picks and whether to keep the copy up to date, because the Push Service's `publish_copy` needs both; the result is the `PublishedCopyId`.
 
 ## Shared Context
@@ -200,7 +201,7 @@ pub trait ToolRegistry: Send + Sync {
 
 How this spec reads the earlier shape (SA-RECON, reconciliation rows 279, 283–286, 294–297): what it called `tools(session)` is `servers()` (the full tool list with `ToolSpec`s) plus `offer(&grant)` (the keys this session gets); `session.caller`, `session.workspace_id`, `session.scope_id` are the grant's or the context's fields of the same names, and the agent instance is `agent_instance_id`; `session.program` is `grant.profile` (`AgentSingle` / `AgentScaled` both read as `AgentProfile`; a provider that must tell the single and scaled shapes apart reads its own configuration, row 285); the session's progress channel is `ctx.progress`. A `ToolError::InvalidArguments { code, reason }` raised by a schema or type check is returned from `check_arguments` as `ArgumentProblem { at, reason }` (the MCP Front answers `MCP_ARGUMENTS_INVALID`); an invalid-argument finding that needs state (a missing record) stays in `call` as `ToolFailure { code, message: reason, retryable: false }`. `ToolError::Refused { code, reason }` → `ToolFailure { code, message: reason, retryable: false }`; `ToolError::Unavailable { code, reason, retryable }` → `ToolFailure { code, message: reason, retryable }`; `ToolError::Internal { code }` → `ToolFailure { code, message: <the error table's sentence>, retryable: false }`. `ToolResult { content }` → `ToolOutput { text: <content as compact JSON, or the result text where this spec gives one>, structured: Some(content) for JSON content, None for a text result }`. `session_ended` / session end → `session_closed(run_id)`.
 
-`ProgramKind { Desktop, PersonalServer, AgentSingle, AgentScaled }` stays this crate's own value, passed to `new` by the program. The MCP Front asks the Rules Engine before forwarding a call; this service receives only allowed calls. In the agent profile, a refusal is still returned as text in `ToolOutput.text` (wrightrun's rule); `ToolFailure` is used only where this spec names `ToolError`.
+`ProgramKind { Desktop, PersonalServer, AgentSingle, AgentScaled }` stays this crate's own value, passed to `new` by the program. The MCP Front asks the Rules Engine before forwarding a call; this service receives only allowed calls. In the agent profile, a refusal is still returned as text in `ToolOutput.text`; `ToolFailure` is used only where this spec names `ToolError`.
 
 ### Journal (owned by `ordin-journal`, JournalAndArtefactStore.md; ruling R3)
 
@@ -315,7 +316,7 @@ pub struct PublishCopyRequest { pub workspace_id: WorkspaceId, pub original: Cop
 | `ORDIN_LOG_LEVEL` | log level, read by the program | 2D-1a |
 | No environment variable is read by this crate. | | |
 
-Agent profile: the knowledge sources of the agent configuration file (`knowledge[]`, wrightrun's form) are parsed by the Agent Configuration component and converted by the server program into `KnowledgeSourceConfig` (Public Interface) at construction.
+Agent profile: the knowledge sources of the agent configuration file (`knowledge[]`) are parsed by the Agent Configuration component and converted by the server program into `KnowledgeSourceConfig` (Public Interface) at construction.
 
 ## Public Interface
 
@@ -341,7 +342,7 @@ pub struct AgentKnowledgeDeps {
     pub runs: Arc<dyn KnowledgeRunContext>,
     /// Chat history for the ingest step (SA-RECON-01).
     pub chat_history: Arc<dyn ChatHistory>,
-    /// true when the configuration's `contract.capabilities` lists `notes` (wrightrun ADR-035).
+    /// true when the configuration's `contract.capabilities` lists `notes`.
     pub note_tools: bool,
 }
 
@@ -372,18 +373,18 @@ pub enum SettingsReadError { Unknown, Unavailable }
 
 #[async_trait::async_trait]
 pub trait KnowledgeRunContext: Send + Sync {   // implemented by the server program over the Run Queue's run record
-    /// The run's incoming message when it started with free text (wrightrun `run.input.message`).
+    /// The run's incoming message when it started with free text.
     async fn question(&self, run_id: RunId) -> Option<String>;
-    /// Records an item the run opened (wrightrun ledger `opened_items`), once per item.
+    /// Records an item the run opened, once per item.
     async fn item_opened(&self, run_id: RunId, item_id: uuid::Uuid);
 }
 
-pub trait KnowledgeMetrics: Send + Sync {   // wrightrun's counter names, unchanged (SA-OBS-02)
-    fn query(&self, source: &str, operation: &'static str);            // wrightrun_knowledge_queries_total
-    fn note_written(&self, source: &str, operation: &'static str);     // wrightrun_notes_written_total
-    fn note_refused(&self, source: &str, reason: &'static str);        // wrightrun_note_writes_refused_total
-    fn items_written(&self, source: &str, count: u64);                 // wrightrun_knowledge_items_written_total (family 36, SA-CLOSE-02)
-    fn ingest_thread_failed(&self, source: &str);                      // wrightrun_ingest_thread_failures_total (family 37, SA-CLOSE-02)
+pub trait KnowledgeMetrics: Send + Sync {   // counter names per SA-OBS-02
+    fn query(&self, source: &str, operation: &'static str);            // ordin_knowledge_queries_total
+    fn note_written(&self, source: &str, operation: &'static str);     // ordin_notes_written_total
+    fn note_refused(&self, source: &str, reason: &'static str);        // ordin_note_writes_refused_total
+    fn items_written(&self, source: &str, count: u64);                 // ordin_knowledge_items_written_total (family 36, SA-CLOSE-02)
+    fn ingest_thread_failed(&self, source: &str);                      // ordin_ingest_thread_failures_total (family 37, SA-CLOSE-02)
 }
 ```
 
@@ -549,11 +550,11 @@ Result content (JSON, snake_case):
 
 `withheld` is the number of matching pages left out because they cite a place the agent cannot read; their titles are never returned.
 
-### MCP server `knowledge` — agent profile (wrightrun tool names, unchanged; ToolBinder.md, KnowledgeIndex.md)
+### MCP server `knowledge` — agent profile (ToolBinder.md)
 
 ```rust
 #[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "kebab-case", deny_unknown_fields)]   // wrightrun's configuration casing (SA-JSON-01 exception)
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]   // the configuration's casing (SA-JSON-01 exception)
 pub struct KnowledgeSourceConfig {
     pub name: String,                     // slug ^[a-z0-9][a-z0-9-]{0,56}$ (SA-RECON-04)
     pub kind: ItemKind,
@@ -600,7 +601,7 @@ pub struct Sender { pub id: String, pub name: Option<String>, pub from_program: 
                     pub last_active: chrono::DateTime<chrono::Utc>, pub items: u64 }
 pub use ordin_types::paging::{Page, Cursor};   // 2C (C-15): Page<T> { items: Vec<T>, next_cursor: Option<Cursor> }; SA-PAGE-01, page size 100
 
-/// wrightrun's KnowledgeIndex protocol, in Rust. Callers: this crate's tools and ingest step (upsert),
+/// The knowledge index protocol. Callers: this crate's tools and ingest step (upsert),
 /// Retention and Erasure (delete_*, count_*), the Caller API operator routes and the operator commands.
 #[async_trait::async_trait]
 pub trait KnowledgeIndex: Send + Sync {
@@ -632,8 +633,8 @@ impl KnowledgeService {
     pub fn ingest(&self) -> Option<Arc<dyn KnowledgeIngest>>; // Some in the agent profile only
 }
 
-/// One page of an ingest of one chat-history source in one scope (wrightrun KnowledgeIngest;
-/// SA-RECON-01). Called by the Job Runner once per step.
+/// One page of an ingest of one chat-history source in one scope
+/// (SA-RECON-01). Called by the Job Runner once per step.
 pub struct IngestStep {
     /// Differs from every earlier checkpoint of the same job.
     pub checkpoint: serde_json::Value,
@@ -698,9 +699,9 @@ pub const OPEN_TEXT_CHARS: usize = 20_000;
 pub const MAX_ENTRY_CHARS: usize = 20_000;
 ```
 
-Scope mapping (*chosen here*): wrightrun's `Scope(connection, channel)` becomes the 2C `ScopeId` of the channel or direct-chat scope; wrightrun's agent-wide value `None` stays `None`. The `connection` a chat-history row belongs to is stored beside it for erasure by sender.
+Scope (*chosen here*): a scope is the 2C `ScopeId` of the channel or direct-chat scope; the agent-wide value is `None`. The `connection` a chat-history row belongs to is stored beside it for erasure by sender.
 
-Agent-profile tools, each built for every source and every operation the source lists under `expose`, in the order search, recent, open; then the note tools when a `notes` source exists. Names: `<operation>_<source with '-' written '_'>`, and `note_write`, `note_replace`, `note_retire`. Argument schemas, descriptions and result texts are wrightrun's, verbatim:
+Agent-profile tools, each built for every source and every operation the source lists under `expose`, in the order search, recent, open; then the note tools when a `notes` source exists. Names: `<operation>_<source with '-' written '_'>`, and `note_write`, `note_replace`, `note_retire`. Argument schemas, descriptions and result texts are these, verbatim:
 
 | Tool | `input_schema` | Description |
 |---|---|---|
@@ -738,7 +739,7 @@ unreadable:      The knowledge index cannot be read at the moment (KNOW_DB_UNAVA
 note tool, unreachable: The knowledge index cannot be reached at the moment, and whether the note was changed is not known (KNOW_DB_UNAVAILABLE).
 ```
 
-A refusal in an agent-profile tool is returned as text in `ToolOutput`, never as `ToolFailure` (wrightrun's rule); `check_arguments` returns an `ArgumentProblem` only when the MCP arguments are not a JSON object.
+A refusal in an agent-profile tool is returned as text in `ToolOutput`, never as `ToolFailure`; `check_arguments` returns an `ArgumentProblem` only when the MCP arguments are not a JSON object.
 
 ### Errors
 
@@ -762,7 +763,7 @@ pub enum KnowledgeError {
     #[error("KNOW_AGENT_PAGE_NOT_FOUND")] AgentPageNotFound,
     #[error("KNOW_PUBLISH_FAILED")] PublishFailed,
     #[error("KNOW_PROFILE_MISMATCH")] ProfileMismatch,
-    // wrightrun codes, carried unchanged
+    // agent-profile codes
     #[error("KNOW_UNKNOWN_SOURCE")] UnknownSource,
     #[error("KNOW_UNKNOWN_KIND")] UnknownKind,
     #[error("KNOW_BAD_PATTERN")] BadPattern { at: String },
@@ -828,7 +829,7 @@ and gives the Memory Service two sections, `("Review", "Rates are reviewed…")`
 
 ### A. Start-up
 
-1. `new` checks `program`: `deps.agent` is `Some` if and only if `program ∈ {AgentSingle, AgentScaled}`, else `KNOW_PROFILE_MISMATCH` (start stops; the program has wired the module wrongly). In the agent profile it compiles every pattern of every `QuestionType` (`regex` crate, as wrightrun's `compile_pattern`, each ≤ 200 chars); a pattern that does not compile is `KNOW_BAD_PATTERN` with `at = "knowledge[<name>].ranking.favour-links-and-steps[<type>]"`. A `notes` source without both `max-notes-per-scope` and `max-note-chars` is refused by the Agent Configuration's validator before load (*assumed here*: that validator is wrightrun's ConfigurationValidator, ported, and runs first); when note tools are wanted (the configuration's `contract.capabilities` lists `notes`) and no `notes` source exists, `new` returns `KNOW_NO_NOTES_SOURCE`.
+1. `new` checks `program`: `deps.agent` is `Some` if and only if `program ∈ {AgentSingle, AgentScaled}`, else `KNOW_PROFILE_MISMATCH` (start stops; the program has wired the module wrongly). In the agent profile it compiles every pattern of every `QuestionType` (`regex` crate, each ≤ 200 chars); a pattern that does not compile is `KNOW_BAD_PATTERN` with `at = "knowledge[<name>].ranking.favour-links-and-steps[<type>]"`. A `notes` source without both `max-notes-per-scope` and `max-note-chars` is refused by the Agent Configuration's validator before load (*assumed here*: that validator runs first); when note tools are wanted (the configuration's `contract.capabilities` lists `notes`) and no `notes` source exists, `new` returns `KNOW_NO_NOTES_SOURCE`.
 2. `run` (desktop and personal server) starts three tasks: the file-change listener (C), the origin-change listener (C) and the memory-index task (F). In the agent profile `run` starts nothing; the index is driven by calls only.
 3. `tool_provider` returns the one provider with server name `"knowledge"` (desktop tools, or the agent-profile knowledge and note tools); the program registers it (SA-RECON-05).
 
@@ -883,9 +884,9 @@ C-35 (memory indexes Markdown pages by section and returns a page reference with
 4. `knowledge_read_page`: load the page of `ctx.workspace_id`; absent, removed, in another workspace, or failing the visibility check of step 3 → `ToolFailure { code: "KNOW_PAGE_NOT_FOUND", message: "No page with that id is available in this workspace.", retryable: false }` (the same text for all four, so a withheld page is not revealed). Run `check_page` (5 s budget). Return `ToolOutput { text: <the JSON of the Public Interface>, structured: Some(<it>) }`. Journal `knowledge.page_read` with `{run_id, page_id, state}`.
 5. Database failure in either tool → `ToolFailure { code: "KNOW_DB_UNAVAILABLE", message: "The knowledge pages cannot be read at the moment.", retryable: true }`.
 
-### H. Knowledge index — agent profile (port of wrightrun's KnowledgeIndex)
+### H. Knowledge index — agent profile
 
-Every method follows wrightrun's *Internal Logic* step for step; the differences are the storage engine and the scope type.
+Every method follows the steps below; the storage engine and the scope type differ by shape.
 
 1. **Visibility rules** (all hold for `search`, `recent` and the tool `open_<source>`; the method `open` applies rule 1 only):
    1. *Scope*: an item is visible when its `scope_id` equals the run's scope, or it is a note of the agent-wide scope (`scope_id IS NULL`). A run with `scope_id = None` reads the agent-wide notes only.
@@ -895,12 +896,12 @@ Every method follows wrightrun's *Internal Logic* step for step; the differences
    5. *Own messages*: a chat-history item with `own = true` is visible only when the source names `own-messages-setting` and `settings.flag(scope, name)` is true.
    Settings are read at every call; nothing is cached. With `scope = None` both are the defaults (no hidden sender, own messages hidden).
 2. **Writing rules**: a note is written to the run's scope (`ctx.scope_id`), which satisfies 2C's direct-chat `Scope` rule (code `MEM_SCOPE_CROSS_WRITE`, raised by the Memory Service) — a direct chat's run never writes outside its scope. `note_replace`/`note_retire` act only on a note of the given scope. Entries belong to a channel scope (never `None`).
-3. **`question_type`**, **`has_link`**, **`has_steps`**: pure functions exactly as wrightrun defines them (keywords matched against the lower-cased words of the question; patterns with the compiled regexes, input read up to 4,000 chars; `has_link` = `http://` or `https://` followed by a non-space; `has_steps` = at least two lines beginning, after optional white space, with 1–2 digits and `.` or `)`, or with `-`, `*`, `•`, then white space and a further character).
+3. **`question_type`**, **`has_link`**, **`has_steps`**: pure functions (keywords matched against the lower-cased words of the question; patterns with the compiled regexes, input read up to 4,000 chars; `has_link` = `http://` or `https://` followed by a non-space; `has_steps` = at least two lines beginning, after optional white space, with 1–2 digits and `.` or `)`, or with `-`, `*`, `•`, then white space and a further character). The matching steps of `question_type` are stated in KS-135-1 (amended December 2026; ADR-135; Approved by the user 2026-12-07); the keywords are the configuration's, with no built-in list (KS-135-G1).
 4. **`upsert`**: source must be `chat-history` → `KNOW_UNKNOWN_SOURCE`; last item wins per `origin_id`; text cut to 40,000 chars; SHA-256 hex of the text; one statement per call (K1); unchanged items (hash, language, thread, sender name, program and own flags all equal) are not written. Returns the number written. PostgreSQL `undefined_object` (SQLSTATE 42704) on the language → `KNOW_LANGUAGE_UNKNOWN`.
 5. **`search`**: sources must exist (`KNOW_UNKNOWN_SOURCE`), duplicates removed; `limit` bounded 1..=50; query cut to 500 chars. Per source: read visibility settings (a `SettingsReadError::Unavailable` rises as `KNOW_DB_UNAVAILABLE`); `boost` when chat-history and `question_type` is `Some`; statement K2 with `candidates = min(limit × 3, 150)`. Join all sources, order by rank desc, `origin_time` desc, `item_id`. Thread replies (K3) for sources with `thread-replies`, removing attached replies from the list; one result per text hash for sources with `one-per-text`; cut to `limit`. `metrics.query(source, "search")` once per source. Log `knowledge_search` with sources, scope id, result count, `boosted`, question type name — never the query, question or a text.
-6. **`recent`**, **`open`**, **`senders`**, notes, entries and deletes: as wrightrun (K4–K19), including: `note_write` trims the text; empty → `KNOW_NOTE_EMPTY`; over `max-note-chars` → `KNOW_NOTE_TOO_LONG`; the insert-if-under-limit statement returning no row → `KNOW_NOTE_LIMIT`; a `note_id`/`item_id` that is not a UUID → `KNOW_NOTE_NOT_FOUND` / `None` with no statement executed; `entry_add` text 1–20,000 chars → else `KNOW_ENTRY_INVALID`; unknown entry → `KNOW_ENTRY_NOT_FOUND`; `delete_older_than` kind outside the three → `KNOW_UNKNOWN_KIND` (unreachable through the typed `ItemKind`, kept for the operator command's string input); `delete_by_sender` deletes chat-history items of that connection and sender only.
+6. **`recent`**, **`open`**, **`senders`**, notes, entries and deletes: by ordin's statements K4–K19, including: `note_write` trims the text; empty → `KNOW_NOTE_EMPTY`; over `max-note-chars` → `KNOW_NOTE_TOO_LONG`; the insert-if-under-limit statement returning no row → `KNOW_NOTE_LIMIT`; a `note_id`/`item_id` that is not a UUID → `KNOW_NOTE_NOT_FOUND` / `None` with no statement executed; `entry_add` text 1–20,000 chars → else `KNOW_ENTRY_INVALID`; unknown entry → `KNOW_ENTRY_NOT_FOUND`; `delete_older_than` kind outside the three → `KNOW_UNKNOWN_KIND` (unreachable through the typed `ItemKind`, kept for the operator command's string input); `delete_by_sender` deletes chat-history items of that connection and sender only. The numbered steps of every method are stated in KS-135-2 (amended December 2026; ADR-135; Approved by the user 2026-12-07).
 6a. **`notes` and `entries` pages** (Pagination.md; SA-PAGE-01; *order chosen here*): one keyset query over `knowledge_items` with `kind = 'notes'` (and `scope_id IS ?` for the given scope, `NULL` for agent-wide) or `kind = 'entries'` and `scope_id = ?`; order `(created_at DESC, item_id DESC)`, newest first; `LIMIT 101`. A `cursor` is decoded with `Cursor::decode::<(String, String)>()` to the last row's `(created_at, item_id)` and adds `AND (created_at, item_id) < (?, ?)`; a cursor that does not decode → `SRV_BAD_CURSOR` with no statement run. The first 100 rows are returned; `next_cursor = Cursor::encode(&(created_at, item_id))` of the 100th row when 101 came back, else `None`.
-7. **Tool functions**: scope = `ctx.scope_id`; question = the run's incoming message, read through `KnowledgeRunContext::question(run_id)` (*chosen here*; the program implements it over the Run Queue's run record); run id = `ctx.run_id`. `search_<source>` reads the result count from `results-setting` (bounded 1..=50) when the scope is set, else `default-results`, and searches `[source, every notes source]`. `open_<source>` treats as not found an item of another source, a retired note, an unverified entry, a hidden sender's item or an own message not included. A found item is recorded with `KnowledgeRunContext::item_opened(run_id, item_id)` (wrightrun's ledger `opened_items`). Note tools count `metrics.note_written(source, "write"|"replace")` and `metrics.note_refused(source, "limit"|"too-long")`. A database error or `SettingsReadError::Unavailable` is logged `knowledge_unavailable` with `code = "KNOW_DB_UNAVAILABLE"` and returns the stated text.
+7. **Tool functions**: scope = `ctx.scope_id`; question = the run's incoming message, read through `KnowledgeRunContext::question(run_id)` (*chosen here*; the program implements it over the Run Queue's run record); run id = `ctx.run_id`. `search_<source>` reads the result count from `results-setting` (bounded 1..=50) when the scope is set, else `default-results`, and searches `[source, every notes source]`. `open_<source>` treats as not found an item of another source, a retired note, an unverified entry, a hidden sender's item or an own message not included. A found item is recorded with `KnowledgeRunContext::item_opened(run_id, item_id)` (the run's ledger `opened_items`). Note tools count `metrics.note_written(source, "write"|"replace")` and `metrics.note_refused(source, "limit"|"too-long")`. A database error or `SettingsReadError::Unavailable` is logged `knowledge_unavailable` with `code = "KNOW_DB_UNAVAILABLE"` and returns the stated text.
 8. **SQLite (single shape)**: the same table with an FTS5 external-content index. The any-word query is the query's tokens (split on Unicode word boundaries, lower-cased, each double-quoted) joined with `OR`; a query with no token returns no row. Rank = `-bm25(fts)` × 1.5 when boosted and the item has a link or steps. Two FTS5 tables (*chosen here*): `knowledge_items_fts_porter` (`tokenize = 'porter unicode61 remove_diacritics 2'`) for rows whose `language = 'english'`, `knowledge_items_fts_plain` (`tokenize = 'unicode61 remove_diacritics 2'`) for every other language. SQLite applies no stop-word list (*assumed here*; see findings SA-KNOW-03).
 
 
@@ -1078,7 +1079,7 @@ CREATE INDEX knowledge_items_kind_time ON knowledge_items (kind, origin_time);
 
 The `0001_pages` migration has no PostgreSQL variant: pages exist only on the desktop and the personal server, both on SQLite (2B-1 item 5).
 
-Statements K1–K19 are wrightrun's (`KnowledgeIndex.md` *Data Model*) with three mechanical changes: the scope predicate `scope_connection/scope_channel IS NOT DISTINCT FROM` becomes `scope_id IS NOT DISTINCT FROM $scope`, the agent-wide test `scope_connection IS NULL` becomes `scope_id IS NULL`, and `delete_by_sender`/`count_by_sender` filter on `connection`. The visibility predicate V (PostgreSQL):
+Statements K1–K19 are ordin's knowledge-index statements: the scope predicate is `scope_id IS NOT DISTINCT FROM $scope`, the agent-wide test is `scope_id IS NULL`, and `delete_by_sender`/`count_by_sender` filter on `connection`. The text of every statement, on both engines, is in KS-135-3 (amended December 2026; ADR-135; Approved by the user 2026-12-07). The visibility predicate V (PostgreSQL):
 
 ```sql
 (i.scope_id IS NOT DISTINCT FROM $1::uuid OR (i.kind = 'notes' AND i.scope_id IS NULL))
@@ -1087,7 +1088,7 @@ AND (i.kind <> 'entries' OR i.verified)
 AND (i.kind <> 'chat-history' OR (($2::boolean OR NOT i.own) AND NOT (i.sender = ANY($3::text[]))))
 ```
 
-The any-word query Q (PostgreSQL) is wrightrun's: `plainto_tsquery($language::regconfig, $query)`, null when `numnode = 0`, with `' & '` replaced by `' | '`. K2 ranks `ts_rank(tsv, tsq) × (1.5 when boosted and has_link or has_steps)`.
+The any-word query Q (PostgreSQL) is `plainto_tsquery($language::regconfig, $query)`, null when `numnode = 0`, with `' & '` replaced by `' | '`. K2 ranks `ts_rank(tsv, tsq) × (1.5 when boosted and has_link or has_steps)`.
 
 **Rollback.** All migrations are additive (new tables only). Rollback is the SA-XC-07 backup copy (desktop, personal server, single shape); in the scaled shape, dropping `knowledge_items` loses every ingested message, entry and note — it is never part of a down migration shipped with ordin (sql-safety layer rule; applying migrations to the shared PostgreSQL is the operator's schema command).
 
@@ -1117,7 +1118,7 @@ The any-word query Q (PostgreSQL) is wrightrun's: `plainto_tsquery($language::re
 | `KnowledgeReader` call in the agent profile | `Err(permanent)` | `KNOW_PROFILE_MISMATCH` | — (wiring defect, logged) |
 | `ingest_step`: the scope has no enabled chat of the source's connection, or the chat system refuses | `Err(permanent)` | `KNOW_SCOPE_NOT_ENABLED` | — (the Job Runner fails the job with this code) |
 | `ingest_step`: the chat history cannot be read | `Err(retryable)` | `KNOW_HISTORY_UNAVAILABLE` | — (the Job Runner retries the step) |
-| `ingest_step`: the chat history cannot be read, or indexing the page fails (SA-CLOSE-02) | the step's own error as in the rows above and below; `wrightrun_ingest_thread_failures_total{source}` incremented by 1 | `KNOW_HISTORY_UNAVAILABLE` / `KNOW_SCOPE_NOT_ENABLED` / `KNOW_DB_UNAVAILABLE` / `KNOW_LANGUAGE_UNKNOWN` | — (counted, then the Job Runner retries or fails the job) |
+| `ingest_step`: the chat history cannot be read, or indexing the page fails (SA-CLOSE-02) | the step's own error as in the rows above and below; `ordin_ingest_thread_failures_total{source}` incremented by 1 | `KNOW_HISTORY_UNAVAILABLE` / `KNOW_SCOPE_NOT_ENABLED` / `KNOW_DB_UNAVAILABLE` / `KNOW_LANGUAGE_UNKNOWN` | — (counted, then the Job Runner retries or fails the job) |
 | `ingest_step`: checkpoint of another shape | `Err(permanent)` | `KNOW_CHECKPOINT_INVALID` | — (the Job Runner fails the job) |
 | `ingest_step`: source unknown, or not `chat-history` | `Err(permanent)` | `KNOW_UNKNOWN_SOURCE` / `KNOW_UNKNOWN_KIND` | — |
 | `knowledge_read_page` with a value that is not a UUID | `ArgumentProblem` (the model sees `MCP_ARGUMENTS_INVALID`) | `KNOW_PAGE_ID_INVALID` | `page_id must be a page id a search returned.` |
@@ -1402,11 +1403,11 @@ Feature: Knowledge Service — Home and Search reads
 - **Observability** (`tracing` JSON; field names fixed in Phase 4 *Logging*).
   - Log events: `knowledge_page_written {page_id, written_by, version}`, `knowledge_page_marked {page_id, open_marks}`, `knowledge_check_incomplete {page_id, unchecked}`, `knowledge_freshness_resync {pages}`, `knowledge_memory_index_failed {page_id, attempts}` (warn), `knowledge_memory_remove_failed {page_id}` (warn), `knowledge_rules_unavailable {page_id}` (warn), `knowledge_header_invalid {page_id}` (warn), `knowledge_search {sources, scope_id, results, boosted, question_type}`, `knowledge_unavailable {code}` (error), `knowledge_start_failed {code}` (error).
   - Journal records (*chosen here*): `knowledge.page_written`, `knowledge.page_marked`, `knowledge.page_left`, `knowledge.update_proposed`, `knowledge.update_used`, `knowledge.update_kept_page`, `knowledge.page_removed`, `knowledge.page_restored`, `knowledge.publish_requested`, `knowledge.header_invalid`, `knowledge.searched`, `knowledge.page_read`.
-  - Metrics (agent profile only, SA-XC-04): `wrightrun_knowledge_queries_total{source, operation}`, `wrightrun_notes_written_total{source, operation}`, `wrightrun_note_writes_refused_total{source, reason}`, `wrightrun_knowledge_items_written_total{source}`, `wrightrun_ingest_thread_failures_total{source}` (SA-CLOSE-02), through `KnowledgeMetrics`. No metrics or spans on the desktop or the personal server.
+  - Metrics (agent profile only, SA-XC-04): `ordin_knowledge_queries_total{source, operation}`, `ordin_notes_written_total{source, operation}`, `ordin_note_writes_refused_total{source, reason}`, `ordin_knowledge_items_written_total{source}`, `ordin_ingest_thread_failures_total{source}` (SA-CLOSE-02), through `KnowledgeMetrics`. No metrics or spans on the desktop or the personal server.
 
 ## Gaps
 
-None.
+- KS-135-G2 (amended December 2026; ADR-135; Approved by the user 2026-12-07; KS-135-G1 closed as configuration only): see *Amendment December 2026 — content stated after ADR-135*.
 
 ---
 
@@ -3260,3 +3261,493 @@ Feature: Pages in sub-folders (KS-FO)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-06 — A new page with no folder is filed by subject (KS-SUB-1 to KS-SUB-4) (ADR-133; UX-A97; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06 (10 s limit on the start question accepted). Source: user decisions 2026-12-06 (knowledge filed by subject as `<category>/<sub-category>`, the page's title its file name). **derivedFromHld:** 0.85.0. Counterparts: SessionSupervisor.md SUP-ASK-1; OrdinHost.md OH-SUB-2 to OH-SUB-4 (the same instructions and name rules).
+>
+> Evidence read: KS-FO-1 to KS-FO-3 (a new page goes to `knowledge/<folder>/<file name>`; `folder` at most 4 segments; the agent tool `knowledge_write_page` takes `folder`); `WritePage.folder` (KS-FO amendment); `crates/ordin-knowledge/src/pages.rs:370-390` (`free_file_name`).
+
+- **KS-SUB-1 When it applies.** `write_page` for a new page (`page_id` None) with `folder` None or empty, by the person or by an agent's `knowledge_write_page`. A folder the caller gives is used as before (KS-FO-1); the caller's choice always wins.
+- **KS-SUB-2 The question.** `SessionSupervisor::ask_once(workspace_id, …, 10 s)` with OH-SUB-2's instructions, asking for the category and sub-category only, and as `input`: the title, the first 4 000 characters of `body_markdown`, the folders below `knowledge/` to two levels (names only, at most 200, leaving out `Unsorted`). The answer passes OH-SUB-4's name rules; `folder` becomes `<category>/<sub_category>` or `<category>`, then KS-FO-1 and KS-FO-2 apply unchanged. The page's file name stays its title (`free_file_name`, " (2)" on a clash).
+- **KS-SUB-3 No answer.** As OH-SUB-5: `folder` = `Unsorted` and `warn` `knowledge.subject_unread` {workspace_id, reason}. The page is written either way; the question never stops a write.
+- **KS-SUB-4 Logging.** `info` `knowledge.subject_filed` {workspace_id, outcome, new_category: bool, ms}; never the title, body or names.
+
+```gherkin
+Feature: A new page with no folder is filed by subject (KS-SUB)
+
+  Scenario: Happy path — a page about budgets (KS-SUB-2)
+    Given "knowledge/Finance/" exists
+    When write_page(K, title "2027 budget", no folder) is called and the answer is Finance / Budgets
+    Then "knowledge/Finance/Budgets/2027 budget.md" exists
+
+  Scenario: Edge — the caller's folder wins (KS-SUB-1)
+    When write_page(K, title "Rates", folder "suppliers") is called
+    Then no question is asked and the page is "knowledge/suppliers/Rates.md"
+
+  Scenario: Error — no answer (KS-SUB-3)
+    Given the question times out
+    Then the page is "knowledge/Unsorted/<title>.md"
+```
+
+### Gaps
+
+None.
+
+---
+
+## Amendment December 2026 — content stated after ADR-135
+
+> **Status:** (amended December 2026; ADR-135; Approved by the user 2026-12-07). Direction: code → spec. **derivedFromHld:** 0.92.0.
+>
+> Why: ADR-135 removed every reference to the earlier runtime, which left Internal Logic H (steps 3 and 6) and the *Data Model* paragraph on K1–K19 pointing at content that the spec no longer states. This amendment states that content from the code. It changes no behaviour.
+>
+> Evidence read: `crates/ordin-knowledge/src/agent.rs:42-160` (`AgentState::new`, `question_type`, `has_link`, `has_steps`), `crates/ordin-knowledge/src/agent.rs:319-506` (`vis`, `ranked_search`), `crates/ordin-knowledge/src/agent.rs:533-857` (the `KnowledgeIndex` methods and `page_of`), `crates/ordin-knowledge/src/model.rs:425-460` (`Ranking`, `QuestionType`, `MatchMode`), `crates/ordin-knowledge/src/model.rs:569-577` (`MAX_ITEM_CHARS`, `MAX_RESULTS`, `MAX_ENTRY_CHARS`), `crates/ordin-knowledge/src/markdown.rs:469-490` (`tokens`, `fts_any_word`), `crates/ordin-knowledge/src/agent_pg.rs:56-498` (K1–K19, PostgreSQL), `crates/ordin-knowledge/src/agent_sqlite.rs:64-512` (K1–K19, SQLite).
+
+### KS-135-1 Question types (`question_type`; Internal Logic H step 3)
+
+The question types are not built into the code. Each chat-history source declares its own list under `ranking.favour-links-and-steps`; each entry is a `QuestionType { name, keywords, patterns, match }` with `match` `any` (the default) or `all`. There is no built-in keyword list (see Gaps, KS-135-G1).
+
+`AgentState::new` (construction):
+
+1. For every source and every question type of that source, each pattern longer than 200 characters is `KNOW_BAD_PATTERN` with `at = "knowledge[<source>].ranking.favour-links-and-steps[<type>]"`.
+2. Each pattern is compiled with `regex::RegexBuilder` and a compiled size limit of 1 MiB (`1 << 20`); a pattern that does not compile is `KNOW_BAD_PATTERN` with the same `at`.
+3. The compiled patterns are kept under the key (source name, type name).
+4. When note tools are wanted and no source has kind `notes`, construction fails with `KNOW_NO_NOTES_SOURCE`.
+
+`question_type(source, question)`:
+
+1. No question → `None`.
+2. The question's words are its tokens: split on every character that is not alphanumeric, empty pieces dropped, each lower-cased (`markdown::tokens`).
+3. The pattern input is the first 4,000 characters of the question.
+4. The question types are tried in declared order. A type with no keywords and no patterns is skipped.
+5. Keyword part: holds when the type has no keywords; otherwise, with `match = any`, when at least one keyword (lower-cased) equals one of the words; with `match = all`, when every keyword does.
+6. Pattern part: holds when the type has no compiled patterns; otherwise, with `match = any`, when at least one pattern matches the input; with `match = all`, when every pattern does.
+7. The first type for which both parts hold gives `Some(name)`; when none does, `None`.
+
+`question_type` is evaluated only for sources of kind `chat-history`; for every other kind the boost is off.
+
+### KS-135-2 Method steps (Internal Logic H steps 4–6 and 6a, stated in full)
+
+**Visibility settings (`vis`).**
+
+1. Start with the given scope, no hidden sender, own messages hidden.
+2. When the scope is `None`, or the source is not `chat-history`, return these defaults.
+3. When the source names `hidden-senders-setting`, read `settings.selection(scope, name)`: `Unavailable` → `KNOW_DB_UNAVAILABLE`; `Unknown` → no hidden sender.
+4. When the source names `own-messages-setting`, read `settings.flag(scope, name)`: `Unavailable` → `KNOW_DB_UNAVAILABLE`; `Unknown` → own messages hidden.
+
+**`upsert(source, scope, items)`** (K1).
+
+1. The source must exist with kind `chat-history`, else `KNOW_UNKNOWN_SOURCE`.
+2. The connection is the source's `connection`, or the empty string when it has none.
+3. Items are reduced to the last item of each `origin_id`.
+4. Items with empty text are dropped.
+5. Each remaining item gets a new UUIDv7 `item_id`; its text is cut to 40,000 characters; `body_hash` is the SHA-256 hex of the cut text; `has_link` and `has_steps` are computed on the cut text.
+6. When no item remains, return 0 with no statement run.
+7. Run K1 once with all items and the source's `language`; return the number of rows K1 returns.
+
+**`search(sources, scope, query, question, limit)`** (K2, K3; log event `knowledge_search`) and **`lookup`** (log event `knowledge_lookup`, `limit` bounded 1..=20, one source, `query = question`).
+
+1. Every source must exist, else `KNOW_UNKNOWN_SOURCE`; duplicate names are removed.
+2. `limit` is bounded 1..=50; the query is cut to 500 characters; `candidates = min(limit × 3, 150)`.
+3. For each source in turn: read the visibility settings; compute the question type (chat-history sources only); `boost` is true when a type was found; run K2 with `candidates`; count `metrics.query(source, "search")`.
+4. Join the rows of all sources and order them by rank descending, `origin_time` descending, `item_id` ascending.
+5. For each source with `thread-replies`: the roots are that source's results whose `thread` equals their `origin_id`; when there are roots, run K3 with those roots; each result of the source whose `origin_id` is the reply's `thread` takes that reply; every reply attached this way is removed from the result list.
+6. For sources with `one-per-text`, only the first result of each (source, `body_hash`) pair is kept.
+7. The list is cut to `limit`.
+
+**`recent(source, scope, limit)`** (K4).
+
+1. The source must exist, else `KNOW_UNKNOWN_SOURCE`.
+2. Read the visibility settings.
+3. Run K4 with `limit` bounded 1..=50.
+4. Count `metrics.query(source, "recent")`.
+
+**`open(item_id, scope)`** (K5).
+
+1. An `item_id` that is not a UUID → `None`, with no statement run.
+2. Run K5; no row → `None`.
+3. Count `metrics.query(item.source, "open")`.
+4. Return the item when its `scope_id` equals the given scope, or it is a note with `scope_id` `None` (visibility rule 1 only); otherwise `None`.
+
+**`senders(source, scope)`** (K6).
+
+1. The source must exist, else `KNOW_UNKNOWN_SOURCE`.
+2. Run K6 (at most 200 senders, most recently active first).
+
+**`note_write(source, scope, text, run_id)`** (K7).
+
+1. The source must exist with kind `notes`, else `KNOW_UNKNOWN_SOURCE`.
+2. The text is trimmed; empty → `KNOW_NOTE_EMPTY`.
+3. A character count above `max-note-chars` → `KNOW_NOTE_TOO_LONG` (with the maximum and the length).
+4. Run K7 with a new UUIDv7 and `max-notes-per-scope`; no row returned → `KNOW_NOTE_LIMIT`; else return the new id.
+
+**`note_replace(note_id, scope, text, run_id)`** (K5, K8).
+
+1. A `note_id` that is not a UUID → `KNOW_NOTE_NOT_FOUND`.
+2. The text is trimmed; empty → `KNOW_NOTE_EMPTY`.
+3. Run K5; when the row is a note whose source is configured, a character count above that source's `max-note-chars` → `KNOW_NOTE_TOO_LONG`.
+4. Run K8; no row changed → `KNOW_NOTE_NOT_FOUND`.
+
+**`note_retire(note_id, scope)`** (K9).
+
+1. A `note_id` that is not a UUID → `KNOW_NOTE_NOT_FOUND`.
+2. Run K9; no row changed → `KNOW_NOTE_NOT_FOUND`.
+
+**`notes(scope, cursor)`** and **`entries(scope, cursor)`** (K10, K14; step 6a).
+
+1. A cursor that does not decode to `(created_at, item_id)` → `SRV_BAD_CURSOR`, with no statement run.
+2. Run K10 (kind `notes`) or K14 (kind `entries`) with limit 101.
+3. When 101 rows return, keep 100 and set `next_cursor` from the 100th row's `(created_at, item_id)`; otherwise `next_cursor` is `None`.
+
+**`entry_add(source, scope, text, by)`** (K11).
+
+1. The source must exist with kind `entries`, else `KNOW_UNKNOWN_SOURCE`.
+2. A character count of 0 or above 20,000 → `KNOW_ENTRY_INVALID`.
+3. Run K11 with a new UUIDv7 (unverified); return the id.
+
+**`entry_verify(entry_id, by)`** (K12) and **`entry_remove(entry_id)`** (K13).
+
+1. An `entry_id` that is not a UUID → `KNOW_ENTRY_NOT_FOUND`.
+2. Run the statement; no row changed → `KNOW_ENTRY_NOT_FOUND`.
+
+**`delete_older_than(kind, cutoff, limit)`** (K15), **`delete_by_sender(connection, sender)`** (K16), **`delete_scope(scope)`** (K17), **`count_by_sender(connection, sender)`** (K18), **`count_scope(scope)`** (K19).
+
+1. Run the statement and return the number of rows deleted or counted. No other step applies.
+2. `kind_from_text` turns the operator command's string into `ItemKind`; a string outside the three kinds → `KNOW_UNKNOWN_KIND`.
+
+### KS-135-3 Statements K1–K19 (verbatim from the code)
+
+PostgreSQL, scaled shape (`crates/ordin-knowledge/src/agent_pg.rs`). The visibility predicate V and the any-word query Q of the *Data Model* section are written out in each statement.
+
+K1 — chat-history upsert (`agent_pg.rs:57-118`):
+
+```sql
+INSERT INTO knowledge_items (item_id, source, kind, scope_id, connection, origin_id, origin_time, sender, sender_name,
+ from_program, own, thread_root, body, body_hash, language, tsv, has_link, has_steps)
+SELECT n.item_id, $1, 'chat-history', $2, $3, n.origin_id, n.origin_time, n.sender, n.sender_name,
+ n.from_program, n.own, n.thread_root, n.body, n.body_hash, $4, to_tsvector($4::regconfig, n.body), n.has_link, n.has_steps
+FROM unnest($5::uuid[], $6::text[], $7::timestamptz[], $8::text[], $9::text[], $10::boolean[], $11::boolean[],
+            $12::text[], $13::text[], $14::text[], $15::boolean[], $16::boolean[])
+     AS n(item_id, origin_id, origin_time, sender, sender_name, from_program, own, thread_root, body, body_hash, has_link, has_steps)
+ON CONFLICT (source, scope_id, origin_id) WHERE kind = 'chat-history'
+DO UPDATE SET origin_time = EXCLUDED.origin_time, sender = EXCLUDED.sender, sender_name = EXCLUDED.sender_name,
+  from_program = EXCLUDED.from_program, own = EXCLUDED.own, thread_root = EXCLUDED.thread_root,
+  body = EXCLUDED.body, body_hash = EXCLUDED.body_hash, language = EXCLUDED.language, tsv = EXCLUDED.tsv,
+  has_link = EXCLUDED.has_link, has_steps = EXCLUDED.has_steps, updated_at = now()
+WHERE knowledge_items.body_hash <> EXCLUDED.body_hash OR knowledge_items.language <> EXCLUDED.language
+  OR knowledge_items.thread_root IS DISTINCT FROM EXCLUDED.thread_root
+  OR knowledge_items.sender_name IS DISTINCT FROM EXCLUDED.sender_name
+  OR knowledge_items.from_program <> EXCLUDED.from_program OR knowledge_items.own <> EXCLUDED.own
+RETURNING item_id
+```
+
+K2 — ranked search with Q (`agent_pg.rs:120-162`):
+
+```sql
+WITH q AS (SELECT CASE WHEN numnode(p) = 0 THEN NULL ELSE replace(p::text, ' & ', ' | ')::tsquery END AS tsq
+           FROM (SELECT plainto_tsquery($5::regconfig, $6) AS p) AS parsed)
+SELECT i.item_id, i.source, i.kind, i.scope_id, i.origin_id, i.origin_time, i.sender, i.sender_name,
+       i.from_program, i.own, i.body, i.body_hash, i.thread_root, i.verified, i.run_id, i.retired,
+       (ts_rank(i.tsv, q.tsq) * CASE WHEN $7::boolean AND (i.has_link OR i.has_steps) THEN 1.5 ELSE 1.0 END)::float8 AS rank
+FROM knowledge_items AS i, q WHERE i.source = $1 AND i.tsv @@ q.tsq
+AND (i.scope_id IS NOT DISTINCT FROM $2::uuid OR (i.kind = 'notes' AND i.scope_id IS NULL)) AND NOT i.retired
+AND (i.kind <> 'entries' OR i.verified)
+AND (i.kind <> 'chat-history' OR (($3::boolean OR NOT i.own) AND NOT (i.sender = ANY($4::text[]))))
+ORDER BY rank DESC, i.origin_time DESC, i.item_id LIMIT $8
+```
+
+K3 — best-ranked reply of each thread (`agent_pg.rs:164-204`):
+
+```sql
+WITH q AS (SELECT CASE WHEN numnode(p) = 0 THEN NULL ELSE replace(p::text, ' & ', ' | ')::tsquery END AS tsq
+           FROM (SELECT plainto_tsquery($5::regconfig, $6) AS p) AS parsed)
+SELECT DISTINCT ON (i.thread_root) i.item_id, i.source, i.kind, i.scope_id, i.origin_id, i.origin_time, i.sender,
+       i.sender_name, i.from_program, i.own, i.body, i.body_hash, i.thread_root, i.verified, i.run_id, i.retired,
+       ts_rank(i.tsv, q.tsq)::float8 AS rank
+FROM knowledge_items AS i, q WHERE i.source = $1 AND i.thread_root = ANY($7::text[]) AND i.origin_id <> i.thread_root
+AND (i.scope_id IS NOT DISTINCT FROM $2::uuid OR (i.kind = 'notes' AND i.scope_id IS NULL)) AND NOT i.retired
+AND (i.kind <> 'entries' OR i.verified)
+AND (i.kind <> 'chat-history' OR (($3::boolean OR NOT i.own) AND NOT (i.sender = ANY($4::text[]))))
+ORDER BY i.thread_root, rank DESC, i.origin_time DESC, i.item_id
+```
+
+K4 — recent (`agent_pg.rs:206-230`):
+
+```sql
+SELECT i.item_id, i.source, i.kind, i.scope_id, i.origin_id, i.origin_time, i.sender, i.sender_name,
+i.from_program, i.own, i.body, i.body_hash, i.thread_root, i.verified, i.run_id, i.retired
+FROM knowledge_items AS i WHERE i.source = $1
+AND (i.scope_id IS NOT DISTINCT FROM $2::uuid OR (i.kind = 'notes' AND i.scope_id IS NULL)) AND NOT i.retired
+AND (i.kind <> 'entries' OR i.verified)
+AND (i.kind <> 'chat-history' OR (($3::boolean OR NOT i.own) AND NOT (i.sender = ANY($4::text[]))))
+ORDER BY i.origin_time DESC, i.item_id LIMIT $5
+```
+
+K5 — open (`agent_pg.rs:232-243`):
+
+```sql
+SELECT i.item_id, i.source, i.kind, i.scope_id, i.origin_id, i.origin_time, i.sender, i.sender_name,
+i.from_program, i.own, i.body, i.body_hash, i.thread_root, i.verified, i.run_id, i.retired
+FROM knowledge_items AS i WHERE i.item_id = $1
+```
+
+K6 — senders (`agent_pg.rs:245-268`):
+
+```sql
+SELECT i.sender AS id, (array_agg(i.sender_name ORDER BY i.origin_time DESC))[1] AS name,
+bool_or(i.from_program) AS from_program, max(i.origin_time) AS last_active, count(*) AS items
+FROM knowledge_items AS i WHERE i.source = $1 AND i.kind = 'chat-history' AND i.scope_id = $2 AND NOT i.own
+GROUP BY i.sender ORDER BY last_active DESC, i.sender LIMIT 200
+```
+
+K7 — note insert if under the limit (`agent_pg.rs:270-302`):
+
+```sql
+INSERT INTO knowledge_items (item_id, source, kind, scope_id, origin_time, own, body, body_hash, language, tsv,
+has_link, has_steps, run_id)
+SELECT $1, $2, 'notes', $3, now(), true, $4, $5, $6, to_tsvector($6::regconfig, $4), $7, $8, $9
+WHERE (SELECT count(*) FROM knowledge_items AS n WHERE n.source = $2 AND n.kind = 'notes' AND NOT n.retired
+       AND n.scope_id IS NOT DISTINCT FROM $3::uuid) < $10 RETURNING item_id
+```
+
+K8 — note replace (`agent_pg.rs:304-327`):
+
+```sql
+UPDATE knowledge_items SET body = $3, body_hash = $4, tsv = to_tsvector(language::regconfig, $3), has_link = $5,
+has_steps = $6, run_id = $7, origin_time = now(), updated_at = now()
+WHERE item_id = $1 AND kind = 'notes' AND NOT retired AND scope_id IS NOT DISTINCT FROM $2::uuid
+```
+
+K9 — note retire (`agent_pg.rs:329-344`):
+
+```sql
+UPDATE knowledge_items SET retired = true, updated_at = now() WHERE item_id = $1 AND kind = 'notes'
+AND scope_id IS NOT DISTINCT FROM $2::uuid
+```
+
+K10 / K14 — notes page / entries page, one statement with `$1` the kind (`agent_pg.rs:346-382`):
+
+```sql
+SELECT i.item_id, i.source, i.kind, i.scope_id, i.origin_id, i.origin_time, i.sender, i.sender_name,
+i.from_program, i.own, i.body, i.body_hash, i.thread_root, i.verified, i.run_id, i.retired,
+to_char(i.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created
+FROM knowledge_items AS i WHERE i.kind = $1 AND i.scope_id IS NOT DISTINCT FROM $2::uuid
+AND ($3::timestamptz IS NULL OR (i.created_at, i.item_id) < ($3::timestamptz, $4::uuid))
+ORDER BY i.created_at DESC, i.item_id DESC LIMIT $5
+```
+
+K11 — entry add (`agent_pg.rs:384-412`):
+
+```sql
+INSERT INTO knowledge_items (item_id, source, kind, scope_id, origin_time, body, body_hash, language, tsv,
+has_link, has_steps, verified, added_by)
+VALUES ($1, $2, 'entries', $3, now(), $4, $5, $6, to_tsvector($6::regconfig, $4), $7, $8, false, $9)
+```
+
+K12 — entry verify (`agent_pg.rs:414-424`):
+
+```sql
+UPDATE knowledge_items SET verified = true, verified_by = $2, updated_at = now() WHERE item_id = $1 AND kind = 'entries'
+```
+
+K13 — entry remove (`agent_pg.rs:426-434`):
+
+```sql
+DELETE FROM knowledge_items WHERE item_id = $1 AND kind = 'entries'
+```
+
+K15 — delete older than, in batches (`agent_pg.rs:436-453`):
+
+```sql
+DELETE FROM knowledge_items WHERE item_id IN (SELECT item_id FROM knowledge_items
+WHERE kind = $1 AND origin_time < $2 ORDER BY origin_time LIMIT $3 FOR UPDATE SKIP LOCKED)
+```
+
+K16 — delete by sender (`agent_pg.rs:455-467`):
+
+```sql
+DELETE FROM knowledge_items WHERE kind = 'chat-history' AND connection = $1 AND sender = $2
+```
+
+K17 — delete scope; `$1` null = the agent-wide scope (`agent_pg.rs:469-477`):
+
+```sql
+DELETE FROM knowledge_items WHERE scope_id IS NOT DISTINCT FROM $1::uuid
+```
+
+K18 — count by sender (`agent_pg.rs:479-487`):
+
+```sql
+SELECT count(*) FROM knowledge_items WHERE kind = 'chat-history' AND connection = $1 AND sender = $2
+```
+
+K19 — count scope (`agent_pg.rs:489-498`):
+
+```sql
+SELECT count(*) FROM knowledge_items WHERE scope_id IS NOT DISTINCT FROM $1::uuid
+```
+
+SQLite, single shape (`crates/ordin-knowledge/src/agent_sqlite.rs`). Differences from PostgreSQL: `?N` parameters; the scope test `scope_id IS ?N`; booleans as `0`/`1`; the hidden senders bound as one JSON array read with `json_each`; timestamps bound as text (`created_at`, `updated_at` and `origin_time` passed in, not `now()`); no `tsv` column — the two FTS5 tables are kept in step by triggers; `FOR UPDATE SKIP LOCKED` absent from K15.
+
+K1 (`agent_sqlite.rs:106-154`):
+
+```sql
+INSERT INTO knowledge_items (item_id, source, kind, scope_id, connection, origin_id, origin_time, sender, sender_name,
+ from_program, own, thread_root, body, body_hash, language, has_link, has_steps, created_at, updated_at)
+ SELECT json_extract(value, '$.item_id'), ?1, 'chat-history', ?2, ?3, json_extract(value, '$.origin_id'),
+ json_extract(value, '$.origin_time'), json_extract(value, '$.sender'), json_extract(value, '$.sender_name'),
+ json_extract(value, '$.from_program'), json_extract(value, '$.own'), json_extract(value, '$.thread_root'),
+ json_extract(value, '$.body'), json_extract(value, '$.body_hash'), ?4, json_extract(value, '$.has_link'),
+ json_extract(value, '$.has_steps'), ?5, ?5 FROM json_each(?6) WHERE true
+ ON CONFLICT (source, scope_id, origin_id) WHERE kind = 'chat-history' DO UPDATE SET
+ origin_time = excluded.origin_time, sender = excluded.sender, sender_name = excluded.sender_name,
+ from_program = excluded.from_program, own = excluded.own, thread_root = excluded.thread_root,
+ body = excluded.body, body_hash = excluded.body_hash, language = excluded.language,
+ has_link = excluded.has_link, has_steps = excluded.has_steps, updated_at = excluded.updated_at
+ WHERE knowledge_items.body_hash <> excluded.body_hash OR knowledge_items.language <> excluded.language
+ OR knowledge_items.thread_root IS NOT excluded.thread_root OR knowledge_items.sender_name IS NOT excluded.sender_name
+ OR knowledge_items.from_program <> excluded.from_program OR knowledge_items.own <> excluded.own
+ RETURNING item_id
+```
+
+K2 — `SEARCH_PORTER` when the source's language is `english`, else `SEARCH_PLAIN` (the same text with `knowledge_items_fts_plain`); `?6` is the any-word query of `fts_any_word`, and a query with no token returns no row without a statement (`agent_sqlite.rs:64-82`, `156-193`):
+
+```sql
+SELECT i.item_id, i.source, i.kind, i.scope_id, i.origin_id, i.origin_time, i.sender, i.sender_name,
+    i.from_program, i.own, i.body, i.body_hash, i.thread_root, i.verified, i.run_id, i.retired,
+    -bm25(knowledge_items_fts_porter) * CASE WHEN ?5 AND (i.has_link OR i.has_steps) THEN 1.5 ELSE 1.0 END AS rank
+    FROM knowledge_items_fts_porter JOIN knowledge_items i ON i.rowid = knowledge_items_fts_porter.rowid
+    WHERE knowledge_items_fts_porter MATCH ?6 AND i.source = ?1
+    AND (i.scope_id IS ?2 OR (i.kind = 'notes' AND i.scope_id IS NULL)) AND i.retired = 0
+    AND (i.kind <> 'entries' OR i.verified = 1)
+    AND (i.kind <> 'chat-history' OR ((?3 OR i.own = 0) AND i.sender NOT IN (SELECT value FROM json_each(?4))))
+    ORDER BY rank DESC, i.origin_time DESC, i.item_id LIMIT ?7
+```
+
+K3 — `REPLIES_PORTER` / `REPLIES_PLAIN`; SQLite has no `DISTINCT ON`, so the code keeps the first row of each `thread_root` from the ordered result (`agent_sqlite.rs:83-102`, `195-234`):
+
+```sql
+SELECT i.item_id, i.source, i.kind, i.scope_id, i.origin_id, i.origin_time, i.sender, i.sender_name,
+    i.from_program, i.own, i.body, i.body_hash, i.thread_root, i.verified, i.run_id, i.retired,
+    -bm25(knowledge_items_fts_porter) AS rank
+    FROM knowledge_items_fts_porter JOIN knowledge_items i ON i.rowid = knowledge_items_fts_porter.rowid
+    WHERE knowledge_items_fts_porter MATCH ?5 AND i.source = ?1
+    AND i.thread_root IN (SELECT value FROM json_each(?6)) AND i.origin_id <> i.thread_root
+    AND (i.scope_id IS ?2 OR (i.kind = 'notes' AND i.scope_id IS NULL)) AND i.retired = 0
+    AND (i.kind <> 'entries' OR i.verified = 1)
+    AND (i.kind <> 'chat-history' OR ((?3 OR i.own = 0) AND i.sender NOT IN (SELECT value FROM json_each(?4))))
+    ORDER BY i.thread_root, rank DESC, i.origin_time DESC, i.item_id
+```
+
+K4 (`agent_sqlite.rs:236-258`):
+
+```sql
+SELECT i.* FROM knowledge_items i WHERE i.source = ?1
+ AND (i.scope_id IS ?2 OR (i.kind = 'notes' AND i.scope_id IS NULL)) AND i.retired = 0
+ AND (i.kind <> 'entries' OR i.verified = 1)
+ AND (i.kind <> 'chat-history' OR ((?3 OR i.own = 0) AND i.sender NOT IN (SELECT value FROM json_each(?4))))
+ ORDER BY i.origin_time DESC, i.item_id LIMIT ?5
+```
+
+K5 (`agent_sqlite.rs:260-267`):
+
+```sql
+SELECT * FROM knowledge_items WHERE item_id = ?1
+```
+
+K6 (`agent_sqlite.rs:269-294`):
+
+```sql
+SELECT i.sender AS id,
+ (SELECT j.sender_name FROM knowledge_items j WHERE j.source = i.source AND j.scope_id = i.scope_id
+  AND j.kind = 'chat-history' AND j.sender = i.sender ORDER BY j.origin_time DESC LIMIT 1) AS name,
+ MAX(i.from_program) AS from_program, MAX(i.origin_time) AS last_active, COUNT(*) AS items
+ FROM knowledge_items i WHERE i.source = ?1 AND i.kind = 'chat-history' AND i.scope_id = ?2 AND i.own = 0
+ GROUP BY i.sender ORDER BY last_active DESC, i.sender LIMIT 200
+```
+
+K7 (`agent_sqlite.rs:296-329`):
+
+```sql
+INSERT INTO knowledge_items (item_id, source, kind, scope_id, origin_time, own, body, body_hash, language,
+ has_link, has_steps, run_id, created_at, updated_at)
+ SELECT ?1, ?2, 'notes', ?3, ?4, 1, ?5, ?6, ?7, ?8, ?9, ?10, ?4, ?4
+ WHERE (SELECT COUNT(*) FROM knowledge_items n WHERE n.source = ?2 AND n.kind = 'notes' AND n.retired = 0
+        AND n.scope_id IS ?3) < ?11 RETURNING item_id
+```
+
+K8 (`agent_sqlite.rs:331-355`):
+
+```sql
+UPDATE knowledge_items SET body = ?3, body_hash = ?4, has_link = ?5, has_steps = ?6, run_id = ?7,
+ origin_time = ?8, updated_at = ?8 WHERE item_id = ?1 AND kind = 'notes' AND retired = 0 AND scope_id IS ?2
+```
+
+K9 (`agent_sqlite.rs:357-372`):
+
+```sql
+UPDATE knowledge_items SET retired = 1, updated_at = ?3 WHERE item_id = ?1 AND kind = 'notes' AND scope_id IS ?2
+```
+
+K10 / K14 (`agent_sqlite.rs:374-397`):
+
+```sql
+SELECT * FROM knowledge_items WHERE kind = ?1 AND scope_id IS ?2
+ AND (?3 IS NULL OR (created_at, item_id) < (?3, ?4)) ORDER BY created_at DESC, item_id DESC LIMIT ?5
+```
+
+K11 (`agent_sqlite.rs:399-427`):
+
+```sql
+INSERT INTO knowledge_items (item_id, source, kind, scope_id, origin_time, body, body_hash, language, has_link,
+ has_steps, verified, added_by, created_at, updated_at) VALUES (?1, ?2, 'entries', ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, ?10, ?4, ?4)
+```
+
+K12 (`agent_sqlite.rs:429-440`):
+
+```sql
+UPDATE knowledge_items SET verified = 1, verified_by = ?2, updated_at = ?3 WHERE item_id = ?1 AND kind = 'entries'
+```
+
+K13 (`agent_sqlite.rs:442-450`):
+
+```sql
+DELETE FROM knowledge_items WHERE item_id = ?1 AND kind = 'entries'
+```
+
+K15 (`agent_sqlite.rs:452-469`):
+
+```sql
+DELETE FROM knowledge_items WHERE item_id IN (SELECT item_id FROM knowledge_items
+ WHERE kind = ?1 AND origin_time < ?2 ORDER BY origin_time LIMIT ?3)
+```
+
+K16 (`agent_sqlite.rs:471-483`):
+
+```sql
+DELETE FROM knowledge_items WHERE kind = 'chat-history' AND connection = ?1 AND sender = ?2
+```
+
+K17 (`agent_sqlite.rs:485-492`):
+
+```sql
+DELETE FROM knowledge_items WHERE scope_id IS ?1
+```
+
+K18 (`agent_sqlite.rs:494-502`):
+
+```sql
+SELECT COUNT(*) FROM knowledge_items WHERE kind = 'chat-history' AND connection = ?1 AND sender = ?2
+```
+
+K19 (`agent_sqlite.rs:504-512`):
+
+```sql
+SELECT COUNT(*) FROM knowledge_items WHERE scope_id IS ?1
+```
+
+### Gaps
+
+- **KS-135-G1** No built-in `question_type` keyword list exists in the code. Keywords and patterns come only from each source's `ranking.favour-links-and-steps` in the agent configuration (`crates/ordin-knowledge/src/model.rs:425-460`); a source that declares none never boosts. Closed by the user 2026-12-07: ordin ships no default question types; question types and their keyword lists are set by configuration only.
+- **KS-135-G2** `KNOW_UNKNOWN_KIND` is produced only by `kind_from_text` (`crates/ordin-knowledge/src/agent.rs:852-857`), which is marked dead code outside tests: no operator command in this crate calls it yet. The string-input path that step 6 describes is therefore not wired.

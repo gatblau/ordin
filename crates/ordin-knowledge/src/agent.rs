@@ -1,4 +1,4 @@
-//! The knowledge index of a hosted agent (*Internal Logic* H, a port of wrightrun's
+//! The knowledge index of a hosted agent (*Internal Logic* H, the
 //! KnowledgeIndex): visibility rules, question types, the ranked any-word search with thread
 //! replies and one result per text, notes, entries and erasure. One storage trait, implemented on
 //! SQLite with FTS5 (single shape) and on PostgreSQL (scaled shape) (SA-DB-01).
@@ -421,7 +421,7 @@ impl Index {
                 )
             })
             .collect();
-        // Thread-aware results (wrightrun ADR-034).
+        // Thread-aware results.
         for name in &names {
             let src = self
                 .state

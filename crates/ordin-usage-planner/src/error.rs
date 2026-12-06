@@ -26,9 +26,9 @@ pub const ALL_CODES: &[&str] = &[
 /// Every failure of this crate. `Display` never carries a value from the caller or the datastore.
 #[derive(Debug, thiserror::Error)]
 pub enum UsageError {
-    #[error("set by your company")]
+    #[error("set in your shared settings")]
     FixedByCompany { setting: &'static str },
-    #[error("above the company's limit")]
+    #[error("above the limit in your shared settings")]
     AboveProfileLimit { setting: &'static str },
     #[error("unknown level or kind")]
     LevelUnknown,

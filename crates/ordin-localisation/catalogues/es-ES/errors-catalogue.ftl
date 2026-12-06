@@ -1,9 +1,9 @@
 # Catalogue Service
-error-arepo-add-disabled = Tu empresa ha desactivado añadir fuentes nuevas. Aún puedes usar los agentes que ya tienes en tu biblioteca.
+error-arepo-add-disabled = Tu configuración compartida desactiva añadir fuentes nuevas. Aún puedes usar los agentes que ya tienes en tu biblioteca.
 error-arepo-branch-invalid = Ese nombre de versión protegida no es válido. Usa un nombre de hasta 255 caracteres.
 error-arepo-commit-invalid = Ese marcador de versión no es válido. Debe tener exactamente 40 letras minúsculas o números.
 error-arepo-duplicate = ordin ya lee esa fuente.
-error-arepo-host-unsupported = ordin solo puede leer fuentes de GitHub o de un sitio que tu empresa haya aprobado.
+error-arepo-host-unsupported = ordin solo puede leer fuentes de GitHub o de un sitio que apruebe tu configuración compartida.
 error-arepo-name-invalid = Esa dirección web no es una fuente que ordin pueda leer. Revísala e inténtalo de nuevo.
 error-arepo-remove-not-own = Solo se pueden eliminar o renombrar las fuentes que has añadido tú.
 error-arepo-signed-merges-mismatch = El ajuste de fusiones firmadas no encaja con esta fuente. Revisa el ajuste e inténtalo de nuevo.

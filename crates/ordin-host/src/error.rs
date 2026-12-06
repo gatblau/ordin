@@ -58,12 +58,15 @@ pub const ALL_CODES: &[&str] = &[
     "OH_REMOVE_NOT_CONFIRMED",
     "OH_REPOSITORY_UNREACHABLE",
     "OH_RESTORE_SAME",
+    "OH_RUN_ENDED",
     "OH_RUN_NOT_ENDED",
     "OH_RUN_NOT_INTERRUPTED",
     "OH_RUN_NOT_REPEATABLE",
     "OH_RUN_UNKNOWN",
     "OH_SESSION_START_FAILED",
     "OH_STALE_VERSION",
+    "OH_STEER_NOT_STARTED",
+    "OH_STEER_UNSUPPORTED",
     "OH_SUMMARY_FAILED",
     "OH_TASK_UNREADABLE",
     "OH_TEMPLATE_UNKNOWN",
@@ -184,7 +187,7 @@ pub enum OhError {
     },
     #[error("datastore unavailable")]
     DatastoreUnavailable,
-    #[error("voice setting fixed by company")]
+    #[error("voice setting fixed by shared settings")]
     VoiceFixed,
     #[error("not the person's words")]
     NotPersonsWords,
@@ -195,6 +198,16 @@ pub enum OhError {
     /// OH-TA-1: the run is unknown, or of another workspace.
     #[error("run unknown")]
     RunUnknown,
+    /// OH-STEER-3: the run being steered has ended.
+    // spec: ordin-desktop/components/OrdinHost#OH-STEER-3
+    #[error("run ended")]
+    RunEnded,
+    /// OH-STEER-3: the run's agent can't take a message while it works.
+    #[error("steering not offered")]
+    SteerUnsupported,
+    /// OH-STEER-3: the run waits to start; nothing is queued for later.
+    #[error("run not started")]
+    SteerNotStarted,
     /// OH-TA-1: the run did not end `interrupted` or `failed`.
     #[error("run not interrupted")]
     RunNotInterrupted,
@@ -260,6 +273,9 @@ impl OhError {
             OhError::NothingToDraft => "OH_NOTHING_TO_DRAFT",
             OhError::RunUnknown => "OH_RUN_UNKNOWN",
             OhError::RunNotInterrupted => "OH_RUN_NOT_INTERRUPTED",
+            OhError::RunEnded => "OH_RUN_ENDED",
+            OhError::SteerUnsupported => "OH_STEER_UNSUPPORTED",
+            OhError::SteerNotStarted => "OH_STEER_NOT_STARTED",
             OhError::RunNotEnded => "OH_RUN_NOT_ENDED",
             OhError::UndoRefused { code, .. } => code,
             OhError::RunNotRepeatable => "OH_RUN_NOT_REPEATABLE",
@@ -324,7 +340,7 @@ impl OhError {
                 code: "WFF_FORMAT_NEWER",
             } => "This workflow was made by a newer ordin. Update ordin to import it.",
             OhError::FileRefused { .. } => "This file isn't a workflow ordin can read.",
-            OhError::VoiceFixed => "Your company sets this.",
+            OhError::VoiceFixed => "Your shared settings set this.",
             OhError::DatastoreUnavailable => "Something went wrong; try again.",
             OhError::DraftRunning => {
                 "Ordin is already drafting a language. Wait for it to finish or stop it."
@@ -334,6 +350,11 @@ impl OhError {
             OhError::RunNotEnded => {
                 "The agent is still working. Undo its changes when its task has ended."
             }
+            OhError::RunEnded => "This run has finished; start a new one to change it.",
+            OhError::SteerUnsupported => {
+                "This agent can't take a message while it works. Stop it and start again with your change."
+            }
+            OhError::SteerNotStarted => "It hasn't started yet; your message can go once it does.",
             OhError::RunNotInterrupted => {
                 "Only work that was interrupted or couldn't finish can be tried again."
             }

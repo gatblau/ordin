@@ -16,6 +16,16 @@ pub(crate) fn project_opened(project_id: ProjectId, is_git: bool) {
     );
 }
 
+// spec: ordin-desktop/components/ProjectService#PRJ-CHK-5
+pub(crate) fn check_defaults_unreadable(project_id: ProjectId, marker: &str) {
+    tracing::warn!(
+        component = COMPONENT,
+        project_id = project_id.to_string().as_str(),
+        marker,
+        "projects.check_defaults_unreadable"
+    );
+}
+
 pub(crate) fn coding_task_started(task_id: CodingTaskId) {
     tracing::info!(
         component = COMPONENT,
@@ -136,6 +146,29 @@ pub(crate) fn branch_review_answer(host_kind: &'static str, answer: &'static str
         host_kind,
         answer,
         "git_host_api"
+    );
+}
+
+/// PRJ-LHC-8: a health check's outcome, never a path.
+// spec: ordin-desktop/components/ProjectService#PRJ-LHC-8
+pub(crate) fn language_helper_checked(
+    language: &str,
+    state: ordin_types::domain::LanguageHelperState,
+    problem: Option<ordin_types::domain::LanguageHelperProblem>,
+    answer_ms: Option<u64>,
+) {
+    let word = |value: serde_json::Value| value.as_str().unwrap_or_default().to_owned();
+    let state = word(serde_json::to_value(state).unwrap_or_default());
+    let problem = problem
+        .map(|p| word(serde_json::to_value(p).unwrap_or_default()))
+        .unwrap_or_default();
+    tracing::info!(
+        component = COMPONENT,
+        language,
+        state = state.as_str(),
+        problem = problem.as_str(),
+        answer_ms,
+        "projects.language_helper_checked"
     );
 }
 

@@ -223,6 +223,7 @@ export class WorkflowController {
       const facts = await this.#handle.call('workflows.run_facts', { workflow_id: this.workflowId, version });
       this.facts = facts.kind === 'ok' ? facts.result : null;
     }
+    if (this.codingPlaces(out.result.file).length > 0) await this.loadCodeSettings();
   }
 
   /** SM-WF-16 item 5: the most a limit may be; the workflow's own value until the facts answer. */
@@ -481,6 +482,83 @@ export class WorkflowController {
     this.askingRemove = null;
     this.savedAs = null;
     this.editing = true;
+    // SM-CG-8.4: the Repository choice needs the workspace's repositories open as projects.
+    if (this.codingRepositories.length === 0) void this.loadCodeSettings();
+  }
+
+  // ---- coding steps and Commit when it finishes (SM-CG-8.2, SM-CG-8.3) ------------------------------
+
+  /** The workspace's switch per linked repository (`workspaces.code_settings`), by place id. */
+  codeSettings = $state.raw<Record<string, boolean>>({});
+  /** The linked repositories' names, by place id. */
+  repositoryNames = $state.raw<Record<string, string>>({});
+
+  /** The places the workflow's coding steps change, nested steps included. */
+  codingPlaces(file: WorkflowFile | null = this.editing ? this.draft : (this.view?.file ?? null)): string[] {
+    const found = new Set<string>();
+    const walk = (steps: WorkflowFileStep[]): void => {
+      for (const step of steps) {
+        if (step.kind === 'agent' && step.code_in) found.add(step.code_in);
+        else if (step.kind === 'if') for (const path of step.paths) walk(path.steps);
+        else if (step.kind === 'for_each' || step.kind === 'repeat_until') walk(step.steps);
+      }
+    };
+    walk(file?.steps ?? []);
+    return [...found];
+  }
+
+  /** SM-CG-8.2: the switch is allowed only where the workspace's switch is on for every coding step's repository. */
+  get commitAllowed(): boolean {
+    const places = this.codingPlaces();
+    return places.length > 0 && places.every((p) => this.codeSettings[p] === true);
+  }
+
+  /** SM-CG-8.3: the branch a workflow that commits uses, `workflow/<name slug>/<YYYY-MM-DD>` (PRJ-WFC-2). */
+  branchFor(name: string, today: Date = new Date()): string {
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100) || 'workflow';
+    return `workflow/${slug}/${today.toISOString().slice(0, 10)}`;
+  }
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-8
+  async loadCodeSettings(): Promise<void> {
+    const workspaceId = this.view?.workflow.workspace_id ?? this.workspaceId;
+    if (workspaceId === null || workspaceId === undefined) return;
+    const settings = await this.#handle.call('workspaces.code_settings', { workspace_id: workspaceId });
+    if (settings.kind === 'ok') this.codeSettings = Object.fromEntries(settings.result.map((s) => [s.place_id, s.workflows_may_commit]));
+    const links = await this.#handle.call('workspaces.links', { workspace_id: workspaceId });
+    if (links.kind === 'ok') {
+      this.repositoryNames = Object.fromEntries(links.result.filter((l) => l.place_id).map((l) => [l.place_id as string, l.display_name]));
+      // SM-CG-8.4: the Repository choice lists the active repository links open as projects.
+      const repositories = links.result.filter((l) => l.kind === 'git_repository_folder' && l.state === 'active' && l.place_id);
+      const open: string[] = [];
+      for (const link of repositories) {
+        const project = await this.#handle.call('projects.for_place', { place_id: link.place_id as string });
+        if (project.kind === 'ok' && project.result) open.push(link.place_id as string);
+      }
+      this.codingRepositories = open;
+    }
+  }
+
+  /** SM-CG-8.4: the places a coding step may change: the workspace's repository links open as projects. */
+  codingRepositories = $state.raw<string[]>([]);
+
+  /** SM-CG-8.4: the step's **Repository**: a place makes it a coding step there; `null` (None) makes it not one. */
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-8
+  setStepCodeIn(at: Address | number, placeId: string | null): void {
+    this.#edit(at, (step) => {
+      if (step.kind !== 'agent') return;
+      if (placeId === null) delete step.code_in;
+      else step.code_in = placeId;
+    });
+    if (this.draft !== null && this.draft.commit_when_finishes && !this.commitAllowed) {
+      this.draft = { ...this.draft, commit_when_finishes: false };
+    }
+  }
+
+  /** SM-CG-8.2: the workflow's own switch, saved with the workflow as `commit_when_finishes`. */
+  setCommitWhenFinishes(on: boolean): void {
+    if (this.draft === null) return;
+    this.draft = { ...this.draft, commit_when_finishes: on && this.commitAllowed };
   }
 
   /** The workspace's other workflows, for **Run another workflow** (SM-WF-7), read once per editing session. */

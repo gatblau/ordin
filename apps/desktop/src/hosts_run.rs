@@ -121,6 +121,87 @@ impl CrewHost for DesktopCrewHost {
     /// path and never skips work the person asked for (G-REC-2: no owner keeps the versions an
     /// input had at the workflow's previous run).
     // spec: ordin-desktop/components/OrdinDesktop#DSK-REC-6
+    /// CO-CODE-1: a `git_repository_folder` link of the workspace that is open as a git project.
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-CODE-1
+    async fn coding_project(
+        &self,
+        workspace_id: WorkspaceId,
+        place_id: ordin_types::PlaceId,
+    ) -> Option<ordin_types::ProjectId> {
+        let workspaces = self.late.workspaces.get()?;
+        let linked = workspaces.code_settings(workspace_id).await.ok()?;
+        if !linked.iter().any(|s| s.place_id == place_id) {
+            return None;
+        }
+        let projects = self.late.projects.get()?;
+        projects
+            .project_for_place(place_id)
+            .await
+            .ok()
+            .flatten()
+            .map(|p| p.id)
+    }
+
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-CODE-2
+    async fn start_coding_task(
+        &self,
+        start: ordin_crew_orchestrator::CodingStepStart,
+    ) -> Result<ordin_types::CodingTaskId, String> {
+        let projects = self
+            .late
+            .projects
+            .get()
+            .ok_or_else(|| "CHRT_CODE_STEP_INVALID".to_owned())?;
+        projects
+            .start_coding_task(ordin_projects::StartCodingTask {
+                project_id: start.project_id,
+                origin: RunOrigin::CrewRound {
+                    crew_run_id: start.crew_run_id,
+                    round_number: start.round_number,
+                },
+                agent_instance_id: start.agent_instance_id,
+                request: start.request,
+                task_name: start.task_name,
+                attempt_group_id: None,
+                based_on: start.based_on,
+            })
+            .await
+            .map(|started| started.task.id)
+            .map_err(|e| e.code().to_owned())
+    }
+
+    // spec: ordin-desktop/components/OrdinHost#OH-WFC-4
+    async fn commit_when_finishes(&self, workflow_id: WorkflowId, version: u32) -> bool {
+        match self.late.ordin_host.get() {
+            Some(host) => host.commit_when_finishes(workflow_id, version).await,
+            None => false,
+        }
+    }
+
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-CODE-5
+    async fn commit_workflow_run(
+        &self,
+        crew_run_id: ordin_types::CrewRunId,
+        coding_task_id: ordin_types::CodingTaskId,
+        workflow_name: &str,
+    ) -> Result<(), String> {
+        let projects = self
+            .late
+            .projects
+            .get()
+            .ok_or_else(|| "PROJ_WORKFLOW_COMMIT_OFF".to_owned())?;
+        projects
+            .commit_workflow_run(ordin_projects::CommitWorkflowRun {
+                crew_run_id,
+                coding_task_id,
+                workflow_name: workflow_name.to_owned(),
+                workflow_commit_on: true,
+            })
+            .await
+            .map(|_| ())
+            .map_err(|e| e.code().to_owned())
+    }
+
     async fn document_changed(&self, workspace_id: WorkspaceId, input: &CrewInput) -> bool {
         tracing::debug!(
             component = "desktop",
@@ -933,30 +1014,98 @@ impl StreamSink for BridgeStreams {
     }
 }
 
-/// `ServerInstaller` over `SetupAssistant::ensure_language_server` (row 3.43, late-bound).
+/// `ServerInstaller` over `SetupAssistant::ensure_language_server` (row 3.43, late-bound): finds the
+/// person's own server and checks its version; installs nothing (ADR-131).
+// spec: ordin-desktop/components/SetupAssistant#SET-LSF-2
 pub struct SetupLanguageServers {
     pub late: Arc<Late>,
 }
 
 #[async_trait::async_trait]
 impl ServerInstaller for SetupLanguageServers {
-    async fn ensure(&self, language: &str, server: &ServerPin) -> Result<ServerLaunch, String> {
+    async fn ensure(
+        &self,
+        language: &str,
+        server: &ServerPin,
+        set_path: Option<&std::path::Path>,
+    ) -> Result<ServerLaunch, String> {
         let setup = self
             .late
             .setup
             .get()
             .ok_or_else(|| "the Setup Assistant is not built yet".to_owned())?;
         let launch = setup
-            .ensure_language_server(language, &server.name, &server.version)
+            .ensure_language_server(language, &server.name, &server.version, set_path)
             .await
             .map_err(|e| e.code().to_owned())?;
         Ok(ServerLaunch {
             program: launch.program,
             args: launch.args,
             env: launch.env,
+            version: launch.version,
+            source: launch.source,
         })
     }
+
+    // spec: ordin-desktop/components/ProjectService#PRJ-LHC-6
+    async fn toolchain(&self, language: &str) -> bool {
+        self.late
+            .setup
+            .get()
+            .is_some_and(|setup| setup.language_toolchain_found(language))
+    }
+
+    async fn install(
+        &self,
+        language: &str,
+        line: &(dyn Fn(String) + Send + Sync),
+    ) -> Result<(), String> {
+        let setup = self
+            .late
+            .setup
+            .get()
+            .ok_or_else(|| "SETUP_LANGUAGE_TOOLCHAIN_MISSING".to_owned())?;
+        setup
+            .install_language_server(language, line)
+            .await
+            .map_err(|e| e.code().to_owned())
+    }
 }
+
+/// `WorkflowCommitGate` over the Workspace Service's switch (ProjectService.md PRJ-CG-8; WorkspaceService.md
+/// WS-CC-3), late-bound because the Workspace Service is built after the Project Service.
+// spec: ordin-desktop/components/ProjectService#PRJ-CG-8
+pub struct LateWorkflowCommitGate {
+    pub late: Arc<Late>,
+}
+
+#[async_trait::async_trait]
+impl ordin_projects::WorkflowCommitGate for LateWorkflowCommitGate {
+    async fn workflow_commit_allowed(
+        &self,
+        workspace_id: ordin_types::WorkspaceId,
+        place_id: ordin_types::PlaceId,
+    ) -> Result<bool, String> {
+        let workspaces = self
+            .late
+            .workspaces
+            .get()
+            .ok_or_else(|| "the Workspace Service is not built yet".to_owned())?;
+        workspaces
+            .workflow_commit_allowed(workspace_id, place_id)
+            .await
+            .map_err(|e| e.code().to_owned())
+    }
+}
+
+/// The languages with a server and the one server of each (ProjectService.md PRJ-LSF-1; SetupAssistant.md
+/// SET-LSF-3). Java is not offered.
+// spec: ordin-desktop/components/ProjectService#PRJ-LSF-1
+const OFFERED_SERVERS: [(ServerLanguage, &str); 3] = [
+    (ServerLanguage::Go, "gopls"),
+    (ServerLanguage::Rust, "rust-analyzer"),
+    (ServerLanguage::Typescript, "typescript-language-server"),
+];
 
 fn language_key(language: ServerLanguage) -> &'static str {
     match language {
@@ -971,43 +1120,30 @@ fn language_key(language: ServerLanguage) -> &'static str {
 /// SA-CLOSE-10).
 fn project_settings_of(snapshot: &ProfileSnapshot) -> ProjectSettings {
     let document = &snapshot.document;
-    let mut language_servers: BTreeMap<String, ApprovedServers> = BTreeMap::new();
-    for entry in &document.language_servers {
-        let pin = ServerPin {
-            name: entry.name.clone(),
-            version: entry.version.clone(),
-        };
-        language_servers
-            .entry(language_key(entry.language).to_owned())
-            .or_insert_with(|| ApprovedServers {
-                approved: Vec::new(),
-                default: entry.name.clone(),
-            })
-            .approved
-            .push(pin);
-    }
-    // DSK-REC-11: a language the profile does not name takes the build's table.
+    // PRJ-LSF-2: one server per offered language; its tested version is the profile's entry's for
+    // the language, else the build table's (DSK-REC-11), else empty, which accepts any version.
+    // spec: ordin-desktop/components/ProjectService#PRJ-LSF-2
     // spec: ordin-desktop/components/OrdinDesktop#DSK-REC-11
-    for entry in ordin_setup::bundled_language_servers() {
-        let key = language_key(entry.language);
-        if document
+    let table = ordin_setup::bundled_language_servers();
+    let mut language_servers: BTreeMap<String, ApprovedServers> = BTreeMap::new();
+    for (language, name) in OFFERED_SERVERS {
+        let version = document
             .language_servers
             .iter()
-            .any(|e| e.language == entry.language)
-        {
-            continue;
-        }
-        language_servers
-            .entry(key.to_owned())
-            .or_insert_with(|| ApprovedServers {
-                approved: Vec::new(),
-                default: entry.name.clone(),
-            })
-            .approved
-            .push(ServerPin {
-                name: entry.name.clone(),
-                version: entry.version.clone(),
-            });
+            .find(|e| e.language == language)
+            .or_else(|| table.iter().find(|e| e.language == language))
+            .map(|e| e.version.clone())
+            .unwrap_or_default();
+        language_servers.insert(
+            language_key(language).to_owned(),
+            ApprovedServers {
+                approved: vec![ServerPin {
+                    name: name.to_owned(),
+                    version,
+                }],
+                default: name.to_owned(),
+            },
+        );
     }
     ProjectSettings {
         language_servers,

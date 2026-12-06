@@ -4,7 +4,7 @@
 //!
 //! Sources, strongest first: the application's own policy (folder grants, the shell policy, the
 //! approval policy for externally visible actions, the profile's email and server rules), the
-//! package's declaration in the wrightrun control vocabulary, and the agent's own tool policy,
+//! package's declaration in the control vocabulary, and the agent's own tool policy,
 //! which can only narrow. Every decision is journalled with the rule that produced it, and an *ask*
 //! becomes an approval through the Approval Service before the decision returns. Counters, locks
 //! and per-run facts live in the Journal's datastore (module `rules`).
@@ -57,7 +57,7 @@ pub use vocab::{
     StepGate, ToolDescription,
 };
 
-/// wrightrun A-18, SA-71.
+/// SA-71.
 pub const MAX_PATTERN_CHARS: usize = 200;
 /// Text a pattern or keyword list is matched against.
 pub const MAX_MATCH_CHARS: usize = 4000;
@@ -74,8 +74,8 @@ pub const RUN_FACTS_TTL_SECONDS: u64 = 86_400;
 pub const BUNDLE_DIR_PREFIXES: [&str; 4] = ["/.apm/", "/knowledge/", "/acceptance/", "/brand/"];
 pub const BUNDLE_FILES: [&str; 3] = [
     "/AGENTS.md",
-    "/wrightrun-manifest.json",
-    "/wrightrun-declaration.yaml",
+    "/ordin-manifest.json",
+    "/ordin-declaration.yaml",
 ];
 pub const DUTY_ENDINGS: [&str; 5] = [
     "stop-present",

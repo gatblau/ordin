@@ -1,6 +1,6 @@
 # SPEC: Rate Limiting
 
-> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-115) · **Mode:** greenfield · **derivedFromHld:** 0.66.0
+> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-115) · **Mode:** greenfield · **derivedFromHld:** 0.92.0
 > **Implemented in:** no crate of its own; each limit lives in the component that owns the resource: `ordin-session-supervisor` (local sessions, run limits), `ordin-crew-orchestrator` (crew guardrails), `ordin-usage-planner` (person's usage frame), `ordin-triggers` (trigger limits), `ordin-remote-api` (command bucket, failed-key lockout), `ordin-rules` (declared start and repeat limits, agent profile), `ordin-caller-api` (intake runs in progress, load shedding), `ordin-run-queue` (one run per thread), `ordin-mcp-front` (calls in flight), `ordin-memory-service` (memory rate), and each adapter for its provider's limits.
 
 ## Purpose
@@ -9,7 +9,7 @@ States every limit ordin applies on how much work it starts or accepts, and how 
 
 ## Approach
 
-Each limit is enforced by the single component that owns the resource it protects, with the count kept where that component keeps its state (in memory for limits held by one running program, in the datastore for limits that must hold across instances of a scaled hosted agent). There is no shared limiter crate: the limits use three different algorithms — a token bucket (Remote API commands), sliding windows over recorded events (failed keys, declared start counts, triggers per day), and concurrency permits (sessions, calls in flight, runs per thread) — and each is a few lines inside its owner. Rejected: a central rate-limit middleware, because most limits are on work started (runs, sessions, crew rounds), not on HTTP requests, and a middleware cannot see them. Rejected: counting in memory on the scaled shape, because several instances serve one agent and wrightrun's rule is an exact count in the datastore.
+Each limit is enforced by the single component that owns the resource it protects, with the count kept where that component keeps its state (in memory for limits held by one running program, in the datastore for limits that must hold across instances of a scaled hosted agent). There is no shared limiter crate: the limits use three different algorithms — a token bucket (Remote API commands), sliding windows over recorded events (failed keys, declared start counts, triggers per day), and concurrency permits (sessions, calls in flight, runs per thread) — and each is a few lines inside its owner. Rejected: a central rate-limit middleware, because most limits are on work started (runs, sessions, crew rounds), not on HTTP requests, and a middleware cannot see them. Rejected: counting in memory on the scaled shape, because several instances serve one agent and the rule is an exact count in the datastore.
 
 ## Applicability by program
 
@@ -37,7 +37,7 @@ Each limit is enforced by the single component that owns the resource it protect
 | L10 | Person's daily pause | optional, within the profile's frame | daily counter | Usage Planner | D P | ADR-062; UsagePlanner.md F |
 | L11 | Remote run state poll (Caller API) | at least 5 s; `Retry-After` honoured on 429 and 503 | interval | Hosted Agent Adapter | D P | SA-RATE-01 |
 | L12 | Slack thread reply poll | at least 10 s; `Retry-After` honoured on 429 (default 30 s when absent) | interval | Slack Thread Adapter | D P | SA-RATE-01; 2D-4 |
-| L13 | Remote thread in flight | one run per thread; the adapter queues the next and retries every 30 s | concurrency 1 | Hosted Agent Adapter; Run Queue | D P A | wrightrun ADR-064 |
+| L13 | Remote thread in flight | one run per thread; the adapter queues the next and retries every 30 s | concurrency 1 | Hosted Agent Adapter; Run Queue | D P A | 02:557 |
 | L14 | Trigger runs | one at a time per trigger; `limits.max_waiting` 0–10; at most 20 triggered runs a day per installation | permit + bounded queue + daily counter | Trigger Service | P | ADR-074 |
 | L15 | Remote API commands | token bucket per pairing, `commands_per_second` 50, burst 100 | token bucket | Remote API | P | RemoteApi.md step 8; OrdinServer.md row 5.41 |
 | L16 | Remote API failed key checks | 10 within 60 s from one address → address refused 10 minutes | sliding window | Remote API | P | 2D-4; ADR-096 |
@@ -79,7 +79,7 @@ Limits are not called through one interface; each is a check inside its owner. T
 
 ```
 POST /intakes/release-candidate HTTP/1.1
-X-Wrightrun-Signature: sha256=9b1c…
+X-Ordin-Signature: sha256=9b1c…
 
 HTTP/1.1 429 Too Many Requests
 Retry-After: 30

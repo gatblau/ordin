@@ -70,6 +70,11 @@ pub trait CodedError: std::error::Error + Send + Sync + 'static {
     fn repair(&self) -> Option<RepairAction> {
         None
     }
+    /// The run that holds what the call was refused on, if any (ErrorHandling.md EH-HOLD-1).
+    // spec: ordin-desktop/cross-cutting/ErrorHandling#EH-HOLD-1
+    fn held_by_run(&self) -> Option<crate::RunId> {
+        None
+    }
 }
 
 /// No error of this crate is retryable: each is a property of the value.

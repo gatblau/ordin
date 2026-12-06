@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (`Availability` and `UnavailableReason` are named `DictationAvailability` and `DictationUnavailableReason`, apart from the Package Catalogue's `Availability` and the start-up report's `UnavailableReason`)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.69.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-dictation` · **Build phase:** 3 · **Programs:** D
 > **Dependencies:** Localisation
 

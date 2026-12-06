@@ -183,27 +183,102 @@ impl ToolRegistry for RecordingRegistry {
     }
 }
 
-/// The installer: a program to start, or a refusal.
+/// The installer: a program to start, or a refusal with the Setup Assistant's code.
 pub struct StandInInstaller {
     pub program: Mutex<Option<PathBuf>>,
+    /// The arguments of the program; empty for the stand-in, `--stdio` for some real servers.
+    pub args: Mutex<Vec<String>>,
     pub calls: Mutex<Vec<(String, String)>>,
+    /// The `set_path` of each call, in order.
+    pub set_paths: Mutex<Vec<Option<PathBuf>>>,
+    /// The code returned when `program` is `None`.
+    pub refusal: Mutex<String>,
+    /// Whether the language's toolchain is here (PRJ-LHC-6).
+    pub toolchain: Mutex<bool>,
+    /// The lines an install writes, its failure code (`None` installs), the program it places, and
+    /// how many installs ran.
+    pub install_lines: Mutex<Vec<String>>,
+    pub install_failure: Mutex<Option<String>>,
+    pub installs_program: Mutex<Option<PathBuf>>,
+    pub installs: Mutex<u32>,
+    /// When set, an install waits for it before it ends.
+    pub install_hold: Mutex<Option<std::sync::Arc<tokio::sync::Notify>>>,
+}
+
+impl StandInInstaller {
+    pub fn new(program: Option<PathBuf>) -> StandInInstaller {
+        StandInInstaller {
+            program: Mutex::new(program),
+            args: Mutex::new(Vec::new()),
+            calls: Mutex::new(Vec::new()),
+            set_paths: Mutex::new(Vec::new()),
+            refusal: Mutex::new("SETUP_LANGUAGE_SERVER_NOT_FOUND".to_owned()),
+            toolchain: Mutex::new(true),
+            install_lines: Mutex::new(Vec::new()),
+            install_failure: Mutex::new(None),
+            installs_program: Mutex::new(None),
+            installs: Mutex::new(0),
+            install_hold: Mutex::new(None),
+        }
+    }
 }
 
 #[async_trait::async_trait]
 impl ServerInstaller for StandInInstaller {
-    async fn ensure(&self, language: &str, server: &ServerPin) -> Result<ServerLaunch, String> {
+    async fn ensure(
+        &self,
+        language: &str,
+        server: &ServerPin,
+        set_path: Option<&std::path::Path>,
+    ) -> Result<ServerLaunch, String> {
         self.calls
             .lock()
             .unwrap()
             .push((language.to_owned(), server.name.clone()));
+        self.set_paths
+            .lock()
+            .unwrap()
+            .push(set_path.map(std::path::Path::to_path_buf));
         let program = self.program.lock().unwrap().clone();
-        program
-            .map(|program| ServerLaunch {
+        let args = self.args.lock().unwrap().clone();
+        match program {
+            Some(program) => Ok(ServerLaunch {
                 program,
-                args: Vec::new(),
+                args,
                 env: vec![("STAND_IN".to_owned(), "1".to_owned())],
-            })
-            .ok_or_else(|| "refused".to_owned())
+                version: server.version.clone(),
+                source: "path".to_owned(),
+            }),
+            None => Err(self.refusal.lock().unwrap().clone()),
+        }
+    }
+
+    async fn toolchain(&self, _language: &str) -> bool {
+        *self.toolchain.lock().unwrap()
+    }
+
+    async fn install(
+        &self,
+        _language: &str,
+        line: &(dyn Fn(String) + Send + Sync),
+    ) -> Result<(), String> {
+        *self.installs.lock().unwrap() += 1;
+        let lines = self.install_lines.lock().unwrap().clone();
+        for text in lines {
+            line(text);
+        }
+        let hold = self.install_hold.lock().unwrap().clone();
+        if let Some(hold) = hold {
+            hold.notified().await;
+        }
+        if let Some(code) = self.install_failure.lock().unwrap().clone() {
+            return Err(code);
+        }
+        let placed = self.installs_program.lock().unwrap().clone();
+        if placed.is_some() {
+            *self.program.lock().unwrap() = placed;
+        }
+        Ok(())
     }
 }
 
@@ -488,10 +563,7 @@ pub async fn fixture_with(signed_in: SignedIn) -> Fixture {
     let (sender, receiver) = watch::channel(settings());
     let streams = Arc::new(RecordingSink::default());
     let tool_registry = Arc::new(RecordingRegistry::default());
-    let installer = Arc::new(StandInInstaller {
-        program: Mutex::new(lsp_stand_in()),
-        calls: Mutex::new(Vec::new()),
-    });
+    let installer = Arc::new(StandInInstaller::new(lsp_stand_in()));
     let service = ProjectService::new(ProjectDeps {
         journal: journal.clone(),
         tool_registry: tool_registry.clone(),
@@ -684,6 +756,7 @@ pub fn start_request(
         request: "Add retry to the rates client".to_owned(),
         task_name: name.to_owned(),
         attempt_group_id: group,
+        based_on: None,
     }
 }
 

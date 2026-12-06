@@ -607,6 +607,7 @@ mod tests {
                 external_action_agents: vec![],
             },
             origin: "Saved from the run of 13 Jan".into(),
+            commit_when_finishes: false,
         };
         let save = |note: &str| {
             WorkflowsSaveInput {

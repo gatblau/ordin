@@ -1,0 +1,24 @@
+# ordin-agent-model: the definitions that describe agents and their parts
+error-am-api-version-unknown = Cette définition est écrite pour une version qu'ordin ne prend pas en charge.
+error-am-digest-invalid = Le code de contrôle de cet élément n'est pas valide.
+error-am-draft-fields-invalid = Le brouillon n'a pas de nom ou contient des détails d'un type incorrect. Corrigez-le et réessayez.
+error-am-draft-kind-not-composable = Ce type d'élément ne peut pas être ajouté ici, ou vous en avez ajouté un second alors qu'un seul est autorisé.
+error-am-field-shape-invalid = L'un des détails de cette définition n'a pas la bonne forme. Vérifiez-le et réessayez.
+error-am-file-too-large = Ce fichier est trop volumineux. Les fichiers peuvent aller jusqu'à 1 Mo.
+error-am-id-invalid = Le nom donné à cet élément n'a pas la forme attendue par ordin.
+error-am-kind-unknown = ordin ne reconnaît pas ce type d'élément.
+error-am-lock-file-invalid = Le fichier qui fixe les éléments utilisés est endommagé ou incomplet. Recréez-le.
+error-am-manifest-field-missing = Cette définition n'indique pas sa version, son type ou son nom. Ajoutez le détail manquant.
+error-am-manifest-malformed = Cette définition n'est pas correctement écrite. Vérifiez ses lignes d'ouverture et de fermeture ainsi que sa mise en forme.
+error-am-no-file-convention = ordin n'a pas de structure de fichiers pour ce type d'élément.
+error-am-path-invalid = Cet emplacement de fichier n'est pas valide. Utilisez un emplacement simple dans le dossier.
+error-am-source-corrupt = Les fichiers de cet élément ont changé depuis sa publication ; ordin ne les a donc pas utilisés.
+error-am-source-unavailable = ordin n'a pas pu lire la copie du catalogue sur cet ordinateur. Réessayez.
+error-am-source-withdrawn-list-unreadable = ordin n'a pas pu lire la liste des éléments retirés. Vérifiez votre connexion et réessayez.
+error-am-status-unknown = Cet élément a un statut qu'ordin ne reconnaît pas.
+error-am-task-body-invalid = Le texte de cette tâche ne correspond pas à ses champs.
+error-am-task-input-invalid = L'un des champs de cette tâche n'est pas écrit dans la forme attendue par ordin.
+error-am-version-invalid = Ce numéro de version n'a pas la forme attendue par ordin.
+error-am-vocabulary-axis-duplicate = Deux listes de mots couvrent le même sujet. Gardez-en une seule.
+error-am-withdrawn-list-invalid = La liste des éléments retirés n'est pas correctement écrite ; ordin ne l'a donc pas utilisée.
+error-am-yaml-feature-refused = Cette définition utilise un raccourci qu'ordin n'autorise pas. Écrivez chaque élément en entier.

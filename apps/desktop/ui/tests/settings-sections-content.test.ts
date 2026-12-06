@@ -374,7 +374,7 @@ describe('Settings › Slack', () => {
     const model = new SlackModel(t.handle);
     await model.load();
     expect(t.transport.sentOf('slack.rules')).toEqual([]);
-    expect(text(html(Slack, { backend: t.state, model }))).toContain('Your company asks that every Slack post is shown to you first.');
+    expect(text(html(Slack, { backend: t.state, model }))).toContain('Your shared settings ask that every Slack post is shown to you first.');
   });
 
   it('not signed in: Sign in to Slack…, and Connect your own Slack app… when the profile names none', async () => {
@@ -490,7 +490,7 @@ describe('Settings › Knowledge agents', () => {
     }, said);
     await t.m.load();
     const target = t.m.connections[0]!;
-    expect(text(html(KnowledgeAgents, { backend: t.state, model: t.m }))).toContain('Set by your company');
+    expect(text(html(KnowledgeAgents, { backend: t.state, model: t.m }))).toContain('Set in your shared settings');
     t.m.confirmRemove = target;
     const dialog = html(KnowledgeAgents, { backend: t.state, model: t.m });
     expect(text(dialog)).toContain("Stop asking Supplier knowledge? Ordin will answer from this workspace's own memory only.");

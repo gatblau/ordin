@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (`PERSON_ONLY_COMMANDS` copied with the four names of the ADR-113 and ADR-114 amendments of ServiceApi.md) · amended January 2026 (ADR-115) · amended 2026-01-10 (as-built readings)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `crates/ordin-arch-test` (package `ordin-arch-test`) · **Build phase:** 12 · **Programs:** build only
 > **Dependencies:** — (reads `cargo metadata`)
 

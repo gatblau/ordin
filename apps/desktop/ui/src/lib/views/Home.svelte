@@ -19,7 +19,7 @@
   import type { IconName } from '../icons/sprite';
   import type { HomeRow } from '../service-api/types.gen';
   import ErrorLine from './ErrorLine.svelte';
-  import { groupRows, HOME_REFRESH_EVENTS, HomeModel, rowKey, runStateLabelId, type HomeGroup } from './home-model.svelte';
+  import { groupRows, HOME_REFRESH_EVENTS, HomeModel, rowKey, runStateLabelId, splitByRun, type HomeGroup } from './home-model.svelte';
 
   interface Props extends ScreenProps {
     model?: HomeModel;
@@ -77,6 +77,14 @@
   </span>
 {/snippet}
 
+{#snippet waitingRow(row: HomeRow)}
+  <li class="list-row" class:is-new={row.is_new}>
+    <span class="icon-tile"><Icon name="info" /></span>
+    {@render rowTitle(row)}
+    <button type="button" class="small" data-default={oldest === row ? 'true' : undefined} onclick={() => void model.open(row)}>{t('card-open')}</button>
+  </li>
+{/snippet}
+
 {#snippet groupHeading(group: HomeGroup)}
   {#if group.headingId !== null}
     <h4 class="group-heading">{t(group.headingId)}</h4>
@@ -103,15 +111,21 @@
     {:else}
       {#each groupRows(view.waiting) as group (group.key)}
         {@render groupHeading(group)}
-        <ul class="list-rows">
-          {#each group.rows as row (rowKey(row))}
-            <li class="list-row" class:is-new={row.is_new}>
-              <span class="icon-tile"><Icon name="info" /></span>
-              {@render rowTitle(row)}
-              <button type="button" class="small" data-default={oldest === row ? 'true' : undefined} onclick={() => void model.open(row)}>{t('card-open')}</button>
-            </li>
-          {/each}
-        </ul>
+        <!-- SM-CG-7.3: a coding run's items are grouped under its request, below the other items. -->
+        <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-7
+        -->
+        {@const split = splitByRun(group.rows)}
+        {#if split.plain.length > 0}
+          <ul class="list-rows">
+            {#each split.plain as row (rowKey(row))}{@render waitingRow(row)}{/each}
+          </ul>
+        {/if}
+        {#each split.runs as run (run.runId)}
+          <h4 class="run-group" data-testid="run-group-heading">{t('run-group-heading', { request: run.request })}</h4>
+          <ul class="list-rows">
+            {#each run.rows as row (rowKey(row))}{@render waitingRow(row)}{/each}
+          </ul>
+        {/each}
       {/each}
     {/if}
     <div><button type="button" class="small" onclick={() => model.openLink()}>{t('home-open-handover-link')}</button></div>
@@ -190,6 +204,11 @@
 {/if}
 
 <style>
+  .run-group {
+    margin: var(--space-06) 0 var(--space-04);
+    font-size: 13px;
+    font-weight: 600;
+  }
   /* Home (scene `home`, `homeGrouped`): the filter as chips, each section a card of rows. */
   .filter {
     display: flex;

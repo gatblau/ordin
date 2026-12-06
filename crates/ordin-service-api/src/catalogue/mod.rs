@@ -26,6 +26,7 @@ pub(crate) fn unfilled(code: &str) -> ServiceError {
         message: String::new(),
         action: None,
         reference: None,
+        held_by_run: None,
     }
 }
 
@@ -255,6 +256,18 @@ pub const PERSON_ONLY_COMMANDS: &[&str] = &[
     "confluence.replace_token",
     // spec: ordin-desktop/components/ServiceApi#SVC-LF-3
     "workspaces.file_link",
+    // spec: ordin-desktop/components/ServiceApi#SVC-CG-4
+    "projects.bring_in_branch",
+    // spec: ordin-desktop/components/ServiceApi#SVC-CG-4
+    "projects.push_branch",
+    // spec: ordin-desktop/components/ServiceApi#SVC-CG-4
+    "projects.remove_branch",
+    // spec: ordin-desktop/components/ServiceApi#SVC-CG-4
+    "workspaces.set_workflow_commit",
+    // spec: ordin-desktop/components/ServiceApi#SVC-LH-1
+    "projects.install_language_helper",
+    // spec: ordin-desktop/components/ServiceApi#SVC-CG-4
+    "runs.steer",
     // spec: ordin-desktop/components/ServiceApi#SVC-GR-7
     "workspaces.create_group",
     "workspaces.rename_group",

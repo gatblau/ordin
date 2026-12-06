@@ -589,6 +589,7 @@ async fn saved_workflow(w: &W, name: &str) -> WorkflowId {
             external_action_agents: vec![],
         },
         origin: "Drafted by Ordin".to_owned(),
+        commit_when_finishes: false,
     };
     let mut c = w.f.pool.acquire().await.unwrap();
     store::insert_workflow(

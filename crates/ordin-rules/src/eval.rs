@@ -1,4 +1,4 @@
-//! Condition evaluation (RulesEngine.md *Internal Logic* C; wrightrun section I).
+//! Condition evaluation (RulesEngine.md *Internal Logic* C).
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;

@@ -32,6 +32,16 @@ describe('The question to move ordin (SM-FS-14)', () => {
     expect(text(html(App, { app }, app))).toContain('Moving ordin…');
   });
 
+  // Smoke test 2026-12-06: the logo tile was an empty `--color-primary` square (black). It holds the mark
+  // (VisualDesign.md V6 *Brand*).
+  it('the logo tile holds the brand mark', async () => {
+    const { app } = await appWith((t) => {
+      t.on('app.install_place', NOT_INSTALLED);
+    });
+    const out = html(App, { app }, app);
+    expect(out).toMatch(/<span class="logo[^"]*"[^>]*>\s*<svg class="brand-mark/);
+  });
+
   it('Edge case — Not now carries on with first start, and nothing is moved', async () => {
     const { app, transport } = await appWith((t) => {
       t.on('app.install_place', NOT_INSTALLED);
@@ -55,6 +65,24 @@ describe('The question to move ordin (SM-FS-14)', () => {
     expect(out).toContain("ordin couldn't copy itself to your Applications folder.");
     expect(out).toContain('Try again');
     expect(out).toContain('Not now');
+  });
+
+  // OrdinDesktop.md DSK-MOVE-6: the line names the main Applications folder when the copy goes there,
+  // and an older copy the move cannot remove is named with its folder.
+  it('Edge case — the main Applications folder, and an older copy that stays (DSK-MOVE-6)', async () => {
+    const { app } = await appWith((t) => {
+      t.on('app.install_place', ok({ installed: false, target: '/Applications/ordin.app' }));
+    });
+    const out = text(html(App, { app }, app));
+    expect(out).toContain('It goes in the Applications folder. Any older copy of ordin goes to the Bin');
+    expect(out).not.toContain('stays in');
+    const { app: locked } = await appWith((t) => {
+      t.on('app.install_place', ok({ installed: false, target: '/Users/asha/Applications/ordin.app', older_copy: '/Applications/ordin.app' }));
+    });
+    const lockedOut = text(html(App, { app: locked }, locked));
+    expect(lockedOut).toContain('in your home folder');
+    expect(lockedOut).toContain('An older copy of ordin stays in');
+    expect(lockedOut).toContain('/Applications');
   });
 
   it('Edge case — ordin already installed, or a backend without the command: nothing new is drawn', async () => {

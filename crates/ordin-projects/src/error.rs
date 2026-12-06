@@ -6,6 +6,7 @@ use ordin_types::{CodedError, RepairAction};
 /// Every code the registry gives this crate (its `PROJ_`, `GH_`, `CODE_`, `CSET_`, `GHOP_` and
 /// `LANG_` rows), sorted.
 pub const ALL_CODES: &[&str] = &[
+    "CODE_BASE_INVALID",
     "CODE_BRANCH_INVALID",
     "CODE_COMMIT_INVALID",
     "CODE_GROUP_TOO_SMALL",
@@ -27,6 +28,7 @@ pub const ALL_CODES: &[&str] = &[
     "LANG_SERVER_NOT_APPROVED",
     "LANG_SETTINGS_INVALID",
     "PROJ_BRANCH_EXISTS",
+    "PROJ_BRANCH_IN_USE",
     "PROJ_BRANCH_MISMATCH",
     "PROJ_CHECKS_INVALID",
     "PROJ_CHECK_DENIED",
@@ -49,17 +51,24 @@ pub const ALL_CODES: &[&str] = &[
     "PROJ_GIT_FAILED",
     "PROJ_IDE_NOT_FOUND",
     "PROJ_IDE_START_FAILED",
+    "PROJ_LANGUAGE_NOT_OFFERED",
     "PROJ_LSP_METHOD_NOT_ALLOWED",
     "PROJ_LSP_UNAVAILABLE",
     "PROJ_NOTHING_TO_COMMIT",
     "PROJ_NOT_A_REPOSITORY",
     "PROJ_NOT_FOUND",
     "PROJ_ORIGIN_CHANGED",
+    "PROJ_PATH_NOT_CHANGED",
     "PROJ_PLACE_ALREADY_OPEN",
+    "PROJ_PUSH_DENIED",
     "PROJ_PUSH_REFUSED",
     "PROJ_RATE_LIMITED",
     "PROJ_REMOTE_UNREACHABLE",
+    "PROJ_REMOVE_NOT_CONFIRMED",
+    "PROJ_SERVER_CHECK_FAILED",
     "PROJ_SERVER_INSTALL_FAILED",
+    "PROJ_SERVER_NOT_FOUND",
+    "PROJ_SERVER_PATH_INVALID",
     "PROJ_SIGN_IN_NEEDED",
     "PROJ_TASK_NOT_FOUND",
     "PROJ_TASK_STATE_INVALID",
@@ -67,6 +76,9 @@ pub const ALL_CODES: &[&str] = &[
     "PROJ_TOO_MANY_ATTEMPTS",
     "PROJ_TOO_MANY_FOLLOWED",
     "PROJ_UNDECIDED_CHANGES",
+    "PROJ_WORKFLOW_BRANCH_NOT_FOUND",
+    "PROJ_WORKFLOW_CHECKS_FAILED",
+    "PROJ_WORKFLOW_COMMIT_OFF",
     "PROJ_WORKING_COPY_DIRTY",
     "PROJ_WORKTREE_FAILED",
 ];
@@ -95,6 +107,10 @@ pub enum ProjectError {
     NothingToCommit,
     #[error("PROJ_UNDECIDED_CHANGES")]
     UndecidedChanges,
+    /// A chosen path that is not a change of the working copy, or not confined.
+    // spec: ordin-desktop/components/ProjectService#PRJ-CP-1
+    #[error("PROJ_PATH_NOT_CHANGED")]
+    PathNotChanged,
     #[error("PROJ_BRANCH_EXISTS")]
     BranchExists,
     #[error("PROJ_WORKING_COPY_DIRTY")]
@@ -121,6 +137,17 @@ pub enum ProjectError {
     LspMethodNotAllowed,
     #[error("PROJ_SERVER_INSTALL_FAILED")]
     ServerInstallFailed,
+    // spec: ordin-desktop/components/ProjectService#PRJ-LSF-3
+    #[error("PROJ_SERVER_NOT_FOUND")]
+    ServerNotFound,
+    #[error("PROJ_SERVER_PATH_INVALID")]
+    ServerPathInvalid,
+    /// Retryable for an unreadable version, permanent for an untested one (PRJ-LSF-3).
+    #[error("PROJ_SERVER_CHECK_FAILED")]
+    ServerCheckFailed { retryable: bool },
+    // spec: ordin-desktop/components/ProjectService#PRJ-LSF-1
+    #[error("PROJ_LANGUAGE_NOT_OFFERED")]
+    LanguageNotOffered,
     #[error("PROJ_IDE_NOT_FOUND")]
     IdeNotFound,
     #[error("PROJ_IDE_START_FAILED")]
@@ -161,6 +188,24 @@ pub enum ProjectError {
     CloneNotDownloaded,
     #[error("PROJ_CLONE_BIN_UNAVAILABLE")]
     CloneBinUnavailable,
+    /// PRJ-WFC-3, PRJ-CG-8: the workflow's or the workspace's switch is off.
+    #[error("PROJ_WORKFLOW_COMMIT_OFF")]
+    WorkflowCommitOff,
+    /// PRJ-WFC-4: a check command failed before a workflow commit.
+    #[error("PROJ_WORKFLOW_CHECKS_FAILED")]
+    WorkflowChecksFailed { check: String },
+    /// PRJ-CG-6: the person rejected the push card.
+    #[error("PROJ_PUSH_DENIED")]
+    PushDenied,
+    /// PRJ-CG-5 to PRJ-CG-7: no such workflow branch, or it was brought in or removed.
+    #[error("PROJ_WORKFLOW_BRANCH_NOT_FOUND")]
+    WorkflowBranchNotFound,
+    /// PRJ-CG-7: remove sent without confirmation.
+    #[error("PROJ_REMOVE_NOT_CONFIRMED")]
+    RemoveNotConfirmed,
+    /// PRJ-CG-7: the engineer's working copy has the branch checked out.
+    #[error("PROJ_BRANCH_IN_USE")]
+    BranchInUse,
     /// `CODE_*`, `CSET_*`, `GHOP_*`, `LANG_*`, `PROJ_CHECKS_INVALID`, `PROJ_BRANCH_MISMATCH`.
     #[error("{0}")]
     Invalid(&'static str),
@@ -180,6 +225,7 @@ impl ProjectError {
             ProjectError::PushRefused => "PROJ_PUSH_REFUSED",
             ProjectError::NothingToCommit => "PROJ_NOTHING_TO_COMMIT",
             ProjectError::UndecidedChanges => "PROJ_UNDECIDED_CHANGES",
+            ProjectError::PathNotChanged => "PROJ_PATH_NOT_CHANGED",
             ProjectError::BranchExists => "PROJ_BRANCH_EXISTS",
             ProjectError::WorkingCopyDirty => "PROJ_WORKING_COPY_DIRTY",
             ProjectError::TooManyAttempts => "PROJ_TOO_MANY_ATTEMPTS",
@@ -193,6 +239,10 @@ impl ProjectError {
             ProjectError::LspUnavailable => "PROJ_LSP_UNAVAILABLE",
             ProjectError::LspMethodNotAllowed => "PROJ_LSP_METHOD_NOT_ALLOWED",
             ProjectError::ServerInstallFailed => "PROJ_SERVER_INSTALL_FAILED",
+            ProjectError::ServerNotFound => "PROJ_SERVER_NOT_FOUND",
+            ProjectError::ServerPathInvalid => "PROJ_SERVER_PATH_INVALID",
+            ProjectError::ServerCheckFailed { .. } => "PROJ_SERVER_CHECK_FAILED",
+            ProjectError::LanguageNotOffered => "PROJ_LANGUAGE_NOT_OFFERED",
             ProjectError::IdeNotFound => "PROJ_IDE_NOT_FOUND",
             ProjectError::IdeStartFailed => "PROJ_IDE_START_FAILED",
             ProjectError::TerminalFailed => "PROJ_TERMINAL_FAILED",
@@ -211,6 +261,12 @@ impl ProjectError {
             ProjectError::CloneUnknown => "PROJ_CLONE_UNKNOWN",
             ProjectError::CloneNotDownloaded => "PROJ_CLONE_NOT_DOWNLOADED",
             ProjectError::CloneBinUnavailable => "PROJ_CLONE_BIN_UNAVAILABLE",
+            ProjectError::WorkflowCommitOff => "PROJ_WORKFLOW_COMMIT_OFF",
+            ProjectError::WorkflowChecksFailed { .. } => "PROJ_WORKFLOW_CHECKS_FAILED",
+            ProjectError::PushDenied => "PROJ_PUSH_DENIED",
+            ProjectError::WorkflowBranchNotFound => "PROJ_WORKFLOW_BRANCH_NOT_FOUND",
+            ProjectError::RemoveNotConfirmed => "PROJ_REMOVE_NOT_CONFIRMED",
+            ProjectError::BranchInUse => "PROJ_BRANCH_IN_USE",
             ProjectError::Invalid(code) => code,
         }
     }
@@ -230,6 +286,7 @@ impl ProjectError {
                 | ProjectError::FilesFailed
                 | ProjectError::DatastoreUnavailable
                 | ProjectError::CloneBusy
+                | ProjectError::ServerCheckFailed { retryable: true }
         )
     }
 }
@@ -253,7 +310,8 @@ impl CodedError for ProjectError {
             | ProjectError::IdeStartFailed
             | ProjectError::TerminalFailed
             | ProjectError::FilesFailed
-            | ProjectError::DatastoreUnavailable => Some(RepairAction::TryAgain),
+            | ProjectError::DatastoreUnavailable
+            | ProjectError::ServerCheckFailed { retryable: true } => Some(RepairAction::TryAgain),
             ProjectError::ServerInstallFailed | ProjectError::GitFailed => None,
             _ => None,
         }

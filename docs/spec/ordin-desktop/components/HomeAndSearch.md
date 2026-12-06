@@ -1,8 +1,8 @@
 # SPEC: Home and Search
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (the SharePoint item types are named `SharePointItem`, `SharePointItemRef` and `SharePointVersion`, apart from the Confluence Adapter's `RemoteItem` family, so each has one name in the generated screen types) · amended January 2026 (ADR-121: a colleague's added agent or access waits in *Needs you*, HS-TW-1 to HS-TW-3; Approved by the user January 2026) · amended January 2026 (user decision; Approved by the user January 2026) (a card set aside leaves *Needs you*, HS-DIS-1)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (the SharePoint item types are named `SharePointItem`, `SharePointItemRef` and `SharePointVersion`, apart from the Confluence Adapter's `RemoteItem` family, so each has one name in the generated screen types) · amended January 2026 (ADR-121: a colleague's added agent or access waits in *Needs you*, HS-TW-1 to HS-TW-3; Approved by the user January 2026) · amended January 2026 (user decision; Approved by the user January 2026) (a card set aside leaves *Needs you*, HS-DIS-1) · amended 2026-12-06 (a Needs you item carries its coding run, HS-RUN-1 to HS-RUN-4; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-home-search` · **Build phase:** 8 · **Programs:** D P
 > **Dependencies:** Journal, Knowledge Service, File Service, Workspace Service, SharePoint Adapter, Confluence Adapter
 
@@ -655,6 +655,64 @@ None.
     When the person presses Skip on it
     And needs_you(None) is called
     Then no row opens OpenTarget block with that block id
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-06 — A Needs you item carries its coding run's id and request (HS-RUN-1 to HS-RUN-4) (UX-A94; Approved)
+
+> **Status:** Approved by the user 2026-12-06 ("approve, go with your recommendations"). Source: HLD revision 0.83.0, UX-A94 (*Needs you* grouped by run); plan 29 FU-003; ScreensModule.md G-CG-7 and SM-CG-7.3. **derivedFromHld:** 0.83.0. Every section above stays in force. Counterparts: ProjectService.md PRJ-CG-9 (`coding_task`); ServiceApi.md SVC-CG-4.
+>
+> Evidence read: `WaitingItem { workspace_id, kind, title, since, opens }` and `HomeRow { workspace_id, workspace_name, line, at, is_new, opens, run_again }` (Public Interface); `JournalReader::waiting_items` (Approval Service `list_pending`, the other sources); Internal Logic 2.2 and 2.5; ApprovalService.md `Approval.asked_by: ApprovalAsker` (`Run { run_id }`, `CrewRound { crew_run_id, round }`, `Person`); SessionSupervisor.md `get(run_id) -> RunView { run, … }` and the start request's `coding_task_id: Option<CodingTaskId>`; 2C `CodingTask.request`.
+
+- **HS-RUN-1 The field.** `WaitingItem` and `HomeRow` each gain `#[serde(skip_serializing_if = "Option::is_none")] pub run: Option<WaitingRun>`, with
+
+  ```rust
+  #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+  #[serde(rename_all = "snake_case")]
+  pub struct WaitingRun {
+      pub run_id: RunId,
+      /// The coding task's request, cut to its first 80 characters (Unicode scalar values).
+      pub request: String,
+  }
+  ```
+
+  Step 2 copies `WaitingItem.run` into the row unchanged; `home` and `needs_you` both carry it.
+- **HS-RUN-2 How the program fills it.** In `JournalReader::waiting_items`, for each pending approval whose `asked_by` is `ApprovalAsker::Run { run_id }`: `supervisor.get(run_id)`; when the run's start carried `coding_task_id: Some(t)`, `projects.coding_task(t)` (ProjectService.md PRJ-CG-9) and `run = Some(WaitingRun { run_id, request: <t.request, first 80 characters> })`. Every other item — a run with no coding task, `CrewRound` and `Person` approvals, Ordin's blocks, held pushes, handovers, hosted approver cards — has `run: None`, so a workflow's coding step's approval stays in the workspace's ungrouped items.
+- **HS-RUN-3 Failure.** `supervisor.get` or `projects.coding_task` failing for an item leaves that item's `run` as `None` and logs `home.run_unresolved { run_id }` at `warn`; the item is still listed and `needs_you` does not fail.
+- **HS-RUN-4 Cost.** Each distinct `run_id` is read once per `waiting_items` call.
+
+### Error Table (rows added)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The run or its coding task cannot be read for an item | logged, not returned | — | log `home.run_unresolved` |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: A Needs you item carries its coding run (HS-RUN-1 to HS-RUN-4)
+
+  Scenario: Happy path — an approval of a coding run (HS-RUN-1, HS-RUN-2)
+    Given a pending approval asked by run R, whose coding task's request is "Retry failed rate fetches with backoff"
+    When needs_you(None) is called
+    Then its row carries run with run_id R and request "Retry failed rate fetches with backoff"
+
+  Scenario: Edge case — a run with no coding task (HS-RUN-2)
+    Given a pending approval asked by a document task's run
+    When needs_you(None) is called
+    Then its row has no run
+
+  Scenario: Edge case — a long request is cut (HS-RUN-1)
+    Given the coding task's request is 200 characters long
+    Then the row's run.request is its first 80 characters
+
+  Scenario: Error case — the coding task cannot be read (HS-RUN-3)
+    Given projects.coding_task fails for the run's task
+    When needs_you(None) is called
+    Then the item is listed with no run and home.run_unresolved is logged
 ```
 
 ### Gaps

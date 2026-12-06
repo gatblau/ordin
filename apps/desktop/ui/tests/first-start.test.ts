@@ -157,11 +157,11 @@ describe('First start (SM-FS-1 to SM-FS-4)', () => {
     transport.emit(event(LOCAL, 1, { kind: 'setup_progress', progress: progress([failedStep, step('harness', 'running'), step('harness_sign_in', 'waiting'), step('agent_repositories', 'waiting')]) } as never));
     await settle();
     const during = draw(app);
-    expect(during).toContain("ordin can't reach your company's settings.");
+    expect(during).toContain("ordin can't reach your shared settings.");
     guided.answer(ok(report(false, [failed('SETUP_NO_PROFILE_ADDRESS', null, 'company_settings')])));
     await settle();
     const after = draw(app);
-    expect(after.split("ordin can't reach your company's settings.").length - 1).toBe(1);
+    expect(after.split("ordin can't reach your shared settings.").length - 1).toBe(1);
   });
 
   it('SM-FS-8 — a failed second-install step from the start checks says where the other copy is', async () => {
@@ -215,8 +215,8 @@ describe('First start (SM-FS-1 to SM-FS-4)', () => {
     guided.answer(ok(report(false, [failed('SETUP_PROFILE_UNREACHABLE', null, 'company_settings'), failed('SETUP_CATALOGUE_FAILED', 'try_again', 'agent_repositories')])));
     await settle();
     const out = text(html(FirstStart, { model: app.firstStart }, app));
-    expect(out).toContain('Your company\'s settings can\'t be reached just now. ordin goes on with the last ones it has.');
-    expect(out).toContain('Can\'t reach the company\'s agent library right now.');
+    expect(out).toContain('Your shared settings can\'t be reached just now. ordin goes on with the last ones it has.');
+    expect(out).toContain('Can\'t reach the shared agent library right now.');
     expect(out.match(/Try again/g)).toHaveLength(1);
     void app.firstStart.runGuided();
     await settle();

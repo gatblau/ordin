@@ -1,0 +1,24 @@
+# Paired system: pairing with and talking to a paired ordin system
+error-conn-address-invalid = Cette adresse n'est ni un nom ni un numéro d'ordinateur qu'ordin peut utiliser. Vérifiez-la.
+error-conn-address-locked = Vos paramètres partagés fixent cette adresse ; elle ne peut donc pas être modifiée.
+error-conn-already-started = La connexion a déjà démarré.
+error-conn-bad-answer = Le système associé a donné une réponse qu'ordin n'a pas pu comprendre. Vérifiez que vous avez la bonne adresse, puis réessayez.
+error-conn-cert-untrusted = Cet ordinateur ne fait pas confiance au certificat de sécurité du système associé. Demandez son empreinte et épinglez-la.
+error-conn-client-cert-unavailable = Un certificat dont le système associé a besoin n'est pas disponible sur cet ordinateur. Installez-le, puis réessayez.
+error-conn-code-refused = Ce code est erroné ou a expiré. Demandez-en un nouveau.
+error-conn-computer-name-invalid = Le système associé a refusé le nom de cet ordinateur. Choisissez un autre nom.
+error-conn-datastore = ordin n'a pas pu lire ni enregistrer les informations de connexion. Réessayez.
+error-conn-deadline = Le système associé n'a pas répondu à temps. Réessayez dans un instant.
+error-conn-duplicate = Cet ordinateur est déjà associé à cette adresse. Choisissez-en une autre.
+error-conn-event-unreadable = ordin n'a pas pu lire une mise à jour reçue ; elle a donc été ignorée.
+error-conn-fingerprint-mismatch = Le système associé ne correspond pas à l'empreinte que vous avez épinglée. Vérifiez l'empreinte auprès de la personne qui vous l'a donnée.
+error-conn-keychain = ordin n'a pas pu utiliser le coffre de mots de passe de cet ordinateur. Déverrouillez-le et réessayez.
+error-conn-key-refused = Le système associé n'accepte plus cet ordinateur. Associez-le à nouveau.
+error-conn-not-connected = Vous n'êtes pas connecté au système associé pour le moment. Connectez-vous et réessayez.
+error-conn-pairing-line-invalid = Cette ligne d'association n'est pas correctement écrite. Copiez-la à nouveau.
+error-conn-pairing-stopped = L'association a été arrêtée après cinq codes erronés. Demandez un nouveau code.
+error-conn-port-out-of-range = Le port doit être un nombre de 1025 à 65535. Modifiez-le.
+error-conn-refused-for-version = Cette version d'ordin ne peut pas fonctionner avec le système associé. Mettez ordin à jour.
+error-conn-too-many-desktops = Le système associé a déjà le maximum d'ordinateurs associés. Retirez-en un d'abord.
+error-conn-unknown-server = ordin ne connaît pas cette connexion. Choisissez-en une autre.
+error-conn-unreachable = ordin ne peut pas joindre le système associé. Vérifiez votre réseau et réessayez.

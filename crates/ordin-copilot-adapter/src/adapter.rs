@@ -764,8 +764,11 @@ impl RuntimeAdapter for CopilotLocalAdapter {
     }
 
     /// 2C: `copilot_local` offers every verb.
+    // Until confirmation item C-114 passes, telling a running agent is not offered and `tell` keeps
+    // the trait's refusal, so the start-up report names it (ADR-003).
+    // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-TELL-5
     fn unsupported_verbs(&self) -> &'static [AdapterVerb] {
-        &[]
+        &[AdapterVerb::Tell]
     }
 
     async fn start(&self, ctx: &AdapterContext, req: StartRun) -> Result<RunHandle, AdapterError> {

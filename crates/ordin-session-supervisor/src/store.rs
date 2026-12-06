@@ -8,7 +8,7 @@ use ordin_types::domain::runs::{
     Run, RunOrigin, RunPauseReason, RunState, Task, TaskArgument, TaskTarget, UsageCounters,
 };
 use ordin_types::time::{parse_rfc3339_ms_utc, Timestamp};
-use ordin_types::{ApprovalId, ArtefactId, RunId, TaskId, WorkspaceId};
+use ordin_types::{ApprovalId, ArtefactId, CodingTaskId, RunId, TaskId, WorkspaceId};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
@@ -22,6 +22,8 @@ pub(crate) struct RunRow {
     pub pause_approval_id: Option<ApprovalId>,
     pub work_key: String,
     pub command: Option<String>,
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-6
+    pub coding_task_id: Option<CodingTaskId>,
 }
 
 /// The snake_case text of a unit enum variant (its serde form).
@@ -72,7 +74,7 @@ const RUN_COLUMNS: &str =
      remote_run_id, remote_thread_id, state, pause_reason, {s:pause_approval_id}, wall_clock_secs, \
      request_budget, idle_timeout_secs, model_turns, tool_calls, model_level, tokens, \
      tokens_from_cache, work_key, command, {t:started_at}, {t:ended_at}, end_reason, \
-     {s:inputs_used}, {t:queued_at}";
+     {s:inputs_used}, {t:queued_at}, {s:coding_task_id}";
 
 fn run_row(row: &DbRow) -> Result<RunRow, sqlx::Error> {
     let id = RunId::parse(&row.text(0)?).map_err(|e| sqlx::Error::Decode(Box::new(e)))?;
@@ -125,6 +127,11 @@ fn run_row(row: &DbRow) -> Result<RunRow, sqlx::Error> {
         pause_approval_id,
         work_key: row.text(19)?,
         command: row.opt_text(20)?,
+        coding_task_id: row
+            .opt_text(26)?
+            .map(|t| CodingTaskId::parse(&t))
+            .transpose()
+            .map_err(|e| sqlx::Error::Decode(Box::new(e)))?,
     })
 }
 
@@ -133,7 +140,8 @@ pub(crate) async fn insert_task(store: &Datastore, task: &Task) -> Result<(), sq
     db::execute(
         store,
         "INSERT INTO tasks (id, workspace_id, target, command, free_text, arguments, \
-         attached_artefacts, run_again_of, requested_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+         attached_artefacts, run_again_of, requested_at, summary) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
         &[
             Arg::Text(task.id.to_string()),
             Arg::Text(task.workspace_id.to_string()),
@@ -144,6 +152,7 @@ pub(crate) async fn insert_task(store: &Datastore, task: &Task) -> Result<(), sq
             Arg::Text(json_text(&task.attached_artefacts)?),
             Arg::OptText(task.run_again_of.map(|t| t.to_string())),
             Arg::Text(task.requested_at.to_wire()),
+            Arg::OptText(task.summary.clone()),
         ],
     )
     .await?;
@@ -158,7 +167,7 @@ pub(crate) async fn task(store: &Datastore, id: TaskId) -> Result<Option<Task>, 
     let Some(row) = db::fetch_optional(
         store,
         "SELECT id, workspace_id, target, command, free_text, arguments, attached_artefacts, \
-         run_again_of, requested_at FROM tasks WHERE id = $1",
+         run_again_of, requested_at, summary FROM tasks WHERE id = $1",
         &[Arg::Text(id.to_string())],
     )
     .await?
@@ -183,6 +192,7 @@ pub(crate) async fn task(store: &Datastore, id: TaskId) -> Result<Option<Task>, 
             .transpose()
             .map_err(decode)?,
         requested_at: timestamp(&row.text(8)?)?,
+        summary: row.opt_text(9)?,
     }))
 }
 
@@ -210,9 +220,10 @@ pub(crate) async fn insert_run(store: &Datastore, row: &RunRow) -> Result<(), sq
          adapter, runtime_session_id, remote_run_id, remote_thread_id, state, pause_reason, \
          pause_approval_id, wall_clock_secs, request_budget, idle_timeout_secs, model_turns, \
          tool_calls, model_level, tokens, tokens_from_cache, work_key, command, started_at, \
-         ended_at, end_reason, inputs_used, queued_at) VALUES ($1{uuid}, $2{json}, $3{uuid}, \
-         $4{uuid}, $5, $6{uuid}, $7{json}, $8, $9, $10, $11, $12, $13, $14{uuid}, $15, $16, $17, \
-         $18, $19, $20, $21, $22, $23, $24, $25{ts}, $26{ts}, $27, $28{json}, $29{ts})",
+         ended_at, end_reason, inputs_used, queued_at, coding_task_id) VALUES ($1{uuid}, $2{json}, \
+         $3{uuid}, $4{uuid}, $5, $6{uuid}, $7{json}, $8, $9, $10, $11, $12, $13, $14{uuid}, $15, \
+         $16, $17, $18, $19, $20, $21, $22, $23, $24, $25{ts}, $26{ts}, $27, $28{json}, $29{ts}, \
+         $30{uuid})",
         &[
             Arg::Text(run.id.to_string()),
             Arg::Text(json_text(&run.origin)?),
@@ -243,6 +254,8 @@ pub(crate) async fn insert_run(store: &Datastore, row: &RunRow) -> Result<(), sq
             Arg::OptText(run.end_reason.clone()),
             Arg::Text(json_text(&run.inputs_used)?),
             Arg::Text(run.queued_at.to_wire()),
+            // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-7
+            Arg::OptText(row.coding_task_id.map(|c| c.to_string())),
         ],
     )
     .await?;

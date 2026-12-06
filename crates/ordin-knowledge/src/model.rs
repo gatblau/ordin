@@ -350,7 +350,7 @@ pub struct AdoptEdit {
     pub body: Option<String>,
 }
 
-// ---------------------------------------------------------------- agent profile (wrightrun)
+// ---------------------------------------------------------------- agent profile ---------
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
@@ -565,7 +565,7 @@ pub enum ChatHistoryError {
     Refused,
 }
 
-/// Agent profile constants (wrightrun's, unchanged).
+/// Agent profile constants.
 pub const MAX_ITEM_CHARS: usize = 40_000;
 pub const MAX_QUERY_CHARS: usize = 500;
 pub const MAX_RESULTS: u32 = 50;

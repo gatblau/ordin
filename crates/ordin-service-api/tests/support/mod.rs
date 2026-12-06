@@ -192,5 +192,6 @@ pub fn module_error(code: &str) -> ServiceError {
         message: format!("Sentence for {code}."),
         action: None,
         reference: None,
+        held_by_run: None,
     }
 }

@@ -56,3 +56,9 @@ error-wf-invalid-path = That location in the work folder isn't valid. Choose ano
 error-wf-not-found = That file isn't in the work folder.
 error-wf-store-unavailable = The work folder isn't available right now. Try again in a moment.
 error-wf-too-large = That file is too large for the work folder. The limit is 10 MB.
+
+# A refusal that names the task holding the item (SM-LIVE-1, SM-LIVE-2).
+# spec: ordin-desktop/components/ScreensModule#SM-LIVE-3
+file-move-in-use-named = “{ $task }” is working in here.
+file-move-stop-task = Stop task
+file-move-try-again = The task has stopped. Try again.

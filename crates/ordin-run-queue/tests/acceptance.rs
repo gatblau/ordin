@@ -58,15 +58,15 @@ async fn happy_path_a_run_is_recorded_taken_ended_and_read_back() {
     assert_eq!(events.iter().map(|e| e.seq).collect::<Vec<_>>(), [1, 2, 3]);
     let m = &h.metrics;
     assert_eq!(
-        m.total("wrightrun_runs_queued_total", &[("started_by", "caller")]),
+        m.total("ordin_runs_queued_total", &[("started_by", "caller")]),
         1
     );
     assert_eq!(
-        m.total("wrightrun_runs_started_total", &[("started_by", "caller")]),
+        m.total("ordin_runs_started_total", &[("started_by", "caller")]),
         1
     );
     assert_eq!(
-        m.total("wrightrun_runs_ended_total", &[("state", "finished")]),
+        m.total("ordin_runs_ended_total", &[("state", "finished")]),
         1
     );
 }
@@ -94,10 +94,8 @@ async fn a_run_a_control_ended_is_recorded_with_the_end_kind_control() {
         Some("ended-by-control")
     );
     assert_eq!(
-        h.metrics.total(
-            "wrightrun_runs_ended_total",
-            &[("state", "ended-by-control")]
-        ),
+        h.metrics
+            .total("ordin_runs_ended_total", &[("state", "ended-by-control")]),
         1
     );
 }
@@ -198,7 +196,7 @@ async fn a_paused_run_carries_its_session_record_to_the_next_instance() {
     assert_eq!(q.decision(&run.run_id).await.unwrap(), None);
     assert_eq!(
         h.metrics.total(
-            "wrightrun_tool_calls_paused_for_approval_total",
+            "ordin_tool_calls_paused_for_approval_total",
             &[("tool", "create_ticket")]
         ),
         1
@@ -254,7 +252,7 @@ async fn a_refused_ending_cannot_carry_an_approval_id() {
         .unwrap();
     assert_eq!(
         h.metrics
-            .total("wrightrun_tool_calls_paused_for_approval_total", &[]),
+            .total("ordin_tool_calls_paused_for_approval_total", &[]),
         0
     );
 }
@@ -277,7 +275,7 @@ async fn a_run_whose_lease_lapses_is_recorded_as_interrupted_and_never_taken_aga
     );
     assert!(view.record.lease_expires_at.is_none());
     assert!(q.take("runs-b").await.unwrap().is_none());
-    assert_eq!(h.metrics.total("wrightrun_runs_interrupted_total", &[]), 1);
+    assert_eq!(h.metrics.total("ordin_runs_interrupted_total", &[]), 1);
     let events = q.events_after(&run.run_id, 0, 10).await.unwrap();
     assert_eq!(
         states(&events).last().map(String::as_str),
@@ -446,7 +444,7 @@ async fn cancel_a_queued_run_and_request_the_cancel_of_an_executing_run() {
     assert_eq!(view.outcome, Some(outcome));
     assert_eq!(
         h.metrics
-            .total("wrightrun_runs_ended_total", &[("state", "cancelled")]),
+            .total("ordin_runs_ended_total", &[("state", "cancelled")]),
         2
     );
 }
@@ -478,7 +476,7 @@ async fn edge_case_an_executing_run_asked_to_cancel_whose_instance_vanished_is_r
     let view = q.get(&e.run_id).await.unwrap().unwrap();
     assert_eq!(view.record.state, RunRecordState::Cancelled);
     assert!(view.record.ended_at.is_some());
-    assert_eq!(h.metrics.total("wrightrun_runs_interrupted_total", &[]), 0);
+    assert_eq!(h.metrics.total("ordin_runs_interrupted_total", &[]), 0);
 }
 
 #[tokio::test(flavor = "multi_thread")]

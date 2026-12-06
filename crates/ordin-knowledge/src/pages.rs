@@ -363,6 +363,21 @@ impl KnowledgeService {
         };
         // B-2
         let workspace = self.workspace(req.workspace_id).await?;
+        // KS-SUB-1: a new page with no folder is filed by subject; the caller's folder always wins.
+        // Asked before the write lock, so a slow answer holds no other write.
+        // spec: ordin-desktop/components/KnowledgeService#KS-SUB-1
+        let subject = if req.page_id.is_none() && folder.is_none() {
+            self.subject_folder(
+                workspace.id,
+                workspace.own_folder_place_id,
+                &title,
+                &req.body_markdown,
+            )
+            .await
+        } else {
+            None
+        };
+        let folder = folder.or(subject.as_deref());
         let _guard = self.write_lock.lock().await;
         let mut conn = self.conn().await?;
         let sources: Vec<StoredSource> = req.sources.iter().map(StoredSource::from_plain).collect();

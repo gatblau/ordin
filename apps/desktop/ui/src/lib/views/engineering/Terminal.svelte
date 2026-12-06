@@ -10,6 +10,7 @@
   import { readFromDocument, terminalTheme, watchTheme } from './code-theme';
   import { TerminalController } from './terminal-controller.svelte';
   import { loadXterm } from './xterm';
+  import { terminalRuns, takeRuns } from './terminal-run.svelte';
 
   let { backend, instance }: ScreenProps = $props();
   // The app context is read while the screen is set up; Svelte's getContext answers nothing in onMount, so
@@ -20,6 +21,18 @@
   let controller = $state<TerminalController | null>(null);
   const noCode = $derived(backend.kind === 'server');
   let stop: (() => void) | null = null;
+
+  // SM-MK-4: a line left for this project's terminal (a Makefile's Run) is sent once the stream is open,
+  // and at once when it already is.
+  // spec: ordin-desktop/components/ScreensModule#SM-MK-4
+  $effect(() => {
+    const c = controller;
+    const projectId = instance ?? '';
+    if (c === null || c.stream === null || c.closed || (terminalRuns.get(projectId)?.length ?? 0) === 0) return;
+    void (async () => {
+      for (const line of takeRuns(projectId)) await c.input(line);
+    })();
+  });
 
   onMount(() => {
     if (noCode) return;

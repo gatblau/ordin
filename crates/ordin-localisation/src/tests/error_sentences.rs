@@ -114,7 +114,9 @@ fn no_error_sentence_holds_a_technical_word() {
         .filter(|(id, _)| id.starts_with("error-"))
     {
         let text = source.split_once('=').map_or(source.as_str(), |(_, t)| t);
-        for word in text
+        // A command in backticks is typed exactly as written, so its words are not prose (EH-SEN-2).
+        let prose: String = text.split('`').step_by(2).collect::<Vec<_>>().join(" ");
+        for word in prose
             .split(|c: char| !c.is_alphanumeric())
             .filter(|w| !w.is_empty())
         {

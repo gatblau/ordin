@@ -2,4 +2,4 @@
 rules-line-package = Del paquete del agente: { $rule }
 rules-line-configuration = De los ajustes de este agente: { $rule }
 rules-line-application = Siempre activa: { $rule }
-rules-line-agent-policy = De la política de tu empresa para este agente: { $rule }
+rules-line-agent-policy = De la política compartida para este agente: { $rule }

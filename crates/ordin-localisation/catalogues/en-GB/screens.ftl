@@ -8,6 +8,11 @@ rail-home-count = Home, { $count } new
 rail-search = Search or go to…
 rail-language = Language
 rail-language-settings = Language settings…
+# SM-TS-1: the side rail's Text size button and its menu; $percent is the size in use.
+rail-text-size = Text size, { $percent }%
+rail-text-size-menu = Text size
+text-size-percent = { $percent }%
+text-size-default = Default size
 rail-new-workspace = New workspace
 rail-new-workspace-create = Create
 # SM-TW-3: under New workspace, on this computer only (ADR-121).
@@ -20,7 +25,21 @@ pane-rail-collapse = Hide the side panel
 pane-rail-restore = Show the side panel
 pane-conversation-collapse = Hide the conversation
 pane-conversation-restore = Show the conversation
-pane-agent-work = Make the conversation wide for working with agents
+pane-agent-work = Work with agents: a wide conversation, the side panel folded
+pane-focus-screen = Focus on this screen
+pane-focus-screen-waiting = Focus on this screen · { $count } waiting for you
+agent-runs-heading = Agent work in this workspace
+agent-runs-open = Open
+agent-runs-title = Agent work
+agent-runs-list = Agent work in { $name }
+agent-runs-show = Show the agent work
+agent-runs-hide = Hide the agent work
+agent-runs-none-code = No coding tasks running.
+code-task-new = New coding task…
+code-task-title = New coding task
+code-task-what = What should it do?
+code-task-hint = Each task works on its own copy. Up to three run at once.
+code-task-start = Start
 rail-settings = Settings
 rail-server-on = On { $server }
 rail-server-not-connected = Not connected · as of { $time }
@@ -69,8 +88,12 @@ screen-run = Progress
 run-screen-asked = Asked: { $brief }
 run-screen-show-all = Show all
 run-screen-show-less = Show less
+run-screen-show-request = Show full request
+run-screen-hide-request = Hide full request
 run-screen-no-message = It left no message.
 run-screen-try-again = Try again
+run-steer = Message for this run only
+run-steer-send = Send
 run-screen-waiting = Nothing has started yet: the conversation needs you first.
 screen-crew = Crew progress
 screen-team-activity = Team activity
@@ -212,7 +235,7 @@ state-killed = Stopped
 add-title = Add to this workspace
 add-intro = Nothing is copied. Ordin keeps a link to where things live and only reads them until you approve a change.
 add-sharepoint = SharePoint
-add-sharepoint-line = Company sites and libraries, typically Word and PowerPoint
+add-sharepoint-line = SharePoint sites and libraries, typically Word and PowerPoint
 add-confluence = Confluence
 add-confluence-line = Spaces and page trees
 add-local = This computer
@@ -239,7 +262,7 @@ add-github-stopped = Stopped. Nothing was saved.
 add-github-existing = { $path } already had this repository, so it was linked as it is.
 add-github-sign-in-line = This repository needs you to sign in to GitHub.
 add-email = Email…
-add-email-line = Messages from people or companies, or a folder in your mailbox
+add-email-line = Messages from the senders you choose, or a folder in your mailbox
 add-linked = Linked
 add-search-label = Find a site, library, space or page
 add-search-none = Nothing found for “{ $query }”. Try other words.
@@ -396,3 +419,92 @@ bin-emptied = Emptied the Bin: { $count ->
     [one] one workspace
    *[other] { $count } workspaces
   } deleted.
+
+## The Code group in the side tree (ScreensModule.md SM-CG-1 to SM-CG-4)
+tree-code = Code
+code-row-waiting = { $count } { $count ->
+    [one] change
+   *[other] changes
+} waiting for your review
+code-open-changes = Review changes
+code-open-terminal = Open terminal
+code-open-settings = Project settings
+code-open-in-editor = Open in editor
+code-copy-path = Copy path
+
+## The Code group's Phase 8 items and a repository document (ScreensModule.md SM-CG-1, SM-CG-3, SM-CG-5, SM-CG-6)
+code-row-both-changed = { $count } { $count ->
+    [one] change
+   *[other] changes
+} waiting — you and the agent both changed this file
+# SM-CT-3: the accessible name of a Code row's Git mark (M, A, R, C).
+code-row-git-modified = Changed
+code-row-git-new = New
+code-row-git-renamed = Renamed
+code-row-git-conflicted = Conflict
+code-check-documents = Check the code against the documents
+code-show-as-document = Show as a document
+code-show-in-code = Show in Code
+# SM-MK-3, SM-MK-4: a Makefile's targets above the code editor.
+makefile-targets = Targets
+makefile-run = Run
+makefile-run-target = Run { $target }
+makefile-unsaved = Runs the saved Makefile
+# SM-CP-1 to SM-CP-9: the Commit pane in the side rail, and a file's diff.
+commit-open = Commit…
+commit-pane-title = Commit
+commit-pane-close = Close the Commit pane
+commit-pane-resize = Resize the Commit pane
+commit-pane-count = { $chosen } of { $total } { $total ->
+    [one] file
+   *[other] files
+}
+commit-pane-review-first = An agent's change to this file is waiting for your review.
+commit-pane-nothing = Nothing to commit
+commit-pane-message = Commit message
+commit-pane-commit = Commit
+commit-pane-commit-push = Commit and push
+commit-pane-committing = Committing…
+commit-pane-done = Committed { $count } { $count ->
+    [one] file
+   *[other] files
+}
+commit-pane-pushed = Committed and pushed { $count } { $count ->
+    [one] file
+   *[other] files
+}
+commit-pane-not-pushed = Committed { $count } { $count ->
+    [one] file
+   *[other] files
+}, not pushed
+code-row-git-deleted = Deleted
+file-diff-title = Changes to a file
+code-also-in-code = Also { $path } in Code
+code-check-question = Does the code match the documents in this workspace?
+
+## Coding runs and workflows that commit (ScreensModule.md SM-CG-7 to SM-CG-9)
+run-group-heading = { $request }
+changes-also-changed-by = Also changed by { $run }
+changes-keep-accepted = Keep the accepted one
+changes-use-this = Use this one
+code-settings = Code settings…
+code-settings-commit = Workflows may commit to their own branch in { $repository }
+code-settings-commit-title = Let workflows commit in { $repository }?
+code-settings-commit-body = Each workflow still needs its own "Commit when it finishes" turned on. It commits only to a branch of its own, after its checks pass. Pushing always asks you.
+code-settings-commit-verb = Let workflows commit
+code-settings-commit-off = Workflows no longer commit in { $repository }.
+workflow-commit-when-finishes = Commit when it finishes
+workflow-commit-not-allowed = Not allowed in this workspace
+workflow-step-changes-code = Changes code in { $repository }
+workflow-step-repository = Repository
+workflow-step-repository-none = None — this step changes no code
+workflow-code-review-at-end = You review the code changes at the end
+workflow-code-commits-to-branch = Commits to its own branch, { $branch }
+workflow-commit-checks-failed = The checks failed, so nothing was committed. The changes wait for you in Changes waiting.
+changes-branch-line = { $workflow } committed to { $branch }
+changes-bring-in = Bring in
+changes-push-branch = Push…
+changes-remove-branch = Remove branch…
+changes-remove-branch-title = Remove the branch { $branch }?
+changes-remove-branch-body = Its commits are removed from this computer. Nothing on GitHub or GitLab changes.
+changes-remove-branch-verb = Remove branch

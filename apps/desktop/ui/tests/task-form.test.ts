@@ -305,6 +305,10 @@ describe("A task's form (SM-TF-1 to SM-TF-8)", () => {
     await add('q2.pdf');
     expect(text(field(target, 'sources'))).toBe('Add');
     expect(text(target)).toContain('1 of 3 documents');
+    // The count is muted text, never the global `.count` badge, whose waiting fill made it unreadable.
+    const count = target.querySelector('.documents-count');
+    expect(count?.textContent?.replace(/[⁨⁩]/g, '')).toBe('1 of 3 documents');
+    expect(count?.classList.contains('count')).toBe(false);
     await press(target, 'Draft a document');
     expect(text(target)).toContain('This field takes two or more documents.');
     expect(transport.sentOf('runs.start_task')).toHaveLength(0);

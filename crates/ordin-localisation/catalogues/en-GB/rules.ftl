@@ -2,4 +2,4 @@
 rules-line-package = From the agent's package: { $rule }
 rules-line-configuration = From this agent's settings: { $rule }
 rules-line-application = Always on: { $rule }
-rules-line-agent-policy = From your company's policy for this agent: { $rule }
+rules-line-agent-policy = From the shared policy for this agent: { $rule }

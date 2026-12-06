@@ -1,0 +1,24 @@
+# ordin-agent-model: die Definitionen, die Agenten und ihre Teile beschreiben
+error-am-api-version-unknown = Diese Definition ist für eine Version geschrieben, die ordin nicht unterstützt.
+error-am-digest-invalid = Der Prüfcode für diesen Teil ist ungültig.
+error-am-draft-fields-invalid = Dem Entwurf fehlt ein Name, oder seine Angaben haben den falschen Typ. Korrigieren Sie ihn und versuchen Sie es erneut.
+error-am-draft-kind-not-composable = Diese Art von Teil kann hier nicht hinzugefügt werden, oder Sie haben einen zweiten hinzugefügt, wo nur einer erlaubt ist.
+error-am-field-shape-invalid = Eine der Angaben in dieser Definition hat die falsche Form. Prüfen Sie sie und versuchen Sie es erneut.
+error-am-file-too-large = Diese Datei ist zu groß. Dateien dürfen höchstens 1 MB groß sein.
+error-am-id-invalid = Der Name für diesen Teil hat nicht die Form, die ordin erwartet.
+error-am-kind-unknown = ordin kennt diese Art von Teil nicht.
+error-am-lock-file-invalid = Die Datei, die die verwendeten Teile festlegt, ist beschädigt oder unvollständig. Erstellen Sie sie neu.
+error-am-manifest-field-missing = Dieser Definition fehlen Version, Art oder Name. Ergänzen Sie die fehlende Angabe.
+error-am-manifest-malformed = Diese Definition ist nicht korrekt geschrieben. Prüfen Sie die Zeilen am Anfang und am Ende sowie den Aufbau.
+error-am-no-file-convention = ordin hat keinen Dateiaufbau für diese Art von Teil.
+error-am-path-invalid = Dieser Dateipfad ist ungültig. Verwenden Sie einen einfachen Pfad innerhalb des Ordners.
+error-am-source-corrupt = Die Dateien dieses Teils haben sich seit der Veröffentlichung geändert, daher hat ordin sie nicht verwendet.
+error-am-source-unavailable = ordin konnte die Katalogkopie auf diesem Computer nicht lesen. Versuchen Sie es erneut.
+error-am-source-withdrawn-list-unreadable = ordin konnte die Liste der zurückgezogenen Teile nicht lesen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.
+error-am-status-unknown = Dieser Teil hat einen Status, den ordin nicht kennt.
+error-am-task-body-invalid = Der Text dieser Aufgabe passt nicht zu ihren Feldern.
+error-am-task-input-invalid = Eines der Felder dieser Aufgabe ist nicht in der Form geschrieben, die ordin erwartet.
+error-am-version-invalid = Diese Versionsnummer hat nicht die Form, die ordin erwartet.
+error-am-vocabulary-axis-duplicate = Zwei Wortlisten decken dasselbe Thema ab. Behalten Sie nur eine.
+error-am-withdrawn-list-invalid = Die Liste der zurückgezogenen Teile ist nicht korrekt geschrieben, daher hat ordin sie nicht verwendet.
+error-am-yaml-feature-refused = Diese Definition verwendet eine Abkürzung, die ordin nicht erlaubt. Schreiben Sie jeden Teil vollständig aus.

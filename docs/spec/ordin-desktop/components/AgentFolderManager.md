@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended 2026-01-10 (as-built readings) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-agent-folders` · **Build phase:** 2 · **Programs:** D P A
 > **Dependencies:** Journal
 

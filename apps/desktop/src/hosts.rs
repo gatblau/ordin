@@ -63,6 +63,8 @@ pub struct Late {
     pub orchestrator: OnceLock<Arc<ordin_crew_orchestrator::CrewOrchestrator>>,
     /// Row 3.35.
     pub workspaces: OnceLock<Arc<ordin_workspaces::WorkspaceService>>,
+    /// Row 3.31: for the Crew Orchestrator's coding steps (CrewOrchestrator.md CO-CODE-2, CO-CODE-5).
+    pub projects: OnceLock<Arc<ordin_projects::ProjectService>>,
     /// Row 3.37.
     pub push: OnceLock<Arc<ordin_push::PushService>>,
     /// Row 3.38.
@@ -92,6 +94,51 @@ impl Clock for SystemClock {
 // ---------------------------------------------------------------- SupervisorHost (row 3.19)
 
 /// `SupervisorHost` over the Rules Engine, the Package Inspector and the Memory Service.
+/// `RunLiveness` over the Session Supervisor, for the File Service (FS-LIVE-6), as the Hook Relay's
+/// `SupervisorPort` asks `is_live`.
+// spec: ordin-desktop/components/FileService#FS-LIVE-6
+pub struct SupervisorLiveness {
+    pub supervisor: Arc<ordin_session_supervisor::SessionSupervisor>,
+}
+
+impl ordin_files::RunLiveness for SupervisorLiveness {
+    fn is_live(&self, run_id: ordin_types::RunId) -> bool {
+        self.supervisor.is_live(run_id)
+    }
+}
+
+/// KS-SUB-2 over SUP-ASK-1: the Knowledge Service's one question, asked of the smallest model.
+pub struct SupervisorAsk {
+    pub supervisor: Arc<ordin_session_supervisor::SessionSupervisor>,
+}
+
+#[async_trait::async_trait]
+impl ordin_knowledge::KnowledgeAsk for SupervisorAsk {
+    async fn ask_once(
+        &self,
+        workspace_id: ordin_types::WorkspaceId,
+        instructions: String,
+        input: String,
+        max_answer_chars: u32,
+        within: std::time::Duration,
+    ) -> Result<String, String> {
+        self.supervisor
+            .ask_once(
+                workspace_id,
+                ordin_runtime_adapter::AskOnce {
+                    level: ordin_runtime_adapter::ModelLevel::Smaller,
+                    instructions,
+                    input,
+                    max_answer_chars,
+                },
+                within,
+            )
+            .await
+            .map(|a| a.text)
+            .map_err(|e| e.code().to_owned())
+    }
+}
+
 pub struct DesktopSupervisorHost {
     pub late: Arc<Late>,
 }

@@ -228,7 +228,7 @@ async fn the_engineer_commits_and_pushes_to_the_remote() {
     write(&r.folder, "rates.md", "mine\n");
     let commit = f
         .service
-        .commit(r.project, "Update rates", None)
+        .commit(r.project, "Update rates", None, None)
         .await
         .unwrap();
     let pushed = f.service.push(r.project, None).await.unwrap();
@@ -248,7 +248,11 @@ async fn proj_push_refused_when_the_push_is_rejected_and_the_commit_stays() {
     let r = remote(&f).await;
     teammate_commits(&f, &r, "sam", "main", "theirs\n");
     write(&r.folder, "rates.md", "mine\n");
-    let local = f.service.commit(r.project, "Mine", None).await.unwrap();
+    let local = f
+        .service
+        .commit(r.project, "Mine", None, None)
+        .await
+        .unwrap();
     let error = f.service.push(r.project, None).await.unwrap_err();
     assert_eq!(error.code(), "PROJ_PUSH_REFUSED");
     assert!(error.retryable());
@@ -446,7 +450,10 @@ async fn an_instead_of_rewrite_to_another_host_is_refused_before_any_connection(
         code
     );
     write(&r.folder, "rates.md", "mine\n");
-    f.service.commit(r.project, "Mine", None).await.unwrap();
+    f.service
+        .commit(r.project, "Mine", None, None)
+        .await
+        .unwrap();
     assert_eq!(
         unreachable_code(f.service.push(r.project, None).await),
         code
@@ -466,7 +473,10 @@ async fn a_push_url_to_another_host_is_refused_before_any_connection() {
         .set_str("remote.origin.pushurl", &format!("{}acme.git", host.url))
         .unwrap();
     write(&r.folder, "rates.md", "mine\n");
-    f.service.commit(r.project, "Mine", None).await.unwrap();
+    f.service
+        .commit(r.project, "Mine", None, None)
+        .await
+        .unwrap();
     assert_eq!(
         unreachable_code(f.service.push(r.project, None).await),
         "PROJ_REMOTE_UNREACHABLE"
@@ -529,7 +539,10 @@ async fn a_test_host_takes_the_push_with_its_own_token() {
             .unwrap();
     }
     write(&r.folder, "rates.md", "mine\n");
-    f.service.commit(r.project, "Mine", None).await.unwrap();
+    f.service
+        .commit(r.project, "Mine", None, None)
+        .await
+        .unwrap();
     // Without the seam the loopback address is no repository host.
     assert_eq!(
         unreachable_code(f.service.push(r.project, None).await),
@@ -562,4 +575,165 @@ async fn error_path_a_test_host_off_loopback_over_http_is_refused() {
         .unwrap_err();
     assert_eq!(refused.code(), "PROJ_REMOTE_UNREACHABLE");
     assert!(lock(&f.service.tunables).test_host.is_none());
+}
+
+/// The Rust fixture as a project whose `origin` is a local bare repository.
+async fn rust_remote(f: &Fixture) -> Remote {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/rust");
+    let manifest = std::fs::read_to_string(fixture.join("Cargo.toml")).unwrap();
+    let lib = std::fs::read_to_string(fixture.join("src/lib.rs")).unwrap();
+    let bare = f.dir.0.join("remote.git");
+    let mut init = git2::RepositoryInitOptions::new();
+    init.bare(true).initial_head("main");
+    Repository::init_opts(&bare, &init).unwrap();
+    let seed = f.dir.0.join("seed");
+    let start = repository(
+        &seed,
+        &[
+            ("Cargo.toml", manifest.as_str()),
+            ("src/lib.rs", lib.as_str()),
+            (".gitignore", "/target\nCargo.lock\n"),
+        ],
+    );
+    start.remote("origin", bare.to_str().unwrap()).unwrap();
+    push(&start, "refs/heads/main:refs/heads/main");
+    let folder = f.dir.0.join("supplier-portal");
+    let repo = clone_of(&bare, &folder);
+    {
+        let mut config = repo.config().unwrap();
+        config.set_str("remote.origin.url", ORIGIN).unwrap();
+        let key = format!("url.{}.insteadOf", file_url(&bare));
+        config.set_str(&key, ORIGIN).unwrap();
+    }
+    lock(&f.service.tunables).local_remote = Some(file_url(&bare));
+    let place = f.place(&folder).await;
+    let project = f.service.open_project(place, f.workspace).await.unwrap();
+    Remote {
+        bare,
+        folder,
+        place,
+        project: project.id,
+    }
+}
+
+/// Plan 29 Phase 7: two attempts at one change on the Rust fixture; one is kept and the other's
+/// worktree is removed; the kept change is accepted entry by entry, checked with the project's
+/// default check command, committed and pushed to the bare repository.
+#[tokio::test]
+async fn two_attempts_one_kept_accepted_checked_committed_and_pushed() {
+    let f = fixture().await;
+    let r = rust_remote(&f).await;
+    let project = f.service.project(r.project).await.unwrap();
+    assert_eq!(project.check_commands, vec!["cargo test".to_owned()]);
+
+    let group = crate::AttemptGroupId::new();
+    let kept = f.start_in_group(&project, "greeting", Some(group)).await;
+    let other = f.start_in_group(&project, "greeting", Some(group)).await;
+    let lib = read(&r.folder, "src/lib.rs");
+    let exclaimed = lib
+        .replace("hello, {name}", "hello, {name}!")
+        .replace("\"hello, world\"", "\"hello, world!\"");
+    let shorter = lib
+        .replace("hello, {name}", "hi, {name}")
+        .replace("\"hello, world\"", "\"hi, world\"");
+    write(&support::worktree(&kept.task), "src/lib.rs", &exclaimed);
+    write(&support::worktree(&other.task), "src/lib.rs", &shorter);
+    let set = f
+        .service
+        .end_coding_run(kept.task.id, RunId::new())
+        .await
+        .unwrap();
+    f.service
+        .end_coding_run(other.task.id, RunId::new())
+        .await
+        .unwrap();
+    assert!(!set.entries.is_empty());
+
+    f.service.keep_attempt(kept.task.id).await.unwrap();
+    assert!(
+        !support::worktree(&other.task).exists(),
+        "the attempt not kept has its worktree removed"
+    );
+    assert!(support::worktree(&kept.task).exists());
+
+    for entry in &set.entries {
+        f.service
+            .decide_entry(entry.id, crate::EntryDecision::Accept)
+            .await
+            .unwrap();
+    }
+    assert_eq!(read(&r.folder, "src/lib.rs"), exclaimed);
+
+    let check = f
+        .service
+        .run_check(r.project, None, "cargo test", crate::CommandOrigin::Person)
+        .await
+        .unwrap();
+    assert_eq!(check.exit_code, Some(0), "{}", check.output);
+
+    let commit = f
+        .service
+        .commit(r.project, "Greet with feeling", None, None)
+        .await
+        .unwrap();
+    let pushed = f.service.push(r.project, None).await.unwrap();
+    assert_eq!(pushed.commit, commit.commit);
+    let bare = Repository::open_bare(&r.bare).unwrap();
+    assert_eq!(
+        bare.refname_to_id("refs/heads/main").unwrap().to_string(),
+        commit.commit
+    );
+    assert_eq!(r.place, project.place_id);
+}
+
+/// Plan 29 Phase 8 (ScreensModule.md SM-CG-5.2, SM-CG-5.3): a Markdown original in the repository is
+/// edited as a document (`save_file`), committed and pushed by the engineer, and the next fetch tells
+/// the Push Service of the change, so its published copies are remade.
+// spec: ordin-desktop/components/ScreensModule#SM-CG-5
+// spec: ordin-desktop/components/ProjectService#ADR-069
+#[tokio::test]
+async fn a_repository_document_edited_committed_and_pushed_is_told_to_the_push_service() {
+    let f = fixture().await;
+    let r = remote(&f).await;
+    f.service
+        .follow_original(r.place, "rates.md", "main")
+        .await
+        .unwrap();
+    let first = f.service.fetch_followed(r.place, "main").await.unwrap();
+    assert!(first.changes.is_empty(), "the first fetch records the blob");
+    let mut changes = f.service.subscribe_original_changes();
+
+    f.service
+        .save_file(
+            r.project,
+            "rates.md",
+            "edited as a document\n".to_owned(),
+            None,
+        )
+        .await
+        .unwrap();
+    let status = f.service.status(r.project).await.unwrap();
+    assert!(
+        status.iter().any(|s| s.path == "rates.md"),
+        "the engineer's own change"
+    );
+    let commit = f
+        .service
+        .commit(r.project, "New rates", None, None)
+        .await
+        .unwrap();
+    f.service.push(r.project, None).await.unwrap();
+
+    let outcome = f.service.fetch_followed(r.place, "main").await.unwrap();
+    let change = changes.try_recv().expect("the Push Service is told");
+    assert_eq!(change.path, "rates.md");
+    assert_eq!(change.commit, commit.commit);
+    assert_eq!(change.branch, "main");
+    assert_eq!(outcome.changes.len(), 1);
+    let text = f
+        .service
+        .read_at_commit(r.place, &change.commit, "rates.md")
+        .await
+        .unwrap();
+    assert_eq!(text, b"edited as a document\n");
 }

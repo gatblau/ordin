@@ -243,12 +243,35 @@ pub(crate) async fn set_check_commands(
     id: ProjectId,
     commands: &[String],
 ) -> Result<(), ProjectError> {
-    sqlx::query("UPDATE projects SET check_commands = ?2 WHERE id = ?1")
-        .bind(id.to_string())
-        .bind(text_of(&commands)?)
-        .execute(pool)
-        .await?;
+    // spec: ordin-desktop/components/ProjectService#PRJ-CHK-1
+    sqlx::query(
+        "UPDATE projects SET check_commands = ?2, check_commands_defaulted = 1 WHERE id = ?1",
+    )
+    .bind(id.to_string())
+    .bind(text_of(&commands)?)
+    .execute(pool)
+    .await?;
     Ok(())
+}
+
+/// Writes the detected list and marks it written, only while the project was never defaulted
+/// (PRJ-CHK-1): one statement, so the list and the mark change together. `true` when it wrote.
+// spec: ordin-desktop/components/ProjectService#PRJ-CHK-1
+// spec: ordin-desktop/components/ProjectService#PRJ-CHK-4
+pub(crate) async fn default_check_commands(
+    pool: &SqlitePool,
+    id: ProjectId,
+    commands: &[String],
+) -> Result<bool, ProjectError> {
+    let done = sqlx::query(
+        "UPDATE projects SET check_commands = ?2, check_commands_defaulted = 1 \
+         WHERE id = ?1 AND check_commands_defaulted = 0",
+    )
+    .bind(id.to_string())
+    .bind(text_of(&commands)?)
+    .execute(pool)
+    .await?;
+    Ok(done.rows_affected() == 1)
 }
 
 pub(crate) async fn set_servers_in_use(
@@ -375,6 +398,9 @@ fn plugin_of(row: &SqliteRow) -> Result<LanguagePlugin, ProjectError> {
             "removed" => LanguagePluginStatus::Removed,
             _ => return Err(bad()),
         },
+        server_path: row.try_get("server_path")?,
+        server_found: None,
+        server_missing: None,
     })
 }
 
@@ -411,8 +437,8 @@ pub(crate) async fn insert_plugin(
 ) -> Result<(), ProjectError> {
     let done = sqlx::query(
         "INSERT INTO language_plugins (id, language, approved_servers, default_server, \
-         chosen_server, pinned_version, source, enabled, server_settings, status) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+         chosen_server, pinned_version, source, enabled, server_settings, status, server_path) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
     )
     .bind(plugin.id.to_string())
     .bind(&plugin.language)
@@ -427,6 +453,7 @@ pub(crate) async fn insert_plugin(
     .bind(i64::from(plugin.enabled))
     .bind(text_of(&plugin.server_settings)?)
     .bind(plugin_status_text(plugin.status))
+    .bind(&plugin.server_path)
     .execute(pool)
     .await;
     match done {
@@ -442,7 +469,7 @@ pub(crate) async fn update_plugin(
     sqlx::query(
         "UPDATE language_plugins SET approved_servers = ?2, default_server = ?3, \
          chosen_server = ?4, pinned_version = ?5, enabled = ?6, server_settings = ?7, \
-         status = ?8 WHERE id = ?1",
+         status = ?8, server_path = ?9 WHERE id = ?1",
     )
     .bind(plugin.id.to_string())
     .bind(text_of(&plugin.approved_servers)?)
@@ -452,6 +479,7 @@ pub(crate) async fn update_plugin(
     .bind(i64::from(plugin.enabled))
     .bind(text_of(&plugin.server_settings)?)
     .bind(plugin_status_text(plugin.status))
+    .bind(&plugin.server_path)
     .execute(pool)
     .await?;
     Ok(())
@@ -888,6 +916,29 @@ pub(crate) async fn pending_in_project(
     .await?)
 }
 
+/// The pending change-set entries of the project on one of `paths`, of tasks not settled or set
+/// aside: entries of other paths do not hold a commit of the chosen files.
+// spec: ordin-desktop/components/ProjectService#PRJ-CP-1
+pub(crate) async fn pending_on_paths(
+    pool: &SqlitePool,
+    project: ProjectId,
+    paths: &[String],
+) -> Result<i64, ProjectError> {
+    let chosen = serde_json::to_string(paths).map_err(|_| ProjectError::DatastoreUnavailable)?;
+    Ok(sqlx::query_scalar(
+        "SELECT COUNT(*) FROM change_set_entries e \
+         JOIN change_sets s ON s.id = e.change_set_id \
+         JOIN coding_tasks t ON t.id = s.coding_task_id \
+         WHERE s.project_id = ?1 AND e.state = 'pending' \
+         AND t.state NOT IN ('settled','set_aside') \
+         AND e.file IN (SELECT value FROM json_each(?2))",
+    )
+    .bind(project.to_string())
+    .bind(chosen)
+    .fetch_one(pool)
+    .await?)
+}
+
 /// Pending entries of one file in the project (Internal Logic 2.2).
 pub(crate) async fn pending_entries_for_file(
     pool: &SqlitePool,
@@ -1178,6 +1229,134 @@ pub(crate) async fn set_ide_choice(
     )
     .bind(ide)
     .bind(i64::from(enabled))
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+// ---- workflow branches (PRJ-CG-4)
+
+/// A `workflow_branches` row with the commit it points at.
+#[derive(Debug, Clone)]
+pub(crate) struct WorkflowBranchRow {
+    pub branch: crate::types::WorkflowBranch,
+    pub workspace_id: WorkspaceId,
+}
+
+fn workflow_branch_of(row: &SqliteRow) -> Result<crate::types::WorkflowBranch, ProjectError> {
+    let state: String = row.try_get("state")?;
+    let approval: Option<String> = row.try_get("approval_id")?;
+    let created_at: String = row.try_get("created_at")?;
+    Ok(crate::types::WorkflowBranch {
+        project_id: id_of(row, "project_id", ProjectId::parse)?,
+        branch: row.try_get("branch")?,
+        crew_run_id: id_of(row, "crew_run_id", ordin_types::CrewRunId::parse)?,
+        coding_task_id: id_of(row, "coding_task_id", CodingTaskId::parse)?,
+        workflow_name: row.try_get("workflow_name")?,
+        state: crate::types::WorkflowBranchState::parse(&state).ok_or_else(bad)?,
+        approval_id: approval
+            .map(|raw| ordin_types::ApprovalId::parse(&raw).map_err(|_| bad()))
+            .transpose()?,
+        last_error: row.try_get("last_error")?,
+        created_at: time_of(&created_at)?,
+    })
+}
+
+pub(crate) async fn insert_workflow_branch(
+    pool: &SqlitePool,
+    branch: &crate::types::WorkflowBranch,
+    commit_id: &str,
+) -> Result<(), ProjectError> {
+    sqlx::query(
+        "INSERT INTO workflow_branches (project_id, branch, crew_run_id, coding_task_id, \
+         workflow_name, commit_id, state, approval_id, last_error, created_at) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, NULL, ?8)",
+    )
+    .bind(branch.project_id.to_string())
+    .bind(&branch.branch)
+    .bind(branch.crew_run_id.to_string())
+    .bind(branch.coding_task_id.to_string())
+    .bind(&branch.workflow_name)
+    .bind(commit_id)
+    .bind(branch.state.as_str())
+    .bind(branch.created_at.to_wire())
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub(crate) async fn workflow_branch(
+    pool: &SqlitePool,
+    project: ProjectId,
+    branch: &str,
+) -> Result<Option<WorkflowBranchRow>, ProjectError> {
+    let row = sqlx::query(
+        "SELECT w.*, p.workspace_id FROM workflow_branches w JOIN projects p ON p.id = w.project_id \
+         WHERE w.project_id = ?1 AND w.branch = ?2",
+    )
+    .bind(project.to_string())
+    .bind(branch)
+    .fetch_optional(pool)
+    .await?;
+    row.as_ref()
+        .map(|row| {
+            Ok(WorkflowBranchRow {
+                branch: workflow_branch_of(row)?,
+                workspace_id: id_of(row, "workspace_id", WorkspaceId::parse)?,
+            })
+        })
+        .transpose()
+}
+
+/// The rows not `removed` and not `brought_in`, newest first (PRJ-CG-4).
+pub(crate) async fn workflow_branches(
+    pool: &SqlitePool,
+    project: ProjectId,
+) -> Result<Vec<crate::types::WorkflowBranch>, ProjectError> {
+    let rows = sqlx::query(
+        "SELECT * FROM workflow_branches WHERE project_id = ?1 \
+         AND state NOT IN ('removed', 'brought_in') ORDER BY created_at DESC, branch DESC",
+    )
+    .bind(project.to_string())
+    .fetch_all(pool)
+    .await?;
+    rows.iter().map(workflow_branch_of).collect()
+}
+
+/// The tasks whose change sets a workflow branch holds back from `review` (PRJ-CG-4).
+pub(crate) async fn held_back_tasks(
+    pool: &SqlitePool,
+    project: ProjectId,
+) -> Result<Vec<CodingTaskId>, ProjectError> {
+    let ids: Vec<String> = sqlx::query_scalar(
+        "SELECT coding_task_id FROM workflow_branches WHERE project_id = ?1 \
+         AND state IN ('waiting', 'push_asked', 'pushed')",
+    )
+    .bind(project.to_string())
+    .fetch_all(pool)
+    .await?;
+    ids.iter()
+        .map(|raw| CodingTaskId::parse(raw).map_err(|_| bad()))
+        .collect()
+}
+
+pub(crate) async fn set_workflow_branch(
+    pool: &SqlitePool,
+    project: ProjectId,
+    branch: &str,
+    state: crate::types::WorkflowBranchState,
+    approval_id: Option<ordin_types::ApprovalId>,
+    last_error: Option<&str>,
+) -> Result<(), ProjectError> {
+    sqlx::query(
+        "UPDATE workflow_branches SET state = ?3, approval_id = ?4, last_error = ?5 \
+         WHERE project_id = ?1 AND branch = ?2",
+    )
+    .bind(project.to_string())
+    .bind(branch)
+    .bind(state.as_str())
+    .bind(approval_id.map(|a| a.to_string()))
+    .bind(last_error)
     .execute(pool)
     .await?;
     Ok(())

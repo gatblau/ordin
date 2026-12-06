@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (ADR-127; design approved by the user 2026-02-24, "approve all, go with your recommendations"; Phase 6 audit passed 2026-02-24; Approved by the user 2026-02-24, "approve the spec")
 > **Mode:** greenfield
-> **derivedFromHld:** 0.77.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-self-improvement` (new) · **Build phase:** 8 · **Programs:** D P
 > **Dependencies:** Shared types, Journal, Settings Store, Package Catalogue, Project Service, Approval Service, Memory Service (`check_content` only), Crew Orchestrator (check verdicts), Ordin Host (check verdicts, OH-SI-1; drafting, OH-SI-2)
 

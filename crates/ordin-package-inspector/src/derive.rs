@@ -29,7 +29,7 @@ use crate::model::{
 use crate::places::place_of;
 
 /// The declaration file at the agent folder root (02:478, 08:41).
-pub(crate) const DECLARATION_FILE: &str = "wrightrun-declaration.yaml";
+pub(crate) const DECLARATION_FILE: &str = "ordin-declaration.yaml";
 /// The APM manifest at the folder root.
 const APM_MANIFEST: &str = "apm.yml";
 /// 1 MiB, the one declaration limit (Configuration).

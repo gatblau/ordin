@@ -1,0 +1,25 @@
+# ordin-organisation-profile: Ihre gemeinsamen Einstellungen
+error-prof-address-invalid = Die Webadresse für Ihre gemeinsamen Einstellungen muss mit https:// beginnen und darf nicht zu lang sein.
+error-prof-cache-invalid = Die gespeicherte Kopie Ihrer gemeinsamen Einstellungen ist nicht vertrauenswürdig. ordin lädt sie erneut.
+error-prof-content-invalid = Ihre gemeinsamen Einstellungen enthalten etwas, das ordin nicht akzeptiert, daher arbeitet ordin ohne sie weiter.
+error-prof-datastore-unavailable = ordin konnte Ihre gemeinsamen Einstellungen nicht lesen oder speichern. Versuchen Sie es gleich noch einmal.
+error-prof-format-unsupported = Ihre gemeinsamen Einstellungen sind in einer neueren Form, als dieses ordin versteht. Installieren Sie die neueste Version von ordin.
+error-prof-http-status = Die Webadresse für Ihre gemeinsamen Einstellungen hat nicht die erwartete Antwort gegeben. Prüfen Sie die Adresse und versuchen Sie es erneut.
+error-prof-installer-invalid = Die Einrichtungsinformationen, die mit ordin kamen, können nicht gelesen werden. Installieren Sie ordin neu.
+error-prof-installer-write-failed = ordin konnte seine Einrichtungsinformationen nicht speichern. Prüfen Sie, ob genug Speicherplatz frei ist, und versuchen Sie es erneut.
+error-prof-key-unknown = Ihre gemeinsamen Einstellungen wurden mit einem Schlüssel signiert, den ordin nicht kennt. Installieren Sie die neueste Version von ordin.
+error-prof-multiple-active = Es sind gleichzeitig mehrere Sätze gemeinsamer Einstellungen in Gebrauch. Starten Sie ordin neu und versuchen Sie es erneut.
+error-prof-not-used = Diese Einrichtung verwendet keine Datei mit gemeinsamen Einstellungen, daher ist das nicht verfügbar.
+error-prof-no-address = ordin weiß nicht, wo es Ihre gemeinsamen Einstellungen findet, daher kann die Einrichtung nicht abgeschlossen werden.
+error-prof-remote-agent-not-enabled = Dieser externe Agent wurde noch nicht eingeschaltet, daher kann er nicht als geprüft markiert werden.
+error-prof-remote-agent-not-found = Dieser externe Agent wurde nicht gefunden.
+error-prof-remote-agent-withdrawn = Dieser externe Agent wurde zurückgezogen, daher kann sein Status nicht geändert werden.
+error-prof-signature-invalid = Die Signatur Ihrer gemeinsamen Einstellungen ist ungültig, daher hat ordin sie nicht verwendet.
+error-prof-signature-missing = Ihren gemeinsamen Einstellungen fehlt eine Signatur, daher hat ordin sie nicht verwendet.
+error-prof-too-large = Ihre gemeinsamen Einstellungen sind zu groß zum Laden.
+error-prof-unreachable = ordin konnte die Adresse für Ihre gemeinsamen Einstellungen nicht erreichen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.
+error-prof-unverified-activation = Diese gemeinsamen Einstellungen wurden noch nicht geprüft, daher können sie nicht eingeschaltet werden.
+error-prof-version-not-newer = Diese gemeinsamen Einstellungen sind nicht neuer als die bereits verwendeten.
+error-rag-http-fields-invalid = Dieser externe Agent braucht eine sichere Webadresse und einen Anmeldeanbieter, und keine Slack-Angaben. Prüfen Sie sie und versuchen Sie es erneut.
+error-rag-name-invalid = Der Name dieses externen Agenten muss 1 bis 120 Zeichen lang sein und darf noch nicht verwendet werden. Wählen Sie einen anderen Namen.
+error-rag-slack-fields-invalid = Dieser externe Agent braucht ein Slack-Konto und einen Slack-Kanal in der richtigen Form, und keine Webadresse. Prüfen Sie sie und versuchen Sie es erneut.

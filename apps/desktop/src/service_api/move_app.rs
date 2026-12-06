@@ -9,7 +9,10 @@ use ordin_service_api::ServiceError;
 
 use super::DesktopServiceApi;
 use crate::error::{MOVE_COPY_FAILED, MOVE_NOT_NEEDED, MOVE_START_FAILED};
-use crate::move_app::{bundle_of, is_installed, move_bundle, target_of, MoveError, SystemTools};
+use crate::move_app::{
+    applications_folder, bundle_of, is_installed, move_bundle, older_copy_that_stays, target_of,
+    MoveError, SystemTools, SYSTEM_APPLICATIONS,
+};
 use crate::shell::QuitTrigger;
 
 /// The running bundle and the person's home folder, on macOS when ordin runs from a bundle.
@@ -23,19 +26,27 @@ fn place() -> Option<(PathBuf, PathBuf)> {
 }
 
 impl DesktopServiceApi {
-    /// `app.install_place` (DSK-MOVE-1).
+    /// `app.install_place` (DSK-MOVE-1, DSK-MOVE-6).
     // spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-1
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-6
     pub(crate) fn app_install_place(&self) -> Result<InstallPlace, ServiceError> {
+        let system = std::path::Path::new(SYSTEM_APPLICATIONS);
         Ok(match place() {
-            Some((bundle, home)) => InstallPlace {
-                installed: is_installed(&bundle, &home),
-                target: target_of(&bundle, &home)
-                    .map(|t| t.to_string_lossy().into_owned())
-                    .unwrap_or_default(),
-            },
+            Some((bundle, home)) => {
+                let folder = applications_folder(system, &home, &SystemTools);
+                InstallPlace {
+                    installed: is_installed(&bundle, &home),
+                    target: target_of(&bundle, &folder)
+                        .map(|t| t.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                    older_copy: older_copy_that_stays(&bundle, system, &home, &SystemTools)
+                        .map(|p| p.to_string_lossy().into_owned()),
+                }
+            }
             None => InstallPlace {
                 installed: true,
                 target: String::new(),
+                older_copy: None,
             },
         })
     }
@@ -59,7 +70,14 @@ impl DesktopServiceApi {
             .replace(':', ".");
         let pid = std::process::id();
         let moved = tokio::task::spawn_blocking(move || {
-            move_bundle(&bundle, &home, &stamp, pid, &SystemTools)
+            move_bundle(
+                &bundle,
+                std::path::Path::new(SYSTEM_APPLICATIONS),
+                &home,
+                &stamp,
+                pid,
+                &SystemTools,
+            )
         })
         .await;
         match moved {

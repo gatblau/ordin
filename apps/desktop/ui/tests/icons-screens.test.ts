@@ -261,15 +261,15 @@ describe("A document's screen (V8 `md`)", () => {
     expect(icons(await drawn('Rates/README'))).not.toContain('page');
   });
 
-  // Amended January 2026 (user decision): the page has no More actions, Open in its app or Ask Ordin about this;
-  // they are in the document's ⋯ menu in the tree (tree-menus.test.ts). Edit (not in the Actions table) draws none.
-  it('the page draws no More actions, no Open in its app and no Ask; Edit draws no icon', async () => {
+  // Amended January 2026 (user decision): Open in its app and Ask Ordin about this are in the document's ⋯ menu
+  // in the tree (tree-menus.test.ts). Amended 2026-12-07 (SM-TB-1, SM-TB-2): Edit is an icon button in the page's
+  // toolbar, named by its verb, and the page has its own ⋯ menu listing it in words.
+  // spec: ordin-desktop/components/ScreensModule#SM-TB-1
+  it('the page draws no Open in its app and no Ask; Edit is an icon button named by its verb', async () => {
     const out = await drawn('Rates/rates.md');
-    expect(out).not.toContain('⋯');
-    expect(out).not.toContain('<summary aria-label="More actions');
     expect(out).not.toMatch(iconButton('open', 'Open in its app'));
     expect(out).not.toMatch(iconButton('chat', 'Ask Ordin about this'));
-    expect(out).toMatch(/<button[^>]*>Edit<\/button>/);
+    expect(out).toMatch(/<button[^>]*aria-label="Edit"[^>]*title="Edit"[^>]*>/);
   });
 
   it("a copy kept of the document draws its file kind's icon (Small), else i-page; an exact copy is the original's kind", async () => {

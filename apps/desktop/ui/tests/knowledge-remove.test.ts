@@ -151,7 +151,7 @@ describe('A knowledge page\'s head and its details (amended January 2026)', () =
     expect(named('Remove…')).toBeUndefined();
   });
 
-  it('Happy path — in Edit, Done and Cancel are icon buttons at the top and the details button sits beside the title box', async () => {
+  it('Happy path — in Edit, Done and Cancel are icon buttons at the end of the editor toolbar and the details button sits beside the title box', async () => {
     await draw();
     named('Edit')!.click();
     await flush();
@@ -162,10 +162,9 @@ describe('A knowledge page\'s head and its details (amended January 2026)', () =
       expect(b.title).toBe(label);
       expect(clean(b.textContent)).toBe('');
       expect(b.querySelector('use')?.getAttribute('href')).toBe(`#i-${icon}`);
-      expect(form.querySelector('.edit-tools')?.contains(b)).toBe(true);
+      expect(form.querySelector('.md-toolbar')?.contains(b)).toBe(true);
     }
     expect(named('Done')!.getAttribute('data-default')).toBe('true');
-    expect(form.firstElementChild?.classList.contains('edit-tools')).toBe(true);
     const row = form.querySelector('.title-row')!;
     expect(row.querySelector('input[type="text"]')).not.toBeNull();
     expect(row.contains(named("Show the page's details")!)).toBe(true);

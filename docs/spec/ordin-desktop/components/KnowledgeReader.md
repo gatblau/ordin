@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · added January 2026 (ADR-112, ADR-113) · amended January 2026 (ADR-115) · amended January 2026 (ADR-118; Approved by the user January 2026)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.68.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-knowledge-reader` · **Build phase:** 8 · **Programs:** A
 > **Dependencies:** Agent Configuration, Memory Service, Knowledge Service, Source Access, Duty Timer (the `BuiltInDuty` trait it implements), Journal, Telemetry
 
@@ -234,8 +234,8 @@ pub type MigrationStep = (i64, &'static str, &'static str);
 pub struct ModuleMigrations { pub module: &'static str, pub sqlite: &'static [MigrationStep], pub postgres: &'static [MigrationStep] }
 impl Telemetry { pub fn record(&self, event: TelemetryEvent); }   // never fails, never awaits
 // Variants added by Telemetry's amendment of January 2026 (ADR-113):
-//   KnowledgeReaderDocument { outcome: &'static str }   -> wrightrun_knowledge_reader_documents_total{outcome}
-//   KnowledgeReaderCycle { outcome: &'static str }      -> wrightrun_knowledge_reader_cycles_total{outcome}
+//   KnowledgeReaderDocument { outcome: &'static str }   -> ordin_knowledge_reader_documents_total{outcome}
+//   KnowledgeReaderCycle { outcome: &'static str }      -> ordin_knowledge_reader_cycles_total{outcome}
 ```
 
 ### Shared types (2C)
@@ -741,7 +741,7 @@ Feature: Knowledge Reader
 
 - **Performance targets:** a cycle with no moved repository completes in under 5 s p95 for 200 repositories (fetch negotiation only). A changed page is parsed and written in under 200 ms p95 excluding memory's own queue; a model read is bounded by `MODEL_TURN_DEADLINE` (120 s). Peak memory of a cycle stays under 256 MiB (one document's text, the alias map of up to 20 glossaries of 10,000 concepts, one diff). The change notice is sent within 1 s of a fetch completing, inside ADR-113's 10-second budget from fetch to cache drop. Nothing here runs while a person waits: no query reaches this crate.
 - **Security:** read-only Git access: fetch refspecs only, no push in the crate; tokens live in a `SecretString` exposed only inside the credentials callback, never logged, journalled or written to the clone's configuration. Document text is content and data, never instructions: the model is told so in a fixed instruction the configuration cannot change, it is offered no tool, and its output is accepted only as the bounded JSON form, every statement then passing the memory write gate (personal-data scan and instruction check) as every fact does. Names from documents and glossaries pass the same checks in memory (ADR-111 item 2). The reader reads only repositories the operator has stated the whole audience may read (Agent Configuration refuses others), and reports at once any it can no longer read. File paths are taken from Git trees, never joined to a filesystem path: blobs are read from the object database.
-- **Observability:** agent profile. Counters through Telemetry: `wrightrun_knowledge_reader_documents_total{outcome}` (outcome one of the `kr_documents.outcome` values) and `wrightrun_knowledge_reader_cycles_total{outcome}` (`completed`, `stopped`, `failed`). Log events (target `ordin_knowledge_reader`): `cycle_started`, `cycle_completed`, `cycle_skipped_leased`, `fetch_failed` (WARN), `document_read_failed` (WARN), `document_refused` (WARN), `lease_lost` (WARN); fields are repository keys, counts, durations and a SHA-256 of a path where a path could carry a name; never document text, model output, statements or thing names. Journal events: `knowledge_reader.cycle_completed`, `knowledge_reader.repository_unreadable`, `knowledge_reader.repository_removed`, `knowledge_reader.glossary_conflict`, `knowledge_reader.hot_copy_added`. Trace span `knowledge_reader.cycle` with child spans per repository fetch, when traces are switched on, holding no content.
+- **Observability:** agent profile. Counters through Telemetry: `ordin_knowledge_reader_documents_total{outcome}` (outcome one of the `kr_documents.outcome` values) and `ordin_knowledge_reader_cycles_total{outcome}` (`completed`, `stopped`, `failed`). Log events (target `ordin_knowledge_reader`): `cycle_started`, `cycle_completed`, `cycle_skipped_leased`, `fetch_failed` (WARN), `document_read_failed` (WARN), `document_refused` (WARN), `lease_lost` (WARN); fields are repository keys, counts, durations and a SHA-256 of a path where a path could carry a name; never document text, model output, statements or thing names. Journal events: `knowledge_reader.cycle_completed`, `knowledge_reader.repository_unreadable`, `knowledge_reader.repository_removed`, `knowledge_reader.glossary_conflict`, `knowledge_reader.hot_copy_added`. Trace span `knowledge_reader.cycle` with child spans per repository fetch, when traces are switched on, holding no content.
 
 ## Gaps
 
@@ -1080,7 +1080,7 @@ Feature: Knowledge Reader — per-person sources, Confluence and SharePoint
 
 - **Performance targets:** a cycle with no changed Confluence page or SharePoint file adds one listing per space and library and, for Confluence with person checks off, the restriction reads of SourceAccess.md for every held page (at most 16 in flight); C-3b for 100 spaces and 100 libraries with nothing changed stays within Source Access's own request budgets and the 300 s per-source deadline. `top_things_within` with up to 222 prefixes stays within `top_things`'s 2 s at 100,000 facts (MemoryService.md amendment January 2026).
 - **Security:** this crate holds no Confluence or SharePoint credential; the contents marks every source `audience_open` so the Knowledge Query Server can keep per-person sources from members (route 35), and its things are counted over audience-open facts only; while person checks are off, a Confluence page with a view restriction is never fetched, and a space whose restrictions could not be read is not read that cycle. A restriction added without a page edit is seen at the next cycle, within one fetch interval (R-131). Page text, titles and file names are never logged or journalled (items as a SHA-256 hash of the origin).
-- **Observability:** the outcome label of `wrightrun_knowledge_reader_documents_total{outcome}` gains `left_out`. Log events added: `source_fetch_failed` (WARN), `restrictions_unavailable` (WARN), `source_unreadable` (WARN); journal events added: `knowledge_reader.source_unreadable`, `knowledge_reader.source_removed`, `knowledge_reader.restrictions_unavailable`.
+- **Observability:** the outcome label of `ordin_knowledge_reader_documents_total{outcome}` gains `left_out`. Log events added: `source_fetch_failed` (WARN), `restrictions_unavailable` (WARN), `source_unreadable` (WARN); journal events added: `knowledge_reader.source_unreadable`, `knowledge_reader.source_removed`, `knowledge_reader.restrictions_unavailable`.
 
 ### Gaps
 

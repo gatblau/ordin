@@ -160,6 +160,10 @@ pub fn web_page_address(page: ordin_service_api::commands::WebPage) -> &'static 
         WebPage::GithubSshKeys => "https://github.com/settings/ssh/new",
         // spec: ordin-desktop/components/ServiceApi#SVC-MIN-4
         WebPage::ObsDownload => "https://obsproject.com/download",
+        // spec: ordin-desktop/components/ServiceApi#SVC-LH-2
+        WebPage::GoDownload => "https://go.dev/dl/",
+        WebPage::RustupInstall => "https://rustup.rs/",
+        WebPage::NodeDownload => "https://nodejs.org/en/download",
     }
 }
 

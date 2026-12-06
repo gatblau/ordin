@@ -504,7 +504,7 @@
                 </span>
               {/if}
               {#if input.kind === 'documents'}
-                <span class="count">{t('task-form-documents-count', { count: chosen.length, max: input.max ?? 0 })}</span>
+                <span class="documents-count">{t('task-form-documents-count', { count: chosen.length, max: input.max ?? 0 })}</span>
               {/if}
             {/if}
           {/if}
@@ -565,9 +565,11 @@
     font-weight: 400;
     color: var(--color-text-muted);
   }
+  /* "2 of 3 documents" is plain muted text, not the global `.count` badge: on the badge's waiting fill the
+     muted colour fell to 1.3:1 (light) and 1.2:1 (dark). */
   .hint,
   .filled-mark,
-  .count,
+  .documents-count,
   .description {
     color: var(--color-text-muted);
     font-size: 12px;

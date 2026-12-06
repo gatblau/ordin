@@ -520,7 +520,7 @@ impl Installed {
     }
 
     pub fn declaration(&self, text: &str) {
-        std::fs::write(self.folder.join("wrightrun-declaration.yaml"), text).expect("declaration");
+        std::fs::write(self.folder.join("ordin-declaration.yaml"), text).expect("declaration");
     }
 }
 

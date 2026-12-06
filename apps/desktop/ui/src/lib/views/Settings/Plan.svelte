@@ -3,7 +3,7 @@
   // user decision; Approved by the user January 2026): a usage card with Details behind a disclosure, then
   // one card each for How Ordin uses your plan (a radio group), Ways to use less, Limits and More choices.
   // Every row is one element holding its title, its hint and its control; the control is named by the
-  // title and described by the hint, and "Set by your company" is drawn in the hint when the company set it.
+  // title and described by the hint, and "Set in your shared settings" is drawn in the hint when the company set it.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-NS-1
   // spec: ordin-desktop/components/ScreensModule#SM-SW-6

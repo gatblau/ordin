@@ -1,7 +1,7 @@
 # SPEC: Error Handling
 
-> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended January 2026 (`PKG_BUNDLED_AGENT_FIXED`, `PKG_BUNDLED_AGENT_MISSING`, `PKG_BUNDLED_AGENT_REFUSED`, PackageCatalogue.md PKG-REC-2 and PKG-REC-3; Approved by the user 2026-01-10) · amended January 2026 (`UI_BRAND_ICONS_IGNORED`, ADR-117; promoted to Approved by the user January 2026) · amended January 2026 (EH-SEN-1 to EH-SEN-4, a sentence for every code; Approved by the user 2026-01-28) · amended January 2026 (`CAT_REPOSITORY_LIMIT`, CatalogueService.md CAT-LIM-1; Approved 2026-01-29) · amended January 2026 (`OH_COMMAND_UNKNOWN`, OrdinHost.md OH-DLG-1; Approved by the user January 2026) · amended January 2026 (`MEM_TRIPLE_INVALID` and `MEM_TERM_PROPOSAL_INVALID` gain the one-claim and link-word refusals, MemoryService.md MEM-TR-13; user decision) · amended January 2026 (`DSK_SUPPORT_LOG_UNREADABLE`, OrdinDesktop.md DSK-LOG-5; `MEM_TERM_PROPOSAL_INVALID` also for a kind-of-note word used by key, MEM-TR-13 (d); `CRED_BROWSER_FAILED` also for `app.open_web_page`, OrdinDesktop.md DSK-WEB-1; user decision) · amended January 2026 (EH-SEN-3: no sentence sends the person to IT; user decision) · **Mode:** greenfield · **derivedFromHld:** 0.69.0
-> **Implemented in:** `ordin-types` (`CodedError`, `RepairAction`, `TypesError`, module `error_registry` *(chosen here)*); `ordin-service-api` (`ServiceError`, `CommandReply`, `ErrorSentences`, `handle`); `ordin-caller-api` (wrightrun envelope, panic layer); `ordin-hook-relay` and `apps/hook` (hook protocol); `ordin-localisation` (sentences)
+> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended January 2026 (`PKG_BUNDLED_AGENT_FIXED`, `PKG_BUNDLED_AGENT_MISSING`, `PKG_BUNDLED_AGENT_REFUSED`, PackageCatalogue.md PKG-REC-2 and PKG-REC-3; Approved by the user 2026-01-10) · amended January 2026 (`UI_BRAND_ICONS_IGNORED`, ADR-117; promoted to Approved by the user January 2026) · amended January 2026 (EH-SEN-1 to EH-SEN-4, a sentence for every code; Approved by the user 2026-01-28) · amended January 2026 (`CAT_REPOSITORY_LIMIT`, CatalogueService.md CAT-LIM-1; Approved 2026-01-29) · amended January 2026 (`OH_COMMAND_UNKNOWN`, OrdinHost.md OH-DLG-1; Approved by the user January 2026) · amended January 2026 (`MEM_TRIPLE_INVALID` and `MEM_TERM_PROPOSAL_INVALID` gain the one-claim and link-word refusals, MemoryService.md MEM-TR-13; user decision) · amended January 2026 (`DSK_SUPPORT_LOG_UNREADABLE`, OrdinDesktop.md DSK-LOG-5; `MEM_TERM_PROPOSAL_INVALID` also for a kind-of-note word used by key, MEM-TR-13 (d); `CRED_BROWSER_FAILED` also for `app.open_web_page`, OrdinDesktop.md DSK-WEB-1; user decision) · amended January 2026 (EH-SEN-3: no sentence sends the person to IT; user decision) · amended 2026-12-06 (the holder of a refused item, EH-HOLD-1; Approved by the user 2026-12-06) · **Mode:** greenfield · **derivedFromHld:** 0.92.0
+> **Implemented in:** `ordin-types` (`CodedError`, `RepairAction`, `TypesError`, module `error_registry` *(chosen here)*); `ordin-service-api` (`ServiceError`, `CommandReply`, `ErrorSentences`, `handle`); `ordin-caller-api` (caller envelope, panic layer); `ordin-hook-relay` and `apps/hook` (hook protocol); `ordin-localisation` (sentences)
 
 ## Table of contents
 
@@ -35,7 +35,7 @@ One trait, `CodedError` in `ordin-types`, is implemented by every module's error
 |---|---|---|---|
 | Desktop (D) | Yes | Service API envelope over Tauri IPC (`CommandReply`), MCP tool results, hook protocol; Diagnostics holds codes and references | SA-XC-02, SA-ENV-01, SA-ERR-01 |
 | Personal server (P) | Yes | The same, plus the Remote API (HTTP status from the 2C table), chat channels showing the sentence only, `ordin-server` exit statuses | SA-XC-02, SA-ENV-01 |
-| Agent profile (A) | Yes | Caller API with wrightrun's envelope unchanged (SA-ENV-02); start-up report lines `error[CODE]: <sentence>`; exit status 1 on a start refusal | SA-XC-02, SA-ENV-02 |
+| Agent profile (A) | Yes | Caller API with its own error envelope (SA-ENV-02); start-up report lines `error[CODE]: <sentence>`; exit status 1 on a start refusal | SA-XC-02, SA-ENV-02 |
 
 ## Shared Context
 
@@ -84,7 +84,7 @@ pub enum HookReply {
 | Assumption | Value | Source |
 |---|---|---|
 | Code form | `^[A-Z]{2,6}_[A-Z0-9_]{2,60}$`; prefix then one underscore | 2C wire `CommandReply` validation; SA-ERR-01 |
-| Carried wrightrun prefixes | `SRV_`, `WF_`, `CFG_`, `PRE_`, `RUN_`, `CHAT_` keep their names (plus `TOOL_`, `LOAD_`, `REL_`, `DEC_`, `KNOW_`, `AUTH_`, `DB_`, named as carried by Connection Binder, Agent Loader, Release Builder, Knowledge Service, Caller Authentication and Run Queue) | SA-ERR-01; HLD 07 decision 80; CallerAuthentication.md; RunQueue.md |
+| Agent-profile prefixes | `SRV_`, `WF_`, `CFG_`, `PRE_`, `RUN_`, `CHAT_` (plus `TOOL_`, `LOAD_`, `REL_`, `DEC_`, `KNOW_`, `AUTH_`, `DB_`, owned by Connection Binder, Agent Loader, Release Builder, Knowledge Service, Caller Authentication and Run Queue) | SA-ERR-01; HLD 07 decision 80; CallerAuthentication.md; RunQueue.md |
 | D8 renames | ordin's workflow-file codes `WF_` → `WFF_`; Tool request `TOOL_` → `TREQ_`; 2C `REL_REFERENCE_CONFLICT` → `REL_EXISTS_DIFFERENT` | SA-ERR-01 amended; HLD 07 revision 0.49.0 |
 | Correction-round renames (January 2026) | Authoring `AUTH_*` → `AUTHR_*`; `PUB_AUDIENCE_GREW`, `PUB_DELETE_UNCHECKED` → `PUSH_*`; Memory `SCOPE_CROSS_WRITE` → `MEM_SCOPE_CROSS_WRITE`; `PART_DEPRECATED_AS_AGENT` → `PKG_DEPRECATED_AS_AGENT`; `CHARTER_*` → `CHRT_*`; `RUN_ADAPTER_MISMATCH`, `RUN_PAUSE_REASON_MISMATCH` and the seven further 2C `Run` codes (`RUN_ABANDONED_NOT_REMOTE`, `RUN_CACHE_EXCEEDS_TOKENS`, `RUN_ENDED_AT_MISMATCH`, `RUN_END_REASON_TOO_LONG`, `RUN_INPUTS_TOO_MANY`, `RUN_LIMIT_OUT_OF_RANGE`, `RUN_NO_REPLY_NOT_SLACK`) → `RUNST_*`; Server Connector `SRV_ADDRESS_INVALID`, `SRV_PORT_OUT_OF_RANGE`, `SRV_DUPLICATE` → `CONN_*`; `CMD_ROLE_COMBINATION`, `CMD_NOTHING_TO_SERVE` → `SERVER_*`; `SERVER_SECRETS_KEY_*` → Identity and Credentials' `CRED_SECRET_KEY_*`; `APPR_DATASTORE_UNAVAILABLE` → `APPR_STORE_UNAVAILABLE`; removed `TOOL_REGISTER_FAILED`, `RA_SESSION_NOT_EXPORTABLE`, `USAGE_ESTIMATE_OUT_OF_RANGE` | *Registry defects* below; the component specs named there |
 | Caller API envelope | body exactly `{"error": "<sentence>", "code": "<CODE>"}`, `application/json`, no `action` | SA-ENV-02 |
@@ -180,7 +180,7 @@ Feature: Error Handling
     Then the reply has code SVC_INTERNAL and no action
     And an error log line records "XYZ_UNKNOWN"
 
-  Scenario: Edge case — the Caller API keeps wrightrun's envelope
+  Scenario: Edge case — the Caller API keeps its own envelope
     Given a caller resumes a run that is not paused
     When the Caller API answers
     Then the status is 409
@@ -219,17 +219,17 @@ Each prefix with the component specs that raise codes under it and the number of
 | `ARCH_` | Architecture Test (`crates/ordin-arch-test`) | 12 | three added January 2026 (ADR-110) |
 | `AREPO_` | Catalogue Service (`ordin-catalogue`) | 8 |  |
 | `ART_` | Journal And Artefact Store (`ordin-journal`) | 3 |  |
-| `AUTH_` | Caller Authentication (`ordin-caller-auth`) | 7 | wrightrun carried; this crate alone (CallerAuthentication.md; EH-D1 resolved) |
+| `AUTH_` | Caller Authentication (`ordin-caller-auth`) | 7 | this crate alone (CallerAuthentication.md; EH-D1 resolved) |
 | `AUTHR_` | Authoring Service (`ordin-authoring`) | 29 | renamed from `AUTH_` (EH-D1) |
 | `BLOCK_` | Service API (`ordin-service-api`); MCP Front (`ordin-mcp-front`); Ordin Host (`ordin-host`) | 35 | 2C block catalogue; MCP Front and Ordin Host raise their tool-level block refusals under it (McpFront.md, OrdinHost.md Approach) |
 | `BRAND_` | Brand (`ordin-brand`) | 16 |  |
 | `BRG_` | Command Bridge (`ordin-command-bridge`) | 6 |  |
 | `CARD_` | Channel Gateway (`ordin-channel-gateway`) | 2 |  |
 | `CAT_` | Catalogue Service (`ordin-catalogue`) | 23 | `CAT_REPOSITORY_LIMIT` added January 2026 (CatalogueService.md CAT-LIM-1) |
-| `CFG_` | Agent Configuration (`ordin-agent-configuration`) | 47 | wrightrun carried; `CFG_KNOWLEDGE_AUDIENCE_UNATTESTED` added January 2026 (ADR-113); `CFG_KNOWLEDGE_HOST_KIND_MISSING`, `CFG_KNOWLEDGE_HOST_MIXED`, `CFG_KNOWLEDGE_GLOSSARY_RESTRICTED`, `CFG_KNOWLEDGE_CONFLUENCE_RESTRICTED_SPACE`, `CFG_KNOWLEDGE_SHAREPOINT_INCOMPLETE` added January 2026 (ADR-115) |
+| `CFG_` | Agent Configuration (`ordin-agent-configuration`) | 47 | `CFG_KNOWLEDGE_AUDIENCE_UNATTESTED` added January 2026 (ADR-113); `CFG_KNOWLEDGE_HOST_KIND_MISSING`, `CFG_KNOWLEDGE_HOST_MIXED`, `CFG_KNOWLEDGE_GLOSSARY_RESTRICTED`, `CFG_KNOWLEDGE_CONFLUENCE_RESTRICTED_SPACE`, `CFG_KNOWLEDGE_SHAREPOINT_INCOMPLETE` added January 2026 (ADR-115) |
 | `CFL_` | Workspace Service (`ordin-workspaces`) | 4 |  |
 | `CHAN_` | Channel Gateway (`ordin-channel-gateway`) | 20 |  |
-| `CHAT_` | Channel Gateway (`ordin-channel-gateway`) | 12 | wrightrun carried |
+| `CHAT_` | Channel Gateway (`ordin-channel-gateway`) | 12 | — |
 | `CHK_` | Checker (`ordin-checker`) | 10 |  |
 | `CHRT_` | Ordin Host (`ordin-host`) | 8 | renamed from `CHARTER_` (EH-D9) |
 | `CLA_` | Claude Local Adapter (`ordin-claude-adapter`) | 33 |  |
@@ -242,8 +242,8 @@ Each prefix with the component specs that raise codes under it and the number of
 | `CRED_` | Identity And Credentials (`ordin-identity`) | 39 |  |
 | `CREW_` | Crew Orchestrator (`ordin-crew-orchestrator`) | 18 |  |
 | `CSET_` | Project Service (`ordin-projects`) | 3 |  |
-| `DB_` | Run Queue (`ordin-run-queue`) | 1 | wrightrun carried (RunQueue.md; EH-D12 resolved) |
-| `DEC_` | Release Builder (`ordin-release-builder`) | 21 | wrightrun carried |
+| `DB_` | Run Queue (`ordin-run-queue`) | 1 | RunQueue.md; EH-D12 resolved |
+| `DEC_` | Release Builder (`ordin-release-builder`) | 21 | — |
 | `DESK_` | Remote API (`ordin-remote-api`) | 8 |  |
 | `DICT_` | Dictation Service (`ordin-dictation`) | 11 |  |
 | `DSK_` | Ordin Desktop (`apps/desktop`) | 33 | `DSK_DASHBOARD_NOT_FOUND`, `DSK_DASHBOARD_NO_REPORT` and `DSK_PRESENTATION_UNREADABLE` added, amended January 2026 (user decision; Approved by the user January 2026) (OrdinDesktop.md DSK-DBX-1, DSK-DBX-2); `DSK_WRITES_NOT_ATTRIBUTED` added 2026-01-10 (Draft, awaiting the user's approval); the seven `DSK_MODELS_` codes added 2026-01-28 (OrdinDesktop.md amendment 2026-01-28); `DSK_LOGS_CLEAR_FAILED` and `DSK_LOG_FILE_NOT_DELETED` added, amended January 2026 (user decision; Approved by the user January 2026) (OrdinDesktop.md DSK-LOG-2, DSK-LOG-4); `DSK_SUPPORT_LOG_UNREADABLE` added, amended January 2026 (user decision; Approved by the user January 2026) (OrdinDesktop.md DSK-LOG-5) |
@@ -271,12 +271,12 @@ Each prefix with the component specs that raise codes under it and the number of
 | `JIRA_` | Jira Adapter (`ordin-jira`) | 15 | added January 2026, ADR-106 |
 | `JOB_` | Job Runner (`ordin-job-runner`) | 11 |  |
 | `JRNL_` | Journal And Artefact Store (`ordin-journal`) | 19 |  |
-| `KNOW_` | Knowledge Service (`ordin-knowledge`) | 50 | wrightrun codes carried unchanged beside ordin's; 7 added January 2026 (ADR-112), four of them the `okf` module's `KNOW_OKF_*` |
+| `KNOW_` | Knowledge Service (`ordin-knowledge`) | 50 | 7 added January 2026 (ADR-112), four of them the `okf` module's `KNOW_OKF_*` |
 | `KQ_` | Knowledge Query Client (`ordin-knowledge-query-client`); Knowledge Query Server (`ordin-knowledge-query-server`) | 25 | added January 2026 (ADR-113); shared and sanctioned: the client passes the server's refusals through to the Service API, and both raise `KQ_NOT_IN_AUDIENCE`, `KQ_STORE_UNAVAILABLE`, `KQ_BAD_QUERY` and `KQ_CONFIG_INVALID` (KnowledgeQueryClient.md, KnowledgeQueryServer.md); `KQ_ACCOUNT_LINK_REFUSED`, `KQ_ASKER_STATEMENT_INVALID`, `KQ_BAD_ACCOUNTS`, `KQ_DELEGATION_NOT_ALLOWED`, `KQ_NOTICE_REJECTED` added January 2026 (ADR-115); the client passes `KQ_BAD_ACCOUNTS` and `KQ_NOTICE_REJECTED` through |
 | `KRD_` | Knowledge Reader (`ordin-knowledge-reader`) | 17 | added January 2026 (ADR-113); operator-facing only; `KRD_SOURCE_UNREADABLE`, `KRD_SOURCE_FETCH_FAILED`, `KRD_SOURCE_ITEM_REFUSED`, `KRD_RESTRICTIONS_UNAVAILABLE` added January 2026 (ADR-115) |
 | `LANG_` | Project Service (`ordin-projects`) | 3 |  |
 | `LIFE_` | Catalogue Service (`ordin-catalogue`); Handover Service (`ordin-handover`); Checker (`ordin-checker`) | 11 | 2C lifecycle codes; Handover Service enforces one |
-| `LOAD_` | Agent Loader (`ordin-agent-loader`) | 7 | wrightrun carried |
+| `LOAD_` | Agent Loader (`ordin-agent-loader`) | 7 | — |
 | `LOC_` | Localisation (`ordin-localisation`) | 21 | *amended January 2026, ADR-109: 14 person-language codes* |
 | `MAIL_` | Workspace Service (`ordin-workspaces`); Mail Service (`ordin-mail`) | 45 | 2C mail entities: Workspace Service enforces the mail-link codes (MailService.md; EH-D11 resolved) |
 | `MCP_` | MCP Front (`ordin-mcp-front`) | 39 |  |
@@ -294,7 +294,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `PKG_` | Package Catalogue (`ordin-package-catalogue`) | 26 |  |
 | `PKI_` | Package Inspector (`ordin-package-inspector`) | 10 |  |
 | `PLACE_` | File Service (`ordin-files`) | 2 |  |
-| `PRE_` | Release Builder (`ordin-release-builder`) | 15 | wrightrun carried; `PRE_TASK_INVALID` added January 2026 (ADR-119, ReleaseBuilder.md RB-TF-1) |
+| `PRE_` | Release Builder (`ordin-release-builder`) | 15 | `PRE_TASK_INVALID` added January 2026 (ADR-119, ReleaseBuilder.md RB-TF-1) |
 | `PROF_` | Organisation Profile (`ordin-organisation-profile`) | 21 |  |
 | `PROJ_` | Project Service (`ordin-projects`) | 32 |  |
 | `PUB_` | File Service (`ordin-files`) | 5 | File Service only (EH-D4 resolved) |
@@ -303,7 +303,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `RAG_` | Organisation Profile (`ordin-organisation-profile`) | 3 |  |
 | `RAPI_` | Remote API (`ordin-remote-api`) | 7 |  |
 | `REH_` | Authoring Service (`ordin-authoring`) | 4 |  |
-| `REL_` | Agent Loader (`ordin-agent-loader`) | 19 | wrightrun carried; `REL_EXISTS_DIFFERENT` replaces 2C `REL_REFERENCE_CONFLICT` (D8) |
+| `REL_` | Agent Loader (`ordin-agent-loader`) | 19 | `REL_EXISTS_DIFFERENT` replaces 2C `REL_REFERENCE_CONFLICT` (D8) |
 | `REPORT_` | Journal And Artefact Store (`ordin-journal`) | 13 | count corrected January 2026 to this table's rows (user decision) |
 | `RES_` | Resolver And Compiler (`ordin-resolver`) | 32 |  |
 | `REUSE_` | Usage Planner (`ordin-usage-planner`) | 3 |  |
@@ -311,7 +311,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `RREC_` | Run Queue (`ordin-run-queue`) | 4 |  |
 | `RSTEP_` | Journal And Artefact Store (`ordin-journal`) | 4 |  |
 | `RULE_` | Rules Engine (`ordin-rules`) | 26 |  |
-| `RUN_` | Run Queue (`ordin-run-queue`) | 9 | wrightrun carried (Run Queue) only; the seven 2C `Run` codes moved to `RUNST_` (EH-D8 resolved). The Session Supervisor writes one carried value, `RUN_LIMIT`, as the `error_code` of its `run_summary` log event, and owns no `RUN_` code |
+| `RUN_` | Run Queue (`ordin-run-queue`) | 9 | Run Queue only; the seven 2C `Run` codes moved to `RUNST_` (EH-D8 resolved). The Session Supervisor writes one carried value, `RUN_LIMIT`, as the `error_code` of its `run_summary` log event, and owns no `RUN_` code |
 | `RUNST_` | Session Supervisor (`ordin-session-supervisor`) | 9 | ordin's 2C `Run` entity codes, renamed from `RUN_` (EH-D8 resolved; SessionSupervisor.md Shared Context) |
 | `SACC_` | Source Access (`ordin-source-access`) | 10 | added January 2026 (ADR-115); internal only — the Knowledge Query Server maps them to `KQ_` codes on its routes |
 | `SBX_` | Sandbox (`ordin-sandbox`) | 30 |  |
@@ -324,7 +324,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `SP_` | SharePoint Adapter (`ordin-sharepoint`) | 16 |  |
 | `SPROF_` | Ordin Server (`apps/server`) | 2 |  |
 | `SRC_` | Workspace Service (`ordin-workspaces`) | 5 |  |
-| `SRV_` | Caller API (`ordin-caller-api`); Shared Types (`ordin-types`); Remote API (`ordin-remote-api`) | 25 | Shared and sanctioned: wrightrun carried (Caller API), the routing refusals the Remote API raises too, and `SRV_BAD_CURSOR` (Shared types; SA-ERR-01); count corrected January 2026 to this table's rows (user decision) |
+| `SRV_` | Caller API (`ordin-caller-api`); Shared Types (`ordin-types`); Remote API (`ordin-remote-api`) | 25 | Shared and sanctioned: the Caller API's codes, the routing refusals the Remote API raises too, and `SRV_BAD_CURSOR` (Shared types; SA-ERR-01); count corrected January 2026 to this table's rows (user decision) |
 | `STA_` | Slack Thread Adapter (`ordin-slack-thread-adapter`) | 16 |  |
 | `START_` | Journal And Artefact Store (`ordin-journal`); Session Supervisor (`ordin-session-supervisor`) | 5 | 2C `StartUpReportItem` codes; the Session Supervisor checks the item list |
 | `STEP_` | Crew Orchestrator (`ordin-crew-orchestrator`) | 13 |  |
@@ -338,7 +338,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `TG_` | Telegram Service (`ordin-telegram-service`) | 38 |  |
 | `TGA_` | Telegram Adapter (`ordin-telegram-adapter`) | 20 |  |
 | `TIMER_` | Duty Timer (`ordin-duty-timer`) | 1 |  |
-| `TOOL_` | Connection Binder (`ordin-connection-binder`) | 16 | wrightrun carried |
+| `TOOL_` | Connection Binder (`ordin-connection-binder`) | 16 | — |
 | `TREQ_` | Journal And Artefact Store (`ordin-journal`) | 4 | renamed from `TOOL_` (D8) |
 | `TRIG_` | Trigger Service (`ordin-triggers`) | 27 |  |
 | `TRX_` | Transcription Service (`ordin-dictation`, module `transcription`) | 13 | added January 2026 (amended January 2026; user decision; Approved by the user January 2026) (TranscriptionService.md); shares its crate, not its prefix, with `DICT_` |
@@ -349,7 +349,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `VOICE_` | Ordin Host (`ordin-host`) | 3 |  |
 | `WCI_` | Workspace Service (`ordin-workspaces`) | 3 |  |
 | `WDL_` | Catalogue Service (`ordin-catalogue`) | 4 |  |
-| `WF_` | File Service (`ordin-files`) | 6 | wrightrun carried (work folder) |
+| `WF_` | File Service (`ordin-files`) | 6 | work folder |
 | `WFF_` | Ordin Host (`ordin-host`) | 43 | renamed from `WF_` (D8) |
 | `WS_` | Workspace Service (`ordin-workspaces`) | 37 | 5 added January 2026 (ADR-121: `WS_ORIGIN_INVALID`, `WS_NOT_TEAM`, `WS_RESULT_PATH_INVALID`, `WS_RESULT_PATH_TAKEN`, `WS_GRANT_NOT_FOUND`) |
 | `YAML_` | Shared Types (`ordin-types`) | 3 | restricted YAML reader `ordin_types::yaml` |
@@ -359,7 +359,7 @@ Each prefix with the component specs that raise codes under it and the number of
 **2202 codes, 82 owning components.** *Amended 2026-02-23 (syncheck, approved by the user): count corrected to this table's rows (it read 2173 before these additions); eleven codes the code's registry and the component specs already held added here — `FILE_CHANGED_SINCE_RUN`, `FILE_MOVE_INTO_ITSELF`, `FILE_MOVE_IN_USE`, `FILE_MOVE_NAME_TAKEN`, `FILE_MOVE_PLACE_REFUSED`, `FILE_NOT_KEPT_BEFORE_RUN`, `FILE_REVEAL_FAILED`, `FILE_RUN_STILL_WRITING`, `FILE_RUN_TOO_MANY_CHANGES`, `OH_RUN_NOT_ENDED`, and `OH_STORE_FAILED` (with its Ordin Host Error Table row); no owner added.* *Amended 2026-02-18 (plan 13 Phase 13; Approved by the user 2026-02-18): `MEM_STANCE_INVALID`, `MEM_STANCE_UNKNOWN` and `MEM_TOO_MANY_STANCES` added (a fact's stance, MemoryService.md MEM-ST-2 to MEM-ST-7); no owner added.* *Amended 2026-02-04 (ADR-125, approved by the user): `SETUP_CHOICE_NOT_SAVED`, `SETUP_HARNESS_NOT_OFFERED` and `SETUP_NO_CHOICE_PENDING` added (the first-start choice of assistant, SetupAssistant.md SET-CHO-4, OrdinDesktop.md DSK-CHO-2); the code's registry holds them; no owner added.* *Amended 2026-01-31 (approved by the user): 6 codes added for Ordin's minutes and transcription tools — `MIN_JOB_NOT_READY` (Minutes Service) and five `OH_` codes (Ordin Host); none is in a build without `minutes`; no owner added.* *Amended January 2026 (amended January 2026; user decision; Approved by the user January 2026): 43 codes added for meeting minutes — `MIN_` (12, Minutes Service), `OBS_` (12, OBS Recorder Adapter), `TRX_` (13, Transcription Service), `MINUTES_` (3, 2C validation, Journal) and `OH_MINUTES_INPUT_INVALID`, `OH_MINUTES_INVALID`, `OH_MINUTES_NOT_KEPT` (Ordin Host); none is in a build without the `minutes` switch except the three `MINUTES_` codes, whose table exists in every build;* *Amended January 2026 (user decision; Approved by the user January 2026): `DSK_DASHBOARD_NOT_FOUND`, `DSK_DASHBOARD_NO_REPORT` and `DSK_PRESENTATION_UNREADABLE` added (a dashboard saved as a file or added to a presentation, OrdinDesktop.md DSK-DBX-1, DSK-DBX-2); the code's registry holds them; no owner added.* *Amended January 2026 (user decision): counted from this table's rows, which were 2,113, not the 2080 this line stated; `CRAFT_OPEN_REFUSED` (CraftToolkit.md SA-RECON-11) and `MEM_HELD_CHANGED` (MemoryService.md SA-TRUST-05), in their owners' Error Tables and in the code's registry but missing here, are added. The code's compiled-in registry, `crates/ordin-types/src/error_registry/table.rs`, holds 2,084 of the 2,115: the 31 not yet in it are the ten `SACC_` codes, five `KQ_`, four `KRD_`, five `CFG_KNOWLEDGE_` and four `SERVER_` codes of ADR-115, and `UI_BRAND_FONT_FAILED`, `UI_BRAND_ICONS_IGNORED`, `UI_BRAND_TOKEN_IGNORED` (ADR-116, ADR-117). The per-prefix counts of `CRAFT_`, `MEM_`, `OH_`, `REPORT_`, `SRV_` and `UI_` are corrected to this table's rows.* *Amended January 2026 (user decision): `DSK_SUPPORT_LOG_UNREADABLE` added (a log file the support file cannot read, OrdinDesktop.md DSK-LOG-5); no owner added.* *Amended January 2026 (user decision): `DSK_LOGS_CLEAR_FAILED` and `DSK_LOG_FILE_NOT_DELETED` added (the log files' limits and **Clear logs**, OrdinDesktop.md DSK-LOG-2 and DSK-LOG-4); no owner added.* *Amended January 2026 (ADR-118; Approved by the user January 2026): 18 `MEM_` codes added for facts as triples and link words; no owner added.* *Amended January 2026 (ADR-119, ADR-121; Approved by the user January 2026): 30 codes added — `AM_TASK_INPUT_INVALID`, `AM_TASK_BODY_INVALID` (Agent Model), `OH_TASK_UNREADABLE` (Ordin Host), `PRE_TASK_INVALID` (Release Builder), five `WS_` codes (Workspace Service) and 21 `TEAM_WS_` codes (Team Knowledge Service); no owner added.* *Amended January 2026 (OH-DC-1): `OH_CONVERSATION_NOT_DELETABLE` added; no owner added.* *Amended January 2026 (plan 05 Phase 9 and FU-019): 9 codes removed — `OH_ITEM_WAITING` (items can no longer be closed) and the eight `SETUP_HELP_*` codes (there is no help request); the action `send_to_it` is removed from `RepairAction`, so a code whose row names it has no action.* *Amended 2026-01-28: seven codes added, `DSK_MODELS_BLOCKED`, `DSK_MODELS_DISK_FULL`, `DSK_MODELS_INTERRUPTED`, `DSK_MODELS_MISMATCH`, `DSK_MODELS_NOT_IN_BUILD`, `DSK_MODELS_OFFLINE` and `DSK_MODELS_WRITE_FAILED` (the memory models download, OrdinDesktop.md DSK-MD-1 to DSK-MD-12); no owner added.* *Amended 2026-01-10 (Approved by the user January 2026): `DSK_WRITES_NOT_ATTRIBUTED` added (the desktop refuses to start when the Hook Relay attributes no writes, OrdinDesktop.md DSK-WIRE-2).* *Amended 2026-01-10: counts corrected for rows already in the table — `MCP_` 37 to 39 (`MCP_BLOCK_STORE_ALREADY_BOUND`, `MCP_BLOCK_STORE_NOT_BOUND`) and `SETUP_` 40 to 41 (`SETUP_SECOND_INSTALL`, now also in the code registry).* *Amended 2026-01-10: `PUSH_COPY_LINKED` added (**Try again** refused for a copy a linked folder made, PushService.md SA-PUSH-LINKED-02).* *Amended 2026-01-10: `PUSH_APPROVED_VERSION_CHANGED` added (an approved item whose document changed after approval is not sent, PushService.md §C2).* *Amended 2026-01-10: `MEM_TOO_MANY_FOLDERS` added (a recall past the memory component's 32 collections).* *Amended January 2026 (ADR-115): 28 codes added from the new Source Access (10, prefix `SACC_`) and the Agent Configuration (5), Knowledge Query Server (5, `KQ_`), Knowledge Reader (4) and ordin server (4) amendments; one owner added.* *Amended January 2026 (ADR-114): 6 codes added — `SVC_NOT_IN_THIS_VERSION` (Service API) and `SETUP_SELF_UPDATE_UNAVAILABLE`, `SETUP_UPDATE_NO_ARCHIVE`, `SETUP_UPDATE_REPLACE_FAILED`, `SETUP_UPDATE_IN_PROGRESS`, `SETUP_UPDATE_VERSION_CHANGED` (Setup Assistant); no owner added.* *Amended January 2026 (ADR-112, ADR-113): 50 codes added from the new Knowledge Query Client and Knowledge Query Server (20, prefix `KQ_`, shared by the two) and Knowledge Reader (13, `KRD_`), and the Knowledge Service (7), Memory Service (3), Team Knowledge Service (3), Agent Configuration (1), Ordin Server (1), Screens Module (1) and Phase 2C scope rule (1) amendments; the count before was 1958 rows, counted on January 2026, not the 1915 this line stated.* *Amended January 2026 (ADR-109): 18 codes added from the Localisation (14), Ordin Host (3) and Screens Module (1) amendments.* *Amended January 2026 (ADR-108): 1 code added from the Ordin Host amendment (`OH_CONVERSATION_NOT_CONTINUABLE`). Amended January 2026 (ADR-107): 9 codes added from the Agent Configuration (4), Model Policy (1), Claude Local Adapter (1), Rules Engine (1), Connection Binder (1) and Slack Channel Adapter (1) amendments; 1 removed (`MPOL_PROVIDER_NOT_READY`). Amended January 2026 (ADR-106): 25 codes added from the Jira Adapter (15) and the Handover (5), Workspace (4) and Catalogue (1) Services' amendments. Amended January 2026 (ADR-104): 5 codes added from the Knowledge (4) and File (1) Services' amendments. Amended January 2026 (ADR-103): 28 codes added from the Team Knowledge Service (20) and the Memory (4), Knowledge (1) and Push (3) Services' amendments. Amended January 2026 (ADR-102): 66 codes added from the Slack Service and the amended specs.* Generated from the component specs and the Phase 2C files on January 2026 (see *Approach*); regenerate rather than edit by hand. Columns:
 
 - **Owner** — the component spec whose crate raises the code; *also* names specs that pass it through, map it to their surface, or check the same 2C rule.
-- **Surface** — where a caller outside the crate meets the code: *Service API* (a `CommandReply` error over Tauri IPC or the Remote API, through `CodedError`); *Remote API* (an HTTP-level refusal of the transport); *Caller API* (wrightrun envelope, agent profile); *hook* (a deny to the ordin hook); *MCP tool* (a tool result the model reads); *internal* (a start refusal, exit status, run or job outcome, journal or log record that no API returns as such); *log field only* (a carried value written only into a log event's field, never returned or recorded as an outcome). A module code of a desktop or personal-server module is listed as *Service API* when its owner spec returns it as `Err`, because a command that calls the module propagates it.
+- **Surface** — where a caller outside the crate meets the code: *Service API* (a `CommandReply` error over Tauri IPC or the Remote API, through `CodedError`); *Remote API* (an HTTP-level refusal of the transport); *Caller API* (caller envelope, agent profile); *hook* (a deny to the ordin hook); *MCP tool* (a tool result the model reads); *internal* (a start refusal, exit status, run or job outcome, journal or log record that no API returns as such); *log field only* (a carried value written only into a log event's field, never returned or recorded as an outcome). A module code of a desktop or personal-server module is listed as *Service API* when its owner spec returns it as `Err`, because a command that calls the module propagates it.
 - **HTTP status** — Caller API status, Remote API transport status, or `200 (kind: error)` for a Service API refusal carried by the Remote API (2C table); `—` where no HTTP surface carries it.
 - **Retryable** — from the owner row: `Err(retryable)`, 503 or 429 → yes; `yes / no (per row)` where the owner raises it for both kinds of cause.
 - **Src** — `ET` the owner's Error Table; `2C` a Phase 2C validation code the owner copies into its Shared Context; `2C-only` a Phase 2C validation code no component spec copies, registered under the crate that owns its prefix (for `START_`, `STEP_` the crate that checks the 2C entity); `IL` a code *chosen here* in a validation table of the owner's Internal Logic or Public Interface, with no Error Table row of its own.
@@ -695,6 +695,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `CLA_INPUT_INVALID` | Claude Local Adapter | Service API | 200 (`kind: error`) | no | Command name, arguments or text outside 2C limits | ET |
 | `CLA_MCP_OPEN_FAILED` | Claude Local Adapter | Service API | 200 (`kind: error`) | yes | MCP Front `open_session` fails | ET |
 | `CLA_NOT_PAUSED` | Claude Local Adapter | Service API | 200 (`kind: error`) | no | `resume` of a run that is not paused | ET |
+| `CLA_RUN_PAUSED` | Claude Local Adapter | Service API | 200 (`kind: error`) | no | `tell` of a run that is paused, parked or signing in (ClaudeLocalAdapter.md CLA-TELL-2) | ET |
 | `CLA_RESUME_MISMATCH` | Claude Local Adapter | Service API | 200 (`kind: error`) | no | `resume` with another `approval_id` or a wrong decision kind | ET |
 | `CLA_RULES_UNAVAILABLE` | Claude Local Adapter | internal | — | no | Rules Engine unavailable at run start or end | ET |
 | `CLA_RUN_START_ENDED` | Claude Local Adapter | internal | — | no | Rules Engine ends the run at start (`StartOutcome::Ended` or `Replied`) | ET |
@@ -717,6 +718,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `CMD_PLACEHOLDER_MISSING` | Agent Loader *(also: Session Supervisor)* | internal | — | no | The command's prompt body holds no `${input:arguments}` (L-23.4) | ET |
 | `CMD_PROMPT_UNREADABLE` | Agent Loader *(also: Session Supervisor)* | internal | — | no | The command's prompt file is absent, unreadable, not UTF-8 or has no front matter (L-23.2, L-23.3) | ET |
 | `CMD_UNKNOWN_COMMAND` | Agent Loader *(also: Session Supervisor)* | internal | — | no | A run's command is not a command of the manifest (L-23.1) | ET |
+| `CODE_BASE_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | `based_on` names a task of another project (ProjectService.md PRJ-WFC-1; added 2026-12-06) | 2C |
 | `CODE_BRANCH_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | branch: `ordin/` + 1–100 chars `[a-z0-9-]` (assumed), valid git ref | 2C |
 | `CODE_COMMIT_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | base_commit: 40 lowercase hex chars | 2C |
 | `CODE_GROUP_TOO_SMALL` | Project Service | Service API | 200 (`kind: error`) | no | attempt_group_id: a group holds 2 or more tasks on the same request (04:147) | 2C |
@@ -879,6 +881,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `CREW_TAKE_OVER_REFUSED` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | Ordin asks for a take-over the orchestrator does not accept (D.8) | ET |
 | `CREW_TOO_MANY_MEMBERS` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | More than 8 members (A.1) | ET |
 | `CREW_WORKFLOW_MISMATCH` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | workflow_id, workflow_version: both present or both absent | 2C |
+| `CHRT_CODE_STEP_INVALID` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | a coding step's agent is not an agent instance, or its `code_in` is not a linked repository open as a project (CrewOrchestrator.md CO-CODE-1, added 2026-12-06) | 2C |
 | `CSET_DUPLICATE` | Project Service | Service API | 200 (`kind: error`) | no | coding_task_id: unique (one change set per coding task, 04:147) | 2C |
 | `CSET_HUNK_TOO_LARGE` | Project Service | Service API | 200 (`kind: error`) | no | entries.hunk: ≤ 1 MiB each (assumed) | 2C |
 | `CSET_UNDECIDED_ENTRIES` | Project Service | Service API | 200 (`kind: error`) | no | state = settled: no entry `pending` | 2C |
@@ -1587,6 +1590,9 @@ Each prefix with the component specs that raise codes under it and the number of
 | `OH_MINUTES_FOLDER_UNKNOWN` | Ordin Host | MCP tool | — | no | `folder` names no local folder of the workspace (OH-MIN-6) (Approved by the user, 2026-01-31 ("approve as written")) | ET |
 | `OH_MINUTES_NOT_KEPT` | Ordin Host | internal | — | yes | Minutes run ended without `keep_minutes` (OH-MIN-1) (amended January 2026; user decision; Approved by the user January 2026) | ET |
 | `OH_MINUTES_PATH_INVALID` | Ordin Host | MCP tool | — | no | A file path that is not relative or leaves its folder, or an export extension that does not match (OH-MIN-6, OH-MIN-8) (Approved by the user, 2026-01-31 ("approve as written")) | ET |
+| `OH_RUN_ENDED` | Ordin Host | Service API | 200 (`kind: error`) | no | Steering a coding run that has ended (OrdinHost.md OH-STEER-3); added 2026-12-06 | ET |
+| `OH_STEER_NOT_STARTED` | Ordin Host | Service API | 200 (`kind: error`) | no | Steering a coding run that waits to start; nothing is queued (OrdinHost.md OH-STEER-3); added 2026-12-06 | ET |
+| `OH_STEER_UNSUPPORTED` | Ordin Host | Service API | 200 (`kind: error`) | no | Steering a coding run whose agent offers no tell (OrdinHost.md OH-STEER-3); added 2026-12-06 | ET |
 | `OH_TRANSCRIPTION_NOT_READY` | Ordin Host | MCP tool | — | no | `read_transcription` on a job that is not text for Ordin, or not ready (OH-MIN-7) (Approved by the user, 2026-01-31 ("approve as written")) | ET |
 | `OH_NAME_SUFFIXED` | Ordin Host | Service API | 200 (`kind: error`) | no | Name already used on import | ET |
 | `OH_NEEDS_AGENTS` | Ordin Host | Service API | 200 (`kind: error`) | no | Immediate start of a workflow that needs agents | ET |
@@ -1658,7 +1664,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `PKG_TRIAL_NO_SCOPE` | Package Catalogue | Service API | 200 (`kind: error`) | no | `source_scope` asked for a trial of an own draft | ET |
 | `PKG_UNSAFE` | Package Catalogue | internal | — | no | Checks fail | ET |
 | `PKI_BUNDLE_UNREADABLE` | Package Inspector | Service API | 200 (`kind: error`) | no | Bundle directory missing, or its plan hash differs from the lock file's, or a part's primary file cannot be read at `part_page` | ET |
-| `PKI_DECLARATION_INVALID` | Package Inspector | Service API | 200 (`kind: error`) | no | `wrightrun-declaration.yaml` does not parse into the Rules Engine's `Declaration` | ET |
+| `PKI_DECLARATION_INVALID` | Package Inspector | Service API | 200 (`kind: error`) | no | `ordin-declaration.yaml` does not parse into the Rules Engine's `Declaration` | ET |
 | `PKI_DECLARATION_REFUSED` | Package Inspector | Service API | 200 (`kind: error`) | yes | The Rules Engine refuses the rule set (`load_rule_set` → `RulesError`) | ET |
 | `PKI_DECLARATION_TOO_LARGE` | Package Inspector | Service API | 200 (`kind: error`) | no | Declaration over 1 MiB (1,048,576 bytes) | ET |
 | `PKI_FOLDER_UNREADABLE` | Package Inspector | Service API | 200 (`kind: error`) | yes / no (per row) | Agent folder cannot be listed or read (transient) | ET |
@@ -1706,6 +1712,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `PROF_UNVERIFIED_ACTIVATION` | Organisation Profile | Service API | 200 (`kind: error`) | no | Activation of a row that is not `verified` | ET |
 | `PROF_VERSION_NOT_NEWER` | Organisation Profile | Service API | 200 (`kind: error`) | no | Version not newer than the active one | ET |
 | `PROJ_BRANCH_EXISTS` | Project Service | Service API | 200 (`kind: error`) | no | Branch name taken | ET |
+| `PROJ_BRANCH_IN_USE` | Project Service | Service API | 200 (`kind: error`) | no | The engineer's working copy has the workflow branch checked out (ProjectService.md PRJ-CG-7; added 2026-12-06) | 2C |
 | `PROJ_BRANCH_MISMATCH` | Project Service | Service API | 200 (`kind: error`) | no | 2C rule broken | ET |
 | `PROJ_CHECKS_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | 2C rule broken | ET |
 | `PROJ_CHECK_DENIED` | Project Service | Service API | 200 (`kind: error`) | no | Check command denied by the rules or the person | ET |
@@ -1717,6 +1724,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `PROJ_GIT_FAILED` | Project Service | Service API | 200 (`kind: error`) | no | Other git2 error | ET |
 | `PROJ_IDE_NOT_FOUND` | Project Service | Service API | 200 (`kind: error`) | no | IDE not found / failed to start | ET |
 | `PROJ_IDE_START_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | IDE not found / failed to start | ET |
+| `PROJ_LANGUAGE_NOT_OFFERED` | Project Service | Service API | 200 (`kind: error`) | no | A language Ordin does not offer, Java included (PRJ-LSF-1) | ET |
 | `PROJ_LSP_METHOD_NOT_ALLOWED` | Project Service | Service API | 200 (`kind: error`) | no | Editor sent an LSP method outside the list | ET |
 | `PROJ_LSP_UNAVAILABLE` | Project Service | Service API | 200 (`kind: error`) | yes | Language server off, failed, or not confirmed for worktrees (C-33) | ET |
 | `PROJ_NOTHING_TO_COMMIT` | Project Service | Service API | 200 (`kind: error`) | no | Nothing to commit | ET |
@@ -1724,10 +1732,15 @@ Each prefix with the component specs that raise codes under it and the number of
 | `PROJ_NOT_FOUND` | Project Service | Service API | 200 (`kind: error`) | no | Project id unknown | ET |
 | `PROJ_ORIGIN_CHANGED` | Project Service | Service API | 200 (`kind: error`) | no | Remote moved since the files were read | ET |
 | `PROJ_PLACE_ALREADY_OPEN` | Project Service | Service API | 200 (`kind: error`) | no | Place already open as a project | ET |
+| `PROJ_PUSH_DENIED` | Project Service | Service API | 200 (`kind: error`) | no | The person rejected the push card of a workflow branch (ProjectService.md PRJ-CG-6; added 2026-12-06) | 2C |
 | `PROJ_PUSH_REFUSED` | Project Service | Service API | 200 (`kind: error`) | yes | Push rejected (permission, protected branch, non-fast-forward) | ET |
 | `PROJ_RATE_LIMITED` | Project Service | Service API | 200 (`kind: error`) | yes | Host rate limit | ET |
 | `PROJ_REMOTE_UNREACHABLE` | Project Service | Service API | 200 (`kind: error`) | yes | Remote unreachable, unsupported host, SSH remote | ET |
+| `PROJ_REMOVE_NOT_CONFIRMED` | Project Service | Service API | 200 (`kind: error`) | no | Remove branch sent without confirmation (ProjectService.md PRJ-CG-7; added 2026-12-06) | 2C |
+| `PROJ_SERVER_CHECK_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | Language server's version unreadable (retryable) or untested (returned permanent) (PRJ-LSF-3) | ET |
 | `PROJ_SERVER_INSTALL_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | Language server could not be installed | ET |
+| `PROJ_SERVER_NOT_FOUND` | Project Service | Service API | 200 (`kind: error`) | no | The language's server is not on this computer (PRJ-LSF-3) | ET |
+| `PROJ_SERVER_PATH_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | The set language-server program path is invalid (PRJ-LSF-4) | ET |
 | `PROJ_SIGN_IN_NEEDED` | Project Service | Service API | 200 (`kind: error`) | no | No GitHub or GitLab sign-in | ET |
 | `PROJ_TASK_NOT_FOUND` | Project Service | Service API | 200 (`kind: error`) | no | Task id unknown / wrong state for the call | ET |
 | `PROJ_TASK_STATE_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | Task id unknown / wrong state for the call | ET |
@@ -1735,6 +1748,9 @@ Each prefix with the component specs that raise codes under it and the number of
 | `PROJ_TOO_MANY_ATTEMPTS` | Project Service | Service API | 200 (`kind: error`) | no | Attempts above the company's cap | ET |
 | `PROJ_TOO_MANY_FOLLOWED` | Project Service | Service API | 200 (`kind: error`) | no | More than 20 followed repositories | ET |
 | `PROJ_UNDECIDED_CHANGES` | Project Service | Service API | 200 (`kind: error`) | no | Commit while changes wait for a decision | ET |
+| `PROJ_WORKFLOW_BRANCH_NOT_FOUND` | Project Service | Service API | 200 (`kind: error`) | no | No such workflow branch, or it was brought in or removed (ProjectService.md PRJ-CG-5 to PRJ-CG-7; added 2026-12-06) | 2C |
+| `PROJ_WORKFLOW_CHECKS_FAILED` | Project Service | Service API | 200 (`kind: error`) | no | A check command failed before a workflow commit (ProjectService.md PRJ-WFC-4; added 2026-12-06) | 2C |
+| `PROJ_WORKFLOW_COMMIT_OFF` | Project Service | Service API | 200 (`kind: error`) | no | The workflow's or the workspace's commit switch is off (ProjectService.md PRJ-WFC-3, PRJ-CG-8; added 2026-12-06) | 2C |
 | `PROJ_WORKING_COPY_DIRTY` | Project Service | Service API | 200 (`kind: error`) | no | Switch would overwrite uncommitted changes | ET |
 | `PROJ_WORKTREE_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | Worktree or branch could not be created or removed | ET |
 | `PUB_AUDIENCE_INVALID` | File Service | Service API | 200 (`kind: error`) | no | Published copy `audience` outside 1–500 characters | 2C |
@@ -1806,6 +1822,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `RA_MODEL_UNKNOWN` | Runtime Adapter Interface | Service API | 200 (`kind: error`) | no | Model given to a remote adapter | ET |
 | `RA_PLAN_INVALID` | Runtime Adapter Interface | internal | — | no | Harness plan outside 3–7 steps or 1–80 characters | ET |
 | `RA_RESUME_MISMATCH` | Runtime Adapter Interface *(also: Hosted Agent Adapter)* | Service API | 200 (`kind: error`) | no | An adapter's own input check fails | ET |
+| `RA_RUN_PAUSED` | Runtime Adapter Interface | Service API | 200 (`kind: error`) | no | A message told to a run that is paused (RuntimeAdapterInterface.md RA-TELL-3); added 2026-12-06 | ET |
 | `RA_SIGNED_OUT` | Runtime Adapter Interface *(also: Session Supervisor)* | Service API | 200 (`kind: error`) | no | Harness signed out | ET |
 | `RA_SNAPSHOT_INCONSISTENT` | Runtime Adapter Interface | Service API | 200 (`kind: error`) | no | Snapshot end and state disagree | ET |
 | `RA_TARGET_MISMATCH` | Runtime Adapter Interface *(also: Hosted Agent Adapter, Session Supervisor, Slack Thread Adapter)* | Service API | 200 (`kind: error`) | no | An adapter's own input check fails | ET |
@@ -1934,7 +1951,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `RUN_BAD_INPUT` | Run Queue *(also: Duty Timer)* | internal | — | no | Input breaks a rule of step 1 or step 6, `pause` with no pending item, or `end` with `Control` and `ended_by_control` false (step 12) | ET |
 | `RUN_DUPLICATE_ID` | Run Queue | internal | — | no | `enqueue` with a `run_id` a run already has | ET |
 | `RUN_LEASE_LOST` | Run Queue | internal | — | no | `end`, `pause`, `record_cancelled`, `append_progress` by an instance that no longer holds the lease | ET |
-| `RUN_LIMIT` | Run Queue (wrightrun carried) *(also: Session Supervisor, emits it in `run_summary` only)* | log field only | — | no | The run ended at a limit; written by the Session Supervisor as the `error_code` value of the `run_summary` log event (SessionSupervisor.md Internal Logic), never returned to a caller | IL |
+| `RUN_LIMIT` | Run Queue *(also: Session Supervisor, emits it in `run_summary` only)* | log field only | — | no | The run ended at a limit; written by the Session Supervisor as the `error_code` value of the `run_summary` log event (SessionSupervisor.md Internal Logic), never returned to a caller | IL |
 | `RUN_NOT_CANCELLABLE` | Run Queue *(also: Caller API)* | Caller API, internal | 409 | no | `cancel` of a run that has ended or does not exist | ET |
 | `RUN_NOT_PAUSED` | Run Queue *(also: Caller API)* | Caller API, internal | 409 | no | `resume` of a run that is not paused or does not exist | ET |
 | `RUN_SESSION_RECORD_TOO_LARGE` | Run Queue | internal | — | no | `pause` with a session record over 64 MiB | ET |
@@ -2047,10 +2064,15 @@ Each prefix with the component specs that raise codes under it and the number of
 | `SETUP_HARNESS_NOT_OFFERED` | Setup Assistant | Service API | 200 (`kind: error`) | no | `choose_harness` with a harness the first-start question did not offer (SET-CHO-4, DSK-CHO-2) | ET |
 | `SETUP_HARNESS_UNKNOWN` | Setup Assistant | Service API | 200 (`kind: error`) | no | No probe registered for the harness | ET |
 | `SETUP_HARNESS_UNTESTED` | Setup Assistant | Service API | 200 (`kind: error`) | no | Harness version not in `tested_versions` | ET |
+| `SETUP_LANGUAGE_SERVER_CHECK_FAILED` | Setup Assistant | Service API | 200 (`kind: error`) | yes | Language server's version command failed, timed out, was refused or printed no version (SET-LSF-5) | ET |
 | `SETUP_LANGUAGE_SERVER_DIGEST_MISMATCH` | Setup Assistant | Service API | 200 (`kind: error`) | no | Downloaded language server's SHA-256 differs from the pinned one | ET |
-| `SETUP_LANGUAGE_SERVER_INSTALL_FAILED` | Setup Assistant | Service API | 200 (`kind: error`) | yes | Language server install failed (download, unpack, missing binary) | ET |
+| `SETUP_LANGUAGE_SERVER_INSTALL_FAILED` | Setup Assistant | Service API | 200 (`kind: error`) | yes | The language's toolchain failed, timed out or was refused while installing its helper (SET-LSI-5; reinstated 2026-12-06, ADR-134) | ET |
 | `SETUP_LANGUAGE_SERVER_NOT_APPROVED` | Setup Assistant | Service API | 200 (`kind: error`) | no | Language server not approved by the profile | ET |
+| `SETUP_LANGUAGE_SERVER_NOT_FOUND` | Setup Assistant | Service API | 200 (`kind: error`) | no | The person's language server is not on this computer (SET-LSF-4, SET-LSF-7) | ET |
+| `SETUP_LANGUAGE_SERVER_PATH_INVALID` | Setup Assistant | Service API | 200 (`kind: error`) | no | The set language-server path is not an absolute path to an executable file (SET-LSF-4) | ET |
 | `SETUP_LANGUAGE_SERVER_PLATFORM_UNSUPPORTED` | Setup Assistant | Service API | 200 (`kind: error`) | no | No download for this computer's platform | ET |
+| `SETUP_LANGUAGE_SERVER_UNTESTED` | Setup Assistant | Service API | 200 (`kind: error`) | no | Language server's version differs from the tested one (SET-LSF-6) | ET |
+| `SETUP_LANGUAGE_TOOLCHAIN_MISSING` | Setup Assistant | Service API | 200 (`kind: error`) | no | The language's toolchain (`go`, `rustup`, `npm`) is not on this computer, so its helper cannot be installed (SET-LSI-2, SET-LSI-3; 2026-12-06, ADR-134) | ET |
 | `SETUP_NO_CHOICE_PENDING` | Setup Assistant | Service API | 200 (`kind: error`) | no | `choose_harness` with no first-start question waiting (SET-CHO-4, DSK-CHO-2) | ET |
 | `SETUP_NO_HARNESS_ACCESS` | Setup Assistant | Service API | 200 (`kind: error`) | no | Harness reports no access / no seat | ET |
 | `SETUP_NO_PROFILE_ADDRESS` | Setup Assistant | Service API | 200 (`kind: error`) | no | Installer carried no profile address | ET |
@@ -2221,10 +2243,12 @@ Each prefix with the component specs that raise codes under it and the number of
 | `SUP_RUN_ENDED` | Session Supervisor | Service API | 200 (`kind: error`) | no | Cancel or resume of an ended run | ET |
 | `SUP_RUN_NOT_FOUND` | Session Supervisor | Service API | 200 (`kind: error`) | no | Session record saved for an unknown or ended run (J.5) | ET |
 | `SUP_RUN_NOT_PAUSED` | Session Supervisor | Service API | 200 (`kind: error`) | no | Answer to a run not paused for the person (F) | ET |
+| `SUP_RUN_NOT_RUNNING` | Session Supervisor | Service API | 200 (`kind: error`) | no | A message told to a run that is paused or not live here (SessionSupervisor.md SUP-TELL-3); added 2026-12-06 | ET |
 | `SUP_SEED_EMPTY` | Session Supervisor | Service API | 200 (`kind: error`) | no | Conversation seed empty (J.1) | ET |
 | `SUP_STOPPING` | Session Supervisor | Service API | 200 (`kind: error`) | no | New run while shutting down | ET |
 | `SUP_STORE_UNAVAILABLE` | Session Supervisor | Service API | 200 (`kind: error`) | yes | Store unavailable | ET |
 | `SUP_TARGET_IS_CREW` | Session Supervisor | Service API | 200 (`kind: error`) | no | A crew task submitted here (A.1) | ET |
+| `SUP_TELL_TEXT_INVALID` | Session Supervisor | Service API | 200 (`kind: error`) | no | A message told to a run is empty or longer than 4,000 characters (SessionSupervisor.md SUP-TELL-2); added 2026-12-06 | ET |
 | `SUP_VERB_NOT_OFFERED` | Session Supervisor | Service API | 200 (`kind: error`) | no | Adapter lacks the verb (F) | ET |
 | `SVC_BACKEND_ID_MALFORMED` | Service API | Service API | 200 (`kind: error`) | no | value: UUID version 7, lowercase, 36 characters | 2C |
 | `SVC_BACKEND_UNKNOWN` | Service API *(also: Command Bridge)* | Service API | 404 | no | Backend id is not this core | ET |
@@ -2529,6 +2553,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `WF_STORE_UNAVAILABLE` | File Service *(also: Caller API)* | Caller API | 503 | yes | Work folder: store unreachable (operator) | ET |
 | `WF_TOO_LARGE` | File Service *(also: Caller API)* | Caller API | 413 | no | Work folder: above 10,485,760 bytes (operator) | ET |
 | `WS_BIN_MISMATCH` | Workspace Service | Service API | 200 (`kind: error`) | no | moved_to_bin_at: present if and only if `state = in_bin` | 2C |
+| `WS_COMMIT_NOT_CONFIRMED` | Workspace Service | Service API | 200 (`kind: error`) | no | Turning workflow commits on without confirmation (WorkspaceService.md WS-CC-4; added 2026-12-06) | 2C |
 | `WS_CONFLUENCE_UNAVAILABLE` | Workspace Service | Service API | 200 (`kind: error`) | yes | Confluence asked for on the personal server, or its approval could not be requested | ET |
 | `WS_DATASTORE_UNAVAILABLE` | Workspace Service | Service API | 200 (`kind: error`) | yes | Own tables unreachable | ET |
 | `WS_FILES_FAILED` | Workspace Service | Service API | 200 (`kind: error`) | yes | File Service call failed | ET |
@@ -2579,7 +2604,7 @@ These codes are produced by code ordin embeds or calls, not by an ordin crate. T
 | `CAP_UNKNOWN`, `INTERACTION_DENIED`, `RATE_LIMITED`, `VAL_ERR`, `CFG_SECRET_UNRESOLVED` | embedded `sandboxd` (`ControllerError`, `SecretResolver`) | Sandbox → `SBX_*` (for example `CapUnknown` → `SBX_CAPABILITY_UNKNOWN`) | Sandbox.md Internal Logic A.2, C.10 |
 | `RUNTIME_LIMIT` | embedded `sandboxd` guest stderr when a run hits its time or resource limit (`exit_code == -2`, `RUNTIME_LIMIT_EXIT`) | Sandbox: not mapped to an error code; returned to the agent as a result with `exitCode: -2` and `stderr` "RUNTIME_LIMIT". The person never sees it | Sandbox.md Internal Logic C.11, Error Table closing note |
 | `SIGN_IN_NEEDED`, `NOT_CONFIGURED`, `ACCESS_DENIED`, `NOT_FOUND`, `TOO_LARGE`, `UNAVAILABLE`, `THROTTLED` (as suffixes of `SP_` and `CONF_`) | SharePoint and Confluence adapters' own codes, read by suffix | Workspace Service's link checks | WorkspaceService.md *Types of the adapters* |
-| wrightrun `TEXT_*` identifiers (`TEXT_REPLY_GONE`, `TEXT_ACTION_GONE`, `TEXT_UNKNOWN_COMMAND`, `TEXT_NOT_ENABLED`, `TEXT_NOT_FOR_CHAT`, `TEXT_NO_HAND_OFF`, `TEXT_HANDED_OFF`, `TEXT_ALREADY_HANDED_OFF`, `TEXT_ALREADY_SHARED`, `TEXT_SETTINGS_SAVED`) | chat reply texts, not error codes | Channel Gateway (agent profile) | ChannelGateway.md §L |
+| `TEXT_*` identifiers (`TEXT_REPLY_GONE`, `TEXT_ACTION_GONE`, `TEXT_UNKNOWN_COMMAND`, `TEXT_NOT_ENABLED`, `TEXT_NOT_FOR_CHAT`, `TEXT_NO_HAND_OFF`, `TEXT_HANDED_OFF`, `TEXT_ALREADY_HANDED_OFF`, `TEXT_ALREADY_SHARED`, `TEXT_SETTINGS_SAVED`) | chat reply texts, not error codes | Channel Gateway (agent profile) | ChannelGateway.md §L |
 | `ERROR_ACCESS_DISABLED_BY_POLICY` (1260), `ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION` (4551) | Windows raw OS errors on spawn | Setup Assistant (company allow-listing refusal) | SetupAssistant.md Internal Logic 4 |
 
 Code-shaped tokens excluded after reading each line: environment variables (`ORDIN_*`, `ANTHROPIC_*`, `CLAUDE_CODE_OAUTH_TOKEN`, `COPILOT_GITHUB_TOKEN`, `GH_TOKEN`, `GH_PROMPT_DISABLED`, `GITHUB_APP_CLIENT_ID`, `HTTP(S)_PROXY`, `NOTIFY_SOCKET`, `DBUS_SESSION_BUS_ADDRESS`, `XDG_DATA_HOME`, `PYS_*`), constants (`MAX_*`, `*_SECONDS`, `*_TIMEOUT`, `*_ROOT`, `*_LIMIT`, `*_BYTES`, `LEASE_*`, `SPAN_*`, `WF_MAX_*`, `WF_BUNDLE_*`, `WF_NAMESPACE_PATTERN`, `FRONT_MATTER`, `BANNER_TEMPLATE`, `BUNDLED_REPOSITORY_ID`, `TOOL_NAME`, `FILE_TOOLS`, `FILE_TOOL_ARGUMENTS`, `RETENTION_*`, `CHECKPOINT_VERSION`), message identifiers (`RUN_PROGRESS_*`), socket options (`SO_PEERCRED`), list identifiers (`ERASE_*_COVERS`, `ERASE_*_NOT_COVERED`), the 2C naming-convention example `SCREAMING_SNAKE_CASE`, the `text.rs` parameter examples in SharedTypes.md (`WS_PATH_INVALID`, `CONF_URL_INVALID`), codes the specs record as removed or renamed (`TIMER_UNAVAILABLE`, DutyTimer.md; `AFM_PATH_INVALID`, AgentFolderManager.md SA-CLOSE-01; `RREC_THREAD_BUSY`, 2C `RunRecord`, now `RUN_THREAD_BUSY`), and the two retired tokens of resolved defects EH-D5 and EH-D13 (`SCOPE_CROSS_WRITE`, `CTL_UNKNOWN_ARGUMENT`), which no spec cites any longer.
@@ -2592,7 +2617,7 @@ Re-checked on January 2026 against the corrected component specs and Phase 2C fi
 
 | ID | Defect | Resolved where |
 |---|---|---|
-| EH-D1 | `AUTH_` had two owners (Authoring Service, Caller Authentication). | The Authoring Service's 29 codes are `AUTHR_` (AuthoringService.md Error Table); CallerAuthentication.md records `AUTH_` as carried from wrightrun and its own. |
+| EH-D1 | `AUTH_` had two owners (Authoring Service, Caller Authentication). | The Authoring Service's 29 codes are `AUTHR_` (AuthoringService.md Error Table); CallerAuthentication.md records `AUTH_` as its own. |
 | EH-D2 | `CMD_` had two owners (Ordin Server; command expansion with no owner). | Ordin Server's codes are `SERVER_ROLE_COMBINATION`, `SERVER_NOTHING_TO_SERVE` (OrdinServer.md); `CMD_UNKNOWN_COMMAND`, `CMD_PROMPT_UNREADABLE`, `CMD_PLACEHOLDER_MISSING` are in AgentLoader.md's Error Table; the Session Supervisor passes them through. |
 | EH-D3 | `APPR_DATASTORE_UNAVAILABLE` cited for the Approval Service's `APPR_STORE_UNAVAILABLE`. | No spec cites `APPR_DATASTORE_UNAVAILABLE`; ChannelGateway.md and JournalAndArtefactStore.md use `APPR_STORE_UNAVAILABLE`. |
 | EH-D4 | `PUB_` had two owners (File Service, Push Service). | `PUSH_AUDIENCE_GREW`, `PUSH_DELETE_UNCHECKED` (PushService.md, 2C domain). |
@@ -2600,7 +2625,7 @@ Re-checked on January 2026 against the corrected component specs and Phase 2C fi
 | EH-D9 | `CHARTER_` broke the code pattern `^[A-Z]{2,6}_`. | `CHRT_*` (OrdinHost.md, CrewOrchestrator.md, 2C domain `CrewCharter`); every registered prefix now has 2–6 letters and every code matches `^[A-Z]{2,6}_[A-Z0-9_]{2,60}$`. |
 | EH-D10 | `HOOK_` raised at both ends without a record. | HookRelay.md and OrdinHook.md state that `HOOK_` is the 2C protocol prefix raised at both ends and `HOOK_APPROVAL_PENDING` the one shared code. |
 | EH-D11 | Workspace Service raised `MAIL_` codes under the Mail Service's prefix. | MailService.md records that the five 2C email-link and email-grant codes are enforced by the Workspace Service. |
-| EH-D12 | `DB_UNAVAILABLE` used an undeclared prefix. | RunQueue.md Error Table declares it a carried wrightrun code. |
+| EH-D12 | `DB_UNAVAILABLE` used an undeclared prefix. | RunQueue.md Error Table declares it a Run Queue code. |
 | EH-D14 | 2C pointed at a "2C error registry". | phase-2c-shared-types-wire.md `CommandReply` validation points at *Error Handling — Error-code registry*. |
 | EH-D15 | Two codes from two owners for one secrets-key condition. | OrdinServer.md passes `CRED_SECRET_KEY_CONFLICT` and `CRED_SECRET_KEY_MISSING` through; the `SERVER_SECRETS_KEY_*` codes are gone; the key variables are `ORDIN_SECRETS_KEY_FILE` and `ORDIN_SECRETS_KEY_CREDENTIAL`. |
 
@@ -2609,8 +2634,8 @@ Re-checked on January 2026 against the corrected component specs and Phase 2C fi
 | ID | Defect | Resolved where |
 |---|---|---|
 | EH-D5 | The Knowledge Service cited the old 2C code `SCOPE_CROSS_WRITE`, renamed `MEM_SCOPE_CROSS_WRITE` in the Memory Service and the 2C `Scope` rules. | KnowledgeService.md Shared Context (the `Scope` rule comment), Internal Logic 2 and Performance, Security, Observability now cite `MEM_SCOPE_CROSS_WRITE`; no spec cites `SCOPE_CROSS_WRITE`. |
-| EH-D7 | Phase 1 SA-ENV-01 gave `SRV_INTERNAL` for an unregistered Service API error, and SA-ERR-01 said the Service API shares `SRV_`. | phase-1-analysis.md SA-ENV-01 gives `SVC_INTERNAL` (ServiceApi.md Internal Logic 4); SA-ERR-01 says `SRV_` is shared by wrightrun's carried codes (Caller API), the Remote API's routing refusals and `SRV_BAD_CURSOR` (Shared Types), matching *Error-code prefixes and owners*. |
-| EH-D8 | Seven 2C `Run` entity codes sat under wrightrun's carried prefix `RUN_`. | phase-2c-shared-types-domain.md `Run` validation table and SessionSupervisor.md Shared Context use `RUNST_ABANDONED_NOT_REMOTE`, `RUNST_CACHE_EXCEEDS_TOKENS`, `RUNST_ENDED_AT_MISMATCH`, `RUNST_END_REASON_TOO_LONG`, `RUNST_INPUTS_TOO_MANY`, `RUNST_LIMIT_OUT_OF_RANGE`, `RUNST_NO_REPLY_NOT_SLACK`; the registry rows are renamed and sourced `2C`; `RUN_` is the Run Queue's alone. |
+| EH-D7 | Phase 1 SA-ENV-01 gave `SRV_INTERNAL` for an unregistered Service API error, and SA-ERR-01 said the Service API shares `SRV_`. | phase-1-analysis.md SA-ENV-01 gives `SVC_INTERNAL` (ServiceApi.md Internal Logic 4); SA-ERR-01 says `SRV_` is shared by the Caller API's codes, the Remote API's routing refusals and `SRV_BAD_CURSOR` (Shared Types), matching *Error-code prefixes and owners*. |
+| EH-D8 | Seven 2C `Run` entity codes sat under the Run Queue's prefix `RUN_`. | phase-2c-shared-types-domain.md `Run` validation table and SessionSupervisor.md Shared Context use `RUNST_ABANDONED_NOT_REMOTE`, `RUNST_CACHE_EXCEEDS_TOKENS`, `RUNST_ENDED_AT_MISMATCH`, `RUNST_END_REASON_TOO_LONG`, `RUNST_INPUTS_TOO_MANY`, `RUNST_LIMIT_OUT_OF_RANGE`, `RUNST_NO_REPLY_NOT_SLACK`; the registry rows are renamed and sourced `2C`; `RUN_` is the Run Queue's alone. |
 | EH-D13 | `CTL_UNKNOWN_ARGUMENT` appeared in the message of `LOAD_BUILD_FAILED` with no owner. | AgentLoader.md Error Table row "The file tools or the rules cannot be built" now shows the Rules Engine's registered `RULE_UNKNOWN_ARGUMENT` (raised by `load_rule_set`, RulesEngine.md A.2) as the passed-through code; no spec cites `CTL_UNKNOWN_ARGUMENT`. |
 
 No registry defect is open. Apart from the ones resolved above, no code was found with two different meanings in two owners: every code listed by more than one spec either belongs to one owner and is passed through (105 codes), or is a sanctioned shared code (`SRV_NO_ROUTE`, `SRV_METHOD_NOT_ALLOWED`, `SRV_REFUSED` on the Caller API and the Remote API; `HOOK_APPROVAL_PENDING` at both ends of the hook protocol). The two-owner prefixes left (`APPR_`, `BLOCK_`, `HOOK_`, `LIFE_`, `MAIL_`, `SRV_`, `START_`, `SVC_`, `VOCAB_`) are each sanctioned by the note in *Error-code prefixes and owners*; `RUN_` now has one owner, the Run Queue.
@@ -2620,7 +2645,7 @@ No registry defect is open. Apart from the ones resolved above, no code was foun
 *Amended January 2026 (Approved by the user 2026-01-28). The user, 28 January 2026: an error message must tell "a business user what is the problem or what they need to do".*
 
 - **EH-SEN-1 Every code has its own sentence.** Every registered code whose owner crate a build of the desktop program constructs with no build switch on — the workspace crates `cargo tree -p ordin-desktop -e normal` lists, plus `@ordin/screens` — has an `en-GB` message `error-<code in kebab-case>` in `crates/ordin-localisation/catalogues/en-GB/`. The fallback of *Internal Logic* 3 is then met only by a code no such build returns. A crate a build switch adds joins the list in the change that turns the switch on.
-- **EH-SEN-2 What a sentence says.** The sentence names what happened in the person's words and, where the person can do something, what to do next ("Try again.", "Choose another name.", "Sign in to Jira again."). It holds no technical term: none of *server*, *request*, *HTTP*, *token*, *administrator*, *database*, *API*, *JSON*, *config*, *null*, *exception*, *panic*, *stack*. It holds no variable (`ErrorSentences::sentence` passes none). A code that only a program, an agent or a log reads (surface *hook*, *MCP tool*, *log field only*) still has a sentence, written as if the person met it, because a later surface can show it.
+- **EH-SEN-2 What a sentence says.** The sentence names what happened in the person's words and, where the person can do something, what to do next ("Try again.", "Choose another name.", "Sign in to Jira again."). It holds no technical term: none of *server*, *request*, *HTTP*, *token*, *administrator*, *database*, *API*, *JSON*, *config*, *null*, *exception*, *panic*, *stack*. A command the person types, quoted in backticks, is exempt, because it must be written exactly (amended 2026-12-06: the TypeScript install command `npm install -g typescript-language-server typescript` of SetupAssistant.md SET-LSF-7). It holds no variable (`ErrorSentences::sentence` passes none). A code that only a program, an agent or a log reads (surface *hook*, *MCP tool*, *log field only*) still has a sentence, written as if the person met it, because a later surface can show it.
 - **EH-SEN-3 The fallback's words.** `error-srv-internal` reads: "ordin couldn't finish that. Try again in a moment; if it happens again, choose Save logs for support… in Settings › Diagnostics." (*amended January 2026 (user decision; Approved by the user January 2026)*: no sentence tells the person to ask, tell or wait for IT; it says what they can do themselves.) The Error Table row of `SRV_INTERNAL` keeps its Caller API body: that body is read by a program, not a person.
 - **EH-SEN-4 The check.** A test in `ordin-localisation` walks `ordin_types::error_registry::entries()` (*chosen here*: the registry's rows, in code order) for the owners of EH-SEN-1 and fails for a code with no `en-GB` message; a second test fails for a word of EH-SEN-2's list in any `en-GB` `error-` message.
 
@@ -2676,3 +2701,9 @@ None.
 | `WS_GROUP_EXISTS` | Workspace Service | Service API | 200 (`kind: error`) | no | A group already at the path, or a file of that name there (WorkspaceService.md WS-GR-2, WS-GR-6, WS-GR-8) | ET |
 | `WS_GROUP_NOT_FOUND` | Workspace Service | Service API | 200 (`kind: error`) | no | No group at the path or parent named (WorkspaceService.md WS-GR-2 to WS-GR-7) | ET |
 | `FILE_FOLDER_NOT_EMPTY` | File Service | none (internal) | — | no | Removing a folder that still holds something (FileService.md FS-GR-1) | ET |
+
+## Amendment 2026-12-06 — The holder of a refused item (EH-HOLD-1) (ADR-132, UX-A99; Approved)
+
+> Approved by the user 2026-12-06 ("yes, add the task to the busy message").
+
+- **EH-HOLD-1** `CodedError` gains `fn held_by_run(&self) -> Option<RunId> { None }`: the run that holds what the call was refused on. Only `FileError::MoveInUse { by_run }` answers `Some(by_run)` (FileService.md FS-LIVE-5). The Service API's error mapping (`module_error`) copies it into `ServiceError.held_by_run` (2C wire W-HOLD-1); every `ServiceError` built for a code of the Service API itself, or by the Command Bridge, carries `None`.

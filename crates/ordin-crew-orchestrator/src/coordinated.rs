@@ -250,6 +250,7 @@ impl Crew {
             earlier,
             attachments,
             model_override: None,
+            code: None,
         };
         if self.state().taken_over {
             // ADR-064: each step Ordin dispatches after a take-over is journalled as changed by Ordin.

@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (tasks with a title and several inputs in a release, RB-TF-1 to RB-TF-3, ADR-119; Approved by the user January 2026)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-release-builder` · **Build phase:** 7 · **Programs:** A
 > **Dependencies:** Agent Configuration, Checker, Resolver and Compiler, Agent Loader
 
@@ -21,18 +21,18 @@
 
 ## Purpose
 
-Turns a package and an agent configuration into a bundle and its manifest with the Checker and the Resolver and Compiler (ADR-082) in place of wrightrun's `apm compile`; runs the check — load with no model call, start-up report; and, for publish, writes one immutable agent release to the organisation's container registry, refusing an existing release identifier with different content (`02:784`, `03:1543`–`1574`). It runs in three sub-commands of the ordin server, on an operator's machine or in CI: `ordin-server agent prepare`, `ordin-server agent check` and `ordin-server agent publish` (`08:47`; wrightrun's command names in kebab-case). It reads the package declaration, `wrightrun-declaration.yaml`, whose format ordin owns from ADR-098 (`08:41`), and it owns the bundle layout, the manifest and the release record (`02:786`). A failed check writes nothing and names the file and entry (`03:1572`). The agent profile ships only once C-81 confirms Anthropic's terms allow an organisation-installed Claude Code with its own key; C-81 has no fallback in this component (Phase 1, *Confirmation items*).
+Turns a package and an agent configuration into a bundle and its manifest with the Checker and the Resolver and Compiler (ADR-082) in place of `apm compile`; runs the check — load with no model call, start-up report; and, for publish, writes one immutable agent release to the organisation's container registry, refusing an existing release identifier with different content (`02:784`, `03:1543`–`1574`). It runs in three sub-commands of the ordin server, on an operator's machine or in CI: `ordin-server agent prepare`, `ordin-server agent check` and `ordin-server agent publish` (`08:47`). It reads the package declaration, `ordin-declaration.yaml`, whose format ordin owns from ADR-098 (`08:41`), and it owns the bundle layout, the manifest and the release record (`02:786`). A failed check writes nothing and names the file and entry (`03:1572`). The agent profile ships only once C-81 confirms Anthropic's terms allow an organisation-installed Claude Code with its own key; C-81 has no fallback in this component (Phase 1, *Confirmation items*).
 
 ## Approach
 
-A fixed sequence that works in a temporary folder beside the output folder and renames it into place as its last step, so a failed run leaves no partial bundle: inputs, copy, compile, links, skills, package facts, declaration, manifest, harness layout, write. It ports wrightrun's prepare stage (`agent-wright-runtime/docs/spec/components/PrepareStage.md`) unchanged where it reads the AgentWright package layout and the declaration, and replaces its `apm compile -t agents` step by three calls: the program-supplied `PackageReader` turns the package folder into Agent Model parts (the APM format plug-in, ADR-087), the Checker checks them, and the Resolver and Compiler compiles the always-on instructions into `AGENTS.md`; the Claude Code session form (`instructions.md` and a plugin folder, C-61 result (b)) is written by a program-supplied `HarnessLayoutWriter` over the Claude Code Installer. Check and publish reuse the Agent Loader's load and its release module, so a release is checked by exactly the code that later loads it. Rejected: running `apm`, which ADR-082 removed; building the Claude Code plugin form here, because the Installers own that form and a second writer would drift.
+A fixed sequence that works in a temporary folder beside the output folder and renames it into place as its last step, so a failed run leaves no partial bundle: inputs, copy, compile, links, skills, package facts, declaration, manifest, harness layout, write. It reads the AgentWright package layout and the declaration, and in place of an `apm compile -t agents` step it makes three calls: the program-supplied `PackageReader` turns the package folder into Agent Model parts (the APM format plug-in, ADR-087), the Checker checks them, and the Resolver and Compiler compiles the always-on instructions into `AGENTS.md`; the Claude Code session form (`instructions.md` and a plugin folder, C-61 result (b)) is written by a program-supplied `HarnessLayoutWriter` over the Claude Code Installer. Check and publish reuse the Agent Loader's load and its release module, so a release is checked by exactly the code that later loads it. Rejected: running `apm`, which ADR-082 removed; building the Claude Code plugin form here, because the Installers own that form and a second writer would drift.
 
-**Error prefixes:** `PRE_` (wrightrun's prepare codes, kept) and `DEC_` (the declaration file, kept). Release folder and registry codes `REL_*` are raised by the Agent Loader's `release` module and pass through.
+**Error prefixes:** `PRE_` (the prepare codes) and `DEC_` (the declaration file). Release folder and registry codes `REL_*` are raised by the Agent Loader's `release` module and pass through.
 
 ### Reconciliation assumptions
 
-- **SA-RECON-01** `check` takes no release identifier and writes `local` in the temporary record, as wrightrun's `check` (reconciliation row 97, ruling R6).
-- **SA-RECON-02** `publish` keeps one `reference` input; the server program keeps wrightrun's `--release-id ID --to REPOSITORY` arguments and composes `<REPOSITORY>:<ID>` (reconciliation row 98).
+- **SA-RECON-01** `check` takes no release identifier and writes `local` in the temporary record (reconciliation row 97, ruling R6).
+- **SA-RECON-02** `publish` keeps one `reference` input; the server program takes `--release-id ID --to REPOSITORY` arguments and composes `<REPOSITORY>:<ID>` (reconciliation row 98).
 - **SA-RECON-03** The Release Builder calls the Resolver's async `compile_instructions` and the Checker's async `check_parts` with one `ResolveRequest` built from the `PackageReader`'s `TreeSource`, root and scope; no bound source is needed (ruling R18, FormatPlugins SA-RECON-02). The harness layout is written by the program over the Installers' `render_claude_session_form` and `write_tree` (Installers SA-RECON-04).
 
 ## Shared Context
@@ -45,11 +45,11 @@ A fixed sequence that works in a temporary folder beside the output folder and r
 
 Publish takes the reference as a command argument, not a variable; `ORDIN_RELEASE` is the obtain step's (2D-1a).
 
-**From 2C (copied).** `StartupReport` (the persisted start-up report record) is not written here: the check prints the text and the release record carries it (wrightrun A-39). The release record's 2C entity `AgentRelease` (`reference`, `digest`, …, `state: Published | Obtained | Running`) is published here and recorded by the Agent Loader on first load.
+**From 2C (copied).** `StartupReport` (the persisted start-up report record) is not written here: the check prints the text and the release record carries it. The release record's 2C entity `AgentRelease` (`reference`, `digest`, …, `state: Published | Obtained | Running`) is published here and recorded by the Agent Loader on first load.
 
 **From the Agent Configuration spec (copied; `ordin_types::domain::agent_profile` and `ordin-agent-configuration`).** `AgentConfig` (field `package: String`, a path relative to the configuration file's folder); `Declaration { format_version, gates: Gates { duties: Vec<DutyGate>, judged_loops: Vec<JudgedLoopGate>, bounds: Vec<CommandBound>, steps: Vec<StepGate>, argument_rules: Vec<ArgumentRule> }, message_rules, settings, chat_triggers, contract: Option<ContractStatement { version, requires, can_use }>, operations: Vec<DeclaredOperation { section, name, description, arguments: Vec<OperationArgument>, required }> }` with every nested type as that spec defines it; `Manifest { schema_version, ordin_version, compiler, package: PackageFacts { name, version }, authority: Authority { outcome, modes }, instruction_count, skills: Vec<SkillFacts { slug, description }>, tools: Vec<ToolSection { name, use_for, never, connection }>, mcp_servers: Vec<McpEntry { name, registry, transport, command, url }>, commands: Vec<CommandFacts { slug, argument_hint }>, reviewer: Option<ReviewerFacts { name, description }>, recurring_duties: Vec<RecurringDuty { skill_slug, loop_file }>, memory_skill, declaration: Option<Declaration> }`; functions `load_config`, `check_against_manifest`, `named_files`, `check_control_entries`, `check_setting_entries`, `check_trigger_entries` (all with `Prefix::Dec` for a declaration), constants `SLUG`, `TOOL_NAME`, `FILE_TOOLS`, `CONTRACT_TOOLS`, `RUNTIME_TOOLS`, `reserved_tool_names()`, `BUNDLE_DIR_PREFIXES`, `BUNDLE_FILES`, `GENERAL_PURPOSE`.
 
-**From the Agent Loader spec (copied; `ordin-agent-loader`).** Module `release`: `ReleaseRecord { package_name, package_version, release_id, runtime_version, contract_version, manifest_schema_version, startup_report }`, `CONTRACT_VERSION = 1`, `write_release_dir(out_dir, bundle_dir, config_path, named, record)`, async `publish_dir(dir, reference, auth) -> "sha256:<hex>"`, `read_auth_file(Option<&Path>) -> RegistryAuth`, `parse_reference(&str) -> Result<ReleaseReference, ReleaseError>`, `ReleaseError` (`REL_*`). Module `manifest`: `MANIFEST_FILE_NAME = "wrightrun-manifest.json"`, `MANIFEST_SCHEMA_VERSION = 3`. The load: `load(LoadInput { mode: LoadMode::Check, .. }) -> LoadedAgent { report_text, .. }`.
+**From the Agent Loader spec (copied; `ordin-agent-loader`).** Module `release`: `ReleaseRecord { package_name, package_version, release_id, runtime_version, contract_version, manifest_schema_version, startup_report }`, `CONTRACT_VERSION = 1`, `write_release_dir(out_dir, bundle_dir, config_path, named, record)`, async `publish_dir(dir, reference, auth) -> "sha256:<hex>"`, `read_auth_file(Option<&Path>) -> RegistryAuth`, `parse_reference(&str) -> Result<ReleaseReference, ReleaseError>`, `ReleaseError` (`REL_*`). Module `manifest`: `MANIFEST_FILE_NAME = "ordin-manifest.json"`, `MANIFEST_SCHEMA_VERSION = 3`. The load: `load(LoadInput { mode: LoadMode::Check, .. }) -> LoadedAgent { report_text, .. }`.
 
 **From the Checker and the Resolver and Compiler (copied from ResolverAndCompiler.md and Checker.md).** The Agent Model types are reached through the Resolver's re-export `pub use ordin_agent_model as model;` (2B-3 gives this crate no direct edge to `ordin-agent-model`). Neither call needs a bound source (ruling R18): each takes the source as an argument.
 
@@ -79,19 +79,19 @@ pub struct PackageFinding { pub stop: bool, pub file: String, pub entry: String,
 
 **Library.** `tokio`, `serde_json`, `serde_path_to_error` (the Agent Configuration spec's), `regex`, `tracing`, `thiserror`. No other. YAML is read only through Shared types' restricted reader `ordin_types::yaml::read_restricted::<T>(text, max_bytes) -> Result<T, YamlError>` (over `saphyr`; SharedTypes.md module `yaml`; Phase 1 SA-YAML-01, decision P4-1; HLD 05 *YAML parsing*), which checks the size before parsing and refuses anchors, aliases, merge keys and tags outside the YAML 1.2 core schema; its codes `YAML_FEATURE_REFUSED`, `YAML_MALFORMED` and `YAML_TOO_LARGE` map to this crate's codes as *Internal Logic* states for each file.
 
-**Constants** (wrightrun's unless marked):
+**Constants:**
 
 ```rust
-pub const DECLARATION_FILE_NAME: &str = "wrightrun-declaration.yaml";
+pub const DECLARATION_FILE_NAME: &str = "ordin-declaration.yaml";
 pub const DECLARATION_FORMAT_MIN: u32 = 1;
 pub const DECLARATION_FORMAT_MAX: u32 = 1;
-pub const MAX_DECLARATION_BYTES: u64 = 1_048_576;   // wrightrun PrepareStage.md, read_declaration step 1; the one declaration limit (PackageInspector.md, InputValidation.md)
+pub const MAX_DECLARATION_BYTES: u64 = 1_048_576;   // the one declaration limit (PackageInspector.md, InputValidation.md)
 pub const MAX_FRONT_MATTER_BYTES: usize = 1_048_576; // chosen here: apm.yml and each front matter, the declaration's bound
 pub const DUTY_ENDINGS: [&str; 5] = ["stop-present", "escalation-present", "nothing-to-do", "overlap", "cycle-limit"];
-pub const AUTHORITY_OUTCOMES: [&str; 3] = ["routing-only", "document-only", "system-changing"]; // wrightrun SA-29 (PrepareStage.md:48)
+pub const AUTHORITY_OUTCOMES: [&str; 3] = ["routing-only", "document-only", "system-changing"];
 pub const EXCLUDED_TOP_LEVEL: [&str; 3] = [".git", ".agent-run", "memory"];
 pub const HARNESS_LAYOUT_DIR: &str = ".ordin/claude";            // chosen here
-pub const TEMP_PREFIX: &str = ".ordin-prepare-";                  // chosen here (wrightrun: ".wrightrun-")
+pub const TEMP_PREFIX: &str = ".ordin-prepare-";
 ```
 
 ## Public Interface
@@ -135,7 +135,7 @@ pub struct PrepareInput<'a> {
     pub config_path: &'a std::path::Path,   // the agent configuration file
     pub out_dir: &'a std::path::Path,       // the bundle folder to write
 }
-/// `ordin-server agent check --config FILE`: no release identifier; the check's record uses "local", as wrightrun's (reconciliation row 97).
+/// `ordin-server agent check --config FILE`: no release identifier; the check's record uses "local" (reconciliation row 97).
 pub struct CheckInput<'a> { pub config_path: &'a std::path::Path }
 pub const CHECK_RELEASE_ID: &str = "local";
 pub struct PublishInput<'a> {
@@ -159,7 +159,7 @@ impl Builder {
 /// check, the model key source); built by the server program as for an instance, with no datastore.
 pub struct LoadDeps<'a> { /* the LoadInput fields of the Agent Loader other than mode, release_dir and store */ }
 
-/// The declaration file (wrightrun PrepareStage `read_declaration`, kept).
+/// The declaration file.
 pub fn read_declaration(package_dir: &std::path::Path) -> Result<Option<Declaration>, BuildError>;
 pub fn write_manifest(bundle_dir: &std::path::Path, manifest: &Manifest) -> Result<(), BuildError>;
 
@@ -186,9 +186,9 @@ pub struct PrepareFailure { pub code: &'static str, pub message: String, pub loc
 
 ### The declaration file
 
-`wrightrun-declaration.yaml` at the package root: one UTF-8 YAML mapping of at most 1,048,576 bytes (1 MiB, `MAX_DECLARATION_BYTES`; wrightrun `PrepareStage.md` *Name and place* fixes it, and the Package Inspector and `cross-cutting/InputValidation.md` state the same single limit), read with `ordin_types::yaml::read_restricted`, so anchors, aliases, merge keys and custom tags are refused; keys are the `Declaration` field names in kebab-case; an unknown key at any depth is an error; every list defaults to empty; the smallest valid file is `format-version: 1`. `format-version` is read before every other key; `contract.version` is independent of it. The keys and their rules are wrightrun's table *Keys* (`PrepareStage.md`, *The declaration file*), unchanged; in particular: `operations[].name` matches `TOOL_NAME`, unique, not reserved, at most 50 arguments each with a `TOOL_NAME` name holding no `.` or `[`; `gates.duties[].folder` is exactly `/.agent-run/<duty>/`; `gates.duties[].command` unique across duties; `max-cycles` and `period-seconds` both or neither (1 to 100,000; 1 to 2,592,000); `heartbeat.entry` one line of 1 to 200 characters holding `{time}` and `{ending}` once each and `{cycle}` at most once; `heartbeat.endings` 1 to 20 slugs holding every ending ordin writes for the duty (`stop-present`, `escalation-present` and `overlap` always; `nothing-to-do` when `work-check` is a file check; `cycle-limit` when `max-cycles` is set), else `DEC_HEARTBEAT_ENDINGS`; `judged-loops[]` `pause-after` 1 to 10; `bounds[]` at least one bound, `wall-clock-minutes` 1 to 1,440, the two others 1 to 1,000; controls, settings and chat triggers by the Agent Configuration's helpers with `Prefix::Dec`.
+`ordin-declaration.yaml` at the package root: one UTF-8 YAML mapping of at most 1,048,576 bytes (1 MiB, `MAX_DECLARATION_BYTES`; the Package Inspector and `cross-cutting/InputValidation.md` state the same single limit), read with `ordin_types::yaml::read_restricted`, so anchors, aliases, merge keys and custom tags are refused; keys are the `Declaration` field names in kebab-case; an unknown key at any depth is an error; every list defaults to empty; the smallest valid file is `format-version: 1`. `format-version` is read before every other key; `contract.version` is independent of it. The keys and their rules (the *Keys* rules) are: `operations[].name` matches `TOOL_NAME`, unique, not reserved, at most 50 arguments each with a `TOOL_NAME` name holding no `.` or `[`; `gates.duties[].folder` is exactly `/.agent-run/<duty>/`; `gates.duties[].command` unique across duties; `max-cycles` and `period-seconds` both or neither (1 to 100,000; 1 to 2,592,000); `heartbeat.entry` one line of 1 to 200 characters holding `{time}` and `{ending}` once each and `{cycle}` at most once; `heartbeat.endings` 1 to 20 slugs holding every ending ordin writes for the duty (`stop-present`, `escalation-present` and `overlap` always; `nothing-to-do` when `work-check` is a file check; `cycle-limit` when `max-cycles` is set), else `DEC_HEARTBEAT_ENDINGS`; `judged-loops[]` `pause-after` 1 to 10; `bounds[]` at least one bound, `wall-clock-minutes` 1 to 1,440, the two others 1 to 1,000; controls, settings and chat triggers by the Agent Configuration's helpers with `Prefix::Dec`.
 
-**What a declaration may name** (P-7), each over the file's entries in file order; the first name the package does not hold returns the row's error with `location` = `wrightrun-declaration.yaml: <key path>` and a message listing what the package holds:
+**What a declaration may name** (P-7), each over the file's entries in file order; the first name the package does not hold returns the row's error with `location` = `ordin-declaration.yaml: <key path>` and a message listing what the package holds:
 
 | The declaration names | Where | It must be | Code |
 |---|---|---|---|
@@ -196,7 +196,7 @@ pub struct PrepareFailure { pub code: &'static str, pub message: String, pub loc
 | A duty | `gates.duties[].duty` | a recurring duty (a skill with `knowledge/loops/recurring-<slug>.md`) | `DEC_UNKNOWN_DUTY` |
 | A sub-agent | `gates.judged-loops[].reviewer`; `called`/`not-called` with `target: subagent`; `task:<name>` | the reviewer's name; for the other two also `general-purpose` | `DEC_UNKNOWN_SUBAGENT` |
 | A tool | a step gate's or argument rule's `tool`; `called`/`not-called` with `target: tool`; a `tools` outcome item | an `operations[]` name; a contract tool whose capability is in `requires` or `can-use`; a `FILE_TOOLS` name; `reply_action`, `channel_documents`; `task`; `task:<sub-agent>` (a `tools` outcome item: the first, second and fourth only) | `DEC_UNKNOWN_TOOL` |
-| A path | every path condition's `path` | when a bundle path: a file or folder of the bundle after P-5, or `/wrightrun-manifest.json` | `DEC_UNKNOWN_PATH` |
+| A path | every path condition's `path` | when a bundle path: a file or folder of the bundle after P-5, or `/ordin-manifest.json` | `DEC_UNKNOWN_PATH` |
 | A setting | a `setting` condition's `name` | a declared setting of kind `flag`, `number`, `text` or `selection` | `DEC_UNKNOWN_SETTING` |
 | A tool section | `operations[].section` | the heading of a tool section | `DEC_UNKNOWN_SECTION` |
 
@@ -205,8 +205,8 @@ pub struct PrepareFailure { pub code: &'static str, pub message: String, pub loc
 ```
 <bundle>/                         the package's files at their relative paths (no write permission on any entry)
   AGENTS.md                       the compiled always-on instructions, links rewritten
-  wrightrun-manifest.json         the manifest (schema 3)
-  wrightrun-declaration.yaml      when the package holds one, unchanged
+  ordin-manifest.json         the manifest (schema 3)
+  ordin-declaration.yaml      when the package holds one, unchanged
   .ordin/claude/instructions.md   written by the HarnessLayoutWriter (C-61)
   .ordin/claude/plugin/           written by the HarnessLayoutWriter (C-61)
 ```
@@ -230,14 +230,14 @@ The same command with one changed byte in the package and the same release ident
 
 1. **P-0 Configuration.** `config = load_config(config_path)`; `package_dir = config_path.parent().join(config.package).canonicalize()`. `CFG_*` passes through.
 2. **P-1 Inputs.** `package_dir/apm.yml` a file → else `PRE_NO_APM_YML`; `package_dir/.apm` a folder → else `PRE_NO_APM_DIR`; `out_dir` (resolved) neither `package_dir` nor inside it → else `PRE_OUTPUT_INSIDE_PACKAGE`; `out_dir` absent or empty → else `PRE_OUTPUT_EXISTS`.
-3. **P-2 Copy.** Create `<out_dir parent>/<TEMP_PREFIX><uuid v7>/` and copy `package_dir` into its `bundle/`, not following symbolic links, leaving out the top-level entries of `EXCLUDED_TOP_LEVEL`. A top-level `AGENTS.md`, `wrightrun-manifest.json` or `.ordin` in the package → `PRE_UNPARSED` ("a package ships no AGENTS.md, no manifest and no .ordin folder"). From here only `<tmp>/bundle` is written; on any error the temporary folder is removed before the error is returned.
+3. **P-2 Copy.** Create `<out_dir parent>/<TEMP_PREFIX><uuid v7>/` and copy `package_dir` into its `bundle/`, not following symbolic links, leaving out the top-level entries of `EXCLUDED_TOP_LEVEL`. A top-level `AGENTS.md`, `ordin-manifest.json` or `.ordin` in the package → `PRE_UNPARSED` ("a package ships no AGENTS.md, no manifest and no .ordin folder"). From here only `<tmp>/bundle` is written; on any error the temporary folder is removed before the error is returned.
 4. **P-3 Compile (ADR-082).** `read = reader.read(<tmp>/bundle).await` → `PackageReadError` → `PRE_PACKAGE_UNREADABLE` (location its `file`). `request = ResolveRequest { scope: read.scope, root_id: read.root.id, root_version: Some(read.root.version), target_harness: HarnessKind::ClaudeCode, workspace_languages: vec![], interface_language: "en-GB", pack_answers: vec![], pack_changes: vec![], overlay_changes: vec![], replacements: vec![], staged: vec![], allow_draft_root: true, source: None }` (*chosen here*: a package is built for Claude Code, the one harness the agent profile runs; its own draft status does not stop a release). `report = ordin_checker::check_parts(&*read.source, &request).await`; a `CheckError` → `PRE_CHECK_FAILED` with its message; any finding with `stop: true` → `PRE_CHECK_FAILED`, whose message lists every stopping finding as `<file>: <entry> — <message>` in report order (`03:1558`: "named error with file and entry; nothing written"). `compiled = ordin_resolver::compile_instructions(&*read.source, &request).await` → `ResolveError` → `PRE_COMPILE_FAILED` (the Resolver's message). Write `compiled.agents_md` to `<tmp>/bundle/AGENTS.md`; an empty text → `PRE_NO_AGENTS_MD`. Non-stopping findings are kept for the command's output.
-5. **P-4 Links** (wrightrun step 4). In `AGENTS.md` replace `](../../` with `](/` and `](../skills/` with `](/.apm/skills/`; find every target with `\]\(([^)\s]+)(?:\s+"[^"]*")?\)`; skip `http://`, `https://`, `mailto:`, `#`; drop a `#fragment`; resolve against `<tmp>/bundle`; a target outside the bundle or absent is broken; any broken → `PRE_BROKEN_LINK` once, listing every broken target in file order.
-6. **P-5 Skills** (wrightrun step 5). For each `.apm/skills/<slug>/` in sorted order: no `SKILL.md` → `PRE_UNPARSED`; the front matter (`^---\s*\n(.*?)\n---\s*\n`) is read with `read_restricted::<serde_json::Value>(front_matter, MAX_FRONT_MATTER_BYTES)`; front matter absent, any `YamlError` (`YAML_FEATURE_REFUSED`, `YAML_MALFORMED`, `YAML_TOO_LARGE`), not a mapping, or without string `name` and `description` → `PRE_SKILL_FRONT_MATTER`; `name ≠ slug` → `PRE_SKILL_NAME`; `description` above 1,024 characters → `PRE_SKILL_DESCRIPTION`.
-7. **P-6 Package facts** (wrightrun step 6; each breach `PRE_UNPARSED` with the file and line and the expected form). `apm.yml` and the front matter of each prompt and reviewer file are read with `read_restricted::<serde_json::Value>(text, MAX_FRONT_MATTER_BYTES)`; any `YamlError` (`YAML_FEATURE_REFUSED`, `YAML_MALFORMED`, `YAML_TOO_LARGE`) → `PRE_UNPARSED` with the file and the reader's line:
+5. **P-4 Links**. In `AGENTS.md` replace `](../../` with `](/` and `](../skills/` with `](/.apm/skills/`; find every target with `\]\(([^)\s]+)(?:\s+"[^"]*")?\)`; skip `http://`, `https://`, `mailto:`, `#`; drop a `#fragment`; resolve against `<tmp>/bundle`; a target outside the bundle or absent is broken; any broken → `PRE_BROKEN_LINK` once, listing every broken target in file order.
+6. **P-5 Skills**. For each `.apm/skills/<slug>/` in sorted order: no `SKILL.md` → `PRE_UNPARSED`; the front matter (`^---\s*\n(.*?)\n---\s*\n`) is read with `read_restricted::<serde_json::Value>(front_matter, MAX_FRONT_MATTER_BYTES)`; front matter absent, any `YamlError` (`YAML_FEATURE_REFUSED`, `YAML_MALFORMED`, `YAML_TOO_LARGE`), not a mapping, or without string `name` and `description` → `PRE_SKILL_FRONT_MATTER`; `name ≠ slug` → `PRE_SKILL_NAME`; `description` above 1,024 characters → `PRE_SKILL_DESCRIPTION`.
+7. **P-6 Package facts** (each breach `PRE_UNPARSED` with the file and line and the expected form). `apm.yml` and the front matter of each prompt and reviewer file are read with `read_restricted::<serde_json::Value>(text, MAX_FRONT_MATTER_BYTES)`; any `YamlError` (`YAML_FEATURE_REFUSED`, `YAML_MALFORMED`, `YAML_TOO_LARGE`) → `PRE_UNPARSED` with the file and the reader's line:
    1. `apm.yml`: `name` non-empty; `version` matching `^\d+\.\d+\.\d+`; `dependencies.mcp` a list of non-empty strings (registry entries) or mappings `{name, registry: false, transport, command | url}`; names unique.
    2. `instruction_count` = files matching `.apm/instructions/*.instructions.md`, at least one.
-   3. `.apm/instructions/index.instructions.md` has a line `## Authority` followed by `^(?P<outcome>[a-z]+(?:-[a-z]+)*) — modes: (?P<modes>[A-Z][a-z]+(?:, [A-Z][a-z]+)*)\.$` (U+2014); `outcome` in `AUTHORITY_OUTCOMES` (wrightrun SA-29); the Agent Loader prints the outcome and nothing enforces it.
+   3. `.apm/instructions/index.instructions.md` has a line `## Authority` followed by `^(?P<outcome>[a-z]+(?:-[a-z]+)*) — modes: (?P<modes>[A-Z][a-z]+(?:, [A-Z][a-z]+)*)\.$` (U+2014); `outcome` in `AUTHORITY_OUTCOMES`; the Agent Loader prints the outcome and nothing enforces it.
    4. `.apm/instructions/tools.instructions.md` absent → no sections; else each `## ` section other than `Verification commands` holds exactly `- Use for: `, `- Never: `, `- Connection: ` lines in that order, non-empty; names unique.
    5. Commands: each `.apm/prompts/<slug>.prompt.md` (sorted): slug matches `SLUG`, front matter with a string `argument-hint`, body holds `${input:arguments}`.
    6. Reviewer: `.apm/agents/work-reviewer.agent.md`, when present, has front matter `name: work-reviewer`, a non-empty `description` and a non-blank body.
@@ -248,7 +248,7 @@ The same command with one changed byte in the package and the same release ident
 10. **P-9 Harness layout.** `layout.write(<tmp>/bundle, &manifest, &compiled.agents_md).await` → `LayoutError` → `PRE_LAYOUT_FAILED`. Afterwards `<tmp>/bundle/.ordin/claude/instructions.md` and the folder `<tmp>/bundle/.ordin/claude/plugin/` must exist → else `PRE_LAYOUT_FAILED`.
 11. **P-10 Write.** `write_manifest(<tmp>/bundle, &manifest)`; remove write permission from every entry under `<tmp>/bundle`; remove `out_dir` when it is an empty folder; rename `<tmp>/bundle` to `out_dir`; remove the temporary folder; return the manifest. Log `info` `bundle_prepared` with `package`, `version`, `skills`, `commands` (counts), `declaration` (`yes`/`no`).
 
-`read_declaration(package_dir)` (D-1 to D-7; wrightrun's, kept): absent file → `Ok(None)`; not a regular file, above `MAX_DECLARATION_BYTES`, or not UTF-8 → `DEC_NOT_YAML`; `value = ordin_types::yaml::read_restricted::<serde_json::Value>(text, MAX_DECLARATION_BYTES as usize)`, its errors mapped by `code()`: `YAML_TOO_LARGE` → `DEC_NOT_YAML` (a guard; the size is refused above), `YAML_MALFORMED` → `DEC_NOT_YAML` ("the declaration must hold one YAML mapping", with the reader's line), `YAML_FEATURE_REFUSED` → `DEC_NOT_YAML` ("the declaration uses a YAML <anchor | alias | merge key | custom tag>, which ordin does not accept", with the reader's line); `value` not a JSON object → `DEC_NOT_YAML`; `format-version` absent → `DEC_MISSING_KEY`, not an integer → `DEC_INVALID_VALUE`, outside 1..=1 → `DEC_FORMAT_VERSION` (no other key is read first); `contract.version` outside `CONTRACT_MIN..=CONTRACT_MAX` → `DEC_CONTRACT_RANGE`; typed parse of `value` through `serde_path_to_error::deserialize::<_, Declaration>` (over the `serde_json::Value`, so the key path is kept), classifying unknown field → `DEC_UNKNOWN_KEY`, missing field → `DEC_MISSING_KEY`, unknown variant → `DEC_UNKNOWN_KIND`, other → `DEC_INVALID_VALUE`; then `check_control_entries` (message rules; gates' steps and argument rules), `check_setting_entries`, `check_trigger_entries` with `Prefix::Dec`, control names unique across the two calls (`DEC_DUPLICATE`); then the *Keys* rules the types do not express (`DEC_DUPLICATE`, `DEC_RESERVED_TOOL_NAME`, `DEC_HEARTBEAT_ENDINGS`, `DEC_INVALID_VALUE`). Every location is `wrightrun-declaration.yaml: <key path>`.
+`read_declaration(package_dir)` (D-1 to D-7): absent file → `Ok(None)`; not a regular file, above `MAX_DECLARATION_BYTES`, or not UTF-8 → `DEC_NOT_YAML`; `value = ordin_types::yaml::read_restricted::<serde_json::Value>(text, MAX_DECLARATION_BYTES as usize)`, its errors mapped by `code()`: `YAML_TOO_LARGE` → `DEC_NOT_YAML` (a guard; the size is refused above), `YAML_MALFORMED` → `DEC_NOT_YAML` ("the declaration must hold one YAML mapping", with the reader's line), `YAML_FEATURE_REFUSED` → `DEC_NOT_YAML` ("the declaration uses a YAML <anchor | alias | merge key | custom tag>, which ordin does not accept", with the reader's line); `value` not a JSON object → `DEC_NOT_YAML`; `format-version` absent → `DEC_MISSING_KEY`, not an integer → `DEC_INVALID_VALUE`, outside 1..=1 → `DEC_FORMAT_VERSION` (no other key is read first); `contract.version` outside `CONTRACT_MIN..=CONTRACT_MAX` → `DEC_CONTRACT_RANGE`; typed parse of `value` through `serde_path_to_error::deserialize::<_, Declaration>` (over the `serde_json::Value`, so the key path is kept), classifying unknown field → `DEC_UNKNOWN_KEY`, missing field → `DEC_MISSING_KEY`, unknown variant → `DEC_UNKNOWN_KIND`, other → `DEC_INVALID_VALUE`; then `check_control_entries` (message rules; gates' steps and argument rules), `check_setting_entries`, `check_trigger_entries` with `Prefix::Dec`, control names unique across the two calls (`DEC_DUPLICATE`); then the *Keys* rules the types do not express (`DEC_DUPLICATE`, `DEC_RESERVED_TOOL_NAME`, `DEC_HEARTBEAT_ENDINGS`, `DEC_INVALID_VALUE`). Every location is `ordin-declaration.yaml: <key path>`.
 
 `check(input, load)`:
 
@@ -258,12 +258,12 @@ The same command with one changed byte in the package and the same release ident
 `publish(input, load)`:
 
 14. **U-1.** `parse_reference(reference)`: a digest present, or no release identifier → `REL_REFERENCE_INVALID`. Run C-1 and C-2 with the reference's release identifier.
-15. **U-2.** Write the record again with `startup_report = report_text` (the text the check built, which holds no digest, wrightrun A-39).
+15. **U-2.** Write the record again with `startup_report = report_text` (the text the check built, which holds no digest).
 16. **U-3.** `digest = publish_dir(<tmp>/release, reference, &read_auth_file(auth_file)?).await` (`REL_*` pass through: `REL_EXISTS_DIFFERENT` when the identifier holds other content). Return `"<registry>/<repository>@<digest>"`. Log `info` `release_published` with `release_id`, `digest`. Remove the temporary folders.
 
 ## Data Model
 
-N/A — the crate owns no table and runs where no datastore exists (an operator's machine or CI). It owns three file formats: the bundle layout and the manifest (*Public Interface*), and the declaration file (wrightrun's format, owned by ordin from ADR-098). The release record (`release.json`) form is the Agent Loader's `ReleaseRecord`, written by this crate's calls. A published release is never changed; a changed package or configuration is a new release identifier. No change here is destructive.
+N/A — the crate owns no table and runs where no datastore exists (an operator's machine or CI). It owns three file formats: the bundle layout and the manifest (*Public Interface*), and the declaration file (a format ordin owns, ADR-098). The release record (`release.json`) form is the Agent Loader's `ReleaseRecord`, written by this crate's calls. A published release is never changed; a changed package or configuration is a new release identifier. No change here is destructive.
 
 ## Error Table
 
@@ -285,28 +285,28 @@ Each is an in-process error returned to the sub-command, which prints its `Displ
 | Skill description above 1,024 characters | `Err(permanent)` | `PRE_SKILL_DESCRIPTION` | `error[PRE_SKILL_DESCRIPTION]: description has 1100 characters; the limit is 1024 (.apm/skills/triage/SKILL.md)` |
 | A package fact missing or of another form (including any `YamlError` of the restricted reader on `apm.yml` or a prompt or reviewer front matter); a package shipping `AGENTS.md`, a manifest or `.ordin` | `Err(permanent)` | `PRE_UNPARSED` | `error[PRE_UNPARSED]: expected the line '## Authority' followed by '<outcome> — modes: <Mode>, <Mode>.' (.apm/instructions/index.instructions.md)` |
 | The Claude Code session form cannot be written | `Err(permanent)` | `PRE_LAYOUT_FAILED` | `error[PRE_LAYOUT_FAILED]: the Claude Code plugin folder was not written (.ordin/claude/plugin)` |
-| Declaration not a UTF-8 YAML mapping of ≤ 1 MiB (1,048,576 bytes; the restricted reader's `YAML_MALFORMED` or `YAML_TOO_LARGE`) | `Err(permanent)` | `DEC_NOT_YAML` | `error[DEC_NOT_YAML]: the declaration must hold one YAML mapping (wrightrun-declaration.yaml)` |
-| Declaration uses a YAML anchor, alias, merge key or a tag outside the YAML 1.2 core schema (the restricted reader's `YAML_FEATURE_REFUSED`) | `Err(permanent)` | `DEC_NOT_YAML` | `error[DEC_NOT_YAML]: the declaration uses a YAML alias, which ordin does not accept (wrightrun-declaration.yaml: line 7)` |
-| Format version outside 1 to 1 | `Err(permanent)` | `DEC_FORMAT_VERSION` | `error[DEC_FORMAT_VERSION]: the declaration has format version 2; this ordin supports 1 to 1 (wrightrun-declaration.yaml: format-version)` |
-| Contract version outside 1 to 1 | `Err(permanent)` | `DEC_CONTRACT_RANGE` | `error[DEC_CONTRACT_RANGE]: the package was built against contract version 3; this ordin offers version 1 and supports 1 to 1 (wrightrun-declaration.yaml: contract.version)` |
-| Unknown key | `Err(permanent)` | `DEC_UNKNOWN_KEY` | `error[DEC_UNKNOWN_KEY]: unknown key; the allowed keys here are: duties, judged-loops, bounds, steps, argument-rules (wrightrun-declaration.yaml: gates.rounds)` |
-| Required key absent | `Err(permanent)` | `DEC_MISSING_KEY` | `error[DEC_MISSING_KEY]: required key is missing (wrightrun-declaration.yaml: format-version)` |
-| Value outside the closed vocabulary; condition at a point that lacks it | `Err(permanent)` | `DEC_UNKNOWN_KIND` | `error[DEC_UNKNOWN_KIND]: unknown point; the points are: before-tool, end (wrightrun-declaration.yaml: gates.steps[0].point)` |
-| A value breaks its rule | `Err(permanent)` | `DEC_INVALID_VALUE` | `error[DEC_INVALID_VALUE]: the folder of the duty watch-queue must be /.agent-run/watch-queue/ (wrightrun-declaration.yaml: gates.duties[0].folder)` |
-| A duplicate | `Err(permanent)` | `DEC_DUPLICATE` | `error[DEC_DUPLICATE]: the control name reviewed-before-end is used twice (wrightrun-declaration.yaml: message-rules[1].name)` |
-| A pattern, list or rule count beyond its bound | `Err(permanent)` | `DEC_RULE_BOUNDS` | `error[DEC_RULE_BOUNDS]: a declaration holds at most 200 argument rules; this one holds 201 (wrightrun-declaration.yaml: gates.argument-rules)` |
-| A pattern the `regex` crate refuses | `Err(permanent)` | `DEC_INVALID_PATTERN` | `error[DEC_INVALID_PATTERN]: the pattern is not valid; back-references and look-around are not supported (wrightrun-declaration.yaml: gates.argument-rules[1].patterns[0])` |
-| A host that is not a host name | `Err(permanent)` | `DEC_INVALID_HOST` | `error[DEC_INVALID_HOST]: Example.org/ is not a host name; write lower-case labels separated by full stops (wrightrun-declaration.yaml: gates.argument-rules[0].address.hosts[0])` |
-| A keyword share outside 0.5 to 1.0 | `Err(permanent)` | `DEC_KEYWORD_SHARE` | `error[DEC_KEYWORD_SHARE]: the share must be a number from 0.5 to 1.0 (wrightrun-declaration.yaml: settings[0].keyword-share)` |
-| Heartbeat endings lack one ordin writes | `Err(permanent)` | `DEC_HEARTBEAT_ENDINGS` | `error[DEC_HEARTBEAT_ENDINGS]: the endings overlap, cycle-limit are written by ordin for this duty and are not in the list (wrightrun-declaration.yaml: gates.duties[0].heartbeat.endings)` |
-| An operation named with a reserved tool name | `Err(permanent)` | `DEC_RESERVED_TOOL_NAME` | `error[DEC_RESERVED_TOOL_NAME]: note_write is a tool name of the runtime contract and cannot name a declared operation (wrightrun-declaration.yaml: operations[0].name)` |
-| A command the package lacks | `Err(permanent)` | `DEC_UNKNOWN_COMMAND` | `error[DEC_UNKNOWN_COMMAND]: unknown command triag; the commands are: answer-ticket, triage (wrightrun-declaration.yaml: gates.bounds[0].command)` |
-| A duty the package lacks | `Err(permanent)` | `DEC_UNKNOWN_DUTY` | `error[DEC_UNKNOWN_DUTY]: watch-queue is not a recurring duty of the package; the package has none (wrightrun-declaration.yaml: gates.duties[0].duty)` |
-| A sub-agent the package lacks | `Err(permanent)` | `DEC_UNKNOWN_SUBAGENT` | `error[DEC_UNKNOWN_SUBAGENT]: work-reviewer is named as the reviewer and the package holds no reviewer file (wrightrun-declaration.yaml: gates.judged-loops[0].reviewer)` |
-| A tool the package cannot name | `Err(permanent)` | `DEC_UNKNOWN_TOOL` | `error[DEC_UNKNOWN_TOOL]: createTicket is not a tool this package can name; it can name: create_ticket, ls, read_file, … (wrightrun-declaration.yaml: gates.steps[0].tool)` |
-| A bundle path the bundle lacks | `Err(permanent)` | `DEC_UNKNOWN_PATH` | `error[DEC_UNKNOWN_PATH]: /knowledge/freeze.md is a path of the bundle and the package holds no such file (wrightrun-declaration.yaml: message-rules[0].conditions[0].path)` |
-| A setting the declaration lacks, or of an unfit kind | `Err(permanent)` | `DEC_UNKNOWN_SETTING` | `error[DEC_UNKNOWN_SETTING]: quiet-hours is not a setting of this declaration of the kind flag, number, text or selection (wrightrun-declaration.yaml: message-rules[0].conditions[0].name)` |
-| A tool section the package lacks | `Err(permanent)` | `DEC_UNKNOWN_SECTION` | `error[DEC_UNKNOWN_SECTION]: Tickts is not a tool section of the package; the sections are: Tickets, Supplier desk (wrightrun-declaration.yaml: operations[0].section)` |
+| Declaration not a UTF-8 YAML mapping of ≤ 1 MiB (1,048,576 bytes; the restricted reader's `YAML_MALFORMED` or `YAML_TOO_LARGE`) | `Err(permanent)` | `DEC_NOT_YAML` | `error[DEC_NOT_YAML]: the declaration must hold one YAML mapping (ordin-declaration.yaml)` |
+| Declaration uses a YAML anchor, alias, merge key or a tag outside the YAML 1.2 core schema (the restricted reader's `YAML_FEATURE_REFUSED`) | `Err(permanent)` | `DEC_NOT_YAML` | `error[DEC_NOT_YAML]: the declaration uses a YAML alias, which ordin does not accept (ordin-declaration.yaml: line 7)` |
+| Format version outside 1 to 1 | `Err(permanent)` | `DEC_FORMAT_VERSION` | `error[DEC_FORMAT_VERSION]: the declaration has format version 2; this ordin supports 1 to 1 (ordin-declaration.yaml: format-version)` |
+| Contract version outside 1 to 1 | `Err(permanent)` | `DEC_CONTRACT_RANGE` | `error[DEC_CONTRACT_RANGE]: the package was built against contract version 3; this ordin offers version 1 and supports 1 to 1 (ordin-declaration.yaml: contract.version)` |
+| Unknown key | `Err(permanent)` | `DEC_UNKNOWN_KEY` | `error[DEC_UNKNOWN_KEY]: unknown key; the allowed keys here are: duties, judged-loops, bounds, steps, argument-rules (ordin-declaration.yaml: gates.rounds)` |
+| Required key absent | `Err(permanent)` | `DEC_MISSING_KEY` | `error[DEC_MISSING_KEY]: required key is missing (ordin-declaration.yaml: format-version)` |
+| Value outside the closed vocabulary; condition at a point that lacks it | `Err(permanent)` | `DEC_UNKNOWN_KIND` | `error[DEC_UNKNOWN_KIND]: unknown point; the points are: before-tool, end (ordin-declaration.yaml: gates.steps[0].point)` |
+| A value breaks its rule | `Err(permanent)` | `DEC_INVALID_VALUE` | `error[DEC_INVALID_VALUE]: the folder of the duty watch-queue must be /.agent-run/watch-queue/ (ordin-declaration.yaml: gates.duties[0].folder)` |
+| A duplicate | `Err(permanent)` | `DEC_DUPLICATE` | `error[DEC_DUPLICATE]: the control name reviewed-before-end is used twice (ordin-declaration.yaml: message-rules[1].name)` |
+| A pattern, list or rule count beyond its bound | `Err(permanent)` | `DEC_RULE_BOUNDS` | `error[DEC_RULE_BOUNDS]: a declaration holds at most 200 argument rules; this one holds 201 (ordin-declaration.yaml: gates.argument-rules)` |
+| A pattern the `regex` crate refuses | `Err(permanent)` | `DEC_INVALID_PATTERN` | `error[DEC_INVALID_PATTERN]: the pattern is not valid; back-references and look-around are not supported (ordin-declaration.yaml: gates.argument-rules[1].patterns[0])` |
+| A host that is not a host name | `Err(permanent)` | `DEC_INVALID_HOST` | `error[DEC_INVALID_HOST]: Example.org/ is not a host name; write lower-case labels separated by full stops (ordin-declaration.yaml: gates.argument-rules[0].address.hosts[0])` |
+| A keyword share outside 0.5 to 1.0 | `Err(permanent)` | `DEC_KEYWORD_SHARE` | `error[DEC_KEYWORD_SHARE]: the share must be a number from 0.5 to 1.0 (ordin-declaration.yaml: settings[0].keyword-share)` |
+| Heartbeat endings lack one ordin writes | `Err(permanent)` | `DEC_HEARTBEAT_ENDINGS` | `error[DEC_HEARTBEAT_ENDINGS]: the endings overlap, cycle-limit are written by ordin for this duty and are not in the list (ordin-declaration.yaml: gates.duties[0].heartbeat.endings)` |
+| An operation named with a reserved tool name | `Err(permanent)` | `DEC_RESERVED_TOOL_NAME` | `error[DEC_RESERVED_TOOL_NAME]: note_write is a tool name of the runtime contract and cannot name a declared operation (ordin-declaration.yaml: operations[0].name)` |
+| A command the package lacks | `Err(permanent)` | `DEC_UNKNOWN_COMMAND` | `error[DEC_UNKNOWN_COMMAND]: unknown command triag; the commands are: answer-ticket, triage (ordin-declaration.yaml: gates.bounds[0].command)` |
+| A duty the package lacks | `Err(permanent)` | `DEC_UNKNOWN_DUTY` | `error[DEC_UNKNOWN_DUTY]: watch-queue is not a recurring duty of the package; the package has none (ordin-declaration.yaml: gates.duties[0].duty)` |
+| A sub-agent the package lacks | `Err(permanent)` | `DEC_UNKNOWN_SUBAGENT` | `error[DEC_UNKNOWN_SUBAGENT]: work-reviewer is named as the reviewer and the package holds no reviewer file (ordin-declaration.yaml: gates.judged-loops[0].reviewer)` |
+| A tool the package cannot name | `Err(permanent)` | `DEC_UNKNOWN_TOOL` | `error[DEC_UNKNOWN_TOOL]: createTicket is not a tool this package can name; it can name: create_ticket, ls, read_file, … (ordin-declaration.yaml: gates.steps[0].tool)` |
+| A bundle path the bundle lacks | `Err(permanent)` | `DEC_UNKNOWN_PATH` | `error[DEC_UNKNOWN_PATH]: /knowledge/freeze.md is a path of the bundle and the package holds no such file (ordin-declaration.yaml: message-rules[0].conditions[0].path)` |
+| A setting the declaration lacks, or of an unfit kind | `Err(permanent)` | `DEC_UNKNOWN_SETTING` | `error[DEC_UNKNOWN_SETTING]: quiet-hours is not a setting of this declaration of the kind flag, number, text or selection (ordin-declaration.yaml: message-rules[0].conditions[0].name)` |
+| A tool section the package lacks | `Err(permanent)` | `DEC_UNKNOWN_SECTION` | `error[DEC_UNKNOWN_SECTION]: Tickts is not a tool section of the package; the sections are: Tickets, Supplier desk (ordin-declaration.yaml: operations[0].section)` |
 | A configuration fault | `Err(permanent)` | `CFG_*` | as in the Agent Configuration spec |
 | A release folder, reference or registry fault, including an identifier that exists with other content | `Err(permanent)` / `Err(retryable)` for `REL_REGISTRY_UNREACHABLE` | `REL_*` | as in the Agent Loader spec |
 | A fault of the check's load | `Err(permanent)` | `LOAD_*`, `MPOL_*`, `TOOL_*` | as in the Agent Loader, Model Policy and Connection Binder specs |
@@ -319,7 +319,7 @@ Feature: Release Builder
   Scenario: Happy path — prepare writes a read-only bundle
     Given the support-agent package fixture and its configuration
     When prepare runs with an output folder that does not exist
-    Then the folder holds AGENTS.md, wrightrun-manifest.json with schema_version 3, .ordin/claude/instructions.md and .ordin/claude/plugin/
+    Then the folder holds AGENTS.md, ordin-manifest.json with schema_version 3, .ordin/claude/instructions.md and .ordin/claude/plugin/
     And no entry of the folder has write permission
     And the package folder is unchanged
 
@@ -343,7 +343,7 @@ Feature: Release Builder
     Then it returns D and the registry receives no write
 
   Scenario: Edge case — a package with no declaration loads
-    Given the fixture without wrightrun-declaration.yaml
+    Given the fixture without ordin-declaration.yaml
     When prepare runs
     Then the manifest's declaration is null
 
@@ -366,12 +366,12 @@ Feature: Release Builder
     Then it fails with PRE_BROKEN_LINK listing /knowledge/glossary.md
 
   Scenario: Error path — a declaration of a later format
-    Given wrightrun-declaration.yaml holding "format-version: 2"
+    Given ordin-declaration.yaml holding "format-version: 2"
     When prepare runs
     Then it fails with DEC_FORMAT_VERSION and no other key is reported
 
   Scenario: Error path — a declaration using a YAML anchor and alias is refused
-    Given wrightrun-declaration.yaml holding "format-version: 1" and two gates.bounds entries where the second is "*b" for an anchor "&b" on the first
+    Given ordin-declaration.yaml holding "format-version: 1" and two gates.bounds entries where the second is "*b" for an anchor "&b" on the first
     When prepare runs
     Then it fails with DEC_NOT_YAML whose message names a YAML anchor
     And the output folder does not exist

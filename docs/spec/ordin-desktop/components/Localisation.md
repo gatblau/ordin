@@ -1,8 +1,8 @@
 # SPEC: Localisation
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended January 2026 (where `following_operating_system` comes from, LOC-REC-1; Approved by the user 2026-01-10) · amended January 2026 (a bundled language is offered only when its catalogue is complete, LOC-CMP-1; the user's decision of January 2026) · amended January 2026 (the fallback sentence sends the person to no one; user decision)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended January 2026 (where `following_operating_system` comes from, LOC-REC-1; Approved by the user 2026-01-10) · amended January 2026 (a bundled language is offered only when its catalogue is complete, LOC-CMP-1; the user's decision of January 2026) · amended January 2026 (the fallback sentence sends the person to no one; user decision) · amended 2026-12-06 (no company wording, LOC-NC-1; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-localisation` · **Build phase:** 2 · **Programs:** D P A
 > **Dependencies:** Organisation Profile, Journal
 
@@ -694,7 +694,7 @@ CREATE TABLE person_messages (
 | Condition | Status | Code | Response Body |
 |---|---|---|---|
 | `set_locale` or `catalogue` given a tag that does not parse as BCP 47 | `Err(permanent)`; Remote API 200 `kind: error` | `LOC_TAG_INVALID` | `{"code":"LOC_TAG_INVALID","message":"That language isn't recognised.","action":null}` |
-| `set_locale` given a tag the profile does not offer, or a bundled tag that is not ready (LOC-CMP-1, amended January 2026) | `Err(permanent)` | `LOC_NOT_OFFERED` | `{"code":"LOC_NOT_OFFERED","message":"Your company doesn't offer that language.","action":null}` |
+| `set_locale` given a tag the profile does not offer, or a bundled tag that is not ready (LOC-CMP-1, amended January 2026) | `Err(permanent)` | `LOC_NOT_OFFERED` | `{"code":"LOC_NOT_OFFERED","message":"Your shared settings don't offer that language.","action":null}` |
 | `messages` given a cursor that does not decode | `Err(permanent)` | `SRV_BAD_CURSOR` | owned by `ordin-types` (`cross-cutting/Pagination.md`) |
 | `catalogue` for a tag with no bundled catalogue | `Err(permanent)` | `LOC_CATALOGUE_MISSING` | `{"code":"LOC_CATALOGUE_MISSING","message":"That language isn't available in this version.","action":null}` |
 | Preference store cannot be read or written (`sqlx::Error`) | `Err(retryable)` | `LOC_STORE_UNAVAILABLE` | `{"code":"LOC_STORE_UNAVAILABLE","message":"Your language choice couldn't be saved.","action":"try_again"}` |
@@ -1275,3 +1275,19 @@ None.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-06 — No company wording (LOC-NC-1) (UX-A100; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06. Source: the user: "ordin is not meant to mean anything about any company"; "reword them all, no company wording anywhere" (11-ux-guidelines.md UX-A100, revision 0.87.0).
+
+- **LOC-NC-1 No sentence names a company.** No message of a bundled catalogue names or implies a company. A test in `ordin-localisation` fails for any whole word, in any letter case, from this list in a message's text (the id is not checked, so ids such as `settings-set-by-company` keep their names): `en-GB` *company*, *companies*; `es-ES` *empresa*, *empresas*, *corporativa*, *corporativo*; `fr-FR` *entreprise*, *entreprises*; `de-DE` *Firma*, *Unternehmen*. Settings that come from a shared settings file are "your shared settings"; an account is "your work account".
+
+```gherkin
+Feature: No company wording (LOC-NC-1)
+
+  Scenario: Every bundled message is free of company words
+    Given the bundled catalogues en-GB, es-ES, fr-FR and de-DE
+    When each message's text is split into words
+    Then no word is on LOC-NC-1's list for its language
+```
+

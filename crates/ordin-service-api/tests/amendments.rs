@@ -18,7 +18,7 @@ use support::*;
 // files.restore_folder_from_bin and app.pick_files (SVC-FO-1 to SVC-FO-3, DSK-FO-1).
 // 492 with files.save_exports (DSK-EXA-1); 493 with workspaces.file_link (SVC-LF-1).
 // 498 with the five group commands (SVC-GR-1 to SVC-GR-5).
-const ROWS: usize = if cfg!(feature = "minutes") { 504 } else { 484 };
+const ROWS: usize = if cfg!(feature = "minutes") { 516 } else { 496 };
 
 const WS: &str = "0192a0f1-1111-7222-8333-444455556666";
 const OTHER: &str = "0192a0f1-2222-7333-8444-555566667777";
@@ -2124,4 +2124,97 @@ fn the_group_wire_types_round_trip() {
         json!({"workspace_id": WS, "parent": ""})
     )
     .is_ok());
+}
+
+// ---- SVC-CG-1 (amendment 2026-12-06): the command the language-server amendment needs ----
+
+// Scenario: Catalogue (SVC-CG-1), the row plan 29 Phase 3 builds; the other rows come with the
+// phases that build their owners' methods.
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-1
+#[test]
+fn svc_cg_catalogue_lists_projects_set_language_server_path_with_scope_any() {
+    let set = command("projects.set_language_server_path").expect("listed");
+    assert_eq!((set.scope, set.effect), (Scope::Any, Effect::Change));
+    let empty = refused(
+        "projects.set_language_server_path",
+        json!({ "language": "", "path": "/opt/tools/gopls" }),
+    );
+    assert_eq!(empty.code, "SVC_INPUT_INVALID");
+}
+
+// SVC-LH-1: a language helper's check (a local read) and install (a local change only the person
+// sends); SVC-LH-2: the three toolchain pages.
+// spec: ordin-desktop/components/ServiceApi#SVC-LH-1
+// spec: ordin-desktop/components/ServiceApi#SVC-LH-2
+#[test]
+fn svc_lh_language_helper_check_and_install() {
+    let check = command("projects.check_language_helper").expect("listed");
+    assert_eq!((check.scope, check.effect), (Scope::Local, Effect::Read));
+    let install = command("projects.install_language_helper").expect("listed");
+    assert_eq!(
+        (install.scope, install.effect),
+        (Scope::Local, Effect::Change)
+    );
+    assert_person_only(&["projects.install_language_helper"]);
+    for name in [
+        "projects.check_language_helper",
+        "projects.install_language_helper",
+    ] {
+        let empty = refused(name, json!({ "language": "" }));
+        assert_eq!(empty.code, "SVC_INPUT_INVALID");
+        let long = refused(name, json!({ "language": "x".repeat(41) }));
+        assert_eq!(long.code, "SVC_INPUT_INVALID");
+    }
+    for page in ["go_download", "rustup_install", "node_download"] {
+        let parsed: ordin_service_api::commands::WebPage =
+            serde_json::from_value(json!(page)).expect("a named page");
+        assert_eq!(serde_json::to_value(parsed).unwrap(), json!(page));
+    }
+}
+
+// Scenario: Catalogue (SVC-CG-1), the row plan 29 Phase 5 builds for the Code group (PRJ-CG-1).
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-1
+#[test]
+fn svc_cg_catalogue_lists_projects_for_place_as_a_local_read() {
+    let row = command("projects.for_place").expect("listed");
+    assert_eq!((row.scope, row.effect), (Scope::Local, Effect::Read));
+    let bad = refused("projects.for_place", json!({ "place_id": "not-an-id" }));
+    assert_eq!(bad.code, "SVC_INPUT_INVALID");
+}
+
+// Scenario: Catalogue (SVC-CG-5): a run's coding task, read by the run screen (SM-CG-7.1).
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-5
+#[test]
+fn svc_cg_catalogue_lists_projects_coding_task_as_a_local_read() {
+    let row = command("projects.coding_task").expect("listed");
+    assert_eq!((row.scope, row.effect), (Scope::Local, Effect::Read));
+    let bad = refused("projects.coding_task", json!({ "task_id": "not-an-id" }));
+    assert_eq!(bad.code, "SVC_INPUT_INVALID");
+}
+
+// Scenario: Catalogue (SVC-CG-3) and Security — person-only (SVC-CG-4), for the workspace's switch.
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-3
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-4
+#[test]
+fn svc_cg_catalogue_lists_the_workspace_code_settings() {
+    let read = command("workspaces.code_settings").expect("listed");
+    assert_eq!((read.scope, read.effect), (Scope::Local, Effect::Read));
+    let change = command("workspaces.set_workflow_commit").expect("listed");
+    assert_eq!(
+        (change.scope, change.effect),
+        (Scope::Local, Effect::Change)
+    );
+    assert!(ordin_service_api::PERSON_ONLY_COMMANDS.contains(&"workspaces.set_workflow_commit"));
+}
+
+// Scenario: Catalogue (SVC-CG-2) and Security — person-only (SVC-CG-4), for steering one run.
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-2
+#[test]
+fn svc_cg_catalogue_lists_runs_steer() {
+    let row = command("runs.steer").expect("listed");
+    assert_eq!(row.module, "runs");
+    assert_eq!((row.scope, row.effect), (Scope::Local, Effect::Change));
+    assert!(ordin_service_api::PERSON_ONLY_COMMANDS.contains(&"runs.steer"));
+    let told = serde_json::to_value(ordin_service_api::commands::runs::SteerOutcome::Told).unwrap();
+    assert_eq!(told, json!("told"));
 }

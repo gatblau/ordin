@@ -49,7 +49,7 @@ export interface ActiveLocale {
 
 export type AdapterKind = (("claude_local" | "copilot_local" | "slack_thread") | "hosted_agent");
 
-export type AdapterVerb = "start" | "progress" | "pause" | "resume" | "read" | "cancel";
+export type AdapterVerb = (("start" | "progress" | "pause" | "resume" | "read" | "cancel") | "tell" | "ask");
 
 export interface AddAgentInput {
   /** A WorkspaceProfile part offered by the Catalogue Service. */
@@ -304,6 +304,8 @@ export interface AgentSettingsView {
 export interface AgentStep {
   agent: AgentRef;
   asks_first: boolean;
+  /** The linked repository a coding step changes (CO-CODE-1); absent on every stored step. */
+  code_in?: string | null;
   /** Steps sharing a group start at the same time; derived from the position's letters. */
   group?: number | null;
   if_it_fails: IfItFails;
@@ -1215,7 +1217,7 @@ export interface CommitSummary {
 
 export interface CompanyFrontDoor {
   applies_to?: AppliesTo;
-  /** Shown as the front door's name, with *Set by your company*. */
+  /** Shown as the front door's name, with *Set in your shared settings*. */
   display_name: string;
   /** Stable key; the Knowledge Query Client records it as the connection's company origin. */
   key: string;
@@ -1226,7 +1228,7 @@ export interface CompanyFrontDoor {
 export interface CompanyReadFolder {
   applies_to?: AppliesTo;
   branch: string;
-  /** Shown as the folder's name, with *Set by your company*. */
+  /** Shown as the folder's name, with *Set in your shared settings*. */
   display_name: string;
   /** Relative to the repository root; "" = the root. */
   folder?: string;
@@ -1935,6 +1937,8 @@ export interface EditDraft {
 
 export interface EditorSession {
   asks_to_start_servers: boolean;
+  /** The opened file's `file://` URI inside the project folder (PRJ-ED-1). */
+  document_uri: string;
   language?: string | null;
   server_line: string;
   stream: StreamId;
@@ -2068,6 +2072,12 @@ export interface EntryFilter {
   run_id?: string | null;
 }
 
+export interface EntryOverlap {
+  also_changed_by: string[];
+  conflicts_with_accepted: boolean;
+  entry_id: string;
+}
+
 export type EstimateBand = "light" | "medium" | "heavy";
 
 export type EstimateBasis = ({
@@ -2138,8 +2148,8 @@ export interface ExternalAction {
   state: ExternalActionState;
 }
 
-/** Kinds named across 04: Slack post (04:198), declared-connection write (04:198), wrightrun run start (04:198), email send (04:98), origin push (04:103), copy publish (04:125), Telegram post (04:295); pull request opened and handover written (amended January 2026, decision 80: C-7). */
-export type ExternalActionKind = "slack_post" | "connection_write" | "wrightrun_run_start" | "email_send" | "origin_push" | "copy_publish" | "telegram_post" | "pull_request_opened" | "handover_written";
+/** Kinds named across 04: Slack post (04:198), declared-connection write (04:198), hosted agent run start (04:198), email send (04:98), origin push (04:103), copy publish (04:125), Telegram post (04:295); pull request opened and handover written (amended January 2026, decision 80: C-7). */
+export type ExternalActionKind = "slack_post" | "connection_write" | "hosted_run_start" | "email_send" | "origin_push" | "copy_publish" | "telegram_post" | "pull_request_opened" | "handover_written";
 
 export type ExternalActionState = "sent" | "confirmed" | "unknown_outcome" | "refused";
 
@@ -3061,6 +3071,8 @@ export interface HomeRow {
   is_new: boolean;
   line: string;
   opens: OpenTarget;
+  /** The coding run the item waits for; omitted for every other item (HomeAndSearch.md HS-RUN-1). */
+  run?: (WaitingRun | null);
   run_again: boolean;
   workspace_id?: string | null;
   workspace_name?: string | null;
@@ -3235,6 +3247,8 @@ export interface InputUsed {
 /** `app.install_place` (SVC-MOVE-1): whether ordin runs from an Applications folder, and where `app.move_to_applications` would put it. */
 export interface InstallPlace {
   installed: boolean;
+  /** An older copy in an Applications folder the person's account cannot write to, which the move leaves in place (OrdinDesktop.md DSK-MOVE-6); absent when there is none. */
+  older_copy?: string | null;
   target: string;
 }
 
@@ -3640,6 +3654,32 @@ export interface LanguageFile {
   ftl: string;
 }
 
+/** One offered language's helper, as Settings › Code shows it (ProjectService.md PRJ-LHC-1). */
+export interface LanguageHelperHealth {
+  /** Ready: milliseconds from start to the answer to `initialize`. */
+  answer_ms?: number | null;
+  /** Once, after an install ended: whether it failed. */
+  install_failed?: boolean | null;
+  /** Installing: the latest lines; after an install, once, its last lines (at most 20). */
+  install_lines?: string[];
+  language: string;
+  /** Not working: why. */
+  problem?: (LanguageHelperProblem | null);
+  /** Ready: `set_path`, `path` or `own_folder`. */
+  source?: string | null;
+  state: LanguageHelperState;
+  /** Can't install yet: the toolchain's download page, a `WebPage` value. */
+  toolchain_page?: string | null;
+  /** Ready: the version read. */
+  version?: string | null;
+}
+
+/** D-LH-1: why a found helper is not working. */
+export type LanguageHelperProblem = (("no_answer" | "version_unreadable" | "version_untested" | "path_invalid") | "typescript_missing");
+
+/** D-LH-1: the state of one language's helper. */
+export type LanguageHelperState = "ready" | "not_installed" | "cannot_install" | "not_working" | "installing" | "off";
+
 export type LanguageKind = "shipped" | "made" | "imported";
 
 export interface LanguagePlugin {
@@ -3650,6 +3690,12 @@ export interface LanguagePlugin {
   id: string;
   language: string;
   pinned_version?: string | null;
+  /** The server found and checked the last time it was looked for since Ordin started (PRJ-LSF-5). */
+  server_found?: (ServerFound | null);
+  /** The message id saying why the server was not found or not accepted the last time it was looked for since Ordin started (PRJ-LSF-5). */
+  server_missing?: string | null;
+  /** The program file of the server the person set in Settings › Code (ProjectService.md PRJ-LSF-4). */
+  server_path?: string | null;
   /** The engineer's server settings (JSON object). */
   server_settings: unknown;
   source: LanguagePluginSource;
@@ -5485,9 +5531,20 @@ export interface ProjectsBranchesInput {
   project_id: string;
 }
 
+/** `projects.bring_in_branch` (PRJ-CG-5); person only (SVC-CG-4). */
+export interface ProjectsBringInBranchInput {
+  branch: string;
+  project_id: string;
+}
+
 /** `projects.cancel_clone` (SVC-CL-3). */
 export interface ProjectsCancelCloneInput {
   clone_id: CloneId;
+}
+
+/** `projects.check_language_helper` (ProjectService.md PRJ-LHC-1). */
+export interface ProjectsCheckLanguageHelperInput {
+  language: string;
 }
 
 /** `projects.check_now` (`fetch_followed` for one original). */
@@ -5511,9 +5568,16 @@ export interface ProjectsCloseInput {
   project_id: string;
 }
 
+/** `projects.coding_task` (ProjectService.md PRJ-CG-9): one coding task, for the run screen's changes (ScreensModule.md SM-CG-7.1). */
+export interface ProjectsCodingTaskInput {
+  task_id: string;
+}
+
 /** `projects.commit`. */
 export interface ProjectsCommitInput {
   message: string;
+  /** ProjectService.md PRJ-CP-1: the paths to commit; absent or `null` commits every change. */
+  paths?: string[] | null;
   project_id: string;
   terminal?: (StreamId | null);
 }
@@ -5560,6 +5624,11 @@ export interface ProjectsEditorOpenInput {
   project_id: string;
 }
 
+/** `projects.for_place` (ProjectService.md PRJ-CG-1): `project_for_place(place_id)`, `None` when the place is not open as a project. */
+export interface ProjectsForPlaceInput {
+  place_id: string;
+}
+
 /** `projects.get` (SVC-SCR-4): `project(project_id)`. */
 export interface ProjectsGetInput {
   project_id: string;
@@ -5579,6 +5648,11 @@ export interface ProjectsHistoryInput {
 
 /** `projects.ides`. */
 export type ProjectsIdesInput = Record<string, never>;
+
+/** `projects.install_language_helper` (ProjectService.md PRJ-LHC-3): person-only. */
+export interface ProjectsInstallLanguageHelperInput {
+  language: string;
+}
 
 /** `projects.keep_attempt`. */
 export interface ProjectsKeepAttemptInput {
@@ -5612,6 +5686,17 @@ export interface ProjectsOpenInput {
   workspace_id: string;
 }
 
+/** `projects.push_branch` (PRJ-CG-6), always through the approval card; person only (SVC-CG-4). */
+export interface ProjectsPushBranchInput {
+  branch: string;
+  project_id: string;
+}
+
+/** `projects.push_branch`'s answer (W-CG-8). */
+export interface ProjectsPushBranchResult {
+  approval_id: string;
+}
+
 /** `projects.push`. */
 export interface ProjectsPushInput {
   project_id: string;
@@ -5623,9 +5708,21 @@ export interface ProjectsRemoteBranchesInput {
   address: string;
 }
 
+/** `projects.remove_branch` (PRJ-CG-7); person only (SVC-CG-4). */
+export interface ProjectsRemoveBranchInput {
+  branch: string;
+  confirmed: boolean;
+  project_id: string;
+}
+
 /** `projects.restart_language_server`. */
 export interface ProjectsRestartLanguageServerInput {
   language: string;
+}
+
+/** The answer of `projects.restart_language_server`: how many open editors' language helpers were started again; 0 when no file of the language was open (ProjectService.md PRJ-LSF-7). */
+export interface ProjectsRestartLanguageServerResult {
+  restarted: number;
 }
 
 /** `projects.review`. */
@@ -5666,6 +5763,12 @@ export interface ProjectsSetGitHostApprovalInput {
 export interface ProjectsSetIdeEnabledInput {
   enabled: boolean;
   ide_id: string;
+}
+
+/** `projects.set_language_server_path` (ProjectService.md PRJ-LSF-4): `path` absent or `null` clears it. */
+export interface ProjectsSetLanguageServerPathInput {
+  language: string;
+  path?: string | null;
 }
 
 /** `projects.start_clone`: `parent` absent or `null` is the default folder (SVC-CL-2). */
@@ -5714,6 +5817,11 @@ export interface ProjectsTerminalResizeInput {
   cols: number;
   rows: number;
   terminal: StreamId;
+}
+
+/** `projects.workflow_branches` (PRJ-CG-4): the rows not removed and not brought in, newest first. */
+export interface ProjectsWorkflowBranchesInput {
+  project_id: string;
 }
 
 /** `push.publish_copy` (**Publish a copy…**). */
@@ -6127,6 +6235,14 @@ export interface ReportsListInput {
   workspace_id: string;
 }
 
+/** One linked repository's "Workflows may commit to their own branch" switch (2C W-CG-6). */
+export interface RepositoryCodeSetting {
+  changed_at?: (Timestamp | null);
+  place_id: string;
+  workflows_may_commit: boolean;
+  workspace_id: string;
+}
+
 /** A folder of a GitHub or GitLab repository that holds workflow files. */
 export interface RepositoryFolder {
   folder: string;
@@ -6221,6 +6337,8 @@ export type ReviewState = "required" | "not_required" | "cannot_tell";
 export interface ReviewTask {
   change_set?: (ChangeSet | null);
   new_problems: Problem[];
+  /** Entries another run also changes, or whose path another run's accepted change holds. */
+  overlaps?: EntryOverlap[];
   task: CodingTask;
 }
 
@@ -6364,6 +6482,8 @@ export interface RunUndone {
 }
 
 export interface RunView {
+  /** The run's coding task; `None` for a run with no coding task. */
+  coding_task_id?: string | null;
   run: Run;
   startup?: StartUpReportItem[] | null;
   /** The task of a task run; `None` for any other origin. */
@@ -6426,6 +6546,13 @@ export type RunsStartTaskResult = ({
   kind: "refused";
   problems: TaskInputProblem[];
 });
+
+/** `runs.steer` (OrdinHost.md OH-STEER-1): one message for one coding run, from its task screen. The text's limits are the Ordin Host's, so an empty or long text answers `OH_INPUT_INVALID`. */
+export interface RunsSteerInput {
+  run_id: string;
+  text: string;
+  workspace_id: string;
+}
 
 /** `runs.stop`: calls `cancel`. */
 export interface RunsStopInput {
@@ -6544,6 +6671,13 @@ export interface SentEmail {
 
 export type ServerConnectionState = "connected" | "not_connected" | "disconnected" | "refused_for_version";
 
+/** A language server found and checked (ProjectService.md PRJ-LSF-5). */
+export interface ServerFound {
+  /** `set_path`, `path` or `own_folder`. */
+  source: string;
+  version: string;
+}
+
 export type ServerLanguage = "go" | "rust" | "java" | "typescript";
 
 export interface ServerRef {
@@ -6595,6 +6729,8 @@ export interface ServiceError {
   action?: (RepairAction | null);
   /** Stable code, never shown to the person (07 — Error handling). */
   code: string;
+  /** The run whose task holds the item the command was refused on; set only with `FILE_MOVE_IN_USE` (2C wire W-HOLD-1). */
+  held_by_run?: string | null;
   /** One plain-language sentence in the person's locale, built by Localisation. */
   message: string;
   /** The Diagnostics line identifier, shown as "Reference r-81" under an error that offers a repair (11 §6, UX-A70); never a path, token or internal state (2C wire §1, decision 80: C-30). */
@@ -6734,7 +6870,7 @@ export interface SetPublishToInput {
 export interface SettingView {
   /** The 2D-2 / 2D-3 key, for example `usage.plan_mode`. */
   key: string;
-  /** False when the organisation profile locks it ("Set by your company"). */
+  /** False when the organisation profile locks it ("Set in your shared settings"). */
   person_may_change: boolean;
   set_by: SetBy;
   value: unknown;
@@ -7423,6 +7559,9 @@ export interface StatusEntry {
   status: string;
 }
 
+/** What `runs.steer` did: the running run was told, or the run paused on a question was answered. */
+export type SteerOutcome = "told" | "answered";
+
 export type StepMark = "next" | "now" | "done" | "skipped";
 
 export interface StepProblem {
@@ -7512,6 +7651,8 @@ export interface Task {
   id: string;
   requested_at: Timestamp;
   run_again_of?: string | null;
+  /** What was asked, in one line of at most 80 characters in the person's language (SUP-ASK-4). Absent on every task stored before it, so earlier tasks read as before. */
+  summary?: string | null;
   target: TaskTarget;
   workspace_id: string;
 }
@@ -8575,8 +8716,15 @@ export interface VoiceUpdateInput {
   tone?: (VoiceTone | null);
 }
 
+/** A coding run an item of *Needs you* belongs to (HomeAndSearch.md HS-RUN-1). */
+export interface WaitingRun {
+  /** The coding task's request, at most 80 characters. */
+  request: string;
+  run_id: string;
+}
+
 /** A page ordin itself names, which `app.open_web_page` opens; never a free address (SVC-WEB-1). */
-export type WebPage = ("telegram_botfather" | "atlassian_api_tokens" | "claude_code_install" | "github_tokens" | "github_ssh_keys" | "obs_download");
+export type WebPage = ("telegram_botfather" | "atlassian_api_tokens" | "claude_code_install" | "github_tokens" | "github_ssh_keys" | "obs_download" | "go_download" | "rustup_install" | "node_download");
 
 /** The release notes of the version now running, kept when its download was verified. */
 export interface WhatsNew {
@@ -8661,6 +8809,21 @@ export interface Workflow {
   workspace_id: string;
 }
 
+/** A branch a workflow run committed to (ProjectService.md PRJ-CG-4). */
+export interface WorkflowBranch {
+  approval_id?: string | null;
+  branch: string;
+  coding_task_id: string;
+  created_at: Timestamp;
+  crew_run_id: string;
+  last_error?: string | null;
+  project_id: string;
+  state: WorkflowBranchState;
+  workflow_name: string;
+}
+
+export type WorkflowBranchState = "waiting" | "push_asked" | "pushed" | "brought_in" | "removed";
+
 export interface WorkflowCheckReport {
   /** Lowered limits, renamed, missing agents. */
   notices: CheckProblem[];
@@ -8670,6 +8833,8 @@ export interface WorkflowCheckReport {
 
 export interface WorkflowFile {
   agents: WorkflowFileAgent[];
+  /** "Commit when it finishes" (UX-A95). Read only when the workflow has a coding step and the workspace allows it; never written to an exported or shared file (OH-WFC-2). */
+  commit_when_finishes?: boolean;
   /** Format version; this release writes 3 and reads 1, 2 and 3. */
   format: number;
   inputs: WorkflowFileInput[];
@@ -8713,6 +8878,8 @@ export interface WorkflowFileLimits {
 export type WorkflowFileStep = ({
   agent: string;
   asks_first: boolean;
+  /** The linked repository a coding step changes; never carried out of the workspace (OH-WFC-2). */
+  code_in?: string | null;
   if_it_fails?: IfItFails;
   kind: "agent";
   line: string;
@@ -9107,6 +9274,11 @@ export interface WorkspacesBinImpactInput {
   workspace_id: string;
 }
 
+/** `workspaces.code_settings` (SVC-CG-3, 2C W-CG-8). */
+export interface WorkspacesCodeSettingsInput {
+  workspace_id: string;
+}
+
 /** `workspaces.confirm_link`. */
 export interface WorkspacesConfirmLinkInput {
   source_link_id: string;
@@ -9292,6 +9464,14 @@ export interface WorkspacesSetSlackGrantInput {
 export interface WorkspacesSetTelegramGrantInput {
   access?: (TelegramAccess | null);
   agent_instance_id: string;
+  workspace_id: string;
+}
+
+/** `workspaces.set_workflow_commit` (SVC-CG-3, 2C W-CG-8): `on = true` is sent only with `confirmed`. */
+export interface WorkspacesSetWorkflowCommitInput {
+  confirmed: boolean;
+  on: boolean;
+  place_id: string;
   workspace_id: string;
 }
 

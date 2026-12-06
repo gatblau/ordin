@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-agent-configuration` · **Build phase:** 1 · **Programs:** A
 > **Dependencies:** Shared types
 
@@ -21,7 +21,7 @@
 
 ## Purpose
 
-Reads the agent configuration file of one hosted agent, checks it against its schema, and checks every name the file takes from the package against the package's manifest. It is the only place where a configuration key is interpreted, so the Release Builder (prepare, check, publish), the Agent Loader (every instance at start) and every operator sub-command see one set of rules (`02:780`, ADR-098 item 2). The file format is wrightrun's configuration file, kept key for key (`08:40`, ADR-098 item 2, as `agent-wright-runtime/docs/spec/components/ConfigurationValidator.md` fixes it), plus the optional keys ADR-097 adds — who may reach the agent, its approvers, whether the asker may approve actions that stay inside the company, connections marked external (`04:352`–`355`, `04:382`–`385`) — and three keys this spec adds for what ordin reports or refuses (`harness`, `traces`, and the refusal of `tools.connectors`). Every fault is a `ConfigError` that names the key. It refuses a configuration that names Copilot until C-75 is settled, and a configuration that names a Gemini model until C-83 is settled (OQ-65, decision 74).
+Reads the agent configuration file of one hosted agent, checks it against its schema, and checks every name the file takes from the package against the package's manifest. It is the only place where a configuration key is interpreted, so the Release Builder (prepare, check, publish), the Agent Loader (every instance at start) and every operator sub-command see one set of rules (`02:780`, ADR-098 item 2). The file format is ordin's agent configuration file (`08:40`, ADR-098 item 2), with the keys and rules this spec states, plus the optional keys ADR-097 adds — who may reach the agent, its approvers, whether the asker may approve actions that stay inside the company, connections marked external (`04:352`–`355`, `04:382`–`385`) — and three keys this spec adds for what ordin reports or refuses (`harness`, `traces`, and the refusal of `tools.connectors`). Every fault is a `ConfigError` that names the key. It refuses a configuration that names Copilot until C-75 is settled, and a configuration that names a Gemini model until C-83 is settled (OQ-65, decision 74).
 
 *Amended January 2026 (ADR-107; HLD 0.55.0):* what must happen on every run is configured here and done by ordin, never left to the model. Three additions: `model.environment`, the settings the harness's own provider mode needs, so that any model provider is a deployment's configuration and ordin names none (the closed list of offered providers is removed); the control kind `content-check` under `controls.content-checks`, which has ordin send each question, each answer or both to a checker the organisation supplies behind a declared HTTP operation; and a `chat[].context` written as an ordered list of **context steps** that ordin runs before the model, of which the former five keys are the first three.
 
@@ -29,34 +29,34 @@ Reads the agent configuration file of one hosted agent, checks it against its sc
 
 The configuration's data types are plain `serde` structs with `deny_unknown_fields` and kebab-case keys; the file is read with Shared types' restricted YAML reader (`ordin_types::yaml::read_restricted`, SA-YAML-01, 05 *YAML parsing*) into a `serde_json::Value`, which is then deserialised into those structs through `serde_path_to_error`, so an unknown key, a missing key and a wrong value each carry the full key path. Rules that the types cannot express run after the parse as ordered table-driven checks, and the checks that need the package run in a second call, `check_against_manifest`, because the manifest exists only after the Release Builder's prepare step. The configuration types live in the shared types crate (`ordin-types`, module `domain::agent_profile`) so that the Rules Engine, the Approval Service, the Slack Channel Adapter and the Session Supervisor — none of which depends on this crate (2B-3) — read the same structs; this crate holds the behaviour. Rejected: a JSON Schema document with a validator library, because every rule would be stated twice; a hand-written parser over a generic YAML value, because unknown-key detection at every depth is what `deny_unknown_fields` gives.
 
-**Error prefix:** `CFG_` (carried from wrightrun, SA-ERR-01). The shared rule helpers also raise the same codes with the prefix `DEC_` on the Release Builder's behalf for the package declaration; the `DEC_` prefix is the Release Builder's.
+**Error prefix:** `CFG_` (SA-ERR-01). The shared rule helpers also raise the same codes with the prefix `DEC_` on the Release Builder's behalf for the package declaration; the `DEC_` prefix is the Release Builder's.
 
 ### Reconciliation assumptions
 
 - **SA-RECON-01** Two type names change so that `ordin-types` holds one meaning per name: `ModelChoice` → `ModelSetting` (2C wire keeps `ModelChoice` for the run-level choice) and `KnowledgeSource` → `KnowledgeSourceConfig` (2C domain keeps `KnowledgeSource`) (reconciliation rows 278, 322; ruling R7). YAML keys are unchanged.
-- **SA-RECON-02** `run-limit-minutes` is capped at 480 so that every hosted run's limit fits the 2C run limit (`wall_clock_secs` 1–28,800) the Session Supervisor applies; wrightrun's 1,440 is not carried (reconciliation row 597).
+- **SA-RECON-02** `run-limit-minutes` is capped at 480 so that every hosted run's limit fits the 2C run limit (`wall_clock_secs` 1–28,800) the Session Supervisor applies (reconciliation row 597).
 - **SA-RECON-03** The `f64` exception to 2C's no-float convention stands for this module; the Rules Engine reads the same `f64` fields rather than a decimal copy (reconciliation row 592).
-- **SA-RECON-04** `FILE_TOOLS` names the File Service's tools exactly, `delete_file` in place of wrightrun's `delete` (reconciliation rows 323, 585; HLD 0.49.0). A configuration or declaration that names `delete` is refused with `CFG_UNKNOWN_TOOL` / `DEC_UNKNOWN_TOOL`.
+- **SA-RECON-04** `FILE_TOOLS` names the File Service's tools exactly, `delete_file`, not `delete` (reconciliation rows 323, 585; HLD 0.49.0). A configuration or declaration that names `delete` is refused with `CFG_UNKNOWN_TOOL` / `DEC_UNKNOWN_TOOL`.
 
 ## Shared Context
 
 **From Phase 2B / 2D.**
 
 - This crate is built into the ordin server only (Programs: A). It reads no environment variable, no secret and no organisation profile (2D *Configuration sources*: "The agent profile reads no organisation profile", *chosen* in 2D).
-- The configuration names a variable, never a value (`08:40`). One exception, *amended January 2026 (ADR-107)*: an entry of `model.environment` may hold a `literal` value, for a provider setting that is not a secret (a region, a project name); a secret is always written `{secret: NAME}`, and the value of `NAME` is resolved as below by Model Policy. Every variable name matches `^[A-Z_][A-Z0-9_]*$` (2D-1d, wrightrun's `ENV_NAME`). The **value** of each named variable is resolved by the server program (the Caller API's intake secrets and the Slack Channel Adapter's tokens, which both receive values the program has already resolved) and by the Connection Binder's `SecretSource`, from the server's secret store or from `ORDIN_SECRETS_DIR/<NAME>` (2D-1d); this crate never reads one.
+- The configuration names a variable, never a value (`08:40`). One exception, *amended January 2026 (ADR-107)*: an entry of `model.environment` may hold a `literal` value, for a provider setting that is not a secret (a region, a project name); a secret is always written `{secret: NAME}`, and the value of `NAME` is resolved as below by Model Policy. Every variable name matches `^[A-Z_][A-Z0-9_]*$` (2D-1d, `ENV_NAME`). The **value** of each named variable is resolved by the server program (the Caller API's intake secrets and the Slack Channel Adapter's tokens, which both receive values the program has already resolved) and by the Connection Binder's `SecretSource`, from the server's secret store or from `ORDIN_SECRETS_DIR/<NAME>` (2D-1d); this crate never reads one.
 - Keys that hold a variable name (2D-1d): each item of `tools.mcp[].env`; each value of `tools.mcp[].headers`, `tools.http[].headers`, `tools.publish[].headers`; `tools.publish[].url-env`; `intakes[].secret-env`; `chat[].bot-token-env`, `chat[].app-token-env`. 2D-1d leaves `tools.connectors[].env` to this spec: the whole `tools.connectors` key is refused (step V-21 below).
 - Pattern matching uses the Rust `regex` crate for every pattern of a message rule, an argument rule and a question type (`05:44`, ADR-098 item 4).
-- Error-code form: `SCREAMING_SNAKE_CASE`, area prefix, codes carried from wrightrun keep their names (SA-ERR-01).
+- Error-code form: `SCREAMING_SNAKE_CASE`, area prefix (SA-ERR-01).
 
-**From 2C (copied).** The identifier conventions (`Timestamp`, `…Id` newtypes) are not used by this crate. Enums serialise `snake_case` in ordin's own wire formats (SA-JSON-01); this file is in another owner's format, so its YAML keys and literal values keep wrightrun's kebab-case (SA-JSON-01 *Exceptions*).
+**From 2C (copied).** The identifier conventions (`Timestamp`, `…Id` newtypes) are not used by this crate. Enums serialise `snake_case` in ordin's own wire formats (SA-JSON-01); this file's YAML keys and literal values are kebab-case (SA-JSON-01 *Exceptions*).
 
 **Libraries (1A and 05).** `serde` and `serde_json` (workspace), `regex` (`05:44`), `thiserror` (repository). YAML is read only through Shared types' restricted reader `ordin_types::yaml::read_restricted::<T>(text, max_bytes) -> Result<T, YamlError>` (over `saphyr`; SharedTypes.md module `yaml`; Phase 1 SA-YAML-01, decision P4-1; HLD 05 *YAML parsing*), which checks the size before parsing and refuses anchors, aliases, merge keys and tags outside the YAML 1.2 core schema; this crate takes no YAML library of its own. Two further crates, both named in HLD 05: **`serde_path_to_error`** (`MIT OR Apache-2.0`; key path of a `serde` error; 05 row *Utility and cryptography crates*) and **`croner`** (`MIT`; five-field cron expressions and their firings; 05 row *Cron expressions (agent profile)*). Versions are pinned at lock time and pass SA-LIC-01's `cargo-deny`.
 
-**Fixed constants of this crate** *(chosen here unless a wrightrun source is cited)*:
+**Fixed constants of this crate** *(chosen here)*:
 
 ```rust
-pub const MAX_CONFIG_BYTES: u64 = 1_048_576;                 // wrightrun ConfigurationValidator, load_config step 1
-pub const CONFIG_FILE_NAME_IN_RELEASE: &str = "wrightrun.yaml"; // the name a release stores the file under (ADR-098 item 2: same artefact)
+pub const MAX_CONFIG_BYTES: u64 = 1_048_576;
+pub const CONFIG_FILE_NAME_IN_RELEASE: &str = "ordin.yaml"; // the name a release stores the file under (ADR-135)
 pub const SLUG: &str = r"^[a-z0-9]+(-[a-z0-9]+)*$";          // at most 64 characters
 pub const TOOL_NAME: &str = r"^[A-Za-z][A-Za-z0-9_-]{0,63}$";
 pub const ENV_NAME: &str = r"^[A-Z_][A-Z0-9_]*$";
@@ -69,9 +69,9 @@ pub const FORM_MAX_FIELDS: usize = 100;
 pub const FIELD_MAX_CHARS: u32 = 3_000;
 pub const SELECTION_MAX_OPTIONS: u32 = 100;
 pub const MAX_REPLY_ACTIONS: usize = 5;
-pub const CRON_REFERENCE: &str = "2024-01-01T00:00:00Z";      // wrightrun SA-10
+pub const CRON_REFERENCE: &str = "2024-01-01T00:00:00Z";
 pub const CRON_FIRINGS: usize = 1_000;
-pub const DEFAULT_SAFE_REPLY: &str = "I could not answer that."; // wrightrun SA-68
+pub const DEFAULT_SAFE_REPLY: &str = "I could not answer that.";
 pub const GENERAL_PURPOSE: &str = "general-purpose";
 pub const SUBAGENT_TOOL: &str = "task";
 /// The File Service's agent file tools on server `files` (FileService.md *Agent file tools*; HLD 0.49.0 H08-6: `delete_file`).
@@ -87,13 +87,13 @@ pub fn reserved_tool_names() -> &'static std::collections::BTreeSet<&'static str
 // Amended January 2026 (ADR-107): the closed list OFFERED_PROVIDERS is removed. Any provider text that
 // matches MODEL_ID is accepted except those of REFUSED_PROVIDERS; what a provider needs is declared
 // under `model.environment`, and ordin holds no provider-specific code.
-/// Providers wrightrun offered that ordin refuses with a stated reason (OQ-65, decision 74).
+/// Providers ordin refuses with a stated reason (OQ-65, decision 74).
 pub const REFUSED_PROVIDERS: [(&str, &str); 1] = [(
     "google_genai",
     "Gemini models are not offered for hosted agents until the Gemini command-line harness is confirmed (C-83)",
 )];
 pub const BUNDLE_DIR_PREFIXES: [&str; 4] = ["/.apm/", "/knowledge/", "/acceptance/", "/brand/"];
-pub const BUNDLE_FILES: [&str; 3] = ["/AGENTS.md", "/wrightrun-manifest.json", "/wrightrun-declaration.yaml"];
+pub const BUNDLE_FILES: [&str; 3] = ["/AGENTS.md", "/ordin-manifest.json", "/ordin-declaration.yaml"];
 
 // ---- amended January 2026 (ADR-107) ----
 /// A name under `model.environment` (ADR-107; chosen here, SA-HOST-01).
@@ -121,7 +121,7 @@ pub const IMAGES_TOTAL_BYTES: u32 = 20_971_520;               // the former fixe
 
 ### Types (crate `ordin-types`, module `domain::agent_profile`)
 
-These types are an addition to Phase 2C, *placed here* because 2C lists the agent configuration as "typed in the wire half" (`phase-2c-shared-types-domain.md` *Entities not typed here*) and the wire half does not type it. Every struct below carries `#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]` and `#[serde(rename_all = "kebab-case", deny_unknown_fields)]` unless shown otherwise; every enum of literal values carries `#[serde(rename_all = "kebab-case")]`. A `Vec` field defaults to empty and a `bool` to `false` unless a default function is shown. Floating-point fields are `f64`: the format is wrightrun's and holds numbers written as YAML decimals (sampling temperature, keyword share, setting bounds); this is an exception to 2C's "no `f64`" convention, which binds ordin's persisted entities *(assumed here: the values are compared, never summed or stored as money)*.
+These types are an addition to Phase 2C, *placed here* because 2C lists the agent configuration as "typed in the wire half" (`phase-2c-shared-types-domain.md` *Entities not typed here*) and the wire half does not type it. Every struct below carries `#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]` and `#[serde(rename_all = "kebab-case", deny_unknown_fields)]` unless shown otherwise; every enum of literal values carries `#[serde(rename_all = "kebab-case")]`. A `Vec` field defaults to empty and a `bool` to `false` unless a default function is shown. Floating-point fields are `f64`: the format holds numbers written as YAML decimals (sampling temperature, keyword share, setting bounds); this is an exception to 2C's "no `f64`" convention, which binds ordin's persisted entities *(assumed here: the values are compared, never summed or stored as money)*.
 
 ```rust
 // ---------- the file ----------
@@ -130,7 +130,7 @@ pub struct AgentConfig {
     pub model: ModelSetting,
     #[serde(default)] pub work_namespace: Option<String>,
     pub run_limit_minutes: u32,
-    #[serde(default)] pub writable_paths: Option<Vec<String>>, // None: whole work folder; Some([]): none (ADR-055 of wrightrun)
+    #[serde(default)] pub writable_paths: Option<Vec<String>>, // None: whole work folder; Some([]): none
     #[serde(default)] pub tools: ToolsConfig,
     #[serde(default)] pub schedules: Vec<ScheduleEntry>,
     #[serde(default)] pub intakes: Vec<IntakeEntry>,
@@ -142,7 +142,7 @@ pub struct AgentConfig {
     #[serde(default)] pub contract: ContractConfig,
     #[serde(default)] pub mappings: Vec<OperationMapping>,
     #[serde(default)] pub auth: Option<AuthConfig>,
-    // ---- keys added by ordin (all optional; absent = wrightrun's behaviour, ADR-098 item 2) ----
+    // ---- keys added by ordin (all optional; absent = the behaviour without the key, ADR-098 item 2) ----
     #[serde(default)] pub harness: Option<HarnessChoice>,      // chosen here; default Claude
     #[serde(default)] pub traces: bool,                        // chosen here; ADR-098 item 6, `07:16`
     #[serde(default)] pub reach: Option<ReachConfig>,          // ADR-097 item 3
@@ -181,7 +181,7 @@ pub struct ToolsConfig {
     #[serde(default)] pub mcp: Vec<McpBinding>,
     #[serde(default)] pub http: Vec<HttpConnection>,
     #[serde(default)] pub publish: Vec<PublishConnection>,
-    /// wrightrun's Python plug-in contract is not kept (ADR-098 item 2); any item is refused (V-21).
+    /// No Python plug-in contract exists (ADR-098 item 2); any item is refused (V-21).
     #[serde(default)] pub connectors: Vec<serde_json::Value>,
     #[serde(default)] pub approve_before: Vec<String>,
 }
@@ -242,7 +242,7 @@ pub struct IntakeEntry {
     pub command: String,
     #[serde(default = "yes")] pub accept_token: bool,
     #[serde(default)] pub secret_env: Option<String>,
-    #[serde(default = "signature_header")] pub signature_header: String, // "X-Wrightrun-Signature"
+    #[serde(default = "signature_header")] pub signature_header: String, // "X-Ordin-Signature"
     #[serde(default)] pub timestamp_header: Option<String>,
     #[serde(default = "body_64k")] pub max_body_bytes: u32,           // 65_536; 1..=1_048_576
     #[serde(default = "ten")] pub max_runs_in_progress: u32,          // 1..=1000
@@ -475,7 +475,7 @@ pub struct OperationMapping {
 
 // ---------- ADR-097 keys (chosen here) ----------
 pub struct ReachConfig {
-    /// Chat identifiers of the channels the agent answers in; absent = every enabled channel (wrightrun).
+    /// Chat identifiers of the channels the agent answers in; absent = every enabled channel.
     #[serde(default)] pub channels: Option<Vec<String>>,
     /// Chat identifiers of the people the agent answers in those channels; absent = every member.
     #[serde(default)] pub users: Option<Vec<String>>,
@@ -503,7 +503,7 @@ pub struct ApproverUser {
 // - `asker_may_approve_internal`: the Approval Service's asker rule.
 ```
 
-The control vocabulary and the package's declaration and manifest are part of the same module, because a configuration's `controls` and a declaration's `gates` share the vocabulary and the Rules Engine evaluates both (ADR-098 item 4). Field names and literal values are wrightrun's, unchanged:
+The control vocabulary and the package's declaration and manifest are part of the same module, because a configuration's `controls` and a declaration's `gates` share the vocabulary and the Rules Engine evaluates both (ADR-098 item 4). Field names and literal values:
 
 ```rust
 #[serde(rename_all = "kebab-case")] pub enum Point { Start, BeforeTool, End }
@@ -658,7 +658,7 @@ pub struct Declaration {
 pub struct Manifest {
     pub schema_version: u32,                    // MANIFEST_SCHEMA_VERSION = 3 (Release Builder)
     pub ordin_version: String,
-    pub compiler: String,                       // "ordin <version>"; replaces wrightrun's apm_version
+    pub compiler: String,                       // "ordin <version>"
     pub package: PackageFacts,
     pub authority: Authority,
     pub instruction_count: u32,
@@ -765,7 +765,7 @@ Every function returns `ConfigError` and no other error type. None performs a ne
 
 ### Rules of the keys
 
-The rules are wrightrun's (`ConfigurationValidator.md`, tables *Rules of the keys of the first Draft*, *Rules of the keys added since the first Draft*, *Rules of a control*, *Rules of a setting declaration*), carried unchanged, with the rows marked **ordin** added. "The variable-name rule": the value matches `ENV_NAME`; a breach reads "must be the name of an environment variable (capital letters, digits and underscores), not a value". "The address rule": scheme `https`, or `http` with host `localhost` or `127.0.0.1`; no user name, no password, no fragment, no `@` before the first `/` after `://`.
+The rules are in the table below, with the rows marked **ordin** added. "The variable-name rule": the value matches `ENV_NAME`; a breach reads "must be the name of an environment variable (capital letters, digits and underscores), not a value". "The address rule": scheme `https`, or `http` with host `localhost` or `127.0.0.1`; no user name, no password, no fragment, no `@` before the first `/` after `://`.
 
 | Key | Rule | Code on breach |
 |---|---|---|
@@ -780,7 +780,7 @@ The rules are wrightrun's (`ConfigurationValidator.md`, tables *Rules of the key
 | `model.safe-reply` | required in the mapping form; 1 to 2,000 characters | `CFG_MISSING_KEY` / `CFG_INVALID_VALUE` |
 | `work-namespace` | matches `NAMESPACE` | `CFG_INVALID_VALUE` |
 | `run-limit-minutes` | integer 1 to 480 (the 2C run limit, `wall_clock_secs` ≤ 28,800, and 2D `limits.run.wall_clock_minutes` 1–480; SA-RECON-02) | `CFG_INVALID_VALUE` |
-| `writable-paths[]` | starts with `/`; no `..`, no `~`, no empty segment other than a trailing one; neither a bundle path nor a prefix of one (`/`, `/.apm`, `/AGENTS.md`, `/knowledge/loops/`, `/wrightrun-declaration.yaml` are refused) | `CFG_INVALID_VALUE` / `CFG_BUNDLE_PATH_WRITABLE` |
+| `writable-paths[]` | starts with `/`; no `..`, no `~`, no empty segment other than a trailing one; neither a bundle path nor a prefix of one (`/`, `/.apm`, `/AGENTS.md`, `/knowledge/loops/`, `/ordin-declaration.yaml` are refused) | `CFG_INVALID_VALUE` / `CFG_BUNDLE_PATH_WRITABLE` |
 | `tools.mcp[].server` | 1 to 128 characters | `CFG_INVALID_VALUE` |
 | `tools.mcp[].transport`, `.command`, `.url` | no transport: no command and no url; `stdio`: non-empty command, no url; other transports: url by the address rule, no command | `CFG_INVALID_VALUE` |
 | connection names (`tools.http[].name`, `tools.publish[].name`, `chat[].name`; `tools.mcp[].server` counts) | `SLUG`; unique across all lists | `CFG_INVALID_VALUE` / `CFG_DUPLICATE` |
@@ -848,7 +848,7 @@ The rules are wrightrun's (`ConfigurationValidator.md`, tables *Rules of the key
 | **ordin** `controls.content-checks[]` (ADR-107) | at most `MAX_CONTENT_CHECKS`; `name` `SLUG`, unique across every control name of the file; `points` 1 or 2 items, no duplicate; `categories` each 1 to 64 characters, no duplicate; `timeout-seconds` 1 to 30; `max-chars` 1 to 100,000 | `CFG_INVALID_VALUE` / `CFG_DUPLICATE` |
 | **ordin** `controls.content-checks[].connection`, `.operation` | `connection` names a `tools.http[]` connection; `operation` is an item of its `expose`; with declared `operations`, that operation has `body: true`; no two content checks name the same point and operation pair | `CFG_CHECKER_UNKNOWN` / `CFG_DUPLICATE` |
 
-The rules of a control and of a setting declaration (`check_control_entries`, `check_setting_entries`) are wrightrun's tables, unchanged: names `SLUG` and unique across the three lists of one source; conditions only of the kinds their point offers (message rule: `path-exists`, `path-absent`, `path-contains`, `run-in-progress`, `start-count`, `repeated-message`, `keywords`, `keyword-share`, `pattern`, `setting`; step gate `before-tool`: `path-exists`, `path-absent`, `path-contains`, `called`, `not-called`, `elapsed`; step gate `end`: `called`, `not-called`, `changed-work-folder`) — another kind reads "the condition <kind> is not available at the point <point>" (`CFG_UNKNOWN_KIND`); at least one condition; paths normalised; numeric bounds as the type comments state; at least one of `decides` and `adds`, at most one `delivery`, no action twice; `before-tool` gates take `refuse`, `end` gates take `refuse-ending` with `pause-after` 1 to 10, `tool` with `before-tool` only; at most 200 argument rules per source, `equals-any` ≤ 100 items of ≤ 1,000 characters, ≤ 10 patterns, address lists ≤ 100; argument place matches `^[A-Za-z_][A-Za-z0-9_-]*(\[\])?(\.[A-Za-z_][A-Za-z0-9_-]*(\[\])?)*$` and ≤ 200 characters; at least one argument condition; address hosts are lower-case ASCII host names, not dotted quads (`CFG_INVALID_HOST`); `with-subdomains` needs a host; ports 1 to 65,535; path prefixes start with `/` and hold no `..`. Settings: kinds as the type comments state; a key of another kind reads "applies to the kind <kind> only"; `text` needs `max-chars` 1 to 3,000; `selection` exactly one of `options` (1 to 100, each 1 to 75, unique) and `lookup` (which needs `lookup-source`); `list` needs 1 to 10 fields, `max-items` 1 to 1,000 and a `line-form` with each `{<field>}` once; `rule-list` needs `allowed-outcomes` (exactly one when `line-form` is set), `max-items`, a `line-form` with `{trigger}` and `{value}` once each, `keyword-share` 0.5 to 1.0 (`CFG_KEYWORD_SHARE`), `rule-priority` -1,000 to 1,000.
+The rules of a control and of a setting declaration (`check_control_entries`, `check_setting_entries`) are: names `SLUG` and unique across the three lists of one source; conditions only of the kinds their point offers (message rule: `path-exists`, `path-absent`, `path-contains`, `run-in-progress`, `start-count`, `repeated-message`, `keywords`, `keyword-share`, `pattern`, `setting`; step gate `before-tool`: `path-exists`, `path-absent`, `path-contains`, `called`, `not-called`, `elapsed`; step gate `end`: `called`, `not-called`, `changed-work-folder`) — another kind reads "the condition <kind> is not available at the point <point>" (`CFG_UNKNOWN_KIND`); at least one condition; paths normalised; numeric bounds as the type comments state; at least one of `decides` and `adds`, at most one `delivery`, no action twice; `before-tool` gates take `refuse`, `end` gates take `refuse-ending` with `pause-after` 1 to 10, `tool` with `before-tool` only; at most 200 argument rules per source, `equals-any` ≤ 100 items of ≤ 1,000 characters, ≤ 10 patterns, address lists ≤ 100; argument place matches `^[A-Za-z_][A-Za-z0-9_-]*(\[\])?(\.[A-Za-z_][A-Za-z0-9_-]*(\[\])?)*$` and ≤ 200 characters; at least one argument condition; address hosts are lower-case ASCII host names, not dotted quads (`CFG_INVALID_HOST`); `with-subdomains` needs a host; ports 1 to 65,535; path prefixes start with `/` and hold no `..`. Settings: kinds as the type comments state; a key of another kind reads "applies to the kind <kind> only"; `text` needs `max-chars` 1 to 3,000; `selection` exactly one of `options` (1 to 100, each 1 to 75, unique) and `lookup` (which needs `lookup-source`); `list` needs 1 to 10 fields, `max-items` 1 to 1,000 and a `line-form` with each `{<field>}` once; `rule-list` needs `allowed-outcomes` (exactly one when `line-form` is set), `max-items`, a `line-form` with `{trigger}` and `{value}` once each, `keyword-share` 0.5 to 1.0 (`CFG_KEYWORD_SHARE`), `rule-priority` -1,000 to 1,000.
 
 ### Example
 
@@ -925,7 +925,7 @@ auth:
 8. **V-8 ordin keys.** `harness: copilot` → `CFG_HARNESS_NOT_OFFERED` ("Copilot is not offered for hosted agents until a GitHub account that is not a person's is confirmed to hold a Copilot seat (C-75)", `location = "harness"`). Model providers per the rules table (`CFG_MODEL_NOT_OFFERED`). `model.environment` (ADR-107), each entry in key order: a name failing `MODEL_ENVIRONMENT_NAME` → `CFG_MODEL_ENVIRONMENT_INVALID` ("a provider setting name has 3 to 64 capital letters, digits and underscores and starts with a letter"); a reserved name → `CFG_MODEL_ENVIRONMENT_INVALID` ("<NAME> is set by ordin itself and cannot be declared"); neither or both of `literal` and `secret` → `CFG_MODEL_ENVIRONMENT_INVALID` ("give exactly one of literal and secret"); a `literal` out of bounds or holding a control character → `CFG_MODEL_ENVIRONMENT_INVALID` ("a literal value has 1 to 4096 characters and no control character"); a `secret` failing the variable-name rule → `CFG_MODEL_ENVIRONMENT_INVALID`. `location = "model.environment.<NAME>"`; no message holds a literal value. Content checks and context steps per the rules table; a `content-check` whose connection is not a `tools.http[]` name, or whose operation is not in its `expose`, or (declared operations) takes no body → `CFG_CHECKER_UNKNOWN` ("<connection>/<operation> is not an HTTP operation that takes a JSON body; a content check calls one", `location = "controls.content-checks[i].operation"`). A non-empty `tools.connectors` → `CFG_CONNECTOR_PLUGIN_NOT_CARRIED` ("connector plug-ins are not carried; install the system's MCP server in the image and declare it under tools.mcp", `location = "tools.connectors[0]"`). `reach` and `approvers` per the rules table.
 9. **V-9** Return the `AgentConfig`. Nothing is logged; no value of a key is written anywhere.
 
-`check_against_manifest(config, manifest)` — wrightrun's steps 1–11 unchanged, with `declaration = manifest.declaration`:
+`check_against_manifest(config, manifest)` — steps 1–11, with `declaration = manifest.declaration`:
 
 10. **V-10 MCP servers.** For each binding find the `McpEntry` with `name == server`. No `transport`: no entry → `CFG_UNKNOWN_SERVER` (message lists the package's server names or "the package configures no MCP server", ending "; to connect a server the package does not declare, add transport and url or command to the binding"); an entry with `registry: true` → `CFG_REGISTRY_SERVER`. With a `transport`: an entry with `registry: false` → `CFG_DUPLICATE` ("the package already declares the MCP server <name>; remove transport, command and url from the binding"). Effective transport `stdio` with non-empty `headers`, or another transport with non-empty `env` → `CFG_INVALID_VALUE`.
 11. **V-11 Sections, commands, duties.** Each `serves` item names a `ToolSection` (`CFG_UNKNOWN_SECTION`). Each command reference — `intakes[].command`, `schedules[].command`, `chat[].triggers[].starts`, `controls.message-rules[].command`, `command`/`single-call` outcomes, `controls.steps[].command` — names a `CommandFacts.slug` (`CFG_UNKNOWN_COMMAND`). Each `schedules[].duty` names a `RecurringDuty.skill_slug` (`CFG_UNKNOWN_DUTY`); the over-cycles test per duty against a `DutyGate`'s `max_cycles` and `period_seconds` (`CFG_SCHEDULE_OVER_CYCLES`); a command mapped to two guarded duties (`CFG_INVALID_VALUE`, "the command <command> already belongs to the duty <other duty>; a command runs under the gates of one duty").
@@ -1015,14 +1015,14 @@ Feature: Agent Configuration
     And harness returns Claude
     And not_carried returns one entry for model.temperature naming C-77
 
-  Scenario: Happy path — a first-Draft wrightrun file keeps its meaning
+  Scenario: Happy path — a minimal file keeps its meaning
     Given a file holding only "package: ./p", "model: anthropic:claude-sonnet-4-6" and "run-limit-minutes: 60"
     When load_config is called
     Then it succeeds
     And model_policy returns primary "anthropic:claude-sonnet-4-6", no fallback, temperature 0.0, no gateway and safe reply "I could not answer that."
     And not_carried returns an empty list
 
-  Scenario: Edge case — ADR-097 keys absent behave as wrightrun
+  Scenario: Edge case — ADR-097 keys absent take their defaults
     Given the example file without the keys reach, approvers, harness and traces
     When load_config is called
     Then it succeeds with reach None, approvers None, harness None and traces false
@@ -1223,7 +1223,7 @@ None.
 ## Amendment January 2026 — The knowledge agent section (ADR-113)
 
 > Source: decision 92; HLD revision 0.61.0, ADR-113 (knowledge agents: ordin in the agent profile reads Git repositories into the one memory graph and answers retrieval for an audience; a team talks to one front door that asks proxies; amends ADR-097 and ADR-098 item 2: the configuration gains an optional key). Consumers: `components/KnowledgeReader.md`, `components/KnowledgeQueryServer.md`, `components/KnowledgeQueryClient.md` (new, January 2026), `components/CallerApi.md`, `components/CallerAuthentication.md` and `components/OrdinServer.md` (amendments January 2026).
-> Every rule below adds to the sections above. A configuration without the key loads and behaves exactly as before; wrightrun's `knowledge[]` sources are unchanged and unrelated.
+> Every rule below adds to the sections above. A configuration without the key loads and behaves exactly as before; the `knowledge[]` sources are unchanged and unrelated.
 
 ### Purpose (addition)
 
@@ -1231,7 +1231,7 @@ The configuration gains one optional top-level key, **`knowledge-agent`**, which
 
 ### Approach (addition)
 
-The key is named `knowledge-agent`, not `knowledge`: wrightrun's `knowledge[]` (`KnowledgeSourceConfig`, the chat-history, entries and notes sources) already holds that key and stays compatible (ADR-098 item 2). The section is a plain `serde` struct with `deny_unknown_fields` and kebab-case keys, as every other section; its rules join the rules table and run in V-4 and a new step V-8a. Whether a repository can be read is not checked here: this crate makes no network call (*Public Interface*), so the Release Builder's check states what the file says and the Knowledge Reader reports each repository it cannot read at start and on each fetch. Rejected: *the check command asking each Git host which groups may read each repository* — each host answers differently, the agent's credential often may not see group grants, and the check would need network access this crate never has; the operator's statement per repository is checked here and the reader's own access is checked on every fetch.
+The key is named `knowledge-agent`, not `knowledge`: `knowledge[]` (`KnowledgeSourceConfig`, the chat-history, entries and notes sources) already holds that key. The section is a plain `serde` struct with `deny_unknown_fields` and kebab-case keys, as every other section; its rules join the rules table and run in V-4 and a new step V-8a. Whether a repository can be read is not checked here: this crate makes no network call (*Public Interface*), so the Release Builder's check states what the file says and the Knowledge Reader reports each repository it cannot read at start and on each fetch. Rejected: *the check command asking each Git host which groups may read each repository* — each host answers differently, the agent's credential often may not see group grants, and the check would need network access this crate never has; the operator's statement per repository is checked here and the reader's own access is checked on every fetch.
 
 Assumptions (*chosen here*):
 

@@ -42,7 +42,7 @@ pub enum StepMark {
 pub enum AdapterKind {
     ClaudeLocal,
     CopilotLocal,
-    /// The wrightrun HTTP Adapter; the Hosted Agent Adapter from revision 0.43.0.
+    /// The Hosted Agent Adapter.
     HostedAgent,
     SlackThread,
 }
@@ -57,6 +57,13 @@ pub enum AdapterVerb {
     Resume,
     Read,
     Cancel,
+    /// One more message for a run that is working and not paused, which the agent reads while it
+    /// carries on (ADR-128).
+    // spec: ordin-desktop/components/RuntimeAdapterInterface#RA-TELL-1
+    Tell,
+    /// One question, answered once, with no tools and no session kept (RA-ASK-1).
+    // spec: ordin-desktop/components/RuntimeAdapterInterface#RA-ASK-1
+    Ask,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

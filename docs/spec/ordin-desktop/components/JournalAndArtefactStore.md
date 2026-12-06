@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (Phase 1 build corrections: the stored report types are `ReportSection`, `ReportTableColumn`, `ReportKeyFigure` and `ReportFigureChange`, as 2C part 1; approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended January 2026 (`artefact(id)`, JRNL-REC-1; Draft, awaiting the user's approval)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.69.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-journal` · **Build phase:** 1 · **Programs:** D P A
 > **Dependencies:** Shared types
 
@@ -171,7 +171,7 @@ pub struct ExternalAction {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExternalActionKind {
-    SlackPost, ConnectionWrite, WrightrunRunStart, EmailSend, OriginPush, CopyPublish, TelegramPost,
+    SlackPost, ConnectionWrite, HostedRunStart, EmailSend, OriginPush, CopyPublish, TelegramPost,
     PullRequestOpened, HandoverWritten,
 }
 
@@ -984,7 +984,7 @@ POST /v1/history/set_days      {"days": 400}
 ### 1. Opening the datastore — `Datastore::open`
 
 1. **SQLite.** Create the parent folder of `path` with mode `0700` on macOS and Linux if absent. Build `SqliteConnectOptions` with `create_if_missing(true)`, `journal_mode(Wal)`, `synchronous(Full)` (a completed step must survive a crash, 07 — *Availability*), `foreign_keys(true)`, `busy_timeout(5 s)`, and a pool of at most 8 connections. On macOS and Linux set the file mode to `0600` after creation. Run `PRAGMA quick_check` once; a result other than `ok` → `JRNL_DATASTORE_OPEN_FAILED` (permanent), logged `journal.open.failed` with `reason = "integrity"`.
-2. **PostgreSQL.** Connect with `PgPoolOptions::max_connections(config.max_connections)` (the program passes 10 per instance *(assumed here: wrightrun's per-instance pool)*), `acquire_timeout(10 s)`, TLS through `sqlx`'s rustls feature. A refused connection → `JRNL_DATASTORE_UNAVAILABLE` (retryable); the program retries with backoff 1 s doubling to 30 s for at most 5 minutes, then stops with a named error (2D-1a). The connection string never appears in an error or log; `DatabaseUrl`'s `Debug` prints `<redacted>`.
+2. **PostgreSQL.** Connect with `PgPoolOptions::max_connections(config.max_connections)` (the program passes 10 per instance *(assumed here)*), `acquire_timeout(10 s)`, TLS through `sqlx`'s rustls feature. A refused connection → `JRNL_DATASTORE_UNAVAILABLE` (retryable); the program retries with backoff 1 s doubling to 30 s for at most 5 minutes, then stops with a named error (2D-1a). The connection string never appears in an error or log; `DatabaseUrl`'s `Debug` prints `<redacted>`.
 3. Log `journal.open.done` with `engine`.
 
 ### 2. Applying migrations — `MigrationRegistry::apply`
@@ -1218,7 +1218,7 @@ CREATE INDEX tool_requests_at  ON tool_requests (requested_at);
 CREATE TABLE external_actions (
     action_key    TEXT PRIMARY KEY CHECK (length(action_key) = 36),
     run_id        TEXT CHECK (run_id IS NULL OR length(run_id) = 36),   -- NULL: no run (2C C-7)
-    kind          TEXT NOT NULL CHECK (kind IN ('slack_post','connection_write','wrightrun_run_start',
+    kind          TEXT NOT NULL CHECK (kind IN ('slack_post','connection_write','hosted_run_start',
                        'email_send','origin_push','copy_publish','telegram_post',
                        'pull_request_opened','handover_written')),
     destination   TEXT NOT NULL CHECK (length(destination) BETWEEN 1 AND 2048),
@@ -1368,7 +1368,7 @@ CREATE INDEX tool_requests_at  ON tool_requests (requested_at);
 CREATE TABLE external_actions (
     action_key    uuid        PRIMARY KEY,
     run_id        uuid,
-    kind          text        NOT NULL CHECK (kind IN ('slack_post','connection_write','wrightrun_run_start',
+    kind          text        NOT NULL CHECK (kind IN ('slack_post','connection_write','hosted_run_start',
                        'email_send','origin_push','copy_publish','telegram_post',
                        'pull_request_opened','handover_written')),
     destination   text        NOT NULL CHECK (char_length(destination) BETWEEN 1 AND 2048),
@@ -1976,6 +1976,35 @@ Feature: Minutes kept by Ordin (JA-MIN-1 to JA-MIN-3)
     When the Journal starts
     Then the minutes table exists, the dashboards are unchanged and schema_migrations records version 4
 ```
+
+### Gaps
+
+None.
+
+## Amendment December 2026 — The hosted run start is stored as `hosted_run_start`, migration step 5 (JA-HRS-1) (amended December 2026; ADR-135; Approved by the user 2026-12-07)
+
+> Evidence read: `crates/ordin-journal/src/migrate.rs` (step 5 in both lists), `crates/ordin-journal/src/sql/sqlite_v5.sql`, `crates/ordin-journal/src/sql/postgres_v5.sql`, `crates/ordin-journal/tests/hosted_run_start.rs`. The `external_actions` DDL above already lists `hosted_run_start`; this amendment names the step that brings an existing database to it.
+
+- **JA-HRS-1 Migration step 5 (amended December 2026; ADR-135; Approved by the user 2026-12-07).** Migration step 5 of module `journal`, "the hosted run start keeps ordin's name", files `sqlite_v5.sql` and `postgres_v5.sql`. A database at version 4 may hold `external_actions` rows of kind `wrightrun_run_start`, the name used before ADR-135. Step 5 renames each such row to `hosted_run_start` and leaves every other row, column and index as it was. After the step, the kind list of the `CHECK` constraint holds `hosted_run_start` and not the old name, so a row with the old name is refused.
+  - **SQLite.** SQLite cannot change a `CHECK` constraint, so the step creates `external_actions_v5` with the DDL above, copies every row into it (rewriting `wrightrun_run_start` to `hosted_run_start` and copying every other kind unchanged), drops `external_actions`, renames `external_actions_v5` to `external_actions`, and recreates the indexes `external_actions_run`, `external_actions_state` and `external_actions_kind`. No other table refers to `external_actions`, so no foreign key is affected.
+  - **PostgreSQL.** The step drops `external_actions_kind_check`, updates every row of kind `wrightrun_run_start` to `hosted_run_start`, and adds `external_actions_kind_check` back with the kind list of the DDL above.
+  - **Destructive change.** The step rewrites data on a table that may be populated. It keeps every row; only the value of `kind` changes, and only for rows of the old name.
+  - **Rollback.** Forward-only, as every step (SA-XC-07): no down step. The step 7 backup taken before migrating a SQLite database restores version 4; a PostgreSQL database is restored from the operator's own backup.
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: The hosted run start keeps ordin's name (JA-HRS-1)
+
+  Scenario: Edge — migration step 5 on a database holding the old name
+    Given a journal database at version 4 holding an external action of kind "wrightrun_run_start"
+    When the journal migrations run
+    Then the database is at version 5
+    And that external action has kind "hosted_run_start"
+    And inserting an external action of kind "wrightrun_run_start" is refused by the CHECK constraint
+```
+
+The scenario runs on SQLite and on PostgreSQL (`crates/ordin-journal/tests/hosted_run_start.rs`).
 
 ### Gaps
 

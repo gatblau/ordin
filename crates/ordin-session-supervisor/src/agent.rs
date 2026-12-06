@@ -25,7 +25,7 @@ use crate::store::{self, enum_text};
 use crate::supervisor::{handle_of, Control, Extra, SessionSupervisor};
 use crate::types::{RunControls, StartRequest};
 
-/// A worker with a free place takes at most one record a second (wrightrun SA-77).
+/// A worker with a free place takes at most one record a second (SA-77).
 const TAKE_PAUSE: Duration = Duration::from_secs(1);
 /// The lease is renewed every 10 s (2D-4 *Run lease*: 30 s, renewed every 10 s).
 const RENEW_EVERY: Duration = Duration::from_secs(10);
@@ -612,7 +612,7 @@ pub(crate) async fn end_record(task: &mut RunTask, ending: &Ending) {
     let (end_kind, state, error_code) = if ending.control.is_some() {
         (RunEndKind::Control, "ended-by-control", None)
     } else if ending.limit {
-        task.sup.count("wrightrun_runs_ended_at_limit_total", &[]);
+        task.sup.count("ordin_runs_ended_at_limit_total", &[]);
         (
             RunEndKind::RunLimit,
             "ended-at-limit",
@@ -621,7 +621,7 @@ pub(crate) async fn end_record(task: &mut RunTask, ending: &Ending) {
     } else {
         match ending.state {
             RunState::Completed => (RunEndKind::Completed, "finished", None),
-            // wrightrun's states have no `cancelled`: a stopped run is reported `interrupted`.
+            // The reported states have no `cancelled`: a stopped run is reported `interrupted`.
             RunState::Interrupted | RunState::Cancelled => {
                 (RunEndKind::Failed, "interrupted", ending.code.clone())
             }
@@ -632,10 +632,8 @@ pub(crate) async fn end_record(task: &mut RunTask, ending: &Ending) {
     // SPEC-GAP-8: `RunEnd` carries no failure cause, so the model-failure reply of J.6 is never
     // asked for here; only the content-filter reply is.
     let (reply, safe_reply) = if ending.safe_reply {
-        task.sup.count(
-            "wrightrun_safe_replies_total",
-            &[("reason", "content-filter")],
-        );
+        task.sup
+            .count("ordin_safe_replies_total", &[("reason", "content-filter")]);
         (
             task.sup
                 .host

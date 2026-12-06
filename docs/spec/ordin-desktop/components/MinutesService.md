@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** added (amended January 2026; user decision; Approved by the user January 2026; amended January 2026: the recording folder comes from `RecordingStarted.record_folder`, user decision) — meeting minutes from transcripts, recordings and OBS
 > **Mode:** greenfield
-> **derivedFromHld:** 0.72.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-minutes` · **Build phase:** 4 · **Programs:** D · **Build switch:** `minutes`
 > **Dependencies:** Transcription Service (`ordin-dictation`, feature `transcription`), OBS Recorder Adapter, Journal and Artefact Store, Localisation. Reaches the Ordin Host only through the `MinutesWriter` trait the desktop program implements (no crate edge).
 

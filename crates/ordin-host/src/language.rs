@@ -104,7 +104,13 @@ impl OrdinHost {
         }
         // OH-LG-3b: step 36's rules for that one field.
         let mut v = self.voice_settings().await.map_err(failed)?;
-        let fixed = || fail("VOICE_FIXED_BY_COMPANY", "Your company sets this.", false);
+        let fixed = || {
+            fail(
+                "VOICE_FIXED_BY_COMPANY",
+                "Your shared settings set this.",
+                false,
+            )
+        };
         match args {
             ChangeSettingArgs::Tone { value } => {
                 if v.tone.set_by == SetBy::Company {
@@ -204,7 +210,7 @@ impl OrdinHost {
             Match::NotConfirmed(tag) => Ok(out(format!(
                 "{tag} exists but the person has not reviewed it yet. Tell them, in one line, to review it in Settings › Language."
             ))),
-            Match::NotOffered(_) => Err(fail("LOC_NOT_OFFERED", "The company does not offer that language.", false)),
+            Match::NotOffered(_) => Err(fail("LOC_NOT_OFFERED", "Your shared settings do not offer that language.", false)),
             Match::Missing(tag) => self.offer_draft_language(ws, &tag, name).await,
         }
     }

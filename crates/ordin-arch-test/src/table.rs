@@ -380,6 +380,8 @@ pub const ALLOWED: &[AllowedCrate] = &[
             "ordin-rules",
             "ordin-identity",
             "ordin-journal",
+            // A workflow branch's push goes through the approval card (ProjectService.md PRJ-CG-8).
+            "ordin-approval",
         ]),
     },
     AllowedCrate {

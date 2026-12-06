@@ -22,6 +22,10 @@ export interface OpenEditor {
   /** The line saying where completion comes from, or that it is off (from the Project Service). */
   serverLine: string;
   language: string | null;
+  /** The file's `file://` URI the language helper is told about (ProjectService.md PRJ-ED-1). */
+  documentUri: string;
+  /** True while the project has not answered whether helpers may run (SM-SF-3). */
+  asks: boolean;
 }
 
 export interface CodeCheckingBar {
@@ -32,7 +36,16 @@ export interface CodeCheckingBar {
 export type OpenResult = { ok: true; editor: OpenEditor; asks: boolean } | { ok: false; error: ServiceError };
 
 function toEditor(projectId: string, path: string, s: EditorSession): OpenEditor {
-  return { key: `${projectId}:${path}`, projectId, path, stream: s.stream, serverLine: s.server_line, language: s.language ?? null };
+  return {
+    key: `${projectId}:${path}`,
+    projectId,
+    path,
+    stream: s.stream,
+    serverLine: s.server_line,
+    language: s.language ?? null,
+    documentUri: s.document_uri,
+    asks: s.asks_to_start_servers,
+  };
 }
 
 export class EditorHub {

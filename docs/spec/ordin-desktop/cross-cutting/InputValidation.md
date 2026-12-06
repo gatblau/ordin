@@ -1,6 +1,6 @@
 # SPEC: InputValidation
 
-> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · **Mode:** greenfield · **derivedFromHld:** 0.66.0
+> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · **Mode:** greenfield · **derivedFromHld:** 0.92.0
 > **Implemented in:** `ordin-types` (`text.rs`, `paging.rs`, `error.rs`, `yaml.rs`: `read_restricted`, `read_restricted_node`, `normalise_text`, `check_len`, `check_display_name`, `check_abs_path`, `check_https_url`, `Cursor::decode`, `TypesError`, `CodedError`); `ordin-service-api` (`accept`, `Input::check`, `check_block`); each entry-point crate for its own surface (`ordin-command-bridge`, `ordin-remote-api`, `ordin-caller-api`, `ordin-hook-relay`, `apps/hook`, `ordin-mcp-front`, and the file-format readers listed in *Internal Logic* step 5).
 
 ## Purpose
@@ -17,7 +17,7 @@ Typed deserialisation at the boundary, then one `check()` per type, then module 
 |---|---|---|---|
 | Desktop (D) | Yes | Command Bridge (every IPC command), hook requests, MCP tool calls, file formats at load, adapter answers. | SA-XC-12; CommandBridge.md, HookRelay.md, McpFront.md |
 | Personal server (P) | Yes | As D, with the Remote API in place of the Command Bridge, plus chat updates (Channel Gateway) and NATS events (Trigger Service). | SA-XC-12; RemoteApi.md, ChannelGateway.md, TriggerService.md |
-| Agent profile (A) | Yes | Caller API (wrightrun's bodies and limits, SA-ENV-02), intake signatures, agent configuration and release at load, hook and MCP as D. | SA-XC-12; CallerApi.md, AgentConfiguration.md, AgentLoader.md |
+| Agent profile (A) | Yes | Caller API (its bodies and limits, SA-ENV-02), intake signatures, agent configuration and release at load, hook and MCP as D. | SA-XC-12; CallerApi.md, AgentConfiguration.md, AgentLoader.md |
 
 ## Shared Context
 
@@ -28,7 +28,7 @@ Typed deserialisation at the boundary, then one `check()` per type, then module 
 | Unknown fields | Rejected (`#[serde(deny_unknown_fields)]`) on every type that enters the core from outside (Remote API bodies, hook requests, blocks, MCP tool arguments, workflow files). Types the core emits accept unknown fields on read. |
 | Text | UTF-8, NFC-normalised at the boundary; control characters other than `\n` and `\t` are rejected. Text is always drawn as text (ADR-028, ADR-067). |
 | Identifiers | UUIDv7, 36-character lowercase hyphenated form (SA-ID-01). |
-| Timestamps | RFC 3339, UTC, millisecond precision, `Z` (SA-TIME-01); the Caller API keeps wrightrun's form. |
+| Timestamps | RFC 3339, UTC, millisecond precision, `Z` (SA-TIME-01); the Caller API uses the same form. |
 
 **`ordin-types` helpers (SharedTypes.md, copied).**
 
@@ -80,7 +80,7 @@ impl YamlError { pub fn code(&self) -> &'static str; }   // YAML_FEATURE_REFUSED
 | Block from a tool | ≤ 2 MiB | `BLOCK_TOO_LARGE` | ServiceApi.md |
 | Workflow file (import, export) | ≤ 256 KB (`read_restricted`, `max_bytes` 262,144), YAML 1.2, no anchors, aliases or custom tags | `WFF_FILE_TOO_LARGE`, `WFF_FILE_MALFORMED` (mapped from `YAML_*`) | OrdinHost.md |
 | Agent part file | ≤ 1 MiB (`read_restricted_node`, `max_bytes` 1,048,576) | `AM_FILE_TOO_LARGE`; YAML features `AM_YAML_FEATURE_REFUSED` (mapped from `YAML_FEATURE_REFUSED`) | AgentModel.md |
-| Package declaration | ≤ 1 MiB (`read_restricted`, `max_bytes` 1,048,576; the one limit, wrightrun's, in PackageInspector.md and ReleaseBuilder.md), no anchors, aliases or custom tags | `PKI_DECLARATION_TOO_LARGE` | PackageInspector.md |
+| Package declaration | ≤ 1 MiB (`read_restricted`, `max_bytes` 1,048,576; the one limit, in PackageInspector.md and ReleaseBuilder.md), no anchors, aliases or custom tags | `PKI_DECLARATION_TOO_LARGE` | PackageInspector.md |
 | Agent archive import (`.zip`) | no absolute path, no `..` segment, ≤ 2,000 entries, ≤ 50 MB unpacked | `AUTHR_ARCHIVE_INVALID` | AuthoringService.md |
 | Agent release | part, manifest, entry count and unpacked size limits | `REL_TOO_LARGE` | AgentLoader.md |
 | Format plug-in tree | ≤ 20,000 files or 256 MiB | `FMT_TREE_TOO_LARGE` | FormatPlugins.md |
@@ -95,7 +95,7 @@ The concern adds no function beyond those listed in *Shared Context*. Each entry
 | Entry point | Parse | Error shape returned |
 |---|---|---|
 | Command Bridge (Tauri IPC) and Remote API commands | `ordin_service_api::accept` → `serde_path_to_error` into the command's `Input` → `Input::check()` | `CommandReply` with `kind: "error"`, `error.code` (`SVC_INPUT_INVALID`, `SVC_BODY_TOO_LARGE`, `SVC_REQUEST_ID_MALFORMED`, `SVC_VERSION_MALFORMED`, `SRV_BAD_CURSOR`) (SA-ENV-01) |
-| Caller API | size from `Content-Length`, then chunked read; body as wrightrun's types | `{"error": "<sentence>", "code": "<CODE>"}` with the registry status (SA-ENV-02) |
+| Caller API | size from `Content-Length`, then chunked read; body as the Caller API's types | `{"error": "<sentence>", "code": "<CODE>"}` with the registry status (SA-ENV-02) |
 | Hook Relay | one line, `HookRequest` with `deny_unknown_fields`, MAC check | a `deny` reply carrying the code (2C hook protocol) |
 | MCP Front | tool name, size, then the provider's typed arguments | an MCP result with `isError: true` and a fixed English text |
 | File formats | size, then parser, then the format's checks | the module's `CodedError` (for example `WFF_*`, `AM_*`, `PROF_*`) |
@@ -124,7 +124,7 @@ The pointer `/input/colour` is logged with the code (`svc.command`, `outcome` = 
 
 1. **Size first.** Every surface compares the declared or read length with its limit (*Shared Context* table) before parsing. HTTP surfaces refuse on `Content-Length` without reading the body, otherwise read in chunks and stop as soon as the sum exceeds the limit. Line protocols (hook, MCP bridge) read at most limit + 1 byte.
 2. **Typed parse.** Deserialise with `serde_path_to_error` into the boundary type (`deny_unknown_fields`). A failure carries the JSON Pointer of the field; the pointer is logged, never shown to the person.
-3. **Normalise and check.** `Input::check()` (Service API), the Caller API's wrightrun checks, and each file format's checks call the `ordin-types` helpers: `normalise_text` (NFC; control characters other than `\n` and `\t` → `TEXT_CONTROL_CHAR`), `check_len` and `check_display_name` with the entity's `AreaCodes`, `check_abs_path` (absolute, 1–4096 bytes, no NUL), `check_https_url` (`https`, ≤ 2048 bytes; `http` to loopback only where 2D allows), identifier and timestamp parsers (`ID_NOT_UUIDV7`, `TS_NOT_RFC3339_MS_UTC`), `Cursor::decode` (`SRV_BAD_CURSOR`). The first failing rule is returned, except `check_block`, which collects up to 20 rejections with pointers so the model can correct them in one turn.
+3. **Normalise and check.** `Input::check()` (Service API), the Caller API's checks, and each file format's checks call the `ordin-types` helpers: `normalise_text` (NFC; control characters other than `\n` and `\t` → `TEXT_CONTROL_CHAR`), `check_len` and `check_display_name` with the entity's `AreaCodes`, `check_abs_path` (absolute, 1–4096 bytes, no NUL), `check_https_url` (`https`, ≤ 2048 bytes; `http` to loopback only where 2D allows), identifier and timestamp parsers (`ID_NOT_UUIDV7`, `TS_NOT_RFC3339_MS_UTC`), `Cursor::decode` (`SRV_BAD_CURSOR`). The first failing rule is returned, except `check_block`, which collects up to 20 rejections with pointers so the model can correct them in one turn.
 4. **References.** Identifiers in the input are resolved by the owning module (for example `BLOCK_REF_UNRESOLVED`, `APPR_CARD_REF_UNKNOWN`); an identifier the caller may not see answers as not found, never as forbidden, on the Caller API (`SRV_RUN_NOT_FOUND`: "Run absent or another caller's").
 5. **File formats at load.** Charters (Ordin Host, `CHRT_*`), workflow files (Ordin Host, `WFF_*`, format 3, every version read from a repository as on import), package declarations (Package Inspector, `PKI_*`), agent parts in either format (Agent Model and Format Plug-ins, then the Checker on every part before it is offered, `AM_*`, `FMT_*`, `CHK_*`), the organisation profile (`PROF_*`, signature checked before any value is read), the agent configuration (`CFG_*`), agent releases (`REL_*`, digest checked before unpacking), archives (`AUTHR_ARCHIVE_INVALID`). Every YAML file is read with the one restricted reader `ordin_types::yaml::read_restricted` (typed) or `read_restricted_node` (untyped tree, Agent Model) over `saphyr`: the size is checked before parsing (`YAML_TOO_LARGE`), and anchors, aliases, merge keys and tags outside the YAML 1.2 core schema are refused (`YAML_FEATURE_REFUSED`; LW-46), as are several documents, duplicate keys and nesting over 64 (`YAML_MALFORMED`) (SharedTypes.md Internal Logic 10, P4-1). Each reading crate maps the three `YAML_*` codes to a code of its own — Agent Model `AM_YAML_FEATURE_REFUSED`, Ordin Host `WFF_FILE_TOO_LARGE` and `WFF_FILE_MALFORMED` — as SharedTypes.md requires (Agent Model, Ordin Host, Catalogue Service through the Agent Model's `parse_withdrawn_list`, Handover Service, Package Inspector, Connection Binder).
 6. **Adapter answers.** Every answer from Slack, Graph, Confluence, Telegram, NATS, a hosted agent or a harness is parsed into a typed shape before use; a shape failure is the adapter's own code (*Public Interface*). A size above the adapter's limit is refused (`CONF_TOO_LARGE`, `SP_TOO_LARGE`, `NATS_PAYLOAD_TOO_LARGE`, `TGA_FILE_TOO_LARGE`, `SCA_FILE_TOO_LARGE`).

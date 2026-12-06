@@ -24,6 +24,11 @@ pub struct Task {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub run_again_of: Option<TaskId>,
     pub requested_at: Timestamp,
+    /// What was asked, in one line of at most 80 characters in the person's language (SUP-ASK-4).
+    /// Absent on every task stored before it, so earlier tasks read as before.
+    // spec: ordin-desktop/phase-2c-shared-types-domain#D-SUM-1
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -283,7 +288,7 @@ pub struct ExternalAction {
     pub confirmed_at: Option<Timestamp>,
 }
 
-/// Kinds named across 04: Slack post (04:198), declared-connection write (04:198), wrightrun run start (04:198),
+/// Kinds named across 04: Slack post (04:198), declared-connection write (04:198), hosted agent run start (04:198),
 /// email send (04:98), origin push (04:103), copy publish (04:125), Telegram post (04:295);
 /// pull request opened and handover written (amended January 2026, decision 80: C-7).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -292,7 +297,7 @@ pub struct ExternalAction {
 pub enum ExternalActionKind {
     SlackPost,
     ConnectionWrite,
-    WrightrunRunStart,
+    HostedRunStart,
     EmailSend,
     OriginPush,
     CopyPublish,
@@ -628,6 +633,10 @@ pub struct AgentStep {
     pub asks_first: bool,
     pub ordin_checks_result: bool,
     pub if_it_fails: IfItFails,
+    /// The linked repository a coding step changes (CO-CODE-1); absent on every stored step.
+    // spec: ordin-desktop/phase-2c-shared-types-domain#D-CG-1
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code_in: Option<PlaceId>,
 }
 
 /// `domain::runs::StepUse` — the saved workflow's step input. A distinct type from

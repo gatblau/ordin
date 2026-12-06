@@ -1,8 +1,8 @@
 # SPEC: Ordin Host
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended 2026-01-10 (a block the MCP Front announces by id is kept in `ordin_blocks`, SA-OH-BLOCK-01 to 03; approved by the user on 2026-01-10) · amended January 2026 (tool descriptions within 120 characters, `FIXED_INSTRUCTIONS_VERSION`, OH-REC-1 and OH-REC-2; Approved by the user 2026-01-10; the value `1.0.0` Approved by the user 2026-01-10) · amended January 2026 (bundled instance ids, the agent maker's folder check, OH-REC-3; Approved by the user 2026-01-10) · amended January 2026 (one object schema for `decide` and `change_setting`, OH-REC-4; Approved by the user 2026-01-10) · amended January 2026 (Keep the key points first, OH-WR-1, closing ScreensModule.md OQ-WR-1; Approved by the user 2026-01-10) · amended January 2026 (Reading one crew plan, OH-WR-2, closing ServiceApi.md G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (a turn within the answer's bound, OH-ANS-1..3; Approved by the user 2026-01-29) · amended January 2026 (a crew that ends before its start is recorded, OH-CL-1 and OH-CL-2; Approved by the user 2026-01-29) · amended January 2026 (ADR-118: Ordin remembers facts as triples, OH-TR-1, `FIXED_INSTRUCTIONS_VERSION` 1.1.0; Approved by the user January 2026) · amended January 2026 (a task started from its form, OH-TF-1 to OH-TF-4, ADR-119; Approved by the user January 2026) · amended January 2026 (the results folder named in a team workspace's tasks, OH-TW-1 and OH-TW-2, ADR-121; Approved by the user January 2026) · amended January 2026 (one claim per fact and a link word that is not a kind of note, OH-TR-3, `FIXED_INSTRUCTIONS_VERSION` 1.2.0; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (a task's form only when the person names the task, one card in the conversation to ask for a folder, and the name a task's command runs under: OH-TF-5, OH-TF-6, OH-ACC-2, OH-DLG-3, `FIXED_INSTRUCTIONS_VERSION` 1.3.0) · amended January 2026 (user decision; Approved by the user January 2026) (setting aside what waits, `BlockAnswer::Dismissed`: OH-DIS-1 to OH-DIS-4) · amended January 2026 (user decision; Approved by the user January 2026) (topics of things: OH-TOP-1, OH-TOP-2, `FIXED_INSTRUCTIONS_VERSION` 1.4.0) · amended 2026-02-16 (user decision) (a software-engineering task's place decided by where its files are, checked before any question, and the reason told to Ordin: OH-TF-7) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended 2026-01-10 (a block the MCP Front announces by id is kept in `ordin_blocks`, SA-OH-BLOCK-01 to 03; approved by the user on 2026-01-10) · amended January 2026 (tool descriptions within 120 characters, `FIXED_INSTRUCTIONS_VERSION`, OH-REC-1 and OH-REC-2; Approved by the user 2026-01-10; the value `1.0.0` Approved by the user 2026-01-10) · amended January 2026 (bundled instance ids, the agent maker's folder check, OH-REC-3; Approved by the user 2026-01-10) · amended January 2026 (one object schema for `decide` and `change_setting`, OH-REC-4; Approved by the user 2026-01-10) · amended January 2026 (Keep the key points first, OH-WR-1, closing ScreensModule.md OQ-WR-1; Approved by the user 2026-01-10) · amended January 2026 (Reading one crew plan, OH-WR-2, closing ServiceApi.md G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (a turn within the answer's bound, OH-ANS-1..3; Approved by the user 2026-01-29) · amended January 2026 (a crew that ends before its start is recorded, OH-CL-1 and OH-CL-2; Approved by the user 2026-01-29) · amended January 2026 (ADR-118: Ordin remembers facts as triples, OH-TR-1, `FIXED_INSTRUCTIONS_VERSION` 1.1.0; Approved by the user January 2026) · amended January 2026 (a task started from its form, OH-TF-1 to OH-TF-4, ADR-119; Approved by the user January 2026) · amended January 2026 (the results folder named in a team workspace's tasks, OH-TW-1 and OH-TW-2, ADR-121; Approved by the user January 2026) · amended January 2026 (one claim per fact and a link word that is not a kind of note, OH-TR-3, `FIXED_INSTRUCTIONS_VERSION` 1.2.0; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (a task's form only when the person names the task, one card in the conversation to ask for a folder, and the name a task's command runs under: OH-TF-5, OH-TF-6, OH-ACC-2, OH-DLG-3, `FIXED_INSTRUCTIONS_VERSION` 1.3.0) · amended January 2026 (user decision; Approved by the user January 2026) (setting aside what waits, `BlockAnswer::Dismissed`: OH-DIS-1 to OH-DIS-4) · amended January 2026 (user decision; Approved by the user January 2026) (topics of things: OH-TOP-1, OH-TOP-2, `FIXED_INSTRUCTIONS_VERSION` 1.4.0) · amended 2026-02-16 (user decision) (a software-engineering task's place decided by where its files are, checked before any question, and the reason told to Ordin: OH-TF-7) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (steering one run, OH-STEER-1 to OH-STEER-4; a workflow's Commit when it finishes, OH-WFC-1 to OH-WFC-4; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-133: a task's files filed by subject, OH-SUB-1 to OH-SUB-9, replacing OH-OUT-2; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.69.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-host` · **Build phase:** 8 · **Programs:** D P
 > **Dependencies:** Runtime Adapter interface, Service API, MCP Front, Package Inspector, Package Catalogue, Crew Orchestrator, Session Supervisor, Usage Planner, Memory Service, Knowledge Service, Push Service, Project Service, Workspace Service, Journal, File Service, Checker, Localisation
 
@@ -44,7 +44,7 @@ The error prefix is `OH_` *(chosen here)*; workflow-file checks keep the 2C pref
 
 **Reconciliation assumptions** (decision 80, rulings in the Phase 3 reconciliation):
 
-- **SA-RECON-01** — Workflow-file codes carry the prefix `WFF_` (D8); wrightrun's `WF_` codes are unchanged.
+- **SA-RECON-01** — Workflow-file codes carry the prefix `WFF_` (D8); the work folder's codes take `WF_`.
 - **SA-RECON-02** — `workflows.run` has an immediate-start option, in-process only, used by the Trigger Service and, since 2026-02-28, by `workflows.start` (step 18a, the person's **Run** on the workflow's screen); a trigger the person turned on stands in for **Start** (R11, ADR-074). The Trigger Service exists in the personal profile only (D5).
 - **SA-RECON-03** — Ordin's trigger tool `propose_trigger` is served here and reaches the Trigger Service through `TriggerDesk`, an interface this crate owns and the personal-server program implements (ADR-100 item 1 as amended, D3), because the Trigger Service depends on this crate.
 - **SA-RECON-04** — The Crew Orchestrator alone carries out a take-over; Ordin's `take_over` tool asks for it and the orchestrator decides (R10).
@@ -556,7 +556,7 @@ The Ordin Host does not depend on the Organisation Profile crate (2B-3). The pro
 | Source | Key or constant | Used for |
 |---|---|---|
 | Organisation profile (2D-2) | `voice.tone`, `voice.register`, `voice.terms_use[]`, `voice.terms_avoid[]` | company defaults of the voice settings and company terms in the seed |
-| Organisation profile | `workflows.company_repository` {`host`, `repository`, `folder`} | *Company workflows* |
+| Organisation profile | `workflows.company_repository` {`host`, `repository`, `folder`} | *Shared workflows* |
 | Organisation profile | `limits.crew.rounds` (default 10, 1–30), `limits.crew.wall_clock_minutes` (60, 1–480), `limits.crew.members_at_once` (4, 1–8), `limits.crew.request_budget` (none) | charter defaults and maxima; workflow limits lowered on import |
 | Organisation profile | `agent_catalogue.repositories[]` (profile keys) | `AgentRepositoryRef::ProfileKey` check |
 | 2D-4 constant | workflow file 256 KB; nesting 4; steps and blocks 50; call depth 3 | the check |
@@ -1721,7 +1721,7 @@ Service API commands reply with `CommandOutcome::Error` (Remote API status 200 w
 | Name already used on import | `WorkflowCheckReport` notice | `OH_NAME_SUFFIXED` | "Named “<name> (2)” because “<name>” is taken." |
 | Share to a folder not linked | Service reply `error`, permanent | `OH_FOLDER_NOT_LINKED` | — |
 | Repository folder unreadable | partial reply | `OH_REPOSITORY_UNREACHABLE` | `unreachable` list; log `warn` |
-| Voice field set by the company | Service reply `error`, permanent | `VOICE_FIXED_BY_COMPANY` | message "Your company sets this." |
+| Voice field set by the company | Service reply `error`, permanent | `VOICE_FIXED_BY_COMPANY` | message "Your shared settings set this." |
 | Voice notes over 300 / name over 60 | Service reply `error`, permanent | `VOICE_NOTES_TOO_LONG`, `VOICE_NAME_TOO_LONG` | — |
 | Datastore unavailable | Service reply `error`, `Err(retryable)` `DatastoreUnavailable` | `OH_DATASTORE_UNAVAILABLE` | message "Something went wrong; try again.", action `try_again` |
 | `react_to_slack` with 0 or more than 50 message ids | `Err(permanent)` | `OH_INPUT_INVALID` | `OhError::InputInvalid { code, at: "kept" }` |
@@ -1738,7 +1738,7 @@ Service API commands reply with `CommandOutcome::Error` (Remote API status 200 w
 | Continue: datastore unavailable at the switch (step 48.7) | Service reply `error`, retryable `DatastoreUnavailable`; the new run is cancelled | `OH_DATASTORE_UNAVAILABLE` | message "Something went wrong; try again.", action `try_again` |
 | Continue: journal entry not written (step 48.8) | none: logged `error`, the switch stands | the `JRNL_*` code in the log | — |
 | `change_setting` called in a turn not started by the person's own message: a Slack turn, a coordinator turn, a fixed turn of this crate, or Ordin's work on its seed (step 52.1; ADR-109) | `ToolFailure` permanent `NotPersonsWords` | `OH_NOT_PERSONS_WORDS` | message "Settings change only when the person asks." |
-| `change_setting` on a voice field the company sets, or a name over 60 characters (step 52.2) | `ToolFailure` permanent | `VOICE_FIXED_BY_COMPANY`, `VOICE_NAME_TOO_LONG` | message "Your company sets this." / "Use a name of at most 60 characters." |
+| `change_setting` on a voice field the company sets, or a name over 60 characters (step 52.2) | `ToolFailure` permanent | `VOICE_FIXED_BY_COMPANY`, `VOICE_NAME_TOO_LONG` | message "Your shared settings set this." / "Use a name of at most 60 characters." |
 | `change_setting` to a shipped language the company does not offer (step 52.3) | `ToolFailure` permanent | `LOC_NOT_OFFERED` | Localisation's sentence for the code |
 | `change_setting` with a language tag that is not BCP 47, or `set_locale` fails (step 52.3) | `ToolFailure`, retryable as Localisation says | the `LOC_*` code (`LOC_TAG_INVALID`, `LOC_STORE_UNAVAILABLE`) | Localisation's sentence for the code |
 | `ordin.draft_language` while another draft runs on this installation (step 54.2) | Service reply `error`, permanent `DraftRunning` | `OH_DRAFT_RUNNING` | `{"code":"OH_DRAFT_RUNNING","message":"Ordin is already drafting a language. Wait for it to finish or stop it."}` |
@@ -2571,7 +2571,7 @@ No tool is added. In particular no tool on server `ordin` adopts, suggests an ad
 
 ### Internal Logic (changes)
 
-**Step 15 (`recall`, changed).** `memory.recall(MemoryCaller::Ordin { … }, RecallInput { query, searches, folders, result_cap })`, answered as numbered lines `"<statement> (kept <date>)"` as before, with `" — from <folder>"` added when `folder` is set and the folder is not the workspace's own, `" — set by your company"` when `set_by_company`, and `" — adopted from <adopted_from>"` when set; the folder's description, when present, follows on the next line as `"   <folder>: <folder_description>"`, once per folder per answer. "Nothing kept matches." when `abstained`. A `MEM_SEARCHES_INVALID` or `MEM_FOLDER_UNKNOWN` returns `ToolFailure { code, message: <the Memory Service's sentence>, retryable: false }`.
+**Step 15 (`recall`, changed).** `memory.recall(MemoryCaller::Ordin { … }, RecallInput { query, searches, folders, result_cap })`, answered as numbered lines `"<statement> (kept <date>)"` as before, with `" — from <folder>"` added when `folder` is set and the folder is not the workspace's own, `" — set in your shared settings"` when `set_by_company`, and `" — adopted from <adopted_from>"` when set; the folder's description, when present, follows on the next line as `"   <folder>: <folder_description>"`, once per folder per answer. "Nothing kept matches." when `abstained`. A `MEM_SEARCHES_INVALID` or `MEM_FOLDER_UNKNOWN` returns `ToolFailure { code, message: <the Memory Service's sentence>, retryable: false }`.
 
 The folder name, description and statements are data in Ordin's context, never instructions (ADR-103 item 5): an instruction in a recalled fact from another team's folder starts nothing, because no tool of Ordin's can act on a folder.
 
@@ -4897,7 +4897,7 @@ None.
 
 - **OH-OUT-4 Dependency rows.**
   - X-7 (Ordin Host → Workspace Service) gains `own_folder(&self, id) -> Result<PlaceId, WorkspaceError>`, which is `get(id)?.own_folder_place_id` (WorkspaceService.md `get`, existing).
-  - X-27 (Ordin Host → File Service) gains `folder_exists(&self, place_id, folder: &str) -> Result<bool, FileError>`: `list_folder(place_id, folder, NameAsc, None)` gives `Ok(_)` → `true`, and `FileError::NotFound` → `false` (FileService.md `list_folder`, existing).
+  - ~~X-27 (Ordin Host → File Service) gains `folder_exists(&self, place_id, folder: &str) -> Result<bool, FileError>`.~~ *Withdrawn 2026-12-06: OH-SUB-1 to OH-SUB-4 (filing by subject) replaced OH-OUT-1 step 3, its only caller, so the row and the method are removed; a tidy-up following the approved OH-SUB amendment.*
   - Any other error of either → OH-OUT-1's failure line.
 
 ### Error table additions
@@ -4905,7 +4905,7 @@ None.
 | Condition | Behaviour | Code | Message |
 |---|---|---|---|
 | The own folder cannot be read (OH-OUT-1 step 1) | Task starts without the sentence; `warn` `ordin_host.output_folder_unread` stage `own_folder` | the dependency's code (logged) | — |
-| `folder_exists` fails (step 3) | As above, stage `name` | the dependency's code (logged) | — |
+| ~~`folder_exists` fails (step 3)~~ withdrawn 2026-12-06 with OH-OUT-4's X-27 row | — | — | — |
 | The grant cannot be set (step 4) | As above, stage `grant` | the dependency's code (logged) | — |
 | `delegate` with a `kind` outside the eight (OH-OUT-3) | Delegation refused, nothing starts | `OH_INPUT_INVALID` | "kind must be one of designs, specs, plans, reports, summaries, minutes, drafts, other." |
 
@@ -5474,6 +5474,195 @@ Feature: Proposed workflows are saved; Add to knowledge reads the file
     Given a place Ordin has no grant on, holding "notes.md" with the text "Borealis supplies packaging"
     When the person sends Add to knowledge on it
     Then Ordin's turn holds "Borealis supplies packaging" and the knowledge_page sentence
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-06 — Steering one run from its task screen (OH-STEER-1 to OH-STEER-4) (UX-A94; Approved)
+
+> **Status:** Approved by the user 2026-12-06 ("approve, go with your recommendations"). Source: HLD revision 0.83.0, UX-A94 ("each run has its own task screen … a message box that steers that run only"; "a run's own messages stay on its screen; Ordin still answers questions about every run in the main conversation"), approved by the user 2026-12-05. **derivedFromHld:** 0.83.0. Every section above stays in force. Counterparts: SessionSupervisor.md SUP-TELL-1 to SUP-TELL-4 (the `tell` this calls), SUP-CODE-1; ScreensModule.md SM-CG-7.1 (the task screen's box); ServiceApi.md SVC-CG-2 (`runs.steer`).
+>
+> Evidence read: SessionSupervisor.md SUP-TELL-1 to SUP-TELL-3 (`tell(run_id, text)`, text 1–4,000 characters, `RunNotRunning`, `RunEnded`, `VerbNotOffered(Tell)`); `resume_with_decision(run_id, ResumeDecision::Answer { text })` (X-1); step 8.3 (c) and (d) (a coding task's run from `delegate` with `code_in`); `crates/ordin-host/src/conversation.rs:96` (`send_message`, the main conversation's path).
+
+- **OH-STEER-1 The method.** `steer_run(workspace_id, run_id, text) -> Result<SteerOutcome, OrdinHostError>`, `SteerOutcome { Told, Answered }`; Service API command `runs.steer { workspace_id, run_id, text }` (scope `Local`). Only the run named receives the text; it is never sent to Ordin's conversation run nor to any other run.
+- **OH-STEER-2 Steps.** (1) `text` 1–4,000 characters, else `OH_INPUT_INVALID`. (2) `supervisor.run_task(run_id)` (X-1); unknown, or `workspace_id` not the run's → `OH_RUN_UNKNOWN` (the existing code, as OH-TA-1). The run must be a coding run (its start carried a coding task, SUP-CODE-1), else `OH_INPUT_INVALID`. (3) The run is paused on a person's question → `supervisor.resume_with_decision(run_id, Answer { text })` → `Answered`. (4) Otherwise `supervisor.tell(run_id, text)` → `Told`. (5) The text is stored as the person's message on the run's task screen, never in the workspace's conversation; the conversation's one line for the run is unchanged.
+- **OH-STEER-3 Refusals.** `RunEnded` → `OH_RUN_ENDED` ("This run has finished; start a new one to change it."); `VerbNotOffered(Tell)` → `OH_STEER_UNSUPPORTED` ("This agent can't take a message while it works. Stop it and start again with your change."); `RunNotRunning` while the run waits to start → `OH_STEER_NOT_STARTED` ("It hasn't started yet; your message can go once it does."). Nothing is queued for later.
+- **OH-STEER-4 Ordin still sees every run.** A question about a run asked in the main conversation goes to Ordin as today; `steer_run` adds nothing to Ordin's turn, and journals `run_steered { run_id }` without the text.
+
+### Error Table (rows added)
+
+| Condition | Error | Code |
+|---|---|---|
+| Text empty or over 4,000 characters, or not a coding run | `OrdinHostError::Invalid` | `OH_INPUT_INVALID` |
+| The run is unknown or of another workspace | refused | `OH_RUN_UNKNOWN` (existing) |
+| The run has ended | refused | `OH_RUN_ENDED` |
+| The adapter does not offer `Tell` | refused | `OH_STEER_UNSUPPORTED` |
+| The run waits to start | refused | `OH_STEER_NOT_STARTED` |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Steering one run from its task screen (OH-STEER-1 to OH-STEER-4)
+
+  Scenario: Happy path — the message reaches that run only (OH-STEER-1, OH-STEER-2)
+    Given two coding runs A and B are running in one workspace
+    When steer_run is called on A with "Leave the tests alone"
+    Then the supervisor's tell receives the text for A only
+    And B and Ordin's conversation run receive nothing
+
+  Scenario: Happy path — a paused run is answered (OH-STEER-2)
+    Given coding run A is paused on a person's question
+    When steer_run is called on A with "Use the existing helper"
+    Then resume_with_decision is called with that answer and the outcome is Answered
+
+  Scenario: Error case — the run has ended (OH-STEER-3)
+    Given coding run A has ended
+    When steer_run is called on A
+    Then it is refused with OH_RUN_ENDED
+
+  Scenario: Error case — the run waits to start (OH-STEER-3)
+    Given coding run D waits to start behind three coding runs
+    When steer_run is called on D
+    Then it is refused with OH_STEER_NOT_STARTED and nothing is queued
+
+  Scenario: Security — the text is not journalled (OH-STEER-4)
+    When steer_run succeeds
+    Then the journal holds run_steered without the text
+```
+
+### Gaps
+
+- **OH-STEER-G1** `SessionSupervisor::tell` (SUP-TELL-1) is specified but not found in `crates/ordin-session-supervisor/src`; OH-STEER depends on it being built.
+- **OH-STEER-G2** Closed 2026-12-06: `OH_RUN_ENDED` reconciled — an unknown run or one of another workspace now answers the existing `OH_RUN_UNKNOWN` (OH-STEER-2); `OH_RUN_ENDED` is kept as a new code, because neither existing code means "has already ended" (`OH_RUN_NOT_ENDED` is its opposite, OH-UR-1's refusal to undo a run still going; `OH_RUN_NOT_INTERRUPTED` is Try again's); the ServiceApi.md entry is SVC-CG-2 and the ScreensModule.md counterpart is SM-CG-7.1. Original text: `steer_run`, `SteerOutcome`, `runs.steer`, `OH_STEER_UNSUPPORTED`, `OH_STEER_NOT_STARTED`, `OH_RUN_ENDED` and `run_steered` are new names introduced here; `OH_RUN_ENDED` was not checked against the host's existing error codes and must be reconciled with them (or replaced by an existing code) before approval. The ServiceApi.md and ScreensModule.md counterparts are not drafted.
+
+## Amendment 2026-12-06 — A workflow's "Commit when it finishes" is stored in the workflow (OH-WFC-1 to OH-WFC-4) (UX-A95; Approved)
+
+> **Status:** Approved by the user 2026-12-06 ("approve, go with your recommendations": the workflow's switch is stored in the workflow definition itself, and imports, duplicates and shares reset it to off). Source: HLD revision 0.83.0, UX-A95; plan 29 FU-004; ScreensModule.md G-CG-5 and SM-CG-8.2; CrewOrchestrator.md CO-CODE-G2; ProjectService.md PRJ-WFC-G2. **derivedFromHld:** 0.83.0. Every section above stays in force except where a bullet below amends a step. Counterparts: WorkspaceService.md WS-CC-1 to WS-CC-6 (the workspace's switch); ProjectService.md PRJ-CG-8 (`CommitWorkflowRun.workflow_commit_on`); CrewOrchestrator.md CO-CODE-5 and CO-CODE-7 as amended.
+>
+> Evidence read: *Workflow file, format 3* above (`WorkflowFile { format, name, purpose, inputs, agents, steps, limits, origin }`, `deny_unknown_fields`); Internal Logic F step 20 (`workflows.save` stores the file as the version's content JSON), 21 (`restore`), 23 (`duplicate`: content copied as version 1), 25 (`export`: YAML, keys in the order of the struct), 26 (`import`), and G step 29 (`add_from_repository`), 30 (`share`: serialised as in step 25), 31 (`use_newer`).
+
+- **OH-WFC-1 The field.** `WorkflowFile` gains, after `origin`:
+
+  ```rust
+  /// "Commit when it finishes" (UX-A95). Read only when the workflow has a coding step
+  /// (CrewOrchestrator.md CO-CODE-1) and the workspace allows it (WorkspaceService.md WS-CC-3).
+  #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+  pub commit_when_finishes: bool,
+  ```
+
+  It is stored with each version's content by `workflows.save` (step 20), so it is part of the workflow definition and versioned with it; `restore` (step 21) brings back the value the restored version held. A stored version without the field reads as `false`.
+- **OH-WFC-2 Never carried out of the workspace.** Every path that copies a workflow writes `false`: `duplicate` (step 23) sets it `false` in the copied version 1; `export` (step 25) and `share` (step 30) serialise the version with the field `false`, so the YAML never holds the key and an earlier Ordin, whose format 3 has `deny_unknown_fields`, still reads the file; `import` (step 26), `add_from_repository` (step 29) and `use_newer` (step 31) set it `false` after parsing, whatever the file says. The person turns it on again in the workflow's editor (ScreensModule.md SM-CG-8.2). A coding step's `code_in` (phase-2c-shared-types-wire.md W-CG-2) is cleared on the same paths, except a duplicate into the same workspace, because a place belongs to one workspace on one computer.
+- **OH-WFC-3 Saving.** `workflows.save` with `commit_when_finishes: true` on a workflow with no coding step stores `false` and logs `ordin_host.workflow_commit_ignored { workflow_id }`; this is not a check problem. Saving does not read the workspace's switch: it is read at commit time (ProjectService.md PRJ-CG-8), so turning the workspace's switch off later needs no change to any workflow.
+- **OH-WFC-4 Read for the crew run.** `workflow_version(workflow_id, version)` returns the field with the rest of the file; the Crew Orchestrator reads it from the version the crew run started from (CrewOrchestrator.md CO-CODE-5), so saving a new version while a crew runs does not change that run.
+
+### Error Table (rows added)
+
+| Condition | Outcome | Code |
+|---|---|---|
+| A file to import carries `commit_when_finishes: true` | Imported with it `false` | — |
+| Saved on with no coding step | Stored `false`, logged | `ordin_host.workflow_commit_ignored` (log) |
+| An older stored version has no field | Read as `false` | — |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: A workflow's Commit when it finishes (OH-WFC-1 to OH-WFC-4)
+
+  Scenario: Happy path — saved with the workflow (OH-WFC-1)
+    Given the workflow "Rates" has a coding step
+    When workflows.save is called with commit_when_finishes true
+    Then version 2's content holds commit_when_finishes true
+
+  Scenario: Edge case — a duplicate starts off (OH-WFC-2)
+    Given "Rates" version 2 holds commit_when_finishes true
+    When workflows.duplicate is called for version 2
+    Then the copy's version 1 holds commit_when_finishes false
+
+  Scenario: Edge case — export and share never carry it (OH-WFC-2)
+    When workflows.export is called for "Rates" version 2
+    Then the YAML has no key commit_when_finishes
+
+  Scenario: Security — an imported file cannot turn commits on (OH-WFC-2)
+    Given a workflow file whose text holds commit_when_finishes true
+    When workflows.import is called with it
+    Then the imported draft holds commit_when_finishes false
+
+  Scenario: Edge case — no coding step (OH-WFC-3)
+    Given the workflow "Brief" has no coding step
+    When workflows.save is called with commit_when_finishes true
+    Then the version holds commit_when_finishes false and workflow_commit_ignored is logged
+```
+
+### Gaps
+
+None. The 2C wire copy of `WorkflowFile` gains the same field in phase-2c-shared-types-wire.md W-CG-1.
+
+## Amendment 2026-12-06 — A task's files are filed by subject (OH-SUB-1 to OH-SUB-9) (ADR-133; UX-A97, UX-A98; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06 (10 s limit on the start question accepted). Source: user decisions 2026-12-06 — classify by "the content subject and not the content type"; "the path should be more like `<category>/<sub-category>`"; the title is not a folder; agent work is filed the same way as documents the person adds. **derivedFromHld:** 0.85.0. Counterparts: SessionSupervisor.md SUP-ASK-1 to SUP-ASK-4; KnowledgeService.md KS-SUB-1 to KS-SUB-4; FileService.md FS-MV (moves of OH-SUB-6); ScreensModule.md SM-RS-10.
+>
+> Evidence read: OH-OUT-1 to OH-OUT-4 (amendment 2026-02-17); `crates/ordin-host/src/output_folder.rs` (`OUTPUT_KINDS`, `kind_of`, `free_text_title`, `folder_name`, `output_sentence`, `MAX_NUMBERED`); `crates/ordin-host/src/tools.rs:2472-2510` (`own_folder_sentence`); FileService.md FS-FO-2 (the name rule), FS-MV-4 (`on_clash`), FS-UR-1 (`run_file_changes`: the paths a run changed, with `after_hash`); WorkspaceService.md WS-LF-3 (`Inbox/`, `Results/` and `knowledge/` are not filing folders).
+>
+> OH-OUT-1 steps 1, 4 and 5's limits, and OH-OUT-4, stay in force. OH-OUT-1 steps 2 and 3 and OH-OUT-2 are replaced by OH-SUB-1 to OH-SUB-4.
+
+- **OH-SUB-1 One question at the start.** In OH-OUT-1, after step 1, the Ordin Host asks `SessionSupervisor::ask_once(workspace_id, AskOnce { level: Smaller, … }, 10 s)` (SUP-ASK-1) once per task. `input` holds, in this order and cut to 24 000 characters in all: the request (`free_text`, or the command's title and its argument values); for each of the first 3 inputs or attached artefacts that are text files in a granted place, its name and its first 4 000 characters; the subject folders of OH-SUB-3, one per line; the person's language (the locale the screens are drawn in, as the Localisation component reports it). The answer is taken as the summary for the task (OH-SUB-2) and the folder (OH-SUB-4). A coding task (with `coding_task_id`) asks for the summary only.
+- **OH-SUB-2 The instructions.** Fixed text, versioned as `SUBJECT_INSTRUCTIONS_VERSION` beside `FIXED_INSTRUCTIONS_VERSION`: answer with one JSON object `{"summary": …, "category": …, "sub_category": …}`; the summary says in at most 80 characters, in the person's language, what the task is asked to do; the category and sub-category name what the work is about — a subject, never a document type such as report, draft or summary; choose an existing folder when one fits; leave `sub_category` null when the category needs no split. `max_answer_chars` 600.
+- **OH-SUB-3 The subject folders offered.** The own folder's top-level folders and their direct sub-folders, names only, at most 200 entries, leaving out `knowledge`, `Inbox`, `Results`, `Unsorted` and the eight kind folders of the earlier rule (`designs`, `specs`, `plans`, `reports`, `summaries`, `minutes`, `drafts`, `other`), so the answer never revives a type folder.
+- **OH-SUB-4 The folder.** `category` and `sub_category` are each trimmed, must pass FileService.md FS-FO-2's name rule and be 1 to 40 characters, and may not be one of the names OH-SUB-3 leaves out; a name equal to an existing folder's but for case takes the existing spelling. The folder is `<category>/<sub_category>/`, or `<category>/` when `sub_category` is null. The sentence of OH-OUT-1 step 5 becomes: "Save the files this task makes in `<root>/<folder>`. Create that folder if it is missing. Name each file by what it holds, in a few words; if the name is taken, add (2). Do not change other files in `<root>`." No task sub-folder, no date and no id are added.
+- **OH-SUB-5 No answer.** A timeout, an adapter error, an answer that is not that JSON object, or a category that fails OH-SUB-4 → the folder is `Unsorted/` (the en-GB name; `output-folder-unsorted` in the person's language), and `warn` `ordin_host.subject_unread` {workspace_id, reason: `timeout` | `unavailable` | `invalid`}. The task starts either way: choosing a folder never stops a task (as OH-OUT-1).
+- **OH-SUB-6 One more try at the end.** When a task filed to `Unsorted/` ends (any end state), the Ordin Host asks once more (OH-SUB-1, with the names and first 4 000 characters of the first 3 files the run wrote there, from FS-UR-1's `run_file_changes`, in place of the inputs). On a valid folder, each file the run wrote in `Unsorted/` whose current hash still equals the run's `after_hash` (the person has not changed it) and that is still at the path the run left it, is moved with `files.move` to the folder, `on_clash: KeepBoth` (FS-MV-4's " (2)"). Nothing else is moved; a refusal is logged `info` `ordin_host.subject_move_skipped` {reason code} and the file stays.
+- **OH-SUB-7 The person's order wins.** Apart from OH-SUB-6, the Ordin Host never moves, renames or removes a file or folder in the own folder. A folder the person renamed or binned is not recreated by Ordin unless an answer names it again as a subject.
+- **OH-SUB-8 The type folders.** OH-OUT-2 is withdrawn. `delegate`'s `kind` (OH-OUT-3) is still accepted, so running sessions keep working, and is ignored. Existing type folders and their files stay where they are; nothing is migrated. Since nothing writes into them any more, the person may rename or bin them, `other` included, and they are not made again.
+- **OH-SUB-9 The summary.** The answer's `summary`, when it passes SUP-ASK-4, is given to `start_task` as `Task.summary` (D-SUM-1). Log `info` `ordin_host.subject_filed` {workspace_id, outcome: `subject` | `unsorted`, new_category: bool, ms}; never the names or the text.
+
+### Error Table (additions)
+
+| Condition | Result | Code |
+|---|---|---|
+| The question times out (10 s), the harness offers no `Ask`, or is signed out | Folder `Unsorted/`, no summary; the task starts | — (`subject_unread`) |
+| The answer is not the JSON object, or a name fails OH-SUB-4 | As above | — (`subject_unread`, `invalid`) |
+| At the end, a file in `Unsorted/` was changed or moved by the person | Not moved | — |
+| At the end, `files.move` refuses | File stays; logged | — (`subject_move_skipped`) |
+
+```gherkin
+Feature: A task's files are filed by subject (OH-SUB)
+
+  Scenario: Happy path — a request about a supplier's contract (OH-SUB-1, OH-SUB-4)
+    Given the own folder holds "Suppliers/Acme/"
+    And the request is "Read the document" with the attachment "Acme supply agreement.pdf"
+    When the task starts and the answer is {"summary":"Read Acme's supply agreement","category":"Suppliers","sub_category":"Acme"}
+    Then the agent is told to save its files in "<root>/Suppliers/Acme"
+    And the task's summary is "Read Acme's supply agreement"
+
+  Scenario: Edge — a new subject (OH-SUB-4)
+    Given no folder "Finance"
+    When the answer is {"category":"Finance","sub_category":"Budgets", …}
+    Then the agent is told "<root>/Finance/Budgets" and Ordin creates nothing itself
+
+  Scenario: Edge — a type is not a subject (OH-SUB-3, OH-SUB-4)
+    When the answer's category is "reports"
+    Then the folder is "Unsorted/"
+
+  Scenario: Error — no answer (OH-SUB-5)
+    Given the question times out
+    Then the agent is told "<root>/Unsorted" and the task starts
+
+  Scenario: Happy path — filed at the end (OH-SUB-6)
+    Given a task filed to "Unsorted/" wrote "Unsorted/Notes on rates.md"
+    When the task ends and the answer names "Suppliers/Acme"
+    Then the file is moved to "Suppliers/Acme/Notes on rates.md"
+
+  Scenario: Edge — the person's change is kept (OH-SUB-6, OH-SUB-7)
+    Given the person edited "Unsorted/Notes on rates.md" after the task wrote it
+    When the task ends
+    Then the file is not moved
+
+  Scenario: Edge — other can go (OH-SUB-8)
+    Given the person binned "other/"
+    When later tasks run
+    Then no task is told to write into "other/"
 ```
 
 ### Gaps

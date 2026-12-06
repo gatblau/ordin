@@ -222,23 +222,23 @@ pub enum SettingsReadError {
 
 #[async_trait::async_trait]
 pub trait KnowledgeRunContext: Send + Sync {
-    /// The run's incoming message when it started with free text (wrightrun `run.input.message`).
+    /// The run's incoming message when it started with free text.
     async fn question(&self, run_id: RunId) -> Option<String>;
-    /// Records an item the run opened (wrightrun ledger `opened_items`), once per item.
+    /// Records an item the run opened (`opened_items`), once per item.
     async fn item_opened(&self, run_id: RunId, item_id: uuid::Uuid);
 }
 
-/// wrightrun's counter names, unchanged (SA-OBS-02).
+/// The knowledge counters (SA-OBS-02).
 pub trait KnowledgeMetrics: Send + Sync {
-    /// wrightrun_knowledge_queries_total
+    /// ordin_knowledge_queries_total
     fn query(&self, source: &str, operation: &'static str);
-    /// wrightrun_notes_written_total
+    /// ordin_notes_written_total
     fn note_written(&self, source: &str, operation: &'static str);
-    /// wrightrun_note_writes_refused_total
+    /// ordin_note_writes_refused_total
     fn note_refused(&self, source: &str, reason: &'static str);
-    /// wrightrun_knowledge_items_written_total (family 36, SA-CLOSE-02)
+    /// ordin_knowledge_items_written_total (family 36, SA-CLOSE-02)
     fn items_written(&self, source: &str, count: u64);
-    /// wrightrun_ingest_thread_failures_total (family 37, SA-CLOSE-02)
+    /// ordin_ingest_thread_failures_total (family 37, SA-CLOSE-02)
     fn ingest_thread_failed(&self, source: &str);
 }
 
@@ -265,7 +265,7 @@ pub trait ChatHistory: Send + Sync {
     ) -> Result<ChatHistoryPage, ChatHistoryError>;
 }
 
-/// wrightrun's KnowledgeIndex protocol, in Rust.
+/// The KnowledgeIndex protocol.
 #[async_trait::async_trait]
 pub trait KnowledgeIndex: Send + Sync {
     async fn upsert(
@@ -406,6 +406,6 @@ pub struct AgentKnowledgeDeps {
     pub runs: Arc<dyn KnowledgeRunContext>,
     /// Chat history for the ingest step (SA-RECON-01).
     pub chat_history: Arc<dyn ChatHistory>,
-    /// true when the configuration's `contract.capabilities` lists `notes` (wrightrun ADR-035).
+    /// true when the configuration's `contract.capabilities` lists `notes`.
     pub note_tools: bool,
 }

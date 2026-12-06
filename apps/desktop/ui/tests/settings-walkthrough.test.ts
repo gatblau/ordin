@@ -118,7 +118,7 @@ describe('Sign-ins lists every service (finding 1, 16, 17)', () => {
     model.openMailFor('single_sign_on');
     expect(model.mailSingleSignOn).toBe(true);
     const out = text(clean(html(SignIns, { backend: t.state, model })));
-    expect(out).toContain("Your company's mail server uses your company account.");
+    expect(out).toContain("Your mail server uses your work account.");
     expect(out).not.toContain('App password');
     model.mailAddress = 'asha@example.com';
     expect(await model.saveMailPassword()).toBe(true);
@@ -245,7 +245,7 @@ describe('Settings › History asks before lowering (finding 4, 54)', () => {
     expect(out).toContain('They are removed from this computer at the next clean-up, within a day. An approval still waiting and work still running are never removed.');
     // The removing verb is never the default button.
     expect(markup).toMatch(/<button[^>]*class="danger"[^>]*>\s*Remove older conversations/);
-    expect(out).toContain('Your company keeps history for at most 120 days.');
+    expect(out).toContain('Your shared settings keep history for at most 120 days.');
     expect(await model.confirmLower()).toBe(true);
     expect(t.transport.sentOf('history.set_days')[0]?.input).toEqual({ days: 9 });
     expect(text(clean(html(History, { backend: t.state, model })))).toContain('Saved. Conversations and history are kept for 9 days.');
@@ -303,11 +303,11 @@ describe('Settings › Using your plan (finding 6, 7, 9, 12, 13, 44)', () => {
     expect(text(draw(usage({ choice: sv('custom') })))).toContain('Custom You chose the model for each kind of work under More choices.');
   });
 
-  it('Set by your company is in the row’s line, also for Show usage on each run and Thinking', () => {
+  it('Set in your shared settings is in the row’s line, also for Show usage on each run and Thinking', () => {
     const markup = draw(usage());
-    expect(markup.match(/<small[^>]*>[^<]*<b[^>]*>Set by your company<\/b>/g)?.length ?? 0).toBeGreaterThanOrEqual(1);
+    expect(markup.match(/<small[^>]*>[^<]*<b[^>]*>Set in your shared settings<\/b>/g)?.length ?? 0).toBeGreaterThanOrEqual(1);
     const more = markup.slice(markup.indexOf('class="group more'));
-    expect(text(more).match(/Set by your company/g)).toHaveLength(2);
+    expect(text(more).match(/Set in your shared settings/g)).toHaveLength(2);
   });
 
   it('− and + are named, and the number is read out when it changes', () => {
@@ -344,7 +344,7 @@ describe('Settings › Slack (finding 27, 28, 29)', () => {
   it('table: one sentence per reason Slack is not offered', async () => {
     const cases: Array<[string, string]> = [
       ['tools_turned_off', "Slack isn't available here."],
-      ['no_slack_app', "Your company hasn't set up a Slack app for ordin."],
+      ['no_slack_app', "Your shared settings don't name a Slack app for ordin."],
       ['sign_in_not_offered_here', "Signing in to Slack isn't offered on this computer."],
       ['app_not_approved', 'Handovers still go by email.'],
     ];
@@ -460,7 +460,7 @@ describe('Other sections (finding 38, 40, 41, 45, 50, 53, 55, 56)', () => {
     const t = await loaded(R1_GROUPS, (tr) => tr.on('settings.get', ok({ section: 'display', settings: [{ key: 'display.appearance', value: 'dark', set_by: 'company', person_may_change: false }] })));
     const model = new DisplayModel(t.handle);
     await model.load();
-    expect(text(clean(html(Display, { backend: t.state, model })))).toContain('Set by your company');
+    expect(text(clean(html(Display, { backend: t.state, model })))).toContain('Set in your shared settings');
   });
 
   it('How Ordin talks to you marks the defaults, explains Call me and counts the notes', async () => {
@@ -476,17 +476,22 @@ describe('Other sections (finding 38, 40, 41, 45, 50, 53, 55, 56)', () => {
     expect(markup).toMatch(/<textarea[^>]*aria-describedby="settings-voice-notes-count/);
   });
 
-  it('Code: the line on what ticking does, each control named with its language, Restart says it restarted, no languages says so', async () => {
-    const plugin = { id: uid('lp1'), language: 'Rust', default_server: 'rust-analyzer', chosen_server: null, approved_servers: ['rust-analyzer', 'other'], enabled: true, pinned_version: null, server_settings: {}, source: 'organisation_profile' };
-    const t = await loaded(GROUPS, (tr) => tr.on('projects.ides', ok([{ id: 'vscode', name: 'VS Code', enabled: true }])).on('projects.language_plugins', ok([plugin])).on('projects.restart_language_server', ok({})));
+  it('Code: the line on what ticking does, each control named with its language, a checked helper says it is ready, no languages says so', async () => {
+    const plugin = { id: uid('lp1'), language: 'rust', default_server: 'rust-analyzer', chosen_server: null, approved_servers: ['rust-analyzer', 'other'], enabled: true, pinned_version: null, server_settings: {}, source: 'organisation_profile' };
+    const t = await loaded(GROUPS, (tr) =>
+      tr
+        .on('projects.ides', ok([{ id: 'vscode', name: 'VS Code', enabled: true }]))
+        .on('projects.language_plugins', ok([plugin]))
+        .on('projects.check_language_helper', ok({ language: 'rust', state: 'ready', version: '1.96.1', answer_ms: 1250, install_lines: [] })),
+    );
     const model = new CodeModel(t.handle);
     await model.load();
-    await model.restart(model.plugins[0]!, 'Restarted the language server for Rust.');
+    await model.checkAll();
     const markup = clean(html(CodeSection, { backend: t.state, model })).replace(/[⁨⁩]/g, '');
     expect(text(markup)).toContain('Each one ticked appears as "Open in …" on the Code group, its repository and each file.');
     expect(markup).toContain('aria-label="Code checking for Rust"');
-    expect(markup).toContain('aria-label="Language server for Rust"');
-    expect(text(markup)).toContain('Restarted the language server for Rust.');
+    expect(markup).toContain('aria-label="Language helper for Rust"');
+    expect(text(markup)).toContain('Ready · rust-analyzer 1.96.1 · answered in 1.3 s');
     const none = Object.assign(new CodeModel(t.handle), { ides: [], plugins: [] });
     expect(text(clean(html(CodeSection, { backend: t.state, model: none })))).toContain('No language has code checking yet.');
   });

@@ -236,6 +236,12 @@ pub(crate) struct State {
     pub(crate) step_seq: u32,
     /// The cursor rows as stored (D), for a restart's replay.
     pub(crate) rows: HashMap<String, crate::store::StepRow>,
+    /// CO-CODE-2: the coding task each coding step's run works in.
+    pub(crate) coding_by_run: HashMap<RunId, ordin_types::CodingTaskId>,
+    /// CO-CODE-3: the last completed coding task per repository, in outline order.
+    pub(crate) coding_done: HashMap<ordin_types::PlaceId, ordin_types::CodingTaskId>,
+    /// CO-CODE-5: the last completed coding task per repository, committed at the end when asked.
+    pub(crate) coding_last: HashMap<ordin_types::PlaceId, ordin_types::CodingTaskId>,
 }
 
 /// A round being filled while its steps run.
@@ -339,6 +345,9 @@ impl Crew {
                 recommendation: None,
                 step_seq: 0,
                 rows: resume.rows,
+                coding_by_run: HashMap::new(),
+                coding_done: HashMap::new(),
+                coding_last: HashMap::new(),
             }),
         }
     }
@@ -700,6 +709,7 @@ impl Crew {
 
     /// G. Ends the crew in the way `kind` says.
     pub(crate) async fn finish(&self, kind: EndKind) {
+        let kind = self.commit_coding(kind).await;
         // The crew token is cancelled first: a coordinator method still waiting returns.
         self.live.cancel.cancel();
         let runs: Vec<RunId> = lock(&self.live.runs).iter().copied().collect();
@@ -928,6 +938,50 @@ pub(crate) fn startup_report(crew_run_id: CrewRunId, items: &[StartUpReportItem]
 
 pub(crate) fn startup_subject(crew_run_id: CrewRunId) -> StartUpSubject {
     StartUpSubject::CrewRun { crew_run_id }
+}
+
+impl Crew {
+    /// CO-CODE-5: a finished crew whose workflow version says "Commit when it finishes" commits each
+    /// repository's last completed coding task to the workflow's own branch; the Project Service also
+    /// reads the workspace's switch. Otherwise, and on any refusal, the changes stay in *Changes
+    /// waiting*, and a refusal is said in the end message.
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-CODE-5
+    async fn commit_coding(&self, mut kind: EndKind) -> EndKind {
+        let last: Vec<ordin_types::CodingTaskId> =
+            self.state().coding_last.values().copied().collect();
+        if kind.state != CrewRunState::Finished || last.is_empty() {
+            return kind;
+        }
+        let (Some(workflow_id), Some(version)) =
+            (self.charter.workflow_id, self.charter.workflow_version)
+        else {
+            return kind;
+        };
+        if !self.o.host.commit_when_finishes(workflow_id, version).await {
+            return kind;
+        }
+        let name = self
+            .charter
+            .name
+            .clone()
+            .unwrap_or_else(|| self.charter.purpose.clone());
+        let name: String = name.chars().take(120).collect();
+        for task in last {
+            if let Err(code) = self.o.host.commit_workflow_run(self.id, task, &name).await {
+                crew_log!(
+                    info,
+                    crew_run_id = self.id.to_string().as_str(),
+                    code = code.as_str(),
+                    "crew_commit_refused"
+                );
+                kind.reason = format!(
+                    "{} The changes were not committed ({code}); they wait in Changes waiting.",
+                    kind.reason
+                );
+            }
+        }
+        kind
+    }
 }
 
 #[cfg(test)]

@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-telemetry` · **Build phase:** 1 · **Programs:** A
 > **Dependencies:** Shared types
 
@@ -22,7 +22,7 @@
 
 ## Purpose
 
-Owns every metric and span name of a hosted agent and the two exports that carry them: Prometheus counters on every instance, rendered for the metrics route the Caller API serves, and OpenTelemetry traces sent to the organisation's collector only when the agent configuration switches traces on and `ORDIN_OTLP_ENDPOINT` is set (`02:829`, ADR-098 item 6, `07:15`–`16`). Metric names are wrightrun's, unchanged, so a deployment's dashboards and alerts keep working (SA-OBS-02); ordin's additions take the same prefix. A span holds no content — no message, argument, file content, address or identifier of a person — and sending spans never delays, repeats or fails a run: a span that cannot be sent is dropped and counted (`07:16`). This crate is linked into the agent profile only; on the desktop and the personal server A-10 holds and nothing of it runs (SA-XC-04, SA-XC-05).
+Owns every metric and span name of a hosted agent and the two exports that carry them: Prometheus counters on every instance, rendered for the metrics route the Caller API serves, and OpenTelemetry traces sent to the organisation's collector only when the agent configuration switches traces on and `ORDIN_OTLP_ENDPOINT` is set (`02:829`, ADR-098 item 6, `07:15`–`16`). Every family takes the prefix `ordin_` (SA-OBS-02, ADR-135). A span holds no content — no message, argument, file content, address or identifier of a person — and sending spans never delays, repeats or fails a run: a span that cannot be sent is dropped and counted (`07:16`). This crate is linked into the agent profile only; on the desktop and the personal server A-10 holds and nothing of it runs (SA-XC-04, SA-XC-05).
 
 ## Approach
 
@@ -57,10 +57,10 @@ pub struct RunId(pub uuid::Uuid);
 **Constants** *(chosen here unless a source is cited)*:
 
 ```rust
-pub const METRIC_PREFIX: &str = "wrightrun_";             // SA-OBS-02: wrightrun's names unchanged; ordin's additions take it too
-pub const UNKNOWN: &str = "unknown";                      // a name no declaration holds (wrightrun MetricsEmitter)
+pub const METRIC_PREFIX: &str = "ordin_";             // SA-OBS-02, ADR-135: every family takes the prefix `ordin_`
+pub const UNKNOWN: &str = "unknown";                      // a name no declaration holds
 pub const NONE: &str = "none";                            // an absent digest
-pub const MAX_LABEL_CHARS: usize = 128;                   // wrightrun MetricsEmitter, Naming
+pub const MAX_LABEL_CHARS: usize = 128;
 pub const SPAN_QUEUE: usize = 2_048;                      // spans waiting to be sent
 pub const SPAN_BATCH: usize = 512;                        // spans per export request
 pub const SPAN_FLUSH_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
@@ -112,7 +112,7 @@ impl Telemetry {
     /// (`OPENMETRICS_CONTENT_TYPE`), for `GET /metrics`. The route answers with exactly these
     /// bytes and this media type; there is no `String` or `text/plain; version=0.0.4` form.
     pub fn render(&self) -> (Vec<u8>, &'static str);
-    /// Sets wrightrun_release_info to exactly one series. TEL_RELEASE_INVALID on a bad argument.
+    /// Sets ordin_release_info to exactly one series. TEL_RELEASE_INVALID on a bad argument.
     pub fn set_release(&self, release_id: &str, digest: Option<&str>) -> Result<(), TelemetryError>;
     pub fn trace_status(&self) -> TraceStatus;
     /// A `tracing` layer that turns the span names below into OpenTelemetry spans; `None` when traces are not on.
@@ -174,62 +174,62 @@ The trace identifier of a stretch is the run's identifier: the 16 bytes of the `
 
 ### Metrics
 
-Every family below is registered on this crate's own registry at `init`. Counter names render with `_total`. Names 1–46 are wrightrun's `MetricsEmitter` names and label sets, unchanged (SA-OBS-02); 47–50 are ordin's additions (48 and 49 added for the MCP Front, R4; 50 for content checks, ADR-107). The list is closed: a family not in this table does not exist, and `event_from_named` refuses its name. "Fed by" is the ordin component that records the event (02 — *Replacing wrightrun* maps each wrightrun unit to it); "sink" means that component has no Telemetry edge and calls its own `MetricsSink::add(name, labels, by)`, which the server program's sink adapter turns into `record(event_from_named(…)?)`.
+Every family below is registered on this crate's own registry at `init`. Counter names render with `_total`. Families 48 and 49 were added for the MCP Front (R4) and 50 for content checks (ADR-107). The list is closed: a family not in this table does not exist, and `event_from_named` refuses its name. "Fed by" is the ordin component that records the event; "sink" means that component has no Telemetry edge and calls its own `MetricsSink::add(name, labels, by)`, which the server program's sink adapter turns into `record(event_from_named(…)?)`.
 
 | # | Name | Labels (closed values) | Fed by |
 |---|---|---|---|
-| 1 | `wrightrun_runs_queued_total` | `started_by`: `caller`, `schedule`, `intake`, `chat` | Run Queue (sink) |
-| 2 | `wrightrun_runs_started_total` | `started_by` | Run Queue (sink) |
-| 3 | `wrightrun_runs_interrupted_total` | — | Run Queue (sink) |
-| 4 | `wrightrun_schedule_firings_total` | `duty` (declared) | Duty Timer |
-| 5 | `wrightrun_runs_ended_at_limit_total` | `started_by` | Session Supervisor (sink) |
-| 6 | `wrightrun_tool_calls_paused_for_approval_total` | `tool` (declared) | Run Queue (sink) |
-| 7 | `wrightrun_intake_events_accepted_total` | `connection` (intake name) | Caller API |
-| 8 | `wrightrun_intake_events_refused_total` | `connection` (intake name or `unknown`), `reason` (error code) | Caller API |
-| 9 | `wrightrun_outbound_messages_sent_total` | `connection` | Connection Binder |
-| 10 | `wrightrun_outbound_messages_failed_total` | `connection` | Connection Binder |
-| 11 | `wrightrun_runs_ended_by_control_total` | `agent`, `control`, `source`: `package`, `configuration`, `setting` | Rules Engine (sink) |
-| 12 | `wrightrun_tool_calls_refused_total` | `agent`, `control`, `source` | Rules Engine (sink) |
-| 13 | `wrightrun_tool_calls_paused_by_rule_total` | `agent`, `control`, `source` | Rules Engine (sink) |
-| 14 | `wrightrun_run_endings_refused_total` | `agent`, `control`, `source` | Rules Engine (sink) |
-| 15 | `wrightrun_controls_set_aside_total` | `agent`, `control`, `source` | Rules Engine (sink) |
-| 16 | `wrightrun_safe_replies_total` | `reason`: `model-failed`, `content-filter` | Session Supervisor (sink) |
-| 17 | `wrightrun_fallback_runs_total` | — | Session Supervisor (sink); only when the harness stream states the fallback model answered (C-77) |
-| 18 | `wrightrun_chat_events_received_total` | `connection`, `kind`: `mention`, `thread-mention`, `command`, `action`, `form`, `membership`, `other` | Slack Channel Adapter (sink) |
-| 19 | `wrightrun_chat_replies_delivered_total` | `connection`, `delivery`: `asker`, `thread`; `kind`: `reply`, `safe-reply`, `failure-text`, `approval-text` | Slack Channel Adapter (sink) |
-| 20 | `wrightrun_chat_actions_total` | `connection`, `action`: `share`, `hand-off`, `link` | Slack Channel Adapter (sink) |
-| 21 | `wrightrun_jobs_started_total` | `kind`: `ingest`, `retention` | Job Runner |
-| 22 | `wrightrun_jobs_finished_total` | `kind` | Job Runner |
-| 23 | `wrightrun_jobs_failed_total` | `kind` | Job Runner |
-| 24 | `wrightrun_agent_events_recorded_total` | `kind`: `error`, `escalation`; `category`: `tool-failed`, `missing-input`, `could-not-finish`, `needs-person`, `needs-approval`, `out-of-scope`, `other` | Connection Binder |
-| 25 | `wrightrun_notes_written_total` | `source`, `operation`: `write`, `replace` | Knowledge Service (sink) |
-| 26 | `wrightrun_note_writes_refused_total` | `source`, `reason`: `limit`, `too-long` | Knowledge Service (sink) |
-| 27 | `wrightrun_retention_items_deleted_total` | `kind`: `chat-history`, `entries`, `notes`, `chat-replies`, `runs`, `jobs` | Retention and Erasure (sink), inside the Job Runner's retention job |
-| 28 | `wrightrun_erased_items_total` | `kind`: `knowledge-items`, `memory-items`, `chat-replies`, `pending-questions`, `runs`, `threads`, `settings`, `jobs`, `channels`; `request`: `person`, `scope` | Retention and Erasure (sink), on the Caller API's operator erase |
-| 29 | `wrightrun_release_info` (gauge) | `release`, `digest`, `runtime_version` | `set_release`, by the server program after `AgentLoader::load` returns the release (the Agent Loader has no Telemetry edge) |
-| 30 | `wrightrun_runs_ended_total` | `state`: `finished`, `ended-by-control`, `ended-at-limit`, `failed`, **`cancelled`** (ordin: ADR-098 item 2 adds cancel) | Run Queue (sink) |
-| 31 | `wrightrun_run_leases_lost_total` | — | Session Supervisor (sink) |
-| 32 | `wrightrun_chat_events_dropped_total` | `connection`, `reason`: `duplicate`, `not-enabled`, `not-permitted`, `no-trigger`, `empty` | Slack Channel Adapter (sink) |
-| 33 | `wrightrun_chat_link_closed_total` | `connection` | Slack Channel Adapter (sink) |
-| 34 | `wrightrun_chat_questions_abandoned_total` | `connection` | Slack Channel Adapter (sink) |
-| 35 | `wrightrun_knowledge_queries_total` | `source`, `operation`: `search`, `recent`, `open` | Knowledge Service (sink) |
-| 36 | `wrightrun_knowledge_items_written_total` | `source` | Knowledge Service (sink), in its chat-history ingest step (`KnowledgeIngest::ingest_step`, ruling R14) that the Job Runner's ingest job calls |
-| 37 | `wrightrun_ingest_thread_failures_total` | `source` | Knowledge Service (sink), in the same ingest step; *amended January 2026 (ADR-107)*: also counts one thread whose replies could not be read during ingest (the page goes on) |
-| 38 | `wrightrun_setting_writes_total` | `setting`, `outcome`: `saved`, `invalid`, `not-allowed`, `version-conflict` | Settings Store (sink) |
-| 39 | `wrightrun_setting_values_ignored_total` | `setting` | Settings Store (sink) |
-| 40 | `wrightrun_http_requests_total` | `route` (route name), `status` | Caller API |
-| 41 | `wrightrun_http_refusals_total` | `code` | Caller API |
-| 42 | `wrightrun_work_folder_changes_total` | `action`: `write`, `remove` | Caller API |
-| 43 | `wrightrun_operator_requests_total` | `route`, `outcome`: `done`, `refused` | Caller API |
-| 44 | `wrightrun_chat_replies_redelivered_total` | `connection` | Slack Channel Adapter (sink) |
-| 45 | `wrightrun_chat_reconciliations_total` | `connection`, `outcome`: `done`, `incomplete`, `failed` | Slack Channel Adapter (sink) |
-| 46 | `wrightrun_chat_channels_reconciled_total` | `connection`, `change`: `enabled`, `disabled` | Slack Channel Adapter (sink) |
-| 47 | `wrightrun_spans_dropped_total` *(ordin, chosen here)* | `reason`: `queue-full`, `export-failed`, `shutdown` | Telemetry itself |
-| 48 | `wrightrun_mcp_front_calls_total` *(ordin, R4)* | `server` (an MCP Front server name, or `unknown`), `outcome`: `answered`, `refused`, `failed`, `cancelled` | MCP Front (sink) |
-| 49 | `wrightrun_mcp_front_call_seconds` (histogram) *(ordin, R4)* | `server`; buckets 0.01, 0.05, 0.1, 0.5, 1, 5, 30, 120, 300 seconds | MCP Front (sink) |
-| 50 | `wrightrun_content_checks_total` *(ordin, ADR-107)* | `point`: `input`, `output`; `verdict`: `allow`, `block`, `unreachable` | Rules Engine (sink), once per content check called (RulesEngine.md L.7) |
+| 1 | `ordin_runs_queued_total` | `started_by`: `caller`, `schedule`, `intake`, `chat` | Run Queue (sink) |
+| 2 | `ordin_runs_started_total` | `started_by` | Run Queue (sink) |
+| 3 | `ordin_runs_interrupted_total` | — | Run Queue (sink) |
+| 4 | `ordin_schedule_firings_total` | `duty` (declared) | Duty Timer |
+| 5 | `ordin_runs_ended_at_limit_total` | `started_by` | Session Supervisor (sink) |
+| 6 | `ordin_tool_calls_paused_for_approval_total` | `tool` (declared) | Run Queue (sink) |
+| 7 | `ordin_intake_events_accepted_total` | `connection` (intake name) | Caller API |
+| 8 | `ordin_intake_events_refused_total` | `connection` (intake name or `unknown`), `reason` (error code) | Caller API |
+| 9 | `ordin_outbound_messages_sent_total` | `connection` | Connection Binder |
+| 10 | `ordin_outbound_messages_failed_total` | `connection` | Connection Binder |
+| 11 | `ordin_runs_ended_by_control_total` | `agent`, `control`, `source`: `package`, `configuration`, `setting` | Rules Engine (sink) |
+| 12 | `ordin_tool_calls_refused_total` | `agent`, `control`, `source` | Rules Engine (sink) |
+| 13 | `ordin_tool_calls_paused_by_rule_total` | `agent`, `control`, `source` | Rules Engine (sink) |
+| 14 | `ordin_run_endings_refused_total` | `agent`, `control`, `source` | Rules Engine (sink) |
+| 15 | `ordin_controls_set_aside_total` | `agent`, `control`, `source` | Rules Engine (sink) |
+| 16 | `ordin_safe_replies_total` | `reason`: `model-failed`, `content-filter` | Session Supervisor (sink) |
+| 17 | `ordin_fallback_runs_total` | — | Session Supervisor (sink); only when the harness stream states the fallback model answered (C-77) |
+| 18 | `ordin_chat_events_received_total` | `connection`, `kind`: `mention`, `thread-mention`, `command`, `action`, `form`, `membership`, `other` | Slack Channel Adapter (sink) |
+| 19 | `ordin_chat_replies_delivered_total` | `connection`, `delivery`: `asker`, `thread`; `kind`: `reply`, `safe-reply`, `failure-text`, `approval-text` | Slack Channel Adapter (sink) |
+| 20 | `ordin_chat_actions_total` | `connection`, `action`: `share`, `hand-off`, `link` | Slack Channel Adapter (sink) |
+| 21 | `ordin_jobs_started_total` | `kind`: `ingest`, `retention` | Job Runner |
+| 22 | `ordin_jobs_finished_total` | `kind` | Job Runner |
+| 23 | `ordin_jobs_failed_total` | `kind` | Job Runner |
+| 24 | `ordin_agent_events_recorded_total` | `kind`: `error`, `escalation`; `category`: `tool-failed`, `missing-input`, `could-not-finish`, `needs-person`, `needs-approval`, `out-of-scope`, `other` | Connection Binder |
+| 25 | `ordin_notes_written_total` | `source`, `operation`: `write`, `replace` | Knowledge Service (sink) |
+| 26 | `ordin_note_writes_refused_total` | `source`, `reason`: `limit`, `too-long` | Knowledge Service (sink) |
+| 27 | `ordin_retention_items_deleted_total` | `kind`: `chat-history`, `entries`, `notes`, `chat-replies`, `runs`, `jobs` | Retention and Erasure (sink), inside the Job Runner's retention job |
+| 28 | `ordin_erased_items_total` | `kind`: `knowledge-items`, `memory-items`, `chat-replies`, `pending-questions`, `runs`, `threads`, `settings`, `jobs`, `channels`; `request`: `person`, `scope` | Retention and Erasure (sink), on the Caller API's operator erase |
+| 29 | `ordin_release_info` (gauge) | `release`, `digest`, `runtime_version` | `set_release`, by the server program after `AgentLoader::load` returns the release (the Agent Loader has no Telemetry edge) |
+| 30 | `ordin_runs_ended_total` | `state`: `finished`, `ended-by-control`, `ended-at-limit`, `failed`, **`cancelled`** (ordin: ADR-098 item 2 adds cancel) | Run Queue (sink) |
+| 31 | `ordin_run_leases_lost_total` | — | Session Supervisor (sink) |
+| 32 | `ordin_chat_events_dropped_total` | `connection`, `reason`: `duplicate`, `not-enabled`, `not-permitted`, `no-trigger`, `empty` | Slack Channel Adapter (sink) |
+| 33 | `ordin_chat_link_closed_total` | `connection` | Slack Channel Adapter (sink) |
+| 34 | `ordin_chat_questions_abandoned_total` | `connection` | Slack Channel Adapter (sink) |
+| 35 | `ordin_knowledge_queries_total` | `source`, `operation`: `search`, `recent`, `open` | Knowledge Service (sink) |
+| 36 | `ordin_knowledge_items_written_total` | `source` | Knowledge Service (sink), in its chat-history ingest step (`KnowledgeIngest::ingest_step`, ruling R14) that the Job Runner's ingest job calls |
+| 37 | `ordin_ingest_thread_failures_total` | `source` | Knowledge Service (sink), in the same ingest step; *amended January 2026 (ADR-107)*: also counts one thread whose replies could not be read during ingest (the page goes on) |
+| 38 | `ordin_setting_writes_total` | `setting`, `outcome`: `saved`, `invalid`, `not-allowed`, `version-conflict` | Settings Store (sink) |
+| 39 | `ordin_setting_values_ignored_total` | `setting` | Settings Store (sink) |
+| 40 | `ordin_http_requests_total` | `route` (route name), `status` | Caller API |
+| 41 | `ordin_http_refusals_total` | `code` | Caller API |
+| 42 | `ordin_work_folder_changes_total` | `action`: `write`, `remove` | Caller API |
+| 43 | `ordin_operator_requests_total` | `route`, `outcome`: `done`, `refused` | Caller API |
+| 44 | `ordin_chat_replies_redelivered_total` | `connection` | Slack Channel Adapter (sink) |
+| 45 | `ordin_chat_reconciliations_total` | `connection`, `outcome`: `done`, `incomplete`, `failed` | Slack Channel Adapter (sink) |
+| 46 | `ordin_chat_channels_reconciled_total` | `connection`, `change`: `enabled`, `disabled` | Slack Channel Adapter (sink) |
+| 47 | `ordin_spans_dropped_total` *(ordin, chosen here)* | `reason`: `queue-full`, `export-failed`, `shutdown` | Telemetry itself |
+| 48 | `ordin_mcp_front_calls_total` *(ordin, R4)* | `server` (an MCP Front server name, or `unknown`), `outcome`: `answered`, `refused`, `failed`, `cancelled` | MCP Front (sink) |
+| 49 | `ordin_mcp_front_call_seconds` (histogram) *(ordin, R4)* | `server`; buckets 0.01, 0.05, 0.1, 0.5, 1, 5, 30, 120, 300 seconds | MCP Front (sink) |
+| 50 | `ordin_content_checks_total` *(ordin, ADR-107)* | `point`: `input`, `output`; `verdict`: `allow`, `block`, `unreachable` | Rules Engine (sink), once per content check called (RulesEngine.md L.7) |
 
-The `HELP` text of families 1–46 is wrightrun's *Documentation texts* table, verbatim; family 47 reads `Spans not sent to the collector.`; 48 `Tool calls the MCP Front answered, by server and outcome.`; 49 `Time from a tool call reaching the MCP Front to its answer.`; 50 `Content checks ordin asked for, by point and verdict.`
+The `HELP` texts of families 1–46 are ordin's own *(amended December 2026, ADR-135)*: 1 `Runs put on the queue, by what started them.`; 2 `Runs a run pod took from the queue.`; 3 `Runs interrupted before they ended.`; 4 `Schedule firings, by duty.`; 5 `Runs ended at their limit, by what started them.`; 6 `Tool calls paused because the tool is on the approval list.`; 7 `Intake events accepted, by connection.`; 8 `Intake events refused, by connection and reason.`; 9 `Outbound messages sent, by connection.`; 10 `Outbound messages that failed to send, by connection.`; 11 `Runs ended by a control, by agent, control and source.`; 12 `Tool calls a gate or an argument rule refused.`; 13 `Tool calls paused by a rule, by agent, control and source.`; 14 `Run endings a control refused, by agent, control and source.`; 15 `Controls set aside, by agent, control and source.`; 16 `Safe replies sent in place of a model answer, by reason.`; 17 `Runs the fallback model answered.`; 18 `Chat events received, by connection and kind.`; 19 `Chat replies delivered, by connection, delivery and kind.`; 20 `Chat actions taken, by connection and action.`; 21 `Jobs started, by kind.`; 22 `Jobs finished, by kind.`; 23 `Jobs failed, by kind.`; 24 `Agent events recorded, by kind and category.`; 25 `Notes written, by source and operation.`; 26 `Note writes refused, by source and reason.`; 27 `Items deleted after their retention period, by kind.`; 28 `Items erased, by kind and request.`; 29 `The agent release this pod runs; the value is always 1.`; 30 `Runs ended, by end state.`; 31 `Run leases lost.`; 32 `Chat events dropped, by connection and reason.`; 33 `Chat links closed, by connection.`; 34 `Chat questions abandoned, by connection.`; 35 `Knowledge queries, by source and operation.`; 36 `Knowledge items written by chat-history ingest, by source.`; 37 `Threads the chat-history ingest failed to read, by source.`; 38 `Setting writes, by setting and outcome.`; 39 `Stored setting values ignored, by setting.`; 40 `HTTP requests answered, by route and status.`; 41 `HTTP requests refused, by error code.`; 42 `Work folder changes, by action.`; 43 `Operator requests, by route and outcome.`; 44 `Chat replies delivered again, by connection.`; 45 `Chat reconciliations, by connection and outcome.`; 46 `Chat channels enabled or disabled by reconciliation, by connection and change.`; family 47 reads `Spans not sent to the collector.`; 48 `Tool calls the MCP Front answered, by server and outcome.`; 49 `Time from a tool call reaching the MCP Front to its answer.`; 50 `Content checks ordin asked for, by point and verdict.`
 
 ```rust
 /// One variant per family; label values that come from a declaration are passed as &str and
@@ -300,21 +300,21 @@ Each label enum (`StartedByKind`, `ControlCounter`, `ControlSource`, `SafeReplyR
 A run instance of release `2026.10.1`, after one run taken from a caller that paused on `email_supplier`, and one refusal by the configuration's argument rule `supplier-hosts`:
 
 ```
-# HELP wrightrun_runs_started Runs a run pod took from the queue.
-# TYPE wrightrun_runs_started counter
-wrightrun_runs_started_total{started_by="caller"} 1
-wrightrun_runs_started_total{started_by="schedule"} 0
-wrightrun_runs_started_total{started_by="intake"} 0
-wrightrun_runs_started_total{started_by="chat"} 0
-# HELP wrightrun_tool_calls_paused_for_approval Tool calls paused because the tool is on the approval list.
-# TYPE wrightrun_tool_calls_paused_for_approval counter
-wrightrun_tool_calls_paused_for_approval_total{tool="email_supplier"} 1
-# HELP wrightrun_tool_calls_refused Tool calls a gate or an argument rule refused.
-# TYPE wrightrun_tool_calls_refused counter
-wrightrun_tool_calls_refused_total{agent="support-agent",control="supplier-hosts",source="configuration"} 1
-# HELP wrightrun_release_info The agent release this pod runs; the value is always 1.
-# TYPE wrightrun_release_info gauge
-wrightrun_release_info{release="2026.10.1",digest="sha256:9f2c1e7a40b3d85c6e1f0a2b4c6d8e0f11223344556677889900aabbccddeeff",runtime_version="1.0.0"} 1
+# HELP ordin_runs_started Runs a run pod took from the queue.
+# TYPE ordin_runs_started counter
+ordin_runs_started_total{started_by="caller"} 1
+ordin_runs_started_total{started_by="schedule"} 0
+ordin_runs_started_total{started_by="intake"} 0
+ordin_runs_started_total{started_by="chat"} 0
+# HELP ordin_tool_calls_paused_for_approval Tool calls paused because the tool is on the approval list.
+# TYPE ordin_tool_calls_paused_for_approval counter
+ordin_tool_calls_paused_for_approval_total{tool="email_supplier"} 1
+# HELP ordin_tool_calls_refused Tool calls a gate or an argument rule refused.
+# TYPE ordin_tool_calls_refused counter
+ordin_tool_calls_refused_total{agent="support-agent",control="supplier-hosts",source="configuration"} 1
+# HELP ordin_release_info The agent release this pod runs; the value is always 1.
+# TYPE ordin_release_info gauge
+ordin_release_info{release="2026.10.1",digest="sha256:9f2c1e7a40b3d85c6e1f0a2b4c6d8e0f11223344556677889900aabbccddeeff",runtime_version="1.0.0"} 1
 # EOF
 ```
 
@@ -329,8 +329,8 @@ wrightrun_release_info{release="2026.10.1",digest="sha256:9f2c1e7a40b3d85c6e1f0a
 `init(config)`:
 
 2. **S-1 Once.** A `std::sync::OnceLock<Telemetry>`; a second call → `AlreadyInitialised`.
-3. **S-2 Metrics.** Create a fresh `prometheus_client::registry::Registry` (not a global one). Register families 1–50 in number order (1–28, 30–46, then 29, then 47–50), each a `Family<LabelSet, Counter>` (29: `Family<ReleaseLabels, Gauge>`; 49: `Family<ServerLabels, Histogram>` with the buckets of its table row), with its wrightrun `HELP` text and the name without `_total` (the library appends it on render). Then create, at value 0, every series whose labels are all closed: families 1, 2, 5 (4 each), 16 (2), 21–23 (2 each), 24 (8 valid kind/category pairs: `error` × {`tool-failed`, `missing-input`, `could-not-finish`, `other`}, `escalation` × {`needs-person`, `needs-approval`, `out-of-scope`, `other`}), 27 (6), 28 (16), 30 (5), 42 (2), 47 (3), 50 (6: `input` and `output` × `allow`, `block`, `unreachable`); families 48 and 49 take a declared server name and appear at their first event; families 3, 17 and 31 have no labels and render 0 from creation. A series whose label takes a declared name (connection, control, tool, duty, source, setting, route) appears at its first event.
-4. **S-3 Traces.** `status = if !traces_switched_on { Off } else if otlp_endpoint.is_none() { SwitchedOnNoEndpoint } else { On }`. Only when `On`: build the OTLP span exporter over HTTP with protobuf, with the endpoint `config.otlp_endpoint` + path `/v1/traces` and the timeout `EXPORT_TIMEOUT`, using the pinned SDK's explicit builder settings so that no `OTEL_*` variable is consulted; the resource holds exactly `service.name = "ordin"`, `service.version = ordin_version` and `ordin.agent = agent`, built without the SDK's environment detectors. A build failure → `ExporterBuild` with the failing part named (`"exporter"` or `"provider"`), never the endpoint. Install this crate's `CountingSpanProcessor` (S-5) and an always-on sampler. The identifier generator gives each `ordin.run_stretch` span the trace identifier of its `run_id` field (the UUID's 16 bytes) and a random span identifier; spans opened inside it inherit the trace. If the pinned SDK refuses a chosen trace identifier, the run identifier remains the `run_id` attribute of the stretch span and the trace identifier is random (wrightrun ADR-076, its stated fallback).
+3. **S-2 Metrics.** Create a fresh `prometheus_client::registry::Registry` (not a global one). Register families 1–50 in number order (1–28, 30–46, then 29, then 47–50), each a `Family<LabelSet, Counter>` (29: `Family<ReleaseLabels, Gauge>`; 49: `Family<ServerLabels, Histogram>` with the buckets of its table row), with its `HELP` text and the name without `_total` (the library appends it on render). Then create, at value 0, every series whose labels are all closed: families 1, 2, 5 (4 each), 16 (2), 21–23 (2 each), 24 (8 valid kind/category pairs: `error` × {`tool-failed`, `missing-input`, `could-not-finish`, `other`}, `escalation` × {`needs-person`, `needs-approval`, `out-of-scope`, `other`}), 27 (6), 28 (16), 30 (5), 42 (2), 47 (3), 50 (6: `input` and `output` × `allow`, `block`, `unreachable`); families 48 and 49 take a declared server name and appear at their first event; families 3, 17 and 31 have no labels and render 0 from creation. A series whose label takes a declared name (connection, control, tool, duty, source, setting, route) appears at its first event.
+4. **S-3 Traces.** `status = if !traces_switched_on { Off } else if otlp_endpoint.is_none() { SwitchedOnNoEndpoint } else { On }`. Only when `On`: build the OTLP span exporter over HTTP with protobuf, with the endpoint `config.otlp_endpoint` + path `/v1/traces` and the timeout `EXPORT_TIMEOUT`, using the pinned SDK's explicit builder settings so that no `OTEL_*` variable is consulted; the resource holds exactly `service.name = "ordin"`, `service.version = ordin_version` and `ordin.agent = agent`, built without the SDK's environment detectors. A build failure → `ExporterBuild` with the failing part named (`"exporter"` or `"provider"`), never the endpoint. Install this crate's `CountingSpanProcessor` (S-5) and an always-on sampler. The identifier generator gives each `ordin.run_stretch` span the trace identifier of its `run_id` field (the UUID's 16 bytes) and a random span identifier; spans opened inside it inherit the trace. If the pinned SDK refuses a chosen trace identifier, the run identifier remains the `run_id` attribute of the stretch span and the trace identifier is random.
 5. **S-4 Allow list.** The `tracing_layer` exports a `tracing` span only when its name is one of the five `SPAN_*` names and records only the fields its table row lists; any other field recorded on such a span is dropped before export; any other span name is not exported. A field value longer than `MAX_LABEL_CHARS` is cut to that length. This is what keeps content out of a span even if a caller records more.
 6. **S-5 CountingSpanProcessor.** `on_end(span)`: `try_send` into a `tokio::sync::mpsc` channel of capacity `SPAN_QUEUE`; a full channel → `spans_dropped{reason="queue-full"}` += 1 and the span is discarded; this never blocks the caller. A background task takes up to `SPAN_BATCH` spans, or what is there every `SPAN_FLUSH_EVERY`, and calls the exporter once per batch with `EXPORT_TIMEOUT`; an error or a timeout → `spans_dropped{reason="export-failed"}` += batch length, one `warn` event `spans_dropped` per minute at most with fields `reason`, `count`; a failed batch is not sent again (ADR-076: "never … repeats").
 7. **S-6** Log one `info` event `telemetry_started` with fields `traces` (`off`, `on`, `switched_on_no_endpoint`), `families` (50). The endpoint address is never logged.
@@ -339,7 +339,7 @@ wrightrun_release_info{release="2026.10.1",digest="sha256:9f2c1e7a40b3d85c6e1f0a
 
 8. **M-1.** Match the variant to its family and labels; `get_or_create(&labels).inc()` (or `.inc_by(count)` for counted variants). `McpFrontCall` increments family 48 and observes `seconds` on family 49 (a negative or non-finite `seconds` observes 0). An atomic add; no lock beyond the family's map lookup; no await; it cannot fail.
 9. **M-2.** A `String` label value longer than `MAX_LABEL_CHARS` is cut to `MAX_LABEL_CHARS` characters.
-10. **M-3.** This crate does not check that a name was declared: the caller passes a declared name, or `UNKNOWN` when an outside value (an intake path, a tool name from a model) matched none (wrightrun MetricsEmitter, *Label values*). No label ever holds an identifier of a run, thread, job, channel, person, a path, an address, a text or an argument value.
+10. **M-3.** This crate does not check that a name was declared: the caller passes a declared name, or `UNKNOWN` when an outside value (an intake path, a tool name from a model) matched none. No label ever holds an identifier of a run, thread, job, channel, person, a path, an address, a text or an argument value.
 
 `event_from_named(name, labels, by)`:
 
@@ -351,11 +351,11 @@ wrightrun_release_info{release="2026.10.1",digest="sha256:9f2c1e7a40b3d85c6e1f0a
 
 `render()`:
 
-12. **M-5.** `prometheus_client::encoding::text::encode(&mut buf, &registry)` into a `String`; return its bytes and `OPENMETRICS_CONTENT_TYPE`. The Caller API's `GET /metrics` returns them with status 200 and no token (ADR-098 item 6). Sample names equal wrightrun's (`…_total`); the family lines follow the OpenMetrics text form (`# TYPE wrightrun_runs_started counter`, `# EOF`), which Prometheus reads *(assumed here: dashboards query sample names, which are unchanged)*.
+12. **M-5.** `prometheus_client::encoding::text::encode(&mut buf, &registry)` into a `String`; return its bytes and `OPENMETRICS_CONTENT_TYPE`. The Caller API's `GET /metrics` returns them with status 200 and no token (ADR-098 item 6). Counter sample names end in `_total`; the family lines follow the OpenMetrics text form (`# TYPE ordin_runs_started counter`, `# EOF`), which Prometheus reads *(assumed here: dashboards query sample names)*.
 
 `traceparent()`:
 
-13. **T-1.** When status is `On` and a span is current: `00-<32 hex trace id>-<16 hex span id>-01`; otherwise `None`. No `tracestate` and no `baggage` is produced (wrightrun ADR-076).
+13. **T-1.** When status is `On` and a span is current: `00-<32 hex trace id>-<16 hex span id>-01`; otherwise `None`. No `tracestate` and no `baggage` is produced.
 
 `shutdown()`:
 
@@ -363,7 +363,7 @@ wrightrun_release_info{release="2026.10.1",digest="sha256:9f2c1e7a40b3d85c6e1f0a
 
 ## Data Model
 
-N/A — every metric lives in the memory of one instance and starts at 0 when it starts; Prometheus sums instances (wrightrun MetricsEmitter, *Where the numbers live*). Spans are held in memory until sent or dropped. No table, no file.
+N/A — every metric lives in the memory of one instance and starts at 0 when it starts; Prometheus sums instances. Spans are held in memory until sent or dropped. No table, no file.
 
 ## Error Table
 
@@ -375,8 +375,8 @@ All errors are in-process `TelemetryError` values. None is retryable: the input 
 | `init` called a second time in one process | `Err(permanent)` | `TEL_ALREADY_INITIALISED` | `error[TEL_ALREADY_INITIALISED]: telemetry is already set up for this process` |
 | The OTLP exporter or the tracer provider cannot be built | `Err(permanent)`; the start stops | `TEL_EXPORTER_BUILD` | `error[TEL_EXPORTER_BUILD]: the trace exporter could not be built (exporter)` |
 | `set_release` given an empty release, a release above 256 characters, or a digest above 256 characters | `Err(permanent)` | `TEL_RELEASE_INVALID` | `error[TEL_RELEASE_INVALID]: release must have 1 to 256 characters and digest at most 256` |
-| The span queue is full | no error; span dropped | — | `wrightrun_spans_dropped_total{reason="queue-full"}` += 1 |
-| An export request fails or times out | no error; batch dropped | — | `wrightrun_spans_dropped_total{reason="export-failed"}` += batch size; `warn` `spans_dropped` |
+| The span queue is full | no error; span dropped | — | `ordin_spans_dropped_total{reason="queue-full"}` += 1 |
+| An export request fails or times out | no error; batch dropped | — | `ordin_spans_dropped_total{reason="export-failed"}` += batch size; `warn` `spans_dropped` |
 | `event_from_named` given a name outside the closed list | `Err(permanent)`; the adapter drops the increment and logs once per name | `TEL_NAME_UNKNOWN` | `error[TEL_NAME_UNKNOWN]: no metric family has this name` |
 | `event_from_named` given missing, extra or out-of-set labels | `Err(permanent)`; increment dropped, logged once per name | `TEL_LABEL_INVALID` | `error[TEL_LABEL_INVALID]: the labels do not match the family's label set` |
 
@@ -385,36 +385,36 @@ All errors are in-process `TelemetryError` values. None is retryable: the input 
 ```gherkin
 Feature: Telemetry
 
-  Scenario: Happy path — every family exists under wrightrun's name
+  Scenario: Happy path — every family exists under its `ordin_` name
     Given init with traces switched off
     When render is called
     Then the text holds one "# TYPE" line for each of families 1 to 50
-    And every sample line starts with "wrightrun_"
+    And every sample line starts with "ordin_"
     And the content type is "application/openmetrics-text; version=1.0.0; charset=utf-8"
 
   Scenario: Happy path — closed series exist at zero before the first event
     Given a new process after init
     When render is called
-    Then it holds wrightrun_runs_started_total{started_by="chat"} 0
-    And wrightrun_safe_replies_total{reason="content-filter"} 0
-    And wrightrun_content_checks_total{point="input",verdict="block"} 0
-    And wrightrun_runs_ended_total{state="cancelled"} 0
-    And wrightrun_fallback_runs_total 0
-    And no sample line starts with "wrightrun_intake_events_refused_total{"
+    Then it holds ordin_runs_started_total{started_by="chat"} 0
+    And ordin_safe_replies_total{reason="content-filter"} 0
+    And ordin_content_checks_total{point="input",verdict="block"} 0
+    And ordin_runs_ended_total{state="cancelled"} 0
+    And ordin_fallback_runs_total 0
+    And no sample line starts with "ordin_intake_events_refused_total{"
 
   Scenario: Happy path — erased memory items are counted
-    When event_from_named("wrightrun_erased_items_total", [("kind","memory-items"),("request","scope")], 12) is recorded
-    Then render shows wrightrun_erased_items_total{kind="memory-items",request="scope"} 12
+    When event_from_named("ordin_erased_items_total", [("kind","memory-items"),("request","scope")], 12) is recorded
+    Then render shows ordin_erased_items_total{kind="memory-items",request="scope"} 12
 
   Scenario: Happy path — an event increases its counter
-    Given render shows wrightrun_runs_queued_total{started_by="caller"} n
+    Given render shows ordin_runs_queued_total{started_by="caller"} n
     When record(RunQueued{started_by: Caller}) is called twice and record(RunsInterrupted{count: 3}) once
-    Then render shows wrightrun_runs_queued_total{started_by="caller"} n+2
-    And wrightrun_runs_interrupted_total has increased by 3
+    Then render shows ordin_runs_queued_total{started_by="caller"} n+2
+    And ordin_runs_interrupted_total has increased by 3
 
   Scenario: Happy path — the release metric holds one series
     When set_release("2026.10.1", Some("sha256:9f2c…eeff")) and then set_release("2026.10.2", None) are called
-    Then render holds exactly one wrightrun_release_info series, with release "2026.10.2" and digest "none"
+    Then render holds exactly one ordin_release_info series, with release "2026.10.2" and digest "none"
 
   Scenario: Happy path — a traced stretch carries the run's identifier
     Given init with traces switched on and ORDIN_OTLP_ENDPOINT set to a collector stub
@@ -443,13 +443,13 @@ Feature: Telemetry
   Scenario: Error path — a full queue drops and counts
     Given traces on and an exporter stub that never answers
     When 3000 spans end within one second
-    Then wrightrun_spans_dropped_total{reason="queue-full"} is at least 952
+    Then ordin_spans_dropped_total{reason="queue-full"} is at least 952
     And no span end call waited for the exporter
 
   Scenario: Error path — a failed export is not repeated
     Given traces on and an exporter stub that answers 503
     When one batch of 10 spans is sent
-    Then wrightrun_spans_dropped_total{reason="export-failed"} increases by 10
+    Then ordin_spans_dropped_total{reason="export-failed"} increases by 10
     And the stub receives that batch once
 
   Scenario: Error path — a malformed endpoint stops the start
@@ -460,21 +460,21 @@ Feature: Telemetry
 
   Scenario: Happy path — the sink adapter maps a named counter to its family
     Given init with traces switched off
-    When the Run Queue's sink calls add("wrightrun_runs_queued_total", [("started_by", "schedule")], 2)
+    When the Run Queue's sink calls add("ordin_runs_queued_total", [("started_by", "schedule")], 2)
     And the adapter records event_from_named of those values
-    Then render shows wrightrun_runs_queued_total{started_by="schedule"} increased by 2
+    Then render shows ordin_runs_queued_total{started_by="schedule"} increased by 2
 
   Scenario: Happy path — an MCP Front call feeds families 48 and 49
     When record(McpFrontCall{server: "memory", outcome: Answered, seconds: 0.2}) is called
-    Then render shows wrightrun_mcp_front_calls_total{server="memory",outcome="answered"} 1
-    And wrightrun_mcp_front_call_seconds_bucket{server="memory",le="0.5"} 1
+    Then render shows ordin_mcp_front_calls_total{server="memory",outcome="answered"} 1
+    And ordin_mcp_front_call_seconds_bucket{server="memory",le="0.5"} 1
 
   Scenario: Error path — a name outside the closed list is refused
-    When event_from_named("wrightrun_journal_events_appended_total", [], 1) is called
+    When event_from_named("ordin_journal_events_appended_total", [], 1) is called
     Then it returns TEL_NAME_UNKNOWN
 
   Scenario: Error path — a label value outside the closed set is refused
-    When event_from_named("wrightrun_runs_queued_total", [("started_by", "robot")], 1) is called
+    When event_from_named("ordin_runs_queued_total", [("started_by", "robot")], 1) is called
     Then it returns TEL_LABEL_INVALID
 
   Scenario: Error path — a second init
@@ -483,9 +483,9 @@ Feature: Telemetry
     Then it returns TEL_ALREADY_INITIALISED
   Scenario: Happy path — a content check feeds family 50 by name (ADR-107)
     Given init has run
-    When the sink adapter receives "wrightrun_content_checks_total" with point "output" and verdict "unreachable"
+    When the sink adapter receives "ordin_content_checks_total" with point "output" and verdict "unreachable"
     Then event_from_named returns ContentCheck { point: output, verdict: unreachable }
-    And render holds wrightrun_content_checks_total{point="output",verdict="unreachable"} 1
+    And render holds ordin_content_checks_total{point="output",verdict="unreachable"} 1
 ```
 
 ## Performance / Security / Observability
@@ -504,7 +504,7 @@ A knowledge agent (an agent-profile server whose agent configuration has a `know
 
 ### Purpose and approach (delta)
 
-Families 51–58 are ordin's additions, numbered after 50, and keep the `wrightrun_` prefix of every family (SA-OBS-02, ADR-098 item 2), so an organisation's dashboards read one namespace. Labels stay closed and carry no content: no query text, no repository address, no path, no subject or group of an asker (M-3). The `proxy` label carries a proxy's configured `name` from the agent configuration's `knowledge-agent.proxies[]`, reduced to `unknown` by the caller when it is not a configured name, as declared names are for the other families.
+Families 51–58 are ordin's additions, numbered after 50, and keep the `ordin_` prefix of every family (SA-OBS-02, ADR-098 item 2), so an organisation's dashboards read one namespace. Labels stay closed and carry no content: no query text, no repository address, no path, no subject or group of an asker (M-3). The `proxy` label carries a proxy's configured `name` from the agent configuration's `knowledge-agent.proxies[]`, reduced to `unknown` by the caller when it is not a configured name, as declared names are for the other families.
 
 ### Public interface (delta)
 
@@ -512,14 +512,14 @@ Metrics table, rows added:
 
 | # | Name | Labels (closed values) | Fed by |
 |---|---|---|---|
-| 51 | `wrightrun_knowledge_served_total` *(ordin, ADR-113)* | `via`: `http`, `mcp`; `outcome`: `answered`, `cached`, `partial`, `refused` | Knowledge Query Server |
-| 52 | `wrightrun_knowledge_serve_seconds` (histogram) *(ordin, ADR-113)* | `via`; `cached`: `true`, `false`; buckets 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5 seconds | Knowledge Query Server (time to the first result) |
-| 53 | `wrightrun_knowledge_proxy_asks_total` *(ordin, ADR-113)* | `proxy` (a configured proxy name, or `unknown`); `outcome`: `answered`, `not-in-time`, `refused`, `unreachable` | Knowledge Query Server |
-| 54 | `wrightrun_knowledge_cache_dropped_total` *(ordin, ADR-113)* | `reason`: `moved`, `full`, `contents` | Knowledge Query Server |
-| 55 | `wrightrun_knowledge_hot_copies_total` *(ordin, ADR-113)* | `action`: `requested`, `removed` | Knowledge Query Server |
-| 56 | `wrightrun_knowledge_sources_record_deleted_total` *(ordin, ADR-113)* | — | Knowledge Query Server |
-| 57 | `wrightrun_knowledge_reader_documents_total` *(ordin, ADR-113)* | `outcome`: `read`, `unread`, `failed`, `given-up`, `refused`, `not-text`, `too-large`, `not-utf8`, `too-long-for-model` (the `kr_documents.outcome` values, kebab-case) | Knowledge Reader |
-| 58 | `wrightrun_knowledge_reader_cycles_total` *(ordin, ADR-113)* | `outcome`: `completed`, `stopped`, `failed` | Knowledge Reader |
+| 51 | `ordin_knowledge_served_total` *(ordin, ADR-113)* | `via`: `http`, `mcp`; `outcome`: `answered`, `cached`, `partial`, `refused` | Knowledge Query Server |
+| 52 | `ordin_knowledge_serve_seconds` (histogram) *(ordin, ADR-113)* | `via`; `cached`: `true`, `false`; buckets 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5 seconds | Knowledge Query Server (time to the first result) |
+| 53 | `ordin_knowledge_proxy_asks_total` *(ordin, ADR-113)* | `proxy` (a configured proxy name, or `unknown`); `outcome`: `answered`, `not-in-time`, `refused`, `unreachable` | Knowledge Query Server |
+| 54 | `ordin_knowledge_cache_dropped_total` *(ordin, ADR-113)* | `reason`: `moved`, `full`, `contents` | Knowledge Query Server |
+| 55 | `ordin_knowledge_hot_copies_total` *(ordin, ADR-113)* | `action`: `requested`, `removed` | Knowledge Query Server |
+| 56 | `ordin_knowledge_sources_record_deleted_total` *(ordin, ADR-113)* | — | Knowledge Query Server |
+| 57 | `ordin_knowledge_reader_documents_total` *(ordin, ADR-113)* | `outcome`: `read`, `unread`, `failed`, `given-up`, `refused`, `not-text`, `too-large`, `not-utf8`, `too-long-for-model` (the `kr_documents.outcome` values, kebab-case) | Knowledge Reader |
+| 58 | `ordin_knowledge_reader_cycles_total` *(ordin, ADR-113)* | `outcome`: `completed`, `stopped`, `failed` | Knowledge Reader |
 
 `HELP` texts: 51 `Knowledge queries answered, by way in and outcome.`; 52 `Time from a knowledge query reaching this agent to its first result.`; 53 `Proxies asked for a knowledge query, by proxy and outcome.`; 54 `Cached knowledge answers dropped, by reason.`; 55 `Repositories a front door asked to read itself, or stopped reading.`; 56 `Sources record rows deleted after their retention period.`; 57 `Changed documents the knowledge reader tried to read, by outcome.`; 58 `Knowledge reading cycles, by outcome.`
 
@@ -536,7 +536,7 @@ Metrics table, rows added:
     KnowledgeReaderCycle { outcome: &'static str },                                     // 58; completed | stopped | failed
 ```
 
-The label enums `KnowledgeVia` (`Http`, `Mcp`), `KnowledgeServeOutcome` (`Answered`, `Cached`, `Partial`, `Refused`), `ProxyAskOutcome` (`Answered`, `NotInTime`, `Refused`, `Unreachable`), `CacheDropReason` (`Moved`, `Full`, `Contents`) and `HotCopyAction` (`Requested`, `Removed`) follow the rule for every label enum above (derives, `EncodeLabelValue`, kebab-case values). Families 57 and 58 take the Knowledge Reader's `&'static str` values: `record` replaces `_` by `-` and counts a value outside the closed set of the table under `unknown`, logging `metric_label_unknown` (`warn`, once per value) — the reader's outcome strings are its own table's CHECK values, so the closed set and the table agree by construction. The existing `KnowledgeQuery { source, operation }` variant (wrightrun's knowledge sources, ADR-098 item 6) is unrelated and unchanged.
+The label enums `KnowledgeVia` (`Http`, `Mcp`), `KnowledgeServeOutcome` (`Answered`, `Cached`, `Partial`, `Refused`), `ProxyAskOutcome` (`Answered`, `NotInTime`, `Refused`, `Unreachable`), `CacheDropReason` (`Moved`, `Full`, `Contents`) and `HotCopyAction` (`Requested`, `Removed`) follow the rule for every label enum above (derives, `EncodeLabelValue`, kebab-case values). Families 57 and 58 take the Knowledge Reader's `&'static str` values: `record` replaces `_` by `-` and counts a value outside the closed set of the table under `unknown`, logging `metric_label_unknown` (`warn`, once per value) — the reader's outcome strings are its own table's CHECK values, so the closed set and the table agree by construction. The existing `KnowledgeQuery { source, operation }` variant (knowledge sources) is unrelated and unchanged.
 
 Span names, added:
 
@@ -548,7 +548,7 @@ pub const SPAN_KNOWLEDGE_QUERY: &str = "ordin.knowledge_query"; // Knowledge Que
 |---|---|---|
 | `ordin.knowledge_query` | `from_cache`, `hits`, `unanswered`, `proxies_asked` | `true` or `false`; integers (counts only, never a fact, a query or an asker) |
 
-Family 40 `wrightrun_http_requests_total` gains the Caller API's route names `knowledge.query`, `knowledge.contents`, `knowledge.contents.index`, `knowledge.about`, `knowledge.changes`, `knowledge.mcp` and `operator.knowledge` (CallerApi.md amendment January 2026, routes 34–40). Family 4 `wrightrun_schedule_firings_total` counts the built-in duty under `duty="knowledge_fetch"` (DutyTimer.md amendment January 2026); no new variant.
+Family 40 `ordin_http_requests_total` gains the Caller API's route names `knowledge.query`, `knowledge.contents`, `knowledge.contents.index`, `knowledge.about`, `knowledge.changes`, `knowledge.mcp` and `operator.knowledge` (CallerApi.md amendment January 2026, routes 34–40). Family 4 `ordin_schedule_firings_total` counts the built-in duty under `duty="knowledge_fetch"` (DutyTimer.md amendment January 2026); no new variant.
 
 *Who calls each public item*, rows changed: `record` — also the Knowledge Query Server (families 51–56) and the Knowledge Reader (57, 58); `SPAN_*` names — also the Knowledge Query Server (`ordin.knowledge_query`).
 
@@ -565,33 +565,33 @@ No new code. A family name outside 1–58 given to `event_from_named` still retu
 ```gherkin
 Feature: Telemetry for knowledge agents (ADR-113)
 
-  Scenario: Happy path — the knowledge families exist under wrightrun's name
+  Scenario: Happy path — the knowledge families exist under their `ordin_` names
     Given init with traces switched off
     When render is called
     Then the text holds one "# TYPE" line for each of families 1 to 58
-    And it holds wrightrun_knowledge_served_total{via="mcp",outcome="refused"} 0
-    And it holds wrightrun_knowledge_cache_dropped_total{reason="moved"} 0
+    And it holds ordin_knowledge_served_total{via="mcp",outcome="refused"} 0
+    And it holds ordin_knowledge_cache_dropped_total{reason="moved"} 0
 
   Scenario: Happy path — a served query is counted and timed without content
     Given init has run
     When the Knowledge Query Server records KnowledgeServed { via: http, outcome: cached } and KnowledgeServeSeconds { via: http, cached: true, seconds: 0.012 }
-    Then render holds wrightrun_knowledge_served_total{via="http",outcome="cached"} 1
-    And wrightrun_knowledge_serve_seconds_bucket{via="http",cached="true",le="0.025"} 1
+    Then render holds ordin_knowledge_served_total{via="http",outcome="cached"} 1
+    And ordin_knowledge_serve_seconds_bucket{via="http",cached="true",le="0.025"} 1
     And no label of either family holds query text, a repository address or an asker
 
   Scenario: Happy path — the reader's outcome strings map to kebab-case values
     Given init has run
     When the Knowledge Reader records KnowledgeReaderDocument { outcome: "too_long_for_model" }
-    Then render holds wrightrun_knowledge_reader_documents_total{outcome="too-long-for-model"} 1
+    Then render holds ordin_knowledge_reader_documents_total{outcome="too-long-for-model"} 1
 
   Scenario: Error path — a reader outcome outside the closed set is counted as unknown
     Given init has run
     When KnowledgeReaderCycle { outcome: "paused" } is recorded
-    Then render holds wrightrun_knowledge_reader_cycles_total{outcome="unknown"} 1
+    Then render holds ordin_knowledge_reader_cycles_total{outcome="unknown"} 1
     And the log holds one metric_label_unknown line naming the family, not the run
 
   Scenario: Error path — the knowledge families are not fed by name
-    When event_from_named("wrightrun_knowledge_served_total", [("via", "http"), ("outcome", "answered")], 1) is called
+    When event_from_named("ordin_knowledge_served_total", [("via", "http"), ("outcome", "answered")], 1) is called
     Then it returns TEL_NAME_UNKNOWN
 
   Scenario: Happy path — the knowledge span exports only its four fields
@@ -609,7 +609,7 @@ Feature: Telemetry for knowledge agents (ADR-113)
 ### Assumptions
 
 - **SA-TEL-KA-01** Families 57 and 58 take the reader's text values and map them, rather than a typed enum in this crate, so the reader's `kr_documents.outcome` CHECK list stays the one place those values are listed; a value outside the table is counted as `unknown`. *Chosen here (January 2026, ADR-113).*
-- **SA-TEL-KA-02** The `wrightrun_` prefix is kept for families 51–58, as for 47–50 (SA-OBS-02). *Chosen here (January 2026, ADR-113).*
+- **SA-TEL-KA-02** The `ordin_` prefix is kept for families 51–58, as for 47–50 (SA-OBS-02). *Chosen here (January 2026, ADR-113).*
 
 ### Gaps
 
@@ -621,7 +621,7 @@ None.
 
 ### Purpose and approach (delta)
 
-Families 59–64 are ordin's, numbered after 58, with the `wrightrun_` prefix (SA-OBS-02). Every label is closed: a system name or an outcome. **No label holds a person, an account, a repository, a page, a file or a unit**, so a scrape cannot tell who was refused what (ADR-115).
+Families 59–64 are ordin's, numbered after 58, with the `ordin_` prefix (SA-OBS-02). Every label is closed: a system name or an outcome. **No label holds a person, an account, a repository, a page, a file or a unit**, so a scrape cannot tell who was refused what (ADR-115).
 
 ### Public interface (delta)
 
@@ -629,12 +629,12 @@ Metrics table, rows added:
 
 | # | Name | Labels (closed values) | Fed by |
 |---|---|---|---|
-| 59 | `wrightrun_knowledge_access_checks_total` *(ordin, ADR-115)* | `system`: `github`, `gitlab`, `confluence`, `sharepoint`; `outcome`: `allowed`, `refused`, `unchecked` | Source Access (one per unit answered by a source system, not by the short memory) |
-| 60 | `wrightrun_knowledge_access_check_seconds` (histogram) *(ordin, ADR-115)* | `system`; buckets 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1 seconds | Source Access (one per system batch of one question) |
-| 61 | `wrightrun_knowledge_access_remembered_total` *(ordin, ADR-115)* | `system` | Source Access (one per unit answered from the short memory) |
-| 62 | `wrightrun_knowledge_accounts_linked_total` *(ordin, ADR-115)* | `system`: `github`, `gitlab`, `confluence`; `outcome`: `linked`, `refused` | Source Access (one per account a person's ordin presented) |
-| 63 | `wrightrun_knowledge_access_notices_total` *(ordin, ADR-115)* | `system`: `github`, `gitlab`; `outcome`: `applied`, `duplicate`, `ignored`, `refused` | Source Access |
-| 64 | `wrightrun_knowledge_unchecked_answers_total` *(ordin, ADR-115)* | — | Knowledge Query Server (one per answer sent with `unchecked_sources = true`) |
+| 59 | `ordin_knowledge_access_checks_total` *(ordin, ADR-115)* | `system`: `github`, `gitlab`, `confluence`, `sharepoint`; `outcome`: `allowed`, `refused`, `unchecked` | Source Access (one per unit answered by a source system, not by the short memory) |
+| 60 | `ordin_knowledge_access_check_seconds` (histogram) *(ordin, ADR-115)* | `system`; buckets 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1 seconds | Source Access (one per system batch of one question) |
+| 61 | `ordin_knowledge_access_remembered_total` *(ordin, ADR-115)* | `system` | Source Access (one per unit answered from the short memory) |
+| 62 | `ordin_knowledge_accounts_linked_total` *(ordin, ADR-115)* | `system`: `github`, `gitlab`, `confluence`; `outcome`: `linked`, `refused` | Source Access (one per account a person's ordin presented) |
+| 63 | `ordin_knowledge_access_notices_total` *(ordin, ADR-115)* | `system`: `github`, `gitlab`; `outcome`: `applied`, `duplicate`, `ignored`, `refused` | Source Access |
+| 64 | `ordin_knowledge_unchecked_answers_total` *(ordin, ADR-115)* | — | Knowledge Query Server (one per answer sent with `unchecked_sources = true`) |
 
 `HELP` texts: 59 `Access checks answered by a document system, by system and outcome.`; 60 `Time a document system took to answer one question's access checks.`; 61 `Access checks answered from the short memory, by system.`; 62 `Accounts a person's ordin presented for linking, by system and outcome.`; 63 `Sharing-change notices received, by system and outcome.`; 64 `Knowledge answers sent with some sources that could not be checked.`
 
@@ -667,12 +667,12 @@ Feature: Metrics for per-document read access (ADR-115)
     Given a knowledge agent after start
     When GET /metrics is sent with no token
     Then the body holds one "# TYPE" line for each of families 1 to 64
-    And wrightrun_knowledge_access_checks_total{system="confluence",outcome="refused"} is 0
+    And ordin_knowledge_access_checks_total{system="confluence",outcome="refused"} is 0
 
   Scenario: Happy path — a check and a remembered check are counted apart
     When Source Access records KnowledgeAccessCheck { system: github, outcome: allowed } and KnowledgeAccessRemembered { system: github }
-    Then render holds wrightrun_knowledge_access_checks_total{system="github",outcome="allowed"} 1
-    And wrightrun_knowledge_access_remembered_total{system="github"} 1
+    Then render holds ordin_knowledge_access_checks_total{system="github",outcome="allowed"} 1
+    And ordin_knowledge_access_remembered_total{system="github"} 1
 
   Scenario: Error — a SharePoint link outcome is refused
     When KnowledgeAccountLinked { system: sharepoint, outcome: linked } is recorded

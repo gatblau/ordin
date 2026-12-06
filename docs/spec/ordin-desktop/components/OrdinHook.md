@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended 2026-01-29 (the Windows pipe carries both directions at once, SA-HOOK-PIPE-01 to 03; approved by the user on 2026-01-29)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `apps/hook` (binary `ordin-hook`) · **Build phase:** 2 · **Programs:** D P A
 > **Dependencies:** Shared types
 

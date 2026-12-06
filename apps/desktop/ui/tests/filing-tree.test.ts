@@ -113,6 +113,13 @@ function drag(row: HTMLElement, kind: string): void {
 }
 
 describe('Documents as one filing tree (SM-LF)', () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-5
+  it('Edge — a code repository is not drawn in Documents (SM-CG-5.4)', async () => {
+    const { target } = await draw([link('Top page', ''), { ...link('rates-service', ''), kind: 'git_repository_folder', place_id: uid('repo') } as SourceLink]);
+    expect(names(target)).toContain('Top page');
+    expect(names(target)).not.toContain('rates-service');
+  });
+
   // spec: ordin-desktop/components/ScreensModule#SM-LF-1
   // spec: ordin-desktop/components/ScreensModule#SM-LF-2
   it('Happy path — a link inside a folder', async () => {

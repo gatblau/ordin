@@ -222,6 +222,27 @@ macro_rules! delegate {
             .map_err(|e| $api.module_error(e))?;
         $api.restate(out)
     }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_code_settings) => {{
+        // workspaces.code_settings: ordin-workspaces `code_settings` (SVC-CG-3)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.workspaces)?;
+        let out = m
+            .code_settings($input.workspace_id)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_set_workflow_commit) => {{
+        // workspaces.set_workflow_commit: ordin-workspaces `set_workflow_commit` (SVC-CG-3)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.workspaces)?;
+        let input = $input;
+        let out = m
+            .set_workflow_commit(input.workspace_id, input.place_id, input.on, input.confirmed)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
     ($api:expr, $ctx:expr, $input:expr, workspaces_rename_group) => {{
         // workspaces.rename_group: ordin-workspaces `rename_group` (SVC-GR-3)
         let _ = $ctx;
@@ -263,6 +284,7 @@ macro_rules! delegate {
         let input = $input;
         let p0 = $api.restate(input.source_link_id)?;
         let out = m.confirm_link(p0).await.map_err(|e| $api.module_error(e))?;
+        $api.open_repository_project(&out).await;
         $api.restate(out)
     }};
     ($api:expr, $ctx:expr, $input:expr, workspaces_decline_link) => {{
@@ -281,8 +303,13 @@ macro_rules! delegate {
         let m = $api.handle(&$api.modules.workspaces)?;
         let input = $input;
         let p0 = $api.restate(input.source_link_id)?;
+        // PRJ-CG-11: the link is read first, so its repository's project can be closed after it.
+        let before = m.source_link(p0).await.ok();
         let out = m.remove_link(p0).await.map_err(|e| $api.module_error(e))?;
         let _ = out;
+        if let Some(link) = before {
+            $api.close_unlinked_repository(&link).await;
+        }
         Ok(::ordin_service_api::Done {})
     }};
     ($api:expr, $ctx:expr, $input:expr, workspaces_link_progress) => {{
@@ -827,6 +854,20 @@ macro_rules! delegate {
         let p0 = $api.restate(input.workspace_id)?;
         let p1 = $api.restate(input.run_id)?;
         let out = m.try_again_run(p0, p1).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, runs_steer) => {{
+        // runs.steer: ordin-host `steer_run` (OrdinHost.md OH-STEER-1; ServiceApi.md SVC-CG-2)
+        // spec: ordin-desktop/components/ServiceApi#SVC-CG-2
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.ordin_host)?;
+        let input = $input;
+        let p0 = $api.restate(input.workspace_id)?;
+        let p1 = $api.restate(input.run_id)?;
+        let out = m
+            .steer_run(p0, p1, input.text)
+            .await
+            .map_err(|e| $api.module_error(e))?;
         $api.restate(out)
     }};
     ($api:expr, $ctx:expr, $input:expr, runs_undo_changes) => {{
@@ -1888,6 +1929,15 @@ macro_rules! delegate {
         let out = m.project(input.project_id).await.map_err(|e| $api.module_error(e))?;
         $api.restate(out)
     }};
+    ($api:expr, $ctx:expr, $input:expr, projects_for_place) => {{
+        // projects.for_place: ordin-projects `project_for_place` (PRJ-CG-1, SVC-CG-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0 = $api.restate(input.place_id)?;
+        let out = m.project_for_place(p0).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
     ($api:expr, $ctx:expr, $input:expr, projects_close) => {{
         // projects.close: ordin-projects `close_project`
         let _ = $ctx;
@@ -1965,8 +2015,9 @@ macro_rules! delegate {
         let input = $input;
         let p0 = $api.restate(input.project_id)?;
         let p1: String = $api.restate(input.message)?;
-        let p2 = $api.restate(input.terminal)?;
-        let out = m.commit(p0, &p1, p2).await.map_err(|e| $api.module_error(e))?;
+        let p2: Option<Vec<String>> = $api.restate(input.paths)?;
+        let p3 = $api.restate(input.terminal)?;
+        let out = m.commit(p0, &p1, p2, p3).await.map_err(|e| $api.module_error(e))?;
         $api.restate(out)
     }};
     ($api:expr, $ctx:expr, $input:expr, projects_push) => {{
@@ -2009,6 +2060,61 @@ macro_rules! delegate {
         let p1 = $api.restate(input.decision)?;
         let out = m.decide_entry(p0, p1).await.map_err(|e| $api.module_error(e))?;
         $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_coding_task) => {{
+        // projects.coding_task: ordin-projects `coding_task` (PRJ-CG-9, SVC-CG-5)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0 = $api.restate(input.task_id)?;
+        let out = m.coding_task(p0).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_workflow_branches) => {{
+        // projects.workflow_branches: ordin-projects `workflow_branches` (PRJ-CG-4, SVC-CG-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0 = $api.restate(input.project_id)?;
+        let out = m.workflow_branches(p0).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_bring_in_branch) => {{
+        // projects.bring_in_branch: ordin-projects `bring_in_workflow_branch` (PRJ-CG-5, SVC-CG-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0 = $api.restate(input.project_id)?;
+        let out = m
+            .bring_in_workflow_branch(p0, &input.branch)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_push_branch) => {{
+        // projects.push_branch: ordin-projects `push_workflow_branch` (PRJ-CG-6, SVC-CG-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0 = $api.restate(input.project_id)?;
+        let approval = m
+            .push_workflow_branch(p0, &input.branch)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        Ok(::ordin_service_api::commands::projects::ProjectsPushBranchResult {
+            approval_id: $api.restate(approval)?,
+        })
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_remove_branch) => {{
+        // projects.remove_branch: ordin-projects `remove_workflow_branch` (PRJ-CG-7, SVC-CG-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0 = $api.restate(input.project_id)?;
+        m.remove_workflow_branch(p0, &input.branch, input.confirmed)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        Ok(::ordin_service_api::Done {})
     }};
     ($api:expr, $ctx:expr, $input:expr, projects_keep_attempt) => {{
         // projects.keep_attempt: ordin-projects `keep_attempt`
@@ -2078,9 +2184,36 @@ macro_rules! delegate {
         let m = $api.handle(&$api.modules.projects)?;
         let input = $input;
         let p0: String = $api.restate(input.language)?;
-        let out = m.restart_language_server(&p0).await.map_err(|e| $api.module_error(e))?;
-        let _ = out;
-        Ok(::ordin_service_api::Done {})
+        let restarted = m.restart_language_server(&p0).await.map_err(|e| $api.module_error(e))?;
+        Ok(::ordin_service_api::commands::projects::ProjectsRestartLanguageServerResult { restarted })
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_set_language_server_path) => {{
+        // projects.set_language_server_path: ordin-projects `set_language_server_path` (SVC-CG-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0: String = $api.restate(input.language)?;
+        let p1 = $api.restate(input.path)?;
+        let out = m.set_language_server_path(&p0, p1).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_check_language_helper) => {{
+        // projects.check_language_helper: ordin-projects `check_language_helper` (SVC-LH-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0: String = $api.restate(input.language)?;
+        let out = m.check_language_helper(&p0).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_install_language_helper) => {{
+        // projects.install_language_helper: ordin-projects `install_language_helper` (SVC-LH-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0: String = $api.restate(input.language)?;
+        let out = m.install_language_helper(&p0).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
     }};
     ($api:expr, $ctx:expr, $input:expr, projects_language_servers_answer) => {{
         // projects.language_servers_answer: ordin-projects `language_servers_answer`

@@ -97,7 +97,7 @@ describe('SM-IC-1 — the sprite', () => {
   });
 
   it("Happy path — the document holds one hidden sprite with exactly the 62 icon names (V8's 50, the editor's 9 and the three action icons)", () => {
-    expect(ICON_NAMES).toHaveLength(63);
+    expect(ICON_NAMES).toHaveLength(78);
     const root = document.body.firstElementChild!;
     expect(root.getAttribute('aria-hidden')).toBe('true');
     expect(root.getAttribute('focusable')).toBe('false');
@@ -150,7 +150,7 @@ describe('Internal Logic step 8 — a company pack\'s icons', () => {
     expect(drawing(home)).toBe('<path d="M2 8l6-5 6 5"/>');
     expect(home.getElementsByTagName('image')).toHaveLength(0);
     expect(sprite().some((s) => s.getAttribute('id') === 'acme-logo')).toBe(false);
-    expect(sprite()).toHaveLength(63);
+    expect(sprite()).toHaveLength(78);
   });
 
   it('drops an element off the list with its children, and every attribute off the list', async () => {

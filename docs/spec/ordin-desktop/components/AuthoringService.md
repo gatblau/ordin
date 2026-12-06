@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-authoring` · **Build phase:** 9 · **Programs:** D P
 > **Dependencies:** Agent Model, Catalogue Service, Checker, Format Plug-ins, MCP Front, Ordin Host, Push Service, Journal
 
@@ -26,7 +26,7 @@ The Authoring Service holds everything a person writes for an agent repository b
 
 ## Approach
 
-A command-driven draft store with one state machine per draft (2C `ReviewDraftState`), whose files live on a branch of the person's clone of the target agent repository (a worktree the Catalogue Service opens); every file, version, identifier, wording change and pull-request body is computed in fixed code (ADR-085), and a model is reached only through a session on the person's own harness via the Ordin Host, with source material passed as data, never inside the prompt template (ADR-088). The authoring tools are the 17 tools of the earlier implementation's authoring tool set left after removing `draft_propose` and `attestation_get` (ADR-090), registered with the MCP Front as the `ToolProvider` for server `authoring`. Error codes take the prefix `AUTHR_` (*chosen here*; not `AUTH_`, which is Caller Authentication's carried wrightrun prefix, Error Handling EH-D1) besides 2C's `ADRAFT_*`, `PDRAFT_*` and `REH_*`. Rejected: *keep drafts only in the datastore and write files at publish* — the HLD places drafts on a branch (04 Data Lifecycle), and the whole-repository check needs the tree with the change; *give the agent maker compile, Foundry or publish tools* — the earlier implementation keeps them off its tool surface on purpose (ADR-083 alternatives).
+A command-driven draft store with one state machine per draft (2C `ReviewDraftState`), whose files live on a branch of the person's clone of the target agent repository (a worktree the Catalogue Service opens); every file, version, identifier, wording change and pull-request body is computed in fixed code (ADR-085), and a model is reached only through a session on the person's own harness via the Ordin Host, with source material passed as data, never inside the prompt template (ADR-088). The authoring tools are the 17 tools of the earlier implementation's authoring tool set left after removing `draft_propose` and `attestation_get` (ADR-090), registered with the MCP Front as the `ToolProvider` for server `authoring`. Error codes take the prefix `AUTHR_` (*chosen here*; not `AUTH_`, which is Caller Authentication's prefix, Error Handling EH-D1) besides 2C's `ADRAFT_*`, `PDRAFT_*` and `REH_*`. Rejected: *keep drafts only in the datastore and write files at publish* — the HLD places drafts on a branch (04 Data Lifecycle), and the whole-repository check needs the tree with the change; *give the agent maker compile, Foundry or publish tools* — the earlier implementation keeps them off its tool surface on purpose (ADR-083 alternatives).
 
 ## Shared Context
 

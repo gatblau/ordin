@@ -21,6 +21,9 @@ pub struct Opts {
     /// `fr-FR` and `de-DE` catalogues hold a few lines; most tests use them as a complete second
     /// shipped language, so the world declares them complete unless a test says otherwise.
     pub complete: Vec<&'static str>,
+    /// Bundled locales counted as short even when their catalogue is whole, for the LOC-CMP-1
+    /// scenarios about a language that does not cover the screens.
+    pub short: Vec<&'static str>,
 }
 
 impl Default for Opts {
@@ -31,6 +34,7 @@ impl Default for Opts {
             os: vec![],
             version: VERSION,
             complete: vec!["fr-FR", "de-DE"],
+            short: vec![],
         }
     }
 }
@@ -58,6 +62,7 @@ impl World {
         let complete = complete_locales()
             .iter()
             .chain(opts.complete.iter())
+            .filter(|tag| !opts.short.contains(tag))
             .map(|tag| (*tag).to_string())
             .collect();
         let loc = Localisation::start_with_catalogues(

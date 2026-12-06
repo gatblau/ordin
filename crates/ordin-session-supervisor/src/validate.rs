@@ -151,6 +151,7 @@ mod tests {
             attached_artefacts: vec![],
             run_again_of: None,
             requested_at: Timestamp::now(),
+            summary: None,
         }
     }
 

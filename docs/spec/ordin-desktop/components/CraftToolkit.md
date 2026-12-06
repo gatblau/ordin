@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-craft-toolkit` · **Build phase:** 5 · **Programs:** D P
 > **Dependencies:** MCP Front, Rules Engine, File Service, Organisation Profile, Journal
 
@@ -550,7 +550,7 @@ let copy = craft.make_copy(MakeCopy { original_name: "rates.md".into(), original
 ### 4. Opening for the person
 
 1. `open_in_app(place, path)`: resolve the absolute path through `files.place` and the relative path (normalised; no `..`). With symbolic links followed on both, the path must lie under the place's root and be an existing regular file: a link leaving the place, a folder, or a missing file → `CRAFT_OPEN_FAILED`. A link staying inside the place opens its target. `open_with_system_default` resolves the same way.
-2. Entry for the extension with `open_with_app = Some(app)` and that app `installed` → open the app's window with the file: macOS `open -a "<INSTALL_ROOT>/<app>/<version>/<macos_bundle>" "<file>"`; Windows `<INSTALL_ROOT>\<app>\<version>\<windows_exe> "<file>"`; Linux `<INSTALL_ROOT>/<app>/<version>/<linux_exe> "<file>"`, each started detached with arguments passed as an argument list (never through a shell). → `OpenedInApp`. A start refused by the OS → `CRAFT_START_BLOCKED` (UX-A46 words: "Your company's settings stopped [program] from opening on this computer." with **Send to IT**, 11 §6).
+2. Entry for the extension with `open_with_app = Some(app)` and that app `installed` → open the app's window with the file: macOS `open -a "<INSTALL_ROOT>/<app>/<version>/<macos_bundle>" "<file>"`; Windows `<INSTALL_ROOT>\<app>\<version>\<windows_exe> "<file>"`; Linux `<INSTALL_ROOT>/<app>/<version>/<linux_exe> "<file>"`, each started detached with arguments passed as an argument list (never through a shell). → `OpenedInApp`. A start refused by the OS → `CRAFT_START_BLOCKED` (UX-A46 words: "Your shared settings stopped [program] from opening on this computer." with **Send to IT**, 11 §6).
 3. Otherwise → `NoEditor`; the screens ask "No editor for this kind of file — open it in your usual app?" with **Open in your usual app** (11 §6), which calls `open_with_system_default`. A runnable file is refused first with `CRAFT_OPEN_REFUSED` and nothing is started (SA-RECON-11). Otherwise: macOS `open "<file>"`, Windows `explorer.exe "<file>"` *(chosen here: the shell's own handler, without `cmd /c`)*, Linux `xdg-open "<file>"`.
 4. Hand edits in the app's window are saved by the app; the File Service's watcher records them as versions (03:182 sequence). Journal `file_opened_in_app {app}`.
 
@@ -632,13 +632,13 @@ Craft tool definitions live in the bundled `craft-tools.json`, not in a table (*
 
 | Condition | Status | Code | Response Body |
 |---|---|---|---|
-| App not approved in the profile | `Err(permanent)` | `CRAFT_NOT_APPROVED` | `{"error":"Your company hasn't approved this app.","code":"CRAFT_NOT_APPROVED","action":null}` |
+| App not approved in the profile | `Err(permanent)` | `CRAFT_NOT_APPROVED` | `{"error":"Your shared settings don't allow this app.","code":"CRAFT_NOT_APPROVED","action":null}` |
 | App approved but not installed | `Err(retryable)` | `CRAFT_NOT_INSTALLED` | `{"error":"This app isn't installed yet. ordin will install it.","code":"CRAFT_NOT_INSTALLED","action":"try_again"}` |
 | Download failed after retries | `Err(retryable)` | `CRAFT_DOWNLOAD_FAILED` | `{"error":"ordin couldn't download this app.","code":"CRAFT_DOWNLOAD_FAILED","action":"try_again"}` |
 | Downloaded file does not match the pinned hash | `Err(permanent)` | `CRAFT_HASH_MISMATCH` | `{"error":"This app's download didn't pass ordin's safety check.","code":"CRAFT_HASH_MISMATCH"}` |
 | No asset for this platform in the pin | `Err(permanent)` | `CRAFT_PLATFORM_UNSUPPORTED` | `{"error":"This app isn't available for this computer yet.","code":"CRAFT_PLATFORM_UNSUPPORTED","action":null}` |
 | Unpacking failed or an unsafe archive path | `Err(permanent)` | `CRAFT_INSTALL_FAILED` | `{"error":"ordin couldn't install this app.","code":"CRAFT_INSTALL_FAILED"}` |
-| The operating system refused to start the program | `Err(permanent)` | `CRAFT_START_BLOCKED` | `{"error":"Your company's settings stopped PhotoCraft from opening on this computer.","code":"CRAFT_START_BLOCKED"}` |
+| The operating system refused to start the program | `Err(permanent)` | `CRAFT_START_BLOCKED` | `{"error":"Your shared settings stopped PhotoCraft from opening on this computer.","code":"CRAFT_START_BLOCKED"}` |
 | App has no MCP mode | `Err(permanent)` | `CRAFT_NO_MCP_MODE` | — (start-up report item; agents get no tool) |
 | App's MCP server did not start in 15 s | `Err(retryable)` | `CRAFT_SERVER_START_FAILED` | tool result `{"error":"The app didn't start.","code":"CRAFT_SERVER_START_FAILED"}` |
 | Tool not offered to this session | `Err(permanent)` | `CRAFT_TOOL_NOT_OFFERED` | tool result `{"error":"This tool isn't available to you.","code":"CRAFT_TOOL_NOT_OFFERED"}` |

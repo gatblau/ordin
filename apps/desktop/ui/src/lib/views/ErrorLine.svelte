@@ -5,6 +5,7 @@
   // spec: ordin-desktop/components/ScreensModule#SVC_NOT_IN_THIS_VERSION
   import { t } from '../i18n/fluent';
   import type { ServiceError } from '../service-api/types.gen';
+  import HeldByLine from './HeldByLine.svelte';
 
   interface Props {
     error: ServiceError | null;
@@ -20,6 +21,8 @@
 
   let { error, serverName, onretry, onsignin, actionLabel }: Props = $props();
 
+  // SM-LIVE-4: a refusal held by a running task names it and offers Stop task.
+  const heldBy = $derived(error !== null && error.code === 'FILE_MOVE_IN_USE' && !!error.held_by_run);
   const transport = $derived(error !== null && (error.code === 'UI_IPC_FAILED' || error.code === 'UI_COMMAND_TIMEOUT'));
   const newerVersion = $derived(error !== null && error.code === 'SVC_NOT_IN_THIS_VERSION');
   const sentence = $derived.by(() => {
@@ -45,7 +48,8 @@
 
 {#if error !== null}
   <div class="error-line" role="alert">
-    {#if sentence !== ''}<p class="error-sentence">{sentence}</p>{/if}
+    {#if heldBy}<HeldByLine {error} />
+    {:else if sentence !== ''}<p class="error-sentence">{sentence}</p>{/if}
     {#if action !== null}
       <button type="button" onclick={press}>
         {actionLabel !== undefined ? actionLabel : action === 'try_again' ? t('error-try-again') : t('error-sign-in-again')}

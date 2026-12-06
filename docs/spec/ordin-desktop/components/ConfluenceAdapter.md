@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-026, ADR-029: approved content bound to what is sent, a failed first push, the audience read without the restriction scope; awaiting the user's review) · amended 2026-01-10 (automatic publishing off where an agent that can run commands may change the folder, and changed files through **Publish checked items…**, SA-CONF-AUTO-01 to 04, and a failed copy back on **Ready to publish**, SA-CONF-AUTO-05; approved by the user on 2026-01-10) · amended 2026-01-29 (the connection settings a test may override, CONF-SEAM-1 to CONF-SEAM-3; Approved by the user 2026-01-29)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-confluence` · **Build phase:** 5 · **Programs:** D
 > **Dependencies:** Identity, Approval Service, File Service, Journal
 
@@ -149,7 +149,7 @@ pub enum PublishedCopyState { ReadyToPublish, AwaitingApproval, Current, OutOfDa
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum ExternalActionKind { SlackPost, ConnectionWrite, WrightrunRunStart, EmailSend, OriginPush, CopyPublish, TelegramPost,
+pub enum ExternalActionKind { SlackPost, ConnectionWrite, HostedRunStart, EmailSend, OriginPush, CopyPublish, TelegramPost,
                               PullRequestOpened, HandoverWritten }   // 2C C-7
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -613,7 +613,7 @@ A renamed attachment sends the file's bytes, so it is marked and held under the 
 
 ### 8. Audience (C-42)
 
-1. Page: without the restriction-read scope the restrictions are not read and the space permissions below answer, since a restriction only narrows what the space allows. Otherwise read restrictions on `read`; with restrictions, principals are the listed users and groups; line = up to two group names joined with " and ", plus "and N people" for individual users. Without page restrictions, read the space permissions: principals with `read` on `space`; a grant to anonymous → "Anyone on the internet"; to all licensed users (`confluence-users` group) → "Everyone in the company"; a group principal with no name in the reply is shown by its id in the line and tested against `confluence-users` by id as well as by name. Only a principal of type `user` counts as a person; a principal of any type other than `anonymous`, `group` or `user` is not known, is counted as nobody, and `people` is then absent: the line is "Audience not known", or "{line} and others not known" when others are named.
+1. Page: without the restriction-read scope the restrictions are not read and the space permissions below answer, since a restriction only narrows what the space allows. Otherwise read restrictions on `read`; with restrictions, principals are the listed users and groups; line = up to two group names joined with " and ", plus "and N people" for individual users. Without page restrictions, read the space permissions: principals with `read` on `space`; a grant to anonymous → "Anyone on the internet"; to all licensed users (`confluence-users` group) → "Everyone with access to your Confluence site"; a group principal with no name in the reply is shown by its id in the line and tested against `confluence-users` by id as well as by name. Only a principal of type `user` counts as a person; a principal of any type other than `anonymous`, `group` or `user` is not known, is counted as nobody, and `people` is then absent: the line is "Audience not known", or "{line} and others not known" when others are named.
 2. A 403 on either read, or an empty result → fallback `Audience { line: "everyone who can open it", everyone_who_can_open: true, principals: [] }`.
 
 ### 9. Conversions

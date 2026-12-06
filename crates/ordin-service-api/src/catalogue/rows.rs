@@ -65,6 +65,8 @@ service_catalogue! {
     workspaces rename_group workspaces_rename_group => ::ordin_service_api::commands::workspaces::WorkspacesRenameGroupInput => ::ordin_service_api::commands::workspaces::GroupEntry, Local, Change, Interactive;
     workspaces bin_group workspaces_bin_group => ::ordin_service_api::commands::workspaces::WorkspacesBinGroupInput => ::ordin_service_api::commands::workspaces::GroupBinTicket, Local, Change, Interactive;
     workspaces restore_group workspaces_restore_group => ::ordin_service_api::commands::workspaces::WorkspacesRestoreGroupInput => ::ordin_service_api::commands::workspaces::GroupEntry, Local, Change, Interactive;
+    workspaces code_settings workspaces_code_settings => ::ordin_service_api::commands::workspaces::WorkspacesCodeSettingsInput => Vec<::ordin_service_api::commands::workspaces::RepositoryCodeSetting>, Local, Read, Interactive;
+    workspaces set_workflow_commit workspaces_set_workflow_commit => ::ordin_service_api::commands::workspaces::WorkspacesSetWorkflowCommitInput => ::ordin_service_api::commands::workspaces::RepositoryCodeSetting, Local, Change, Interactive;
     workspaces link_progress workspaces_link_progress => ::ordin_service_api::commands::workspaces::WorkspacesLinkProgressInput => ::ordin_service_api::commands::workspaces::LinkProgress, Any, Read, Interactive;
     workspaces set_grant workspaces_set_grant => ::ordin_service_api::commands::workspaces::WorkspacesSetGrantInput => Option<::ordin_service_api::commands::workspaces::FolderGrant>, Any, Change, Interactive;
     workspaces grants workspaces_grants => ::ordin_service_api::commands::workspaces::WorkspacesGrantsInput => Vec<::ordin_service_api::commands::workspaces::FolderGrant>, Any, Read, Interactive;
@@ -151,6 +153,7 @@ service_catalogue! {
     runs stop runs_stop => ::ordin_service_api::commands::runs::RunsStopInput => ::ordin_service_api::Done, Any, Change, Interactive;
     runs answer runs_answer => ::ordin_service_api::commands::runs::RunsAnswerInput => ::ordin_service_api::Done, Any, Change, Interactive;
     runs try_again runs_try_again => ::ordin_service_api::commands::runs::RunsTryAgainInput => ::ordin_service_api::commands::runs::RunsTryAgainResult, Any, Change, Interactive;
+    runs steer runs_steer => ::ordin_service_api::commands::runs::RunsSteerInput => ::ordin_service_api::commands::runs::SteerOutcome, Local, Change, Interactive;
     runs undo_changes runs_undo_changes => ::ordin_service_api::commands::runs::RunsUndoChangesInput => ::ordin_service_api::commands::runs::RunUndone, Any, Change, Interactive;
     runs start_task runs_start_task => ::ordin_service_api::commands::runs::RunsStartTaskInput => ::ordin_service_api::commands::runs::RunsStartTaskResult, Any, Change, Interactive;
     crews get crews_get => ::ordin_service_api::commands::crews::CrewsGetInput => ::ordin_service_api::commands::crews::CrewsGetResult, Any, Read, Interactive;
@@ -359,6 +362,12 @@ service_catalogue! {
     handover open_link handover_open_link => ::ordin_service_api::commands::handover::HandoverOpenLinkInput => ::ordin_service_api::commands::handover::LinkOpened, Local, Change, Interactive;
     projects open projects_open => ::ordin_service_api::commands::projects::ProjectsOpenInput => ::ordin_service_api::commands::projects::Project, Local, Change, Interactive;
     projects get projects_get => ::ordin_service_api::commands::projects::ProjectsGetInput => ::ordin_service_api::commands::projects::Project, Local, Read, Interactive;
+    projects for_place projects_for_place => ::ordin_service_api::commands::projects::ProjectsForPlaceInput => Option<::ordin_service_api::commands::projects::Project>, Local, Read, Interactive;
+    projects coding_task projects_coding_task => ::ordin_service_api::commands::projects::ProjectsCodingTaskInput => ::ordin_service_api::commands::projects::CodingTask, Local, Read, Interactive;
+    projects workflow_branches projects_workflow_branches => ::ordin_service_api::commands::projects::ProjectsWorkflowBranchesInput => Vec<::ordin_service_api::commands::projects::WorkflowBranch>, Local, Read, Interactive;
+    projects bring_in_branch projects_bring_in_branch => ::ordin_service_api::commands::projects::ProjectsBringInBranchInput => ::ordin_service_api::commands::projects::ReviewTask, Local, Change, Interactive;
+    projects push_branch projects_push_branch => ::ordin_service_api::commands::projects::ProjectsPushBranchInput => ::ordin_service_api::commands::projects::ProjectsPushBranchResult, Local, Change, Interactive;
+    projects remove_branch projects_remove_branch => ::ordin_service_api::commands::projects::ProjectsRemoveBranchInput => ::ordin_service_api::Done, Local, Change, Interactive;
     projects close projects_close => ::ordin_service_api::commands::projects::ProjectsCloseInput => ::ordin_service_api::commands::projects::Project, Local, Change, Interactive;
     projects status projects_status => ::ordin_service_api::commands::projects::ProjectsStatusInput => Vec<::ordin_service_api::commands::projects::StatusEntry>, Local, Read, Interactive;
     projects diff projects_diff => ::ordin_service_api::commands::projects::ProjectsDiffInput => String, Local, Read, Interactive;
@@ -377,7 +386,10 @@ service_catalogue! {
     projects set_git_host_approval projects_set_git_host_approval => ::ordin_service_api::commands::projects::ProjectsSetGitHostApprovalInput => ::ordin_service_api::commands::projects::GithubOperationSetting, Local, Change, Interactive;
     projects language_plugins projects_language_plugins => ::ordin_service_api::commands::projects::ProjectsLanguagePluginsInput => Vec<::ordin_service_api::commands::projects::LanguagePlugin>, Local, Read, Interactive;
     projects configure_language projects_configure_language => ::ordin_service_api::commands::projects::ProjectsConfigureLanguageInput => ::ordin_service_api::commands::projects::LanguagePlugin, Local, Change, Interactive;
-    projects restart_language_server projects_restart_language_server => ::ordin_service_api::commands::projects::ProjectsRestartLanguageServerInput => ::ordin_service_api::Done, Local, Change, Interactive;
+    projects restart_language_server projects_restart_language_server => ::ordin_service_api::commands::projects::ProjectsRestartLanguageServerInput => ::ordin_service_api::commands::projects::ProjectsRestartLanguageServerResult, Local, Change, Interactive;
+    projects set_language_server_path projects_set_language_server_path => ::ordin_service_api::commands::projects::ProjectsSetLanguageServerPathInput => ::ordin_service_api::commands::projects::LanguagePlugin, Any, Change, Interactive;
+    projects check_language_helper projects_check_language_helper => ::ordin_service_api::commands::projects::ProjectsCheckLanguageHelperInput => ::ordin_service_api::commands::projects::LanguageHelperHealth, Local, Read, Interactive;
+    projects install_language_helper projects_install_language_helper => ::ordin_service_api::commands::projects::ProjectsInstallLanguageHelperInput => ::ordin_service_api::commands::projects::LanguageHelperHealth, Local, Change, Interactive;
     projects language_servers_answer projects_language_servers_answer => ::ordin_service_api::commands::projects::ProjectsLanguageServersAnswerInput => Option<bool>, Local, Read, Interactive;
     projects answer_language_servers projects_answer_language_servers => ::ordin_service_api::commands::projects::ProjectsAnswerLanguageServersInput => ::ordin_service_api::Done, Local, Change, Interactive;
     projects editor_open projects_editor_open => ::ordin_service_api::commands::projects::ProjectsEditorOpenInput => ::ordin_service_api::commands::projects::EditorSession, Local, Change, Interactive;

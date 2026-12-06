@@ -18,6 +18,7 @@ error-wci-duplicate = Ese archivo ya está en la copia de trabajo.
 error-wci-path-invalid = La ubicación del archivo está vacía o es demasiado larga. Revísala e inténtalo de nuevo.
 error-wci-version-invalid = La etiqueta de versión del archivo está vacía o es demasiado larga. Inténtalo de nuevo.
 error-ws-bin-mismatch = El registro de cuándo se envió este espacio de trabajo a la papelera no encaja con su estado. Inténtalo de nuevo.
+error-ws-commit-not-confirmed = Para activarlo hace falta que lo confirmes antes. No se ha cambiado nada.
 error-ws-datastore-unavailable = ordin no puede acceder ahora mismo a su trabajo guardado. Inténtalo de nuevo en un momento.
 error-ws-files-failed = ordin no ha podido guardar ni leer ese archivo. Inténtalo de nuevo.
 error-ws-file-name-invalid = Ese nombre de archivo no se puede usar. Elige un nombre más corto sin barras.

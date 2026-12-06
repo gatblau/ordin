@@ -192,7 +192,12 @@ struct NoInstaller;
 
 #[async_trait::async_trait]
 impl ServerInstaller for NoInstaller {
-    async fn ensure(&self, _: &str, _: &ServerPin) -> Result<ServerLaunch, String> {
+    async fn ensure(
+        &self,
+        _: &str,
+        _: &ServerPin,
+        _: Option<&std::path::Path>,
+    ) -> Result<ServerLaunch, String> {
         Err("refused".to_owned())
     }
 }

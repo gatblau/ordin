@@ -185,7 +185,7 @@ async fn declaration_too_large() {
         .expect("a declaration of exactly 1 MiB");
 }
 
-// Row: wrightrun-declaration.yaml does not parse into the Rules Engine's Declaration.
+// Row: ordin-declaration.yaml does not parse into the Rules Engine's Declaration.
 #[tokio::test]
 async fn declaration_invalid() {
     let f = Fixture::new().await;
@@ -196,7 +196,7 @@ async fn declaration_invalid() {
         b"format-version: one\n".to_vec(),
         vec![0xff, 0xfe, 0x00],
     ] {
-        std::fs::write(installed.folder.join("wrightrun-declaration.yaml"), &text).expect("write");
+        std::fs::write(installed.folder.join("ordin-declaration.yaml"), &text).expect("write");
         let error = f
             .inspector
             .inspect(&installed.request(AgentInstanceId::new()))

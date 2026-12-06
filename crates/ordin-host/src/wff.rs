@@ -1034,6 +1034,7 @@ fn step_to_domain(
             asks_first,
             ordin_checks,
             if_it_fails,
+            code_in,
         } => {
             let group = parse_position(position)
                 .and_then(|p| p.last().copied())
@@ -1049,6 +1050,7 @@ fn step_to_domain(
                 asks_first: *asks_first,
                 ordin_checks_result: *ordin_checks,
                 if_it_fails: *if_it_fails,
+                code_in: *code_in,
             })
         }
         WorkflowFileStep::If {
@@ -1145,4 +1147,44 @@ pub(crate) fn estimate_counts(steps: &[WorkflowFileStep]) -> (u32, u32) {
         }
     }
     (agent_steps, ordin_turns)
+}
+
+/// OH-WFC-3: whether any agent step, at any depth, changes a linked repository (CO-CODE-1).
+// spec: ordin-desktop/components/OrdinHost#OH-WFC-3
+pub(crate) fn has_coding_step(steps: &[WorkflowFileStep]) -> bool {
+    steps.iter().any(|step| match step {
+        WorkflowFileStep::Agent { code_in, .. } => code_in.is_some(),
+        WorkflowFileStep::If { paths, .. } => paths.iter().any(|p| has_coding_step(&p.steps)),
+        WorkflowFileStep::Each { steps, .. } | WorkflowFileStep::Until { steps, .. } => {
+            has_coding_step(steps)
+        }
+        WorkflowFileStep::Call { .. } => false,
+    })
+}
+
+/// OH-WFC-2: a workflow copied out of where it was saved never carries "Commit when it finishes",
+/// and its coding steps' repositories are cleared unless the copy stays in the same workspace.
+// spec: ordin-desktop/components/OrdinHost#OH-WFC-2
+pub(crate) fn keep_local_out(file: &mut WorkflowFile, keep_code_in: bool) {
+    file.commit_when_finishes = false;
+    if !keep_code_in {
+        clear_code_in(&mut file.steps);
+    }
+}
+
+fn clear_code_in(steps: &mut [WorkflowFileStep]) {
+    for step in steps {
+        match step {
+            WorkflowFileStep::Agent { code_in, .. } => *code_in = None,
+            WorkflowFileStep::If { paths, .. } => {
+                for p in paths {
+                    clear_code_in(&mut p.steps);
+                }
+            }
+            WorkflowFileStep::Each { steps, .. } | WorkflowFileStep::Until { steps, .. } => {
+                clear_code_in(steps)
+            }
+            WorkflowFileStep::Call { .. } => {}
+        }
+    }
 }

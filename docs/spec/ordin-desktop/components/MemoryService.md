@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (rule Y; recall limits; as-built readings of Step 42) · amended 2026-01-28 (the memory models download on first use, MEM-MD-1 to MEM-MD-4; Approved by the user 2026-01-28) · amended January 2026 (ADR-118, ADR-120: facts as triples, the vocabulary, conflicts, passages and the diagram, MEM-TR-1 to MEM-TR-11, M-10; Approved by the user January 2026) · amended January 2026 (MEM-TR-9 an agent's link at most 0.85, MEM-TR-12 an agent ends only its own facts; Approved by the user January 2026) · amended January 2026 (MEM-TR-13, one claim per fact and a link word that is not a kind of note; user decision) · amended January 2026 (MEM-TR-13 (d), a kind-of-note word is refused when used by key too; user decision) · amended January 2026 (MEM-MD-4's sentence sends the person to no one; user decision)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.68.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-memory-service` · **Build phase:** 5 · **Programs:** D P A
 > **Dependencies:** MCP Front, Journal
 

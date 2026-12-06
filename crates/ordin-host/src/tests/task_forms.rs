@@ -2212,13 +2212,9 @@ async fn error_a_document_agents_document_in_a_closed_repository_is_refused() {
     assert!(w.tasks().is_empty(), "nothing started");
 }
 
-// ---------------------------------------------------------------- OH-OUT-1 to OH-OUT-4
+// ---------------------------------------------------------------- OH-OUT-1, OH-OUT-4, OH-SUB-1 to OH-SUB-9
 
 const OWN_ROOT: &str = "/Users/asha/Documents/ordin/Payments";
-
-fn today() -> String {
-    chrono::Local::now().format("%Y-%m-%d").to_string()
-}
 
 /// W has no results folder; its own folder is at OWN_ROOT. Returns the folder's place.
 fn own_folder(w: &World) -> PlaceId {
@@ -2232,18 +2228,53 @@ fn own_folder(w: &World) -> PlaceId {
     place
 }
 
-fn own_sentence(kind: &str, name: &str) -> String {
+/// OH-SUB-4: what the agent is told for `folder`.
+fn own_sentence(folder: &str) -> String {
     format!(
-        "Save the files this task makes in {OWN_ROOT}/{kind}/{name}/. Create that folder if it is missing. Do not change other files in {OWN_ROOT}."
+        "Save the files this task makes in {OWN_ROOT}/{folder}. Create that folder if it is missing. Name each file by what it holds, in a few words; if the name is taken, add (2). Do not change other files in {OWN_ROOT}."
     )
 }
 
-// Scenario: Happy path — a task is told its folder and may write there (OH-OUT-1)
+/// The own folder holds these folders: (folder, its direct sub-folders); "" is the root.
+fn own_folders(w: &World, folders: &[(&str, &[&str])]) {
+    let mut held = w.f.files.subfolders.lock().unwrap();
+    for (folder, subs) in folders {
+        held.insert(
+            (*folder).to_owned(),
+            subs.iter().map(|s| (*s).to_owned()).collect(),
+        );
+    }
+}
+
+/// The next answers to the one question, in order; an `Err` is the adapter's code.
+fn answers(w: &World, answers: &[Result<&str, &str>]) {
+    let mut queue = w.f.supervisor.answers.lock().unwrap();
+    for a in answers {
+        queue.push_back(a.map(str::to_owned).map_err(str::to_owned));
+    }
+}
+
+fn asked(w: &World) -> Vec<ordin_runtime_adapter::AskOnce> {
+    w.f.supervisor.asked.lock().unwrap().clone()
+}
+
+const ACME: &str =
+    r#"{"summary":"Read Acme's supply agreement","category":"Suppliers","sub_category":"Acme"}"#;
+
+// Scenario: Happy path — a request about a supplier's contract (OH-SUB-1, OH-SUB-4)
 // spec: ordin-desktop/components/OrdinHost#OH-OUT-1
+// spec: ordin-desktop/components/OrdinHost#OH-SUB-1
+// spec: ordin-desktop/components/OrdinHost#OH-SUB-4
+// spec: ordin-desktop/components/OrdinHost#OH-SUB-9
 #[tokio::test]
-async fn happy_path_a_task_is_told_its_own_folder_and_may_write_there() {
+async fn happy_path_a_request_about_a_suppliers_contract_is_filed_by_subject() {
     let w = documents_world().await;
     let own = own_folder(&w);
+    own_folders(
+        &w,
+        &[("", &["Suppliers", "other"]), ("Suppliers", &["Acme"])],
+    );
+    answers(&w, &[Ok(&format!("```json\n{ACME}\n```"))]);
     let outcome = w
         .start(w.request(COMPARE, compare_values(&w)))
         .await
@@ -2255,108 +2286,225 @@ async fn happy_path_a_task_is_told_its_own_folder_and_may_write_there() {
     let tasks = w.tasks();
     assert_eq!(
         results_arguments(&tasks[0]),
-        vec![own_sentence(
-            "reports",
-            &format!("Compare documents {}", today())
-        )]
+        vec![own_sentence("Suppliers/Acme")]
+    );
+    assert_eq!(
+        tasks[0].0.summary.as_deref(),
+        Some("Read Acme's supply agreement")
     );
     assert!(w.grants().contains(&(
         w.agent.agent_instance_id,
         own,
         Some(FolderAccess::ReadAndChange)
     )));
+    let q = &asked(&w)[0];
+    assert_eq!(q.level, ordin_runtime_adapter::ModelLevel::Smaller);
+    assert!(q.input.starts_with("REQUEST:\n"), "{}", q.input);
+    assert!(q.input.contains("FILE: acme.pdf\n"), "{}", q.input);
+    assert!(
+        q.input
+            .contains("FOLDERS:\nSuppliers\nSuppliers/Acme\nLANGUAGE: "),
+        "{}",
+        q.input
+    );
+    assert!(q.instructions.contains("Do not carry out the request"));
 }
 
-// Scenario: Happy path — a second run the same day gets its own sub-folder (OH-OUT-1)
+// Scenario: Edge — a new subject (OH-SUB-4)
 #[tokio::test]
-async fn happy_path_a_second_run_the_same_day_is_numbered() {
+async fn edge_a_new_subject_is_named_and_ordin_creates_nothing() {
     let w = documents_world().await;
-    let own = own_folder(&w);
-    let first = format!("reports/Compare documents {}", today());
-    w.f.files.folders.lock().unwrap().push((own, first.clone()));
+    own_folder(&w);
+    answers(
+        &w,
+        &[Ok(
+            r#"{"summary":"Plan the 2027 budget","category":"Finance","sub_category":"Budgets"}"#,
+        )],
+    );
     w.start(w.request(COMPARE, compare_values(&w)))
         .await
         .unwrap();
     assert_eq!(
         results_arguments(&w.tasks()[0]),
-        vec![own_sentence(
-            "reports",
-            &format!("Compare documents {} (2)", today())
-        )]
+        vec![own_sentence("Finance/Budgets")]
+    );
+    assert!(w.f.files.moved.lock().unwrap().is_empty());
+}
+
+// OH-SUB-4: a name equal to an existing folder's but for case takes the existing spelling.
+#[tokio::test]
+async fn edge_an_existing_folder_keeps_its_spelling() {
+    let w = documents_world().await;
+    own_folder(&w);
+    own_folders(&w, &[("", &["Suppliers"]), ("Suppliers", &["Acme"])]);
+    answers(
+        &w,
+        &[Ok(
+            r#"{"summary":"s","category":"suppliers","sub_category":"ACME"}"#,
+        )],
+    );
+    w.start(w.request(COMPARE, compare_values(&w)))
+        .await
+        .unwrap();
+    assert_eq!(
+        results_arguments(&w.tasks()[0]),
+        vec![own_sentence("Suppliers/Acme")]
     );
 }
 
-// OH-OUT-1 step 3: past (99) the task id's first 8 characters are used.
+// Scenario: Edge — a type is not a subject (OH-SUB-3, OH-SUB-4)
+// spec: ordin-desktop/components/OrdinHost#OH-SUB-3
 #[tokio::test]
-async fn edge_past_ninety_nine_the_task_id_names_the_folder() {
+async fn edge_a_type_is_not_a_subject() {
     let w = documents_world().await;
-    let own = own_folder(&w);
-    let base = format!("Compare documents {}", today());
-    {
-        let mut folders = w.f.files.folders.lock().unwrap();
-        folders.push((own, format!("reports/{base}")));
-        for n in 2..=99 {
-            folders.push((own, format!("reports/{base} ({n})")));
-        }
+    own_folder(&w);
+    answers(
+        &w,
+        &[Ok(
+            r#"{"summary":"Compare the quotes","category":"reports","sub_category":null}"#,
+        )],
+    );
+    w.start(w.request(COMPARE, compare_values(&w)))
+        .await
+        .unwrap();
+    let tasks = w.tasks();
+    assert_eq!(results_arguments(&tasks[0]), vec![own_sentence("Unsorted")]);
+    // The summary is still the task's (OH-SUB-9).
+    assert_eq!(tasks[0].0.summary.as_deref(), Some("Compare the quotes"));
+}
+
+// Scenario: Error — no answer (OH-SUB-5)
+// spec: ordin-desktop/components/OrdinHost#OH-SUB-5
+#[tokio::test]
+async fn error_no_answer_files_to_unsorted_and_the_task_starts() {
+    for answer in [
+        Err("RA_DEADLINE"),
+        Err("RA_SIGNED_OUT"),
+        Ok("I would rather not."),
+    ] {
+        let w = documents_world().await;
+        own_folder(&w);
+        answers(&w, &[answer]);
+        let outcome = w
+            .start(w.request(COMPARE, compare_values(&w)))
+            .await
+            .unwrap();
+        assert!(
+            matches!(outcome, StartTaskOutcome::Started { .. }),
+            "{answer:?}"
+        );
+        let tasks = w.tasks();
+        assert_eq!(
+            results_arguments(&tasks[0]),
+            vec![own_sentence("Unsorted")],
+            "{answer:?}"
+        );
+        assert_eq!(tasks[0].0.summary, None, "{answer:?}");
     }
+    // A harness that offers no question at all.
+    let w = documents_world().await;
+    own_folder(&w);
     w.start(w.request(COMPARE, compare_values(&w)))
         .await
         .unwrap();
-    let task = &w.tasks()[0].0;
-    let id: String = task.id.to_string().chars().take(8).collect();
     assert_eq!(
         results_arguments(&w.tasks()[0]),
-        vec![own_sentence("reports", &format!("{base} {id}"))]
+        vec![own_sentence("Unsorted")]
     );
 }
 
-// Scenario: Happy path — Ordin's kind wins over the words (OH-OUT-2, OH-OUT-3)
-// spec: ordin-desktop/components/OrdinHost#OH-OUT-2
-// spec: ordin-desktop/components/OrdinHost#OH-OUT-3
-#[tokio::test]
-async fn happy_path_ordins_kind_wins_over_the_words() {
-    let w = documents_world().await;
-    own_folder(&w);
-    w.f.workspaces.folders.lock().unwrap()[0].granted = true;
-    w.f.open().await;
-    w.f.tool(
-        "delegate",
-        json!({
-            "agent": w.agent.agent_instance_id.to_string(),
-            "brief": "Turn these notes into something I can send",
-            "kind": "drafts"
-        }),
-    )
-    .await
-    .unwrap();
-    let expected = format!(
-        "Turn these notes into something I can send\n\n{}",
-        own_sentence(
-            "drafts",
-            &format!("Turn these notes into something I can send {}", today())
-        )
-    );
-    assert_eq!(w.tasks()[0].0.free_text.as_deref(), Some(expected.as_str()));
+fn sha256_of(text: &str) -> String {
+    use sha2::Digest;
+    format!("{:x}", sha2::Sha256::digest(text.as_bytes()))
 }
 
-// Scenario: Happy path — a task the words do not place goes to other (OH-OUT-2)
+/// Starts a task filed to `Unsorted/` whose run wrote `path` at `hash`, then ends the run.
+async fn unsorted_task_ends(w: &World, path: &str, hash: String) {
+    let own = own_folder(w);
+    own_folders(w, &[("", &["Suppliers"]), ("Suppliers", &["Acme"])]);
+    answers(w, &[Err("RA_DEADLINE"), Ok(ACME)]);
+    w.start(w.request(COMPARE, compare_values(w)))
+        .await
+        .unwrap();
+    let run_id = w.f.supervisor.task_runs.lock().unwrap()[0];
+    w.f.files
+        .written_hashes
+        .lock()
+        .unwrap()
+        .insert(run_id, vec![(own, path.to_owned(), hash)]);
+    w.f.supervisor.end(run_id);
+    for _ in 0..50 {
+        if asked(w).len() >= 2 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+}
+
+// Scenario: Happy path — filed at the end (OH-SUB-6)
+// spec: ordin-desktop/components/OrdinHost#OH-SUB-6
 #[tokio::test]
-async fn happy_path_a_task_the_words_do_not_place_goes_to_other() {
+async fn happy_path_an_unsorted_task_is_filed_when_it_ends() {
+    let w = documents_world().await;
+    let path = "Unsorted/Notes on rates.md";
+    unsorted_task_ends(&w, path, sha256_of(path)).await;
+    assert_eq!(
+        *w.f.files.moved.lock().unwrap(),
+        vec![(path.to_owned(), "Suppliers/Acme/".to_owned())]
+    );
+    let q = &asked(&w)[1];
+    assert!(q.input.contains("FILE: Notes on rates.md\n"), "{}", q.input);
+}
+
+// Scenario: Edge — the person's change is kept (OH-SUB-6, OH-SUB-7)
+// spec: ordin-desktop/components/OrdinHost#OH-SUB-7
+#[tokio::test]
+async fn edge_a_file_the_person_changed_is_not_moved() {
+    let w = documents_world().await;
+    unsorted_task_ends(
+        &w,
+        "Unsorted/Notes on rates.md",
+        sha256_of("the run's text"),
+    )
+    .await;
+    assert!(w.f.files.moved.lock().unwrap().is_empty());
+}
+
+// Error Table: at the end, `files.move` refuses → the file stays; the task's end is still shown.
+#[tokio::test]
+async fn error_a_refused_move_leaves_the_file() {
+    let w = documents_world().await;
+    w.f.f.always("files.move_into", "FILE_MOVE_IN_USE", false);
+    let path = "Unsorted/Notes on rates.md";
+    unsorted_task_ends(&w, path, sha256_of(path)).await;
+    assert!(w.f.files.moved.lock().unwrap().is_empty());
+}
+
+// Scenario: Edge — other can go (OH-SUB-8)
+// spec: ordin-desktop/components/OrdinHost#OH-SUB-8
+#[tokio::test]
+async fn edge_other_is_never_offered_nor_written_to() {
     let w = documents_world().await;
     own_folder(&w);
-    w.f.workspaces.folders.lock().unwrap()[0].granted = true;
-    w.f.open().await;
-    w.f.tool(
-        "delegate",
-        json!({ "agent": w.agent.agent_instance_id.to_string(), "brief": "Tidy the folder" }),
-    )
-    .await
-    .unwrap();
-    let expected = format!(
-        "Tidy the folder\n\n{}",
-        own_sentence("other", &format!("Tidy the folder {}", today()))
+    own_folders(&w, &[("", &["other", "reports", "Suppliers"])]);
+    answers(
+        &w,
+        &[Ok(r#"{"summary":"Tidy the folder","category":"other"}"#)],
     );
-    assert_eq!(w.tasks()[0].0.free_text.as_deref(), Some(expected.as_str()));
+    w.start(w.request(COMPARE, compare_values(&w)))
+        .await
+        .unwrap();
+    let q = &asked(&w)[0];
+    assert!(
+        q.input.contains("FOLDERS:\nSuppliers\nLANGUAGE: "),
+        "{}",
+        q.input
+    );
+    assert_eq!(
+        results_arguments(&w.tasks()[0]),
+        vec![own_sentence("Unsorted")]
+    );
 }
 
 // Scenario: Edge — a team workspace keeps its results folder (OH-OUT-1)
@@ -2373,7 +2521,8 @@ async fn edge_a_team_workspace_keeps_its_results_folder() {
     assert_eq!(w.f.f.count("workspaces.own_folder"), 0);
 }
 
-// Scenario: Edge — a coding task is not given an output folder (OH-OUT-1)
+// Scenario: Edge — a coding task is not given an output folder; it asks for the summary only
+// (OH-OUT-1, OH-SUB-1)
 #[tokio::test]
 async fn edge_a_coding_task_gets_no_own_folder() {
     let w = engineering_world().await;
@@ -2384,6 +2533,12 @@ async fn edge_a_coding_task_gets_no_own_folder() {
         .lock()
         .unwrap()
         .insert(w.docs, (ordin_types::ProjectId::new(), true));
+    answers(
+        &w,
+        &[Ok(
+            r#"{"summary":"Apply phase 2 of the key rotation plan"}"#,
+        )],
+    );
     w.start(w.request(
         APPLY,
         vec![
@@ -2397,6 +2552,11 @@ async fn edge_a_coding_task_gets_no_own_folder() {
     assert_eq!(tasks[0].1, WorkKind::Code);
     assert!(results_arguments(&tasks[0]).is_empty());
     assert!(!w.grants().iter().any(|(_, p, _)| *p == own));
+    assert_eq!(
+        tasks[0].0.summary.as_deref(),
+        Some("Apply phase 2 of the key rotation plan")
+    );
+    assert!(!asked(&w)[0].input.contains("FOLDERS:"));
 }
 
 // An agent that already holds read and change on the own folder gets no second grant.
@@ -2418,14 +2578,14 @@ async fn edge_a_held_grant_is_not_set_again() {
     assert!(!w.grants().iter().any(|(_, p, _)| *p == own));
 }
 
-// Scenario: Error — the own folder, its name or the grant fails (OH-OUT-1, OH-OUT-4)
+// Scenario: Error — the own folder or the grant fails (OH-OUT-1, OH-OUT-4); a failed folder listing
+// only leaves the folders out of the question (OH-SUB-3).
 // spec: ordin-desktop/components/OrdinHost#OH-OUT-4
 #[tokio::test]
 async fn error_a_failure_leaves_the_sentence_out_and_the_task_starts() {
     for (call, code) in [
         ("workspaces.own_folder", "WS_NOT_FOUND"),
         ("files.place", "FILE_PLACE_NOT_FOUND"),
-        ("files.folder_exists", "FILE_IO"),
         ("workspaces.grants", "WS_DATASTORE_UNAVAILABLE"),
         ("workspaces.set_grant", "WS_NOT_ACTIVE"),
     ] {
@@ -2439,11 +2599,8 @@ async fn error_a_failure_leaves_the_sentence_out_and_the_task_starts() {
             let mut args = Vec::new();
             let mut text = None;
             let naming = crate::tools::TaskNaming {
-                task_id: ordin_types::TaskId::new(),
-                title: Some("Compare documents".into()),
-                kind: None,
-                command: Some("compare-documents".into()),
-                brief: "Compare documents".into(),
+                request: "Compare documents".into(),
+                files: vec![],
             };
             w.f.host
                 .name_task_folder(
@@ -2469,6 +2626,41 @@ async fn error_a_failure_leaves_the_sentence_out_and_the_task_starts() {
             "{call}: no grant"
         );
     }
+    let w = documents_world().await;
+    own_folder(&w);
+    w.f.f.always("files.subfolders", "FILE_IO", false);
+    answers(&w, &[Ok(ACME)]);
+    w.start(w.request(COMPARE, compare_values(&w)))
+        .await
+        .unwrap();
+    assert_eq!(
+        results_arguments(&w.tasks()[0]),
+        vec![own_sentence("Suppliers/Acme")]
+    );
+}
+
+// OH-OUT-3 and OH-SUB-8: `kind` is still accepted, and ignored.
+#[tokio::test]
+async fn edge_a_kind_is_accepted_and_ignored() {
+    let w = documents_world().await;
+    own_folder(&w);
+    w.f.workspaces.folders.lock().unwrap()[0].granted = true;
+    w.f.open().await;
+    w.f.tool(
+        "delegate",
+        json!({
+            "agent": w.agent.agent_instance_id.to_string(),
+            "brief": "Turn these notes into something I can send",
+            "kind": "drafts"
+        }),
+    )
+    .await
+    .unwrap();
+    let expected = format!(
+        "Turn these notes into something I can send\n\n{}",
+        own_sentence("Unsorted")
+    );
+    assert_eq!(w.tasks()[0].0.free_text.as_deref(), Some(expected.as_str()));
 }
 
 // Scenario: Error — an unknown kind is refused (OH-OUT-3)

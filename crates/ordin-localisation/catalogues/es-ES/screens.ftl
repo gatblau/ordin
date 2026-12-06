@@ -8,6 +8,11 @@ rail-home-count = Inicio, { $count } sin leer
 rail-search = Buscar o ir a…
 rail-language = Idioma
 rail-language-settings = Ajustes de idioma…
+# SM-TS-1: the side rail's Text size button and its menu; $percent is the size in use.
+rail-text-size = Tamaño del texto, { $percent } %
+rail-text-size-menu = Tamaño del texto
+text-size-percent = { $percent } %
+text-size-default = Tamaño predeterminado
 rail-new-workspace = Nuevo espacio de trabajo
 rail-new-workspace-create = Crear
 # SM-TW-3: under New workspace, on this computer only (ADR-121).
@@ -20,7 +25,21 @@ pane-rail-collapse = Ocultar el panel lateral
 pane-rail-restore = Mostrar el panel lateral
 pane-conversation-collapse = Ocultar la conversación
 pane-conversation-restore = Mostrar la conversación
-pane-agent-work = Ampliar la conversación para trabajar con agentes
+pane-agent-work = Trabajar con agentes: conversación amplia y panel lateral plegado
+pane-focus-screen = Centrarse en esta pantalla
+pane-focus-screen-waiting = Centrarse en esta pantalla · { $count } esperando tu respuesta
+agent-runs-heading = Trabajo de agentes en este espacio de trabajo
+agent-runs-open = Abrir
+agent-runs-title = Trabajo de agentes
+agent-runs-list = Trabajo de agentes en { $name }
+agent-runs-show = Mostrar el trabajo de agentes
+agent-runs-hide = Ocultar el trabajo de agentes
+agent-runs-none-code = No hay tareas de programación en curso.
+code-task-new = Nueva tarea de programación…
+code-task-title = Nueva tarea de programación
+code-task-what = ¿Qué debe hacer?
+code-task-hint = Cada tarea trabaja en su propia copia. Hasta tres a la vez.
+code-task-start = Empezar
 rail-settings = Ajustes
 rail-server-on = En { $server }
 rail-server-not-connected = Sin conexión · actualizado a las { $time }
@@ -69,8 +88,12 @@ screen-run = Progreso
 run-screen-asked = Pedido: { $brief }
 run-screen-show-all = Mostrar todo
 run-screen-show-less = Mostrar menos
+run-screen-show-request = Mostrar el pedido completo
+run-screen-hide-request = Ocultar el pedido completo
 run-screen-no-message = No dejó ningún mensaje.
 run-screen-try-again = Inténtalo de nuevo
+run-steer = Mensaje solo para este trabajo
+run-steer-send = Enviar
 run-screen-waiting = Todavía no ha empezado nada: primero la conversación necesita tu respuesta.
 screen-crew = Progreso del equipo de agentes
 screen-team-activity = Actividad del equipo
@@ -212,7 +235,7 @@ state-killed = Detenido
 add-title = Añadir a este espacio de trabajo
 add-intro = No se copia nada. Ordin guarda un enlace a donde están las cosas y solo las lee hasta que apruebes un cambio.
 add-sharepoint = SharePoint
-add-sharepoint-line = Sitios y bibliotecas de la empresa, normalmente de Word y PowerPoint
+add-sharepoint-line = Sitios y bibliotecas de SharePoint, normalmente de Word y PowerPoint
 add-confluence = Confluence
 add-confluence-line = Espacios y árboles de páginas
 add-local = Este ordenador
@@ -239,7 +262,7 @@ add-github-stopped = Detenido. No se ha guardado nada.
 add-github-existing = { $path } ya tenía este repositorio, así que se ha vinculado tal cual.
 add-github-sign-in-line = Este repositorio necesita que inicies sesión en GitHub.
 add-email = Correo…
-add-email-line = Mensajes de personas o empresas, o una carpeta de tu buzón
+add-email-line = Mensajes de los remitentes que elijas, o una carpeta de tu buzón
 add-linked = Vinculado
 add-search-label = Busca un sitio, una biblioteca, un espacio o una página
 add-search-none = No se ha encontrado nada para “{ $query }”. Prueba con otras palabras.
@@ -396,3 +419,92 @@ bin-emptied = Papelera vaciada: { $count ->
     [one] un espacio de trabajo eliminado
    *[other] { $count } espacios de trabajo eliminados
   }.
+
+## El grupo Código del árbol lateral (ScreensModule.md SM-CG-1 a SM-CG-4)
+tree-code = Código
+code-row-waiting = { $count } { $count ->
+    [one] cambio espera
+   *[other] cambios esperan
+} tu revisión
+code-open-changes = Revisar cambios
+code-open-terminal = Abrir terminal
+code-open-settings = Ajustes del proyecto
+code-open-in-editor = Abrir en el editor
+code-copy-path = Copiar ruta
+
+## Los elementos de la fase 8 del grupo Código, el selector Documentos · Código y un documento del repositorio (ScreensModule.md SM-CG-1, SM-CG-3, SM-CG-5, SM-CG-6)
+code-row-both-changed = { $count } { $count ->
+    [one] cambio espera
+   *[other] cambios esperan
+} — tú y el agente cambiasteis este archivo
+# SM-CT-3: el nombre accesible de la marca Git de una fila de Código (M, A, R, C).
+code-row-git-modified = Cambiado
+code-row-git-new = Nuevo
+code-row-git-renamed = Renombrado
+code-row-git-conflicted = En conflicto
+code-check-documents = Comprobar el código con los documentos
+code-show-as-document = Mostrar como documento
+code-show-in-code = Mostrar en Código
+# SM-MK-3, SM-MK-4: a Makefile's targets above the code editor.
+makefile-targets = Objetivos
+makefile-run = Ejecutar
+makefile-run-target = Ejecutar { $target }
+makefile-unsaved = Ejecuta el Makefile guardado
+# SM-CP-1 to SM-CP-9: the Commit pane in the side rail, and a file's diff.
+commit-open = Confirmar…
+commit-pane-title = Confirmar
+commit-pane-close = Cerrar el panel Confirmar
+commit-pane-resize = Cambiar el tamaño del panel Confirmar
+commit-pane-count = { $chosen } de { $total } { $total ->
+    [one] archivo
+   *[other] archivos
+}
+commit-pane-review-first = Un cambio de un agente en este archivo espera tu revisión.
+commit-pane-nothing = No hay nada que confirmar
+commit-pane-message = Mensaje de confirmación
+commit-pane-commit = Confirmar
+commit-pane-commit-push = Confirmar y subir
+commit-pane-committing = Confirmando…
+commit-pane-done = { $count ->
+    [one] Confirmado { $count } archivo
+   *[other] Confirmados { $count } archivos
+}
+commit-pane-pushed = { $count ->
+    [one] Confirmado y subido { $count } archivo
+   *[other] Confirmados y subidos { $count } archivos
+}
+commit-pane-not-pushed = { $count ->
+    [one] Confirmado { $count } archivo, sin subir
+   *[other] Confirmados { $count } archivos, sin subir
+}
+code-row-git-deleted = Eliminado
+file-diff-title = Cambios en un archivo
+code-also-in-code = También { $path } en Código
+code-check-question = ¿El código coincide con los documentos de este espacio de trabajo?
+
+## Coding runs and workflows that commit (ScreensModule.md SM-CG-7 to SM-CG-9)
+run-group-heading = { $request }
+changes-also-changed-by = También lo cambia { $run }
+changes-keep-accepted = Mantener el aceptado
+changes-use-this = Usar este
+code-settings = Ajustes de código…
+code-settings-commit = Los flujos de trabajo pueden confirmar en su propia rama de { $repository }
+code-settings-commit-title = ¿Permitir que los flujos de trabajo confirmen en { $repository }?
+code-settings-commit-body = Cada flujo de trabajo sigue necesitando activar su propio «Confirmar al terminar». Solo confirma en una rama propia, después de que pasen sus comprobaciones. Subir los cambios siempre te lo pregunta.
+code-settings-commit-verb = Permitir que confirmen
+code-settings-commit-off = Los flujos de trabajo ya no confirman en { $repository }.
+workflow-commit-when-finishes = Confirmar al terminar
+workflow-commit-not-allowed = No permitido en este espacio de trabajo
+workflow-step-changes-code = Cambia código en { $repository }
+workflow-step-repository = Repositorio
+workflow-step-repository-none = Ninguno — este paso no cambia código
+workflow-code-review-at-end = Revisas los cambios de código al final
+workflow-code-commits-to-branch = Confirma en su propia rama, { $branch }
+workflow-commit-checks-failed = Las comprobaciones fallaron, así que no se confirmó nada. Los cambios te esperan en Cambios pendientes.
+changes-branch-line = { $workflow } confirmó en { $branch }
+changes-bring-in = Traer
+changes-push-branch = Subir…
+changes-remove-branch = Quitar rama…
+changes-remove-branch-title = ¿Quitar la rama { $branch }?
+changes-remove-branch-body = Sus confirmaciones se quitan de este ordenador. No cambia nada en GitHub ni en GitLab.
+changes-remove-branch-verb = Quitar rama

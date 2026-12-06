@@ -21,7 +21,7 @@ bytes = { workspace = true }
 chrono = { workspace = true }
 # The per-source checks of `check_page` run concurrently within one 5 s budget (C-4).
 futures = { workspace = true }
-# Question-type patterns, compiled as wrightrun's `compile_pattern` (A-1).
+# Question-type patterns, compiled by `compile_pattern` (A-1).
 regex = { workspace = true }
 saphyr = { workspace = true }
 serde = { workspace = true }

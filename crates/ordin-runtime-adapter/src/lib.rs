@@ -47,8 +47,8 @@ pub use ordin_types::wire::run::{
 };
 
 pub use adapter::{
-    AdapterContext, PauseReason, ResumeDecision, RunEnd, RunEndReason, RunEvent, RunHandle,
-    RunSnapshot, RuntimeAdapter, StartInput, StartRun, UsageDelta,
+    AdapterContext, AskAnswer, AskOnce, PauseReason, ResumeDecision, RunEnd, RunEndReason,
+    RunEvent, RunHandle, RunSnapshot, RuntimeAdapter, StartInput, StartRun, UsageDelta,
 };
 pub use check::{
     check_handle, check_resume, check_snapshot, check_start, check_verb, end_state,

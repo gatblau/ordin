@@ -1,0 +1,39 @@
+# The base of the test images `ordin-ci:1.96` and `ordin-rust:1.96`, which every server-side test and
+# the release gate (`make gate-record`) run in. Written 2026-12-07 after the originals, built by hand,
+# were lost to an image prune; it holds what `make check` needs. Local images, never pushed.
+#
+# Built on the server, then the two layers on top (Dockerfile.lsp, Dockerfile.ort), for each tag:
+#   docker build -f scripts/test-image/Dockerfile.base -t ordin-ci:1.96 .
+#   docker build -f scripts/test-image/Dockerfile.lsp --build-arg BASE=ordin-ci:1.96 -t ordin-ci:1.96 .
+#   docker build -f scripts/test-image/Dockerfile.ort --build-arg BASE=ordin-ci:1.96 -t ordin-ci:1.96 .
+#   docker tag ordin-ci:1.96 ordin-rust:1.96
+# `ordin-rust` is the same image: it once lacked Node, and nothing relies on that.
+FROM node:24-trixie-slim AS node
+# Debian 13 (trixie): the prebuilt ONNX Runtime the memory service links needs glibc 2.38 and GCC 14's libstdc++.
+FROM rust:1.96-trixie
+
+# Tauri's Linux libraries (the desktop crate builds and its tests run), whisper.cpp's CMake and Clang
+# (the minutes switch), the audio and D-Bus headers (dictation, keychain), and the release scripts' tools.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential clang cmake pkg-config git jq shellcheck ca-certificates curl xz-utils \
+      libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev \
+      libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libdbus-1-dev libasound2-dev \
+      libsecret-1-dev xvfb \
+    && rm -rf /var/lib/apt/lists/*
+
+# Node, npm and npx for the screens' checks and tests.
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+ && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+
+# The pinned toolchain of rust-toolchain.toml, so no run downloads it, and cargo-deny for `make ci`.
+RUN rustup toolchain install 1.96.0 --profile minimal \
+      -c rustfmt -c clippy -c llvm-tools-preview -c rust-analyzer \
+ && rustup default 1.96.0 \
+ && cargo install --locked cargo-deny \
+ && rm -rf /usr/local/cargo/registry /usr/local/cargo/git \
+ && chmod -R a+rwX /usr/local/cargo /usr/local/rustup
+
+# The tests run as uid 1001 (the server's own user), with HOME and CARGO_HOME set by `docker run`.
+RUN useradd --uid 1001 --create-home ordin

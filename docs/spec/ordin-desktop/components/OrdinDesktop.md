@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended January 2026 (ADR-072) · amended 2026-01-10 (as-built readings) · amended January 2026 (FU-087, FU-126: write attribution at start, `SessionSetup.paused`; Approved by the user 2026-01-10) · amended January 2026 (Phase 11 reconciliation, SPEC-GAP-3, 5, 7–24; Approved by the user 2026-01-10, OQ-REC-1 to 5 open) · amended January 2026 (bundled agents and the inputs of a local session, closing OQ-REC-5 and OQ-REC-2; Approved by the user 2026-01-10, OQ-REC-6 and OQ-REC-8 open) · amended January 2026 (follow-ups of 2026-01-10: attachments for every run, closing OQ-REC-7; SPEC-GAP-25, 26, 27; OQ-REC-9 resolved; Approved by the user 2026-01-10) · amended January 2026 (Phase 11 follow-ups: SPEC-GAP-28 to 35, FU-138 program side, DSK-REC-33 to DSK-REC-41; Approved by the user 2026-01-10) · amended January 2026 (OQ-REC-10 and OQ-REC-11 resolved, DSK-REC-39 amended, the sources of `workspaces.tree`, DSK-REC-42 to DSK-REC-44; Approved by the user 2026-01-10, OQ-REC-12 and OQ-REC-13 open) · amended January 2026 (OQ-REC-12 resolved, the tree's running items, DSK-REC-45; Approved by the user 2026-01-10, "proceed with recommendations", OQ-REC-13 open) · amended 2026-01-28 (the memory models download on first use, DSK-MD-1 to DSK-MD-12; Approved by the user 2026-01-28) · amended 2026-01-29 (the Knowledge Service's background task at start, DSK-KS-1; Approved by the user 2026-01-29) · amended January 2026 (a team workspace's wiring and team knowledge on by default, DSK-TW-1 to DSK-TW-3, ADR-121; Approved by the user January 2026) · amended January 2026 (the Package Catalogue's notices loop at start, DSK-PKG-1; user decision) · amended January 2026 (the support file holds the last 3 days of logs, DSK-LOG-5; the bundled catalogue is re-read when its contents change, DSK-REC-39a; `app.open_web_page`, DSK-WEB-1; user decision) · amended January 2026 (user decision: Claude Code found by the Setup Assistant's rule, DSK-CC-1; the page `claude_code_install`, DSK-WEB-1; no sentence sends the person to IT, DSK-IT-1) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-02-11 (missing memory models offered at start, the document agent's memory, DSK-MD-15, DSK-MD-16; user decision) · amended 2026-02-11 (default memory rules, DSK-MEM-2, DSK-MEM-3; user decision) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.69.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `apps/desktop` (Tauri; package `ordin-desktop`, binary `ordin`) · **Build phase:** 12 · **Programs:** D
 > **Dependencies:** every module listed for D
 
@@ -325,7 +325,7 @@ tauri-plugin-deep-link = "2"         # HLD 05 *Desktop shell plugins* (0.50.0, A
     "windows": [],
     "security": {
       "csp": "default-src 'self'; script-src 'self' tauri://localhost http://tauri.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ipc: http://ipc.localhost; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'",
-      "freezePrototype": true,
+      "freezePrototype": false,   // amended 2026-12-06 (DSK-FP-1): was true
       "dangerousDisableAssetCspModification": ["style-src"],
       "capabilities": ["main"]
     }
@@ -340,6 +340,8 @@ tauri-plugin-deep-link = "2"         # HLD 05 *Desktop shell plugins* (0.50.0, A
 Under `plugins` the file also holds `"deep-link": { "desktop": { "schemes": ["ordin"] } }` (amended January 2026, ADR-102: the `ordin` link scheme, current user only).
 
 `script-src` names the app's two origins, `tauri://localhost` (macOS) and `http://tauri.localhost` (Windows), beside `'self'` (amended February 2026, bug fix). Tauri sends this policy as a header with every HTML file it serves, the draw.io viewer page included (ScreensModule.md SM-DG-1). That page is framed with `sandbox="allow-scripts"`, so its origin is opaque, and WebKit does not match `'self'` to the app's origin there: with `'self'` alone the viewer's scripts were blocked on macOS and no draw.io diagram was drawn. The main window's origin is one of the two, so it loads nothing it did not load before. `dangerousDisableAssetCspModification` names `style-src` (amended February 2026, bug fix): Tauri otherwise adds the hashes of a page's own `<style>` elements to `style-src`, and a directive that lists a hash ignores `'unsafe-inline'`, so the inline `style` attributes draw.io writes into a diagram's labels were dropped and every label was drawn at the frame's top-left corner. `style-src` is used as written; `script-src` keeps Tauri's hashes.
+
+- **DSK-FP-1 `freezePrototype` is off** (amended 2026-12-06; approved by the user 2026-12-06 after the smoke test). With `Object.prototype` frozen, Monaco, the code editor (ScreensModule.md SM-ED), fails while loading: it gives some of its own objects their own `toString` (for example `vs/base/common/severity.js`), which a frozen prototype forbids, so no file was drawn in the editor. The content-security policy above still allows only the app's own scripts, so a foreign script cannot reach the page to tamper with built-in objects. ECharts, pdf.js, the Markdown editor and the diagram renderer keep their frozen-prototype tests, so they stay safe should the setting return.
 
 ### Tauri capability (`apps/desktop/capabilities/main.json`)
 
@@ -1733,7 +1735,7 @@ None for the desktop. OQ-WIRE-1 concerns the ordin server program.
 | `approval-rules-package-question` | Let the agent use { $tool } from { $server }? |
 | `approval-rules-package-changes` | A tool from the agent's package runs with what { $server } can reach. |
 | `approval-rules-listed-question` | Let the agent use { $tool }? |
-| `approval-rules-listed-changes` | Your company asks you to approve each use of { $tool }. |
+| `approval-rules-listed-changes` | Your shared settings ask you to approve each use of { $tool }. |
 | `approval-rules-argument-question` | Let the agent use { $tool } as it asked? |
 | `approval-rules-argument-changes` | The rule { $rule } holds this call until you check it. |
 | `approval-rules-policy-question` | Let the agent { $verb } with { $tool }? |
@@ -1747,7 +1749,7 @@ None for the desktop. OQ-WIRE-1 concerns the ordin server program.
 | `rules-line-package` | From the agent's package: { $rule } |
 | `rules-line-configuration` | From this agent's settings: { $rule } |
 | `rules-line-application` | Always on: { $rule } |
-| `rules-line-agent-policy` | From your company's policy for this agent: { $rule } |
+| `rules-line-agent-policy` | From the shared policy for this agent: { $rule } |
 | `desktop-backend-name` | This computer |
 
 **DSK-REC-5 `service.hello` (SPEC-GAP-7).** `backend_name` = `Localisation::message` of `desktop-backend-name` (DSK-REC-4) in the active locale. Until the catalogue carries the message, the en-GB text "This computer" is returned, as now.
@@ -3815,3 +3817,51 @@ Feature: Several exported files into one folder (DSK-EXA-1)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-06 — The moved copy is the one macOS opens (DSK-MOVE-5) (user smoke test 2026-12-06; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06 (drafted as DSK-MOVE-4; renumbered DSK-MOVE-5 because DSK-MOVE-4 already names the February 2026 updates rule). Source: the user's smoke test of 2026-12-06: after **Move ordin**, ordin started from `~/Applications` (the log shows `move.start` `after_exit` and a new `start` 3 s later), but ordin opened later from the Dock, Spotlight or Finder was the old copy again, so the question to move came back and the next move sent the moved copy to the Bin (`move.older_copy` `moved_to_bin` at 13:45:45). macOS keeps both copies registered under the same bundle identifier and may open either. DSK-MOVE-2 copies the bundle but never tells Launch Services which copy is now the program.
+
+- **DSK-MOVE-5 Register the copy.** After the quarantine step of DSK-MOVE-2 and before the detached start, run `/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f <target>` to register the copy, then, when the folder holding the running bundle is writable (`/bin/test -w <folder>`; a mounted disk image is read-only, so its copy is never unregistered), `lsregister -u <bundle>` to remove the old copy's registration. The old copy's files are not touched (DSK-MOVE-2: nothing outside `$HOME/Applications` and `$HOME/.Trash` changes). Each run has DSK-MOVE-2's 120-second limit; a failure is logged as `move.register` with `outcome` `failed` and the exit code, and the move goes on (as the quarantine step). No new error code.
+
+```gherkin
+Scenario: Edge — ordin opened again after the move is the moved copy (DSK-MOVE-5)
+  Given ordin runs from a folder outside the Applications folders and the person chooses Move ordin
+  When the copy is made
+  Then the copy in ~/Applications is registered with Launch Services and the old copy's registration is removed
+  And ordin opened later from the Dock, Spotlight or Finder is the copy in ~/Applications
+```
+
+```gherkin
+Scenario: Edge — opened from the disk image, only the copy is registered (DSK-MOVE-5)
+  Given ordin runs from a mounted disk image and the person chooses Move ordin
+  When the copy is made
+  Then the copy in ~/Applications is registered with Launch Services
+  And no registration is removed
+
+Scenario: Error — registering fails and the move goes on (DSK-MOVE-5)
+  Given registering the copy with Launch Services fails
+  When the copy is made
+  Then move.register is logged with outcome failed and the exit code
+  And the copy is still started once ordin has quit
+```
+
+## Amendment 2026-12-06 — The main Applications folder, and one copy left (DSK-MOVE-6) (user smoke test 2026-12-06; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06 ("proceed with recommendations"). Source: the user's smoke test of 2026-12-06: after **Move ordin** put the new copy in `~/Applications` and registered it (DSK-MOVE-5, log `move.register` `done` twice), ordin opened again from the Dock or Spotlight was an older copy in `/Applications` from the day before, because macOS prefers the main Applications folder. DSK-MOVE-1 to DSK-MOVE-5 stay in force except where this amendment changes them.
+
+- **DSK-MOVE-6 Where the copy goes, and the other copy.** The move writes into the main `/Applications` when the person's account can write to it (`/bin/test -w /Applications`, which is true for a Mac administrator's account without a password), and otherwise into `$HOME/Applications` as before; `app.install_place`'s `target` names that folder's copy. An older copy in the folder written to goes to the Bin as DSK-MOVE-2 says. The copy in the other Applications folder, when its folder is writable, is unregistered (`lsregister -u`, DSK-MOVE-5's tool) and moved to the Bin as `<product> <stamp> 2.app`, so one copy remains; when its folder is not writable it stays, is logged `move.other_copy` `left`, and `app.install_place` answers it as `older_copy` (its path; absent when there is none), so the question to move says so before the move (ScreensModule.md SM-FS-14: `setup-move-older-stays`, naming the folder and saying to drag it to the Bin in Finder). A failure to bin or unregister the other copy is logged and the move goes on. The question's line names the destination: `setup-move-line-main` for `/Applications`, `setup-move-line` for the home folder's. No step runs with administrator rights or asks for a password; changes are limited to the two Applications folders and `$HOME/.Trash`. Updates replace the bundle where it lives (DSK-MOVE-4); a copy in `/Applications` is replaced the same way because its folder is writable.
+
+```gherkin
+Scenario: Happy path — the main Applications folder is writable (DSK-MOVE-6)
+  Given /Applications is writable by the person's account and ~/Applications/ordin.app is an older copy
+  When the person chooses Move ordin
+  Then the copy is /Applications/ordin.app
+  And the older copy in ~/Applications is unregistered and in the Bin
+
+Scenario: Edge — the main Applications folder is not writable and holds an older copy (DSK-MOVE-6)
+  Given /Applications is not writable by the person's account and holds an older ordin.app
+  Then app.install_place answers older_copy with its path and the question says it stays and how to remove it
+  When the person chooses Move ordin
+  Then the copy is ~/Applications/ordin.app and the older copy in /Applications is left in place
+```

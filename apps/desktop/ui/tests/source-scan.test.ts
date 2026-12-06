@@ -149,6 +149,11 @@ describe('icons — the whole window', () => {
       // 2026-02-12); a tree node's arrow, as the workspace row draws it (UX-A14).
       // spec: ordin-desktop/components/ScreensModule#SM-KT-1
       'src/lib/shell/KnowledgeTreeGroup.svelte',
+      // The ⋯ of the Code row, each repository and each file in the side tree (SM-CG-1 to SM-CG-3).
+      // spec: ordin-desktop/components/ScreensModule#SM-CG-1
+      // And a repository row's Open terminal beside its ⋯ (SM-TM-1, UX-A107; Approved 2026-12-07).
+      // spec: ordin-desktop/components/ScreensModule#SM-TM-1
+      'src/lib/shell/CodeTreeGroup.svelte',
       // The Workflows row's arrow and the ⋯ of the row and of each workflow (SM-WF-1, SM-WF-3, SM-WF-4).
       'src/lib/shell/WorkflowsTreeGroup.svelte',
       // The Minutes row's ⋯ (Record…, Make minutes from a file…) and a job row's ⋯ in the side tree
@@ -166,6 +171,11 @@ describe('icons — the whole window', () => {
       // January 2026): Details, Correct, History, Keep it, Remember everywhere, Forget and Open the page as
       // small icon buttons in the editor toolbar's style, each named and with a tooltip.
       'src/lib/views/fixed/FactLine.svelte',
+      // The agent work strip's New coding task…, Show/Hide the agent work and Open, and the New coding task
+      // dialog's Start and Cancel (SM-RST-2, SM-RST-3, SM-RST-5; UX-A109; user decision 2026-12-07).
+      // spec: ordin-desktop/components/ScreensModule#SM-RST-2
+      'src/lib/shell/AgentRuns.svelte',
+      'src/lib/shell/NewCodingTaskDialog.svelte',
       // Hide and show the side panel and the conversation (SM-PC-1, amended January 2026; user decision;
       // Approved by the user January 2026), and the agent-work layout (SM-PC-1, amended January 2026; user
       // decision; Approved by the user January 2026).
@@ -180,6 +190,10 @@ describe('icons — the whole window', () => {
       // a thing's Change topic… (SM-SF-17, SM-SF-27), and Open all, Close all and Copy on what an agent is made of
       // (SM-NS-11), amended January 2026; user decision; Approved by the user January 2026.
       'src/lib/shell/SideRail.svelte',
+      // Text size in the side rail's top row, beside Language (SM-TS-1, Draft 2026-12-06; G-TS-1 asks the
+      // user to extend UX-A91's allowance to it).
+      // spec: ordin-desktop/components/ScreensModule#SM-TS-1
+      'src/lib/shell/TextSizeMenu.svelte',
       'src/lib/views/fixed/Memory.svelte',
       'src/lib/views/parts/InstalledFilesView.svelte',
       // Settings › Agents and models: a model row's Use the default (SM-AGM-1, amended January 2026; user
@@ -188,6 +202,17 @@ describe('icons — the whole window', () => {
       // Settings › Sign-ins: the chevron that shows and hides a row's ways to sign in (SM-NS-2.7, amended
       // January 2026; user decision; Approved by the user January 2026).
       'src/lib/views/Settings/SignIns.svelte',
+      // The code editor's toolbar: Save, Discard edits, Show in Code, Open in [IDE] and ⋯ (SM-TB-3,
+      // SM-TB-5, UX-A103; approved by the user 2026-12-07).
+      // spec: ordin-desktop/components/ScreensModule#SM-TB-3
+      'src/lib/views/engineering/CodeEditor.svelte',
+      'src/lib/views/engineering/OpenInIde.svelte',
+      // The Commit pane's close button (SM-CP-1) and a file diff's Open in editor (SM-CP-3), UX-A106;
+      // Approved 2026-12-07.
+      // spec: ordin-desktop/components/ScreensModule#SM-CP-1
+      // spec: ordin-desktop/components/ScreensModule#SM-CP-3
+      'src/lib/views/engineering/CommitPane.svelte',
+      'src/lib/views/engineering/FileDiff.svelte',
     ]);
     const offenders: string[] = [];
     let seen = 0;

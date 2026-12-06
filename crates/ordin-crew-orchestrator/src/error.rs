@@ -20,6 +20,7 @@ use ordin_types::CodedError;
 /// never raised (see `guard.rs`).
 // spec: ordin-desktop/components/CrewOrchestrator#SA-RECON-03
 pub const ALL_CODES: &[&str] = &[
+    "CHRT_CODE_STEP_INVALID",
     "CREW_BUDGET_EXCEEDED",
     "CREW_CHARTER_INVALID",
     "CREW_COORDINATOR_UNAVAILABLE",

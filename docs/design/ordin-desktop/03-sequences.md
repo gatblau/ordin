@@ -325,8 +325,8 @@ sequenceDiagram
     participant CO as Crew Orchestrator
     participant C as Ordin, the coordinator (local session)
     participant M1 as Member A (local session)
-    participant WHA as wrightrun HTTP Adapter
-    participant WR as wrightrun deployment
+    participant WHA as Hosted Agent Adapter
+    participant WR as hosted ordin agent
     participant APS as Approval Service
     participant JR as Journal
 
@@ -377,11 +377,11 @@ sequenceDiagram
 - **Error posture:**
   - A guardrail limit is reached (rounds, wall-clock time, request budget): the crew stops and escalates to the person, with the state kept.
   - The same member fails twice in a row: the crew escalates.
-  - A remote run pauses for an approval in wrightrun: the round waits. When the person approves or rejects in the application, the adapter resumes the run.
+  - A remote run pauses for an approval in the hosted agent: the round waits. When the person approves or rejects in the application, the adapter resumes the run.
   - A remote deployment is unreachable: the step fails and the coordinator is told; two consecutive failures escalate.
   - The kill switch: every local session is stopped. Remote runs cannot be cancelled and are marked *abandoned* in the journal; their results are not used.
 
-### Sequence: Ask a wrightrun agent through Slack, as the person
+### Sequence: Ask a hosted agent through Slack, as the person
 
 ```mermaid
 sequenceDiagram
@@ -389,7 +389,7 @@ sequenceDiagram
     participant SLA as Slack Thread Adapter
     participant APS as Approval Service
     participant S as Slack Web API
-    participant WR as wrightrun (chat connection)
+    participant WR as hosted agent (chat connection)
 
     P->>SLA: ask(remote agent, text) — directly or as a crew step
     SLA->>APS: approval: "post this in the dedicated channel as you?"
@@ -935,7 +935,7 @@ sequenceDiagram
     MCPF->>MLS: keep the draft on this computer
     AG->>MCPF: ask to send
     MCPF->>MLS: draft ready
-    MLS->>APS: approval request built from the draft: From, To (Dan Moss — Outside the company), subject, whole message, attachments, drafted by
+    MLS->>APS: approval request built from the draft: From, To (Dan Moss — Outside your email domain), subject, whole message, attachments, drafted by
     APS-->>SH: approval card in the conversation and Needs you
     alt the person edits first
         P->>SH: Edit
@@ -2038,7 +2038,7 @@ sequenceDiagram
 ```
 
 - **Trigger:** a newly verified organisation profile; then every check.
-- **Result:** every applicable workspace reads the named folders, shown *Set by your company*.
+- **Result:** every applicable workspace reads the named folders, shown *Set in your shared settings*.
 - **Rules:** the profile grants no access and carries no token; a profile that fails verification changes nothing (ADR-013); a folder the profile drops leaves recall in every workspace that read it only because of the profile, and adopted copies stay.
 - **Error posture:** a folder the person cannot open, or whose review rule cannot be seen, leaves the rest of the workspace working.
 

@@ -20,9 +20,9 @@ use ordin_run_queue::{
     RunOutcome, RunPause, RunQueue, RunQueueError, RunView as QueueView, StoredRunEvent, TakenRun,
 };
 use ordin_runtime_adapter::{
-    check_verb, AdapterContext, AdapterError, AdapterKind, AdapterVerb, ResumeDecision,
-    RunEndReason, RunEvent, RunHandle, RunLimits, RunSnapshot, RunTarget, RuntimeAdapter,
-    StartInput, StartRun,
+    check_verb, AdapterContext, AdapterError, AdapterKind, AdapterVerb, AskAnswer, AskOnce,
+    ResumeDecision, RunEndReason, RunEvent, RunHandle, RunLimits, RunSnapshot, RunTarget,
+    RuntimeAdapter, StartInput, StartRun,
 };
 use ordin_session_supervisor::{
     ContentCheck, ContentPoint, HostError, ProgramKind, RunControls, SessionSupervisor,
@@ -83,6 +83,14 @@ pub struct TestAdapter {
     pub end_on_cancel: AtomicBool,
     /// Send `Started` when `start` is called.
     pub auto_started: AtomicBool,
+    /// The questions `ask_once` was given (SUP-ASK-1).
+    pub asks: Mutex<Vec<AskOnce>>,
+    /// What `ask_once` answers; `None` keeps the trait's default (`VerbNotOffered`).
+    pub ask_answer: Mutex<Option<Result<AskAnswer, AdapterError>>>,
+    /// How long `ask_once` waits before it answers.
+    pub ask_delay: Mutex<Option<Duration>>,
+    /// The messages `tell` was given (SUP-TELL-2).
+    pub tells: Mutex<Vec<(RunId, String)>>,
     channels: Mutex<HashMap<RunId, Channel>>,
 }
 
@@ -104,6 +112,10 @@ impl TestAdapter {
             read_answer: Mutex::new(None),
             end_on_cancel: AtomicBool::new(true),
             auto_started: AtomicBool::new(true),
+            asks: Mutex::new(vec![]),
+            ask_answer: Mutex::new(None),
+            ask_delay: Mutex::new(None),
+            tells: Mutex::new(vec![]),
             channels: Mutex::new(HashMap::new()),
         })
     }
@@ -176,6 +188,38 @@ impl RuntimeAdapter for TestAdapter {
 
     fn unsupported_verbs(&self) -> &'static [AdapterVerb] {
         self.unsupported
+    }
+
+    async fn ask_once(
+        &self,
+        _ctx: &AdapterContext,
+        req: AskOnce,
+    ) -> Result<AskAnswer, AdapterError> {
+        self.calls.lock().unwrap().push("ask_once".into());
+        self.asks.lock().unwrap().push(req);
+        let delay = *self.ask_delay.lock().unwrap();
+        if let Some(delay) = delay {
+            tokio::time::sleep(delay).await;
+        }
+        let answer = self.ask_answer.lock().unwrap().clone();
+        answer.unwrap_or(Err(AdapterError::VerbNotOffered {
+            verb: AdapterVerb::Ask,
+        }))
+    }
+
+    async fn tell(
+        &self,
+        _ctx: &AdapterContext,
+        run: &RunHandle,
+        text: &str,
+    ) -> Result<(), AdapterError> {
+        check_verb(self, AdapterVerb::Tell)?;
+        self.calls.lock().unwrap().push("tell".into());
+        self.tells
+            .lock()
+            .unwrap()
+            .push((run.run_id, text.to_owned()));
+        Ok(())
     }
 
     async fn start(&self, _ctx: &AdapterContext, req: StartRun) -> Result<RunHandle, AdapterError> {
@@ -569,6 +613,7 @@ pub fn config(program: ProgramKind, instance: &str) -> SupervisorConfig {
         program,
         local_adapter: AdapterKind::ClaudeLocal,
         local_session_limit: 8,
+        coding_run_limit: 3,
         instance_name: instance.into(),
         default_wall_clock_secs: 3_600,
         idle_timeout_secs: 600,
@@ -788,7 +833,7 @@ fn node(
     let hosted = TestAdapter::new(AdapterKind::HostedAgent, &[], calls.clone());
     let slack = TestAdapter::new(
         AdapterKind::SlackThread,
-        &[AdapterVerb::Cancel],
+        &[AdapterVerb::Cancel, AdapterVerb::Tell],
         calls.clone(),
     );
     sup.register_adapter(local.clone()).unwrap();
@@ -906,6 +951,7 @@ pub fn task(command: &str) -> Task {
         attached_artefacts: vec![],
         run_again_of: None,
         requested_at: Timestamp::now(),
+        summary: None,
     }
 }
 

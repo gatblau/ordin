@@ -418,8 +418,8 @@ async fn happy_path_export_names_the_locale_and_version() {
     assert!(file.ftl.contains("Un seul document"));
     assert!(file.ftl.contains("approval-card-send-button = Envoyer"));
     assert!(fluent_syntax::parser::parse(file.ftl.as_str()).is_ok());
-    // Messages that show in English are left out.
-    assert!(!file.ftl.contains("run-progress-amount"));
+    // The shipped fr-FR catalogue is whole since plan 31, so every message is exported.
+    assert!(file.ftl.contains("run-progress-amount"));
     assert!(file.ftl.len() <= 2_097_152);
 }
 
@@ -436,7 +436,7 @@ async fn happy_path_import_counts_what_it_drops_and_what_shows_in_english() {
     let body = shipped.ftl.clone();
     let mut text = body.replace("### made-for: 1.4.0", "### made-for: 1.3.0");
     text.push_str("\nremoved-one = A\nremoved-two = B\nremoved-three = C\n");
-    let edited = text.replace("Un document lu", "Un document lu aujourd'hui");
+    let edited = text.replace("Un document lu", "Un document lu ce matin-là");
     let report = world
         .loc
         .import_language("fr.ftl", &edited, false)
@@ -464,7 +464,7 @@ async fn happy_path_import_counts_what_it_drops_and_what_shows_in_english() {
         .messages(
             "fr-FR",
             &MessageFilter {
-                text: Some("aujourd".into()),
+                text: Some("matin-là".into()),
                 ..Default::default()
             },
             None,
@@ -1298,10 +1298,8 @@ async fn draft_sources_of_a_new_language_list_every_message_and_of_a_shipped_one
     assert_eq!(new.len(), crate::message_ids().len());
     assert!(new[0].english.contains(" = "));
     let shipped = world.loc.draft_sources("fr-FR").expect("fr-FR");
-    assert!(shipped
-        .iter()
-        .any(|s| s.message_id == "run-progress-amount"));
-    assert!(shipped.iter().all(|s| s.message_id != READ));
+    // The shipped fr-FR catalogue is whole since plan 31, so it has no gaps to draft.
+    assert!(shipped.is_empty());
     assert_eq!(
         world
             .loc

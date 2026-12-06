@@ -88,6 +88,33 @@ pub struct HomeRow {
     pub is_new: bool,
     pub opens: OpenTarget,
     pub run_again: bool,
+    /// The coding run the item waits for; `None` for every other item (HS-RUN-1).
+    // spec: ordin-desktop/components/HomeAndSearch#HS-RUN-1
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run: Option<WaitingRun>,
+}
+
+/// A coding run an item of *Needs you* belongs to, so the screen groups the items by run (HS-RUN-1).
+// spec: ordin-desktop/components/HomeAndSearch#HS-RUN-1
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct WaitingRun {
+    pub run_id: RunId,
+    /// The coding task's request, cut to its first 80 characters (Unicode scalar values).
+    pub request: String,
+}
+
+impl WaitingRun {
+    /// The most characters `request` keeps (HS-RUN-1).
+    pub const REQUEST_MAX: usize = 80;
+
+    /// The run and its coding task's request, cut to [`Self::REQUEST_MAX`] characters.
+    pub fn new(run_id: RunId, request: &str) -> Self {
+        Self {
+            run_id,
+            request: request.chars().take(Self::REQUEST_MAX).collect(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -177,6 +204,10 @@ pub struct WaitingItem {
     pub title: String,
     pub since: Timestamp,
     pub opens: OpenTarget,
+    /// The coding run whose approval this is (HS-RUN-2); copied to the row unchanged.
+    // spec: ordin-desktop/components/HomeAndSearch#HS-RUN-1
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run: Option<WaitingRun>,
 }
 
 /// A running or finished run or crew run, titled by the program.

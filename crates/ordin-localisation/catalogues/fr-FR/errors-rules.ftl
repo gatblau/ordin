@@ -1,0 +1,27 @@
+# Rules for tools and agents
+error-rule-approval-unavailable = L'approbation n'a pas pu être demandée pour le moment ; l'action n'a donc pas été effectuée. Réessayez.
+error-rule-arguments-too-large = Les détails de cette action étaient trop volumineux pour être vérifiés ; elle a donc été arrêtée.
+error-rule-bad-pattern = L'un des motifs est vide, dépasse 200 caractères ou n'est pas valide. Corrigez-le et réessayez.
+error-rule-checker-unreachable = Le contrôle du contenu n'a pas pu être joint ; ordin a donc pris la précaution d'arrêter l'action.
+error-rule-command-invalid = Cette commande est vide, trop longue ou ne désigne pas un emplacement de dossier complet.
+error-rule-command-not-declared = Cette commande ne fait pas partie des contrôles autorisés par vos règles partagées.
+error-rule-fact-unavailable = Un fait nécessaire à l'application des règles n'a pas pu être lu. Réessayez.
+error-rule-fail-closed-not-deny = Une règle configurée pour s'arrêter en cas d'échec doit indiquer « refuser ». Modifiez-la et réessayez.
+error-rule-gate-override = Un contrôle que vous avez ajouté porte le même nom qu'un contrôle fourni avec les règles. Choisissez un autre nom.
+error-rule-id-invalid = Le nom de la règle doit comporter entre 1 et 128 caractères.
+error-rule-journal-unavailable = L'action n'a pas pu être enregistrée ; elle n'a donc pas été effectuée. Réessayez.
+error-rule-not-an-address = Ce texte n'est pas une adresse.
+error-rule-origin-invalid = Cette action provient d'une source au nom non valide ; elle a donc été arrêtée.
+error-rule-path-not-allowed = Cet emplacement est protégé ou se trouve en dehors de ce que cet agent peut utiliser.
+error-rule-policy-invalid = L'une des règles de l'agent n'est pas correctement écrite. Corrigez-la et réessayez.
+error-rule-policy-widens = Les règles propres à un agent ne peuvent être que plus strictes, jamais moins strictes que vos règles partagées.
+error-rule-reason-invalid = Un motif de refus doit être exprimé en mots simples, entre 1 et 500 caractères.
+error-rule-ruleset-not-loaded = Les règles de cet espace de travail ne sont pas encore chargées ; l'action a donc été arrêtée. Réessayez.
+error-rule-run-unknown = Cette action n'appartient à aucun travail en cours ; elle a donc été arrêtée.
+error-rule-session-mismatch = Cette action n'appartient pas à ce travail ; elle a donc été arrêtée.
+error-rule-setting-rule-not-allowed = Ce type de règle ne peut pas être conservé comme réglage.
+error-rule-state-unavailable = L'état d'un contrôle n'a pas pu être enregistré ni lu. Réessayez.
+error-rule-tool-name-invalid = Le nom de cette action était absent ou dépassait 128 caractères ; elle a donc été arrêtée.
+error-rule-too-many-rules = Il existe trop de règles sur les entrées. La limite est de 200. Supprimez-en quelques-unes et réessayez.
+error-rule-unbound-tool = Un contrôle désigne un outil ou un agent auxiliaire qui n'est pas connecté ici.
+error-rule-unknown-argument = Une règle fait référence à quelque chose que cet outil ne possède pas. Vérifiez la règle et réessayez.

@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (bundled agents, PKG-REC-1 to PKG-REC-4; Approved by the user 2026-01-10) · amended January 2026 (an installed agent's task forms, PKG-TF-1, ADR-119; Approved by the user January 2026) · amended January 2026 (PKG-REC-3 item 4: the bundled catalogue is re-indexed when its contents change; user decision) · amended January 2026 (no sentence sends the person to IT; user decision) · amended January 2026 (§C3: an update candidate is inspected in its bundle folder; user decision)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-package-catalogue` · **Build phase:** 7 · **Programs:** D P
 > **Dependencies:** Catalogue Service, Resolver and Compiler, Installers, Checker, Organisation Profile, Agent Folder Manager, Package Inspector, Journal
 
@@ -114,7 +114,7 @@ pub enum AgentRepositoryRef { ProfileKey(String), Address(String) }
 | `agent-updated-between-runs` | Updated between runs today; what it may do hasn't changed, so nothing was asked. | A-16; 02:428 |
 | `agent-unavailable-pack-missing` | Not available in this workspace: it needs a [kind of pack] this workspace doesn't settle. | ADR-089 |
 | `agent-stopped-withdrawn` | [agent] stopped: [ability] was withdrawn by [repository]. | ADR-082, ADR-090 §6 |
-| `agent-stopped-trust-lost` | [agent] stopped: your company's rules no longer allow one of the programs it uses. Your other agents still work. (*amended January 2026 (user decision; Approved by the user January 2026)*: no sentence sends the person to IT) | 04:52 (trust lost) |
+| `agent-stopped-trust-lost` | [agent] stopped: your shared rules no longer allow one of the programs it uses. Your other agents still work. (*amended January 2026 (user decision; Approved by the user January 2026)*: no sentence sends the person to IT) | 04:52 (trust lost) |
 
 ### Boundary interfaces this spec uses (owned by other components; copied from their specs)
 

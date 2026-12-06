@@ -26,6 +26,11 @@ export const ICON_NAMES = [
   'check', 'back', 'save',
   // The side rail's Language button (SM-RAIL-2, amended February 2026; user decision).
   'globe',
+  // Focus on this screen (SM-WL-4; G-WL-2 closed by the user's decision of 2026-12-06): four outward corners.
+  'expand',
+  // The Code group's file types (SM-CT-2, Approved 2026-12-07): ordin's own drawings, a file with its type's mark.
+  'lang-go', 'lang-rust', 'lang-ts', 'lang-js', 'lang-java', 'lang-py', 'lang-json', 'lang-yaml', 'lang-toml',
+  'lang-sh', 'lang-sql', 'lang-html', 'lang-css', 'lang-svelte',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

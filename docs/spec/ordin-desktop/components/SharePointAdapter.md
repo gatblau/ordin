@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (the SharePoint item types are named `SharePointItem`, `SharePointItemRef` and `SharePointVersion`, apart from the Confluence Adapter's `RemoteItem` family, so each has one name in the generated screen types) · amended 2026-01-10 (as-built readings)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-sharepoint` · **Build phase:** 2 · **Programs:** D P
 > **Dependencies:** Identity, Journal
 
@@ -94,7 +94,7 @@ pub enum CredentialKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExternalActionKind {
-    SlackPost, ConnectionWrite, WrightrunRunStart, EmailSend, OriginPush, CopyPublish, TelegramPost,
+    SlackPost, ConnectionWrite, HostedRunStart, EmailSend, OriginPush, CopyPublish, TelegramPost,
     PullRequestOpened, HandoverWritten,
 }
 ```
@@ -281,7 +281,7 @@ pub enum LinkScope { Users, Organization, Anonymous }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct Audience {
-    /// One line for the card: "Procurement team and 3 people", "Everyone in the company",
+    /// One line for the card: "Procurement team and 3 people", "Everyone who signs in to your SharePoint",
     /// "Anyone with the link", or "everyone who can open it" (C-42 fallback).
     pub line: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -435,7 +435,7 @@ let v = sp.upload_version(&page.items[0].item, new_bytes, "\"c:{6D1A…},4\"",
 ### 5. Existence and audience
 
 1. `exists(folder, name)`: `name` 1–255 chars, no `/ \ : * ? " < > |` (SharePoint's forbidden characters), else `SP_LOCATION_INVALID`; `GET …/{parent-id}:/{name}` → 200 true, 404 false.
-2. `audience(target)`: read `permissions`. Under C-42 confirmed: collect principals (`grantedToV2.user.id`, `grantedToV2.group.id`, `grantedToV2.siteGroup.id`, and each `grantedToIdentitiesV2` entry), sorted; the broadest `link.scope` (`anonymous` > `organization` > `users`). Line: `anonymous` → "Anyone with the link"; `organization` → "Everyone in the company"; else up to two group or site-group display names joined with " and ", followed by "and N people" for individual users. `people` is `Some(N)` only when no group or site group has access and N is at least 1, otherwise `None`. A 403 on `permissions` (the person cannot read permissions), or a response with no principals and no links, returns the fallback `Audience { line: "everyone who can open it", everyone_who_can_open: true, principals: [], .. }` (10 C-42). The line is data, localised by the Approval Service's card text around it.
+2. `audience(target)`: read `permissions`. Under C-42 confirmed: collect principals (`grantedToV2.user.id`, `grantedToV2.group.id`, `grantedToV2.siteGroup.id`, and each `grantedToIdentitiesV2` entry), sorted; the broadest `link.scope` (`anonymous` > `organization` > `users`). Line: `anonymous` → "Anyone with the link"; `organization` → "Everyone who signs in to your SharePoint"; else up to two group or site-group display names joined with " and ", followed by "and N people" for individual users. `people` is `Some(N)` only when no group or site group has access and N is at least 1, otherwise `None`. A 403 on `permissions` (the person cannot read permissions), or a response with no principals and no links, returns the fallback `Audience { line: "everyone who can open it", everyone_who_can_open: true, principals: [], .. }` (10 C-42). The line is data, localised by the Approval Service's card text around it.
 
 ### 6. Upload of a new version (`upload_version`)
 
@@ -513,7 +513,7 @@ CREATE INDEX sharepoint_origin_changes_found ON sharepoint_origin_changes (sourc
 
 | Condition | Status | Code | Response Body |
 |---|---|---|---|
-| The company has not registered ordin with Microsoft (no tenant or client in the profile) | `Err(permanent)` | `SP_NOT_CONFIGURED` | `{"error":"SharePoint isn't set up for your company in ordin.","code":"SP_NOT_CONFIGURED"}` |
+| The company has not registered ordin with Microsoft (no tenant or client in the profile) | `Err(permanent)` | `SP_NOT_CONFIGURED` | `{"error":"SharePoint isn't set up in your shared settings.","code":"SP_NOT_CONFIGURED"}` |
 | No Microsoft sign-in, refused, or a second 401 | `Err(permanent)` until sign-in | `SP_SIGN_IN_NEEDED` | `{"error":"Sign in to SharePoint so Ordin can read this location.","code":"SP_SIGN_IN_NEEDED","action":"sign_in_again"}` |
 | Graph 403 | `Err(permanent)` | `SP_ACCESS_DENIED` | `{"error":"You don't have access to this SharePoint location.","code":"SP_ACCESS_DENIED","action":null}` |
 | Graph 404 | `Err(permanent)` | `SP_NOT_FOUND` | `{"error":"This SharePoint location no longer exists.","code":"SP_NOT_FOUND","action":null}` |

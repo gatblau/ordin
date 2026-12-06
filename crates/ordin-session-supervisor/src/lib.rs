@@ -27,6 +27,7 @@ mod error;
 mod hooks;
 mod run;
 mod store;
+mod summary;
 mod supervisor;
 mod types;
 mod validate;

@@ -163,7 +163,7 @@ pub enum FileError {
     /// shared paging helper refused, carried as its string.
     #[error("{0}")]
     Invalid(&'static str),
-    /// Work folder (WR-FileTree codes); they keep wrightrun's names.
+    /// Work folder (WR-FileTree codes).
     // spec: ordin-desktop/components/FileService#SA-RECON-08
     #[error("{0}")]
     WorkFolder(&'static str),
@@ -236,6 +236,15 @@ impl CodedError for FileError {
 
     fn retryable(&self) -> bool {
         FileError::retryable(self)
+    }
+
+    /// FS-LIVE-5: the live run whose claim refused the move, for the screen to name.
+    // spec: ordin-desktop/components/FileService#FS-LIVE-5
+    fn held_by_run(&self) -> Option<RunId> {
+        match self {
+            FileError::MoveInUse { by_run } => Some(*by_run),
+            _ => None,
+        }
     }
 
     /// The `action` column of the Error Table.

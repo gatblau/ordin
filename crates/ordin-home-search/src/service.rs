@@ -297,6 +297,8 @@ impl HomeSearch {
                 is_new: is_new(item.since, last_opened),
                 opens: item.opens,
                 run_again: false,
+                // spec: ordin-desktop/components/HomeAndSearch#HS-RUN-1
+                run: item.run,
             })
             .collect()
     }
@@ -332,6 +334,7 @@ impl HomeSearch {
                 is_new: is_new(at, last_opened),
                 opens,
                 run_again: again,
+                run: None,
             }
         };
 

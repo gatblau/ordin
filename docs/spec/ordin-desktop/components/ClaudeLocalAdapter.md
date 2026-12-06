@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended 2026-01-10 (SA-RECON-06 the person's own input, SA-RECON-08 the adopted run's limit; approved by the user on 2026-01-10) · amended January 2026 (`--model` from `StartRun.model` when `SessionSetup.model` is `None`, CLA-REC-1; Approved by the user 2026-01-10) · amended January 2026 (the start request's attachments passed to `session_setup`, CLA-REC-2; Approved by the user 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended January 2026 (Ordin's conversation stays open between turns, CLA-CONV-1..6; Approved by the user 2026-01-29) · amended January 2026 (an answer of up to 16,384 characters, CLA-ANS-1; Approved by the user 2026-01-29) · amended January 2026 (the folder of `claude_path` on the child's `PATH`, CLA-PATH-1; user decision) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-claude-adapter` · **Build phase:** 5 · **Programs:** D P A
 > **Dependencies:** Runtime Adapter interface, MCP Front, Hook Relay, Rules Engine
 
@@ -1309,6 +1309,7 @@ Feature: Progress lines while a call runs and while the agent writes (CLA-NOW-1 
 - **CLA-TELL-2 In `drive`.** While the run is not paused: write `user_line(text)` through `Process::write_turn`, add one to the turn's count of told messages (`Turn.told`, new, `u32`), log `claude.run.told { run_id, chars }`, ack `Ok(())`. While paused, or outside `drive` (no live process: parked, signing in), ack `Err(Failure::invalid("CLA_RUN_PAUSED", "RA_RUN_PAUSED"))`. No `RunEvent` is emitted.
 - **CLA-TELL-3 The run's end waits for the told turns.** In `on_result`, while `Turn.told` is greater than zero and the result is not an error, the run does not take the end-of-run path: `told` drops by one and the adapter waits for the next `result`. Every other ending — an error result, `Stop`, the wall-clock or idle limit, the Hook Relay's run-end decision — ends the run as before, whatever `told` holds.
 - **CLA-TELL-4 Text form.** The text is written as given. The Crew Orchestrator's text never starts with `/` (CrewOrchestrator.md CO-AU-9), so SA-RECON-06's line is never needed; this adapter still applies SA-RECON-06 to it, as to any text whose `started_by_person` is false.
+- **CLA-TELL-6 C-115's outcome (2026-12-06).** C-115 passed with the first of its two outcomes: Claude Code 2.1.323 read the second stream-json `user` line inside the turn under way, after the tool call in progress, and ended that turn with one `result`. So CLA-TELL-3's wait is not built: a told message adds no `result`, the turn ends with its one `result` as before, and `Turn.told` is not kept. `unsupported_verbs` returns `&[]` and `tell` follows CLA-TELL-1 and CLA-TELL-2. Recorded by the build of plan 29 FU-024 after the trial; approved by the user 2026-12-06 (they asked for the trial and its result to be built).
 - **CLA-TELL-5 Once C-115 passes.** `unsupported_verbs` returns `&[]` again and `tell` follows CLA-TELL-1. If C-115 fails, this amendment stays unbuilt beyond the refusal, and a changed decision on a Claude Code member redoes the step (CrewOrchestrator.md CO-AU-10).
 
 ### Error Table (rows added)
@@ -1337,6 +1338,10 @@ Feature: Tell a running Claude Code agent (CLA-TELL-1 to CLA-TELL-5)
 
   Scenario: Edge case — before C-115 passes (CLA-TELL-5)
     Then unsupported_verbs contains tell
+
+  Scenario: Happy path — after C-115 passed (CLA-TELL-5, CLA-TELL-6)
+    Then unsupported_verbs is empty
+    And a told message is written on the running process's stdin as one user line
 ```
 
 ### Gaps

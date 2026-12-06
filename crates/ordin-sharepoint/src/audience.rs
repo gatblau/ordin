@@ -76,7 +76,7 @@ fn summarise(permissions: &[Permission]) -> Audience {
     let group_names: Vec<&str> = groups.iter().take(2).map(String::as_str).collect();
     let line = match scope {
         Some(LinkScope::Anonymous) => "Anyone with the link".to_owned(),
-        Some(LinkScope::Organization) => "Everyone in the company".to_owned(),
+        Some(LinkScope::Organization) => "Everyone who signs in to your SharePoint".to_owned(),
         _ => describe(&group_names, people),
     };
     Audience {
@@ -179,7 +179,7 @@ mod tests {
             {"link": {"scope": "users"}},
             {"link": {"scope": "organization"}}
         ])));
-        assert_eq!(org.line, "Everyone in the company");
+        assert_eq!(org.line, "Everyone who signs in to your SharePoint");
         assert_eq!(org.link_scope, Some(LinkScope::Organization));
         let anyone = summarise(&permissions(serde_json::json!([
             {"link": {"scope": "organization"}},

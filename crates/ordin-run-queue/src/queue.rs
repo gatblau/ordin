@@ -156,7 +156,7 @@ impl DatastoreRunQueue {
     fn count_queued(&self, record: &RunRecord) {
         let kind = kind_label(&record.started_by);
         self.metrics
-            .add("wrightrun_runs_queued_total", &[("started_by", kind)], 1);
+            .add("ordin_runs_queued_total", &[("started_by", kind)], 1);
         tracing::info!(
             target: "ordin_run_queue",
             run_id = record.run_id.as_str(),
@@ -169,7 +169,7 @@ impl DatastoreRunQueue {
 
     fn count_cancelled(&self, run_id: &str, from: &str) {
         self.metrics
-            .add("wrightrun_runs_ended_total", &[("state", "cancelled")], 1);
+            .add("ordin_runs_ended_total", &[("state", "cancelled")], 1);
         tracing::info!(target: "ordin_run_queue", run_id, from, "run_cancelled");
     }
 
@@ -255,7 +255,7 @@ impl RunQueue for DatastoreRunQueue {
         if let Some(taken) = &taken {
             let record = &taken.view.record;
             self.metrics.add(
-                "wrightrun_runs_started_total",
+                "ordin_runs_started_total",
                 &[("started_by", kind_label(&record.started_by))],
                 1,
             );
@@ -305,7 +305,7 @@ impl RunQueue for DatastoreRunQueue {
             )
             .await?;
         self.metrics
-            .add("wrightrun_runs_ended_total", &[("state", wire_state)], 1);
+            .add("ordin_runs_ended_total", &[("state", wire_state)], 1);
         tracing::info!(target: "ordin_run_queue", run_id = id.as_str(), state = wire_state, "run_ended");
         Ok(())
     }
@@ -326,7 +326,7 @@ impl RunQueue for DatastoreRunQueue {
             .filter(|item| item.reason == "approval-list")
         {
             self.metrics.add(
-                "wrightrun_tool_calls_paused_for_approval_total",
+                "ordin_tool_calls_paused_for_approval_total",
                 &[("tool", item.tool.as_deref().unwrap_or(""))],
                 1,
             );
@@ -454,7 +454,7 @@ impl RunQueue for DatastoreRunQueue {
     async fn mark_interrupted(&self) -> Result<Vec<String>, RunQueueError> {
         let closed = self.store.mark_interrupted().await?;
         for run in closed.iter().filter(|run| run.state == "interrupted") {
-            self.metrics.add("wrightrun_runs_interrupted_total", &[], 1);
+            self.metrics.add("ordin_runs_interrupted_total", &[], 1);
             tracing::warn!(
                 target: "ordin_run_queue",
                 run_id = run.run_id.as_str(),

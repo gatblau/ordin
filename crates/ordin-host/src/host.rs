@@ -199,6 +199,8 @@ pub(crate) enum Kept {
 pub(crate) struct State {
     pub convs: HashMap<WorkspaceId, Conv>,
     pub kept: HashMap<BlockId, (WorkspaceId, Kept)>,
+    /// OH-SUB-6: a task filed to `Unsorted/`, asked about once more when it ends.
+    pub unsorted: HashMap<RunId, crate::subject::Unsorted>,
     pub draft: Option<crate::language::DraftJob>,
     pub shares: HashMap<String, ordin_types::WorkflowId>,
     pub counts: HashMap<RunId, crate::memory::RunCounts>,

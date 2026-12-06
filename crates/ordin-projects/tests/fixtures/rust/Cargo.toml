@@ -1,0 +1,8 @@
+# The Rust fixture of the C-33 spike. Its own workspace, so the outer workspace never takes it in.
+[package]
+name = "fixture"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]

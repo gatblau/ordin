@@ -11,13 +11,13 @@ use super::rules;
 use crate::api::{CommandInput, InputRejection};
 
 pub use ordin_types::domain::{
-    ChangeSet, CodingTask, GithubOperationSetting, LanguagePlugin, Project,
+    ChangeSet, CodingTask, GithubOperationSetting, LanguageHelperHealth, LanguagePlugin, Project,
 };
 pub use ordin_types::num::Sha256Hex;
 pub use ordin_types::time::Timestamp;
 pub use ordin_types::{
-    AgentInstanceId, ChangeSetEntryId, CodingTaskId, FileVersionId, PlaceId, ProjectId, RunId,
-    SourceLinkId, WorkspaceId,
+    AgentInstanceId, ApprovalId, ChangeSetEntryId, CodingTaskId, CrewRunId, FileVersionId, PlaceId,
+    ProjectId, RunId, SourceLinkId, WorkspaceId,
 };
 
 /// An unjournalled stream to the screens (terminal bytes, language-server messages).
@@ -80,6 +80,56 @@ pub struct ReviewTask {
     pub task: CodingTask,
     pub change_set: Option<ChangeSet>,
     pub new_problems: Vec<Problem>,
+    /// Entries another run also changes, or whose path another run's accepted change holds.
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-4
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub overlaps: Vec<EntryOverlap>,
+}
+
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-4
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct EntryOverlap {
+    pub entry_id: ChangeSetEntryId,
+    pub also_changed_by: Vec<CodingTaskId>,
+    pub conflicts_with_accepted: bool,
+}
+
+/// A branch a workflow run committed to (ProjectService.md PRJ-CG-4).
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-5
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct WorkflowBranch {
+    pub project_id: ProjectId,
+    pub branch: String,
+    pub crew_run_id: CrewRunId,
+    pub coding_task_id: CodingTaskId,
+    pub workflow_name: String,
+    pub state: WorkflowBranchState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approval_id: Option<ApprovalId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+    pub created_at: Timestamp,
+}
+
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-5
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkflowBranchState {
+    Waiting,
+    PushAsked,
+    Pushed,
+    BroughtIn,
+    Removed,
+}
+
+/// `projects.push_branch`'s answer (W-CG-8).
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-8
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct ProjectsPushBranchResult {
+    pub approval_id: ApprovalId,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -137,6 +187,8 @@ pub struct EditorSession {
     pub language: Option<String>,
     pub server_line: String,
     pub asks_to_start_servers: bool,
+    /// The opened file's `file://` URI inside the project folder (PRJ-ED-1).
+    pub document_uri: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -226,6 +278,14 @@ pub struct CloneProgress {
     pub error: Option<crate::ServiceError>,
 }
 
+/// The answer of `projects.restart_language_server`: how many open editors' language helpers were
+/// started again; 0 when no file of the language was open (ProjectService.md PRJ-LSF-7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct ProjectsRestartLanguageServerResult {
+    pub restarted: u32,
+}
+
 /// The answer of `projects.start_clone` (W-CL-2).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -259,6 +319,24 @@ input!(/// `projects.open` (`open_project`).
     ProjectsOpenInput { place_id: PlaceId, workspace_id: WorkspaceId });
 input!(/// `projects.get` (SVC-SCR-4): `project(project_id)`.
     ProjectsGetInput { project_id: ProjectId });
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-1
+input!(/// `projects.for_place` (ProjectService.md PRJ-CG-1): `project_for_place(place_id)`, `None` when the
+    /// place is not open as a project.
+    ProjectsForPlaceInput { place_id: PlaceId });
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-1
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-8
+input!(/// `projects.workflow_branches` (PRJ-CG-4): the rows not removed and not brought in, newest first.
+    ProjectsWorkflowBranchesInput { project_id: ProjectId });
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-5
+input!(/// `projects.coding_task` (ProjectService.md PRJ-CG-9): one coding task, for the run screen's
+    /// changes (ScreensModule.md SM-CG-7.1).
+    ProjectsCodingTaskInput { task_id: CodingTaskId });
+input!(/// `projects.bring_in_branch` (PRJ-CG-5); person only (SVC-CG-4).
+    ProjectsBringInBranchInput { project_id: ProjectId, branch: String });
+input!(/// `projects.push_branch` (PRJ-CG-6), always through the approval card; person only (SVC-CG-4).
+    ProjectsPushBranchInput { project_id: ProjectId, branch: String });
+input!(/// `projects.remove_branch` (PRJ-CG-7); person only (SVC-CG-4).
+    ProjectsRemoveBranchInput { project_id: ProjectId, branch: String, confirmed: bool });
 input!(/// `projects.close` (`close_project`).
     ProjectsCloseInput { project_id: ProjectId });
 input!(/// `projects.status`.
@@ -273,8 +351,16 @@ input!(/// `projects.create_branch`.
     ProjectsCreateBranchInput { project_id: ProjectId, name: String });
 input!(/// `projects.switch_branch`.
     ProjectsSwitchBranchInput { project_id: ProjectId, name: String });
+// spec: ordin-desktop/components/ProjectService#PRJ-CP-1
 input!(/// `projects.commit`.
-    ProjectsCommitInput { project_id: ProjectId, message: String, terminal: Option<StreamId> });
+ProjectsCommitInput {
+    project_id: ProjectId,
+    message: String,
+    /// ProjectService.md PRJ-CP-1: the paths to commit; absent or `null` commits every change.
+    #[serde(default)]
+    paths: Option<Vec<String>>,
+    terminal: Option<StreamId>,
+});
 input!(/// `projects.push`.
     ProjectsPushInput { project_id: ProjectId, terminal: Option<StreamId> });
 input!(/// `projects.save_file` (9 MiB body).
@@ -312,6 +398,14 @@ ProjectsConfigureLanguageInput {
 });
 input!(/// `projects.restart_language_server`.
     ProjectsRestartLanguageServerInput { language: String });
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-1
+input!(/// `projects.set_language_server_path` (ProjectService.md PRJ-LSF-4): `path` absent or `null` clears it.
+    ProjectsSetLanguageServerPathInput { language: String, path: Option<String> });
+// spec: ordin-desktop/components/ServiceApi#SVC-LH-1
+input!(/// `projects.check_language_helper` (ProjectService.md PRJ-LHC-1).
+    ProjectsCheckLanguageHelperInput { language: String });
+input!(/// `projects.install_language_helper` (ProjectService.md PRJ-LHC-3): person-only.
+    ProjectsInstallLanguageHelperInput { language: String });
 input!(/// `projects.language_servers_answer`.
     ProjectsLanguageServersAnswerInput { project_id: ProjectId });
 input!(/// `projects.answer_language_servers`.
@@ -443,6 +537,29 @@ impl CommandInput for ProjectsRestartLanguageServerInput {
     }
 }
 
+/// The owner refuses a path that is not absolute, over 4,096 bytes or holds a NUL as
+/// `PROJ_SERVER_PATH_INVALID` (PRJ-LSF-4); only the shape is checked here, so a path the owner would
+/// trim and accept is never refused.
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-1
+impl CommandInput for ProjectsSetLanguageServerPathInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::text(&self.language, 1, 40, "/language")
+    }
+}
+
+// spec: ordin-desktop/components/ServiceApi#SVC-LH-1
+impl CommandInput for ProjectsCheckLanguageHelperInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::text(&self.language, 1, 40, "/language")
+    }
+}
+
+impl CommandInput for ProjectsInstallLanguageHelperInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::text(&self.language, 1, 40, "/language")
+    }
+}
+
 // spec: ordin-desktop/components/ServiceApi#SVC-CL-2
 impl CommandInput for ProjectsRemoteBranchesInput {
     fn check(&mut self) -> Result<(), InputRejection> {
@@ -482,6 +599,12 @@ macro_rules! no_rules {
 no_rules!(
     ProjectsOpenInput,
     ProjectsGetInput,
+    ProjectsForPlaceInput,
+    ProjectsWorkflowBranchesInput,
+    ProjectsCodingTaskInput,
+    ProjectsBringInBranchInput,
+    ProjectsPushBranchInput,
+    ProjectsRemoveBranchInput,
     ProjectsCloseInput,
     ProjectsStatusInput,
     ProjectsDiffInput,
@@ -597,6 +720,16 @@ mod tests {
         assert_eq!(at(restart.check()), "/input/language");
         restart.language = "go".into();
         assert!(restart.check().is_ok());
+
+        let mut server_path = ProjectsSetLanguageServerPathInput {
+            language: "go".into(),
+            path: Some("/opt/tools/gopls".into()),
+        };
+        assert!(server_path.check().is_ok());
+        server_path.path = None;
+        assert!(server_path.check().is_ok());
+        server_path.language = String::new();
+        assert_eq!(at(server_path.check()), "/input/language");
         assert!(ProjectsIdesInput {}.check().is_ok());
     }
 

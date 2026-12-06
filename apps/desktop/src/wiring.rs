@@ -97,7 +97,8 @@ use crate::hosts_knowledge::{
 };
 use crate::hosts_run::{
     confluence_settings, project_settings, BridgeStreams, DesktopCrewHost, DesktopSessionSetup,
-    DesktopWorkingCopy, ProfileHarness, SetupLanguageServers, SupervisorActivity,
+    DesktopWorkingCopy, LateWorkflowCommitGate, ProfileHarness, SetupLanguageServers,
+    SupervisorActivity,
 };
 use crate::paths::DesktopPaths;
 use crate::plan::{Adapter, Provider, Row, Step};
@@ -815,6 +816,7 @@ impl ModuleRunner {
                 program: ordin_session_supervisor::ProgramKind::Desktop,
                 local_adapter,
                 local_session_limit: 8,
+                coding_run_limit: 3,
                 instance_name: "local".to_owned(),
                 default_wall_clock_secs: wall_clock_minutes.saturating_mul(60),
                 idle_timeout_secs: 600,
@@ -875,6 +877,11 @@ impl ModuleRunner {
         .await
         .map_err(failed(row))?;
         journal.register_prune_participant(files.prune_participant());
+        // A write claim refuses only while its run is alive (FS-LIVE-6).
+        // spec: ordin-desktop/components/FileService#FS-LIVE-6
+        files.set_run_liveness(Arc::new(crate::hosts::SupervisorLiveness {
+            supervisor: earlier(&self.modules.supervisor, row)?,
+        }));
         let _ = self.late.files.set(files.clone());
         self.modules.files = Some(files);
         Ok(())
@@ -1102,6 +1109,15 @@ impl ModuleRunner {
                 .read()
                 .github_ssh_key,
         );
+        // PRJ-CG-6, PRJ-CG-8: the approval card, and the workspace's switch read through the late
+        // Workspace Service (built after this row).
+        projects.set_workflow_ports(
+            earlier(&self.modules.approval, row)?,
+            Arc::new(LateWorkflowCommitGate {
+                late: self.late.clone(),
+            }),
+        );
+        let _ = self.late.projects.set(projects.clone());
         self.modules.projects = Some(projects);
         Ok(())
     }
@@ -1341,6 +1357,11 @@ impl ModuleRunner {
         )
         .await
         .map_err(failed(row))?;
+        // A new page with no folder is filed by subject (KS-SUB-2), asked of the smallest model.
+        // spec: ordin-desktop/components/KnowledgeService#KS-SUB-2
+        knowledge.set_asker(Arc::new(crate::hosts::SupervisorAsk {
+            supervisor: earlier(&self.modules.supervisor, row)?,
+        }));
         let _ = self.late.knowledge.set(knowledge.clone());
         self.modules.knowledge = Some(knowledge);
         Ok(())
@@ -1805,7 +1826,15 @@ impl ModuleRunner {
             sentences.clone(),
         );
         self.modules.sentences = Some(sentences);
-        self.modules.service_api = Some(Arc::new(api));
+        let api = Arc::new(api);
+        // ProjectService.md PRJ-CG-10: every linked repository is open as a project from the start,
+        // in the background so the window does not wait for it.
+        // spec: ordin-desktop/components/ProjectService#PRJ-CG-10
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            let opener = api.clone();
+            runtime.spawn(async move { opener.open_linked_repositories().await });
+        }
+        self.modules.service_api = Some(api);
         Ok(())
     }
 

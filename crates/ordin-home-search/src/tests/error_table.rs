@@ -73,6 +73,7 @@ async fn a_dependency_failing_while_building_a_view_leaves_its_section_out() {
             workspace_id: ws,
             approval_id: ApprovalId::new(),
         },
+        run: None,
     }]);
     let view = env.home.home(None).await.expect("Home still shows");
     assert_eq!(view.waiting.len(), 1);
@@ -110,6 +111,7 @@ async fn one_hosted_agent_unreadable_leaves_its_cards_out_and_no_error() {
             workspace_id: Some(ws),
             handover_id: ordin_types::HandoverId::new(),
         },
+        run: None,
     }]);
     let rows = env.home.needs_you(None).await.expect("no error");
     assert_eq!(rows.len(), 1);

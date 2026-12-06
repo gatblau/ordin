@@ -1,0 +1,25 @@
+# Assistenten-Programme (Schnittstelle des Laufzeit-Adapters)
+error-ra-adapter-duplicate = Diese Art von Assistent wurde bereits hinzugefügt.
+error-ra-adapter-unknown = ordin hat diese Art von Assistent auf diesem Computer nicht.
+error-ra-allowance-exhausted = Das Kontingent Ihres Tarifs für den Assistenten ist aufgebraucht. Warten Sie, bis es erneuert wird, oder wechseln Sie den Tarif.
+error-ra-attachment-not-granted = Der Assistent hat keinen Zugriff auf diesen Anhang erhalten. Teilen Sie ihn und versuchen Sie es erneut.
+error-ra-command-unknown = Dieser Agent hat keine Aufgabe mit diesem Namen. Prüfen Sie den Namen und versuchen Sie es erneut.
+error-ra-deadline = Das hat zu lange gedauert und wurde gestoppt. Versuchen Sie es erneut.
+error-ra-event-invalid = Der Assistent hat eine Aktualisierung gesendet, die nicht zur Arbeit passt, daher hat ordin sie ignoriert.
+error-ra-event-order = Die Aktualisierungen des Assistenten kamen in der falschen Reihenfolge an, daher hat ordin aufgehört, der Arbeit zu folgen. Versuchen Sie es erneut.
+error-ra-handle-invalid = ordin konnte diese Arbeit nicht dem eigenen Eintrag des Assistenten dazu zuordnen. Starten Sie sie erneut.
+error-ra-harness-untested = Diese Version von Claude Code wurde mit ordin nicht getestet. Sie funktioniert möglicherweise nicht wie erwartet.
+error-ra-input-too-large = Was Sie dem Assistenten gesendet haben, ist zu lang. Halten Sie Text und Eingaben jeweils bei höchstens 16.384 Zeichen und versuchen Sie es erneut.
+error-ra-limit-out-of-range = Eine der Grenzen ist zu niedrig oder zu hoch. Ändern Sie sie und versuchen Sie es erneut.
+error-ra-model-invalid = Dieser Modellname ist ungültig. Prüfen Sie, wie er geschrieben ist.
+error-ra-model-unknown = Für diese Art von Assistent kann kein Modell gewählt werden. Entfernen Sie das Modell und versuchen Sie es erneut.
+error-ra-plan-invalid = Der Plan des Assistenten hatte nicht die erwartete Form, daher hat ordin ihn weggelassen. Die Arbeit läuft weiter.
+error-ra-resume-mismatch = Diese Antwort gehört zu einer anderen Genehmigung als der, auf die diese Arbeit wartet. Beantworten Sie die aktuelle.
+error-ra-signed-out = Claude Code ist abgemeldet. Melden Sie sich erneut an.
+error-ra-snapshot-inconsistent = Der gespeicherte Stand dieser Arbeit stimmt nicht mit sich selbst überein. Versuchen Sie es erneut.
+error-ra-target-mismatch = Dieser Assistent ist nicht der richtige für diese Arbeit. Wählen Sie einen passenden.
+error-ra-thread-busy = Die Unterhaltung ist mit etwas anderem beschäftigt. Versuchen Sie es in einem Moment erneut.
+error-ra-unknown-run = Dem Assistenten ist diese Arbeit nicht bekannt.
+error-ra-unreachable = ordin konnte den Assistenten nicht erreichen. Prüfen Sie Ihre Verbindung oder ob er startet, und versuchen Sie es dann erneut.
+error-ra-verb-not-offered = Dieser Assistent kann das nicht.
+error-ra-run-paused = Diese Arbeit wartet auf Ihre Antwort, daher kann sie jetzt keine weitere Nachricht annehmen. Beantworten Sie sie zuerst.

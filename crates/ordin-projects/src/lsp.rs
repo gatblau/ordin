@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
-use ordin_types::domain::LanguagePluginStatus;
+use ordin_types::domain::{LanguagePluginStatus, ServerFound};
 use ordin_types::num::Sha256Hex;
 use ordin_types::time::Timestamp;
 use ordin_types::{CodingTaskId, PlaceId, ProjectId};
@@ -21,7 +21,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::error::ProjectError;
 use crate::git;
-use crate::languages::{pin_of, server_of};
+use crate::languages::{pin_of, server_failure, server_of, ServerOutcome};
 use crate::log::LanguageServerEvent;
 use crate::service::{lock, ProjectService};
 use crate::store;
@@ -37,6 +37,9 @@ pub(crate) enum InstanceKey {
     Editor(ProjectId, String),
     Task(CodingTaskId, String),
     Base(CodingTaskId, String),
+    /// Settings › Code's health check: started on an empty folder of Ordin's own, stopped at once
+    /// (PRJ-LHC-1).
+    Check(String),
 }
 
 impl InstanceKey {
@@ -44,7 +47,8 @@ impl InstanceKey {
         match self {
             InstanceKey::Editor(_, language)
             | InstanceKey::Task(_, language)
-            | InstanceKey::Base(_, language) => language,
+            | InstanceKey::Base(_, language)
+            | InstanceKey::Check(language) => language,
         }
     }
 }
@@ -158,7 +162,7 @@ impl Instance {
     /// The last `publishDiagnostics` for a document.
     pub(crate) fn diagnostics_of(&self, uri: &str) -> Vec<Value> {
         lock(&self.diagnostics)
-            .get(uri)
+            .get(&document_key(uri))
             .cloned()
             .unwrap_or_default()
     }
@@ -213,7 +217,7 @@ impl Instance {
                 .as_array()
                 .cloned()
                 .unwrap_or_default();
-            lock(&self.diagnostics).insert(uri.to_owned(), list);
+            lock(&self.diagnostics).insert(document_key(uri), list);
             *lock(&self.last_diagnostics) = Instant::now();
         }
         let sessions: Vec<StreamId> = lock(&self.sessions).iter().copied().collect();
@@ -344,6 +348,28 @@ pub(crate) fn uri_of(path: &Path) -> String {
     }
 }
 
+/// One form of a document URI, so diagnostics are found whatever form the server writes them in:
+/// percent-encoding undone and written again as `uri_of` writes it, and a drive letter in lower case.
+/// On Windows rust-analyzer and typescript-language-server answer `file:///c%3A/x` for a file opened
+/// as `file:///C:/x` (plan 29 FU-007). A URI that is not a `file://` one is kept as it is.
+// spec: ordin-desktop/components/ProjectService#PROJ-PATH-1
+pub(crate) fn document_key(uri: &str) -> String {
+    let Some(path) = path_of(uri) else {
+        return uri.to_owned();
+    };
+    let mut key = uri_of(&path);
+    // `uri_of` writes a drive's colon as `%3A`; the letter before it is put in lower case.
+    let bytes = key.as_bytes();
+    if bytes.len() > 11
+        && bytes[8].is_ascii_alphabetic()
+        && bytes.get(9..12) == Some(b"%3A".as_slice())
+    {
+        let lower = (bytes[8].to_ascii_lowercase() as char).to_string();
+        key.replace_range(8..9, &lower);
+    }
+    key
+}
+
 /// The path of a `file://` URI.
 // spec: ordin-desktop/components/ProjectService#PROJ-PATH-1
 pub(crate) fn path_of(uri: &str) -> Option<PathBuf> {
@@ -453,8 +479,28 @@ impl ProjectService {
             .cloned()
     }
 
+    /// Test support (feature `test-support`, off in every shipped build): reconciles the settings and
+    /// starts the editor's server of `language` for `project` at `root` without the person's answer,
+    /// so a program's test can run the whole find, check and `initialize` path (plan 29 Phase 3).
+    #[cfg(feature = "test-support")]
+    pub async fn start_editor_server(
+        &self,
+        project: ProjectId,
+        root: &Path,
+        language: &str,
+    ) -> Result<(), ProjectError> {
+        self.reconcile_settings().await?;
+        self.start_instance(
+            InstanceKey::Editor(project, language.to_owned()),
+            root,
+            language,
+        )
+        .await
+        .map(|_| ())
+    }
+
     /// `instance` without the person's answer, for tests of what happens after it.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) async fn start_instance(
         &self,
         key: InstanceKey,
@@ -468,7 +514,7 @@ impl ProjectService {
         self.start_locked(key, root, language).await
     }
 
-    async fn start_locked(
+    pub(crate) async fn start_locked(
         &self,
         key: InstanceKey,
         root: &Path,
@@ -479,14 +525,44 @@ impl ProjectService {
             .filter(|p| p.enabled && p.status != LanguagePluginStatus::Removed)
             .ok_or(ProjectError::LspUnavailable)?;
         let pin = pin_of(&self.current_settings(), &plugin).ok_or(ProjectError::LspUnavailable)?;
-        let launch = self
-            .installer
-            .ensure(language, &pin)
-            .await
-            .map_err(|_| ProjectError::ServerInstallFailed)?;
+        // spec: ordin-desktop/components/ProjectService#PRJ-LSF-3
+        let set_path = plugin.server_path.as_deref().map(Path::new);
+        let launch = match self.installer.ensure(language, &pin, set_path).await {
+            Ok(launch) => {
+                self.keep_server_outcome(
+                    language,
+                    Some(ServerOutcome::Found(ServerFound {
+                        version: launch.version.clone(),
+                        source: launch.source.clone(),
+                    })),
+                );
+                launch
+            }
+            Err(code) => {
+                let (error, missing) = server_failure(language, &code);
+                self.keep_server_outcome(language, missing.map(ServerOutcome::Missing));
+                return Err(error);
+            }
+        };
         if plugin.status == LanguagePluginStatus::Added {
             plugin.status = LanguagePluginStatus::Installed;
             store::update_plugin(&self.pool, &plugin).await?;
+        }
+        // PRJ-LSF-10: a project whose pinned Rust version lacks rust-analyzer is said plainly,
+        // never started and left to crash.
+        // spec: ordin-desktop/components/ProjectService#PRJ-LSF-10
+        if language == "rust" && toolchain_lacks_helper(&launch.program, &launch.env, root).await {
+            let id = "setup-language-server-missing-rust-toolchain".to_owned();
+            self.keep_server_outcome(language, Some(ServerOutcome::Missing(id)));
+            return Err(ProjectError::ServerNotFound);
+        }
+        // PRJ-LSF-11: typescript-language-server refuses `initialize` with no TypeScript in the
+        // folder or beside it (PRJ-LHC-9), so it is not started and the cause is kept by its own id.
+        // spec: ordin-desktop/components/ProjectService#PRJ-LSF-11
+        if language == "typescript" && tsserver_choice(root, &launch.program) == TsServer::Missing {
+            let id = "setup-language-server-typescript-missing".to_owned();
+            self.keep_server_outcome(language, Some(ServerOutcome::Missing(id)));
+            return Err(ProjectError::ServerNotFound);
         }
         self.make_room().await?;
         let mut command = Command::new(&launch.program);
@@ -528,15 +604,30 @@ impl ProjectService {
             child,
             stdout,
         ));
-        let limit = lock(&self.tunables).lsp_start_timeout;
+        let limit = match key {
+            InstanceKey::Check(_) => lock(&self.tunables).language_check_timeout,
+            _ => lock(&self.tunables).lsp_start_timeout,
+        };
         let initialised = instance
             .request(
                 "initialize",
                 json!({
                     "processId": std::process::id(),
                     "rootUri": uri_of(root),
-                    "capabilities": {},
-                    "initializationOptions": plugin.server_settings,
+                    // The client says what it uses: pushed diagnostics and completion. With
+                    // none, typescript-language-server pushes no diagnostics (spike C-33).
+                    "capabilities": {
+                        "textDocument": {
+                            "publishDiagnostics": {},
+                            "completion": { "completionItem": {} },
+                        },
+                    },
+                    "initializationOptions": initialization_options(
+                        &plugin.server_settings,
+                        language,
+                        root,
+                        &launch.program,
+                    ),
                 }),
                 limit,
             )
@@ -568,6 +659,9 @@ impl ProjectService {
             InstanceKey::Task(task, _) | InstanceKey::Base(task, _) => {
                 self.task_row(*task).await?.task.project_id
             }
+            // spec: ordin-desktop/components/ProjectService#PRJ-LHC-2
+            // The check runs on an empty folder of Ordin's own, never a repository's code.
+            InstanceKey::Check(_) => return Ok(()),
         };
         match self.language_servers_answer(project).await? {
             Some(true) => Ok(()),
@@ -787,6 +881,32 @@ mod tests {
         }
     }
 
+    // spec: ordin-desktop/components/ProjectService#PROJ-PATH-1
+    #[test]
+    fn a_document_has_one_key_whatever_form_its_uri_takes() {
+        for uri in [
+            "file:///C:/x/main.go",
+            "file:///c:/x/main.go",
+            "file:///c%3A/x/main.go",
+            "file:///C%3a/x/main.go",
+        ] {
+            assert_eq!(
+                document_key(uri),
+                document_key("file:///C:/x/main.go"),
+                "{uri}"
+            );
+        }
+        assert_eq!(
+            document_key("file:///tmp/a%20b/c.rs"),
+            "file:///tmp/a%20b/c.rs"
+        );
+        assert_ne!(
+            document_key("file:///C:/x/a.go"),
+            document_key("file:///D:/x/a.go")
+        );
+        assert_eq!(document_key("untitled:1"), "untitled:1");
+    }
+
     #[test]
     fn uris_and_paths_are_inverses() {
         let uri = uri_of(Path::new("/tmp/a b/c.rs"));
@@ -795,4 +915,103 @@ mod tests {
         assert!(path_of("http://x").is_none());
         assert!(path_of("file:///a%zz").is_none());
     }
+}
+
+/// Where the TypeScript helper finds TypeScript (PRJ-LHC-9).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum TsServer {
+    /// The folder has its own `node_modules/typescript`; the helper uses it.
+    Workspace,
+    /// TypeScript installed globally beside the helper: this `tsserver.js`.
+    Global(PathBuf),
+    /// Neither: the helper cannot start.
+    Missing,
+}
+
+/// The folder's own TypeScript wins; else the one npm installed globally beside the helper:
+/// `<prefix>/bin/<helper>` with `<prefix>/lib/node_modules` on macOS and Linux, and
+/// `<folder>/<helper>.cmd` with `<folder>/node_modules` on Windows.
+// spec: ordin-desktop/components/ProjectService#PRJ-LHC-9
+pub(crate) fn tsserver_choice(root: &Path, helper: &Path) -> TsServer {
+    if root
+        .join("node_modules/typescript/lib/tsserver.js")
+        .is_file()
+    {
+        return TsServer::Workspace;
+    }
+    let Some(bin) = helper.parent() else {
+        return TsServer::Missing;
+    };
+    let mut candidates = vec![bin.join("node_modules/typescript/lib/tsserver.js")];
+    if let Some(prefix) = bin.parent() {
+        candidates.insert(
+            0,
+            prefix.join("lib/node_modules/typescript/lib/tsserver.js"),
+        );
+    }
+    candidates
+        .into_iter()
+        .find(|c| c.is_file())
+        .map_or(TsServer::Missing, TsServer::Global)
+}
+
+/// The plug-in's settings, with the global `tsserver.path` added for TypeScript when the folder
+/// has no TypeScript of its own (PRJ-LHC-9).
+// spec: ordin-desktop/components/ProjectService#PRJ-LHC-9
+pub(crate) fn initialization_options(
+    settings: &Value,
+    language: &str,
+    root: &Path,
+    helper: &Path,
+) -> Value {
+    if language != "typescript" {
+        return settings.clone();
+    }
+    let TsServer::Global(path) = tsserver_choice(root, helper) else {
+        return settings.clone();
+    };
+    let mut options = match settings {
+        Value::Object(map) => map.clone(),
+        _ => serde_json::Map::new(),
+    };
+    let tsserver = options.entry("tsserver").or_insert_with(|| json!({}));
+    if !tsserver.is_object() {
+        *tsserver = json!({});
+    }
+    if let Some(map) = tsserver.as_object_mut() {
+        map.entry("path")
+            .or_insert_with(|| Value::String(path.to_string_lossy().into_owned()));
+    }
+    Value::Object(options)
+}
+
+/// rustup's answer when the toolchain a folder selects (its `rust-toolchain.toml`) has no
+/// rust-analyzer component: the proxy prints this and exits before the helper starts.
+const RUSTUP_NO_COMPONENT: &str = "Unknown binary 'rust-analyzer'";
+
+/// PRJ-LSF-10: runs `<helper> --version` in the project folder, with the helper's environment, for
+/// at most 10 s. True only when rustup refuses because the folder's toolchain lacks the component;
+/// any other outcome (a timeout included) lets the start go on as before.
+// spec: ordin-desktop/components/ProjectService#PRJ-LSF-10
+pub(crate) async fn toolchain_lacks_helper(
+    program: &Path,
+    env: &[(String, String)],
+    root: &Path,
+) -> bool {
+    let mut command = Command::new(program);
+    command
+        .arg("--version")
+        .current_dir(root)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    crate::checks::set_allowed_environment(&mut command);
+    command.envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let Ok(output) = tokio::time::timeout(Duration::from_secs(10), command.output()).await else {
+        return false;
+    };
+    output.is_ok_and(|out| {
+        !out.status.success() && String::from_utf8_lossy(&out.stderr).contains(RUSTUP_NO_COMPONENT)
+    })
 }

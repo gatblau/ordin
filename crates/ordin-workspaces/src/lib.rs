@@ -13,6 +13,7 @@
 //! an address or a file name.
 #![forbid(unsafe_code)]
 
+mod code_settings;
 mod confluence;
 mod error;
 mod filing;
@@ -42,6 +43,7 @@ use std::time::Duration;
 
 use ordin_journal::ModuleMigrations;
 
+pub use code_settings::RepositoryCodeSetting;
 pub use error::{WorkspaceError, ALL_CODES};
 pub use groups::{GroupBinTicket, GroupEntry};
 
@@ -121,9 +123,12 @@ const SQLITE_MIGRATIONS: &[ordin_journal::MigrationStep] = &[
     // Amended 2026-02-28: groups of the Documents tree.
     // spec: ordin-desktop/components/WorkspaceService#WS-GR-12
     (6, "document groups", include_str!("sql/sqlite_v6.sql")),
+    // Amended 2026-12-06: whether workflows may commit in each linked repository.
+    // spec: ordin-desktop/components/WorkspaceService#WS-CC-2
+    (7, "code settings", include_str!("sql/sqlite_v7.sql")),
 ];
 
-/// Registered by the program with the Journal's `MigrationRegistry` (R3): module `workspaces`, six
+/// Registered by the program with the Journal's `MigrationRegistry` (R3): module `workspaces`, seven
 /// SQLite steps, no PostgreSQL step (this module does not run in the agent profile).
 // spec: ordin-desktop/components/WorkspaceService#SA-RECON-03
 pub fn migrations() -> ModuleMigrations {

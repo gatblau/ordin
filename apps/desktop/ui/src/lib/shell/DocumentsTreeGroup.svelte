@@ -68,6 +68,9 @@
   const app = appOrNull();
   // svelte-ignore state_referenced_locally
   const model = given ?? new DocumentLinksModel(backend.handle, workspaceId);
+  // SM-CG-5.4: a code repository is drawn under Code only, never in Documents (amended 2026-12-06).
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-5
+  const docLinks = $derived(model.links.filter((l) => l.kind !== 'git_repository_folder'));
   // svelte-ignore state_referenced_locally
   let open = $state(initiallyOpen);
   // svelte-ignore state_referenced_locally
@@ -86,9 +89,9 @@
   // there is drawn at the top (SA-SM-LF-01).
   const listed = new SvelteMap<string, string[]>();
   $effect(() => {
-    filedLinks.set(workspaceId, model.links);
+    filedLinks.set(workspaceId, docLinks);
   });
-  const linksAt = (folder: string) => linksIn(model.links, folder, listed);
+  const linksAt = (folder: string) => linksIn(docLinks, folder, listed);
 
   // SM-LF-4: the link whose Move to… picker is open.
   let filing = $state<SourceLink | null>(null);
@@ -229,7 +232,7 @@
   }
 
   $effect(() => {
-    for (const link of model.links) {
+    for (const link of docLinks) {
       if (link.kind === 'confluence_location' && hasPlace(link)) void readPage(link);
     }
   });
@@ -353,7 +356,7 @@
       />
     {:else}
       <div role="group" class="tree-group">
-        {#each model.links as link (link.id)}{@render linkRow(link, 0)}{/each}
+        {#each docLinks as link (link.id)}{@render linkRow(link, 0)}{/each}
       </div>
     {/if}
   {/if}
@@ -366,9 +369,11 @@
 {#snippet linkRow(link: SourceLink, depth: number)}
   {@const linkTarget = { placeId: link.place_id ?? '', folder: '', name: link.display_name }}
   {@const indent = `padding-inline-start: calc(2px + 28px + ${23 + depth * 14}px)`}
-  <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" aria-expanded={pages[link.id] != null && !pages[link.id]?.hasChildren ? undefined : itemsOpen.includes(link.id)}>
+  <!-- spec: ordin-desktop/components/ScreensModule#SM-DND-1
+  -->
+  <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" aria-expanded={pages[link.id] != null && !pages[link.id]?.hasChildren ? undefined : itemsOpen.includes(link.id)} draggable={canFile && link.state === 'active'} ondragstart={(e) => { e.stopPropagation(); if (canFile && link.state === 'active') startLinkDrag(e, link); }} ondragend={(e) => { e.stopPropagation(); endLinkDrag(); }}>
     <div class="tree-line">
-      <button type="button" class="tree-row leaf tree-link" style={indent} class:drop-target={dropOn === link.place_id && hasPlace(link)} draggable={canFile && link.state === 'active'} ondragstart={(e) => startLinkDrag(e, link)} ondragend={endLinkDrag} ondragover={(e) => { if (linkMovable(link.kind) && hasPlace(link)) rowDragOver(e, linkTarget); }} ondragleave={() => (dropOn = null)} ondrop={(e) => { if (linkMovable(link.kind) && hasPlace(link)) void rowDrop(e, linkTarget); }} onclick={() => openLink(link)} oncontextmenu={(e) => { if (!hasMenu(link)) return; e.preventDefault(); e.stopPropagation(); menuFor = link.id; }}><span class="icon-tile" data-tint={LINK_KIND_ICON[link.kind]?.tint}><Icon name={LINK_KIND_ICON[link.kind]?.icon ?? 'docs'} /></span><span class="tree-link-name">{link.display_name}</span></button>
+      <button type="button" class="tree-row leaf tree-link" style={indent} class:drop-target={dropOn === link.place_id && hasPlace(link)} ondragover={(e) => { if (linkMovable(link.kind) && hasPlace(link)) rowDragOver(e, linkTarget); }} ondragleave={() => (dropOn = null)} ondrop={(e) => { if (linkMovable(link.kind) && hasPlace(link)) void rowDrop(e, linkTarget); }} onclick={() => openLink(link)} oncontextmenu={(e) => { if (!hasMenu(link)) return; e.preventDefault(); e.stopPropagation(); menuFor = link.id; }}><span class="icon-tile" data-tint={LINK_KIND_ICON[link.kind]?.tint}><Icon name={LINK_KIND_ICON[link.kind]?.icon ?? 'docs'} /></span><span class="tree-link-name">{link.display_name}</span></button>
       {#if hasMenu(link)}
         <span class="tree-actions" class:shown={menuFor === link.id}>
           <button type="button" class="tree-action" aria-haspopup="menu" aria-expanded={menuFor === link.id} aria-label={t('more-actions-for', { name: link.display_name })} title={t('more-actions-tip')} onclick={() => (menuFor = menuFor === link.id ? null : link.id)}><Icon name="more" /></button>

@@ -5,6 +5,7 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-UP-1
   // spec: ordin-desktop/components/ScreensModule#SM-AW-1
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-1
   import { onMount } from 'svelte';
 
   import { answers, answersAll } from '../backend/groups';
@@ -18,6 +19,8 @@
   import RenameWorkspace from '../views/workspaces/RenameWorkspace.svelte';
   import { getApp } from './context';
   import AgentsTreeGroup from './AgentsTreeGroup.svelte';
+  import CodeTreeGroup from './CodeTreeGroup.svelte';
+  import { workspacesWithCode } from './code-tree.svelte';
   import DashboardsTreeGroup from './DashboardsTreeGroup.svelte';
   import DocumentsTreeGroup from './DocumentsTreeGroup.svelte';
   import KnowledgeTreeGroup from './KnowledgeTreeGroup.svelte';
@@ -122,6 +125,11 @@
         };
       });
     });
+  }
+
+  // SM-CG-8.1: the workspace's Code settings… screen; its instance is the workspace id.
+  function openCodeSettings(backend: BackendState, workspaceId: string): void {
+    openScreen(app, backend.id, workspaceId, `code-settings:${workspaceId}`);
   }
 
   function addTo(backend: BackendState, workspaceId: string): void {
@@ -252,6 +260,10 @@
                   <button type="button" role="menuitem" onclick={() => pickShare(share, 'sharing')}><Icon name="publish" />{t('tree-share')}</button>
                 {/if}
               {/if}
+              <!-- SM-CG-8.1: Code settings… in a workspace that links a code repository. -->
+              <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-8
+              -->
+              {#if workspacesWithCode.has(workspace.id) && answersAll(backend, ['workspaces.code_settings', 'workspaces.set_workflow_commit'])}<button type="button" role="menuitem" onclick={() => { menuFor = null; openCodeSettings(backend, workspace.id); }}><Icon name="info" />{t('code-settings')}</button>{/if}
               {#if offered.rename}<button type="button" role="menuitem" onclick={() => { menuFor = null; lifecycle(backend).startRename(workspace.id); }}><Icon name="edit" />{t('ws-rename')}</button>{/if}
               {#if offered.archive}<button type="button" role="menuitem" onclick={() => { menuFor = null; void lifecycle(backend).archive(workspace); }}><Icon name="fold" />{t('ws-archive')}</button>{/if}
               {#if offered.remove}<button type="button" role="menuitem" onclick={() => { menuFor = null; void lifecycle(backend).askBin(workspace, 'rail'); }}><Icon name="bin" />{t('ws-remove')}</button>{/if}
@@ -269,6 +281,8 @@
       {#if open}
         <div role="group" class="tree-group" class:on-server={backend.kind === 'server'}>
           {#if answers(backend, 'files.list_folder')}<DocumentsTreeGroup {backend} workspaceId={workspace.id} />{/if}
+          <!-- SM-CG-1: Code, after Documents, while the workspace links a code repository and Code is shown. -->
+          {#if answersAll(backend, ['workspaces.links', 'projects.for_place', 'files.list_folder'])}<CodeTreeGroup {backend} workspaceId={workspace.id} />{/if}
           {#if answers(backend, 'agents.list')}<AgentsTreeGroup {backend} workspaceId={workspace.id} />{/if}
           {#each GROUPS.slice(0, TEAM_AT).filter((g) => answersAll(backend, g.commands)) as group (group.screen)}
             {@render groupRow(backend, workspace.id, group)}

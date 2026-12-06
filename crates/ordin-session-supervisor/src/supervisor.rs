@@ -30,6 +30,7 @@ use tokio_util::sync::CancellationToken;
 use crate::agent::QueueRun;
 use crate::error::SupervisorError;
 use crate::store::{self, enum_text, RunRow};
+use crate::summary;
 use crate::types::{
     ConversationStart, MetricsSink, RecoveryReport, RunView, ShutdownReason, ShutdownReport,
     StartRequest, SupervisorConfig, SupervisorHost,
@@ -38,6 +39,9 @@ use crate::validate::{self, is_ended, is_local};
 
 /// The adapter call deadline (`AdapterContext.deadline`) for `start`, `resume`, `read`, `cancel`.
 pub(crate) const ADAPTER_DEADLINE: Duration = Duration::from_secs(30);
+/// SUP-TELL-2: a message told to a running run is 1 to 4,000 characters, and the adapter has 10 s.
+const TELL_TEXT_MAX: usize = 4_000;
+const TELL_DEADLINE: Duration = Duration::from_secs(10);
 /// Broadcast buffer per supervised run (*Performance*: 256 events).
 const BROADCAST_EVENTS: usize = 256;
 /// Most start-up reports kept for `get`.
@@ -134,6 +138,10 @@ pub(crate) struct Live {
     pub pending: Option<Box<Launch>>,
     /// Ordin's conversation run (`RunOrigin::Conversation`), not an agent's (SUP-QUIT-1).
     pub conversation: bool,
+    /// A coding run: its start carried a coding task (SUP-CODE-1). It holds a coding slot while it
+    /// holds its local slot.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-1
+    pub coding: bool,
 }
 
 #[derive(Default)]
@@ -141,6 +149,8 @@ pub(crate) struct State {
     pub live: HashMap<RunId, Live>,
     pub fifo: VecDeque<RunId>,
     pub running_local: u32,
+    /// Coding runs holding a local slot (SUP-CODE-2).
+    pub running_coding: u32,
     /// Agent profile: records executing on this instance (H.5).
     pub executing: u32,
     /// J.5: records the adapter saved, kept until H.3 hands them to the Run Queue.
@@ -216,8 +226,17 @@ impl SessionSupervisor {
     pub fn migrations() -> ModuleMigrations {
         ModuleMigrations {
             module: Self::MODULE,
-            sqlite: &[(1, "session supervisor", include_str!("sql/sqlite_v1.sql"))],
-            postgres: &[(1, "session supervisor", include_str!("sql/postgres_v1.sql"))],
+            // spec: ordin-desktop/components/SessionSupervisor#SUP-ASK-2
+            sqlite: &[
+                (1, "session supervisor", include_str!("sql/sqlite_v1.sql")),
+                (2, "task summary", include_str!("sql/sqlite_v2.sql")),
+                // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-6
+                (3, "run coding task", include_str!("sql/sqlite_v3.sql")),
+            ],
+            postgres: &[
+                (1, "session supervisor", include_str!("sql/postgres_v1.sql")),
+                (2, "run coding task", include_str!("sql/postgres_v2.sql")),
+            ],
         }
     }
 
@@ -312,6 +331,71 @@ impl SessionSupervisor {
 
     // ---- A. Tasks
 
+    /// SUP-ASK-1: one question to the adapter of the harness the workspace's tasks run on (the
+    /// program's local adapter), bounded by `within`. Any adapter error comes back as
+    /// `SupervisorError::Adapter`; the callers fall back and never fail their own work on it.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-ASK-1
+    pub async fn ask_once(
+        &self,
+        workspace_id: WorkspaceId,
+        req: ordin_runtime_adapter::AskOnce,
+        within: Duration,
+    ) -> Result<ordin_runtime_adapter::AskAnswer, SupervisorError> {
+        let adapter = self.adapter(self.config.local_adapter)?;
+        let ctx = AdapterContext {
+            correlation_id: format!("ask:{workspace_id}"),
+            deadline: std::time::Instant::now() + within,
+            cancel: CancellationToken::new(),
+        };
+        // The adapter ends the harness at the deadline; this bound covers an adapter that does not.
+        match tokio::time::timeout(within, adapter.ask_once(&ctx, req)).await {
+            Ok(answer) => answer.map_err(SupervisorError::Adapter),
+            Err(_) => Err(SupervisorError::Adapter(AdapterError::Deadline)),
+        }
+    }
+
+    /// SUP-ASK-2 and SUP-ASK-3: the task's summary before it is stored. A given summary is kept when
+    /// it passes SUP-ASK-4; a request of one line of at most 80 characters is its own summary and the
+    /// column stays empty; a longer one is asked about for up to 10 s, and on any error, timeout or
+    /// invalid answer the task is stored with none. Logged as SUP-ASK-5, never the text.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-ASK-2
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-ASK-3
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-ASK-5
+    async fn with_summary(&self, mut task: Task) -> Task {
+        let started = Instant::now();
+        let given = task.summary.take().and_then(|text| summary::valid(&text));
+        let request = summary::request_text(&task);
+        let outcome = if let Some(text) = given {
+            task.summary = Some(text);
+            "given"
+        } else if !summary::needs_asking(&request) {
+            "short"
+        } else {
+            let answer = self
+                .ask_once(
+                    task.workspace_id,
+                    summary::question(&request),
+                    summary::ASK_WITHIN,
+                )
+                .await;
+            task.summary = answer
+                .ok()
+                .and_then(|answer| summary::from_answer(&answer.text));
+            if task.summary.is_some() {
+                "asked"
+            } else {
+                "none"
+            }
+        };
+        tracing::info!(
+            task_id = task.id.to_string().as_str(),
+            outcome,
+            ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            "supervisor.task_summary"
+        );
+        task
+    }
+
     /// Records a task (immutable) and starts its run. `TaskTarget::Crew` is refused.
     pub async fn submit_task(
         &self,
@@ -339,6 +423,7 @@ impl SessionSupervisor {
         if self.stopping.load(Ordering::SeqCst) {
             return Err(SupervisorError::Stopping);
         }
+        let task = self.with_summary(task).await;
         store::insert_task(&self.datastore, &task).await?;
         let input = task_input(&task);
         let work_key = format!(
@@ -472,6 +557,8 @@ impl SessionSupervisor {
             pause_approval_id: None,
             work_key: req.work_key,
             command,
+            // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-7
+            coding_task_id: req.coding_task_id,
         };
         store::insert_run(&self.datastore, &row).await?;
         self.emit_state(row.run.id, RunState::Queued).await?;
@@ -524,11 +611,24 @@ impl SessionSupervisor {
             holds_slot: false,
             pending: None,
             conversation: matches!(launch.row.run.origin, RunOrigin::Conversation { .. }),
+            coding: launch.coding_task_id.is_some(),
         };
         state.live.insert(run_id, live);
-        // B.5: a local run waits in the FIFO while every local session is taken.
-        if local && launch.queue.is_none() && state.running_local >= self.config.local_session_limit
+        // B.5: a local run waits in the FIFO while every local session is taken, or, for a coding
+        // run, while every coding slot is taken (SUP-CODE-3).
+        // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-3
+        let reason = if !local || launch.queue.is_some() {
+            None
+        } else if state.running_local >= self.config.local_session_limit {
+            Some("local_limit")
+        } else if launch.coding_task_id.is_some()
+            && state.running_coding >= self.config.coding_run_limit
         {
+            Some("coding_limit")
+        } else {
+            None
+        };
+        if let Some(reason) = reason {
             state.fifo.push_back(run_id);
             let position = state.fifo.len();
             if let Some(live) = state.live.get_mut(&run_id) {
@@ -538,6 +638,7 @@ impl SessionSupervisor {
             tracing::info!(
                 run_id = run_id.to_string().as_str(),
                 position = position as u64,
+                reason,
                 "sup_run_waiting"
             );
             return;
@@ -553,12 +654,24 @@ impl SessionSupervisor {
         let run_id = launch.row.run.id;
         let (tx, rx) = mpsc::unbounded_channel();
         let local = is_local(launch.kind);
-        if let Some(live) = state.live.get_mut(&run_id) {
-            live.control = Some(tx);
-            live.pending = None;
-            if local && !live.holds_slot {
-                live.holds_slot = true;
-                state.running_local += 1;
+        let taken = match state.live.get_mut(&run_id) {
+            Some(live) => {
+                live.control = Some(tx);
+                live.pending = None;
+                if local && !live.holds_slot {
+                    live.holds_slot = true;
+                    Some(live.coding)
+                } else {
+                    None
+                }
+            }
+            None => None,
+        };
+        if let Some(coding) = taken {
+            state.running_local += 1;
+            // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-2
+            if coding {
+                state.running_coding += 1;
             }
         }
         tokio::spawn(crate::run::run_task(me, launch, rx));
@@ -567,20 +680,35 @@ impl SessionSupervisor {
     /// Frees a run's local slot and starts the FIFO's head while slots remain.
     pub(crate) fn release_slot(&self, run_id: RunId) {
         let mut state = self.lock();
-        if let Some(live) = state.live.get_mut(&run_id) {
-            if live.holds_slot {
+        let freed = match state.live.get_mut(&run_id) {
+            Some(live) if live.holds_slot => {
                 live.holds_slot = false;
-                state.running_local = state.running_local.saturating_sub(1);
+                Some(live.coding)
+            }
+            _ => None,
+        };
+        if let Some(coding) = freed {
+            state.running_local = state.running_local.saturating_sub(1);
+            if coding {
+                state.running_coding = state.running_coding.saturating_sub(1);
             }
         }
         self.launch_waiting(&mut state);
     }
 
+    /// Walks the FIFO from its head and starts, in order, every waiting run that now fits. A coding run
+    /// that does not fit keeps its place; a run behind it that fits may start (SUP-CODE-3).
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-3
     fn launch_waiting(&self, state: &mut State) {
-        while state.running_local < self.config.local_session_limit {
-            let Some(next) = state.fifo.pop_front() else {
-                return;
-            };
+        let mut at = 0;
+        while at < state.fifo.len() && state.running_local < self.config.local_session_limit {
+            let next = state.fifo[at];
+            let coding = state.live.get(&next).is_some_and(|l| l.coding);
+            if coding && state.running_coding >= self.config.coding_run_limit {
+                at += 1;
+                continue;
+            }
+            state.fifo.remove(at);
             let launch = state.live.get_mut(&next).and_then(|l| l.pending.take());
             if let Some(launch) = launch {
                 self.spawn_locked(state, *launch);
@@ -594,6 +722,9 @@ impl SessionSupervisor {
         if let Some(live) = state.live.remove(&run_id) {
             if live.holds_slot {
                 state.running_local = state.running_local.saturating_sub(1);
+                if live.coding {
+                    state.running_coding = state.running_coding.saturating_sub(1);
+                }
             }
             let _ = live.done.send(true);
         }
@@ -844,6 +975,83 @@ impl SessionSupervisor {
         Ok(())
     }
 
+    // ---- F2. Tell
+
+    /// One more message for a run that is working and not paused (ADR-128). The text is never
+    /// logged or journalled.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-TELL-1
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-TELL-2
+    pub async fn tell(&self, run_id: RunId, text: &str) -> Result<(), SupervisorError> {
+        let chars = text.chars().count();
+        if chars == 0 || chars > TELL_TEXT_MAX {
+            return Err(SupervisorError::StartInvalid {
+                code: "SUP_TELL_TEXT_INVALID",
+            });
+        }
+        // Runs on the agent profile may move between workers.
+        if self.config.program.is_agent() {
+            return Err(SupervisorError::VerbNotOffered(AdapterVerb::Tell));
+        }
+        let live = {
+            let state = self.lock();
+            state.live.get(&run_id).map(|l| {
+                (
+                    l.adapter.clone(),
+                    l.handle.clone(),
+                    l.paused_on.is_some(),
+                    l.token.clone(),
+                )
+            })
+        };
+        let Some((adapter, handle, paused, token)) = live else {
+            let row = store::get_run(&self.datastore, run_id)
+                .await?
+                .ok_or(SupervisorError::RunNotFound)?;
+            if is_ended(row.run.state) {
+                return Err(SupervisorError::RunEnded);
+            }
+            return Err(SupervisorError::RunNotRunning);
+        };
+        if paused {
+            return Err(SupervisorError::RunNotRunning);
+        }
+        // A run whose end is already recorded keeps its live entry for a moment; it has ended.
+        if let Some(row) = store::get_run(&self.datastore, run_id).await? {
+            if is_ended(row.run.state) {
+                return Err(SupervisorError::RunEnded);
+            }
+        }
+        check_verb(adapter.as_ref(), AdapterVerb::Tell)
+            .map_err(|_| SupervisorError::VerbNotOffered(AdapterVerb::Tell))?;
+        let handle = handle.ok_or(SupervisorError::RunNotRunning)?;
+        let ctx = AdapterContext {
+            correlation_id: run_id.to_string(),
+            deadline: std::time::Instant::now() + TELL_DEADLINE,
+            cancel: token.child_token(),
+        };
+        tokio::time::timeout(TELL_DEADLINE, adapter.tell(&ctx, &handle, text))
+            .await
+            .unwrap_or(Err(AdapterError::Deadline))
+            .map_err(SupervisorError::Adapter)?;
+        tracing::info!(run_id = run_id.to_string().as_str(), "supervisor.run.told");
+        let kept = self
+            .journal
+            .append_entry(ordin_journal::NewJournalEntry {
+                kind: "run_told".into(),
+                component: Self::MODULE.into(),
+                run_id: Some(run_id),
+                crew_run_id: None,
+                workspace_id: None,
+                summary: "A running run was told one more message.".into(),
+                data: serde_json::json!({ "run_id": run_id.to_string() }),
+            })
+            .await;
+        if let Err(e) = kept {
+            crate::run::journal_failed(run_id, "run_told", &e);
+        }
+        Ok(())
+    }
+
     // ---- Reads
 
     pub async fn get(&self, run_id: RunId) -> Result<RunView, SupervisorError> {
@@ -869,6 +1077,7 @@ impl SessionSupervisor {
             startup,
             workspace_id: row.workspace_id,
             task,
+            coding_task_id: row.coding_task_id,
         })
     }
 
@@ -1138,7 +1347,8 @@ impl SessionSupervisor {
             input: task_input(&task),
             attachments: task.attached_artefacts.clone(),
             thread: None,
-            coding_task_id: None,
+            // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-8
+            coding_task_id: row.coding_task_id,
             only_servers: None,
             // The task row keeps no `started_by_person` (SA-SUP-INPUT-01).
             started_by_person: false,
@@ -1202,7 +1412,8 @@ impl SessionSupervisor {
             },
             attachments: vec![],
             thread: None,
-            coding_task_id: None,
+            // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-8
+            coding_task_id: row.coding_task_id,
             only_servers: None,
             // A re-attached run sends no first input (SA-SUP-INPUT-01).
             started_by_person: false,
@@ -1249,6 +1460,7 @@ impl SessionSupervisor {
                 holds_slot: false,
                 pending: None,
                 conversation: matches!(launch.row.run.origin, RunOrigin::Conversation { .. }),
+                coding: launch.coding_task_id.is_some(),
             },
         );
         self.spawn_locked(&mut state, launch);
@@ -1278,6 +1490,8 @@ impl SessionSupervisor {
                 holds_slot: false,
                 pending: None,
                 conversation: matches!(row.run.origin, RunOrigin::Conversation { .. }),
+                // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-8
+                coding: row.coding_task_id.is_some(),
             },
         );
     }

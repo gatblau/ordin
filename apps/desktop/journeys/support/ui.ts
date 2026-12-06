@@ -134,6 +134,16 @@ export async function linkFolder(page: Page, folder: string, name: string): Prom
   await expect(screen.getByText(words(`${name} is linked to this workspace.`))).toBeVisible();
 }
 
+/** Links a git repository on this computer, which appears under Code (SM-AW-1 `add-code`, SM-CG-1). */
+export async function linkRepository(page: Page, folder: string, name: string): Promise<void> {
+  const { screen } = regions(page);
+  await addAgain(page);
+  await screen.getByRole('button', { name: /^A code repository on this computer/ }).click();
+  answerNextDialog(folder);
+  await screen.getByRole('button', { name: 'Choose a folder…' }).click();
+  await expect(screen.getByText(words(`${name} is linked to this workspace.`))).toBeVisible();
+}
+
 /** Links a SharePoint folder or a Confluence page found by `query`. */
 export async function linkOnline(page: Page, service: 'SharePoint' | 'Confluence', query: string, result: string): Promise<void> {
   const { screen } = regions(page);

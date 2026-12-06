@@ -266,7 +266,7 @@ team-read-dialog-intro = Agents in this workspace will use this team's knowledge
 team-read-verb = Start reading
 team-stop-reading = Stop reading
 team-stop-reading-confirm = Stop reading { $folder }? Its knowledge leaves this workspace. Anything you adopted from it stays.
-team-set-by-company = Set by your company
+team-set-by-company = Set in your shared settings
 team-folder-counts = { $facts ->
     [one] { $facts } fact
    *[other] { $facts } facts
@@ -283,7 +283,7 @@ team-changed-at-source = Changed at its source since you adopted it
 team-removed-at-source = Removed at its source
 team-from-folder = From { $folder }
 team-read-only-page = This page belongs to another team's folder. Adopt it to change it.
-team-no-own-folder = This workspace reads knowledge your company names but doesn't share to a team folder.
+team-no-own-folder = This workspace reads knowledge your shared settings name but doesn't share to a team folder.
 
 ## A team workspace (ScreensModule.md SM-TW-1 to SM-TW-12, ADR-121)
 
@@ -406,6 +406,7 @@ engineering-changes-title = Changes waiting
 engineering-terminal-title = Terminal
 engineering-settings-title = Project settings
 engineering-save = Save
+engineering-editor-failed = The code editor couldn't open. Close this file and open it again; if it still fails, restart ordin.
 engineering-discard-edits = Discard my edits
 engineering-entry-accept = Accept
 engineering-entry-reject = Reject
@@ -490,7 +491,7 @@ library-adding = Adding { $agent }…
 library-added = { $agent } is added to this workspace. Tell Ordin to go ahead in the conversation.
 library-already-added = Added to this workspace.
 library-unavailable = This agent can't be set up for this workspace.
-library-needs-approval = This agent needs your company's approval before it can be added.
+library-needs-approval = This agent needs approval in your shared settings before it can be added.
 library-unsafe = This agent could not be added safely.
 
 ## Who may use which folder (SM-FA-1, SM-FA-2)
@@ -738,7 +739,7 @@ workflow-share-sent = Sent for your approval.
 workflow-share-no-folder = This workspace links no repository folder for workflows.
 workflow-found-title = Workflows in linked repositories
 workflow-found-where = { $origin } — { $repository } › { $folder }
-workflow-found-company = Company workflows
+workflow-found-company = Shared workflows
 workflow-found-changed = Changed by { $by } on { $date }
 workflow-found-add = Add…
 workflow-found-none = No workflow files in the linked repositories.

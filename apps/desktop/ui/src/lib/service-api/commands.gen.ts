@@ -67,6 +67,7 @@ import type {
   ChooseVersionInput,
   CloneProgress,
   CloneRemovalFacts,
+  CodingTask,
   CommitSummary,
   ConfluenceConnectTokenInput,
   ConfluenceFindInput,
@@ -259,6 +260,7 @@ import type {
   KnowledgeWriteInput,
   KnowledgeWriteResult,
   LanguageFile,
+  LanguageHelperHealth,
   LanguagePlugin,
   LanguageSummary,
   LibraryFacets,
@@ -432,11 +434,14 @@ import type {
   ProjectFetchOutcome,
   ProjectsAnswerLanguageServersInput,
   ProjectsBranchesInput,
+  ProjectsBringInBranchInput,
   ProjectsCancelCloneInput,
+  ProjectsCheckLanguageHelperInput,
   ProjectsCheckNowInput,
   ProjectsCloneProgressInput,
   ProjectsCloneRemovalFactsInput,
   ProjectsCloseInput,
+  ProjectsCodingTaskInput,
   ProjectsCommitInput,
   ProjectsConfigureLanguageInput,
   ProjectsCreateBranchInput,
@@ -445,25 +450,32 @@ import type {
   ProjectsDiffInput,
   ProjectsEditorCloseInput,
   ProjectsEditorOpenInput,
+  ProjectsForPlaceInput,
   ProjectsGetInput,
   ProjectsGitHostSettingsInput,
   ProjectsHistoryInput,
   ProjectsIdesInput,
+  ProjectsInstallLanguageHelperInput,
   ProjectsKeepAttemptInput,
   ProjectsLanguagePluginsInput,
   ProjectsLanguageServersAnswerInput,
   ProjectsLspSendInput,
   ProjectsOpenInIdeInput,
   ProjectsOpenInput,
+  ProjectsPushBranchInput,
+  ProjectsPushBranchResult,
   ProjectsPushInput,
   ProjectsRemoteBranchesInput,
+  ProjectsRemoveBranchInput,
   ProjectsRestartLanguageServerInput,
+  ProjectsRestartLanguageServerResult,
   ProjectsReviewInput,
   ProjectsRunCheckInput,
   ProjectsSaveFileInput,
   ProjectsSetCheckCommandsInput,
   ProjectsSetGitHostApprovalInput,
   ProjectsSetIdeEnabledInput,
+  ProjectsSetLanguageServerPathInput,
   ProjectsStartCloneInput,
   ProjectsStartCloneResult,
   ProjectsStatusInput,
@@ -472,6 +484,7 @@ import type {
   ProjectsTerminalInputInput,
   ProjectsTerminalOpenInput,
   ProjectsTerminalResizeInput,
+  ProjectsWorkflowBranchesInput,
   PublishCopyRequest,
   PublishedCopy,
   PushListPendingInput,
@@ -491,6 +504,7 @@ import type {
   Report,
   ReportsGetInput,
   ReportsListInput,
+  RepositoryCodeSetting,
   RepositoryLayout,
   RepositoryProbe,
   RepositorySummary,
@@ -508,6 +522,7 @@ import type {
   RunsListInput,
   RunsStartTaskInput,
   RunsStartTaskResult,
+  RunsSteerInput,
   RunsStopInput,
   RunsTryAgainInput,
   RunsTryAgainResult,
@@ -581,6 +596,7 @@ import type {
   StanceView,
   StartForStageInput,
   StatusEntry,
+  SteerOutcome,
   StreamId,
   SuggestWordingInput,
   SupportExport,
@@ -654,6 +670,7 @@ import type {
   VoiceUpdateInput,
   WithdrawInput,
   WithdrawnListEntry,
+  WorkflowBranch,
   WorkflowCheckReport,
   WorkflowRunFacts,
   WorkflowView,
@@ -698,6 +715,7 @@ import type {
   WorkspacesArchiveInput,
   WorkspacesBinGroupInput,
   WorkspacesBinImpactInput,
+  WorkspacesCodeSettingsInput,
   WorkspacesConfirmLinkInput,
   WorkspacesConfluenceLinksInput,
   WorkspacesConfluencePublishingInput,
@@ -732,6 +750,7 @@ import type {
   WorkspacesSetGrantInput,
   WorkspacesSetSlackGrantInput,
   WorkspacesSetTelegramGrantInput,
+  WorkspacesSetWorkflowCommitInput,
   WorkspacesSlackGrantsInput,
   WorkspacesTelegramGrantsInput,
   WorkspacesWorkingCopyItemAtInput,
@@ -1030,11 +1049,14 @@ export type Commands = {
   "profile.status": { input: ProfileStatusInput; result: ProfileStatus; scope: "local"; effect: "read" };
   "projects.answer_language_servers": { input: ProjectsAnswerLanguageServersInput; result: Done; scope: "local"; effect: "change" };
   "projects.branches": { input: ProjectsBranchesInput; result: string[]; scope: "local"; effect: "read" };
+  "projects.bring_in_branch": { input: ProjectsBringInBranchInput; result: ReviewTask; scope: "local"; effect: "change" };
   "projects.cancel_clone": { input: ProjectsCancelCloneInput; result: Done; scope: "local"; effect: "change" };
+  "projects.check_language_helper": { input: ProjectsCheckLanguageHelperInput; result: LanguageHelperHealth; scope: "local"; effect: "read" };
   "projects.check_now": { input: ProjectsCheckNowInput; result: ProjectFetchOutcome; scope: "local"; effect: "change" };
   "projects.clone_progress": { input: ProjectsCloneProgressInput; result: CloneProgress; scope: "local"; effect: "read" };
   "projects.clone_removal_facts": { input: ProjectsCloneRemovalFactsInput; result: CloneRemovalFacts; scope: "local"; effect: "read" };
   "projects.close": { input: ProjectsCloseInput; result: Project; scope: "local"; effect: "change" };
+  "projects.coding_task": { input: ProjectsCodingTaskInput; result: CodingTask; scope: "local"; effect: "read" };
   "projects.commit": { input: ProjectsCommitInput; result: CommitSummary; scope: "local"; effect: "change" };
   "projects.configure_language": { input: ProjectsConfigureLanguageInput; result: LanguagePlugin; scope: "local"; effect: "change" };
   "projects.create_branch": { input: ProjectsCreateBranchInput; result: Done; scope: "local"; effect: "change" };
@@ -1043,10 +1065,12 @@ export type Commands = {
   "projects.diff": { input: ProjectsDiffInput; result: string; scope: "local"; effect: "read" };
   "projects.editor_close": { input: ProjectsEditorCloseInput; result: Done; scope: "local"; effect: "change" };
   "projects.editor_open": { input: ProjectsEditorOpenInput; result: EditorSession; scope: "local"; effect: "change" };
+  "projects.for_place": { input: ProjectsForPlaceInput; result: (Project | null); scope: "local"; effect: "read" };
   "projects.get": { input: ProjectsGetInput; result: Project; scope: "local"; effect: "read" };
   "projects.git_host_settings": { input: ProjectsGitHostSettingsInput; result: GithubOperationSetting[]; scope: "local"; effect: "read" };
   "projects.history": { input: ProjectsHistoryInput; result: CommitSummary[]; scope: "local"; effect: "read" };
   "projects.ides": { input: ProjectsIdesInput; result: Ide[]; scope: "local"; effect: "read" };
+  "projects.install_language_helper": { input: ProjectsInstallLanguageHelperInput; result: LanguageHelperHealth; scope: "local"; effect: "change" };
   "projects.keep_attempt": { input: ProjectsKeepAttemptInput; result: Done; scope: "local"; effect: "change" };
   "projects.language_plugins": { input: ProjectsLanguagePluginsInput; result: LanguagePlugin[]; scope: "local"; effect: "read" };
   "projects.language_servers_answer": { input: ProjectsLanguageServersAnswerInput; result: boolean | null; scope: "local"; effect: "read" };
@@ -1054,14 +1078,17 @@ export type Commands = {
   "projects.open": { input: ProjectsOpenInput; result: Project; scope: "local"; effect: "change" };
   "projects.open_in_ide": { input: ProjectsOpenInIdeInput; result: Done; scope: "local"; effect: "change" };
   "projects.push": { input: ProjectsPushInput; result: PushOutcome; scope: "local"; effect: "change" };
+  "projects.push_branch": { input: ProjectsPushBranchInput; result: ProjectsPushBranchResult; scope: "local"; effect: "change" };
   "projects.remote_branches": { input: ProjectsRemoteBranchesInput; result: RemoteBranches; scope: "local"; effect: "read" };
-  "projects.restart_language_server": { input: ProjectsRestartLanguageServerInput; result: Done; scope: "local"; effect: "change" };
+  "projects.remove_branch": { input: ProjectsRemoveBranchInput; result: Done; scope: "local"; effect: "change" };
+  "projects.restart_language_server": { input: ProjectsRestartLanguageServerInput; result: ProjectsRestartLanguageServerResult; scope: "local"; effect: "change" };
   "projects.review": { input: ProjectsReviewInput; result: ReviewTask[]; scope: "local"; effect: "read" };
   "projects.run_check": { input: ProjectsRunCheckInput; result: ProjectCheckResult; scope: "local"; effect: "change" };
   "projects.save_file": { input: ProjectsSaveFileInput; result: string; scope: "local"; effect: "change" };
   "projects.set_check_commands": { input: ProjectsSetCheckCommandsInput; result: Project; scope: "any"; effect: "change" };
   "projects.set_git_host_approval": { input: ProjectsSetGitHostApprovalInput; result: GithubOperationSetting; scope: "local"; effect: "change" };
   "projects.set_ide_enabled": { input: ProjectsSetIdeEnabledInput; result: Done; scope: "local"; effect: "change" };
+  "projects.set_language_server_path": { input: ProjectsSetLanguageServerPathInput; result: LanguagePlugin; scope: "any"; effect: "change" };
   "projects.start_clone": { input: ProjectsStartCloneInput; result: ProjectsStartCloneResult; scope: "local"; effect: "change" };
   "projects.status": { input: ProjectsStatusInput; result: StatusEntry[]; scope: "local"; effect: "read" };
   "projects.switch_branch": { input: ProjectsSwitchBranchInput; result: Done; scope: "local"; effect: "change" };
@@ -1069,6 +1096,7 @@ export type Commands = {
   "projects.terminal_input": { input: ProjectsTerminalInputInput; result: Done; scope: "local"; effect: "change" };
   "projects.terminal_open": { input: ProjectsTerminalOpenInput; result: StreamId; scope: "local"; effect: "change" };
   "projects.terminal_resize": { input: ProjectsTerminalResizeInput; result: Done; scope: "local"; effect: "change" };
+  "projects.workflow_branches": { input: ProjectsWorkflowBranchesInput; result: WorkflowBranch[]; scope: "local"; effect: "read" };
   "push.choose_version": { input: ChooseVersionInput; result: PendingPush; scope: "any"; effect: "change" };
   "push.copy_action": { input: CopyActionInput; result: PublishedCopy; scope: "any"; effect: "change" };
   "push.list_pending": { input: PushListPendingInput; result: PendingPush[]; scope: "any"; effect: "read" };
@@ -1083,6 +1111,7 @@ export type Commands = {
   "runs.get": { input: RunsGetInput; result: RunView; scope: "any"; effect: "read" };
   "runs.list": { input: RunsListInput; result: Page_Run; scope: "any"; effect: "read" };
   "runs.start_task": { input: RunsStartTaskInput; result: RunsStartTaskResult; scope: "any"; effect: "change" };
+  "runs.steer": { input: RunsSteerInput; result: SteerOutcome; scope: "local"; effect: "change" };
   "runs.stop": { input: RunsStopInput; result: Done; scope: "any"; effect: "change" };
   "runs.try_again": { input: RunsTryAgainInput; result: RunsTryAgainResult; scope: "any"; effect: "change" };
   "runs.undo_changes": { input: RunsUndoChangesInput; result: RunUndone; scope: "any"; effect: "change" };
@@ -1187,6 +1216,7 @@ export type Commands = {
   "workspaces.archive": { input: WorkspacesArchiveInput; result: Workspace; scope: "any"; effect: "change" };
   "workspaces.bin_group": { input: WorkspacesBinGroupInput; result: GroupBinTicket; scope: "local"; effect: "change" };
   "workspaces.bin_impact": { input: WorkspacesBinImpactInput; result: BinImpact; scope: "any"; effect: "read" };
+  "workspaces.code_settings": { input: WorkspacesCodeSettingsInput; result: RepositoryCodeSetting[]; scope: "local"; effect: "read" };
   "workspaces.confirm_link": { input: WorkspacesConfirmLinkInput; result: SourceLink; scope: "any"; effect: "change" };
   "workspaces.confluence_links": { input: WorkspacesConfluenceLinksInput; result: ConfluenceLink[]; scope: "any"; effect: "read" };
   "workspaces.confluence_publishing": { input: WorkspacesConfluencePublishingInput; result: ConfluencePublishing; scope: "any"; effect: "read" };
@@ -1220,6 +1250,7 @@ export type Commands = {
   "workspaces.set_grant": { input: WorkspacesSetGrantInput; result: (FolderGrant | null); scope: "any"; effect: "change" };
   "workspaces.set_slack_grant": { input: WorkspacesSetSlackGrantInput; result: (SlackGrant | null); scope: "any"; effect: "change" };
   "workspaces.set_telegram_grant": { input: WorkspacesSetTelegramGrantInput; result: (TelegramGrant | null); scope: "any"; effect: "change" };
+  "workspaces.set_workflow_commit": { input: WorkspacesSetWorkflowCommitInput; result: RepositoryCodeSetting; scope: "local"; effect: "change" };
   "workspaces.slack_grants": { input: WorkspacesSlackGrantsInput; result: SlackGrant[]; scope: "any"; effect: "read" };
   "workspaces.telegram_grants": { input: WorkspacesTelegramGrantsInput; result: TelegramGrant[]; scope: "any"; effect: "read" };
   "workspaces.tree": { input: WorkspaceRef; result: WorkspaceTree; scope: "any"; effect: "read" };
@@ -1517,11 +1548,14 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "profile.status": "profile_status",
   "projects.answer_language_servers": "projects_answer_language_servers",
   "projects.branches": "projects_branches",
+  "projects.bring_in_branch": "projects_bring_in_branch",
   "projects.cancel_clone": "projects_cancel_clone",
+  "projects.check_language_helper": "projects_check_language_helper",
   "projects.check_now": "projects_check_now",
   "projects.clone_progress": "projects_clone_progress",
   "projects.clone_removal_facts": "projects_clone_removal_facts",
   "projects.close": "projects_close",
+  "projects.coding_task": "projects_coding_task",
   "projects.commit": "projects_commit",
   "projects.configure_language": "projects_configure_language",
   "projects.create_branch": "projects_create_branch",
@@ -1530,10 +1564,12 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "projects.diff": "projects_diff",
   "projects.editor_close": "projects_editor_close",
   "projects.editor_open": "projects_editor_open",
+  "projects.for_place": "projects_for_place",
   "projects.get": "projects_get",
   "projects.git_host_settings": "projects_git_host_settings",
   "projects.history": "projects_history",
   "projects.ides": "projects_ides",
+  "projects.install_language_helper": "projects_install_language_helper",
   "projects.keep_attempt": "projects_keep_attempt",
   "projects.language_plugins": "projects_language_plugins",
   "projects.language_servers_answer": "projects_language_servers_answer",
@@ -1541,7 +1577,9 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "projects.open": "projects_open",
   "projects.open_in_ide": "projects_open_in_ide",
   "projects.push": "projects_push",
+  "projects.push_branch": "projects_push_branch",
   "projects.remote_branches": "projects_remote_branches",
+  "projects.remove_branch": "projects_remove_branch",
   "projects.restart_language_server": "projects_restart_language_server",
   "projects.review": "projects_review",
   "projects.run_check": "projects_run_check",
@@ -1549,6 +1587,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "projects.set_check_commands": "projects_set_check_commands",
   "projects.set_git_host_approval": "projects_set_git_host_approval",
   "projects.set_ide_enabled": "projects_set_ide_enabled",
+  "projects.set_language_server_path": "projects_set_language_server_path",
   "projects.start_clone": "projects_start_clone",
   "projects.status": "projects_status",
   "projects.switch_branch": "projects_switch_branch",
@@ -1556,6 +1595,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "projects.terminal_input": "projects_terminal_input",
   "projects.terminal_open": "projects_terminal_open",
   "projects.terminal_resize": "projects_terminal_resize",
+  "projects.workflow_branches": "projects_workflow_branches",
   "push.choose_version": "push_choose_version",
   "push.copy_action": "push_copy_action",
   "push.list_pending": "push_list_pending",
@@ -1570,6 +1610,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "runs.get": "runs_get",
   "runs.list": "runs_list",
   "runs.start_task": "runs_start_task",
+  "runs.steer": "runs_steer",
   "runs.stop": "runs_stop",
   "runs.try_again": "runs_try_again",
   "runs.undo_changes": "runs_undo_changes",
@@ -1674,6 +1715,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "workspaces.archive": "workspaces_archive",
   "workspaces.bin_group": "workspaces_bin_group",
   "workspaces.bin_impact": "workspaces_bin_impact",
+  "workspaces.code_settings": "workspaces_code_settings",
   "workspaces.confirm_link": "workspaces_confirm_link",
   "workspaces.confluence_links": "workspaces_confluence_links",
   "workspaces.confluence_publishing": "workspaces_confluence_publishing",
@@ -1707,6 +1749,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "workspaces.set_grant": "workspaces_set_grant",
   "workspaces.set_slack_grant": "workspaces_set_slack_grant",
   "workspaces.set_telegram_grant": "workspaces_set_telegram_grant",
+  "workspaces.set_workflow_commit": "workspaces_set_workflow_commit",
   "workspaces.slack_grants": "workspaces_slack_grants",
   "workspaces.telegram_grants": "workspaces_telegram_grants",
   "workspaces.tree": "workspaces_tree",

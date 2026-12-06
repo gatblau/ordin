@@ -213,3 +213,52 @@ describe('What was asked, folded (SM-RS-9)', () => {
     }
   });
 });
+
+// What was asked in one line (ScreensModule.md, amendment 2026-12-06, SM-RS-10; UX-A98).
+describe('The summary first (SM-RS-10)', () => {
+  const REQUEST = 'Please read the supplier quotes I attached.\n\nCompare price, delivery and terms.\n\nThen recommend one.';
+  function withSummary(summary: string | null) {
+    const view = runView('completed', 'completed') as { kind: 'ok'; result: { task: Record<string, unknown> } };
+    view.result.task.free_text = REQUEST;
+    if (summary !== null) view.result.task.summary = summary;
+    return view as ReturnType<typeof runView>;
+  }
+  const toggle = (target: HTMLElement) => target.querySelector<HTMLButtonElement>('.request-toggle');
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RS-10
+  it('Happy path — the summary is shown, with Show full request', async () => {
+    const { target } = await draw((tr) => tr.on('runs.get', withSummary('Compare the three supplier quotes')));
+    const asked = target.querySelector('#run-screen-asked')!;
+    expect(text(asked)).toBe('Asked: Compare the three supplier quotes');
+    expect(asked.classList.contains('one-line')).toBe(true);
+    const request = target.querySelector<HTMLElement>('#run-screen-request')!;
+    expect(request.hidden).toBe(true);
+    expect(text(toggle(target)!)).toBe('Show full request');
+    expect(toggle(target)?.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle(target)?.getAttribute('aria-controls')).toBe('run-screen-request');
+    expect(target.querySelector('.asked-toggle')).toBeNull();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RS-10
+  it('Happy path — Show full request unfolds the request, then reads Hide full request', async () => {
+    const { target } = await draw((tr) => tr.on('runs.get', withSummary('Compare the three supplier quotes')));
+    toggle(target)?.click();
+    await settle(5);
+    const request = target.querySelector<HTMLElement>('#run-screen-request')!;
+    expect(request.hidden).toBe(false);
+    expect(text(request)).toContain('Compare price, delivery and terms.');
+    expect(text(toggle(target)!)).toBe('Hide full request');
+    expect(toggle(target)?.getAttribute('aria-expanded')).toBe('true');
+    toggle(target)?.click();
+    await settle(5);
+    expect(request.hidden).toBe(true);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RS-10
+  it('Edge case — with no summary, SM-RS-9 holds as written', async () => {
+    const { target } = await draw((tr) => tr.on('runs.get', withSummary(null)));
+    expect(text(target.querySelector('#run-screen-asked')!)).toContain('Please read the supplier quotes I attached.');
+    expect(toggle(target)).toBeNull();
+    expect(target.querySelector('#run-screen-request')).toBeNull();
+  });
+});

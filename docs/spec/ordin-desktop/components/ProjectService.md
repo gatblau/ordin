@@ -1,8 +1,8 @@
 # SPEC: Project Service
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (`FetchOutcome` and `CheckResult` are named `ProjectFetchOutcome` and `ProjectCheckResult`, apart from the Catalogue Service's and the Setup Assistant's types) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-01-29 (the push host a test may override, PROJ-SEAM-1 to PROJ-SEAM-3; Approved by the user 2026-01-29) · amended 2026-02-28 (a GitHub repository downloaded to this computer, PRJ-CL-1 to PRJ-CL-9; Approved)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (`FetchOutcome` and `CheckResult` are named `ProjectFetchOutcome` and `ProjectCheckResult`, apart from the Catalogue Service's and the Setup Assistant's types) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-01-29 (the push host a test may override, PROJ-SEAM-1 to PROJ-SEAM-3; Approved by the user 2026-01-29) · amended 2026-02-28 (a GitHub repository downloaded to this computer, PRJ-CL-1 to PRJ-CL-9; Approved) · amended 2026-12-06 (ADR-131: language servers the person installed, PRJ-LSF-1 to PRJ-LSF-6; default check commands, PRJ-CHK-1 to PRJ-CHK-5; Approved by the user 2026-12-06) · amended 2026-12-06 (several coding runs and workflows that change code, PRJ-MR-1 to PRJ-MR-3, PRJ-WFC-1 to PRJ-WFC-6; the commands the coding screens need, PRJ-CG-1 to PRJ-CG-9; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-134: a language helper's health check and install, PRJ-LHC-1 to PRJ-LHC-8; Approved by the user 2026-12-06) · amended 2026-12-06 (TypeScript for the TypeScript helper, PRJ-LHC-9; approved by the user 2026-12-06 (smoke-test fix)) · amended 2026-12-06 (every linked repository open as a project, PRJ-CG-10 to PRJ-CG-11; Approved by the user 2026-12-06) · amended 2026-12-07 (every language's start failure keeps a message id, PRJ-LSF-11; Approved by the user 2026-12-07)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-projects` · **Build phase:** 5 · **Programs:** D P
 > **Dependencies:** MCP Front, File Service, Rules Engine, Identity, Journal
 
@@ -1607,3 +1607,596 @@ Feature: Getting a GitHub repository onto this computer (PRJ-CL)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-06 — Language servers the person installed, and a default check command per language (PRJ-LSF-1 to PRJ-LSF-6, PRJ-CHK-1 to PRJ-CHK-5)
+
+> **Status:** Approved by the user 2026-12-06 ("approve, go with your recommendations"). Source: user decision 2026-12-05 ("apply recommendations": Ordin stops downloading language servers and uses the ones the person installs; each language gets a default check command); HLD ADR-131 (amends ADR-055 and ADR-056); 05 — Tech stack, *Language servers* row as amended 2026-12-06. Counterparts: SetupAssistant.md amendment 2026-12-06 (SET-LSF-1 to SET-LSF-9); ServiceApi.md SVC-CG-1 (the catalogue line for `projects.set_language_server_path`, PRJ-LSF-4). Every section above stays in force except where this amendment changes it.
+>
+> Evidence read: this spec's *Boundary interfaces* (the first languages and servers; `ServerInstaller`, `ServerLaunch`), `LanguagePlugin` and its validation rows, SA-CLOSE-02, SA-CLOSE-03, SA-RECON-11, SA-RECON-12, Internal Logic 1 (`open_project`), 6 (`set_check_commands`) and the language-plug-in steps 1 to 5, the Data Model tables `projects` and `language_plugins`, the Error Table row `PROJ_SERVER_INSTALL_FAILED`.
+
+### Language servers
+
+- **PRJ-LSF-1 The first languages and servers** (replaces the paragraph after `ServerPin`). Go `gopls`; Rust `rust-analyzer`; TypeScript `typescript-language-server`, started with `--stdio`. Each is the person's own install, found on `PATH`, in the folders its installer uses, or at the program file the person sets (PRJ-LSF-4); finding and the version check are the Setup Assistant's (SetupAssistant.md SET-LSF-3 to SET-LSF-6). Java's row is kept in the list of languages (ADR-024) and is not offered: `reconcile` never makes a `java` plug-in `available`, `language_plugins` does not return one, and `configure_language("java", …)` → `PROJ_LANGUAGE_NOT_OFFERED`. The TypeScript 7 built-in server and the `jdtls` pin are withdrawn.
+- **PRJ-LSF-2 Which server and which version.** SA-CLOSE-02 becomes: per offered language, `approved_servers` is the one SET-LSF-3 name and `default_server` is that name. `ServerPin.version` is the tested version: the organisation profile's `language_servers[]` entry's `version` for the language when there is one, else the build table's entry's `version` (SetupAssistant.md SET-REC-1) when there is one, else the empty string, which accepts any readable version. The profile's and table's `platforms` data is no longer read.
+- **PRJ-LSF-3 `ServerInstaller` finds; it does not install.**
+
+```rust
+/// Mine (owned here; implemented by the program over `SetupAssistant::ensure_language_server(language,
+/// &pin.name, &pin.version, set_path) -> LanguageServerLaunch`, SetupAssistant.md SET-LSF-2): finds the
+/// person's own language server and checks its version. Installs nothing. On failure the `String` is
+/// the Setup Assistant's error code.
+#[async_trait::async_trait]
+pub trait ServerInstaller: Send + Sync {
+    async fn ensure(&self, language: &str, server: &ServerPin, set_path: Option<&std::path::Path>)
+        -> Result<ServerLaunch, String>;
+}
+```
+
+  Internal Logic step 3 calls `installer.ensure(language, pin, plugin.server_path)`. The state `installed` of `LanguagePlugin` now means found and checked; the state names do not change. A failure maps by the returned code: `SETUP_LANGUAGE_SERVER_NOT_FOUND` → `PROJ_SERVER_NOT_FOUND`, carrying the Setup Assistant's message id (`setup-language-server-missing-<language>`, with its install command) for the editor and Settings › Code; `SETUP_LANGUAGE_SERVER_PATH_INVALID` → `PROJ_SERVER_PATH_INVALID`; `SETUP_LANGUAGE_SERVER_UNTESTED` and `SETUP_LANGUAGE_SERVER_CHECK_FAILED` → `PROJ_SERVER_CHECK_FAILED`; `SETUP_LANGUAGE_SERVER_NOT_APPROVED` → `PROJ_LANGUAGE_NOT_OFFERED`. In every case the editor's line is "highlighted · no language server" and nothing starts. `PROJ_SERVER_INSTALL_FAILED` is no longer produced.
+- **PRJ-LSF-4 The program file the person sets.** `LanguagePlugin` gains `#[serde(skip_serializing_if = "Option::is_none")] pub server_path: Option<String>`, stored in a new nullable column `language_plugins.server_path TEXT CHECK (server_path IS NULL OR length(server_path) <= 4096)` (an additive migration: the next `sqlite_vN.sql` and its PostgreSQL pair, numbered when built). It is set through a new method and Service API command `projects.set_language_server_path { language, path: Option<String> }` (scope `Any`, desktop and server alike), added to this spec's catalogue line:
+
+```rust
+/// Sets or clears the program file of a language's server (ADR-131). The file is checked when the
+/// server next starts, not here.
+pub async fn set_language_server_path(&self, language: &str, path: Option<String>)
+    -> Result<LanguagePlugin, ProjectError>;
+```
+
+  Language not offered → `PROJ_LANGUAGE_NOT_OFFERED`. `path` trimmed; empty → treated as `None`; not absolute, over 4096 bytes, or containing a NUL → `PROJ_SERVER_PATH_INVALID` and nothing stored. Stored, then every running instance of the language is stopped so its next start uses the new file; journal `language_server_path_set {language, set: bool}` (the path itself is not journalled). A store error → `PROJ_DATASTORE_UNAVAILABLE`.
+- **PRJ-LSF-5 What the screens read.** `language_plugins()` returns, per offered language, `server_path` and the last outcome of `ensure` since Ordin started: `server_found: Option<ServerFound>` where `ServerFound { version: String, source: String }` (`source` is `set_path`, `path` or `own_folder`, from the Setup Assistant's log fields of SET-LSF-8, returned with the launch), or `server_missing: Option<String>` holding the message id of PRJ-LSF-3. Both absent until the language's server has been looked for once. *Assumed here, SA-LSF-02:* `LanguageServerLaunch` and `ServerLaunch` gain `version: String` and `source: String` so this outcome needs no second call; SetupAssistant.md SET-LSF-8 fills them.
+- **PRJ-LSF-6 Unchanged.** The person's yes once per repository (SA-RECON-11) is still asked before any server starts; the server's environment is still built from SA-RECON-12's list, plus `ServerLaunch.env`.
+
+### Default check commands
+
+- **PRJ-CHK-1 Detected once per project** (amends SA-CLOSE-03's sentence "Default when none are set: none"). When `open_project` opens a project whose `check_commands_defaulted` is `0` — a new project, or one opened before this amendment that the person never set — it looks at the project folder's root only (no sub-folder is read) and writes the list of PRJ-CHK-2 to `check_commands`, then sets `check_commands_defaulted = 1` in the same transaction. A project with `check_commands_defaulted = 1` is never detected again, so a list the person changed or cleared stays as they left it. `set_check_commands` also sets `check_commands_defaulted = 1`. Journal `check_commands_defaulted {project_id, count}` (the commands are not journalled).
+- **PRJ-CHK-2 The commands.** Markers are regular files at the root; each found marker adds its commands, in this order:
+
+  | Marker at the root | Commands added |
+  |---|---|
+  | `go.mod` | `go test ./...` |
+  | `Cargo.toml` | `cargo test` |
+  | `tsconfig.json` | `npx tsc --noEmit` |
+  | `package.json` whose `scripts.test` is a string other than npm's placeholder `echo "Error: no test specified" && exit 1` | `npm test` |
+
+  No marker → the list stays empty, the screens show "No checks set" and no check runs, as before. A `package.json` over 1 MiB, unreadable or not a JSON object adds nothing and is not an error. The result passes Internal Logic 6's trimming and limits by construction (at most 4 commands).
+- **PRJ-CHK-3 Editable.** The person changes the list on the project's settings screen through `projects.set_check_commands`, as SA-CLOSE-03 states. A default command runs through the same path as any check (Internal Logic, checks step 1): `declared_check` is true for it, and the Rules Engine decides it.
+- **PRJ-CHK-4 Data.** `projects` gains `check_commands_defaulted INTEGER NOT NULL DEFAULT 0 CHECK (check_commands_defaulted IN (0, 1))`, in the same additive migration as PRJ-LSF-4. Internal Logic 1's clause "`check_commands` starts empty" is replaced by PRJ-CHK-1.
+- **PRJ-CHK-5 Errors.** Reading a marker fails with an input-output error other than "not found" → that marker adds nothing, the line `projects.check_defaults_unreadable` (`project_id`, `marker`) is logged at `warn`, and the project still opens. Writing the list fails → `PROJ_DATASTORE_UNAVAILABLE` and the project does not open, as any other store failure in `open_project`.
+
+### Error Table (added and changed rows)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The language's server is not on this computer (SET-LSF-7) | `Err(permanent)` | `PROJ_SERVER_NOT_FOUND` | `{"error":"<the sentence of setup-language-server-missing-<language>, naming its install command>","code":"PROJ_SERVER_NOT_FOUND","action":null}` |
+| The set program path is invalid, at `set_language_server_path` or at start | `Err(permanent)` | `PROJ_SERVER_PATH_INVALID` | `{"error":"There's no program at the path you set for this language helper. Choose its file again in Settings › Code.","code":"PROJ_SERVER_PATH_INVALID","action":null}` |
+| The server's version could not be read, or is not the tested version | `Err(retryable)` for an unreadable version, `Err(permanent)` for an untested one | `PROJ_SERVER_CHECK_FAILED` | `{"error":"Ordin couldn't check the language server's version.","code":"PROJ_SERVER_CHECK_FAILED","action":"try_again"}` (retryable) / `…,"action":null}` (permanent) |
+| A language Ordin does not offer (Java, or any other) | `Err(permanent)` | `PROJ_LANGUAGE_NOT_OFFERED` | — (internal; the screens list offered languages only) |
+| A root marker could not be read when the project opened | logged, not returned | — | log `projects.check_defaults_unreadable` |
+| `PROJ_SERVER_INSTALL_FAILED` | — | withdrawn (PRJ-LSF-3) | no longer produced |
+
+### Acceptance Criteria (Gherkin) — added scenarios
+
+```gherkin
+  Scenario: Happy path — a Go file opens with the person's gopls (PRJ-LSF-1, PRJ-LSF-3)
+    Given the person said yes to language servers on the repository
+    And the installer finds gopls version "0.20.0" on PATH
+    When editor_open is called for "main.go"
+    Then the editor line is "Go · gopls · Running"
+    And the go plug-in is installed with server_found version "0.20.0" and source "path"
+
+  Scenario: Error path — gopls is missing (PRJ-LSF-3)
+    Given the person said yes to language servers on the repository
+    And the installer answers SETUP_LANGUAGE_SERVER_NOT_FOUND for "go"
+    When editor_open is called for "main.go"
+    Then the editor line is "highlighted · no language server"
+    And starting fails with PROJ_SERVER_NOT_FOUND carrying message id "setup-language-server-missing-go"
+    And language_plugins returns go with server_missing "setup-language-server-missing-go"
+
+  Scenario: Happy path — the person sets the server's program file (PRJ-LSF-4)
+    Given a running rust-analyzer instance for project "rates"
+    When set_language_server_path("rust", Some("/opt/ra/rust-analyzer")) is called
+    Then the rust plug-in's server_path is "/opt/ra/rust-analyzer"
+    And the running instance is stopped
+    And the next start calls the installer with set_path "/opt/ra/rust-analyzer"
+    And the journal has language_server_path_set with set true and no path
+
+  Scenario: Error path — a relative program path is refused (PRJ-LSF-4)
+    When set_language_server_path("go", Some("bin/gopls")) is called
+    Then it fails with PROJ_SERVER_PATH_INVALID and server_path is unchanged
+
+  Scenario: Error path — Java is not offered (PRJ-LSF-1)
+    When language_plugins is called
+    Then no plug-in for "java" is returned
+    And configure_language("java", None, true, "{}") fails with PROJ_LANGUAGE_NOT_OFFERED
+
+  Scenario: Edge case — a version the company did not test (PRJ-LSF-2, PRJ-LSF-3)
+    Given the profile's language_servers entry for "go" names version "0.20.0"
+    And the installer answers SETUP_LANGUAGE_SERVER_UNTESTED
+    When a Go file's server is started
+    Then it fails with PROJ_SERVER_CHECK_FAILED and nothing starts
+
+  Scenario Outline: Happy path — a new project gets its language's check commands (PRJ-CHK-1, PRJ-CHK-2)
+    Given a new repository whose root holds <markers>
+    When open_project is called on it
+    Then the project's check_commands are <commands>
+    And check_commands_defaulted is 1
+
+    Examples:
+      | markers                                                     | commands                          |
+      | go.mod                                                      | ["go test ./..."]                 |
+      | Cargo.toml                                                  | ["cargo test"]                    |
+      | tsconfig.json and package.json with scripts.test "vitest"   | ["npx tsc --noEmit", "npm test"]  |
+      | go.mod and package.json with npm's placeholder test script  | ["go test ./..."]                 |
+      | README.md only                                              | []                                |
+
+  Scenario: Edge case — only the root is read (PRJ-CHK-1)
+    Given a new repository whose only go.mod is at "services/api/go.mod"
+    When open_project is called on it
+    Then the project's check_commands are []
+
+  Scenario: Edge case — a list the person cleared is not filled again (PRJ-CHK-1, PRJ-CHK-3)
+    Given project "rates" was opened with ["cargo test"] and the person then set its check commands to []
+    When "rates" is closed and opened again
+    Then its check_commands are []
+
+  Scenario: Edge case — an older project the person never set gets its defaults once (PRJ-CHK-1, PRJ-CHK-4)
+    Given project "rates" has check_commands [] and check_commands_defaulted 0, and its root holds Cargo.toml
+    When open_project is called on its place
+    Then its check_commands are ["cargo test"] and check_commands_defaulted is 1
+
+  Scenario: Error path — an unreadable package.json adds nothing and the project opens (PRJ-CHK-2, PRJ-CHK-5)
+    Given a new repository whose root holds go.mod and a package.json that is not JSON
+    When open_project is called on it
+    Then the project opens with check_commands ["go test ./..."]
+```
+
+### Gaps
+
+None. ServiceApi.md's catalogue line for `projects.set_language_server_path` (PRJ-LSF-4): Closed by ServiceApi.md SVC-CG-1.
+
+
+## Amendment 2026-12-06 — Several coding runs and workflows that change code (PRJ-MR-1 to PRJ-MR-3, PRJ-WFC-1 to PRJ-WFC-6) (UX-A94, UX-A95; Approved)
+
+> **Status:** Approved by the user 2026-12-06 ("approve, go with your recommendations"). Source: HLD revision 0.83.0, UX-A94 (two runs changing one file are shown before either is accepted) and UX-A95 (a workflow's coding steps build on each other; committing to the run's own branch only when the workspace's switch and the workflow's switch are both on, after its checks pass; push, pull request and merge always ask), approved by the user 2026-12-05. **derivedFromHld:** 0.83.0. Amends SA-RECON-08 (the Crew Orchestrator now calls `start_coding_task`, CrewOrchestrator.md CO-CODE-2) and SA-RECON-04 (one more place this service commits: a workflow run's own branch). Every other section above stays in force. Counterparts: CrewOrchestrator.md CO-CODE-1 to CO-CODE-7; SessionSupervisor.md SUP-CODE-1 to SUP-CODE-5.
+>
+> Evidence read: Purpose (each coding task in its own worktree on `ordin/<task>`; change set accepted entry by entry with a three-way merge, ADR-053); `crates/ordin-projects/src/tasks.rs:86-100` (`start_coding_task(StartCodingTask)`, `free_branch`, `attempt_group_id`); Internal Logic 5, 7 (check commands under the Rules Engine), 10 (engineer's commit and push), 11 (review decisions); SA-RECON-04, SA-RECON-08; Service API commands list (`projects.review`, `projects.decide_entry`, `projects.push`).
+
+- **PRJ-MR-1 Overlap marks.** `projects.review` marks every change-set entry whose path is also in another open change set of the same project (another coding task still `working` or not yet fully decided) with `also_changed_by: Vec<CodingTaskId>`; the screen reads it as "Also changed by [other run]" on both runs' entries.
+- **PRJ-MR-2 Accepting one.** When an entry is accepted (`decide_entry`) and the same path is open in another change set, that other entry gains `conflicts_with_accepted: true` and offers **Keep the accepted one** (reject this entry) and **Use this one** (accept this entry over the accepted change, through the same three-way merge, with the person's confirmation). Nothing is applied over an accepted change without that choice.
+- **PRJ-MR-3 Branches stay apart.** Each coding task keeps its own branch and worktree as today; nothing here merges two tasks' branches.
+- **PRJ-WFC-1 Building on an earlier copy.** `StartCodingTask` gains `based_on: Option<CodingTaskId>` (omitted when absent). `Some(t)`: the new worktree is created from task `t`'s worktree head (its uncommitted changes committed to `t`'s branch first, inside `t`'s worktree, as SA-RECON-04 already allows); `t` of another project → `CODE_BASE_INVALID`; `t` not found → `PROJ_TASK_NOT_FOUND`.
+- **PRJ-WFC-2 The workflow's branch.** `commit_workflow_run(CommitWorkflowRun { crew_run_id, coding_task_id, workflow_name, workflow_commit_on }) -> Result<String, ProjectError>` (the request type and its steps: PRJ-CG-8) commits the task's worktree to a new local branch `workflow/<workflow name slug>/<YYYY-MM-DD>` (a free name, as `free_branch` finds one), never to the engineer's branch or working copy, and returns the branch name.
+- **PRJ-WFC-3 Guarded by both switches.** It refuses with `PROJ_WORKFLOW_COMMIT_OFF` unless the workspace's "Workflows may commit to their own branch in [repository]" and the workflow's "Commit when it finishes" are both on: the workflow's is passed in `workflow_commit_on` (OrdinHost.md OH-WFC-1), the workspace's is read at commit time from the Workspace Service (WorkspaceService.md WS-CC-3; PRJ-CG-8). Turning the workspace's switch off refuses every workflow at once.
+- **PRJ-WFC-4 Only after checks pass.** Before committing it runs the project's check commands in the worktree (step 7); any failure → `PROJ_WORKFLOW_CHECKS_FAILED { check }`, nothing is committed, and the changes stay in *Changes waiting*.
+- **PRJ-WFC-5 Bring in, Push, Remove branch** (commands: PRJ-CG-4 to PRJ-CG-7). The branch appears in *Changes waiting* with **Bring in** (its diff against the working copy becomes a change set for review as usual, step 11), **Push…** and **Remove branch…** (a confirmation; deletes the local branch only).
+- **PRJ-WFC-6 Push always asks.** Pushing a workflow branch, opening a pull request and merging always go through the approval card (Rules Engine `ask`, step 8); no switch, setting or workflow allows them without it. This differs from the engineer's own `projects.push`, which has no approval card.
+
+### Error Table (rows added)
+
+| Condition | Error | Code |
+|---|---|---|
+| `based_on` names a task of another project | `ProjectError::Invalid` | `CODE_BASE_INVALID` |
+| `based_on` names no task | `ProjectError::TaskNotFound` | `PROJ_TASK_NOT_FOUND` |
+| A switch is off at commit time | refused, changes stay waiting | `PROJ_WORKFLOW_COMMIT_OFF` |
+| A check fails before the commit | refused, changes stay waiting | `PROJ_WORKFLOW_CHECKS_FAILED` |
+| Push of a workflow branch rejected or expired at the approval card | nothing pushed | `PROJ_PUSH_DENIED` |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Several coding runs and workflows that change code
+
+  Scenario: Happy path — two runs change one file (PRJ-MR-1)
+    Given coding tasks A and B both change "src/lib.rs"
+    When projects.review is called for A
+    Then the entry for "src/lib.rs" is also_changed_by B
+
+  Scenario: Edge case — accepting one run's change (PRJ-MR-2)
+    Given A's entry for "src/lib.rs" is accepted
+    Then B's entry for "src/lib.rs" is conflicts_with_accepted and nothing is applied over it
+
+  Scenario: Happy path — a step builds on the earlier step (PRJ-WFC-1)
+    Given coding task T1 has changed "a.rs"
+    When start_coding_task is called with based_on T1
+    Then the new worktree holds T1's change to "a.rs"
+
+  Scenario: Error case — the workflow's switch is off (PRJ-WFC-3)
+    Given the workspace allows workflow commits and the workflow's switch is off
+    When commit_workflow_run is called
+    Then it fails with PROJ_WORKFLOW_COMMIT_OFF and no branch is created
+
+  Scenario: Error case — checks fail (PRJ-WFC-4)
+    Given both switches are on and a check command fails
+    When commit_workflow_run is called
+    Then it fails with PROJ_WORKFLOW_CHECKS_FAILED and the changes stay in Changes waiting
+
+  Scenario: Security — push always asks (PRJ-WFC-6)
+    Given a workflow branch exists and both switches are on
+    When Push is chosen
+    Then the approval card is shown and nothing is pushed before it is approved
+```
+
+### Gaps
+
+- **PRJ-WFC-G1** Closed by PRJ-CG-8's *Codes reconciled* (2026-12-06). `based_on`, `also_changed_by`, `conflicts_with_accepted`, `commit_workflow_run`, `CODE_BASE_INVALID`, `PROJ_WORKFLOW_COMMIT_OFF`, `PROJ_WORKFLOW_CHECKS_FAILED` are new names introduced here. `CODE_TASK_NOT_FOUND` and `PROJ_PUSH_DENIED` were not checked against this file's Error Table and must be reconciled with existing codes before approval.
+- **PRJ-WFC-G2** Closed by PRJ-CG-8, WorkspaceService.md WS-CC-1 to WS-CC-6 and OrdinHost.md OH-WFC-1 to OH-WFC-4 (user decision 2026-12-06: the workspace's switch is stored with the workspace's settings, the workflow's in the workflow definition). Where the two switches are stored (the workspace's and the workflow's) is not named by UX-A95; their owner and the Service API commands that set them are not yet specified.
+
+## Amendment 2026-12-06 — Commands the coding screens need: a link's project, overlap marks, a workflow run's branch, a run's request (PRJ-CG-1 to PRJ-CG-9) (UX-A94, UX-A95; Approved)
+
+> **Status:** Approved by the user 2026-12-06 ("approve, go with your recommendations"). Source: plan 29 FU-003 and FU-004; ScreensModule.md gaps G-CG-1, G-CG-4, G-CG-5, G-CG-6 and G-CG-7; this file's amendment 2026-12-06 (PRJ-MR-1 to PRJ-MR-3, PRJ-WFC-1 to PRJ-WFC-6) and its gaps PRJ-WFC-G1 and PRJ-WFC-G2. **derivedFromHld:** 0.83.0. Every section above stays in force except where a bullet below says it amends one. Counterparts: WorkspaceService.md WS-CC-1 to WS-CC-6 (the workspace's switch); OrdinHost.md OH-WFC-1 to OH-WFC-4 (the workflow's switch); CrewOrchestrator.md CO-CODE-5 as amended; HomeAndSearch.md HS-RUN-1 to HS-RUN-4; ServiceApi.md SVC-CG-1 to SVC-CG-4.
+>
+> Evidence read: Public Interface (`project_for_place(place_id) -> Result<Option<Project>, ProjectError>`, Internal Logic 2.5; `review(project_id) -> Vec<ReviewTask>`; `ReviewTask { task: CodingTask, change_set: Option<ChangeSet>, new_problems: Vec<Problem> }`); the error enum (`PROJ_TASK_NOT_FOUND` `TaskNotFound`, `PROJ_PUSH_REFUSED` `PushRefused`, `PROJ_BRANCH_EXISTS`); the Error Table; Internal Logic 5.8 (cleanup on `settled` or `set_aside`), 10.1 and 10.2 (engineer's `branches`, `push` without force), 11 (review decisions); WorkspaceService.md `SourceLink { place_id: Option<PlaceId>, kind: SourceLinkKind::GitRepositoryFolder, … }`; ApprovalService.md `request(ApprovalRequest) -> ApprovalCard`, `wait(approval_id, deadline) -> WaitOutcome`, `withdraw(approval_id)`, `ApprovalAsker::Person`, `ActionProposal { action, destination, affects, consequence }`, `RejectStyle::Reject`; HandoverService.md Internal Logic 3 (a person's card through `approvals.request`); SessionSupervisor.md `StartRequest.coding_task_id`; 2C `CodingTask { id, request, … }`.
+
+### From a link to its project (closes G-CG-1)
+
+- **PRJ-CG-1 `projects.for_place`.** The existing `project_for_place(place_id)` (Internal Logic 2.5) is reached through a new Service API command `projects.for_place { place_id } -> Option<Project>` (scope `Local`, effect read). The screens read `workspaces.links { workspace_id }`, take the `place_id` of every link of kind `git_repository_folder`, and call `projects.for_place` for each. `None` means the repository is not open as a project; the screens then draw the row's `PROJ_NOT_FOUND` sentence (ScreensModule.md SM-CG-2's error row) and offer no children. A link with no `place_id` is never sent. A store error → `PROJ_DATASTORE_UNAVAILABLE`. No new method: the command calls `project_for_place` unchanged.
+
+### Overlap marks (closes G-CG-4)
+
+- **PRJ-CG-2 The field.** PRJ-MR-1 and PRJ-MR-2 are carried on `ReviewTask`, not on the 2C `ChangeSetEntry`, so the shared type is unchanged:
+
+  ```rust
+  pub struct ReviewTask {
+      pub task: CodingTask,
+      pub change_set: Option<ChangeSet>,
+      pub new_problems: Vec<Problem>,
+      /// One per entry of `change_set` whose path another open change set of the project also changes.
+      #[serde(default, skip_serializing_if = "Vec::is_empty")]
+      pub overlaps: Vec<EntryOverlap>,
+  }
+  #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+  #[serde(rename_all = "snake_case")]
+  pub struct EntryOverlap {
+      pub entry_id: ChangeSetEntryId,
+      /// The other coding tasks whose open change sets change the same path; never this task.
+      pub also_changed_by: Vec<CodingTaskId>,
+      /// True when an entry of another change set for the same path is `accepted` (PRJ-MR-2).
+      pub conflicts_with_accepted: bool,
+  }
+  ```
+- **PRJ-CG-3 How it is worked out.** `review(project_id)` computes `overlaps` in the same read: an *open* change set is one whose task is `working`, or whose change set has at least one `pending` entry. For each `pending` entry of an open change set, `also_changed_by` lists every other task of the same project whose open change set has an entry for the same repository-relative path, in the order the tasks started; `conflicts_with_accepted` is true when an entry for that path in a change set of another task of the project is `accepted` and the change set was produced before this entry was decided. An entry with neither is left out of `overlaps`. Tasks of another project are never compared. Nothing is stored: the marks are recomputed on each read.
+
+### A workflow run's branch (closes G-CG-6; with PRJ-CG-6 closes G-CG-5 and PRJ-WFC-G2)
+
+- **PRJ-CG-4 The record.** `commit_workflow_run` (PRJ-WFC-2) records each branch it makes in a new table, added in the same additive migration as PRJ-LSF-4 (its PostgreSQL pair alike; numbered when built):
+
+  ```sql
+  CREATE TABLE workflow_branches (
+      project_id      TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      branch          TEXT NOT NULL CHECK (branch LIKE 'workflow/%' AND length(branch) <= 255),
+      crew_run_id     TEXT NOT NULL,
+      coding_task_id  TEXT NOT NULL,
+      workflow_name   TEXT NOT NULL CHECK (length(workflow_name) BETWEEN 1 AND 120),
+      commit_id       TEXT NOT NULL CHECK (length(commit_id) = 40),
+      state           TEXT NOT NULL CHECK (state IN ('waiting', 'push_asked', 'pushed', 'brought_in', 'removed')),
+      approval_id     TEXT,
+      last_error      TEXT,
+      created_at      TEXT NOT NULL,
+      PRIMARY KEY (project_id, branch)
+  );
+  ```
+
+  ```rust
+  #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+  #[serde(rename_all = "snake_case")]
+  pub struct WorkflowBranch {
+      pub project_id: ProjectId,
+      pub branch: String,
+      pub crew_run_id: CrewRunId,
+      pub coding_task_id: CodingTaskId,
+      pub workflow_name: String,
+      pub state: WorkflowBranchState,
+      #[serde(skip_serializing_if = "Option::is_none")] pub approval_id: Option<ApprovalId>,
+      /// The code of the last refused push (`PROJ_PUSH_DENIED` or `PROJ_PUSH_REFUSED`); cleared by the next push.
+      #[serde(skip_serializing_if = "Option::is_none")] pub last_error: Option<String>,
+      pub created_at: Timestamp,
+  }
+  #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+  #[serde(rename_all = "snake_case")]
+  pub enum WorkflowBranchState { Waiting, PushAsked, Pushed, BroughtIn, Removed }
+  ```
+
+  On a successful `commit_workflow_run` the task's change set is held back: `review` leaves out every task whose id is the `coding_task_id` of a `workflow_branches` row in state `waiting`, `push_asked` or `pushed`, and the worktree is kept (cleanup, step 5.8, runs only on `settled` or `set_aside`). `workflow_branches(project_id) -> Result<Vec<WorkflowBranch>, ProjectError>`, Service API `projects.workflow_branches { project_id }` (scope `Local`, read), lists the rows not `removed` and not `brought_in`, newest first; ScreensModule.md SM-CG-9 draws one line per row.
+- **PRJ-CG-5 Bring in.** `bring_in_workflow_branch(project_id, branch) -> Result<ReviewTask, ProjectError>`, Service API `projects.bring_in_branch { project_id, branch }` (scope `Local`, change). Project unknown or `closed` → `PROJ_NOT_FOUND`; no row for the branch, or its state is `brought_in` or `removed` → `PROJ_WORKFLOW_BRANCH_NOT_FOUND`. Otherwise, in one transaction, the row's state becomes `brought_in`, so the task's change set is listed by `review` again and its entries are decided one by one as any coding task's (Internal Logic 11); the branch itself is left as it is. A pending push card (state `push_asked`) is withdrawn first (`approvals.withdraw`). Journal `workflow_branch_brought_in { project_id, crew_run_id }`. Returns the task's `ReviewTask`.
+- **PRJ-CG-6 Push through the approval card.** `push_workflow_branch(project_id, branch) -> Result<ApprovalId, ProjectError>`, Service API `projects.push_branch { project_id, branch } -> { approval_id }` (scope `Local`, change). Project unknown → `PROJ_NOT_FOUND`; no row in state `waiting` or `push_asked` → `PROJ_WORKFLOW_BRANCH_NOT_FOUND`; the repository has no remote → `PROJ_REMOTE_UNREACHABLE`. A row already `push_asked` returns its `approval_id` and asks nothing new. Otherwise: `approvals.request(ApprovalRequest { workspace_id: the project's, asked_by: ApprovalAsker::Person, question: "Push the branch <branch> to <repository>?", verb: "Push", where_line: the remote's host and repository, affects: [AffectedItem::Record { label: <branch> }], changes: "The branch <branch> and its commits are copied to <repository>. Nothing is merged.", content: None, reject_style: RejectStyle::Reject, show_details: false, proposal: ActionProposal { action: "push", destination: the remote's host and repository, affects: the same, consequence: the same text as changes }, asker: None, leaves_company: false })`, the same shape as HandoverService.md Internal Logic 3; store `approval_id`, state `push_asked`, clear `last_error`; return the id. A task of this service then waits with `approvals.wait(approval_id, None)` (a person's card never expires on its own, ApprovalService.md Internal Logic 4): `Approved` → push the branch to the project's remote without force, as Internal Logic 10.2 pushes, state `pushed`, journal `workflow_branch_pushed { project_id, crew_run_id }`; a refused push → state `waiting`, `last_error = "PROJ_PUSH_REFUSED"`; `Rejected` or `Expired` → state `waiting`, `last_error = "PROJ_PUSH_DENIED"`, nothing pushed. The screens reload *Changes waiting* on the card's `approval_decided` event. This service gains the port `Arc<ApprovalService>` (ApprovalService.md `request`, `wait`, `withdraw`); the Rules Engine is not asked, so no rule, setting or workflow can let a workflow branch be pushed without the card (PRJ-WFC-6). Opening a pull request and merging are not offered on a workflow branch in this release.
+- **PRJ-CG-7 Remove branch.** `remove_workflow_branch(project_id, branch, confirmed: bool) -> Result<(), ProjectError>`, Service API `projects.remove_branch { project_id, branch, confirmed }` (scope `Local`, change). `confirmed = false` → `PROJ_REMOVE_NOT_CONFIRMED` and nothing changes (the screens send `true` only after the confirmation pattern, SM-CG-9). No row, or state `removed` → `PROJ_WORKFLOW_BRANCH_NOT_FOUND`; the engineer's working copy has the branch checked out → `PROJ_BRANCH_IN_USE`. Otherwise: withdraw a pending card, delete the local branch (git2; the remote is not touched), state `removed`, the task `set_aside` and cleaned up (step 5.8). Journal `workflow_branch_removed { project_id, crew_run_id }`. Only a branch recorded in `workflow_branches` can be removed here; the engineer's branches are never removed by this command.
+- **PRJ-CG-8 Committing reads both switches** (amends PRJ-WFC-2 and PRJ-WFC-3; closes PRJ-WFC-G2 with WorkspaceService.md WS-CC-1 to WS-CC-6 and OrdinHost.md OH-WFC-1 to OH-WFC-4).
+
+  ```rust
+  pub struct CommitWorkflowRun {
+      pub crew_run_id: CrewRunId,
+      pub coding_task_id: CodingTaskId,
+      /// The workflow's name, for the branch `workflow/<slug>/<YYYY-MM-DD>`; 1–120 characters.
+      pub workflow_name: String,
+      /// The workflow version's `commit_when_finishes` (OrdinHost.md OH-WFC-1), read by the Crew Orchestrator.
+      pub workflow_commit_on: bool,
+  }
+  pub async fn commit_workflow_run(&self, req: CommitWorkflowRun) -> Result<String, ProjectError>;
+  ```
+
+  Steps: (1) the task unknown → `PROJ_TASK_NOT_FOUND`; (2) `workflow_commit_on` false → `PROJ_WORKFLOW_COMMIT_OFF`; (3) `workspaces.workflow_commit_allowed(workspace_id, the project's place_id)` (WorkspaceService.md WS-CC-3) false → `PROJ_WORKFLOW_COMMIT_OFF`, and an error from it → `PROJ_DATASTORE_UNAVAILABLE`; (4) the checks of PRJ-WFC-4; (5) commit and record the row of PRJ-CG-4 in state `waiting`. The workspace's switch is read here, at commit time, so turning it off refuses every workflow at once (PRJ-WFC-3).
+- **PRJ-CG-9 A run's request** (closes G-CG-7 with HomeAndSearch.md HS-RUN-1). `coding_task(task_id) -> Result<CodingTask, ProjectError>` reads one task; unknown → `PROJ_TASK_NOT_FOUND`. Called by the program's `JournalReader` (HomeAndSearch.md HS-RUN-2) and, from 2026-12-06, by the Service API command `projects.coding_task` (ServiceApi.md SVC-CG-5), which the run screen reads for a coding run's changes (ScreensModule.md SM-CG-7.1; amended 2026-12-06, Approved by the user 2026-12-06).
+
+### Codes reconciled (closes PRJ-WFC-G1)
+
+- PRJ-WFC-1's `CODE_TASK_NOT_FOUND` is replaced by the existing `PROJ_TASK_NOT_FOUND` (`ProjectError::TaskNotFound`); the bullet and its row above are corrected in place.
+- `PROJ_PUSH_DENIED` stays a new code: the existing `PROJ_PUSH_REFUSED` is the remote's refusal, kept for that; `PROJ_PUSH_DENIED` is the person's **Reject** on the card.
+- `CODE_BASE_INVALID` joins the `CODE_*` group of `ProjectError::Invalid`. `PROJ_WORKFLOW_COMMIT_OFF`, `PROJ_WORKFLOW_CHECKS_FAILED`, `PROJ_PUSH_DENIED`, `PROJ_WORKFLOW_BRANCH_NOT_FOUND`, `PROJ_REMOVE_NOT_CONFIRMED` and `PROJ_BRANCH_IN_USE` are new `ProjectError` variants, all permanent: `WorkflowCommitOff`, `WorkflowChecksFailed { check: String }`, `PushDenied`, `WorkflowBranchNotFound`, `RemoveNotConfirmed`, `BranchInUse`.
+
+### Error Table (rows added)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| `projects.for_place` and the store cannot be read | `Err(retryable)` | `PROJ_DATASTORE_UNAVAILABLE` | `{"error":"ordin couldn't reach its own records.","code":"PROJ_DATASTORE_UNAVAILABLE","action":"try_again"}` |
+| Bring in, push or remove names no workflow branch of the project, or one already brought in or removed | `Err(permanent)` | `PROJ_WORKFLOW_BRANCH_NOT_FOUND` | `{"error":"That workflow branch is no longer here.","code":"PROJ_WORKFLOW_BRANCH_NOT_FOUND","action":null}` |
+| The person rejected the push card | `Err(permanent)`, recorded as `last_error` | `PROJ_PUSH_DENIED` | `{"error":"You didn't allow the push. The branch is kept on this computer.","code":"PROJ_PUSH_DENIED","action":null}` |
+| The remote refused the approved push | `Err(retryable)`, recorded as `last_error` | `PROJ_PUSH_REFUSED` | the existing row's body |
+| The repository has no remote | `Err(retryable)` | `PROJ_REMOTE_UNREACHABLE` | the existing row's body |
+| Remove sent without confirmation | `Err(permanent)` | `PROJ_REMOVE_NOT_CONFIRMED` | — (internal; the screens confirm first) |
+| Remove of the branch the engineer has checked out | `Err(permanent)` | `PROJ_BRANCH_IN_USE` | `{"error":"Switch to another branch before you remove this one.","code":"PROJ_BRANCH_IN_USE","action":null}` |
+| A switch is off at commit time | `Err(permanent)` | `PROJ_WORKFLOW_COMMIT_OFF` | — (internal; the Crew Orchestrator's end message says why) |
+| `coding_task` names no task | `Err(permanent)` | `PROJ_TASK_NOT_FOUND` | — (internal) |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Commands the coding screens need (PRJ-CG-1 to PRJ-CG-9)
+
+  Scenario: Happy path — a link's project (PRJ-CG-1)
+    Given the workspace links the repository folder on place P, open as project "rates"
+    When projects.for_place is sent with place_id P
+    Then it returns the project "rates"
+
+  Scenario: Edge case — a linked repository not open as a project (PRJ-CG-1)
+    Given place Q holds only a closed project
+    When projects.for_place is sent with place_id Q
+    Then it returns none
+
+  Scenario: Happy path — overlap marks on both tasks (PRJ-CG-2, PRJ-CG-3)
+    Given coding tasks A and B of project "rates" both have a pending entry for "src/lib.rs"
+    When review is called for "rates"
+    Then A's overlaps hold its "src/lib.rs" entry with also_changed_by [B] and conflicts_with_accepted false
+    And B's overlaps hold its "src/lib.rs" entry with also_changed_by [A]
+
+  Scenario: Edge case — after one is accepted (PRJ-CG-3)
+    Given A's entry for "src/lib.rs" is accepted
+    When review is called for "rates"
+    Then B's entry for "src/lib.rs" has conflicts_with_accepted true
+
+  Scenario: Edge case — tasks of another project are not compared (PRJ-CG-3)
+    Given task C of project "portal" changes "src/lib.rs"
+    Then no overlap of "rates" names C
+
+  Scenario: Happy path — bring a workflow branch in (PRJ-CG-5)
+    Given workflow_branches holds "workflow/rates/2026-12-06" in state waiting for task T
+    When projects.bring_in_branch is sent for it
+    Then its state is brought_in and review lists T's change set with its entries pending
+
+  Scenario: Security — pushing a workflow branch always asks (PRJ-CG-6)
+    Given the branch "workflow/rates/2026-12-06" is waiting
+    When projects.push_branch is sent for it
+    Then an approval card asked by the person is requested and its id returned
+    And nothing is pushed before the card is approved
+
+  Scenario: Error case — the person rejects the push (PRJ-CG-6)
+    Given the push card for "workflow/rates/2026-12-06" is rejected
+    Then nothing is pushed, the state is waiting and last_error is PROJ_PUSH_DENIED
+
+  Scenario: Error case — remove without confirmation (PRJ-CG-7)
+    When projects.remove_branch is sent with confirmed false
+    Then it fails with PROJ_REMOVE_NOT_CONFIRMED and the branch is kept
+
+  Scenario: Happy path — remove a workflow branch (PRJ-CG-7)
+    When projects.remove_branch is sent with confirmed true
+    Then the local branch is deleted, the remote is untouched and the task is set aside
+
+  Scenario: Error case — the workspace's switch is off at commit time (PRJ-CG-8)
+    Given the workflow's commit_when_finishes is true and the workspace's switch for the repository is off
+    When commit_workflow_run is called
+    Then it fails with PROJ_WORKFLOW_COMMIT_OFF and no branch is created
+```
+
+### Gaps
+
+None.
+
+
+## Amendment 2026-12-06 — The editor session names its document (PRJ-ED-1) (ScreensModule.md SM-ED-1; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06. Source: plan 29 Phase 6: the screens send `textDocument/didOpen` and match `publishDiagnostics`, but `EditorSession` carries no address of the file, and the screens hold no project folder, so they cannot write a URI that `lsp_send` accepts.
+
+- **PRJ-ED-1** `EditorSession` gains `pub document_uri: String`: the `file://` URI of the opened file as `uri_of` writes it (PROJ-PATH-1), inside the project folder, so a message naming it passes `lsp_send`'s document check. Wire: `document_uri: string` (phase-2c-shared-types-wire.md, additive). Diagnostics kept for the code-intelligence tools are keyed by one form of the URI (percent-encoding undone and written again, drive letter in lower case), so a server answering `file:///c%3A/x` for `file:///C:/x` is found (plan 29 FU-007; built 2026-12-06 in `crates/ordin-projects/src/lsp.rs` `document_key`).
+
+## Amendment 2026-12-06 — Restart says whether anything restarted (PRJ-LSF-7) (ScreensModule.md SM-LH-5; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06. Source: the user's smoke test — **Restart** in Settings › Code said "Restarted the language server for typescript." at once, with no TypeScript file open, so nothing had restarted.
+
+- **PRJ-LSF-7** `restart_language_server(language) -> Result<u32, ProjectError>` answers how many editor instances of `language` were stopped and started again; `0` when no file of the language was open, so no instance ran. A task or base instance it stops is not started again and is not counted (a coding task's next request starts it). The errors are unchanged. `projects.restart_language_server` answers `ProjectsRestartLanguageServerResult { restarted: u32 }` in place of `Done`.
+
+```gherkin
+  Scenario: Happy path — a restart with an open file starts its helper again (PRJ-LSF-7)
+    Given a Rust file is open in the editor and its helper runs
+    When the person restarts the Rust language helper
+    Then the editor's helper is a new instance
+    And the answer is restarted 1
+
+  Scenario: Edge — a restart with no file of the language open (PRJ-LSF-7)
+    Given no TypeScript file is open
+    When the person restarts the TypeScript language helper
+    Then no instance is started
+    And the answer is restarted 0
+```
+
+## Amendment 2026-12-06 — A language helper's health check and install (PRJ-LHC-1 to PRJ-LHC-8) (ADR-134; UX-A101; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06 ("yes to both, install helpers and update registration"). Source: user smoke test 2026-12-06: Settings › Code did not show whether a helper worked, and **Restart** answered at once when nothing ran. `restart_language_server` is unchanged; Settings › Code no longer offers it (ScreensModule.md SM-LHS-1).
+
+- **PRJ-LHC-1 The health.** `ProjectService::check_language_helper(&self, language: &str) -> Result<LanguageHelperHealth, ProjectError>` (phase-2c-shared-types-domain.md D-LH-1). A language outside PRJ-LSF-1, or with no plug-in row, → `PROJ_LANGUAGE_NOT_OFFERED`. Then, in order:
+  1. An install of `language` is running (PRJ-LHC-3) → `state: installing` with its latest lines; nothing is run.
+  2. The plug-in is off (`enabled: false`) → `state: off`.
+  3. `ServerInstaller::ensure(language, pin, set_path)` (PRJ-LSF-2): `SETUP_LANGUAGE_SERVER_NOT_FOUND` → `state: not_installed` when `ServerInstaller::toolchain(language)` answers true, else `state: cannot_install` with `toolchain_page` (SET-LSI-1); `SETUP_LANGUAGE_SERVER_PATH_INVALID` → `state: not_working, problem: path_invalid`; `SETUP_LANGUAGE_SERVER_CHECK_FAILED` → `not_working, problem: version_unreadable`; `SETUP_LANGUAGE_SERVER_UNTESTED` → `not_working, problem: version_untested`; any other code → `not_working, problem: no_answer`.
+  4. Found: the helper starts as PRJ-LSF-2 starts it, under the instance key `Check(language)`, in an empty folder made for the check under the system's temporary folder, with `initialize` sent as for an editor instance and a limit of **20 s** (`LANGUAGE_CHECK_TIMEOUT`). An answer → `state: ready` with `version`, `source` and `answer_ms` (milliseconds from start to the answer). No answer, an error answer, or the helper ending → `not_working, problem: no_answer`. The instance is stopped and the folder removed in every case.
+  The outcome is kept as PRJ-LSF-5's (`server_found` on ready; `server_missing` on not installed and can't install), so `language_plugins` follows it.
+- **PRJ-LHC-2 No repository, no yes.** The check runs the helper on an empty folder of Ordin's own, never on a repository, so SA-RECON-11's yes is not asked for and not needed.
+- **PRJ-LHC-3 Install.** `ProjectService::install_language_helper(&self, language: &str) -> Result<LanguageHelperHealth, ProjectError>`. Not offered → `PROJ_LANGUAGE_NOT_OFFERED`. An install of `language` already running → its `installing` health, nothing new started. `ServerInstaller::toolchain(language)` false → the `cannot_install` health, nothing started. Otherwise the install starts in the background (`ServerInstaller::install`, SetupAssistant.md SET-LSI-3) and the call answers `state: installing` at once. At most one install per language runs; installs of different languages may run together.
+- **PRJ-LHC-4 Install progress and end.** While it runs, the Project Service keeps the install's last **20** lines (each at most 300 characters, SET-LSI-4). When it ends, the kept outcome of PRJ-LSF-5 is forgotten so the next check finds the helper again, and the end is kept: `install_failed: true` with the last lines on `SETUP_LANGUAGE_SERVER_INSTALL_FAILED`, or `install_failed: false`. The first `check_language_helper` after the end carries `install_failed` and `install_lines`, then forgets them.
+- **PRJ-LHC-5 Journal.** `language_helper_installed` (`language`, `outcome`: `installed` | `failed`), recorded once per install, never the lines.
+- **PRJ-LHC-6 The installer port.** `ServerInstaller` gains `async fn toolchain(&self, language: &str) -> bool` (default `false`) and `async fn install(&self, language: &str, line: &(dyn Fn(String) + Send + Sync)) -> Result<(), String>` (default `Err("SETUP_LANGUAGE_TOOLCHAIN_MISSING")`). The program implements both over `ordin_setup::find_language_toolchain` and `SetupAssistant::install_language_server`.
+- **PRJ-LHC-7 Codes.** The install's end maps as PRJ-LSF-3 maps the Setup Assistant's codes: `SETUP_LANGUAGE_SERVER_INSTALL_FAILED` → `install_failed: true`; `SETUP_LANGUAGE_TOOLCHAIN_MISSING` → `state: cannot_install`. Neither call returns these as errors: both answer a health.
+- **PRJ-LHC-8 Logging.** `projects.language_helper_checked` (`language`, `state`, `problem`, `answer_ms`); never a path. `state` and `problem` are logged as their wire words (`ready`, `no_answer`), never a debug rendering.
+- **PRJ-LHC-9 TypeScript for the TypeScript helper** (amended 2026-12-06, approved by the user 2026-12-06 (smoke-test fix)). typescript-language-server refuses `initialize` ("Could not find a valid TypeScript installation") unless TypeScript is in the folder or `tsserver.path` is given. Whenever Ordin starts it (the health check of PRJ-LHC-2, an editor instance, a coding task's instance): the folder's own `node_modules/typescript/lib/tsserver.js`, when it exists, is left to the helper; otherwise the `tsserver.js` npm installed globally beside the found helper — `<prefix>/lib/node_modules/typescript/lib/tsserver.js` for `<prefix>/bin/<helper>` on macOS and Linux, `<folder>/node_modules/typescript/lib/tsserver.js` for `<folder>/<helper>` on Windows — is passed as `initializationOptions.tsserver.path`, merged into the plug-in's own settings (a `tsserver.path` the settings already give is kept). With neither, the health check does not start the helper and answers `not_working` with problem `typescript_missing` (D-LH-1); **Reinstall** runs the full install command, which installs `typescript` too (SET-LSI).
+
+### Error Table (added rows)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| `check_language_helper` or `install_language_helper` for a language outside PRJ-LSF-1, or with no plug-in row | Err(permanent) | `PROJ_LANGUAGE_NOT_OFFERED` | `{"code":…,"action":null}` |
+
+### Acceptance Criteria (Gherkin) — added scenarios
+
+```gherkin
+  Scenario: Happy path — a found helper that answers is ready (PRJ-LHC-1)
+    Given gopls is found and answers initialize
+    When check_language_helper("go") is called
+    Then the health's state is "ready" with a version and an answer_ms
+    And no check instance is left running
+
+  Scenario: Error path — not installed, with the toolchain (PRJ-LHC-1)
+    Given no gopls is found and the go toolchain is found
+    When check_language_helper("go") is called
+    Then the health's state is "not_installed"
+
+  Scenario: Error path — can't install yet (PRJ-LHC-1)
+    Given no typescript-language-server is found and no npm is found
+    When check_language_helper("typescript") is called
+    Then the health's state is "cannot_install" and its toolchain_page is "node_download"
+
+  Scenario: Error path — found but not answering (PRJ-LHC-1)
+    Given gopls is found but never answers initialize
+    When check_language_helper("go") is called
+    Then within 20 seconds the health's state is "not_working" with problem "no_answer"
+
+  Scenario: Happy path — install, then ready (PRJ-LHC-3, PRJ-LHC-4)
+    Given no gopls is found and the go toolchain installs it
+    When install_language_helper("go") is called
+    Then it answers state "installing" at once
+    And a check while it runs answers "installing" with its lines
+    And the first check after it ends answers "ready" with install_failed false
+
+  Scenario: Error path — the install fails (PRJ-LHC-4)
+    Given the go toolchain exits 1 after printing "network unreachable"
+    When install_language_helper("go") is called and it ends
+    Then the next check answers install_failed true with "network unreachable" in install_lines
+    And the check after that carries no install lines
+
+  Scenario: Edge — one install per language (PRJ-LHC-3)
+    Given an install of "go" is running
+    When install_language_helper("go") is called again
+    Then no second install starts
+```
+
+### Gaps
+
+None.
+
+
+## Amendment 2026-12-06 — Every linked repository is open as a project (PRJ-CG-10 to PRJ-CG-11) (Approved by the user 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06. Source: the smoke test of 2026-12-06 found repositories linked before the program opened them on linking stayed without a project ("That project wasn't found"); the user approved opening every linked repository at start. Refines *Callers of the public interface*: `open_project`, `close_project` "on the Workspace Service's journal entry `source_link_added` of kind `git_repository_folder`, and on its removal".
+
+- **PRJ-CG-10 At start.** Once the Service API is built, the program, in the background, lists the workspaces not in the bin (`WorkspaceService::list(NotInBin)`), reads each one's `source_links`, and for each `active` link of kind `git_repository_folder` with a place calls `open_project(place, workspace)`. `PROJ_PLACE_ALREADY_OPEN` is success. Any other refusal is logged `repository_project_open_failed { source_link_id, code }` at `warn` and never undoes the link; a workspace whose links cannot be read is logged `linked_repositories_unread` and skipped. The window does not wait for it.
+- **PRJ-CG-11 On removal.** `workspaces.remove_link` reads the link first (WorkspaceService.md WS-LINK-1). After a removal of a `git_repository_folder` link, the program closes the project on its place (`project_for_place`, then `close_project`) unless another `active` link of any workspace not in the bin holds the same place. A failure is logged `repository_project_close_failed { source_link_id, code }` at `warn`; the removal stands.
+
+### Error Table (rows added)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A linked repository cannot be opened at start | logged, not returned | — | log `repository_project_open_failed` |
+| The project of a removed repository link cannot be closed | logged, not returned | — | log `repository_project_close_failed` |
+
+```gherkin
+Feature: Every linked repository is open as a project (PRJ-CG-10, PRJ-CG-11)
+
+  Scenario: Happy path — a repository linked before is open after a start (PRJ-CG-10)
+    Given a workspace with an active git_repository_folder link whose place has no open project
+    When the program starts
+    Then projects.for_place on that place answers a project
+
+  Scenario: Happy path — removing the only link closes its project (PRJ-CG-11)
+    Given a repository linked in one workspace and open as a project
+    When the person removes the link
+    Then projects.for_place on its place answers none
+
+  Scenario: Edge case — another workspace still links the repository (PRJ-CG-11)
+    Given the same repository linked in two workspaces
+    When the person removes it from one of them
+    Then its project stays open
+```
+
+## Amendment 2026-12-06 — A project whose Rust version lacks rust-analyzer is said plainly (PRJ-LSF-10)
+
+> **Status:** Approved by the user 2026-12-06 (smoke-test fix: rust-analyzer started in a repository whose `rust-toolchain.toml` pins a Rust version without the rust-analyzer component exited at once, and the editor said only "no language server"). Every section above stays in force except where this amendment changes it.
+
+- **PRJ-LSF-10 The project's own Rust version.** Before an instance for `rust` starts in a folder, the found program runs once as `<program> --version` in that folder, with the environment of SA-RECON-12 and the launch's `env` (SET-LSF-8), no shell, null stdin and a 10 s limit. When it exits non-zero and its standard error contains `Unknown binary 'rust-analyzer'` (rustup's answer when the folder's toolchain lacks the component), no instance starts: the outcome kept for `rust` is `Missing("setup-language-server-missing-rust-toolchain")` and the call fails with `PROJ_SERVER_NOT_FOUND`, so the editor's server line and Settings › Code show the sentence `error-setup-language-server-missing-rust-toolchain` ("rust-analyzer isn't installed for this project's Rust version. Run `rustup component add rust-analyzer` in the project's folder, then open the file again."). Any other outcome, a timeout included, lets the start go on as before. Other languages are not checked this way.
+
+```gherkin
+Feature: A project's pinned Rust version without rust-analyzer (PRJ-LSF-10)
+  Scenario: Error path — the folder's toolchain lacks the component
+    Given rust-analyzer is the rustup proxy and the folder's rust-toolchain.toml selects a toolchain without it
+    When the editor opens a .rs file in that folder
+    Then no rust-analyzer instance starts
+    And the server line says rust-analyzer isn't installed for this project's Rust version, with the rustup command
+
+  Scenario: Happy path — the folder's toolchain has the component
+    Given the folder's toolchain has rust-analyzer
+    When the editor opens a .rs file
+    Then the instance starts as before
+```
+
+## Amendment 2026-12-07 — Every language's start failure keeps a message id (PRJ-LSF-11)
+
+> **Status:** Approved by the user 2026-12-07 ("ensure other analysers fix this too"). Source: ScreensModule.md SM-ED-6, which draws the kept message id from the editor. Every section above stays in force except where this amendment changes it.
+
+| Language | Cause in the project, detectable before the helper starts | Message id kept (`server_missing`) |
+|---|---|---|
+| `rust` | The folder's pinned toolchain lacks rust-analyzer (PRJ-LSF-10) | `setup-language-server-missing-rust-toolchain` (unchanged) |
+| `typescript` | Neither the folder's own `node_modules/typescript/lib/tsserver.js` nor a global TypeScript beside the helper (PRJ-LHC-9 `TsServer::Missing`) | `setup-language-server-typescript-missing` (new) |
+| `go` | None detectable today; a failure of gopls after it starts keeps no id | none |
+
+- **PRJ-LSF-11 TypeScript itself missing.** Before an instance for `typescript` starts in a folder, the TypeScript of PRJ-LHC-9 is looked for in that folder and beside the found program. When neither exists, no instance starts: the outcome kept for `typescript` is `Missing("setup-language-server-typescript-missing")` and the call fails with `PROJ_SERVER_NOT_FOUND`, so the editor draws the sentence `error-setup-language-server-typescript-missing` ("The TypeScript language helper is installed, but TypeScript itself isn't, in this project or beside the helper. Run `npm install -g typescript`, or add TypeScript to the project, then open the file again.") with **Check again** (SM-ED-6). Settings › Code's health check is unchanged: it answers `not_working` with problem `typescript_missing` (PRJ-LHC-9).
+
+```gherkin
+Feature: A TypeScript project with no TypeScript to use (PRJ-LSF-11)
+  Scenario: Error path — TypeScript itself is in neither the project nor beside the helper
+    Given typescript-language-server is found and no tsserver.js is in the project or beside it
+    When the editor opens a .ts file in that project
+    Then no typescript-language-server instance starts
+    And projects.language_plugins answers server_missing "setup-language-server-typescript-missing" for typescript
+```
+
+## Amendment 2026-12-07 — Commit the chosen files (PRJ-CP-1) (UX-A106; ScreensModule.md SM-CP-5; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("approve"). Source: user smoke test 2026-12-07 (plan 32).
+
+- **PRJ-CP-1 `commit` takes the paths to commit.** `commit(project, message, paths: Option<Vec<String>>, terminal)`; the wire's `projects.commit` gains `paths: Option<Vec<String>>` (absent or `null`: every change, as before). With `paths`: each path must be repository-relative and confined (`git::relative_path_ok`), else `PROJ_PATH_NOT_CHANGED`; each must be a path `status` lists, else `PROJ_PATH_NOT_CHANGED`; an empty list → `PROJ_NOTHING_TO_COMMIT`; refused while a change-set entry of one of those paths is `pending` (`PROJ_UNDECIDED_CHANGES`; entries of other paths no longer hold it). Only those paths are staged (a deleted one as a removal, a renamed one as its rename) and committed with the repository's `user.name`/`user.email`; the other changes stay in the working copy as they were, staged or not.
+
+| Condition | Result | Code | Sentence |
+|---|---|---|---|
+| A chosen path that is not a change of the working copy, or not confined | `Err(permanent)` | `PROJ_PATH_NOT_CHANGED` | "One of the chosen files has no change to commit. Refresh the list and try again." |
+
+```gherkin
+  Scenario: Happy path — two of three changed files committed (PRJ-CP-1)
+    Given a.rs and c.rs are modified and b.rs is new
+    When commit is called with paths ["a.rs", "b.rs"] and message "Fix rates"
+    Then the new commit holds a.rs and b.rs
+    And status still lists c.rs as modified
+
+  Scenario: Error — a path that has not changed (PRJ-CP-1)
+    When commit is called with paths ["README.md"] and README.md is unchanged
+    Then it fails with PROJ_PATH_NOT_CHANGED and nothing is committed
+
+  Scenario: Edge — a pending entry on another file does not hold it (PRJ-CP-1)
+    Given d.rs has a pending change-set entry
+    When commit is called with paths ["a.rs"]
+    Then a.rs is committed
+```

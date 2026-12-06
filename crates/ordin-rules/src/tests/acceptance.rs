@@ -857,7 +857,7 @@ async fn pause_rule_asks_instead_of_refusing() {
     let seen = metrics.0.lock().unwrap().clone();
     assert!(seen
         .iter()
-        .any(|(name, _)| name == "wrightrun_tool_calls_paused_by_rule_total"));
+        .any(|(name, _)| name == "ordin_tool_calls_paused_by_rule_total"));
 }
 
 #[tokio::test]

@@ -6,7 +6,7 @@
 //! sessions through the MCP Front; gives the Memory Service each page's sections; shares pages with
 //! the team and reads other teams' folders. In the agent profile it keeps a hosted agent's
 //! knowledge items (chat history, entries, notes) with ranked full-text search on SQLite and
-//! PostgreSQL, a port of wrightrun's KnowledgeIndex.
+//! PostgreSQL (the KnowledgeIndex).
 //!
 //! It makes no model call and sends nothing outside the computer. Tables live in the Journal's
 //! datastore, registered as module `knowledge` through [`KnowledgeService::migrations`]. Logs never
@@ -38,6 +38,7 @@ mod reader;
 mod search;
 mod service;
 mod store;
+mod subject;
 mod suggest;
 mod team;
 mod tools;
@@ -53,3 +54,4 @@ pub use service::{
     MAX_PAGES_PER_WORKSPACE, MAX_READ_PAGES_PER_FOLDER, MAX_TOOL_LINKS, MAX_VERIFIED, MODULE,
     RENAME_REWRITE_DELAY, REWRITE_ATTEMPTS,
 };
+pub use subject::{KnowledgeAsk, UNSORTED};

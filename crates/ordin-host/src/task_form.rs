@@ -561,7 +561,6 @@ impl OrdinHost {
                 run_again_of: None,
                 form: Some(Box::new(start)),
                 changes_documents: false,
-                kind: None,
                 title: Some(task_title(command)),
             },
             stage: Stage::Estimate,

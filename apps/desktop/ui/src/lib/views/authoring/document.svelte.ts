@@ -6,9 +6,11 @@
 // spec: ordin-desktop/components/ScreensModule#SM-NS-4
 // spec: ordin-desktop/components/ScreensModule#FILE_CHANGED_MEANWHILE
 // spec: ordin-desktop/components/ScreensModule#SM-SB-1
+// spec: ordin-desktop/components/ScreensModule#SM-CG-5
 import { exact, wellFormed } from '../../editor/confluence-storage';
 import { formatDate } from '../../format/intl';
 import { t } from '../../i18n/fluent';
+import { gitStateChanged } from '../../shell/code-tree.svelte';
 import type { FileVersion, FileVersionOrigin, Preview, PublishedCopy, ServiceError } from '../../service-api/types.gen';
 import { Announcer, lastSegment, type Handle } from '../fixed/util';
 
@@ -46,6 +48,11 @@ export class DocumentController {
   sentBack = $state(false);
   /** The name of the linked location the document lives in, once read (`workspaces.links`); else null. */
   placeName = $state<string | null>(null);
+  /**
+   * The project of the code repository the document lives in (SM-CG-5.2), once read; else null. Such a
+   * document saves through `projects.save_file` and draws no send-back or publish button (SM-CG-5.3).
+   */
+  repositoryProjectId = $state<string | null>(null);
   readonly announcer = new Announcer();
   readonly #handle: Handle;
   readonly #onclosed: () => void;
@@ -83,7 +90,11 @@ export class DocumentController {
     if (this.workspaceId === null) return;
     const out = await this.#handle.call('workspaces.links', { workspace_id: this.workspaceId });
     if (out.kind !== 'ok') return;
-    this.placeName = out.result.find((link) => link.place_id === this.placeId)?.display_name ?? null;
+    const link = out.result.find((l) => l.place_id === this.placeId) ?? null;
+    this.placeName = link?.display_name ?? null;
+    if (link?.kind !== 'git_repository_folder') return;
+    const project = await this.#handle.call('projects.for_place', { place_id: this.placeId });
+    this.repositoryProjectId = project.kind === 'ok' && project.result != null ? project.result.id : null;
   }
 
   /** Versions newest first. */
@@ -126,7 +137,7 @@ export class DocumentController {
   }
   /** **Send back…** is drawn while the item is changed and the editor is closed (SM-SB-1). */
   get canSendBack(): boolean {
-    return this.itemChanged && !this.editing;
+    return this.itemChanged && !this.editing && this.repositoryProjectId === null;
   }
   /** **Send** is enabled for a summary of 1–120 characters on one line (SM-SB-2). */
   get summaryValid(): boolean {
@@ -250,13 +261,21 @@ export class DocumentController {
     }
     this.notSavedFormat = false;
     this.saving = true;
-    const out = await this.#handle.call('files.save_edit', { place_id: this.placeId, path: this.path, text: this.draft });
+    // SM-CG-5.2: a repository's document is written into the working copy, never through files.save_edit, so it
+    // joins Changes waiting as the engineer's own change; PROJ_FILES_FAILED keeps the text typed.
+    const project = this.repositoryProjectId;
+    const out =
+      project === null
+        ? await this.#handle.call('files.save_edit', { place_id: this.placeId, path: this.path, text: this.draft })
+        : await this.#handle.call('projects.save_file', { project_id: project, path: this.path, text: this.draft, expected_hash: this.newest?.hash ?? null });
     this.saving = false;
     if (out.kind === 'error') {
       this.saveError = out.error;
       return false;
     }
     this.saveError = null;
+    // spec: ordin-desktop/components/ScreensModule#SM-CT-3
+    if (project !== null) gitStateChanged();
     this.editing = false;
     this.askingDiscard = false;
     this.savedNotSent = true;

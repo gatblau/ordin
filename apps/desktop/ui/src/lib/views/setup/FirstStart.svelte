@@ -13,6 +13,7 @@
   // spec: ordin-desktop/components/ScreensModule#SM-FS-9
   // spec: ordin-desktop/components/ScreensModule#SM-FS-10
   // spec: ordin-desktop/components/ScreensModule#SM-FS-11
+  import BrandMark from '../../shell/BrandMark.svelte';
   import { i18n, t } from '../../i18n/fluent';
   import type { CheckResult, ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
@@ -53,7 +54,7 @@
 <div class="first-start" lang={i18n.locale}>
   <section class="card" aria-labelledby="first-start-heading">
     <div class="brand">
-      <span class="logo" aria-hidden="true"></span>
+      <span class="logo" aria-hidden="true"><BrandMark /></span>
       <span class="word">{i18n.product}</span>
     </div>
     <h1 id="first-start-heading">{t('setup-getting-ready')}</h1>
@@ -177,6 +178,10 @@
     flex: none;
     border-radius: var(--radius-md);
     background: var(--color-primary);
+    color: var(--color-on-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   h1 {
     font-size: 22px;

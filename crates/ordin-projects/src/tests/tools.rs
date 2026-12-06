@@ -304,6 +304,8 @@ async fn arguments_are_checked_in_fixed_code() {
 #[tokio::test]
 async fn until_c_33_is_confirmed_the_code_tools_are_unavailable() {
     let f = fixture().await;
+    // C-33 passed for Go, Rust and TypeScript; a language not listed keeps the old behaviour.
+    lock(&f.service.tunables).worktree_confirmed.clear();
     f.service.reconcile_settings().await.unwrap();
     let (project, _) = f.project().await;
     let started = f.start_task(&project, "tools").await;
@@ -1191,6 +1193,7 @@ async fn code_no_server_may_read_is_marked_unchecked_not_clean() {
 #[tokio::test]
 async fn code_of_a_language_not_confirmed_for_worktrees_is_marked_unchecked() {
     let f = fixture().await;
+    lock(&f.service.tunables).worktree_confirmed.clear();
     f.service.reconcile_settings().await.unwrap();
     let (project, _) = f.project().await;
     let started = f.start_task(&project, "tools").await;

@@ -28,3 +28,5 @@ error-task-command-invalid = The task name must be 1 to 100 characters. Check it
 error-task-command-xor-text = A task needs either a command or some text, but not both. Remove one.
 error-task-immutable = A task can't be changed once it has been submitted. Create a new one instead.
 error-task-text-invalid = The task text must be 1 to 8,000 characters. Check it and try again.
+error-sup-run-not-running = That work isn't running just now, so it can't take a message.
+error-sup-tell-text-invalid = Write a message of 1 to 4,000 characters, then send it again.

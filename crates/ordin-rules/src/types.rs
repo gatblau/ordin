@@ -158,7 +158,7 @@ pub enum ControlSource {
     AgentPolicy,
 }
 
-/// What `parse_address` returns (wrightrun section E).
+/// What `parse_address` returns.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Address {
     pub scheme: String,

@@ -33,6 +33,14 @@ pub enum AgentWriteTarget {
     Anywhere,
 }
 
+/// Whether a run is alive (ADR-132). Set once by the program after the Session Supervisor starts.
+// spec: ordin-desktop/components/FileService#FS-LIVE-1
+#[async_trait::async_trait]
+pub trait RunLiveness: Send + Sync {
+    /// `SessionSupervisor::is_live`: the run is queued, running or paused.
+    fn is_live(&self, run_id: RunId) -> bool;
+}
+
 /// The claim over a path.
 pub(crate) struct Claim {
     pub(crate) run_id: RunId,
@@ -172,7 +180,13 @@ impl FileService {
             let place: String = row.try_get("place_id")?;
             let path: String = row.try_get("path")?;
             let place = PlaceId::parse(&place).map_err(|_| FileError::DatastoreUnavailable)?;
-            self.attribute(place, &path).await?;
+            // A claimed path gone while it settles (its folder renamed or binned by the person, racing
+            // the background settling of FS-LIVE-2) has nothing to record; the claim still settles.
+            // spec: ordin-desktop/components/FileService#FS-LIVE-2
+            match self.attribute(place, &path).await {
+                Err(FileError::NotFound) => {}
+                other => other?,
+            }
         }
         sqlx::query("DELETE FROM agent_write_claims WHERE claim = ?1 AND path IS NOT NULL")
             .bind(claim)
@@ -212,13 +226,17 @@ impl FileService {
         for claim in &files {
             self.settle_agent_write(claim).await?;
         }
-        self.close_wide(wide).await
+        self.close_wide(wide, &BTreeSet::new()).await
     }
 
     /// Closes wide claims. A place no rescan covered (its folder is missing, or the service is
     /// stopping) keeps a claim of its own, so its changes go to a person, until a start can cover
     /// it. Nothing the watcher did not reach becomes the person's.
-    async fn close_wide(&self, wide: Vec<WideRow>) -> Result<(), FileError> {
+    async fn close_wide(
+        &self,
+        wide: Vec<WideRow>,
+        failed: &BTreeSet<PlaceId>,
+    ) -> Result<(), FileError> {
         if wide.is_empty() {
             return Ok(());
         }
@@ -229,14 +247,23 @@ impl FileService {
         } else {
             wide.iter().filter_map(|row| row.place).collect()
         };
+        // A place whose rescan failed keeps its row; the others close whatever happened to it.
+        // spec: ordin-desktop/components/FileService#FS-LIVE-4
         let mut uncovered = BTreeSet::new();
         for place in places {
+            if failed.contains(&place) {
+                uncovered.insert(place);
+                continue;
+            }
             match self.rescan_covering(place).await {
                 Ok(true) | Err(FileError::PlaceNotFound) => {}
                 Ok(false) => {
                     uncovered.insert(place);
                 }
-                Err(other) => return Err(other),
+                Err(other) => {
+                    crate::log::watch_failed(place, crate::watch::error_class(&other));
+                    uncovered.insert(place);
+                }
             }
         }
         for row in wide {
@@ -309,10 +336,55 @@ impl FileService {
         Ok((files.into_iter().collect(), wide))
     }
 
+    /// FS-LIVE-1. Late-bound: until it is set, no run is alive.
+    // spec: ordin-desktop/components/FileService#FS-LIVE-1
+    // spec: ordin-desktop/components/FileService#FS-LIVE-6
+    pub fn set_run_liveness(&self, liveness: std::sync::Arc<dyn RunLiveness>) {
+        *crate::service::lock(&self.liveness) = Some(liveness);
+    }
+
     /// Whether a claim is open over a path: a change there may be an agent's, whatever the versions
-    /// say yet.
+    /// say yet. Only a live run's claim counts, so pushes are not held by a run that is gone.
+    // spec: ordin-desktop/components/FileService#FS-LIVE-3
     pub async fn agent_write_open(&self, place_id: PlaceId, path: &str) -> Result<bool, FileError> {
-        Ok(self.claim_over(place_id, path).await?.is_some())
+        let claims = self.claims_covering(place_id, path).await?;
+        Ok(self.first_live(place_id, claims).is_some())
+    }
+
+    /// The first claim of a live run; each claim of a run not alive is met on the way (FS-LIVE-2).
+    // spec: ordin-desktop/components/FileService#FS-LIVE-1
+    pub(crate) fn first_live(&self, place_id: PlaceId, claims: Vec<Claim>) -> Option<Claim> {
+        let liveness = crate::service::lock(&self.liveness).clone();
+        for claim in claims {
+            if liveness
+                .as_ref()
+                .is_some_and(|live| live.is_live(claim.run_id))
+            {
+                return Some(claim);
+            }
+            self.orphan_met(claim.run_id, place_id);
+        }
+        None
+    }
+
+    /// A claim of a run not alive: logged once per run per process, and the run's claims settled in
+    /// the background. A failure there is logged and changes nothing for the person.
+    // spec: ordin-desktop/components/FileService#FS-LIVE-2
+    fn orphan_met(&self, run_id: RunId, place_id: PlaceId) {
+        if !crate::service::lock(&self.orphans_met).insert(run_id) {
+            return;
+        }
+        crate::log::claim_orphaned(run_id, place_id);
+        let Some(service) = self.me.upgrade() else {
+            return;
+        };
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            handle.spawn(async move {
+                if service.agent_run_ended(run_id).await.is_err() {
+                    tracing::warn!(component = crate::log::COMPONENT, "files.claims_left_open");
+                }
+            });
+        }
     }
 
     /// The claim covering a path; a path claim wins over a wide one.
@@ -321,6 +393,19 @@ impl FileService {
         place_id: PlaceId,
         path: &str,
     ) -> Result<Option<Claim>, FileError> {
+        Ok(self
+            .claims_covering(place_id, path)
+            .await?
+            .into_iter()
+            .next())
+    }
+
+    /// Every claim covering a path, path claims before wide ones, oldest first.
+    pub(crate) async fn claims_covering(
+        &self,
+        place_id: PlaceId,
+        path: &str,
+    ) -> Result<Vec<Claim>, FileError> {
         let rows = sqlx::query(
             "SELECT run_id, tool, path FROM agent_write_claims \
              WHERE place_id = ?1 OR place_id IS NULL ORDER BY path IS NULL, opened_at",
@@ -329,18 +414,19 @@ impl FileService {
         .fetch_all(&self.pool)
         .await?;
         let wanted = folded(path);
+        let mut claims = Vec::new();
         for row in &rows {
             let claimed: Option<String> = row.try_get("path")?;
             if claimed.as_deref().is_none_or(|c| folded(c) == wanted) {
                 let run_id: String = row.try_get("run_id")?;
-                return Ok(Some(Claim {
+                claims.push(Claim {
                     run_id: parsed_run(&run_id)?,
                     tool: row.try_get("tool")?,
                     wide: claimed.is_none(),
-                }));
+                });
             }
         }
-        Ok(None)
+        Ok(claims)
     }
 
     async fn index_row_missing(&self, place_id: PlaceId, rel: &str) -> Result<bool, FileError> {
@@ -365,8 +451,14 @@ impl FileService {
         Ok(())
     }
 
-    /// The wide claims of that process.
-    pub(crate) async fn close_left_over(&self, left: LeftOver) -> Result<(), FileError> {
-        self.close_wide(left.wide).await
+    /// The wide claims of that process, closed for each place whose rescan succeeded; `failed`
+    /// keep their rows.
+    // spec: ordin-desktop/components/FileService#FS-LIVE-4
+    pub(crate) async fn close_left_over(
+        &self,
+        left: LeftOver,
+        failed: &BTreeSet<PlaceId>,
+    ) -> Result<(), FileError> {
+        self.close_wide(left.wide, failed).await
     }
 }

@@ -760,7 +760,7 @@ async fn edge_a_server_added_under_a_claimed_prefix_after_start() {
 }
 
 #[tokio::test]
-async fn edge_a_wrightrun_tool_name_and_long_description_register_in_the_agent_profile() {
+async fn edge_a_hosted_tool_name_and_long_description_register_in_the_agent_profile() {
     let long = |name: &str| {
         let mut s = spec(name, false);
         s.description = "d".repeat(900);

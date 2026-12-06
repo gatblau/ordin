@@ -13,7 +13,7 @@ use ordin_types::error_registry::{lookup, owns_prefix};
 // files.restore_folder_from_bin and app.pick_files (SVC-FO-1 to SVC-FO-3, DSK-FO-1).
 // 492 with files.save_exports (DSK-EXA-1); 493 with workspaces.file_link (SVC-LF-1).
 // 498 with the five group commands (SVC-GR-1 to SVC-GR-5).
-const ROWS: usize = if cfg!(feature = "minutes") { 504 } else { 484 };
+const ROWS: usize = if cfg!(feature = "minutes") { 516 } else { 496 };
 
 #[test]
 fn every_code_is_registered_under_this_crate() {
@@ -106,8 +106,11 @@ fn budgets_follow_the_notes() {
     // Four more with files.create_folder, files.rename, files.move_folder_to_bin and
     // files.restore_folder_from_bin (SVC-FO-1 to SVC-FO-3). One more with workspaces.file_link
     // (SVC-LF-1). Five more with the group commands (SVC-GR-1 to SVC-GR-5). Six more with the clone
-    // commands (SVC-CL-7 of the clone amendment).
-    assert_eq!(others, if cfg!(feature = "minutes") { 484 } else { 466 });
+    // commands (SVC-CL-7 of the clone amendment). One more with projects.set_language_server_path
+    // (SVC-CG-1). Four more with the workflow-branch commands (SVC-CG-1). Two more with
+    // projects.check_language_helper and projects.install_language_helper (SVC-LH-1). One more
+    // with runs.steer (SVC-CG-2). One more with projects.coding_task (SVC-CG-5).
+    assert_eq!(others, if cfg!(feature = "minutes") { 496 } else { 478 });
 }
 
 #[test]
@@ -136,10 +139,12 @@ fn person_only_commands_are_catalogue_commands() {
     // (SVC-CHO-1), and one more with app.move_to_applications (SVC-MOVE-1). Two more with
     // memory.merge_stance and memory.stances_not_alike (SVC-ST-1). One more with confluence.replace_token
     // (SVC-CONF-TOKEN-2). One more with workspaces.file_link (SVC-LF-3). Four more with the group
-    // commands that change groups (SVC-GR-7).
+    // commands that change groups (SVC-GR-7). One more with workspaces.set_workflow_commit (SVC-CG-4). Three more with projects.bring_in_branch,
+    // projects.push_branch and projects.remove_branch (SVC-CG-4). One more with
+    // projects.install_language_helper (SVC-LH-1). One more with runs.steer (SVC-CG-4).
     assert_eq!(
         PERSON_ONLY_COMMANDS.len(),
-        if cfg!(feature = "minutes") { 49 } else { 42 }
+        if cfg!(feature = "minutes") { 55 } else { 48 }
     );
     for name in PERSON_ONLY_COMMANDS {
         let meta = command(name).unwrap_or_else(|| panic!("{name} in the catalogue"));

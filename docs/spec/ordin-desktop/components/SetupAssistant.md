@@ -1,8 +1,8 @@
 # SPEC: Setup Assistant
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (ADR-072) · amended January 2026 (`bundled_language_servers`, SET-REC-1; Draft, awaiting the user's approval) · amended January 2026 (the highest version started, SET-REC-2, closing OrdinDesktop.md OQ-REC-11; Approved by the user 2026-01-10) · amended January 2026 (Claude Code found outside the short PATH, SET-R1-7 and SET-R1-8; no sentence sends the person to IT, SET-R1-9; user decision) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (ADR-072) · amended January 2026 (`bundled_language_servers`, SET-REC-1; Draft, awaiting the user's approval) · amended January 2026 (the highest version started, SET-REC-2, closing OrdinDesktop.md OQ-REC-11; Approved by the user 2026-01-10) · amended January 2026 (Claude Code found outside the short PATH, SET-R1-7 and SET-R1-8; no sentence sends the person to IT, SET-R1-9; user decision) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-12-06 (ADR-131: language servers are the person's own, found and checked, SET-LSF-1 to SET-LSF-9; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-134: a missing language helper installed with the person's own toolchain, SET-LSI-1 to SET-LSI-7; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-setup` · **Build phase:** 8 · **Programs:** D P
 > **Dependencies:** Organisation Profile, Identity, Package Catalogue, Catalogue Service, Craft Toolkit, Journal
 
@@ -167,12 +167,12 @@ pub enum ProgramCheckState { Ready, Repaired, Missing, Refused { publisher: Stri
 | Guided sequence header | "Getting you ready… {done} of {total} done" | — |
 | Already signed in | "Already signed in through Claude Code" | — |
 | Signed out | (button) "Sign in to Claude" / "Sign in with GitHub to use Copilot" | Sign in |
-| Company settings unreachable | "ordin can't reach your company's settings." † | (retries in the background) |
+| Company settings unreachable | "ordin can't reach your shared settings." † | (retries in the background) |
 | No Claude access | "You don't have Claude access yet." (*amended January 2026 (user decision; Approved by the user January 2026)*: no action asks anyone; SET-R1-9) | — |
 | No Copilot seat | "You don't have Copilot access yet." (*amended January 2026 (user decision; Approved by the user January 2026)*: no action asks anyone; SET-R1-9) | — |
 | Harness missing | "Claude Code isn't on this computer yet. Install it, then choose Check again." (*amended January 2026 (user decision; Approved by the user January 2026)*, SET-R1-9) | Install Claude Code, Check again (ScreensModule.md SM-FS-9) |
 | Harness version not tested † | "This version of Claude Code hasn't been checked with ordin yet. Install a checked version, then try again." (*amended January 2026 (user decision; Approved by the user January 2026)*, SET-R1-9) | — |
-| Program stopped by company settings | "Your company's settings stopped {program} from opening on this computer." † followed by what is off ("You can still use everything else; images open in your usual app.") (*amended January 2026 (user decision; Approved by the user January 2026)*, SET-R1-9) | — |
+| Program stopped by company settings | "Your shared settings stopped {program} from opening on this computer." † followed by what is off ("You can still use everything else; images open in your usual app.") (*amended January 2026 (user decision; Approved by the user January 2026)*, SET-R1-9) | — |
 | Agent library unreachable | "Can't reach the company's agent library right now" | Try again |
 | Server harness sign-in ended | "Your Claude Code sign-in on the server has ended, so new work waits. Ask whoever runs your ordin server to sign in again." | — |
 | Terms under the steps | "To do the work, Ordin sends what it reads to [Claude or Copilot]. Your documents stay where they live." | What Ordin reads and sends — read the terms |
@@ -495,7 +495,7 @@ First start, Claude Code signed in, two repositories:
 ### A. Guided sequence (`run_guided`)
 
 1. Take the run lock (one guided run or check run at a time; a second caller awaits the running one and receives its report). Compute the steps that apply: `CompanySettings`; `Harness`; `HarnessSignIn` (counted only once `Harness` found the harness signed out, so the count reflects real steps, 11 §5.1); `AgentRepositories` when the profile names at least one; `Programs` and `CraftApps` when `bundled_programs` or `craft.apps` is non-empty. Publish `SetupProgress { running: true, done: 0, total }`.
-2. **CompanySettings.** Read `profile.status()`. `NoAddress` (desktop installer carried none) → result `Failed`, code `SETUP_NO_PROFILE_ADDRESS`, message "ordin can't reach your company's settings." †, action Send to IT; the sequence continues with defaults (A-40 on the server). `Active` → `Passed`. Otherwise call `profile.refresh()`; success → `Passed`; failure → `Failed` with `SETUP_PROFILE_UNREACHABLE`, no action, a background retry every 60 minutes (the Organisation Profile's own refresh) and the sequence continues with the last verified profile or defaults (03:55).
+2. **CompanySettings.** Read `profile.status()`. `NoAddress` (desktop installer carried none) → result `Failed`, code `SETUP_NO_PROFILE_ADDRESS`, message "ordin can't reach your shared settings." †, action Send to IT; the sequence continues with defaults (A-40 on the server). `Active` → `Passed`. Otherwise call `profile.refresh()`; success → `Passed`; failure → `Failed` with `SETUP_PROFILE_UNREACHABLE`, no action, a background retry every 60 minutes (the Organisation Profile's own refresh) and the sequence continues with the last verified profile or defaults (03:55).
 3. **Harness.** Walk `document.harnesses` in order (default `[claude_code]`), skipping `copilot` on the server (C-48). For the first harness with a registered probe: `locate()` (D.1). Not found → `Failed`, `SETUP_HARNESS_MISSING`, "Claude Code isn't on this computer yet. Install it, then choose Check again.", no action (*amended January 2026 (user decision; Approved by the user January 2026)*, SET-R1-9); try the next listed harness; if none is found, the sequence ends with `ready = false`. Found → write the attachment (`found`, then version → `checked`); `tested` = `tested_versions` empty or containing the version exactly *(assumed here, SA-SETUP-02)*. Untested → state `needs_update`, `Failed`, `SETUP_HARNESS_UNTESTED`, no action (*amended January 2026 (user decision; Approved by the user January 2026)*, SET-R1-9), then the next listed harness is tried.
 4. **HarnessSignIn.** `sign_in_status()`: `SignedIn` → state `ready`, words "Already signed in through Claude Code", `Passed`, nothing asked. `NoAccess` → `Failed`, `SETUP_NO_HARNESS_ACCESS`, action Ask IT for Claude access (or Copilot access). `SignedOut` → state `needs_sign_in`, step `NeedsYou`, action `SignIn`; the guided run waits for `sign_in_harness` (B) and resumes when the attachment is `ready`. On the server the step is `Failed` with `SETUP_SIGN_IN_ON_SERVER` and the server sentence (11:784), never started from here.
 5. **AgentRepositories.** `catalogue.sync_profile_repositories()`; each `Failed` repository makes the step `Failed` with `SETUP_CATALOGUE_FAILED`, "Can't reach the company's agent library right now", Try again; at least one cloned or fetched repository keeps the agents from it usable.
@@ -1433,7 +1433,7 @@ None.
 
 ## Amendment 2026-01-31 — An install with no company profile skips the company step
 
-> **Status:** Approved 2026-01-31 (user decision: "agree with all recommendations, fix them"; the person's rule that nothing in ordin waits on IT). Source: the walk through the built program on Windows. Internal Logic A.2 fails the CompanySettings step with `SETUP_NO_PROFILE_ADDRESS`, "ordin can't reach your company's settings.", and **Send to IT** when the desktop installer carries no profile address. A build of ordin that no company has branded carries none, so every person met a failed step and an IT action on the first screen. Every section above stays in force.
+> **Status:** Approved 2026-01-31 (user decision: "agree with all recommendations, fix them"; the person's rule that nothing in ordin waits on IT). Source: the walk through the built program on Windows. Internal Logic A.2 fails the CompanySettings step with `SETUP_NO_PROFILE_ADDRESS`, "ordin can't reach your shared settings.", and **Send to IT** when the desktop installer carries no profile address. A build of ordin that no company has branded carries none, so every person met a failed step and an IT action on the first screen. Every section above stays in force.
 
 - **SET-R1-6 No address, no company profile.** In A.2, `ProfileState::NoAddress` is read as `NotUsed`: the CompanySettings result is `Skipped`, with no code, no message and no action, as for a computer with no company profile. A profile address that is set and cannot be reached still fails with `SETUP_PROFILE_UNREACHABLE` as before. `SETUP_NO_PROFILE_ADDRESS` stays in the error registry and is no longer produced by this step.
 
@@ -1446,7 +1446,7 @@ None.
   Scenario: Error path — a company profile address that cannot be reached (SET-R1-6)
     Given the installer carried a profile address that cannot be reached
     When the guided run reaches the CompanySettings step
-    Then the step fails with "Your company's settings can't be reached just now. ordin goes on with the last ones it has."
+    Then the step fails with "Your shared settings can't be reached just now. ordin goes on with the last ones it has."
 ```
 
 ### Gaps
@@ -1459,7 +1459,7 @@ None.
 
 - **SET-R1-7 Where `claude` is looked for.** `locate` searches each `PATH` entry, in order, then the person's own folders, in order: `<home>/.local/bin`, where `<home>` is `HOME` (`USERPROFILE` on Windows) of the program's own environment, and on macOS also `/opt/homebrew/bin` and `/usr/local/bin`. The first executable file named `claude` (`claude.exe`, `claude.cmd` on Windows) is the one used. The list is kept in this crate only: `ordin_setup::find_claude_code(path, home)` answers the same file, and the desktop program uses it to find the Claude adapter's `claude_path` (OrdinDesktop.md OQ-REC-4), so the two never disagree.
 - **SET-R1-8 The folder `claude` was found in is on its `PATH`.** Every command the probe runs (`claude --version`, `claude auth status --json`, `claude auth login`) gets D.1's environment with that folder added at the end of `PATH` when no entry is already that folder; when the program's `PATH` is absent, `PATH` is that folder alone. A Claude Code installed by a package manager starts its runtime from beside itself, which is found this way. No other variable changes; no credential variable reaches the probe (2D-1c).
-- **SET-R1-9 Sentences say what the person can do.** No sentence of the Setup Assistant or of any catalogue message the person reads tells them to ask, tell or wait for IT. A sentence says what the person can do: install it, try again, reinstall ordin, check the computer's security settings, open the relevant setting, or choose **Save logs for support…** in Settings › Diagnostics when something is truly broken. Where the rule comes from the organisation's policy, the sentence says so without IT ("Your organisation's rules don't allow this agent.") and says what the person can do instead. The results above change their words only: `SETUP_HARNESS_MISSING` "Claude Code isn't on this computer yet. Install it, then choose Check again." (first start draws **Install Claude Code** and **Check again**, ScreensModule.md SM-FS-9); `SETUP_HARNESS_UNTESTED` "This version of Claude Code hasn't been checked with ordin yet. Install a checked version, then try again."; `SETUP_PROGRAM_REFUSED` "This computer stopped a program ordin needs. Check the computer's security settings, then try again."; `SETUP_PROGRAM_DAMAGED` "A program ordin needs is damaged. Reinstall ordin."; `SETUP_NO_READY_HARNESS` "ordin needs Claude Code, signed in, before it can start. Install Claude Code or sign in, then try again."; `SETUP_NO_HARNESS_ACCESS` "You don't have Claude access yet. Sign in to Claude Code with an account that has access."; `SETUP_HARNESS_UNKNOWN` "ordin can't sign you in to that assistant. Choose Claude Code or GitHub Copilot instead."; `SETUP_NO_PROFILE_ADDRESS` "ordin can't find your company's settings, so it goes on without them."; `SETUP_SELF_UPDATE_UNAVAILABLE` in the error catalogue (`error-setup-self-update-unavailable`) "This copy of ordin can't update itself. Reinstall ordin to get the new version." (an error sentence names no server, EH-SEN-2; the Servers row keeps SET-UP-14's own words). Codes, actions and outcomes do not change; the code names `SETUP_*` keep their spelling.
+- **SET-R1-9 Sentences say what the person can do.** No sentence of the Setup Assistant or of any catalogue message the person reads tells them to ask, tell or wait for IT. A sentence says what the person can do: install it, try again, reinstall ordin, check the computer's security settings, open the relevant setting, or choose **Save logs for support…** in Settings › Diagnostics when something is truly broken. Where the rule comes from the organisation's policy, the sentence says so without IT ("Your organisation's rules don't allow this agent.") and says what the person can do instead. The results above change their words only: `SETUP_HARNESS_MISSING` "Claude Code isn't on this computer yet. Install it, then choose Check again." (first start draws **Install Claude Code** and **Check again**, ScreensModule.md SM-FS-9); `SETUP_HARNESS_UNTESTED` "This version of Claude Code hasn't been checked with ordin yet. Install a checked version, then try again."; `SETUP_PROGRAM_REFUSED` "This computer stopped a program ordin needs. Check the computer's security settings, then try again."; `SETUP_PROGRAM_DAMAGED` "A program ordin needs is damaged. Reinstall ordin."; `SETUP_NO_READY_HARNESS` "ordin needs Claude Code, signed in, before it can start. Install Claude Code or sign in, then try again."; `SETUP_NO_HARNESS_ACCESS` "You don't have Claude access yet. Sign in to Claude Code with an account that has access."; `SETUP_HARNESS_UNKNOWN` "ordin can't sign you in to that assistant. Choose Claude Code or GitHub Copilot instead."; `SETUP_NO_PROFILE_ADDRESS` "ordin can't find your shared settings, so it goes on without them."; `SETUP_SELF_UPDATE_UNAVAILABLE` in the error catalogue (`error-setup-self-update-unavailable`) "This copy of ordin can't update itself. Reinstall ordin to get the new version." (an error sentence names no server, EH-SEN-2; the Servers row keeps SET-UP-14's own words). Codes, actions and outcomes do not change; the code names `SETUP_*` keep their spelling.
 
 ```gherkin
   Scenario: Happy path — Claude Code in the person's own folder is found from a short PATH (SET-R1-7, SET-R1-8)
@@ -1715,3 +1715,201 @@ None. An assistant that is signed in without a licence is outside this amendment
 ### Gaps
 
 None.
+
+## Amendment 2026-12-06 — Language servers are the person's own, found and checked like the assistants (SET-LSF-1 to SET-LSF-9)
+
+> **Status:** Approved by the user 2026-12-06 ("approve, go with your recommendations"). Source: user decision 2026-12-05 ("apply recommendations": Ordin stops downloading language servers and uses the ones the person installs); HLD ADR-131 (amends ADR-055 and ADR-056); 05 — Tech stack, *Language servers* row as amended 2026-12-06. Counterpart: ProjectService.md amendment 2026-12-06 (PRJ-LSF-1 to PRJ-LSF-6). Every section above stays in force except where this amendment changes it.
+>
+> Evidence read: this spec's SA-CLOSE-01, SA-RECON-05, step H, D.1 (the probe's environment), SET-R1-7 to SET-R1-9 (where `claude` is looked for; no sentence sends the person to IT), SET-CPX-2, SET-CPX-3 and SET-CPX-7 (where `copilot` is looked for, its version token, the Node version manager's folders), SET-REC-1 (`bundled_language_servers`); ProjectService.md SA-CLOSE-02, SA-RECON-11, SA-RECON-12, the `ServerInstaller` trait and `ServerLaunch`.
+
+- **SET-LSF-1 No download.** `ensure_language_server` installs nothing. Step H and SA-CLOSE-01's install recipe (download `asset_url`, SHA-256 check, unpack under `<data root>/language-servers/`) are withdrawn; the codes `SETUP_LANGUAGE_SERVER_INSTALL_FAILED`, `SETUP_LANGUAGE_SERVER_DIGEST_MISMATCH` and `SETUP_LANGUAGE_SERVER_PLATFORM_UNSUPPORTED` are no longer produced, and their Error Table rows and the scenarios *Happy — a language server from the build's table is installed once*, *Error — a download whose digest differs* and *Edge — no download for this platform* are replaced by those below. Folders already under `<data root>/language-servers/` are neither read nor removed. `bundled_language_servers` (SET-REC-1) stays and still returns the embedded table, which the Project Service reads for each language's server name and tested version only.
+- **SET-LSF-2 The signature.** The call gains the program file the person named:
+
+```rust
+/// Finds the person's own language server for `language` and checks its version (SET-LSF-3 to
+/// SET-LSF-6). Installs nothing. `set_path` is the program file the person named in Settings › Code,
+/// when there is one. The program implements the Project Service's `ServerInstaller` over this call.
+pub async fn ensure_language_server(&self, language: &str, server_name: &str, version: &str,
+                                    set_path: Option<&std::path::Path>)
+    -> Result<LanguageServerLaunch, SetupError>;
+```
+
+  `version` is the tested version: an empty string means any readable version is accepted. SA-RECON-05 becomes: the program's `ServerInstaller::ensure(language, &ServerPin { name, version }, set_path)` → `ensure_language_server(language, &name, &version, set_path)`.
+- **SET-LSF-3 The servers.** Only these languages have a server; any other `language`, `java` included, or a `server_name` that is not the language's own, → `SETUP_LANGUAGE_SERVER_NOT_APPROVED` (permanent, no action):
+
+  | `language` | `server_name` | File names looked for (Windows in brackets) | Version command | Start arguments |
+  |---|---|---|---|---|
+  | `go` | `gopls` | `gopls` (`gopls.exe`) | `gopls version` | none |
+  | `rust` | `rust-analyzer` | `rust-analyzer` (`rust-analyzer.exe`) | `rust-analyzer --version` | none |
+  | `typescript` | `typescript-language-server` | `typescript-language-server` (`typescript-language-server.cmd`, then `typescript-language-server.exe`) | `typescript-language-server --version` | `--stdio` |
+
+- **SET-LSF-4 Where the server is looked for.** `ordin_setup::find_language_server(language, path, home, env) -> Option<PathBuf>`, kept in this crate beside `find_claude_code` (SET-R1-7) and `find_copilot_cli` (SET-CPX-2), is the one list. When `set_path` is given, it alone is used: it must be an absolute path to an existing regular file (on macOS and Linux, with an execute bit set) → else `SETUP_LANGUAGE_SERVER_PATH_INVALID` (permanent, no action), and `PATH` is not searched. Otherwise, in order, the first executable file with a SET-LSF-3 name:
+  1. each `PATH` entry, in order;
+  2. `<home>/.local/bin`; on macOS also `/opt/homebrew/bin` and `/usr/local/bin` (the order of SET-R1-7);
+  3. for `go`: `<GOBIN>` when set, else `<GOPATH>/bin` for the first entry of `GOPATH` when set, else `<home>/go/bin` (where `go install` writes);
+  4. for `rust`: `<CARGO_HOME>/bin` when set, else `<home>/.cargo/bin` (where `rustup component add rust-analyzer` places its proxy);
+  5. for `typescript`: off Windows, the Node version manager's folders of SET-CPX-7, newest first; on Windows, `<APPDATA>\npm` (where `npm install -g` writes).
+
+  `<home>` is `HOME` (`USERPROFILE` on Windows); `GOBIN`, `GOPATH`, `CARGO_HOME` and `APPDATA` are the program's own variables; an absent variable or a missing folder adds nothing. Nothing found → `SETUP_LANGUAGE_SERVER_NOT_FOUND` (SET-LSF-7). Nothing is cached between calls, so a server installed while Ordin is open is found by the next call (as SET-CPX-5).
+- **SET-LSF-5 The version check.** The found file runs with its SET-LSF-3 version command, without a shell, with D.1's environment and the found folder added at the end of `PATH` as SET-R1-8 adds Claude Code's, null stdin and a 10 s timeout. Version = the first whitespace-separated token of standard output that matches `^v?[0-9]+\.[0-9]+\.[0-9]+`, without a leading `v` and without punctuation that ends the token after the number (as SET-CPX-3) *(assumed here, SA-LSF-01)*: `gopls version` prints `golang.org/x/tools/gopls v0.20.0` → `0.20.0`; `rust-analyzer --version` prints `rust-analyzer 1.87.0 (17067e9 2025-05-09)` → `1.87.0`; `typescript-language-server --version` prints `4.3.4` → `4.3.4`. No match, a non-zero exit, a refusal by the operating system or the timeout → `SETUP_LANGUAGE_SERVER_CHECK_FAILED` (retryable, action Try again).
+- **SET-LSF-6 Tested version.** `version` empty → any version read by SET-LSF-5 passes. `version` not empty and different from the version read (both compared without a leading `v`) → `SETUP_LANGUAGE_SERVER_UNTESTED` (permanent, no action).
+- **SET-LSF-7 The words when a server is missing (SET-R1-9).** `SETUP_LANGUAGE_SERVER_NOT_FOUND` carries a message id per language; each names the install command and sends no one to IT; Ordin opens no install page:
+
+  | `language` | Message id | Sentence |
+  |---|---|---|
+  | `go` | `setup-language-server-missing-go` | "The Go language helper (gopls) isn't on this computer yet. Install it with `go install golang.org/x/tools/gopls@latest`, then open the file again." |
+  | `rust` | `setup-language-server-missing-rust` | "The Rust language helper (rust-analyzer) isn't on this computer yet. Install it with `rustup component add rust-analyzer`, then open the file again." |
+  | `typescript` | `setup-language-server-missing-typescript` | "The TypeScript language helper isn't on this computer yet. Install it with `npm install -g typescript-language-server typescript`, then open the file again." |
+
+  `SETUP_LANGUAGE_SERVER_PATH_INVALID` carries `setup-language-server-path-invalid`, "There's no program at the path you set for this language helper. Choose its file again in Settings › Code." `SETUP_LANGUAGE_SERVER_UNTESTED` carries `setup-language-server-untested`, "This version of the language helper hasn't been checked in your shared settings yet. Install the version they list, then open the file again."
+- **SET-LSF-8 The launch.** Found and passed → `LanguageServerLaunch { program: <found file>, args: <SET-LSF-3 start arguments>, env: [("PATH", <the program's own PATH with the found folder added at the end when no entry is already that folder; the found folder alone when PATH is absent>)], version: <the version read>, source: <"set_path" | "path" | "own_folder"> }`. `LanguageServerLaunch` gains the fields `pub version: String` and `pub source: String` for this (ProjectService.md PRJ-LSF-5, SA-LSF-02); `source` is `set_path` for the person's file, `path` for a `PATH` entry, `own_folder` for any other SET-LSF-4 folder. The Project Service adds `env` over the environment it builds (ProjectService.md SA-RECON-12), so an npm-installed server finds the `node` beside it. Log `setup.language_server.found` (`language`, `server`, `version`, `source`: `set_path` | `path` | `own_folder`), never the full path.
+- **SET-LSF-9 Concurrency.** Calls for the same language may run at the same time; each does its own find and check. Step H.2's one-install-at-a-time lock is withdrawn with the install.
+
+### Assumptions
+
+- **SA-LSF-01** The version outputs quoted in SET-LSF-5 are those of the servers' current releases; a server whose output changes so that no token matches is reported as `SETUP_LANGUAGE_SERVER_CHECK_FAILED`, never started unchecked. Confirmed per language by the Phase 3 spike of plan 29 before the build of SET-LSF-5.
+
+### Error Table (added and changed rows)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| Language outside `go`, `rust`, `typescript`, or a server name that is not the language's own (SET-LSF-3) | Err(permanent) | `SETUP_LANGUAGE_SERVER_NOT_APPROVED` | `{"code":…,"action":null}` |
+| No server file found at any SET-LSF-4 place | Err(permanent) | `SETUP_LANGUAGE_SERVER_NOT_FOUND` | `{"code":…,"message_id":"setup-language-server-missing-<language>","action":null}` |
+| The person's set path is not an absolute path to an executable regular file | Err(permanent) | `SETUP_LANGUAGE_SERVER_PATH_INVALID` | `{"code":…,"message_id":"setup-language-server-path-invalid","action":null}` |
+| Version command failed, timed out, was refused, or printed no version | Err(retryable) | `SETUP_LANGUAGE_SERVER_CHECK_FAILED` | `{"code":…,"action":"try_again"}` |
+| Version read differs from the tested version | Err(permanent) | `SETUP_LANGUAGE_SERVER_UNTESTED` | `{"code":…,"message_id":"setup-language-server-untested","action":null}` |
+| `SETUP_LANGUAGE_SERVER_INSTALL_FAILED`, `SETUP_LANGUAGE_SERVER_DIGEST_MISMATCH`, `SETUP_LANGUAGE_SERVER_PLATFORM_UNSUPPORTED` | — | withdrawn (SET-LSF-1) | no longer produced |
+
+### Acceptance Criteria (Gherkin) — added scenarios
+
+```gherkin
+  Scenario: Happy path — gopls on PATH is found and its version read (SET-LSF-4, SET-LSF-5, SET-LSF-8)
+    Given PATH holds "/usr/local/go/bin" with an executable "gopls" that prints "golang.org/x/tools/gopls v0.20.0"
+    When ensure_language_server("go", "gopls", "", None) is called
+    Then the result's program is "/usr/local/go/bin/gopls" with no args
+    And its env PATH ends with "/usr/local/go/bin"
+    And nothing is written under <data root>/language-servers/
+
+  Scenario: Happy path — rust-analyzer in the person's cargo folder is found from a short PATH (SET-LSF-4)
+    Given PATH is "/usr/bin:/bin" and CARGO_HOME is not set
+    And "<home>/.cargo/bin/rust-analyzer" prints "rust-analyzer 1.87.0 (17067e9 2025-05-09)"
+    When ensure_language_server("rust", "rust-analyzer", "", None) is called
+    Then the result's program is "<home>/.cargo/bin/rust-analyzer"
+
+  Scenario: Happy path — an npm-installed TypeScript server starts with --stdio and finds node (SET-LSF-4, SET-LSF-8)
+    Given PATH is "/usr/bin:/bin" on macOS
+    And "<home>/.nvm/versions/node/v22.11.0/bin" holds "typescript-language-server" printing "4.3.4" and "node"
+    When ensure_language_server("typescript", "typescript-language-server", "", None) is called
+    Then the result's args are ["--stdio"]
+    And its env PATH ends with "<home>/.nvm/versions/node/v22.11.0/bin"
+
+  Scenario: Happy path — the person's set path is used and PATH is not searched (SET-LSF-4)
+    Given "/opt/tools/gopls" is an executable that prints "golang.org/x/tools/gopls v0.19.1"
+    And PATH also holds a gopls
+    When ensure_language_server("go", "gopls", "", Some("/opt/tools/gopls")) is called
+    Then the result's program is "/opt/tools/gopls"
+
+  Scenario: Error path — the set path holds no program (SET-LSF-4, SET-LSF-7)
+    When ensure_language_server("go", "gopls", "", Some("/opt/tools/missing")) is called
+    Then it fails with SETUP_LANGUAGE_SERVER_PATH_INVALID and message id "setup-language-server-path-invalid"
+
+  Scenario Outline: Error path — a missing server names its install command (SET-LSF-7)
+    Given no "<file>" in any SET-LSF-4 place
+    When ensure_language_server("<language>", "<file>", "", None) is called
+    Then it fails with SETUP_LANGUAGE_SERVER_NOT_FOUND and message id "setup-language-server-missing-<language>"
+    And the sentence contains "<command>"
+    And no sentence names IT
+
+    Examples:
+      | language   | file                       | command                                                 |
+      | go         | gopls                      | go install golang.org/x/tools/gopls@latest              |
+      | rust       | rust-analyzer              | rustup component add rust-analyzer                      |
+      | typescript | typescript-language-server | npm install -g typescript-language-server typescript    |
+
+  Scenario: Error path — Java is not offered (SET-LSF-3)
+    When ensure_language_server("java", "jdtls", "", None) is called
+    Then it fails with SETUP_LANGUAGE_SERVER_NOT_APPROVED
+
+  Scenario: Error path — a version the company did not test (SET-LSF-6)
+    Given gopls on PATH prints "golang.org/x/tools/gopls v0.19.1"
+    When ensure_language_server("go", "gopls", "0.20.0", None) is called
+    Then it fails with SETUP_LANGUAGE_SERVER_UNTESTED
+
+  Scenario: Error path — a server that prints no version (SET-LSF-5)
+    Given gopls on PATH exits with status 2 and no output
+    When ensure_language_server("go", "gopls", "", None) is called
+    Then it fails with SETUP_LANGUAGE_SERVER_CHECK_FAILED, retryable, with action try_again
+
+  Scenario: Edge case — a server installed while Ordin is open is found by the next call (SET-LSF-4)
+    Given ensure_language_server("rust", "rust-analyzer", "", None) failed with SETUP_LANGUAGE_SERVER_NOT_FOUND
+    And the person then runs "rustup component add rust-analyzer"
+    When ensure_language_server("rust", "rust-analyzer", "", None) is called again
+    Then it returns a launch for "<home>/.cargo/bin/rust-analyzer"
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-06 — A missing language helper is installed with the person's own toolchain (SET-LSI-1 to SET-LSI-7) (ADR-134; UX-A101; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06 ("yes to both, install helpers and update registration"). Source: user smoke test 2026-12-06 of Settings › Code. **Amends SET-LSF-1** ("installs nothing"): `ensure_language_server` still installs nothing; a separate call, made only when the person chooses **Install**, runs the language's toolchain. `SETUP_LANGUAGE_SERVER_INSTALL_FAILED` is produced again, by this call only.
+
+- **SET-LSI-1 The toolchains and their commands.** One row per offered language, kept in one place beside SET-LSF-3's table:
+
+  | `language` | Toolchain program (Windows file names) | Arguments | Official download page (`WebPage`) |
+  |---|---|---|---|
+  | `go` | `go` (`go.exe`) | `install golang.org/x/tools/gopls@latest` | `go_download` → `https://go.dev/dl/` |
+  | `rust` | `rustup` (`rustup.exe`) | `component add rust-analyzer` | `rustup_install` → `https://rustup.rs/` |
+  | `typescript` | `npm` (`npm.cmd`, `npm.exe`) | `install -g typescript-language-server typescript` | `node_download` → `https://nodejs.org/en/download` |
+
+- **SET-LSI-2 Where the toolchain is looked for.** `ordin_setup::find_language_toolchain(language, path, home, env) -> Option<PathBuf>`: the first executable file with a SET-LSI-1 name in the `PATH` entries, then in: the folders of SET-R1-7; for `go`, `<GOROOT>/bin` when `GOROOT` is set, else `/usr/local/go/bin` (macOS and Linux) or `C:\Program Files\Go\bin` (Windows); for `rust`, `<CARGO_HOME>/bin`, else `<home>/.cargo/bin`; for `typescript`, the Node version manager's folders of SET-LSF-4 step 5 (macOS and Linux) or `C:\Program Files\nodejs` (Windows). Nothing is cached.
+- **SET-LSI-3 The call.** `SetupAssistant::install_language_server(&self, language: &str, line: &(dyn Fn(String) + Send + Sync)) -> Result<(), SetupError>`. A language outside SET-LSI-1 → `SETUP_LANGUAGE_SERVER_NOT_APPROVED`. No toolchain found → `SETUP_LANGUAGE_TOOLCHAIN_MISSING` (permanent; message id `setup-language-toolchain-missing-<language>`). Otherwise the toolchain runs with SET-LSI-1's arguments, without a shell, stdin null, in the person's home folder, with D.1's environment, the toolchain's folder added at the end of `PATH` (so `npm` finds the `node` beside it), and, when set in Ordin's own environment, `GOPATH`, `GOBIN`, `GOROOT`, `GOPROXY`, `GOFLAGS`, `CARGO_HOME`, `RUSTUP_HOME`, `NPM_CONFIG_PREFIX`, `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` and their lower-case forms. No other variable and no credential of Ordin's is passed.
+- **SET-LSI-4 Progress.** Each line the toolchain writes to standard output or standard error, cut to 300 characters and with control characters removed, is passed to `line` as it arrives. Lines are never logged.
+- **SET-LSI-5 The end.** Exit status 0 → `Ok(())`. A non-zero status, a refusal by the operating system, a failure to start, or no exit within **10 minutes** (`LANGUAGE_INSTALL_TIMEOUT`; the child is killed) → `SETUP_LANGUAGE_SERVER_INSTALL_FAILED` (retryable). The call does not check the installed helper; the caller checks it next (ProjectService.md PRJ-LHC-4).
+- **SET-LSI-6 Logging.** `setup.language_server.install_started` (`language`, `toolchain`: `go` | `rustup` | `npm`) and `setup.language_server.install_finished` (`language`, `outcome`: `installed` | `failed` | `timed_out` | `toolchain_missing`, `seconds`). Never a path, never an output line.
+- **SET-LSI-7 Concurrency.** The Setup Assistant runs each call it is given; the Project Service runs at most one per language at a time (PRJ-LHC-3).
+
+### Assumptions
+
+- **SA-LSI-01** The three commands of SET-LSI-1 are the ones each project documents for installing its helper, and each places the helper where SET-LSF-4 looks: `go install` in `GOBIN` or `<GOPATH>/bin`, `rustup` in `<CARGO_HOME>/bin`, `npm install -g` in npm's global folder (the Node version manager's folder, `/usr/local/bin`, `/opt/homebrew/bin` or `%APPDATA%\npm`).
+
+### Error Table (added and changed rows)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| Language outside SET-LSI-1 | Err(permanent) | `SETUP_LANGUAGE_SERVER_NOT_APPROVED` | `{"code":…,"action":null}` |
+| The language's toolchain is not found at any SET-LSI-2 place | Err(permanent) | `SETUP_LANGUAGE_TOOLCHAIN_MISSING` | `{"code":…,"message_id":"setup-language-toolchain-missing-<language>","action":null}` |
+| The toolchain exited non-zero, was refused, failed to start or ran over 10 minutes | Err(retryable) | `SETUP_LANGUAGE_SERVER_INSTALL_FAILED` | `{"code":…,"action":"try_again"}` (reinstated for this call; SET-LSF-1's withdrawal of the download path stands) |
+
+### Acceptance Criteria (Gherkin) — added scenarios
+
+```gherkin
+  Scenario: Happy path — gopls is installed with the person's go (SET-LSI-1, SET-LSI-3, SET-LSI-4, SET-LSI-5)
+    Given PATH holds a folder with an executable "go" that prints "go: downloading golang.org/x/tools/gopls v0.24.0" and exits 0
+    When install_language_server("go", line) is called
+    Then "go" was run with the arguments "install golang.org/x/tools/gopls@latest"
+    And line received "go: downloading golang.org/x/tools/gopls v0.24.0"
+    And the result is Ok
+
+  Scenario: Error path — no toolchain (SET-LSI-2, SET-LSI-3)
+    Given no "npm" is on PATH or in any SET-LSI-2 folder
+    When install_language_server("typescript", line) is called
+    Then the result is SETUP_LANGUAGE_TOOLCHAIN_MISSING with message id "setup-language-toolchain-missing-typescript"
+    And nothing was run
+
+  Scenario: Error path — the toolchain fails (SET-LSI-5)
+    Given an executable "rustup" on PATH that exits 1
+    When install_language_server("rust", line) is called
+    Then the result is SETUP_LANGUAGE_SERVER_INSTALL_FAILED, retryable
+
+  Scenario: Edge — only the listed variables reach the toolchain (SET-LSI-3)
+    Given Ordin's environment holds GOPROXY and a variable "SECRET_TOKEN"
+    When install_language_server("go", line) runs a stand-in "go" that prints its environment
+    Then the printed environment holds GOPROXY and not SECRET_TOKEN
+```
+
+### Gaps
+
+None.
+

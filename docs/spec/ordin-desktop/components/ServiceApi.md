@@ -1,8 +1,8 @@
 # SPEC: Service API
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (`knowledge.publish_to_confluence` takes the Knowledge Service's shape; renamed result types `DictationAvailability`, `ProjectCheckResult`, `ProjectFetchOutcome`, `SharePointItem`, `SavedAttachment`; the catalogue unit test counts 400) · amended January 2026 (ADR-115) · amended 2026-01-10 (as-built readings) · amended January 2026 (`workspaces.confluence_publishing`, SVC-AUTO-1; Approved by the user 2026-01-10) · amended January 2026 (commands the screens wait on, SVC-SCR-1 to SVC-SCR-6; Approved by the user 2026-01-10) · amended January 2026 (OQ-SCR-1 and OQ-SCR-2 resolved: `crews.charter`, SVC-SCR-7, waiting on G-SCR-1; the sources of `workspaces.tree`, SVC-SCR-8; Approved by the user 2026-01-10) · amended January 2026 (`crews.charter` enters the catalogue, SVC-SCR-9, closing G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended 2026-01-28 (the memory models download on first use, SVC-MD-1 to SVC-MD-3; Approved by the user 2026-01-28) · amended January 2026 (starting an agent's task from its form, SVC-TF-1 and SVC-TF-2, ADR-119; Approved by the user January 2026) · amended January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the memory diagram; Approved by the user January 2026) · amended January 2026 (a team workspace: ten `team_knowledge.*` commands, SVC-TW-1 to SVC-TW-4, ADR-121; Approved by the user January 2026) · amended January 2026 (`app.open_web_page`, SVC-WEB-1; `ServerView.address`, SVC-SRV-1; user decision) · amended January 2026 (the page `claude_code_install`, SVC-WEB-1; no sentence sends the person to IT; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (`BlockAnswer` takes a dismissal, SVC-DIS-1) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (clone commands, SVC-CL-1 to SVC-CL-7; Approved) · amended 2026-02-28 (filing a link in a folder, SVC-LF-1 to SVC-LF-6; Approved) · amended 2026-02-28 (the Documents tree as groups, SVC-GR-1 to SVC-GR-7, ADR-130; Approved)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (`knowledge.publish_to_confluence` takes the Knowledge Service's shape; renamed result types `DictationAvailability`, `ProjectCheckResult`, `ProjectFetchOutcome`, `SharePointItem`, `SavedAttachment`; the catalogue unit test counts 400) · amended January 2026 (ADR-115) · amended 2026-01-10 (as-built readings) · amended January 2026 (`workspaces.confluence_publishing`, SVC-AUTO-1; Approved by the user 2026-01-10) · amended January 2026 (commands the screens wait on, SVC-SCR-1 to SVC-SCR-6; Approved by the user 2026-01-10) · amended January 2026 (OQ-SCR-1 and OQ-SCR-2 resolved: `crews.charter`, SVC-SCR-7, waiting on G-SCR-1; the sources of `workspaces.tree`, SVC-SCR-8; Approved by the user 2026-01-10) · amended January 2026 (`crews.charter` enters the catalogue, SVC-SCR-9, closing G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended 2026-01-28 (the memory models download on first use, SVC-MD-1 to SVC-MD-3; Approved by the user 2026-01-28) · amended January 2026 (starting an agent's task from its form, SVC-TF-1 and SVC-TF-2, ADR-119; Approved by the user January 2026) · amended January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the memory diagram; Approved by the user January 2026) · amended January 2026 (a team workspace: ten `team_knowledge.*` commands, SVC-TW-1 to SVC-TW-4, ADR-121; Approved by the user January 2026) · amended January 2026 (`app.open_web_page`, SVC-WEB-1; `ServerView.address`, SVC-SRV-1; user decision) · amended January 2026 (the page `claude_code_install`, SVC-WEB-1; no sentence sends the person to IT; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (`BlockAnswer` takes a dismissal, SVC-DIS-1) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (clone commands, SVC-CL-1 to SVC-CL-7; Approved) · amended 2026-02-28 (filing a link in a folder, SVC-LF-1 to SVC-LF-6; Approved) · amended 2026-02-28 (the Documents tree as groups, SVC-GR-1 to SVC-GR-7, ADR-130; Approved) · amended 2026-12-06 (catalogue entries for the coding screens, SVC-CG-1 to SVC-CG-4; Approved by the user 2026-12-06) · amended 2026-12-06 (`projects.coding_task`, SVC-CG-5; Approved by the user 2026-12-06) · amended 2026-12-06 (a language helper's check and install, SVC-LH-1 to SVC-LH-2; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.69.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-service-api` · **Build phase:** 1 · **Programs:** D P A
 > **Dependencies:** Shared types
 
@@ -379,6 +379,8 @@ The catalogue is the merged list of every module's commands (ruling R1, SA-RECON
 | `workspaces.set_telegram_grant` | `{ workspace_id, agent_instance_id, access: TelegramAccess? }` | `Option<TelegramGrant>` | Any | Change |  |
 | `workspaces.telegram_grants` | `{ workspace_id }` | `Vec<TelegramGrant>` | Any | Read |  |
 | `workspaces.set_slack_grant` | `{ workspace_id, agent_instance_id, access: SlackAccess? }` | `Option<SlackGrant>` | Any | Change |  |
+| `workspaces.code_settings` | `{ workspace_id }` | `Vec<RepositoryCodeSetting>` | Local | Read | WS-CC-3; added by SVC-CG-3 |
+| `workspaces.set_workflow_commit` | `{ workspace_id, place_id, on: bool, confirmed: bool }` | `RepositoryCodeSetting` | Local | Change | WS-CC-4; added by SVC-CG-3; person only |
 | `workspaces.slack_grants` | `{ workspace_id }` | `Vec<SlackGrant>` | Any | Read |  |
 | `workspaces.tree` | `WorkspaceRef` | `WorkspaceTree` (this spec's type) | Any | Read | program composes it from the Workspace Service, Ordin Host, Knowledge Service and Memory Service (WorkspaceService.md) |
 
@@ -475,6 +477,7 @@ The catalogue is the merged list of every module's commands (ruling R1, SA-RECON
 | `runs.answer` | `{ run_id, text }` | `{}` | Any | Change |  |
 | `runs.try_again` | `{ workspace_id, run_id }` | `RunsTryAgainResult` | Any | Change | Owner `OrdinHost.md` `try_again_run` (OH-TA-1); added by SVC-TA-1 |
 | `runs.start_task` | `RunsStartTaskInput` | `RunsStartTaskResult` | Any | Change | Owner `OrdinHost.md` `start_task_from_form` (OH-TF-1); added by SVC-TF-1; person only |
+| `runs.steer` | `{ workspace_id, run_id, text }` | `SteerOutcome` | Local | Change | Owner `OrdinHost.md` `steer_run` (OH-STEER-1); added by SVC-CG-2; person only |
 
 #### Crews — owner `CrewOrchestrator.md` (get, stop, continue); `OrdinHost.md` (start, discard_plan)
 
@@ -798,6 +801,13 @@ The catalogue is the merged list of every module's commands (ruling R1, SA-RECON
 | `projects.terminal_close` | `{ terminal: StreamId }` | `{}` | Local | Change |  |
 | `projects.check_now` | `{ repo_place: PlaceId, branch }` | `ProjectFetchOutcome` | Local | Change | `fetch_followed` for one original |
 | `projects.set_check_commands` | `{ project_id, commands: Vec<String> }` | `Project` | Any | Change | `set_check_commands`; the project settings screen (SA-CLOSE-07) |
+| `projects.set_language_server_path` | `{ language, path: Option<String> }` | `LanguagePlugin` | Any | Change | `set_language_server_path` (PRJ-LSF-4); added by SVC-CG-1 |
+| `projects.for_place` | `{ place_id }` | `Option<Project>` | Local | Read | `project_for_place` (PRJ-CG-1); added by SVC-CG-1 |
+| `projects.coding_task` | `{ task_id }` | `CodingTask` | Local | Read | `coding_task` (PRJ-CG-9); added by SVC-CG-5 |
+| `projects.workflow_branches` | `{ project_id }` | `Vec<WorkflowBranch>` | Local | Read | PRJ-CG-4; added by SVC-CG-1 |
+| `projects.bring_in_branch` | `{ project_id, branch }` | `ReviewTask` | Local | Change | `bring_in_workflow_branch` (PRJ-CG-5); added by SVC-CG-1; person only |
+| `projects.push_branch` | `{ project_id, branch }` | `{ approval_id }` | Local | Change | `push_workflow_branch` (PRJ-CG-6), always through the approval card; added by SVC-CG-1; person only |
+| `projects.remove_branch` | `{ project_id, branch, confirmed: bool }` | `{}` | Local | Change | `remove_workflow_branch` (PRJ-CG-7); added by SVC-CG-1; person only |
 
 #### Using your plan — owner `UsagePlanner.md`
 
@@ -918,7 +928,7 @@ pub struct SettingView {
     pub key: String,
     pub value: serde_json::Value,
     pub set_by: SetBy,
-    /// False when the organisation profile locks it ("Set by your company").
+    /// False when the organisation profile locks it ("Set in your shared settings").
     pub person_may_change: bool,
 }
 pub struct ChangeSetting { pub key: String, pub value: serde_json::Value }
@@ -3740,7 +3750,7 @@ None.
 
 ## Amendment February 2026 — ordin moves itself to the Applications folder (SVC-MOVE-1) (plan 08 Phase 19; user decision; Approved by the user February 2026)
 
-- **SVC-MOVE-1 Two `app` rows.** The counterpart of OrdinDesktop.md DSK-MOVE-1 to DSK-MOVE-3, added while building Phase 19 because the approved amendment named the two commands without their catalogue rows. Each is scope `Local`, budget `Interactive`, group `app`, answered by the desktop program: `app.install_place` (input `{}`, result `InstallPlace { installed: bool, target: string }`, effect `Read`) and `app.move_to_applications` (input `{}`, result `MovedToApplications { moved: bool }`, effect `Change`). `app.move_to_applications` is added to `PERSON_ONLY_COMMANDS`. The catalogue then holds 454 rows (474 with `minutes`).
+- **SVC-MOVE-1 Two `app` rows.** The counterpart of OrdinDesktop.md DSK-MOVE-1 to DSK-MOVE-3, added while building Phase 19 because the approved amendment named the two commands without their catalogue rows. Each is scope `Local`, budget `Interactive`, group `app`, answered by the desktop program: `app.install_place` (input `{}`, result `InstallPlace { installed: bool, target: string }`, effect `Read`) and `app.move_to_applications` (input `{}`, result `MovedToApplications { moved: bool }`, effect `Change`). `app.move_to_applications` is added to `PERSON_ONLY_COMMANDS`. The catalogue then holds 454 rows (474 with `minutes`). *Amended 2026-12-06 (OrdinDesktop.md DSK-MOVE-6; approved by the user 2026-12-06): `InstallPlace` gains `older_copy?: string`, the path of an older copy the move leaves in an Applications folder the person's account cannot write to; absent when there is none.*
 
 ## Amendment 2026-02-12 — A message sent from a menu says which menu (SVC-MENU-1) (plan 10 Phase 7; Approved by the user 2026-02-12)
 
@@ -4182,3 +4192,61 @@ Feature: Groups (SVC-GR)
 | No group at the path | `WS_GROUP_NOT_FOUND` | Nothing changed; a move or import into it sends nothing to the File Service |
 
 Gaps: none.
+
+## Amendment 2026-12-06 — Catalogue entries for the coding screens (SVC-CG-1 to SVC-CG-4) (Approved)
+
+> **Status:** Approved by the user 2026-12-06 ("approve, go with your recommendations"). Source: plan 29 FU-003 and FU-004; ProjectService.md PRJ-LSF-4 and PRJ-CG-1 to PRJ-CG-9; OrdinHost.md OH-STEER-1 to OH-STEER-4 and OH-WFC-1 to OH-WFC-4; WorkspaceService.md WS-CC-1 to WS-CC-6; HomeAndSearch.md HS-RUN-1 to HS-RUN-4. **derivedFromHld:** 0.83.0. Counterparts: ScreensModule.md SM-CG-1 to SM-CG-9. Evidence read: the catalogue tables *Runs*, *Code (engineering mode)*, *Workspaces* and *Home and search* above (columns Command, Input, Result, Scope, Effect, Note); SVC-TA-1 and SVC-TF-1 (`runs.*` rows the Ordin Host answers); SVC-GR-7 (person-only changes).
+
+- **SVC-CG-5 A run's coding task (amended 2026-12-06; Approved by the user 2026-12-06).** The *Code (engineering mode)* table gains `projects.coding_task { task_id: CodingTaskId } -> CodingTask` (scope `Local`, effect `Read`), calling `coding_task` (ProjectService.md PRJ-CG-9); an unknown task answers `PROJ_TASK_NOT_FOUND`. The run screen reads it with `RunView.coding_task_id` (SessionSupervisor.md SUP-CODE-9) to draw the run's changes (ScreensModule.md SM-CG-7.1).
+- **SVC-CG-1 Code commands.** The *Code (engineering mode)* table gains `projects.set_language_server_path` (scope `Any`, as PRJ-LSF-4 states), `projects.for_place`, `projects.workflow_branches`, `projects.bring_in_branch`, `projects.push_branch` and `projects.remove_branch` (scope `Local`), each calling the method its row names. `ReviewTask`, the result of `projects.review`, carries `overlaps` (PRJ-CG-2); the row is unchanged.
+- **SVC-CG-2 `runs.steer`.** The *Runs* table gains `runs.steer { workspace_id, run_id, text } -> SteerOutcome` (`told` or `answered`), scope `Local`, answered by the Ordin Host's `steer_run` (OH-STEER-1), as `runs.try_again` is. Its refusals reach the screens as their codes: `OH_INPUT_INVALID`, `OH_RUN_UNKNOWN`, `OH_RUN_ENDED`, `OH_STEER_UNSUPPORTED`, `OH_STEER_NOT_STARTED`.
+- **SVC-CG-3 Workspace code settings.** The *Workspaces* table gains `workspaces.code_settings` (read) and `workspaces.set_workflow_commit` (change), both scope `Local`. The workflow's own switch needs no command: it is a field of `WorkflowFile`, sent with `workflows.save` (OH-WFC-1); the `workflows.save` row is unchanged.
+- **SVC-CG-4 Person-only, and unchanged rows.** `runs.steer`, `projects.bring_in_branch`, `projects.push_branch`, `projects.remove_branch` and `workspaces.set_workflow_commit` are person-only; no agent tool reaches them. `home.needs_you` and `home.view` keep their rows; the `HomeRow` values they return carry `run` (HS-RUN-1).
+
+| Condition | Code | Behaviour |
+|---|---|---|
+| An agent's call reaches a person-only command of SVC-CG-4 | the catalogue's existing person-only refusal | Nothing changes |
+| `runs.steer` for a run of another workspace | `OH_RUN_UNKNOWN` | Nothing is sent to any run |
+| `workspaces.set_workflow_commit` turning on without `confirmed` | `WS_COMMIT_NOT_CONFIRMED` | The switch stays off |
+| `projects.push_branch` for a branch already asked | — | The same `approval_id` is answered; no second card |
+
+```gherkin
+Feature: Catalogue entries for the coding screens (SVC-CG-1 to SVC-CG-4)
+
+  Scenario: Catalogue (SVC-CG-1 to SVC-CG-3)
+    Then the catalogue lists projects.set_language_server_path with scope any
+    And it lists projects.for_place, projects.workflow_branches, projects.bring_in_branch, projects.push_branch, projects.remove_branch, runs.steer, workspaces.code_settings and workspaces.set_workflow_commit with scope local
+
+  Scenario: Security — person-only (SVC-CG-4)
+    Then runs.steer, projects.bring_in_branch, projects.push_branch, projects.remove_branch and workspaces.set_workflow_commit are person-only
+
+  Scenario: Error case — steering a run of another workspace (SVC-CG-2)
+    When runs.steer is sent with a run of another workspace
+    Then the reply is OH_RUN_UNKNOWN
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-06 — A language helper's check and install (SVC-LH-1 to SVC-LH-2) (ADR-134, UX-A101; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06. Counterparts: ProjectService.md PRJ-LHC-1, PRJ-LHC-3; phase-2c-shared-types-domain.md D-LH-1; ScreensModule.md SM-LHS-1 to SM-LHS-7.
+
+- **SVC-LH-1 Two commands.**
+
+  | Command | Input | Result | Scope | Effect | Owner call |
+  |---|---|---|---|---|---|
+  | `projects.check_language_helper` | `{ language: String }` (1 to 40 characters) | `LanguageHelperHealth` | Local | Read | `check_language_helper` |
+  | `projects.install_language_helper` | `{ language: String }` (1 to 40 characters) | `LanguageHelperHealth` | Local | Change | `install_language_helper` |
+
+  `projects.install_language_helper` is person-only (SVC-WEB-1's list): it runs a program on the person's computer, so no agent may send it.
+- **SVC-LH-2 Three pages.** `WebPage` gains `go_download` (`https://go.dev/dl/`), `rustup_install` (`https://rustup.rs/`) and `node_download` (`https://nodejs.org/en/download`); `app.open_web_page` opens them.
+
+### Error Table (added rows)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| `language` empty or over 40 characters | `Err(permanent)` | `SVC_INPUT_INVALID` | pointer `/input/language` |
+| `projects.install_language_helper` sent by an agent | `Err(permanent)` | as SVC-WEB-1's person-only refusal | — |
+

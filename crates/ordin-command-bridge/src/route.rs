@@ -217,6 +217,7 @@ impl Inner {
             message: self.sentences.sentence(code),
             action: self.sentences.action(code).or(fallback),
             reference: None,
+            held_by_run: None,
         };
         let id = request_id.map_or(serde_json::Value::Null, |id| {
             serde_json::Value::String(id.to_string())

@@ -1,8 +1,8 @@
 # SPEC: Session Supervisor
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (the person's own input, SA-SUP-INPUT-01; the current pause for a late subscriber, SA-SUP-PAUSE-01; approved by the user on 2026-01-10) · amended January 2026 (`RunView.workspace_id` and `RunView.task`, SUP-REC-1; Approved by the user January 2026) · amended January 2026 (several named values in one command run, SUP-TF-1, ADR-119; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (the person's own input, SA-SUP-INPUT-01; the current pause for a late subscriber, SA-SUP-PAUSE-01; approved by the user on 2026-01-10) · amended January 2026 (`RunView.workspace_id` and `RunView.task`, SUP-REC-1; Approved by the user January 2026) · amended January 2026 (several named values in one command run, SUP-TF-1, ADR-119; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (at most three coding runs at once, SUP-CODE-1 to SUP-CODE-5; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-133: a task's summary and the one question, SUP-ASK-1 to SUP-ASK-5; Approved by the user 2026-12-06) · amended 2026-12-06 (a run's row keeps its coding task, SUP-CODE-6 to SUP-CODE-8; Approved by the user 2026-12-06) · amended 2026-12-06 (`RunView` carries the coding task, SUP-CODE-9; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-session-supervisor` · **Build phase:** 3 · **Programs:** D P A
 > **Dependencies:** Runtime Adapter interface, Journal, Usage Planner, Run Queue
 
@@ -137,7 +137,7 @@ pub enum RunRequest { Command { command: String, arguments: Vec<TaskArgument> },
 pub enum RunEndKind { Completed, Control, Failed, RunLimit }
 ```
 
-2C validation copied: Task — exactly one of command and free text (`TASK_COMMAND_XOR_TEXT`); command 1–100 (`TASK_COMMAND_INVALID`); free text 1–8,000 (`TASK_TEXT_INVALID`); ≤ 50 arguments, name 1–64, value ≤ 4,000 (`TASK_ARGUMENTS_INVALID`); immutable once submitted (`TASK_IMMUTABLE`). Run — adapter matches the agent kind (`RUNST_ADAPTER_MISMATCH`); `pause_reason` present iff paused (`RUNST_PAUSE_REASON_MISMATCH`); `no_reply` only with `slack_thread` (`RUNST_NO_REPLY_NOT_SLACK`), `abandoned` only remote (`RUNST_ABANDONED_NOT_REMOTE`); `ended_at` iff ended (`RUNST_ENDED_AT_MISMATCH`); `end_reason` ≤ 500 (`RUNST_END_REASON_TOO_LONG`); each limit ≥ 1 and within the profile's maxima (`RUNST_LIMIT_OUT_OF_RANGE`); `tokens_from_cache ≤ tokens` (`RUNST_CACHE_EXCEEDS_TOKENS`); ≤ 100 inputs (`RUNST_INPUTS_TOO_MANY`) (ordin's own codes on the 2C `Run` entity, moved off wrightrun's carried `RUN_` prefix, EH-D8); in-progress runs never pruned. Run transitions: queued → running → paused ⇄ running; running → completed | failed | stopped_at_limit | abandoned | no_reply; queued, running, paused → cancelled; running, paused → interrupted.
+2C validation copied: Task — exactly one of command and free text (`TASK_COMMAND_XOR_TEXT`); command 1–100 (`TASK_COMMAND_INVALID`); free text 1–8,000 (`TASK_TEXT_INVALID`); ≤ 50 arguments, name 1–64, value ≤ 4,000 (`TASK_ARGUMENTS_INVALID`); immutable once submitted (`TASK_IMMUTABLE`). Run — adapter matches the agent kind (`RUNST_ADAPTER_MISMATCH`); `pause_reason` present iff paused (`RUNST_PAUSE_REASON_MISMATCH`); `no_reply` only with `slack_thread` (`RUNST_NO_REPLY_NOT_SLACK`), `abandoned` only remote (`RUNST_ABANDONED_NOT_REMOTE`); `ended_at` iff ended (`RUNST_ENDED_AT_MISMATCH`); `end_reason` ≤ 500 (`RUNST_END_REASON_TOO_LONG`); each limit ≥ 1 and within the profile's maxima (`RUNST_LIMIT_OUT_OF_RANGE`); `tokens_from_cache ≤ tokens` (`RUNST_CACHE_EXCEEDS_TOKENS`); ≤ 100 inputs (`RUNST_INPUTS_TOO_MANY`) (ordin's own codes on the 2C `Run` entity, EH-D8); in-progress runs never pruned. Run transitions: queued → running → paused ⇄ running; running → completed | failed | stopped_at_limit | abandoned | no_reply; queued, running, paused → cancelled; running, paused → interrupted.
 
 `ServiceEvent` variants emitted through `Journal::append_event` (2C wire §1, `EventKind`): `RunStateChanged { run_id, state }`, `RunProgress { run_id, progress }`, `StartUpReportReady { subject: StartUpSubject::Run { run_id }, items }`.
 
@@ -204,7 +204,7 @@ pub trait SupervisorHost: Send + Sync + 'static {
     async fn startup_items(&self, run: &Run, target: &RunTarget, unsupported: &[AdapterVerb]) -> Vec<StartUpReportItem>;
     /// The route of a remote agent: `HostedAgent` or `SlackThread`; None when the agent is unknown.
     fn remote_route(&self, remote_agent_id: RemoteAgentId) -> Option<AdapterKind>;
-    /// Agent profile: wrightrun CommandExpansion over the obtained release's bundle.
+    /// Agent profile: command expansion over the obtained release's bundle.
     async fn expand_command(&self, target: &RunTarget, name: &str, arguments: &str) -> Result<String, HostError>;
     /// Agent profile: control facts for the run summary (Rules Engine run facts).
     async fn run_controls(&self, run_id: RunId) -> RunControls;
@@ -449,8 +449,8 @@ The supervisor writes the task and a run (`queued`), asks the Usage Planner (`st
 6. Journal entry `sup_recovered` and return the counts. The program has already run `journal.recover_external_actions()` before this call (Journal step 9).
 
 **H. Agent profile** (`program` is `AgentSingle` or `AgentScaled`; `run_queue` is `Some`).
-1. `start_queue_workers`: `local_session_limit` workers. Each loops: `run_queue.take(instance_name)`; `None` → sleep 1 s (wrightrun SA-77: one take a second from a worker with a free place). A `TakenRun { view, decision, session_record }` → parse `run_id` as `RunId` (malformed → `run_queue.end(Failed)` and log `sup_record_invalid`); a resumed record (a `runs` row exists in `paused`) → H.4 path; otherwise expand: `RunRequest::Command` → `host.expand_command(target, command, arguments joined)` → `StartInput::FreeText { text: expanded }` (an expansion error ends the record `Failed` with the Agent Loader's code, passed through by the host); `Message` → `FreeText`. An agent-profile run has no task, no workspace and no agent instance, yet the `runs` row and `StartRun` need them: the run's own UUID stands for the origin's task and the agent instance, the scope's UUID for the workspace, and the work kind is `Talking` for a message and `Routine` for a command. Then B.2–B.4 and C, with a lease keeper renewing every 10 s (`run_queue.renew`: `Kept` → nothing; `CancelRequested` → D.4; `Lost` → cancel the harness and record `interrupted`, never started again, ADR-098 item 3). The run ends through `run_queue.end(run_id, instance, QueueRunEnd { end_kind, outcome, stretch_summary })`, `outcome.reply` = the final message, or the safe reply of J.7 with `safe_reply = true`.
-2. Run summary: when a stretch ends or pauses, write one `tracing` event `run_summary` with wrightrun's fields (`agent-wright-runtime/docs/spec/cross-cutting/Logging.md`): `run_id`, `thread_id`, `started_by`, `connection`, `scope`, `command`, `tools`, `tool_calls`, `tokens` (model → input, output where reported), `used_fallback` (false; the Model Policy reports fallback through the adapter's progress, not modelled here), `context`, `context_cut`, `context_left_out` (*amended January 2026, ADR-107*: from the record's `gathered_context`, the Channel Gateway's context items, read from its `context` member or from the value itself when it is an array, several items of one step being added together — `context` one entry per context step `{step, kind, outcome, items, bytes, observed_bytes}` in step order, a step that found nothing included with `outcome` `empty` and `items` 0; `context_cut` the labels of cut pieces; `context_left_out` the labels and reasons of left-out items; zeros and empty lists for a run with no gathered context, such as a caller's or a schedule's), `retried_without_context` (true when J.7 ran the record once more), `controls`, `gates_set_aside`, `actions_left_out` [], `argument_rules`, `events` [], `state` (`finished`, `paused`, `ended-by-control`, `ended-at-limit`, `failed`, `interrupted`; these states have no `cancelled`, so a stopped run is reported `interrupted`), `ending`, `error_code` (`RUN_LIMIT` when ended at limit: wrightrun's carried code, owned by the Run Queue's carried `RUN_` prefix; the Session Supervisor emits it only as the `error_code` value of this `run_summary` log event and never returns it to a caller, ErrorHandling.md registry), `safe_reply`, `resumed`, `elapsed_seconds`, `limit_seconds`, `actions_attached`, `delivery`, `controls_decided`, and (ADR-107) `checks` (content checks asked for in the stretch) and `checks_blocked` (of them, those that blocked); control lists from `host.run_controls(run_id)`. At the end of the run (not at a pause) the supervisor fills the last three from `journal.external_actions_for_run(run_id)`: `actions_attached` = each action's `kind` (2C `ExternalActionKind` as snake_case), in `sent_at` order; `delivery` = the `destination` of the run's latest `slack_post` or `telegram_post` action, absent when there is none; `controls_decided` = one `(kind, state)` pair per action, in `sent_at` order. The same `actions_attached` and `delivery` (`thread` when the latest post's destination equals the record's `thread_id`, else `asker`; absent with no post) are written to `RunOutcome` before `run_queue.end`. A Journal error leaves the three empty and is logged `sup_summary_actions_unread` {run_id, code}; it never fails the run. Lists cut to 200 entries. The same text is passed to the Run Queue as the stretch summary.
+1. `start_queue_workers`: `local_session_limit` workers. Each loops: `run_queue.take(instance_name)`; `None` → sleep 1 s (one take a second from a worker with a free place). A `TakenRun { view, decision, session_record }` → parse `run_id` as `RunId` (malformed → `run_queue.end(Failed)` and log `sup_record_invalid`); a resumed record (a `runs` row exists in `paused`) → H.4 path; otherwise expand: `RunRequest::Command` → `host.expand_command(target, command, arguments joined)` → `StartInput::FreeText { text: expanded }` (an expansion error ends the record `Failed` with the Agent Loader's code, passed through by the host); `Message` → `FreeText`. An agent-profile run has no task, no workspace and no agent instance, yet the `runs` row and `StartRun` need them: the run's own UUID stands for the origin's task and the agent instance, the scope's UUID for the workspace, and the work kind is `Talking` for a message and `Routine` for a command. Then B.2–B.4 and C, with a lease keeper renewing every 10 s (`run_queue.renew`: `Kept` → nothing; `CancelRequested` → D.4; `Lost` → cancel the harness and record `interrupted`, never started again, ADR-098 item 3). The run ends through `run_queue.end(run_id, instance, QueueRunEnd { end_kind, outcome, stretch_summary })`, `outcome.reply` = the final message, or the safe reply of J.7 with `safe_reply = true`.
+2. Run summary: when a stretch ends or pauses, write one `tracing` event `run_summary` with these fields: `run_id`, `thread_id`, `started_by`, `connection`, `scope`, `command`, `tools`, `tool_calls`, `tokens` (model → input, output where reported), `used_fallback` (false; the Model Policy reports fallback through the adapter's progress, not modelled here), `context`, `context_cut`, `context_left_out` (*amended January 2026, ADR-107*: from the record's `gathered_context`, the Channel Gateway's context items, read from its `context` member or from the value itself when it is an array, several items of one step being added together — `context` one entry per context step `{step, kind, outcome, items, bytes, observed_bytes}` in step order, a step that found nothing included with `outcome` `empty` and `items` 0; `context_cut` the labels of cut pieces; `context_left_out` the labels and reasons of left-out items; zeros and empty lists for a run with no gathered context, such as a caller's or a schedule's), `retried_without_context` (true when J.7 ran the record once more), `controls`, `gates_set_aside`, `actions_left_out` [], `argument_rules`, `events` [], `state` (`finished`, `paused`, `ended-by-control`, `ended-at-limit`, `failed`, `interrupted`; these states have no `cancelled`, so a stopped run is reported `interrupted`), `ending`, `error_code` (`RUN_LIMIT` when ended at limit: owned by the Run Queue's `RUN_` prefix; the Session Supervisor emits it only as the `error_code` value of this `run_summary` log event and never returns it to a caller, ErrorHandling.md registry), `safe_reply`, `resumed`, `elapsed_seconds`, `limit_seconds`, `actions_attached`, `delivery`, `controls_decided`, and (ADR-107) `checks` (content checks asked for in the stretch) and `checks_blocked` (of them, those that blocked); control lists from `host.run_controls(run_id)`. At the end of the run (not at a pause) the supervisor fills the last three from `journal.external_actions_for_run(run_id)`: `actions_attached` = each action's `kind` (2C `ExternalActionKind` as snake_case), in `sent_at` order; `delivery` = the `destination` of the run's latest `slack_post` or `telegram_post` action, absent when there is none; `controls_decided` = one `(kind, state)` pair per action, in `sent_at` order. The same `actions_attached` and `delivery` (`thread` when the latest post's destination equals the record's `thread_id`, else `asker`; absent with no post) are written to `RunOutcome` before `run_queue.end`. A Journal error leaves the three empty and is logged `sup_summary_actions_unread` {run_id, code}; it never fails the run. Lists cut to 200 entries. The same text is passed to the Run Queue as the stretch summary.
 3. Pause (`Paused { Approval }`): the adapter has saved the harness's session record through `save_session_record` (J.5) and ended the harness process; `run_queue.pause(run_id, instance, RunPause { outcome (pending = the approval), session_record, stretch_summary })`, state `paused`. The approval has no deadline in this profile (ADR-097 item 4).
 4. Resume: the Journal sink receives `approval_decided`; for a run in `paused` with that `pause_approval_id` → `run_queue.resume(run_id, {"approval_id", "state"})`. A worker that later takes the record (its `session_record` held for J.5's `load_session_record`) finds the `paused` row, calls `host.run_resuming` (J.6), and `adapter.resume` (the adapter loads the record through `load_session_record`), and calls `adapter.resume(ResumeDecision::Approve|Reject)`; the Rules Engine allows the approved call once (C-80). Conditional on C-80: where a session record cannot move between machines, the run resumes only on the instance that paused it — the worker that took it re-queues it after 5 s when it is not that instance (*fallback chosen here*, SA-SUP-02, since the HLD names none). A taken record that carries the session record resumes on any instance; one without it resumes only on the instance that paused it, and any other instance pauses it again naming the same approval, then resumes the queue record with the same decision.
 5. Stop (P4-2, SA-CLOSE-03), both shapes (`AgentSingle` and `AgentScaled`): on `SIGTERM` `stop_taking_runs` takes no new record and `wait_for_runs` returns when no run is executing or the program cancels `stop`. Ordin never cuts an agent-profile run short: a run still executing when the process ends keeps its Run Queue record `executing` until its lease lapses, and the server program's call of the Run Queue's `mark_interrupted` (every 10 s, on another instance) records it `interrupted` (ADR-098 item 3). This module never calls `mark_interrupted`.
@@ -559,7 +559,7 @@ CREATE INDEX runs_command ON runs (command, state) WHERE command IS NOT NULL;
 | Adapter lacks the verb (F) | `Err(permanent)` | `SUP_VERB_NOT_OFFERED` | `SupervisorError::VerbNotOffered` |
 | Adapter refuses a resume (F) | `Err(retryable)` | `SUP_ADAPTER_REFUSED` | `SupervisorError::Adapter` |
 | Lease lost (agent profile, H.1) | run interrupted | `SUP_LEASE_LOST` | state `interrupted`, never started again |
-| Command expansion fails (agent profile, H.1) | run failed | the Agent Loader's code, passed through (`CMD_UNKNOWN_COMMAND`, `CMD_PROMPT_UNREADABLE`, `CMD_PLACEHOLDER_MISSING`; wrightrun *CommandExpansion*, owned and listed by AgentLoader.md, EH-D2) | Run Queue record ended `failed` |
+| Command expansion fails (agent profile, H.1) | run failed | the Agent Loader's code, passed through (`CMD_UNKNOWN_COMMAND`, `CMD_PROMPT_UNREADABLE`, `CMD_PLACEHOLDER_MISSING`; owned and listed by AgentLoader.md, EH-D2) | Run Queue record ended `failed` |
 | New run while shutting down | `Err(permanent)` | `SUP_STOPPING` | `SupervisorError::Stopping` |
 | Store unavailable | `Err(retryable)` | `SUP_STORE_UNAVAILABLE` | `SupervisorError::Store`; "Something went wrong starting this. Try again." |
 
@@ -764,7 +764,7 @@ Feature: Session Supervisor
 
 - **Performance targets:** `start_run` returns p95 ≤ 20 ms (store write and emit), excluding the adapter's start; an adapter event reaches `emit` p95 ≤ 5 ms after the stream yields it, so a first progress event reaches the screens within 07's 1 s. Memory: ≤ 64 KiB per supervised run (timers, broadcast buffer of 256 events); 8 local runs on the desktop; 100 per instance in the agent profile (A-48) → ≤ 7 MiB. Recovery of 100 in-progress runs ≤ 5 s, excluding adapter reads.
 - **Security:** In-process API; Service API commands arrive schema-checked. The supervisor never passes a credential: the adapters own sign-in and keys (ADR-044, C-74). Task arguments and free text are data passed to the harness, never interpreted. Never logged: task text, arguments, final messages, artefact contents; `end_reason` from a service is stored but logged only as its code. Session records (agent profile) hold conversation content: kept in the datastore only while the run is paused and deleted when it ends.
-- **Observability:** log events (target `ordin_session_supervisor`): `sup_run_queued` {run_id, adapter}; `sup_run_waiting` {run_id, position}; `sup_run_started` {run_id, adapter, level}; `sup_run_paused` {run_id, reason}; `sup_run_ended` {run_id, state, elapsed_seconds}; `sup_limit_reached` {run_id, limit}; `sup_event_order` {run_id}; `sup_recovered` {resumed, interrupted, ended_remotely, awaiting_decision}; `sup_lease_lost` {run_id}; `sup_store_unavailable` {run_id}; `sup_progress_not_kept` {run_id, code}; `sup_summary_actions_unread` {run_id, code}; and, in the agent profile, `run_summary` (wrightrun's fields). Agent profile only (SA-XC-04/05): through its `MetricsSink` this crate feeds the families Metrics.md's closed list names it for — `wrightrun_runs_ended_at_limit_total`, `wrightrun_safe_replies_total`, `wrightrun_run_leases_lost_total`, and `wrightrun_fallback_runs_total` once the harness stream states that the fallback model answered, a signal the stream does not carry today, so the family stays at zero (names from `agent-wright-runtime/docs/spec/cross-cutting/MetricsEmitter.md`, SA-OBS-02; the run start and end counters are the Run Queue's); and it opens the exported spans of the Tracing.md allow list (T-D1): `ordin.run_stretch` per stretch of a run (fields `run_id`, `started_by`, `command`, `outcome`), `ordin.model_turn` per assistant turn of the harness stream inside it (`model`, `input_tokens`, `output_tokens`, `outcome`) and `ordin.subagent_call` per sub-agent call (`subagent`, `outcome`), no other field; the stream carries no sub-agent signal today, so this span is not opened. *Amended January 2026 (ADR-107):* a content-check block counts in `wrightrun_safe_replies_total{reason="content-filter"}` when it ends with the safe reply; the checks themselves are counted by the Rules Engine (family 50).
+- **Observability:** log events (target `ordin_session_supervisor`): `sup_run_queued` {run_id, adapter}; `sup_run_waiting` {run_id, position}; `sup_run_started` {run_id, adapter, level}; `sup_run_paused` {run_id, reason}; `sup_run_ended` {run_id, state, elapsed_seconds}; `sup_limit_reached` {run_id, limit}; `sup_event_order` {run_id}; `sup_recovered` {resumed, interrupted, ended_remotely, awaiting_decision}; `sup_lease_lost` {run_id}; `sup_store_unavailable` {run_id}; `sup_progress_not_kept` {run_id, code}; `sup_summary_actions_unread` {run_id, code}; and, in the agent profile, `run_summary` (the fields in H.2). Agent profile only (SA-XC-04/05): through its `MetricsSink` this crate feeds the families Metrics.md's closed list names it for — `ordin_runs_ended_at_limit_total`, `ordin_safe_replies_total`, `ordin_run_leases_lost_total`, and `ordin_fallback_runs_total` once the harness stream states that the fallback model answered, a signal the stream does not carry today, so the family stays at zero (SA-OBS-02; the run start and end counters are the Run Queue's); and it opens the exported spans of the Tracing.md allow list (T-D1): `ordin.run_stretch` per stretch of a run (fields `run_id`, `started_by`, `command`, `outcome`), `ordin.model_turn` per assistant turn of the harness stream inside it (`model`, `input_tokens`, `output_tokens`, `outcome`) and `ordin.subagent_call` per sub-agent call (`subagent`, `outcome`), no other field; the stream carries no sub-agent signal today, so this span is not opened. *Amended January 2026 (ADR-107):* a content-check block counts in `ordin_safe_replies_total{reason="content-filter"}` when it ends with the safe reply; the checks themselves are counted by the Rules Engine (family 50).
 
 ## Gaps
 
@@ -1131,6 +1131,156 @@ Feature: Tell a running run (SUP-TELL-1 to SUP-TELL-4)
     Given a running run on an adapter listing tell as unsupported
     When tell is called
     Then the error is VerbNotOffered with tell
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-06 — At most three coding runs at once (SUP-CODE-1 to SUP-CODE-5) (UX-A94, UX-A95; Approved)
+
+> **Status:** Approved by the user 2026-12-06 ("approve, go with your recommendations"; SUP-CODE-3: a waiting coding run keeps its place and non-coding work behind it may start, no strict order). Source: HLD revision 0.83.0, UX-A94 (several coding runs at once, at most three, the fourth waits) and UX-A95 (a running workflow's coding steps count toward the three), both approved by the user 2026-12-05. **derivedFromHld:** 0.83.0. Every section above stays in force except where this amendment changes it. Counterparts: CrewOrchestrator.md CO-CODE-1 to CO-CODE-7; OrdinHost.md OH-STEER-1 to OH-STEER-4; ProjectService.md amendment 2026-12-06.
+>
+> Evidence read: `crates/ordin-session-supervisor/src/types.rs:34-35` (`coding_task_id: Option<CodingTaskId>` on the start request), `:153-154` (`local_session_limit`, 8); `crates/ordin-session-supervisor/src/supervisor.rs:139-156` (`State { live, fifo: VecDeque<RunId>, running_local, … }`), `:529-545` (B.5: a local run waits in the FIFO, `sup_run_waiting { run_id, position }`), `:548-563` (`spawn_locked` takes a local slot), `:566-589` (`release_slot`, `launch_waiting`), `:674` (`cancel`); Internal Logic B step 5 and D step 4 above; ScreensModule.md row `queued` → "Waiting to start", **Cancel**.
+
+- **SUP-CODE-1 A coding run.** A run whose start carries `coding_task_id: Some(_)` is a coding run, whatever its origin (`RunOrigin::Task` from the Ordin Host, `RunOrigin::CrewRound` from a workflow's coding step, CO-CODE-3). No other run is a coding run.
+- **SUP-CODE-2 The limit.** `SupervisorConfig` gains `coding_run_limit: u32`, 3 on the desktop profile (UX-A94: matches the three repository copies made at once, ProjectService.md `PROJ_CLONE_BUSY`). `State` gains `running_coding: u32`. A coding run holds one coding slot from `spawn_locked` until `release_slot` or `forget` frees its local slot, in the same place. The local-session limit of 8 and its FIFO are unchanged, and a coding run still holds a local slot: it starts only when both a local slot and a coding slot are free.
+- **SUP-CODE-3 Waiting.** B step 5 becomes: a local run waits in the FIFO when `running_local >= local_session_limit`, or when it is a coding run and `running_coding >= coding_run_limit`. It is recorded `queued` (shown "Waiting to start", with **Cancel**) and logged `sup_run_waiting { run_id, position }` as before, with `reason` `local_limit` or `coding_limit`. `launch_waiting` walks the FIFO from its head and starts, in order, every waiting run that now fits; a coding run that does not fit keeps its place, and a non-coding run behind it may start (user decision 2026-12-06: three busy coding runs must not hold back a conversation or a document task). The FIFO order among coding runs is kept.
+- **SUP-CODE-4 Cancel.** A waiting coding run is cancelled as any queued run (D step 4: removed from the FIFO, `cancelled`); it frees no slot because it held none.
+- **SUP-CODE-5 Restart.** On restart (D step 2), re-queued `Task` runs with a coding task are coding runs and wait as SUP-CODE-3 says; a queued crew-round coding run is `interrupted` as any queued crew-round run, and the Crew Orchestrator starts it again.
+
+### Error Table (rows added)
+
+| Condition | Outcome | Code / log |
+|---|---|---|
+| A fourth coding run is started while three run | Not refused: `queued`, waits in the FIFO | `sup_run_waiting { reason: coding_limit }` |
+| A waiting coding run is cancelled | `cancelled`, removed from the FIFO | — |
+| A waiting coding run is cancelled after it has ended | `RunEnded` | `SUP_RUN_ENDED` |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: At most three coding runs at once (SUP-CODE-1 to SUP-CODE-5)
+
+  Scenario: Happy path — the fourth coding run waits and then starts (SUP-CODE-2, SUP-CODE-3)
+    Given three coding runs are running on a local adapter
+    When a fourth run is submitted with a coding task
+    Then its state is queued and sup_run_waiting is logged with reason coding_limit
+    When one of the three ends
+    Then the fourth run starts
+
+  Scenario: Edge case — a document task is not held back by waiting coding runs (SUP-CODE-3)
+    Given three coding runs are running and a fourth coding run waits
+    When a run with no coding task is submitted and a local session is free
+    Then it starts at once and the fourth coding run still waits
+
+  Scenario: Edge case — both limits apply (SUP-CODE-2)
+    Given eight local runs are running, one of them a coding run
+    When a coding run is submitted
+    Then it waits with reason local_limit until a local session is free
+
+  Scenario: Happy path — a workflow's coding step counts (SUP-CODE-1)
+    Given two coding tasks and one workflow coding step are running
+    When another workflow coding step is started
+    Then it waits with reason coding_limit
+
+  Scenario: Error case — cancelling a waiting coding run (SUP-CODE-4)
+    Given a coding run waits in the FIFO
+    When cancel is called on it
+    Then its state is cancelled and the three running coding runs are unchanged
+```
+
+### Gaps
+
+- **SUP-CODE-G1** `coding_run_limit` and `running_coding` are new names introduced by this amendment; neither exists in the crate yet. The agent profile's value is not set by UX-A94 (a desktop decision); until it is decided the agent profile uses no coding limit.
+
+## Amendment 2026-12-06 — A task's summary and the one question (SUP-ASK-1 to SUP-ASK-5) (ADR-133; UX-A98; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06 (10 s limit on the start question accepted). Source: the user asked for "a simple, brief, easy to read, executive summary of the task" in place of the request after **Asked:** (2026-12-06). **derivedFromHld:** 0.85.0. Counterparts: RuntimeAdapterInterface.md RA-ASK; OrdinHost.md OH-SUB; KnowledgeService.md KS-SUB; phase-2c-shared-types-domain.md D-SUM-1; ScreensModule.md SM-RS-10.
+>
+> Evidence read: `is_live` (line 322; `crates/ordin-session-supervisor/src/supervisor.rs:913`); the `tasks` table (`crates/ordin-session-supervisor/src/sql/sqlite_v1.sql:1-12`; the crate has migration 1 only); `Task` (`crates/ordin-types/src/domain/runs.rs:14-27`); `HarnessKind { ClaudeCode, CopilotCli }` (`crates/ordin-types/src/domain/identity.rs:109-112`).
+
+- **SUP-ASK-1 The one way to ask.** `SessionSupervisor::ask_once(workspace_id: WorkspaceId, req: AskOnce, within: Duration) -> Result<AskAnswer, SupervisorError>` sends `req` to the adapter of the harness the workspace's tasks run on; for a workspace with none yet, the first installed and signed-in local harness, Claude Code before the Copilot command line. `within` sets `AdapterContext.deadline`. Any adapter error is returned as `SupervisorError` with the adapter's code; the callers fall back and never fail their own work on it. Ordin Host and Knowledge Service call it through their ports (OH-SUB-1, KS-SUB-1).
+- **SUP-ASK-2 The summary is stored with the task.** Migration 2 adds `summary TEXT CHECK (summary IS NULL OR length(summary) BETWEEN 1 AND 80)` to `tasks`. `start_task` accepts `Task.summary` (D-SUM-1) when the caller gives one, after SUP-ASK-4's checks; a summary that fails them is dropped, not refused.
+- **SUP-ASK-3 A task started with no summary.** When the request has more than one line or more than 80 characters and no summary was given, `start_task` asks (SUP-ASK-1) with the summary instructions of OH-SUB-2 and `within` 10 s before it stores the task; on any error or timeout the task is stored with no summary and starts. A request of one line of at most 80 characters is not asked about: it is its own summary.
+- **SUP-ASK-4 A valid summary.** Trimmed; one line; 1 to 80 characters; no control character. Anything else counts as no answer.
+- **SUP-ASK-5 Logging.** `info` `supervisor.task_summary` {task_id, outcome: `given` | `asked` | `short` | `none`, ms}; never the text.
+
+| Condition | Result | Code |
+|---|---|---|
+| The question times out, the harness is signed out or offers no `Ask` | Task stored with no summary and started | — (logged `outcome: none`) |
+| The answer is not a valid summary | As above | — |
+
+```gherkin
+Feature: A task's summary (SUP-ASK)
+
+  Scenario: Happy path — a long request gets a summary (SUP-ASK-3)
+    Given a request of three paragraphs
+    When start_task is called with no summary
+    Then the task is stored with a summary of at most 80 characters and the run starts
+
+  Scenario: Edge — a short request is not asked about (SUP-ASK-3)
+    Given the request "Summarise the contract"
+    When start_task is called
+    Then no question is asked and the summary is empty
+
+  Scenario: Error — the question times out (SUP-ASK-3)
+    Given the harness does not answer within 10 s
+    Then the task is stored with no summary and the run starts
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-06 — A run's row keeps its coding task (SUP-CODE-6 to SUP-CODE-8) (SUP-CODE-5; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06 ("yes, add the coding task to the run record"). Source: plan 29 Phase 8b found that SUP-CODE-5 cannot be met: a run's stored row keeps no coding task, so a run read back at restart (D step 2, G.4) is rebuilt with none, is not counted against the three, and starts outside its worktree.
+
+- **SUP-CODE-6 The column.** `runs` gains `coding_task_id` (SQLite `TEXT`, length 36 when set; PostgreSQL `uuid`), nullable. Migration `session_supervisor` v3 on SQLite and v2 on PostgreSQL adds it with `ALTER TABLE runs ADD COLUMN`; every row stored before it reads as no coding task. The column is internal to this module: the crate-private `RunRow` gains `coding_task_id: Option<CodingTaskId>`; the 2C `Run` does not carry it; `RunView` does, as SUP-CODE-9 says (amended 2026-12-06: Home and the run screen read it, HomeAndSearch.md HS-RUN-2 and ScreensModule.md SM-CG-7.1; the Project Service still owns the coding task itself).
+- **SUP-CODE-7 Written once.** The column is written when the run row is inserted (`queued`), from the start request's `coding_task_id`, and never updated.
+- **SUP-CODE-8 Read back at restart.** A re-queued `Task` run (D step 2), a re-attached run, and a paused run known again (G.4) take their `coding_task_id` from the row, so a run with one is a coding run: it counts against `coding_run_limit` and waits as SUP-CODE-3 says, and its harness starts in the coding task's worktree as before the restart. A row whose column is empty is not a coding run.
+
+### Acceptance Criteria (Gherkin, added)
+
+- **SUP-CODE-9 `RunView` carries it (amended 2026-12-06; Approved by the user 2026-12-06).** `RunView` (the Supervisor's and the wire `runs.get` answer alike) gains `#[serde(default, skip_serializing_if = "Option::is_none")] pub coding_task_id: Option<CodingTaskId>`, read from the row's column; `None` for a run with no coding task and for a row stored before the column. `get` fills it; nothing writes it. Home (HS-RUN-2) and the run screen (SM-CG-7.1) read it.
+
+```gherkin
+Feature: RunView carries the run's coding task (SUP-CODE-9)
+
+  Scenario: Happy path — a coding run's view names its coding task
+    Given a run started with coding_task_id "t1"
+    When the Supervisor's get answers for it
+    Then the RunView's coding_task_id is "t1"
+
+  Scenario: Edge case — a run with no coding task leaves the field out
+    Given a document run
+    When runs.get answers for it
+    Then the answer has no coding_task_id field
+```
+
+```gherkin
+Feature: A run's row keeps its coding task (SUP-CODE-6 to SUP-CODE-8)
+
+  Scenario: Happy path — a queued coding run keeps its coding task across a restart (SUP-CODE-7, SUP-CODE-8)
+    Given a run is queued with a coding task
+    When the Supervisor restarts and re-queues it
+    Then the re-queued run carries the same coding task and counts as a coding run
+
+  Scenario: Edge case — three coding runs before a restart keep a fourth waiting after it (SUP-CODE-8)
+    Given three coding runs are paused for approval and a fourth coding run is queued
+    When the Supervisor restarts
+    Then the fourth run waits with reason coding_limit
+
+  Scenario: Edge case — a run with no coding task is unaffected (SUP-CODE-8)
+    Given a run is queued with no coding task
+    When the Supervisor restarts
+    Then the re-queued run is not a coding run
+
+  Scenario: Edge case — a row stored before the column reads as no coding task (SUP-CODE-6)
+    Given a runs row whose coding_task_id is NULL
+    When it is read
+    Then its coding task is none
 ```
 
 ### Gaps

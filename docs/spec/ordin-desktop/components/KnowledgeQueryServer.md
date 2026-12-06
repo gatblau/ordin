@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · added January 2026 (ADR-113) · amended January 2026 (ADR-115)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-knowledge-query-server` · **Build phase:** 6 · **Programs:** A
 > **Dependencies:** Knowledge Query Client, Memory Service, Caller Authentication, Agent Configuration, Source Access, Journal, Telemetry
 
@@ -583,7 +583,7 @@ Feature: Knowledge Query Server
 
 - **Performance targets:** first result p95 ≤ 1 s for a one-hop fan-out (three proxies, 100,000 facts each, 1,000 queries; Phase 5 bench); this crate's overhead beyond the slowest answering proxy ≤ 50 ms p95 (admission, cache lookup, mapping, merge, cache write); cached answers p95 ≤ 50 ms; own recall within the memory's 200 ms budget; repository move to front-door cache drop ≤ 10 s (poll 1 s + stream delivery). Memory ceiling: ≤ 64 MiB for open streams and in-flight answers at 100 concurrent queries.
 - **Security:** a company token on every route but `about` (verified by the Caller API); admission by audience membership; a front door only by listed subject and only for a served `access_group`; the cache keyed by access group; hits limited to repositories this agent currently reads; every statement, name, alias and link word from memory or proxies is content as data, never interpreted as instructions or markup (the `index.md` escapes Markdown); no conversation text is accepted (the request type has no field for it); the MCP endpoint is read-only. Never logged: query text, searches, statements, asker subject or groups, tokens.
-- **Observability:** metrics (Telemetry families 51–56): `wrightrun_knowledge_served_total{via, outcome}` (via `http`, `mcp`; outcome `answered`, `cached`, `partial`, `refused`), `wrightrun_knowledge_serve_seconds{via, cached}` (histogram; buckets 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5), `wrightrun_knowledge_proxy_asks_total{proxy, outcome}` (`answered`, `not-in-time`, `refused`, `unreachable`), `wrightrun_knowledge_cache_dropped_total{reason}` (`moved`, `full`, `contents`), `wrightrun_knowledge_hot_copies_total{action}` (`requested`, `removed`), `wrightrun_knowledge_sources_record_deleted_total`. Trace span `ordin.knowledge_query` with attributes `from_cache`, `hits`, `unanswered`, `proxies_asked` (no content). Logs `kq_server_started`, `kq_served`, `kq_refused`, `kq_fact_skipped`, `kq_sources_record_failed`, `kq_hot_copy_failed`. Journal entry `knowledge_hot_copy_requested {repository}`.
+- **Observability:** metrics (Telemetry families 51–56): `ordin_knowledge_served_total{via, outcome}` (via `http`, `mcp`; outcome `answered`, `cached`, `partial`, `refused`), `ordin_knowledge_serve_seconds{via, cached}` (histogram; buckets 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5), `ordin_knowledge_proxy_asks_total{proxy, outcome}` (`answered`, `not-in-time`, `refused`, `unreachable`), `ordin_knowledge_cache_dropped_total{reason}` (`moved`, `full`, `contents`), `ordin_knowledge_hot_copies_total{action}` (`requested`, `removed`), `ordin_knowledge_sources_record_deleted_total`. Trace span `ordin.knowledge_query` with attributes `from_cache`, `hits`, `unanswered`, `proxies_asked` (no content). Logs `kq_server_started`, `kq_served`, `kq_refused`, `kq_fact_skipped`, `kq_sources_record_failed`, `kq_hot_copy_failed`. Journal entry `knowledge_hot_copy_requested {repository}`.
 
 ## Assumptions
 
@@ -807,7 +807,7 @@ C.4 (changed). **Cache hit.** A usable row is not answered as stored: its own hi
 
 C.10 (changed). The `result` event and the JSON answer carry `unchecked_sources`. Towards a front door, the `result` and each `more_found` carry `pending`: every own hit with a SharePoint unit that is not `Refused`, each entry carrying that unit (a proxy has no delegation, so it never decides SharePoint itself; the front door checks with the person's delegation, C.7b), provided its other units, if any, are `Allowed`. Other pending hits stay here and follow C.7a step 6. Towards a member or an MCP client `pending` is never sent: SharePoint hits without a delegation are withheld silently. `done` carries the final `unchecked_sources`.
 
-C.11 (changed). Telemetry adds `wrightrun_knowledge_unchecked_answers_total` (family 64) per answer with `unchecked_sources = true`; the per-unit check metrics are Source Access's. The `kq_served` log gains `withheld: count` and `pending: count` — counts only. The `ordin.knowledge_query` span gains three attributes, set when the answer's final batch is sent: `checked` (units decided by Source Access), `withheld` (hits withheld, silent and unchecked together) and `pending` (hits sent as `pending` to a front door) — counts only, never a unit, subject or account.
+C.11 (changed). Telemetry adds `ordin_knowledge_unchecked_answers_total` (family 64) per answer with `unchecked_sources = true`; the per-unit check metrics are Source Access's. The `kq_served` log gains `withheld: count` and `pending: count` — counts only. The `ordin.knowledge_query` span gains three attributes, set when the answer's final batch is sent: `checked` (units decided by Source Access), `withheld` (hits withheld, silent and unchecked together) and `pending` (hits sent as `pending` to a front door) — counts only, never a unit, subject or account.
 
 **PD-D. What an answer may contain.**
 1. No field of any response, error body, SSE event, MCP result, log line or metric label carries a unit, path, title, statement or repository key of a withheld or pending hit, nor how many there were — with one exception: a `pending` entry sent to a listed front door (C.10), which is an agent, not a person.
@@ -960,7 +960,7 @@ Feature: Knowledge Query Server — per-document read access
     When Priya asks question Q and then Sam asks Q within the cache's life
     Then both answers have from_cache true after the first
     And Priya's answer holds hits from "github.com/acme/pricing@main" and Sam's holds none
-    And wrightrun_knowledge_served_total{outcome="cached"} rose by 1 for Sam's answer
+    And ordin_knowledge_served_total{outcome="cached"} rose by 1 for Sam's answer
 
   Scenario: Proxy filters for the person
     Given a front door FD listing this agent as a proxy
@@ -1066,7 +1066,7 @@ Feature: Knowledge Query Server — per-document read access
 
 - **Performance:** the person filter adds at most 300 ms at the 95th percentile to the first result (`CHECK_DEADLINE_MS`, with checks overlapping the proxy wait); a question touching only audience-open sources adds ≤ 1 ms (rule derivation only); the linked-accounts read ≤ 2 ms p95 (one primary-key lookup); a cached answer whose hits are all audience-open stays ≤ 50 ms p95.
 - **Security:** the source system is the only judge of access, asked at question time; no table holds a reader list or a check outcome; a person's delegation is held for one question and a link token for one call, never stored or logged; an asker statement is accepted only from a listed front door, within 30 s; pending hits go only to a listed front door; a result holding a person-checked proxy hit is never cached; a person with no linked account for a system is never checked there and receives none of its restricted facts. Never logged: tokens, the delegation, the asker statement, account ids and labels, subjects, units of withheld or pending hits, titles.
-- **Observability:** metrics (Telemetry amendment January 2026): this crate records `wrightrun_knowledge_unchecked_answers_total` (family 64); Source Access records `wrightrun_knowledge_access_checks_total{system, outcome}`, `wrightrun_knowledge_access_check_seconds{system}`, `wrightrun_knowledge_access_remembered_total{system}`, `wrightrun_knowledge_accounts_linked_total{system, outcome}` (family 62, a counter owned by Source Access) and `wrightrun_knowledge_access_notices_total{system, outcome}`. No label carries an identifier. Logs `kq_accounts_linked`, `kq_link_refused`, `kq_notice_ignored`; `kq_served` gains `withheld` and `pending` counts. Trace span `ordin.knowledge_query` gains `checked`, `withheld`, `pending` (counts).
+- **Observability:** metrics (Telemetry amendment January 2026): this crate records `ordin_knowledge_unchecked_answers_total` (family 64); Source Access records `ordin_knowledge_access_checks_total{system, outcome}`, `ordin_knowledge_access_check_seconds{system}`, `ordin_knowledge_access_remembered_total{system}`, `ordin_knowledge_accounts_linked_total{system, outcome}` (family 62, a counter owned by Source Access) and `ordin_knowledge_access_notices_total{system, outcome}`. No label carries an identifier. Logs `kq_accounts_linked`, `kq_link_refused`, `kq_notice_ignored`; `kq_served` gains `withheld` and `pending` counts. Trace span `ordin.knowledge_query` gains `checked`, `withheld`, `pending` (counts).
 
 ### Assumptions (added)
 

@@ -79,6 +79,8 @@ pub struct KnowledgeService {
     /// The last hourly pass over `stale_after` (F, ADR-112).
     pub(crate) stale_checked_at: Mutex<Option<Timestamp>>,
     pub(crate) provider: OnceLock<Arc<dyn ToolProvider>>,
+    /// KS-SUB-2: the one question, set by the program (`set_asker`).
+    pub(crate) asker: OnceLock<Arc<dyn crate::subject::KnowledgeAsk>>,
 }
 
 /// A file not adopted: its workspace, the reason and the file version refused.
@@ -179,6 +181,7 @@ impl KnowledgeService {
             missing_places: Mutex::new(HashSet::new()),
             stale_checked_at: Mutex::new(None),
             provider: OnceLock::new(),
+            asker: OnceLock::new(),
         });
         Ok(svc)
     }

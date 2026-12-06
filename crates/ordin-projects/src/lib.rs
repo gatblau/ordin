@@ -50,6 +50,7 @@ mod tasks;
 mod terminal;
 mod tools;
 mod types;
+mod workflow;
 
 // The shared test fixture names the crate as an integration test does.
 #[cfg(test)]
@@ -77,13 +78,14 @@ pub use ordin_types::{
 pub use service::{ProjectDeps, ProjectService};
 pub use types::{
     ApprovedServers, BranchReviewRules, BranchReviewStatus, BranchWithFiles, CloneId,
-    CloneProgress, CloneRemovalFacts, CloneState, CommitSummary, DecisionOutcome, EditorSession,
-    EntryDecision, GitCredential, GitToken, GithubAccess, GithubPerson, Ide, OpenPullRequest,
-    Problem, ProjectCheckResult, ProjectFetchOutcome, ProjectSettings, PullRequestView,
-    PushOutcome, RemoteBranchState, RemoteBranches, RepoFile, RepoFolderRef, RepoPermission,
-    RepositoryOriginChange, ReviewComment, ReviewDecision, ReviewRequest, ReviewTask,
-    ReviewVerdict, ServerInstaller, ServerLaunch, ServerPin, StartCodingTask, StartedTask,
-    StatusEntry, StreamId, StreamPayload, StreamSink,
+    CloneProgress, CloneRemovalFacts, CloneState, CommitSummary, CommitWorkflowRun,
+    DecisionOutcome, EditorSession, EntryDecision, EntryOverlap, GitCredential, GitToken,
+    GithubAccess, GithubPerson, Ide, OpenPullRequest, Problem, ProjectCheckResult,
+    ProjectFetchOutcome, ProjectSettings, PullRequestView, PushOutcome, RemoteBranchState,
+    RemoteBranches, RepoFile, RepoFolderRef, RepoPermission, RepositoryOriginChange, ReviewComment,
+    ReviewDecision, ReviewRequest, ReviewTask, ReviewVerdict, ServerInstaller, ServerLaunch,
+    ServerPin, StartCodingTask, StartedTask, StatusEntry, StreamId, StreamPayload, StreamSink,
+    WorkflowBranch, WorkflowBranchState, WorkflowCommitGate,
 };
 
 /// 15 minutes; doubled up to 2 hours while the host reports a rate limit (A-36, 2D-4).
@@ -113,6 +115,9 @@ pub const CLONE_NETWORK_ATTEMPTS: u32 = 3;
 pub const GIT_NETWORK_TIMEOUT: Duration = Duration::from_secs(120);
 /// 60 s for `initialize`.
 pub const LSP_START_TIMEOUT: Duration = Duration::from_secs(60);
+/// 20 s for Settings › Code's health check to be answered (PRJ-LHC-1).
+// spec: ordin-desktop/components/ProjectService#PRJ-LHC-1
+pub const LANGUAGE_CHECK_TIMEOUT: Duration = Duration::from_secs(20);
 /// 10 s per code-intelligence request.
 pub const LSP_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// 3 s without a new `publishDiagnostics` before diagnostics are read.
@@ -149,11 +154,12 @@ pub const OPERATION_KINDS: [&str; 12] = [
     "release",
     "close",
 ];
-/// The languages whose pinned servers are confirmed to work in a worktree (C-33). Until a language
+/// The languages whose servers are confirmed to work in a worktree (C-33, passed 2026-12-06 for Go,
+/// Rust and TypeScript, `tests/spike_c33.rs`). Until a language
 /// is listed, change review shows no "new problems" line for it and the `code` tools return
 /// `PROJ_LSP_UNAVAILABLE` for it.
 // spec: ordin-desktop/components/ProjectService#C-33
-pub const WORKTREE_CONFIRMED_LANGUAGES: [&str; 0] = [];
+pub const WORKTREE_CONFIRMED_LANGUAGES: [&str; 3] = ["go", "rust", "typescript"];
 
 /// At most 200 commits per `history` call (Internal Logic 10.1).
 pub(crate) const HISTORY_MAX: u32 = 200;

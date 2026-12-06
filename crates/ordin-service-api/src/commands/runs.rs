@@ -23,6 +23,10 @@ pub struct RunView {
     pub workspace_id: WorkspaceId,
     /// The task of a task run; `None` for any other origin.
     pub task: Option<ordin_types::domain::runs::Task>,
+    /// The run's coding task; `None` for a run with no coding task.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-9
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coding_task_id: Option<ordin_types::CodingTaskId>,
 }
 
 /// `runs.get`.
@@ -73,6 +77,25 @@ pub enum RunsTryAgainResult {
     Started { run_id: RunId },
     /// Nothing started yet; `text` says what the conversation is waiting for.
     Waiting { text: String },
+}
+
+/// `runs.steer` (OrdinHost.md OH-STEER-1): one message for one coding run, from its task screen. The
+/// text's limits are the Ordin Host's, so an empty or long text answers `OH_INPUT_INVALID`.
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-2
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct RunsSteerInput {
+    pub workspace_id: WorkspaceId,
+    pub run_id: RunId,
+    pub text: String,
+}
+
+/// What `runs.steer` did: the running run was told, or the run paused on a question was answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SteerOutcome {
+    Told,
+    Answered,
 }
 
 /// `runs.undo_changes` (OrdinHost.md OH-UR-3): put back what an ended task changed in plain folders.
@@ -266,6 +289,12 @@ impl CommandInput for RunsStopInput {
 }
 
 impl CommandInput for RunsUndoChangesInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
+}
+
+impl CommandInput for RunsSteerInput {
     fn check(&mut self) -> Result<(), InputRejection> {
         Ok(())
     }

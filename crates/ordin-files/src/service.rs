@@ -165,6 +165,10 @@ pub struct FileService {
     pub(crate) run_changes_full: Mutex<std::collections::HashSet<RunId>>,
     /// One `undo_run` at a time (FS-UR-6).
     pub(crate) undoing: tokio::sync::Mutex<()>,
+    /// Whether a run is alive (FS-LIVE-1). Late-bound: until it is set, no run is alive.
+    pub(crate) liveness: Mutex<Option<Arc<dyn crate::attribution::RunLiveness>>>,
+    /// Runs whose left claim was met, so `files.claim_orphaned` is logged once each (FS-LIVE-2).
+    pub(crate) orphans_met: Mutex<std::collections::HashSet<RunId>>,
 }
 
 impl FileService {
@@ -222,6 +226,8 @@ impl FileService {
             rescans_from_ready: Mutex::new(std::collections::HashSet::new()),
             run_changes_full: Mutex::new(std::collections::HashSet::new()),
             undoing: tokio::sync::Mutex::new(()),
+            liveness: Mutex::new(None),
+            orphans_met: Mutex::new(std::collections::HashSet::new()),
         }))
     }
 

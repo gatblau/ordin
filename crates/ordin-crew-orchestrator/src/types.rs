@@ -11,7 +11,8 @@ use ordin_types::domain::runs::WorkflowStep;
 use ordin_types::domain::runs::{CrewCharter, CrewMember, CrewRunState, RunState};
 use ordin_types::wire::startup::StartUpReportItem;
 use ordin_types::{
-    ArtefactId, CrewRunId, RemoteAgentId, RunId, TriggerId, WorkflowId, WorkspaceId,
+    AgentInstanceId, ArtefactId, CodingTaskId, CrewRunId, PlaceId, ProjectId, RemoteAgentId, RunId,
+    TriggerId, WorkflowId, WorkspaceId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -286,6 +287,52 @@ pub trait CrewHost: Send + Sync + 'static {
     async fn startup_items(&self, charter: &CrewCharter) -> Vec<StartUpReportItem>;
     /// Remote agents' route, for the supervisor's start request.
     fn remote_route(&self, remote_agent_id: RemoteAgentId) -> Option<AdapterKind>;
+    /// CO-CODE-1 (Workspace Service and Project Service): the git project open for `place_id` when
+    /// it is a repository linked to the workspace; `None` otherwise. A program without coding
+    /// answers `None`, so every coding step is refused.
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-CODE-1
+    async fn coding_project(
+        &self,
+        _workspace_id: WorkspaceId,
+        _place_id: PlaceId,
+    ) -> Option<ProjectId> {
+        None
+    }
+    /// CO-CODE-2: Project Service `start_coding_task`; `Err` carries the `ProjectError`'s code.
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-CODE-2
+    async fn start_coding_task(&self, _start: CodingStepStart) -> Result<CodingTaskId, String> {
+        Err("CHRT_CODE_STEP_INVALID".to_owned())
+    }
+    /// OH-WFC-4: the workflow version's "Commit when it finishes" (Ordin Host's workflow version).
+    // spec: ordin-desktop/components/OrdinHost#OH-WFC-4
+    async fn commit_when_finishes(&self, _workflow_id: WorkflowId, _version: u32) -> bool {
+        false
+    }
+    /// CO-CODE-5: Project Service `commit_workflow_run` with `workflow_commit_on: true`; `Err`
+    /// carries the `ProjectError`'s code.
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-CODE-5
+    async fn commit_workflow_run(
+        &self,
+        _crew_run_id: CrewRunId,
+        _coding_task_id: CodingTaskId,
+        _workflow_name: &str,
+    ) -> Result<(), String> {
+        Err("PROJ_WORKFLOW_COMMIT_OFF".to_owned())
+    }
+}
+
+/// CO-CODE-2: what the orchestrator gives the Project Service's `start_coding_task` for a coding
+/// step (`origin` is the crew round; `attempt_group_id` is always `None`).
+// spec: ordin-desktop/components/CrewOrchestrator#CO-CODE-2
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CodingStepStart {
+    pub project_id: ProjectId,
+    pub crew_run_id: CrewRunId,
+    pub round_number: u32,
+    pub agent_instance_id: AgentInstanceId,
+    pub request: String,
+    pub task_name: String,
+    pub based_on: Option<CodingTaskId>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

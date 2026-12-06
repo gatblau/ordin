@@ -1,4 +1,4 @@
-//! K1–K19 on PostgreSQL (the scaled shape): wrightrun's statements with the scope predicate on
+//! K1–K19 on PostgreSQL (the scaled shape): the statements with the scope predicate on
 //! `scope_id` and erasure by sender on `connection` (*Data Model*, PostgreSQL slice).
 
 use ordin_types::{RunId, ScopeId};

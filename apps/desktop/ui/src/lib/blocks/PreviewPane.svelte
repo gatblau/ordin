@@ -8,6 +8,7 @@
   // spec: ordin-desktop/components/ScreensModule#SM-ZM-1
   // spec: ordin-desktop/components/ScreensModule#SM-ZM-2
   // spec: ordin-desktop/components/ScreensModule#SM-ZM-3
+  // spec: ordin-desktop/components/ScreensModule#SM-TB-1
   // A `Preview` from the core drawn as the document page draws a `files.preview` result: text as text
   // nodes, an image from its bytes, a PDF page by page (SM-PDF-1, amended January 2026, user decision;
   // Approved by the user January 2026), a thumbnail; for `none`, nothing (SM-SF-1.1), or on the document
@@ -29,8 +30,11 @@
     onDocumentPage?: boolean;
     /** **Open in its app** after the last page drawn of a long PDF (SM-PDF-1); absent where it is not offered. */
     onopen?: () => void;
+    /** SM-TB-1: the document page draws the zoom in its own toolbar; the pane scales by `zoomAt` only. */
+    zoomInToolbar?: boolean;
+    zoomAt?: number;
   }
-  let { preview, label, showTargets = false, onDocumentPage = false, onopen }: Props = $props();
+  let { preview, label, showTargets = false, onDocumentPage = false, onopen, zoomInToolbar = false, zoomAt = $bindable(ZOOM_DEFAULT) }: Props = $props();
 
   // Vector images are left out on purpose: only raster types are drawn from bytes.
   const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
@@ -42,7 +46,6 @@
   // SM-HP-2: the source instead of the page; back to the page whenever another preview arrives.
   // SM-ZM-3: the zoom is not remembered; every preview opens at 100%.
   let showSource = $state(false);
-  let zoomAt = $state(ZOOM_DEFAULT);
   const zoom = $derived(ZOOMS[zoomAt] ?? 1);
   // SM-ZM-2: the pane's width at 100% (measured outside the zoom), so a diagram's cap is its width at 100%.
   let paneWidth = $state(0);
@@ -89,7 +92,7 @@
   <div class="page" bind:this={pane}>
     <div class="tools">
       <button type="button" class="link" onclick={() => (showSource = !showSource)}>{t(showSource ? 'doc-show-page' : 'doc-show-source')}</button>
-      {#if onDocumentPage && !showSource}<ZoomControl bind:zoomAt />{/if}
+      {#if onDocumentPage && !showSource && !zoomInToolbar}<ZoomControl bind:zoomAt />{/if}
     </div>
     {#if showSource}
       <pre class="plain">{preview.source}</pre>
@@ -102,7 +105,7 @@
   {#if preview.markdown && onDocumentPage}
     <!-- SM-ZM-1, SM-ZM-2: on the document page a Markdown document zooms. -->
     <div class="zoomed" bind:clientWidth={paneWidth}>
-      <ZoomControl bind:zoomAt />
+      {#if !zoomInToolbar}<ZoomControl bind:zoomAt />{/if}
       <div class="zoom-body" style:zoom={zoom} style:--pane-width={paneWidth > 0 ? `${paneWidth}px` : undefined}><MarkdownView source={preview.text} {showTargets} diagrams /></div>
     </div>
   {:else if preview.markdown}

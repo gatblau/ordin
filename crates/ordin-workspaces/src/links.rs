@@ -178,6 +178,12 @@ impl WorkspaceService {
         self.files.places(&ids, false).await.map_err(file_failed)
     }
 
+    /// WS-LINK-1: one link by id, in any state; unknown → `WS_LINK_NOT_FOUND` as `remove_link` answers.
+    // spec: ordin-desktop/components/WorkspaceService#WS-LINK-1
+    pub async fn source_link(&self, link: SourceLinkId) -> Result<SourceLink, WorkspaceError> {
+        store::load_link(&self.pool, link).await
+    }
+
     pub async fn source_links(&self, id: WorkspaceId) -> Result<Vec<SourceLink>, WorkspaceError> {
         self.workspace(id).await?;
         self.links_of(id).await
@@ -764,6 +770,17 @@ impl WorkspaceService {
             .bind(&id)
             .execute(&mut *tx)
             .await?;
+        // WS-CC-5: a repository linked again starts with workflows not allowed to commit.
+        // spec: ordin-desktop/components/WorkspaceService#WS-CC-5
+        if let Some(place) = link.place_id {
+            sqlx::query(
+                "DELETE FROM workspace_code_settings WHERE workspace_id = ?1 AND place_id = ?2",
+            )
+            .bind(ws.to_string())
+            .bind(place.to_string())
+            .execute(&mut *tx)
+            .await?;
+        }
         sqlx::query("DELETE FROM source_links WHERE id = ?1")
             .bind(&id)
             .execute(&mut *tx)

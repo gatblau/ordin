@@ -22,8 +22,8 @@ use crate::encoding::canonical_json;
 use crate::num::Sha256Hex;
 use crate::time::Timestamp;
 
-pub const EVENT_NAME: &str = r"^[a-z][a-z0-9_.]{0,63}$"; // wrightrun Logging spec
-pub const FIELD_NAME: &str = r"^[a-z][a-z0-9_]{0,39}$"; // wrightrun Logging spec
+pub const EVENT_NAME: &str = r"^[a-z][a-z0-9_.]{0,63}$";
+pub const FIELD_NAME: &str = r"^[a-z][a-z0-9_]{0,39}$";
 pub const RESERVED_KEYS: [&str; 7] = [
     "time",
     "level",
@@ -35,7 +35,7 @@ pub const RESERVED_KEYS: [&str; 7] = [
 ];
 // spec: ordin-desktop/cross-cutting/Logging#LOG-FB-1
 // spec: ordin-desktop/cross-cutting/Logging#LOG-FB-2
-// The first fourteen words are wrightrun's Logging spec; the last nine name a credential. The bare
+// The first fourteen words are the Logging spec's; the last nine name a credential. The bare
 // word `key` is deliberately absent: `key`, `action_key` and `scope_key` name records, not secrets.
 pub const FORBIDDEN_FIELDS: [&str; 23] = [
     "token",
@@ -62,9 +62,9 @@ pub const FORBIDDEN_FIELDS: [&str; 23] = [
     "private_key",
     "secret_key",
 ];
-pub const MAX_FIELD_CHARS: usize = 4_000; // wrightrun Logging spec
+pub const MAX_FIELD_CHARS: usize = 4_000;
 pub const MAX_REPORT_CHARS: usize = 262_144; // field `report` of event `startup_report` only
-pub const MAX_LIST_ITEMS: usize = 200; // wrightrun Logging spec
+pub const MAX_LIST_ITEMS: usize = 200;
 pub const MAX_PANIC_MESSAGE_CHARS: usize = 200; // Ordin Desktop spec, step 2
 
 /// The four identifiers a line takes from its enclosing spans, in line order (R-1).

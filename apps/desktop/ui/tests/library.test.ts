@@ -84,7 +84,7 @@ describe('The agent library (SM-AL-1, SM-AL-2)', () => {
   it('Edge case — an agent that needs approval offers no IT action', async () => {
     const { state } = await backendWith({ setup: (t) => t.on('catalogue.search', LIST).on('agents.preview_add', PREVIEW({ kind: 'needs_it_approval', parts: ['A tool'] })) });
     const target = await draw(state, DOC);
-    expect(text(target)).toContain("This agent needs your company's approval before it can be added.");
+    expect(text(target)).toContain("This agent needs approval in your shared settings before it can be added.");
     expect(button(target, 'Add it')).toBeUndefined();
     expect(text(target)).not.toMatch(/Ask IT|Send to IT/);
   });

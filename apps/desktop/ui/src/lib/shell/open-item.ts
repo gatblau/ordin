@@ -5,9 +5,19 @@ import type { BackendId } from '../backend/backend';
 import type { OpenTarget } from '../service-api/types.gen';
 import type { AppContext } from './context';
 import { ScreenAreaState } from './screen-area.svelte';
-import { screenKeyFor } from './screens';
+import { parseKey, screenKeyFor } from './screens';
 
 export function openScreen(app: AppContext, backend: BackendId, workspaceId: string | null, key: string, options: { title?: string; inFront?: boolean } = {}): void {
+  // A code editor's tab is named by its file (instance `<project id>:<path>`), whatever opened it; so is a
+  // file's diff (SM-CP-3).
+  // spec: ordin-desktop/components/ScreensModule#SM-TB-5
+  // spec: ordin-desktop/components/ScreensModule#SM-CP-3
+  const parsed = parseKey(key);
+  if (options.title === undefined && (parsed.id === 'code-editor' || parsed.id === 'file-diff') && parsed.instance !== null) {
+    const path = parsed.instance.slice(parsed.instance.indexOf(':') + 1);
+    const name = path.slice(path.lastIndexOf('/') + 1);
+    if (name !== '') options = { ...options, title: name };
+  }
   if (workspaceId !== null) {
     app.shell.openWorkspaceTab(backend, workspaceId);
     app.screens.open(ScreenAreaState.scope(backend, workspaceId), key, options);

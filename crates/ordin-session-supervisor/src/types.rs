@@ -49,6 +49,10 @@ pub struct RunView {
     pub workspace_id: WorkspaceId,
     /// The `tasks` row of a `RunOrigin::Task` run; `None` for any other origin.
     pub task: Option<Task>,
+    /// The run's coding task, from the row's column; `None` for a run with no coding task.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-9
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coding_task_id: Option<ordin_types::CodingTaskId>,
 }
 
 /// ADR-107. Local to this crate; the program maps the Rules Engine's `CheckPoint` and
@@ -99,7 +103,7 @@ pub trait SupervisorHost: Send + Sync + 'static {
     ) -> Vec<StartUpReportItem>;
     /// The route of a remote agent: `HostedAgent` or `SlackThread`; None when the agent is unknown.
     fn remote_route(&self, remote_agent_id: RemoteAgentId) -> Option<AdapterKind>;
-    /// Agent profile: wrightrun CommandExpansion over the obtained release's bundle.
+    /// Agent profile: CommandExpansion over the obtained release's bundle.
     async fn expand_command(
         &self,
         target: &RunTarget,
@@ -152,6 +156,10 @@ pub struct SupervisorConfig {
     pub local_adapter: AdapterKind,
     /// 8; agent profile: `ORDIN_RUN_CONCURRENCY`.
     pub local_session_limit: u32,
+    /// Coding runs at once (SUP-CODE-2): 3 on the desktop profile; `u32::MAX` (no coding limit) on the
+    /// agent profile until its value is decided (SUP-CODE-G1).
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-2
+    pub coding_run_limit: u32,
     /// Agent profile: holder name for leases.
     pub instance_name: String,
     /// From `limits.run.wall_clock_minutes` × 60.

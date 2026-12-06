@@ -51,6 +51,19 @@ pub(crate) const SQLITE_STEPS: &[MigrationStep] = &[
         "downloaded repositories",
         include_str!("sql/sqlite_v4.sql"),
     ),
+    // spec: ordin-desktop/components/ProjectService#PRJ-LSF-4
+    // spec: ordin-desktop/components/ProjectService#PRJ-CHK-4
+    (
+        5,
+        "a language server's program file and the check-command default",
+        include_str!("sql/sqlite_v5.sql"),
+    ),
+    // spec: ordin-desktop/components/ProjectService#PRJ-CG-4
+    (
+        6,
+        "a workflow run's branch",
+        include_str!("sql/sqlite_v6.sql"),
+    ),
 ];
 
 /// What the program hands over at construction.
@@ -78,6 +91,7 @@ pub(crate) struct Tunables {
     pub diagnostics_settle: Duration,
     pub lsp_start_timeout: Duration,
     pub lsp_request_timeout: Duration,
+    pub language_check_timeout: Duration,
     // Started by name, from the `PATH` of 2D-1c (ProjectService.md SA-RECON-13).
     pub gh_program: PathBuf,
     pub glab_program: PathBuf,
@@ -144,6 +158,7 @@ impl Default for Tunables {
             diagnostics_settle: crate::DIAGNOSTICS_SETTLE,
             lsp_start_timeout: crate::LSP_START_TIMEOUT,
             lsp_request_timeout: crate::LSP_REQUEST_TIMEOUT,
+            language_check_timeout: crate::LANGUAGE_CHECK_TIMEOUT,
             gh_program: PathBuf::from("gh"),
             glab_program: PathBuf::from("glab"),
             shell: None,
@@ -188,6 +203,14 @@ pub struct ProjectService {
     pub(crate) coverage_checked: Mutex<HashMap<PlaceId, Instant>>,
     /// The clones whose progress is kept (PRJ-CL-6).
     pub(crate) clones: Mutex<crate::clone::Clones>,
+    /// Per language, the last outcome of looking for its server since Ordin started (PRJ-LSF-5).
+    pub(crate) server_outcomes: Mutex<HashMap<String, crate::languages::ServerOutcome>>,
+    /// Per language, the install running or just ended (PRJ-LHC-3, PRJ-LHC-4).
+    pub(crate) helper_installs: Arc<Mutex<HashMap<String, crate::languages::HelperInstall>>>,
+    /// The approval card a workflow branch is pushed through (PRJ-CG-6); set by the program.
+    pub(crate) approvals: std::sync::OnceLock<Arc<ordin_approval::ApprovalService>>,
+    /// The workspace's switch read at commit time (PRJ-CG-8); set by the program.
+    pub(crate) commit_gate: std::sync::OnceLock<Arc<dyn crate::types::WorkflowCommitGate>>,
 }
 
 /// A poisoned lock still holds consistent data: every critical section is one assignment.
@@ -200,7 +223,7 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 impl ProjectService {
     pub const MODULE: &'static str = "projects";
 
-    /// Data Model as `MigrationStep` tuples, versions 1 to 4; the program registers it (SA-RECON-01).
+    /// Data Model as `MigrationStep` tuples, versions 1 to 6; the program registers it (SA-RECON-01).
     /// Module `projects` runs on programs D and P, so it has no PostgreSQL steps.
     // spec: ordin-desktop/components/ProjectService#SA-RECON-01
     pub fn migrations() -> ModuleMigrations {
@@ -263,7 +286,26 @@ impl ProjectService {
             marked_entries: Mutex::new(HashSet::new()),
             coverage_checked: Mutex::new(HashMap::new()),
             clones: Mutex::new(crate::clone::Clones::default()),
+            server_outcomes: Mutex::new(HashMap::new()),
+            helper_installs: Arc::new(Mutex::new(HashMap::new())),
+            approvals: std::sync::OnceLock::new(),
+            commit_gate: std::sync::OnceLock::new(),
         }))
+    }
+
+    /// The late-bound ports of workflow branches (PRJ-CG-6, PRJ-CG-8): the Approval Service, and the
+    /// Workspace Service's switch, which the program builds after this service. Until they are set,
+    /// committing a workflow run is refused (`PROJ_WORKFLOW_COMMIT_OFF`) and pushing its branch is
+    /// `PROJ_DATASTORE_UNAVAILABLE`. A second call changes nothing.
+    // spec: ordin-desktop/components/ProjectService#PRJ-CG-6
+    // spec: ordin-desktop/components/ProjectService#PRJ-CG-8
+    pub fn set_workflow_ports(
+        &self,
+        approvals: Arc<ordin_approval::ApprovalService>,
+        gate: Arc<dyn crate::types::WorkflowCommitGate>,
+    ) {
+        let _ = self.approvals.set(approvals);
+        let _ = self.commit_gate.set(gate);
     }
 
     /// The provider serving `code`, `github`, `gitlab`, `checks`; the program registers it with the

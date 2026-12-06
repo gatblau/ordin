@@ -93,6 +93,10 @@ export class FirstStartModel {
   moving = $state(false);
   /** SM-FS-14: a refusal of `app.move_to_applications`, drawn under **Move ordin**. */
   moveError = $state.raw<ServiceError | null>(null);
+  /** SM-FS-14, DSK-MOVE-6: where the copy goes, as `app.install_place` names it. */
+  moveTarget = $state('');
+  /** SM-FS-14, DSK-MOVE-6: an older copy the move leaves in place; `null` when there is none. */
+  olderCopy = $state<string | null>(null);
   /** SM-FS-14: `app.install_place` is asked once per start. */
   #placeAsked = false;
   /** A failed `setup.status`, drawn in the frame with Try again (SM-FS-1). */
@@ -160,6 +164,8 @@ export class FirstStartModel {
       const place = await this.handle.call('app.install_place', {});
       // Only an explicit `installed: false` asks: an answer without it is read as installed.
       if (place.kind === 'ok' && place.result.installed === false) {
+        this.moveTarget = place.result.target;
+        this.olderCopy = place.result.older_copy ?? null;
         this.phase = 'move';
         return;
       }

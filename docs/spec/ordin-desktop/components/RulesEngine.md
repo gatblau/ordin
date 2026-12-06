@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (SA-RECON-12 carries `limit_seconds`; approved by the user on 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-02-28 (RE-WT-1, a coding task's commands in its own worktree; Approved by the user 2026-02-28)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-rules` · **Build phase:** 3 · **Programs:** D P A
 > **Dependencies:** Approval Service, Journal, Organisation Profile
 
@@ -24,7 +24,7 @@
 
 ## Purpose
 
-The Rules Engine is ordin's one fixed-code, deterministic evaluator of what an agent may do (02:649–656; ADR-005, ADR-098 item 4). It makes no model call. It decides at three points of every run — the start, before each tool call, and the end — and each decision is allow, deny or ask a person. Its sources are, in this order of strength: the application's own policy (agent-folder and folder-grant limits, the shell-command policy, the approval policy for externally visible actions, and the profile's email and server rules), the package's declaration with wrightrun's ControlEvaluator vocabulary in full (gates, message rules, step gates, argument rules, duty gates, judged loops, bounds), and the agent's own tool policy from the agent format (prohibited verbs, forbidden flags, actions sent for approval), which can only narrow (ADR-090 item 1). Every decision is journalled with the rule that produced it, and an *ask* is turned into an approval through the Approval Service before the decision returns. Counters and locks live in the datastore, so a count is exact across instances of the agent profile's scaled shape.
+The Rules Engine is ordin's one fixed-code, deterministic evaluator of what an agent may do (02:649–656; ADR-005, ADR-098 item 4). It makes no model call. It decides at three points of every run — the start, before each tool call, and the end — and each decision is allow, deny or ask a person. Its sources are, in this order of strength: the application's own policy (agent-folder and folder-grant limits, the shell-command policy, the approval policy for externally visible actions, and the profile's email and server rules), the package's declaration with its control vocabulary in full (gates, message rules, step gates, argument rules, duty gates, judged loops, bounds), and the agent's own tool policy from the agent format (prohibited verbs, forbidden flags, actions sent for approval), which can only narrow (ADR-090 item 1). Every decision is journalled with the rule that produced it, and an *ask* is turned into an approval through the Approval Service before the decision returns. Counters and locks live in the datastore, so a count is exact across instances of the agent profile's scaled shape.
 
 ## Approach
 
@@ -122,7 +122,7 @@ Validation copied from 2C: `ToolCall.tool` 1–128 characters → `RULE_TOOL_NAM
 ### Fixed constants (2D-4, LW limits, and chosen here)
 
 ```rust
-pub const MAX_PATTERN_CHARS: usize = 200;        // wrightrun A-18, SA-71
+pub const MAX_PATTERN_CHARS: usize = 200;        // SA-71
 pub const MAX_MATCH_CHARS: usize = 4000;         // text a pattern or keyword list is matched against
 pub const LEASE_SECONDS: u32 = 30;               // 2D-4 run lease; duty locks use the same figure
 pub const LEASE_RENEW_SECONDS: u32 = 10;
@@ -131,15 +131,15 @@ pub const MAX_ARGUMENT_RULES: usize = 200;       // SA-71
 pub const MAX_ARGUMENT_BYTES: usize = 1_048_576; // LW-18
 pub const RUN_FACTS_TTL_SECONDS: u64 = 86_400;   // a run record older than a day is dropped from memory
 pub const BUNDLE_DIR_PREFIXES: [&str; 4] = ["/.apm/", "/knowledge/", "/acceptance/", "/brand/"];
-pub const BUNDLE_FILES: [&str; 3] = ["/AGENTS.md", "/wrightrun-manifest.json", "/wrightrun-declaration.yaml"];
+pub const BUNDLE_FILES: [&str; 3] = ["/AGENTS.md", "/ordin-manifest.json", "/ordin-declaration.yaml"];
 pub const DUTY_ENDINGS: [&str; 5] = ["stop-present", "escalation-present", "nothing-to-do", "overlap", "cycle-limit"];
 ```
 
 ## Public Interface
 
-Everything below is in crate `ordin-rules`. Names are *chosen here* unless marked 2C or wrightrun (the vocabulary of `agent-wright-runtime/docs/spec/components/ControlEvaluator.md`, carried into Rust under ADR-098 item 2, which keeps `wrightrun-declaration.yaml`'s format; YAML keys are the field names with `_` written `-`, which the Package Inspector's parser applies).
+Everything below is in crate `ordin-rules`. Names are *chosen here* unless marked 2C or taken from the control vocabulary (ADR-098 item 2, which keeps `ordin-declaration.yaml`'s format; YAML keys are the field names with `_` written `-`, which the Package Inspector's parser applies).
 
-### The control vocabulary (wrightrun, in Rust)
+### The control vocabulary (in Rust)
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -281,7 +281,7 @@ pub struct Gates {
     #[serde(default)] pub steps: Vec<StepGate>,
     #[serde(default)] pub argument_rules: Vec<ArgumentRule>,
 }
-/// The parts of `wrightrun-declaration.yaml` this engine reads; parsed by the Package Inspector.
+/// The parts of `ordin-declaration.yaml` this engine reads; parsed by the Package Inspector.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct Declaration {
@@ -289,11 +289,11 @@ pub struct Declaration {
     #[serde(default)] pub gates: Gates,
     #[serde(default)] pub message_rules: Vec<MessageRule>,
     /// YAML `approval-required`: tool names (or `task`, `task:<sub-agent>`) that always ask a
-    /// person (wrightrun ToolBinder `approval`). The Package Inspector copies it into
+    /// person. The Package Inspector copies it into
     /// `InstanceRuleSet.approval_list` (SA-CLOSE-01). Default empty.
     #[serde(default)] pub approval_required: Vec<String>,
 }
-/// Agent profile: the agent configuration's `controls` section (wrightrun keys
+/// Agent profile: the agent configuration's `controls` section (keys
 /// `controls.message-rules`, `controls.steps`, `controls.argument-rules`), and its schedule entries.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ConfiguredControls {
@@ -339,7 +339,7 @@ pub struct InstanceRuleSet {
     pub declaration: Option<Declaration>,
     pub configured: Option<ConfiguredControls>,
     pub tool_policy: Option<AgentToolPolicy>,
-    /// The package's approval list (wrightrun ToolBinder `approval`): tools that always ask.
+    /// The package's approval list: tools that always ask.
     pub approval_list: Vec<String>,
     /// Tools of the package's own MCP servers that the package declares as reading only;
     /// every other package MCP tool asks (assumed here, SA-RULE-03).
@@ -483,7 +483,7 @@ pub struct ControlLine {
 #[serde(rename_all = "snake_case")]
 pub enum ControlSource { Package, Configuration, Application, AgentPolicy }
 
-/// What `parse_address` returns (wrightrun section E).
+/// What `parse_address` returns.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Address {
     pub scheme: String, pub host: String, pub port: Option<u16>, pub path: String,
@@ -654,7 +654,7 @@ impl RulesEngine {
     /// `SupervisorHost::startup_items` and `CrewHost::startup_items`.
     pub fn startup_items(&self, agent_instance_id: AgentInstanceId) -> Vec<StartUpReportItem>;
 
-    /// Agent profile: Caller API intake limit (wrightrun take_intake_place). Called by: Caller API.
+    /// Agent profile: Caller API intake limit. Called by: Caller API.
     pub async fn take_intake_place(&self, intake: &str, run_id: &str, limit: u32) -> Result<bool, RulesError>;
     /// Agent profile: whether a lock is held now (G.3), for the operator's duty routes.
     /// Called by: Caller API (with `duty_lock_key`).
@@ -674,12 +674,12 @@ impl RulesEngine {
     /// (`delete_older_than`); `limit` there is applied by the program per call of this method.
     pub async fn prune_before(&self, cutoff: Timestamp) -> Result<u64, RulesError>;
     /// Called by: the program's `SettingRuleCheck` for the Settings Store, before a rule-list setting
-    /// is stored (wrightrun section D). The program maps `RULE_SETTING_RULE_NOT_ALLOWED` to the
+    /// is stored. The program maps `RULE_SETTING_RULE_NOT_ALLOWED` to the
     /// Settings Store's `RuleRefused { message, place: "<setting>/<rule>" }` and re-serialises the
     /// checked `MessageRule` as the normalised JSON.
     pub fn check_setting_rule(&self, agent_instance_id: AgentInstanceId, setting: &str,
                               allowed_outcomes: &[String], rule: &MessageRule) -> Result<(), RulesError>;
-    /// wrightrun section E. Used inside the engine (argument rules); public for wrightrun parity,
+    /// Used inside the engine (argument rules); public,
     /// no other component calls it.
     pub fn parse_address(text: &str) -> Result<Address, RulesError>;
 }
@@ -808,7 +808,7 @@ Reconciliation assumptions (ruling R5 and the January 2026 reconciliation):
 - **SA-RECON-04** — `PlaceReader::Ordin` may read a file of any place granted to any grantee in the workspace: Ordin coordinates every crew of the workspace (ADR-027), and it has no file tool, so the check governs only what it is shown.
 - **SA-RECON-05** — The GitHub and GitLab command forms of K.3 are *chosen here*: SA-GH-01 names the kinds but not the commands that perform them.
 - **SA-RECON-07** — R3: the Journal mints every `ToolRequestId` (`record_tool_request`); this engine updates the request through `decide_tool_request` and `finish_tool_request` and writes its other records with `append_entry`.
-- **SA-RECON-08** — R9: the `mcp__<server>__` prefix is removed before matching (D.3); tool names follow wrightrun's pattern.
+- **SA-RECON-08** — R9: the `mcp__<server>__` prefix is removed before matching (D.3). *(Amended December 2026; ADR-135; Approved by the user 2026-12-07.)* The pattern is ordin's own: after the prefix is removed, a tool name must match `^[A-Za-z][A-Za-z0-9_-]{0,63}$` — a letter, then up to 63 letters, digits, `_` or `-`, so 1–64 characters — or the call is denied with `RULE_TOOL_NAME_INVALID`, rule id `app.input.tool_name`, source `fail_closed` (`crates/ordin-rules/src/decide.rs:67-72`, checked at `decide.rs:316-323`). The prefix is removed only when the name starts with `mcp__` and a second `__` follows the server name; `mcp__supplier-db__fetch` is matched as `fetch`, and `mcp__broken`, with no second `__`, is kept whole and matched by its full name (`crates/ordin-rules/src/load.rs:30-37`, tests `load.rs:950-953`). The 1–128-character limit of D.2 is checked first, on the full name (`decide.rs:283-289`).
 - **SA-RECON-09** — R20, D4: the engine's tables live in the Journal's `Datastore`, handed over by the program.
 - **SA-RECON-06** — A command a person starts outside a run is allowed only when it is a declared check; any other command from the person is refused, because ordin runs no free-form command on the person's behalf outside the harness.
 - **SA-RECON-10** (*chosen here*) — There is one reading of a shell command, and it fails closed. It walks the text as a POSIX shell does: spaces and tabs outside quotes split words; a backslash escapes the next character outside quotes, is an ordinary character inside single quotes, and inside double quotes escapes only `"`, a backslash, `$`, a backquote and a line break; a backslash before a line break is removed; a `#` beginning a word starts a comment that ends at the line break; `$'…'` and `$"…"` are quotes; `&&`, `||`, `;`, `|`, `|&`, a lone `&`, a line break, `(` and `)` end a command. It adds, as commands of their own, what runs inside `$(…)`, backquotes, `<(…)`, `>(…)`, `(…)` and the default text of `${…}`, in quotes or not; the text given to `eval` or to `-c` of `sh`, `bash`, `dash`, `zsh`, `ksh` or `fish`; and, after `sudo`, `doas`, `env`, `command`, `builtin`, `exec`, `nohup`, `nice`, `ionice`, `time`, `timeout`, `stdbuf`, `setsid`, `xargs`, `parallel`, `watch`, `coproc` or a `-exec`, `-execdir`, `-ok` or `-okdir` of `find`, every later word that is neither a flag nor an assignment, read as a program, because each of those has its own flags with values. Compound keywords (`if`, `then`, `elif`, `else`, `fi`, `do`, `done`, `while`, `until`, `{`, `}`, `!`) and leading `NAME=value` words are not the program. A redirection's target is not a word. A here-document's body is not read. On macOS and Windows a program name is compared in lower case, without `.exe`, as the file system finds it. The reading stops at 16 levels of nesting and 1,024 commands. A here-document's body is data, but an unquoted body's substitutions are read. A command **reads plainly** only when all of the following hold, an allow-list and not a list of dangers: every character is printable ASCII, a space, a tab or a line break; every word is made of ordinary characters, single quotes and double quotes holding no `$`, backquote, backslash, `!` or `~`; no word has a `$`, backquote, backslash, glob, brace, tilde, `!`, `^` or leading `=`; the only redirections are to `/dev/null` and between streams; there is no comment, here-document, assignment, compound keyword, `(`, `)`, wrapper, text for another shell, or `case`; the program is no shell built-in other than `echo`, `true`, `false`, `pwd`, `cd` and `:`, because `trap`, `let`, `read`, `compgen`, `declare`, `export`, `test`, `hash` and `alias` run or expand text, and on macOS the shell is commonly zsh, so its `emulate`, `print`, `-` and others count too; quotes close; and the limits were not reached. A `powershell` command never reads plainly. Only a command that reads plainly can skip the card, so what the reading cannot know becomes a card rather than a guess, and a new shell feature is not plain until it is listed. A package `refuse-unless` rule stands in for the card only for one command that reads plainly: a chain, a pipe or a list does not pass on the strength of a pattern. The reading sees the shell's text, not what a program does with its arguments: `python -c` and a script an agent wrote are outside it, and a package passing such a command states that it trusts it. A prohibited verb inside a form the reading does not follow, such as `bash <<E`, is not seen, so such a command gets a card and not a refusal.
@@ -849,7 +849,7 @@ The same call with `https://api.example.org/api/public/rates` passes the rule, b
 
 **A. `load_rule_set(set)`** — pure apart from replacing the in-memory entry; no store or Journal access.
 1. Names a control may use: every `set.tools[].name`; the built-in file tools of *H.1*; `task`; and `task:<s>` for each sub-agent `s` in `{"general-purpose"} ∪ {set.reviewer}`.
-2. For each control of the declaration and then of `set.configured`, in declared order, with `where` = its key (`wrightrun-declaration.yaml: gates.steps[2]`, `controls.argument-rules[0]`):
+2. For each control of the declaration and then of `set.configured`, in declared order, with `where` = its key (`ordin-declaration.yaml: gates.steps[2]`, `controls.argument-rules[0]`):
    - a package before-tool step gate or argument rule whose `tool` is in `set.unmapped_operations` is skipped and listed with reason "the operation <tool> is not mapped, so no call of it can be made";
    - a step gate's `tool`, a `called`/`not-called` name, a `tools` outcome name or an argument rule's `tool` that is not a usable name → `RULE_UNBOUND_TOOL`; a judged loop's `reviewer` that is not a sub-agent → `RULE_UNBOUND_TOOL`;
    - an argument rule's `argument` that is neither a place of the tool's description nor under a place ending `.*` → `RULE_UNKNOWN_ARGUMENT`;
@@ -861,7 +861,7 @@ The same call with `https://api.example.org/api/public/rates` passes the rule, b
 6. Build `ControlSet { agent_instance_id, authority, folder, read_only, message_rules (package then configuration, with compiled patterns), duties, duty_of_command, judged_loops (by command), bounds, steps, argument_rules (by tool name, package first), approval_list, package_read_only_tools, policy, reviewer, skipped }`; replace the map entry atomically (`ArcSwap`-style replacement of an `Arc<ControlSet>`; a decision in flight keeps the set it started with).
 7. Build and return the control lines (section F). A load error leaves the previous set in place; the Package Inspector marks the instance unavailable with the code.
 
-**B. `begin_run(facts)`** — DecisionPoint::RunStart (wrightrun section F).
+**B. `begin_run(facts)`** — DecisionPoint::RunStart.
 1. Find the instance's `ControlSet`; absent → `RULE_RULESET_NOT_LOADED` (the caller does not start the harness). Create `RunFacts { key, commands: [command] or [], text_cut, scope, asker, crew_charter_id, subset: None, single_call: false, set_aside: [], leases: [], tools_called: {}, tool_calls: [], changed_work_folder: false, ended: false, started_at }` and persist it (section G.1). `text_cut` is held in memory for the start's own matching and is left out of the persisted JSON, because no table holds a message (*Data Model*).
 2. **Duty gates**, when the command maps to a duty `d` (commands of `d` = every command mapped to it), in order; the first unmet ends the run:
    1. `duty:<d>:stop` unmet when `host.path_exists(d.folder + "STOP")` → ending `stop-present`;
@@ -878,7 +878,7 @@ The same call with `https://api.example.org/api/public/rates` passes the rule, b
 9. Persist `RunFacts`; `journal.append_entry` kind `rules_run_start` {run_id, outcome kind, controls_decided}; return.
 10. A `FactError` or a store error while a fact is read: release leases taken so far and return `RULE_FACT_UNAVAILABLE` naming the control. A start is never let through on a fact that could not be read.
 
-**C. Condition evaluation** (wrightrun section I). `path-exists`/`path-absent`/`path-contains`: a bundle path (normalised path starting with a `BUNDLE_DIR_PREFIXES` entry or equal to a `BUNDLE_FILES` entry) is read from `set.folder` on disk; any other path through `host`. `run-in-progress`: `host.runs_in_progress(command) > 1`; never holds without a command. `start-count`: `count_start(of, key, period)` > `more_than`, with key = command, scope text (`agent-wide` when none) or `<connection>/<asker>`; does not hold when the fact is absent. `repeated-message`: `seen_message(scope_text, asker_key, digest, period)`, digest = SHA-256 hex of the text trimmed, inner white space collapsed to one space and lower-cased with Unicode case folding. `keywords`/`keyword-share`: both sides split into words (Unicode word boundaries, lower-cased); a keyword is found when all its words are in the text's set. `keyword-share` holds when `found × 100 ≥ needed × total`, where `found` counts the listed keywords found, `total` is the length of the list and `needed` is `share` in hundredths (one or two decimal digits); it does not hold for an empty list, or for a share that is not a decimal in 0.50–1.00. `pattern`: `Regex::is_match` on the cut text. `setting`: `host.setting_value(scope, name) == equals` (a selection holds when `equals` is one of the selected values). `called`/`not-called`: counts from `tools_called` (`task:<name>` for a sub-agent; the bare `task` sums every `task:*`). `elapsed`: seconds since `started_at` of the current stretch. `changed-work-folder`: `changed_work_folder`. Each counter or digest fact is asked once per start and remembered.
+**C. Condition evaluation**. `path-exists`/`path-absent`/`path-contains`: a bundle path (normalised path starting with a `BUNDLE_DIR_PREFIXES` entry or equal to a `BUNDLE_FILES` entry) is read from `set.folder` on disk; any other path through `host`. `run-in-progress`: `host.runs_in_progress(command) > 1`; never holds without a command. `start-count`: `count_start(of, key, period)` > `more_than`, with key = command, scope text (`agent-wide` when none) or `<connection>/<asker>`; does not hold when the fact is absent. `repeated-message`: `seen_message(scope_text, asker_key, digest, period)`, digest = SHA-256 hex of the text trimmed, inner white space collapsed to one space and lower-cased with Unicode case folding. `keywords`/`keyword-share`: both sides split into words (Unicode word boundaries, lower-cased); a keyword is found when all its words are in the text's set. `keyword-share` holds when `found × 100 ≥ needed × total`, where `found` counts the listed keywords found, `total` is the length of the list and `needed` is `share` in hundredths (one or two decimal digits); it does not hold for an empty list, or for a share that is not a decimal in 0.50–1.00. `pattern`: `Regex::is_match` on the cut text. `setting`: `host.setting_value(scope, name) == equals` (a selection holds when `equals` is one of the selected values). `called`/`not-called`: counts from `tools_called` (`task:<name>` for a sub-agent; the bare `task` sums every `task:*`). `elapsed`: seconds since `started_at` of the current stretch. `changed-work-folder`: `changed_work_folder`. Each counter or digest fact is asked once per start and remembered.
 
 **D. `decide_tool_call(call, ctx)`** — DecisionPoint::BeforeToolCall. Deny wins over ask, ask over allow; within a level the first rule in the order below is the one named.
 1. Compute `digest` = SHA-256 hex of the canonical JSON of `call.arguments` (keys sorted, no white space). `journal.record_tool_request(call.run_id, &call.tool, digest)` returns the `ToolRequest` (state `requested`) and its `tool_request_id` (failure: deny `RULE_JOURNAL_UNAVAILABLE`, source `fail_closed`, rule id `app.journal`; a decision that cannot be journalled is not made).
@@ -895,7 +895,7 @@ The same call with `https://api.example.org/api/public/rates` passes the rule, b
    5. *Tool subset* (rule = deciding rule): `subset` set, tool is a bound tool and not in it → deny "the tool is not offered in this run".
    6. *Reviewer* (`app.reviewer_read_only`, `declaration_tool_rule`), agent profile: `ctx.subagent == reviewer` and the tool is not one of `Read`, `Grep`, `Glob`, `LS` → deny. Conditional on C-78: when the hook input does not name the sub-agent (`ctx.subagent` always `None`), this check never applies and the start-up report lists "reviewer limited to reading" as not enforced (`route_cannot_carry`).
    7. *Step gates* (before-tool, package first): applies when its command is in `commands` (or both none) and its tool is none, the tool, or the call's key (`task:<subagent_type>` for `task`); the first applying gate whose conditions all hold denies "Refused by the control <g>: the declared condition holds.".
-   8. *Argument rules* with outcome `refuse` (wrightrun section G.4): walk the place (`.`-separated names; `[]` iterates a list); a leaf is text when a string, or the JSON text of a number or bool; an unreadable place or leaf, or an address the parser refuses, holds against the call. `refuse-when` holds when absent with `present: false`, or the test holds for one leaf; `refuse-unless` holds when absent (unless `present: false`, then when present) or the test fails for one leaf; an empty list passes. The test of a leaf: every stated condition of `equals_any`, `patterns` (search), `max_length`, `address` (scheme in list; host equal, or with subdomains ending in `.host`; IP and single-label flags; port; path equal to a prefix or starting with it, a prefix not ending in `/` followed by `/`). The first holding rule denies "Refused by the control <r>: the argument <place> is not permitted.".
+   8. *Argument rules* with outcome `refuse`: walk the place (`.`-separated names; `[]` iterates a list); a leaf is text when a string, or the JSON text of a number or bool; an unreadable place or leaf, or an address the parser refuses, holds against the call. `refuse-when` holds when absent with `present: false`, or the test holds for one leaf; `refuse-unless` holds when absent (unless `present: false`, then when present) or the test fails for one leaf; an empty list passes. The test of a leaf: every stated condition of `equals_any`, `patterns` (search), `max_length`, `address` (scheme in list; host equal, or with subdomains ending in `.host`; IP and single-label flags; port; path equal to a prefix or starting with it, a prefix not ending in `/` followed by `/`). The first holding rule denies "Refused by the control <r>: the argument <place> is not permitted.".
    9. *Email profile rules* (`app.email.*`, `app_approval_policy`): for `ctx.class = External { kind: "email_send" }` and for the mail tools `email_draft` and `email_ask_to_send` (server `mail`), read `to`, `cc`, `bcc` (arrays of `{address}`) and `attachments` (array of `{place_id, relative_path}`) and run K.7 with `drafted_by_agent = true`, `body = ""` and `foot_line = ""` (the foot line is added and tested by the Mail Service before sending). The first violation names the rule: `EmailOff` → `app.email.off`; `TooManyRecipients` → `app.email.max_recipients`; `RecipientOutsideCompany` → `app.email.internal_only`; `AttachmentFromClosedPlace` → `app.email.no_attach`. Unreadable recipient or attachment arrays deny with `app.email.max_recipients` (fail closed).
 6. **Approved once** (C-80, ADR-098 item 3): when a `rules_approved_calls` row matches `(run_id, tool, digest)` with `used = 0`: read its approval (`approvals.get`): `approved` → mark used, allow (rule `app.approved_once`); `pending` → ask, returning that same `approval_id` (no second card); `rejected` → deny "the person rejected this action"; `expired` → delete the row and continue.
 7. **Ask checks**, in order (the first that holds asks):
@@ -912,16 +912,16 @@ The same call with `https://api.example.org/api/public/rates` passes the rule, b
 
 **D2. `record_outcome(tool_request_id, executed)`.** `journal.finish_tool_request(id, executed)` (state `executed` or `refused`); a Journal error is logged `rules_outcome_unrecorded` {tool_request_id, error_code} and not returned (the call has already run or been refused).
 
-**E. `decide_run_end(run_id)` and `settle_end_gates`** (wrightrun section K).
+**E. `decide_run_end(run_id)` and `settle_end_gates`**.
 1. Load `RunFacts`; unknown → `End` (the engine has nothing to hold; logged `rules_run_unknown`). `ended` or `single_call` → release leases, `End`.
 2. Unmet end gates, in order: for each command with a judged loop, `judged-loop:<c>` is unmet when `changed_work_folder` and `tools_called["task:<reviewer>"] == 0`; then each `end` step gate that applies and whose conditions hold. Remove gates in `set_aside`.
 3. None → release leases, `End`.
 4. First gate `g`, `n = refusals[g]`, `limit = pause_after`. `n < limit` → `refusals[g] = n + 1`, persist, return `Continue { control: g, message }` with the fixed text "The run cannot end yet. The control <g> requires a call to the sub-agent <reviewer> before the run ends." (judged loop) or "The run cannot end yet. The control <g> is not met." (step gate).
 5. `n ≥ limit` → open an approval with `Proposal::EndGatesSetAside { gates }` (approve = set the gates aside and let the run end; reject = the run goes on) and return `Ask { gates, approval_id }`. The Hook Relay waits on it and calls `settle_end_gates(run_id, approved)`: approved → add every unmet gate to `set_aside`, release leases, `End`; rejected → reset `refusals[first remaining gate] = 0`, return `Continue`. When the approval cannot be opened, the ending stays refused and the run goes on: `Continue` for the first gate, with its fixed text from step 4.
 
-**F. Control lines and start-up items.** Lines in order: each duty's lines, judged loops, bounds, package step gates, package argument rules, skipped controls, package message rules, then configured step gates, argument rules and message rules (wrightrun section B table: `work-check` of kind `command` and `done-check` are not enforced, "no shell" or "a done-check has no enforcement point in this release"; `failed-cycles`, `bound:<c>:rounds` and `bound:<c>:repeated-failures` are not enforced, "the runtime does not observe the result of a round"). Then the application lines, all enforced: `app.folder_grant`, `app.shell` (or "this agent may not run commands" for other authorities), `app.external_action`, `app.package_tool`, and the agent policy's verbs and flags (source `AgentPolicy`). `startup_items` maps an enforced line to `EnforcedRule { rule: RuleRef { source, rule_id: name, agent_instance_id }, plain: host.plain_line(line) }` and a not-enforced one to `RuleNotEnforced { reason: route_cannot_carry }`; the reviewer line under C-78's fallback uses `route_cannot_carry` too.
+**F. Control lines and start-up items.** Lines in order: each duty's lines, judged loops, bounds, package step gates, package argument rules, skipped controls, package message rules, then configured step gates, argument rules and message rules (`work-check` of kind `command` and `done-check` are not enforced, "no shell" or "a done-check has no enforcement point in this release"; `failed-cycles`, `bound:<c>:rounds` and `bound:<c>:repeated-failures` are not enforced, "the runtime does not observe the result of a round"). Then the application lines, all enforced: `app.folder_grant`, `app.shell` (or "this agent may not run commands" for other authorities), `app.external_action`, `app.package_tool`, and the agent policy's verbs and flags (source `AgentPolicy`). `startup_items` maps an enforced line to `EnforcedRule { rule: RuleRef { source, rule_id: name, agent_instance_id }, plain: host.plain_line(line) }` and a not-enforced one to `RuleNotEnforced { reason: route_cannot_carry }`; the reviewer line under C-78's fallback uses `route_cannot_carry` too.
 
-**G. Store-backed state** (wrightrun section L, statements in *Data Model*).
+**G. Store-backed state** (statements in *Data Model*).
 1. `RunFacts` persistence: upsert into `rules_run_facts` after every change; memory keeps the record for `RUN_FACTS_TTL_SECONDS`; `end_run` deletes the row and the entry.
 2. `count_start`: fixed window `floor(now / period) * period`; upsert adding one, returning the window's count; when it returns 1, delete earlier windows of the same key.
 3. Locks: `take_lock(key, holder)` succeeds when no row exists, the row expired, or the holder already holds it; `renew_lock`; `release_lock`. While a run holds leases, a task renews them every `LEASE_RENEW_SECONDS`; a failed renewal tries one take, then logs `rules_lease_lost` {key} and the run goes on. Leases are released at `Ended`, `End` and `end_run`; a paused run stops renewing and its lock lapses within `LEASE_SECONDS`.
@@ -936,9 +936,9 @@ The same call with `https://api.example.org/api/public/rates` passes the rule, b
 3. Shell tools: `Bash` (Claude Code), `bash` and `powershell` (Copilot CLI); the command argument is `command`.
 4. Protected roots the program passes (*assumed here*, SA-RULE-04): macOS `/System`, `/Library`, `/usr`, `/bin`, `/sbin`, `/etc`, `/private`, `/Applications`, and in the home folder `Library/Keychains`, `.ssh`, `.gnupg`, `.aws`, `.config/gh`, `.docker`; Linux `/etc`, `/usr`, `/bin`, `/sbin`, `/boot`, `/proc`, `/sys`, `/var`, and the same home entries plus `.local/share/keyrings`; Windows `C:\Windows`, `C:\Program Files`, `C:\Program Files (x86)`, `C:\ProgramData`, and `%APPDATA%\Microsoft`.
 
-**I. `parse_address(text)`** (wrightrun section E, in Rust): refuse empty, longer than 4,000 characters, or holding a space, backslash, control character or U+007F; match `^([A-Za-z][A-Za-z0-9+.-]*)://([^/?#]*)([^?#]*)(?:\?([^#]*))?(?:#.*)?$`; refuse an authority with `@` or `%`; bracketed IPv6 parsed with `std::net::Ipv6Addr`; port 1–65535 when present; host lower-cased, one trailing full stop removed, non-ASCII hosts encoded with `idna` (*assumed*: the `url` crate's IDNA, already a dependency through `reqwest`); IPv4 by `std::net::Ipv4Addr`; a last label of digits or starting `0x` refused; labels 1–63 of `a-z0-9-`, host ≤ 253; default ports 80 (`http`, `ws`) and 443 (`https`, `wss`); path percent-decoded once as UTF-8 (refusing control characters and backslash), dot segments resolved per RFC 3986 §5.2.4, empty path `/`. Each refusal is `RULE_NOT_AN_ADDRESS` with a reason that never repeats the text.
+**I. `parse_address(text)`**: refuse empty, longer than 4,000 characters, or holding a space, backslash, control character or U+007F; match `^([A-Za-z][A-Za-z0-9+.-]*)://([^/?#]*)([^?#]*)(?:\?([^#]*))?(?:#.*)?$`; refuse an authority with `@` or `%`; bracketed IPv6 parsed with `std::net::Ipv6Addr`; port 1–65535 when present; host lower-cased, one trailing full stop removed, non-ASCII hosts encoded with `idna` (*assumed*: the `url` crate's IDNA, already a dependency through `reqwest`); IPv4 by `std::net::Ipv4Addr`; a last label of digits or starting `0x` refused; labels 1–63 of `a-z0-9-`, host ≤ 253; default ports 80 (`http`, `ws`) and 443 (`https`, `wss`); path percent-decoded once as UTF-8 (refusing control characters and backslash), dot segments resolved per RFC 3986 §5.2.4, empty path `/`. Each refusal is `RULE_NOT_AN_ADDRESS` with a reason that never repeats the text.
 
-**J. `check_setting_rule`** (wrightrun section D): name is a slug ≤ 64 and not a declared control name; condition kinds only `keywords`, `keyword-share`, `pattern`, `setting`; outcome kinds in `allowed_outcomes` and never `end` or `tools`; bounds as the vocabulary states; commands exist. An `attach-action` name is not checked, because `InstanceRuleSet` holds no list of actions. Any failure → `RULE_SETTING_RULE_NOT_ALLOWED` with `<setting>/<rule>`.
+**J. `check_setting_rule`**: name is a slug ≤ 64 and not a declared control name; condition kinds only `keywords`, `keyword-share`, `pattern`, `setting`; outcome kinds in `allowed_outcomes` and never `end` or `tools`; bounds as the vocabulary states; commands exist. An `attach-action` name is not checked, because `InstanceRuleSet` holds no list of actions. Any failure → `RULE_SETTING_RULE_NOT_ALLOWED` with `<setting>/<rule>`.
 
 **K. Calls outside the three decision points** (added in the January 2026 reconciliation, R5).
 
@@ -1279,7 +1279,7 @@ Feature: Rules Engine
 
 - **Performance targets:** `decide_tool_call` p95 ≤ 5 ms and p99 ≤ 20 ms on SQLite for a set of 200 argument rules and 50 step gates, excluding an ask's call to the Approval Service (≤ 15 ms more), so the hook answers well inside the 2 s of LW-21. `begin_run` p95 ≤ 30 ms excluding host facts. Pattern matching is linear in the text (`regex`), text cut at 4,000 characters. Memory: ≤ 2 MiB per loaded instance set (compiled regex size limit 1 MiB each, assumed far above real sets); up to 50 instances (07 Scale) → ≤ 100 MiB worst case, typical under 10 MiB.
 - **Security:** Every entry point is in-process; callers are authenticated by their own channel (the Hook Relay's session secret; the MCP Front's session). The engine trusts no claim it can check: it reclassifies MCP Front servers, matches run and instance, and denies on any error (fail closed). No model call, no network call. Arguments are never journalled or logged, only their SHA-256 digest; deny reasons name controls and argument places, never values. An agent's policy and a configuration can only narrow the package and the application policy.
-- **Observability:** log events (target `ordin_rules`): `rules_decided` {run_id, tool, decision, source, rule_id, tool_request_id}; `rules_start_ended` {control, ending, command}; `rules_start_decided` {control, what}; `rules_ending_refused` {control, refusals}; `rules_set_aside` {control}; `rules_rule_ignored` {rule, reason}; `rules_lease_lost` {key}; `rules_resume_refused` {control, ending}; `rules_stale_lock_removed` {duty}; `rules_fact_unavailable` {control, tool, error_code}; `rules_load_failed` {agent_instance_id, code}. Agent profile only (SA-XC-04): wrightrun's counters unchanged — `wrightrun_runs_ended_by_control_total`, `wrightrun_tool_calls_refused_total`, `wrightrun_tool_calls_paused_by_rule_total`, `wrightrun_run_endings_refused_total`, `wrightrun_controls_set_aside_total`, labels `agent`, `control`, `source` (SA-OBS-02). Spans (agent profile, when traces are on): `rules.decide` with attributes `tool`, `decision`, `source` only.
+- **Observability:** log events (target `ordin_rules`): `rules_decided` {run_id, tool, decision, source, rule_id, tool_request_id}; `rules_start_ended` {control, ending, command}; `rules_start_decided` {control, what}; `rules_ending_refused` {control, refusals}; `rules_set_aside` {control}; `rules_rule_ignored` {rule, reason}; `rules_lease_lost` {key}; `rules_resume_refused` {control, ending}; `rules_stale_lock_removed` {duty}; `rules_fact_unavailable` {control, tool, error_code}; `rules_load_failed` {agent_instance_id, code}. Agent profile only (SA-XC-04): counters — `ordin_runs_ended_by_control_total`, `ordin_tool_calls_refused_total`, `ordin_tool_calls_paused_by_rule_total`, `ordin_run_endings_refused_total`, `ordin_controls_set_aside_total`, labels `agent`, `control`, `source` (SA-OBS-02). Spans (agent profile, when traces are on): `rules.decide` with attributes `tool`, `decision`, `source` only.
 
 ## Gaps
 
@@ -1448,7 +1448,7 @@ impl RulesEngine {
    - `Ok(Block { category })` with `categories` empty, or `category` in `categories` → `Blocked { control: name, category, on_block, unreachable: false }`; a category not in a non-empty `categories` counts as allow. A `category` above 64 characters is cut to 64.
 5. `Err(CheckerUnreachable)` → log `rules_checker_unreachable` {control, point, reason} with `code = "RULE_CHECKER_UNREACHABLE"` (never the text); `on_unreachable: Block` → `Blocked { control: name, category: None, on_block: End, unreachable: true }` (a retry without gathered context cannot help while the checker does not answer, so the run ends with the safe reply whatever the control's `on-block`); `Allow` → next check.
 6. Any other internal error → `Blocked { control: name, category: None, on_block: End, unreachable: true }` with code `RULE_CHECKER_UNREACHABLE` in the log.
-7. Every outcome: `journal.append_entry` kind `rules_content_check` {run_id, control, point, verdict: `allow` | `block` | `unreachable`, category} — never the text; metrics family 50 (`wrightrun_content_checks_total{point, verdict}`) through the sink, once per check called. A check's text, the request body and the reply body are never logged, journalled or kept.
+7. Every outcome: `journal.append_entry` kind `rules_content_check` {run_id, control, point, verdict: `allow` | `block` | `unreachable`, category} — never the text; metrics family 50 (`ordin_content_checks_total{point, verdict}`) through the sink, once per check called. A check's text, the request body and the reply body are never logged, journalled or kept.
 
 The engine makes no model call: the checker is the organisation's own operation, reached over the HTTP connection the configuration declares, and the engine never sees a model's view of the text.
 

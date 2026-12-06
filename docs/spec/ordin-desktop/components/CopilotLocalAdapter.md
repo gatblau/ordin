@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (the start request's attachments passed to `session_setup`, CPA-REC-1, with the crew-round rule of OQ-REC-9; Approved by the user 2026-01-10) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-copilot-adapter` · **Build phase:** 5 · **Programs:** D P
 > **Dependencies:** Runtime Adapter interface, MCP Front, Hook Relay, Rules Engine, Identity
 

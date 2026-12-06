@@ -7,6 +7,7 @@ mod support;
 
 mod acceptance;
 mod automatic_publishing;
+mod code_settings;
 mod error_table;
 mod groups;
 mod jira_scenarios;

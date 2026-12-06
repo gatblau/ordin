@@ -372,7 +372,7 @@ async fn error_path_commit_with_undecided_changes() {
         .unwrap();
     let error = f
         .service
-        .commit(project.id, "Change", None)
+        .commit(project.id, "Change", None, None)
         .await
         .unwrap_err();
     assert_eq!(error.code(), "PROJ_UNDECIDED_CHANGES");
@@ -473,6 +473,38 @@ async fn error_path_the_editor_cannot_send_arbitrary_lsp_methods() {
         .unwrap_err();
     assert_eq!(error.code(), "PROJ_LSP_METHOD_NOT_ALLOWED");
     assert!(!error.retryable());
+}
+
+// spec: ordin-desktop/components/ProjectService#PRJ-ED-1
+#[tokio::test]
+async fn the_editor_session_names_its_document_inside_the_project_folder() {
+    let f = fixture().await;
+    f.service.reconcile_settings().await.unwrap();
+    let (project, _) = f.project().await;
+    let session = f
+        .service
+        .editor_open(project.id, "src/rates.go")
+        .await
+        .unwrap();
+    assert!(
+        session.document_uri.starts_with("file://"),
+        "{}",
+        session.document_uri
+    );
+    assert!(
+        session.document_uri.ends_with("/src/rates.go"),
+        "{}",
+        session.document_uri
+    );
+    // A message naming it passes the document check of lsp_send.
+    f.service
+        .lsp_send(
+            session.stream,
+            json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {
+                "uri": session.document_uri, "languageId": "go", "version": 1, "text": "package x\n"}}}),
+        )
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -793,7 +825,11 @@ async fn the_engineer_s_git_views_read_the_repository() {
     let all = f.service.diff(project.id, None).await.unwrap();
     assert!(all.contains("new.txt"));
 
-    let commit = f.service.commit(project.id, "Tidy up", None).await.unwrap();
+    let commit = f
+        .service
+        .commit(project.id, "Tidy up", None, None)
+        .await
+        .unwrap();
     assert_eq!(commit.subject, "Tidy up");
     assert_eq!(commit.author, "Asha Rao");
     let history = f.service.history(project.id, None, 10).await.unwrap();
@@ -876,7 +912,7 @@ async fn the_engineer_s_commit_is_told_to_the_terminal_stream() {
     write(&folder, "README.md", "changed\n");
     let stream = crate::StreamId(uuid::Uuid::now_v7());
     f.service
-        .commit(project.id, "Say \"hi\"", Some(stream))
+        .commit(project.id, "Say \"hi\"", None, Some(stream))
         .await
         .unwrap();
     let text = f.streams.terminal_text(stream);
@@ -1131,7 +1167,11 @@ async fn an_entry_of_an_attempt_set_aside_can_no_longer_be_decided_or_hold_a_com
         .unwrap_err();
     assert_eq!(error.code(), "PROJ_TASK_STATE_INVALID");
     write(&folder, "README.md", "changed\n");
-    assert!(f.service.commit(project.id, "Free", None).await.is_ok());
+    assert!(f
+        .service
+        .commit(project.id, "Free", None, None)
+        .await
+        .is_ok());
     let again = f.service.keep_attempt(other.task.id).await.unwrap_err();
     assert_eq!(again.code(), "PROJ_TASK_STATE_INVALID");
 }

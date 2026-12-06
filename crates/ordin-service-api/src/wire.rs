@@ -1,6 +1,6 @@
 //! The 2C wire §1 types this crate defines, copied verbatim (ServiceApi.md *Shared Context*).
 
-use ordin_types::{BackendId, CommandRequestId, RepairAction};
+use ordin_types::{BackendId, CommandRequestId, RepairAction, RunId};
 use serde::{Deserialize, Serialize};
 
 use crate::events::ServiceEvent;
@@ -89,6 +89,11 @@ pub struct ServiceError {
     /// (11 §6, UX-A70); never a path, token or internal state (2C wire §1, decision 80: C-30).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reference: Option<String>,
+    /// The run whose task holds the item the command was refused on; set only with
+    /// `FILE_MOVE_IN_USE` (2C wire W-HOLD-1).
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-HOLD-1
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_by_run: Option<RunId>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -122,5 +127,29 @@ mod tests {
         assert!(!v(1000, 0).in_range());
         assert!(!v(1, 1000).in_range());
         assert_eq!(CommandName::new("a.b").as_str(), "a.b");
+    }
+
+    // W-HOLD-1: the holder is sent only when set, and a reply without it reads as `None`.
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-HOLD-1
+    #[test]
+    fn held_by_run_is_sent_only_when_set() {
+        let run = RunId::new();
+        let mut error = ServiceError {
+            code: "FILE_MOVE_IN_USE".to_owned(),
+            message: "m".to_owned(),
+            action: None,
+            reference: None,
+            held_by_run: Some(run),
+        };
+        let json = serde_json::to_value(&error).unwrap();
+        assert_eq!(json["held_by_run"], serde_json::to_value(run).unwrap());
+        error.held_by_run = None;
+        assert!(serde_json::to_value(&error)
+            .unwrap()
+            .get("held_by_run")
+            .is_none());
+        let read: ServiceError =
+            serde_json::from_value(serde_json::json!({"code": "X", "message": "m"})).unwrap();
+        assert_eq!(read.held_by_run, None);
     }
 }

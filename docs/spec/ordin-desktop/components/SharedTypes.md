@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (Phase 1 build corrections: `EventKind` gains the two ADR-113 kinds, 21 in all; `PartKind` is ordered; Model Policy constructors; approved by the user January 2026) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-types` · **Build phase:** 0 · **Programs:** D P A
 > **Dependencies:** —
 
@@ -33,7 +33,7 @@ The crate is data plus pure functions: no I/O, no async runtime, no logging, no 
 ### Conventions copied from 2C (domain part, *Conventions binding every type below*; wire part §0)
 
 - **Identifiers.** Every `…Id` is a newtype over a UUIDv7, serialised as the 36-character lowercase hyphenated string. A value that is not a version-7 UUID is refused with `ID_NOT_UUIDV7`. Minted with the `uuid` crate 1.28.0, feature `v7` (SA-ID-01).
-- **Timestamps.** `Timestamp` wraps `chrono::DateTime<Utc>` and serialises as RFC 3339 with exactly three fractional digits and the `Z` suffix (`2026-01-10T08:15:02.120Z`). A value with an offset other than `Z` or without milliseconds is refused with `TS_NOT_RFC3339_MS_UTC` (SA-TIME-01). The Caller API's wrightrun form (microseconds with offset) is not produced here; it is the Caller API's own serialiser (SA-TIME-01 exception).
+- **Timestamps.** `Timestamp` wraps `chrono::DateTime<Utc>` and serialises as RFC 3339 with exactly three fractional digits and the `Z` suffix (`2026-01-10T08:15:02.120Z`). A value with an offset other than `Z` or without milliseconds is refused with `TS_NOT_RFC3339_MS_UTC` (SA-TIME-01). The Caller API's form (microseconds with offset) is not produced here; it is the Caller API's own serialiser (SA-TIME-01 exception).
 - **Case.** `#[serde(rename_all = "snake_case")]` on every struct and enum (SA-JSON-01).
 - **Tagged enums.** `#[serde(tag = "kind", rename_all = "snake_case")]`, except where 2C names another tag (`decision`, `input`, `action`, `type`, `chart`, `of`, `by`).
 - **Optional fields.** `#[serde(skip_serializing_if = "Option::is_none")]` on every `Option<T>`; empty `Vec<T>` fields are serialised.
@@ -676,7 +676,7 @@ assert_eq!(serde_json::to_value(&page)?["next_cursor"], serde_json::Value::Null)
 
    | Name | Domain part | Wire part | Settled as |
    |---|---|---|---|
-   | `AdapterKind` | `WrightrunHttp` variant | `HostedAgent` variant | One type, the wire definition (`wire::run`). `domain::runs` re-exports it. ADR-098 renamed the adapter; the domain variant predates revision 0.43.0 (SA-HLDCONFLICT-01, later revision wins). The `Run` validation row that names `wrightrun_http` reads `hosted_agent`. |
+   | `AdapterKind` | earlier remote HTTP variant | `HostedAgent` variant | One type, the wire definition (`wire::run`). `domain::runs` re-exports it. ADR-098 renamed the adapter; the domain variant predates revision 0.43.0 (SA-HLDCONFLICT-01, later revision wins). The `Run` validation row that names `ordin_http` reads `hosted_agent`. |
    | `RunLimits` | `request_budget: u32` | `request_budget: Option<u32>` | One type, the wire definition, with the union of both derive lists. `07-cross-cutting.md:49` leaves no default ceiling until OQ-3, which only the optional form can carry. The domain rule "each ≥ 1" applies to `request_budget` when present. |
    | `StepMark` | identical | identical | One type in `wire::run`; `domain::runs` re-exports it. |
    | `HarnessKind` | identical | identical | One type in `domain::identity`; `wire::hook` re-exports it. |

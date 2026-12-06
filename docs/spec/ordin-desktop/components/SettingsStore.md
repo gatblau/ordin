@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-settings-store` · **Build phase:** 2 · **Programs:** A
 > **Dependencies:** Agent Configuration, Journal
 
@@ -21,11 +21,11 @@
 
 ## Purpose
 
-The Settings Store keeps the values of a hosted agent's declared settings, one value per setting per scope (02:817–819, ADR-098 item 6 *Settings*, wrightrun ADR-028). A setting is declared by the package's declaration or by the agent configuration with a name, a kind, limits, a default and who may change it. Its value belongs to one channel or direct-chat scope and is changed while the agent runs — by a chat user through the chat's settings form and entry commands, or by an operator through the operator routes. The store checks every write against the declaration, writes it in one statement (a list edit in one short transaction that keeps the entries the running image does not read), reads the datastore on every use so that no instance holds a copy, returns the stored rules of rule-list settings for the start-of-run checks, and ignores a stored value or entry the running image does not understand (wrightrun A-38, ADR-067).
+The Settings Store keeps the values of a hosted agent's declared settings, one value per setting per scope (02:817–819, ADR-098 item 6 *Settings*). A setting is declared by the package's declaration or by the agent configuration with a name, a kind, limits, a default and who may change it. Its value belongs to one channel or direct-chat scope and is changed while the agent runs — by a chat user through the chat's settings form and entry commands, or by an operator through the operator routes. The store checks every write against the declaration, writes it in one statement (a list edit in one short transaction that keeps the entries the running image does not read), reads the datastore on every use so that no instance holds a copy, returns the stored rules of rule-list settings for the start-of-run checks, and ignores a stored value or entry the running image does not understand.
 
 ## Approach
 
-One table, `setting_values`, one row per scope and setting, with a JSON value and a version; every write is one `INSERT … ON CONFLICT … DO UPDATE … WHERE … RETURNING version` statement (wrightrun `SettingsStore.md` §Data Model), implemented twice behind the storage trait `SettingsBackend` (`SqliteSettings`, `PgSettings`, SA-DB-01). Validation is pure code over the declaration and runs before the statement. Two checks need modules this crate may not depend on (2B-3: the Rules Engine for a rule's vocabulary, the Knowledge Service for a selection's sender list); each is a trait this crate owns, injected by the program (2B-1 rule 3). Error prefix: `SET_` (wrightrun's, kept because the operator routes return it, SA-ERR-01). Rejected: one row per scope with every setting in one JSON document — two people changing two settings of one scope at the same instant would need a merge of the whole document. Rejected: reading settings once at start — a value saved through one instance must decide the next run on another.
+One table, `setting_values`, one row per scope and setting, with a JSON value and a version; every write is one `INSERT … ON CONFLICT … DO UPDATE … WHERE … RETURNING version` statement, implemented twice behind the storage trait `SettingsBackend` (`SqliteSettings`, `PgSettings`, SA-DB-01). Validation is pure code over the declaration and runs before the statement. Two checks need modules this crate may not depend on (2B-3: the Rules Engine for a rule's vocabulary, the Knowledge Service for a selection's sender list); each is a trait this crate owns, injected by the program (2B-1 rule 3). Error prefix: `SET_` (the operator routes return it, SA-ERR-01). Rejected: one row per scope with every setting in one JSON document — two people changing two settings of one scope at the same instant would need a merge of the whole document. Rejected: reading settings once at start — a value saved through one instance must decide the next run on another.
 
 ### Reconciliation assumptions
 
@@ -50,7 +50,7 @@ Paging (2C `ordin_types::paging`, decision 80: C-15): `Page<T> { items, next_cur
 
 ### From Agent Configuration (types in `ordin_types::domain::agent_profile`, copied unchanged from AgentConfiguration.md; reconciliation rows 72, 590, 591)
 
-The declaration type of the configuration's `settings[]` key, which wrightrun's configuration file defines (YAML keys are the field names with a hyphen for each underscore). The package declaration's `settings` use the same type; the program passes both lists. Each struct carries `#[serde(rename_all = "kebab-case", deny_unknown_fields)]`; each enum `#[serde(rename_all = "kebab-case")]`.
+The declaration type of the configuration's `settings[]` key (YAML keys are the field names with a hyphen for each underscore). The package declaration's `settings` use the same type; the program passes both lists. Each struct carries `#[serde(rename_all = "kebab-case", deny_unknown_fields)]`; each enum `#[serde(rename_all = "kebab-case")]`.
 
 ```rust
 pub struct SettingDeclaration {
@@ -93,10 +93,10 @@ pub struct ListField { pub name: String, pub max_chars: u32, #[serde(default = "
 
 | Constant | Value | Source |
 |---|---|---|
-| `MAX_SELECTION_KEYS` | 1,000 | wrightrun `SettingsStore.md` |
-| `MAX_OPTION_ID_CHARS` | 128 | wrightrun `SettingsStore.md` |
-| `MAX_RULE_REPLY_CHARS` | 4,000 | wrightrun `ReplyText` |
-| `MAX_KEYWORDS` | 50 | wrightrun `KeywordCondition` |
+| `MAX_SELECTION_KEYS` | 1,000 | this spec |
+| `MAX_OPTION_ID_CHARS` | 128 | this spec |
+| `MAX_RULE_REPLY_CHARS` | 4,000 | this spec |
+| `MAX_KEYWORDS` | 50 | this spec |
 
 No environment variable is read by this crate.
 
@@ -108,7 +108,7 @@ use async_trait::async_trait;
 use ordin_types::domain::agent_profile::{SettingDeclaration, SettingKind};
 use ordin_types::ScopeId;
 
-/// A setting's value in one scope (wrightrun's SettingValue; owned here, 02:818 amendment).
+/// A setting's value in one scope (owned here, 02:818 amendment).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SettingValue {
     pub name: String,
@@ -129,7 +129,7 @@ pub enum SettingWriter {
 
 /// Checks one rule of a rule-list setting against the rule vocabulary allowed in a setting
 /// and returns its normalised JSON. Implemented by the program from the Rules Engine's
-/// setting-rule check (wrightrun ControlEvaluator `check_setting_rule`).
+/// setting-rule check.
 pub trait SettingRuleCheck: Send + Sync {
     fn check(&self, rule: &serde_json::Value, declaration: &SettingDeclaration) -> Result<serde_json::Value, RuleRefused>;
 }
@@ -177,7 +177,7 @@ impl DatastoreSettingsStore {
 }
 pub fn migrations() -> ordin_journal::ModuleMigrations;   // module "settings_store"; version 1 is the Data Model
 
-/// The single-line form of a list entry or a rule (pure; wrightrun §G).
+/// The single-line form of a list entry or a rule (pure).
 pub fn entry_from_line(declaration: &SettingDeclaration, line: &str) -> Result<serde_json::Value, SettingsError>;
 pub fn line_from_entry(declaration: &SettingDeclaration, entry: &serde_json::Value) -> Result<String, SettingsError>;
 /// Lower-case, split on every character that is not alphanumeric (char::is_alphanumeric), drop empties.
@@ -209,9 +209,9 @@ impl SettingsError { pub fn code(&self) -> &'static str; pub fn retryable(&self)
 | `SelectionLookup` | implemented by the program over the Knowledge Service's `senders` (O17) |
 | `MetricsSink` | implemented by the program, forwarding to Telemetry (families 38–39) |
 
-`words_of` splits on non-alphanumeric characters *(assumed here: wrightrun's InputValidation names the function but this workspace does not hold its body; the rule is the plain reading of "the split every keyword condition uses")*.
+`words_of` splits on non-alphanumeric characters *(assumed here: the rule is the plain reading of "the split every keyword condition uses")*.
 
-**Value of each kind** (wrightrun `SettingsStore.md` table, unchanged):
+**Value of each kind**:
 
 | Kind | `SettingValue.value` | What `set` accepts | Stored JSON | Default when none declared |
 |---|---|---|---|---|
@@ -254,7 +254,7 @@ A sqlx error becomes `SettingsError::Unavailable` (log `settings_unavailable` WA
 
 4. `get`: unknown name → `Unknown` (message lists the declared names).
 5. `SELECT name, kind, value, version FROM setting_values WHERE scope_id = ? [AND name = ?]`.
-6. For each declaration decide the value: no row → default, `version 0`, `is_default true`. A row whose `kind` differs from the declaration's, or whose JSON is not the shape of that kind → ignored: default with the row's version, `is_default true`, log `setting_ignored` (WARN; `scope_id`, `setting`, `reason`), `metrics.add("wrightrun_setting_values_ignored_total", [("setting", name)], 1)`. A list or rule-list row: each element checked on its own; an element that is not a valid entry is left out, logged with reason `entry` and counted once per element; it stays stored. Otherwise the stored value, `is_default false`.
+6. For each declaration decide the value: no row → default, `version 0`, `is_default true`. A row whose `kind` differs from the declaration's, or whose JSON is not the shape of that kind → ignored: default with the row's version, `is_default true`, log `setting_ignored` (WARN; `scope_id`, `setting`, `reason`), `metrics.add("ordin_setting_values_ignored_total", [("setting", name)], 1)`. A list or rule-list row: each element checked on its own; an element that is not a valid entry is left out, logged with reason `entry` and counted once per element; it stays stored. Otherwise the stored value, `is_default false`.
 7. `all`: a row whose name no declaration holds is left out and logged with reason `not-declared`. Returns one value per declaration.
 
 **C. `check`, `set`, `set_many`.**
@@ -269,7 +269,7 @@ A sqlx error becomes `SettingsError::Unavailable` (log `settings_unavailable` WA
    - **list / rule-list with `version = Some(v)` (an edit):** one transaction: the *read of an edit* (`… FOR UPDATE` on PostgreSQL; `BEGIN IMMEDIATE` on SQLite); `kept` = the stored elements step 6 would leave out, in stored order; for a rule-list, a kept element whose `name` equals a rule in `value` is dropped from `kept`. If `len(value) + len(kept) > max_items` → roll back, `Invalid` ("the list holds <k> entries this version of the runtime does not read; with them it would hold <n>, and at most <max> fit"). Else write `value ++ kept` with `expected = v` and commit; with `kept` non-empty log `setting_entries_kept` (INFO; `scope_id`, `setting`, `count`).
    - **every other case:** the write statement with `merge = false`, `expected = None` (a list written with no version replaces the whole list, unreadable entries included — how an operator removes them).
 10. No row returned → `VersionConflict { name }`; stored value unchanged.
-11. A row returned: log `setting_changed` (INFO; `scope_id`, `setting`, `kind`, `version`, `role` = `member` | `operator`, and `by` = the subject **only** for an operator; a chat user's identifier is never logged and never stored); `metrics.add("wrightrun_setting_writes_total", [("setting", name), ("outcome", "saved")], 1)`; return the version. A refusal with `NotAllowed`, `Invalid`, `VersionConflict` counts with `outcome` = `not-allowed`, `invalid`, `version-conflict`. `Unknown` and `Unavailable` are not counted.
+11. A row returned: log `setting_changed` (INFO; `scope_id`, `setting`, `kind`, `version`, `role` = `member` | `operator`, and `by` = the subject **only** for an operator; a chat user's identifier is never logged and never stored); `metrics.add("ordin_setting_writes_total", [("setting", name), ("outcome", "saved")], 1)`; return the version. A refusal with `NotAllowed`, `Invalid`, `VersionConflict` counts with `outcome` = `not-allowed`, `invalid`, `version-conflict`. `Unknown` and `Unavailable` are not counted.
 12. `set_many`: call `check` for every change in order; the first refusal is returned and nothing is written. Then one transaction that runs step 9's statement per change (with `expected` from `versions` for a list or rule-list named there, and the edit read inside the same transaction). A statement returning no row rolls back everything and returns `VersionConflict` for that name. Otherwise commit, log and count each change as step 11, and return name → version. Empty `changes` → empty map, no statement.
 
 **D. `rules(scope)`.**
@@ -300,7 +300,7 @@ Module `settings_store`. A new table; nothing to roll back before first use; aft
 CREATE TABLE setting_values (
     scope_id        TEXT    NOT NULL,                                     -- ScopeId (UUIDv7); no foreign key: scopes belong to Retention and Erasure
     name            TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 64),
-    kind            TEXT    NOT NULL,                                     -- no CHECK: a later image may add a kind (wrightrun A-38)
+    kind            TEXT    NOT NULL,                                     -- no CHECK: a later image may add a kind
     value           TEXT    NOT NULL,                                     -- JSON
     version         INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
     updated_at      TEXT    NOT NULL,                                     -- RFC 3339 ms Z
@@ -324,7 +324,7 @@ CREATE TABLE setting_values (
 );
 ```
 
-The write statement (PostgreSQL; wrightrun's, with `scope_id` for `(connection, channel)`):
+The write statement (PostgreSQL, with `scope_id` for `(connection, channel)`):
 
 ```sql
 INSERT INTO setting_values AS s (scope_id, name, kind, value, version, updated_at, updated_by_role)
@@ -392,7 +392,7 @@ Feature: Settings Store
   Scenario: Error path — a member writes an operators-only setting
     When set(S, "search-results", 8, Member "U1", None) is called
     Then it fails with code SET_NOT_ALLOWED
-    And wrightrun_setting_writes_total{setting="search-results",outcome="not-allowed"} rose by 1
+    And ordin_setting_writes_total{setting="search-results",outcome="not-allowed"} rose by 1
 
   Scenario: Error path — a number outside its limits
     When set(S, "search-results", 21, Operator "ops-1", None) is called
@@ -443,9 +443,9 @@ Feature: Settings Store
 
 ## Performance / Security / Observability
 
-- **Performance targets:** a read of one setting and a write each one statement on the primary key; a selection write two statements; a list edit two statements in one transaction. p95 below 5 ms on PostgreSQL and below 3 ms on SQLite (wrightrun target; E-61 measured 1–2 ms for single-row statements). `rules` is one statement per run start in a scope. Stored bounds: `max_items` ≤ 1,000 entries per list; selection ≤ 1,000 keys of ≤ 128 chars. Nothing is held in memory between calls.
+- **Performance targets:** a read of one setting and a write each one statement on the primary key; a selection write two statements; a list edit two statements in one transaction. p95 below 5 ms on PostgreSQL and below 3 ms on SQLite (E-61 measured 1–2 ms for single-row statements). `rules` is one statement per run start in a scope. Stored bounds: `max_items` ≤ 1,000 entries per list; selection ≤ 1,000 keys of ≤ 128 chars. Nothing is held in memory between calls.
 - **Security:** the store checks who may change a setting from the declaration and the writer kind; it authenticates nobody (the Caller API verifies tokens; the Slack Channel Adapter takes the user from Slack). Every value is validated before it is stored; a rule's pattern is checked by the injected `SettingRuleCheck`, which bounds and compiles it with the `regex` crate (ADR-098 item 4), so a stored rule cannot slow every run of its scope. Values, list entries and rule texts are never put in a log line or a metric label; a chat user's identifier is never logged or stored. No agent tool reaches this crate.
-- **Observability:** agent profile only. Counters (names unchanged, SA-OBS-02): `wrightrun_setting_writes_total{setting, outcome}` (`saved`, `invalid`, `not-allowed`, `version-conflict`), `wrightrun_setting_values_ignored_total{setting}`. Log events (target `ordin_settings_store`): `setting_changed`, `setting_ignored` (WARN), `setting_entries_kept`, `settings_erased`, `settings_unavailable` (WARN). No trace span.
+- **Observability:** agent profile only. Counters (names unchanged, SA-OBS-02): `ordin_setting_writes_total{setting, outcome}` (`saved`, `invalid`, `not-allowed`, `version-conflict`), `ordin_setting_values_ignored_total{setting}`. Log events (target `ordin_settings_store`): `setting_changed`, `setting_ignored` (WARN), `setting_entries_kept`, `settings_erased`, `settings_unavailable` (WARN). No trace span.
 
 ## Gaps
 

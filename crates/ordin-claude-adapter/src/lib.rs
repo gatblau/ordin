@@ -32,6 +32,7 @@
 #![deny(unsafe_code)]
 
 mod adapter;
+mod ask;
 mod cli;
 mod command;
 mod config;

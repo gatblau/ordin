@@ -24,7 +24,7 @@ pub const MAX_SESSION_RECORD_BYTES: usize = 67_108_864;
 /// `MAX_DELETE_LIMIT`.
 pub const MAX_DELETE_LIMIT: u32 = 500;
 
-/// One item awaiting a decision while the run is paused (wrightrun RunResult.pending).
+/// One item awaiting a decision while the run is paused.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PendingItem {
     pub kind: PendingKind,
@@ -64,7 +64,7 @@ pub struct RunOutcome {
     pub error_code: Option<String>,
     #[serde(default)]
     pub safe_reply: bool,
-    /// True when a control ended the run with no model call (wrightrun "ended-by-control").
+    /// True when a control ended the run with no model call.
     #[serde(default)]
     pub ended_by_control: bool,
 }

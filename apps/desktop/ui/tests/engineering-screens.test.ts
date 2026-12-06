@@ -49,18 +49,10 @@ describe('Changes waiting', () => {
     expect(transport.commandsSent()).toEqual(['projects.decide_entry']);
   });
 
-  it('commit then push, and no push after a failed commit', async () => {
-    const { handle, transport } = await backendWith({
-      setup: (t) => t.on('projects.commit', ok({})).on('projects.push', ok({})).on('projects.review', ok([])).on('projects.status', ok([])),
-    });
-    const c = new ChangesController(handle, PROJECT);
-    expect(await c.commitAndPush('Fix totals')).toBe(true);
-    expect(transport.commandsSent().slice(0, 2)).toEqual(['projects.commit', 'projects.push']);
-    transport.sent.length = 0;
-    transport.on('projects.commit', err('PROJ_FILES_FAILED', 'Nothing to commit.'));
-    expect(await c.commitAndPush('x')).toBe(false);
-    expect(transport.commandsSent()).toEqual(['projects.commit']);
-    expect(c.error?.message).toBe('Nothing to commit.');
+  // SM-CP-8 (amends SM-CG-5.3): Changes waiting no longer commits; the Commit pane does.
+  // spec: ordin-desktop/components/ScreensModule#SM-CP-8
+  it('SM-CP-8 — the controller no longer commits or pushes', () => {
+    expect('commitAndPush' in ChangesController.prototype).toBe(false);
   });
 
   it('keeping one of several attempts sends keep_attempt', async () => {
@@ -123,6 +115,11 @@ describe('Terminal', () => {
     expect(decodeBytes({})).toBeNull();
     expect(decodeBytes(null)).toBeNull();
     expect(decodeBytes({ bytes_b64: '***' })).toBeNull();
+    // The desktop sends base64url with no padding (CommandBridge.md StreamMessage): 0xfb 0xff 0xbf is `-_-_`,
+    // and 0xfb 0xff is `-_8`, which `atob` alone refuses.
+    expect([...(decodeBytes({ bytes_b64: '-_-_' }) ?? [])]).toEqual([0xfb, 0xff, 0xbf]);
+    expect([...(decodeBytes({ bytes_b64: '-_8' }) ?? [])]).toEqual([0xfb, 0xff]);
+    expect([...(decodeBytes({ bytes_b64: 'aGk' }) ?? [])]).toEqual([104, 105]);
   });
 
   it('opens a terminal, draws only the stream the open command returned, sends input and resize, and closes', async () => {
@@ -188,14 +185,14 @@ describe('Editor helpers and the lazy loading of Monaco and xterm', () => {
 });
 
 describe('SM-UP-1 — the engineering screens are offered only when every command is answered', () => {
-  it('registers four screens, each gated by its commands', async () => {
+  it('registers five screens, each gated by its commands (Code settings… is SM-CG-8.1)', async () => {
     clearScreens();
     await import('../src/lib/views/engineering/register');
     const { ENGINEERING_SCREENS } = await import('../src/lib/views/engineering/register');
     for (const id of Object.values(ENGINEERING_SCREENS)) {
       const def = getScreen(id);
       expect(def?.commands?.length, id).toBeGreaterThan(0);
-      expect(answersAll({ groups: new Set(['projects', 'files']) }, def?.commands ?? []), id).toBe(true);
+      expect(answersAll({ groups: new Set(['projects', 'files', 'workspaces']) }, def?.commands ?? []), id).toBe(true);
       expect(answersAll({ groups: new Set(['files']) }, def?.commands ?? []), id).toBe(false);
     }
     expect(SCREEN_IDS.home).toBe('home');

@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (a block announced by id is kept for `ordin.block`, SA-MCP-BLOCK-01 to 04; approved by the user on 2026-01-10)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-mcp-front` · **Build phase:** 4 · **Programs:** D P A
 > **Dependencies:** Rules Engine, Journal, Service API
 
@@ -40,7 +40,7 @@ Reconciliation assumptions (Phase 3 reconciliation, rulings R2, R8, R9, R15):
 - **SA-RECON-01** `ToolProvider` as defined here is the one provider trait (ruling R2). `SessionGrant` and `ToolCallContext` carry `caller`, `scope_id` and `coding_task_id`, because the Sandbox (refuses hosted agents), the Memory Service (crew members and hosted agents), the Knowledge Service (agent-profile scopes), the Mail and Telegram Services (grant checks), the Craft Toolkit and the Project Service (coding-task sessions) decide their offer from them (reconciliation rows 283, 284). Providers reach the hub through the `ToolRegistry` trait (row 297).
 - **SA-RECON-02** `tools_changed(server)` re-runs the serving provider's `offer` for every open session and sends MCP `notifications/tools/list_changed` (row 298, ruling R2). It changes the tool list of a server already launched for a session; a server the session was not launched with cannot be added to a running harness, so it reaches that session at its next `open_session`.
 - **SA-RECON-03** The MCP bridge uses this component's own socket with the per-session token (ruling R8, conflict X2). The Hook Relay carries no bridge traffic. The launch line is `ordin-hook mcp-bridge <server> --agent-instance <agent_instance_id>`: the `mcp-bridge` sub-command and its flags belong to the hook program (OrdinHook.md owns the command line, X2, X3); the four `ORDIN_MCP_*`/`ORDIN_SESSION_ID` variables carry the endpoint, session, server and token.
-- **SA-RECON-04** Tool names follow wrightrun's pattern `^[A-Za-z][A-Za-z0-9_-]{0,63}$` (ruling R9, ADR-098 keeps wrightrun's format); ordin's own snake_case names fit it. Descriptions are 1–120 characters in the desktop and personal-server profiles and 1–1,024 characters in the agent profile, where wrightrun's texts are carried unchanged (rows 288, 289). The MCP Front keeps sending `mcp__<server>__<tool>` to the Rules Engine; the Rules Engine strips the prefix before matching approval lists, argument rules, counts and Telemetry labels (ruling R9, row 308).
+- **SA-RECON-04** Tool names follow the pattern `^[A-Za-z][A-Za-z0-9_-]{0,63}$` (ruling R9); ordin's own snake_case names fit it. Descriptions are 1–120 characters in the desktop and personal-server profiles and 1–1,024 characters in the agent profile (rows 288, 289). The MCP Front keeps sending `mcp__<server>__<tool>` to the Rules Engine; the Rules Engine strips the prefix before matching approval lists, argument rules, counts and Telemetry labels (ruling R9, row 308).
 - **SA-RECON-05** The Sandbox owns the `ordin_tools` module generator (ruling R15). The MCP Front only routes: it lists a session's sandbox-callable tools and runs a call from agent-written code through the same pipeline as a harness call, through the `ToolDispatch` trait it defines and implements (rows 292, 293). The note tools `note_write`, `note_replace`, `note_retire` are served on server `knowledge` (ruling R15, row 318).
 - **SA-RECON-06** A provider whose servers come and go while the program runs (the Craft Toolkit, one `craft_<app>` server per installed app) claims a server-name prefix at registration; servers under that prefix may appear and disappear after `start` and are picked up at `open_session` and `tools_changed`. There is no `unregister` (row 299).
 - **SA-CLOSE-01** (*chosen here*; closing decision K4) The program's `RefResolver` is bound after construction with `bind_ref_resolver`, exactly once; the binding is held in a `OnceLock`. The `work` tools that check blocks (`report`, `plan`) fail with `MCP_REF_RESOLVER_NOT_BOUND` until it is bound; every other tool is unaffected.
@@ -298,7 +298,7 @@ Limits carried from 2C and used here: tool name 1–128 characters (LW-17); tool
 | Hashing, random and encoding crates | `sha2` 0.10, `rand` 0.8, `base64` 0.22.1, as already used in the repository (`memory/Cargo.toml:44`, `:46`, `:48`) | repository evidence |
 | Concurrency and errors | `tokio`, `tokio-util` (`CancellationToken`), `futures`, `async-trait`, `thiserror`, `serde`, `serde_json`, `schemars` 1.2.3 | 2C wire part §2; SA-API-02 |
 | Logging | `tracing` 0.1.44 | SA-OBS-01 |
-| Metrics, agent profile only | `prometheus-client` 0.25.1; added counters take the prefix `wrightrun_` | SA-OBS-02 |
+| Metrics, agent profile only | `prometheus-client` 0.25.1; added counters take the prefix `ordin_` | SA-OBS-02 |
 | Tracing, agent profile only | OpenTelemetry through `tracing-opentelemetry` | SA-OBS-03 |
 
 ### Configuration consumed
@@ -1104,7 +1104,7 @@ Feature: MCP Front
     Then R2's config launches server "craft_artcraft"
     And served_tools("craft_artcraft") returns ["convert"]
 
-  Scenario: Edge — a wrightrun tool name and long description register in the agent profile
+  Scenario: Edge — a hyphenated tool name and long description register in the agent profile
     Given an MCP Front configured with profile AgentProfile
     When a provider registers server "agent" with tool "getTicket" and a description of 900 characters
     Then register returns Ok
@@ -1152,7 +1152,7 @@ Feature: MCP Front
   - No `resources/*` or `prompts/*` methods are served, so no MCP Apps interface (`ui://`) reaches a harness from the MCP Front (ADR-067).
 - **Observability.**
   - Logs (`tracing`, JSON): `mcp_front.provider_registered` {provider_id, servers, tool_count}; `mcp_front.started` {endpoint}; `mcp_front.stopped`; `mcp_front.session_opened` {run_id, workspace_id, agent_instance_id, harness, servers, tool_count}; `mcp_front.session_closed` {run_id, calls, denied, failed}; `mcp_front.open_failed` {run_id, provider_id, code}; `mcp_front.offer_ignored` {provider_id, server, tool}; `mcp_front.bridge_refused` {run_id?, server?, code}; `mcp_front.arguments_invalid` {run_id, server, tool, at}; `mcp_front.decision_failed` {run_id, tool, code}; `mcp_front.call` {run_id, call_id, server, tool, via, outcome, code, duration_ms, arguments_digest, output_chars}; `mcp_front.output_truncated` {run_id, call_id, bytes}; `mcp_front.journal_failed` {run_id, call_id, code}; `mcp_front.tools_changed` {server, sessions, added, removed}; `mcp_front.tools_changed_failed` {run_id, provider_id, code}; `mcp_front.tools_changed_ignored` {server}; `mcp_front.tools_changed_unlaunched` {run_id, server}. Every line carries `component = "mcp_front"` and `correlation_id` where a call is in scope.
-  - Metrics: none on the desktop and the personal server (SA-XC-04). Agent profile only (SA-OBS-02): Telemetry's families 48 `wrightrun_mcp_front_calls_total{server, outcome}` and 49 `wrightrun_mcp_front_call_seconds{server}`, fed through `McpMetrics::call_finished`, which the server program implements over `Telemetry::record(TelemetryEvent::McpFrontCall { .. })` (ruling R4). This crate registers no metric.
+  - Metrics: none on the desktop and the personal server (SA-XC-04). Agent profile only (SA-OBS-02): Telemetry's families 48 `ordin_mcp_front_calls_total{server, outcome}` and 49 `ordin_mcp_front_call_seconds{server}`, fed through `McpMetrics::call_finished`, which the server program implements over `Telemetry::record(TelemetryEvent::McpFrontCall { .. })` (ruling R4). This crate registers no metric.
   - Tracing: none on the desktop and the personal server (SA-XC-05). Agent profile, when switched on (SA-OBS-03): span `ordin.tool_call` with Telemetry's fields `tool`, `origin` (`ordin_mcp_front`), `outcome`, `control` (step 21); no argument, output or person's identifier.
 
 ## Interactions with other components (boundary signatures this spec requires)

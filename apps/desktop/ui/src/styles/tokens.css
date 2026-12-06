@@ -88,6 +88,24 @@
   --color-kind-image: #7A3FB0;
   --color-kind-crew: #8A3F07;
   --color-kind-memory: #9A6B00;
+  --color-lang-go: #00778A;
+  --color-lang-rust: #B4541A;
+  --color-lang-ts: #1F4FB8;
+  --color-lang-js: #8A6A00;
+  --color-lang-java: #B42318;
+  --color-lang-py: #2B5CB8;
+  --color-lang-json: #57606A;
+  --color-lang-yaml: #7A3FB0;
+  --color-lang-toml: #8A3F07;
+  --color-lang-sh: #1D7A46;
+  --color-lang-sql: #9A4A00;
+  --color-lang-html: #C4501B;
+  --color-lang-css: #0B6FC2;
+  --color-lang-svelte: #C4501B;
+  --color-lang-md: #52606D;
+  --color-git-changed: #1F4FB8;
+  --color-git-new: #1D7A46;
+  --color-git-conflict: #B42318;
   --color-syntax-keyword: #7A2E9E;
   --color-syntax-string: #0B6B3A;
   --color-syntax-comment: #5E6B78;
@@ -185,6 +203,24 @@
     --color-kind-image: #C9A3F0;
     --color-kind-crew: #F3B47A;
     --color-kind-memory: #E8C468;
+    --color-lang-go: #4FB8C9;
+    --color-lang-rust: #F0A270;
+    --color-lang-ts: #7FA6F5;
+    --color-lang-js: #E8C468;
+    --color-lang-java: #F28B82;
+    --color-lang-py: #8FB0F2;
+    --color-lang-json: #AAB4BF;
+    --color-lang-yaml: #C9A3F0;
+    --color-lang-toml: #F3B47A;
+    --color-lang-sh: #6FD39A;
+    --color-lang-sql: #F2B47A;
+    --color-lang-html: #F2A37A;
+    --color-lang-css: #6CB4F0;
+    --color-lang-svelte: #F2A37A;
+    --color-lang-md: #9AA6B3;
+    --color-git-changed: #7FA6F5;
+    --color-git-new: #6FD39A;
+    --color-git-conflict: #F28B82;
     --color-syntax-keyword: #D2A8FF;
     --color-syntax-string: #7EE0A6;
     --color-syntax-comment: #8B98A6;
@@ -271,6 +307,24 @@
   --color-kind-image: #C9A3F0;
   --color-kind-crew: #F3B47A;
   --color-kind-memory: #E8C468;
+  --color-lang-go: #4FB8C9;
+  --color-lang-rust: #F0A270;
+  --color-lang-ts: #7FA6F5;
+  --color-lang-js: #E8C468;
+  --color-lang-java: #F28B82;
+  --color-lang-py: #8FB0F2;
+  --color-lang-json: #AAB4BF;
+  --color-lang-yaml: #C9A3F0;
+  --color-lang-toml: #F3B47A;
+  --color-lang-sh: #6FD39A;
+  --color-lang-sql: #F2B47A;
+  --color-lang-html: #F2A37A;
+  --color-lang-css: #6CB4F0;
+  --color-lang-svelte: #F2A37A;
+  --color-lang-md: #9AA6B3;
+  --color-git-changed: #7FA6F5;
+  --color-git-new: #6FD39A;
+  --color-git-conflict: #F28B82;
   --color-syntax-keyword: #D2A8FF;
   --color-syntax-string: #7EE0A6;
   --color-syntax-comment: #8B98A6;
@@ -457,6 +511,52 @@ p {
 }
 .icon-tile[data-tint='github'] {
   color: var(--color-kind-github);
+}
+/* SM-CT-2: a Code row's file type takes its language's colour. */
+.icon-tile[data-tint='lang-go'] {
+  color: var(--color-lang-go);
+}
+.icon-tile[data-tint='lang-rust'] {
+  color: var(--color-lang-rust);
+}
+.icon-tile[data-tint='lang-ts'] {
+  color: var(--color-lang-ts);
+}
+.icon-tile[data-tint='lang-js'] {
+  color: var(--color-lang-js);
+}
+.icon-tile[data-tint='lang-java'] {
+  color: var(--color-lang-java);
+}
+.icon-tile[data-tint='lang-py'] {
+  color: var(--color-lang-py);
+}
+.icon-tile[data-tint='lang-json'] {
+  color: var(--color-lang-json);
+}
+.icon-tile[data-tint='lang-yaml'] {
+  color: var(--color-lang-yaml);
+}
+.icon-tile[data-tint='lang-toml'] {
+  color: var(--color-lang-toml);
+}
+.icon-tile[data-tint='lang-sh'] {
+  color: var(--color-lang-sh);
+}
+.icon-tile[data-tint='lang-sql'] {
+  color: var(--color-lang-sql);
+}
+.icon-tile[data-tint='lang-html'] {
+  color: var(--color-lang-html);
+}
+.icon-tile[data-tint='lang-css'] {
+  color: var(--color-lang-css);
+}
+.icon-tile[data-tint='lang-svelte'] {
+  color: var(--color-lang-svelte);
+}
+.icon-tile[data-tint='lang-md'] {
+  color: var(--color-lang-md);
 }
 /* A button with an icon before its words (V8 *Gap to words*); zero specificity, so a part's own
    display and gap win. */
@@ -1006,6 +1106,10 @@ textarea {
   letter-spacing: 0;
   color: var(--color-text);
   font-weight: 400;
+}
+/* SM-TB-2: the row Show in Code selected. */
+.tree-row.leaf.selected {
+  background: var(--color-accent-soft);
 }
 .tree-row:hover {
   background: var(--color-chip);

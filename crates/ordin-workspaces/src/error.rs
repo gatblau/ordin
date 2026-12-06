@@ -28,6 +28,7 @@ pub const ALL_CODES: &[&str] = &[
     "WCI_PATH_INVALID",
     "WCI_VERSION_INVALID",
     "WS_BIN_MISMATCH",
+    "WS_COMMIT_NOT_CONFIRMED",
     "WS_CONFLUENCE_UNAVAILABLE",
     "WS_DATASTORE_UNAVAILABLE",
     "WS_FILES_FAILED",
@@ -88,6 +89,10 @@ pub enum WorkspaceError {
     LinkStateInvalid,
     #[error("WS_NOT_A_REPOSITORY")]
     NotARepository,
+    /// WS-CC-6: turning workflow commits on was sent without the person's confirmation.
+    // spec: ordin-desktop/components/WorkspaceService#WS-CC-6
+    #[error("WS_COMMIT_NOT_CONFIRMED")]
+    CommitNotConfirmed,
     #[error("WS_PLACE_REFUSED")]
     PlaceRefused { cause: &'static str },
     #[error("WS_SOURCE_SIGN_IN_NEEDED")]
@@ -180,6 +185,7 @@ impl WorkspaceError {
             WorkspaceError::LinkNotFound => "WS_LINK_NOT_FOUND",
             WorkspaceError::LinkStateInvalid => "WS_LINK_STATE_INVALID",
             WorkspaceError::NotARepository => "WS_NOT_A_REPOSITORY",
+            WorkspaceError::CommitNotConfirmed => "WS_COMMIT_NOT_CONFIRMED",
             WorkspaceError::PlaceRefused { .. } => "WS_PLACE_REFUSED",
             WorkspaceError::SourceSignInNeeded => "WS_SOURCE_SIGN_IN_NEEDED",
             WorkspaceError::SourceNotConfigured => "WS_SOURCE_NOT_CONFIGURED",

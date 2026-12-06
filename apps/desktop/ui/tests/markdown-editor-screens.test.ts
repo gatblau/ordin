@@ -18,6 +18,7 @@ import { ok, settle } from './support/fake-backend';
 import { uid } from './support/ids';
 import { loadWindowCatalogue } from './support/ssr';
 import { backendWith, WS } from './fixed-support';
+import { codeReveal } from '../src/lib/shell/code-tree.svelte';
 
 // Mermaid cannot draw under happy-dom (plan 21, OA-2): the library and DOMPurify are test doubles here.
 vi.mock('pele', () => import('./support/mermaid-double').then((m) => m.peleModule));
@@ -88,6 +89,79 @@ describe('the document page (SM-NS-4.6)', () => {
     press('Done');
     await flush();
     expect(transport.sentOf('files.save_edit')[0]?.input).toEqual({ place_id: PLACE, path: PATH, text: '# Rates\n\nOld **line**. And more\n' });
+  });
+});
+
+// Amendment 2026-12-07 (UX-A103): the document page reads like an editor: one icon toolbar, a quiet header
+// and the same actions in words in the page's ⋯ menu.
+// spec: ordin-desktop/components/ScreensModule#SM-TB-1
+// spec: ordin-desktop/components/ScreensModule#SM-TB-2
+describe('the document screen toolbar and quiet header (SM-TB-1, SM-TB-2)', () => {
+  const PLACE = '0192f200-0000-7000-8000-000000000002';
+  const PATH = 'docs/guide.md';
+  const PROJECT = uid('project');
+  async function repositoryPage(): Promise<HTMLElement> {
+    const { state } = await backendWith({
+      groups: ['files', 'home', 'workspaces', 'projects'],
+      setup: (tr) =>
+        tr
+          .on('files.preview', ok({ kind: 'text', markdown: true, text: '# Guide\n\nText.\n', truncated: false }))
+          .on('files.versions', ok([{ id: uid('v1'), version: 1, created_at: '2026-12-06T10:00:00Z', hash: 'h', path: PATH, place_id: PLACE, origin: { kind: 'person' } }]))
+          .on('home.document_opened', ok({}))
+          .on('files.published_copies', ok([]))
+          .on('workspaces.links', ok([{ id: 'l1', kind: 'git_repository_folder', display_name: 'ordin', state: 'active', workspace_id: WS, added_at: '2026-01-06T09:00:00Z', origin_location: 'ordin', place_id: PLACE }]))
+          .on('projects.for_place', ok({ id: PROJECT })),
+    });
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    drawn = mount(DocumentPage as never, { target, props: { backend: state, workspaceId: WS, instance: `${PLACE}:${PATH}` } as never });
+    await flush();
+    return target;
+  }
+
+  it('Open in editor, Edit and the zoom are icon buttons in one toolbar, each named and with a tooltip', async () => {
+    const target = await repositoryPage();
+    const toolbar = target.querySelector('[role="toolbar"]') as HTMLElement;
+    expect(toolbar).not.toBeNull();
+    for (const verb of ['Open in editor', 'Edit', 'Zoom in', 'Zoom out']) {
+      const button = [...toolbar.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === verb);
+      expect(button, verb).toBeDefined();
+      expect(button?.getAttribute('title')).toBe(verb);
+      expect(clean(button?.textContent).replace(/[−+]/g, '')).toBe('');
+    }
+    // The order SM-TB-1 names: Open in editor before Edit.
+    const names = [...toolbar.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
+    expect(names.indexOf('Open in editor')).toBeLessThan(names.indexOf('Edit'));
+    // The zoom is no longer drawn by the preview pane.
+    expect(target.querySelectorAll('.zoom')).toHaveLength(1);
+    expect(toolbar.querySelector('.zoom')).not.toBeNull();
+  });
+
+  it('the body draws no location, "Also in Code" or last-change line; the last change is the name\'s tooltip', async () => {
+    const target = await repositoryPage();
+    const words = clean(target.textContent);
+    expect(words).not.toContain('In ordin › docs');
+    expect(words).not.toContain('in Code');
+    expect(words).not.toMatch(/Changed /);
+    expect(target.querySelector('.also-in-code, .location')).toBeNull();
+    expect(clean(target.querySelector('h2')?.getAttribute('title'))).toMatch(/^Changed .* · /);
+  });
+
+  it('the ⋯ menu lists the location (disabled, first), Open in editor, Edit and Show in Code in words', async () => {
+    const target = await repositoryPage();
+    const more = target.querySelector('[role="toolbar"] [aria-haspopup="menu"]') as HTMLButtonElement;
+    expect(clean(more.getAttribute('aria-label'))).toBe('More actions for guide.md');
+    more.click();
+    flushSync();
+    const items = [...target.querySelectorAll('[role="menu"] [role="menuitem"]')] as HTMLButtonElement[];
+    expect(items.map((i) => clean(i.textContent))).toEqual(['In ordin › docs', 'Open in editor', 'Edit', 'Show in Code']);
+    expect(items[0]?.disabled).toBe(true);
+    // SM-TB-2: Show in Code asks the Code tree to reveal this file.
+    const before = codeReveal.revision;
+    items[3]?.click();
+    flushSync();
+    expect(codeReveal.revision).toBe(before + 1);
+    expect(codeReveal.path).toBe('docs/guide.md');
   });
 });
 
@@ -174,14 +248,15 @@ describe('leaving the editor — the document page', () => {
 
   it('Done is the primary button; it saves, then goes back to reading', async () => {
     const { target, transport } = await open();
-    const done = [...target.querySelectorAll('button')].find((b) => clean(b.textContent) === 'Done') as HTMLButtonElement;
+    const done = [...target.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Done') as HTMLButtonElement;
     expect(done.getAttribute('data-default')).toBe('true');
     typeAtEnd(target, ' New.');
     press('Done');
     await flush();
     expect(transport.sentOf('files.save_edit')).toHaveLength(1);
     expect(editing(target)).toBe(false);
-    expect([...target.querySelectorAll('button')].some((b) => clean(b.textContent) === 'Edit')).toBe(true);
+    // Amended 2026-12-07 (SM-TB-1): Edit is an icon button named by its verb.
+    expect([...target.querySelectorAll('button')].some((b) => b.getAttribute('aria-label') === 'Edit')).toBe(true);
   });
 
   it('Cancel and Escape with no change go straight back, saving nothing', async () => {

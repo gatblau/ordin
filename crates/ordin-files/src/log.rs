@@ -290,3 +290,14 @@ pub(crate) fn baseline_failed(place_id: PlaceId, error_code: &'static str) {
         "files.baseline_failed"
     );
 }
+
+/// A claim of a run that is not alive was met; it no longer refuses (FS-LIVE-2).
+// spec: ordin-desktop/components/FileService#FS-LIVE-2
+pub(crate) fn claim_orphaned(run_id: RunId, place_id: PlaceId) {
+    tracing::info!(
+        component = COMPONENT,
+        run_id = run_id.to_string().as_str(),
+        place_id = place_id.to_string().as_str(),
+        "files.claim_orphaned"
+    );
+}

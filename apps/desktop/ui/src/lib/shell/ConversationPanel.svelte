@@ -18,6 +18,8 @@
   import { EarlierListModel } from '../views/earlier.svelte';
   import ErrorLine from '../views/ErrorLine.svelte';
   import MemoryModelsCard from '../views/memory/MemoryModelsCard.svelte';
+  import AgentRuns from './AgentRuns.svelte';
+  import { workspacesWithCode } from './code-tree.svelte';
   import { getApp } from './context';
   import { ConversationPickerModel } from './conversation-picker.svelte';
   import MessageBox from './MessageBox.svelte';
@@ -27,7 +29,9 @@
   import { NEEDS_YOU_TAB, ShellState } from './shell-state.svelte';
 
   // The pane's collapse button, drawn by the window at the start of the panel's top row (absent in a narrow window).
-  let { toggle }: { toggle?: Snippet | undefined } = $props();
+  // `agentRuns`: the agent layout is on and the side panel is a strip, so the open workspace's runs are drawn
+  // above the messages (SM-WL-3).
+  let { toggle, agentRuns = false }: { toggle?: Snippet | undefined; agentRuns?: boolean } = $props();
 
   const app = getApp();
   const shell = app.shell;
@@ -298,6 +302,15 @@
     {/each}
   </div>
 
+  <!-- SM-WL-3, SM-RST-1: in the agent layout, or always in a workspace that links code. -->
+  {#if shell.openWorkspace !== null && (agentRuns || workspacesWithCode.has(shell.openWorkspace))}
+    {@const runsBackend = app.stateFor(shell.openBackend)}
+    {#if runsBackend !== undefined}
+      {#key `${shell.openBackend}:${shell.openWorkspace}`}
+        <AgentRuns {app} backend={runsBackend} workspaceId={shell.openWorkspace} workspaceName={workspaceName(shell.openBackend, shell.openWorkspace)} hasCode={workspacesWithCode.has(shell.openWorkspace)} agentLayout={agentRuns} />
+      {/key}
+    {/if}
+  {/if}
   <div id="conv-panel" role="tabpanel" class="conversation-body">
     {#if active === null || activeState === undefined}
       <NeedsYouTab backends={stores} />

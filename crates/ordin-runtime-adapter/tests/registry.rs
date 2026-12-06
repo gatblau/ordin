@@ -20,7 +20,7 @@ fn every_code_of_this_crate_is_registered_under_a_prefix_it_owns() {
 #[test]
 fn all_codes_holds_the_23_codes_of_the_prefix_once_each_in_order() {
     // ErrorHandling.md prefix table: `RA_`, 23 codes.
-    assert_eq!(ALL_CODES.len(), 23);
+    assert_eq!(ALL_CODES.len(), 24);
     assert!(
         ALL_CODES.windows(2).all(|w| w[0] < w[1]),
         "sorted, no repeats"

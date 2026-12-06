@@ -1,6 +1,6 @@
 # SPEC: Authentication and Authorisation
 
-> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · **Mode:** greenfield · **derivedFromHld:** 0.66.0
+> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · **Mode:** greenfield · **derivedFromHld:** 0.92.0
 > **Implemented in:** no crate of its own. Desktop and personal server: `ordin-identity` (sign-ins and tokens), `ordin-organisation-profile` (profile signature), `ordin-command-bridge` with the Tauri capability of `apps/desktop` (layer 1), `ordin-rules` (layer 2), `ordin-crew-orchestrator` (layer 3), `ordin-remote-api` (desktop key, client certificates). Agent profile: `ordin-caller-auth` (token, roles, route table), `ordin-caller-api` (intake signature, own-runs rule, approver flag), `ordin-approval` (approver checks).
 
 ## Purpose
@@ -55,7 +55,7 @@ pub struct Principal { pub subject: String, pub role: Role, pub approver: bool, 
 | `LEEWAY_SECONDS` | 30 |
 | `MAX_TOKEN_BYTES` | 16,384 |
 
-**Intake signature (`ordin-caller-api`).** `SIGNATURE_PREFIX` = `sha256=`; `TIMESTAMP_TOLERANCE_SECONDS` = 300; `MIN_SECRET_CHARS` = 32; header name from the intake's `signature_header` (default `X-Wrightrun-Signature`).
+**Intake signature (`ordin-caller-api`).** `SIGNATURE_PREFIX` = `sha256=`; `TIMESTAMP_TOLERANCE_SECONDS` = 300; `MIN_SECRET_CHARS` = 32; header name from the intake's `signature_header` (default `X-Ordin-Signature`).
 
 ## Public Interface
 
