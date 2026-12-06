@@ -17,6 +17,7 @@
   import { openScreen } from '../shell/open-item';
   import { makeKey, SCREEN_IDS, type ScreenProps } from '../shell/screens';
   import ErrorLine from './ErrorLine.svelte';
+  import RunSteerBox from './RunSteerBox.svelte';
   import { appOrNull } from './fixed/util';
 
   let { backend, workspaceId, instance }: ScreenProps = $props();
@@ -53,6 +54,15 @@
     void asked;
     measureAsked();
   });
+  // SM-CG-7.1: the message box is drawn for a run that has a coding task, while it is queued, running or
+  // paused. SPEC-GAP-1: `RunView` does not say whether its run has a coding task (SessionSupervisor.md
+  // SUP-CODE-6; plan 29 FU-023), so the screen cannot tell yet and draws no box until it can.
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-7
+  const codingRun = $derived(view !== null && codingTaskOf(view) !== null);
+  const canSteer = $derived(live && codingRun && answers(backend, 'runs.steer'));
+  function codingTaskOf(_view: RunView): string | null {
+    return null;
+  }
   // SM-RS-8: the run-state table's next action for these two states.
   const STOPPED = ['interrupted', 'failed'];
   const canTryAgain = $derived(view !== null && view.task != null && STOPPED.includes(view.run.state) && answers(backend, 'runs.try_again'));
@@ -138,6 +148,9 @@
       />
     {:else if !live}
       <p>{t('run-screen-no-message')}</p>
+    {/if}
+    {#if canSteer && view !== null}
+      <RunSteerBox {backend} workspaceId={view.workspace_id} {runId} />
     {/if}
     {#if canTryAgain}
       <div class="try-again">

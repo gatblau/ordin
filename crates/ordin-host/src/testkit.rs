@@ -158,6 +158,8 @@ pub struct FakeSupervisor {
     /// OH-SUB-1: the answers, taken in order; with none left, `RA_VERB_NOT_OFFERED`. An `Err` holds
     /// the code answered.
     pub answers: Mutex<std::collections::VecDeque<Result<String, String>>>,
+    /// OH-STEER-2: each message told to a running run, in order.
+    pub told: Mutex<Vec<(RunId, String)>>,
 }
 
 impl FakeSupervisor {
@@ -178,6 +180,7 @@ impl FakeSupervisor {
             stored: Mutex::new(HashMap::new()),
             asked: Mutex::new(vec![]),
             answers: Mutex::new(std::collections::VecDeque::new()),
+            told: Mutex::new(vec![]),
         }
     }
 
@@ -347,6 +350,12 @@ impl SupervisorPort for FakeSupervisor {
 
     fn context_used_percent(&self, _run_id: RunId) -> Option<u8> {
         *self.context_percent.lock().unwrap()
+    }
+
+    async fn tell(&self, run_id: RunId, text: &str) -> Result<(), DepError> {
+        self.f.check("supervisor.tell")?;
+        self.told.lock().unwrap().push((run_id, text.to_owned()));
+        Ok(())
     }
 
     async fn ask_once(

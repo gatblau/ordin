@@ -28,3 +28,5 @@ error-task-command-invalid = El nombre de la tarea debe tener de 1 a 100 caracte
 error-task-command-xor-text = Una tarea necesita un comando o un texto, pero no los dos. Quita uno.
 error-task-immutable = Una tarea no se puede cambiar una vez enviada. Crea una nueva.
 error-task-text-invalid = El texto de la tarea debe tener de 1 a 8.000 caracteres. Revísalo e inténtalo de nuevo.
+error-sup-run-not-running = Ese trabajo no está en marcha ahora, así que no puede recibir un mensaje.
+error-sup-tell-text-invalid = Escribe un mensaje de 1 a 4.000 caracteres y vuelve a enviarlo.

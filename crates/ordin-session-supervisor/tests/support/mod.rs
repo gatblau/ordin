@@ -89,6 +89,8 @@ pub struct TestAdapter {
     pub ask_answer: Mutex<Option<Result<AskAnswer, AdapterError>>>,
     /// How long `ask_once` waits before it answers.
     pub ask_delay: Mutex<Option<Duration>>,
+    /// The messages `tell` was given (SUP-TELL-2).
+    pub tells: Mutex<Vec<(RunId, String)>>,
     channels: Mutex<HashMap<RunId, Channel>>,
 }
 
@@ -113,6 +115,7 @@ impl TestAdapter {
             asks: Mutex::new(vec![]),
             ask_answer: Mutex::new(None),
             ask_delay: Mutex::new(None),
+            tells: Mutex::new(vec![]),
             channels: Mutex::new(HashMap::new()),
         })
     }
@@ -202,6 +205,21 @@ impl RuntimeAdapter for TestAdapter {
         answer.unwrap_or(Err(AdapterError::VerbNotOffered {
             verb: AdapterVerb::Ask,
         }))
+    }
+
+    async fn tell(
+        &self,
+        _ctx: &AdapterContext,
+        run: &RunHandle,
+        text: &str,
+    ) -> Result<(), AdapterError> {
+        check_verb(self, AdapterVerb::Tell)?;
+        self.calls.lock().unwrap().push("tell".into());
+        self.tells
+            .lock()
+            .unwrap()
+            .push((run.run_id, text.to_owned()));
+        Ok(())
     }
 
     async fn start(&self, _ctx: &AdapterContext, req: StartRun) -> Result<RunHandle, AdapterError> {
@@ -815,7 +833,7 @@ fn node(
     let hosted = TestAdapter::new(AdapterKind::HostedAgent, &[], calls.clone());
     let slack = TestAdapter::new(
         AdapterKind::SlackThread,
-        &[AdapterVerb::Cancel],
+        &[AdapterVerb::Cancel, AdapterVerb::Tell],
         calls.clone(),
     );
     sup.register_adapter(local.clone()).unwrap();

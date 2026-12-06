@@ -114,3 +114,6 @@ error-wff-too-deep = Un flujo de trabajo puede tener hasta 50 pasos, anidados ha
 error-wff-too-many-steps = Un flujo de trabajo puede tener hasta 50 pasos y bloques en total. Quita algunos.
 error-wff-use-not-on-path = Un paso usa un resultado que no está disponible en ese punto. Usa un resultado de un paso anterior de la misma ruta.
 error-wff-version-gap = Los números de versión no siguen uno a uno. Guarda de nuevo para continuar desde la más reciente.
+error-oh-run-ended = Este trabajo ya terminó; empieza uno nuevo para cambiarlo.
+error-oh-steer-not-started = Aún no ha empezado; podrás enviar tu mensaje cuando empiece.
+error-oh-steer-unsupported = Este agente no puede recibir mensajes mientras trabaja. Detenlo y vuelve a empezar con tu cambio.

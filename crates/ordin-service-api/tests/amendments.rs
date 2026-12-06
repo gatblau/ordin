@@ -18,7 +18,7 @@ use support::*;
 // files.restore_folder_from_bin and app.pick_files (SVC-FO-1 to SVC-FO-3, DSK-FO-1).
 // 492 with files.save_exports (DSK-EXA-1); 493 with workspaces.file_link (SVC-LF-1).
 // 498 with the five group commands (SVC-GR-1 to SVC-GR-5).
-const ROWS: usize = if cfg!(feature = "minutes") { 514 } else { 494 };
+const ROWS: usize = if cfg!(feature = "minutes") { 515 } else { 495 };
 
 const WS: &str = "0192a0f1-1111-7222-8333-444455556666";
 const OTHER: &str = "0192a0f1-2222-7333-8444-555566667777";
@@ -2195,4 +2195,16 @@ fn svc_cg_catalogue_lists_the_workspace_code_settings() {
         (Scope::Local, Effect::Change)
     );
     assert!(ordin_service_api::PERSON_ONLY_COMMANDS.contains(&"workspaces.set_workflow_commit"));
+}
+
+// Scenario: Catalogue (SVC-CG-2) and Security — person-only (SVC-CG-4), for steering one run.
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-2
+#[test]
+fn svc_cg_catalogue_lists_runs_steer() {
+    let row = command("runs.steer").expect("listed");
+    assert_eq!(row.module, "runs");
+    assert_eq!((row.scope, row.effect), (Scope::Local, Effect::Change));
+    assert!(ordin_service_api::PERSON_ONLY_COMMANDS.contains(&"runs.steer"));
+    let told = serde_json::to_value(ordin_service_api::commands::runs::SteerOutcome::Told).unwrap();
+    assert_eq!(told, json!("told"));
 }

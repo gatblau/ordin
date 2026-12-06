@@ -22,3 +22,4 @@ error-ra-thread-busy = La conversación está ocupada con otra cosa. Inténtalo 
 error-ra-unknown-run = El asistente no conoce ese trabajo.
 error-ra-unreachable = ordin no pudo conectar con el asistente. Comprueba tu conexión o que se inicie, y luego inténtalo de nuevo.
 error-ra-verb-not-offered = Este asistente no puede hacer eso.
+error-ra-run-paused = Ese trabajo está esperando tu respuesta, así que ahora no puede recibir otro mensaje. Respóndele primero.

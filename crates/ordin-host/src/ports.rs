@@ -90,6 +90,12 @@ pub trait SupervisorPort: Send + Sync {
     async fn run_task(&self, run_id: RunId) -> Result<Option<RunWithTask>, DepError>;
     /// Conditional on C-29 (SA-CLOSE-07).
     fn context_used_percent(&self, run_id: RunId) -> Option<u8>;
+    /// SUP-TELL-1: one more message for a run that is working and not paused (OH-STEER-2 step 4). A
+    /// stand-in with no Supervisor answers that the verb is not offered.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-TELL-1
+    async fn tell(&self, _run_id: RunId, _text: &str) -> Result<(), DepError> {
+        Err(DepError::new("SUP_VERB_NOT_OFFERED", false))
+    }
     /// SUP-ASK-1: one question to the smallest model, bounded by `within` (OH-SUB-1). A stand-in
     /// with no harness answers that the verb is not offered, so the caller falls back.
     // spec: ordin-desktop/components/SessionSupervisor#SUP-ASK-1
@@ -168,6 +174,9 @@ impl SupervisorPort for RealSupervisor {
     }
     fn context_used_percent(&self, run_id: RunId) -> Option<u8> {
         self.0.context_used_percent(run_id)
+    }
+    async fn tell(&self, run_id: RunId, text: &str) -> Result<(), DepError> {
+        self.0.tell(run_id, text).await.map_err(|e| DepError::of(&e))
     }
 }
 

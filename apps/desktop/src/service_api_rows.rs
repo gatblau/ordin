@@ -851,6 +851,20 @@ macro_rules! delegate {
         let out = m.try_again_run(p0, p1).await.map_err(|e| $api.module_error(e))?;
         $api.restate(out)
     }};
+    ($api:expr, $ctx:expr, $input:expr, runs_steer) => {{
+        // runs.steer: ordin-host `steer_run` (OrdinHost.md OH-STEER-1; ServiceApi.md SVC-CG-2)
+        // spec: ordin-desktop/components/ServiceApi#SVC-CG-2
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.ordin_host)?;
+        let input = $input;
+        let p0 = $api.restate(input.workspace_id)?;
+        let p1 = $api.restate(input.run_id)?;
+        let out = m
+            .steer_run(p0, p1, input.text)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
     ($api:expr, $ctx:expr, $input:expr, runs_undo_changes) => {{
         // runs.undo_changes: ordin-host `undo_run_changes` (OrdinHost.md OH-UR-3)
         // spec: ordin-desktop/components/OrdinHost#OH-UR-3

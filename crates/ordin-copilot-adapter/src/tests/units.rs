@@ -98,7 +98,12 @@ fn copilot_models() {
 async fn the_adapter_offers_every_verb_as_copilot_local() {
     let h = Harness::new();
     assert_eq!(h.adapter.kind(), AdapterKind::CopilotLocal);
-    assert!(h.adapter.unsupported_verbs().is_empty());
+    // Before C-114 passes, telling a running agent is the one verb not offered (CPA-TELL-5).
+    // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-TELL-5
+    assert_eq!(
+        h.adapter.unsupported_verbs(),
+        &[ordin_runtime_adapter::AdapterVerb::Tell]
+    );
     assert_eq!(
         h.adapter.harness_models().harness(),
         HarnessKind::CopilotCli

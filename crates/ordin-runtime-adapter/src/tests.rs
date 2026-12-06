@@ -856,3 +856,28 @@ fn an_adapter_with_no_one_shot_run_answers_verb_not_offered() {
         serde_json::json!("ask")
     );
 }
+
+/// Feature: Tell a running agent — Edge case: an adapter without tell refuses it (RA-TELL-2). The
+/// test adapter keeps the trait's default.
+// spec: ordin-desktop/components/RuntimeAdapterInterface#RA-TELL-2
+#[test]
+fn an_adapter_without_tell_refuses_it() {
+    let adapter = scripted(AdapterKind::HostedAgent, &[]);
+    let handle = RunHandle {
+        run_id: run_id(),
+        adapter: AdapterKind::HostedAgent,
+        runtime_session_id: None,
+        remote_thread_id: None,
+    };
+    let told = block_on(adapter.tell(&ctx(), &handle, "use casual"));
+    assert!(matches!(
+        told,
+        Err(AdapterError::VerbNotOffered {
+            verb: AdapterVerb::Tell
+        })
+    ));
+    assert_eq!(
+        serde_json::to_value(AdapterVerb::Tell).unwrap(),
+        serde_json::json!("tell")
+    );
+}

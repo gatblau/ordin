@@ -794,8 +794,11 @@ impl RuntimeAdapter for ClaudeLocalAdapter {
     }
 
     /// 2C `AdapterVerb` table: `claude_local` offers every verb.
+    // Until confirmation item C-115 passes, telling a running agent is not offered and `tell` keeps
+    // the trait's refusal, so the start-up report names it (ADR-003).
+    // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-TELL-5
     fn unsupported_verbs(&self) -> &'static [AdapterVerb] {
-        &[]
+        &[AdapterVerb::Tell]
     }
 
     /// One question with no tools, at the model the level maps to (RA-ASK-4).

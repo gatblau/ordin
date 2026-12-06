@@ -1589,6 +1589,9 @@ Each prefix with the component specs that raise codes under it and the number of
 | `OH_MINUTES_FOLDER_UNKNOWN` | Ordin Host | MCP tool | — | no | `folder` names no local folder of the workspace (OH-MIN-6) (Approved by the user, 2026-01-31 ("approve as written")) | ET |
 | `OH_MINUTES_NOT_KEPT` | Ordin Host | internal | — | yes | Minutes run ended without `keep_minutes` (OH-MIN-1) (amended January 2026; user decision; Approved by the user January 2026) | ET |
 | `OH_MINUTES_PATH_INVALID` | Ordin Host | MCP tool | — | no | A file path that is not relative or leaves its folder, or an export extension that does not match (OH-MIN-6, OH-MIN-8) (Approved by the user, 2026-01-31 ("approve as written")) | ET |
+| `OH_RUN_ENDED` | Ordin Host | Service API | 200 (`kind: error`) | no | Steering a coding run that has ended (OrdinHost.md OH-STEER-3); added 2026-12-06 | ET |
+| `OH_STEER_NOT_STARTED` | Ordin Host | Service API | 200 (`kind: error`) | no | Steering a coding run that waits to start; nothing is queued (OrdinHost.md OH-STEER-3); added 2026-12-06 | ET |
+| `OH_STEER_UNSUPPORTED` | Ordin Host | Service API | 200 (`kind: error`) | no | Steering a coding run whose agent offers no tell (OrdinHost.md OH-STEER-3); added 2026-12-06 | ET |
 | `OH_TRANSCRIPTION_NOT_READY` | Ordin Host | MCP tool | — | no | `read_transcription` on a job that is not text for Ordin, or not ready (OH-MIN-7) (Approved by the user, 2026-01-31 ("approve as written")) | ET |
 | `OH_NAME_SUFFIXED` | Ordin Host | Service API | 200 (`kind: error`) | no | Name already used on import | ET |
 | `OH_NEEDS_AGENTS` | Ordin Host | Service API | 200 (`kind: error`) | no | Immediate start of a workflow that needs agents | ET |
@@ -1818,6 +1821,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `RA_MODEL_UNKNOWN` | Runtime Adapter Interface | Service API | 200 (`kind: error`) | no | Model given to a remote adapter | ET |
 | `RA_PLAN_INVALID` | Runtime Adapter Interface | internal | — | no | Harness plan outside 3–7 steps or 1–80 characters | ET |
 | `RA_RESUME_MISMATCH` | Runtime Adapter Interface *(also: Hosted Agent Adapter)* | Service API | 200 (`kind: error`) | no | An adapter's own input check fails | ET |
+| `RA_RUN_PAUSED` | Runtime Adapter Interface | Service API | 200 (`kind: error`) | no | A message told to a run that is paused (RuntimeAdapterInterface.md RA-TELL-3); added 2026-12-06 | ET |
 | `RA_SIGNED_OUT` | Runtime Adapter Interface *(also: Session Supervisor)* | Service API | 200 (`kind: error`) | no | Harness signed out | ET |
 | `RA_SNAPSHOT_INCONSISTENT` | Runtime Adapter Interface | Service API | 200 (`kind: error`) | no | Snapshot end and state disagree | ET |
 | `RA_TARGET_MISMATCH` | Runtime Adapter Interface *(also: Hosted Agent Adapter, Session Supervisor, Slack Thread Adapter)* | Service API | 200 (`kind: error`) | no | An adapter's own input check fails | ET |
@@ -2238,10 +2242,12 @@ Each prefix with the component specs that raise codes under it and the number of
 | `SUP_RUN_ENDED` | Session Supervisor | Service API | 200 (`kind: error`) | no | Cancel or resume of an ended run | ET |
 | `SUP_RUN_NOT_FOUND` | Session Supervisor | Service API | 200 (`kind: error`) | no | Session record saved for an unknown or ended run (J.5) | ET |
 | `SUP_RUN_NOT_PAUSED` | Session Supervisor | Service API | 200 (`kind: error`) | no | Answer to a run not paused for the person (F) | ET |
+| `SUP_RUN_NOT_RUNNING` | Session Supervisor | Service API | 200 (`kind: error`) | no | A message told to a run that is paused or not live here (SessionSupervisor.md SUP-TELL-3); added 2026-12-06 | ET |
 | `SUP_SEED_EMPTY` | Session Supervisor | Service API | 200 (`kind: error`) | no | Conversation seed empty (J.1) | ET |
 | `SUP_STOPPING` | Session Supervisor | Service API | 200 (`kind: error`) | no | New run while shutting down | ET |
 | `SUP_STORE_UNAVAILABLE` | Session Supervisor | Service API | 200 (`kind: error`) | yes | Store unavailable | ET |
 | `SUP_TARGET_IS_CREW` | Session Supervisor | Service API | 200 (`kind: error`) | no | A crew task submitted here (A.1) | ET |
+| `SUP_TELL_TEXT_INVALID` | Session Supervisor | Service API | 200 (`kind: error`) | no | A message told to a run is empty or longer than 4,000 characters (SessionSupervisor.md SUP-TELL-2); added 2026-12-06 | ET |
 | `SUP_VERB_NOT_OFFERED` | Session Supervisor | Service API | 200 (`kind: error`) | no | Adapter lacks the verb (F) | ET |
 | `SVC_BACKEND_ID_MALFORMED` | Service API | Service API | 200 (`kind: error`) | no | value: UUID version 7, lowercase, 36 characters | 2C |
 | `SVC_BACKEND_UNKNOWN` | Service API *(also: Command Bridge)* | Service API | 404 | no | Backend id is not this core | ET |

@@ -53,6 +53,22 @@ pub trait RuntimeAdapter: Send + Sync {
     /// cancel, where the route offers it; otherwise `AdapterError::VerbNotOffered`.
     async fn cancel(&self, ctx: &AdapterContext, run: &RunHandle) -> Result<(), AdapterError>;
 
+    /// tell: one more message for a run that is working and not paused (ADR-128). The agent reads it
+    /// at its next step; it never ends, pauses or restarts the run. Where the route cannot do this,
+    /// `AdapterError::VerbNotOffered { verb: AdapterVerb::Tell }`.
+    // spec: ordin-desktop/components/RuntimeAdapterInterface#RA-TELL-2
+    async fn tell(
+        &self,
+        ctx: &AdapterContext,
+        run: &RunHandle,
+        text: &str,
+    ) -> Result<(), AdapterError> {
+        let _ = (ctx, run, text);
+        Err(AdapterError::VerbNotOffered {
+            verb: AdapterVerb::Tell,
+        })
+    }
+
     /// One question, answered once, with no tools and no session kept. An adapter with no one-shot
     /// run keeps this default; the hosted, Slack and NATS adapters do.
     // spec: ordin-desktop/components/RuntimeAdapterInterface#RA-ASK-1

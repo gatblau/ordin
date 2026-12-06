@@ -57,8 +57,11 @@ pub enum AdapterVerb {
     Resume,
     Read,
     Cancel,
-    /// One question, answered once, with no tools and no session kept (RA-ASK-1). `Tell`
-    /// (RA-TELL-1), which the spec places before it, is not built yet.
+    /// One more message for a run that is working and not paused, which the agent reads while it
+    /// carries on (ADR-128).
+    // spec: ordin-desktop/components/RuntimeAdapterInterface#RA-TELL-1
+    Tell,
+    /// One question, answered once, with no tools and no session kept (RA-ASK-1).
     // spec: ordin-desktop/components/RuntimeAdapterInterface#RA-ASK-1
     Ask,
 }

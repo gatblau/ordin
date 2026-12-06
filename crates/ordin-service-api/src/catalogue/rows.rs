@@ -153,6 +153,7 @@ service_catalogue! {
     runs stop runs_stop => ::ordin_service_api::commands::runs::RunsStopInput => ::ordin_service_api::Done, Any, Change, Interactive;
     runs answer runs_answer => ::ordin_service_api::commands::runs::RunsAnswerInput => ::ordin_service_api::Done, Any, Change, Interactive;
     runs try_again runs_try_again => ::ordin_service_api::commands::runs::RunsTryAgainInput => ::ordin_service_api::commands::runs::RunsTryAgainResult, Any, Change, Interactive;
+    runs steer runs_steer => ::ordin_service_api::commands::runs::RunsSteerInput => ::ordin_service_api::commands::runs::SteerOutcome, Local, Change, Interactive;
     runs undo_changes runs_undo_changes => ::ordin_service_api::commands::runs::RunsUndoChangesInput => ::ordin_service_api::commands::runs::RunUndone, Any, Change, Interactive;
     runs start_task runs_start_task => ::ordin_service_api::commands::runs::RunsStartTaskInput => ::ordin_service_api::commands::runs::RunsStartTaskResult, Any, Change, Interactive;
     crews get crews_get => ::ordin_service_api::commands::crews::CrewsGetInput => ::ordin_service_api::commands::crews::CrewsGetResult, Any, Read, Interactive;

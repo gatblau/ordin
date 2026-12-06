@@ -158,6 +158,17 @@ pub enum TryAgainOutcome {
     Waiting { text: String },
 }
 
+/// What steering one run did (OH-STEER-1); restated as the Service API's `SteerOutcome`.
+// spec: ordin-desktop/components/OrdinHost#OH-STEER-1
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SteerOutcome {
+    /// The running run was told the message.
+    Told,
+    /// The run was paused on the person's question, and the message answered it.
+    Answered,
+}
+
 /// What `runs.start_task` did (OH-TF-1); restated as the Service API's `RunsStartTaskResult`.
 // spec: ordin-desktop/components/OrdinHost#OH-TF-1
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

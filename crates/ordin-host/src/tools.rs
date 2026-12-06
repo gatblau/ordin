@@ -13,7 +13,7 @@ use ordin_memory_service::{
     RememberFactsInput, RememberInput, ThingInput, WiderMode,
 };
 use ordin_package_catalogue::{ChangeChoiceInput, PackChoice, PendingChoice};
-use ordin_runtime_adapter::{PauseReason, RunEndReason, RunEvent};
+use ordin_runtime_adapter::{PauseReason, ResumeDecision, RunEndReason, RunEvent};
 use ordin_service_api::blocks::{
     Block, BlockCheckContext, FormBlock, FormField, FormInput, MessageBlock,
 };
@@ -38,9 +38,13 @@ const PLAN_FIRST_ARGUMENT: &str = "plan_first";
 const PLAN_FIRST_SENTENCE: &str = "Plan first: state 3 to 7 steps in the person's words with `plan`, then mark each step now when you start it and done when it is finished.";
 /// 2C `Task`: free text 1–8,000 characters (LD-40).
 const TASK_FREE_TEXT_MAX_CHARS: usize = 8_000;
+/// OH-STEER-2 (1): a message steering one run is 1 to 4,000 characters.
+const STEER_TEXT_MAX: usize = 4_000;
 use ordin_service_api::commands::ordin::MessageAuthor;
 use ordin_types::common::AgentRef;
-use ordin_types::domain::runs::{RunOrigin, RunState, Task, TaskArgument, TaskTarget};
+use ordin_types::domain::runs::{
+    RunOrigin, RunPauseReason, RunState, Task, TaskArgument, TaskTarget,
+};
 use ordin_types::time::Timestamp;
 use ordin_types::wire::knowledge_query::UnansweredReason;
 use ordin_types::{AgentInstanceId, MemoryFactId, RunId, TaskId, WorkspaceId};
@@ -1537,6 +1541,99 @@ impl OrdinHost {
             Delegated8::Waiting(o) => waiting(o),
             Delegated8::Failed(f) => Err(failed(f)),
         }
+    }
+
+    /// OH-STEER-1: one message from the person for one coding run, from its task screen. Only that
+    /// run receives it; Ordin's conversation is not told, and the text is never journalled.
+    // spec: ordin-desktop/components/OrdinHost#OH-STEER-1
+    // spec: ordin-desktop/components/OrdinHost#OH-STEER-2
+    pub async fn steer_run(
+        &self,
+        workspace_id: WorkspaceId,
+        run_id: RunId,
+        text: String,
+    ) -> Result<crate::SteerOutcome, crate::OhError> {
+        use crate::{OhError, SteerOutcome};
+        let chars = text.chars().count();
+        if chars == 0 || chars > STEER_TEXT_MAX {
+            return Err(OhError::input("OH_INPUT_INVALID", "text"));
+        }
+        let (run, owner, task) = self
+            .ports
+            .supervisor
+            .run_task(run_id)
+            .await
+            .map_err(|e| OhError::dependency("supervisor", &e))?
+            .ok_or(OhError::RunUnknown)?;
+        if owner != workspace_id {
+            return Err(OhError::RunUnknown);
+        }
+        let Some(task) = task else {
+            return Err(OhError::input("OH_INPUT_INVALID", "run_id"));
+        };
+        let coding = self
+            .ports
+            .projects
+            .is_coding_task(task.id)
+            .await
+            .map_err(|e| OhError::dependency("projects", &e))?;
+        if !coding {
+            return Err(OhError::input("OH_INPUT_INVALID", "run_id"));
+        }
+        let queued = run.state == RunState::Queued;
+        // spec: ordin-desktop/components/OrdinHost#OH-STEER-3
+        let refused = |e: &crate::ports::DepError| match e.code.as_str() {
+            "SUP_RUN_ENDED" => OhError::RunEnded,
+            "SUP_VERB_NOT_OFFERED" => OhError::SteerUnsupported,
+            // SPEC-GAP-1: OH-STEER-3 names `RunNotRunning` only for a run that waits to start; a
+            // run paused on something other than a question answers it too, and is reported as
+            // the Supervisor's own refusal.
+            "SUP_RUN_NOT_RUNNING" if queued => OhError::SteerNotStarted,
+            _ => OhError::dependency("supervisor", e),
+        };
+        let outcome = match run.state {
+            RunState::Queued => return Err(OhError::SteerNotStarted),
+            RunState::Paused if run.pause_reason == Some(RunPauseReason::Person) => {
+                self.ports
+                    .supervisor
+                    .resume_with_decision(run_id, ResumeDecision::Answer { text })
+                    .await
+                    .map_err(|e| refused(&e))?;
+                SteerOutcome::Answered
+            }
+            RunState::Running | RunState::Paused => {
+                self.ports
+                    .supervisor
+                    .tell(run_id, &text)
+                    .await
+                    .map_err(|e| refused(&e))?;
+                SteerOutcome::Told
+            }
+            _ => return Err(OhError::RunEnded),
+        };
+        // spec: ordin-desktop/components/OrdinHost#OH-STEER-4
+        tracing::info!(
+            component = COMPONENT,
+            run_id = run_id.to_string().as_str(),
+            "ordin_host.run_steered"
+        );
+        let entry = ordin_journal::NewJournalEntry {
+            kind: "run_steered".to_owned(),
+            component: COMPONENT.to_owned(),
+            run_id: Some(run_id),
+            crew_run_id: None,
+            workspace_id: Some(workspace_id),
+            summary: "The person sent one coding run a message.".to_owned(),
+            data: json!({ "run_id": run_id.to_string() }),
+        };
+        if let Err(e) = self.ports.journal.append_entry(entry).await {
+            tracing::error!(
+                component = COMPONENT,
+                code = e.code.as_str(),
+                "ordin_host.journal_failed"
+            );
+        }
+        Ok(outcome)
     }
 
     /// OH-UR-1: **Undo these changes** on an ended task. The File Service puts back what the run

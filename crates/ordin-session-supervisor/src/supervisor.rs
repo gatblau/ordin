@@ -39,6 +39,9 @@ use crate::validate::{self, is_ended, is_local};
 
 /// The adapter call deadline (`AdapterContext.deadline`) for `start`, `resume`, `read`, `cancel`.
 pub(crate) const ADAPTER_DEADLINE: Duration = Duration::from_secs(30);
+/// SUP-TELL-2: a message told to a running run is 1 to 4,000 characters, and the adapter has 10 s.
+const TELL_TEXT_MAX: usize = 4_000;
+const TELL_DEADLINE: Duration = Duration::from_secs(10);
 /// Broadcast buffer per supervised run (*Performance*: 256 events).
 const BROADCAST_EVENTS: usize = 256;
 /// Most start-up reports kept for `get`.
@@ -968,6 +971,77 @@ impl SessionSupervisor {
                     self.spawn_locked(&mut state, launch);
                 }
             }
+        }
+        Ok(())
+    }
+
+    // ---- F2. Tell
+
+    /// One more message for a run that is working and not paused (ADR-128). The text is never
+    /// logged or journalled.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-TELL-1
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-TELL-2
+    pub async fn tell(&self, run_id: RunId, text: &str) -> Result<(), SupervisorError> {
+        let chars = text.chars().count();
+        if chars == 0 || chars > TELL_TEXT_MAX {
+            return Err(SupervisorError::StartInvalid {
+                code: "SUP_TELL_TEXT_INVALID",
+            });
+        }
+        // Runs on the agent profile may move between workers.
+        if self.config.program.is_agent() {
+            return Err(SupervisorError::VerbNotOffered(AdapterVerb::Tell));
+        }
+        let live = {
+            let state = self.lock();
+            state.live.get(&run_id).map(|l| {
+                (
+                    l.adapter.clone(),
+                    l.handle.clone(),
+                    l.paused_on.is_some(),
+                    l.token.clone(),
+                )
+            })
+        };
+        let Some((adapter, handle, paused, token)) = live else {
+            let row = store::get_run(&self.datastore, run_id)
+                .await?
+                .ok_or(SupervisorError::RunNotFound)?;
+            if is_ended(row.run.state) {
+                return Err(SupervisorError::RunEnded);
+            }
+            return Err(SupervisorError::RunNotRunning);
+        };
+        if paused {
+            return Err(SupervisorError::RunNotRunning);
+        }
+        check_verb(adapter.as_ref(), AdapterVerb::Tell)
+            .map_err(|_| SupervisorError::VerbNotOffered(AdapterVerb::Tell))?;
+        let handle = handle.ok_or(SupervisorError::RunNotRunning)?;
+        let ctx = AdapterContext {
+            correlation_id: run_id.to_string(),
+            deadline: std::time::Instant::now() + TELL_DEADLINE,
+            cancel: token.child_token(),
+        };
+        tokio::time::timeout(TELL_DEADLINE, adapter.tell(&ctx, &handle, text))
+            .await
+            .unwrap_or(Err(AdapterError::Deadline))
+            .map_err(SupervisorError::Adapter)?;
+        tracing::info!(run_id = run_id.to_string().as_str(), "supervisor.run.told");
+        let kept = self
+            .journal
+            .append_entry(ordin_journal::NewJournalEntry {
+                kind: "run_told".into(),
+                component: Self::MODULE.into(),
+                run_id: Some(run_id),
+                crew_run_id: None,
+                workspace_id: None,
+                summary: "A running run was told one more message.".into(),
+                data: serde_json::json!({ "run_id": run_id.to_string() }),
+            })
+            .await;
+        if let Err(e) = kept {
+            crate::run::journal_failed(run_id, "run_told", &e);
         }
         Ok(())
     }

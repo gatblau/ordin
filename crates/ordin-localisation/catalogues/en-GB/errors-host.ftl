@@ -114,3 +114,6 @@ error-wff-too-deep = A workflow can have up to 50 steps, nested up to 4 levels d
 error-wff-too-many-steps = A workflow can have up to 50 steps and blocks in all. Remove some.
 error-wff-use-not-on-path = A step uses a result that isn't available at that point. Use a result from an earlier step on the same path.
 error-wff-version-gap = The version numbers don't follow on one by one. Save again to carry on from the latest.
+error-oh-run-ended = This run has finished; start a new one to change it.
+error-oh-steer-not-started = It hasn't started yet; your message can go once it does.
+error-oh-steer-unsupported = This agent can't take a message while it works. Stop it and start again with your change.

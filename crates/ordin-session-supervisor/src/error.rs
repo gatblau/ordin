@@ -35,10 +35,12 @@ pub const ALL_CODES: &[&str] = &[
     "SUP_RUN_ENDED",
     "SUP_RUN_NOT_FOUND",
     "SUP_RUN_NOT_PAUSED",
+    "SUP_RUN_NOT_RUNNING",
     "SUP_SEED_EMPTY",
     "SUP_STOPPING",
     "SUP_STORE_UNAVAILABLE",
     "SUP_TARGET_IS_CREW",
+    "SUP_TELL_TEXT_INVALID",
     "SUP_VERB_NOT_OFFERED",
     "TASK_ARGUMENTS_INVALID",
     "TASK_COMMAND_INVALID",
@@ -63,6 +65,10 @@ pub enum SupervisorError {
     RunEnded,
     #[error("run not paused")]
     RunNotPaused,
+    /// The run exists and has not ended, but is paused or not live in this instance (SUP-TELL-3).
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-TELL-3
+    #[error("run not running")]
+    RunNotRunning,
     #[error("verb not offered")]
     VerbNotOffered(AdapterVerb),
     #[error("stopping")]
@@ -85,6 +91,7 @@ impl SupervisorError {
             SupervisorError::RunNotFound => "SUP_RUN_NOT_FOUND",
             SupervisorError::RunEnded => "SUP_RUN_ENDED",
             SupervisorError::RunNotPaused => "SUP_RUN_NOT_PAUSED",
+            SupervisorError::RunNotRunning => "SUP_RUN_NOT_RUNNING",
             SupervisorError::VerbNotOffered(_) => "SUP_VERB_NOT_OFFERED",
             SupervisorError::Stopping => "SUP_STOPPING",
             SupervisorError::Store(_) | SupervisorError::Journal(_) => "SUP_STORE_UNAVAILABLE",

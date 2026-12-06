@@ -5592,3 +5592,162 @@ fn row_an_older_file_reads_with_the_switch_off_and_no_repository() {
     assert!(!file.commit_when_finishes);
     assert_eq!(code_in_of(&file), None);
 }
+
+/// OH-STEER: a coding run of `agent` in the fixture's workspace in `state` (and `pause`), as the
+/// Supervisor stand-in keeps it, with its task registered as a coding task.
+fn coding_run(f: &Fixture, agent: &DirectoryAgent, state: &str, pause: Option<&str>) -> RunId {
+    let (run_id, task) = stopped_task(f, f.ws, agent, state);
+    if let Some(reason) = pause {
+        let mut stored = f.supervisor.stored.lock().unwrap();
+        let entry = stored.get_mut(&run_id).expect("stored");
+        entry.0.pause_reason = serde_json::from_value(json!(reason)).unwrap();
+    }
+    f.projects
+        .coding
+        .lock()
+        .unwrap()
+        .push(ordin_projects::StartCodingTask {
+            project_id: ProjectId::new(),
+            origin: ordin_types::domain::RunOrigin::Task { task_id: task.id },
+            agent_instance_id: agent.agent_instance_id,
+            request: "Add retry".to_owned(),
+            task_name: "retry".to_owned(),
+            attempt_group_id: None,
+            based_on: None,
+        });
+    run_id
+}
+
+// Scenario: Happy path — the message reaches that run only (OH-STEER-1, OH-STEER-2)
+// spec: ordin-desktop/components/OrdinHost#OH-STEER-2
+#[tokio::test]
+async fn happy_path_steering_reaches_that_run_only() {
+    let (f, a, b) = background().await;
+    f.open().await;
+    let run_a = coding_run(&f, &a, "running", None);
+    let _run_b = coding_run(&f, &b, "running", None);
+    let turns_before = f.supervisor.turns.lock().unwrap().len();
+    let outcome = f
+        .host
+        .steer_run(f.ws, run_a, "Leave the tests alone".to_owned())
+        .await
+        .unwrap();
+    assert_eq!(outcome, crate::SteerOutcome::Told);
+    assert_eq!(
+        f.supervisor.told.lock().unwrap().as_slice(),
+        &[(run_a, "Leave the tests alone".to_owned())]
+    );
+    assert_eq!(
+        f.supervisor.turns.lock().unwrap().len(),
+        turns_before,
+        "Ordin's conversation run receives nothing"
+    );
+}
+
+// Scenario: Happy path — a paused run is answered (OH-STEER-2)
+#[tokio::test]
+async fn happy_path_a_paused_run_is_answered() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = coding_run(&f, &a, "paused", Some("person"));
+    let outcome = f
+        .host
+        .steer_run(f.ws, run, "Use the existing helper".to_owned())
+        .await
+        .unwrap();
+    assert_eq!(outcome, crate::SteerOutcome::Answered);
+    assert!(f
+        .supervisor
+        .turns
+        .lock()
+        .unwrap()
+        .contains(&(run, "Use the existing helper".to_owned())));
+    assert!(f.supervisor.told.lock().unwrap().is_empty());
+}
+
+// Scenario: Error case — the run has ended (OH-STEER-3)
+// Row: The run has ended
+// spec: ordin-desktop/components/OrdinHost#OH-STEER-3
+#[tokio::test]
+async fn error_case_steering_a_run_that_has_ended() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = coding_run(&f, &a, "completed", None);
+    let e = f.host.steer_run(f.ws, run, "too late".to_owned()).await.unwrap_err();
+    assert_eq!(e.code(), "OH_RUN_ENDED");
+    assert_eq!(e.message(), "This run has finished; start a new one to change it.");
+    // The Supervisor's own answer for a run that ended between the read and the call.
+    let run = coding_run(&f, &a, "running", None);
+    f.f.always("supervisor.tell", "SUP_RUN_ENDED", false);
+    let e = f.host.steer_run(f.ws, run, "too late".to_owned()).await.unwrap_err();
+    assert_eq!(e.code(), "OH_RUN_ENDED");
+}
+
+// Scenario: Error case — the run waits to start (OH-STEER-3)
+// Row: The run waits to start
+#[tokio::test]
+async fn error_case_steering_a_run_that_waits_to_start() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = coding_run(&f, &a, "queued", None);
+    let e = f.host.steer_run(f.ws, run, "first".to_owned()).await.unwrap_err();
+    assert_eq!(e.code(), "OH_STEER_NOT_STARTED");
+    assert!(f.supervisor.told.lock().unwrap().is_empty(), "nothing is queued");
+}
+
+// Row: The adapter does not offer `Tell`
+#[tokio::test]
+async fn error_case_steering_an_agent_that_takes_no_message() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = coding_run(&f, &a, "running", None);
+    f.f.always("supervisor.tell", "SUP_VERB_NOT_OFFERED", false);
+    let e = f.host.steer_run(f.ws, run, "stop".to_owned()).await.unwrap_err();
+    assert_eq!(e.code(), "OH_STEER_UNSUPPORTED");
+}
+
+// Row: Text empty or over 4,000 characters, or not a coding run
+#[tokio::test]
+async fn error_case_steering_with_bad_text_or_a_plain_run() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = coding_run(&f, &a, "running", None);
+    for text in [String::new(), "x".repeat(4_001)] {
+        let e = f.host.steer_run(f.ws, run, text).await.unwrap_err();
+        assert_eq!(e.code(), "OH_INPUT_INVALID");
+    }
+    let (plain, _) = stopped_task(&f, f.ws, &a, "running");
+    let e = f.host.steer_run(f.ws, plain, "hello".to_owned()).await.unwrap_err();
+    assert_eq!(e.code(), "OH_INPUT_INVALID");
+    assert!(f.supervisor.told.lock().unwrap().is_empty());
+}
+
+// Row: The run is unknown or of another workspace
+#[tokio::test]
+async fn error_case_steering_another_workspace_s_run() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let (other, _) = stopped_task(&f, ordin_types::WorkspaceId::new(), &a, "running");
+    let e = f.host.steer_run(f.ws, other, "hello".to_owned()).await.unwrap_err();
+    assert_eq!(e.code(), "OH_RUN_UNKNOWN");
+    let e = f.host.steer_run(f.ws, RunId::new(), "hello".to_owned()).await.unwrap_err();
+    assert_eq!(e.code(), "OH_RUN_UNKNOWN");
+}
+
+// Scenario: Security — the text is not journalled (OH-STEER-4)
+// spec: ordin-desktop/components/OrdinHost#OH-STEER-4
+#[tokio::test]
+async fn security_the_steering_text_is_not_journalled() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = coding_run(&f, &a, "running", None);
+    f.host
+        .steer_run(f.ws, run, "secret plan".to_owned())
+        .await
+        .unwrap();
+    let entries = f.journal.entries.lock().unwrap();
+    let steered: Vec<_> = entries.iter().filter(|e| e.kind == "run_steered").collect();
+    assert_eq!(steered.len(), 1);
+    assert!(!steered[0].data.to_string().contains("secret plan"));
+    assert!(!steered[0].summary.contains("secret plan"));
+}
