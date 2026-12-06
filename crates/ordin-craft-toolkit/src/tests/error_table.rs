@@ -69,7 +69,10 @@ async fn row_app_not_approved() {
         .unwrap_err();
     assert_eq!(failure.code, "CRAFT_NOT_APPROVED");
     assert!(!failure.retryable);
-    assert_eq!(failure.message, "Your shared settings don't allow this app.");
+    assert_eq!(
+        failure.message,
+        "Your shared settings don't allow this app."
+    );
     assert_error(&CraftError::NotApproved, "CRAFT_NOT_APPROVED", false);
 }
 

@@ -5,7 +5,10 @@ use crate::catalogue::{bundled_text, entries_by_id};
 /// The words LOC-NC-1 keeps out of each bundled catalogue, compared in lower case.
 const WORDS: &[(&str, &[&str])] = &[
     ("en-GB", &["company", "companies"]),
-    ("es-ES", &["empresa", "empresas", "corporativa", "corporativo"]),
+    (
+        "es-ES",
+        &["empresa", "empresas", "corporativa", "corporativo"],
+    ),
     ("fr-FR", &["entreprise", "entreprises"]),
     ("de-DE", &["firma", "unternehmen"]),
 ];

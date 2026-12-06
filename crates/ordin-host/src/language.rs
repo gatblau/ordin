@@ -104,7 +104,13 @@ impl OrdinHost {
         }
         // OH-LG-3b: step 36's rules for that one field.
         let mut v = self.voice_settings().await.map_err(failed)?;
-        let fixed = || fail("VOICE_FIXED_BY_COMPANY", "Your shared settings set this.", false);
+        let fixed = || {
+            fail(
+                "VOICE_FIXED_BY_COMPANY",
+                "Your shared settings set this.",
+                false,
+            )
+        };
         match args {
             ChangeSettingArgs::Tone { value } => {
                 if v.tone.set_by == SetBy::Company {
