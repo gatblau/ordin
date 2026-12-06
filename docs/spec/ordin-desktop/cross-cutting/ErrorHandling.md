@@ -1707,6 +1707,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `PROF_UNVERIFIED_ACTIVATION` | Organisation Profile | Service API | 200 (`kind: error`) | no | Activation of a row that is not `verified` | ET |
 | `PROF_VERSION_NOT_NEWER` | Organisation Profile | Service API | 200 (`kind: error`) | no | Version not newer than the active one | ET |
 | `PROJ_BRANCH_EXISTS` | Project Service | Service API | 200 (`kind: error`) | no | Branch name taken | ET |
+| `PROJ_BRANCH_IN_USE` | Project Service | Service API | 200 (`kind: error`) | no | The engineer's working copy has the workflow branch checked out (ProjectService.md PRJ-CG-7; added 2026-12-06) | 2C |
 | `PROJ_BRANCH_MISMATCH` | Project Service | Service API | 200 (`kind: error`) | no | 2C rule broken | ET |
 | `PROJ_CHECKS_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | 2C rule broken | ET |
 | `PROJ_CHECK_DENIED` | Project Service | Service API | 200 (`kind: error`) | no | Check command denied by the rules or the person | ET |
@@ -1726,9 +1727,11 @@ Each prefix with the component specs that raise codes under it and the number of
 | `PROJ_NOT_FOUND` | Project Service | Service API | 200 (`kind: error`) | no | Project id unknown | ET |
 | `PROJ_ORIGIN_CHANGED` | Project Service | Service API | 200 (`kind: error`) | no | Remote moved since the files were read | ET |
 | `PROJ_PLACE_ALREADY_OPEN` | Project Service | Service API | 200 (`kind: error`) | no | Place already open as a project | ET |
+| `PROJ_PUSH_DENIED` | Project Service | Service API | 200 (`kind: error`) | no | The person rejected the push card of a workflow branch (ProjectService.md PRJ-CG-6; added 2026-12-06) | 2C |
 | `PROJ_PUSH_REFUSED` | Project Service | Service API | 200 (`kind: error`) | yes | Push rejected (permission, protected branch, non-fast-forward) | ET |
 | `PROJ_RATE_LIMITED` | Project Service | Service API | 200 (`kind: error`) | yes | Host rate limit | ET |
 | `PROJ_REMOTE_UNREACHABLE` | Project Service | Service API | 200 (`kind: error`) | yes | Remote unreachable, unsupported host, SSH remote | ET |
+| `PROJ_REMOVE_NOT_CONFIRMED` | Project Service | Service API | 200 (`kind: error`) | no | Remove branch sent without confirmation (ProjectService.md PRJ-CG-7; added 2026-12-06) | 2C |
 | `PROJ_SERVER_CHECK_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | Language server's version unreadable (retryable) or untested (returned permanent) (PRJ-LSF-3) | ET |
 | `PROJ_SERVER_INSTALL_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | Language server could not be installed | ET |
 | `PROJ_SERVER_NOT_FOUND` | Project Service | Service API | 200 (`kind: error`) | no | The language's server is not on this computer (PRJ-LSF-3) | ET |
@@ -1740,6 +1743,9 @@ Each prefix with the component specs that raise codes under it and the number of
 | `PROJ_TOO_MANY_ATTEMPTS` | Project Service | Service API | 200 (`kind: error`) | no | Attempts above the company's cap | ET |
 | `PROJ_TOO_MANY_FOLLOWED` | Project Service | Service API | 200 (`kind: error`) | no | More than 20 followed repositories | ET |
 | `PROJ_UNDECIDED_CHANGES` | Project Service | Service API | 200 (`kind: error`) | no | Commit while changes wait for a decision | ET |
+| `PROJ_WORKFLOW_BRANCH_NOT_FOUND` | Project Service | Service API | 200 (`kind: error`) | no | No such workflow branch, or it was brought in or removed (ProjectService.md PRJ-CG-5 to PRJ-CG-7; added 2026-12-06) | 2C |
+| `PROJ_WORKFLOW_CHECKS_FAILED` | Project Service | Service API | 200 (`kind: error`) | no | A check command failed before a workflow commit (ProjectService.md PRJ-WFC-4; added 2026-12-06) | 2C |
+| `PROJ_WORKFLOW_COMMIT_OFF` | Project Service | Service API | 200 (`kind: error`) | no | The workflow's or the workspace's commit switch is off (ProjectService.md PRJ-WFC-3, PRJ-CG-8; added 2026-12-06) | 2C |
 | `PROJ_WORKING_COPY_DIRTY` | Project Service | Service API | 200 (`kind: error`) | no | Switch would overwrite uncommitted changes | ET |
 | `PROJ_WORKTREE_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | Worktree or branch could not be created or removed | ET |
 | `PUB_AUDIENCE_INVALID` | File Service | Service API | 200 (`kind: error`) | no | Published copy `audience` outside 1–500 characters | 2C |

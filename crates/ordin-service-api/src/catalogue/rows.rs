@@ -362,6 +362,10 @@ service_catalogue! {
     projects open projects_open => ::ordin_service_api::commands::projects::ProjectsOpenInput => ::ordin_service_api::commands::projects::Project, Local, Change, Interactive;
     projects get projects_get => ::ordin_service_api::commands::projects::ProjectsGetInput => ::ordin_service_api::commands::projects::Project, Local, Read, Interactive;
     projects for_place projects_for_place => ::ordin_service_api::commands::projects::ProjectsForPlaceInput => Option<::ordin_service_api::commands::projects::Project>, Local, Read, Interactive;
+    projects workflow_branches projects_workflow_branches => ::ordin_service_api::commands::projects::ProjectsWorkflowBranchesInput => Vec<::ordin_service_api::commands::projects::WorkflowBranch>, Local, Read, Interactive;
+    projects bring_in_branch projects_bring_in_branch => ::ordin_service_api::commands::projects::ProjectsBringInBranchInput => ::ordin_service_api::commands::projects::ReviewTask, Local, Change, Interactive;
+    projects push_branch projects_push_branch => ::ordin_service_api::commands::projects::ProjectsPushBranchInput => ::ordin_service_api::commands::projects::ProjectsPushBranchResult, Local, Change, Interactive;
+    projects remove_branch projects_remove_branch => ::ordin_service_api::commands::projects::ProjectsRemoveBranchInput => ::ordin_service_api::Done, Local, Change, Interactive;
     projects close projects_close => ::ordin_service_api::commands::projects::ProjectsCloseInput => ::ordin_service_api::commands::projects::Project, Local, Change, Interactive;
     projects status projects_status => ::ordin_service_api::commands::projects::ProjectsStatusInput => Vec<::ordin_service_api::commands::projects::StatusEntry>, Local, Read, Interactive;
     projects diff projects_diff => ::ordin_service_api::commands::projects::ProjectsDiffInput => String, Local, Read, Interactive;

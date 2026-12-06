@@ -21347,6 +21347,24 @@
       ],
       "type": "object"
     },
+    "ProjectsBringInBranchInput": {
+      "additionalProperties": false,
+      "description": "`projects.bring_in_branch` (PRJ-CG-5); person only (SVC-CG-4).",
+      "properties": {
+        "branch": {
+          "type": "string"
+        },
+        "project_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "branch"
+      ],
+      "type": "object"
+    },
     "ProjectsCancelCloneInput": {
       "additionalProperties": false,
       "description": "`projects.cancel_clone` (SVC-CL-3).",
@@ -21736,6 +21754,37 @@
       ],
       "type": "object"
     },
+    "ProjectsPushBranchInput": {
+      "additionalProperties": false,
+      "description": "`projects.push_branch` (PRJ-CG-6), always through the approval card; person only (SVC-CG-4).",
+      "properties": {
+        "branch": {
+          "type": "string"
+        },
+        "project_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "branch"
+      ],
+      "type": "object"
+    },
+    "ProjectsPushBranchResult": {
+      "description": "`projects.push_branch`'s answer (W-CG-8).",
+      "properties": {
+        "approval_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "approval_id"
+      ],
+      "type": "object"
+    },
     "ProjectsPushInput": {
       "additionalProperties": false,
       "description": "`projects.push`.",
@@ -21770,6 +21819,28 @@
       },
       "required": [
         "address"
+      ],
+      "type": "object"
+    },
+    "ProjectsRemoveBranchInput": {
+      "additionalProperties": false,
+      "description": "`projects.remove_branch` (PRJ-CG-7); person only (SVC-CG-4).",
+      "properties": {
+        "branch": {
+          "type": "string"
+        },
+        "confirmed": {
+          "type": "boolean"
+        },
+        "project_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "branch",
+        "confirmed"
       ],
       "type": "object"
     },
@@ -22095,6 +22166,20 @@
         "terminal",
         "cols",
         "rows"
+      ],
+      "type": "object"
+    },
+    "ProjectsWorkflowBranchesInput": {
+      "additionalProperties": false,
+      "description": "`projects.workflow_branches` (PRJ-CG-4): the rows not removed and not brought in, newest first.",
+      "properties": {
+        "project_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id"
       ],
       "type": "object"
     },
@@ -33800,6 +33885,68 @@
       ],
       "type": "object"
     },
+    "WorkflowBranch": {
+      "description": "A branch a workflow run committed to (ProjectService.md PRJ-CG-4).",
+      "properties": {
+        "approval_id": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "branch": {
+          "type": "string"
+        },
+        "coding_task_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "crew_run_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "last_error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "project_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/WorkflowBranchState"
+        },
+        "workflow_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "branch",
+        "crew_run_id",
+        "coding_task_id",
+        "workflow_name",
+        "state",
+        "created_at"
+      ],
+      "type": "object"
+    },
+    "WorkflowBranchState": {
+      "enum": [
+        "waiting",
+        "push_asked",
+        "pushed",
+        "brought_in",
+        "removed"
+      ],
+      "type": "string"
+    },
     "WorkflowCheckReport": {
       "properties": {
         "notices": {
@@ -40962,6 +41109,61 @@
             "type": "null"
           }
         ]
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/ProjectsWorkflowBranchesInput"
+      },
+      "ipc_name": "projects_workflow_branches",
+      "name": "projects.workflow_branches",
+      "rest_path": "/v1/projects/workflow_branches",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/WorkflowBranch"
+        },
+        "type": "array"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ProjectsBringInBranchInput"
+      },
+      "ipc_name": "projects_bring_in_branch",
+      "name": "projects.bring_in_branch",
+      "rest_path": "/v1/projects/bring_in_branch",
+      "result": {
+        "$ref": "#/$defs/ReviewTask"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ProjectsPushBranchInput"
+      },
+      "ipc_name": "projects_push_branch",
+      "name": "projects.push_branch",
+      "rest_path": "/v1/projects/push_branch",
+      "result": {
+        "$ref": "#/$defs/ProjectsPushBranchResult"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ProjectsRemoveBranchInput"
+      },
+      "ipc_name": "projects_remove_branch",
+      "name": "projects.remove_branch",
+      "rest_path": "/v1/projects/remove_branch",
+      "result": {
+        "$ref": "#/$defs/Done"
       },
       "scope": "local"
     },

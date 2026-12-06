@@ -97,7 +97,8 @@ use crate::hosts_knowledge::{
 };
 use crate::hosts_run::{
     confluence_settings, project_settings, BridgeStreams, DesktopCrewHost, DesktopSessionSetup,
-    DesktopWorkingCopy, ProfileHarness, SetupLanguageServers, SupervisorActivity,
+    DesktopWorkingCopy, LateWorkflowCommitGate, ProfileHarness, SetupLanguageServers,
+    SupervisorActivity,
 };
 use crate::paths::DesktopPaths;
 use crate::plan::{Adapter, Provider, Row, Step};
@@ -1107,6 +1108,14 @@ impl ModuleRunner {
             crate::prefs::Preferences::new(self.inputs.paths.preferences.clone())
                 .read()
                 .github_ssh_key,
+        );
+        // PRJ-CG-6, PRJ-CG-8: the approval card, and the workspace's switch read through the late
+        // Workspace Service (built after this row).
+        projects.set_workflow_ports(
+            earlier(&self.modules.approval, row)?,
+            Arc::new(LateWorkflowCommitGate {
+                late: self.late.clone(),
+            }),
         );
         self.modules.projects = Some(projects);
         Ok(())

@@ -1210,3 +1210,131 @@ pub(crate) async fn set_ide_choice(
     .await?;
     Ok(())
 }
+
+// ---- workflow branches (PRJ-CG-4)
+
+/// A `workflow_branches` row with the commit it points at.
+#[derive(Debug, Clone)]
+pub(crate) struct WorkflowBranchRow {
+    pub branch: crate::types::WorkflowBranch,
+    pub workspace_id: WorkspaceId,
+}
+
+fn workflow_branch_of(row: &SqliteRow) -> Result<crate::types::WorkflowBranch, ProjectError> {
+    let state: String = row.try_get("state")?;
+    let approval: Option<String> = row.try_get("approval_id")?;
+    let created_at: String = row.try_get("created_at")?;
+    Ok(crate::types::WorkflowBranch {
+        project_id: id_of(row, "project_id", ProjectId::parse)?,
+        branch: row.try_get("branch")?,
+        crew_run_id: id_of(row, "crew_run_id", ordin_types::CrewRunId::parse)?,
+        coding_task_id: id_of(row, "coding_task_id", CodingTaskId::parse)?,
+        workflow_name: row.try_get("workflow_name")?,
+        state: crate::types::WorkflowBranchState::parse(&state).ok_or_else(bad)?,
+        approval_id: approval
+            .map(|raw| ordin_types::ApprovalId::parse(&raw).map_err(|_| bad()))
+            .transpose()?,
+        last_error: row.try_get("last_error")?,
+        created_at: time_of(&created_at)?,
+    })
+}
+
+pub(crate) async fn insert_workflow_branch(
+    pool: &SqlitePool,
+    branch: &crate::types::WorkflowBranch,
+    commit_id: &str,
+) -> Result<(), ProjectError> {
+    sqlx::query(
+        "INSERT INTO workflow_branches (project_id, branch, crew_run_id, coding_task_id, \
+         workflow_name, commit_id, state, approval_id, last_error, created_at) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, NULL, ?8)",
+    )
+    .bind(branch.project_id.to_string())
+    .bind(&branch.branch)
+    .bind(branch.crew_run_id.to_string())
+    .bind(branch.coding_task_id.to_string())
+    .bind(&branch.workflow_name)
+    .bind(commit_id)
+    .bind(branch.state.as_str())
+    .bind(branch.created_at.to_wire())
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub(crate) async fn workflow_branch(
+    pool: &SqlitePool,
+    project: ProjectId,
+    branch: &str,
+) -> Result<Option<WorkflowBranchRow>, ProjectError> {
+    let row = sqlx::query(
+        "SELECT w.*, p.workspace_id FROM workflow_branches w JOIN projects p ON p.id = w.project_id \
+         WHERE w.project_id = ?1 AND w.branch = ?2",
+    )
+    .bind(project.to_string())
+    .bind(branch)
+    .fetch_optional(pool)
+    .await?;
+    row.as_ref()
+        .map(|row| {
+            Ok(WorkflowBranchRow {
+                branch: workflow_branch_of(row)?,
+                workspace_id: id_of(row, "workspace_id", WorkspaceId::parse)?,
+            })
+        })
+        .transpose()
+}
+
+/// The rows not `removed` and not `brought_in`, newest first (PRJ-CG-4).
+pub(crate) async fn workflow_branches(
+    pool: &SqlitePool,
+    project: ProjectId,
+) -> Result<Vec<crate::types::WorkflowBranch>, ProjectError> {
+    let rows = sqlx::query(
+        "SELECT * FROM workflow_branches WHERE project_id = ?1 \
+         AND state NOT IN ('removed', 'brought_in') ORDER BY created_at DESC, branch DESC",
+    )
+    .bind(project.to_string())
+    .fetch_all(pool)
+    .await?;
+    rows.iter().map(workflow_branch_of).collect()
+}
+
+/// The tasks whose change sets a workflow branch holds back from `review` (PRJ-CG-4).
+pub(crate) async fn held_back_tasks(
+    pool: &SqlitePool,
+    project: ProjectId,
+) -> Result<Vec<CodingTaskId>, ProjectError> {
+    let ids: Vec<String> = sqlx::query_scalar(
+        "SELECT coding_task_id FROM workflow_branches WHERE project_id = ?1 \
+         AND state IN ('waiting', 'push_asked', 'pushed')",
+    )
+    .bind(project.to_string())
+    .fetch_all(pool)
+    .await?;
+    ids.iter()
+        .map(|raw| CodingTaskId::parse(raw).map_err(|_| bad()))
+        .collect()
+}
+
+pub(crate) async fn set_workflow_branch(
+    pool: &SqlitePool,
+    project: ProjectId,
+    branch: &str,
+    state: crate::types::WorkflowBranchState,
+    approval_id: Option<ordin_types::ApprovalId>,
+    last_error: Option<&str>,
+) -> Result<(), ProjectError> {
+    sqlx::query(
+        "UPDATE workflow_branches SET state = ?3, approval_id = ?4, last_error = ?5 \
+         WHERE project_id = ?1 AND branch = ?2",
+    )
+    .bind(project.to_string())
+    .bind(branch)
+    .bind(state.as_str())
+    .bind(approval_id.map(|a| a.to_string()))
+    .bind(last_error)
+    .execute(pool)
+    .await?;
+    Ok(())
+}

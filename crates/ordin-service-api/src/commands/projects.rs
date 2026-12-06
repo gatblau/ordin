@@ -16,8 +16,8 @@ pub use ordin_types::domain::{
 pub use ordin_types::num::Sha256Hex;
 pub use ordin_types::time::Timestamp;
 pub use ordin_types::{
-    AgentInstanceId, ChangeSetEntryId, CodingTaskId, FileVersionId, PlaceId, ProjectId, RunId,
-    SourceLinkId, WorkspaceId,
+    AgentInstanceId, ApprovalId, ChangeSetEntryId, CodingTaskId, CrewRunId, FileVersionId, PlaceId,
+    ProjectId, RunId, SourceLinkId, WorkspaceId,
 };
 
 /// An unjournalled stream to the screens (terminal bytes, language-server messages).
@@ -93,6 +93,43 @@ pub struct EntryOverlap {
     pub entry_id: ChangeSetEntryId,
     pub also_changed_by: Vec<CodingTaskId>,
     pub conflicts_with_accepted: bool,
+}
+
+/// A branch a workflow run committed to (ProjectService.md PRJ-CG-4).
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-5
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct WorkflowBranch {
+    pub project_id: ProjectId,
+    pub branch: String,
+    pub crew_run_id: CrewRunId,
+    pub coding_task_id: CodingTaskId,
+    pub workflow_name: String,
+    pub state: WorkflowBranchState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approval_id: Option<ApprovalId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+    pub created_at: Timestamp,
+}
+
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-5
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkflowBranchState {
+    Waiting,
+    PushAsked,
+    Pushed,
+    BroughtIn,
+    Removed,
+}
+
+/// `projects.push_branch`'s answer (W-CG-8).
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-8
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct ProjectsPushBranchResult {
+    pub approval_id: ApprovalId,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -278,6 +315,16 @@ input!(/// `projects.get` (SVC-SCR-4): `project(project_id)`.
 input!(/// `projects.for_place` (ProjectService.md PRJ-CG-1): `project_for_place(place_id)`, `None` when the
     /// place is not open as a project.
     ProjectsForPlaceInput { place_id: PlaceId });
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-1
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-8
+input!(/// `projects.workflow_branches` (PRJ-CG-4): the rows not removed and not brought in, newest first.
+    ProjectsWorkflowBranchesInput { project_id: ProjectId });
+input!(/// `projects.bring_in_branch` (PRJ-CG-5); person only (SVC-CG-4).
+    ProjectsBringInBranchInput { project_id: ProjectId, branch: String });
+input!(/// `projects.push_branch` (PRJ-CG-6), always through the approval card; person only (SVC-CG-4).
+    ProjectsPushBranchInput { project_id: ProjectId, branch: String });
+input!(/// `projects.remove_branch` (PRJ-CG-7); person only (SVC-CG-4).
+    ProjectsRemoveBranchInput { project_id: ProjectId, branch: String, confirmed: bool });
 input!(/// `projects.close` (`close_project`).
     ProjectsCloseInput { project_id: ProjectId });
 input!(/// `projects.status`.
@@ -515,6 +562,10 @@ no_rules!(
     ProjectsOpenInput,
     ProjectsGetInput,
     ProjectsForPlaceInput,
+    ProjectsWorkflowBranchesInput,
+    ProjectsBringInBranchInput,
+    ProjectsPushBranchInput,
+    ProjectsRemoveBranchInput,
     ProjectsCloseInput,
     ProjectsStatusInput,
     ProjectsDiffInput,

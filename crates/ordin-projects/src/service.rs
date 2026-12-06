@@ -58,6 +58,12 @@ pub(crate) const SQLITE_STEPS: &[MigrationStep] = &[
         "a language server's program file and the check-command default",
         include_str!("sql/sqlite_v5.sql"),
     ),
+    // spec: ordin-desktop/components/ProjectService#PRJ-CG-4
+    (
+        6,
+        "a workflow run's branch",
+        include_str!("sql/sqlite_v6.sql"),
+    ),
 ];
 
 /// What the program hands over at construction.
@@ -197,6 +203,10 @@ pub struct ProjectService {
     pub(crate) clones: Mutex<crate::clone::Clones>,
     /// Per language, the last outcome of looking for its server since Ordin started (PRJ-LSF-5).
     pub(crate) server_outcomes: Mutex<HashMap<String, crate::languages::ServerOutcome>>,
+    /// The approval card a workflow branch is pushed through (PRJ-CG-6); set by the program.
+    pub(crate) approvals: std::sync::OnceLock<Arc<ordin_approval::ApprovalService>>,
+    /// The workspace's switch read at commit time (PRJ-CG-8); set by the program.
+    pub(crate) commit_gate: std::sync::OnceLock<Arc<dyn crate::types::WorkflowCommitGate>>,
 }
 
 /// A poisoned lock still holds consistent data: every critical section is one assignment.
@@ -209,7 +219,7 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 impl ProjectService {
     pub const MODULE: &'static str = "projects";
 
-    /// Data Model as `MigrationStep` tuples, versions 1 to 5; the program registers it (SA-RECON-01).
+    /// Data Model as `MigrationStep` tuples, versions 1 to 6; the program registers it (SA-RECON-01).
     /// Module `projects` runs on programs D and P, so it has no PostgreSQL steps.
     // spec: ordin-desktop/components/ProjectService#SA-RECON-01
     pub fn migrations() -> ModuleMigrations {
@@ -273,7 +283,24 @@ impl ProjectService {
             coverage_checked: Mutex::new(HashMap::new()),
             clones: Mutex::new(crate::clone::Clones::default()),
             server_outcomes: Mutex::new(HashMap::new()),
+            approvals: std::sync::OnceLock::new(),
+            commit_gate: std::sync::OnceLock::new(),
         }))
+    }
+
+    /// The late-bound ports of workflow branches (PRJ-CG-6, PRJ-CG-8): the Approval Service, and the
+    /// Workspace Service's switch, which the program builds after this service. Until they are set,
+    /// committing a workflow run is refused (`PROJ_WORKFLOW_COMMIT_OFF`) and pushing its branch is
+    /// `PROJ_DATASTORE_UNAVAILABLE`. A second call changes nothing.
+    // spec: ordin-desktop/components/ProjectService#PRJ-CG-6
+    // spec: ordin-desktop/components/ProjectService#PRJ-CG-8
+    pub fn set_workflow_ports(
+        &self,
+        approvals: Arc<ordin_approval::ApprovalService>,
+        gate: Arc<dyn crate::types::WorkflowCommitGate>,
+    ) {
+        let _ = self.approvals.set(approvals);
+        let _ = self.commit_gate.set(gate);
     }
 
     /// The provider serving `code`, `github`, `gitlab`, `checks`; the program registers it with the

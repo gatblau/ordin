@@ -2040,6 +2040,52 @@ macro_rules! delegate {
         let out = m.decide_entry(p0, p1).await.map_err(|e| $api.module_error(e))?;
         $api.restate(out)
     }};
+    ($api:expr, $ctx:expr, $input:expr, projects_workflow_branches) => {{
+        // projects.workflow_branches: ordin-projects `workflow_branches` (PRJ-CG-4, SVC-CG-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0 = $api.restate(input.project_id)?;
+        let out = m.workflow_branches(p0).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_bring_in_branch) => {{
+        // projects.bring_in_branch: ordin-projects `bring_in_workflow_branch` (PRJ-CG-5, SVC-CG-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0 = $api.restate(input.project_id)?;
+        let out = m
+            .bring_in_workflow_branch(p0, &input.branch)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_push_branch) => {{
+        // projects.push_branch: ordin-projects `push_workflow_branch` (PRJ-CG-6, SVC-CG-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0 = $api.restate(input.project_id)?;
+        let approval = m
+            .push_workflow_branch(p0, &input.branch)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        Ok(::ordin_service_api::commands::projects::ProjectsPushBranchResult {
+            approval_id: $api.restate(approval)?,
+        })
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_remove_branch) => {{
+        // projects.remove_branch: ordin-projects `remove_workflow_branch` (PRJ-CG-7, SVC-CG-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0 = $api.restate(input.project_id)?;
+        m.remove_workflow_branch(p0, &input.branch, input.confirmed)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        Ok(::ordin_service_api::Done {})
+    }};
     ($api:expr, $ctx:expr, $input:expr, projects_keep_attempt) => {{
         // projects.keep_attempt: ordin-projects `keep_attempt`
         let _ = $ctx;

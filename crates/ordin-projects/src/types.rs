@@ -7,7 +7,8 @@ use std::path::PathBuf;
 use ordin_types::domain::{ChangeSet, CodingTask, PullRequestRef, PullRequestState, RunOrigin};
 use ordin_types::time::Timestamp;
 use ordin_types::{
-    AgentInstanceId, AttemptGroupId, CodingTaskId, FileVersionId, PlaceId, ProjectId,
+    AgentInstanceId, ApprovalId, AttemptGroupId, CodingTaskId, CrewRunId, FileVersionId, PlaceId,
+    ProjectId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -563,4 +564,82 @@ pub struct CloneRemovalFacts {
     pub uncommitted_files: u32,
     pub unpushed_commits: u32,
     pub stashes: u32,
+}
+
+/// The request of `commit_workflow_run` (PRJ-CG-8).
+// spec: ordin-desktop/components/ProjectService#PRJ-CG-8
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct CommitWorkflowRun {
+    pub crew_run_id: CrewRunId,
+    pub coding_task_id: CodingTaskId,
+    /// The workflow's name, for the branch `workflow/<slug>/<YYYY-MM-DD>`; 1–120 characters.
+    pub workflow_name: String,
+    /// The workflow version's `commit_when_finishes` (OrdinHost.md OH-WFC-1), read by the Crew Orchestrator.
+    pub workflow_commit_on: bool,
+}
+
+/// A branch a workflow run committed to (PRJ-CG-4; wire W-CG-5).
+// spec: ordin-desktop/components/ProjectService#PRJ-CG-4
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct WorkflowBranch {
+    pub project_id: ProjectId,
+    pub branch: String,
+    pub crew_run_id: CrewRunId,
+    pub coding_task_id: CodingTaskId,
+    pub workflow_name: String,
+    pub state: WorkflowBranchState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approval_id: Option<ApprovalId>,
+    /// The code of the last refused push (`PROJ_PUSH_DENIED` or `PROJ_PUSH_REFUSED`); cleared by the next push.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+    pub created_at: Timestamp,
+}
+
+// spec: ordin-desktop/components/ProjectService#PRJ-CG-4
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkflowBranchState {
+    Waiting,
+    PushAsked,
+    Pushed,
+    BroughtIn,
+    Removed,
+}
+
+impl WorkflowBranchState {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            WorkflowBranchState::Waiting => "waiting",
+            WorkflowBranchState::PushAsked => "push_asked",
+            WorkflowBranchState::Pushed => "pushed",
+            WorkflowBranchState::BroughtIn => "brought_in",
+            WorkflowBranchState::Removed => "removed",
+        }
+    }
+    pub(crate) fn parse(raw: &str) -> Option<Self> {
+        Some(match raw {
+            "waiting" => WorkflowBranchState::Waiting,
+            "push_asked" => WorkflowBranchState::PushAsked,
+            "pushed" => WorkflowBranchState::Pushed,
+            "brought_in" => WorkflowBranchState::BroughtIn,
+            "removed" => WorkflowBranchState::Removed,
+            _ => return None,
+        })
+    }
+}
+
+/// The workspace's "Workflows may commit to their own branch in [repository]" switch, read at commit
+/// time (WorkspaceService.md WS-CC-3; PRJ-CG-8). The program sets it after it builds the Workspace
+/// Service, which is built after this service.
+#[async_trait::async_trait]
+pub trait WorkflowCommitGate: Send + Sync {
+    /// `Err` is any failure to read the switch; the caller reports `PROJ_DATASTORE_UNAVAILABLE`.
+    async fn workflow_commit_allowed(
+        &self,
+        workspace_id: ordin_types::WorkspaceId,
+        place_id: PlaceId,
+    ) -> Result<bool, String>;
 }

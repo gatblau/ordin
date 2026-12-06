@@ -408,8 +408,11 @@ impl ProjectService {
         let tasks =
             store::tasks_of_project_in(&self.pool, row.project.id, CodingTaskState::ReadyForReview)
                 .await?;
+        // PRJ-CG-4: a task committed to a workflow branch is held back until it is brought in.
+        // spec: ordin-desktop/components/ProjectService#PRJ-CG-4
+        let held = store::held_back_tasks(&self.pool, row.project.id).await?;
         let mut out = Vec::with_capacity(tasks.len());
-        for task in tasks {
+        for task in tasks.into_iter().filter(|t| !held.contains(&t.task.id)) {
             let change_set = store::change_set_of(&self.pool, task.task.id).await?;
             out.push(ReviewTask {
                 task: task.task,

@@ -5499,6 +5499,12 @@ export interface ProjectsBranchesInput {
   project_id: string;
 }
 
+/** `projects.bring_in_branch` (PRJ-CG-5); person only (SVC-CG-4). */
+export interface ProjectsBringInBranchInput {
+  branch: string;
+  project_id: string;
+}
+
 /** `projects.cancel_clone` (SVC-CL-3). */
 export interface ProjectsCancelCloneInput {
   clone_id: CloneId;
@@ -5631,6 +5637,17 @@ export interface ProjectsOpenInput {
   workspace_id: string;
 }
 
+/** `projects.push_branch` (PRJ-CG-6), always through the approval card; person only (SVC-CG-4). */
+export interface ProjectsPushBranchInput {
+  branch: string;
+  project_id: string;
+}
+
+/** `projects.push_branch`'s answer (W-CG-8). */
+export interface ProjectsPushBranchResult {
+  approval_id: string;
+}
+
 /** `projects.push`. */
 export interface ProjectsPushInput {
   project_id: string;
@@ -5640,6 +5657,13 @@ export interface ProjectsPushInput {
 /** `projects.remote_branches` (SVC-CL-1 of the clone amendment). */
 export interface ProjectsRemoteBranchesInput {
   address: string;
+}
+
+/** `projects.remove_branch` (PRJ-CG-7); person only (SVC-CG-4). */
+export interface ProjectsRemoveBranchInput {
+  branch: string;
+  confirmed: boolean;
+  project_id: string;
 }
 
 /** `projects.restart_language_server`. */
@@ -5739,6 +5763,11 @@ export interface ProjectsTerminalResizeInput {
   cols: number;
   rows: number;
   terminal: StreamId;
+}
+
+/** `projects.workflow_branches` (PRJ-CG-4): the rows not removed and not brought in, newest first. */
+export interface ProjectsWorkflowBranchesInput {
+  project_id: string;
 }
 
 /** `push.publish_copy` (**Publish a copy…**). */
@@ -8706,6 +8735,21 @@ export interface Workflow {
   state: WorkflowState;
   workspace_id: string;
 }
+
+/** A branch a workflow run committed to (ProjectService.md PRJ-CG-4). */
+export interface WorkflowBranch {
+  approval_id?: string | null;
+  branch: string;
+  coding_task_id: string;
+  created_at: Timestamp;
+  crew_run_id: string;
+  last_error?: string | null;
+  project_id: string;
+  state: WorkflowBranchState;
+  workflow_name: string;
+}
+
+export type WorkflowBranchState = "waiting" | "push_asked" | "pushed" | "brought_in" | "removed";
 
 export interface WorkflowCheckReport {
   /** Lowered limits, renamed, missing agents. */

@@ -5,7 +5,7 @@
 use super::RegistryEntry;
 
 #[rustfmt::skip]
-pub(super) static REGISTRY: [RegistryEntry; 2206] = [
+pub(super) static REGISTRY: [RegistryEntry; 2212] = [
     RegistryEntry { code: "ADRAFT_BRANCH_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-branch-invalid" },
     RegistryEntry { code: "ADRAFT_LIST_TOO_LONG", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-list-too-long" },
     RegistryEntry { code: "ADRAFT_NAME_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-name-invalid" },
@@ -1340,6 +1340,7 @@ pub(super) static REGISTRY: [RegistryEntry; 2206] = [
     RegistryEntry { code: "PROF_UNVERIFIED_ACTIVATION", owner_crate: "ordin-organisation-profile", http_status: Some(200), retryable: false, sentence_id: "prof-unverified-activation" },
     RegistryEntry { code: "PROF_VERSION_NOT_NEWER", owner_crate: "ordin-organisation-profile", http_status: Some(200), retryable: false, sentence_id: "prof-version-not-newer" },
     RegistryEntry { code: "PROJ_BRANCH_EXISTS", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-branch-exists" },
+    RegistryEntry { code: "PROJ_BRANCH_IN_USE", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-branch-in-use" },
     RegistryEntry { code: "PROJ_BRANCH_MISMATCH", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-branch-mismatch" },
     RegistryEntry { code: "PROJ_CHECKS_INVALID", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-checks-invalid" },
     RegistryEntry { code: "PROJ_CHECK_DENIED", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-check-denied" },
@@ -1371,9 +1372,11 @@ pub(super) static REGISTRY: [RegistryEntry; 2206] = [
     RegistryEntry { code: "PROJ_NOT_FOUND", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-not-found" },
     RegistryEntry { code: "PROJ_ORIGIN_CHANGED", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-origin-changed" },
     RegistryEntry { code: "PROJ_PLACE_ALREADY_OPEN", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-place-already-open" },
+    RegistryEntry { code: "PROJ_PUSH_DENIED", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-push-denied" },
     RegistryEntry { code: "PROJ_PUSH_REFUSED", owner_crate: "ordin-projects", http_status: Some(200), retryable: true, sentence_id: "proj-push-refused" },
     RegistryEntry { code: "PROJ_RATE_LIMITED", owner_crate: "ordin-projects", http_status: Some(200), retryable: true, sentence_id: "proj-rate-limited" },
     RegistryEntry { code: "PROJ_REMOTE_UNREACHABLE", owner_crate: "ordin-projects", http_status: Some(200), retryable: true, sentence_id: "proj-remote-unreachable" },
+    RegistryEntry { code: "PROJ_REMOVE_NOT_CONFIRMED", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-remove-not-confirmed" },
     RegistryEntry { code: "PROJ_SERVER_CHECK_FAILED", owner_crate: "ordin-projects", http_status: Some(200), retryable: true, sentence_id: "proj-server-check-failed" },
     RegistryEntry { code: "PROJ_SERVER_INSTALL_FAILED", owner_crate: "ordin-projects", http_status: Some(200), retryable: true, sentence_id: "proj-server-install-failed" },
     RegistryEntry { code: "PROJ_SERVER_NOT_FOUND", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-server-not-found" },
@@ -1385,6 +1388,9 @@ pub(super) static REGISTRY: [RegistryEntry; 2206] = [
     RegistryEntry { code: "PROJ_TOO_MANY_ATTEMPTS", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-too-many-attempts" },
     RegistryEntry { code: "PROJ_TOO_MANY_FOLLOWED", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-too-many-followed" },
     RegistryEntry { code: "PROJ_UNDECIDED_CHANGES", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-undecided-changes" },
+    RegistryEntry { code: "PROJ_WORKFLOW_BRANCH_NOT_FOUND", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-workflow-branch-not-found" },
+    RegistryEntry { code: "PROJ_WORKFLOW_CHECKS_FAILED", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-workflow-checks-failed" },
+    RegistryEntry { code: "PROJ_WORKFLOW_COMMIT_OFF", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-workflow-commit-off" },
     RegistryEntry { code: "PROJ_WORKING_COPY_DIRTY", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-working-copy-dirty" },
     RegistryEntry { code: "PROJ_WORKTREE_FAILED", owner_crate: "ordin-projects", http_status: Some(200), retryable: true, sentence_id: "proj-worktree-failed" },
     RegistryEntry { code: "PUB_AUDIENCE_INVALID", owner_crate: "ordin-files", http_status: Some(200), retryable: false, sentence_id: "pub-audience-invalid" },

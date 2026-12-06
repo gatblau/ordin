@@ -948,6 +948,80 @@ pub(crate) fn push(
     Ok(commit)
 }
 
+/// The commit `HEAD` of the folder points at, as 40 lower-case hex characters.
+pub(crate) fn head_commit(path: &Path) -> Result<String, ProjectError> {
+    let repo = open(path)?;
+    let commit = repo
+        .head()
+        .and_then(|head| head.peel_to_commit())
+        .map_err(failed)?;
+    Ok(commit.id().to_string())
+}
+
+/// A new local branch `name` at `commit`, never moving an existing one (PRJ-WFC-2).
+pub(crate) fn branch_at(path: &Path, name: &str, commit: &str) -> Result<(), ProjectError> {
+    let repo = open(path)?;
+    let oid = git2::Oid::from_str(commit).map_err(failed)?;
+    let commit = repo.find_commit(oid).map_err(failed)?;
+    repo.branch(name, &commit, false)
+        .map(|_| ())
+        .map_err(|error| match error.code() {
+            ErrorCode::Exists => ProjectError::BranchExists,
+            _ => failed(error),
+        })
+}
+
+/// Deletes the local branch `name`; the remote is not touched (PRJ-CG-7). A branch already gone is
+/// not an error.
+pub(crate) fn delete_branch(path: &Path, name: &str) -> Result<(), ProjectError> {
+    let repo = open(path)?;
+    let deleted = match repo.find_branch(name, BranchType::Local) {
+        Ok(mut branch) => branch.delete().map_err(failed),
+        Err(error) if error.code() == ErrorCode::NotFound => Ok(()),
+        Err(error) => Err(failed(error)),
+    };
+    deleted
+}
+
+/// Pushes the local branch `branch`, checked out or not, without force; a rejection is
+/// `PROJ_PUSH_REFUSED` (PRJ-CG-6, as Internal Logic 10.2 pushes).
+pub(crate) fn push_branch(
+    path: &Path,
+    branch: &str,
+    auth: &NetAuth,
+    stop: Arc<AtomicBool>,
+) -> Result<(), ProjectError> {
+    let repo = open(path)?;
+    let mut remote = open_origin(&repo, auth)?;
+    let refused = Arc::new(Mutex::new(false));
+    let seen = refused.clone();
+    let mut calls = callbacks(auth, stop);
+    calls.push_update_reference(move |_, status| {
+        if status.is_some() {
+            if let Ok(mut flag) = seen.lock() {
+                *flag = true;
+            }
+        }
+        Ok(())
+    });
+    let mut options = PushOptions::new();
+    options.remote_callbacks(calls);
+    let refspec = format!("refs/heads/{branch}:refs/heads/{branch}");
+    remote
+        .push(&[refspec.as_str()], Some(&mut options))
+        .map_err(|error| match error.code() {
+            ErrorCode::NotFastForward | ErrorCode::Locked | ErrorCode::Exists => {
+                ProjectError::PushRefused
+            }
+            _ if error.message().contains("403") => ProjectError::PushRefused,
+            _ => network_failed(error),
+        })?;
+    if refused.lock().map(|flag| *flag).unwrap_or(true) {
+        return Err(ProjectError::PushRefused);
+    }
+    Ok(())
+}
+
 /// The folder of a worktree of this project under `root`, relative parts refused.
 pub(crate) fn under_root(path: &Path, root: &Path) -> bool {
     path.starts_with(root)

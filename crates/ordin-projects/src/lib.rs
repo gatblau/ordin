@@ -50,6 +50,7 @@ mod tasks;
 mod terminal;
 mod tools;
 mod types;
+mod workflow;
 
 // The shared test fixture names the crate as an integration test does.
 #[cfg(test)]
@@ -77,13 +78,14 @@ pub use ordin_types::{
 pub use service::{ProjectDeps, ProjectService};
 pub use types::{
     ApprovedServers, BranchReviewRules, BranchReviewStatus, BranchWithFiles, CloneId,
-    CloneProgress, CloneRemovalFacts, CloneState, CommitSummary, DecisionOutcome, EditorSession,
-    EntryDecision, EntryOverlap, GitCredential, GitToken, GithubAccess, GithubPerson, Ide,
-    OpenPullRequest, Problem, ProjectCheckResult, ProjectFetchOutcome, ProjectSettings,
-    PullRequestView, PushOutcome, RemoteBranchState, RemoteBranches, RepoFile, RepoFolderRef,
-    RepoPermission, RepositoryOriginChange, ReviewComment, ReviewDecision, ReviewRequest,
-    ReviewTask, ReviewVerdict, ServerInstaller, ServerLaunch, ServerPin, StartCodingTask,
-    StartedTask, StatusEntry, StreamId, StreamPayload, StreamSink,
+    CloneProgress, CloneRemovalFacts, CloneState, CommitSummary, CommitWorkflowRun,
+    DecisionOutcome, EditorSession, EntryDecision, EntryOverlap, GitCredential, GitToken,
+    GithubAccess, GithubPerson, Ide, OpenPullRequest, Problem, ProjectCheckResult,
+    ProjectFetchOutcome, ProjectSettings, PullRequestView, PushOutcome, RemoteBranchState,
+    RemoteBranches, RepoFile, RepoFolderRef, RepoPermission, RepositoryOriginChange, ReviewComment,
+    ReviewDecision, ReviewRequest, ReviewTask, ReviewVerdict, ServerInstaller, ServerLaunch,
+    ServerPin, StartCodingTask, StartedTask, StatusEntry, StreamId, StreamPayload, StreamSink,
+    WorkflowBranch, WorkflowBranchState, WorkflowCommitGate,
 };
 
 /// 15 minutes; doubled up to 2 hours while the host reports a rate limit (A-36, 2D-4).

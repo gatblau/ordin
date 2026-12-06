@@ -28,6 +28,7 @@ pub const ALL_CODES: &[&str] = &[
     "LANG_SERVER_NOT_APPROVED",
     "LANG_SETTINGS_INVALID",
     "PROJ_BRANCH_EXISTS",
+    "PROJ_BRANCH_IN_USE",
     "PROJ_BRANCH_MISMATCH",
     "PROJ_CHECKS_INVALID",
     "PROJ_CHECK_DENIED",
@@ -58,9 +59,11 @@ pub const ALL_CODES: &[&str] = &[
     "PROJ_NOT_FOUND",
     "PROJ_ORIGIN_CHANGED",
     "PROJ_PLACE_ALREADY_OPEN",
+    "PROJ_PUSH_DENIED",
     "PROJ_PUSH_REFUSED",
     "PROJ_RATE_LIMITED",
     "PROJ_REMOTE_UNREACHABLE",
+    "PROJ_REMOVE_NOT_CONFIRMED",
     "PROJ_SERVER_CHECK_FAILED",
     "PROJ_SERVER_INSTALL_FAILED",
     "PROJ_SERVER_NOT_FOUND",
@@ -72,6 +75,9 @@ pub const ALL_CODES: &[&str] = &[
     "PROJ_TOO_MANY_ATTEMPTS",
     "PROJ_TOO_MANY_FOLLOWED",
     "PROJ_UNDECIDED_CHANGES",
+    "PROJ_WORKFLOW_BRANCH_NOT_FOUND",
+    "PROJ_WORKFLOW_CHECKS_FAILED",
+    "PROJ_WORKFLOW_COMMIT_OFF",
     "PROJ_WORKING_COPY_DIRTY",
     "PROJ_WORKTREE_FAILED",
 ];
@@ -177,6 +183,24 @@ pub enum ProjectError {
     CloneNotDownloaded,
     #[error("PROJ_CLONE_BIN_UNAVAILABLE")]
     CloneBinUnavailable,
+    /// PRJ-WFC-3, PRJ-CG-8: the workflow's or the workspace's switch is off.
+    #[error("PROJ_WORKFLOW_COMMIT_OFF")]
+    WorkflowCommitOff,
+    /// PRJ-WFC-4: a check command failed before a workflow commit.
+    #[error("PROJ_WORKFLOW_CHECKS_FAILED")]
+    WorkflowChecksFailed { check: String },
+    /// PRJ-CG-6: the person rejected the push card.
+    #[error("PROJ_PUSH_DENIED")]
+    PushDenied,
+    /// PRJ-CG-5 to PRJ-CG-7: no such workflow branch, or it was brought in or removed.
+    #[error("PROJ_WORKFLOW_BRANCH_NOT_FOUND")]
+    WorkflowBranchNotFound,
+    /// PRJ-CG-7: remove sent without confirmation.
+    #[error("PROJ_REMOVE_NOT_CONFIRMED")]
+    RemoveNotConfirmed,
+    /// PRJ-CG-7: the engineer's working copy has the branch checked out.
+    #[error("PROJ_BRANCH_IN_USE")]
+    BranchInUse,
     /// `CODE_*`, `CSET_*`, `GHOP_*`, `LANG_*`, `PROJ_CHECKS_INVALID`, `PROJ_BRANCH_MISMATCH`.
     #[error("{0}")]
     Invalid(&'static str),
@@ -231,6 +255,12 @@ impl ProjectError {
             ProjectError::CloneUnknown => "PROJ_CLONE_UNKNOWN",
             ProjectError::CloneNotDownloaded => "PROJ_CLONE_NOT_DOWNLOADED",
             ProjectError::CloneBinUnavailable => "PROJ_CLONE_BIN_UNAVAILABLE",
+            ProjectError::WorkflowCommitOff => "PROJ_WORKFLOW_COMMIT_OFF",
+            ProjectError::WorkflowChecksFailed { .. } => "PROJ_WORKFLOW_CHECKS_FAILED",
+            ProjectError::PushDenied => "PROJ_PUSH_DENIED",
+            ProjectError::WorkflowBranchNotFound => "PROJ_WORKFLOW_BRANCH_NOT_FOUND",
+            ProjectError::RemoveNotConfirmed => "PROJ_REMOVE_NOT_CONFIRMED",
+            ProjectError::BranchInUse => "PROJ_BRANCH_IN_USE",
             ProjectError::Invalid(code) => code,
         }
     }

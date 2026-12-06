@@ -967,6 +967,32 @@ impl ServerInstaller for SetupLanguageServers {
     }
 }
 
+/// `WorkflowCommitGate` over the Workspace Service's switch (ProjectService.md PRJ-CG-8; WorkspaceService.md
+/// WS-CC-3), late-bound because the Workspace Service is built after the Project Service.
+// spec: ordin-desktop/components/ProjectService#PRJ-CG-8
+pub struct LateWorkflowCommitGate {
+    pub late: Arc<Late>,
+}
+
+#[async_trait::async_trait]
+impl ordin_projects::WorkflowCommitGate for LateWorkflowCommitGate {
+    async fn workflow_commit_allowed(
+        &self,
+        workspace_id: ordin_types::WorkspaceId,
+        place_id: ordin_types::PlaceId,
+    ) -> Result<bool, String> {
+        let workspaces = self
+            .late
+            .workspaces
+            .get()
+            .ok_or_else(|| "the Workspace Service is not built yet".to_owned())?;
+        workspaces
+            .workflow_commit_allowed(workspace_id, place_id)
+            .await
+            .map_err(|e| e.code().to_owned())
+    }
+}
+
 /// The languages with a server and the one server of each (ProjectService.md PRJ-LSF-1; SetupAssistant.md
 /// SET-LSF-3). Java is not offered.
 // spec: ordin-desktop/components/ProjectService#PRJ-LSF-1

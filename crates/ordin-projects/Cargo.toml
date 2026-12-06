@@ -12,6 +12,8 @@ ordin-files = { workspace = true }
 ordin-rules = { workspace = true }
 ordin-identity = { workspace = true }
 ordin-journal = { workspace = true }
+# A workflow branch is pushed only through the approval card (PRJ-CG-6).
+ordin-approval = { workspace = true }
 # `ServerInstaller`, `GithubAccess` and `ToolProvider` are `#[async_trait]` traits (Public Interface).
 async-trait = { workspace = true }
 # The contents API of the repository hosts carries file bytes as base64 (Internal Logic 14.3).
@@ -45,7 +47,6 @@ test-support = []
 [dev-dependencies]
 # The real Rules Engine and File Service collaborators of the tests (lower-phase crates, dev edges only).
 ordin-agent-folders = { workspace = true }
-ordin-approval = { workspace = true }
 ordin-organisation-profile = { workspace = true }
 # The client `IdentityConfig` requires; no test sends a request through it.
 reqwest = { workspace = true }

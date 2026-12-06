@@ -432,6 +432,7 @@ import type {
   ProjectFetchOutcome,
   ProjectsAnswerLanguageServersInput,
   ProjectsBranchesInput,
+  ProjectsBringInBranchInput,
   ProjectsCancelCloneInput,
   ProjectsCheckNowInput,
   ProjectsCloneProgressInput,
@@ -456,8 +457,11 @@ import type {
   ProjectsLspSendInput,
   ProjectsOpenInIdeInput,
   ProjectsOpenInput,
+  ProjectsPushBranchInput,
+  ProjectsPushBranchResult,
   ProjectsPushInput,
   ProjectsRemoteBranchesInput,
+  ProjectsRemoveBranchInput,
   ProjectsRestartLanguageServerInput,
   ProjectsReviewInput,
   ProjectsRunCheckInput,
@@ -474,6 +478,7 @@ import type {
   ProjectsTerminalInputInput,
   ProjectsTerminalOpenInput,
   ProjectsTerminalResizeInput,
+  ProjectsWorkflowBranchesInput,
   PublishCopyRequest,
   PublishedCopy,
   PushListPendingInput,
@@ -657,6 +662,7 @@ import type {
   VoiceUpdateInput,
   WithdrawInput,
   WithdrawnListEntry,
+  WorkflowBranch,
   WorkflowCheckReport,
   WorkflowRunFacts,
   WorkflowView,
@@ -1035,6 +1041,7 @@ export type Commands = {
   "profile.status": { input: ProfileStatusInput; result: ProfileStatus; scope: "local"; effect: "read" };
   "projects.answer_language_servers": { input: ProjectsAnswerLanguageServersInput; result: Done; scope: "local"; effect: "change" };
   "projects.branches": { input: ProjectsBranchesInput; result: string[]; scope: "local"; effect: "read" };
+  "projects.bring_in_branch": { input: ProjectsBringInBranchInput; result: ReviewTask; scope: "local"; effect: "change" };
   "projects.cancel_clone": { input: ProjectsCancelCloneInput; result: Done; scope: "local"; effect: "change" };
   "projects.check_now": { input: ProjectsCheckNowInput; result: ProjectFetchOutcome; scope: "local"; effect: "change" };
   "projects.clone_progress": { input: ProjectsCloneProgressInput; result: CloneProgress; scope: "local"; effect: "read" };
@@ -1060,7 +1067,9 @@ export type Commands = {
   "projects.open": { input: ProjectsOpenInput; result: Project; scope: "local"; effect: "change" };
   "projects.open_in_ide": { input: ProjectsOpenInIdeInput; result: Done; scope: "local"; effect: "change" };
   "projects.push": { input: ProjectsPushInput; result: PushOutcome; scope: "local"; effect: "change" };
+  "projects.push_branch": { input: ProjectsPushBranchInput; result: ProjectsPushBranchResult; scope: "local"; effect: "change" };
   "projects.remote_branches": { input: ProjectsRemoteBranchesInput; result: RemoteBranches; scope: "local"; effect: "read" };
+  "projects.remove_branch": { input: ProjectsRemoveBranchInput; result: Done; scope: "local"; effect: "change" };
   "projects.restart_language_server": { input: ProjectsRestartLanguageServerInput; result: Done; scope: "local"; effect: "change" };
   "projects.review": { input: ProjectsReviewInput; result: ReviewTask[]; scope: "local"; effect: "read" };
   "projects.run_check": { input: ProjectsRunCheckInput; result: ProjectCheckResult; scope: "local"; effect: "change" };
@@ -1076,6 +1085,7 @@ export type Commands = {
   "projects.terminal_input": { input: ProjectsTerminalInputInput; result: Done; scope: "local"; effect: "change" };
   "projects.terminal_open": { input: ProjectsTerminalOpenInput; result: StreamId; scope: "local"; effect: "change" };
   "projects.terminal_resize": { input: ProjectsTerminalResizeInput; result: Done; scope: "local"; effect: "change" };
+  "projects.workflow_branches": { input: ProjectsWorkflowBranchesInput; result: WorkflowBranch[]; scope: "local"; effect: "read" };
   "push.choose_version": { input: ChooseVersionInput; result: PendingPush; scope: "any"; effect: "change" };
   "push.copy_action": { input: CopyActionInput; result: PublishedCopy; scope: "any"; effect: "change" };
   "push.list_pending": { input: PushListPendingInput; result: PendingPush[]; scope: "any"; effect: "read" };
@@ -1526,6 +1536,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "profile.status": "profile_status",
   "projects.answer_language_servers": "projects_answer_language_servers",
   "projects.branches": "projects_branches",
+  "projects.bring_in_branch": "projects_bring_in_branch",
   "projects.cancel_clone": "projects_cancel_clone",
   "projects.check_now": "projects_check_now",
   "projects.clone_progress": "projects_clone_progress",
@@ -1551,7 +1562,9 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "projects.open": "projects_open",
   "projects.open_in_ide": "projects_open_in_ide",
   "projects.push": "projects_push",
+  "projects.push_branch": "projects_push_branch",
   "projects.remote_branches": "projects_remote_branches",
+  "projects.remove_branch": "projects_remove_branch",
   "projects.restart_language_server": "projects_restart_language_server",
   "projects.review": "projects_review",
   "projects.run_check": "projects_run_check",
@@ -1567,6 +1580,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "projects.terminal_input": "projects_terminal_input",
   "projects.terminal_open": "projects_terminal_open",
   "projects.terminal_resize": "projects_terminal_resize",
+  "projects.workflow_branches": "projects_workflow_branches",
   "push.choose_version": "push_choose_version",
   "push.copy_action": "push_copy_action",
   "push.list_pending": "push_list_pending",
