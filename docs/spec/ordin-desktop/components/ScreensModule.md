@@ -9170,7 +9170,7 @@ Gaps: none.
 - **SM-CG-3 Folder and file rows.** A folder row expands only. A file row's own choice opens `code-editor:<project id>:<path>`; a Markdown file (`.md`) opens as a document instead (SM-CG-5). A file's menu holds, in this order: **Show as a document** (`code-show-as-document`, `.md` files only), **Open in editor** (`code-open-in-editor`), **Open in [IDE]** (SM-CG-4, with the file's path), **Review changes** (only while the file has `pending` entries; opens `changes-waiting:<project id>` scrolled to the file's first entry), and **Copy path**. A file with `pending` entries draws their number as its mark; where an entry is the engineer's and an agent's change to the same file (11 §5.11), the mark's accessible name is `code-row-both-changed`.
 - **SM-CG-4 Open in [IDE] on the Code group, the repository and each file (extends SM-SW-7.1).** SM-SW-7.1's actions — one IDE as `open-in-ide`, two or more as the `open-in-ide-menu` items, each sending `projects.open_in_ide { project_id, ide_id, path }` — are also drawn in the menus of SM-CG-1 (repository root, `path` absent), SM-CG-2 (`path` absent) and SM-CG-3 (the file's repository-relative `path`; never on a folder row). The code editor's bar and *Changes waiting* keep theirs. Nothing is written to the conversation; `open-in-ide-opened` is drawn in a polite status line; `PROJ_IDE_NOT_FOUND` and `PROJ_IDE_START_FAILED` draw their sentences beside the tree in a polite status line. With no IDE ticked, no item is drawn.
 - **SM-CG-5 Documents · Code, and a repository document edited as a document (UX-A19; 11 §5.11 *A repository document is both a document and a file*; prototype `engMd`).**
-    1. **The switch.** While the open workspace has a `git_repository_folder` link, the side rail draws above the tree **Show:** with two toggle buttons, **Documents** and **Code** (`rail-show-documents-code`, `aria-pressed` each), stored as `ordin.view.tree.show` (unchanged key). Pressing the only one pressed changes nothing: one always stays on. Hiding a group hides its rows only; *Needs you*, Home and *Changes waiting* are unchanged. With no such link the switch is not drawn and both groups are shown.
+    1. **The switch.** *Withdrawn 2026-12-06 by the user after the smoke test: a person who added a repository wants to see it.* While the open workspace links a `git_repository_folder`, the tree draws both the *Documents* and the *Code* group; there is no **Show:** switch, and `ordin.view.tree.show` is no longer read or written.
     2. **The document side.** A Markdown file of a linked repository opened as a document (from the *Documents* group where its folder is filed there, from **Show as a document**, or from the file row) opens the document page of step 9 for it, with the line `code-also-in-code` ("Also [path] in Code") and **Open in editor** (`code-open-in-editor`). **Edit** and **Show Markdown** work as for any Markdown document. **Save** sends `projects.save_file { project_id, path, text, expected_hash }` — never `files.save_edit` — so the edit is written into the working copy and joins *Changes waiting* as the engineer's own change (ProjectService.md, `save_file` step 7). `PROJ_FILES_FAILED` keeps the unsaved text and draws its sentence with **Try again**.
     3. **Commit.** The edit goes back only with the engineer's commit on *Changes waiting* (`projects.commit` then `projects.push`, unchanged); the document page draws no publish or send-back button for a repository file. After a push, what happens to its published copies is the Publish Service's (ADR-069), and the conversation's line about it is Ordin's; nothing on this screen changes for it.
 - **SM-CG-6 Check the code against the documents (prototype `engCheck`; 11 §5.11, UX-A18).** **Check the code against the documents** (SM-CG-1) sends `ordin.send_message` with the text `code-check-question` ("Does the code match the documents in this workspace?") in the open workspace's conversation, as if the person had typed it, and moves focus to the message list. Ordin answers in the conversation; nothing opens as a screen. The answer is drawn as a `result` card titled `code-check-title` with one row per file: the file's path, one line saying which document it follows or departs from, and its actions — **Review changes** where the file has `pending` entries, otherwise **Open in editor** and **Ask for a change** (`code-check-ask-change`). **Ask for a change** sends `ordin.send_message` with `code-check-ask-change-text` (the file's path and the line), so Ordin hands a coding task to an agent as for any coding request; its result joins *Changes waiting* as a change set of its own, and the button reads `code-check-asked` and is disabled for that row. Until the comparison card's block exists (G-CG-2), Ordin's answer is drawn as an ordinary `message` block, and **Ask for a change** is not drawn.
@@ -9238,7 +9238,6 @@ Gaps: none.
 | A repository row's project cannot be read | `Err` from the core | `PROJ_NOT_FOUND` | its sentence through `ErrorLine` in place of the row's name; no children (SM-CG-2) |
 | A folder of a repository cannot be listed | `Err` from the core | the `files.list_folder` refusal's code | its sentence under the folder row with **Try again** (SM-CG-2) |
 | **Open in [IDE]** from a tree row and the IDE cannot be found or started | `Err` from the core | `PROJ_IDE_NOT_FOUND`, `PROJ_IDE_START_FAILED` | its sentence in a polite status line; nothing in the conversation (SM-CG-4) |
-| Pressing the only pressed button of **Show: Documents · Code** | not sent | — | nothing changes; one group stays shown (SM-CG-5.1) |
 | Saving a repository document that changed on disk meanwhile, or a refused write | `Err(retryable)` | `PROJ_FILES_FAILED` | its sentence with **Try again**; the unsaved text is kept (SM-CG-5.2) |
 | Commit with undecided changes, including a repository document's edit | `Err(permanent)` | `PROJ_UNDECIDED_CHANGES` | its sentence on *Changes waiting* (SM-CG-5.3, unchanged) |
 | **Check the code against the documents** or **Ask for a change** refused | `Err` from the core | the `ordin.send_message` refusal's code | its sentence under the message box; the text is kept in the box (SM-CG-6) |
@@ -9294,11 +9293,6 @@ Feature: The Code group, a repository document, code against the documents, codi
   Scenario: Error — the IDE cannot be started (SM-CG-4)
     Given projects.open_in_ide answers PROJ_IDE_START_FAILED
     Then its sentence is drawn in a status line and nothing is written to the conversation
-
-  Scenario: Edge — one group always stays shown (SM-CG-5.1)
-    Given Show: Documents is off and Code is on
-    When the person presses Code
-    Then Code stays on and nothing changes
 
   Scenario: Happy path — rates.md edited as a document (SM-CG-5.2)
     When the person chooses Show as a document on docs/rates.md, edits it and saves
@@ -9375,13 +9369,13 @@ Feature: The Code group, a repository document, code against the documents, codi
 - **G-CG-6** Closed by ProjectService.md PRJ-CG-4 to PRJ-CG-7 (2026-12-06; push through the approval card). *A workflow run's branch.* No command brings a branch into the working copy, pushes a named branch through the approval card, or removes a branch (`projects.*` has `branches`, `create_branch`, `switch_branch`, `push`). The Project Service amendment names them; SM-CG-9's entry is not drawn until they exist.
 - **G-CG-7** Closed by HomeAndSearch.md HS-RUN-1 to HS-RUN-4 and ProjectService.md PRJ-CG-9 (2026-12-06). *Run grouping in Needs you.* The *Needs you* items (`home.needs_you`) are not verified to carry the originating run's id and request; SM-CG-7.3 groups by run only once they do.
 
-## Amendment 2026-12-06 — Text size for the whole window (SM-TS-1 to SM-TS-4) (Approved by the user 2026-12-06)
+## Amendment 2026-12-06 — Text size for the whole window (SM-TS-1 to SM-TS-4) (Approved by the user 2026-12-06; steps and menu amended 2026-12-06 after the smoke test, approved by the user 2026-12-06)
 
 > **Status:** Approved by the user 2026-12-06 ("yes to all, go with your recommendations"), written at the user's request ("there is no way to increase the text size"). 11 §10 asks that interface text scale with the operating system's text size; until now the window offered no control of its own. Amends the side rail's top row (SM-RAIL-2) and the table of view preferences (*Data Model*). Uses an icon of the existing set (`i-heading`, SM-IC-1); no icon is added.
 
-- **SM-TS-1 Text size in the side rail.** The side rail's top row draws, after **Language** (SM-RAIL-2) and before the pane's collapse button, a small icon button **Text size** (`i-heading`; drawn in the rail's icon-button style; `aria-haspopup="menu"`, `aria-expanded`), whose `aria-label` and `title` are `rail-text-size` with the size in use ("Text size, 115%"). It is always drawn: it sends no command. Pressing it opens a `role="menu"` named `rail-text-size-menu` holding the `menuitem`s **Larger text** (`text-size-larger`), **Smaller text** (`text-size-smaller`), a separator, and **Default size** (`text-size-default`), each with its shortcut in `aria-keyshortcuts` (`Control` on Windows, `Meta` on a Mac). Focus goes to the first item; the arrow keys move in the menu, Escape closes it and gives focus back to the button, Tab or a press outside closes it. **Larger text** and **Smaller text** take one step and leave the menu open; at the largest or the smallest step the item is `aria-disabled="true"` and does nothing. **Default size** sets 100%, closes the menu and gives focus back to the button. *Chosen here:* it sits beside **Language**, the other control of the whole window in the rail's top row (11 §4, UX-A91). 11 §4 allows an icon-only button in the rail's top row for **Language** only (UX-A91); drawing **Text size** the same way needs that allowance extended (G-TS-1).
-- **SM-TS-2 What it changes.** Five steps: 90%, 100% (the default), 115%, 130% and 150%. The step applies to the whole window — text, controls, spacing and icons together — with the CSS `zoom` property on the document's root element (`zoom: 1.15`; at 100% the property is removed), as SM-ZM-2 zooms a document's content. *Chosen here:* the screens size their text in CSS pixels, so a change of the root font size would leave most text unchanged. The panels' widths in the view preferences are kept in CSS pixels and are not rescaled. The zoom of a document (SM-ZM), a PDF (SM-PDF-1) and the memory diagram (SM-SF-34) works on top of it, unchanged.
-- **SM-TS-3 Remembered on this computer.** The step is a view preference, `ordin.view.text_size`, written on every change and applied when the window opens, before first start (SM-FS-1) draws. A stored value that is not one of the five steps reads as 100%, with `UI_STORAGE_UNAVAILABLE` recorded once, as for every view preference.
+- **SM-TS-1 Text size in the side rail.** The side rail's top row draws, after **Language** (SM-RAIL-2) and before the pane's collapse button, a small icon button **Text size** (`i-heading`; drawn in the rail's icon-button style; `aria-haspopup="menu"`, `aria-expanded`), whose `aria-label` and `title` are `rail-text-size` with the size in use ("Text size, 115%"). It is always drawn: it sends no command. Pressing it opens a `role="menu"` named `rail-text-size-menu` holding one `menuitemradio` per step of SM-TS-2, smallest first, each named with its percentage (`text-size-percent`, "120%") and `aria-checked="true"` on the step in use, then a separator and **Default size** (`text-size-default`, with its shortcut in `aria-keyshortcuts`: `Control` on Windows, `Meta` on a Mac) *(amended 2026-12-06 after the smoke test: one press reaches any size; Larger text and Smaller text are withdrawn from the menu, their keys stay, SM-TS-4)*. Focus goes to the step in use; the arrow keys move in the menu, Escape closes it and gives focus back to the button, Tab or a press outside closes it. Choosing a step sets it and leaves the menu open, so the person sees the change and can choose another. **Default size** sets 100%, closes the menu and gives focus back to the button. *Chosen here:* it sits beside **Language**, the other control of the whole window in the rail's top row (11 §4, UX-A91). 11 §4 allows an icon-only button in the rail's top row for **Language** only (UX-A91); drawing **Text size** the same way needs that allowance extended (G-TS-1).
+- **SM-TS-2 What it changes.** Six steps: 90%, 100% (the default), 110%, 120%, 130% and 150% *(amended 2026-12-06 after the smoke test: the person asked for 110% and 120%, sizes a little above the default; 115% is withdrawn)*. The step applies to the whole window — text, controls, spacing and icons together — with the CSS `zoom` property on the document's root element (`zoom: 1.2`; at 100% the property is removed), as SM-ZM-2 zooms a document's content. *Chosen here:* the screens size their text in CSS pixels, so a change of the root font size would leave most text unchanged. The panels' widths in the view preferences are kept in CSS pixels and are not rescaled. The zoom of a document (SM-ZM), a PDF (SM-PDF-1) and the memory diagram (SM-SF-34) works on top of it, unchanged.
+- **SM-TS-3 Remembered on this computer.** The step is a view preference, `ordin.view.text_size`, written on every change and applied when the window opens, before first start (SM-FS-1) draws. A stored 115 (the withdrawn step) reads as 120%, the nearest step above it, so the text does not shrink; any other stored value that is not one of the six steps reads as 100%, with `UI_STORAGE_UNAVAILABLE` recorded once, as for every view preference.
 - **SM-TS-4 Keyboard.** Anywhere in the window, first start included, Ctrl (⌘ on a Mac) with **+** (or **=**) takes one step larger, with **−** (or **_**) one step smaller, and with **0** sets 100%; the key is taken (its default prevented) and the WebView's own handling does not run. With Alt held, the keys are not taken. At the largest or smallest step the key does nothing more.
 
 ### Strings (added; en-GB)
@@ -9398,7 +9392,7 @@ Feature: The Code group, a repository document, code against the documents, codi
 
 | Key | Value | Default |
 |---|---|---|
-| `ordin.view.text_size` | the window's text size in percent: one of 90, 100, 115, 130, 150 (SM-TS-3) | 100 |
+| `ordin.view.text_size` | the window's text size in percent: one of 90, 100, 110, 120, 130, 150 (SM-TS-3; a stored 115 reads as 120) | 100 |
 
 ### Error Table (added rows)
 
@@ -9411,9 +9405,10 @@ Feature: Text size for the whole window (SM-TS-1 to SM-TS-4)
 
   Scenario: Happy path — the menu makes the text larger (SM-TS-1, SM-TS-2)
     Given the window is drawn at 100%
-    When the person presses Text size and chooses Larger text
-    Then the window is drawn at zoom 1.15
-    And the button is named "Text size, 115%"
+    When the person presses Text size and chooses 120%
+    Then the window is drawn at zoom 1.2
+    And the button is named "Text size, 120%"
+    And 120% is checked in the menu
     And the menu stays open
 
   Scenario: Happy path — remembered on this computer (SM-TS-3)
@@ -9421,16 +9416,20 @@ Feature: Text size for the whole window (SM-TS-1 to SM-TS-4)
     When the window opens again
     Then the window is drawn at zoom 1.3
 
+  Scenario: Edge case — the withdrawn 115% (SM-TS-3)
+    Given ordin.view.text_size holds 115
+    When the window opens
+    Then the window is drawn at zoom 1.2
+
   Scenario: Happy path — keyboard (SM-TS-4)
     Given the window is drawn at 100%
     When the person presses Ctrl and +
-    Then the window is drawn at zoom 1.15
+    Then the window is drawn at zoom 1.1
     When the person presses Ctrl and 0
     Then the window is drawn at 100% and no zoom is set
 
   Scenario: Edge case — the limits (SM-TS-1)
     Given the window is drawn at 150%
-    Then Larger text is marked disabled
     When the person presses Ctrl and +
     Then the window stays at 150%
 

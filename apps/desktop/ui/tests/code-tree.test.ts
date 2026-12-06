@@ -6,7 +6,6 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import CodeTreeGroup from '../src/lib/shell/CodeTreeGroup.svelte';
 import { APP_KEY } from '../src/lib/shell/context';
-import TreeShowSwitch from '../src/lib/shell/TreeShowSwitch.svelte';
 import { takeChangesFocus } from '../src/lib/views/engineering/changes-focus';
 import { ScreenAreaState } from '../src/lib/shell/screen-area.svelte';
 import type { SourceLink } from '../src/lib/service-api/types.gen';
@@ -244,40 +243,5 @@ describe('The Code group (SM-CG-1 to SM-CG-4)', () => {
     const { target } = await draw({ replies: { 'projects.status': ok([{ path: 'internal/invoice.go', status: 'modified' }]) } });
     await unfoldToFile(target);
     expect(clean(row(target, 'invoice.go').querySelector('.count')?.getAttribute('aria-label'))).toBe('1 change waiting — you and the agent both changed this file');
-  });
-});
-
-describe('Show: Documents · Code (SM-CG-5.1)', () => {
-  async function drawSwitch(links: SourceLink[], show = { documents: true, code: true }) {
-    const changes: { documents: boolean; code: boolean }[] = [];
-    const { app } = await appWith((t) => t.on('service.hello', ok(hello(LOCAL, [...R1_GROUPS]))).on('workspaces.links', ok(links)));
-    const target = document.createElement('div');
-    document.body.appendChild(target);
-    drawn = mount(TreeShowSwitch as never, { target, props: { backend: app.local, workspaceId: WS, show, onchange: (s: { documents: boolean; code: boolean }) => changes.push(s) } as never, context: new Map<unknown, unknown>([[APP_KEY, app]]) });
-    await flush();
-    return { target, changes };
-  }
-
-  // Scenario: Edge — one group always stays shown (SM-CG-5.1)
-  // spec: ordin-desktop/components/ScreensModule#SM-CG-5
-  it('keeps Code on when it is the only one pressed', async () => {
-    const { target, changes } = await drawSwitch([repoLink()], { documents: false, code: true });
-    const code = [...target.querySelectorAll<HTMLButtonElement>('button')].find((b) => clean(b.textContent) === 'Code') as HTMLButtonElement;
-    expect(code.getAttribute('aria-pressed')).toBe('true');
-    await click(code);
-    expect(changes).toEqual([]);
-  });
-
-  it('hides Documents when Documents is pressed off', async () => {
-    const { target, changes } = await drawSwitch([repoLink()]);
-    expect(target.querySelector('[data-testid=rail-show-documents-code]')?.getAttribute('aria-label')).toBe('Show: Documents · Code');
-    const docs = [...target.querySelectorAll<HTMLButtonElement>('button')].find((b) => clean(b.textContent) === 'Documents') as HTMLButtonElement;
-    await click(docs);
-    expect(changes).toEqual([{ documents: false, code: true }]);
-  });
-
-  it('is not drawn without a code repository', async () => {
-    const { target } = await drawSwitch([docLink()]);
-    expect(target.querySelector('[data-testid=rail-show-documents-code]')).toBeNull();
   });
 });

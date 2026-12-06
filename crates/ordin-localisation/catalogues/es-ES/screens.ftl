@@ -11,8 +11,7 @@ rail-language-settings = Ajustes de idioma…
 # SM-TS-1: the side rail's Text size button and its menu; $percent is the size in use.
 rail-text-size = Tamaño del texto, { $percent } %
 rail-text-size-menu = Tamaño del texto
-text-size-larger = Texto más grande
-text-size-smaller = Texto más pequeño
+text-size-percent = { $percent } %
 text-size-default = Tamaño predeterminado
 rail-new-workspace = Nuevo espacio de trabajo
 rail-new-workspace-create = Crear
@@ -420,7 +419,6 @@ code-open-in-editor = Abrir en el editor
 code-copy-path = Copiar ruta
 
 ## Los elementos de la fase 8 del grupo Código, el selector Documentos · Código y un documento del repositorio (ScreensModule.md SM-CG-1, SM-CG-3, SM-CG-5, SM-CG-6)
-rail-show-documents-code = Mostrar: Documentos · Código
 code-row-both-changed = { $count } { $count ->
     [one] cambio espera
    *[other] cambios esperan

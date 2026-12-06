@@ -1,4 +1,4 @@
-// The window's text size (ScreensModule.md SM-TS-1 to SM-TS-4): five steps from 90% to 150%, changed from
+// The window's text size (ScreensModule.md SM-TS-1 to SM-TS-4): six steps from 90% to 150%, changed from
 // the side rail's Text size menu or with Ctrl/⌘ +, − and 0, applied to the whole window and remembered on
 // this computer as a view preference. The screens size their text in CSS pixels, so a root font size would
 // leave most of it unchanged; the step is applied with the CSS `zoom` property on the document's root

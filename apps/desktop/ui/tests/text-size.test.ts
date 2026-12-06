@@ -40,6 +40,18 @@ describe('the text size view preference (SM-TS-3)', () => {
     expect(new ViewPrefs(storage).textSize()).toBe(130);
   });
 
+  // Scenario: Edge case — the withdrawn 115% (SM-TS-3)
+  it('reads the withdrawn 115 as 120', () => {
+    const storage = new MemoryStorage();
+    storage.data.set(KEYS.textSize, '115');
+    const diagnostics = new Diagnostics();
+    const root = target();
+    const size = new TextSize(new ViewPrefs(storage, diagnostics), root);
+    expect(size.percent).toBe(120);
+    expect(root.style.zoom).toBe('1.2');
+    expect(diagnostics.entries.filter((e) => e.code === 'UI_STORAGE_UNAVAILABLE')).toHaveLength(0);
+  });
+
   it('reads a value that is not a step as 100 and records UI_STORAGE_UNAVAILABLE once', () => {
     const storage = new MemoryStorage();
     storage.data.set(KEYS.textSize, '400');
@@ -54,26 +66,26 @@ describe('the text size view preference (SM-TS-3)', () => {
 describe('TextSize (SM-TS-2, SM-TS-4)', () => {
   it('applies the stored step when it is made, and removes the zoom at 100%', () => {
     const storage = new MemoryStorage();
-    storage.data.set(KEYS.textSize, '115');
+    storage.data.set(KEYS.textSize, '110');
     const root = target();
     const size = new TextSize(new ViewPrefs(storage), root);
-    expect(size.percent).toBe(115);
-    expect(root.style.zoom).toBe('1.15');
+    expect(size.percent).toBe(110);
+    expect(root.style.zoom).toBe('1.1');
     size.reset();
     expect(root.style.zoom).toBe('');
     expect(storage.data.get(KEYS.textSize)).toBe('100');
   });
 
-  it('steps through 90, 100, 115, 130 and 150 and stops at the ends', () => {
+  it('steps through 90, 100, 110, 120, 130 and 150 and stops at the ends', () => {
     const size = new TextSize(new ViewPrefs(new MemoryStorage()), target());
     const seen: number[] = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       size.larger();
       seen.push(size.percent);
     }
-    expect(seen).toEqual([115, 130, 150, 150, 150]);
+    expect(seen).toEqual([110, 120, 130, 150, 150, 150]);
     expect(size.canGrow).toBe(false);
-    for (let i = 0; i < 6; i++) size.smaller();
+    for (let i = 0; i < 7; i++) size.smaller();
     expect(size.percent).toBe(90);
     expect(size.canShrink).toBe(false);
   });
@@ -82,10 +94,10 @@ describe('TextSize (SM-TS-2, SM-TS-4)', () => {
     const root = target();
     const size = new TextSize(new ViewPrefs(new MemoryStorage()), root);
     expect(size.key(key('+'))).toBe(true);
-    expect(size.percent).toBe(115);
+    expect(size.percent).toBe(110);
     expect(size.key(key('=', { metaKey: true }))).toBe(true);
-    expect(size.percent).toBe(130);
-    expect(root.style.zoom).toBe('1.3');
+    expect(size.percent).toBe(120);
+    expect(root.style.zoom).toBe('1.2');
     expect(size.key(key('-'))).toBe(true);
     expect(size.key(key('_', { metaKey: true }))).toBe(true);
     expect(size.percent).toBe(100);
@@ -111,7 +123,8 @@ describe('the Text size button (SM-TS-1)', () => {
     return { host, size, root };
   }
   const button = (host: HTMLElement) => host.querySelector('.rail-text-size') as HTMLButtonElement;
-  const items = (host: HTMLElement) => [...host.querySelectorAll<HTMLButtonElement>('[role="menu"] [role="menuitem"]')];
+  const items = (host: HTMLElement) => [...host.querySelectorAll<HTMLButtonElement>('[role="menu"] [role^="menuitem"]')];
+  const label = (b: HTMLElement) => plain(b.textContent).replace('✓', '');
   const plain = (s: string | null | undefined) => (s ?? '').replace(/[⁨⁩]/g, '');
 
   it('is an icon button named with the size in use, closed at first', () => {
@@ -125,35 +138,39 @@ describe('the Text size button (SM-TS-1)', () => {
     expect(host.querySelector('[role="menu"]')).toBeNull();
   });
 
-  it('Larger text steps up and keeps the menu open; Default size resets and closes it', async () => {
+  // Scenario: Happy path — the menu makes the text larger (SM-TS-1, SM-TS-2)
+  it('lists every size with the one in use checked; a size keeps the menu open; Default size resets and closes it', async () => {
     const { host, root } = draw();
     button(host).click();
     await Promise.resolve();
     flushSync();
-    expect(items(host).map((b) => b.textContent)).toEqual(['Larger text', 'Smaller text', 'Default size']);
+    expect(items(host).map(label)).toEqual(['90%', '100%', '110%', '120%', '130%', '150%', 'Default size']);
+    expect(items(host).slice(0, 6).every((b) => b.getAttribute('role') === 'menuitemradio')).toBe(true);
+    expect(items(host)[1]!.getAttribute('aria-checked')).toBe('true');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(document.activeElement).toBe(items(host)[1]);
     expect(host.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe('Text size');
-    items(host)[0]!.click();
+    items(host)[3]!.click();
     flushSync();
-    expect(root.style.zoom).toBe('1.15');
-    expect(plain(button(host).getAttribute('aria-label'))).toBe('Text size, 115%');
+    expect(root.style.zoom).toBe('1.2');
+    expect(plain(button(host).getAttribute('aria-label'))).toBe('Text size, 120%');
+    expect(items(host)[3]!.getAttribute('aria-checked')).toBe('true');
+    expect(items(host)[1]!.getAttribute('aria-checked')).toBe('false');
     expect(host.querySelector('[role="menu"]')).not.toBeNull();
-    items(host)[2]!.click();
+    items(host)[6]!.click();
     flushSync();
     expect(root.style.zoom).toBe('');
     expect(host.querySelector('[role="menu"]')).toBeNull();
     expect(document.activeElement).toBe(button(host));
   });
 
-  it('marks Larger text disabled at 150% and Escape closes the menu', async () => {
+  it('Escape closes the menu and gives focus back', async () => {
     const { host, size } = draw();
     size.set(150);
     button(host).click();
     await Promise.resolve();
     flushSync();
-    expect(items(host)[0]!.getAttribute('aria-disabled')).toBe('true');
-    expect(items(host)[1]!.getAttribute('aria-disabled')).toBe('false');
-    items(host)[0]!.click();
-    expect(size.percent).toBe(150);
+    expect(items(host)[5]!.getAttribute('aria-checked')).toBe('true');
     host.querySelector('[role="menu"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     flushSync();
     expect(host.querySelector('[role="menu"]')).toBeNull();

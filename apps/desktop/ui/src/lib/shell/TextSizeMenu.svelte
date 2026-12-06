@@ -1,13 +1,15 @@
 <script lang="ts">
   // The Text size icon button in the side rail's top row, after Language (ScreensModule.md SM-TS-1). It
-  // opens a menu of Larger text, Smaller text and Default size; Larger and Smaller keep the menu open so the
-  // person can step more than once, Default size closes it. The button's name says the size in use.
+  // opens a menu of every size, the one in use checked, then Default size. Choosing a size keeps the menu
+  // open so the person sees the change and can choose another; Default size closes it. The button's name
+  // says the size in use.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-TS-1
   import { tick } from 'svelte';
   import { formatNumber } from '../format/intl';
   import { t } from '../i18n/fluent';
   import Icon from '../icons/Icon.svelte';
+  import { TEXT_SIZES } from '../store/view-prefs';
   import type { TextSize } from './text-size.svelte';
 
   let { size }: { size: TextSize } = $props();
@@ -27,7 +29,7 @@
     }
     open = true;
     await tick();
-    list?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    (list?.querySelector<HTMLElement>('[aria-checked="true"]') ?? list?.querySelector<HTMLElement>('[role^="menuitem"]'))?.focus();
   }
 
   function close(refocus: boolean): void {
@@ -47,7 +49,7 @@
       return;
     }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-    const items = [...(list?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const items = [...(list?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
     if (items.length === 0) return;
     event.preventDefault();
     const at = items.indexOf(document.activeElement as HTMLElement);
@@ -74,9 +76,9 @@
   >
   {#if open}
     <div bind:this={list} role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('rail-text-size-menu')} onkeydown={key}>
-      <!-- aria-disabled, not disabled: a step that cannot be taken stays in the arrow keys' order. -->
-      <button type="button" role="menuitem" tabindex="-1" aria-disabled={!size.canGrow} aria-keyshortcuts={`${mod}++`} onclick={() => size.larger()}>{t('text-size-larger')}</button>
-      <button type="button" role="menuitem" tabindex="-1" aria-disabled={!size.canShrink} aria-keyshortcuts={`${mod}+-`} onclick={() => size.smaller()}>{t('text-size-smaller')}</button>
+      {#each TEXT_SIZES as percent (percent)}
+        <button type="button" role="menuitemradio" tabindex="-1" aria-checked={size.percent === percent} onclick={() => size.set(percent)}><span class="check" aria-hidden="true">{size.percent === percent ? '✓' : ''}</span>{t('text-size-percent', { percent: formatNumber(percent) })}</button>
+      {/each}
       <span class="menu-sep" role="separator"></span>
       <button
         type="button"
@@ -101,9 +103,12 @@
     inset-inline-start: 0;
     inset-inline-end: auto;
   }
-  .text-size-menu [aria-disabled='true'] {
-    color: var(--color-text-muted);
-    cursor: default;
+  .text-size-menu [aria-checked='true'] {
+    font-weight: 600;
+  }
+  .check {
+    display: inline-block;
+    inline-size: 1.2em;
   }
   .menu-sep {
     block-size: 1px;

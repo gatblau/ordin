@@ -13,7 +13,6 @@ export interface StorageLike {
 export const KEYS = {
   rail: 'ordin.view.panel.rail',
   conversation: 'ordin.view.panel.conversation',
-  treeShow: 'ordin.view.tree.show',
   tabs: 'ordin.view.tabs',
   expanded: 'ordin.view.tree.expanded',
   /** What the Facts list groups by, per workspace (ScreensModule.md SM-SF-27). */
@@ -45,7 +44,7 @@ const clampShare = (v: unknown, fallback: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(AGENT_SPLIT.max, Math.max(AGENT_SPLIT.min, Math.round(v))) : fallback;
 
 /** The steps of the window's text size, in percent (ScreensModule.md SM-TS-2). */
-export const TEXT_SIZES = [90, 100, 115, 130, 150] as const;
+export const TEXT_SIZES = [90, 100, 110, 120, 130, 150] as const;
 export type TextSizePercent = (typeof TEXT_SIZES)[number];
 export const TEXT_SIZE_DEFAULT: TextSizePercent = 100;
 const isTextSize = (v: unknown): v is TextSizePercent => (TEXT_SIZES as readonly unknown[]).includes(v);
@@ -76,11 +75,6 @@ export interface Collapsed {
 export const RAIL = { min: 200, max: 480, default: 290 } as const;
 export const CONVERSATION = { min: 280, max: 640, default: 420 } as const;
 export const MAX_TABS = 6;
-
-export interface TreeShow {
-  documents: boolean;
-  code: boolean;
-}
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -177,21 +171,6 @@ export class ViewPrefs {
     return v;
   }
 
-  treeShow(workspaceId: string): TreeShow {
-    const all = this.#read<Record<string, unknown>>(KEYS.treeShow, {}, isRecord);
-    const one = all[workspaceId];
-    if (isRecord(one) && typeof one['documents'] === 'boolean' && typeof one['code'] === 'boolean') {
-      // One is always true.
-      return one['documents'] || one['code'] ? { documents: one['documents'], code: one['code'] } : { documents: true, code: true };
-    }
-    return { documents: true, code: true };
-  }
-  setTreeShow(workspaceId: string, show: TreeShow): void {
-    const all = this.#read<Record<string, unknown>>(KEYS.treeShow, {}, isRecord);
-    all[workspaceId] = show.documents || show.code ? show : { documents: true, code: true };
-    this.#write(KEYS.treeShow, all);
-  }
-
   #lists(key: string): Record<string, string[]> {
     const raw = this.#read<Record<string, unknown>>(key, {}, isRecord);
     const out: Record<string, string[]> = {};
@@ -260,8 +239,11 @@ export class ViewPrefs {
 
   /** The window's text size (SM-TS-3); a value that is not one of the steps reads as the default. */
   // spec: ordin-desktop/components/ScreensModule#SM-TS-3
+  // spec: ordin-desktop/components/ScreensModule#SM-TS-3
   textSize(): TextSizePercent {
-    return this.#read<TextSizePercent>(KEYS.textSize, TEXT_SIZE_DEFAULT, isTextSize);
+    // 115 was a step until 2026-12-06; it reads as 120, the nearest step above, so the text does not shrink.
+    const v = this.#read<TextSizePercent | 115>(KEYS.textSize, TEXT_SIZE_DEFAULT, (x): x is TextSizePercent | 115 => x === 115 || isTextSize(x));
+    return v === 115 ? 120 : v;
   }
   setTextSize(percent: TextSizePercent): void {
     this.#write(KEYS.textSize, percent);
