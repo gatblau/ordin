@@ -479,6 +479,11 @@ pub struct SshKeysView {
 pub struct InstallPlace {
     pub installed: bool,
     pub target: String,
+    /// An older copy in an Applications folder the person's account cannot write to, which the move
+    /// leaves in place (OrdinDesktop.md DSK-MOVE-6); absent when there is none.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-6
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub older_copy: Option<String>,
 }
 
 /// `app.move_to_applications` (SVC-MOVE-1): the copy is made; ordin quits and the copy starts.

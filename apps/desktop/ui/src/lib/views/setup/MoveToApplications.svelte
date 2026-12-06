@@ -19,7 +19,10 @@
       <span class="word">{i18n.product}</span>
     </div>
     <h1 id="move-heading">{t('setup-move-title')}</h1>
-    <p>{t('setup-move-line')}</p>
+    <!-- spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-6
+    -->
+    <p>{t(model.moveTarget.startsWith('/Applications/') ? 'setup-move-line-main' : 'setup-move-line')}</p>
+    {#if model.olderCopy}<p>{t('setup-move-older-stays', { folder: model.olderCopy.slice(0, model.olderCopy.lastIndexOf('/')) || '/' })}</p>{/if}
     <div class="actions">
       <button type="button" class="primary" disabled={model.moving} onclick={() => void model.moveToApplications()}>{t('setup-move-do')}</button>
       <button type="button" disabled={model.moving} onclick={() => void model.notNow()}>{t('setup-move-later')}</button>

@@ -3843,3 +3843,23 @@ Scenario: Error — registering fails and the move goes on (DSK-MOVE-5)
   Then move.register is logged with outcome failed and the exit code
   And the copy is still started once ordin has quit
 ```
+
+## Amendment 2026-12-06 — The main Applications folder, and one copy left (DSK-MOVE-6) (user smoke test 2026-12-06; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06 ("proceed with recommendations"). Source: the user's smoke test of 2026-12-06: after **Move ordin** put the new copy in `~/Applications` and registered it (DSK-MOVE-5, log `move.register` `done` twice), ordin opened again from the Dock or Spotlight was an older copy in `/Applications` from the day before, because macOS prefers the main Applications folder. DSK-MOVE-1 to DSK-MOVE-5 stay in force except where this amendment changes them.
+
+- **DSK-MOVE-6 Where the copy goes, and the other copy.** The move writes into the main `/Applications` when the person's account can write to it (`/bin/test -w /Applications`, which is true for a Mac administrator's account without a password), and otherwise into `$HOME/Applications` as before; `app.install_place`'s `target` names that folder's copy. An older copy in the folder written to goes to the Bin as DSK-MOVE-2 says. The copy in the other Applications folder, when its folder is writable, is unregistered (`lsregister -u`, DSK-MOVE-5's tool) and moved to the Bin as `<product> <stamp> 2.app`, so one copy remains; when its folder is not writable it stays, is logged `move.other_copy` `left`, and `app.install_place` answers it as `older_copy` (its path; absent when there is none), so the question to move says so before the move (ScreensModule.md SM-FS-14: `setup-move-older-stays`, naming the folder and saying to drag it to the Bin in Finder). A failure to bin or unregister the other copy is logged and the move goes on. The question's line names the destination: `setup-move-line-main` for `/Applications`, `setup-move-line` for the home folder's. No step runs with administrator rights or asks for a password; changes are limited to the two Applications folders and `$HOME/.Trash`. Updates replace the bundle where it lives (DSK-MOVE-4); a copy in `/Applications` is replaced the same way because its folder is writable.
+
+```gherkin
+Scenario: Happy path — the main Applications folder is writable (DSK-MOVE-6)
+  Given /Applications is writable by the person's account and ~/Applications/ordin.app is an older copy
+  When the person chooses Move ordin
+  Then the copy is /Applications/ordin.app
+  And the older copy in ~/Applications is unregistered and in the Bin
+
+Scenario: Edge — the main Applications folder is not writable and holds an older copy (DSK-MOVE-6)
+  Given /Applications is not writable by the person's account and holds an older ordin.app
+  Then app.install_place answers older_copy with its path and the question says it stays and how to remove it
+  When the person chooses Move ordin
+  Then the copy is ~/Applications/ordin.app and the older copy in /Applications is left in place
+```

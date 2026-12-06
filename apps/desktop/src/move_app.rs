@@ -58,9 +58,56 @@ pub fn is_installed(bundle: &Path, home: &Path) -> bool {
         .any(|applications| real(applications) == folder)
 }
 
-/// DSK-MOVE-1: where the copy goes, `<home>/Applications/<bundle's name>`.
-pub fn target_of(bundle: &Path, home: &Path) -> Option<PathBuf> {
-    Some(home.join("Applications").join(bundle.file_name()?))
+/// The main Applications folder (DSK-MOVE-6).
+pub const SYSTEM_APPLICATIONS: &str = "/Applications";
+
+/// DSK-MOVE-6: the Applications folder the copy goes to: `system` (the main `/Applications`) when the
+/// person's account can write to it (`/bin/test -w`), else `<home>/Applications`.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-6
+pub fn applications_folder(system: &Path, home: &Path, tools: &dyn MoveTools) -> PathBuf {
+    if writable(system, tools) {
+        system.to_path_buf()
+    } else {
+        home.join("Applications")
+    }
+}
+
+/// DSK-MOVE-1, DSK-MOVE-6: where the copy goes, `<folder>/<bundle's name>`.
+pub fn target_of(bundle: &Path, folder: &Path) -> Option<PathBuf> {
+    Some(folder.join(bundle.file_name()?))
+}
+
+fn writable(folder: &Path, tools: &dyn MoveTools) -> bool {
+    tools
+        .run("/bin/test", &[OsStr::new("-w"), folder.as_os_str()])
+        .is_ok()
+}
+
+/// The copy of this bundle in whichever of the two Applications folders the move does not write to,
+/// when one exists and is not the running bundle.
+fn other_copy(bundle: &Path, system: &Path, home: &Path, folder: &Path) -> Option<PathBuf> {
+    let name = bundle.file_name()?;
+    let other_folder = if folder == system {
+        home.join("Applications")
+    } else {
+        system.to_path_buf()
+    };
+    let other = other_folder.join(name);
+    (other.exists() && other != bundle).then_some(other)
+}
+
+/// DSK-MOVE-6: the copy in the other Applications folder that the move cannot send to the Bin, because
+/// the person's account cannot write to its folder; `None` when there is none or it can be removed.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-6
+pub fn older_copy_that_stays(
+    bundle: &Path,
+    system: &Path,
+    home: &Path,
+    tools: &dyn MoveTools,
+) -> Option<PathBuf> {
+    let folder = applications_folder(system, home, tools);
+    let other = other_copy(bundle, system, home, &folder)?;
+    (!writable(other.parent()?, tools)).then_some(other)
 }
 
 /// The Bin's name for an older copy: `<product> <yyyy-mm-dd hh.mm.ss>.app`.
@@ -79,27 +126,31 @@ fn log_step(step: &'static str, outcome: &'static str, code: Option<i32>) {
     }
 }
 
-/// DSK-MOVE-2 and DSK-MOVE-3: copies `bundle` to `<home>/Applications`, an older copy first moved to
-/// `<home>/.Trash` as `stamp` names it, the quarantine attribute removed from the copy only, then the
-/// copy opened once process `pid` has ended. Returns the copy's path. Nothing outside
-/// `<home>/Applications` and `<home>/.Trash` is changed; a failed copy leaves no partial copy.
+/// DSK-MOVE-2, DSK-MOVE-3 and DSK-MOVE-6: copies `bundle` into the folder [`applications_folder`]
+/// chooses (`system` when writable, else `<home>/Applications`); an older copy there is first moved to
+/// `<home>/.Trash` as `stamp` names it; the quarantine attribute is removed from the copy only; the
+/// copy in the other Applications folder, when its folder is writable, is unregistered and moved to the
+/// Bin, so one copy remains; then the copy is opened once process `pid` has ended. Returns the copy's
+/// path. A failed copy leaves no partial copy.
 // spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-2
 // spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-3
+// spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-6
 pub fn move_bundle(
     bundle: &Path,
+    system: &Path,
     home: &Path,
     stamp: &str,
     pid: u32,
     tools: &dyn MoveTools,
 ) -> Result<PathBuf, MoveError> {
-    let target = target_of(bundle, home).ok_or(MoveError::CopyFailed)?;
-    let applications = home.join("Applications");
-    if std::fs::create_dir_all(&applications).is_err() {
+    let folder = applications_folder(system, home, tools);
+    let target = target_of(bundle, &folder).ok_or(MoveError::CopyFailed)?;
+    if std::fs::create_dir_all(&folder).is_err() {
         log_step("folder", "failed", None);
         return Err(MoveError::CopyFailed);
     }
+    let bin = home.join(".Trash");
     if target.exists() {
-        let bin = home.join(".Trash");
         let older = bin.join(bin_name(target.file_name().unwrap_or_default(), stamp));
         if std::fs::create_dir_all(&bin).is_err() || std::fs::rename(&target, &older).is_err() {
             log_step("older_copy", "failed", None);
@@ -126,12 +177,43 @@ pub fn move_bundle(
         Err(code) => log_step("quarantine", "failed", Some(code)),
     }
     register(bundle, &target, tools);
+    other_copy_to_bin(bundle, system, home, &folder, stamp, tools);
     if tools.open_after_exit(pid, &target).is_err() {
         log_step("start", "failed", None);
         return Err(MoveError::StartFailed);
     }
     log_step("start", "after_exit", None);
     Ok(target)
+}
+
+/// DSK-MOVE-6: the copy in the other Applications folder is unregistered and moved to the Bin when its
+/// folder is writable, so the Dock and Spotlight cannot open it; otherwise it stays and is logged
+/// `left`. A failure is logged and the move goes on.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-6
+fn other_copy_to_bin(
+    bundle: &Path,
+    system: &Path,
+    home: &Path,
+    folder: &Path,
+    stamp: &str,
+    tools: &dyn MoveTools,
+) {
+    let Some(other) = other_copy(bundle, system, home, folder) else {
+        return;
+    };
+    if !other.parent().is_some_and(|parent| writable(parent, tools)) {
+        log_step("other_copy", "left", None);
+        return;
+    }
+    let _ = tools.run(LSREGISTER, &[OsStr::new("-u"), other.as_os_str()]);
+    let bin = home.join(".Trash");
+    let name = other.file_name().unwrap_or_default();
+    let binned = bin.join(bin_name(name, &format!("{stamp} 2")));
+    if std::fs::create_dir_all(&bin).is_ok() && std::fs::rename(&other, &binned).is_ok() {
+        log_step("other_copy", "moved_to_bin", None);
+    } else {
+        log_step("other_copy", "failed", None);
+    }
 }
 
 /// DSK-MOVE-5: registers the copy with Launch Services, so the Dock, Spotlight and Finder open it, then
@@ -269,6 +351,8 @@ mod tests {
         start_fails: bool,
         /// The running bundle's folder is not writable, as a mounted disk image is not.
         read_only: bool,
+        /// The main Applications folder (`<root>/system/Applications` in tests) is writable.
+        system_writable: bool,
         register_fails: bool,
         calls: RefCell<Vec<String>>,
         lsregister: RefCell<Vec<(String, PathBuf)>>,
@@ -279,7 +363,13 @@ mod tests {
         fn run(&self, program: &str, args: &[&OsStr]) -> Result<(), i32> {
             self.calls.borrow_mut().push(program.to_owned());
             if program == "/bin/test" {
-                return if self.read_only { Err(1) } else { Ok(()) };
+                let system = Path::new(args[1]).ends_with("system/Applications");
+                let ok = if system {
+                    self.system_writable
+                } else {
+                    !self.read_only
+                };
+                return if ok { Ok(()) } else { Err(1) };
             }
             if program == LSREGISTER {
                 self.lsregister.borrow_mut().push((
@@ -306,6 +396,21 @@ mod tests {
             *self.opened.borrow_mut() = Some((pid, target.to_path_buf()));
             Ok(())
         }
+    }
+
+    /// The main Applications folder of a test: `<home>/../system/Applications`.
+    fn system_of(home: &Path) -> PathBuf {
+        home.parent().unwrap().join("system/Applications")
+    }
+
+    fn mv(
+        app: &Path,
+        home: &Path,
+        stamp: &str,
+        pid: u32,
+        tools: &FakeTools,
+    ) -> Result<PathBuf, MoveError> {
+        move_bundle(app, &system_of(home), home, stamp, pid, tools)
     }
 
     // spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-1
@@ -340,7 +445,7 @@ mod tests {
             read_only: true,
             ..FakeTools::default()
         };
-        let target = move_bundle(&app, &home, "2026-02-12 18.00.00", 42, &tools).unwrap();
+        let target = mv(&app, &home, "2026-02-12 18.00.00", 42, &tools).unwrap();
         assert_eq!(target, home.join("Applications/ordin.app"));
         assert_eq!(
             std::fs::read(target.join("Contents/MacOS/ordin")).unwrap(),
@@ -348,7 +453,13 @@ mod tests {
         );
         assert_eq!(
             *tools.calls.borrow(),
-            ["/usr/bin/ditto", "/usr/bin/xattr", LSREGISTER, "/bin/test"]
+            [
+                "/bin/test",
+                "/usr/bin/ditto",
+                "/usr/bin/xattr",
+                LSREGISTER,
+                "/bin/test"
+            ]
         );
         assert_eq!(*tools.opened.borrow(), Some((42, target)));
     }
@@ -361,7 +472,7 @@ mod tests {
         let home = root.0.join("home");
         let app = bundle(&home, "Downloads");
         let tools = FakeTools::default();
-        let target = move_bundle(&app, &home, "s", 9, &tools).unwrap();
+        let target = mv(&app, &home, "s", 9, &tools).unwrap();
         assert_eq!(
             *tools.lsregister.borrow(),
             [
@@ -384,7 +495,7 @@ mod tests {
             read_only: true,
             ..FakeTools::default()
         };
-        let target = move_bundle(&app, &home, "s", 9, &tools).unwrap();
+        let target = mv(&app, &home, "s", 9, &tools).unwrap();
         assert_eq!(*tools.lsregister.borrow(), [("-f".to_owned(), target)]);
     }
 
@@ -399,7 +510,7 @@ mod tests {
             register_fails: true,
             ..FakeTools::default()
         };
-        let target = move_bundle(&app, &home, "s", 3, &tools).unwrap();
+        let target = mv(&app, &home, "s", 3, &tools).unwrap();
         assert_eq!(tools.lsregister.borrow().len(), 2, "both steps are tried");
         assert_eq!(*tools.opened.borrow(), Some((3, target)));
     }
@@ -413,7 +524,7 @@ mod tests {
         let older = bundle(&home, "Applications");
         std::fs::write(older.join("Contents/MacOS/ordin"), b"old").unwrap();
         let app = bundle(&home, "Downloads");
-        move_bundle(&app, &home, "2026-02-12 18.00.00", 7, &FakeTools::default()).unwrap();
+        mv(&app, &home, "2026-02-12 18.00.00", 7, &FakeTools::default()).unwrap();
         let binned = home.join(".Trash/ordin 2026-02-12 18.00.00.app/Contents/MacOS/ordin");
         assert_eq!(std::fs::read(binned).unwrap(), b"old");
         assert_eq!(
@@ -434,7 +545,7 @@ mod tests {
             ..FakeTools::default()
         };
         assert_eq!(
-            move_bundle(&app, &home, "s", 1, &tools),
+            mv(&app, &home, "s", 1, &tools),
             Err(MoveError::CopyFailed)
         );
         assert!(!home.join("Applications/ordin.app").exists());
@@ -452,13 +563,68 @@ mod tests {
             ..FakeTools::default()
         };
         assert_eq!(
-            move_bundle(&app, &home, "s", 1, &tools),
+            mv(&app, &home, "s", 1, &tools),
             Err(MoveError::StartFailed)
         );
         assert!(
             home.join("Applications/ordin.app").exists(),
             "the copy stays"
         );
+    }
+
+    // Scenario: Happy path — the main Applications folder is writable (DSK-MOVE-6)
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-6
+    #[test]
+    fn happy_path_the_copy_goes_to_the_main_applications_folder() {
+        let root = Dir::new("system");
+        let home = root.0.join("home");
+        let older = bundle(&home, "Applications");
+        std::fs::write(older.join("Contents/MacOS/ordin"), b"old").unwrap();
+        let app = bundle(&home, "Downloads");
+        let tools = FakeTools {
+            system_writable: true,
+            ..FakeTools::default()
+        };
+        let target = mv(&app, &home, "2026-12-06 17.00.00", 4, &tools).unwrap();
+        assert_eq!(target, system_of(&home).join("ordin.app"));
+        assert_eq!(
+            std::fs::read(target.join("Contents/MacOS/ordin")).unwrap(),
+            b"new"
+        );
+        assert!(!older.exists(), "the copy in ~/Applications goes to the Bin");
+        let binned = home.join(".Trash/ordin 2026-12-06 17.00.00 2.app/Contents/MacOS/ordin");
+        assert_eq!(std::fs::read(binned).unwrap(), b"old");
+        assert!(tools
+            .lsregister
+            .borrow()
+            .contains(&("-u".to_owned(), older.clone())));
+        assert_eq!(
+            older_copy_that_stays(&app, &system_of(&home), &home, &tools),
+            None
+        );
+        assert_eq!(*tools.opened.borrow(), Some((4, target)));
+    }
+
+    // Scenario: Edge — the main Applications folder is not writable and holds an older copy (DSK-MOVE-6)
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-6
+    #[test]
+    fn edge_an_older_copy_in_an_unwritable_main_folder_stays_and_is_named() {
+        let root = Dir::new("system-locked");
+        let home = root.0.join("home");
+        let stays = bundle(&root.0, "system/Applications");
+        let app = bundle(&home, "Downloads");
+        let tools = FakeTools::default();
+        assert_eq!(
+            older_copy_that_stays(&app, &system_of(&home), &home, &tools),
+            Some(stays.clone())
+        );
+        let target = mv(&app, &home, "s", 5, &tools).unwrap();
+        assert_eq!(target, home.join("Applications/ordin.app"));
+        assert!(stays.exists(), "a folder ordin cannot write keeps its copy");
+        assert!(!tools
+            .lsregister
+            .borrow()
+            .contains(&("-u".to_owned(), stays.clone())));
     }
 
     #[test]

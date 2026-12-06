@@ -6,7 +6,9 @@
 # ---- Getting ready ----------------------------------------------------------------------------------
 setup-getting-ready = Preparando todo…
 setup-move-title = ¿Mover ordin a tu carpeta Aplicaciones?
-setup-move-line = Irá a la carpeta Aplicaciones de tu carpeta personal. No hace falta ser administrador.
+setup-move-line = Irá a la carpeta Aplicaciones de tu carpeta personal. No hace falta ser administrador. Cualquier copia anterior de ahí va a la Papelera.
+setup-move-line-main = Irá a la carpeta Aplicaciones. Cualquier copia anterior de ordin va a la Papelera, para que solo quede esta.
+setup-move-older-stays = Queda una copia anterior de ordin en { $folder }, porque tu cuenta no puede cambiar esa carpeta. Arrástrala a la Papelera en el Finder, para que el Dock y Spotlight abran esta.
 setup-move-do = Mover ordin
 setup-move-later = Ahora no
 setup-move-moving = Moviendo ordin…

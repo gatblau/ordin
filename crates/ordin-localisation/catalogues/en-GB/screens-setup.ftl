@@ -6,7 +6,9 @@
 # ---- Getting ready ----------------------------------------------------------------------------------
 setup-getting-ready = Getting you ready…
 setup-move-title = Move ordin to your Applications folder?
-setup-move-line = It goes in the Applications folder in your home folder. No administrator is needed.
+setup-move-line = It goes in the Applications folder in your home folder. No administrator is needed. Any older copy there goes to the Bin.
+setup-move-line-main = It goes in the Applications folder. Any older copy of ordin goes to the Bin, so only this one is left.
+setup-move-older-stays = An older copy of ordin stays in { $folder }, because your account can't change that folder. Drag it to the Bin in Finder, so the Dock and Spotlight open this one.
 setup-move-do = Move ordin
 setup-move-later = Not now
 setup-move-moving = Moving ordin…
