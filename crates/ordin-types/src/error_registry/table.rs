@@ -5,7 +5,7 @@
 use super::RegistryEntry;
 
 #[rustfmt::skip]
-pub(super) static REGISTRY: [RegistryEntry; 2220] = [
+pub(super) static REGISTRY: [RegistryEntry; 2221] = [
     RegistryEntry { code: "ADRAFT_BRANCH_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-branch-invalid" },
     RegistryEntry { code: "ADRAFT_LIST_TOO_LONG", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-list-too-long" },
     RegistryEntry { code: "ADRAFT_NAME_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-name-invalid" },
@@ -333,6 +333,7 @@ pub(super) static REGISTRY: [RegistryEntry; 2220] = [
     RegistryEntry { code: "CLA_NOT_PAUSED", owner_crate: "ordin-claude-adapter", http_status: Some(200), retryable: false, sentence_id: "cla-not-paused" },
     RegistryEntry { code: "CLA_RESUME_MISMATCH", owner_crate: "ordin-claude-adapter", http_status: Some(200), retryable: false, sentence_id: "cla-resume-mismatch" },
     RegistryEntry { code: "CLA_RULES_UNAVAILABLE", owner_crate: "ordin-claude-adapter", http_status: None, retryable: false, sentence_id: "cla-rules-unavailable" },
+    RegistryEntry { code: "CLA_RUN_PAUSED", owner_crate: "ordin-claude-adapter", http_status: Some(200), retryable: false, sentence_id: "cla-run-paused" },
     RegistryEntry { code: "CLA_RUN_START_ENDED", owner_crate: "ordin-claude-adapter", http_status: None, retryable: false, sentence_id: "cla-run-start-ended" },
     RegistryEntry { code: "CLA_SERVER_NAME_CLASH", owner_crate: "ordin-claude-adapter", http_status: Some(200), retryable: false, sentence_id: "cla-server-name-clash" },
     RegistryEntry { code: "CLA_SESSION_EXISTS", owner_crate: "ordin-claude-adapter", http_status: Some(200), retryable: false, sentence_id: "cla-session-exists" },

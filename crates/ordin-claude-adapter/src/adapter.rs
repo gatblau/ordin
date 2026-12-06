@@ -39,6 +39,8 @@ use crate::task::{run_task, TaskStart};
 /// `resume`: the longest `Answer.text`, in characters (the Runtime Adapter interface's bound).
 // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-ANS-1
 const MAX_ANSWER: usize = ordin_runtime_adapter::MAX_ANSWER_CHARS;
+/// RA-TELL-3: a told message is 1–4,000 characters.
+const MAX_TELL: usize = 4_000;
 
 /// The durations of the adapter. [`Timings::SPEC`] holds the spec's values; the crate's own tests
 /// build shorter sets so that a 15-minute sign-in does not take 15 minutes.
@@ -601,6 +603,36 @@ impl ClaudeLocalAdapter {
         }
     }
 
+    /// `tell`, keeping the internal code of a failure (CLA-TELL-1, RA-TELL-3).
+    // spec: ordin-desktop/components/RuntimeAdapterInterface#RA-TELL-3
+    pub(crate) async fn tell_checked(
+        &self,
+        ctx: &AdapterContext,
+        handle: &RunHandle,
+        text: &str,
+    ) -> Result<(), Failure> {
+        if !(1..=MAX_TELL).contains(&text.chars().count()) {
+            return Err(Failure::invalid("CLA_INPUT_INVALID", "RA_INPUT_TOO_LARGE"));
+        }
+        let run = self.inner.run(handle.run_id).ok_or_else(unknown_run)?;
+        if run.paused_on().is_some() {
+            return Err(Failure::invalid("CLA_RUN_PAUSED", "RA_RUN_PAUSED"));
+        }
+        let (ack, done) = oneshot::channel();
+        run.commands
+            .send(RunCommand::Tell {
+                text: text.to_owned(),
+                ack,
+            })
+            .map_err(|_| unknown_run())?;
+        let deadline = tokio::time::Instant::from_std(ctx.deadline);
+        match tokio::time::timeout_at(deadline, done).await {
+            Ok(Ok(result)) => result,
+            Ok(Err(_)) => Err(unknown_run()),
+            Err(_) => Err(Failure::new("CLA_DEADLINE", true, AdapterError::Deadline)),
+        }
+    }
+
     /// `resume`, keeping the internal code of a failure.
     pub(crate) async fn resume_checked(
         &self,
@@ -793,12 +825,27 @@ impl RuntimeAdapter for ClaudeLocalAdapter {
         AdapterKind::ClaudeLocal
     }
 
-    /// 2C `AdapterVerb` table: `claude_local` offers every verb.
-    // Until confirmation item C-115 passes, telling a running agent is not offered and `tell` keeps
-    // the trait's refusal, so the start-up report names it (ADR-003).
+    /// 2C `AdapterVerb` table: `claude_local` offers every verb. Confirmation item C-115 passed
+    /// (2026-12-06), so `Tell` is offered again.
     // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-TELL-5
     fn unsupported_verbs(&self) -> &'static [AdapterVerb] {
-        &[AdapterVerb::Tell]
+        &[]
+    }
+
+    /// One more message for a working run (RA-TELL-3 limits, CLA-TELL-1).
+    // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-TELL-1
+    async fn tell(
+        &self,
+        ctx: &AdapterContext,
+        handle: &RunHandle,
+        text: &str,
+    ) -> Result<(), AdapterError> {
+        self.tell_checked(ctx, handle, text)
+            .await
+            .map_err(|failure| {
+                log_failure(handle.run_id, &failure);
+                failure.error
+            })
     }
 
     /// One question with no tools, at the model the level maps to (RA-ASK-4).

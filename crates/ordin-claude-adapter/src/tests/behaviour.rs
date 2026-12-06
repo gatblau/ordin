@@ -29,10 +29,10 @@ async fn the_kind_and_verbs_are_those_of_the_table() {
     let h = Harness::new();
     let adapter = h.adapter();
     assert_eq!(adapter.kind(), AdapterKind::ClaudeLocal);
-    // Edge case — before C-115 passes, tell is not offered (CLA-TELL-5).
+    // C-115 passed (2026-12-06): every verb is offered again, tell included (CLA-TELL-5).
     // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-TELL-5
-    let tell: &[AdapterVerb] = &[AdapterVerb::Tell];
-    assert_eq!(adapter.unsupported_verbs(), tell);
+    let none: &[AdapterVerb] = &[];
+    assert_eq!(adapter.unsupported_verbs(), none);
     assert!(adapter.harness_models().per_session_model());
     assert!(format!("{adapter:?}").contains("ClaudeLocalAdapter"));
 }

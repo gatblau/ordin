@@ -13,6 +13,7 @@ error-cla-hook-open-failed = ordin no pudo empezar a vigilar las acciones de Cla
 error-cla-input-invalid = Ese comando o su texto no es válido o es demasiado largo. Acórtalo e inténtalo de nuevo.
 error-cla-mcp-open-failed = ordin no pudo dar a Claude Code acceso a tus aplicaciones conectadas. Inténtalo de nuevo.
 error-cla-not-paused = Ese trabajo no está en pausa, así que no se puede reanudar.
+error-cla-run-paused = Ese trabajo está esperando tu respuesta, así que ahora no puede recibir un mensaje. Respóndelo primero.
 error-cla-resume-mismatch = Esa respuesta no coincide con la aprobación que espera el trabajo. Abre la aprobación de nuevo.
 error-cla-rules-unavailable = ordin no pudo comprobar sus normas para este trabajo. Inténtalo de nuevo en un momento.
 error-cla-run-start-ended = Tus normas terminaron este trabajo antes de que empezara.

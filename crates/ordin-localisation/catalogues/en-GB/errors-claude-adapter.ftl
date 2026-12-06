@@ -13,6 +13,7 @@ error-cla-hook-open-failed = ordin couldn't start watching Claude Code's actions
 error-cla-input-invalid = That command or its text isn't valid or is too long. Shorten it and try again.
 error-cla-mcp-open-failed = ordin couldn't give Claude Code access to your connected apps. Try again.
 error-cla-not-paused = That work isn't paused, so it can't be resumed.
+error-cla-run-paused = That work is waiting for you, so it can't take a message now. Answer it first.
 error-cla-resume-mismatch = That answer doesn't match the approval the work is waiting for. Open the approval again.
 error-cla-rules-unavailable = ordin couldn't check its rules for this work. Try again in a moment.
 error-cla-run-start-ended = Your rules ended this work before it began.
