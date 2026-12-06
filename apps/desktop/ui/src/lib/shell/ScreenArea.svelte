@@ -3,6 +3,7 @@
   // the backend does not answer is neither listed nor drawn (SM-UP-1).
   //
   // spec: ordin-desktop/components/ScreensModule#SM-UP-1
+  import type { Snippet } from 'svelte';
   import { answersAll } from '../backend/groups';
   import { t } from '../i18n/fluent';
   import { screenTabIcon } from '../icons/kinds';
@@ -13,6 +14,9 @@
   import ScreenTabs from './ScreenTabs.svelte';
   import { ScreenAreaState, type Tab } from './screen-area.svelte';
   import { getScreen, parseKey, SCREEN_IDS, titleIdOf } from './screens';
+
+  /** Drawn at the end of the screen tabs row (SM-WL-4's Focus on this screen). */
+  let { trailing }: { trailing?: Snippet } = $props();
 
   const app = getApp();
   const backend = $derived(app.stateFor(app.shell.openBackend) ?? app.local);
@@ -57,15 +61,18 @@
 </script>
 
 <div class="screen-area">
-  <ScreenTabs
-    {tabs}
-    {front}
-    {titleOf}
-    {iconOf}
-    onselect={(key) => app.screens.show(scope, key)}
-    onclose={(key) => app.screens.close(scope, key)}
-    onclosemany={(keys) => app.screens.closeMany(scope, keys)}
-  />
+  <div class="screen-tabs-row">
+    <ScreenTabs
+      {tabs}
+      {front}
+      {titleOf}
+      {iconOf}
+      onselect={(key) => app.screens.show(scope, key)}
+      onclose={(key) => app.screens.close(scope, key)}
+      onclosemany={(keys) => app.screens.closeMany(scope, keys)}
+    />
+    {#if trailing}<div class="screen-tabs-end">{@render trailing()}</div>{/if}
+  </div>
   <div id="screen-panel" class="screen-panel" role="tabpanel" aria-labelledby={front === null ? undefined : `tab-${front}`} data-region-focus-host>
     {#if front === null}
       <EmptyCentre />
@@ -84,3 +91,23 @@
     {/key}
   </div>
 </div>
+
+<style>
+  .screen-tabs-row {
+    display: flex;
+    flex: none;
+    align-items: stretch;
+    background: var(--color-surface);
+    border-block-end: 1px solid var(--color-line);
+  }
+  .screen-tabs-row :global(.screen-tabs) {
+    flex: 1;
+    min-inline-size: 0;
+    border-block-end: none;
+  }
+  .screen-tabs-end {
+    display: flex;
+    align-items: center;
+    padding-inline: var(--space-06);
+  }
+</style>

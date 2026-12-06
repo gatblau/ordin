@@ -10,6 +10,7 @@
   import ScreenArea from './lib/shell/ScreenArea.svelte';
   import { ScreenAreaState } from './lib/shell/screen-area.svelte';
   import { AgentLayoutModel, runHasEnded } from './lib/shell/agent-layout.svelte';
+  import { FocusScreen } from './lib/shell/focus-screen.svelte';
   import { overlays } from './lib/shell/screens';
   import SideRail from './lib/shell/SideRail.svelte';
   import { AGENT_SPLIT, CONVERSATION, RAIL } from './lib/store/view-prefs';
@@ -69,7 +70,36 @@
     prefs.setCollapsed(collapsed);
     queueMicrotask(() => document.getElementById('agent-work-toggle')?.focus());
   }
+  // SM-WL-4: Focus on this screen folds both panes together; pressing it again, or a strip's Show button,
+  // restores both exactly. It leaves the agent layout, as collapsing the conversation does.
+  // spec: ordin-desktop/components/ScreensModule#SM-WL-4
+  const waitingTotal = $derived(app.stores.all().reduce((n, b) => n + b.needsYouCount, 0));
+  // svelte-ignore state_referenced_locally
+  const focusScreen = new FocusScreen(prefs, app.stores.all().reduce((n, b) => n + b.needsYouCount, 0));
+  const focusWaiting = $derived(focusScreen.waiting(waitingTotal));
+  function toggleFocus(): void {
+    const restore = focusScreen.leave();
+    if (restore !== null) {
+      collapsed = restore;
+    } else {
+      if (agentWork !== null) {
+        agentWork = null;
+        prefs.setAgentWork(null);
+      }
+      collapsed = focusScreen.enter(collapsed, shell.narrow, waitingTotal);
+    }
+    prefs.setCollapsed(collapsed);
+    queueMicrotask(() => document.getElementById('focus-screen-toggle')?.focus());
+  }
   function toggle(which: 'rail' | 'conversation'): void {
+    // A strip's Show button while focused restores both panes exactly (SM-WL-4).
+    const restore = collapsed[which] ? focusScreen.leave() : null;
+    if (restore !== null) {
+      collapsed = restore;
+      prefs.setCollapsed(collapsed);
+      queueMicrotask(() => document.getElementById(`pane-toggle-${which}`)?.focus());
+      return;
+    }
     // Collapsing the conversation leaves the agent-work layout, which is drawn around it.
     if (which === 'conversation' && agentWork !== null) {
       agentWork = null;
@@ -231,6 +261,19 @@
   ><Icon name="agent" size="small" /></button>
 {/snippet}
 
+{#snippet focusButton()}
+  {@const label = focusWaiting > 0 ? t('pane-focus-screen-waiting', { count: focusWaiting }) : t('pane-focus-screen')}
+  <button
+    type="button"
+    id="focus-screen-toggle"
+    class="icon-btn focus-screen"
+    aria-pressed={focusScreen.on}
+    aria-label={label}
+    title={label}
+    onclick={toggleFocus}
+  ><Icon name="expand" size="small" />{#if focusWaiting > 0}<span class="count" aria-hidden="true">{focusWaiting}</span>{/if}</button>
+{/snippet}
+
 {#snippet paneToggle(which: 'rail' | 'conversation', isCollapsed: boolean)}
   <div class="pane-strip" class:end={which === 'conversation'}>{@render toggleButton(which, isCollapsed)}{#if which === 'conversation'}{@render agentWorkButton()}{/if}</div>
 {/snippet}
@@ -283,7 +326,7 @@
         </button>
       </header>
     {/if}
-    <ScreenArea />
+    <ScreenArea trailing={focusButton} />
   </main>
 
   {#if showConversation}

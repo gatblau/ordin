@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // The agent layout follows the work (ScreensModule.md SM-WL-1 to SM-WL-3; Approved by the user 2026-12-05).
-// SM-WL-4 (Focus on this screen) waits on G-WL-2, its icon; it is not drawn yet.
+// SM-WL-4 (Focus on this screen) is in focus-screen.test.ts.
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 

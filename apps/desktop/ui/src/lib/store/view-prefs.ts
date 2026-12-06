@@ -25,6 +25,8 @@ export const KEYS = {
   agentWork: 'ordin.view.panel.agent_work',
   /** The agent layout's two splits, the conversation's share in percent (ScreensModule.md SM-WL-2). */
   agentWorkSplit: 'ordin.view.panel.agent_work_split',
+  /** Focus on this screen and the panes' collapsed state to restore when it is left (ScreensModule.md SM-WL-4). */
+  focus: 'ordin.view.panel.focus',
   /** The workspaces whose Knowledge row is unfolded, as `<backend id>:<workspace id>` (ScreensModule.md SM-KT-1). */
   knowledgeUnfolded: 'ordin.view.tree.knowledge_unfolded',
   /** The workspaces whose Workflows row is unfolded, as `<backend id>:<workspace id>` (ScreensModule.md SM-WF-1). */
@@ -150,6 +152,16 @@ export class ViewPrefs {
   }
   setAgentWork(value: { restore: Collapsed } | null): void {
     this.#write(KEYS.agentWork, value === null ? { on: false } : { on: true, restore: { rail: value.restore.rail, conversation: value.restore.conversation } });
+  }
+  /** Focus on this screen (SM-WL-4): `null` when it is off, else the collapsed state to restore when it is left. */
+  // spec: ordin-desktop/components/ScreensModule#SM-WL-4
+  focus(): { restore: Collapsed } | null {
+    const v = this.#read<Record<string, unknown>>(KEYS.focus, {}, isRecord);
+    if (v.on !== true || !isRecord(v.restore)) return null;
+    return { restore: { rail: v.restore.rail === true, conversation: v.restore.conversation === true } };
+  }
+  setFocus(value: { restore: Collapsed } | null): void {
+    this.#write(KEYS.focus, value === null ? { on: false } : { on: true, restore: { rail: value.restore.rail, conversation: value.restore.conversation } });
   }
   /** The agent layout's splits (SM-WL-2), each kept within 30–75. */
   // spec: ordin-desktop/components/ScreensModule#SM-WL-2
