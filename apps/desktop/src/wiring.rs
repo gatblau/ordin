@@ -875,6 +875,11 @@ impl ModuleRunner {
         .await
         .map_err(failed(row))?;
         journal.register_prune_participant(files.prune_participant());
+        // A write claim refuses only while its run is alive (FS-LIVE-6).
+        // spec: ordin-desktop/components/FileService#FS-LIVE-6
+        files.set_run_liveness(Arc::new(crate::hosts::SupervisorLiveness {
+            supervisor: earlier(&self.modules.supervisor, row)?,
+        }));
         let _ = self.late.files.set(files.clone());
         self.modules.files = Some(files);
         Ok(())

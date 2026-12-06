@@ -149,6 +149,24 @@ impl Bin for FakeBin {
     }
 }
 
+/// Which runs are alive (FS-LIVE-1): every run is, unless the test marks it gone.
+#[derive(Default)]
+pub struct FakeLiveness {
+    pub gone: std::sync::Mutex<std::collections::HashSet<RunId>>,
+}
+
+impl FakeLiveness {
+    pub fn end(&self, run_id: RunId) {
+        self.gone.lock().unwrap().insert(run_id);
+    }
+}
+
+impl crate::RunLiveness for FakeLiveness {
+    fn is_live(&self, run_id: RunId) -> bool {
+        !self.gone.lock().unwrap().contains(&run_id)
+    }
+}
+
 pub struct Fixture {
     pub dir: TempDir,
     pub store: Datastore,
@@ -157,6 +175,7 @@ pub struct Fixture {
     pub agent_folders: Arc<AgentFolderManager>,
     pub bin: Arc<FakeBin>,
     pub service: Arc<FileService>,
+    pub runs: Arc<FakeLiveness>,
     pub data_root: PathBuf,
     /// A folder the Rules Engine reports as protected.
     pub protected: PathBuf,
@@ -256,6 +275,8 @@ pub async fn fixture() -> Fixture {
     )
     .await
     .expect("file service");
+    let runs = Arc::new(FakeLiveness::default());
+    service.set_run_liveness(runs.clone());
     Fixture {
         dir,
         store,
@@ -264,6 +285,7 @@ pub async fn fixture() -> Fixture {
         agent_folders,
         bin,
         service,
+        runs,
         data_root,
         protected,
     }
@@ -330,7 +352,7 @@ pub async fn no_change(rx: &mut broadcast::Receiver<PlaceChange>, wait: Duration
 
 /// A second service over the same datastore, as after a restart of the program.
 pub async fn second_service(fx: &Fixture) -> Arc<FileService> {
-    FileService::new_with_bin(
+    let service = FileService::new_with_bin(
         FileServiceDeps {
             journal: fx.journal.clone(),
             rules: fx.rules.clone(),
@@ -340,7 +362,9 @@ pub async fn second_service(fx: &Fixture) -> Arc<FileService> {
         fx.bin.clone(),
     )
     .await
-    .expect("second file service")
+    .expect("second file service");
+    service.set_run_liveness(fx.runs.clone());
+    service
 }
 
 /// A work folder over the fixture's SQLite datastore, with a bundle holding `/AGENTS.md` and

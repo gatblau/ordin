@@ -9,6 +9,7 @@ mod diagrams;
 mod documents;
 mod error_table;
 mod folders;
+mod live_claims;
 mod moving;
 mod moving_entry;
 mod run_undo;
