@@ -695,6 +695,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `CLA_INPUT_INVALID` | Claude Local Adapter | Service API | 200 (`kind: error`) | no | Command name, arguments or text outside 2C limits | ET |
 | `CLA_MCP_OPEN_FAILED` | Claude Local Adapter | Service API | 200 (`kind: error`) | yes | MCP Front `open_session` fails | ET |
 | `CLA_NOT_PAUSED` | Claude Local Adapter | Service API | 200 (`kind: error`) | no | `resume` of a run that is not paused | ET |
+| `CLA_RUN_PAUSED` | Claude Local Adapter | Service API | 200 (`kind: error`) | no | `tell` of a run that is paused, parked or signing in (ClaudeLocalAdapter.md CLA-TELL-2) | ET |
 | `CLA_RESUME_MISMATCH` | Claude Local Adapter | Service API | 200 (`kind: error`) | no | `resume` with another `approval_id` or a wrong decision kind | ET |
 | `CLA_RULES_UNAVAILABLE` | Claude Local Adapter | internal | — | no | Rules Engine unavailable at run start or end | ET |
 | `CLA_RUN_START_ENDED` | Claude Local Adapter | internal | — | no | Rules Engine ends the run at start (`StartOutcome::Ended` or `Replied`) | ET |

@@ -55,6 +55,12 @@ pub(crate) enum RunCommand {
         turn: String,
         ack: oneshot::Sender<Result<(), Failure>>,
     },
+    /// One more message for a working run (CLA-TELL-1); refused while paused or with no process.
+    // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-TELL-1
+    Tell {
+        text: String,
+        ack: oneshot::Sender<Result<(), Failure>>,
+    },
     /// The person's **Sign in again**.
     RestartSignIn,
     /// Stop the process and end the run with this reason.

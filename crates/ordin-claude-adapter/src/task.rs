@@ -174,6 +174,10 @@ async fn parked(
                 return None;
             }
             RunCommand::RestartSignIn => {}
+            // CLA-TELL-2: no live process while parked.
+            RunCommand::Tell { ack, .. } => {
+                let _ = ack.send(Err(run_paused()));
+            }
             RunCommand::Resume { turn, ack } => {
                 if run.paused_on().is_none() {
                     let _ = ack.send(Err(not_paused()));
@@ -199,6 +203,10 @@ async fn parked(
             }
         }
     }
+}
+
+fn run_paused() -> Failure {
+    Failure::invalid("CLA_RUN_PAUSED", "RA_RUN_PAUSED")
 }
 
 fn not_paused() -> Failure {
@@ -235,6 +243,19 @@ async fn drive(
                             let _ = ack.send(Ok(()));
                         } else {
                             let _ = ack.send(Err(not_paused()));
+                        }
+                    }
+                    // CLA-TELL-2: written on the live process's stdin while the run is not paused.
+                    // C-115 found Claude Code reads it inside the turn under way, so the turn ends
+                    // with its one result as before (CLA-TELL-3).
+                    // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-TELL-2
+                    Some(RunCommand::Tell { text, ack }) => {
+                        if run.paused_on().is_some() {
+                            let _ = ack.send(Err(run_paused()));
+                        } else {
+                            process.write_turn(&text).await;
+                            run_log!(info, run, chars = text.chars().count(), "claude.run.told");
+                            let _ = ack.send(Ok(()));
                         }
                     }
                     Some(RunCommand::RestartSignIn) => {}
@@ -667,6 +688,9 @@ async fn sign_in(
                     }
                     Some(RunCommand::Resume { ack, .. }) => {
                         let _ = ack.send(Err(not_paused()));
+                    }
+                    Some(RunCommand::Tell { ack, .. }) => {
+                        let _ = ack.send(Err(run_paused()));
                     }
                     None => return false,
                 },

@@ -781,6 +781,84 @@ async fn row_resume_with_another_approval_id_or_a_wrong_decision_kind() {
     adapter.cancel(&ctx(), &handle).await.unwrap();
 }
 
+// Happy path — a told message is written on the live process's stdin (CLA-TELL-2).
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-TELL-2
+#[tokio::test]
+async fn happy_a_told_message_is_written_to_the_running_process() {
+    let h = Harness::new();
+    h.fake.script("session.sh", "next_turn");
+    let adapter = h.adapter();
+    let handle = adapter.start(&ctx(), command_request()).await.unwrap();
+    adapter
+        .tell_checked(&ctx(), &handle, "The person changed the decision: use casual.")
+        .await
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while h.fake.stdin_lines(1).len() < 2 && Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let lines = h.fake.stdin_lines(1);
+    assert_eq!(
+        lines.get(1).map(String::as_str),
+        Some(r#"{"type":"user","message":{"role":"user","content":"The person changed the decision: use casual."}}"#)
+    );
+    adapter.cancel(&ctx(), &handle).await.unwrap();
+}
+
+// Error case — a paused run is refused (CLA-TELL-2).
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-TELL-2
+#[tokio::test]
+async fn row_tell_of_a_paused_run() {
+    let h = Harness::new();
+    h.fake.script("session.sh", "next_turn");
+    let adapter = h.adapter();
+    let req = command_request();
+    let run = req.run_id;
+    let handle = adapter.start(&ctx(), req).await.unwrap();
+    h.hooks.send(
+        run,
+        HookSessionEvent::DeniedAtDeadline {
+            approval_id: ApprovalId::new(),
+            tool: "Write".to_owned(),
+        },
+    );
+    wait_event(&adapter, &handle, |e| matches!(e, RunEvent::Paused { .. })).await;
+    let failure = adapter
+        .tell_checked(&ctx(), &handle, "Leave the tests alone")
+        .await
+        .unwrap_err();
+    assert_failure(&failure, "CLA_RUN_PAUSED", false, &invalid("RA_RUN_PAUSED"));
+    adapter.cancel(&ctx(), &handle).await.unwrap();
+}
+
+// Error cases — text outside 1–4,000 characters, and a run that has ended (RA-TELL-3).
+// spec: ordin-desktop/components/RuntimeAdapterInterface#RA-TELL-3
+#[tokio::test]
+async fn row_tell_with_text_out_of_range_or_after_the_end() {
+    let h = Harness::new();
+    h.fake.script("session.sh", "next_turn");
+    let adapter = h.adapter();
+    let handle = adapter.start(&ctx(), command_request()).await.unwrap();
+    for text in [String::new(), "x".repeat(4_001)] {
+        let failure = adapter.tell_checked(&ctx(), &handle, &text).await.unwrap_err();
+        assert_failure(
+            &failure,
+            "CLA_INPUT_INVALID",
+            false,
+            &invalid("RA_INPUT_TOO_LARGE"),
+        );
+    }
+    adapter.cancel(&ctx(), &handle).await.unwrap();
+    let failure = adapter
+        .tell_checked(&ctx(), &handle, "late")
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        failure.error,
+        ordin_runtime_adapter::AdapterError::UnknownRun
+    ));
+}
+
 /// Starts an agent-profile run with `resume_session_id` set.
 async fn resumed_agent_run(h: &Harness) -> Vec<RunEvent> {
     h.edit_setup(|setup| {

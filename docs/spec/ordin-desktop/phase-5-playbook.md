@@ -1419,7 +1419,7 @@ Items Phase 1 assigns to a component but no component spec names; they bound the
 | C-97 (*added January 2026, ADR-112*) | The Open Knowledge Format's licence permits stating conformance | documentation step of §7.11 (wording only; no build step gated) |
 | C-98 (*added January 2026, ADR-113*) | One fixed model turn per document yields facts that pass ordin's checks, at a measured cost | 78 Knowledge Reader (§7.11 *Reading*) |
 
-Confirmed or withdrawn, and so gating nothing: C-19 (passed for streamed JSON, progress and resume), C-24 (withdrawn, ADR-078), C-26 (passed with `--restricted`), C-32 and C-33 (passed 2026-12-06), C-61 (settled, result (b)), C-72 (withdrawn, decision 78).
+Confirmed or withdrawn, and so gating nothing: C-19 (passed for streamed JSON, progress and resume), C-24 (withdrawn, ADR-078), C-26 (passed with `--restricted`), C-115 (passed 2026-12-06 on macOS, Claude Code 2.1.323: a told line is read inside the turn under way; ClaudeLocalAdapter.md CLA-TELL-6), C-32 and C-33 (passed 2026-12-06), C-61 (settled, result (b)), C-72 (withdrawn, decision 78).
 
 ---
 
