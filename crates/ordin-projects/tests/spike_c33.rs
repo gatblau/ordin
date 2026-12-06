@@ -115,6 +115,13 @@ fn uri_of(path: &Path) -> String {
     }
 }
 
+/// Whether two `file://` URIs name one file. Servers on Windows write the drive letter in lower
+/// case and its colon as `%3A`, so the URI sent back differs in form from the one opened.
+fn same_uri(a: &str, b: &str) -> bool {
+    let plain = |uri: &str| uri.replace("%3A", ":").replace("%3a", ":").to_lowercase();
+    plain(a) == plain(b)
+}
+
 /// Waits for a message on the session's stream that `wanted` accepts.
 async fn wait_for(
     fx: &Fixture,
@@ -127,7 +134,15 @@ async fn wait_for(
         if let Some(found) = fx.streams.lsp_messages(stream).into_iter().find(&wanted) {
             return found;
         }
-        assert!(started.elapsed() < WAIT, "no {what} within {WAIT:?}");
+        if started.elapsed() >= WAIT {
+            let seen: Vec<String> = fx
+                .streams
+                .lsp_messages(stream)
+                .iter()
+                .map(|m| format!("{} {}", m["method"], m["params"]["uri"]))
+                .collect();
+            panic!("no {what} within {WAIT:?}; seen: {seen:?}");
+        }
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
 }
@@ -231,7 +246,9 @@ async fn spike(language: Language) {
 
     let diagnostics = wait_for(&fx, session.stream, "diagnostics", |message| {
         message["method"] == "textDocument/publishDiagnostics"
-            && message["params"]["uri"] == uri.as_str()
+            && message["params"]["uri"]
+                .as_str()
+                .is_some_and(|sent| same_uri(sent, &uri))
             && message["params"]["diagnostics"]
                 .as_array()
                 .is_some_and(|list| !list.is_empty())
