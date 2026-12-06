@@ -16,7 +16,7 @@ use crate::error::{file_failed, ProjectError};
 use crate::git;
 use crate::service::ProjectService;
 use crate::store::{self, TaskRow};
-use crate::types::{ReviewTask, StartCodingTask, StartedTask};
+use crate::types::{EntryOverlap, ReviewTask, StartCodingTask, StartedTask};
 
 /// `[a-z0-9-]{1,100}` of `CodingTask.branch`.
 const MAX_SLUG_CHARS: usize = 100;
@@ -100,7 +100,26 @@ impl ProjectService {
             }
         }
         let probe = folder.clone();
-        let (base_branch, base_commit) = git::blocking(move || git::base_of(&probe)).await?;
+        let (base_branch, mut base_commit) = git::blocking(move || git::base_of(&probe)).await?;
+        // PRJ-WFC-1: build on an earlier task's copy.
+        // spec: ordin-desktop/components/ProjectService#PRJ-WFC-1
+        if let Some(earlier) = req.based_on {
+            let earlier = store::task(&self.pool, earlier)
+                .await?
+                .ok_or(ProjectError::TaskNotFound)?;
+            if earlier.task.project_id != req.project_id {
+                return Err(ProjectError::Invalid("CODE_BASE_INVALID"));
+            }
+            let tree = PathBuf::from(&earlier.task.worktree_path);
+            base_commit = git::blocking(move || {
+                match git::commit_all(&tree, "ordin: changes kept for the next step") {
+                    Ok(_) | Err(ProjectError::NothingToCommit) => {}
+                    Err(error) => return Err(error),
+                }
+                git::base_of(&tree).map(|(_, commit)| commit)
+            })
+            .await?;
+        }
         let id = CodingTaskId::new();
         let worktree = self.worktree_path(req.project_id, id);
         if !git::under_root(&worktree, self.data_root()) {
@@ -396,9 +415,98 @@ impl ProjectService {
                 task: task.task,
                 change_set,
                 new_problems: task.problems,
+                overlaps: Vec::new(),
             });
         }
+        self.mark_overlaps(row.project.id, &mut out).await?;
         Ok(out)
+    }
+
+    /// PRJ-CG-3: the overlap marks, worked out in the same read and never stored. Only tasks of the
+    /// same project are compared, in the order they started (their ids are time-ordered).
+    // spec: ordin-desktop/components/ProjectService#PRJ-CG-3
+    // spec: ordin-desktop/components/ProjectService#PRJ-MR-1
+    // spec: ordin-desktop/components/ProjectService#PRJ-MR-2
+    async fn mark_overlaps(
+        &self,
+        project_id: ordin_types::ProjectId,
+        out: &mut [ReviewTask],
+    ) -> Result<(), ProjectError> {
+        // Every other change set of the project: (task, open, its entries).
+        let mut others: Vec<OtherSet> = out
+            .iter()
+            .filter_map(|r| {
+                let set = r.change_set.as_ref()?;
+                let open = set
+                    .entries
+                    .iter()
+                    .any(|e| e.state == ChangeEntryState::Pending);
+                Some((
+                    r.task.id,
+                    open,
+                    set.entries
+                        .iter()
+                        .map(|e| (e.file.clone(), e.state))
+                        .collect(),
+                ))
+            })
+            .collect();
+        for state in [CodingTaskState::Working, CodingTaskState::Settled] {
+            for task in store::tasks_of_project_in(&self.pool, project_id, state).await? {
+                let Some(set) = store::change_set_of(&self.pool, task.task.id).await? else {
+                    continue;
+                };
+                others.push((
+                    task.task.id,
+                    state == CodingTaskState::Working,
+                    set.entries
+                        .iter()
+                        .map(|e| (e.file.clone(), e.state))
+                        .collect(),
+                ));
+            }
+        }
+        others.sort_by_key(|(id, _, _)| id.to_string());
+        for review in out.iter_mut() {
+            let Some(set) = review.change_set.as_ref() else {
+                continue;
+            };
+            let me = review.task.id;
+            for entry in set
+                .entries
+                .iter()
+                .filter(|e| e.state == ChangeEntryState::Pending)
+            {
+                let mut also_changed_by = Vec::new();
+                let mut conflicts_with_accepted = false;
+                for (task, open, entries) in others.iter().filter(|(task, _, _)| *task != me) {
+                    let same: Vec<_> = entries
+                        .iter()
+                        .filter(|(file, _)| *file == entry.file)
+                        .collect();
+                    if same.is_empty() {
+                        continue;
+                    }
+                    if *open {
+                        also_changed_by.push(*task);
+                    }
+                    if same
+                        .iter()
+                        .any(|(_, state)| *state == ChangeEntryState::Accepted)
+                    {
+                        conflicts_with_accepted = true;
+                    }
+                }
+                if !also_changed_by.is_empty() || conflicts_with_accepted {
+                    review.overlaps.push(EntryOverlap {
+                        entry_id: entry.id,
+                        also_changed_by,
+                        conflicts_with_accepted,
+                    });
+                }
+            }
+        }
+        Ok(())
     }
 
     /// PROJ-ORIG-1: true when a coding task was started for `origin` (the run's origin as
@@ -449,3 +557,7 @@ impl ProjectService {
         Ok(())
     }
 }
+
+/// Another change set of the project, for the overlap marks: its task, whether it is open, and each
+/// entry's path and state (PRJ-CG-3).
+type OtherSet = (CodingTaskId, bool, Vec<(String, ChangeEntryState)>);

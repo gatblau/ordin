@@ -889,6 +889,7 @@ impl Harness {
                 program: ProgramKind::Desktop,
                 local_adapter: AdapterKind::ClaudeLocal,
                 local_session_limit: 8,
+                coding_run_limit: 3,
                 instance_name: "desktop".into(),
                 default_wall_clock_secs: 3_600,
                 idle_timeout_secs: 600,

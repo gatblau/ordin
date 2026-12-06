@@ -6,7 +6,9 @@ use std::path::PathBuf;
 
 use ordin_types::domain::{ChangeSet, CodingTask, PullRequestRef, PullRequestState, RunOrigin};
 use ordin_types::time::Timestamp;
-use ordin_types::{AgentInstanceId, AttemptGroupId, FileVersionId, PlaceId, ProjectId};
+use ordin_types::{
+    AgentInstanceId, AttemptGroupId, CodingTaskId, FileVersionId, PlaceId, ProjectId,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::error::GithubError;
@@ -132,6 +134,10 @@ pub struct StartCodingTask {
     pub request: String,
     pub task_name: String,
     pub attempt_group_id: Option<AttemptGroupId>,
+    /// Build on an earlier task's copy: the new worktree starts from that task's head, its uncommitted
+    /// changes first committed to its own branch (PRJ-WFC-1).
+    // spec: ordin-desktop/components/ProjectService#PRJ-WFC-1
+    pub based_on: Option<CodingTaskId>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -164,6 +170,23 @@ pub struct ReviewTask {
     pub task: CodingTask,
     pub change_set: Option<ChangeSet>,
     pub new_problems: Vec<Problem>,
+    /// One per entry of `change_set` whose path another open change set of the project also changes.
+    // spec: ordin-desktop/components/ProjectService#PRJ-CG-2
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub overlaps: Vec<EntryOverlap>,
+}
+
+/// An entry another run also changes (PRJ-MR-1), or whose path another run's accepted change
+/// already holds (PRJ-MR-2).
+// spec: ordin-desktop/components/ProjectService#PRJ-CG-2
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct EntryOverlap {
+    pub entry_id: ordin_types::ChangeSetEntryId,
+    /// The other coding tasks whose open change sets change the same path; never this task.
+    pub also_changed_by: Vec<CodingTaskId>,
+    /// True when an entry of another change set for the same path is `accepted` (PRJ-MR-2).
+    pub conflicts_with_accepted: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

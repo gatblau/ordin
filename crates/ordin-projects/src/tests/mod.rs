@@ -14,6 +14,7 @@ mod error_table;
 mod hosts;
 mod languages;
 mod remotes;
+mod several_runs;
 #[cfg(unix)]
 mod standin;
 mod tools;

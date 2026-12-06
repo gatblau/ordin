@@ -717,6 +717,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `CMD_PLACEHOLDER_MISSING` | Agent Loader *(also: Session Supervisor)* | internal | — | no | The command's prompt body holds no `${input:arguments}` (L-23.4) | ET |
 | `CMD_PROMPT_UNREADABLE` | Agent Loader *(also: Session Supervisor)* | internal | — | no | The command's prompt file is absent, unreadable, not UTF-8 or has no front matter (L-23.2, L-23.3) | ET |
 | `CMD_UNKNOWN_COMMAND` | Agent Loader *(also: Session Supervisor)* | internal | — | no | A run's command is not a command of the manifest (L-23.1) | ET |
+| `CODE_BASE_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | `based_on` names a task of another project (ProjectService.md PRJ-WFC-1; added 2026-12-06) | 2C |
 | `CODE_BRANCH_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | branch: `ordin/` + 1–100 chars `[a-z0-9-]` (assumed), valid git ref | 2C |
 | `CODE_COMMIT_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | base_commit: 40 lowercase hex chars | 2C |
 | `CODE_GROUP_TOO_SMALL` | Project Service | Service API | 200 (`kind: error`) | no | attempt_group_id: a group holds 2 or more tasks on the same request (04:147) | 2C |

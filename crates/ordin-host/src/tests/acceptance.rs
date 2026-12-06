@@ -3445,6 +3445,7 @@ async fn edge_case_try_again_refuses_a_coding_task_and_a_departed_agent() {
             request: "Add retry".to_owned(),
             task_name: "retry".to_owned(),
             attempt_group_id: None,
+            based_on: None,
         });
     let e = f.host.try_again_run(f.ws, coding_run).await.unwrap_err();
     assert_eq!(e.code(), "OH_RUN_NOT_REPEATABLE");

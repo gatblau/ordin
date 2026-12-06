@@ -6,6 +6,7 @@ use ordin_types::{CodedError, RepairAction};
 /// Every code the registry gives this crate (its `PROJ_`, `GH_`, `CODE_`, `CSET_`, `GHOP_` and
 /// `LANG_` rows), sorted.
 pub const ALL_CODES: &[&str] = &[
+    "CODE_BASE_INVALID",
     "CODE_BRANCH_INVALID",
     "CODE_COMMIT_INVALID",
     "CODE_GROUP_TOO_SMALL",

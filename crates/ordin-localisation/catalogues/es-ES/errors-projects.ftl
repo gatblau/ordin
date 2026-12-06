@@ -2,6 +2,7 @@
 error-code-branch-invalid = Ese nombre de rama no está permitido. Usa "ordin/" seguido de letras minúsculas, números y guiones.
 error-code-commit-invalid = Ese punto de partida no es válido. Elige una versión guardada de la lista e inténtalo de nuevo.
 error-code-group-too-small = Un grupo de intentos necesita al menos dos tareas sobre el mismo enunciado.
+error-code-base-invalid = Ese paso anterior pertenece a otro proyecto, así que este paso no puede partir de él.
 error-code-request-invalid = La descripción del cambio está vacía o es demasiado larga. Acórtala e inténtalo de nuevo.
 error-code-worktree-outside-root = Esa carpeta de trabajo está fuera del lugar donde ordin guarda sus archivos. Elige otra carpeta.
 error-cset-duplicate = Esta tarea ya tiene un conjunto de cambios.

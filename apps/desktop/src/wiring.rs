@@ -815,6 +815,7 @@ impl ModuleRunner {
                 program: ordin_session_supervisor::ProgramKind::Desktop,
                 local_adapter,
                 local_session_limit: 8,
+                coding_run_limit: 3,
                 instance_name: "local".to_owned(),
                 default_wall_clock_secs: wall_clock_minutes.saturating_mul(60),
                 idle_timeout_secs: 600,

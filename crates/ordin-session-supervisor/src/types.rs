@@ -152,6 +152,10 @@ pub struct SupervisorConfig {
     pub local_adapter: AdapterKind,
     /// 8; agent profile: `ORDIN_RUN_CONCURRENCY`.
     pub local_session_limit: u32,
+    /// Coding runs at once (SUP-CODE-2): 3 on the desktop profile; `u32::MAX` (no coding limit) on the
+    /// agent profile until its value is decided (SUP-CODE-G1).
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-2
+    pub coding_run_limit: u32,
     /// Agent profile: holder name for leases.
     pub instance_name: String,
     /// From `limits.run.wall_clock_minutes` × 60.

@@ -2,6 +2,7 @@
 error-code-branch-invalid = That branch name isn't allowed. Use "ordin/" followed by lower-case letters, numbers and hyphens.
 error-code-commit-invalid = That starting point isn't valid. Choose a saved version from the list and try again.
 error-code-group-too-small = A group of attempts needs at least two tasks on the same brief.
+error-code-base-invalid = That earlier step belongs to another project, so this step can't build on it.
 error-code-request-invalid = The description of the change is empty or too long. Shorten it and try again.
 error-code-worktree-outside-root = That working folder is outside the place ordin keeps its files. Choose another folder.
 error-cset-duplicate = This task already has a set of changes.

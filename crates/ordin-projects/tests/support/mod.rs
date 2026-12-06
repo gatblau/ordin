@@ -712,6 +712,7 @@ pub fn start_request(
         request: "Add retry to the rates client".to_owned(),
         task_name: name.to_owned(),
         attempt_group_id: group,
+        based_on: None,
     }
 }
 

@@ -78,6 +78,7 @@ pub use service::{ProjectDeps, ProjectService};
 pub use types::{
     ApprovedServers, BranchReviewRules, BranchReviewStatus, BranchWithFiles, CloneId,
     CloneProgress, CloneRemovalFacts, CloneState, CommitSummary, DecisionOutcome, EditorSession,
+    EntryOverlap,
     EntryDecision, GitCredential, GitToken, GithubAccess, GithubPerson, Ide, OpenPullRequest,
     Problem, ProjectCheckResult, ProjectFetchOutcome, ProjectSettings, PullRequestView,
     PushOutcome, RemoteBranchState, RemoteBranches, RepoFile, RepoFolderRef, RepoPermission,

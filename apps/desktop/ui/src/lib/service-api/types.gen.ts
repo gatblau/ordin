@@ -2070,6 +2070,12 @@ export interface EntryFilter {
   run_id?: string | null;
 }
 
+export interface EntryOverlap {
+  also_changed_by: string[];
+  conflicts_with_accepted: boolean;
+  entry_id: string;
+}
+
 export type EstimateBand = "light" | "medium" | "heavy";
 
 export type EstimateBasis = ({
@@ -6240,6 +6246,8 @@ export type ReviewState = "required" | "not_required" | "cannot_tell";
 export interface ReviewTask {
   change_set?: (ChangeSet | null);
   new_problems: Problem[];
+  /** Entries another run also changes, or whose path another run's accepted change holds. */
+  overlaps?: EntryOverlap[];
   task: CodingTask;
 }
 

@@ -8267,6 +8267,30 @@
       },
       "type": "object"
     },
+    "EntryOverlap": {
+      "properties": {
+        "also_changed_by": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "conflicts_with_accepted": {
+          "type": "boolean"
+        },
+        "entry_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entry_id",
+        "also_changed_by",
+        "conflicts_with_accepted"
+      ],
+      "type": "object"
+    },
     "EstimateBand": {
       "enum": [
         "light",
@@ -24112,6 +24136,13 @@
         "new_problems": {
           "items": {
             "$ref": "#/$defs/Problem"
+          },
+          "type": "array"
+        },
+        "overlaps": {
+          "description": "Entries another run also changes, or whose path another run's accepted change holds.",
+          "items": {
+            "$ref": "#/$defs/EntryOverlap"
           },
           "type": "array"
         },

@@ -80,6 +80,19 @@ pub struct ReviewTask {
     pub task: CodingTask,
     pub change_set: Option<ChangeSet>,
     pub new_problems: Vec<Problem>,
+    /// Entries another run also changes, or whose path another run's accepted change holds.
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-4
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub overlaps: Vec<EntryOverlap>,
+}
+
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-4
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct EntryOverlap {
+    pub entry_id: ChangeSetEntryId,
+    pub also_changed_by: Vec<CodingTaskId>,
+    pub conflicts_with_accepted: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]

@@ -5,7 +5,7 @@
 use super::RegistryEntry;
 
 #[rustfmt::skip]
-pub(super) static REGISTRY: [RegistryEntry; 2204] = [
+pub(super) static REGISTRY: [RegistryEntry; 2205] = [
     RegistryEntry { code: "ADRAFT_BRANCH_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-branch-invalid" },
     RegistryEntry { code: "ADRAFT_LIST_TOO_LONG", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-list-too-long" },
     RegistryEntry { code: "ADRAFT_NAME_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-name-invalid" },
@@ -352,6 +352,7 @@ pub(super) static REGISTRY: [RegistryEntry; 2204] = [
     RegistryEntry { code: "CMD_PLACEHOLDER_MISSING", owner_crate: "ordin-agent-loader", http_status: None, retryable: false, sentence_id: "cmd-placeholder-missing" },
     RegistryEntry { code: "CMD_PROMPT_UNREADABLE", owner_crate: "ordin-agent-loader", http_status: None, retryable: false, sentence_id: "cmd-prompt-unreadable" },
     RegistryEntry { code: "CMD_UNKNOWN_COMMAND", owner_crate: "ordin-agent-loader", http_status: None, retryable: false, sentence_id: "cmd-unknown-command" },
+    RegistryEntry { code: "CODE_BASE_INVALID", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "code-base-invalid" },
     RegistryEntry { code: "CODE_BRANCH_INVALID", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "code-branch-invalid" },
     RegistryEntry { code: "CODE_COMMIT_INVALID", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "code-commit-invalid" },
     RegistryEntry { code: "CODE_GROUP_TOO_SMALL", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "code-group-too-small" },

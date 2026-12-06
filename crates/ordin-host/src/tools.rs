@@ -2231,6 +2231,7 @@ impl OrdinHost {
                     request: d.args.brief.clone(),
                     task_name,
                     attempt_group_id: None,
+                    based_on: None,
                 })
                 .await
             {

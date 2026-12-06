@@ -135,6 +135,10 @@ pub(crate) struct Live {
     pub pending: Option<Box<Launch>>,
     /// Ordin's conversation run (`RunOrigin::Conversation`), not an agent's (SUP-QUIT-1).
     pub conversation: bool,
+    /// A coding run: its start carried a coding task (SUP-CODE-1). It holds a coding slot while it
+    /// holds its local slot.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-1
+    pub coding: bool,
 }
 
 #[derive(Default)]
@@ -142,6 +146,8 @@ pub(crate) struct State {
     pub live: HashMap<RunId, Live>,
     pub fifo: VecDeque<RunId>,
     pub running_local: u32,
+    /// Coding runs holding a local slot (SUP-CODE-2).
+    pub running_coding: u32,
     /// Agent profile: records executing on this instance (H.5).
     pub executing: u32,
     /// J.5: records the adapter saved, kept until H.3 hands them to the Run Queue.
@@ -595,11 +601,24 @@ impl SessionSupervisor {
             holds_slot: false,
             pending: None,
             conversation: matches!(launch.row.run.origin, RunOrigin::Conversation { .. }),
+            coding: launch.coding_task_id.is_some(),
         };
         state.live.insert(run_id, live);
-        // B.5: a local run waits in the FIFO while every local session is taken.
-        if local && launch.queue.is_none() && state.running_local >= self.config.local_session_limit
+        // B.5: a local run waits in the FIFO while every local session is taken, or, for a coding
+        // run, while every coding slot is taken (SUP-CODE-3).
+        // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-3
+        let reason = if !local || launch.queue.is_some() {
+            None
+        } else if state.running_local >= self.config.local_session_limit {
+            Some("local_limit")
+        } else if launch.coding_task_id.is_some()
+            && state.running_coding >= self.config.coding_run_limit
         {
+            Some("coding_limit")
+        } else {
+            None
+        };
+        if let Some(reason) = reason {
             state.fifo.push_back(run_id);
             let position = state.fifo.len();
             if let Some(live) = state.live.get_mut(&run_id) {
@@ -609,6 +628,7 @@ impl SessionSupervisor {
             tracing::info!(
                 run_id = run_id.to_string().as_str(),
                 position = position as u64,
+                reason,
                 "sup_run_waiting"
             );
             return;
@@ -624,12 +644,24 @@ impl SessionSupervisor {
         let run_id = launch.row.run.id;
         let (tx, rx) = mpsc::unbounded_channel();
         let local = is_local(launch.kind);
-        if let Some(live) = state.live.get_mut(&run_id) {
-            live.control = Some(tx);
-            live.pending = None;
-            if local && !live.holds_slot {
-                live.holds_slot = true;
-                state.running_local += 1;
+        let taken = match state.live.get_mut(&run_id) {
+            Some(live) => {
+                live.control = Some(tx);
+                live.pending = None;
+                if local && !live.holds_slot {
+                    live.holds_slot = true;
+                    Some(live.coding)
+                } else {
+                    None
+                }
+            }
+            None => None,
+        };
+        if let Some(coding) = taken {
+            state.running_local += 1;
+            // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-2
+            if coding {
+                state.running_coding += 1;
             }
         }
         tokio::spawn(crate::run::run_task(me, launch, rx));
@@ -638,20 +670,35 @@ impl SessionSupervisor {
     /// Frees a run's local slot and starts the FIFO's head while slots remain.
     pub(crate) fn release_slot(&self, run_id: RunId) {
         let mut state = self.lock();
-        if let Some(live) = state.live.get_mut(&run_id) {
-            if live.holds_slot {
+        let freed = match state.live.get_mut(&run_id) {
+            Some(live) if live.holds_slot => {
                 live.holds_slot = false;
-                state.running_local = state.running_local.saturating_sub(1);
+                Some(live.coding)
+            }
+            _ => None,
+        };
+        if let Some(coding) = freed {
+            state.running_local = state.running_local.saturating_sub(1);
+            if coding {
+                state.running_coding = state.running_coding.saturating_sub(1);
             }
         }
         self.launch_waiting(&mut state);
     }
 
+    /// Walks the FIFO from its head and starts, in order, every waiting run that now fits. A coding run
+    /// that does not fit keeps its place; a run behind it that fits may start (SUP-CODE-3).
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-3
     fn launch_waiting(&self, state: &mut State) {
-        while state.running_local < self.config.local_session_limit {
-            let Some(next) = state.fifo.pop_front() else {
-                return;
-            };
+        let mut at = 0;
+        while at < state.fifo.len() && state.running_local < self.config.local_session_limit {
+            let next = state.fifo[at];
+            let coding = state.live.get(&next).is_some_and(|l| l.coding);
+            if coding && state.running_coding >= self.config.coding_run_limit {
+                at += 1;
+                continue;
+            }
+            state.fifo.remove(at);
             let launch = state.live.get_mut(&next).and_then(|l| l.pending.take());
             if let Some(launch) = launch {
                 self.spawn_locked(state, *launch);
@@ -665,6 +712,9 @@ impl SessionSupervisor {
         if let Some(live) = state.live.remove(&run_id) {
             if live.holds_slot {
                 state.running_local = state.running_local.saturating_sub(1);
+                if live.coding {
+                    state.running_coding = state.running_coding.saturating_sub(1);
+                }
             }
             let _ = live.done.send(true);
         }
@@ -1320,6 +1370,7 @@ impl SessionSupervisor {
                 holds_slot: false,
                 pending: None,
                 conversation: matches!(launch.row.run.origin, RunOrigin::Conversation { .. }),
+                coding: launch.coding_task_id.is_some(),
             },
         );
         self.spawn_locked(&mut state, launch);
@@ -1349,6 +1400,9 @@ impl SessionSupervisor {
                 holds_slot: false,
                 pending: None,
                 conversation: matches!(row.run.origin, RunOrigin::Conversation { .. }),
+                // SPEC-GAP-1: a run's row keeps no coding task, so a run known again at recovery is not
+                // counted as a coding run (SUP-CODE-5; plan 29 FU-019).
+                coding: false,
             },
         );
     }
