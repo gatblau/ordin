@@ -1,5 +1,5 @@
 <script lang="ts">
-  // `email_list`: sender (with **Outside the company**, a word and an icon), subject, date and attachments,
+  // `email_list`: sender (with **Outside your email domain**, a word and an icon), subject, date and attachments,
   // from the Mail Service's data. The block carries message references only; nothing about a message comes
   // from the block.
   import type { CommandOutcome } from '../../backend/backend';

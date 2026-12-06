@@ -390,7 +390,7 @@ pub(crate) fn broker_call_entry(
         run_id: RunId::parse(&entry.client_label).ok(),
         crew_run_id: None,
         workspace_id: Some(workspace),
-        summary: "Sandboxed code called a company system.".to_owned(),
+        summary: "Sandboxed code called a connected system.".to_owned(),
         data: json!({
             "capability_id": entry.capability_id,
             "provider": entry.provider,

@@ -1,6 +1,6 @@
 <script lang="ts">
   // Settings › Display: Appearance (Same as this computer / Light / Dark), a group of choices with no box;
-  // when the company set it, the choices are disabled with "Set by your company" (amended January 2026
+  // when the company set it, the choices are disabled with "Set in your shared settings" (amended January 2026
   // (user decision)).
   //
   // spec: ordin-desktop/components/ScreensModule#SM-NS-1

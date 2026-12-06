@@ -100,7 +100,7 @@ pub enum LinkScope {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct Audience {
-    /// One line for the card: "Procurement team and 3 people", "Everyone in the company",
+    /// One line for the card: "Procurement team and 3 people", "Everyone who signs in to your SharePoint",
     /// "Anyone with the link", or "everyone who can open it" (C-42 fallback).
     pub line: String,
     #[serde(skip_serializing_if = "Option::is_none")]

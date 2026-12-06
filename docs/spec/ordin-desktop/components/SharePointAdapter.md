@@ -513,7 +513,7 @@ CREATE INDEX sharepoint_origin_changes_found ON sharepoint_origin_changes (sourc
 
 | Condition | Status | Code | Response Body |
 |---|---|---|---|
-| The company has not registered ordin with Microsoft (no tenant or client in the profile) | `Err(permanent)` | `SP_NOT_CONFIGURED` | `{"error":"SharePoint isn't set up for your company in ordin.","code":"SP_NOT_CONFIGURED"}` |
+| The company has not registered ordin with Microsoft (no tenant or client in the profile) | `Err(permanent)` | `SP_NOT_CONFIGURED` | `{"error":"SharePoint isn't set up in your shared settings.","code":"SP_NOT_CONFIGURED"}` |
 | No Microsoft sign-in, refused, or a second 401 | `Err(permanent)` until sign-in | `SP_SIGN_IN_NEEDED` | `{"error":"Sign in to SharePoint so Ordin can read this location.","code":"SP_SIGN_IN_NEEDED","action":"sign_in_again"}` |
 | Graph 403 | `Err(permanent)` | `SP_ACCESS_DENIED` | `{"error":"You don't have access to this SharePoint location.","code":"SP_ACCESS_DENIED","action":null}` |
 | Graph 404 | `Err(permanent)` | `SP_NOT_FOUND` | `{"error":"This SharePoint location no longer exists.","code":"SP_NOT_FOUND","action":null}` |

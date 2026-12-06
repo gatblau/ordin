@@ -127,7 +127,7 @@ describe('the panel drawn from a status', () => {
 
   it('Edge case — a folder set by the company cannot be stopped', async () => {
     const out = text(await draw({ binding: { folder: 'k' }, folders: [folder()] }));
-    expect(out).toContain('Set by your company');
+    expect(out).toContain('Set in your shared settings');
     expect(out).toContain('3 facts and 1 page');
     expect(out).not.toContain('Stop reading');
     expect(text(await draw({ binding: { folder: 'k' }, folders: [folder({ set_by_company: false, may_stop: true })] }))).toContain('Stop reading');
@@ -142,7 +142,7 @@ describe('the panel drawn from a status', () => {
 
   it('Edge case — no adopt without an own folder: the panel says the workspace shares to no team folder', async () => {
     const out = text(await draw({ folders: [folder()] }));
-    expect(out).toContain("This workspace reads knowledge your company names but doesn't share to a team folder.");
+    expect(out).toContain("This workspace reads knowledge your shared settings name but doesn't share to a team folder.");
     expect(out).not.toContain('Share knowledge with a team…');
   });
 

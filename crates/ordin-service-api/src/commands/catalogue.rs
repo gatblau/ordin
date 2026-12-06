@@ -453,7 +453,7 @@ mod tests {
             display_name: "x".repeat(DISPLAY_NAME_MAX_CHARS + 1),
         };
         assert_eq!(rename.check().unwrap_err().at, "/input/display_name");
-        rename.display_name = "Company agents".into();
+        rename.display_name = "Shared agents".into();
         assert!(rename.check().is_ok());
     }
 

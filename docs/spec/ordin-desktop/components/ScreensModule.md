@@ -343,7 +343,7 @@ Wording is 11's where 11 quotes it; rows marked ‡ are *chosen here* where 11 q
 | `approval-verb-read-start` | { $verb } — you've read the start | 11 §5.5 |
 | `approval-decided-on` | Decided on { $place }, { $time } | 11 §5.31 |
 | `approval-decided-in` | Decided in { $chat }, { $time } | 11 §5.31 |
-| `approval-outside-company` | Outside the company | 11 §3 |
+| `approval-outside-company` | Outside your email domain | 11 §3 |
 | `confirm-cancel` | Cancel | 11 §5.5 |
 | `confirm-clear-title` | Clear this conversation? | 11 §5.5, §5.12 |
 | `confirm-clear-keep-points` | Keep the key points first | 11 §5.12 |
@@ -415,7 +415,7 @@ Wording is 11's where 11 quotes it; rows marked ‡ are *chosen here* where 11 q
 | `settings-slack-rules` ‡ | Posted without asking | — |
 | `settings-slack-rule-line` ‡ | { $kind } in #{ $channel } · up to { $cap } a day · { $state } | — |
 | `settings-slack-rule-off` ‡ | Turn off | — |
-| `settings-slack-rules-off-by-company` ‡ | Your company asks that every Slack post is shown to you first. | `slack.rules_allowed = false` |
+| `settings-slack-rules-off-by-company` ‡ | Your shared settings ask that every Slack post is shown to you first. | `slack.rules_allowed = false` |
 | `settings-slack-more-permissions` ‡ | To send someone a Slack message and find them by their email address, ordin needs two more Slack permissions. | SA-SLACK-02 |
 | `slack-add-to-workspace` ‡ | Slack channel… | Add to this workspace |
 | `slack-link-kept-from` ‡ | Messages from { $date }, when you linked it | ADR-075 pattern |
@@ -551,7 +551,7 @@ Had the reply been `{ "request_id": "0192f1a1-2222-7333-8444-555566667777", "kin
     | `chart` | screen + card | the chart (step 8) and **Show as table** drawing exactly `columns` and `rows` | Show as table, Save as…, Ask Ordin about this |
     | `key_figures` | screen + card | 1–8 figures: label, value with unit or currency, change against `against` when present | Ask Ordin about this |
     | `report` | screen + card | title, "as of", 1–12 parts each a table, chart or key figures under its heading; a part refused by the core shows `block-cannot-show` and **Ask Ordin why** | Keep as dashboard…, Refresh, Save as…, Ask Ordin about this |
-    | `email_list` | screen + card | sender (with **Outside the company**, word and icon), subject, date, attachments, from the core's data | Open, Ask Ordin about this |
+    | `email_list` | screen + card | sender (with **Outside your email domain**, word and icon), subject, date, attachments, from the core's data | Open, Ask Ordin about this |
     | `email` | screen + card | one message, or one draft with who drafted it | message: Reply with Ordin, Save attachment, Ask Ordin about this; draft: Send…, Edit, Save to mail drafts, Discard |
     | `telegram_list` | screen + card | sender, time, text, files; a note on a message that tries to instruct the agent | Reply with Ordin, Save file |
     | `slack_list` | screen + card | sender, time, text, thread replies count; `slack-message-instruction-note` on a message that tries to instruct the agent | Reply with Ordin, Open in Slack |
@@ -564,7 +564,7 @@ Had the reply been `{ "request_id": "0192f1a1-2222-7333-8444-555566667777", "kin
 
     Rules applied to every kind: text through Svelte text interpolation only; a `ContentRef` is resolved through a command, never opened as a URL; an action whose label ends in "…" opens something first (11 §4); an unknown kind → not drawn, diagnostic `UI_BLOCK_KIND_UNKNOWN`, and the conversation shows nothing broken (the core already told Ordin, 11 §5.15). A one-line card (`OneLineCard`) shows the item's title, the Now sentence for progress (11 §5.4 "the same words everywhere"), and **Open**; an item stops offering **Close** while it waits for the person.
     **Reply with Ordin** sends the conversation message "Draft a reply to { $sender }'s message in #{ $channel }." with the message id attached as a reference line (ordin.send_message), exactly as `telegram_list`'s action does. **Open in Slack** opens the message's permalink with `app.open_slack_link { url }` (*chosen here*; scope `Local`, answered by the desktop program): only a link from the core, never a link inside message text; the program refuses any URL that is not `https://<name>.slack.com/archives/…`. (amended January 2026, ADR-102)
-7. **Approval cards** (`ApprovalScreen`, 11 §5.5, UX-A53, ADR-080). On `approval_requested`: open the card as a screen in its workspace's screen area — in front, with focus on its heading, only when it answers what the person just did; otherwise as a new tab marked *new* (11 §4 "Ordin does not move the person's place"); a card from another workspace opens there without switching (scene `approvalOther`). Draw, in this order: the question as heading; `approval-from-ordin`; Where, Affects (files by name and version, recipients with **Outside the company**), Changes; the content button labelled with `content.label`, or, for `message` and `command`, the content open on the card (a command in full in a code block with where it runs; a message over 12 lines folded to its first 6 with `approval-show-whole`, and the approve button reading `approval-verb-read-start` until it is opened); then the approve button labelled `verb` and the reject button (`approval-reject` or `approval-not-now`); then `approval-last-line`. The approve button is never the default button, so Enter on the card does not approve (UX-A2); focus never lands on a button when the card opens. Pressing sends `approval.decide { card_ref, decision }` to the card's backend; the buttons are disabled while it is in flight; the reply's error (`APPR_CARD_ALREADY_DECIDED`, `APPR_CARD_CLOSED`) is shown as its one sentence. `approval_decided` replaces the buttons with `approval-decided-on` or `approval-decided-in` and the conversation's card with `card-decided`. The fixed lines come only from the catalogue; no field of the card can change them. A card from a server whose connection is not `connected` shows `server-waiting-for` and disabled buttons.
+7. **Approval cards** (`ApprovalScreen`, 11 §5.5, UX-A53, ADR-080). On `approval_requested`: open the card as a screen in its workspace's screen area — in front, with focus on its heading, only when it answers what the person just did; otherwise as a new tab marked *new* (11 §4 "Ordin does not move the person's place"); a card from another workspace opens there without switching (scene `approvalOther`). Draw, in this order: the question as heading; `approval-from-ordin`; Where, Affects (files by name and version, recipients with **Outside your email domain**), Changes; the content button labelled with `content.label`, or, for `message` and `command`, the content open on the card (a command in full in a code block with where it runs; a message over 12 lines folded to its first 6 with `approval-show-whole`, and the approve button reading `approval-verb-read-start` until it is opened); then the approve button labelled `verb` and the reject button (`approval-reject` or `approval-not-now`); then `approval-last-line`. The approve button is never the default button, so Enter on the card does not approve (UX-A2); focus never lands on a button when the card opens. Pressing sends `approval.decide { card_ref, decision }` to the card's backend; the buttons are disabled while it is in flight; the reply's error (`APPR_CARD_ALREADY_DECIDED`, `APPR_CARD_CLOSED`) is shown as its one sentence. `approval_decided` replaces the buttons with `approval-decided-on` or `approval-decided-in` and the conversation's card with `card-decided`. The fixed lines come only from the catalogue; no field of the card can change them. A card from a server whose connection is not `connected` shows `server-waiting-for` and disabled buttons.
 8. **Charts** (`kinds/Chart.svelte`, SA-UI-03; conditional on C-40). Map `chart` to an ECharts option: `bar` (vertical or horizontal, grouped or stacked), `line`, `area` (line with area style), `scatter` (numeric `x`), `pie` (one series, ≤ 6 slices); one series per name in `series`; axis titles from `x_title`, `y_title`; colours only from the theme's chart palette tokens `--chart-1` … `--chart-8` (11 §5.21); ECharts `aria.enabled = true` with the title as label; values formatted by `lib/format/intl.ts`; no ECharts toolbox, no data zoom that changes data, no rich-text formatter (text only). Render with the canvas renderer; re-render on theme change. A render error → draw **Show as table** in its place and record `UI_CHART_RENDER_FAILED`. *If C-40 shows ECharts misses 300 ms for the six chart kinds within A-34's limits, Observable Plot replaces ECharts inside `Chart.svelte` only (SA-UI-03); nothing else changes.*
 9. **Fixed views** (11 §4, §5.15; drawn by the application, with no content from Ordin). Each reads its data through the catalogue commands named for it and re-reads on the events listed.
 
@@ -576,7 +576,7 @@ Had the reply been `{ "request_id": "0192f1a1-2222-7333-8444-555566667777", "kin
     | *Needs you* (`NeedsYouTab`) | conversation panel, first tab | every waiting item grouped by workspace, the open workspace first, "On [server]" for a server's; choosing one opens its workspace and item with focus on its heading, never on a button | `home.needs_you`, `approval.list_pending`, `approval.get` | `needs_you_changed`, `approval_*` |
     | Home (`Home`) | centre, fixed view | Waiting for you (only the oldest keeps a primary **Open**), Running now (state label and **Show progress**), Since you last looked (newest first, **Open**, **Run again…** on finished work); filter **All workspaces** or one; **new** marks with a label; empty sections say so in one line; a row opens the item in its own workspace; no button approves, sends, posts or publishes *Waiting for you* header has **Open a handover link…** (opens a one-field dialog; paste → `handover.open_link { link }`; errors drawn with `ErrorLine`) (amended January 2026, ADR-102). | `home.view`, `home.opened`, `home.document_opened`, `home.run_again_inputs` | `run_state_changed`, `approval_*`, `crew_round_changed`, `needs_you_changed` |
     | Search or go to… (`SearchDialog`) | dialog over the window; Ctrl+K / ⌘K anywhere; rail control | WAI-ARIA combobox with listbox; groups Go to, Found in pages and documents, Actions; result count announced as it changes; a result in another workspace names it and, on use, switches first; footer `search-footer`; Escape returns focus where it was; queries debounced 120 ms | `search.query` | — |
-    | Settings (`Settings/*`) | centre, fixed view | sections in 11 §4's order: Sign-ins, Agent repositories, Email, Telegram, Slack (amended January 2026, ADR-102), Jira (amended January 2026, ADR-106), Servers, Dictation, How Ordin talks to you, Language (amended January 2026, ADR-109; SM-LG-2), Using your plan, Notifications, History, Display, Code, What Ordin remembers, Diagnostics; "Set by your company" on locked values; Notifications and Display are `settings.get` / `settings.change` of the sections `notifications` and `display`, answered by the desktop program; History validates in place (`settings-history-invalid` under the box, tied by `aria-describedby`, focus kept, last value kept until a valid one); Servers lists each server with its state, **Connect to a server…** (address and code, or the one pasted line), **Disconnect this computer…** (confirmation), **Remove this server** | `settings.get`, `settings.change` (sections `notifications` and `display`, answered by the desktop program), `identity.list`, `identity.sign_in`, `identity.sign_in_wait`, `identity.sign_in_cancel`, `identity.sign_out`, `identity.save_mail_password`, `identity.save_gitlab_token`, `identity.import_client_certificate`, `jira.connect_token` (amended January 2026, ADR-106), `catalogue.list_repositories`, `catalogue.probe_repository` then `catalogue.add_repository`, `catalogue.rename_repository`, `catalogue.remove_repository`, `localisation.get_settings`, `localisation.set_locale`, `usage.get_settings`, `usage.update_settings`, `usage.today`, `servers.list`, `servers.connect`, `servers.disconnect`, `servers.remove`, `setup.status`, `setup.check_now`, `setup.sign_in_harness`, `dictation.get_availability`; Language (amended January 2026, ADR-109): `localisation.list_languages`, `localisation.export_language`, `localisation.import_language`, `localisation.remove_language`, `ordin.estimate_language_draft`, `ordin.draft_language`, `ordin.stop_language_draft` | `server_state_changed`, `sign_in_changed`, `setup_progress`, `locale_changed`, `language_changed` (amended January 2026, ADR-109) |
+    | Settings (`Settings/*`) | centre, fixed view | sections in 11 §4's order: Sign-ins, Agent repositories, Email, Telegram, Slack (amended January 2026, ADR-102), Jira (amended January 2026, ADR-106), Servers, Dictation, How Ordin talks to you, Language (amended January 2026, ADR-109; SM-LG-2), Using your plan, Notifications, History, Display, Code, What Ordin remembers, Diagnostics; "Set in your shared settings" on locked values; Notifications and Display are `settings.get` / `settings.change` of the sections `notifications` and `display`, answered by the desktop program; History validates in place (`settings-history-invalid` under the box, tied by `aria-describedby`, focus kept, last value kept until a valid one); Servers lists each server with its state, **Connect to a server…** (address and code, or the one pasted line), **Disconnect this computer…** (confirmation), **Remove this server** | `settings.get`, `settings.change` (sections `notifications` and `display`, answered by the desktop program), `identity.list`, `identity.sign_in`, `identity.sign_in_wait`, `identity.sign_in_cancel`, `identity.sign_out`, `identity.save_mail_password`, `identity.save_gitlab_token`, `identity.import_client_certificate`, `jira.connect_token` (amended January 2026, ADR-106), `catalogue.list_repositories`, `catalogue.probe_repository` then `catalogue.add_repository`, `catalogue.rename_repository`, `catalogue.remove_repository`, `localisation.get_settings`, `localisation.set_locale`, `usage.get_settings`, `usage.update_settings`, `usage.today`, `servers.list`, `servers.connect`, `servers.disconnect`, `servers.remove`, `setup.status`, `setup.check_now`, `setup.sign_in_harness`, `dictation.get_availability`; Language (amended January 2026, ADR-109): `localisation.list_languages`, `localisation.export_language`, `localisation.import_language`, `localisation.remove_language`, `ordin.estimate_language_draft`, `ordin.draft_language`, `ordin.stop_language_draft` | `server_state_changed`, `sign_in_changed`, `setup_progress`, `locale_changed`, `language_changed` (amended January 2026, ADR-109) |
     | Diagnostics (`Diagnostics`) | Settings › Diagnostics | journal events, versions and technical names, for support; the only view showing codes; also this window's own diagnostics ring (step 12) | `diagnostics.lines`, `diagnostics.support_export` | — |
     | Confirmation (`ConfirmDialog`) | modal dialog | title is the question; one or two lines; the verb and **Cancel**; a verb that removes, discards or stops is never the default button; focus to the heading, Tab trapped, Escape cancels, focus returns to the opener (11 §5.5 *Confirmations*, §10) | the command of the confirmed action (for example `workspaces.move_to_bin`, `crews.stop`, `ordin.prepare_start_fresh`; removing a workflow is this confirmation followed by `workflows.remove { workflow_id, confirmed: true }`, never an approval card, D11) | — |
     | Quit (`QuitDialog`) | modal dialog on `ordin://quit-requested` | `quit-title`, `quit-body` with the count, **Quit** (not default) and **Cancel**; **Quit** sends `app.quit` | `app.quit` | — |
@@ -1517,7 +1517,7 @@ New messages (en-GB; *chosen here*; ids follow the `team-*` pattern; `[…]` are
 | `team-read-verb` | Start reading |
 | `team-stop-reading` | Stop reading |
 | `team-stop-reading-confirm` | Stop reading [folder]? Its knowledge leaves this workspace. Anything you adopted from it stays. |
-| `team-set-by-company` | Set by your company |
+| `team-set-by-company` | Set in your shared settings |
 | `team-folder-counts` | [facts] facts and [pages] pages |
 | `team-folder-no-access` | You can't open [display name] yet. |
 | `team-folder-review-not-required` | [display name] is set to need review, but its changes aren't reviewed. |
@@ -1544,7 +1544,7 @@ New messages (en-GB; *chosen here*; ids follow the `team-*` pattern; `[…]` are
 | `team-busy-checking-recall` | Checking how well ordin finds this knowledge… |
 | `team-recall-result` | [folder]: finds [percent]% of the expected facts among its first 5 answers, across [checks] questions |
 | `team-recall-no-checks` | No folder has questions to check yet. |
-| `team-no-own-folder` | This workspace reads knowledge your company names but doesn't share to a team folder. |
+| `team-no-own-folder` | This workspace reads knowledge your shared settings name but doesn't share to a team folder. |
 
 ### Internal Logic (additions to step 9, fixed views)
 
@@ -1584,7 +1584,7 @@ N/A — no new code; the new `TEAM_*`, `MEM_*` and `KNOW_*` refusals are drawn b
 
   Scenario: Edge case — a folder set by the company cannot be stopped
     Given folders holds "Security standards" with set_by_company true and may_stop false
-    Then its block shows "Set by your company" and no Stop reading
+    Then its block shows "Set in your shared settings" and no Stop reading
 
   Scenario: Edge case — no access to a folder set by the company
     Given folders holds "Security standards" with blocked TEAM_COMPANY_FOLDER_NO_ACCESS
@@ -1613,7 +1613,7 @@ N/A — no new code; the new `TEAM_*`, `MEM_*` and `KNOW_*` refusals are drawn b
 
   Scenario: Edge case — no adopt without an own folder
     Given a workspace that reads only company-named folders
-    Then no fact or page offers Adopt into… and the panel shows "This workspace reads knowledge your company names but doesn't share to a team folder."
+    Then no fact or page offers Adopt into… and the panel shows "This workspace reads knowledge your shared settings name but doesn't share to a team folder."
 
   Scenario: Edge case — no Git words in the new messages
     When every message of this amendment is rendered in en-GB
@@ -1837,12 +1837,12 @@ New messages (en-GB; *chosen here* unless 11 quotes them; ids follow a `knowledg
 | `knowledge-agents-connect` | Connect a knowledge agent… |
 | `knowledge-agents-connect-title` | Connect a knowledge agent |
 | `knowledge-agents-address` | The knowledge agent's address |
-| `knowledge-agents-address-help` | Ask the team that runs it for its address. You sign in with your company account. |
+| `knowledge-agents-address-help` | Ask the team that runs it for its address. You sign in with your work account. |
 | `knowledge-agents-connect-verb` | Connect |
 | `knowledge-agents-record-on` | This knowledge agent keeps a record of which sources each answer used, for [days] days. The record never holds your question or your name. |
 | `knowledge-agents-record-off` | This knowledge agent keeps no record of which sources its answers used. |
 | `knowledge-agents-connected` | Connected. Ordin will ask [name] when its own memory isn't enough. |
-| `knowledge-agents-set-by-company` | Set by your company |
+| `knowledge-agents-set-by-company` | Set in your shared settings |
 | `knowledge-agents-last-answered` | Last answered [when] |
 | `knowledge-agents-never-answered` | Not asked yet |
 | `knowledge-agents-details` | Details |
@@ -2940,7 +2940,7 @@ A marker marked **Stated** is removed from the code by the Patch that follows th
 Each screen below is a fixed screen of the application (11 §5.15). It opens as a tab in the open workspace's screen area unless it is a Settings section; focus goes to its heading (level 2) when it opens; a refusal of any command it sends is drawn by `ErrorLine` as the owner's sentence with at most one action (step 11), in the place the refusal concerns; the person never sees a code. The message ids each one draws are in the table *New messages* below, grouped by screen.
 
 14. **SM-NS-1 Settings section bodies** (closes `Settings.svelte` SPEC-GAP-9). A value with `set_by = 'company'`, or a `SettingView` with `person_may_change = false`, is drawn disabled with `settings-set-by-company` beside it. A change is sent when the control changes (no **Save** in these sections, except where named); the control keeps the person's choice while the command is in flight and returns to the stored value on a refusal. Each section below is amended in place by the Settings walk-through amendment, SM-SW-1 to SM-SW-17 (amended January 2026 (user decision; Approved by the user January 2026)).
-    1. **Agent repositories** (11 §4, §5.2, §5.27). Commands: `catalogue.list_repositories`, `catalogue.probe_repository`, `catalogue.add_repository`, `catalogue.rename_repository`, `catalogue.remove_repository`. One row per `RepositorySummary` in the order given: `repository.display_name`; `settings-repos-format-ordin` or `settings-repos-format-apm` by `repository.format`; `settings-repos-agent-count` with `agent_count`; `settings-repos-locked` ("Can't be removed"; amended January 2026, the user's decision "don't say set by your company": the program's own repository is locked too, and no company is named) when `set_by_company`; **Show its parts** (`settings-repos-show-parts`) when `repository.person_can_publish`, opening `repository-parts:<repository.id>` in the open workspace (SM-NS-7; never in Settings, 11 §4 "Settings is never the path to finish a task"); **Rename…** (`settings-repos-rename`) and **Remove…** (`settings-repos-remove`) on rows not set by the company. **Rename…** opens a dialog with one field (`settings-repos-rename-field`, 1–80 characters) and **Rename** (`settings-repos-rename-verb`) / **Cancel** (`confirm-cancel`), sending `catalogue.rename_repository { id, display_name }`. **Remove…** opens `ConfirmDialog` titled `settings-repos-remove-title` with `settings-repos-remove-body`, verbs **Remove** (`settings-repos-remove-verb`, never the default) and **Cancel** (`confirm-cancel`), then `catalogue.remove_repository { id }`. **Add an agent repository…** (`settings-repos-add`) opens a dialog: the field `settings-repos-add-address` (at most 2,048 bytes); **Look it up** (`settings-repos-add-look`) sends `catalogue.probe_repository { web_address }`; its `RepositoryProbe` draws `settings-repos-add-found` (`count` = `agent_count`, `format` = the format words above), a name field preset to `suggested_name` (`settings-repos-add-name`), `settings-repos-add-cannot-publish` when `person_can_publish` is false, and **Add** (`settings-repos-add-verb`), which sends `catalogue.add_repository { probe_id, display_name }`. A probe past its `expires_at` is looked up again on **Add** before sending.
+    1. **Agent repositories** (11 §4, §5.2, §5.27). Commands: `catalogue.list_repositories`, `catalogue.probe_repository`, `catalogue.add_repository`, `catalogue.rename_repository`, `catalogue.remove_repository`. One row per `RepositorySummary` in the order given: `repository.display_name`; `settings-repos-format-ordin` or `settings-repos-format-apm` by `repository.format`; `settings-repos-agent-count` with `agent_count`; `settings-repos-locked` ("Can't be removed"; amended January 2026, the user's decision "don't say set in your shared settings": the program's own repository is locked too, and no company is named) when `set_by_company`; **Show its parts** (`settings-repos-show-parts`) when `repository.person_can_publish`, opening `repository-parts:<repository.id>` in the open workspace (SM-NS-7; never in Settings, 11 §4 "Settings is never the path to finish a task"); **Rename…** (`settings-repos-rename`) and **Remove…** (`settings-repos-remove`) on rows not set by the company. **Rename…** opens a dialog with one field (`settings-repos-rename-field`, 1–80 characters) and **Rename** (`settings-repos-rename-verb`) / **Cancel** (`confirm-cancel`), sending `catalogue.rename_repository { id, display_name }`. **Remove…** opens `ConfirmDialog` titled `settings-repos-remove-title` with `settings-repos-remove-body`, verbs **Remove** (`settings-repos-remove-verb`, never the default) and **Cancel** (`confirm-cancel`), then `catalogue.remove_repository { id }`. **Add an agent repository…** (`settings-repos-add`) opens a dialog: the field `settings-repos-add-address` (at most 2,048 bytes); **Look it up** (`settings-repos-add-look`) sends `catalogue.probe_repository { web_address }`; its `RepositoryProbe` draws `settings-repos-add-found` (`count` = `agent_count`, `format` = the format words above), a name field preset to `suggested_name` (`settings-repos-add-name`), `settings-repos-add-cannot-publish` when `person_can_publish` is false, and **Add** (`settings-repos-add-verb`), which sends `catalogue.add_repository { probe_id, display_name }`. A probe past its `expires_at` is looked up again on **Add** before sending.
     2. **Email** (11 §5.22, UX-A44). Commands: `mail.settings`, `mail.set_settings`, `mail.verify_sign_in`, `identity.list`, `identity.sign_out`, `identity.save_mail_password`, `workspaces.list`, `workspaces.email_links`. Drawn in order: `settings-email-fixed`; **Your mailbox** (`settings-email-mailbox`): the `account_label` of the `identity.list` entry whose `kind` is `microsoft`, `google`, `mail_server_single_sign_on`, `mail_server_password` or `mail_server_app_password`, then `settings-email-signed-in-password` (kinds `mail_server_password`, `mail_server_app_password`) or `settings-email-signed-in-account` (the other three), with **Change password** (`settings-email-change-password`, password kinds only; opens the sign-in screen of SM-NS-2.3) and **Sign out of email** (`settings-email-sign-out`, `identity.sign_out { credential_id }`, at once); `mail.verify_sign_in`'s answer `refused` or `not_reachable_securely` draws `settings-email-check-refused` or `settings-email-check-not-secure`. **Add my signature** (`settings-email-add-signature`, switch) with the signature text box (`settings-email-signature`, at most 2,000 characters, saved on leaving the box); **Say at the bottom that an agent drafted it** (`settings-email-foot-line`, switch; on and disabled with `settings-email-foot-line-required` when `agent_foot_line_locked`); **Check for new email** (`settings-email-check`) with the two choices `settings-email-check-every-15` (`every15_minutes`) and `settings-email-check-on-open` (`only_on_workspace_open`). Each change sends `mail.set_settings` with the whole `MailSettingsUpdate`. **Email in your workspaces** (`settings-email-workspaces`): per workspace of `workspaces.list`, its `workspaces.email_links` by `display_name`; a workspace with none is not listed.
     3. **Telegram** (11 §5.25, UX-A51). Commands: `telegram.status`, `telegram.connect_bot`, `telegram.remove`. Drawn in order: `settings-telegram-fixed`; when `offered` is false, the sentence for `reason_not_offered` (`settings-telegram-not-allowed`, `settings-telegram-tools-off`, `settings-telegram-no-app`, `settings-telegram-no-bot` for `not_allowed_by_company`, `tools_turned_off`, `app_not_on_computer`, `no_bot`) and nothing more; when `connected`, `settings-telegram-bot` with `bot.display_name` and `bot.username`, `settings-telegram-admin-note` when `bot.can_read_all_group_messages` is false, and **Remove Telegram** (`settings-telegram-remove`, `telegram.remove {}` at once, 11 §5.25); when offered and not connected, **Set up Telegram** (`settings-telegram-set-up`) with the field `settings-telegram-key` (a password field, cleared after sending) and **Connect** (`settings-telegram-connect`, `telegram.connect_bot { key }`); the reply's `BotInfo` draws `settings-telegram-bot`.
     4. **Dictation** (ADR-078, step 16). Command: `dictation.get_availability`. `available` → `settings-dictation-available` with the locale's name (`Intl.DisplayNames` of the active locale); `needs_assets` → `settings-dictation-needs-assets`; `unavailable` → its `message` as text. The section offers no control: dictation is started from the message box and form fields only.
@@ -3004,8 +3004,8 @@ Each screen below is a fixed screen of the application (11 §5.15). It opens as 
 24. **SM-NS-11 Show the installed files** (11 §5.29; screen `installed-files:<agent instance id>`; offered on *What [agent] is made of* in a workspace that links code only). Command: `agents.installed_files { agent_instance_id }`. Heading `installed-files-title` with that name; `installed-files-note`; one line per `InstalledFileEntry`, grouped by folder (the path up to its last `/`), each with `path`, `size` formatted by `lib/format/intl.ts` and the first 12 characters of `sha256`, in the order the reply gives within each folder. The tab title is the agent's name, passed by *What [agent] is made of*, which holds it (`InstalledMadeOf.display_name`). Read only; no line opens anything in this build. `INST_NOT_INSTALLED` draws its sentence. *Amended (amended January 2026; user decision; Approved by the user January 2026):* the screen is titled `installed-files-title` ("What { $agent } is made of") and is a folder tree beside a reader (the reader goes under the tree when the pane is narrower than 40 rem). The tree (`installed-files-tree`, "The files of { $agent }") is built from the paths of `agents.installed_files`; every folder starts open, and two icon buttons **Open all folders** (`installed-files-open-all`) and **Close all folders** (`installed-files-close-all`) sit above it. Choosing a file sends `agents.installed_file { agent_instance_id, path }` (ServiceApi.md SVC-IF-1); until one is chosen the reader shows `installed-files-choose`. The reader shows the path as its heading, an icon button **Copy the text** (`installed-files-copy`, reading `installed-files-copied` for a moment after copying), then the text: a `.md` file is drawn formatted by the read-only Markdown view, any other file as it is in monospace. `cut = true` draws `installed-files-cut` ("Only the start of this file is shown."; the file is cut at 100 KiB). **Details** (`installed-files-details`, a closed disclosure) holds the size and the first 12 characters of `sha256`. A refusal of `agents.installed_file` is `ErrorLine` with **Try again**. Read only; nothing here changes the agent.
 
 25. **SM-NS-12 Email screens** (11 §5.22; corrects `lib/views/fixed/register.ts`'s note that no command names a mail link: `workspaces.email_links` returns `EmailLink.display_name`).
-    1. **Email list** (screen `email:<email link id>`). Commands: `workspaces.email_links`, `mail.list_messages`, `mail.mark_looked`. On opening, `mail.mark_looked { link: <email link id> }`. Heading: the link's `display_name`; `email-link-note`; one row per `MessageSummary`, newest first, 50 a page with **Show more** while `next_cursor` is present: `from.name` (else `from.address`), **Outside the company** (`approval-outside-company`, word and icon) when `from.outside_company`, `subject`, `date`, `attachment_names` joined; a row opens `email-message:<email link id>:<message_ref>`. Empty → `email-list-empty`.
-    2. **Email message** (screen `email-message:…`). Commands: `mail.open_message`, `mail.save_attachment`, `ordin.send_message`. Drawn in order: `subject` as heading; `block-email-from` with `from` (and **Outside the company** when it applies), `block-email-to` with `to`, `email-cc` with `cc` when not empty, `date`; `email-hidden-text` when `hidden_text`; `text` as paragraphs; `email-cut` when `truncated`; each `attachments` entry with `file_name` and **Save attachment** (`block-save-attachment`, `mail.save_attachment { workspace_id, message_ref, index }`, then `block-file-saved`); **Reply with Ordin** (`block-reply-with-ordin`, the conversation message `block-reply-email-text` with the sender's name, and `block-reply-reference` with `message_ref`); **Ask Ordin about this** (`block-ask-about-this`).
+    1. **Email list** (screen `email:<email link id>`). Commands: `workspaces.email_links`, `mail.list_messages`, `mail.mark_looked`. On opening, `mail.mark_looked { link: <email link id> }`. Heading: the link's `display_name`; `email-link-note`; one row per `MessageSummary`, newest first, 50 a page with **Show more** while `next_cursor` is present: `from.name` (else `from.address`), **Outside your email domain** (`approval-outside-company`, word and icon) when `from.outside_company`, `subject`, `date`, `attachment_names` joined; a row opens `email-message:<email link id>:<message_ref>`. Empty → `email-list-empty`.
+    2. **Email message** (screen `email-message:…`). Commands: `mail.open_message`, `mail.save_attachment`, `ordin.send_message`. Drawn in order: `subject` as heading; `block-email-from` with `from` (and **Outside your email domain** when it applies), `block-email-to` with `to`, `email-cc` with `cc` when not empty, `date`; `email-hidden-text` when `hidden_text`; `text` as paragraphs; `email-cut` when `truncated`; each `attachments` entry with `file_name` and **Save attachment** (`block-save-attachment`, `mail.save_attachment { workspace_id, message_ref, index }`, then `block-file-saved`); **Reply with Ordin** (`block-reply-with-ordin`, the conversation message `block-reply-email-text` with the sender's name, and `block-reply-reference` with `message_ref`); **Ask Ordin about this** (`block-ask-about-this`).
     3. **Email draft** (screen `email-draft:<draft id>`; the `email` block's draft, in full). Commands: `mail.get_draft`, `mail.edit_draft`, `mail.send`, `mail.save_to_mail_drafts`, `mail.discard_draft`. Drawn as the `email` block draws a draft (step 6) with `block-email-drafted-by` / `block-email-drafted-by-an-agent`, **Send…** (`block-email-send`, `mail.send { id }`, which raises the card), **Edit** (`block-email-edit`, a multi-line plain text box over `body` with To and Subject above it — *amended January 2026 (user decision; Approved by the user January 2026): an email body is plain text, not Markdown, so it keeps a plain text box rather than the what-you-see editor of SM-NS-4.6*; **Save** sending `mail.edit_draft`), **Save to mail drafts** (`block-email-save-to-drafts`, then `block-email-saved-to-drafts`) and **Discard** (`block-email-discard`, `ConfirmDialog` `block-email-discard-title` with `email-discard-body`). By `state`: `sent` → `email-sent`; `not_sure_it_was_sent` → `email-not-sure`; `not_sent` → `failure_reason` as text. `MAIL_DRAFT_STATE_INVALID` draws its sentence.
 
 26. **SM-NS-13 Adopt, Describe this folder and the recall check** are specified in the Team knowledge amendment of January 2026 (ADR-110), *Internal Logic* steps 4, 6 and 7, with their ids in its message table; nothing is added but the Fluent argument names, which that table wrote as `[…]`: `team-adopt` and `team-adopt-title` take `folder` (the own folder's name); `team-adopt-from` takes `folder` and `name`; `team-adopted-from` and `team-from-folder` take `folder`; `team-read-dialog-intro` takes `folder`; `team-stop-reading-confirm` takes `folder`; `team-folder-counts` takes `facts` and `pages`; `team-folder-no-access`, `team-folder-review-not-required` and `team-folder-review-cannot-tell` take `name`; `team-item-elsewhere` takes `file`; `team-recall-result` takes `folder`, `percent` and `checks`. Commands, all seen: `team_knowledge.adopt`, `team_knowledge.adopt_again`, `team_knowledge.keep_as_is`, `team_knowledge.set_description`, `team_knowledge.check_recall`. *amended January 2026 (user decision; Approved by the user January 2026):* in **Adopt into [own folder]…** for a page, the body is written in the what-you-see editor of SM-NS-4.6 (the title stays a one-line field and a fact's statement a plain text box); **Adopt** sends the same command with `edit.body` as the editor gives it. *amended January 2026 (user decision; Approved by the user January 2026):* **Adopt** is the dialog's Done; **Cancel** and Escape close it without adopting, asking `edit-discard-title` (**Discard** / **Keep editing**, `ConfirmDialog`) first when the text was changed.
@@ -3033,7 +3033,7 @@ New messages (en-GB; *chosen here* unless a source is named; a source "11 §…"
 | `settings-slack-rule-kind-handover-notices` / `settings-slack-rule-kind-ordin-answers` | Handover notices / Ordin's answers | 11 §5.25a |
 | `settings-slack-rule-state-on` / `settings-slack-rule-state-off` | on / off | |
 | `memory-page-gone` | From a page that is no longer here | |
-| `settings-set-by-company` | Set by your company | 11 §4, §5.18 |
+| `settings-set-by-company` | Set in your shared settings | 11 §4, §5.18 |
 | `settings-repos-locked` | Can't be removed | plan 05 Phase 9 |
 | `settings-repos-format-ordin` / `settings-repos-format-apm` | ordin format / APM format | 11 §4 |
 | `settings-repos-agent-count` | 1 agent / { $count } agents (Fluent plural) | |
@@ -3055,20 +3055,20 @@ New messages (en-GB; *chosen here* unless a source is named; a source "11 §…"
 | `settings-email-fixed` | Every email is shown to you before it is sent. This can't be turned off. | 11 §5.22 |
 | `settings-email-mailbox` | Your mailbox | 11 §5.22 |
 | `settings-email-signed-in-password` | Signed in with your password, kept in this computer's keychain | 11 §5.22 |
-| `settings-email-signed-in-account` | Signed in with your company account | 11 §5.22 |
+| `settings-email-signed-in-account` | Signed in with your work account | 11 §5.22 |
 | `settings-email-change-password` | Change password | 11 §5.22 |
 | `settings-email-sign-out` | Sign out of email | 11 §5.22 |
 | `settings-email-check-refused` | Your mail server didn't accept this password. Check it and try again. | 11 §5.22 |
-| `settings-email-check-not-secure` | Your company's mail server can't be reached securely, so ordin didn't connect. Try again later. (*amended January 2026 (user decision; Approved by the user January 2026)*, SM-FS-9) | 11 §5.22 |
+| `settings-email-check-not-secure` | Your mail server can't be reached securely, so ordin didn't connect. Try again later. (*amended January 2026 (user decision; Approved by the user January 2026)*, SM-FS-9) | 11 §5.22 |
 | `settings-email-add-signature` | Add my signature | 11 §5.22 |
 | `settings-email-signature` | Your signature | |
 | `settings-email-foot-line` | Say at the bottom that an agent drafted it | 11 §5.22 |
-| `settings-email-foot-line-required` | Required by your company | 11 §5.22 |
+| `settings-email-foot-line-required` | Required by your shared settings | 11 §5.22 |
 | `settings-email-check` | Check for new email | 11 §5.22 |
 | `settings-email-check-every-15` / `settings-email-check-on-open` | Every 15 minutes / Only when I open the workspace | 11 §5.22 |
 | `settings-email-workspaces` | Email in your workspaces | 11 §5.22 |
 | `settings-telegram-fixed` | Every post is shown to you before it is posted. This can't be turned off. | 11 §5.25 |
-| `settings-telegram-not-allowed` | Your company doesn't allow Telegram here. | |
+| `settings-telegram-not-allowed` | Your shared settings don't allow Telegram here. | |
 | `settings-telegram-tools-off` | Telegram isn't available here. | |
 | `settings-telegram-no-app` | Telegram isn't on this computer. Install it to link Telegram groups here. | 11 §5.25 |
 | `settings-telegram-no-bot` | No Telegram bot is set up for ordin. | |
@@ -3091,7 +3091,7 @@ New messages (en-GB; *chosen here* unless a source is named; a source "11 §…"
 | `settings-voice-notes` | Notes for Ordin | 11 §5.19 |
 | `settings-voice-notes-example` | I'm new to procurement; explain a term the first time you use it | 11 §5.19 |
 | `settings-voice-notes-limit` | Notes change how Ordin explains, never what it may do | 11 §5.19 |
-| `settings-voice-company-default` | Your company's default | 11 §5.19 |
+| `settings-voice-company-default` | Default from your shared settings | 11 §5.19 |
 | `settings-plan-today` | Today | 11 §5.18 |
 | `settings-plan-today-line` | Today you've used about { $percent } of a typical day's plan. | 11 §5.18 (as a percentage) |
 | `settings-plan-details` | Details | 11 §5.18 |
@@ -3131,8 +3131,8 @@ New messages (en-GB; *chosen here* unless a source is named; a source "11 §…"
 | `settings-code-restart` | Restart | 11 UX-A26 |
 | `settings-memory-intro` … `settings-memory-say-which-hint` | the 27 messages of SM-MS-5 (amended January 2026; user decision; Approved by the user January 2026) | 11 §4 |
 | `signin-kind-github` / `-gitlab` / `-slack` / `-confluence` / `-microsoft` / `-google` / `-jira` | GitHub / GitLab / Slack / Confluence / Microsoft / Google / Jira | 11 §4 (product names, never translated) |
-| `signin-kind-oidc` | Your company account | |
-| `signin-kind-mail-server-single-sign-on` / `signin-kind-mail-server-password` / `signin-kind-mail-server-app-password` | Company email / Company email / Company email | 11 §5.22 |
+| `signin-kind-oidc` | Your work account | |
+| `signin-kind-mail-server-single-sign-on` / `signin-kind-mail-server-password` / `signin-kind-mail-server-app-password` | Work email / Work email / Work email | 11 §5.22 |
 | `signin-state-signed-in` | Signed in | 11 §4 |
 | `signin-state-needs-sign-in` | Sign in again to keep using it | |
 | `signin-state-signed-out` | Asked for the first time Ordin needs it | 11 §4 |
@@ -3142,13 +3142,13 @@ New messages (en-GB; *chosen here* unless a source is named; a source "11 §…"
 | `signin-browser-opened` | Finish signing in in your browser. | |
 | `signin-device-code` | Open { $address } and enter this code: | IdentityAndCredentials.md (`DeviceCode`) |
 | `signin-copy-code` | Copy the code | |
-| `signin-mail-title` | Sign in to your company's email | 11 §5.22 |
-| `signin-mail-password-note` | Your company's mail server doesn't use a browser sign-in, so this is the one password ordin asks for. It goes only to your company's mail server and is kept in this computer's keychain. | 11 §5.22, with "[server]" written as "your company's mail server" (SA-UI-CU-03) |
+| `signin-mail-title` | Sign in to your work email | 11 §5.22 |
+| `signin-mail-password-note` | Your mail server doesn't use a browser sign-in, so this is the one password ordin asks for. It goes only to your mail server and is kept in this computer's keychain. | 11 §5.22, with "[server]" written as "your company's mail server" (SA-UI-CU-03) |
 | `signin-mail-address` | Email address | 11 §5.22 |
-| `signin-mail-address-hint` | Filled in from your company account. Change it only if you use another address for email. | 11 §5.22 |
+| `signin-mail-address-hint` | Filled in from your work account. Change it only if you use another address for email. | 11 §5.22 |
 | `signin-mail-app-password` / `signin-mail-password` | App password / Password | 11 §5.22 |
 | `signin-show` | Show | 11 §5.22 |
-| `signin-mail-keychain-note` | ordin keeps this in this computer's keychain and uses it only to reach your company's mail server. | 11 §5.22 |
+| `signin-mail-keychain-note` | ordin keeps this in this computer's keychain and uses it only to reach your mail server. | 11 §5.22 |
 | `signin-certificate-imported` | Certificate { $name } imported. It's valid until { $date }. | |
 | `diagnostics-journal-title` | Journal events | |
 | `diagnostics-window-title` | This window | step 12 |
@@ -3410,7 +3410,7 @@ Feature: Catch-up of words and identifiers, the screens Phase 10 left out, and w
 
   Scenario: Edge case — a notification choice set by the company (SM-NS-1.7)
     Given settings.get returns notifications.handovers with person_may_change false
-    Then its switch is disabled with "Set by your company"
+    Then its switch is disabled with "Set in your shared settings"
 
   Scenario: Happy path — a device-code sign-in (SM-NS-2)
     Given identity.sign_in for github returns device_code "WDJB-MJHT" at "https://github.com/login/device"
@@ -3974,7 +3974,7 @@ One per scenario above; plus the tests named in `cross-cutting/VisualDesign.md` 
 What a screen shows and does is unchanged; this amendment adds icons beside its words.
 
 1. **SM-IC-1 The sprite.** The module ships `apps/desktop/ui/src/assets/icons/ordin-icons.svg`, byte for byte the build pack's `crates/ordin-brand/build-brand/icons-light.svg`, and `apps/desktop/ui/src/lib/icons/sprite.ts` exports `ICON_NAMES` (the 50 icon names of V8 without their `i-` prefix, in V8's order, as a `readonly` tuple: `'chev'`, `'ws'`, … `'unfold'`), `type IconName = typeof ICON_NAMES[number]`, `installSprite()` and `applyBrandIcons(backend)`, which carry out `cross-cutting/VisualDesign.md` Internal Logic step 8. Start-up (step 1) calls `installSprite()` before the first screen is drawn and `applyBrandIcons` after `brand.get` answers; the `brand_changed` handler and a change of the effective theme call `applyBrandIcons` again. A test compares the two files' bytes, so a change to one without the other fails the module's gate.
-2. **SM-IC-2 The icon part.** `apps/desktop/ui/src/lib/icons/Icon.svelte` takes `name: IconName` and `size?: 'default' | 'small' | 'twist' | 'mark' | 'needs-tab' | 'close' | 'heading'` (the sizes of V8 *Drawing*, default `'default'`) and draws `<svg class="icon icon-<size>" aria-hidden="true" focusable="false"><use href="#i-<name>"/></svg>`, nothing else. The stroke, size and direction rules live in `src/styles/tokens.css` under `.icon` (V8). No component draws one of the 50 icons any other way, and no component writes a character (such as `›`, `×`, `⋯`) in place of an icon V8 names. The status glyphs of V8 *Status glyphs are not icons* — the run-state dot's glyphs, the problems and tests line's ✓, ⚠ and ?, and the **Outside the company** mark's ↗ — stay text in `aria-hidden` spans; they are the icons step 9's run states, SM-SF-2's problems line and the Email kinds' **Outside the company** mark require.
+2. **SM-IC-2 The icon part.** `apps/desktop/ui/src/lib/icons/Icon.svelte` takes `name: IconName` and `size?: 'default' | 'small' | 'twist' | 'mark' | 'needs-tab' | 'close' | 'heading'` (the sizes of V8 *Drawing*, default `'default'`) and draws `<svg class="icon icon-<size>" aria-hidden="true" focusable="false"><use href="#i-<name>"/></svg>`, nothing else. The stroke, size and direction rules live in `src/styles/tokens.css` under `.icon` (V8). No component draws one of the 50 icons any other way, and no component writes a character (such as `›`, `×`, `⋯`) in place of an icon V8 names. The status glyphs of V8 *Status glyphs are not icons* — the run-state dot's glyphs, the problems and tests line's ✓, ⚠ and ?, and the **Outside your email domain** mark's ↗ — stay text in `aria-hidden` spans; they are the icons step 9's run states, SM-SF-2's problems line and the Email kinds' **Outside your email domain** mark require.
 3. **SM-IC-3 Where.** Each place in V8 *Where icons are drawn* and *Actions* that the screens draw today puts the icon part before its words, in the tile colour V8 names. In particular: the tree's toggle draws `twist` `i-chev` in place of the character `›` and keeps its `aria-label`; each tree group row draws its group's icon; the one-line block card (step 6) draws its kind's icon; a screen tab draws its kind's icon and its **Close** button `i-remove` in `close` size. The only buttons whose sole content is an icon are those V8 *Accessibility* lists, with these catalogue messages (`crates/ordin-localisation/catalogues/en-GB/screens.ftl`; `aria-label` / `title`):
 
    | Button | `aria-label` | `title` |
@@ -4102,22 +4102,22 @@ Step 9's view table names *First start (setup, the Setup Assistant's screens)* a
 | `setup-getting-ready` | Getting you ready… |
 | `setup-progress-count` | { $done } of { $total } done |
 | `setup-step-state-waiting` / `-running` / `-done` / `-needs-you` / `-failed` | Not yet: / In progress: / Done: / Needs you: / Didn't work: |
-| `setup-step-company-settings` | Checking your company's settings |
+| `setup-step-company-settings` | Checking your shared settings |
 | `setup-step-harness` | Checking { $harness } is on this computer |
 | `setup-step-harness-sign-in` | Signing you in to { $harness } |
 | `setup-step-tokens` | Checking your sign-ins |
-| `setup-step-agent-repositories` | Connecting the company's agent library |
+| `setup-step-agent-repositories` | Connecting the shared agent library |
 | `setup-step-agent-folders` | Preparing your agents' folders |
 | `setup-step-programs` | Checking the programs ordin uses |
-| `setup-step-craft-apps` | Checking the company's apps |
+| `setup-step-craft-apps` | Checking the shared apps |
 | `setup-sends-to` | To do the work, Ordin sends what it reads to { $harness }. Your documents stay where they live. |
 | `setup-sign-in` | Sign in to { $harness } |
 | `setup-sign-in-note` | Opens { $harness }'s sign-in page in your browser. This is the only sign-in needed now. |
 | `setup-signing-in` | Waiting for you to sign in in your browser… |
 | `setup-try-again` | Try again |
 | `harness-claude-code` / `harness-copilot` | Claude Code / GitHub Copilot |
-| `setup-no-profile-address` | ordin can't reach your company's settings. |
-| `setup-profile-unreachable` | Your company's settings can't be reached just now. ordin goes on with the last ones it has. |
+| `setup-no-profile-address` | ordin can't reach your shared settings. |
+| `setup-profile-unreachable` | Your shared settings can't be reached just now. ordin goes on with the last ones it has. |
 | `setup-harness-missing` | Claude Code isn't on this computer yet. Install it, then choose Check again. (*amended January 2026 (user decision; Approved by the user January 2026)*, SM-FS-9) |
 | `setup-harness-untested` | This version of Claude Code hasn't been checked with ordin yet. Install a checked version, then try again. (*amended January 2026 (user decision; Approved by the user January 2026)*, SM-FS-9) |
 | `setup-harness-check-failed` | Claude Code couldn't be checked. |
@@ -4125,19 +4125,19 @@ Step 9's view table names *First start (setup, the Setup Assistant's screens)* a
 | `setup-sign-in-timeout` | The sign-in wasn't finished in time. |
 | `setup-sign-in-on-server` | Sign in on the computer this server runs on. |
 | `setup-no-ready-harness` | ordin needs Claude Code, signed in, before it can start. |
-| `setup-catalogue-failed` | Can't reach the company's agent library right now. |
+| `setup-catalogue-failed` | Can't reach the shared agent library right now. |
 | `setup-agent-folder-failed` | Your agents' folders couldn't be prepared. |
 | `setup-program-refused` | This computer stopped a program ordin needs. Check the computer's security settings, then try again. (*amended January 2026 (user decision; Approved by the user January 2026)*, SM-FS-9) |
 | `setup-program-damaged` | A program ordin needs is damaged. |
 | `setup-program-failed` | A program ordin needs couldn't be set up. |
-| `setup-craft-app-failed` | One of the company's apps couldn't be set up. |
+| `setup-craft-app-failed` | One of the shared apps couldn't be set up. |
 | `add-title` | Add to this workspace |
 | `add-intro` | Nothing is copied. Ordin keeps a link to where things live and only reads them until you approve a change. |
-| `add-sharepoint` / `add-sharepoint-line` | SharePoint / Company sites and libraries, typically Word and PowerPoint |
+| `add-sharepoint` / `add-sharepoint-line` | SharePoint / SharePoint sites and libraries, typically Word and PowerPoint |
 | `add-confluence` / `add-confluence-line` | Confluence / Spaces and page trees |
 | `add-local` / `add-local-line` | This computer / A folder on this computer |
 | `add-code` / `add-code-line` | A code repository on this computer / A folder that holds a Git repository; it appears under Code |
-| `add-email` / `add-email-line` | Email… / Messages from people or companies, or a folder in your mailbox |
+| `add-email` / `add-email-line` | Email… / Messages from the senders you choose, or a folder in your mailbox |
 | `add-linked` | Linked |
 | `add-search-label` | Find a site, library, space or page |
 | `add-add` | Add |
@@ -4679,7 +4679,7 @@ None.
 | `library-added` | { $agent } is added to this workspace. Tell Ordin to go ahead in the conversation. |
 | `library-already-added` | Added to this workspace. |
 | `library-unavailable` | This agent can't be set up for this workspace. |
-| `library-needs-approval` | This agent needs your company's approval before it can be added. |
+| `library-needs-approval` | This agent needs approval in your shared settings before it can be added. |
 | `library-unsafe` | This agent could not be added safely. |
 
 ```gherkin
@@ -4700,7 +4700,7 @@ None.
   Scenario: Edge case — an agent that needs approval offers no IT action (SM-AL-2, SM-AL-4)
     Given agents.preview_add answers available needs_it_approval
     When the person chooses the agent
-    Then "This agent needs your company's approval before it can be added." is shown
+    Then "This agent needs approval in your shared settings before it can be added." is shown
     And there is no Add it, no Ask IT and no Send to IT
 
   Scenario: Error path — Add it refused (SM-AL-3)
@@ -5977,7 +5977,7 @@ Feature: The support note and a kind of fact named by a kind of note (SM-NS-3, S
 | `settings-saved` | Saved | amended January 2026 (user decision; Approved by the user January 2026) |
 | `signin-intro` | Ordin uses these to read and publish your documents, code and messages. Your passwords stay in this computer's keychain. | amended January 2026 (user decision; Approved by the user January 2026) |
 | `signin-service` | { $name }, { $for } | prototype "Microsoft, for SharePoint"; amended January 2026 (user decision; Approved by the user January 2026) |
-| `signin-for-github` / `-gitlab` / `-microsoft` / `-google` / `-jira` / `-confluence` / `-slack` / `-mail` / `-oidc` | for your agent library and GitHub documents / for GitLab repositories and documents / for SharePoint and email / for email / for the issues you link / for your company's pages / for handovers and messages in Slack / for your company's email / for knowledge agents and your company's servers | amended January 2026 (user decision; Approved by the user January 2026) |
+| `signin-for-github` / `-gitlab` / `-microsoft` / `-google` / `-jira` / `-confluence` / `-slack` / `-mail` / `-oidc` | for your agent library and GitHub documents / for GitLab repositories and documents / for SharePoint and email / for email / for the issues you link / for your Confluence pages / for handovers and messages in Slack / for your work email / for knowledge agents and your other work services | amended January 2026 (user decision; Approved by the user January 2026) |
 | `signin-not-used` | Your organisation doesn't use this | amended January 2026 (user decision; Approved by the user January 2026) |
 | `signin-signed-in-until` | Signed in until { $date } | amended January 2026 (user decision; Approved by the user January 2026) |
 | `signin-set-up` | Set up… | amended January 2026 (user decision; Approved by the user January 2026) |
@@ -5987,7 +5987,7 @@ Feature: The support note and a kind of fact named by a kind of note (SM-NS-3, S
 | `signin-gitlab-save` | Save token | amended January 2026 (user decision; Approved by the user January 2026) |
 | `signin-hide` | Hide | amended January 2026 (user decision; Approved by the user January 2026) |
 | `signin-mail-password-empty` | Type your password first. | amended January 2026 (user decision; Approved by the user January 2026) |
-| `signin-mail-sso-note` | Your company's mail server uses your company account. Type your email address, then finish signing in in your browser. | amended January 2026 (user decision; Approved by the user January 2026) |
+| `signin-mail-sso-note` | Your mail server uses your work account. Type your email address, then finish signing in in your browser. | amended January 2026 (user decision; Approved by the user January 2026) |
 | `signin-kind-microsoft` | Microsoft 365 (was "Microsoft") | amended January 2026 (user decision; Approved by the user January 2026) |
 | `settings-email-not-signed-in` | Not signed in — asked the first time a workspace links email | prototype `drawSetMail`; amended January 2026 (user decision; Approved by the user January 2026) |
 | `settings-email-signed-out` | Signed out of email, and your password is removed from this computer's keychain. Workspaces keep their email links; nothing is read until you sign in again. | 11 §5.22; amended January 2026 (user decision; Approved by the user January 2026) |
@@ -6028,7 +6028,7 @@ Feature: The support note and a kind of fact named by a kind of note (SM-NS-3, S
 | `settings-history-lower-title` | Remove conversations older than { $days } days? | amended January 2026 (user decision; Approved by the user January 2026) |
 | `settings-history-lower-body` | They are removed from this computer at the next clean-up, within a day. An approval still waiting and work still running are never removed. | 11 §5.12; JournalAndArtefactStore.md prune schedule; amended January 2026 (user decision; Approved by the user January 2026) |
 | `settings-history-lower-verb` | Remove older conversations | amended January 2026 (user decision; Approved by the user January 2026) |
-| `settings-history-company-max` | Your company keeps history for at most { $days } days. | amended January 2026 (user decision; Approved by the user January 2026) |
+| `settings-history-company-max` | Your shared settings keep history for at most { $days } days. | amended January 2026 (user decision; Approved by the user January 2026) |
 | `settings-history-saved` | Saved. Conversations and history are kept for { $days } days. | amended January 2026 (user decision; Approved by the user January 2026) |
 | `settings-repos-intro` | Where the agents in your agent library come from. | prototype `drawSetRepo`; amended January 2026 (user decision; Approved by the user January 2026) |
 | `settings-repos-none` | No agent repositories yet. Add one to bring its agents into your library. | amended January 2026 (user decision; Approved by the user January 2026) |
@@ -6037,7 +6037,7 @@ Feature: The support note and a kind of fact named by a kind of note (SM-NS-3, S
 | `settings-repos-rename-title` | Rename { $name } | amended January 2026 (user decision; Approved by the user January 2026) |
 | `settings-repos-add-address-hint` | For example https://github.com/northwind/finance-agents | 11 §5.27; amended January 2026 (user decision; Approved by the user January 2026) |
 | `settings-repos-added` | Added { $name }. Its agent is / Its { $count } agents are (Fluent plural) in your agent library. | amended January 2026 (user decision; Approved by the user January 2026) |
-| `settings-slack-tools-off` / `-no-app` / `-sign-in-not-here` | Slack isn't available here. / Your company hasn't set up a Slack app for ordin. / Signing in to Slack isn't offered on this computer. | amended January 2026 (user decision; Approved by the user January 2026) |
+| `settings-slack-tools-off` / `-no-app` / `-sign-in-not-here` | Slack isn't available here. / Your shared settings don't name a Slack app for ordin. / Signing in to Slack isn't offered on this computer. | amended January 2026 (user decision; Approved by the user January 2026) |
 | `settings-slack-client-id` | Client ID (on your app's Basic Information page) | amended January 2026 (user decision; Approved by the user January 2026) |
 | `settings-slack-description` / `-copy` / `-copied` | App description to copy / Copy / Copied. | amended January 2026 (user decision; Approved by the user January 2026) |
 | `settings-slack-connect` | Connect | amended January 2026 (user decision; Approved by the user January 2026) |
@@ -8713,7 +8713,7 @@ None.
   | `workflow-share-no-folder` | This workspace links no repository folder for workflows. |
   | `workflow-found-title` | Workflows in linked repositories |
   | `workflow-found-where` | { $origin } — { $repository } › { $folder } |
-  | `workflow-found-company` | Company workflows |
+  | `workflow-found-company` | Shared workflows |
   | `workflow-found-changed` | Changed by { $by } on { $date } |
   | `workflow-found-add` | Add… |
   | `workflow-found-none` | No workflow files in the linked repositories. |

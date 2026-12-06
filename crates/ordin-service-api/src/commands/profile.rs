@@ -1092,7 +1092,7 @@ pub struct TeamKnowledgeSection {
 pub struct CompanyReadFolder {
     /// Stable key; the Team Knowledge Service records it as the binding's company origin.
     pub key: String,
-    /// Shown as the folder's name, with *Set by your company*.
+    /// Shown as the folder's name, with *Set in your shared settings*.
     pub display_name: String,
     pub host: String,
     /// "owner/name".
@@ -1137,7 +1137,7 @@ pub struct KnowledgeAgentsSection {
 pub struct CompanyFrontDoor {
     /// Stable key; the Knowledge Query Client records it as the connection's company origin.
     pub key: String,
-    /// Shown as the front door's name, with *Set by your company*.
+    /// Shown as the front door's name, with *Set in your shared settings*.
     pub display_name: String,
     /// Base address, https only.
     pub url: String,

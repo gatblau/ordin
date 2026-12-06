@@ -935,7 +935,7 @@ sequenceDiagram
     MCPF->>MLS: keep the draft on this computer
     AG->>MCPF: ask to send
     MCPF->>MLS: draft ready
-    MLS->>APS: approval request built from the draft: From, To (Dan Moss — Outside the company), subject, whole message, attachments, drafted by
+    MLS->>APS: approval request built from the draft: From, To (Dan Moss — Outside your email domain), subject, whole message, attachments, drafted by
     APS-->>SH: approval card in the conversation and Needs you
     alt the person edits first
         P->>SH: Edit
@@ -2038,7 +2038,7 @@ sequenceDiagram
 ```
 
 - **Trigger:** a newly verified organisation profile; then every check.
-- **Result:** every applicable workspace reads the named folders, shown *Set by your company*.
+- **Result:** every applicable workspace reads the named folders, shown *Set in your shared settings*.
 - **Rules:** the profile grants no access and carries no token; a profile that fails verification changes nothing (ADR-013); a folder the profile drops leaves recall in every workspace that read it only because of the profile, and adopted copies stay.
 - **Error posture:** a folder the person cannot open, or whose review rule cannot be seen, leaves the rest of the workspace working.
 

@@ -1096,8 +1096,8 @@ Destructive operations: rows beyond the newest 20 replaced or refused profiles a
 
 | Condition | Status | Code | Response Body |
 |---|---|---|---|
-| No profile address known (desktop: setup cannot finish, R-11) | `Err(permanent)` | `PROF_NO_ADDRESS` | `{"error":"ordin can't reach your company's settings.","code":"PROF_NO_ADDRESS"}` |
-| The address cannot be reached (DNS, TLS, proxy, timeout) | `Err(retryable)` | `PROF_UNREACHABLE` | `{"error":"ordin can't reach your company's settings.","code":"PROF_UNREACHABLE","action":"try_again"}` (11:1042 †) |
+| No profile address known (desktop: setup cannot finish, R-11) | `Err(permanent)` | `PROF_NO_ADDRESS` | `{"error":"ordin can't reach your shared settings.","code":"PROF_NO_ADDRESS"}` |
+| The address cannot be reached (DNS, TLS, proxy, timeout) | `Err(retryable)` | `PROF_UNREACHABLE` | `{"error":"ordin can't reach your shared settings.","code":"PROF_UNREACHABLE","action":"try_again"}` (11:1042 †) |
 | The address answers a status other than 200 or 304 | `Err(retryable)` for 408, 429, 5xx; `Err(permanent)` otherwise | `PROF_HTTP_STATUS` | same sentence; `action` `try_again` when retryable, none otherwise |
 | Document over 1 MiB or signature over 8 KiB | `Err(permanent)` → `Refused` | `PROF_TOO_LARGE` | `profile.refresh` result `{"refused":{"code":"PROF_TOO_LARGE"}}` |
 | Signature file absent | `Err(permanent)` → `Refused` | `PROF_SIGNATURE_MISSING` | `{"refused":{"code":"PROF_SIGNATURE_MISSING"}}` |
@@ -1344,7 +1344,7 @@ The profile may name **read folders** in a new section, `team_knowledge.read_fol
 
 ### Approach (addition)
 
-The section follows the pattern of `agent_catalogue.repositories[]` (ADR-086): a stable key per entry, a display name shown as *Set by your company*, the host and repository, and the consumer reconciling its own state on each verified profile. The section is optional with an empty default, so the no-company-set-up rule holds (decision 83 D1). Rejected: *carrying a token for a named folder* — repository access stays the only gate (ADR-103 item 8); *naming a workspace's own folder* — sharing stays each person's choice behind a card (ADR-029).
+The section follows the pattern of `agent_catalogue.repositories[]` (ADR-086): a stable key per entry, a display name shown as *Set in your shared settings*, the host and repository, and the consumer reconciling its own state on each verified profile. The section is optional with an empty default, so the no-company-set-up rule holds (decision 83 D1). Rejected: *carrying a token for a named folder* — repository access stays the only gate (ADR-103 item 8); *naming a workspace's own folder* — sharing stays each person's choice behind a card (ADR-029).
 
 Assumptions (*chosen here*):
 
@@ -1368,7 +1368,7 @@ pub struct TeamKnowledgeSection {
 pub struct CompanyReadFolder {
     /// Stable key; the Team Knowledge Service records it as the binding's company origin.
     pub key: String,
-    /// Shown as the folder's name, with *Set by your company*.
+    /// Shown as the folder's name, with *Set in your shared settings*.
     pub display_name: String,
     pub host: String,
     /// "owner/name"
@@ -1513,7 +1513,7 @@ The profile may name **front doors** in a new section, `knowledge_agents.front_d
 
 ### Approach (addition)
 
-The section follows the pattern of `team_knowledge.read_folders[]` (ADR-110): a stable key per entry, a display name shown as *Set by your company*, the address, and `applies_to` with the same two values; the consumer reconciles its own state on each verified profile. Unlike a company read folder, a front door can always be removed by the person (ADR-113), so there is no `person_may_stop`. The section is optional with an empty default, so the no-company-set-up rule holds. Rejected: *carrying a credential or a service token for the front door* — sign-in stays the person's (ADR-097 item 9); *a front door required on every workspace* — a workspace with no connection must work as before.
+The section follows the pattern of `team_knowledge.read_folders[]` (ADR-110): a stable key per entry, a display name shown as *Set in your shared settings*, the address, and `applies_to` with the same two values; the consumer reconciles its own state on each verified profile. Unlike a company read folder, a front door can always be removed by the person (ADR-113), so there is no `person_may_stop`. The section is optional with an empty default, so the no-company-set-up rule holds. Rejected: *carrying a credential or a service token for the front door* — sign-in stays the person's (ADR-097 item 9); *a front door required on every workspace* — a workspace with no connection must work as before.
 
 Assumptions (*chosen here*):
 
@@ -1537,7 +1537,7 @@ pub struct KnowledgeAgentsSection {
 pub struct CompanyFrontDoor {
     /// Stable key; the Knowledge Query Client records it as the connection's company origin.
     pub key: String,
-    /// Shown as the front door's name, with *Set by your company*.
+    /// Shown as the front door's name, with *Set in your shared settings*.
     pub display_name: String,
     /// Base address, https only (SA-PROF-KA-02).
     pub url: String,

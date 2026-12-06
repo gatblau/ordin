@@ -186,7 +186,7 @@ describe('SM-WF-12 — Workflows in linked repositories', () => {
     const text = clean(target.textContent);
     expect(text).toContain('Workflows in linked repositories');
     expect(text).toContain('GitHub — team/flows › workflows');
-    expect(text).toContain('Company workflows');
+    expect(text).toContain('Shared workflows');
     expect(text).toContain('Changed by Sam');
     expect(button(target, 'Open')).toBeTruthy();
     button(target, 'Add…')?.click();

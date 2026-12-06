@@ -546,7 +546,7 @@ async fn trust_lost_when_the_company_s_profile_changes() {
     assert_eq!(stopped.instance.stopped_by, Some(StoppedBy::Trust));
     assert_eq!(
         stopped.instance.stopped_reason.as_deref(),
-        Some("Analyst stopped: your company's rules no longer allow one of the programs it uses. Your other agents still work.")
+        Some("Analyst stopped: your shared rules no longer allow one of the programs it uses. Your other agents still work.")
     );
     assert!(matches!(
         notices.try_recv().expect("a notice"),

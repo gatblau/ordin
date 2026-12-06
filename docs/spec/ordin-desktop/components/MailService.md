@@ -927,9 +927,9 @@ Removal: when a link is removed (Workspace Service), its `mail_link_check_state`
 | Message not covered by the workspace's links | `Err(permanent)` | `MAIL_NOT_LINKED` | "That message isn't in this workspace's linked email." |
 | Message no longer in the mailbox | `Err(permanent)` | `MAIL_MESSAGE_NOT_FOUND` | "That message is no longer in the mailbox." |
 | Email link not in the workspace | `Err(permanent)` | `MAIL_LINK_NOT_FOUND` | "That email link isn't in this workspace." |
-| Not signed in to email | `Err(permanent)` | `MAIL_NOT_SIGNED_IN` | "Sign in to your company's email to read it here." **Sign in again** |
+| Not signed in to email | `Err(permanent)` | `MAIL_NOT_SIGNED_IN` | "Sign in to your work email to read it here." **Sign in again** |
 | Server refused the password or token | `Err(permanent)` (never retried) | `MAIL_SIGN_IN_REFUSED` | "Your mail server didn't accept this password. Check it and try again." **Sign in again** |
-| TLS cannot be set up | `Err(permanent)` | `MAIL_TLS_FAILED` | "Your company's mail server can't be reached securely, so ordin didn't connect. Try again later." (*amended January 2026 (user decision; Approved by the user January 2026)*) |
+| TLS cannot be set up | `Err(permanent)` | `MAIL_TLS_FAILED` | "Your mail server can't be reached securely, so ordin didn't connect. Try again later." (*amended January 2026 (user decision; Approved by the user January 2026)*) |
 | Network failure after 3 attempts | `Err(retryable)` | `MAIL_SERVER_UNREACHABLE` | "Your mail server can't be reached right now." **Try again** |
 | Provider rate limit (HTTP 429, IMAP `[LIMIT]`) | `Err(retryable)` | `MAIL_RATE_LIMITED` | "Your mail system asked ordin to slow down. Try again in a few minutes." |
 | `answers` given with `kind = new`, or missing for reply/forward | `Err(permanent)` | `MAIL_ANSWERS_MISMATCH` | "Give answers only for a reply or forward." |

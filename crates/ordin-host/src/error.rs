@@ -184,7 +184,7 @@ pub enum OhError {
     },
     #[error("datastore unavailable")]
     DatastoreUnavailable,
-    #[error("voice setting fixed by company")]
+    #[error("voice setting fixed by shared settings")]
     VoiceFixed,
     #[error("not the person's words")]
     NotPersonsWords,
@@ -324,7 +324,7 @@ impl OhError {
                 code: "WFF_FORMAT_NEWER",
             } => "This workflow was made by a newer ordin. Update ordin to import it.",
             OhError::FileRefused { .. } => "This file isn't a workflow ordin can read.",
-            OhError::VoiceFixed => "Your company sets this.",
+            OhError::VoiceFixed => "Your shared settings set this.",
             OhError::DatastoreUnavailable => "Something went wrong; try again.",
             OhError::DraftRunning => {
                 "Ordin is already drafting a language. Wait for it to finish or stop it."

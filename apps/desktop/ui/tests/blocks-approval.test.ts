@@ -78,7 +78,7 @@ describe('Happy path — an approval card opens as a screen with focus on its he
       withContent({ affects: [{ kind: 'recipient', name: 'Sam Rivers', address: 'sam@partner.example', outside_company: true }] }),
     );
     expect(text(out)).toContain('Sam Rivers (sam@partner.example)');
-    expect(text(out)).toContain('Outside the company');
+    expect(text(out)).toContain('Outside your email domain');
     // The mark's glyph is ↗ (cross-cutting/VisualDesign.md V8 *Status glyphs are not icons*, `outMark`).
     expect(out).toContain('aria-hidden="true">↗');
   });

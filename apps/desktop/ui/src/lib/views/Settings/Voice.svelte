@@ -1,6 +1,6 @@
 <script lang="ts">
   // Settings › How Ordin talks to you: Tone, Formality, Length, Call me and Notes for Ordin. A choice with
-  // `set_by = 'company'` reads "Your company's default" beside it and stays changeable; otherwise the
+  // `set_by = 'company'` reads "Default from your shared settings" beside it and stays changeable; otherwise the
   // program's default choice is marked "(default)". **Call me** has its hint, the notes their count tied to
   // the box, and a box says "Saved" after leaving it (amended January 2026 (user decision)). The preview is
   // not drawn in R1 (G-CU-5).

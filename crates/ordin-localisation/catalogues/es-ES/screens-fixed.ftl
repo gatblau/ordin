@@ -266,7 +266,7 @@ team-read-dialog-intro = Los agentes de este espacio de trabajo usarán el conoc
 team-read-verb = Empezar a leer
 team-stop-reading = Dejar de leer
 team-stop-reading-confirm = ¿Dejar de leer { $folder }? Su conocimiento sale de este espacio de trabajo. Lo que adoptaste de él se queda.
-team-set-by-company = Configurado por tu empresa
+team-set-by-company = Fijado en tu configuración compartida
 team-folder-counts = { $facts ->
     [one] { $facts } hecho
    *[other] { $facts } hechos
@@ -283,7 +283,7 @@ team-changed-at-source = Cambiado en su origen desde que lo adoptaste
 team-removed-at-source = Eliminado en su origen
 team-from-folder = De { $folder }
 team-read-only-page = Esta página pertenece a la carpeta de otro equipo. Adóptala para cambiarla.
-team-no-own-folder = Este espacio de trabajo lee el conocimiento que nombra tu empresa, pero no lo comparte en una carpeta de equipo.
+team-no-own-folder = Este espacio de trabajo lee el conocimiento que nombra tu configuración compartida, pero no lo comparte en una carpeta de equipo.
 
 ## A team workspace (ScreensModule.md SM-TW-1 to SM-TW-12, ADR-121)
 
@@ -490,7 +490,7 @@ library-adding = Añadiendo { $agent }…
 library-added = { $agent } se ha añadido a este espacio de trabajo. Dile a Ordin en la conversación que siga adelante.
 library-already-added = Ya añadido a este espacio de trabajo.
 library-unavailable = Este agente no se puede configurar para este espacio de trabajo.
-library-needs-approval = Este agente necesita la aprobación de tu empresa antes de poder añadirse.
+library-needs-approval = Este agente necesita aprobación en tu configuración compartida antes de poder añadirse.
 library-unsafe = No se pudo añadir este agente de forma segura.
 
 ## Who may use which folder (SM-FA-1, SM-FA-2)
@@ -738,7 +738,7 @@ workflow-share-sent = Enviado para tu aprobación.
 workflow-share-no-folder = Este espacio de trabajo no vincula ninguna carpeta de repositorio para flujos.
 workflow-found-title = Flujos en repositorios vinculados
 workflow-found-where = { $origin } — { $repository } › { $folder }
-workflow-found-company = Flujos de la empresa
+workflow-found-company = Flujos compartidos
 workflow-found-changed = Cambiado por { $by } el { $date }
 workflow-found-add = Añadir…
 workflow-found-none = No hay archivos de flujo en los repositorios vinculados.

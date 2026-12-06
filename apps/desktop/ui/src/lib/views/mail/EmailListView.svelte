@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The messages of one email link (SM-NS-12.1), newest first: who it is from, **Outside the company** in
+  // The messages of one email link (SM-NS-12.1), newest first: who it is from, **Outside your email domain** in
   // word and icon, the subject, the date and the attachment names; a row opens the message. Mail text is
   // other people's text, drawn as text nodes.
   //

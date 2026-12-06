@@ -19,7 +19,7 @@ approval-show-whole = Ver el mensaje completo
 approval-verb-read-start = { $verb } — ya has leído el inicio
 approval-decided-on = Decidido en { $place }, { $time }
 approval-decided-in = Decidido en { $chat }, { $time }
-approval-outside-company = Fuera de la empresa
+approval-outside-company = Fuera de tu dominio de correo
 approval-affects-version = versión { $version }
 
 # safety

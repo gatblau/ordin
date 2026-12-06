@@ -894,13 +894,13 @@ Rollback: forward-only migrations (SA-XC-07); every table here is a rebuildable 
 | Host is not GitHub or a profile host | `Err(permanent)` | `AREPO_HOST_UNSUPPORTED` | `{"error":"Only GitHub repositories can be added.","code":"AREPO_HOST_UNSUPPORTED","action":null}` |
 | Repository already read | `Err(permanent)` | `AREPO_DUPLICATE` | `{"error":"This agent repository is already in your list.","code":"AREPO_DUPLICATE","action":null}` |
 | Profile turns adding off | `Err(permanent)` | `AREPO_ADD_DISABLED` | `{"error":"Your company sets the agent repositories. The ones it lists still work.","code":"AREPO_ADD_DISABLED"}` (*amended January 2026 (user decision; Approved by the user January 2026)*) |
-| Remove or rename a company repository | `Err(permanent)` | `AREPO_REMOVE_NOT_OWN` | `{"error":"This repository is set by your company.","code":"AREPO_REMOVE_NOT_OWN","action":null}` |
+| Remove or rename a company repository | `Err(permanent)` | `AREPO_REMOVE_NOT_OWN` | `{"error":"This repository is set in your shared settings.","code":"AREPO_REMOVE_NOT_OWN","action":null}` |
 | No read access | `Err(permanent)` | `CAT_NO_READ_ACCESS` | `{"error":"You can't read this repository with your GitHub sign-in.","code":"CAT_NO_READ_ACCESS","action":null}` |
 | GitHub sign-in missing or expired | `Err(permanent)` | `CAT_SIGN_IN_NEEDED` | `{"error":"Sign in to GitHub again to read agent repositories.","code":"CAT_SIGN_IN_NEEDED","action":"sign_in_again"}` |
 | No format plug-in recognises the tree | `Err(permanent)` | `CAT_FORMAT_UNKNOWN` | `{"error":"ordin doesn't recognise the agents in this repository.","code":"CAT_FORMAT_UNKNOWN","action":null}` |
 | Probe unknown or expired | `Err(permanent)` | `CAT_PROBE_EXPIRED` | `{"error":"That check has expired. Paste the address again.","code":"CAT_PROBE_EXPIRED","action":null}` |
 | Display name empty, too long or with control characters | `Err(permanent)` | `CAT_NAME_INVALID` | `{"error":"Give the repository a name of up to 120 characters.","code":"CAT_NAME_INVALID","action":null}` |
-| Repository unreachable (network) | `Err(retryable)` | `CAT_UNREACHABLE` | `{"error":"Can't reach the company's agent library right now.","code":"CAT_UNREACHABLE","action":"try_again"}` |
+| Repository unreachable (network) | `Err(retryable)` | `CAT_UNREACHABLE` | `{"error":"Can't reach the shared agent library right now.","code":"CAT_UNREACHABLE","action":"try_again"}` |
 | Git fetch or clone failed otherwise | `Err(retryable)` | `CAT_FETCH_FAILED` | `{"error":"The agent repository couldn't be updated.","code":"CAT_FETCH_FAILED","action":"try_again"}` |
 | Merge not signed where required | outcome `MergeUnsigned` (no error to the screens) | `CAT_MERGE_UNSIGNED` | Diagnostics only |
 | Withdrawn list unreadable | outcome `WithdrawnListUnreadable` | `CAT_WITHDRAWN_LIST_UNREADABLE` | Diagnostics only |

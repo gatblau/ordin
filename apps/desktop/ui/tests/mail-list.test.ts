@@ -33,7 +33,7 @@ describe('Email list (SM-NS-12.1)', () => {
     expect(markup.match(/<li/g)).toHaveLength(2);
     expect(body.indexOf('Newer')).toBeLessThan(body.indexOf('Older'));
     expect(body).toContain('x@other.test');
-    expect(body).toContain('Outside the company');
+    expect(body).toContain('Outside your email domain');
     expect(body).toContain('a.pdf and b.pdf');
     expect(body).not.toContain('Show more');
   });

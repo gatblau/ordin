@@ -131,7 +131,7 @@ impl CraftError {
     /// the rows answered `— (internal)` or by a start-up report item have no sentence of their own.
     pub(crate) fn sentence(&self) -> String {
         match self {
-            CraftError::NotApproved => "Your company hasn't approved this app.".to_owned(),
+            CraftError::NotApproved => "Your shared settings don't allow this app.".to_owned(),
             CraftError::NotInstalled => {
                 "This app isn't installed yet. ordin will install it.".to_owned()
             }
@@ -144,7 +144,7 @@ impl CraftError {
             }
             CraftError::InstallFailed => "ordin couldn't install this app.".to_owned(),
             CraftError::StartBlocked { program, .. } => {
-                format!("Your company's settings stopped {program} from opening on this computer.")
+                format!("Your shared settings stopped {program} from opening on this computer.")
             }
             CraftError::NoMcpMode => "This tool isn't available to you.".to_owned(),
             CraftError::ServerStartFailed => "The app didn't start.".to_owned(),

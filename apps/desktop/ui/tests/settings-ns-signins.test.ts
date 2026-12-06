@@ -208,7 +208,7 @@ describe('The mail password dialog (SM-NS-2.3)', () => {
     expect(t.transport.sentOf('identity.sign_in')).toEqual([]);
     expect(model.mailAddress).toBe('you@company.com');
     const out = text(clean(html(SignIns, { backend: t.state, model })));
-    for (const sentence of ["Sign in to your company's email", 'Email address', 'App password', 'Show', 'Filled in from your company account.']) expect(out).toContain(sentence);
+    for (const sentence of ["Sign in to your work email", 'Email address', 'App password', 'Show', 'Filled in from your company account.']) expect(out).toContain(sentence);
     expect(MAIL_PASSWORD_KINDS.mail_server_password).toBe('mail_password');
   });
 
