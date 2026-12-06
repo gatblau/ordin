@@ -5,7 +5,7 @@
 use super::RegistryEntry;
 
 #[rustfmt::skip]
-pub(super) static REGISTRY: [RegistryEntry; 2205] = [
+pub(super) static REGISTRY: [RegistryEntry; 2206] = [
     RegistryEntry { code: "ADRAFT_BRANCH_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-branch-invalid" },
     RegistryEntry { code: "ADRAFT_LIST_TOO_LONG", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-list-too-long" },
     RegistryEntry { code: "ADRAFT_NAME_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-name-invalid" },
@@ -2169,6 +2169,7 @@ pub(super) static REGISTRY: [RegistryEntry; 2205] = [
     RegistryEntry { code: "WF_STORE_UNAVAILABLE", owner_crate: "ordin-files", http_status: Some(503), retryable: true, sentence_id: "wf-store-unavailable" },
     RegistryEntry { code: "WF_TOO_LARGE", owner_crate: "ordin-files", http_status: Some(413), retryable: false, sentence_id: "wf-too-large" },
     RegistryEntry { code: "WS_BIN_MISMATCH", owner_crate: "ordin-workspaces", http_status: Some(200), retryable: false, sentence_id: "ws-bin-mismatch" },
+    RegistryEntry { code: "WS_COMMIT_NOT_CONFIRMED", owner_crate: "ordin-workspaces", http_status: Some(200), retryable: false, sentence_id: "ws-commit-not-confirmed" },
     RegistryEntry { code: "WS_CONFLUENCE_UNAVAILABLE", owner_crate: "ordin-workspaces", http_status: Some(200), retryable: true, sentence_id: "ws-confluence-unavailable" },
     RegistryEntry { code: "WS_DATASTORE_UNAVAILABLE", owner_crate: "ordin-workspaces", http_status: Some(200), retryable: true, sentence_id: "ws-datastore-unavailable" },
     RegistryEntry { code: "WS_FILES_FAILED", owner_crate: "ordin-workspaces", http_status: Some(200), retryable: true, sentence_id: "ws-files-failed" },

@@ -78,13 +78,12 @@ pub use service::{ProjectDeps, ProjectService};
 pub use types::{
     ApprovedServers, BranchReviewRules, BranchReviewStatus, BranchWithFiles, CloneId,
     CloneProgress, CloneRemovalFacts, CloneState, CommitSummary, DecisionOutcome, EditorSession,
-    EntryOverlap,
-    EntryDecision, GitCredential, GitToken, GithubAccess, GithubPerson, Ide, OpenPullRequest,
-    Problem, ProjectCheckResult, ProjectFetchOutcome, ProjectSettings, PullRequestView,
-    PushOutcome, RemoteBranchState, RemoteBranches, RepoFile, RepoFolderRef, RepoPermission,
-    RepositoryOriginChange, ReviewComment, ReviewDecision, ReviewRequest, ReviewTask,
-    ReviewVerdict, ServerInstaller, ServerLaunch, ServerPin, StartCodingTask, StartedTask,
-    StatusEntry, StreamId, StreamPayload, StreamSink,
+    EntryDecision, EntryOverlap, GitCredential, GitToken, GithubAccess, GithubPerson, Ide,
+    OpenPullRequest, Problem, ProjectCheckResult, ProjectFetchOutcome, ProjectSettings,
+    PullRequestView, PushOutcome, RemoteBranchState, RemoteBranches, RepoFile, RepoFolderRef,
+    RepoPermission, RepositoryOriginChange, ReviewComment, ReviewDecision, ReviewRequest,
+    ReviewTask, ReviewVerdict, ServerInstaller, ServerLaunch, ServerPin, StartCodingTask,
+    StartedTask, StatusEntry, StreamId, StreamPayload, StreamSink,
 };
 
 /// 15 minutes; doubled up to 2 hours while the host reports a rate limit (A-36, 2D-4).

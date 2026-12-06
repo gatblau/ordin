@@ -146,6 +146,8 @@ id_inputs! {
     WorkspacesOpenInput { workspace_id: WorkspaceId };
     /// `workspaces.links`.
     WorkspacesLinksInput { workspace_id: WorkspaceId };
+    /// `workspaces.code_settings` (SVC-CG-3, 2C W-CG-8).
+    WorkspacesCodeSettingsInput { workspace_id: WorkspaceId };
     /// `workspaces.confirm_link`.
     WorkspacesConfirmLinkInput { source_link_id: SourceLinkId };
     /// `workspaces.decline_link`.
@@ -854,5 +856,35 @@ mod tests {
             serde_json::json!({"filter": "active", "extra": true}),
         );
         assert!(refused.is_err());
+    }
+}
+
+/// One linked repository's "Workflows may commit to their own branch" switch (2C W-CG-6).
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-6
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct RepositoryCodeSetting {
+    pub workspace_id: WorkspaceId,
+    pub place_id: PlaceId,
+    pub workflows_may_commit: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub changed_at: Option<Timestamp>,
+}
+
+/// `workspaces.set_workflow_commit` (SVC-CG-3, 2C W-CG-8): `on = true` is sent only with `confirmed`.
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-3
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-8
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WorkspacesSetWorkflowCommitInput {
+    pub workspace_id: WorkspaceId,
+    pub place_id: PlaceId,
+    pub on: bool,
+    pub confirmed: bool,
+}
+
+impl CommandInput for WorkspacesSetWorkflowCommitInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
     }
 }

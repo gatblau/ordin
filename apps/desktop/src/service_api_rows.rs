@@ -222,6 +222,27 @@ macro_rules! delegate {
             .map_err(|e| $api.module_error(e))?;
         $api.restate(out)
     }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_code_settings) => {{
+        // workspaces.code_settings: ordin-workspaces `code_settings` (SVC-CG-3)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.workspaces)?;
+        let out = m
+            .code_settings($input.workspace_id)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_set_workflow_commit) => {{
+        // workspaces.set_workflow_commit: ordin-workspaces `set_workflow_commit` (SVC-CG-3)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.workspaces)?;
+        let input = $input;
+        let out = m
+            .set_workflow_commit(input.workspace_id, input.place_id, input.on, input.confirmed)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
     ($api:expr, $ctx:expr, $input:expr, workspaces_rename_group) => {{
         // workspaces.rename_group: ordin-workspaces `rename_group` (SVC-GR-3)
         let _ = $ctx;

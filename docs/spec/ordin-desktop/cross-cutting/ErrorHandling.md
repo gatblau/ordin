@@ -2538,6 +2538,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `WF_STORE_UNAVAILABLE` | File Service *(also: Caller API)* | Caller API | 503 | yes | Work folder: store unreachable (operator) | ET |
 | `WF_TOO_LARGE` | File Service *(also: Caller API)* | Caller API | 413 | no | Work folder: above 10,485,760 bytes (operator) | ET |
 | `WS_BIN_MISMATCH` | Workspace Service | Service API | 200 (`kind: error`) | no | moved_to_bin_at: present if and only if `state = in_bin` | 2C |
+| `WS_COMMIT_NOT_CONFIRMED` | Workspace Service | Service API | 200 (`kind: error`) | no | Turning workflow commits on without confirmation (WorkspaceService.md WS-CC-4; added 2026-12-06) | 2C |
 | `WS_CONFLUENCE_UNAVAILABLE` | Workspace Service | Service API | 200 (`kind: error`) | yes | Confluence asked for on the personal server, or its approval could not be requested | ET |
 | `WS_DATASTORE_UNAVAILABLE` | Workspace Service | Service API | 200 (`kind: error`) | yes | Own tables unreachable | ET |
 | `WS_FILES_FAILED` | Workspace Service | Service API | 200 (`kind: error`) | yes | File Service call failed | ET |

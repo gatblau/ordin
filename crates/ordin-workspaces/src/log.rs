@@ -207,6 +207,22 @@ pub(crate) fn group_listing_failed(workspace_id: WorkspaceId) {
     );
 }
 
+/// `workspaces.workflow_commit_set` (WS-CC-6): ids and the new value only.
+// spec: ordin-desktop/components/WorkspaceService#WS-CC-6
+pub(crate) fn workflow_commit_set(
+    workspace_id: WorkspaceId,
+    place_id: ordin_types::PlaceId,
+    on: bool,
+) {
+    tracing::info!(
+        component = COMPONENT,
+        workspace_id = workspace_id.to_string().as_str(),
+        place_id = place_id.to_string().as_str(),
+        on,
+        "workspaces.workflow_commit_set"
+    );
+}
+
 #[cfg(test)]
 mod discard_log_tests {
     use super::*;

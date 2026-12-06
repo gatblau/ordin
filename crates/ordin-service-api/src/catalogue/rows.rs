@@ -65,6 +65,8 @@ service_catalogue! {
     workspaces rename_group workspaces_rename_group => ::ordin_service_api::commands::workspaces::WorkspacesRenameGroupInput => ::ordin_service_api::commands::workspaces::GroupEntry, Local, Change, Interactive;
     workspaces bin_group workspaces_bin_group => ::ordin_service_api::commands::workspaces::WorkspacesBinGroupInput => ::ordin_service_api::commands::workspaces::GroupBinTicket, Local, Change, Interactive;
     workspaces restore_group workspaces_restore_group => ::ordin_service_api::commands::workspaces::WorkspacesRestoreGroupInput => ::ordin_service_api::commands::workspaces::GroupEntry, Local, Change, Interactive;
+    workspaces code_settings workspaces_code_settings => ::ordin_service_api::commands::workspaces::WorkspacesCodeSettingsInput => Vec<::ordin_service_api::commands::workspaces::RepositoryCodeSetting>, Local, Read, Interactive;
+    workspaces set_workflow_commit workspaces_set_workflow_commit => ::ordin_service_api::commands::workspaces::WorkspacesSetWorkflowCommitInput => ::ordin_service_api::commands::workspaces::RepositoryCodeSetting, Local, Change, Interactive;
     workspaces link_progress workspaces_link_progress => ::ordin_service_api::commands::workspaces::WorkspacesLinkProgressInput => ::ordin_service_api::commands::workspaces::LinkProgress, Any, Read, Interactive;
     workspaces set_grant workspaces_set_grant => ::ordin_service_api::commands::workspaces::WorkspacesSetGrantInput => Option<::ordin_service_api::commands::workspaces::FolderGrant>, Any, Change, Interactive;
     workspaces grants workspaces_grants => ::ordin_service_api::commands::workspaces::WorkspacesGrantsInput => Vec<::ordin_service_api::commands::workspaces::FolderGrant>, Any, Read, Interactive;

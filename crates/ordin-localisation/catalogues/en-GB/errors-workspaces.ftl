@@ -18,6 +18,7 @@ error-wci-duplicate = That file is already in the working copy.
 error-wci-path-invalid = The file location is empty or too long. Check it and try again.
 error-wci-version-invalid = The file's version label is empty or too long. Try again.
 error-ws-bin-mismatch = The record of when this workspace was put in the bin doesn't fit its state. Try again.
+error-ws-commit-not-confirmed = Turning this on needs your confirmation first. Nothing was changed.
 error-ws-datastore-unavailable = ordin can't reach its saved work just now. Try again in a moment.
 error-ws-files-failed = ordin couldn't save or read that file. Try again.
 error-ws-file-name-invalid = That file name can't be used. Choose a shorter name without slashes.

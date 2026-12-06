@@ -23793,6 +23793,38 @@
       ],
       "type": "object"
     },
+    "RepositoryCodeSetting": {
+      "description": "One linked repository's \"Workflows may commit to their own branch\" switch (2C W-CG-6).",
+      "properties": {
+        "changed_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "place_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "workflows_may_commit": {
+          "type": "boolean"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "place_id",
+        "workflows_may_commit"
+      ],
+      "type": "object"
+    },
     "RepositoryFolder": {
       "description": "A folder of a GitHub or GitLab repository that holds workflow files.",
       "properties": {
@@ -35488,6 +35520,20 @@
       ],
       "type": "object"
     },
+    "WorkspacesCodeSettingsInput": {
+      "additionalProperties": false,
+      "description": "`workspaces.code_settings` (SVC-CG-3, 2C W-CG-8).",
+      "properties": {
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id"
+      ],
+      "type": "object"
+    },
     "WorkspacesConfirmLinkInput": {
       "additionalProperties": false,
       "description": "`workspaces.confirm_link`.",
@@ -36058,6 +36104,33 @@
       "required": [
         "workspace_id",
         "agent_instance_id"
+      ],
+      "type": "object"
+    },
+    "WorkspacesSetWorkflowCommitInput": {
+      "additionalProperties": false,
+      "description": "`workspaces.set_workflow_commit` (SVC-CG-3, 2C W-CG-8): `on = true` is sent only with `confirmed`.",
+      "properties": {
+        "confirmed": {
+          "type": "boolean"
+        },
+        "on": {
+          "type": "boolean"
+        },
+        "place_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "place_id",
+        "on",
+        "confirmed"
       ],
       "type": "object"
     },
@@ -36841,6 +36914,35 @@
       "rest_path": "/v1/workspaces/restore_group",
       "result": {
         "$ref": "#/$defs/GroupEntry"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/WorkspacesCodeSettingsInput"
+      },
+      "ipc_name": "workspaces_code_settings",
+      "name": "workspaces.code_settings",
+      "rest_path": "/v1/workspaces/code_settings",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/RepositoryCodeSetting"
+        },
+        "type": "array"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/WorkspacesSetWorkflowCommitInput"
+      },
+      "ipc_name": "workspaces_set_workflow_commit",
+      "name": "workspaces.set_workflow_commit",
+      "rest_path": "/v1/workspaces/set_workflow_commit",
+      "result": {
+        "$ref": "#/$defs/RepositoryCodeSetting"
       },
       "scope": "local"
     },

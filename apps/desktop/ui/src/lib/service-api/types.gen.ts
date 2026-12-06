@@ -6152,6 +6152,14 @@ export interface ReportsListInput {
   workspace_id: string;
 }
 
+/** One linked repository's "Workflows may commit to their own branch" switch (2C W-CG-6). */
+export interface RepositoryCodeSetting {
+  changed_at?: (Timestamp | null);
+  place_id: string;
+  workflows_may_commit: boolean;
+  workspace_id: string;
+}
+
 /** A folder of a GitHub or GitLab repository that holds workflow files. */
 export interface RepositoryFolder {
   folder: string;
@@ -9145,6 +9153,11 @@ export interface WorkspacesBinImpactInput {
   workspace_id: string;
 }
 
+/** `workspaces.code_settings` (SVC-CG-3, 2C W-CG-8). */
+export interface WorkspacesCodeSettingsInput {
+  workspace_id: string;
+}
+
 /** `workspaces.confirm_link`. */
 export interface WorkspacesConfirmLinkInput {
   source_link_id: string;
@@ -9330,6 +9343,14 @@ export interface WorkspacesSetSlackGrantInput {
 export interface WorkspacesSetTelegramGrantInput {
   access?: (TelegramAccess | null);
   agent_instance_id: string;
+  workspace_id: string;
+}
+
+/** `workspaces.set_workflow_commit` (SVC-CG-3, 2C W-CG-8): `on = true` is sent only with `confirmed`. */
+export interface WorkspacesSetWorkflowCommitInput {
+  confirmed: boolean;
+  on: boolean;
+  place_id: string;
   workspace_id: string;
 }
 

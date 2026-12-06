@@ -256,6 +256,8 @@ pub const PERSON_ONLY_COMMANDS: &[&str] = &[
     "confluence.replace_token",
     // spec: ordin-desktop/components/ServiceApi#SVC-LF-3
     "workspaces.file_link",
+    // spec: ordin-desktop/components/ServiceApi#SVC-CG-4
+    "workspaces.set_workflow_commit",
     // spec: ordin-desktop/components/ServiceApi#SVC-GR-7
     "workspaces.create_group",
     "workspaces.rename_group",

@@ -493,6 +493,7 @@ import type {
   Report,
   ReportsGetInput,
   ReportsListInput,
+  RepositoryCodeSetting,
   RepositoryLayout,
   RepositoryProbe,
   RepositorySummary,
@@ -700,6 +701,7 @@ import type {
   WorkspacesArchiveInput,
   WorkspacesBinGroupInput,
   WorkspacesBinImpactInput,
+  WorkspacesCodeSettingsInput,
   WorkspacesConfirmLinkInput,
   WorkspacesConfluenceLinksInput,
   WorkspacesConfluencePublishingInput,
@@ -734,6 +736,7 @@ import type {
   WorkspacesSetGrantInput,
   WorkspacesSetSlackGrantInput,
   WorkspacesSetTelegramGrantInput,
+  WorkspacesSetWorkflowCommitInput,
   WorkspacesSlackGrantsInput,
   WorkspacesTelegramGrantsInput,
   WorkspacesWorkingCopyItemAtInput,
@@ -1191,6 +1194,7 @@ export type Commands = {
   "workspaces.archive": { input: WorkspacesArchiveInput; result: Workspace; scope: "any"; effect: "change" };
   "workspaces.bin_group": { input: WorkspacesBinGroupInput; result: GroupBinTicket; scope: "local"; effect: "change" };
   "workspaces.bin_impact": { input: WorkspacesBinImpactInput; result: BinImpact; scope: "any"; effect: "read" };
+  "workspaces.code_settings": { input: WorkspacesCodeSettingsInput; result: RepositoryCodeSetting[]; scope: "local"; effect: "read" };
   "workspaces.confirm_link": { input: WorkspacesConfirmLinkInput; result: SourceLink; scope: "any"; effect: "change" };
   "workspaces.confluence_links": { input: WorkspacesConfluenceLinksInput; result: ConfluenceLink[]; scope: "any"; effect: "read" };
   "workspaces.confluence_publishing": { input: WorkspacesConfluencePublishingInput; result: ConfluencePublishing; scope: "any"; effect: "read" };
@@ -1224,6 +1228,7 @@ export type Commands = {
   "workspaces.set_grant": { input: WorkspacesSetGrantInput; result: (FolderGrant | null); scope: "any"; effect: "change" };
   "workspaces.set_slack_grant": { input: WorkspacesSetSlackGrantInput; result: (SlackGrant | null); scope: "any"; effect: "change" };
   "workspaces.set_telegram_grant": { input: WorkspacesSetTelegramGrantInput; result: (TelegramGrant | null); scope: "any"; effect: "change" };
+  "workspaces.set_workflow_commit": { input: WorkspacesSetWorkflowCommitInput; result: RepositoryCodeSetting; scope: "local"; effect: "change" };
   "workspaces.slack_grants": { input: WorkspacesSlackGrantsInput; result: SlackGrant[]; scope: "any"; effect: "read" };
   "workspaces.telegram_grants": { input: WorkspacesTelegramGrantsInput; result: TelegramGrant[]; scope: "any"; effect: "read" };
   "workspaces.tree": { input: WorkspaceRef; result: WorkspaceTree; scope: "any"; effect: "read" };
@@ -1680,6 +1685,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "workspaces.archive": "workspaces_archive",
   "workspaces.bin_group": "workspaces_bin_group",
   "workspaces.bin_impact": "workspaces_bin_impact",
+  "workspaces.code_settings": "workspaces_code_settings",
   "workspaces.confirm_link": "workspaces_confirm_link",
   "workspaces.confluence_links": "workspaces_confluence_links",
   "workspaces.confluence_publishing": "workspaces_confluence_publishing",
@@ -1713,6 +1719,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "workspaces.set_grant": "workspaces_set_grant",
   "workspaces.set_slack_grant": "workspaces_set_slack_grant",
   "workspaces.set_telegram_grant": "workspaces_set_telegram_grant",
+  "workspaces.set_workflow_commit": "workspaces_set_workflow_commit",
   "workspaces.slack_grants": "workspaces_slack_grants",
   "workspaces.telegram_grants": "workspaces_telegram_grants",
   "workspaces.tree": "workspaces_tree",
