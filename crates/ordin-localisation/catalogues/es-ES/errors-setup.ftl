@@ -9,6 +9,7 @@ error-setup-language-server-digest-mismatch = El asistente de idioma descargado 
 error-setup-language-server-install-failed = ordin no pudo instalar el asistente de idioma. Revisa tu conexión e inténtalo de nuevo.
 error-setup-language-server-missing-go = El asistente de idioma de Go (gopls) aún no está en este ordenador. Instálalo con `go install golang.org/x/tools/gopls@latest` y vuelve a abrir el archivo.
 error-setup-language-server-missing-rust = El asistente de idioma de Rust (rust-analyzer) aún no está en este ordenador. Instálalo con `rustup component add rust-analyzer` y vuelve a abrir el archivo.
+error-setup-language-server-missing-rust-toolchain = rust-analyzer no está instalado para la versión de Rust de este proyecto. Ejecuta `rustup component add rust-analyzer` en la carpeta del proyecto y vuelve a abrir el archivo.
 error-setup-language-server-missing-typescript = El asistente de idioma de TypeScript aún no está en este ordenador. Instálalo con `npm install -g typescript-language-server typescript` y vuelve a abrir el archivo.
 error-setup-language-server-not-approved = Tu configuración compartida no permite ese asistente de idioma.
 error-setup-language-server-not-found = El asistente de idioma de este lenguaje aún no está en este ordenador. Instálalo y vuelve a abrir el archivo.

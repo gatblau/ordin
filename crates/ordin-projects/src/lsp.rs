@@ -548,6 +548,14 @@ impl ProjectService {
             plugin.status = LanguagePluginStatus::Installed;
             store::update_plugin(&self.pool, &plugin).await?;
         }
+        // PRJ-LSF-10: a project whose pinned Rust version lacks rust-analyzer is said plainly,
+        // never started and left to crash.
+        // spec: ordin-desktop/components/ProjectService#PRJ-LSF-10
+        if language == "rust" && toolchain_lacks_helper(&launch.program, &launch.env, root).await {
+            let id = "setup-language-server-missing-rust-toolchain".to_owned();
+            self.keep_server_outcome(language, Some(ServerOutcome::Missing(id)));
+            return Err(ProjectError::ServerNotFound);
+        }
         self.make_room().await?;
         let mut command = Command::new(&launch.program);
         command
@@ -967,4 +975,35 @@ pub(crate) fn initialization_options(
             .or_insert_with(|| Value::String(path.to_string_lossy().into_owned()));
     }
     Value::Object(options)
+}
+
+/// rustup's answer when the toolchain a folder selects (its `rust-toolchain.toml`) has no
+/// rust-analyzer component: the proxy prints this and exits before the helper starts.
+const RUSTUP_NO_COMPONENT: &str = "Unknown binary 'rust-analyzer'";
+
+/// PRJ-LSF-10: runs `<helper> --version` in the project folder, with the helper's environment, for
+/// at most 10 s. True only when rustup refuses because the folder's toolchain lacks the component;
+/// any other outcome (a timeout included) lets the start go on as before.
+// spec: ordin-desktop/components/ProjectService#PRJ-LSF-10
+pub(crate) async fn toolchain_lacks_helper(
+    program: &Path,
+    env: &[(String, String)],
+    root: &Path,
+) -> bool {
+    let mut command = Command::new(program);
+    command
+        .arg("--version")
+        .current_dir(root)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    crate::checks::set_allowed_environment(&mut command);
+    command.envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let Ok(output) = tokio::time::timeout(Duration::from_secs(10), command.output()).await else {
+        return false;
+    };
+    output.is_ok_and(|out| {
+        !out.status.success() && String::from_utf8_lossy(&out.stderr).contains(RUSTUP_NO_COMPONENT)
+    })
 }

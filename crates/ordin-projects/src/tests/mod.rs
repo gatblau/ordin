@@ -19,5 +19,6 @@ mod several_runs;
 #[cfg(unix)]
 mod standin;
 mod tools;
+mod rust_toolchain;
 mod tsserver;
 mod workflow_branches;

@@ -2132,3 +2132,23 @@ Feature: Every linked repository is open as a project (PRJ-CG-10, PRJ-CG-11)
     When the person removes it from one of them
     Then its project stays open
 ```
+
+## Amendment 2026-12-06 — A project whose Rust version lacks rust-analyzer is said plainly (PRJ-LSF-10)
+
+> **Status:** Approved by the user 2026-12-06 (smoke-test fix: rust-analyzer started in a repository whose `rust-toolchain.toml` pins a Rust version without the rust-analyzer component exited at once, and the editor said only "no language server"). Every section above stays in force except where this amendment changes it.
+
+- **PRJ-LSF-10 The project's own Rust version.** Before an instance for `rust` starts in a folder, the found program runs once as `<program> --version` in that folder, with the environment of SA-RECON-12 and the launch's `env` (SET-LSF-8), no shell, null stdin and a 10 s limit. When it exits non-zero and its standard error contains `Unknown binary 'rust-analyzer'` (rustup's answer when the folder's toolchain lacks the component), no instance starts: the outcome kept for `rust` is `Missing("setup-language-server-missing-rust-toolchain")` and the call fails with `PROJ_SERVER_NOT_FOUND`, so the editor's server line and Settings › Code show the sentence `error-setup-language-server-missing-rust-toolchain` ("rust-analyzer isn't installed for this project's Rust version. Run `rustup component add rust-analyzer` in the project's folder, then open the file again."). Any other outcome, a timeout included, lets the start go on as before. Other languages are not checked this way.
+
+```gherkin
+Feature: A project's pinned Rust version without rust-analyzer (PRJ-LSF-10)
+  Scenario: Error path — the folder's toolchain lacks the component
+    Given rust-analyzer is the rustup proxy and the folder's rust-toolchain.toml selects a toolchain without it
+    When the editor opens a .rs file in that folder
+    Then no rust-analyzer instance starts
+    And the server line says rust-analyzer isn't installed for this project's Rust version, with the rustup command
+
+  Scenario: Happy path — the folder's toolchain has the component
+    Given the folder's toolchain has rust-analyzer
+    When the editor opens a .rs file
+    Then the instance starts as before
+```

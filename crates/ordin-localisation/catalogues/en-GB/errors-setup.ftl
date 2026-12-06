@@ -9,6 +9,7 @@ error-setup-language-server-digest-mismatch = The downloaded language helper isn
 error-setup-language-server-install-failed = ordin couldn't install the language helper. Check your connection and try again.
 error-setup-language-server-missing-go = The Go language helper (gopls) isn't on this computer yet. Install it with `go install golang.org/x/tools/gopls@latest`, then open the file again.
 error-setup-language-server-missing-rust = The Rust language helper (rust-analyzer) isn't on this computer yet. Install it with `rustup component add rust-analyzer`, then open the file again.
+error-setup-language-server-missing-rust-toolchain = rust-analyzer isn't installed for this project's Rust version. Run `rustup component add rust-analyzer` in the project's folder, then open the file again.
 error-setup-language-server-missing-typescript = The TypeScript language helper isn't on this computer yet. Install it with `npm install -g typescript-language-server typescript`, then open the file again.
 error-setup-language-server-not-approved = Your shared settings don't allow that language helper.
 error-setup-language-server-not-found = The language helper for this language isn't on this computer yet. Install it, then open the file again.
