@@ -262,7 +262,8 @@
 {#snippet pageRows(pages: PageSummary[], level: string, depth: number, own: boolean)}
   {@const { shown, more } = shownAtLevel(pages, showingAll.includes(level))}
   {#each shown as page (page.id)}
-    <!-- spec: ordin-desktop/components/ScreensModule#SM-DND-1 -->
+    <!-- spec: ordin-desktop/components/ScreensModule#SM-DND-1
+    -->
     <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" data-testid="knowledge-tree-page" draggable={own && canDrag} ondragstart={(e) => { e.stopPropagation(); if (own && canDrag) startDrag(e, pageSource(page)); }} ondragend={(e) => { e.stopPropagation(); endDrag(); }}>
       <button type="button" class="tree-row leaf" style={`padding-inline-start: calc(2px + 28px + ${23 + depth * 14}px)`} onclick={() => openPage(page)}><span class="icon-tile"><Icon name="page" /></span><span class="tree-name">{page.title}</span></button>
     </div>

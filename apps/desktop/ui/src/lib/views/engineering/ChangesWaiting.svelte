@@ -56,7 +56,8 @@
   {/if}
   <ErrorLine error={controller.error} onretry={() => void controller.load()} />
   <!-- SM-CG-9: a workflow run that committed to its own branch, at the top of Changes waiting. -->
-  <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-9 -->
+  <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-9
+  -->
   {#if controller.branches.length > 0}
     <ul class="branch-lines">
       {#each controller.branches as branch (branch.branch)}
@@ -103,7 +104,8 @@
                     </button>
                   {/if}
                   <!-- SM-CG-7.4: another run's change set also changes this file. -->
-                  <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-7 -->
+                  <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-7
+                  -->
                   {#if overlap && overlap.also_changed_by.length > 0}
                     <p class="also-changed" data-testid="changes-also-changed-by">
                       {#each overlap.also_changed_by as other, i (other)}{#if i > 0}<br />{/if}{t('changes-also-changed-by', { run: controller.requestOf(other) })}{/each}

@@ -261,7 +261,8 @@
                 {/if}
               {/if}
               <!-- SM-CG-8.1: Code settings… in a workspace that links a code repository. -->
-              <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-8 -->
+              <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-8
+              -->
               {#if workspacesWithCode.has(workspace.id) && answersAll(backend, ['workspaces.code_settings', 'workspaces.set_workflow_commit'])}<button type="button" role="menuitem" onclick={() => { menuFor = null; openCodeSettings(backend, workspace.id); }}><Icon name="info" />{t('code-settings')}</button>{/if}
               {#if offered.rename}<button type="button" role="menuitem" onclick={() => { menuFor = null; lifecycle(backend).startRename(workspace.id); }}><Icon name="edit" />{t('ws-rename')}</button>{/if}
               {#if offered.archive}<button type="button" role="menuitem" onclick={() => { menuFor = null; void lifecycle(backend).archive(workspace); }}><Icon name="fold" />{t('ws-archive')}</button>{/if}

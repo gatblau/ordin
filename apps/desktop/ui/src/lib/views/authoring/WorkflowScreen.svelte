@@ -226,7 +226,8 @@
           <span class="step-body">
             <span><b>{agentName(step.agent)}</b>: {step.line}</span>
             <!-- SM-CG-8.3: a coding step reads "Changes code in [repository]". -->
-            <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-8 -->
+            <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-8
+            -->
             {#if step.code_in}<span class="secondary small" data-testid="workflow-step-changes-code">{t('workflow-step-changes-code', { repository: c.repositoryNames[step.code_in] ?? step.code_in })}</span>{/if}
             {#if step.uses.length > 0}<span class="secondary small">{t('workflow-uses', { uses: step.uses.map(useWords).join(', ') })}</span>{/if}
             {#if step.asks_first || step.ordin_checks || (step.if_it_fails !== undefined && step.if_it_fails !== 'ordin_takes_over')}
@@ -528,7 +529,8 @@
 
     {#if c.editing && c.draft !== null && c.codingPlaces().length > 0}
       <!-- SM-CG-8.2: Commit when it finishes, off by default; disabled where the workspace does not allow it. -->
-      <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-8 -->
+      <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-8
+      -->
       <label class="commit-switch">
         <input
           type="checkbox"

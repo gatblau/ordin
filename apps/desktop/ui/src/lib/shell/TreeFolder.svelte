@@ -477,7 +477,8 @@
 {#snippet row(entry: FileEntry)}
     {#if entry.is_folder}
       <!-- SM-DND-1: WebKit starts no drag from a <button>, so the row itself is dragged. -->
-      <!-- spec: ordin-desktop/components/ScreensModule#SM-DND-1 -->
+      <!-- spec: ordin-desktop/components/ScreensModule#SM-DND-1
+      -->
       <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" aria-expanded={unfoldedHere(entry)} draggable={canMove && !folderless.has(entry.path)} ondragstart={(e) => { e.stopPropagation(); if (canMove && !folderless.has(entry.path)) startDrag(e, sourceOf(entry)); }} ondragend={(e) => { e.stopPropagation(); endDrag(); }}>
         <div class="tree-line">
           <button type="button" class="tree-row leaf" data-row-key={focusKey(placeId, entry.path)} class:drop-target={dropOn === entry.path} style={indent} ondragover={(e) => onDragOver(e, entry)} ondragleave={() => { if (dropOn === entry.path) dropOn = null; }} ondrop={(e) => void onDrop(e, entry)} onclick={() => toggle(entry)} oncontextmenu={(e) => contextMenu(e, entry)}><span class="icon-tile"><Icon name="folder" /></span><span class="tree-name">{entry.name}</span></button>

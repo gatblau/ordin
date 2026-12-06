@@ -112,7 +112,8 @@
       {#each groupRows(view.waiting) as group (group.key)}
         {@render groupHeading(group)}
         <!-- SM-CG-7.3: a coding run's items are grouped under its request, below the other items. -->
-        <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-7 -->
+        <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-7
+        -->
         {@const split = splitByRun(group.rows)}
         {#if split.plain.length > 0}
           <ul class="list-rows">
