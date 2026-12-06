@@ -170,7 +170,7 @@ async fn error_the_set_path_holds_no_program() {
         assert!(!error.retryable());
         assert_eq!(error.repair(), None);
     }
-    assert!(ERRORS_SETUP.contains("error-setup-language-server-path-invalid = There's no program at the path you set for this language server. Choose its file again in Settings › Code."));
+    assert!(ERRORS_SETUP.contains("error-setup-language-server-path-invalid = There's no program at the path you set for this language helper. Choose its file again in Settings › Code."));
 }
 
 // Scenario Outline: Error path — a missing server names its install command (SET-LSF-7)
