@@ -253,10 +253,10 @@ describe('Dragging (SM-MV-4)', () => {
     drawn = mount(DocumentsTreeGroup as never, { target, props: { backend: app.local, workspaceId: WS, initiallyOpen: true } as never, context: new Map<unknown, unknown>([[APP_KEY, app]]) });
     await flush();
     dragging.source = { placeId: OWN, path: 'a.md', name: 'a.md', isFolder: false };
-    for (const name of ['Runbook', 'pay-api']) {
-      const row = [...target.querySelectorAll<HTMLElement>('.tree-row')].find((r) => clean(r.textContent) === name) as HTMLElement;
-      expect(drag(row, 'dragover').defaultPrevented, name).toBe(false);
-    }
+    const row = [...target.querySelectorAll<HTMLElement>('.tree-row')].find((r) => clean(r.textContent) === 'Runbook') as HTMLElement;
+    expect(drag(row, 'dragover').defaultPrevented).toBe(false);
+    // SM-CG-5.4 (amended 2026-12-06): a code repository is drawn under Code only, so Documents has no row for it.
+    expect([...target.querySelectorAll<HTMLElement>('.tree-row')].some((r) => clean(r.textContent) === 'pay-api')).toBe(false);
   });
 });
 
