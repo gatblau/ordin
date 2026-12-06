@@ -535,11 +535,14 @@ describe('Settings › Code (SM-NS-1.8; SM-LHS-1 to SM-LHS-7)', () => {
     out = text(clean(html(CodeSection, { backend: t.state, model }))).replace(/[⁨⁩]/g, '');
     expect(out).toContain('Installing gopls…');
     expect(out).toContain('go: downloading gopls');
+    expect(model.polling('go')).toBe(true);
+    model.close();
+    expect(model.polling('go')).toBe(false);
     t.transport.on('projects.check_language_helper', ok(health({ version: '0.24.0', answer_ms: 300, install_failed: false })));
-    await new Promise((r) => setTimeout(r, 60));
+    await model.check(model.plugins[0]!);
     out = text(clean(html(CodeSection, { backend: t.state, model }))).replace(/[⁨⁩]/g, '');
     expect(out).toContain('Ready · gopls 0.24.0');
-    expect(model.done).toContain('gopls is installed.');
+    expect(model.done.replace(/[⁨⁩]/g, '')).toContain('gopls is installed.');
     model.close();
   });
 

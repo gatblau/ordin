@@ -9,7 +9,7 @@
   // spec: ordin-desktop/components/ScreensModule#SM-NS-1
   // spec: ordin-desktop/components/ScreensModule#SM-LHS-1
   // spec: ordin-desktop/components/ScreensModule#SM-LHS-2
-  import { onDestroy, onMount } from 'svelte';
+  import { onMount } from 'svelte';
 
   import { formatNumber } from '../../format/intl';
   import { t } from '../../i18n/fluent';
@@ -28,8 +28,9 @@
 
   onMount(() => {
     void model.load().then(() => model.checkAll());
+    // SM-LHS-3: the polling stops when Settings closes.
+    return () => model.close();
   });
-  onDestroy(() => model.close());
 
   const seconds = (ms: number): string => formatNumber(ms / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const problemKey = (problem: string): string => `settings-code-helper-problem-${problem.replaceAll('_', '-')}`;
@@ -79,8 +80,9 @@
               <small class="state" data-state="not_working">{t(problemKey(row.problem ?? 'no_answer'), { name })}</small>
             {:else if row?.state === 'installing'}
               <small class="state" data-state="installing">{t('settings-code-helper-installing', { name })}</small>
-              {#if row.install_lines.length > 0}
-                <small class="muted latest">{row.install_lines[row.install_lines.length - 1]}</small>
+              {@const lines = row.install_lines ?? []}
+              {#if lines.length > 0}
+                <small class="muted latest">{lines[lines.length - 1]}</small>
               {/if}
             {/if}
             <!-- SM-LHS-4: an install that did not work, with its lines behind Show details. -->
@@ -90,7 +92,7 @@
                 {t(model.details[plugin.language] ? 'settings-code-helper-hide-details' : 'settings-code-helper-show-details')}
               </button>
               {#if model.details[plugin.language]}
-                <pre class="details">{row.install_lines.join('\n')}</pre>
+                <pre class="details">{(row.install_lines ?? []).join('\n')}</pre>
               {/if}
             {/if}
           {/if}

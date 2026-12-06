@@ -106,6 +106,11 @@ export class CodeModel {
     this.details = { ...this.details, [language]: !this.details[language] };
   }
 
+  /** Whether a check of `language` is due while it installs (SM-LHS-3). */
+  polling(language: string): boolean {
+    return this.#timers.has(language);
+  }
+
   /** The polling ends when Settings closes (SM-LHS-3). */
   close(): void {
     this.#closed = true;
