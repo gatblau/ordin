@@ -254,7 +254,11 @@ async fn happy_a_link_is_read_by_its_id() {
 async fn error_an_unknown_link() {
     let env = Env::new().await;
     assert_eq!(
-        code(env.service.source_link(ordin_types::SourceLinkId::new()).await),
+        code(
+            env.service
+                .source_link(ordin_types::SourceLinkId::new())
+                .await
+        ),
         "WS_LINK_NOT_FOUND"
     );
 }

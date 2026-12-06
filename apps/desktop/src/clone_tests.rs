@@ -199,7 +199,11 @@ async fn a_linked_repository_is_open_as_a_project() {
             project.is_object(),
             "{name}: the linked repository is open as a project"
         );
-        found.push((project["id"].clone(), link["id"].clone(), link["place_id"].clone()));
+        found.push((
+            project["id"].clone(),
+            link["id"].clone(),
+            link["place_id"].clone(),
+        ));
     }
     assert_eq!(found[0].0, found[1].0, "one project per folder");
 
@@ -220,16 +224,22 @@ async fn a_linked_repository_is_open_as_a_project() {
     assert!(again.is_object(), "open again after the start");
 
     // PRJ-CG-11: removing one of two links keeps the project; removing the last closes it.
-    call("workspaces.remove_link", json!({ "source_link_id": found[0].1 }))
-        .await
-        .expect("removed");
+    call(
+        "workspaces.remove_link",
+        json!({ "source_link_id": found[0].1 }),
+    )
+    .await
+    .expect("removed");
     let kept = call("projects.for_place", json!({ "place_id": place }))
         .await
         .expect("read");
     assert!(kept.is_object(), "another workspace still links it");
-    call("workspaces.remove_link", json!({ "source_link_id": found[1].1 }))
-        .await
-        .expect("removed");
+    call(
+        "workspaces.remove_link",
+        json!({ "source_link_id": found[1].1 }),
+    )
+    .await
+    .expect("removed");
     let closed = call("projects.for_place", json!({ "place_id": place }))
         .await
         .expect("read");

@@ -378,7 +378,7 @@ impl JournalReader for DesktopJournalReader {
                         workspace_id: card.workspace_id,
                         approval_id: card.approval_id,
                     },
-run: match &card.asked_by {
+                    run: match &card.asked_by {
                         ordin_types::wire::approval::ApprovalAsker::Run { run_id } => {
                             coding_run(&self.late, &mut runs_seen, *run_id).await
                         }

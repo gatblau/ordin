@@ -5566,6 +5566,11 @@ export interface ProjectsCloseInput {
   project_id: string;
 }
 
+/** `projects.coding_task` (ProjectService.md PRJ-CG-9): one coding task, for the run screen's changes (ScreensModule.md SM-CG-7.1). */
+export interface ProjectsCodingTaskInput {
+  task_id: string;
+}
+
 /** `projects.commit`. */
 export interface ProjectsCommitInput {
   message: string;
@@ -6473,6 +6478,8 @@ export interface RunUndone {
 }
 
 export interface RunView {
+  /** The run's coding task; `None` for a run with no coding task. */
+  coding_task_id?: string | null;
   run: Run;
   startup?: StartUpReportItem[] | null;
   /** The task of a task run; `None` for any other origin. */

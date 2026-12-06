@@ -67,6 +67,7 @@ import type {
   ChooseVersionInput,
   CloneProgress,
   CloneRemovalFacts,
+  CodingTask,
   CommitSummary,
   ConfluenceConnectTokenInput,
   ConfluenceFindInput,
@@ -440,6 +441,7 @@ import type {
   ProjectsCloneProgressInput,
   ProjectsCloneRemovalFactsInput,
   ProjectsCloseInput,
+  ProjectsCodingTaskInput,
   ProjectsCommitInput,
   ProjectsConfigureLanguageInput,
   ProjectsCreateBranchInput,
@@ -1054,6 +1056,7 @@ export type Commands = {
   "projects.clone_progress": { input: ProjectsCloneProgressInput; result: CloneProgress; scope: "local"; effect: "read" };
   "projects.clone_removal_facts": { input: ProjectsCloneRemovalFactsInput; result: CloneRemovalFacts; scope: "local"; effect: "read" };
   "projects.close": { input: ProjectsCloseInput; result: Project; scope: "local"; effect: "change" };
+  "projects.coding_task": { input: ProjectsCodingTaskInput; result: CodingTask; scope: "local"; effect: "read" };
   "projects.commit": { input: ProjectsCommitInput; result: CommitSummary; scope: "local"; effect: "change" };
   "projects.configure_language": { input: ProjectsConfigureLanguageInput; result: LanguagePlugin; scope: "local"; effect: "change" };
   "projects.create_branch": { input: ProjectsCreateBranchInput; result: Done; scope: "local"; effect: "change" };
@@ -1552,6 +1555,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "projects.clone_progress": "projects_clone_progress",
   "projects.clone_removal_facts": "projects_clone_removal_facts",
   "projects.close": "projects_close",
+  "projects.coding_task": "projects_coding_task",
   "projects.commit": "projects_commit",
   "projects.configure_language": "projects_configure_language",
   "projects.create_branch": "projects_create_branch",

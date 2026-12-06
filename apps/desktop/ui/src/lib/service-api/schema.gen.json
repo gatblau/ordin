@@ -21568,6 +21568,20 @@
       ],
       "type": "object"
     },
+    "ProjectsCodingTaskInput": {
+      "additionalProperties": false,
+      "description": "`projects.coding_task` (ProjectService.md PRJ-CG-9): one coding task, for the run screen's\nchanges (ScreensModule.md SM-CG-7.1).",
+      "properties": {
+        "task_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id"
+      ],
+      "type": "object"
+    },
     "ProjectsCommitInput": {
       "additionalProperties": false,
       "description": "`projects.commit`.",
@@ -25043,6 +25057,14 @@
     },
     "RunView": {
       "properties": {
+        "coding_task_id": {
+          "description": "The run's coding task; `None` for a run with no coding task.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "run": {
           "$ref": "#/$defs/Run"
         },
@@ -41356,6 +41378,19 @@
             "type": "null"
           }
         ]
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/ProjectsCodingTaskInput"
+      },
+      "ipc_name": "projects_coding_task",
+      "name": "projects.coding_task",
+      "rest_path": "/v1/projects/coding_task",
+      "result": {
+        "$ref": "#/$defs/CodingTask"
       },
       "scope": "local"
     },
