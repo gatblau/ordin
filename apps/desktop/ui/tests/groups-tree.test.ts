@@ -191,14 +191,14 @@ describe('Groups in the tree (SM-GR)', () => {
     // User decision 2026-02-28: no Move to…, Publish this folder automatically… or dragging either.
     expect(items()).not.toContain('Move to…');
     expect(items().some((i) => i.startsWith('Publish this folder'))).toBe(false);
-    expect((rowOf(target, 'confluence').querySelector('.tree-row') as HTMLElement).getAttribute('draggable')).toBe('false');
+    expect((rowOf(target, 'confluence').closest('[role=treeitem]') as HTMLElement).getAttribute('draggable')).toBe('false');
     expect(items()).toContain('Open');
     expect(items()).toContain('Add files…');
     // A group whose folder is on disk keeps it.
     await openMenu(target, 'designs');
     expect(items()).toContain('Show in folder');
     expect(items()).toContain('Move to…');
-    expect((rowOf(target, 'designs').querySelector('.tree-row') as HTMLElement).getAttribute('draggable')).toBe('true');
+    expect((rowOf(target, 'designs').closest('[role=treeitem]') as HTMLElement).getAttribute('draggable')).toBe('true');
   });
 
   // spec: ordin-desktop/components/ScreensModule#SM-GR-3

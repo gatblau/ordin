@@ -220,21 +220,32 @@
   // svelte-ignore state_referenced_locally
   const dropAttempt = new MoveAttempt(backend, app, workspaceId);
   let dropOn = $state<string | null>(null);
-  const pageSource = (page: PageSummary): MoveSource => ({ placeId: ownPlace?.id ?? '', path: '', name: page.title, isFolder: false, knowledge: true, pageId: page.id });
+  /** SM-DND-4: the row a drop was made on, under which its refusal is drawn ('' is the Knowledge row). */
+  let droppedOn = $state<string | null>(null);
+  // SM-DND-3: no own row is dragged while the workspace's own folder place is unknown.
+  // spec: ordin-desktop/components/ScreensModule#SM-DND-3
+  const canDrag = $derived(ownPlace !== null && answers(backend, 'files.move'));
+  // SM-DND-2: a page carries its folder from the start, so the folder it is in takes no drop; its exact file
+  // path is still read with `knowledge.get` at the drop.
+  // spec: ordin-desktop/components/ScreensModule#SM-DND-2
+  const pageSource = (page: PageSummary): MoveSource => ({ placeId: ownPlace?.id ?? '', path: `${inKnowledge(page.own_folder ?? '')}/${page.id}`, name: page.title, isFolder: false, knowledge: true, pageId: page.id });
   const folderSource = (folder: OwnFolder): MoveSource => ({ placeId: ownPlace?.id ?? '', path: inKnowledge(folder.path), name: folder.name, isFolder: true, knowledge: true });
   const dropTarget = (folder: OwnFolder | null): MoveTarget => ({ placeId: ownPlace?.id ?? '', folder: inKnowledge(folder?.path ?? ''), name: folder === null ? t('tree-knowledge') : folder.name });
 
   function onDragOver(event: DragEvent, folder: OwnFolder | null): void {
-    if (dragging.source?.knowledge !== true || !answers(backend, 'files.move')) return;
+    if (dragging.source?.knowledge !== true || !canDrag) return;
     if (dragOver(event, dropTarget(folder))) dropOn = folder?.path ?? '';
   }
 
   async function onDrop(event: DragEvent, folder: OwnFolder | null): Promise<void> {
     const source = dragging.source;
     dropOn = null;
-    if (source === null || source.knowledge !== true || !dragOver(event, dropTarget(folder))) return;
+    if (source === null || source.knowledge !== true || !canDrag || !dragOver(event, dropTarget(folder))) return;
     event.preventDefault();
     endDrag();
+    // SM-DND-4: a refusal from knowledge.get or files.move is drawn under the row dropped on, and announced.
+    // spec: ordin-desktop/components/ScreensModule#SM-DND-4
+    droppedOn = folder?.path ?? '';
     let moving = source;
     if (source.pageId !== undefined) {
       const page = await backend.handle.call('knowledge.get', { page_id: source.pageId });
@@ -251,8 +262,9 @@
 {#snippet pageRows(pages: PageSummary[], level: string, depth: number, own: boolean)}
   {@const { shown, more } = shownAtLevel(pages, showingAll.includes(level))}
   {#each shown as page (page.id)}
-    <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" data-testid="knowledge-tree-page">
-      <button type="button" class="tree-row leaf" style={`padding-inline-start: calc(2px + 28px + ${23 + depth * 14}px)`} draggable={own && answers(backend, 'files.move')} ondragstart={(e) => { if (own) startDrag(e, pageSource(page)); }} ondragend={endDrag} onclick={() => openPage(page)}><span class="icon-tile"><Icon name="page" /></span><span class="tree-name">{page.title}</span></button>
+    <!-- spec: ordin-desktop/components/ScreensModule#SM-DND-1 -->
+    <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" data-testid="knowledge-tree-page" draggable={own && canDrag} ondragstart={(e) => { e.stopPropagation(); if (own && canDrag) startDrag(e, pageSource(page)); }} ondragend={(e) => { e.stopPropagation(); endDrag(); }}>
+      <button type="button" class="tree-row leaf" style={`padding-inline-start: calc(2px + 28px + ${23 + depth * 14}px)`} onclick={() => openPage(page)}><span class="icon-tile"><Icon name="page" /></span><span class="tree-name">{page.title}</span></button>
     </div>
   {/each}
   {#if more}
@@ -266,16 +278,13 @@
   {#each level.folders as folder (folder.path)}
     {@const unfolded = ownOpen.includes(folder.path)}
     {@const levels = folder.path.split('/').length}
-    <div role="treeitem" aria-selected="false" aria-expanded={unfolded} tabindex="-1" class="tree-leaf" data-testid="knowledge-own-folder" onkeydown={(e) => ownKeydown(e, folder.path)}>
+    <div role="treeitem" aria-selected="false" aria-expanded={unfolded} tabindex="-1" class="tree-leaf" data-testid="knowledge-own-folder" onkeydown={(e) => ownKeydown(e, folder.path)} draggable={canDrag} ondragstart={(e) => { e.stopPropagation(); if (canDrag) startDrag(e, folderSource(folder)); }} ondragend={(e) => { e.stopPropagation(); endDrag(); }}>
       <div class="tree-line">
         <button
           type="button"
           class="tree-row leaf"
           class:drop-target={dropOn === folder.path}
           style={`padding-inline-start: calc(2px + 28px + ${23 + depth * 14}px)`}
-          draggable={answers(backend, 'files.move')}
-          ondragstart={(e) => startDrag(e, folderSource(folder))}
-          ondragend={endDrag}
           ondragover={(e) => onDragOver(e, folder)}
           ondragleave={() => { if (dropOn === folder.path) dropOn = null; }}
           ondrop={(e) => void onDrop(e, folder)}
@@ -295,6 +304,7 @@
           </div>
         {/if}
       </div>
+      {#if droppedOn === folder.path}<ErrorLine error={dropAttempt.error} />{/if}
       <FolderLine actions={folders} placeId={ownPlace?.id ?? ''} folder={inKnowledge(folder.path)} />
       {#if unfolded}
         <div role="group" class="tree-group">
@@ -334,7 +344,7 @@
     {/if}
   </div>
   <ErrorLine error={showFailed} />
-  <ErrorLine error={dropAttempt.error} />
+  {#if droppedOn === ''}<ErrorLine error={dropAttempt.error} />{/if}
   {#if dropAttempt.done !== null}<p class="visually-hidden" role="status">{dropAttempt.done}</p>{/if}
   {#if ownPlace !== null}<FolderLine actions={folders} placeId={ownPlace.id} folder={KNOWLEDGE_FOLDER} />{/if}
   {#if open}
