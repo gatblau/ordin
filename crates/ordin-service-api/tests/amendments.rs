@@ -18,7 +18,7 @@ use support::*;
 // files.restore_folder_from_bin and app.pick_files (SVC-FO-1 to SVC-FO-3, DSK-FO-1).
 // 492 with files.save_exports (DSK-EXA-1); 493 with workspaces.file_link (SVC-LF-1).
 // 498 with the five group commands (SVC-GR-1 to SVC-GR-5).
-const ROWS: usize = if cfg!(feature = "minutes") { 512 } else { 492 };
+const ROWS: usize = if cfg!(feature = "minutes") { 514 } else { 494 };
 
 const WS: &str = "0192a0f1-1111-7222-8333-444455556666";
 const OTHER: &str = "0192a0f1-2222-7333-8444-555566667777";
@@ -2140,6 +2140,33 @@ fn svc_cg_catalogue_lists_projects_set_language_server_path_with_scope_any() {
         json!({ "language": "", "path": "/opt/tools/gopls" }),
     );
     assert_eq!(empty.code, "SVC_INPUT_INVALID");
+}
+
+// SVC-LH-1: a language helper's check (a local read) and install (a local change only the person
+// sends); SVC-LH-2: the three toolchain pages.
+// spec: ordin-desktop/components/ServiceApi#SVC-LH-1
+// spec: ordin-desktop/components/ServiceApi#SVC-LH-2
+#[test]
+fn svc_lh_language_helper_check_and_install() {
+    let check = command("projects.check_language_helper").expect("listed");
+    assert_eq!((check.scope, check.effect), (Scope::Local, Effect::Read));
+    let install = command("projects.install_language_helper").expect("listed");
+    assert_eq!((install.scope, install.effect), (Scope::Local, Effect::Change));
+    assert_person_only(&["projects.install_language_helper"]);
+    for name in [
+        "projects.check_language_helper",
+        "projects.install_language_helper",
+    ] {
+        let empty = refused(name, json!({ "language": "" }));
+        assert_eq!(empty.code, "SVC_INPUT_INVALID");
+        let long = refused(name, json!({ "language": "x".repeat(41) }));
+        assert_eq!(long.code, "SVC_INPUT_INVALID");
+    }
+    for page in ["go_download", "rustup_install", "node_download"] {
+        let parsed: ordin_service_api::commands::WebPage =
+            serde_json::from_value(json!(page)).expect("a named page");
+        assert_eq!(serde_json::to_value(parsed).unwrap(), json!(page));
+    }
 }
 
 // Scenario: Catalogue (SVC-CG-1), the row plan 29 Phase 5 builds for the Code group (PRJ-CG-1).

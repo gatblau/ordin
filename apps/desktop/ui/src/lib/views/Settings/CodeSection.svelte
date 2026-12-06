@@ -1,22 +1,20 @@
 <script lang="ts">
   // Settings › Code: **Open code in** (one switch per IDE, with the line saying what ticking does) and
-  // **Code checking by language** (one row per language plugin, each control named with its language; a
-  // line when there is none; **Restart** says it restarted). The language server's own settings are not
-  // drawn (G-CU-7). (amended January 2026 (user decision))
+  // **Code checking by language**: one row per offered language with its on switch and its helper's
+  // state, checked when the section opens (ScreensModule.md SM-LHS-1 to SM-LHS-7; UX-A100; ADR-134).
+  // A missing helper is installed from the row with the person's own toolchain; a missing toolchain
+  // links to its download page. Choosing a helper's own file sits under **More**. Java is not offered
+  // and never listed (PRJ-LSF-1). Person-facing words say "language helper".
   //
-  // Each language's server is the person's own (ADR-131): once looked for, the row names the version
-  // found, or carries the sentence naming its install command (ProjectService.md PRJ-LSF-5;
-  // SetupAssistant.md SET-LSF-7). Java is not offered and never listed (PRJ-LSF-1).
-  // The found and missing lines and the program-file chooser are ScreensModule.md SM-LH-1 to SM-LH-4;
-  // person-facing words say "language helper".
-  //
-  // spec: ordin-desktop/components/ProjectService#PRJ-LSF-5
   // spec: ordin-desktop/components/ScreensModule#SM-NS-1
-  // spec: ordin-desktop/components/ScreensModule#SM-LH-1
-  import { onMount } from 'svelte';
+  // spec: ordin-desktop/components/ScreensModule#SM-LHS-1
+  // spec: ordin-desktop/components/ScreensModule#SM-LHS-2
+  import { onDestroy, onMount } from 'svelte';
 
+  import { formatNumber } from '../../format/intl';
   import { t } from '../../i18n/fluent';
   import type { BackendState } from '../../store/backend-state.svelte';
+  import type { LanguagePlugin } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import { CodeModel, languageName, serverInUse } from './code-model.svelte';
 
@@ -28,7 +26,14 @@
   // svelte-ignore state_referenced_locally
   const model = given ?? new CodeModel(backend.handle);
 
-  onMount(() => void model.load());
+  onMount(() => {
+    void model.load().then(() => model.checkAll());
+  });
+  onDestroy(() => model.close());
+
+  const seconds = (ms: number): string => formatNumber(ms / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const problemKey = (problem: string): string => `settings-code-helper-problem-${problem.replaceAll('_', '-')}`;
+  const health = (plugin: LanguagePlugin) => model.health[plugin.language];
 </script>
 
 <section class="code settings-section" aria-labelledby="settings-code-heading">
@@ -51,27 +56,55 @@
   {/if}
   <h4>{t('settings-code-languages')}</h4>
   <p class="intro">{t('settings-code-languages-line')}</p>
-  {#if model.plugins.filter((p) => p.language !== 'java').length === 0}
+  {#if model.languages.length === 0}
     <p>{t('settings-code-no-languages')}</p>
   {/if}
   <ul class="list-rows languages">
-    {#each model.plugins.filter((p) => p.language !== 'java') as plugin (plugin.id)}
+    {#each model.languages as plugin (plugin.id)}
+      {@const name = serverInUse(plugin)}
+      {@const row = health(plugin)}
       <li class="list-row" data-language={plugin.language}>
         <span class="grow">
           <b class="language">{languageName(plugin.language)}</b>
-          <small>
-            <!-- SM-LH-6: no tag naming where the tested version came from. -->
-            <span class="server">{serverInUse(plugin)}</span>{#if plugin.pinned_version} · {t('settings-code-pinned', { version: plugin.pinned_version })}{/if}
-          </small>
-          <!-- SM-LH-1, SM-LH-2; SM-LH-4: neither line before the helper was looked for. -->
-          {#if plugin.server_found}
-            <small class="found">{t('settings-code-helper-found', { name: serverInUse(plugin), version: plugin.server_found.version })}</small>
-          {:else if plugin.server_missing}
-            <small class="missing-name">{t('settings-code-helper-missing', { name: serverInUse(plugin) })}</small>
-            <small class="missing">{t(`error-${plugin.server_missing}`)}</small>
+          {#if plugin.enabled}
+            {#if row === 'checking'}
+              <small class="state" data-state="checking">{t('settings-code-helper-checking')}</small>
+            {:else if row?.state === 'ready'}
+              <small class="state" data-state="ready">{t('settings-code-helper-ready', { name, version: row.version ?? '', seconds: seconds(row.answer_ms ?? 0) })}</small>
+            {:else if row?.state === 'not_installed'}
+              <small class="state" data-state="not_installed">{t('settings-code-helper-not-installed', { name })}</small>
+            {:else if row?.state === 'cannot_install'}
+              <small class="state" data-state="cannot_install">{t(`settings-code-helper-cannot-install-${plugin.language}`, { name })}</small>
+            {:else if row?.state === 'not_working'}
+              <small class="state" data-state="not_working">{t(problemKey(row.problem ?? 'no_answer'), { name })}</small>
+            {:else if row?.state === 'installing'}
+              <small class="state" data-state="installing">{t('settings-code-helper-installing', { name })}</small>
+              {#if row.install_lines.length > 0}
+                <small class="muted latest">{row.install_lines[row.install_lines.length - 1]}</small>
+              {/if}
+            {/if}
+            <!-- SM-LHS-4: an install that did not work, with its lines behind Show details. -->
+            {#if row && row !== 'checking' && row.install_failed === true}
+              <small class="install-failed">{t('settings-code-helper-install-failed', { name })}</small>
+              <button type="button" class="link small" aria-expanded={model.details[plugin.language] ?? false} onclick={() => model.toggleDetails(plugin.language)}>
+                {t(model.details[plugin.language] ? 'settings-code-helper-hide-details' : 'settings-code-helper-show-details')}
+              </button>
+              {#if model.details[plugin.language]}
+                <pre class="details">{row.install_lines.join('\n')}</pre>
+              {/if}
+            {/if}
           {/if}
-          {#if plugin.server_path}
-            <small class="set-path">{t('settings-code-helper-set-path', { path: plugin.server_path })}</small>
+          <!-- SM-LHS-6: choosing the helper's own file, under More. -->
+          {#if model.more[plugin.language]}
+            {#if plugin.server_path}
+              <small class="set-path muted">{t('settings-code-helper-set-path', { path: plugin.server_path })}</small>
+            {/if}
+            <span class="more-actions">
+              <button type="button" class="small" onclick={() => void model.choosePath(plugin)}>{t('settings-code-helper-choose', { name })}</button>
+              {#if plugin.server_path}
+                <button type="button" class="small" onclick={() => void model.setPath(plugin, null)}>{t('settings-code-helper-clear')}</button>
+              {/if}
+            </span>
           {/if}
           <ErrorLine error={model.pathErrors[plugin.language] ?? null} />
         </span>
@@ -81,18 +114,30 @@
             {t('settings-code-on')}
           </label>
           {#if plugin.approved_servers.length > 1}
-            <select value={serverInUse(plugin)} aria-label={t('settings-code-server-for', { language: languageName(plugin.language) })} onchange={(e) => void model.configure(plugin, { chosen_server: e.currentTarget.value })}>
+            <select value={name} aria-label={t('settings-code-server-for', { language: languageName(plugin.language) })} onchange={(e) => void model.configure(plugin, { chosen_server: e.currentTarget.value })}>
               {#each plugin.approved_servers as server (server)}<option value={server}>{server}</option>{/each}
             </select>
           {/if}
-          <!-- SM-LH-3 -->
-          <button type="button" class="small" onclick={() => void model.choosePath(plugin)}>{t('settings-code-helper-choose')}</button>
-          {#if plugin.server_path}
-            <button type="button" class="small" onclick={() => void model.setPath(plugin, null)}>{t('settings-code-helper-clear')}</button>
+          {#if plugin.enabled && row && row !== 'checking'}
+            {#if row.state === 'not_installed'}
+              <button type="button" class="small primary" onclick={() => void model.install(plugin)}>{t('settings-code-helper-install')}</button>
+            {:else if row.state === 'cannot_install'}
+              {#if row.toolchain_page}
+                <button type="button" class="small" onclick={() => void model.openToolchainPage(row.toolchain_page ?? '')}>{t(`settings-code-helper-get-${plugin.language}`)}</button>
+              {/if}
+              <button type="button" class="small" onclick={() => void model.check(plugin)}>{t('settings-code-helper-check-again')}</button>
+            {:else if row.state === 'not_working'}
+              <button type="button" class="small" onclick={() => void model.check(plugin)}>{t('settings-code-helper-check-again')}</button>
+              {#if row.problem !== 'path_invalid'}
+                <button type="button" class="small" onclick={() => void model.install(plugin)}>{t('settings-code-helper-reinstall')}</button>
+              {/if}
+            {:else if row.state === 'ready'}
+              <button type="button" class="small" onclick={() => void model.check(plugin)}>{t('settings-code-helper-check-again')}</button>
+            {/if}
           {/if}
-          {#if plugin.enabled}
-            <button type="button" class="small" onclick={() => void model.restart(plugin, t('settings-code-restarted', { language: languageName(plugin.language) }), t('settings-code-restart-none', { language: languageName(plugin.language) }))}>{t('settings-code-restart')}</button>
-          {/if}
+          <button type="button" class="link small" aria-expanded={model.more[plugin.language] ?? false} onclick={() => model.toggleMore(plugin.language)}>
+            {t(model.more[plugin.language] ? 'settings-code-helper-less' : 'settings-code-helper-more')}
+          </button>
         </span>
       </li>
     {/each}
@@ -102,9 +147,26 @@
 </section>
 
 <style>
-  .missing,
+  .muted,
   .set-path {
     color: var(--color-text-muted);
+  }
+  .state,
+  .latest,
+  .install-failed,
+  .set-path {
+    display: block;
+  }
+  .details {
+    font-family: var(--font-mono, monospace);
+    font-size: 0.85em;
+    white-space: pre-wrap;
+    margin: var(--space-xs, 4px) 0 0;
+  }
+  .more-actions {
+    display: flex;
+    gap: var(--space-xs, 4px);
+    margin-top: var(--space-xs, 4px);
   }
   .code {
     display: flex;

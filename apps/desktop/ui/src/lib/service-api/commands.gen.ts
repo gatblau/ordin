@@ -259,6 +259,7 @@ import type {
   KnowledgeWriteInput,
   KnowledgeWriteResult,
   LanguageFile,
+  LanguageHelperHealth,
   LanguagePlugin,
   LanguageSummary,
   LibraryFacets,
@@ -434,6 +435,7 @@ import type {
   ProjectsBranchesInput,
   ProjectsBringInBranchInput,
   ProjectsCancelCloneInput,
+  ProjectsCheckLanguageHelperInput,
   ProjectsCheckNowInput,
   ProjectsCloneProgressInput,
   ProjectsCloneRemovalFactsInput,
@@ -451,6 +453,7 @@ import type {
   ProjectsGitHostSettingsInput,
   ProjectsHistoryInput,
   ProjectsIdesInput,
+  ProjectsInstallLanguageHelperInput,
   ProjectsKeepAttemptInput,
   ProjectsLanguagePluginsInput,
   ProjectsLanguageServersAnswerInput,
@@ -1044,6 +1047,7 @@ export type Commands = {
   "projects.branches": { input: ProjectsBranchesInput; result: string[]; scope: "local"; effect: "read" };
   "projects.bring_in_branch": { input: ProjectsBringInBranchInput; result: ReviewTask; scope: "local"; effect: "change" };
   "projects.cancel_clone": { input: ProjectsCancelCloneInput; result: Done; scope: "local"; effect: "change" };
+  "projects.check_language_helper": { input: ProjectsCheckLanguageHelperInput; result: LanguageHelperHealth; scope: "local"; effect: "read" };
   "projects.check_now": { input: ProjectsCheckNowInput; result: ProjectFetchOutcome; scope: "local"; effect: "change" };
   "projects.clone_progress": { input: ProjectsCloneProgressInput; result: CloneProgress; scope: "local"; effect: "read" };
   "projects.clone_removal_facts": { input: ProjectsCloneRemovalFactsInput; result: CloneRemovalFacts; scope: "local"; effect: "read" };
@@ -1061,6 +1065,7 @@ export type Commands = {
   "projects.git_host_settings": { input: ProjectsGitHostSettingsInput; result: GithubOperationSetting[]; scope: "local"; effect: "read" };
   "projects.history": { input: ProjectsHistoryInput; result: CommitSummary[]; scope: "local"; effect: "read" };
   "projects.ides": { input: ProjectsIdesInput; result: Ide[]; scope: "local"; effect: "read" };
+  "projects.install_language_helper": { input: ProjectsInstallLanguageHelperInput; result: LanguageHelperHealth; scope: "local"; effect: "change" };
   "projects.keep_attempt": { input: ProjectsKeepAttemptInput; result: Done; scope: "local"; effect: "change" };
   "projects.language_plugins": { input: ProjectsLanguagePluginsInput; result: LanguagePlugin[]; scope: "local"; effect: "read" };
   "projects.language_servers_answer": { input: ProjectsLanguageServersAnswerInput; result: boolean | null; scope: "local"; effect: "read" };
@@ -1539,6 +1544,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "projects.branches": "projects_branches",
   "projects.bring_in_branch": "projects_bring_in_branch",
   "projects.cancel_clone": "projects_cancel_clone",
+  "projects.check_language_helper": "projects_check_language_helper",
   "projects.check_now": "projects_check_now",
   "projects.clone_progress": "projects_clone_progress",
   "projects.clone_removal_facts": "projects_clone_removal_facts",
@@ -1556,6 +1562,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "projects.git_host_settings": "projects_git_host_settings",
   "projects.history": "projects_history",
   "projects.ides": "projects_ides",
+  "projects.install_language_helper": "projects_install_language_helper",
   "projects.keep_attempt": "projects_keep_attempt",
   "projects.language_plugins": "projects_language_plugins",
   "projects.language_servers_answer": "projects_language_servers_answer",

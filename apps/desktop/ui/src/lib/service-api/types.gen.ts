@@ -3652,6 +3652,32 @@ export interface LanguageFile {
   ftl: string;
 }
 
+/** One offered language's helper, as Settings › Code shows it (ProjectService.md PRJ-LHC-1). */
+export interface LanguageHelperHealth {
+  /** Ready: milliseconds from start to the answer to `initialize`. */
+  answer_ms?: number | null;
+  /** Once, after an install ended: whether it failed. */
+  install_failed?: boolean | null;
+  /** Installing: the latest lines; after an install, once, its last lines (at most 20). */
+  install_lines?: string[];
+  language: string;
+  /** Not working: why. */
+  problem?: (LanguageHelperProblem | null);
+  /** Ready: `set_path`, `path` or `own_folder`. */
+  source?: string | null;
+  state: LanguageHelperState;
+  /** Can't install yet: the toolchain's download page, a `WebPage` value. */
+  toolchain_page?: string | null;
+  /** Ready: the version read. */
+  version?: string | null;
+}
+
+/** D-LH-1: why a found helper is not working. */
+export type LanguageHelperProblem = "no_answer" | "version_unreadable" | "version_untested" | "path_invalid";
+
+/** D-LH-1: the state of one language's helper. */
+export type LanguageHelperState = "ready" | "not_installed" | "cannot_install" | "not_working" | "installing" | "off";
+
 export type LanguageKind = "shipped" | "made" | "imported";
 
 export interface LanguagePlugin {
@@ -5514,6 +5540,11 @@ export interface ProjectsCancelCloneInput {
   clone_id: CloneId;
 }
 
+/** `projects.check_language_helper` (ProjectService.md PRJ-LHC-1). */
+export interface ProjectsCheckLanguageHelperInput {
+  language: string;
+}
+
 /** `projects.check_now` (`fetch_followed` for one original). */
 export interface ProjectsCheckNowInput {
   branch: string;
@@ -5608,6 +5639,11 @@ export interface ProjectsHistoryInput {
 
 /** `projects.ides`. */
 export type ProjectsIdesInput = Record<string, never>;
+
+/** `projects.install_language_helper` (ProjectService.md PRJ-LHC-3): person-only. */
+export interface ProjectsInstallLanguageHelperInput {
+  language: string;
+}
 
 /** `projects.keep_attempt`. */
 export interface ProjectsKeepAttemptInput {
@@ -8667,7 +8703,7 @@ export interface WaitingRun {
 }
 
 /** A page ordin itself names, which `app.open_web_page` opens; never a free address (SVC-WEB-1). */
-export type WebPage = ("telegram_botfather" | "atlassian_api_tokens" | "claude_code_install" | "github_tokens" | "github_ssh_keys" | "obs_download");
+export type WebPage = ("telegram_botfather" | "atlassian_api_tokens" | "claude_code_install" | "github_tokens" | "github_ssh_keys" | "obs_download" | "go_download" | "rustup_install" | "node_download");
 
 /** The release notes of the version now running, kept when its download was verified. */
 export interface WhatsNew {

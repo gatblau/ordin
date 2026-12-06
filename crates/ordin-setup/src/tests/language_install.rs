@@ -113,7 +113,8 @@ async fn error_a_toolchain_over_its_time_is_killed_and_install_failed() {
     let env = Env::new().await;
     let bin = env.dir.path().join("slow-bin");
     std::fs::create_dir_all(&bin).expect("bin");
-    write_script(&bin.join("go"), "sleep 30\nexit 0");
+    // Only the install sleeps; the run that waits for the file to be executable passes no arguments.
+    write_script(&bin.join("go"), "[ \"$1\" = install ] && /bin/sleep 30\nexit 0");
     stand_in(&env, &[&bin], &[]);
     env.setup
         .use_language_install_timeout(Duration::from_millis(300));
@@ -132,7 +133,7 @@ async fn edge_only_the_listed_variables_reach_the_toolchain() {
     let env = Env::new().await;
     let bin = env.dir.path().join("env-bin");
     std::fs::create_dir_all(&bin).expect("bin");
-    write_script(&bin.join("go"), "env\nexit 0");
+    write_script(&bin.join("go"), "/usr/bin/env\nexit 0");
     stand_in(
         &env,
         &[&bin],
@@ -165,9 +166,10 @@ async fn error_a_language_outside_the_table_is_not_approved() {
 }
 
 // SET-LSI-2: the toolchain's own folder is searched after PATH.
-#[test]
-fn the_toolchains_own_folder_is_searched_after_path() {
-    let dir = tempfile::tempdir().expect("dir");
+#[tokio::test]
+async fn the_toolchains_own_folder_is_searched_after_path() {
+    let env = Env::new().await;
+    let dir = &env.dir;
     let cargo_bin = dir.path().join(".cargo").join("bin");
     std::fs::create_dir_all(&cargo_bin).expect("bin");
     write_script(&cargo_bin.join("rustup"), "exit 0");

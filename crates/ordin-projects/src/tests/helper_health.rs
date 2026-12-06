@@ -6,7 +6,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ordin_types::domain::{LanguageHelperProblem, LanguageHelperState};
-use ordin_types::CodedError;
 use serde_json::json;
 
 use super::support::{fixture, Fixture};

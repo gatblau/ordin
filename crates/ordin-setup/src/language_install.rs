@@ -213,7 +213,7 @@ impl SetupAssistant {
                 }
             }
         }
-        if let Some(home) = &home {
+        if let Some(home) = home.as_ref().filter(|h| h.is_dir()) {
             command.current_dir(home);
         }
         let failed = || SetupError::of("SETUP_LANGUAGE_SERVER_INSTALL_FAILED");

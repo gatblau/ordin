@@ -446,6 +446,9 @@ impl ProjectService {
         let Some(me) = self.me.upgrade() else {
             return Err(ProjectError::LspUnavailable);
         };
+        let answer = self
+            .install_running(language)
+            .unwrap_or_else(|| health_of(language, LanguageHelperState::Installing));
         let language = language.to_owned();
         tokio::spawn(async move {
             let installs = me.helper_installs.clone();
@@ -477,9 +480,7 @@ impl ProjectService {
             )
             .await;
         });
-        Ok(self
-            .install_running(&language)
-            .unwrap_or_else(|| health_of(&language, LanguageHelperState::Installing)))
+        Ok(answer)
     }
 
     fn install_running(&self, language: &str) -> Option<LanguageHelperHealth> {
