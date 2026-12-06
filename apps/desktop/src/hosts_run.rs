@@ -933,30 +933,48 @@ impl StreamSink for BridgeStreams {
     }
 }
 
-/// `ServerInstaller` over `SetupAssistant::ensure_language_server` (row 3.43, late-bound).
+/// `ServerInstaller` over `SetupAssistant::ensure_language_server` (row 3.43, late-bound): finds the
+/// person's own server and checks its version; installs nothing (ADR-131).
+// spec: ordin-desktop/components/SetupAssistant#SET-LSF-2
 pub struct SetupLanguageServers {
     pub late: Arc<Late>,
 }
 
 #[async_trait::async_trait]
 impl ServerInstaller for SetupLanguageServers {
-    async fn ensure(&self, language: &str, server: &ServerPin) -> Result<ServerLaunch, String> {
+    async fn ensure(
+        &self,
+        language: &str,
+        server: &ServerPin,
+        set_path: Option<&std::path::Path>,
+    ) -> Result<ServerLaunch, String> {
         let setup = self
             .late
             .setup
             .get()
             .ok_or_else(|| "the Setup Assistant is not built yet".to_owned())?;
         let launch = setup
-            .ensure_language_server(language, &server.name, &server.version)
+            .ensure_language_server(language, &server.name, &server.version, set_path)
             .await
             .map_err(|e| e.code().to_owned())?;
         Ok(ServerLaunch {
             program: launch.program,
             args: launch.args,
             env: launch.env,
+            version: launch.version,
+            source: launch.source,
         })
     }
 }
+
+/// The languages with a server and the one server of each (ProjectService.md PRJ-LSF-1; SetupAssistant.md
+/// SET-LSF-3). Java is not offered.
+// spec: ordin-desktop/components/ProjectService#PRJ-LSF-1
+const OFFERED_SERVERS: [(ServerLanguage, &str); 3] = [
+    (ServerLanguage::Go, "gopls"),
+    (ServerLanguage::Rust, "rust-analyzer"),
+    (ServerLanguage::Typescript, "typescript-language-server"),
+];
 
 fn language_key(language: ServerLanguage) -> &'static str {
     match language {
@@ -971,43 +989,30 @@ fn language_key(language: ServerLanguage) -> &'static str {
 /// SA-CLOSE-10).
 fn project_settings_of(snapshot: &ProfileSnapshot) -> ProjectSettings {
     let document = &snapshot.document;
-    let mut language_servers: BTreeMap<String, ApprovedServers> = BTreeMap::new();
-    for entry in &document.language_servers {
-        let pin = ServerPin {
-            name: entry.name.clone(),
-            version: entry.version.clone(),
-        };
-        language_servers
-            .entry(language_key(entry.language).to_owned())
-            .or_insert_with(|| ApprovedServers {
-                approved: Vec::new(),
-                default: entry.name.clone(),
-            })
-            .approved
-            .push(pin);
-    }
-    // DSK-REC-11: a language the profile does not name takes the build's table.
+    // PRJ-LSF-2: one server per offered language; its tested version is the profile's entry's for
+    // the language, else the build table's (DSK-REC-11), else empty, which accepts any version.
+    // spec: ordin-desktop/components/ProjectService#PRJ-LSF-2
     // spec: ordin-desktop/components/OrdinDesktop#DSK-REC-11
-    for entry in ordin_setup::bundled_language_servers() {
-        let key = language_key(entry.language);
-        if document
+    let table = ordin_setup::bundled_language_servers();
+    let mut language_servers: BTreeMap<String, ApprovedServers> = BTreeMap::new();
+    for (language, name) in OFFERED_SERVERS {
+        let version = document
             .language_servers
             .iter()
-            .any(|e| e.language == entry.language)
-        {
-            continue;
-        }
-        language_servers
-            .entry(key.to_owned())
-            .or_insert_with(|| ApprovedServers {
-                approved: Vec::new(),
-                default: entry.name.clone(),
-            })
-            .approved
-            .push(ServerPin {
-                name: entry.name.clone(),
-                version: entry.version.clone(),
-            });
+            .find(|e| e.language == language)
+            .or_else(|| table.iter().find(|e| e.language == language))
+            .map(|e| e.version.clone())
+            .unwrap_or_default();
+        language_servers.insert(
+            language_key(language).to_owned(),
+            ApprovedServers {
+                approved: vec![ServerPin {
+                    name: name.to_owned(),
+                    version,
+                }],
+                default: name.to_owned(),
+            },
+        );
     }
     ProjectSettings {
         language_servers,

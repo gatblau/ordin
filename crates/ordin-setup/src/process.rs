@@ -187,7 +187,7 @@ pub(crate) fn find_on_path(path: Option<&OsStr>, names: &[&str]) -> Option<PathB
     None
 }
 
-fn is_executable_file(path: &Path) -> bool {
+pub(crate) fn is_executable_file(path: &Path) -> bool {
     let Ok(meta) = std::fs::metadata(path) else {
         return false;
     };

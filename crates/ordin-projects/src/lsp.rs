@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
-use ordin_types::domain::LanguagePluginStatus;
+use ordin_types::domain::{LanguagePluginStatus, ServerFound};
 use ordin_types::num::Sha256Hex;
 use ordin_types::time::Timestamp;
 use ordin_types::{CodingTaskId, PlaceId, ProjectId};
@@ -21,7 +21,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::error::ProjectError;
 use crate::git;
-use crate::languages::{pin_of, server_of};
+use crate::languages::{pin_of, server_failure, server_of, ServerOutcome};
 use crate::log::LanguageServerEvent;
 use crate::service::{lock, ProjectService};
 use crate::store;
@@ -453,8 +453,24 @@ impl ProjectService {
             .cloned()
     }
 
+    /// Test support (feature `test-support`, off in every shipped build): reconciles the settings and
+    /// starts the editor's server of `language` for `project` at `root` without the person's answer,
+    /// so a program's test can run the whole find, check and `initialize` path (plan 29 Phase 3).
+    #[cfg(feature = "test-support")]
+    pub async fn start_editor_server(
+        &self,
+        project: ProjectId,
+        root: &Path,
+        language: &str,
+    ) -> Result<(), ProjectError> {
+        self.reconcile_settings().await?;
+        self.start_instance(InstanceKey::Editor(project, language.to_owned()), root, language)
+            .await
+            .map(|_| ())
+    }
+
     /// `instance` without the person's answer, for tests of what happens after it.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) async fn start_instance(
         &self,
         key: InstanceKey,
@@ -479,11 +495,25 @@ impl ProjectService {
             .filter(|p| p.enabled && p.status != LanguagePluginStatus::Removed)
             .ok_or(ProjectError::LspUnavailable)?;
         let pin = pin_of(&self.current_settings(), &plugin).ok_or(ProjectError::LspUnavailable)?;
-        let launch = self
-            .installer
-            .ensure(language, &pin)
-            .await
-            .map_err(|_| ProjectError::ServerInstallFailed)?;
+        // spec: ordin-desktop/components/ProjectService#PRJ-LSF-3
+        let set_path = plugin.server_path.as_deref().map(Path::new);
+        let launch = match self.installer.ensure(language, &pin, set_path).await {
+            Ok(launch) => {
+                self.keep_server_outcome(
+                    language,
+                    Some(ServerOutcome::Found(ServerFound {
+                        version: launch.version.clone(),
+                        source: launch.source.clone(),
+                    })),
+                );
+                launch
+            }
+            Err(code) => {
+                let (error, missing) = server_failure(language, &code);
+                self.keep_server_outcome(language, missing.map(ServerOutcome::Missing));
+                return Err(error);
+            }
+        };
         if plugin.status == LanguagePluginStatus::Added {
             plugin.status = LanguagePluginStatus::Installed;
             store::update_plugin(&self.pool, &plugin).await?;

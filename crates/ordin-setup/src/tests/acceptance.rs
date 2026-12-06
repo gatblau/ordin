@@ -10,7 +10,7 @@ use ordin_organisation_profile::{
 };
 use ordin_types::domain::identity::{HarnessAttachmentState, HarnessKind};
 use ordin_types::num::Sha256Hex;
-use ordin_types::{CodedError, CredentialId};
+use ordin_types::CredentialId;
 use sha2::{Digest, Sha256};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -381,6 +381,26 @@ async fn happy_path_the_server_reads_the_feed_once() {
         .starts_with(".update")));
 }
 
+// Scenario: Edge — background checks start once
+#[tokio::test]
+async fn edge_background_checks_start_once() {
+    let env = Env::new().await;
+    env.setup.start_background_checks().await;
+    env.setup.start_background_checks().await;
+    assert_eq!(env.setup.inner.timers_started.load(Ordering::SeqCst), 1);
+    env.setup.close().await;
+}
+
+// Scenario: Edge — background checks are not started after close (SET-SC-1)
+#[tokio::test]
+async fn edge_background_checks_are_not_started_after_close() {
+    let env = Env::new().await;
+    env.setup.close().await;
+    env.setup.start_background_checks().await;
+    assert_eq!(env.setup.inner.timers_started.load(Ordering::SeqCst), 0);
+    assert!(env.setup.inner.background.lock().unwrap().is_none());
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn language_entry(
     language: ServerLanguage,
@@ -408,167 +428,6 @@ pub(crate) fn language_entry(
         .into_iter()
         .collect(),
     }
-}
-
-// Scenario: Error — a language server the profile did not approve
-#[tokio::test]
-async fn error_a_language_server_the_profile_did_not_approve() {
-    let env = Env::new().await;
-    env.profile.edit(|d| {
-        d.language_servers = vec![language_entry(
-            ServerLanguage::Go,
-            "gopls",
-            "0.20.0",
-            ProfilePlatform::LinuxX86_64,
-            "https://dl.example/gopls.tar.gz",
-            &"0".repeat(64),
-            "gopls.tar.gz",
-            "gopls",
-        )]
-    });
-    let error = env
-        .setup
-        .ensure_language_server("go", "gopls", "0.19.1")
-        .await
-        .expect_err("refused");
-    assert_eq!(error.code(), "SETUP_LANGUAGE_SERVER_NOT_APPROVED");
-}
-
-fn gz(bytes: &[u8]) -> Vec<u8> {
-    use std::io::Write;
-    let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
-    encoder.write_all(bytes).expect("gzip");
-    encoder.finish().expect("gzip")
-}
-
-// Scenario: Happy — a language server from the build's table is installed once
-#[tokio::test]
-async fn happy_a_language_server_from_the_builds_table_is_installed_once() {
-    let env = Env::new().await;
-    let server = MockServer::start().await;
-    let download = gz(b"#!/bin/sh\necho rust-analyzer\n");
-    Mock::given(method("GET"))
-        .and(path("/rust-analyzer-x86_64-unknown-linux-gnu.gz"))
-        .respond_with(ResponseTemplate::new(200).set_body_bytes(download.clone()))
-        .expect(1)
-        .mount(&server)
-        .await;
-    {
-        let mut tuning = env.tuning();
-        tuning.platform = Some("linux_x86_64");
-        tuning.language_table = vec![language_entry(
-            ServerLanguage::Rust,
-            "rust-analyzer",
-            "2026-01-10",
-            ProfilePlatform::LinuxX86_64,
-            &format!("{}/rust-analyzer-x86_64-unknown-linux-gnu.gz", server.uri()),
-            &hex(&Sha256::digest(&download)),
-            "rust-analyzer-x86_64-unknown-linux-gnu.gz",
-            "rust-analyzer-x86_64-unknown-linux-gnu",
-        )];
-    }
-    let launch = env
-        .setup
-        .ensure_language_server("rust", "rust-analyzer", "2026-01-10")
-        .await
-        .expect("installed");
-    let folder = env
-        .dir
-        .path()
-        .join("language-servers")
-        .join("rust-analyzer")
-        .join("2026-01-10");
-    assert_eq!(
-        launch.program,
-        folder.join("rust-analyzer-x86_64-unknown-linux-gnu")
-    );
-    assert!(launch.args.is_empty());
-    assert!(folder.join("ready").is_file());
-    assert!(launch.program.is_file());
-    let again = env
-        .setup
-        .ensure_language_server("rust", "rust-analyzer", "2026-01-10")
-        .await
-        .expect("again");
-    assert_eq!(again, launch);
-}
-
-// Scenario: Error — a download whose digest differs
-#[tokio::test]
-async fn error_a_download_whose_digest_differs() {
-    let env = Env::new().await;
-    let server = MockServer::start().await;
-    Mock::given(method("GET"))
-        .respond_with(ResponseTemplate::new(200).set_body_bytes(b"not gopls".to_vec()))
-        .mount(&server)
-        .await;
-    env.tuning().platform = Some("macos_arm64");
-    env.profile.edit(|d| {
-        d.language_servers = vec![language_entry(
-            ServerLanguage::Go,
-            "gopls",
-            "0.20.0",
-            ProfilePlatform::MacosArm64,
-            &format!("{}/gopls", server.uri()),
-            &"a".repeat(64),
-            "gopls",
-            "gopls",
-        )]
-    });
-    let error = env
-        .setup
-        .ensure_language_server("go", "gopls", "0.20.0")
-        .await
-        .expect_err("mismatch");
-    assert_eq!(error.code(), "SETUP_LANGUAGE_SERVER_DIGEST_MISMATCH");
-    let base = env.dir.path().join("language-servers").join("gopls");
-    assert!(!base.join("0.20.0").exists());
-    assert_eq!(std::fs::read_dir(&base).map(|d| d.count()).unwrap_or(0), 0);
-}
-
-// Scenario: Edge — no download for this platform
-#[tokio::test]
-async fn edge_no_download_for_this_platform() {
-    let env = Env::new().await;
-    env.tuning().platform = Some("windows_x86_64");
-    env.profile.edit(|d| {
-        d.language_servers = vec![language_entry(
-            ServerLanguage::Go,
-            "gopls",
-            "0.20.0",
-            ProfilePlatform::LinuxX86_64,
-            "https://dl.example/gopls",
-            &"0".repeat(64),
-            "gopls",
-            "gopls",
-        )]
-    });
-    let error = env
-        .setup
-        .ensure_language_server("go", "gopls", "0.20.0")
-        .await
-        .expect_err("unsupported");
-    assert_eq!(error.code(), "SETUP_LANGUAGE_SERVER_PLATFORM_UNSUPPORTED");
-}
-
-// Scenario: Edge — background checks start once
-#[tokio::test]
-async fn edge_background_checks_start_once() {
-    let env = Env::new().await;
-    env.setup.start_background_checks().await;
-    env.setup.start_background_checks().await;
-    assert_eq!(env.setup.inner.timers_started.load(Ordering::SeqCst), 1);
-    env.setup.close().await;
-}
-
-// Scenario: Edge — background checks are not started after close (SET-SC-1)
-#[tokio::test]
-async fn edge_background_checks_are_not_started_after_close() {
-    let env = Env::new().await;
-    env.setup.close().await;
-    env.setup.start_background_checks().await;
-    assert_eq!(env.setup.inner.timers_started.load(Ordering::SeqCst), 0);
-    assert!(env.setup.inner.background.lock().unwrap().is_none());
 }
 
 // Scenario: Happy path — the program reads the build's table (SET-REC-1)

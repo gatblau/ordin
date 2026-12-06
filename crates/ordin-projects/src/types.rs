@@ -14,11 +14,9 @@ use crate::error::GithubError;
 /// Settings injected by the program (B7 contract D-4).
 #[derive(Debug, Clone)]
 pub struct ProjectSettings {
-    /// Keyed by `go`, `rust`, `java`, `typescript`. Built by the program from the profile's
-    /// `language_servers[]` entries `{ language, name, version, platforms }` (2D-2, K12): every entry
-    /// of a language is approved and the first in profile order is the default; a language with no
-    /// profile entry takes the entries of the build's `language-servers.json` table (same shape,
-    /// pinned at release) (SA-CLOSE-02).
+    /// Keyed by `go`, `rust` and `typescript`, each with its one server (PRJ-LSF-1, PRJ-LSF-2). Built
+    /// by the program: the pin's version is the profile's `language_servers[]` entry's for the
+    /// language, else the build table's, else empty, which accepts any readable version.
     pub language_servers: BTreeMap<String, ApprovedServers>,
     /// `engineering.github.always_approved_kinds[]` (2D-2): the ceiling.
     pub always_approved_kinds: Vec<String>,
@@ -43,17 +41,29 @@ pub struct ServerPin {
 }
 
 /// Mine (owned here; implemented by the program over `SetupAssistant::ensure_language_server(language,
-/// &pin.name, &pin.version) -> LanguageServerLaunch`, Setup Assistant SA-RECON-05): installs a
-/// pinned language server or its toolchain on first use and returns how to start it.
+/// &pin.name, &pin.version, set_path) -> LanguageServerLaunch`, SetupAssistant.md SET-LSF-2): finds the
+/// person's own language server and checks its version. Installs nothing. On failure the `String` is
+/// the Setup Assistant's error code.
+// spec: ordin-desktop/components/ProjectService#PRJ-LSF-3
 #[async_trait::async_trait]
 pub trait ServerInstaller: Send + Sync {
-    async fn ensure(&self, language: &str, server: &ServerPin) -> Result<ServerLaunch, String>;
+    async fn ensure(
+        &self,
+        language: &str,
+        server: &ServerPin,
+        set_path: Option<&std::path::Path>,
+    ) -> Result<ServerLaunch, String>;
 }
 
 pub struct ServerLaunch {
     pub program: PathBuf,
     pub args: Vec<String>,
     pub env: Vec<(String, String)>,
+    /// The version the check read (PRJ-LSF-5, SA-LSF-02).
+    // spec: ordin-desktop/components/ProjectService#SA-LSF-02
+    pub version: String,
+    /// `set_path`, `path` or `own_folder` (PRJ-LSF-5).
+    pub source: String,
 }
 
 /// Mine: an unjournalled stream to the screens for terminal bytes and LSP messages (terminal content

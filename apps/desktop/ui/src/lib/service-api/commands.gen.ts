@@ -464,6 +464,7 @@ import type {
   ProjectsSetCheckCommandsInput,
   ProjectsSetGitHostApprovalInput,
   ProjectsSetIdeEnabledInput,
+  ProjectsSetLanguageServerPathInput,
   ProjectsStartCloneInput,
   ProjectsStartCloneResult,
   ProjectsStatusInput,
@@ -1062,6 +1063,7 @@ export type Commands = {
   "projects.set_check_commands": { input: ProjectsSetCheckCommandsInput; result: Project; scope: "any"; effect: "change" };
   "projects.set_git_host_approval": { input: ProjectsSetGitHostApprovalInput; result: GithubOperationSetting; scope: "local"; effect: "change" };
   "projects.set_ide_enabled": { input: ProjectsSetIdeEnabledInput; result: Done; scope: "local"; effect: "change" };
+  "projects.set_language_server_path": { input: ProjectsSetLanguageServerPathInput; result: LanguagePlugin; scope: "any"; effect: "change" };
   "projects.start_clone": { input: ProjectsStartCloneInput; result: ProjectsStartCloneResult; scope: "local"; effect: "change" };
   "projects.status": { input: ProjectsStatusInput; result: StatusEntry[]; scope: "local"; effect: "read" };
   "projects.switch_branch": { input: ProjectsSwitchBranchInput; result: Done; scope: "local"; effect: "change" };
@@ -1549,6 +1551,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "projects.set_check_commands": "projects_set_check_commands",
   "projects.set_git_host_approval": "projects_set_git_host_approval",
   "projects.set_ide_enabled": "projects_set_ide_enabled",
+  "projects.set_language_server_path": "projects_set_language_server_path",
   "projects.start_clone": "projects_start_clone",
   "projects.status": "projects_status",
   "projects.switch_branch": "projects_switch_branch",

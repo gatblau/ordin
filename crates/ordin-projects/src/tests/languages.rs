@@ -404,3 +404,162 @@ async fn happy_path_a_document_of_the_project_reaches_the_language_server_on_win
     assert!(eventually(|| f.streams.lsp_messages(session.stream).len() == 1).await);
     assert_eq!(f.streams.lsp_messages(session.stream)[0]["id"], 1);
 }
+
+// ---- ProjectService.md amendment 2026-12-06: language servers the person installed (PRJ-LSF) ----
+
+// Scenario: Happy path — a Go file opens with the person's gopls (PRJ-LSF-1, PRJ-LSF-3)
+#[tokio::test]
+async fn prj_lsf_a_go_file_opens_with_the_person_s_gopls() {
+    let f = ready().await;
+    let (project, _) = f.project().await;
+    let go = |plugins: Vec<crate::LanguagePlugin>| plugins.into_iter().find(|p| p.language == "go");
+    let before = go(f.service.language_plugins().await.unwrap()).unwrap();
+    assert_eq!(before.server_found, None, "absent until looked for once");
+    assert_eq!(before.server_missing, None);
+    f.service
+        .configure_language("go", None, true, json!({}))
+        .await
+        .unwrap();
+    let session = f.service.editor_open(project.id, "main.go").await.unwrap();
+    assert_eq!(session.server_line, "Go · gopls · Running");
+    let plugin = go(f.service.language_plugins().await.unwrap()).unwrap();
+    assert_eq!(plugin.status, LanguagePluginStatus::Installed);
+    let found = plugin.server_found.expect("found");
+    assert_eq!(found.version, "0.21.0");
+    assert_eq!(found.source, "path");
+    assert_eq!(plugin.server_missing, None);
+    assert_eq!(f.installer.set_paths.lock().unwrap().clone(), [None]);
+}
+
+// Scenario: Error path — gopls is missing (PRJ-LSF-3)
+#[tokio::test]
+async fn prj_lsf_gopls_is_missing() {
+    let f = ready().await;
+    let (project, folder) = f.project().await;
+    *f.installer.program.lock().unwrap() = None;
+    let session = f.service.editor_open(project.id, "main.go").await.unwrap();
+    assert_eq!(session.server_line, "highlighted · no language server");
+    let error = f
+        .service
+        .start_instance(InstanceKey::Editor(project.id, "go".to_owned()), &folder, "go")
+        .await
+        .err()
+        .expect("not found");
+    assert_eq!(error.code(), "PROJ_SERVER_NOT_FOUND");
+    assert!(!error.retryable());
+    let plugins = f.service.language_plugins().await.unwrap();
+    let go = plugins.iter().find(|p| p.language == "go").unwrap();
+    assert_eq!(
+        go.server_missing.as_deref(),
+        Some("setup-language-server-missing-go")
+    );
+    assert_eq!(go.server_found, None);
+    assert!(lock(&f.service.lsp.instances).is_empty(), "nothing starts");
+}
+
+// Scenario: Happy path — the person sets the server's program file (PRJ-LSF-4)
+#[tokio::test]
+async fn prj_lsf_the_person_sets_the_server_s_program_file() {
+    let f = ready().await;
+    let (project, _) = f.project().await;
+    f.service.editor_open(project.id, "main.rs").await.unwrap();
+    assert_eq!(lock(&f.service.lsp.instances).len(), 1);
+    let file = f.dir.0.join("opt").join("ra").join("rust-analyzer");
+    let given = file.to_string_lossy().into_owned();
+    let plugin = f
+        .service
+        .set_language_server_path("rust", Some(format!("  {given} ")))
+        .await
+        .unwrap();
+    assert_eq!(plugin.server_path.as_deref(), Some(given.as_str()));
+    assert!(
+        lock(&f.service.lsp.instances).values().all(|i| !i.alive()),
+        "the running instance is stopped"
+    );
+    f.service.editor_open(project.id, "lib.rs").await.unwrap();
+    assert_eq!(
+        f.installer.set_paths.lock().unwrap().last().cloned().flatten(),
+        Some(file)
+    );
+    let entries = f.entries_of("language_server_path_set").await;
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].data["language"], "rust");
+    assert_eq!(entries[0].data["set"], true);
+    assert!(!entries[0].data.to_string().contains("rust-analyzer\""));
+    assert!(!entries[0].data.to_string().contains(&given));
+    // Cleared: an empty path is no path.
+    let cleared = f
+        .service
+        .set_language_server_path("rust", Some("   ".to_owned()))
+        .await
+        .unwrap();
+    assert_eq!(cleared.server_path, None);
+}
+
+// Scenario: Error path — a relative program path is refused (PRJ-LSF-4)
+#[tokio::test]
+async fn prj_lsf_a_relative_program_path_is_refused() {
+    let f = ready().await;
+    for bad in ["bin/gopls".to_owned(), format!("/{}", "x".repeat(4096)), "/a\0b".to_owned()] {
+        let error = f
+            .service
+            .set_language_server_path("go", Some(bad))
+            .await
+            .unwrap_err();
+        assert_eq!(error.code(), "PROJ_SERVER_PATH_INVALID");
+    }
+    let go = crate::store::plugin(&f.service.pool, "go")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(go.server_path, None, "unchanged");
+    assert!(f.entries_of("language_server_path_set").await.is_empty());
+}
+
+// Scenario: Error path — Java is not offered (PRJ-LSF-1)
+#[tokio::test]
+async fn prj_lsf_java_is_not_offered() {
+    let f = fixture().await;
+    let mut with_java = settings();
+    with_java.language_servers.insert(
+        "java".to_owned(),
+        ApprovedServers {
+            approved: vec![pin("jdtls", "1.40.0")],
+            default: "jdtls".to_owned(),
+        },
+    );
+    f.settings.send(with_java).unwrap();
+    f.service.reconcile_settings().await.unwrap();
+    let plugins = f.service.language_plugins().await.unwrap();
+    assert!(plugins.iter().all(|p| p.language != "java"));
+    let error = f
+        .service
+        .configure_language("java", None, true, json!({}))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "PROJ_LANGUAGE_NOT_OFFERED");
+    let error = f
+        .service
+        .set_language_server_path("java", None)
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "PROJ_LANGUAGE_NOT_OFFERED");
+}
+
+// Scenario: Edge case — a version the company did not test (PRJ-LSF-2, PRJ-LSF-3)
+#[tokio::test]
+async fn prj_lsf_a_version_the_company_did_not_test() {
+    let f = ready().await;
+    let (project, folder) = f.project().await;
+    *f.installer.program.lock().unwrap() = None;
+    *f.installer.refusal.lock().unwrap() = "SETUP_LANGUAGE_SERVER_UNTESTED".to_owned();
+    let error = f
+        .service
+        .start_instance(InstanceKey::Editor(project.id, "go".to_owned()), &folder, "go")
+        .await
+        .err()
+        .expect("untested");
+    assert_eq!(error.code(), "PROJ_SERVER_CHECK_FAILED");
+    assert!(!error.retryable());
+    assert!(lock(&f.service.lsp.instances).is_empty(), "nothing starts");
+}

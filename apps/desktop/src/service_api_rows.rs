@@ -2082,6 +2082,16 @@ macro_rules! delegate {
         let _ = out;
         Ok(::ordin_service_api::Done {})
     }};
+    ($api:expr, $ctx:expr, $input:expr, projects_set_language_server_path) => {{
+        // projects.set_language_server_path: ordin-projects `set_language_server_path` (SVC-CG-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0: String = $api.restate(input.language)?;
+        let p1 = $api.restate(input.path)?;
+        let out = m.set_language_server_path(&p0, p1).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
     ($api:expr, $ctx:expr, $input:expr, projects_language_servers_answer) => {{
         // projects.language_servers_answer: ordin-projects `language_servers_answer`
         let _ = $ctx;

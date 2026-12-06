@@ -375,6 +375,9 @@ fn plugin_of(row: &SqliteRow) -> Result<LanguagePlugin, ProjectError> {
             "removed" => LanguagePluginStatus::Removed,
             _ => return Err(bad()),
         },
+        server_path: row.try_get("server_path")?,
+        server_found: None,
+        server_missing: None,
     })
 }
 
@@ -411,8 +414,8 @@ pub(crate) async fn insert_plugin(
 ) -> Result<(), ProjectError> {
     let done = sqlx::query(
         "INSERT INTO language_plugins (id, language, approved_servers, default_server, \
-         chosen_server, pinned_version, source, enabled, server_settings, status) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+         chosen_server, pinned_version, source, enabled, server_settings, status, server_path) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
     )
     .bind(plugin.id.to_string())
     .bind(&plugin.language)
@@ -427,6 +430,7 @@ pub(crate) async fn insert_plugin(
     .bind(i64::from(plugin.enabled))
     .bind(text_of(&plugin.server_settings)?)
     .bind(plugin_status_text(plugin.status))
+    .bind(&plugin.server_path)
     .execute(pool)
     .await;
     match done {
@@ -442,7 +446,7 @@ pub(crate) async fn update_plugin(
     sqlx::query(
         "UPDATE language_plugins SET approved_servers = ?2, default_server = ?3, \
          chosen_server = ?4, pinned_version = ?5, enabled = ?6, server_settings = ?7, \
-         status = ?8 WHERE id = ?1",
+         status = ?8, server_path = ?9 WHERE id = ?1",
     )
     .bind(plugin.id.to_string())
     .bind(text_of(&plugin.approved_servers)?)
@@ -452,6 +456,7 @@ pub(crate) async fn update_plugin(
     .bind(i64::from(plugin.enabled))
     .bind(text_of(&plugin.server_settings)?)
     .bind(plugin_status_text(plugin.status))
+    .bind(&plugin.server_path)
     .execute(pool)
     .await?;
     Ok(())

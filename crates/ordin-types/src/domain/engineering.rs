@@ -74,6 +74,28 @@ pub struct LanguagePlugin {
     /// The engineer's server settings (JSON object).
     pub server_settings: serde_json::Value,
     pub status: LanguagePluginStatus,
+    /// The program file of the server the person set in Settings › Code (ProjectService.md
+    /// PRJ-LSF-4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_path: Option<String>,
+    /// The server found and checked the last time it was looked for since Ordin started
+    /// (PRJ-LSF-5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_found: Option<ServerFound>,
+    /// The message id saying why the server was not found or not accepted the last time it was
+    /// looked for since Ordin started (PRJ-LSF-5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_missing: Option<String>,
+}
+
+/// A language server found and checked (ProjectService.md PRJ-LSF-5).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub struct ServerFound {
+    pub version: String,
+    /// `set_path`, `path` or `own_folder`.
+    pub source: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

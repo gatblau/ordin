@@ -208,10 +208,36 @@ async fn project_ports_wait_for_the_bridge_and_the_setup_assistant() {
         name: "rust-analyzer".to_owned(),
         version: "2026-01-05".to_owned(),
     };
-    assert!(installer.ensure("rust", &pin).await.is_err());
+    assert!(installer.ensure("rust", &pin, None).await.is_err());
     let profile = early.modules.profile.clone().expect("profile");
     let settings = project_settings(&profile).borrow().clone();
     assert_eq!(settings.gitlab_host, "gitlab.com");
+    // PRJ-LSF-1, PRJ-LSF-2: with no profile entry and an empty table, each offered language has
+    // its one server with an empty tested version; Java is not offered.
+    let servers: Vec<(String, String, String)> = settings
+        .language_servers
+        .iter()
+        .map(|(language, servers)| {
+            assert_eq!(servers.approved.len(), 1, "{language}");
+            (
+                language.clone(),
+                servers.default.clone(),
+                servers.approved[0].version.clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        servers,
+        [
+            ("go".to_owned(), "gopls".to_owned(), String::new()),
+            ("rust".to_owned(), "rust-analyzer".to_owned(), String::new()),
+            (
+                "typescript".to_owned(),
+                "typescript-language-server".to_owned(),
+                String::new()
+            ),
+        ]
+    );
     assert!(settings.max_attempts >= 1);
     assert!(confluence_settings(&profile).borrow().site.is_none());
     drop(early);
@@ -232,7 +258,83 @@ async fn project_ports_wait_for_the_bridge_and_the_setup_assistant() {
         late: runner.late.clone(),
     };
     // A language no table names is refused by the Setup Assistant itself.
-    assert!(installer.ensure("cobol", &pin).await.is_err());
+    assert_eq!(
+        installer.ensure("cobol", &pin, None).await.err().as_deref(),
+        Some("SETUP_LANGUAGE_SERVER_NOT_APPROVED")
+    );
+    runner.shutdown.cancel();
+}
+
+/// A fake gopls: answers `gopls version`, and otherwise reads one LSP request and answers it with
+/// id 1, as the Project Service's first request (`initialize`) carries.
+#[cfg(unix)]
+const FAKE_GOPLS: &str = r#"#!/bin/sh
+if [ "$1" = version ]; then echo "golang.org/x/tools/gopls v0.20.0"; exit 0; fi
+IFS= read -r header
+length=$(printf '%s' "$header" | tr -dc '0-9')
+IFS= read -r blank
+head -c "$length" >/dev/null
+body='{"jsonrpc":"2.0","id":1,"result":{"capabilities":{}}}'
+printf 'Content-Length: %d\r\n\r\n%s' "${#body}" "$body"
+sleep 2
+"#;
+
+// Plan 29 Phase 3 exit criterion: the person's own server, found on a temporary PATH by the real
+// Setup Assistant, is started by the real Project Service and answers `initialize`; with nothing on
+// PATH the start fails with the amended "not found" error (SET-LSF-4, SET-LSF-5, PRJ-LSF-3).
+// spec: ordin-desktop/components/SetupAssistant#SET-LSF-4
+// spec: ordin-desktop/components/ProjectService#PRJ-LSF-3
+#[cfg(unix)]
+#[tokio::test]
+async fn a_server_on_a_temporary_path_is_found_checked_and_answers_initialize() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = TempDir::new("lsf-path");
+    let runner = wire_all(&dir).await;
+    let setup = runner.late.setup.get().expect("setup").clone();
+    let projects = runner.modules.projects.clone().expect("projects");
+    let bin = dir.path().join("fake-bin");
+    std::fs::create_dir_all(&bin).expect("bin");
+    let gopls = bin.join("gopls");
+    std::fs::write(&gopls, FAKE_GOPLS).expect("script");
+    std::fs::set_permissions(&gopls, std::fs::Permissions::from_mode(0o755)).expect("mode");
+    let home = dir.path().join("empty-home");
+    std::fs::create_dir_all(&home).expect("home");
+    let root = dir.path().join("repo");
+    std::fs::create_dir_all(&root).expect("repo");
+    let with_path = |path: &std::path::Path| {
+        let mut joined = std::ffi::OsString::from(path.as_os_str());
+        joined.push(":/usr/bin:/bin");
+        vec![
+            ("PATH".to_owned(), joined),
+            ("HOME".to_owned(), home.as_os_str().to_owned()),
+        ]
+    };
+    setup.use_language_env(with_path(&bin));
+    projects
+        .start_editor_server(ordin_types::ProjectId::new(), &root, "go")
+        .await
+        .expect("initialize answered");
+    let go = projects
+        .language_plugins()
+        .await
+        .expect("plugins")
+        .into_iter()
+        .find(|p| p.language == "go")
+        .expect("go offered");
+    assert_eq!(
+        go.server_found.map(|f| (f.version, f.source)),
+        Some(("0.20.0".to_owned(), "path".to_owned()))
+    );
+
+    let empty = dir.path().join("empty-bin");
+    std::fs::create_dir_all(&empty).expect("empty");
+    setup.use_language_env(with_path(&empty));
+    let error = projects
+        .start_editor_server(ordin_types::ProjectId::new(), &root, "go")
+        .await
+        .expect_err("not found");
+    assert_eq!(error.code(), "PROJ_SERVER_NOT_FOUND");
     runner.shutdown.cancel();
 }
 

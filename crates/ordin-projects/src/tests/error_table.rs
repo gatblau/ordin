@@ -363,17 +363,36 @@ async fn proj_lsp_method_not_allowed_outside_the_list() {
     assert_row(&error, "PROJ_LSP_METHOD_NOT_ALLOWED", false, None);
 }
 
+/// PRJ-LSF-3: each Setup Assistant code maps to its row; the editor line says there is no server
+/// and nothing starts. `PROJ_SERVER_INSTALL_FAILED` is no longer produced.
+// spec: ordin-desktop/components/ProjectService#PRJ-LSF-3
 #[tokio::test]
-async fn proj_server_install_failed_when_the_installer_refuses() {
+async fn proj_server_rows_follow_the_setup_assistant_s_code() {
     let f = fixture().await;
     f.service.reconcile_settings().await.unwrap();
     let (project, _) = f.project().await;
-    f.service.editor_open(project.id, "a.go").await.unwrap();
-    *f.installer.program.lock().unwrap() = None;
-    let error = f.service.restart_language_server("go").await.unwrap_err();
-    assert_row(&error, "PROJ_SERVER_INSTALL_FAILED", true, None);
-    let session = f.service.editor_open(project.id, "b.go").await.unwrap();
-    assert_eq!(session.server_line, "highlighted · no language server");
+    let stand_in = f.installer.program.lock().unwrap().clone();
+    for (code, expected, retryable, action) in [
+        ("SETUP_LANGUAGE_SERVER_NOT_FOUND", "PROJ_SERVER_NOT_FOUND", false, None),
+        ("SETUP_LANGUAGE_SERVER_PATH_INVALID", "PROJ_SERVER_PATH_INVALID", false, None),
+        ("SETUP_LANGUAGE_SERVER_UNTESTED", "PROJ_SERVER_CHECK_FAILED", false, None),
+        (
+            "SETUP_LANGUAGE_SERVER_CHECK_FAILED",
+            "PROJ_SERVER_CHECK_FAILED",
+            true,
+            Some(RepairAction::TryAgain),
+        ),
+        ("SETUP_LANGUAGE_SERVER_NOT_APPROVED", "PROJ_LANGUAGE_NOT_OFFERED", false, None),
+    ] {
+        *f.installer.program.lock().unwrap() = stand_in.clone();
+        f.service.editor_open(project.id, "a.go").await.unwrap();
+        *f.installer.program.lock().unwrap() = None;
+        *f.installer.refusal.lock().unwrap() = code.to_owned();
+        let error = f.service.restart_language_server("go").await.unwrap_err();
+        assert_row(&error, expected, retryable, action);
+        let session = f.service.editor_open(project.id, "b.go").await.unwrap();
+        assert_eq!(session.server_line, "highlighted · no language server", "{code}");
+    }
 }
 
 #[tokio::test]
@@ -719,7 +738,8 @@ async fn lang_server_not_approved_for_a_server_off_the_list() {
         .configure_language("cobol", None, true, json!({}))
         .await
         .unwrap_err();
-    assert_eq!(unknown.code(), "LANG_SERVER_NOT_APPROVED");
+    // A language Ordin does not offer (PRJ-LSF-1).
+    assert_eq!(unknown.code(), "PROJ_LANGUAGE_NOT_OFFERED");
 }
 
 #[tokio::test]
@@ -798,6 +818,11 @@ fn every_code_of_the_enum_is_in_all_codes() {
         LspUnavailable,
         LspMethodNotAllowed,
         ServerInstallFailed,
+        ServerNotFound,
+        ServerPathInvalid,
+        ServerCheckFailed { retryable: true },
+        ServerCheckFailed { retryable: false },
+        LanguageNotOffered,
         IdeNotFound,
         IdeStartFailed,
         TerminalFailed,

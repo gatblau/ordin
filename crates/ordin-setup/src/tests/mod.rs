@@ -5,6 +5,7 @@
 mod acceptance;
 mod choice;
 mod error_table;
+mod language;
 mod logic;
 mod updates;
 

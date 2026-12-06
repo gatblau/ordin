@@ -49,6 +49,7 @@ pub const ALL_CODES: &[&str] = &[
     "PROJ_GIT_FAILED",
     "PROJ_IDE_NOT_FOUND",
     "PROJ_IDE_START_FAILED",
+    "PROJ_LANGUAGE_NOT_OFFERED",
     "PROJ_LSP_METHOD_NOT_ALLOWED",
     "PROJ_LSP_UNAVAILABLE",
     "PROJ_NOTHING_TO_COMMIT",
@@ -59,7 +60,10 @@ pub const ALL_CODES: &[&str] = &[
     "PROJ_PUSH_REFUSED",
     "PROJ_RATE_LIMITED",
     "PROJ_REMOTE_UNREACHABLE",
+    "PROJ_SERVER_CHECK_FAILED",
     "PROJ_SERVER_INSTALL_FAILED",
+    "PROJ_SERVER_NOT_FOUND",
+    "PROJ_SERVER_PATH_INVALID",
     "PROJ_SIGN_IN_NEEDED",
     "PROJ_TASK_NOT_FOUND",
     "PROJ_TASK_STATE_INVALID",
@@ -121,6 +125,17 @@ pub enum ProjectError {
     LspMethodNotAllowed,
     #[error("PROJ_SERVER_INSTALL_FAILED")]
     ServerInstallFailed,
+    // spec: ordin-desktop/components/ProjectService#PRJ-LSF-3
+    #[error("PROJ_SERVER_NOT_FOUND")]
+    ServerNotFound,
+    #[error("PROJ_SERVER_PATH_INVALID")]
+    ServerPathInvalid,
+    /// Retryable for an unreadable version, permanent for an untested one (PRJ-LSF-3).
+    #[error("PROJ_SERVER_CHECK_FAILED")]
+    ServerCheckFailed { retryable: bool },
+    // spec: ordin-desktop/components/ProjectService#PRJ-LSF-1
+    #[error("PROJ_LANGUAGE_NOT_OFFERED")]
+    LanguageNotOffered,
     #[error("PROJ_IDE_NOT_FOUND")]
     IdeNotFound,
     #[error("PROJ_IDE_START_FAILED")]
@@ -193,6 +208,10 @@ impl ProjectError {
             ProjectError::LspUnavailable => "PROJ_LSP_UNAVAILABLE",
             ProjectError::LspMethodNotAllowed => "PROJ_LSP_METHOD_NOT_ALLOWED",
             ProjectError::ServerInstallFailed => "PROJ_SERVER_INSTALL_FAILED",
+            ProjectError::ServerNotFound => "PROJ_SERVER_NOT_FOUND",
+            ProjectError::ServerPathInvalid => "PROJ_SERVER_PATH_INVALID",
+            ProjectError::ServerCheckFailed { .. } => "PROJ_SERVER_CHECK_FAILED",
+            ProjectError::LanguageNotOffered => "PROJ_LANGUAGE_NOT_OFFERED",
             ProjectError::IdeNotFound => "PROJ_IDE_NOT_FOUND",
             ProjectError::IdeStartFailed => "PROJ_IDE_START_FAILED",
             ProjectError::TerminalFailed => "PROJ_TERMINAL_FAILED",
@@ -230,6 +249,7 @@ impl ProjectError {
                 | ProjectError::FilesFailed
                 | ProjectError::DatastoreUnavailable
                 | ProjectError::CloneBusy
+                | ProjectError::ServerCheckFailed { retryable: true }
         )
     }
 }
@@ -253,7 +273,8 @@ impl CodedError for ProjectError {
             | ProjectError::IdeStartFailed
             | ProjectError::TerminalFailed
             | ProjectError::FilesFailed
-            | ProjectError::DatastoreUnavailable => Some(RepairAction::TryAgain),
+            | ProjectError::DatastoreUnavailable
+            | ProjectError::ServerCheckFailed { retryable: true } => Some(RepairAction::TryAgain),
             ProjectError::ServerInstallFailed | ProjectError::GitFailed => None,
             _ => None,
         }

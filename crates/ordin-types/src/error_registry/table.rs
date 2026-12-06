@@ -5,7 +5,7 @@
 use super::RegistryEntry;
 
 #[rustfmt::skip]
-pub(super) static REGISTRY: [RegistryEntry; 2196] = [
+pub(super) static REGISTRY: [RegistryEntry; 2204] = [
     RegistryEntry { code: "ADRAFT_BRANCH_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-branch-invalid" },
     RegistryEntry { code: "ADRAFT_LIST_TOO_LONG", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-list-too-long" },
     RegistryEntry { code: "ADRAFT_NAME_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-name-invalid" },
@@ -1362,6 +1362,7 @@ pub(super) static REGISTRY: [RegistryEntry; 2196] = [
     RegistryEntry { code: "PROJ_GIT_FAILED", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-git-failed" },
     RegistryEntry { code: "PROJ_IDE_NOT_FOUND", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-ide-not-found" },
     RegistryEntry { code: "PROJ_IDE_START_FAILED", owner_crate: "ordin-projects", http_status: Some(200), retryable: true, sentence_id: "proj-ide-start-failed" },
+    RegistryEntry { code: "PROJ_LANGUAGE_NOT_OFFERED", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-language-not-offered" },
     RegistryEntry { code: "PROJ_LSP_METHOD_NOT_ALLOWED", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-lsp-method-not-allowed" },
     RegistryEntry { code: "PROJ_LSP_UNAVAILABLE", owner_crate: "ordin-projects", http_status: Some(200), retryable: true, sentence_id: "proj-lsp-unavailable" },
     RegistryEntry { code: "PROJ_NOTHING_TO_COMMIT", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-nothing-to-commit" },
@@ -1372,7 +1373,10 @@ pub(super) static REGISTRY: [RegistryEntry; 2196] = [
     RegistryEntry { code: "PROJ_PUSH_REFUSED", owner_crate: "ordin-projects", http_status: Some(200), retryable: true, sentence_id: "proj-push-refused" },
     RegistryEntry { code: "PROJ_RATE_LIMITED", owner_crate: "ordin-projects", http_status: Some(200), retryable: true, sentence_id: "proj-rate-limited" },
     RegistryEntry { code: "PROJ_REMOTE_UNREACHABLE", owner_crate: "ordin-projects", http_status: Some(200), retryable: true, sentence_id: "proj-remote-unreachable" },
+    RegistryEntry { code: "PROJ_SERVER_CHECK_FAILED", owner_crate: "ordin-projects", http_status: Some(200), retryable: true, sentence_id: "proj-server-check-failed" },
     RegistryEntry { code: "PROJ_SERVER_INSTALL_FAILED", owner_crate: "ordin-projects", http_status: Some(200), retryable: true, sentence_id: "proj-server-install-failed" },
+    RegistryEntry { code: "PROJ_SERVER_NOT_FOUND", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-server-not-found" },
+    RegistryEntry { code: "PROJ_SERVER_PATH_INVALID", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-server-path-invalid" },
     RegistryEntry { code: "PROJ_SIGN_IN_NEEDED", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-sign-in-needed" },
     RegistryEntry { code: "PROJ_TASK_NOT_FOUND", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-task-not-found" },
     RegistryEntry { code: "PROJ_TASK_STATE_INVALID", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-task-state-invalid" },
@@ -1678,10 +1682,14 @@ pub(super) static REGISTRY: [RegistryEntry; 2196] = [
     RegistryEntry { code: "SETUP_HARNESS_NOT_OFFERED", owner_crate: "ordin-setup", http_status: Some(200), retryable: false, sentence_id: "setup-harness-not-offered" },
     RegistryEntry { code: "SETUP_HARNESS_UNKNOWN", owner_crate: "ordin-setup", http_status: Some(200), retryable: false, sentence_id: "setup-harness-unknown" },
     RegistryEntry { code: "SETUP_HARNESS_UNTESTED", owner_crate: "ordin-setup", http_status: Some(200), retryable: false, sentence_id: "setup-harness-untested" },
+    RegistryEntry { code: "SETUP_LANGUAGE_SERVER_CHECK_FAILED", owner_crate: "ordin-setup", http_status: Some(200), retryable: true, sentence_id: "setup-language-server-check-failed" },
     RegistryEntry { code: "SETUP_LANGUAGE_SERVER_DIGEST_MISMATCH", owner_crate: "ordin-setup", http_status: Some(200), retryable: false, sentence_id: "setup-language-server-digest-mismatch" },
     RegistryEntry { code: "SETUP_LANGUAGE_SERVER_INSTALL_FAILED", owner_crate: "ordin-setup", http_status: Some(200), retryable: true, sentence_id: "setup-language-server-install-failed" },
     RegistryEntry { code: "SETUP_LANGUAGE_SERVER_NOT_APPROVED", owner_crate: "ordin-setup", http_status: Some(200), retryable: false, sentence_id: "setup-language-server-not-approved" },
+    RegistryEntry { code: "SETUP_LANGUAGE_SERVER_NOT_FOUND", owner_crate: "ordin-setup", http_status: Some(200), retryable: false, sentence_id: "setup-language-server-not-found" },
+    RegistryEntry { code: "SETUP_LANGUAGE_SERVER_PATH_INVALID", owner_crate: "ordin-setup", http_status: Some(200), retryable: false, sentence_id: "setup-language-server-path-invalid" },
     RegistryEntry { code: "SETUP_LANGUAGE_SERVER_PLATFORM_UNSUPPORTED", owner_crate: "ordin-setup", http_status: Some(200), retryable: false, sentence_id: "setup-language-server-platform-unsupported" },
+    RegistryEntry { code: "SETUP_LANGUAGE_SERVER_UNTESTED", owner_crate: "ordin-setup", http_status: Some(200), retryable: false, sentence_id: "setup-language-server-untested" },
     RegistryEntry { code: "SETUP_NO_CHOICE_PENDING", owner_crate: "ordin-setup", http_status: Some(200), retryable: false, sentence_id: "setup-no-choice-pending" },
     RegistryEntry { code: "SETUP_NO_HARNESS_ACCESS", owner_crate: "ordin-setup", http_status: Some(200), retryable: false, sentence_id: "setup-no-harness-access" },
     RegistryEntry { code: "SETUP_NO_PROFILE_ADDRESS", owner_crate: "ordin-setup", http_status: Some(200), retryable: false, sentence_id: "setup-no-profile-address" },

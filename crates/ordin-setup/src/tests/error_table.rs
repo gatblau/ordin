@@ -6,18 +6,13 @@
 use std::sync::atomic::Ordering;
 
 use ordin_craft_toolkit::{CraftProgramCheck, ProgramCheckState};
-use ordin_organisation_profile::{CraftApp, ProfilePlatform, ProfileState, ServerLanguage};
+use ordin_organisation_profile::{CraftApp, ProfileState};
 use ordin_package_catalogue::{AgentFolderFailure, AgentFolderReport};
 use ordin_types::domain::identity::{HarnessAttachment, HarnessAttachmentState};
 use ordin_types::{CodedError, HarnessAttachmentId, RepairAction};
-use sha2::{Digest, Sha256};
-use wiremock::matchers::method;
-use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use super::acceptance::language_entry;
 use super::updates::{archive, Hook, Server};
 use super::*;
-use crate::assistant::hex;
 use crate::error::repair_of;
 use crate::store;
 use crate::types::{CheckKind, CheckOutcome, CheckTrigger, HarnessSignIn, ProbeError};
@@ -63,6 +58,15 @@ const ROWS: &[(&str, bool, Option<RepairAction>)] = &[
     ),
     ("SETUP_LANGUAGE_SERVER_DIGEST_MISMATCH", false, None),
     ("SETUP_LANGUAGE_SERVER_PLATFORM_UNSUPPORTED", false, None),
+    // Language-server amendment rows (SET-LSF).
+    ("SETUP_LANGUAGE_SERVER_NOT_FOUND", false, None),
+    ("SETUP_LANGUAGE_SERVER_PATH_INVALID", false, None),
+    (
+        "SETUP_LANGUAGE_SERVER_CHECK_FAILED",
+        true,
+        Some(RepairAction::TryAgain),
+    ),
+    ("SETUP_LANGUAGE_SERVER_UNTESTED", false, None),
     ("SETUP_PROFILE_UNREACHABLE", true, None),
     ("SETUP_HARNESS_MISSING", false, None),
     ("SETUP_HARNESS_UNTESTED", false, None),
@@ -207,86 +211,8 @@ async fn row_signed_archive_lacks_a_program() {
     assert_eq!(s.file("ordin-hook"), "old hook");
 }
 
-// Row: Language server install failed (download)
-#[tokio::test]
-async fn row_language_server_download_failed_is_retryable() {
-    let env = Env::new().await;
-    let server = MockServer::start().await;
-    Mock::given(method("GET"))
-        .respond_with(ResponseTemplate::new(503))
-        .mount(&server)
-        .await;
-    env.tuning().platform = Some("linux_x86_64");
-    env.profile.edit(|d| {
-        d.language_servers = vec![language_entry(
-            ServerLanguage::Go,
-            "gopls",
-            "0.20.0",
-            ProfilePlatform::LinuxX86_64,
-            &format!("{}/gopls", server.uri()),
-            &"0".repeat(64),
-            "gopls",
-            "gopls",
-        )]
-    });
-    let error = env
-        .setup
-        .ensure_language_server("go", "gopls", "0.20.0")
-        .await
-        .expect_err("failed");
-    assert_eq!(error.code(), "SETUP_LANGUAGE_SERVER_INSTALL_FAILED");
-    assert!(error.retryable());
-    assert_eq!(error.repair(), Some(RepairAction::TryAgain));
-    assert!(!env
-        .dir
-        .path()
-        .join("language-servers")
-        .join("gopls")
-        .join("0.20.0")
-        .exists());
-}
-
-// Row: Language server install failed (archive lacking `binary_path`)
-#[tokio::test]
-async fn row_language_server_archive_lacking_binary_is_permanent() {
-    let env = Env::new().await;
-    let server = MockServer::start().await;
-    let download = {
-        use std::io::Write;
-        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
-        gz.write_all(b"#!/bin/sh\necho gopls\n").expect("gzip");
-        gz.finish().expect("gzip")
-    };
-    Mock::given(method("GET"))
-        .respond_with(ResponseTemplate::new(200).set_body_bytes(download.clone()))
-        .mount(&server)
-        .await;
-    env.tuning().platform = Some("linux_x86_64");
-    env.profile.edit(|d| {
-        d.language_servers = vec![language_entry(
-            ServerLanguage::Go,
-            "gopls",
-            "0.20.0",
-            ProfilePlatform::LinuxX86_64,
-            &format!("{}/gopls.gz", server.uri()),
-            &hex(&Sha256::digest(&download)),
-            "gopls.gz",
-            "bin/not-gopls",
-        )]
-    });
-    let error = env
-        .setup
-        .ensure_language_server("go", "gopls", "0.20.0")
-        .await
-        .expect_err("failed");
-    assert_eq!(error.code(), "SETUP_LANGUAGE_SERVER_INSTALL_FAILED");
-    assert!(!error.retryable());
-    assert_eq!(error.repair(), None);
-}
-
-// Rows: not approved, digest differs, no download for this platform — brought about by the
-// acceptance scenarios of the same names. Profile cannot be fetched or verified: by
-// `error_profile_unreachable_on_first_start` in `acceptance`.
+// Rows of the language-server amendment (SET-LSF): `tests::language`. Profile cannot be fetched
+// or verified: by `error_profile_unreachable_on_first_start` in `acceptance`.
 
 // Row: No listed harness found
 #[tokio::test]

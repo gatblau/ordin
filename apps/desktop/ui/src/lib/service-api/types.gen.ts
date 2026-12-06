@@ -3650,6 +3650,12 @@ export interface LanguagePlugin {
   id: string;
   language: string;
   pinned_version?: string | null;
+  /** The server found and checked the last time it was looked for since Ordin started (PRJ-LSF-5). */
+  server_found?: (ServerFound | null);
+  /** The message id saying why the server was not found or not accepted the last time it was looked for since Ordin started (PRJ-LSF-5). */
+  server_missing?: string | null;
+  /** The program file of the server the person set in Settings › Code (ProjectService.md PRJ-LSF-4). */
+  server_path?: string | null;
   /** The engineer's server settings (JSON object). */
   server_settings: unknown;
   source: LanguagePluginSource;
@@ -5668,6 +5674,12 @@ export interface ProjectsSetIdeEnabledInput {
   ide_id: string;
 }
 
+/** `projects.set_language_server_path` (ProjectService.md PRJ-LSF-4): `path` absent or `null` clears it. */
+export interface ProjectsSetLanguageServerPathInput {
+  language: string;
+  path?: string | null;
+}
+
 /** `projects.start_clone`: `parent` absent or `null` is the default folder (SVC-CL-2). */
 export interface ProjectsStartCloneInput {
   address: string;
@@ -6543,6 +6555,13 @@ export interface SentEmail {
 }
 
 export type ServerConnectionState = "connected" | "not_connected" | "disconnected" | "refused_for_version";
+
+/** A language server found and checked (ProjectService.md PRJ-LSF-5). */
+export interface ServerFound {
+  /** `set_path`, `path` or `own_folder`. */
+  source: string;
+  version: string;
+}
 
 export type ServerLanguage = "go" | "rust" | "java" | "typescript";
 

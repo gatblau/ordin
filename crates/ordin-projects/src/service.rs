@@ -51,6 +51,13 @@ pub(crate) const SQLITE_STEPS: &[MigrationStep] = &[
         "downloaded repositories",
         include_str!("sql/sqlite_v4.sql"),
     ),
+    // spec: ordin-desktop/components/ProjectService#PRJ-LSF-4
+    // spec: ordin-desktop/components/ProjectService#PRJ-CHK-4
+    (
+        5,
+        "a language server's program file and the check-command default",
+        include_str!("sql/sqlite_v5.sql"),
+    ),
 ];
 
 /// What the program hands over at construction.
@@ -188,6 +195,8 @@ pub struct ProjectService {
     pub(crate) coverage_checked: Mutex<HashMap<PlaceId, Instant>>,
     /// The clones whose progress is kept (PRJ-CL-6).
     pub(crate) clones: Mutex<crate::clone::Clones>,
+    /// Per language, the last outcome of looking for its server since Ordin started (PRJ-LSF-5).
+    pub(crate) server_outcomes: Mutex<HashMap<String, crate::languages::ServerOutcome>>,
 }
 
 /// A poisoned lock still holds consistent data: every critical section is one assignment.
@@ -200,7 +209,7 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 impl ProjectService {
     pub const MODULE: &'static str = "projects";
 
-    /// Data Model as `MigrationStep` tuples, versions 1 to 4; the program registers it (SA-RECON-01).
+    /// Data Model as `MigrationStep` tuples, versions 1 to 5; the program registers it (SA-RECON-01).
     /// Module `projects` runs on programs D and P, so it has no PostgreSQL steps.
     // spec: ordin-desktop/components/ProjectService#SA-RECON-01
     pub fn migrations() -> ModuleMigrations {
@@ -263,6 +272,7 @@ impl ProjectService {
             marked_entries: Mutex::new(HashSet::new()),
             coverage_checked: Mutex::new(HashMap::new()),
             clones: Mutex::new(crate::clone::Clones::default()),
+            server_outcomes: Mutex::new(HashMap::new()),
         }))
     }
 

@@ -486,6 +486,28 @@ describe('Settings › Code (SM-NS-1.8)', () => {
     expect(markup).toContain('<select');
   });
 
+  // spec: ordin-desktop/components/ProjectService#PRJ-LSF-5
+  it('PRJ-LSF-5 — a server found names its version; a missing one names its install command; Java is not listed', async () => {
+    const t = await loaded(GROUPS, (tr) =>
+      tr.on('projects.ides', ok([])).on(
+        'projects.language_plugins',
+        ok([
+          plugin({ id: 'p1', language: 'go', default_server: 'gopls', approved_servers: ['gopls'], pinned_version: '0.20.0', server_found: { version: '0.24.0', source: 'path' } }),
+          plugin({ id: 'p2', language: 'rust', server_missing: 'setup-language-server-missing-rust' }),
+          plugin({ id: 'p3', language: 'java', default_server: 'jdtls', approved_servers: ['jdtls'] }),
+        ]),
+      ),
+    );
+    const model = new CodeModel(t.handle);
+    await model.load();
+    const out = text(clean(html(CodeSection, { backend: t.state, model })));
+    expect(out).toContain('version 0.24.0');
+    expect(out).not.toContain('version 0.20.0');
+    expect(out).toContain('Install it with `rustup component add rust-analyzer`, then open the file again.');
+    expect(out).not.toContain('jdtls');
+    expect(out).not.toMatch(/\bjava\b/);
+  });
+
   it('Edge case — no IDE found says so', async () => {
     const t = await loaded(GROUPS, (tr) => tr.on('projects.ides', ok([])).on('projects.language_plugins', ok([])));
     const model = new CodeModel(t.handle);

@@ -14165,6 +14165,31 @@
             "null"
           ]
         },
+        "server_found": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ServerFound"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The server found and checked the last time it was looked for since Ordin started\n(PRJ-LSF-5)."
+        },
+        "server_missing": {
+          "description": "The message id saying why the server was not found or not accepted the last time it was\nlooked for since Ordin started (PRJ-LSF-5).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "server_path": {
+          "description": "The program file of the server the person set in Settings › Code (ProjectService.md\nPRJ-LSF-4).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "server_settings": {
           "description": "The engineer's server settings (JSON object)."
         },
@@ -21844,6 +21869,25 @@
       ],
       "type": "object"
     },
+    "ProjectsSetLanguageServerPathInput": {
+      "additionalProperties": false,
+      "description": "`projects.set_language_server_path` (ProjectService.md PRJ-LSF-4): `path` absent or `null` clears it.",
+      "properties": {
+        "language": {
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "language"
+      ],
+      "type": "object"
+    },
     "ProjectsStartCloneInput": {
       "additionalProperties": false,
       "description": "`projects.start_clone`: `parent` absent or `null` is the default folder (SVC-CL-2).",
@@ -25347,6 +25391,23 @@
         "refused_for_version"
       ],
       "type": "string"
+    },
+    "ServerFound": {
+      "description": "A language server found and checked (ProjectService.md PRJ-LSF-5).",
+      "properties": {
+        "source": {
+          "description": "`set_path`, `path` or `own_folder`.",
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "source"
+      ],
+      "type": "object"
     },
     "ServerLanguage": {
       "enum": [
@@ -40973,6 +41034,19 @@
         "$ref": "#/$defs/Done"
       },
       "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ProjectsSetLanguageServerPathInput"
+      },
+      "ipc_name": "projects_set_language_server_path",
+      "name": "projects.set_language_server_path",
+      "rest_path": "/v1/projects/set_language_server_path",
+      "result": {
+        "$ref": "#/$defs/LanguagePlugin"
+      },
+      "scope": "any"
     },
     {
       "effect": "read",

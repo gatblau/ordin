@@ -18,7 +18,7 @@ use support::*;
 // files.restore_folder_from_bin and app.pick_files (SVC-FO-1 to SVC-FO-3, DSK-FO-1).
 // 492 with files.save_exports (DSK-EXA-1); 493 with workspaces.file_link (SVC-LF-1).
 // 498 with the five group commands (SVC-GR-1 to SVC-GR-5).
-const ROWS: usize = if cfg!(feature = "minutes") { 504 } else { 484 };
+const ROWS: usize = if cfg!(feature = "minutes") { 505 } else { 485 };
 
 const WS: &str = "0192a0f1-1111-7222-8333-444455556666";
 const OTHER: &str = "0192a0f1-2222-7333-8444-555566667777";
@@ -2124,4 +2124,20 @@ fn the_group_wire_types_round_trip() {
         json!({"workspace_id": WS, "parent": ""})
     )
     .is_ok());
+}
+
+// ---- SVC-CG-1 (amendment 2026-12-06): the command the language-server amendment needs ----
+
+// Scenario: Catalogue (SVC-CG-1), the row plan 29 Phase 3 builds; the other rows come with the
+// phases that build their owners' methods.
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-1
+#[test]
+fn svc_cg_catalogue_lists_projects_set_language_server_path_with_scope_any() {
+    let set = command("projects.set_language_server_path").expect("listed");
+    assert_eq!((set.scope, set.effect), (Scope::Any, Effect::Change));
+    let empty = refused(
+        "projects.set_language_server_path",
+        json!({ "language": "", "path": "/opt/tools/gopls" }),
+    );
+    assert_eq!(empty.code, "SVC_INPUT_INVALID");
 }

@@ -4,6 +4,14 @@
   // line when there is none; **Restart** says it restarted). The language server's own settings are not
   // drawn (G-CU-7). (amended January 2026 (user decision))
   //
+  // Each language's server is the person's own (ADR-131): once looked for, the row names the version
+  // found, or carries the sentence naming its install command (ProjectService.md PRJ-LSF-5;
+  // SetupAssistant.md SET-LSF-7). Java is not offered and never listed (PRJ-LSF-1).
+  // SPEC-GAP-1: ScreensModule.md has no line for the found and missing states nor for choosing the
+  // server's program file (PRJ-LSF-4); the row reuses `settings-code-pinned` for the version found and
+  // the Setup Assistant's own sentence for a missing server (plan 29 FU-008).
+  //
+  // spec: ordin-desktop/components/ProjectService#PRJ-LSF-5
   // spec: ordin-desktop/components/ScreensModule#SM-NS-1
   import { onMount } from 'svelte';
 
@@ -43,17 +51,20 @@
   {/if}
   <h4>{t('settings-code-languages')}</h4>
   <p class="intro">{t('settings-code-languages-line')}</p>
-  {#if model.plugins.length === 0}
+  {#if model.plugins.filter((p) => p.language !== 'java').length === 0}
     <p>{t('settings-code-no-languages')}</p>
   {/if}
   <ul class="list-rows languages">
-    {#each model.plugins as plugin (plugin.id)}
+    {#each model.plugins.filter((p) => p.language !== 'java') as plugin (plugin.id)}
       <li class="list-row" data-language={plugin.language}>
         <span class="grow">
           <b class="language">{plugin.language}</b>
           <small>
-            <span class="server">{serverInUse(plugin)}</span>{#if plugin.pinned_version} · {t('settings-code-pinned', { version: plugin.pinned_version })}{/if} · <span class="tag">{t(plugin.source === 'organisation_profile' ? 'settings-code-from-company' : 'settings-code-from-agent')}</span>
+            <span class="server">{serverInUse(plugin)}</span>{#if plugin.server_found} · <span class="found">{t('settings-code-pinned', { version: plugin.server_found.version })}</span>{:else if plugin.pinned_version} · {t('settings-code-pinned', { version: plugin.pinned_version })}{/if} · <span class="tag">{t(plugin.source === 'organisation_profile' ? 'settings-code-from-company' : 'settings-code-from-agent')}</span>
           </small>
+          {#if plugin.server_missing}
+            <small class="missing">{t(`error-${plugin.server_missing}`)}</small>
+          {/if}
         </span>
         <span class="row-actions">
           <label class="switch-line">

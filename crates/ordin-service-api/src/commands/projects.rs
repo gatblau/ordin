@@ -312,6 +312,9 @@ ProjectsConfigureLanguageInput {
 });
 input!(/// `projects.restart_language_server`.
     ProjectsRestartLanguageServerInput { language: String });
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-1
+input!(/// `projects.set_language_server_path` (ProjectService.md PRJ-LSF-4): `path` absent or `null` clears it.
+    ProjectsSetLanguageServerPathInput { language: String, path: Option<String> });
 input!(/// `projects.language_servers_answer`.
     ProjectsLanguageServersAnswerInput { project_id: ProjectId });
 input!(/// `projects.answer_language_servers`.
@@ -438,6 +441,16 @@ impl CommandInput for ProjectsConfigureLanguageInput {
 }
 
 impl CommandInput for ProjectsRestartLanguageServerInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::text(&self.language, 1, 40, "/language")
+    }
+}
+
+/// The owner refuses a path that is not absolute, over 4,096 bytes or holds a NUL as
+/// `PROJ_SERVER_PATH_INVALID` (PRJ-LSF-4); only the shape is checked here, so a path the owner would
+/// trim and accept is never refused.
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-1
+impl CommandInput for ProjectsSetLanguageServerPathInput {
     fn check(&mut self) -> Result<(), InputRejection> {
         rules::text(&self.language, 1, 40, "/language")
     }
@@ -597,6 +610,16 @@ mod tests {
         assert_eq!(at(restart.check()), "/input/language");
         restart.language = "go".into();
         assert!(restart.check().is_ok());
+
+        let mut server_path = ProjectsSetLanguageServerPathInput {
+            language: "go".into(),
+            path: Some("/opt/tools/gopls".into()),
+        };
+        assert!(server_path.check().is_ok());
+        server_path.path = None;
+        assert!(server_path.check().is_ok());
+        server_path.language = String::new();
+        assert_eq!(at(server_path.check()), "/input/language");
         assert!(ProjectsIdesInput {}.check().is_ok());
     }
 

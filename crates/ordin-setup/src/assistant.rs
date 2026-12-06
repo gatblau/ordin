@@ -1,8 +1,7 @@
 //! `SetupAssistant`: construction, registration, the background timer and the read methods
 //! (SetupAssistant.md *Public Interface*, *Internal Logic* C, D.4, E, F.1).
 
-use std::collections::{BTreeMap, HashMap};
-use std::path::PathBuf;
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
@@ -96,18 +95,14 @@ where
 }
 
 /// Durations and values the tests shorten or replace.
-/// One language-server install at a time per `(server, version)` (H.2).
-pub(crate) type InstallLock = Arc<tokio::sync::Mutex<()>>;
-
 pub(crate) struct Tuning {
     pub sign_in_poll: Duration,
     pub sign_in_wait: Duration,
     pub first_check_after: Duration,
-    pub language_table: Vec<LanguageServerEntry>,
     /// The build's update public key (2D-2b), as Tauri's updater writes it.
     pub update_key: Option<String>,
-    /// This computer's platform key; `None` reads `std::env::consts`.
-    pub platform: Option<&'static str>,
+    /// The environment `ensure_language_server` searches (SET-LSF-4); `None` reads this process's.
+    pub language_env: Option<crate::language::LanguageEnv>,
 }
 
 /// The build's language-server table (SA-CLOSE-01).
@@ -133,10 +128,9 @@ impl Default for Tuning {
             sign_in_poll: Duration::from_secs(3),
             sign_in_wait: Duration::from_secs(10 * 60),
             first_check_after: Duration::from_secs(60),
-            language_table: bundled_language_servers(),
             // SPEC-GAP-4: no committed key file yet (SetupAssistant.md SET-UP-18); archives fail closed.
             update_key: None,
-            platform: None,
+            language_env: None,
         }
     }
 }
@@ -148,7 +142,6 @@ pub(crate) struct Inner {
     pub app_version: String,
     pub http: reqwest::Client,
     pub pool: SqlitePool,
-    pub data_root: PathBuf,
     pub probes: RwLock<Vec<Arc<dyn HarnessProbe>>>,
     /// The person's harness choice, registered by the desktop (SET-CHO-1).
     pub choice: RwLock<Option<Arc<dyn HarnessChoice>>>,
@@ -174,7 +167,6 @@ pub(crate) struct Inner {
     pub background_started: AtomicBool,
     pub timers_started: AtomicU32,
     pub closed: watch::Sender<bool>,
-    pub install_locks: Mutex<HashMap<(String, String), InstallLock>>,
     pub no_feed_logged: AtomicBool,
     pub program_versions: Mutex<BTreeMap<String, String>>,
     pub tuning: RwLock<Tuning>,
@@ -182,16 +174,6 @@ pub(crate) struct Inner {
 
 pub struct SetupAssistant {
     pub(crate) inner: Arc<Inner>,
-}
-
-/// The data root: the folder of the Journal's SQLite file.
-// SetupAssistant.md, SA-CLOSE-02: the folder of the Journal's SQLite file.
-// spec: ordin-desktop/components/SetupAssistant#SA-CLOSE-02
-fn data_root_of(pool: &SqlitePool) -> PathBuf {
-    let file = pool.connect_options().get_filename().to_path_buf();
-    file.parent()
-        .map(std::path::Path::to_path_buf)
-        .unwrap_or_default()
 }
 
 impl SetupAssistant {
@@ -241,7 +223,6 @@ impl SetupAssistant {
             );
             return Err(SetupError::permanent("SETUP_STORE_UNSUPPORTED"));
         };
-        let data_root = data_root_of(&pool);
         let inner = Inner {
             ports,
             program: config.program,
@@ -249,7 +230,6 @@ impl SetupAssistant {
             app_version: config.application_version,
             http: config.http,
             pool,
-            data_root,
             probes: RwLock::new(vec![Arc::new(ClaudeCodeProbe::new())]),
             choice: RwLock::new(None),
             pending_choice: Mutex::new(None),
@@ -276,7 +256,6 @@ impl SetupAssistant {
             background_started: AtomicBool::new(false),
             timers_started: AtomicU32::new(0),
             closed: watch::channel(false).0,
-            install_locks: Mutex::new(HashMap::new()),
             no_feed_logged: AtomicBool::new(false),
             program_versions: Mutex::new(BTreeMap::new()),
             tuning: RwLock::new(tuning),

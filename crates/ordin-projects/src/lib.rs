@@ -149,11 +149,12 @@ pub const OPERATION_KINDS: [&str; 12] = [
     "release",
     "close",
 ];
-/// The languages whose pinned servers are confirmed to work in a worktree (C-33). Until a language
+/// The languages whose servers are confirmed to work in a worktree (C-33, passed 2026-12-06 for Go,
+/// Rust and TypeScript, `tests/spike_c33.rs`). Until a language
 /// is listed, change review shows no "new problems" line for it and the `code` tools return
 /// `PROJ_LSP_UNAVAILABLE` for it.
 // spec: ordin-desktop/components/ProjectService#C-33
-pub const WORKTREE_CONFIRMED_LANGUAGES: [&str; 0] = [];
+pub const WORKTREE_CONFIRMED_LANGUAGES: [&str; 3] = ["go", "rust", "typescript"];
 
 /// At most 200 commits per `history` call (Internal Logic 10.1).
 pub(crate) const HISTORY_MAX: u32 = 200;

@@ -183,30 +183,58 @@ impl ToolRegistry for RecordingRegistry {
     }
 }
 
-/// The installer: a program to start, or a refusal.
+/// The installer: a program to start, or a refusal with the Setup Assistant's code.
 pub struct StandInInstaller {
     pub program: Mutex<Option<PathBuf>>,
     /// The arguments of the program; empty for the stand-in, `--stdio` for some real servers.
     pub args: Mutex<Vec<String>>,
     pub calls: Mutex<Vec<(String, String)>>,
+    /// The `set_path` of each call, in order.
+    pub set_paths: Mutex<Vec<Option<PathBuf>>>,
+    /// The code returned when `program` is `None`.
+    pub refusal: Mutex<String>,
+}
+
+impl StandInInstaller {
+    pub fn new(program: Option<PathBuf>) -> StandInInstaller {
+        StandInInstaller {
+            program: Mutex::new(program),
+            args: Mutex::new(Vec::new()),
+            calls: Mutex::new(Vec::new()),
+            set_paths: Mutex::new(Vec::new()),
+            refusal: Mutex::new("SETUP_LANGUAGE_SERVER_NOT_FOUND".to_owned()),
+        }
+    }
 }
 
 #[async_trait::async_trait]
 impl ServerInstaller for StandInInstaller {
-    async fn ensure(&self, language: &str, server: &ServerPin) -> Result<ServerLaunch, String> {
+    async fn ensure(
+        &self,
+        language: &str,
+        server: &ServerPin,
+        set_path: Option<&std::path::Path>,
+    ) -> Result<ServerLaunch, String> {
         self.calls
             .lock()
             .unwrap()
             .push((language.to_owned(), server.name.clone()));
+        self.set_paths
+            .lock()
+            .unwrap()
+            .push(set_path.map(std::path::Path::to_path_buf));
         let program = self.program.lock().unwrap().clone();
         let args = self.args.lock().unwrap().clone();
-        program
-            .map(|program| ServerLaunch {
+        match program {
+            Some(program) => Ok(ServerLaunch {
                 program,
                 args,
                 env: vec![("STAND_IN".to_owned(), "1".to_owned())],
-            })
-            .ok_or_else(|| "refused".to_owned())
+                version: server.version.clone(),
+                source: "path".to_owned(),
+            }),
+            None => Err(self.refusal.lock().unwrap().clone()),
+        }
     }
 }
 
@@ -491,11 +519,7 @@ pub async fn fixture_with(signed_in: SignedIn) -> Fixture {
     let (sender, receiver) = watch::channel(settings());
     let streams = Arc::new(RecordingSink::default());
     let tool_registry = Arc::new(RecordingRegistry::default());
-    let installer = Arc::new(StandInInstaller {
-        program: Mutex::new(lsp_stand_in()),
-        args: Mutex::new(Vec::new()),
-        calls: Mutex::new(Vec::new()),
-    });
+    let installer = Arc::new(StandInInstaller::new(lsp_stand_in()));
     let service = ProjectService::new(ProjectDeps {
         journal: journal.clone(),
         tool_registry: tool_registry.clone(),

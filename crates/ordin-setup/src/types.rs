@@ -201,6 +201,10 @@ pub struct LanguageServerLaunch {
     pub program: std::path::PathBuf,
     pub args: Vec<String>,
     pub env: Vec<(String, String)>,
+    /// The version read by the check (SET-LSF-5, SET-LSF-8).
+    pub version: String,
+    /// `set_path`, `path` or `own_folder` (SET-LSF-8).
+    pub source: String,
 }
 
 // ---------------------------------------------------------------- harness probe
