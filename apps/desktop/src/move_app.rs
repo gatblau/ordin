@@ -122,6 +122,8 @@ pub fn move_bundle(
         Ok(()) => log_step("quarantine", "removed", None),
         Err(code) => log_step("quarantine", "failed", Some(code)),
     }
+    // SPEC-GAP-1: the copy is not registered with Launch Services, so macOS may open the old copy later
+    // (user smoke test 2026-12-06); OrdinDesktop.md DSK-MOVE-4 is drafted for approval.
     if tools.open_after_exit(pid, &target).is_err() {
         log_step("start", "failed", None);
         return Err(MoveError::StartFailed);

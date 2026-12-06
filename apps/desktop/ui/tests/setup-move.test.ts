@@ -32,6 +32,16 @@ describe('The question to move ordin (SM-FS-14)', () => {
     expect(text(html(App, { app }, app))).toContain('Moving ordin…');
   });
 
+  // Smoke test 2026-12-06: the logo tile was an empty `--color-primary` square (black). It holds the mark
+  // (VisualDesign.md V6 *Brand*).
+  it('the logo tile holds the brand mark', async () => {
+    const { app } = await appWith((t) => {
+      t.on('app.install_place', NOT_INSTALLED);
+    });
+    const out = html(App, { app }, app);
+    expect(out).toMatch(/<span class="logo[^"]*"[^>]*>\s*<svg class="brand-mark/);
+  });
+
   it('Edge case — Not now carries on with first start, and nothing is moved', async () => {
     const { app, transport } = await appWith((t) => {
       t.on('app.install_place', NOT_INSTALLED);

@@ -4,6 +4,7 @@
   // One main action, **Move ordin**; **Not now** carries on.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-FS-14
+  import BrandMark from '../../shell/BrandMark.svelte';
   import { i18n, t } from '../../i18n/fluent';
   import ErrorLine from '../ErrorLine.svelte';
   import type { FirstStartModel } from './first-start-model.svelte';
@@ -14,7 +15,7 @@
 <div class="move" lang={i18n.locale}>
   <section class="card" aria-labelledby="move-heading">
     <div class="brand">
-      <span class="logo" aria-hidden="true"></span>
+      <span class="logo" aria-hidden="true"><BrandMark /></span>
       <span class="word">{i18n.product}</span>
     </div>
     <h1 id="move-heading">{t('setup-move-title')}</h1>
@@ -63,6 +64,10 @@
     flex: none;
     border-radius: var(--radius-md);
     background: var(--color-primary);
+    color: var(--color-on-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   h1 {
     font-size: 22px;

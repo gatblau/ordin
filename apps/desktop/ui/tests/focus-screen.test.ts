@@ -53,6 +53,17 @@ describe('SM-WL-4 — Focus on this screen', () => {
     expect(b.getAttribute('aria-pressed')).toBe('false');
   });
 
+  // Smoke test 2026-12-06: the button was drawn at a plain button's 36 px. It takes the pane toggles' size
+  // class, as the other icon buttons of the panes' top rows do.
+  it('the button is the same size class as the pane toggles beside the panes', async () => {
+    const { target } = await window_(store().storage);
+    const b = button(target);
+    expect(b.classList.contains('pane-toggle')).toBe(true);
+    expect(b.querySelector('.icon')?.getAttribute('class')).toBe(
+      target.querySelector('#pane-toggle-rail .icon')?.getAttribute('class'),
+    );
+  });
+
   it('Happy path — focus and back', async () => {
     const { storage, data } = store();
     const { target } = await window_(storage);

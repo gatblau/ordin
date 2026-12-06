@@ -261,7 +261,7 @@ A stored panel width the person set is kept; only the default changes (from 280 
 | Conversation bubble | fill `--color-surface`; border 1 px `--color-line`; radius `--radius-bubble`; padding 10 px 14 px; the person's own: aligned to the end, fill `--color-accent-soft`; a turn at most 780 px wide | `.bubble`, `.turn` |
 | *Talking to* band | fill `--color-accent-soft`; text `--color-accent-ink`; padding 8 px 16 px; *Control* text | `.talking` |
 | Rail section heading | *Small* text, upper case, letter spacing 0.04 em, `--color-text-muted` | `.rail h2` |
-| Brand | logo tile 28 px square, radius `--radius-md`, fill `--color-primary`; the word in *Screen title* | `.brand`, `.logo` |
+| Brand | logo tile 28 px square, radius `--radius-md`, fill `--color-primary`, holding the prototype's `b-mark` at 20 px, centred, in `--color-on-primary` (*corrected 2026-12-06 after the user's smoke test: the tile was drawn empty and read as a black square; the prototype's `.logo` holds the mark*); the word in *Screen title* | `.brand`, `.logo` |
 | Run-state dot | 14 px circle, glyph 10 px in `--color-on-status`; empty: `--color-line-strong`, no glyph; running now: `--color-accent`, glyph •; finished: `--color-done`, glyph ✓; waiting: `--color-waiting`, glyph !; refused or failed: `--color-danger`, glyph × | `.dot` |
 
 **Borders that are not control borders.** Rail items, *Needs you* items and tabs keep the prototype's divider borders (`--color-line`, `--color-waiting-line`, and none for an unselected tab): each is identified by its words and fill, so WCAG 1.4.11 asks no 3:1 border of them (ADR-116 item 2).

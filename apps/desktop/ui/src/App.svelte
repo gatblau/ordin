@@ -266,7 +266,7 @@
   <button
     type="button"
     id="focus-screen-toggle"
-    class="icon-btn focus-screen"
+    class="pane-toggle focus-screen"
     aria-pressed={focusScreen.on}
     aria-label={label}
     title={label}
@@ -387,7 +387,8 @@
     min-height: 0;
     padding: 0;
   }
-  .pane-toggle.agent-work[aria-pressed='true'] {
+  .pane-toggle.agent-work[aria-pressed='true'],
+  .pane-toggle.focus-screen[aria-pressed='true'] {
     background: var(--color-accent-soft);
     color: var(--color-accent-ink);
   }
