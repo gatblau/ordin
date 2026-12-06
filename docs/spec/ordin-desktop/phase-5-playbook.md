@@ -1334,8 +1334,8 @@ Items named in a component spec:
 | C-29 | Context-window use is readable; a fresh seeded session can start | 20 Usage Planner, 32 Session Supervisor, 57 Ordin Host |
 | C-30 | `glab` signs in with no terminal and serves git | 45 Project Service |
 | C-31 | ACP permission requests and IDE support (OQ-33) | 4 Runtime Adapter interface |
-| C-32 | Installed IDEs found and started with a folder | 45 Project Service |
-| C-33 | Pinned language servers work in a worktree | 45 Project Service |
+| C-32 | Installed IDEs found and started with a folder — passed 2026-12-06 on macOS (IntelliJ IDEA and Visual Studio Code found, IntelliJ IDEA opened the folder) and Windows (Visual Studio Code found and opened the folder); `crates/ordin-projects/tests/spike_c32.rs` | 45 Project Service |
+| C-33 | Pinned language servers work in a worktree — passed 2026-12-06 on Linux and Windows for gopls, rust-analyzer and typescript-language-server installed by the person (ADR-131); `crates/ordin-projects/tests/spike_c33.rs` | 45 Project Service |
 | C-35 | Memory indexes Markdown pages by section, no LLM on read | 42 Memory Service, 53 Knowledge Service |
 | C-36 | Home, changed marks and search within A-03 and A-21 without a model | 38 File Service, 58 Home and Search |
 | C-37 | Model and thinking level per session; usage reported | 4 Runtime Adapter interface, 17 Hosted Agent Adapter, 18 Slack Thread Adapter, 20 Usage Planner, 46 Claude Local Adapter, 47 Copilot Local Adapter |
@@ -1419,7 +1419,7 @@ Items Phase 1 assigns to a component but no component spec names; they bound the
 | C-97 (*added January 2026, ADR-112*) | The Open Knowledge Format's licence permits stating conformance | documentation step of §7.11 (wording only; no build step gated) |
 | C-98 (*added January 2026, ADR-113*) | One fixed model turn per document yields facts that pass ordin's checks, at a measured cost | 78 Knowledge Reader (§7.11 *Reading*) |
 
-Confirmed or withdrawn, and so gating nothing: C-19 (passed for streamed JSON, progress and resume), C-24 (withdrawn, ADR-078), C-26 (passed with `--restricted`), C-61 (settled, result (b)), C-72 (withdrawn, decision 78).
+Confirmed or withdrawn, and so gating nothing: C-19 (passed for streamed JSON, progress and resume), C-24 (withdrawn, ADR-078), C-26 (passed with `--restricted`), C-32 and C-33 (passed 2026-12-06), C-61 (settled, result (b)), C-72 (withdrawn, decision 78).
 
 ---
 
