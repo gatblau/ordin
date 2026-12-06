@@ -1,4 +1,4 @@
-//! ordin moves itself to the person's Applications folder (OrdinDesktop.md DSK-MOVE-1 to DSK-MOVE-4;
+//! ordin moves itself to the person's Applications folder (OrdinDesktop.md DSK-MOVE-1 to DSK-MOVE-5;
 //! plan 08 Phase 19). macOS only: elsewhere ordin counts as installed and nothing is moved. The rule
 //! and the move are functions of paths and of a [`MoveTools`], so both are testable without a Mac
 //! bundle; [`SystemTools`] runs the real `ditto`, `xattr` and `open`.
@@ -10,6 +10,9 @@ use std::time::{Duration, Instant};
 
 /// The longest any one tool may run (DSK-MOVE-2).
 pub const TOOL_LIMIT: Duration = Duration::from_secs(120);
+
+/// Launch Services' registration tool (DSK-MOVE-5).
+pub const LSREGISTER: &str = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
 
 /// Why a move failed (DSK-MOVE-3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,14 +125,52 @@ pub fn move_bundle(
         Ok(()) => log_step("quarantine", "removed", None),
         Err(code) => log_step("quarantine", "failed", Some(code)),
     }
-    // SPEC-GAP-1: the copy is not registered with Launch Services, so macOS may open the old copy later
-    // (user smoke test 2026-12-06); OrdinDesktop.md DSK-MOVE-4 is drafted for approval.
+    register(bundle, &target, tools);
     if tools.open_after_exit(pid, &target).is_err() {
         log_step("start", "failed", None);
         return Err(MoveError::StartFailed);
     }
     log_step("start", "after_exit", None);
     Ok(target)
+}
+
+/// DSK-MOVE-5: registers the copy with Launch Services, so the Dock, Spotlight and Finder open it, then
+/// removes the old copy's registration when its folder is writable (a mounted disk image is not). The
+/// old copy's files are not touched. A failure is logged as `move.register` and the move goes on.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-5
+fn register(bundle: &Path, target: &Path, tools: &dyn MoveTools) {
+    let logged = |step: &'static str, result: Result<(), i32>| match result {
+        Ok(()) => tracing::info!(
+            component = "desktop",
+            step,
+            outcome = "done",
+            "move.register"
+        ),
+        Err(code) => {
+            tracing::warn!(
+                component = "desktop",
+                step,
+                outcome = "failed",
+                code,
+                "move.register"
+            )
+        }
+    };
+    logged(
+        "register_copy",
+        tools.run(LSREGISTER, &[OsStr::new("-f"), target.as_os_str()]),
+    );
+    let writable = bundle.parent().is_some_and(|folder| {
+        tools
+            .run("/bin/test", &[OsStr::new("-w"), folder.as_os_str()])
+            .is_ok()
+    });
+    if writable {
+        logged(
+            "unregister_old",
+            tools.run(LSREGISTER, &[OsStr::new("-u"), bundle.as_os_str()]),
+        );
+    }
 }
 
 /// The real tools.
@@ -226,13 +267,27 @@ mod tests {
     struct FakeTools {
         ditto_fails: bool,
         start_fails: bool,
+        /// The running bundle's folder is not writable, as a mounted disk image is not.
+        read_only: bool,
+        register_fails: bool,
         calls: RefCell<Vec<String>>,
+        lsregister: RefCell<Vec<(String, PathBuf)>>,
         opened: RefCell<Option<(u32, PathBuf)>>,
     }
 
     impl MoveTools for FakeTools {
         fn run(&self, program: &str, args: &[&OsStr]) -> Result<(), i32> {
             self.calls.borrow_mut().push(program.to_owned());
+            if program == "/bin/test" {
+                return if self.read_only { Err(1) } else { Ok(()) };
+            }
+            if program == LSREGISTER {
+                self.lsregister.borrow_mut().push((
+                    args[0].to_string_lossy().into_owned(),
+                    PathBuf::from(args[1]),
+                ));
+                return if self.register_fails { Err(5) } else { Ok(()) };
+            }
             if program == "/usr/bin/ditto" {
                 let (from, to) = (Path::new(args[0]), Path::new(args[1]));
                 if self.ditto_fails {
@@ -281,15 +336,72 @@ mod tests {
         let home = root.0.join("home");
         std::fs::create_dir_all(&home).unwrap();
         let app = bundle(&root.0, "Volumes/ordin");
-        let tools = FakeTools::default();
+        let tools = FakeTools {
+            read_only: true,
+            ..FakeTools::default()
+        };
         let target = move_bundle(&app, &home, "2026-02-12 18.00.00", 42, &tools).unwrap();
         assert_eq!(target, home.join("Applications/ordin.app"));
         assert_eq!(
             std::fs::read(target.join("Contents/MacOS/ordin")).unwrap(),
             b"new"
         );
-        assert_eq!(*tools.calls.borrow(), ["/usr/bin/ditto", "/usr/bin/xattr"]);
+        assert_eq!(
+            *tools.calls.borrow(),
+            ["/usr/bin/ditto", "/usr/bin/xattr", LSREGISTER, "/bin/test"]
+        );
         assert_eq!(*tools.opened.borrow(), Some((42, target)));
+    }
+
+    // Scenario: Edge — ordin opened again after the move is the moved copy (DSK-MOVE-5)
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-5
+    #[test]
+    fn edge_the_copy_is_registered_and_the_old_copy_unregistered() {
+        let root = Dir::new("register");
+        let home = root.0.join("home");
+        let app = bundle(&home, "Downloads");
+        let tools = FakeTools::default();
+        let target = move_bundle(&app, &home, "s", 9, &tools).unwrap();
+        assert_eq!(
+            *tools.lsregister.borrow(),
+            [
+                ("-f".to_owned(), target.clone()),
+                ("-u".to_owned(), app.clone())
+            ]
+        );
+        assert!(app.exists(), "the old copy's files are not touched");
+        assert_eq!(*tools.opened.borrow(), Some((9, target)));
+    }
+
+    // Scenario: Edge — opened from the disk image, only the copy is registered (DSK-MOVE-5)
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-5
+    #[test]
+    fn edge_a_disk_image_copy_is_never_unregistered() {
+        let root = Dir::new("register-dmg");
+        let home = root.0.join("home");
+        let app = bundle(&root.0, "Volumes/ordin");
+        let tools = FakeTools {
+            read_only: true,
+            ..FakeTools::default()
+        };
+        let target = move_bundle(&app, &home, "s", 9, &tools).unwrap();
+        assert_eq!(*tools.lsregister.borrow(), [("-f".to_owned(), target)]);
+    }
+
+    // Scenario: Error — registering fails and the move goes on (DSK-MOVE-5)
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-MOVE-5
+    #[test]
+    fn error_a_failed_registration_is_logged_and_the_move_goes_on() {
+        let root = Dir::new("register-fails");
+        let home = root.0.join("home");
+        let app = bundle(&home, "Downloads");
+        let tools = FakeTools {
+            register_fails: true,
+            ..FakeTools::default()
+        };
+        let target = move_bundle(&app, &home, "s", 3, &tools).unwrap();
+        assert_eq!(tools.lsregister.borrow().len(), 2, "both steps are tried");
+        assert_eq!(*tools.opened.borrow(), Some((3, target)));
     }
 
     // Scenario: Edge case — an older copy is there
