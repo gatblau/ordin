@@ -2415,7 +2415,7 @@ function useTurn(free){ if (free) USE.free++; else { USE.turns++; if (USE.lv.tal
 function drawSetUse(){
   const pct = USE.turns ? Math.round(100 * USE.small / USE.turns) : 0, opt = (v, cur, label) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(label)}</option>`;
   const tog = (k, label, line) => `<label class="toggle usetog"><input type="checkbox" data-act-change="useTog" data-arg="${k}" ${USE[k] ? 'checked' : ''}><span><b>${esc(label)}</b><small>${esc(line)}</small></span></label>`;
-  const sel = (k, label, line, opts) => { const lk = (S.useLocked || []).includes(k); return `<label class="toggle usetog"><span><b>${esc(label)}</b><small>${esc(line)}${lk ? ' <b>Set by your company</b>' : ''}</small></span><select data-act-change="useSel" data-arg="${k}" aria-label="${esc(label)}${lk ? ', set by your company' : ''}" ${lk ? 'disabled' : ''}>${opts.map(o => opt(o[0], USE[k], o[1])).join('')}</select></label>`; };
+  const sel = (k, label, line, opts) => { const lk = (S.useLocked || []).includes(k); return `<label class="toggle usetog"><span><b>${esc(label)}</b><small>${esc(line)}${lk ? ' <b>Set in your shared settings</b>' : ''}</small></span><select data-act-change="useSel" data-arg="${k}" aria-label="${esc(label)}${lk ? ', set in your shared settings' : ''}" ${lk ? 'disabled' : ''}>${opts.map(o => opt(o[0], USE[k], o[1])).join('')}</select></label>`; };
   $('#setUseBody').innerHTML = `<div class="usetoday" id="useToday"><b>Today</b> you’ve used ${shareWords(USE.turns / DAYTURNS)} of a typical day’s plan. ${pct >= 50 ? 'Most work ran on the lighter, cheaper setting.' : 'Most work needed the stronger setting.'}<details class="small"><summary>Details</summary><span class="muted">${USE.turns} model turns · ${pct}% on smaller models · ${USE.free} answered by ordin without the model</span></details></div>
     <fieldset class="usepick"><legend>How Ordin uses your plan</legend>
       ${Object.entries(PRESETS).map(([k, p]) => `<label class="usecard${USE.pick === k ? ' on' : ''}"><input type="radio" name="usePick" value="${k}" data-act-change="usePick" ${USE.pick === k ? 'checked' : ''}><span><b>${esc(p.label)}${k === 'balanced' ? ' <span class="muted small">(default)</span>' : ''}</b><small>${esc(p.line)}</small></span></label>`).join('')}
@@ -2432,7 +2432,7 @@ function drawSetUse(){
       <div class="uselv">${KINDS.map(([k, label]) => `<label class="toggle usetog"><span><b>${esc(label)}</b>${NOTOP[k] ? `<small>${esc(NOTOP[k])}</small>` : ''}</span><select data-act-change="useLv" data-arg="${k}" aria-label="Model for ${esc(label.toLowerCase())}">${LEVELS.map((l, i) => i === 3 && NOTOP[k] ? '' : opt(i, USE.lv[k], l)).join('')}</select></label>`).join('')}</div>
       ${tog('perRun', 'Show usage on each run', 'How much of your plan each run used, on its progress.' + (engOn() ? ' In a workspace with code you also see tokens.' : ''))}
       ${sel('daily', 'Pause work Ordin starts after', 'Counted against a typical day’s use of your plan; work you start yourself is not paused.', [['0', 'No daily limit'], ['100', 'Half a typical day’s use'], ['200', 'A typical day’s use'], ['400', 'Twice a typical day’s use']])}
-      ${engOn() ? `<p class="muted small">For people who code: Smaller and quicker is Haiku, Standard is Sonnet and Most capable is Opus on Claude; on Copilot, Automatic is Copilot’s own choice, and some models count as more than one request. Set by your company’s profile.</p>` : ''}</details>`;
+      ${engOn() ? `<p class="muted small">For people who code: Smaller and quicker is Haiku, Standard is Sonnet and Most capable is Opus on Claude; on Copilot, Automatic is Copilot’s own choice, and some models count as more than one request. Set in your shared settings’s profile.</p>` : ''}</details>`;
 }
 /* An estimate before heavy work (§5.7, §5.18) */
 // Use is said as a share of a typical day's use of the plan (R4.1, R18.2); model turns stay under Details
@@ -2537,9 +2537,9 @@ function longHint(){
    Started from the tree, a menu or a button, adding documents or a code repository opens a screen in the centre, like the
    agent library: choose where, sign in once if that place needs it, choose what to link, done. Asking Ordin in words opens the
    same screen with Ordin's best match first (UX-A33). Linking only reads; nothing is copied and nothing leaves the computer. */
-const ADDSRC = [['SharePoint', 'sp', 'Company sites and libraries, typically Word and PowerPoint'], ['Confluence', 'cf', 'Spaces and page trees'],
+const ADDSRC = [['SharePoint', 'sp', 'SharePoint sites and libraries, typically Word and PowerPoint'], ['Confluence', 'cf', 'Spaces and page trees'],
   ['GitHub', 'gh', 'Markdown documents in a repository'], ['GitLab', 'gl', 'Markdown documents in a repository on your company’s GitLab'],
-  ['This computer', 'lc', 'A folder on this computer'], ['Email', 'ml', 'Messages from people or companies, or a folder in your mailbox'], ['A code repository', 'code', 'Code from GitHub or GitLab; it appears under Code']];
+  ['This computer', 'lc', 'A folder on this computer'], ['Email', 'ml', 'Messages from the senders you choose, or a folder in your mailbox'], ['A code repository', 'code', 'Code from GitHub or GitLab; it appears under Code']];
 const needsSignIn = k => (k === 'gl' && !S.glSigned) || (k === 'code-gl' && !S.glSigned) || (k === 'sp' && S.msNeed);
 const addData = (kind = '') => ({type:'addsrc', key:'addsrc', title:'Add to this workspace', ws:S.ws, kind, step:kind ? 'pick' : 'where'});
 function openAddSrc(kind){
@@ -3752,7 +3752,7 @@ function flowFinish(p, f, st, o){
 function wfRedraw(name){ const id = scrOf().keys['wf:' + name]; if (id && BL[id]) draw(id); }
 /* Sharing through GitHub and GitLab (ADR-066): a workflow lives as a file in a repository folder; sending it is a change, approved like any send back */
 const WFREPOS = [{origin:'gh', where:'acme/supplier-portal › workflows'}, {origin:'gl', where:'procurement/shared-workflows'}];
-const COMPANYFLOWS = [{name:'Weekly supplier digest', note:'Company workflows · set by IT · 3 steps for Supplier analyst', origin:'gh', where:'acme/company-workflows'}];
+const COMPANYFLOWS = [{name:'Weekly supplier digest', note:'Shared workflows · set by IT · 3 steps for Supplier analyst', origin:'gh', where:'acme/company-workflows'}];
 function wfShareCard(b, repo){ const f = b.wf, file = `${f.name}.workflow.yaml`, upd = f.shared && f.shared.pending;
   return approvalCard({title:upd ? `Send the change to “${f.name}” back to ${ORIGIN[repo.origin]}?` : `Share “${f.name}” in ${ORIGIN[repo.origin]}?`, where:`${ORIGIN[repo.origin]} — ${repo.where}`, affects:`${file}${upd ? ` (version ${f.ver})` : ' (a new file)'}`,
     changes:`One file is committed and pushed, or a ${repo.origin === 'gl' ? 'merge' : 'pull'} request is opened if the folder needs a review. It holds the steps, the agents’ names and the limits; no documents, links, folder access or history. Everyone who can open the repository can use it.`,
@@ -4211,7 +4211,7 @@ ACT.dropOnce = (t) => { t.parentElement.querySelectorAll('button').forEach(b => 
    labelled so, and it passes or fails nothing. Publishing sends the draft for review to an agent repository on GitHub, in that
    repository's format (ADR-087); its owners approve it there. The person sees "the review on GitHub", never a pull request number. */
 /* Agent repositories (ADR-086, ADR-087, UX-A56): each has a display name, a host and a format; its address is never shown after it is added.
-   The profile names some ("Set by your company"); the person may add more. `pub` says whether the person can send a draft for review there. */
+   The profile names some ("Set in your shared settings"); the person may add more. `pub` says whether the person can send a draft for review there. */
 const REPOS0 = () => [
   {id:'co', name:'Company agents', host:'GitHub', fmt:'ordin', company:true, pub:true, signed:true, reviewers:'Legal Operations and Procurement Systems'},
   {id:'eng', name:'Engineering agents', host:'GitHub', fmt:'APM', company:true, pub:false},
@@ -4890,7 +4890,7 @@ const MAILMSGS = () => [
 const mailOf = (ws = S.ws) => { const w = WS.get(ws); if (w && !w.mail) w.mail = ws === 'Q3 supplier review'
   ? {links:[{id:'ml1', name:'Inbox › Suppliers', kind:'folder', count:2}], grants:{}, drafts:{}, msgs:MAILMSGS(), checked:'10:15', seq:0}
   : {links:[], grants:{}, drafts:{}, msgs:[], checked:'', seq:0}; return w?.mail || {links:[], grants:{}, drafts:{}, msgs:[]}; };
-const outMark = m => m.out ? ` <span class="st need"><span aria-hidden="true">↗</span>Outside the company</span>` : '';
+const outMark = m => m.out ? ` <span class="st need"><span aria-hidden="true">↗</span>Outside your email domain</span>` : '';
 const mailParas = t => t.split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
 function openMailList(linkId){ const m = mailOf(), l = m.links.find(x => x.id === linkId) || m.links[0]; if (!l) return null; l.count = 0; drawWs();
   return openKeyed('ml:' + l.id, () => ({type:'maillist', title:l.name, link:l.id, ws:S.ws, sub:`${m.msgs.length} messages · checked at ${m.checked}`}), {focus:true}); }
@@ -4931,7 +4931,7 @@ function redrawMail(){ SCREL.forEach((el, id) => { if (BL[id]?.type === 'mail' |
 /* The approval card is built from the draft itself, never from an agent's words (ADR-070) */
 function mailSendCard(id){ const m = mailOf(), d = m.drafts[id];
   const a = {need:`Send this email to ${d.to[0].name}?`, title:`Send this email to ${d.to[0].name}?`, where:`From you (${ME}), from your own mailbox`,
-    affects:d.to.map(r => `${r.name} <${r.addr}>${r.out ? ' — Outside the company' : ''}`).join(', '),
+    affects:d.to.map(r => `${r.name} <${r.addr}>${r.out ? ' — Outside your email domain' : ''}`).join(', '),
     changes:`Subject: “${d.subj}”. Drafted by ${d.by}${d.edited ? ', edited by you' : ''}${d.re ? `, in reply to “${m.msgs.find(x => x.id === d.re)?.subj}”` : ''}. No attachments.`,
     items:[{file:'The message, as it will be sent', summary:'', text:mailText(d)}], reviewOpen:true, review:false, extra:{label:'Edit', act:'mailEdit', arg:id},
     verb:'Send', no:'Not now', foot:'Nothing is sent until you choose Send.',
@@ -4961,16 +4961,16 @@ function drawSetMail(){ const el = $('#setMailBody'); if (!el) return;
     <label class="toggle"><input type="checkbox" data-act="mailSig" ${VOICE.sig !== false ? 'checked' : ''}> Add my signature</label>
     <label class="toggle"><input type="checkbox" checked disabled> Say at the bottom that an agent drafted it <span class="muted small">— required by your company</span></label>
     <label class="toggle">Check for new email <select><option>Every 15 minutes</option><option>Only when I open the workspace</option></select></label>
-    <p class="small muted" style="margin-bottom:0">Set by your company:</p><ul class="small muted" style="margin-top:2px">${[`Your mail server is ${MAILSRV}, always over an encrypted connection`, S.mailInsideOnly ? 'You can email people inside the company only' : 'You can email people outside the company', 'At most 20 people per email'].map(l => `<li>${esc(l)}</li>`).join('')}</ul>
+    <p class="small muted" style="margin-bottom:0">Set in your shared settings:</p><ul class="small muted" style="margin-top:2px">${[`Your mail server is ${MAILSRV}, always over an encrypted connection`, S.mailInsideOnly ? 'You can email people inside the company only' : 'You can email people outside the company', 'At most 20 people per email'].map(l => `<li>${esc(l)}</li>`).join('')}</ul>
     <h4 style="margin:12px 0 4px">Email in your workspaces</h4><div class="lrows">${rows || '<p class="muted small">No workspace links email yet. Add it from a workspace’s “Add to this workspace”.</p>'}</div>`; }
 /* Sign in to the company's mail server (ADR-071, UX-A45): IT names the server; the person gives only their address and password.
    A refused password is not tried again until the person presses Sign in again. */
 const MAILSRV = 'mail.northwind-group.com';
 const mailSignForm = (back, err, insecure) => `<div class="libd mailsign"><h4 style="margin:0">Sign in to your company’s email</h4>
     ${insecure ? '<div class="engnote" role="alert"><span class="grow">Your company’s mail server can’t be reached securely. Ask IT.</span><button class="btn small" data-act="mailAskIT">Ask IT</button></div>' : ''}
-    <p class="small">Your company’s mail server: <b>${MAILSRV}</b> <span class="muted">(set by your company)</span></p>
+    <p class="small">Your company’s mail server: <b>${MAILSRV}</b> <span class="muted">(set in your shared settings)</span></p>
     <label>Email address<input type="email" value="${ME}" autocomplete="username" aria-describedby="mailadh"></label>
-    <p class="small muted" id="mailadh" style="margin-top:-4px">Filled in from your company account. Change it only if you use another address for email.</p>
+    <p class="small muted" id="mailadh" style="margin-top:-4px">Filled in from your work account. Change it only if you use another address for email.</p>
     <p class="small">Your company’s mail server doesn’t use a browser sign-in, so this is the one password ordin asks for. It goes only to ${MAILSRV} and is kept in this computer’s keychain.</p>
     <label>Password<span class="pw"><input type="password" value="${S.mailPwOk ? '••••••••••' : '••••••'}" autocomplete="current-password" aria-describedby="mailpwh"><button class="btn small" data-act="mailShowPw" type="button">Show</button></span></label>
     <p class="small muted" id="mailpwh">If your company gives you an app password for email, use that.</p>
@@ -5036,8 +5036,8 @@ SCENES.splice(SCENES.findIndex(([g]) => g.startsWith('§5.21')) + 1, 0, ['§5.22
     cap('§5.22 Reading email', 'Ordin reads only the email this workspace links (Inbox › Suppliers) and cites the message. The Email group in the tree counts new messages, and Home lists them. Senders outside the company are marked.'); }],
   ['mailDraft', 'Reply with Ordin: allow the agent once, it drafts, you check the draft', () => { base(); mailTree(); openMail('e4'); later(300, () => { you('Reply to Dan Moss: we accept £395 a day if they hold it until March'); mailReplyFlow('e4'); });
     cap('§5.22 Drafting', 'The first time, Ordin asks whether Supplier analyst may read and draft email here — it can never send. Choose “Allow read and draft”: the draft opens beside us, kept on this computer. Edit it with the toolbar, then Send… opens the approval card.'); }],
-  ['mailSend', 'Send…: the approval card built from the draft, with Outside the company marked', () => { base(); mailTree(); const m = mailOf(); m.grants['Supplier analyst'] = 'draft'; const id = makeDraft('e4', 'Supplier analyst'); openDraft(id); ACT.mailSend(null, id);
-    cap('§5.22, §5.5 Sending', 'The card is built from the draft, not from the agent’s words: from you, to Dan Moss — Outside the company, the subject and the whole message with your signature. Send, Edit or Not now. There is no setting that skips this card.'); }],
+  ['mailSend', 'Send…: the approval card built from the draft, with Outside your email domain marked', () => { base(); mailTree(); const m = mailOf(); m.grants['Supplier analyst'] = 'draft'; const id = makeDraft('e4', 'Supplier analyst'); openDraft(id); ACT.mailSend(null, id);
+    cap('§5.22, §5.5 Sending', 'The card is built from the draft, not from the agent’s words: from you, to Dan Moss — Outside your email domain, the subject and the whole message with your signature. Send, Edit or Not now. There is no setting that skips this card.'); }],
   ['mailUnsure', 'Not sure this was sent: ordin checks Sent before offering again', () => { base(); mailTree(); const m = mailOf(), id = makeDraft('e4', 'Supplier analyst'); m.drafts[id].state = 'unsure'; openDraft(id);
     cap('§5.22, §8 Not sure this was sent', 'ordin stopped while sending. The draft says so, and Check Sent looks for it in your Sent folder before anything is offered again, so it is never sent twice.'); }],
   ['mailMissing', 'Not in your Sent folder after a crash: Send again or Mark as sent', () => { base(); mailTree(); const m = mailOf(), id = makeDraft('e4', 'Supplier analyst'); m.drafts[id].state = 'missing'; openDraft(id);
@@ -5300,12 +5300,12 @@ function histInput(t){ HIST.raw = t.value; const v = t.value.trim(), ok = /^\d+$
   const e = $('#histErr'); if (e) { e.hidden = ok; e.textContent = HIST.err; } t.setAttribute('aria-invalid', String(!ok)); }
 
 /* Agent repositories in Settings (ADR-086, ADR-087, UX-A56): each by its display name, where it is and its number of agents;
-   its format only in a workspace that links code (XR7); the company's carry "Set by your company" and cannot be removed */
+   its format only in a workspace that links code (XR7); the company's carry "Set in your shared settings" and cannot be removed */
 const fmtWord = f => f === 'APM' ? 'APM format' : 'ordin format';
 const repoCount = x => LIBRARY.filter(a => repoOf(a) === x.name && !a.mine).length;
 function drawSetRepo(){ const el = $('#setRepoBody'); if (!el) return;
   el.innerHTML = `<p class="muted small">Where the agents in your agent library come from.</p>
-    <div class="lrows">${REPOS.map(x => { const n = repoCount(x); return `<div class="lrow"><span class="grow">${esc(x.name)}<small>On ${esc(x.host)}${engOn() ? ` · ${fmtWord(x.fmt)}` : ''} · ${n} agent${n === 1 ? '' : 's'}${x.company ? ' · Set by your company' : ''}</small></span>${x.pub ? `<button class="btn small" data-act="repoParts" data-arg="${esc(x.id)}">Show its parts</button>` : ''}${x.company ? '' : `<button class="btn small" data-act="repoRemove" data-arg="${esc(x.id)}">Remove ${esc(x.name)}…</button>`}</div>`; }).join('')}</div>
+    <div class="lrows">${REPOS.map(x => { const n = repoCount(x); return `<div class="lrow"><span class="grow">${esc(x.name)}<small>On ${esc(x.host)}${engOn() ? ` · ${fmtWord(x.fmt)}` : ''} · ${n} agent${n === 1 ? '' : 's'}${x.company ? ' · Set in your shared settings' : ''}</small></span>${x.pub ? `<button class="btn small" data-act="repoParts" data-arg="${esc(x.id)}">Show its parts</button>` : ''}${x.company ? '' : `<button class="btn small" data-act="repoRemove" data-arg="${esc(x.id)}">Remove ${esc(x.name)}…</button>`}</div>`; }).join('')}</div>
     ${S.repoLocked ? '<div class="engnote" style="margin-top:8px"><span class="grow">Your company manages the agent repositories. Ask IT to add one.</span><button class="btn small" data-act="repoIT">Send to IT</button></div>'
       : '<div class="row" style="margin-top:8px"><button class="btn small" data-act="repoAdd">Add an agent repository…</button></div>'}`; }
 /* Add an agent repository… (§5.2): a short screen in the centre, like Add to this workspace. The person pastes the web address
@@ -5402,7 +5402,7 @@ addScenes('§5.1 ', [
   ['signinFirst', 'A sign-in asked the first time an agent needs it, with the reason', () => { base(); you('Ask Release planner whether the support agent has seen problems with this release');
     say('Release planner needs you to sign in to Slack to ask the support agent.', {acts:[['Sign in to Slack', 'signinGo']]});
     later(300, () => { you('Check the HR policy pages for the notice rules'); say('Supplier analyst needs you to sign in with your company account to read the HR policy pages.', {acts:[['Sign in with your company account', 'signinGo']]}); });
-    cap('§5.1 Signing in later', 'Getting ready asks only for the agent service. Your company account and Slack are asked for the first time an agent needs them, with the reason in one sentence. The sign-in opens in your browser; ordin asks for a password only for your company’s mail server.'); }],
+    cap('§5.1 Signing in later', 'Getting ready asks only for the agent service. Your work account and Slack are asked for the first time an agent needs them, with the reason in one sentence. The sign-in opens in your browser; ordin asks for a password only for your company’s mail server.'); }],
   ['noClaude', 'First start: no Claude access, and Ask IT for Claude access', () => { base(false); setupScreen('noclaude');
     cap('§5.1, §6 No Claude access', 'Press “Sign in to Claude”: your account has no Claude access yet. The one action is “Ask IT for Claude access”, which shows what will be sent on a card before anything is sent.'); }]]);
 addScenes('§5.2 ', [
@@ -5411,8 +5411,8 @@ addScenes('§5.2 ', [
     cap('§5.2 Updates', 'An update that changes nothing about what the agent may do is applied between runs, without a question, and the agent says so. An update that changes more reaches Needs you as “A new version of …” with what changed (see the scene before).'); }],
   ['libraryRepos', 'The agent library from several agent repositories: “From:” on each agent, a filter by repository', () => { base(); const el = openKeyed('library', libData, {focus:true}); Object.assign(BL[el.id], {focus:'Release planner'}); draw(el.id, el);
     cap('§5.2, ADR-086, UX-A56 Agent repositories', 'Each agent says which agent repository it comes from, by its name: Company agents, Engineering agents, Procurement team agents. Choose one in “All agent repositories” to see only its agents. Agents from APM-format and ordin-format repositories look and are added the same way; the format is shown only in Settings.'); }],
-  ['repoSettings', 'Settings › Agent repositories: set by your company, your own, Remove…', () => { base(); settingsAt('#setRepo');
-    cap('§5.2, §4 Settings › Agent repositories', 'Each repository by its name, where it is, its format and how many agents it offers. The company’s say “Set by your company” and can’t be removed; one you added has “Remove …”, a confirmation. No repository address is shown.'); }],
+  ['repoSettings', 'Settings › Agent repositories: set in your shared settings, your own, Remove…', () => { base(); settingsAt('#setRepo');
+    cap('§5.2, §4 Settings › Agent repositories', 'Each repository by its name, where it is, its format and how many agents it offers. The company’s say “Set in your shared settings” and can’t be removed; one you added has “Remove …”, a confirmation. No repository address is shown.'); }],
   ['repoAdd', 'Add an agent repository: paste its web address, ordin checks it, name it, Add', () => { base(); const el = openRepoAdd(); BL[el.id].url = 'https://github.com/acme/finance-agents'; draw(el.id, el);
     cap('§5.2, ADR-086 Adding an agent repository', 'The web address is pasted once. Press Check: ordin checks it with your GitHub sign-in and says in one line what it found and what you can do with it. Change the name to “Finance team agents”, then Add: its 12 agents appear in the library with that name on their “From:” line, and the address isn’t shown again. Try an address with “private” in it to see one you can’t read.'); }],
   ['repoLocked', 'Your company manages the agent repositories: Send to IT', () => { base(); S.repoLocked = true; settingsAt('#setRepo');
@@ -5487,8 +5487,8 @@ addScenes('§5.17', [
   ['findCount', 'Search or go to: the number of results is announced; Actions use the conversation’s names', () => { base(); openFind('a');
     cap('§5.17, §10 Search or go to', 'As you type, a screen reader hears how many results there are. Actions use the names of the conversation’s own buttons: Home, New workspace, Add documents, Summarise, Clear, Earlier conversations and Settings.'); }]]);
 addScenes('§5.18', [
-  ['useLocked', 'A setting your company fixes: shown, unavailable, with “Set by your company”', () => { base(); S.useLocked = ['at']; settingsAt('#setUse');
-    cap('§5.18 Set by your company', '“Agents working at the same time” is set by your company, so it is shown but can’t be changed, and says so.'); }],
+  ['useLocked', 'A setting your company fixes: shown, unavailable, with “Set in your shared settings”', () => { base(); S.useLocked = ['at']; settingsAt('#setUse');
+    cap('§5.18 Set in your shared settings', '“Agents working at the same time” is set in your shared settings, so it is shown but can’t be changed, and says so.'); }],
   ['useAsk', 'Large work asks first: Start or Not now', () => { base(); you('Check all 58 supplier contracts for clauses that renew by themselves');
     show({type:'question', title:'Start heavy work?', need:'Start checking 58 contracts?', text:'Estimated use: Heavy — about a third of a typical day’s use of your plan, based on 58 contracts. Your settings ask before work like this.', choices:['Start', 'Not now'],
       on:{Start:() => say('Started — Contract clause checker is reading the 58 contracts.'), 'Not now':() => say('Not started. Ask again when you want it, or ask for fewer contracts.')}});
@@ -7198,7 +7198,7 @@ function imClaude(){ const P = o => PTP(Object.assign({cat:'engineering', owner:
     will:['Read the project in this workspace', 'Show what it finds as a table'], wont:['Change the rates table', 'Send anything outside this computer'], needs:[{t:'Read the project in this workspace', ok:true}],
     reuse:made.map(p => [p.name, 'the Claude Code set-up', 'part']), tidy:['Its instructions rewritten into the company format', 'One command turned into a task', 'British spelling'],
     made:made.map(p => ({p, repo:'draft'})), imported:'claude',
-    noPlace:[{what:'Its own list of commands it may run without asking', why:'In ordin, what an agent may do is set by your company’s rules and its tools, never by the agent itself.'}]}); }
+    noPlace:[{what:'Its own list of commands it may run without asking', why:'In ordin, what an agent may do is set in your shared settings’s rules and its tools, never by the agent itself.'}]}); }
 function imOpen(o = {}){ showChat(); const el = openKeyed('imp', () => ({type:'imp', key:'imp', title:'Import'}), {focus:true}); Object.assign(BL[el.id], {what:'', src:'', kind:'', step:''}, o); draw(el.id, el); if (narrow()) closeChat(); return el; }
 const imEl = () => SCREL.get(scrOf().keys.imp);
 R.imp = (b, id) => { const eng = engOn(), srcs = b.what ? IM_SRC[b.what] : [], other = PK_GROUPS().map(([h, ks]) => [h, ks.filter(k => k !== 'Skill')]);
@@ -7456,7 +7456,7 @@ R.hostedops = () => `<p class="nowline" role="status"><b>Running · version 1.4.
   <div class="row" style="margin-top:10px"><button class="btn small danger" data-act="haErase">Erase what it keeps about a person…</button></div>`;
 Object.assign(ACT, {
   haSignIn: (t, a) => { t.disabled = true; say('(Prototype) Your company’s sign-in page opens in your browser. You sign in there; ordin never sees your password.');
-    later(800, () => { HA.signed = true; say('Signed in with your company account. ordin keeps the sign-in in this computer’s keychain, and won’t ask again.'); haRun(a === 'stop'); }); },
+    later(800, () => { HA.signed = true; say('Signed in with your work account. ordin keeps the sign-in in this computer’s keychain, and won’t ask again.'); haRun(a === 'stop'); }); },
   haChange: (t, a) => say(`(Prototype) The settings form for ${a} opens here, as the agent’s settings form does in Slack.`),
   haVerify: () => { HA.verified = true; const id = scrOf().keys.hostedops; if (id) draw(id); },
   haDrop: () => { HA.verified = true; const id = scrOf().keys.hostedops; if (id) draw(id); say('Removed the entry. The support agent no longer uses it.'); },

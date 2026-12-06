@@ -465,7 +465,7 @@ impl PackageCatalogue {
             return Ok(());
         };
         let reason = format!(
-            "{} stopped: your company's rules no longer allow one of the programs it uses. Your other agents still work.",
+            "{} stopped: your shared rules no longer allow one of the programs it uses. Your other agents still work.",
             row.display_name
         );
         row.status = AgentInstanceStatus::Refused;

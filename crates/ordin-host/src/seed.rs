@@ -306,13 +306,13 @@ impl OrdinHost {
         );
         if !policy.voice_defaults.terms_use.is_empty() {
             voice.push_str(&format!(
-                "Company terms to use: {}\n",
+                "Terms to use: {}\n",
                 policy.voice_defaults.terms_use.join(", ")
             ));
         }
         if !policy.voice_defaults.terms_avoid.is_empty() {
             voice.push_str(&format!(
-                "Company terms to avoid: {}\n",
+                "Terms to avoid: {}\n",
                 policy.voice_defaults.terms_avoid.join(", ")
             ));
         }

@@ -1,9 +1,9 @@
 # Catalogue Service
-error-arepo-add-disabled = Your company has turned off adding new sources. You can still use the agents already in your library.
+error-arepo-add-disabled = Your shared settings turn off adding new sources. You can still use the agents already in your library.
 error-arepo-branch-invalid = That protected version name isn't valid. Use a name of up to 255 characters.
 error-arepo-commit-invalid = That version marker isn't valid. It must be exactly 40 lowercase letters or numbers.
 error-arepo-duplicate = ordin is already reading that source.
-error-arepo-host-unsupported = ordin can only read sources from GitHub or from a site your company has approved.
+error-arepo-host-unsupported = ordin can only read sources from GitHub or from a site your shared settings approve.
 error-arepo-name-invalid = That web address isn't a source ordin can read. Check it and try again.
 error-arepo-remove-not-own = Only sources you added yourself can be removed or renamed.
 error-arepo-signed-merges-mismatch = The signed-merge setting doesn't fit this source. Check the setting and try again.

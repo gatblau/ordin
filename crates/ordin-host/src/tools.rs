@@ -3691,7 +3691,7 @@ pub(crate) fn recall_answer(r: &ordin_memory_service::RecallResult) -> String {
             line.push_str(&format!(" — from {folder}"));
         }
         if f.set_by_company {
-            line.push_str(" — set by your company");
+            line.push_str(" — set in your shared settings");
         }
         if let Some(from) = &f.adopted_from {
             line.push_str(&format!(" — adopted from {from}"));

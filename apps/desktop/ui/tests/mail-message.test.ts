@@ -47,7 +47,7 @@ describe('Email message (SM-NS-12.2)', () => {
     const body = text(markup);
     expect(body).toContain('New prices');
     expect(body).toContain('From: Bo');
-    expect(body).toContain('Outside the company');
+    expect(body).toContain('Outside your email domain');
     expect(body).toContain('Cc: cc@acme.test');
     expect(body).not.toContain("hidden text");
     expect(markup).toContain('&lt;b>Not markup&lt;/b>');

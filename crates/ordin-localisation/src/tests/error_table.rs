@@ -519,7 +519,7 @@ async fn error_sentences_match_the_error_table_and_unknown_codes_fall_back() {
         ("LOC_TAG_INVALID", "That language isn't recognised."),
         (
             "LOC_NOT_OFFERED",
-            "Your company doesn't offer that language.",
+            "Your shared settings don't offer that language.",
         ),
         (
             "LOC_CATALOGUE_MISSING",

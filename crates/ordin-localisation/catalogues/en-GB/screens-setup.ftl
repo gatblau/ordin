@@ -21,14 +21,14 @@ setup-step-state-needs-you = Needs you:
 setup-step-state-failed = Didn't work:
 
 # ---- The steps ---------------------------------------------------------------------------------------
-setup-step-company-settings = Checking your company's settings
+setup-step-company-settings = Checking your shared settings
 setup-step-harness = Checking { $harness } is on this computer
 setup-step-harness-sign-in = Signing you in to { $harness }
 setup-step-tokens = Checking your sign-ins
-setup-step-agent-repositories = Connecting the company's agent library
+setup-step-agent-repositories = Connecting the shared agent library
 setup-step-agent-folders = Preparing your agents' folders
 setup-step-programs = Checking the programs ordin uses
-setup-step-craft-apps = Checking the company's apps
+setup-step-craft-apps = Checking the shared apps
 # Only in the start checks on the desktop (ScreensModule.md SM-FS-8).
 setup-step-second-install = Checking for another copy of ordin
 # Only while the person chooses the assistant (ScreensModule.md SM-FS-12).
@@ -59,8 +59,8 @@ harness-claude-code = Claude Code
 harness-copilot = GitHub Copilot
 
 # ---- Results -----------------------------------------------------------------------------------------
-setup-no-profile-address = ordin can't reach your company's settings.
-setup-profile-unreachable = Your company's settings can't be reached just now. ordin goes on with the last ones it has.
+setup-no-profile-address = ordin can't reach your shared settings.
+setup-profile-unreachable = Your shared settings can't be reached just now. ordin goes on with the last ones it has.
 setup-harness-missing = Claude Code isn't on this computer yet. Install it, then choose Check again.
 setup-harness-untested = This version of Claude Code hasn't been checked with ordin yet. Install a checked version, then try again.
 setup-harness-missing-copilot = GitHub Copilot isn't on this computer yet. Install it, then choose Check again.
@@ -70,12 +70,12 @@ setup-no-harness-access = You don't have Claude access yet.
 setup-sign-in-timeout = The sign-in wasn't finished in time.
 setup-sign-in-on-server = Sign in on the computer this server runs on.
 setup-no-ready-harness = ordin needs Claude Code, signed in, before it can start.
-setup-catalogue-failed = Can't reach the company's agent library right now.
+setup-catalogue-failed = Can't reach the shared agent library right now.
 setup-agent-folder-failed = Your agents' folders couldn't be prepared.
 setup-program-refused = This computer stopped a program ordin needs. Check the computer's security settings, then try again.
 setup-program-damaged = A program ordin needs is damaged.
 setup-program-failed = A program ordin needs couldn't be set up.
-setup-craft-app-failed = One of the company's apps couldn't be set up.
+setup-craft-app-failed = One of the shared apps couldn't be set up.
 # The second-install result (ScreensModule.md SM-UP-9, SM-FS-8).
 setup-second-install = ordin is also installed in { $folder }. Remove one copy, because updates reach only the copy installed for you.
 # The answers of setup.choose_harness (ScreensModule.md SM-FS-11, SM-FS-12).

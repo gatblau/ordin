@@ -114,7 +114,7 @@ pub enum AgentRepositoryRef { ProfileKey(String), Address(String) }
 | `agent-updated-between-runs` | Updated between runs today; what it may do hasn't changed, so nothing was asked. | A-16; 02:428 |
 | `agent-unavailable-pack-missing` | Not available in this workspace: it needs a [kind of pack] this workspace doesn't settle. | ADR-089 |
 | `agent-stopped-withdrawn` | [agent] stopped: [ability] was withdrawn by [repository]. | ADR-082, ADR-090 §6 |
-| `agent-stopped-trust-lost` | [agent] stopped: your company's rules no longer allow one of the programs it uses. Your other agents still work. (*amended January 2026 (user decision; Approved by the user January 2026)*: no sentence sends the person to IT) | 04:52 (trust lost) |
+| `agent-stopped-trust-lost` | [agent] stopped: your shared rules no longer allow one of the programs it uses. Your other agents still work. (*amended January 2026 (user decision; Approved by the user January 2026)*: no sentence sends the person to IT) | 04:52 (trust lost) |
 
 ### Boundary interfaces this spec uses (owned by other components; copied from their specs)
 

@@ -73,7 +73,7 @@ fn reason(code: &str) -> &'static str {
         "BLOCK_CELL_TYPE_MISMATCH" => "Each row has one cell per column, and each cell matches its column's type; dates are YYYY-MM-DD and numbers finite.",
         "BLOCK_CELL_TOO_LONG" => "A text cell is at most 2,000 characters.",
         "BLOCK_CURRENCY_INVALID" => "A money column names its currency as three capital letters (ISO 4217).",
-        "BLOCK_SOURCE_MISSING" => "Every part needs a source: documents with versions, a company system with the time read, an earlier result, or who worked it out and from what.",
+        "BLOCK_SOURCE_MISSING" => "Every part needs a source: documents with versions, a connected system with the time read, an earlier result, or who worked it out and from what.",
         "BLOCK_SOURCE_INVALID" => "A source names 1 to 20 documents with versions of 1 to 64 characters, a system of 1 to 80 characters, or the producing agent's own name.",
         "BLOCK_CHART_SERIES_INVALID" => "A chart has 1 to 8 series, each naming a numeric column.",
         "BLOCK_CHART_TOO_MANY_POINTS" => "A chart shows at most 5,000 points (rows times series).",

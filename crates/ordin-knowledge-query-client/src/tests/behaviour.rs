@@ -695,7 +695,7 @@ async fn details_of_an_unreachable_front_door_return_the_stored_values() {
     for (error, sentence) in [
         (
             KqError::SignInNeeded,
-            "Sign in to your company account again to use this knowledge agent.",
+            "Sign in to your work account again to use this knowledge agent.",
         ),
         (
             KqError::NotInAudience,

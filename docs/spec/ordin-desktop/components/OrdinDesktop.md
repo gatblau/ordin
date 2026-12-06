@@ -1733,7 +1733,7 @@ None for the desktop. OQ-WIRE-1 concerns the ordin server program.
 | `approval-rules-package-question` | Let the agent use { $tool } from { $server }? |
 | `approval-rules-package-changes` | A tool from the agent's package runs with what { $server } can reach. |
 | `approval-rules-listed-question` | Let the agent use { $tool }? |
-| `approval-rules-listed-changes` | Your company asks you to approve each use of { $tool }. |
+| `approval-rules-listed-changes` | Your shared settings ask you to approve each use of { $tool }. |
 | `approval-rules-argument-question` | Let the agent use { $tool } as it asked? |
 | `approval-rules-argument-changes` | The rule { $rule } holds this call until you check it. |
 | `approval-rules-policy-question` | Let the agent { $verb } with { $tool }? |
@@ -1747,7 +1747,7 @@ None for the desktop. OQ-WIRE-1 concerns the ordin server program.
 | `rules-line-package` | From the agent's package: { $rule } |
 | `rules-line-configuration` | From this agent's settings: { $rule } |
 | `rules-line-application` | Always on: { $rule } |
-| `rules-line-agent-policy` | From your company's policy for this agent: { $rule } |
+| `rules-line-agent-policy` | From the shared policy for this agent: { $rule } |
 | `desktop-backend-name` | This computer |
 
 **DSK-REC-5 `service.hello` (SPEC-GAP-7).** `backend_name` = `Localisation::message` of `desktop-backend-name` (DSK-REC-4) in the active locale. Until the catalogue carries the message, the en-GB text "This computer" is returned, as now.

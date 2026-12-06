@@ -352,7 +352,7 @@ pub struct SettingView {
     pub key: String,
     pub value: serde_json::Value,
     pub set_by: SetBy,
-    /// False when the organisation profile locks it ("Set by your company").
+    /// False when the organisation profile locks it ("Set in your shared settings").
     pub person_may_change: bool,
 }
 

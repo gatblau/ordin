@@ -255,7 +255,7 @@ pub struct UsageSettingsChange {
 
 #[derive(Debug, thiserror::Error)]
 pub enum UsageError {
-    #[error("set by your company")] FixedByCompany { setting: &'static str },
+    #[error("set in your shared settings")] FixedByCompany { setting: &'static str },
     #[error("above the company's limit")] AboveProfileLimit { setting: &'static str },
     #[error("unknown level or kind")] LevelUnknown,
     #[error("agents at once out of range")] AgentsOutOfRange,
@@ -454,7 +454,7 @@ CREATE TABLE usage_work_history (work_key text NOT NULL, run_id uuid NOT NULL, m
 
 | Condition | Status | Code | Response Body |
 |---|---|---|---|
-| The person changes a setting the company fixed (B.1) | `Err(permanent)`; Service API reply `kind: error` | `USAGE_FIXED_BY_COMPANY` | `{"code":"USAGE_FIXED_BY_COMPANY","message":"Set by your company."}` |
+| The person changes a setting the company fixed (B.1) | `Err(permanent)`; Service API reply `kind: error` | `USAGE_FIXED_BY_COMPANY` | `{"code":"USAGE_FIXED_BY_COMPANY","message":"Set in your shared settings."}` |
 | A value above the company's frame (B.2–B.4) | `Err(permanent)` | `USAGE_ABOVE_PROFILE_LIMIT` | `{"code":"USAGE_ABOVE_PROFILE_LIMIT","message":"Your company allows at most 2 agents at the same time."}` |
 | Unknown kind or level (B.2) | `Err(permanent)` | `USAGE_LEVEL_UNKNOWN` | `UsageError::LevelUnknown` |
 | Agents at once outside 1–3 (B.3) | `Err(permanent)` | `USAGE_AGENTS_OUT_OF_RANGE` | `UsageError::AgentsOutOfRange` |

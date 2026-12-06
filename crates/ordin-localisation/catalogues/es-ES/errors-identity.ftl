@@ -1,5 +1,5 @@
 # Sign-ins and saved secrets (Identity and Credentials)
-error-cred-admin-consent-required = Tu organización tiene que aprobar ordin antes de que puedas iniciar sesión con Microsoft. Pregunta a quien gestione tu Microsoft 365 o usa un perfil de empresa.
+error-cred-admin-consent-required = Tu organización tiene que aprobar ordin antes de que puedas iniciar sesión con Microsoft. Pregunta a quien gestione tu Microsoft 365 o usa una configuración compartida.
 error-cred-ambiguous = Tienes más de un inicio de sesión guardado para esto. Elige cuál usar.
 error-cred-browser-failed = ordin no ha podido abrir tu navegador web. Ábrelo tú y vuelve a intentarlo.
 error-cred-certificate-expired = Ese certificado ha caducado. Elige uno que siga vigente.

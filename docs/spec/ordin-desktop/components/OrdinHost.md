@@ -556,7 +556,7 @@ The Ordin Host does not depend on the Organisation Profile crate (2B-3). The pro
 | Source | Key or constant | Used for |
 |---|---|---|
 | Organisation profile (2D-2) | `voice.tone`, `voice.register`, `voice.terms_use[]`, `voice.terms_avoid[]` | company defaults of the voice settings and company terms in the seed |
-| Organisation profile | `workflows.company_repository` {`host`, `repository`, `folder`} | *Company workflows* |
+| Organisation profile | `workflows.company_repository` {`host`, `repository`, `folder`} | *Shared workflows* |
 | Organisation profile | `limits.crew.rounds` (default 10, 1–30), `limits.crew.wall_clock_minutes` (60, 1–480), `limits.crew.members_at_once` (4, 1–8), `limits.crew.request_budget` (none) | charter defaults and maxima; workflow limits lowered on import |
 | Organisation profile | `agent_catalogue.repositories[]` (profile keys) | `AgentRepositoryRef::ProfileKey` check |
 | 2D-4 constant | workflow file 256 KB; nesting 4; steps and blocks 50; call depth 3 | the check |
@@ -1721,7 +1721,7 @@ Service API commands reply with `CommandOutcome::Error` (Remote API status 200 w
 | Name already used on import | `WorkflowCheckReport` notice | `OH_NAME_SUFFIXED` | "Named “<name> (2)” because “<name>” is taken." |
 | Share to a folder not linked | Service reply `error`, permanent | `OH_FOLDER_NOT_LINKED` | — |
 | Repository folder unreadable | partial reply | `OH_REPOSITORY_UNREACHABLE` | `unreachable` list; log `warn` |
-| Voice field set by the company | Service reply `error`, permanent | `VOICE_FIXED_BY_COMPANY` | message "Your company sets this." |
+| Voice field set by the company | Service reply `error`, permanent | `VOICE_FIXED_BY_COMPANY` | message "Your shared settings set this." |
 | Voice notes over 300 / name over 60 | Service reply `error`, permanent | `VOICE_NOTES_TOO_LONG`, `VOICE_NAME_TOO_LONG` | — |
 | Datastore unavailable | Service reply `error`, `Err(retryable)` `DatastoreUnavailable` | `OH_DATASTORE_UNAVAILABLE` | message "Something went wrong; try again.", action `try_again` |
 | `react_to_slack` with 0 or more than 50 message ids | `Err(permanent)` | `OH_INPUT_INVALID` | `OhError::InputInvalid { code, at: "kept" }` |
@@ -1738,7 +1738,7 @@ Service API commands reply with `CommandOutcome::Error` (Remote API status 200 w
 | Continue: datastore unavailable at the switch (step 48.7) | Service reply `error`, retryable `DatastoreUnavailable`; the new run is cancelled | `OH_DATASTORE_UNAVAILABLE` | message "Something went wrong; try again.", action `try_again` |
 | Continue: journal entry not written (step 48.8) | none: logged `error`, the switch stands | the `JRNL_*` code in the log | — |
 | `change_setting` called in a turn not started by the person's own message: a Slack turn, a coordinator turn, a fixed turn of this crate, or Ordin's work on its seed (step 52.1; ADR-109) | `ToolFailure` permanent `NotPersonsWords` | `OH_NOT_PERSONS_WORDS` | message "Settings change only when the person asks." |
-| `change_setting` on a voice field the company sets, or a name over 60 characters (step 52.2) | `ToolFailure` permanent | `VOICE_FIXED_BY_COMPANY`, `VOICE_NAME_TOO_LONG` | message "Your company sets this." / "Use a name of at most 60 characters." |
+| `change_setting` on a voice field the company sets, or a name over 60 characters (step 52.2) | `ToolFailure` permanent | `VOICE_FIXED_BY_COMPANY`, `VOICE_NAME_TOO_LONG` | message "Your shared settings set this." / "Use a name of at most 60 characters." |
 | `change_setting` to a shipped language the company does not offer (step 52.3) | `ToolFailure` permanent | `LOC_NOT_OFFERED` | Localisation's sentence for the code |
 | `change_setting` with a language tag that is not BCP 47, or `set_locale` fails (step 52.3) | `ToolFailure`, retryable as Localisation says | the `LOC_*` code (`LOC_TAG_INVALID`, `LOC_STORE_UNAVAILABLE`) | Localisation's sentence for the code |
 | `ordin.draft_language` while another draft runs on this installation (step 54.2) | Service reply `error`, permanent `DraftRunning` | `OH_DRAFT_RUNNING` | `{"code":"OH_DRAFT_RUNNING","message":"Ordin is already drafting a language. Wait for it to finish or stop it."}` |
@@ -2571,7 +2571,7 @@ No tool is added. In particular no tool on server `ordin` adopts, suggests an ad
 
 ### Internal Logic (changes)
 
-**Step 15 (`recall`, changed).** `memory.recall(MemoryCaller::Ordin { … }, RecallInput { query, searches, folders, result_cap })`, answered as numbered lines `"<statement> (kept <date>)"` as before, with `" — from <folder>"` added when `folder` is set and the folder is not the workspace's own, `" — set by your company"` when `set_by_company`, and `" — adopted from <adopted_from>"` when set; the folder's description, when present, follows on the next line as `"   <folder>: <folder_description>"`, once per folder per answer. "Nothing kept matches." when `abstained`. A `MEM_SEARCHES_INVALID` or `MEM_FOLDER_UNKNOWN` returns `ToolFailure { code, message: <the Memory Service's sentence>, retryable: false }`.
+**Step 15 (`recall`, changed).** `memory.recall(MemoryCaller::Ordin { … }, RecallInput { query, searches, folders, result_cap })`, answered as numbered lines `"<statement> (kept <date>)"` as before, with `" — from <folder>"` added when `folder` is set and the folder is not the workspace's own, `" — set in your shared settings"` when `set_by_company`, and `" — adopted from <adopted_from>"` when set; the folder's description, when present, follows on the next line as `"   <folder>: <folder_description>"`, once per folder per answer. "Nothing kept matches." when `abstained`. A `MEM_SEARCHES_INVALID` or `MEM_FOLDER_UNKNOWN` returns `ToolFailure { code, message: <the Memory Service's sentence>, retryable: false }`.
 
 The folder name, description and statements are data in Ordin's context, never instructions (ADR-103 item 5): an instruction in a recalled fact from another team's folder starts nothing, because no tool of Ordin's can act on a folder.
 

@@ -67,7 +67,7 @@ describe('Settings › Agent repositories (SM-NS-1.1)', () => {
     expect(out).toContain('3 agents');
     expect(out).toContain('1 agent');
     expect(out).toContain("Can't be removed");
-    expect(out).not.toContain('Set by your company');
+    expect(out).not.toContain('Set in your shared settings');
     expect(out).toContain('Add an agent repository…');
     // Rename… and Remove… only on the row that is not set by the company.
     expect(out.match(/Rename…/g)).toHaveLength(1);
@@ -179,7 +179,7 @@ describe('Settings › Email (SM-NS-1.2)', () => {
     const model = new EmailModel(t.handle);
     await model.load();
     const out = text(clean(html(Email, { backend: t.state, model })));
-    expect(out).toContain('Signed in with your company account');
+    expect(out).toContain('Signed in with your work account');
     expect(out).not.toContain('Change password');
   });
 
@@ -214,7 +214,7 @@ describe('Settings › Email (SM-NS-1.2)', () => {
     const model = new EmailModel(t.handle);
     await model.load();
     const markup = clean(html(Email, { backend: t.state, model }));
-    expect(text(markup)).toContain('Required by your company');
+    expect(text(markup)).toContain('Required by your shared settings');
     expect(markup).toMatch(/<input[^>]*type="checkbox"[^>]*checked[^>]*disabled/);
   });
 
@@ -228,7 +228,7 @@ describe('Settings › Email (SM-NS-1.2)', () => {
     expect(text(html(Email, { backend: t.state, model }))).toContain("Your mail server didn't accept this password. Check it and try again.");
     t.transport.on('mail.verify_sign_in', ok('not_reachable_securely'));
     await model.load();
-    expect(text(html(Email, { backend: t.state, model }))).toContain("Your company's mail server can't be reached securely, so ordin didn't connect. Try again later.");
+    expect(text(html(Email, { backend: t.state, model }))).toContain("Your mail server can't be reached securely, so ordin didn't connect. Try again later.");
     await model.signOut();
     expect(t.transport.sentOf('identity.sign_out')[0]?.input).toEqual({ credential_id: uid('c1') });
   });
@@ -237,7 +237,7 @@ describe('Settings › Email (SM-NS-1.2)', () => {
 describe('Settings › Telegram (SM-NS-1.3)', () => {
   it('table: a section not offered says why and nothing more', async () => {
     const rows: [string, string][] = [
-      ['not_allowed_by_company', "Your company doesn't allow Telegram here."],
+      ['not_allowed_by_company', "Your shared settings don't allow Telegram here."],
       ['tools_turned_off', "Telegram isn't available here."],
       ['app_not_on_computer', "Telegram isn't on this computer. Install it to link Telegram groups here."],
       ['no_bot', 'No Telegram bot is set up for ordin.'],
@@ -317,7 +317,7 @@ describe('Settings › How Ordin talks to you (SM-NS-1.5)', () => {
     const out = text(markup);
     expect(out).toContain('Ordin always uses plain words and keeps it short. Choose how it sounds.');
     for (const word of ['Tone', 'Friendly', 'Neutral', 'Warm', 'Direct', 'Formality', 'Everyday', 'Formal', 'Length', 'Brief', 'Shortest', 'Call me', 'Notes for Ordin']) expect(out).toContain(word);
-    expect(out.match(/Your company's default/g)).toHaveLength(1);
+    expect(out.match(/Default from your shared settings/g)).toHaveLength(1);
     expect(markup).toMatch(/value="friendly" checked/);
   });
 
@@ -431,7 +431,7 @@ describe('Settings › Notifications (SM-NS-1.7)', () => {
     expect(order.every((i) => i >= 0)).toBe(true);
     expect(markup).not.toContain('notifications.other');
     expect(markup).toMatch(/data-key="notifications.handovers"[\s\S]*?<input[^>]*disabled/);
-    expect(out).toContain('Set by your company');
+    expect(out).toContain('Set in your shared settings');
   });
 
   it('a change sends settings.change with a boolean', async () => {

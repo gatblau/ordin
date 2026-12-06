@@ -168,7 +168,7 @@ impl ConfluenceAdapter {
         let line = if anonymous {
             "Anyone on the internet".to_owned()
         } else if everyone {
-            "Everyone in the company".to_owned()
+            "Everyone with access to your Confluence site".to_owned()
         } else if !unknown {
             line_of(&names, users)
         } else if names.is_empty() && users == 0 {

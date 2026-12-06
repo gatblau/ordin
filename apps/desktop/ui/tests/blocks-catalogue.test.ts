@@ -34,7 +34,7 @@ describe('screens-blocks.ftl', () => {
     expect(say('approval-verb-read-start', { verb: 'Publish' })).toBe("Publish — you've read the start");
     expect(say('approval-decided-on', { place: "Asha's laptop", time: '10:44' })).toBe("Decided on Asha's laptop, 10:44");
     expect(say('approval-decided-in', { chat: '#sales', time: '10:44' })).toBe('Decided in #sales, 10:44');
-    expect(say('approval-outside-company')).toBe('Outside the company');
+    expect(say('approval-outside-company')).toBe('Outside your email domain');
     expect(say('card-decided', { verb: 'Publish' })).toBe('Approved: Publish.');
     expect(say('block-cannot-show')).toBe("This part can't be shown.");
     expect(say('report-sources')).toBe('Where these numbers come from');
