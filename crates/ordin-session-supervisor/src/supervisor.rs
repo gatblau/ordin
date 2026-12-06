@@ -227,8 +227,13 @@ impl SessionSupervisor {
             sqlite: &[
                 (1, "session supervisor", include_str!("sql/sqlite_v1.sql")),
                 (2, "task summary", include_str!("sql/sqlite_v2.sql")),
+                // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-6
+                (3, "run coding task", include_str!("sql/sqlite_v3.sql")),
             ],
-            postgres: &[(1, "session supervisor", include_str!("sql/postgres_v1.sql"))],
+            postgres: &[
+                (1, "session supervisor", include_str!("sql/postgres_v1.sql")),
+                (2, "run coding task", include_str!("sql/postgres_v2.sql")),
+            ],
         }
     }
 
@@ -549,6 +554,8 @@ impl SessionSupervisor {
             pause_approval_id: None,
             work_key: req.work_key,
             command,
+            // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-7
+            coding_task_id: req.coding_task_id,
         };
         store::insert_run(&self.datastore, &row).await?;
         self.emit_state(row.run.id, RunState::Queued).await?;
@@ -1259,7 +1266,8 @@ impl SessionSupervisor {
             input: task_input(&task),
             attachments: task.attached_artefacts.clone(),
             thread: None,
-            coding_task_id: None,
+            // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-8
+            coding_task_id: row.coding_task_id,
             only_servers: None,
             // The task row keeps no `started_by_person` (SA-SUP-INPUT-01).
             started_by_person: false,
@@ -1323,7 +1331,8 @@ impl SessionSupervisor {
             },
             attachments: vec![],
             thread: None,
-            coding_task_id: None,
+            // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-8
+            coding_task_id: row.coding_task_id,
             only_servers: None,
             // A re-attached run sends no first input (SA-SUP-INPUT-01).
             started_by_person: false,
@@ -1400,9 +1409,8 @@ impl SessionSupervisor {
                 holds_slot: false,
                 pending: None,
                 conversation: matches!(row.run.origin, RunOrigin::Conversation { .. }),
-                // SPEC-GAP-1: a run's row keeps no coding task, so a run known again at recovery is not
-                // counted as a coding run (SUP-CODE-5; plan 29 FU-019).
-                coding: false,
+                // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-8
+                coding: row.coding_task_id.is_some(),
             },
         );
     }
