@@ -14,7 +14,8 @@ struct TempDir(PathBuf);
 
 impl TempDir {
     fn new() -> Self {
-        let path = std::env::temp_dir().join(format!("ordin-tsserver-{}", uuid::Uuid::now_v7().simple()));
+        let path =
+            std::env::temp_dir().join(format!("ordin-tsserver-{}", uuid::Uuid::now_v7().simple()));
         std::fs::create_dir_all(&path).unwrap();
         Self(path)
     }
@@ -40,7 +41,11 @@ fn npm_prefix(with_typescript: bool) -> (TempDir, PathBuf) {
     let helper = prefix.path().join("bin/typescript-language-server");
     touch(&helper);
     if with_typescript {
-        touch(&prefix.path().join("lib/node_modules/typescript/lib/tsserver.js"));
+        touch(
+            &prefix
+                .path()
+                .join("lib/node_modules/typescript/lib/tsserver.js"),
+        );
     }
     (prefix, helper)
 }
@@ -50,7 +55,11 @@ fn npm_prefix(with_typescript: bool) -> (TempDir, PathBuf) {
 fn the_folders_own_typescript_wins() {
     let (_prefix, helper) = npm_prefix(true);
     let folder = TempDir::new();
-    touch(&folder.path().join("node_modules/typescript/lib/tsserver.js"));
+    touch(
+        &folder
+            .path()
+            .join("node_modules/typescript/lib/tsserver.js"),
+    );
     assert_eq!(tsserver_choice(folder.path(), &helper), TsServer::Workspace);
     let options = initialization_options(&json!({}), "typescript", folder.path(), &helper);
     assert_eq!(options, json!({}), "the helper finds the folder's own");
@@ -61,16 +70,28 @@ fn the_folders_own_typescript_wins() {
 fn the_global_typescript_beside_the_helper_is_given() {
     let (prefix, helper) = npm_prefix(true);
     let folder = TempDir::new();
-    let expected = prefix.path().join("lib/node_modules/typescript/lib/tsserver.js");
-    assert_eq!(tsserver_choice(folder.path(), &helper), TsServer::Global(expected.clone()));
+    let expected = prefix
+        .path()
+        .join("lib/node_modules/typescript/lib/tsserver.js");
+    assert_eq!(
+        tsserver_choice(folder.path(), &helper),
+        TsServer::Global(expected.clone())
+    );
     let options = initialization_options(
         &json!({ "preferences": { "quoteStyle": "single" } }),
         "typescript",
         folder.path(),
         &helper,
     );
-    assert_eq!(options["tsserver"]["path"], json!(expected.to_string_lossy()));
-    assert_eq!(options["preferences"]["quoteStyle"], json!("single"), "settings kept");
+    assert_eq!(
+        options["tsserver"]["path"],
+        json!(expected.to_string_lossy())
+    );
+    assert_eq!(
+        options["preferences"]["quoteStyle"],
+        json!("single"),
+        "settings kept"
+    );
 }
 
 // spec: ordin-desktop/components/ProjectService#PRJ-LHC-9
@@ -89,10 +110,15 @@ fn the_windows_npm_folder_layout_is_found() {
     let folder_npm = TempDir::new();
     let helper = folder_npm.path().join("typescript-language-server.cmd");
     touch(&helper);
-    let tsserver = folder_npm.path().join("node_modules/typescript/lib/tsserver.js");
+    let tsserver = folder_npm
+        .path()
+        .join("node_modules/typescript/lib/tsserver.js");
     touch(&tsserver);
     let folder = TempDir::new();
-    assert_eq!(tsserver_choice(folder.path(), &helper), TsServer::Global(tsserver));
+    assert_eq!(
+        tsserver_choice(folder.path(), &helper),
+        TsServer::Global(tsserver)
+    );
 }
 
 // spec: ordin-desktop/components/ProjectService#PRJ-LHC-9
@@ -102,8 +128,14 @@ fn neither_is_missing_and_other_languages_are_untouched() {
     let folder = TempDir::new();
     assert_eq!(tsserver_choice(folder.path(), &helper), TsServer::Missing);
     let settings = json!({ "a": 1 });
-    assert_eq!(initialization_options(&settings, "typescript", folder.path(), &helper), settings);
-    assert_eq!(initialization_options(&settings, "go", folder.path(), &helper), settings);
+    assert_eq!(
+        initialization_options(&settings, "typescript", folder.path(), &helper),
+        settings
+    );
+    assert_eq!(
+        initialization_options(&settings, "go", folder.path(), &helper),
+        settings
+    );
 }
 
 fn on_path(name: &str) -> Option<PathBuf> {
@@ -130,7 +162,11 @@ async fn the_real_helper_answers_from_an_empty_folder() {
     let link = on_path("typescript-language-server").unwrap();
     let folder = TempDir::new();
     let choice = tsserver_choice(folder.path(), &link);
-    assert!(matches!(choice, TsServer::Global(_)), "{choice:?} beside {}", link.display());
+    assert!(
+        matches!(choice, TsServer::Global(_)),
+        "{choice:?} beside {}",
+        link.display()
+    );
     let options = initialization_options(&Value::Null, "typescript", folder.path(), &link);
     let message = json!({
         "jsonrpc": "2.0", "id": 1, "method": "initialize",

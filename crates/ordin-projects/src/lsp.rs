@@ -917,7 +917,10 @@ pub(crate) enum TsServer {
 /// `<folder>/<helper>.cmd` with `<folder>/node_modules` on Windows.
 // spec: ordin-desktop/components/ProjectService#PRJ-LHC-9
 pub(crate) fn tsserver_choice(root: &Path, helper: &Path) -> TsServer {
-    if root.join("node_modules/typescript/lib/tsserver.js").is_file() {
+    if root
+        .join("node_modules/typescript/lib/tsserver.js")
+        .is_file()
+    {
         return TsServer::Workspace;
     }
     let Some(bin) = helper.parent() else {
@@ -925,7 +928,10 @@ pub(crate) fn tsserver_choice(root: &Path, helper: &Path) -> TsServer {
     };
     let mut candidates = vec![bin.join("node_modules/typescript/lib/tsserver.js")];
     if let Some(prefix) = bin.parent() {
-        candidates.insert(0, prefix.join("lib/node_modules/typescript/lib/tsserver.js"));
+        candidates.insert(
+            0,
+            prefix.join("lib/node_modules/typescript/lib/tsserver.js"),
+        );
     }
     candidates
         .into_iter()
