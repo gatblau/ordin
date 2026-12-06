@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { where } from '../support/ordin';
 import { expect, test } from '../support/test';
-import { createWorkspace, linkFolder, openWorkspace, regions, words, workspaceGroup, workspaceRow } from '../support/ui';
+import { createWorkspace, linkRepository, openWorkspace, regions, words, workspaceGroup, workspaceRow } from '../support/ui';
 
 const WORKSPACE = 'Code review';
 const REPOSITORY = 'go-fixture';
@@ -37,7 +37,7 @@ test('code', async ({ app }) => {
   await app.step('the person links a git repository to a workspace', async () => {
     if ((await workspaceRow(page, WORKSPACE).count()) === 0) await createWorkspace(page, WORKSPACE);
     await openWorkspace(page, WORKSPACE);
-    await linkFolder(page, folder, REPOSITORY);
+    await linkRepository(page, folder, REPOSITORY);
   });
 
   const group = workspaceGroup(page, WORKSPACE);
