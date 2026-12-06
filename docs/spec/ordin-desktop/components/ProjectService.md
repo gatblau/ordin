@@ -1999,3 +1999,10 @@ Feature: Commands the coding screens need (PRJ-CG-1 to PRJ-CG-9)
 ### Gaps
 
 None.
+
+
+## Amendment 2026-12-06 — The editor session names its document (PRJ-ED-1) (ScreensModule.md SM-ED-1; Draft)
+
+> **Status:** Draft, awaiting the user's approval. Source: plan 29 Phase 6: the screens send `textDocument/didOpen` and match `publishDiagnostics`, but `EditorSession` carries no address of the file, and the screens hold no project folder, so they cannot write a URI that `lsp_send` accepts.
+
+- **PRJ-ED-1** `EditorSession` gains `pub document_uri: String`: the `file://` URI of the opened file as `uri_of` writes it (PROJ-PATH-1), inside the project folder, so a message naming it passes `lsp_send`'s document check. Wire: `document_uri: string` (phase-2c-shared-types-wire.md, additive). Diagnostics kept for the code-intelligence tools are keyed by one form of the URI (percent-encoding undone and written again, drive letter in lower case), so a server answering `file:///c%3A/x` for `file:///C:/x` is found (plan 29 FU-007; built 2026-12-06 in `crates/ordin-projects/src/lsp.rs` `document_key`).

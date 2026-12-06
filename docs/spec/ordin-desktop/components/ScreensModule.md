@@ -9505,3 +9505,51 @@ Feature: Dragging, refusals and what was asked (SM-DND, SM-LIVE, SM-RS-10)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-06 — The editor's language helper and Settings › Code's helper lines (SM-ED-1 to SM-ED-5, SM-LH-1 to SM-LH-4) (ProjectService.md PRJ-LSF-4, PRJ-LSF-5, PRJ-ED-1; UX-A25, UX-A26; Draft)
+
+> **Status:** Draft, awaiting the user's approval. Source: plan 29 Phase 6 found the code editor sends nothing to its language helper (no completion, no problems), and FU-008: Settings › Code has no line for a helper found or missing nor a control for PRJ-LSF-4's program file (SPEC-GAP-1 in `CodeSection.svelte`). Person-facing words say "language helper" (user decision 2026-12-06), never "server".
+
+**The editor (amends the Engineering views' code editor and SM-SF-3).**
+
+- **SM-ED-1 Opening.** After `projects.editor_open` returns a session whose `language` is set and `asks_to_start_servers` is false, the editor subscribes to the session's stream and sends through `projects.lsp_send`, in order: `textDocument/didOpen` with `EditorSession.document_uri` (ProjectService.md PRJ-ED-1), the language id `language`, version 1 and the text shown. A session with no `language` sends nothing; the file is highlighted only.
+- **SM-ED-2 Editing and saving.** Each change of the text sends `textDocument/didChange` with the whole text and the next version, at most once per 300 ms; a save that succeeds sends `textDocument/didSave`. Closing the editor sends `textDocument/didClose` before `projects.editor_close`.
+- **SM-ED-3 Completion.** Monaco's completion for the model asks `textDocument/completion` at the cursor; the answer with the same request id gives the items (label, kind, insert text). No answer within 5 s gives no items and no message.
+- **SM-ED-4 Problems.** A `textDocument/publishDiagnostics` on the stream whose `uri` names the same document as `document_uri` sets the model's markers (severity 1 error, 2 warning, 3–4 information). Two URIs name the same document when they are equal after percent-decoding, with the drive letter compared without case (`file:///c%3A/x/a.go` is `file:///C:/x/a.go`; plan 29 FU-007).
+- **SM-ED-5 Refusals.** An error reply to `projects.lsp_send` is drawn once by `ErrorLine` under the server line and clears on the next successful send; the text stays editable.
+
+**Settings › Code (amends SM-SW-7 and SM-NS-1.8).**
+
+- **SM-LH-1 Found.** Under each offered language, when `server_found` is set: `settings-code-helper-found` "{ $name } { $version } — found" (`name` the helper's program name, `version` its version).
+- **SM-LH-2 Missing.** When `server_missing` is set: `settings-code-helper-missing` "{ $name } — not found", then the sentence of the message id it holds (the install command) under it, in the muted line style.
+- **SM-LH-3 Choosing the program file.** One Small button per offered language, **Choose program file…** (`settings-code-helper-choose`), opens the operating system's file chooser (one file); a chosen file sends `projects.set_language_server_path { language, path }`. When `server_path` is set, the line `settings-code-helper-set-path` "Uses { $path }" and a Small button **Use the one Ordin finds** (`settings-code-helper-clear`) sending the same command with `path: null`. A refusal is drawn by `ErrorLine` under that language.
+- **SM-LH-4 Neither yet.** With both absent (not looked for since Ordin started), no found or missing line is drawn.
+
+| Message id | en-GB |
+|---|---|
+| `settings-code-helper-found` | { $name } { $version } — found |
+| `settings-code-helper-missing` | { $name } — not found |
+| `settings-code-helper-choose` | Choose program file… |
+| `settings-code-helper-set-path` | Uses { $path } |
+| `settings-code-helper-clear` | Use the one Ordin finds |
+
+```gherkin
+Feature: The editor's language helper and Settings › Code (SM-ED, SM-LH)
+
+  Scenario: Happy path — a Go file gets problems from its helper on Windows (SM-ED-1, SM-ED-4)
+    Given projects.editor_open returns document_uri "file:///C:/r/main.go" and language "go"
+    When the stream carries publishDiagnostics for "file:///c%3A/r/main.go" with one error
+    Then the editor shows one error marker
+
+  Scenario: Happy path — completion items come from the helper (SM-ED-3)
+    When the person asks for completion at a position
+    Then projects.lsp_send carries textDocument/completion and the answer's items are offered
+
+  Scenario: Error path — a missing helper names its install command (SM-LH-2)
+    Given language_plugins returns server_missing "setup-language-server-missing-go" for "go"
+    Then Settings › Code shows "gopls — not found" and the install sentence
+
+  Scenario: Happy path — choosing the program file (SM-LH-3)
+    When the person chooses "/opt/bin/gopls" for "go"
+    Then projects.set_language_server_path is sent with language "go" and that path
+```

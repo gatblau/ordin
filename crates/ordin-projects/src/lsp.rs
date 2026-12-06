@@ -158,7 +158,7 @@ impl Instance {
     /// The last `publishDiagnostics` for a document.
     pub(crate) fn diagnostics_of(&self, uri: &str) -> Vec<Value> {
         lock(&self.diagnostics)
-            .get(uri)
+            .get(&document_key(uri))
             .cloned()
             .unwrap_or_default()
     }
@@ -213,7 +213,7 @@ impl Instance {
                 .as_array()
                 .cloned()
                 .unwrap_or_default();
-            lock(&self.diagnostics).insert(uri.to_owned(), list);
+            lock(&self.diagnostics).insert(document_key(uri), list);
             *lock(&self.last_diagnostics) = Instant::now();
         }
         let sessions: Vec<StreamId> = lock(&self.sessions).iter().copied().collect();
@@ -342,6 +342,28 @@ pub(crate) fn uri_of(path: &Path) -> String {
     } else {
         format!("file:///{joined}")
     }
+}
+
+/// One form of a document URI, so diagnostics are found whatever form the server writes them in:
+/// percent-encoding undone and written again as `uri_of` writes it, and a drive letter in lower case.
+/// On Windows rust-analyzer and typescript-language-server answer `file:///c%3A/x` for a file opened
+/// as `file:///C:/x` (plan 29 FU-007). A URI that is not a `file://` one is kept as it is.
+// spec: ordin-desktop/components/ProjectService#PROJ-PATH-1
+pub(crate) fn document_key(uri: &str) -> String {
+    let Some(path) = path_of(uri) else {
+        return uri.to_owned();
+    };
+    let mut key = uri_of(&path);
+    // `uri_of` writes a drive's colon as `%3A`; the letter before it is put in lower case.
+    let bytes = key.as_bytes();
+    if bytes.len() > 11
+        && bytes[8].is_ascii_alphabetic()
+        && bytes.get(9..12) == Some(b"%3A".as_slice())
+    {
+        let lower = (bytes[8].to_ascii_lowercase() as char).to_string();
+        key.replace_range(8..9, &lower);
+    }
+    key
 }
 
 /// The path of a `file://` URI.
@@ -826,6 +848,32 @@ mod tests {
             let mut reader = BufReader::new(bytes);
             assert!(read_frame(&mut reader).await.is_err());
         }
+    }
+
+    // spec: ordin-desktop/components/ProjectService#PROJ-PATH-1
+    #[test]
+    fn a_document_has_one_key_whatever_form_its_uri_takes() {
+        for uri in [
+            "file:///C:/x/main.go",
+            "file:///c:/x/main.go",
+            "file:///c%3A/x/main.go",
+            "file:///C%3a/x/main.go",
+        ] {
+            assert_eq!(
+                document_key(uri),
+                document_key("file:///C:/x/main.go"),
+                "{uri}"
+            );
+        }
+        assert_eq!(
+            document_key("file:///tmp/a%20b/c.rs"),
+            "file:///tmp/a%20b/c.rs"
+        );
+        assert_ne!(
+            document_key("file:///C:/x/a.go"),
+            document_key("file:///D:/x/a.go")
+        );
+        assert_eq!(document_key("untitled:1"), "untitled:1");
     }
 
     #[test]
