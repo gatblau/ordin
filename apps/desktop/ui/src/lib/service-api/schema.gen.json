@@ -190,8 +190,13 @@
           "type": "string"
         },
         {
+          "const": "tell",
+          "description": "One more message for a run that is working and not paused, which the agent reads while it\ncarries on (ADR-128).",
+          "type": "string"
+        },
+        {
           "const": "ask",
-          "description": "One question, answered once, with no tools and no session kept (RA-ASK-1). `Tell`\n(RA-TELL-1), which the spec places before it, is not built yet.",
+          "description": "One question, answered once, with no tools and no session kept (RA-ASK-1).",
           "type": "string"
         }
       ]
@@ -25293,6 +25298,29 @@
         }
       ]
     },
+    "RunsSteerInput": {
+      "additionalProperties": false,
+      "description": "`runs.steer` (OrdinHost.md OH-STEER-1): one message for one coding run, from its task screen. The\ntext's limits are the Ordin Host's, so an empty or long text answers `OH_INPUT_INVALID`.",
+      "properties": {
+        "run_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "run_id",
+        "text"
+      ],
+      "type": "object"
+    },
     "RunsStopInput": {
       "additionalProperties": false,
       "description": "`runs.stop`: calls `cancel`.",
@@ -29118,6 +29146,14 @@
         "status"
       ],
       "type": "object"
+    },
+    "SteerOutcome": {
+      "description": "What `runs.steer` did: the running run was told, or the run paused on a question was answered.",
+      "enum": [
+        "told",
+        "answered"
+      ],
+      "type": "string"
     },
     "StepMark": {
       "enum": [
@@ -38493,6 +38529,19 @@
         "$ref": "#/$defs/RunsTryAgainResult"
       },
       "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/RunsSteerInput"
+      },
+      "ipc_name": "runs_steer",
+      "name": "runs.steer",
+      "rest_path": "/v1/runs/steer",
+      "result": {
+        "$ref": "#/$defs/SteerOutcome"
+      },
+      "scope": "local"
     },
     {
       "effect": "change",

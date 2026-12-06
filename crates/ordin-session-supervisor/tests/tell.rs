@@ -91,7 +91,10 @@ async fn error_the_text_is_empty_or_too_long() {
         let error = h.sup.tell(run, &text).await.unwrap_err();
         assert_eq!(error.code(), "SUP_TELL_TEXT_INVALID");
     }
-    h.sup.tell(run, &"x".repeat(4_000)).await.expect("4,000 is allowed");
+    h.sup
+        .tell(run, &"x".repeat(4_000))
+        .await
+        .expect("4,000 is allowed");
 }
 
 // Row: The run has ended

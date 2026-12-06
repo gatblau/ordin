@@ -176,7 +176,10 @@ impl SupervisorPort for RealSupervisor {
         self.0.context_used_percent(run_id)
     }
     async fn tell(&self, run_id: RunId, text: &str) -> Result<(), DepError> {
-        self.0.tell(run_id, text).await.map_err(|e| DepError::of(&e))
+        self.0
+            .tell(run_id, text)
+            .await
+            .map_err(|e| DepError::of(&e))
     }
 }
 

@@ -5673,13 +5673,24 @@ async fn error_case_steering_a_run_that_has_ended() {
     let (f, a, _) = background().await;
     f.open().await;
     let run = coding_run(&f, &a, "completed", None);
-    let e = f.host.steer_run(f.ws, run, "too late".to_owned()).await.unwrap_err();
+    let e = f
+        .host
+        .steer_run(f.ws, run, "too late".to_owned())
+        .await
+        .unwrap_err();
     assert_eq!(e.code(), "OH_RUN_ENDED");
-    assert_eq!(e.message(), "This run has finished; start a new one to change it.");
+    assert_eq!(
+        e.message(),
+        "This run has finished; start a new one to change it."
+    );
     // The Supervisor's own answer for a run that ended between the read and the call.
     let run = coding_run(&f, &a, "running", None);
     f.f.always("supervisor.tell", "SUP_RUN_ENDED", false);
-    let e = f.host.steer_run(f.ws, run, "too late".to_owned()).await.unwrap_err();
+    let e = f
+        .host
+        .steer_run(f.ws, run, "too late".to_owned())
+        .await
+        .unwrap_err();
     assert_eq!(e.code(), "OH_RUN_ENDED");
 }
 
@@ -5690,9 +5701,16 @@ async fn error_case_steering_a_run_that_waits_to_start() {
     let (f, a, _) = background().await;
     f.open().await;
     let run = coding_run(&f, &a, "queued", None);
-    let e = f.host.steer_run(f.ws, run, "first".to_owned()).await.unwrap_err();
+    let e = f
+        .host
+        .steer_run(f.ws, run, "first".to_owned())
+        .await
+        .unwrap_err();
     assert_eq!(e.code(), "OH_STEER_NOT_STARTED");
-    assert!(f.supervisor.told.lock().unwrap().is_empty(), "nothing is queued");
+    assert!(
+        f.supervisor.told.lock().unwrap().is_empty(),
+        "nothing is queued"
+    );
 }
 
 // Row: The adapter does not offer `Tell`
@@ -5702,7 +5720,11 @@ async fn error_case_steering_an_agent_that_takes_no_message() {
     f.open().await;
     let run = coding_run(&f, &a, "running", None);
     f.f.always("supervisor.tell", "SUP_VERB_NOT_OFFERED", false);
-    let e = f.host.steer_run(f.ws, run, "stop".to_owned()).await.unwrap_err();
+    let e = f
+        .host
+        .steer_run(f.ws, run, "stop".to_owned())
+        .await
+        .unwrap_err();
     assert_eq!(e.code(), "OH_STEER_UNSUPPORTED");
 }
 
@@ -5717,7 +5739,11 @@ async fn error_case_steering_with_bad_text_or_a_plain_run() {
         assert_eq!(e.code(), "OH_INPUT_INVALID");
     }
     let (plain, _) = stopped_task(&f, f.ws, &a, "running");
-    let e = f.host.steer_run(f.ws, plain, "hello".to_owned()).await.unwrap_err();
+    let e = f
+        .host
+        .steer_run(f.ws, plain, "hello".to_owned())
+        .await
+        .unwrap_err();
     assert_eq!(e.code(), "OH_INPUT_INVALID");
     assert!(f.supervisor.told.lock().unwrap().is_empty());
 }
@@ -5728,9 +5754,17 @@ async fn error_case_steering_another_workspace_s_run() {
     let (f, a, _) = background().await;
     f.open().await;
     let (other, _) = stopped_task(&f, ordin_types::WorkspaceId::new(), &a, "running");
-    let e = f.host.steer_run(f.ws, other, "hello".to_owned()).await.unwrap_err();
+    let e = f
+        .host
+        .steer_run(f.ws, other, "hello".to_owned())
+        .await
+        .unwrap_err();
     assert_eq!(e.code(), "OH_RUN_UNKNOWN");
-    let e = f.host.steer_run(f.ws, RunId::new(), "hello".to_owned()).await.unwrap_err();
+    let e = f
+        .host
+        .steer_run(f.ws, RunId::new(), "hello".to_owned())
+        .await
+        .unwrap_err();
     assert_eq!(e.code(), "OH_RUN_UNKNOWN");
 }
 

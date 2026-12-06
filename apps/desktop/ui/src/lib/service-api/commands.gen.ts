@@ -520,6 +520,7 @@ import type {
   RunsListInput,
   RunsStartTaskInput,
   RunsStartTaskResult,
+  RunsSteerInput,
   RunsStopInput,
   RunsTryAgainInput,
   RunsTryAgainResult,
@@ -593,6 +594,7 @@ import type {
   StanceView,
   StartForStageInput,
   StatusEntry,
+  SteerOutcome,
   StreamId,
   SuggestWordingInput,
   SupportExport,
@@ -1106,6 +1108,7 @@ export type Commands = {
   "runs.get": { input: RunsGetInput; result: RunView; scope: "any"; effect: "read" };
   "runs.list": { input: RunsListInput; result: Page_Run; scope: "any"; effect: "read" };
   "runs.start_task": { input: RunsStartTaskInput; result: RunsStartTaskResult; scope: "any"; effect: "change" };
+  "runs.steer": { input: RunsSteerInput; result: SteerOutcome; scope: "local"; effect: "change" };
   "runs.stop": { input: RunsStopInput; result: Done; scope: "any"; effect: "change" };
   "runs.try_again": { input: RunsTryAgainInput; result: RunsTryAgainResult; scope: "any"; effect: "change" };
   "runs.undo_changes": { input: RunsUndoChangesInput; result: RunUndone; scope: "any"; effect: "change" };
@@ -1603,6 +1606,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "runs.get": "runs_get",
   "runs.list": "runs_list",
   "runs.start_task": "runs_start_task",
+  "runs.steer": "runs_steer",
   "runs.stop": "runs_stop",
   "runs.try_again": "runs_try_again",
   "runs.undo_changes": "runs_undo_changes",

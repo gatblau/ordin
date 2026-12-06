@@ -21,8 +21,8 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-const RUN_A = uid('run');
-const RUN_B = uid('run');
+const RUN_A = uid('run-a');
+const RUN_B = uid('run-b');
 const clean = (s: string | null | undefined): string => (s ?? '').replace(/[⁨⁩]/g, '').replace(/\s+/g, ' ').trim();
 
 async function flush(): Promise<void> {

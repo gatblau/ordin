@@ -39,8 +39,8 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // confluence.replace_token (SVC-CONF-TOKEN-2); 472 with the four folder commands (SVC-FO-1 to
     // SVC-FO-3); 473 with workspaces.file_link (SVC-LF-1); 478 with the five group commands
     // (SVC-GR-1 to SVC-GR-5); 485 with projects.set_language_server_path (SVC-CG-1); 486 with projects.for_place (SVC-CG-1); 492 with the four workflow-branch commands (SVC-CG-1); 494 with
-    // projects.check_language_helper and projects.install_language_helper (SVC-LH-1).
-    assert_eq!(interactive, 494);
+    // projects.check_language_helper and projects.install_language_helper (SVC-LH-1); 495 with runs.steer (SVC-CG-2).
+    assert_eq!(interactive, 495);
 }
 
 // spec: ordin-desktop/components/ServiceApi#SVC-MIN-3

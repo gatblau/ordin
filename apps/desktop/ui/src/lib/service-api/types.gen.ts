@@ -49,7 +49,7 @@ export interface ActiveLocale {
 
 export type AdapterKind = (("claude_local" | "copilot_local" | "slack_thread") | "hosted_agent");
 
-export type AdapterVerb = (("start" | "progress" | "pause" | "resume" | "read" | "cancel") | "ask");
+export type AdapterVerb = (("start" | "progress" | "pause" | "resume" | "read" | "cancel") | "tell" | "ask");
 
 export interface AddAgentInput {
   /** A WorkspaceProfile part offered by the Catalogue Service. */
@@ -6536,6 +6536,13 @@ export type RunsStartTaskResult = ({
   problems: TaskInputProblem[];
 });
 
+/** `runs.steer` (OrdinHost.md OH-STEER-1): one message for one coding run, from its task screen. The text's limits are the Ordin Host's, so an empty or long text answers `OH_INPUT_INVALID`. */
+export interface RunsSteerInput {
+  run_id: string;
+  text: string;
+  workspace_id: string;
+}
+
 /** `runs.stop`: calls `cancel`. */
 export interface RunsStopInput {
   run_id: string;
@@ -7540,6 +7547,9 @@ export interface StatusEntry {
   /** "modified", "new", "deleted", "renamed", "conflicted". */
   status: string;
 }
+
+/** What `runs.steer` did: the running run was told, or the run paused on a question was answered. */
+export type SteerOutcome = "told" | "answered";
 
 export type StepMark = "next" | "now" | "done" | "skipped";
 
