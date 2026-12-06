@@ -838,6 +838,7 @@ impl DesktopServiceApi {
             .add_link(workspace_id, location, input.display_name)
             .await
             .map_err(|e| self.module_error(e))?;
+        self.open_repository_project(&link).await;
         let Some(folder) = folder else {
             return self.restate(link);
         };
@@ -851,6 +852,35 @@ impl DesktopServiceApi {
                 );
                 self.restate(link)
             }
+        }
+    }
+
+    /// A repository folder that became an active link of a workspace is opened as a project by the
+    /// program (ProjectService.md *Who calls what*: `open_project` on `source_link_added` of kind
+    /// `git_repository_folder`), so the Code group finds it with `projects.for_place` (PRJ-CG-1) and
+    /// its files can be edited. One already open is left as it is. A refusal never undoes the link:
+    /// it is logged, and the Code row then shows `PROJ_NOT_FOUND` as SM-CG-2 states.
+    // spec: ordin-desktop/components/ProjectService#PRJ-CG-1
+    pub(crate) async fn open_repository_project(
+        &self,
+        link: &ordin_types::domain::places::SourceLink,
+    ) {
+        if link.kind != ordin_types::domain::places::SourceLinkKind::GitRepositoryFolder
+            || link.state != ordin_types::domain::places::SourceLinkState::Active
+        {
+            return;
+        }
+        let (Some(place), Some(projects)) = (link.place_id, self.modules.projects.as_ref()) else {
+            return;
+        };
+        match projects.open_project(place, link.workspace_id).await {
+            Ok(_) | Err(ordin_projects::ProjectError::PlaceAlreadyOpen) => {}
+            Err(error) => tracing::warn!(
+                component = "service_api",
+                source_link_id = link.id.to_string().as_str(),
+                code = error.code(),
+                "repository_project_open_failed"
+            ),
         }
     }
 
