@@ -24,6 +24,8 @@ export const KEYS = {
   memoryShown: 'ordin.view.memory.shown',
   /** The agent-work layout and the panes' collapsed state to restore when it is left (amended January 2026; user decision; Approved by the user January 2026). */
   agentWork: 'ordin.view.panel.agent_work',
+  /** The agent layout's two splits, the conversation's share in percent (ScreensModule.md SM-WL-2). */
+  agentWorkSplit: 'ordin.view.panel.agent_work_split',
   /** The workspaces whose Knowledge row is unfolded, as `<backend id>:<workspace id>` (ScreensModule.md SM-KT-1). */
   knowledgeUnfolded: 'ordin.view.tree.knowledge_unfolded',
   /** The workspaces whose Workflows row is unfolded, as `<backend id>:<workspace id>` (ScreensModule.md SM-WF-1). */
@@ -31,6 +33,16 @@ export const KEYS = {
   /** The window's text size, as a percentage of the default (ScreensModule.md SM-TS-3). */
   textSize: 'ordin.view.text_size',
 } as const;
+
+/** The conversation's share of the width left in the agent layout, in percent (SM-WL-2). */
+export const AGENT_SPLIT = { min: 30, max: 75 } as const;
+export interface AgentSplit {
+  talking: number;
+  reviewing: number;
+}
+export const AGENT_SPLIT_DEFAULT: AgentSplit = { talking: 60, reviewing: 40 };
+const clampShare = (v: unknown, fallback: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(AGENT_SPLIT.max, Math.max(AGENT_SPLIT.min, Math.round(v))) : fallback;
 
 /** The steps of the window's text size, in percent (ScreensModule.md SM-TS-2). */
 export const TEXT_SIZES = [90, 100, 115, 130, 150] as const;
@@ -144,6 +156,17 @@ export class ViewPrefs {
   }
   setAgentWork(value: { restore: Collapsed } | null): void {
     this.#write(KEYS.agentWork, value === null ? { on: false } : { on: true, restore: { rail: value.restore.rail, conversation: value.restore.conversation } });
+  }
+  /** The agent layout's splits (SM-WL-2), each kept within 30–75. */
+  // spec: ordin-desktop/components/ScreensModule#SM-WL-2
+  agentWorkSplit(): AgentSplit {
+    const v = this.#read<Record<string, unknown>>(KEYS.agentWorkSplit, {}, isRecord);
+    return { talking: clampShare(v.talking, AGENT_SPLIT_DEFAULT.talking), reviewing: clampShare(v.reviewing, AGENT_SPLIT_DEFAULT.reviewing) };
+  }
+  setAgentWorkSplit(value: AgentSplit): AgentSplit {
+    const kept = { talking: clampShare(value.talking, AGENT_SPLIT_DEFAULT.talking), reviewing: clampShare(value.reviewing, AGENT_SPLIT_DEFAULT.reviewing) };
+    this.#write(KEYS.agentWorkSplit, kept);
+    return kept;
   }
   conversationWidth(): number {
     return this.#width(KEYS.conversation, CONVERSATION);

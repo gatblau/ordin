@@ -8,9 +8,11 @@
   import ConversationPanel from './lib/shell/ConversationPanel.svelte';
   import { focusRegion, nextRegion, regionOf, type Region } from './lib/shell/focus';
   import ScreenArea from './lib/shell/ScreenArea.svelte';
+  import { ScreenAreaState } from './lib/shell/screen-area.svelte';
+  import { AgentLayoutModel, runHasEnded } from './lib/shell/agent-layout.svelte';
   import { overlays } from './lib/shell/screens';
   import SideRail from './lib/shell/SideRail.svelte';
-  import { CONVERSATION, RAIL } from './lib/store/view-prefs';
+  import { AGENT_SPLIT, CONVERSATION, RAIL } from './lib/store/view-prefs';
   import { textSizeFor } from './lib/shell/text-size.svelte';
   import QuitDialog from './lib/views/QuitDialog.svelte';
   import FirstStart from './lib/views/setup/FirstStart.svelte';
@@ -50,8 +52,8 @@
   // left — the screen area into the separator's zero-width column, the conversation and its restore button
   // out of sight (amended January 2026; user decision; Approved by the user January 2026).
   let collapsed = $state(prefs.collapsed());
-  // The agent-work layout: the side panel collapses to its strip and the width left is split 60% conversation,
-  // 40% centre. Leaving it restores the layout before it exactly: the panes' widths are never changed by it,
+  // The agent-work layout: the side panel collapses to its strip and the width left is split between the screen
+  // area and the conversation as SM-WL-1 and SM-WL-2 say (the fixed 60/40 split is replaced). Leaving it restores the layout before it exactly: the panes' widths are never changed by it,
   // and their collapsed state is kept to restore (amended January 2026; user decision; Approved by the user
   // January 2026).
   let agentWork = $state(prefs.agentWork());
@@ -82,6 +84,56 @@
   // In a narrow window the conversation slides over and is opened from the header; it does not collapse.
   const conversationCollapsed = $derived(collapsed.conversation && !shell.narrow);
   const agentLayout = $derived(agentWork !== null && !shell.narrow);
+
+  // SM-WL-1: the split follows what is in front. Only a change of the front tab within the same workspace's row
+  // counts; a screen Ordin opens without coming to the front does not change the front, so it moves nothing.
+  // spec: ordin-desktop/components/ScreensModule#SM-WL-1
+  const layout = new AgentLayoutModel(prefs);
+  const frontScope = $derived(ScreenAreaState.scope(shell.openBackend, shell.openWorkspace));
+  const frontKey = $derived(app.screens.front(frontScope));
+  let seenFront: { scope: string; key: string | null } | null = null;
+  $effect(() => {
+    const now = { scope: frontScope, key: frontKey };
+    const before = seenFront;
+    seenFront = now;
+    if (before === null || before.scope !== now.scope || before.key === now.key || !agentLayout) return;
+    void layout.broughtToFront(now.key, runEnded);
+  });
+  async function runEnded(runId: string): Promise<boolean> {
+    const backend = app.stateFor(shell.openBackend);
+    if (backend === undefined) return false;
+    const out = await backend.handle.call('runs.get', { run_id: runId });
+    return out.kind === 'ok' && runHasEnded(out.result.run.state);
+  }
+  // Focus in the message box, or a conversation tab chosen, turns the split back to talking.
+  function onConversationFocus(event: FocusEvent): void {
+    if (event.target instanceof Element && event.target.id === 'conversation-message-box') layout.talk();
+  }
+  function onConversationClick(event: MouseEvent): void {
+    if (event.target instanceof Element && event.target.closest('.conversation-tabs [role="tab"]') !== null) layout.talk();
+  }
+  // SM-WL-2: the separator is the window splitter of the agent layout's split.
+  // spec: ordin-desktop/components/ScreensModule#SM-WL-2
+  let shellEl: HTMLDivElement | undefined = $state();
+  let railEl: HTMLDivElement | undefined = $state();
+  function dragAgentSplit(event: PointerEvent): void {
+    if (shellEl === undefined || railEl === undefined) return;
+    const left = railEl.getBoundingClientRect().right;
+    const right = shellEl.getBoundingClientRect().right;
+    event.preventDefault();
+    const move = (e: PointerEvent): void => layout.dragTo(e.clientX, left, right);
+    const up = (): void => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  }
+  function conversationSeparatorKey(event: KeyboardEvent): void {
+    if (agentLayout) {
+      if (layout.key(event.key)) event.preventDefault();
+    } else separatorKey(event, 'conversation');
+  }
   const STEP = 16;
 
   function onresize(): void {
@@ -193,14 +245,15 @@
   {#if firstStart.phase === 'move'}<MoveToApplications model={firstStart} />{:else if firstStart.phase === 'first_start'}<FirstStart model={firstStart} />{/if}
 {:else}
 <div
+  bind:this={shellEl}
   class="shell"
   class:narrow={shell.narrow}
   class:agent-work={agentLayout}
   style:--rail-width={railCollapsed ? 'var(--pane-strip)' : `${railWidth}px`}
-  style:--conversation-width={conversationCollapsed ? 'var(--pane-strip)' : agentLayout ? 'calc((100% - var(--rail-width)) * 0.6)' : `${conversationWidth}px`}
+  style:--conversation-width={conversationCollapsed ? 'var(--pane-strip)' : agentLayout ? `calc((100% - var(--rail-width)) * ${layout.share / 100})` : `${conversationWidth}px`}
   lang={i18n.locale}
 >
-  <div class="region rail" class:collapsed={railCollapsed} data-region="tree">
+  <div bind:this={railEl} class="region rail" class:collapsed={railCollapsed} data-region="tree">
     {#if railCollapsed}{@render paneToggle('rail', true)}{/if}
     <div class="pane-body" hidden={railCollapsed}><SideRail toggle={railCollapsed ? undefined : railToggle} /></div>
   </div>
@@ -237,21 +290,23 @@
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a window splitter is focusable by WAI-ARIA) -->
     <div
       class="separator separator-conversation"
-      class:parked={conversationCollapsed || agentLayout}
+      class:parked={conversationCollapsed}
       role="separator"
       aria-orientation="vertical"
-      aria-valuemin={CONVERSATION.min}
-      aria-valuemax={CONVERSATION.max}
-      aria-valuenow={conversationWidth}
+      aria-valuemin={agentLayout ? AGENT_SPLIT.min : CONVERSATION.min}
+      aria-valuemax={agentLayout ? AGENT_SPLIT.max : CONVERSATION.max}
+      aria-valuenow={agentLayout ? layout.share : conversationWidth}
       aria-label={t('conv-resize')}
-      tabindex={conversationCollapsed || agentLayout ? -1 : 0}
-      aria-hidden={conversationCollapsed || agentLayout ? 'true' : undefined}
-      onkeydown={(e) => separatorKey(e, 'conversation')}
-      onpointerdown={(e) => drag(e, 'conversation')}
+      tabindex={conversationCollapsed ? -1 : 0}
+      aria-hidden={conversationCollapsed ? 'true' : undefined}
+      onkeydown={conversationSeparatorKey}
+      onpointerdown={(e) => (agentLayout ? dragAgentSplit(e) : drag(e, 'conversation'))}
+      ondblclick={() => { if (agentLayout) layout.key('Enter'); }}
     ></div>
-    <div class="region conversation" class:overlay={shell.narrow} class:collapsed={conversationCollapsed} data-region="conversation">
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (delegated: the tabs are buttons with their own keys) -->
+    <div class="region conversation" class:overlay={shell.narrow} class:collapsed={conversationCollapsed} data-region="conversation" onfocusin={onConversationFocus} onclick={onConversationClick}>
       {#if conversationCollapsed}{@render paneToggle('conversation', true)}{/if}
-      <div class="pane-body" hidden={conversationCollapsed}><ConversationPanel toggle={shell.narrow || conversationCollapsed ? undefined : conversationToggle} /></div>
+      <div class="pane-body" hidden={conversationCollapsed}><ConversationPanel toggle={shell.narrow || conversationCollapsed ? undefined : conversationToggle} agentRuns={agentLayout && railCollapsed} /></div>
     </div>
   {/if}
 </div>

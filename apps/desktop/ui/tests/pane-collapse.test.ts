@@ -208,8 +208,8 @@ describe('SM-PC-1 — the agent-work layout', () => {
     const target = await window_(storage);
     const button = agent(target);
     expect(button.getAttribute('aria-pressed')).toBe('false');
-    expect(button.getAttribute('aria-label')).toBe('Make the conversation wide for working with agents');
-    expect(button.title).toBe('Make the conversation wide for working with agents');
+    expect(button.getAttribute('aria-label')).toBe('Work with agents: a wide conversation, the side panel folded');
+    expect(button.title).toBe('Work with agents: a wide conversation, the side panel folded');
     expect(shellOf(target).style.getPropertyValue('--conversation-width')).toBe('500px');
     button.click();
     flushSync();
