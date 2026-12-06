@@ -1015,6 +1015,12 @@ impl SessionSupervisor {
         if paused {
             return Err(SupervisorError::RunNotRunning);
         }
+        // A run whose end is already recorded keeps its live entry for a moment; it has ended.
+        if let Some(row) = store::get_run(&self.datastore, run_id).await? {
+            if is_ended(row.run.state) {
+                return Err(SupervisorError::RunEnded);
+            }
+        }
         check_verb(adapter.as_ref(), AdapterVerb::Tell)
             .map_err(|_| SupervisorError::VerbNotOffered(AdapterVerb::Tell))?;
         let handle = handle.ok_or(SupervisorError::RunNotRunning)?;
