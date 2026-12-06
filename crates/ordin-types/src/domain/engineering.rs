@@ -151,6 +151,8 @@ pub enum LanguageHelperProblem {
     VersionUnreadable,
     VersionUntested,
     PathInvalid,
+    /// The TypeScript helper is installed but no TypeScript is beside it or in the folder (PRJ-LHC-9).
+    TypescriptMissing,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

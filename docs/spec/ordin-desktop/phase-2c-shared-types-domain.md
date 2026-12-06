@@ -5242,7 +5242,8 @@ pub struct LanguageHelperHealth {
 pub enum LanguageHelperState { Ready, NotInstalled, CannotInstall, NotWorking, Installing, Off }
 
 #[serde(rename_all = "snake_case")]
-pub enum LanguageHelperProblem { NoAnswer, VersionUnreadable, VersionUntested, PathInvalid }
+pub enum LanguageHelperProblem { NoAnswer, VersionUnreadable, VersionUntested, PathInvalid, TypescriptMissing }
+// TypescriptMissing: ProjectService.md PRJ-LHC-9 (amended 2026-12-06, approved by the user 2026-12-06 (smoke-test fix)).
 ```
   `toolchain_page` holds a `WebPage` value of ServiceApi.md SVC-LH-2 (`go_download`, `rustup_install`, `node_download`).
 

@@ -535,6 +535,7 @@ settings-code-helper-problem-no-answer = { $name } está instalado pero no respo
 settings-code-helper-problem-version-unreadable = { $name } está instalado pero no se pudo leer su versión.
 settings-code-helper-problem-version-untested = Esta versión de { $name } no es la que piden tus ajustes.
 settings-code-helper-problem-path-invalid = El archivo que elegiste para { $name } no es un programa.
+settings-code-helper-problem-typescript-missing = { $name } está instalado, pero TypeScript no. Elige Reinstalar o ejecuta `npm install -g typescript`.
 settings-code-helper-installing = Instalando { $name }…
 settings-code-helper-install-failed = No se pudo instalar { $name }.
 settings-code-helper-show-details = Ver detalles

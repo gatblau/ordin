@@ -383,6 +383,13 @@ impl ProjectService {
         if std::fs::create_dir_all(&folder).is_err() {
             return problem(language, LanguageHelperProblem::NoAnswer);
         }
+        // spec: ordin-desktop/components/ProjectService#PRJ-LHC-9
+        if language == "typescript"
+            && crate::lsp::tsserver_choice(&folder, &found.program) == crate::lsp::TsServer::Missing
+        {
+            let _ = std::fs::remove_dir_all(&folder);
+            return problem(language, LanguageHelperProblem::TypescriptMissing);
+        }
         let key = InstanceKey::Check(language.to_owned());
         let started = std::time::Instant::now();
         let answered = {

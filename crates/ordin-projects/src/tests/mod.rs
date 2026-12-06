@@ -19,4 +19,5 @@ mod several_runs;
 #[cfg(unix)]
 mod standin;
 mod tools;
+mod tsserver;
 mod workflow_branches;

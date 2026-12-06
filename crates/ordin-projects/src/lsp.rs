@@ -606,7 +606,12 @@ impl ProjectService {
                             "completion": { "completionItem": {} },
                         },
                     },
-                    "initializationOptions": plugin.server_settings,
+                    "initializationOptions": initialization_options(
+                        &plugin.server_settings,
+                        language,
+                        root,
+                        &launch.program,
+                    ),
                 }),
                 limit,
             )
@@ -894,4 +899,66 @@ mod tests {
         assert!(path_of("http://x").is_none());
         assert!(path_of("file:///a%zz").is_none());
     }
+}
+
+/// Where the TypeScript helper finds TypeScript (PRJ-LHC-9).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum TsServer {
+    /// The folder has its own `node_modules/typescript`; the helper uses it.
+    Workspace,
+    /// TypeScript installed globally beside the helper: this `tsserver.js`.
+    Global(PathBuf),
+    /// Neither: the helper cannot start.
+    Missing,
+}
+
+/// The folder's own TypeScript wins; else the one npm installed globally beside the helper:
+/// `<prefix>/bin/<helper>` with `<prefix>/lib/node_modules` on macOS and Linux, and
+/// `<folder>/<helper>.cmd` with `<folder>/node_modules` on Windows.
+// spec: ordin-desktop/components/ProjectService#PRJ-LHC-9
+pub(crate) fn tsserver_choice(root: &Path, helper: &Path) -> TsServer {
+    if root.join("node_modules/typescript/lib/tsserver.js").is_file() {
+        return TsServer::Workspace;
+    }
+    let Some(bin) = helper.parent() else {
+        return TsServer::Missing;
+    };
+    let mut candidates = vec![bin.join("node_modules/typescript/lib/tsserver.js")];
+    if let Some(prefix) = bin.parent() {
+        candidates.insert(0, prefix.join("lib/node_modules/typescript/lib/tsserver.js"));
+    }
+    candidates
+        .into_iter()
+        .find(|c| c.is_file())
+        .map_or(TsServer::Missing, TsServer::Global)
+}
+
+/// The plug-in's settings, with the global `tsserver.path` added for TypeScript when the folder
+/// has no TypeScript of its own (PRJ-LHC-9).
+// spec: ordin-desktop/components/ProjectService#PRJ-LHC-9
+pub(crate) fn initialization_options(
+    settings: &Value,
+    language: &str,
+    root: &Path,
+    helper: &Path,
+) -> Value {
+    if language != "typescript" {
+        return settings.clone();
+    }
+    let TsServer::Global(path) = tsserver_choice(root, helper) else {
+        return settings.clone();
+    };
+    let mut options = match settings {
+        Value::Object(map) => map.clone(),
+        _ => serde_json::Map::new(),
+    };
+    let tsserver = options.entry("tsserver").or_insert_with(|| json!({}));
+    if !tsserver.is_object() {
+        *tsserver = json!({});
+    }
+    if let Some(map) = tsserver.as_object_mut() {
+        map.entry("path")
+            .or_insert_with(|| Value::String(path.to_string_lossy().into_owned()));
+    }
+    Value::Object(options)
 }

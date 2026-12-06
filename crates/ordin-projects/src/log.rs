@@ -157,11 +157,16 @@ pub(crate) fn language_helper_checked(
     problem: Option<ordin_types::domain::LanguageHelperProblem>,
     answer_ms: Option<u64>,
 ) {
+    let word = |value: serde_json::Value| value.as_str().unwrap_or_default().to_owned();
+    let state = word(serde_json::to_value(state).unwrap_or_default());
+    let problem = problem
+        .map(|p| word(serde_json::to_value(p).unwrap_or_default()))
+        .unwrap_or_default();
     tracing::info!(
         component = COMPONENT,
         language,
-        state = ?state,
-        problem = ?problem,
+        state = state.as_str(),
+        problem = problem.as_str(),
         answer_ms,
         "projects.language_helper_checked"
     );
