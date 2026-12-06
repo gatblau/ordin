@@ -68,6 +68,9 @@
   const app = appOrNull();
   // svelte-ignore state_referenced_locally
   const model = given ?? new DocumentLinksModel(backend.handle, workspaceId);
+  // SM-CG-5.4: a code repository is drawn under Code only, never in Documents (amended 2026-12-06).
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-5
+  const docLinks = $derived(model.links.filter((l) => l.kind !== 'git_repository_folder'));
   // svelte-ignore state_referenced_locally
   let open = $state(initiallyOpen);
   // svelte-ignore state_referenced_locally
@@ -86,9 +89,9 @@
   // there is drawn at the top (SA-SM-LF-01).
   const listed = new SvelteMap<string, string[]>();
   $effect(() => {
-    filedLinks.set(workspaceId, model.links);
+    filedLinks.set(workspaceId, docLinks);
   });
-  const linksAt = (folder: string) => linksIn(model.links, folder, listed);
+  const linksAt = (folder: string) => linksIn(docLinks, folder, listed);
 
   // SM-LF-4: the link whose Move to… picker is open.
   let filing = $state<SourceLink | null>(null);
@@ -229,7 +232,7 @@
   }
 
   $effect(() => {
-    for (const link of model.links) {
+    for (const link of docLinks) {
       if (link.kind === 'confluence_location' && hasPlace(link)) void readPage(link);
     }
   });
@@ -353,7 +356,7 @@
       />
     {:else}
       <div role="group" class="tree-group">
-        {#each model.links as link (link.id)}{@render linkRow(link, 0)}{/each}
+        {#each docLinks as link (link.id)}{@render linkRow(link, 0)}{/each}
       </div>
     {/if}
   {/if}

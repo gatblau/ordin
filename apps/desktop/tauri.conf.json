@@ -12,7 +12,7 @@
     "windows": [],
     "security": {
       "csp": "default-src 'self'; script-src 'self' tauri://localhost http://tauri.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ipc: http://ipc.localhost; worker-src 'self' blob:; object-src 'none'; frame-src 'self'; base-uri 'none'; form-action 'none'",
-      "freezePrototype": true,
+      "freezePrototype": false,
       "dangerousDisableAssetCspModification": ["style-src"],
       "capabilities": [
         "main"

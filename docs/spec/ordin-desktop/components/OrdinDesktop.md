@@ -325,7 +325,7 @@ tauri-plugin-deep-link = "2"         # HLD 05 *Desktop shell plugins* (0.50.0, A
     "windows": [],
     "security": {
       "csp": "default-src 'self'; script-src 'self' tauri://localhost http://tauri.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ipc: http://ipc.localhost; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'",
-      "freezePrototype": true,
+      "freezePrototype": false,   // amended 2026-12-06 (DSK-FP-1): was true
       "dangerousDisableAssetCspModification": ["style-src"],
       "capabilities": ["main"]
     }
@@ -340,6 +340,8 @@ tauri-plugin-deep-link = "2"         # HLD 05 *Desktop shell plugins* (0.50.0, A
 Under `plugins` the file also holds `"deep-link": { "desktop": { "schemes": ["ordin"] } }` (amended January 2026, ADR-102: the `ordin` link scheme, current user only).
 
 `script-src` names the app's two origins, `tauri://localhost` (macOS) and `http://tauri.localhost` (Windows), beside `'self'` (amended February 2026, bug fix). Tauri sends this policy as a header with every HTML file it serves, the draw.io viewer page included (ScreensModule.md SM-DG-1). That page is framed with `sandbox="allow-scripts"`, so its origin is opaque, and WebKit does not match `'self'` to the app's origin there: with `'self'` alone the viewer's scripts were blocked on macOS and no draw.io diagram was drawn. The main window's origin is one of the two, so it loads nothing it did not load before. `dangerousDisableAssetCspModification` names `style-src` (amended February 2026, bug fix): Tauri otherwise adds the hashes of a page's own `<style>` elements to `style-src`, and a directive that lists a hash ignores `'unsafe-inline'`, so the inline `style` attributes draw.io writes into a diagram's labels were dropped and every label was drawn at the frame's top-left corner. `style-src` is used as written; `script-src` keeps Tauri's hashes.
+
+- **DSK-FP-1 `freezePrototype` is off** (amended 2026-12-06; approved by the user 2026-12-06 after the smoke test). With `Object.prototype` frozen, Monaco, the code editor (ScreensModule.md SM-ED), fails while loading: it gives some of its own objects their own `toString` (for example `vs/base/common/severity.js`), which a frozen prototype forbids, so no file was drawn in the editor. The content-security policy above still allows only the app's own scripts, so a foreign script cannot reach the page to tamper with built-in objects. ECharts, pdf.js, the Markdown editor and the diagram renderer keep their frozen-prototype tests, so they stay safe should the setting return.
 
 ### Tauri capability (`apps/desktop/capabilities/main.json`)
 

@@ -35,6 +35,8 @@
 
   let host = $state<HTMLElement | null>(null);
   let error = $state<import('../../service-api/types.gen').ServiceError | null>(null);
+  // SM-ED-6: the editor could not load, so a line says so instead of a blank page.
+  let editorFailed = $state(false);
   let saveError = $state<import('../../service-api/types.gen').ServiceError | null>(null);
   let truncated = $state(false);
   let dirty = $state(false);
@@ -134,7 +136,14 @@
       }
     }
     saved = text;
-    const monaco = await loadMonaco();
+    let monaco: Awaited<ReturnType<typeof loadMonaco>>;
+    try {
+      // spec: ordin-desktop/components/ScreensModule#SM-ED-6
+      monaco = await loadMonaco();
+    } catch {
+      editorFailed = true;
+      return;
+    }
     if (host === null) return;
     const model = monaco.editor.createModel(text, languageFor(path, monaco.languages.getLanguages()));
     const view = monaco.editor.create(host, { model, automaticLayout: true, readOnly: truncated, ariaLabel: lastSegment(path), links: false });
@@ -219,6 +228,7 @@
   </div>
   <ErrorLine error={saveError} onretry={() => void save()} />
   <!-- svelte-ignore a11y_no_static_element_interactions -->
+  {#if editorFailed}<p class="server-line" role="alert" data-testid="editor-failed">{t('engineering-editor-failed')}</p>{/if}
   <div class="editor-host" bind:this={host} {onkeydown}></div>
   <div class="visually-hidden" aria-live="polite" role="status">{hub.announcer.text}</div>
 </section>

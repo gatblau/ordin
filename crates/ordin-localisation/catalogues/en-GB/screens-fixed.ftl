@@ -406,6 +406,7 @@ engineering-changes-title = Changes waiting
 engineering-terminal-title = Terminal
 engineering-settings-title = Project settings
 engineering-save = Save
+engineering-editor-failed = The code editor couldn't open. Close this file and open it again; if it still fails, restart ordin.
 engineering-discard-edits = Discard my edits
 engineering-entry-accept = Accept
 engineering-entry-reject = Reject
