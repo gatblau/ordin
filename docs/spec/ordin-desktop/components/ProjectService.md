@@ -1,6 +1,6 @@
 # SPEC: Project Service
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (`FetchOutcome` and `CheckResult` are named `ProjectFetchOutcome` and `ProjectCheckResult`, apart from the Catalogue Service's and the Setup Assistant's types) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-01-29 (the push host a test may override, PROJ-SEAM-1 to PROJ-SEAM-3; Approved by the user 2026-01-29) · amended 2026-02-28 (a GitHub repository downloaded to this computer, PRJ-CL-1 to PRJ-CL-9; Approved) · amended 2026-12-06 (ADR-131: language servers the person installed, PRJ-LSF-1 to PRJ-LSF-6; default check commands, PRJ-CHK-1 to PRJ-CHK-5; Approved by the user 2026-12-06) · amended 2026-12-06 (several coding runs and workflows that change code, PRJ-MR-1 to PRJ-MR-3, PRJ-WFC-1 to PRJ-WFC-6; the commands the coding screens need, PRJ-CG-1 to PRJ-CG-9; Approved by the user 2026-12-06)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (`FetchOutcome` and `CheckResult` are named `ProjectFetchOutcome` and `ProjectCheckResult`, apart from the Catalogue Service's and the Setup Assistant's types) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-01-29 (the push host a test may override, PROJ-SEAM-1 to PROJ-SEAM-3; Approved by the user 2026-01-29) · amended 2026-02-28 (a GitHub repository downloaded to this computer, PRJ-CL-1 to PRJ-CL-9; Approved) · amended 2026-12-06 (ADR-131: language servers the person installed, PRJ-LSF-1 to PRJ-LSF-6; default check commands, PRJ-CHK-1 to PRJ-CHK-5; Approved by the user 2026-12-06) · amended 2026-12-06 (several coding runs and workflows that change code, PRJ-MR-1 to PRJ-MR-3, PRJ-WFC-1 to PRJ-WFC-6; the commands the coding screens need, PRJ-CG-1 to PRJ-CG-9; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-134: a language helper's health check and install, PRJ-LHC-1 to PRJ-LHC-8; Approved by the user 2026-12-06)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-projects` · **Build phase:** 5 · **Programs:** D P
@@ -2026,4 +2026,75 @@ None.
     Then no instance is started
     And the answer is restarted 0
 ```
+
+## Amendment 2026-12-06 — A language helper's health check and install (PRJ-LHC-1 to PRJ-LHC-8) (ADR-134; UX-A101; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06 ("yes to both, install helpers and update registration"). Source: user smoke test 2026-12-06: Settings › Code did not show whether a helper worked, and **Restart** answered at once when nothing ran. `restart_language_server` is unchanged; Settings › Code no longer offers it (ScreensModule.md SM-LHS-1).
+
+- **PRJ-LHC-1 The health.** `ProjectService::check_language_helper(&self, language: &str) -> Result<LanguageHelperHealth, ProjectError>` (phase-2c-shared-types-domain.md D-LH-1). A language outside PRJ-LSF-1, or with no plug-in row, → `PROJ_LANGUAGE_NOT_OFFERED`. Then, in order:
+  1. An install of `language` is running (PRJ-LHC-3) → `state: installing` with its latest lines; nothing is run.
+  2. The plug-in is off (`enabled: false`) → `state: off`.
+  3. `ServerInstaller::ensure(language, pin, set_path)` (PRJ-LSF-2): `SETUP_LANGUAGE_SERVER_NOT_FOUND` → `state: not_installed` when `ServerInstaller::toolchain(language)` answers true, else `state: cannot_install` with `toolchain_page` (SET-LSI-1); `SETUP_LANGUAGE_SERVER_PATH_INVALID` → `state: not_working, problem: path_invalid`; `SETUP_LANGUAGE_SERVER_CHECK_FAILED` → `not_working, problem: version_unreadable`; `SETUP_LANGUAGE_SERVER_UNTESTED` → `not_working, problem: version_untested`; any other code → `not_working, problem: no_answer`.
+  4. Found: the helper starts as PRJ-LSF-2 starts it, under the instance key `Check(language)`, in an empty folder made for the check under the system's temporary folder, with `initialize` sent as for an editor instance and a limit of **20 s** (`LANGUAGE_CHECK_TIMEOUT`). An answer → `state: ready` with `version`, `source` and `answer_ms` (milliseconds from start to the answer). No answer, an error answer, or the helper ending → `not_working, problem: no_answer`. The instance is stopped and the folder removed in every case.
+  The outcome is kept as PRJ-LSF-5's (`server_found` on ready; `server_missing` on not installed and can't install), so `language_plugins` follows it.
+- **PRJ-LHC-2 No repository, no yes.** The check runs the helper on an empty folder of Ordin's own, never on a repository, so SA-RECON-11's yes is not asked for and not needed.
+- **PRJ-LHC-3 Install.** `ProjectService::install_language_helper(&self, language: &str) -> Result<LanguageHelperHealth, ProjectError>`. Not offered → `PROJ_LANGUAGE_NOT_OFFERED`. An install of `language` already running → its `installing` health, nothing new started. `ServerInstaller::toolchain(language)` false → the `cannot_install` health, nothing started. Otherwise the install starts in the background (`ServerInstaller::install`, SetupAssistant.md SET-LSI-3) and the call answers `state: installing` at once. At most one install per language runs; installs of different languages may run together.
+- **PRJ-LHC-4 Install progress and end.** While it runs, the Project Service keeps the install's last **20** lines (each at most 300 characters, SET-LSI-4). When it ends, the kept outcome of PRJ-LSF-5 is forgotten so the next check finds the helper again, and the end is kept: `install_failed: true` with the last lines on `SETUP_LANGUAGE_SERVER_INSTALL_FAILED`, or `install_failed: false`. The first `check_language_helper` after the end carries `install_failed` and `install_lines`, then forgets them.
+- **PRJ-LHC-5 Journal.** `language_helper_installed` (`language`, `outcome`: `installed` | `failed`), recorded once per install, never the lines.
+- **PRJ-LHC-6 The installer port.** `ServerInstaller` gains `async fn toolchain(&self, language: &str) -> bool` (default `false`) and `async fn install(&self, language: &str, line: &(dyn Fn(String) + Send + Sync)) -> Result<(), String>` (default `Err("SETUP_LANGUAGE_TOOLCHAIN_MISSING")`). The program implements both over `ordin_setup::find_language_toolchain` and `SetupAssistant::install_language_server`.
+- **PRJ-LHC-7 Codes.** The install's end maps as PRJ-LSF-3 maps the Setup Assistant's codes: `SETUP_LANGUAGE_SERVER_INSTALL_FAILED` → `install_failed: true`; `SETUP_LANGUAGE_TOOLCHAIN_MISSING` → `state: cannot_install`. Neither call returns these as errors: both answer a health.
+- **PRJ-LHC-8 Logging.** `projects.language_helper_checked` (`language`, `state`, `problem`, `answer_ms`); never a path.
+
+### Error Table (added rows)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| `check_language_helper` or `install_language_helper` for a language outside PRJ-LSF-1, or with no plug-in row | Err(permanent) | `PROJ_LANGUAGE_NOT_OFFERED` | `{"code":…,"action":null}` |
+
+### Acceptance Criteria (Gherkin) — added scenarios
+
+```gherkin
+  Scenario: Happy path — a found helper that answers is ready (PRJ-LHC-1)
+    Given gopls is found and answers initialize
+    When check_language_helper("go") is called
+    Then the health's state is "ready" with a version and an answer_ms
+    And no check instance is left running
+
+  Scenario: Error path — not installed, with the toolchain (PRJ-LHC-1)
+    Given no gopls is found and the go toolchain is found
+    When check_language_helper("go") is called
+    Then the health's state is "not_installed"
+
+  Scenario: Error path — can't install yet (PRJ-LHC-1)
+    Given no typescript-language-server is found and no npm is found
+    When check_language_helper("typescript") is called
+    Then the health's state is "cannot_install" and its toolchain_page is "node_download"
+
+  Scenario: Error path — found but not answering (PRJ-LHC-1)
+    Given gopls is found but never answers initialize
+    When check_language_helper("go") is called
+    Then within 20 seconds the health's state is "not_working" with problem "no_answer"
+
+  Scenario: Happy path — install, then ready (PRJ-LHC-3, PRJ-LHC-4)
+    Given no gopls is found and the go toolchain installs it
+    When install_language_helper("go") is called
+    Then it answers state "installing" at once
+    And a check while it runs answers "installing" with its lines
+    And the first check after it ends answers "ready" with install_failed false
+
+  Scenario: Error path — the install fails (PRJ-LHC-4)
+    Given the go toolchain exits 1 after printing "network unreachable"
+    When install_language_helper("go") is called and it ends
+    Then the next check answers install_failed true with "network unreachable" in install_lines
+    And the check after that carries no install lines
+
+  Scenario: Edge — one install per language (PRJ-LHC-3)
+    Given an install of "go" is running
+    When install_language_helper("go") is called again
+    Then no second install starts
+```
+
+### Gaps
+
+None.
 

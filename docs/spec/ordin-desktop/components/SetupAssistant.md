@@ -1,6 +1,6 @@
 # SPEC: Setup Assistant
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (ADR-072) · amended January 2026 (`bundled_language_servers`, SET-REC-1; Draft, awaiting the user's approval) · amended January 2026 (the highest version started, SET-REC-2, closing OrdinDesktop.md OQ-REC-11; Approved by the user 2026-01-10) · amended January 2026 (Claude Code found outside the short PATH, SET-R1-7 and SET-R1-8; no sentence sends the person to IT, SET-R1-9; user decision) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-12-06 (ADR-131: language servers are the person's own, found and checked, SET-LSF-1 to SET-LSF-9; Approved by the user 2026-12-06)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (ADR-072) · amended January 2026 (`bundled_language_servers`, SET-REC-1; Draft, awaiting the user's approval) · amended January 2026 (the highest version started, SET-REC-2, closing OrdinDesktop.md OQ-REC-11; Approved by the user 2026-01-10) · amended January 2026 (Claude Code found outside the short PATH, SET-R1-7 and SET-R1-8; no sentence sends the person to IT, SET-R1-9; user decision) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-12-06 (ADR-131: language servers are the person's own, found and checked, SET-LSF-1 to SET-LSF-9; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-134: a missing language helper installed with the person's own toolchain, SET-LSI-1 to SET-LSI-7; Approved by the user 2026-12-06)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-setup` · **Build phase:** 8 · **Programs:** D P
@@ -1850,3 +1850,66 @@ pub async fn ensure_language_server(&self, language: &str, server_name: &str, ve
 ### Gaps
 
 None.
+
+## Amendment 2026-12-06 — A missing language helper is installed with the person's own toolchain (SET-LSI-1 to SET-LSI-7) (ADR-134; UX-A101; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06 ("yes to both, install helpers and update registration"). Source: user smoke test 2026-12-06 of Settings › Code. **Amends SET-LSF-1** ("installs nothing"): `ensure_language_server` still installs nothing; a separate call, made only when the person chooses **Install**, runs the language's toolchain. `SETUP_LANGUAGE_SERVER_INSTALL_FAILED` is produced again, by this call only.
+
+- **SET-LSI-1 The toolchains and their commands.** One row per offered language, kept in one place beside SET-LSF-3's table:
+
+  | `language` | Toolchain program (Windows file names) | Arguments | Official download page (`WebPage`) |
+  |---|---|---|---|
+  | `go` | `go` (`go.exe`) | `install golang.org/x/tools/gopls@latest` | `go_download` → `https://go.dev/dl/` |
+  | `rust` | `rustup` (`rustup.exe`) | `component add rust-analyzer` | `rustup_install` → `https://rustup.rs/` |
+  | `typescript` | `npm` (`npm.cmd`, `npm.exe`) | `install -g typescript-language-server typescript` | `node_download` → `https://nodejs.org/en/download` |
+
+- **SET-LSI-2 Where the toolchain is looked for.** `ordin_setup::find_language_toolchain(language, path, home, env) -> Option<PathBuf>`: the first executable file with a SET-LSI-1 name in the `PATH` entries, then in: the folders of SET-R1-7; for `go`, `<GOROOT>/bin` when `GOROOT` is set, else `/usr/local/go/bin` (macOS and Linux) or `C:\Program Files\Go\bin` (Windows); for `rust`, `<CARGO_HOME>/bin`, else `<home>/.cargo/bin`; for `typescript`, the Node version manager's folders of SET-LSF-4 step 5 (macOS and Linux) or `C:\Program Files\nodejs` (Windows). Nothing is cached.
+- **SET-LSI-3 The call.** `SetupAssistant::install_language_server(&self, language: &str, line: &(dyn Fn(String) + Send + Sync)) -> Result<(), SetupError>`. A language outside SET-LSI-1 → `SETUP_LANGUAGE_SERVER_NOT_APPROVED`. No toolchain found → `SETUP_LANGUAGE_TOOLCHAIN_MISSING` (permanent; message id `setup-language-toolchain-missing-<language>`). Otherwise the toolchain runs with SET-LSI-1's arguments, without a shell, stdin null, in the person's home folder, with D.1's environment, the toolchain's folder added at the end of `PATH` (so `npm` finds the `node` beside it), and, when set in Ordin's own environment, `GOPATH`, `GOBIN`, `GOROOT`, `GOPROXY`, `GOFLAGS`, `CARGO_HOME`, `RUSTUP_HOME`, `NPM_CONFIG_PREFIX`, `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` and their lower-case forms. No other variable and no credential of Ordin's is passed.
+- **SET-LSI-4 Progress.** Each line the toolchain writes to standard output or standard error, cut to 300 characters and with control characters removed, is passed to `line` as it arrives. Lines are never logged.
+- **SET-LSI-5 The end.** Exit status 0 → `Ok(())`. A non-zero status, a refusal by the operating system, a failure to start, or no exit within **10 minutes** (`LANGUAGE_INSTALL_TIMEOUT`; the child is killed) → `SETUP_LANGUAGE_SERVER_INSTALL_FAILED` (retryable). The call does not check the installed helper; the caller checks it next (ProjectService.md PRJ-LHC-4).
+- **SET-LSI-6 Logging.** `setup.language_server.install_started` (`language`, `toolchain`: `go` | `rustup` | `npm`) and `setup.language_server.install_finished` (`language`, `outcome`: `installed` | `failed` | `timed_out` | `toolchain_missing`, `seconds`). Never a path, never an output line.
+- **SET-LSI-7 Concurrency.** The Setup Assistant runs each call it is given; the Project Service runs at most one per language at a time (PRJ-LHC-3).
+
+### Assumptions
+
+- **SA-LSI-01** The three commands of SET-LSI-1 are the ones each project documents for installing its helper, and each places the helper where SET-LSF-4 looks: `go install` in `GOBIN` or `<GOPATH>/bin`, `rustup` in `<CARGO_HOME>/bin`, `npm install -g` in npm's global folder (the Node version manager's folder, `/usr/local/bin`, `/opt/homebrew/bin` or `%APPDATA%\npm`).
+
+### Error Table (added and changed rows)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| Language outside SET-LSI-1 | Err(permanent) | `SETUP_LANGUAGE_SERVER_NOT_APPROVED` | `{"code":…,"action":null}` |
+| The language's toolchain is not found at any SET-LSI-2 place | Err(permanent) | `SETUP_LANGUAGE_TOOLCHAIN_MISSING` | `{"code":…,"message_id":"setup-language-toolchain-missing-<language>","action":null}` |
+| The toolchain exited non-zero, was refused, failed to start or ran over 10 minutes | Err(retryable) | `SETUP_LANGUAGE_SERVER_INSTALL_FAILED` | `{"code":…,"action":"try_again"}` (reinstated for this call; SET-LSF-1's withdrawal of the download path stands) |
+
+### Acceptance Criteria (Gherkin) — added scenarios
+
+```gherkin
+  Scenario: Happy path — gopls is installed with the person's go (SET-LSI-1, SET-LSI-3, SET-LSI-4, SET-LSI-5)
+    Given PATH holds a folder with an executable "go" that prints "go: downloading golang.org/x/tools/gopls v0.24.0" and exits 0
+    When install_language_server("go", line) is called
+    Then "go" was run with the arguments "install golang.org/x/tools/gopls@latest"
+    And line received "go: downloading golang.org/x/tools/gopls v0.24.0"
+    And the result is Ok
+
+  Scenario: Error path — no toolchain (SET-LSI-2, SET-LSI-3)
+    Given no "npm" is on PATH or in any SET-LSI-2 folder
+    When install_language_server("typescript", line) is called
+    Then the result is SETUP_LANGUAGE_TOOLCHAIN_MISSING with message id "setup-language-toolchain-missing-typescript"
+    And nothing was run
+
+  Scenario: Error path — the toolchain fails (SET-LSI-5)
+    Given an executable "rustup" on PATH that exits 1
+    When install_language_server("rust", line) is called
+    Then the result is SETUP_LANGUAGE_SERVER_INSTALL_FAILED, retryable
+
+  Scenario: Edge — only the listed variables reach the toolchain (SET-LSI-3)
+    Given Ordin's environment holds GOPROXY and a variable "SECRET_TOKEN"
+    When install_language_server("go", line) runs a stand-in "go" that prints its environment
+    Then the printed environment holds GOPROXY and not SECRET_TOKEN
+```
+
+### Gaps
+
+None.
+

@@ -2061,12 +2061,13 @@ Each prefix with the component specs that raise codes under it and the number of
 | `SETUP_HARNESS_UNTESTED` | Setup Assistant | Service API | 200 (`kind: error`) | no | Harness version not in `tested_versions` | ET |
 | `SETUP_LANGUAGE_SERVER_CHECK_FAILED` | Setup Assistant | Service API | 200 (`kind: error`) | yes | Language server's version command failed, timed out, was refused or printed no version (SET-LSF-5) | ET |
 | `SETUP_LANGUAGE_SERVER_DIGEST_MISMATCH` | Setup Assistant | Service API | 200 (`kind: error`) | no | Downloaded language server's SHA-256 differs from the pinned one | ET |
-| `SETUP_LANGUAGE_SERVER_INSTALL_FAILED` | Setup Assistant | Service API | 200 (`kind: error`) | yes | Language server install failed (download, unpack, missing binary) | ET |
+| `SETUP_LANGUAGE_SERVER_INSTALL_FAILED` | Setup Assistant | Service API | 200 (`kind: error`) | yes | The language's toolchain failed, timed out or was refused while installing its helper (SET-LSI-5; reinstated 2026-12-06, ADR-134) | ET |
 | `SETUP_LANGUAGE_SERVER_NOT_APPROVED` | Setup Assistant | Service API | 200 (`kind: error`) | no | Language server not approved by the profile | ET |
 | `SETUP_LANGUAGE_SERVER_NOT_FOUND` | Setup Assistant | Service API | 200 (`kind: error`) | no | The person's language server is not on this computer (SET-LSF-4, SET-LSF-7) | ET |
 | `SETUP_LANGUAGE_SERVER_PATH_INVALID` | Setup Assistant | Service API | 200 (`kind: error`) | no | The set language-server path is not an absolute path to an executable file (SET-LSF-4) | ET |
 | `SETUP_LANGUAGE_SERVER_PLATFORM_UNSUPPORTED` | Setup Assistant | Service API | 200 (`kind: error`) | no | No download for this computer's platform | ET |
 | `SETUP_LANGUAGE_SERVER_UNTESTED` | Setup Assistant | Service API | 200 (`kind: error`) | no | Language server's version differs from the tested one (SET-LSF-6) | ET |
+| `SETUP_LANGUAGE_TOOLCHAIN_MISSING` | Setup Assistant | Service API | 200 (`kind: error`) | no | The language's toolchain (`go`, `rustup`, `npm`) is not on this computer, so its helper cannot be installed (SET-LSI-2, SET-LSI-3; 2026-12-06, ADR-134) | ET |
 | `SETUP_NO_CHOICE_PENDING` | Setup Assistant | Service API | 200 (`kind: error`) | no | `choose_harness` with no first-start question waiting (SET-CHO-4, DSK-CHO-2) | ET |
 | `SETUP_NO_HARNESS_ACCESS` | Setup Assistant | Service API | 200 (`kind: error`) | no | Harness reports no access / no seat | ET |
 | `SETUP_NO_PROFILE_ADDRESS` | Setup Assistant | Service API | 200 (`kind: error`) | no | Installer carried no profile address | ET |

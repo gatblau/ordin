@@ -1,6 +1,6 @@
 # Phase 2C — Shared Types Catalogue, part 1: domain entities
 
-> **Spec set:** `ordin-desktop` · **Mode:** greenfield · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended 2026-12-06 (a coding step, D-CG-1; Approved by the user 2026-12-06) · amended 2026-12-06 (a task's summary, D-SUM-1; Approved by the user 2026-12-06)
+> **Spec set:** `ordin-desktop` · **Mode:** greenfield · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended 2026-12-06 (a coding step, D-CG-1; Approved by the user 2026-12-06) · amended 2026-12-06 (a task's summary, D-SUM-1; Approved by the user 2026-12-06) · amended 2026-12-06 (a language helper's health, D-LH-1; Approved by the user 2026-12-06)
 > **derivedFromHld:** 0.66.0 · **Source HLD:** `docs/design/ordin-desktop/` · **Authored:** January 2026 · **Amended:** January 2026 (HLD-impact edits approved, decision 79; C-61 result); January 2026 (Phase 3 corrections, decision 80); January 2026 (ADR-103: TeamShareId, TeamKnowledgeBinding, team-knowledge notes on MemoryFact and KnowledgePage); January 2026 (ADR-104: KnowledgeSuggestionId, header properties and links on KnowledgePage); January 2026 (ADR-106: `CredentialKind::Jira`, `SourceLinkKind::JiraIssue`, `WorkingCopyItem.origin_newer_at`, `HandoverReceiver.jira_account_id`, `HandoverEvent.event_id`, `HandoverPlaceType::Jira`); January 2026 (ADR-109: `LocalePreference.locale` may name a language the person made or imported); January 2026 (ADR-110: TeamFolderId, TeamFolderRole, TeamKnowledgeBinding keyed by folder with role and origins, TeamAdoption, read-folder notes on MemoryFact and KnowledgePage); January 2026 (ADR-111: MemoryRecallId, MemoryThingId, MemoryLinkId, things, links, kinds, summaries and the recall log on MemoryFact); January 2026 (ADR-112, ADR-113: KnowledgeConnectionId, KnowledgeAnswerId, ScopeKind::Knowledge with SCOPE_KNOWLEDGE_DUPLICATE and the knowledge scope note, Open Knowledge Format keys and trust tier on KnowledgePage); January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the diagram; Approved by the user January 2026)
 > **Index:** `phase-2-architecture.md` §2C · **Part 2:** `phase-2c-shared-types-wire.md`
 
@@ -5204,3 +5204,45 @@ Gaps: none.
 > **Status:** Approved by the user 2026-12-06 (10 s limit on the start question accepted). Counterparts: SessionSupervisor.md SUP-ASK-2; ScreensModule.md SM-RS-10.
 
 - **D-SUM-1** `Task` gains `#[serde(default, skip_serializing_if = "Option::is_none")] pub summary: Option<String>`: what was asked, in one line of at most 80 characters in the person's language (SUP-ASK-4). Absent on every stored task, so earlier tasks read as before; the UI's generated types follow.
+
+## Amendment 2026-12-06 — A language helper's health (D-LH-1) (ADR-134, UX-A101; Approved 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06. Counterparts: ProjectService.md PRJ-LHC-1 to PRJ-LHC-4; ScreensModule.md SM-LHS-1 to SM-LHS-7. In `crates/ordin-types/src/domain/engineering.rs`, beside `ServerFound`.
+
+- **D-LH-1**
+```rust
+/// One offered language's helper, as Settings › Code shows it (PRJ-LHC-1).
+pub struct LanguageHelperHealth {
+    pub language: String,
+    pub state: LanguageHelperState,
+    /// Ready: the version read (SET-LSF-5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// Ready: `set_path`, `path` or `own_folder` (SET-LSF-8).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    /// Ready: milliseconds from start to the answer to `initialize`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer_ms: Option<u64>,
+    /// Not working: why.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub problem: Option<LanguageHelperProblem>,
+    /// Can't install yet: the toolchain's download page (`app.open_web_page`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub toolchain_page: Option<String>,
+    /// Installing: the latest lines; after an install, once, its last lines (at most 20, each at most 300 characters).
+    #[serde(default)]
+    pub install_lines: Vec<String>,
+    /// Once, after an install ended: whether it failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub install_failed: Option<bool>,
+}
+
+#[serde(rename_all = "snake_case")]
+pub enum LanguageHelperState { Ready, NotInstalled, CannotInstall, NotWorking, Installing, Off }
+
+#[serde(rename_all = "snake_case")]
+pub enum LanguageHelperProblem { NoAnswer, VersionUnreadable, VersionUntested, PathInvalid }
+```
+  `toolchain_page` holds a `WebPage` value of ServiceApi.md SVC-LH-2 (`go_download`, `rustup_install`, `node_download`).
+

@@ -3295,7 +3295,7 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
 
 ### ADR-131: The person installs language servers; Ordin finds them and checks their version, as it does the assistants' command lines
 
-- **Status.** Decided by the user, 2026-12-05 ("apply recommendations": Ordin stops downloading language servers and uses the ones the person installs). Written 2026-12-06; Approved by the user 2026-12-06 ("approve, go with your recommendations"). **Amends ADR-055** (the engineer may name the server's program file; Java is not offered) **and ADR-056** (gopls and rust-analyzer are the person's own installs, not pinned downloads). **Mirrors ADR-123** (the Copilot command line is found the way Claude Code is).
+- **Status.** Decided by the user, 2026-12-05 ("apply recommendations": Ordin stops downloading language servers and uses the ones the person installs). Written 2026-12-06; Approved by the user 2026-12-06 ("approve, go with your recommendations"). **Amends ADR-055** (the engineer may name the server's program file; Java is not offered) **and ADR-056** (gopls and rust-analyzer are the person's own installs, not pinned downloads). **Mirrors ADR-123** (the Copilot command line is found the way Claude Code is). **Amended 2026-12-06 by ADR-134** (Ordin runs the person's own toolchain to install a missing helper when the person asks, and checks that each helper answers).
 - **Decision.**
   - **The person installs the servers.** Ordin never downloads, unpacks or updates a language server. A language server is a prerequisite of its language's code intelligence, in the same way Claude Code is of the Claude assistant (ADR-044) and the Copilot command line is of Copilot (ADR-123).
   - **The servers.** Go uses `gopls`, Rust uses `rust-analyzer`, TypeScript uses `typescript-language-server`. Java keeps its place in the language list (ADR-024) but is not offered: no Java server is looked for, and Settings › Code does not list it.
@@ -3350,3 +3350,23 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
   - *File after the task ends, from what it wrote.* Rejected as the main path: the agent would write into a holding folder and every file would be moved afterwards, so the person would see files jump. The request and the documents it reads name the subject at the start; the end-of-task question remains only as the fallback.
   - *Classify by kind (reference, notes, research and the existing eight).* Rejected by the user: a folder should say what a document is about.
   - *A local classifier with no model.* Rejected: keyword rules are what produced `other`.
+
+### ADR-134: Ordin installs a missing language helper with the person's own toolchain, and checks that each helper answers
+
+- **Status.** Approved by the user 2026-12-06 ("yes to both, install helpers and update registration"), after a smoke test of Settings › Code: "the screen does not really show if the actual language server was found and in good health condition, if not there, can it download it? … setting it up should be very simple". **Amends ADR-131** (the person installs language servers).
+- **Decision.**
+  - **One state per language.** Settings › Code checks each offered language's helper when it opens and shows one of: *ready* (with its version and how long it took to answer), *not installed*, *can't install yet* (the language's own toolchain is missing), *found but not working* (with the reason), *installing*, or *off*.
+  - **Ready means it answered.** The check finds the helper as ADR-131 says, reads its version, then starts it in an empty folder of Ordin's own, sends it `initialize`, times the answer and stops it. No repository's code is involved, so the check needs no yes from the person (SA-RECON-11 is about a repository's code).
+  - **Install, on request, with the person's own toolchain.** **Install** runs, without a shell, the command the language's own toolchain documents: `go install golang.org/x/tools/gopls@latest`, `rustup component add rust-analyzer`, `npm install -g typescript-language-server typescript`. The toolchain fetches and places the helper exactly as it does for the person at a terminal; Ordin itself still never downloads, unpacks or updates a helper's files.
+  - **No toolchain, no install.** When the toolchain (`go`, `rustup` or `npm`) is not on this computer, the row says so and offers the toolchain's official download page; Ordin installs no toolchain.
+  - **Restart leaves Settings.** **Check again** replaces **Restart** in Settings › Code; the editor's running helpers are restarted by the editor, not from Settings.
+- **Context.** ADR-131 made the helpers the person's own but left the screen showing only whether a file of the right name was found, and **Restart** answered at once when nothing was running. A person new to a language had to find and type the install command in a terminal.
+- **Consequences.**
+  - The Setup Assistant gains a toolchain finder and an install step that runs the toolchain (SetupAssistant.md SET-LSI-1 to SET-LSI-7).
+  - The Project Service gains a health check and a background install whose progress the screen reads (ProjectService.md PRJ-LHC-1 to PRJ-LHC-8).
+  - The install runs with the network settings the person's environment already carries (proxy variables), never a credential of Ordin's.
+- **Alternatives considered.**
+  - *Download the helpers' release files (ADR-055 and ADR-056 as first written).* Rejected again: the download data does not exist and a helper must match the person's toolchain.
+  - *Only show the install command.* Rejected by the user: setting up should be simple, without a terminal.
+  - *Install the toolchain too.* Rejected: a toolchain is a large install with its own installer and choices; Ordin links to its official page.
+
