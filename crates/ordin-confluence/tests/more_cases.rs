@@ -744,7 +744,7 @@ async fn the_audience_of_an_open_page_comes_from_the_space() {
         (vec![grant("anonymous", "anon")], "Anyone on the internet"),
         (
             vec![grant("group", "confluence-users")],
-            "Everyone in the company",
+            "Everyone with access to your Confluence site",
         ),
         (vec![grant("user", "acc-1")], "1 person"),
         (
