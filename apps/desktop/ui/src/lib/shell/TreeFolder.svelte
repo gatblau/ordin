@@ -476,9 +476,11 @@
 
 {#snippet row(entry: FileEntry)}
     {#if entry.is_folder}
-      <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" aria-expanded={unfoldedHere(entry)}>
+      <!-- SM-DND-1: WebKit starts no drag from a <button>, so the row itself is dragged. -->
+      <!-- spec: ordin-desktop/components/ScreensModule#SM-DND-1 -->
+      <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" aria-expanded={unfoldedHere(entry)} draggable={canMove && !folderless.has(entry.path)} ondragstart={(e) => { e.stopPropagation(); if (canMove && !folderless.has(entry.path)) startDrag(e, sourceOf(entry)); }} ondragend={(e) => { e.stopPropagation(); endDrag(); }}>
         <div class="tree-line">
-          <button type="button" class="tree-row leaf" data-row-key={focusKey(placeId, entry.path)} class:drop-target={dropOn === entry.path} style={indent} draggable={canMove && !folderless.has(entry.path)} ondragstart={(e) => { if (!folderless.has(entry.path)) startDrag(e, sourceOf(entry)); }} ondragend={endDrag} ondragover={(e) => onDragOver(e, entry)} ondragleave={() => { if (dropOn === entry.path) dropOn = null; }} ondrop={(e) => void onDrop(e, entry)} onclick={() => toggle(entry)} oncontextmenu={(e) => contextMenu(e, entry)}><span class="icon-tile"><Icon name="folder" /></span><span class="tree-name">{entry.name}</span></button>
+          <button type="button" class="tree-row leaf" data-row-key={focusKey(placeId, entry.path)} class:drop-target={dropOn === entry.path} style={indent} ondragover={(e) => onDragOver(e, entry)} ondragleave={() => { if (dropOn === entry.path) dropOn = null; }} ondrop={(e) => void onDrop(e, entry)} onclick={() => toggle(entry)} oncontextmenu={(e) => contextMenu(e, entry)}><span class="icon-tile"><Icon name="folder" /></span><span class="tree-name">{entry.name}</span></button>
           {#if folderMenu}
             <span class="tree-actions" class:shown={menuFor === entry.path}>
               <button type="button" class="tree-action" aria-haspopup="menu" aria-expanded={menuFor === entry.path} aria-label={t('more-actions-for', { name: entry.name })} title={t('more-actions-tip')} onclick={() => (menuFor = menuFor === entry.path ? null : entry.path)}><Icon name="more" /></button>
@@ -506,9 +508,9 @@
         {/if}
       </div>
     {:else}
-      <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf">
+      <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" draggable={canMove} ondragstart={(e) => { e.stopPropagation(); if (canMove) startDrag(e, sourceOf(entry)); }} ondragend={(e) => { e.stopPropagation(); endDrag(); }}>
         <div class="tree-line">
-          <button type="button" class="tree-row leaf" style={indent} draggable={canMove} ondragstart={(e) => startDrag(e, sourceOf(entry))} ondragend={endDrag} onclick={() => openFile(entry)} oncontextmenu={(e) => contextMenu(e, entry)}><span class="icon-tile" data-tint={fileKindTint(fileIcon(entry.name))}><Icon name={fileIcon(entry.name)} /></span><span class="tree-name">{entry.name}</span></button>
+          <button type="button" class="tree-row leaf" style={indent} onclick={() => openFile(entry)} oncontextmenu={(e) => contextMenu(e, entry)}><span class="icon-tile" data-tint={fileKindTint(fileIcon(entry.name))}><Icon name={fileIcon(entry.name)} /></span><span class="tree-name">{entry.name}</span></button>
           {#if hasMenu}
             <span class="tree-actions" class:shown={menuFor === entry.path}>
               <button type="button" class="tree-action" aria-haspopup="menu" aria-expanded={menuFor === entry.path} aria-label={t('more-actions-for', { name: entry.name })} title={t('more-actions-tip')} onclick={() => (menuFor = menuFor === entry.path ? null : entry.path)}><Icon name="more" /></button>

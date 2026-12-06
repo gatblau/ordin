@@ -252,3 +252,79 @@ describe('Knowledge folder actions (SM-FO-10)', () => {
     expect(transport.sentOf('knowledge.list')).toHaveLength(1);
   });
 });
+
+describe('Dragging that works on macOS (SM-DND-1 to SM-DND-5)', () => {
+  const data = { setData: () => undefined, effectAllowed: '', dropEffect: '' };
+  function fire(node: Element, type: 'dragstart' | 'dragover' | 'drop'): DragEvent {
+    const e = new Event(type, { bubbles: true, cancelable: true }) as DragEvent;
+    Object.defineProperty(e, 'dataTransfer', { value: data });
+    node.dispatchEvent(e);
+    return e;
+  }
+  const row = (target: HTMLElement, name: string): HTMLElement => rowButton(target, name).closest('[role=treeitem]') as HTMLElement;
+  const knowledgeRow = (target: HTMLElement): HTMLButtonElement =>
+    target.querySelector('[data-testid="knowledge-tree"] > .tree-line > .tree-row') as HTMLButtonElement;
+
+  // spec: ordin-desktop/components/ScreensModule#SM-DND-1
+  // spec: ordin-desktop/components/ScreensModule#SM-DND-5
+  it('Happy path — a page dragged from its row onto a knowledge folder is moved there', async () => {
+    const rates = page('Rates');
+    const { target, transport } = await draw([rates, page('Terms', 'suppliers')]);
+    const ratesRow = row(target, 'Rates');
+    expect(ratesRow.getAttribute('draggable')).toBe('true');
+    expect(rowButton(target, 'Rates').hasAttribute('draggable')).toBe(false);
+    fire(ratesRow, 'dragstart');
+    expect(fire(rowButton(target, 'suppliers'), 'dragover').defaultPrevented).toBe(true);
+    fire(rowButton(target, 'suppliers'), 'drop');
+    await flush();
+    expect(transport.sentOf('files.move')[0]?.input).toMatchObject({ from: `knowledge/${rates.id}.md`, to_folder: 'knowledge/suppliers/' });
+  });
+
+  it('Happy path — a folder dragged from its row onto the Knowledge row is moved to the top', async () => {
+    const { target, transport } = await draw([page('Terms', 'suppliers')]);
+    fire(row(target, 'suppliers'), 'dragstart');
+    expect(dragging.source?.path).toBe('knowledge/suppliers');
+    // A top-level folder dropped on the Knowledge row is where it already is.
+    expect(fire(knowledgeRow(target), 'dragover').defaultPrevented).toBe(false);
+    // A folder from deeper down is taken by the Knowledge row.
+    dragging.source = { placeId: OWN, path: 'knowledge/suppliers/acme', name: 'acme', isFolder: true, knowledge: true };
+    expect(fire(knowledgeRow(target), 'dragover').defaultPrevented).toBe(true);
+    fire(knowledgeRow(target), 'drop');
+    await flush();
+    expect(transport.sentOf('files.move')[0]?.input).toMatchObject({ from: 'knowledge/suppliers/acme/', to_folder: 'knowledge/' });
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-DND-2
+  it('Edge — a page cannot be dropped on the folder it is already in', async () => {
+    const { target } = await draw([page('Rates', 'suppliers'), page('Terms', 'vendors')]);
+    rowButton(target, 'suppliers').click();
+    await flush();
+    fire(row(target, 'Rates'), 'dragstart');
+    const over = fire(rowButton(target, 'suppliers'), 'dragover');
+    await flush();
+    expect(over.defaultPrevented).toBe(false);
+    expect(rowButton(target, 'suppliers').classList.contains('drop-target')).toBe(false);
+    expect(fire(rowButton(target, 'vendors'), 'dragover').defaultPrevented).toBe(true);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-DND-3
+  it('Edge — with no own folder place known, no own row can be dragged', async () => {
+    const { app, target } = await draw([page('Rates', 'suppliers')]);
+    app.local.trees.set(WS, { places: [] } as never);
+    await flush();
+    expect(row(target, 'suppliers').getAttribute('draggable')).toBe('false');
+    fire(row(target, 'suppliers'), 'dragstart');
+    expect(dragging.source).toBeNull();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-DND-4
+  it('Error — a refused drop is said under the row dropped on, and announced', async () => {
+    const sentence = 'Ordin could not move it there.';
+    const { target } = await draw([page('Rates'), page('Terms', 'suppliers')], { replies: { 'files.move': err('FILE_MOVE_FAILED', sentence) } });
+    fire(row(target, 'Rates'), 'dragstart');
+    fire(rowButton(target, 'suppliers'), 'drop');
+    await flush();
+    const alert = row(target, 'suppliers').querySelector('[role=alert]');
+    expect(alert).not.toBeNull();
+  });
+});

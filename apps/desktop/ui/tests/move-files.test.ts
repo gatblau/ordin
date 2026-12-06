@@ -111,7 +111,7 @@ describe('Where the items sit (SM-MV-1, SM-MV-7)', () => {
     const { target } = await draw({ movable: false });
     await openMenu(target, 'a.md');
     expect(items()).not.toContain('Move to…');
-    expect(rowOf(target, 'a.md').querySelector('.tree-row')?.getAttribute('draggable')).toBe('false');
+    expect(rowOf(target, 'a.md').closest('[role=treeitem]')?.getAttribute('draggable')).toBe('false');
   });
 
   // spec: ordin-desktop/components/ScreensModule#SM-MV-7
@@ -270,5 +270,22 @@ describe('The rule the dialog and the drop share (SM-MV-3)', () => {
     [{ placeId: 'p', path: 'old', isFolder: true }, { placeId: 'p', folder: 'older' }, true],
   ])('%o into %o: %s', (source, target, want) => {
     expect(canMoveInto({ ...source, name: 'x' }, { ...target, name: 'y' })).toBe(want);
+  });
+});
+
+describe('Dragging from the row (SM-DND-1, SM-DND-5)', () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-DND-1
+  // spec: ordin-desktop/components/ScreensModule#SM-DND-5
+  it('a Documents file dragged from its row, not its button, onto a folder sends files.move', async () => {
+    const { target, transport } = await draw();
+    const fileRow = rowOf(target, 'a.md').closest('[role=treeitem]') as HTMLElement;
+    expect(fileRow.getAttribute('draggable')).toBe('true');
+    expect(rowOf(target, 'a.md').querySelector('.tree-row')?.hasAttribute('draggable')).toBe(false);
+    drag(fileRow, 'dragstart');
+    const designs = rowOf(target, 'designs').querySelector('.tree-row') as HTMLElement;
+    expect(drag(designs, 'dragover').defaultPrevented).toBe(true);
+    drag(designs, 'drop');
+    await flush();
+    expect(transport.sentOf('files.move')[0]?.input).toMatchObject({ from: 'a.md', to_folder: 'designs/' });
   });
 });
