@@ -47,13 +47,14 @@ test('code', async ({ app }) => {
     const row = workspaceRow(page, WORKSPACE);
     if ((await row.getAttribute('aria-expanded')) !== 'true') await row.locator('.tree-toggle').click();
     await expect(code).toBeVisible();
+    // Code's repositories are drawn once the group is unfolded.
+    if ((await code.getAttribute('aria-expanded')) !== 'true') await code.locator('.tree-row').first().click();
     await expect(code.getByText(words(REPOSITORY)).first()).toBeVisible({ timeout: 30_000 });
     // Documents draws each linked place as a `.tree-link` row; Code draws its repositories as plain rows.
     await expect(group.locator('.tree-link').filter({ hasText: words(REPOSITORY) })).toHaveCount(0);
   });
 
   await app.step('the fixture file opens in the code editor from the tree with its text (SM-CG-3, SM-ED-6)', async () => {
-    if ((await code.getAttribute('aria-expanded')) !== 'true') await code.locator('.tree-row').first().click();
     await code.getByRole('button', { name: words(REPOSITORY) }).first().click();
     await code.getByRole('button', { name: words('main.go') }).first().click();
     await expect(screen.getByTestId('editor-failed')).toHaveCount(0);
