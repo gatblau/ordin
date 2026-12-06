@@ -284,6 +284,7 @@ macro_rules! delegate {
         let input = $input;
         let p0 = $api.restate(input.source_link_id)?;
         let out = m.confirm_link(p0).await.map_err(|e| $api.module_error(e))?;
+        $api.open_repository_project(&out).await;
         $api.restate(out)
     }};
     ($api:expr, $ctx:expr, $input:expr, workspaces_decline_link) => {{
