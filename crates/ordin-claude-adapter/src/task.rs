@@ -254,7 +254,8 @@ async fn drive(
                             let _ = ack.send(Err(run_paused()));
                         } else {
                             process.write_turn(&text).await;
-                            run_log!(info, run, chars = text.chars().count(), "claude.run.told");
+                            let chars = text.chars().count();
+                            run_log!(info, run, "claude.run.told", chars = chars);
                             let _ = ack.send(Ok(()));
                         }
                     }

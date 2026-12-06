@@ -790,7 +790,11 @@ async fn happy_a_told_message_is_written_to_the_running_process() {
     let adapter = h.adapter();
     let handle = adapter.start(&ctx(), command_request()).await.unwrap();
     adapter
-        .tell_checked(&ctx(), &handle, "The person changed the decision: use casual.")
+        .tell_checked(
+            &ctx(),
+            &handle,
+            "The person changed the decision: use casual.",
+        )
         .await
         .unwrap();
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -800,7 +804,9 @@ async fn happy_a_told_message_is_written_to_the_running_process() {
     let lines = h.fake.stdin_lines(1);
     assert_eq!(
         lines.get(1).map(String::as_str),
-        Some(r#"{"type":"user","message":{"role":"user","content":"The person changed the decision: use casual."}}"#)
+        Some(
+            r#"{"type":"user","message":{"role":"user","content":"The person changed the decision: use casual."}}"#
+        )
     );
     adapter.cancel(&ctx(), &handle).await.unwrap();
 }
@@ -840,7 +846,10 @@ async fn row_tell_with_text_out_of_range_or_after_the_end() {
     let adapter = h.adapter();
     let handle = adapter.start(&ctx(), command_request()).await.unwrap();
     for text in [String::new(), "x".repeat(4_001)] {
-        let failure = adapter.tell_checked(&ctx(), &handle, &text).await.unwrap_err();
+        let failure = adapter
+            .tell_checked(&ctx(), &handle, &text)
+            .await
+            .unwrap_err();
         assert_failure(
             &failure,
             "CLA_INPUT_INVALID",
