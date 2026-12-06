@@ -4945,7 +4945,7 @@
           "default": "team_knowledge"
         },
         "display_name": {
-          "description": "Shown as the front door's name, with *Set by your company*.",
+          "description": "Shown as the front door's name, with *Set in your shared settings*.",
           "type": "string"
         },
         "key": {
@@ -4975,7 +4975,7 @@
           "type": "string"
         },
         "display_name": {
-          "description": "Shown as the folder's name, with *Set by your company*.",
+          "description": "Shown as the folder's name, with *Set in your shared settings*.",
           "type": "string"
         },
         "folder": {
@@ -26493,7 +26493,7 @@
           "type": "string"
         },
         "person_may_change": {
-          "description": "False when the organisation profile locks it (\"Set by your company\").",
+          "description": "False when the organisation profile locks it (\"Set in your shared settings\").",
           "type": "boolean"
         },
         "set_by": {

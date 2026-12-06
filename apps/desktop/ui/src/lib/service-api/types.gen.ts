@@ -1215,7 +1215,7 @@ export interface CommitSummary {
 
 export interface CompanyFrontDoor {
   applies_to?: AppliesTo;
-  /** Shown as the front door's name, with *Set by your company*. */
+  /** Shown as the front door's name, with *Set in your shared settings*. */
   display_name: string;
   /** Stable key; the Knowledge Query Client records it as the connection's company origin. */
   key: string;
@@ -1226,7 +1226,7 @@ export interface CompanyFrontDoor {
 export interface CompanyReadFolder {
   applies_to?: AppliesTo;
   branch: string;
-  /** Shown as the folder's name, with *Set by your company*. */
+  /** Shown as the folder's name, with *Set in your shared settings*. */
   display_name: string;
   /** Relative to the repository root; "" = the root. */
   folder?: string;
@@ -6812,7 +6812,7 @@ export interface SetPublishToInput {
 export interface SettingView {
   /** The 2D-2 / 2D-3 key, for example `usage.plan_mode`. */
   key: string;
-  /** False when the organisation profile locks it ("Set by your company"). */
+  /** False when the organisation profile locks it ("Set in your shared settings"). */
   person_may_change: boolean;
   set_by: SetBy;
   value: unknown;
