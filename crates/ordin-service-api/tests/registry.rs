@@ -109,8 +109,8 @@ fn budgets_follow_the_notes() {
     // commands (SVC-CL-7 of the clone amendment). One more with projects.set_language_server_path
     // (SVC-CG-1). Four more with the workflow-branch commands (SVC-CG-1). Two more with
     // projects.check_language_helper and projects.install_language_helper (SVC-LH-1). One more
-    // with runs.steer (SVC-CG-2).
-    assert_eq!(others, if cfg!(feature = "minutes") { 495 } else { 477 });
+    // with runs.steer (SVC-CG-2). One more with projects.coding_task (SVC-CG-5).
+    assert_eq!(others, if cfg!(feature = "minutes") { 496 } else { 478 });
 }
 
 #[test]
