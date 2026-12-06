@@ -12186,6 +12186,17 @@
         "opens": {
           "$ref": "#/$defs/OpenTarget"
         },
+        "run": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WaitingRun"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The coding run the item waits for; omitted for every other item (HomeAndSearch.md HS-RUN-1)."
+        },
         "run_again": {
           "type": "boolean"
         },
@@ -33533,6 +33544,24 @@
           ]
         }
       },
+      "type": "object"
+    },
+    "WaitingRun": {
+      "description": "A coding run an item of *Needs you* belongs to (HomeAndSearch.md HS-RUN-1).",
+      "properties": {
+        "request": {
+          "description": "The coding task's request, at most 80 characters.",
+          "type": "string"
+        },
+        "run_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "request"
+      ],
       "type": "object"
     },
     "WebPage": {

@@ -68,6 +68,7 @@ async fn edge_case_a_filtered_home_shows_one_workspace_only() {
             workspace_id: q4,
             approval_id: ApprovalId::new(),
         },
+        run: None,
     }]);
     let view = env.home.home(Some(q3)).await.expect("home");
     let rows = view
@@ -229,6 +230,7 @@ async fn happy_path_needs_you_lists_a_handover_for_the_notifier() {
             workspace_id: Some(q3),
             handover_id: handover,
         },
+        run: None,
     }]);
     let rows = env.home.needs_you(None).await.expect("needs you");
     assert_eq!(rows.len(), 1);
@@ -291,6 +293,7 @@ async fn a_waiting_question_block_appears_in_needs_you() {
             workspace_id: q3,
             block_id: block,
         },
+        run: None,
     }]);
     let rows = env.home.needs_you(None).await.expect("needs you");
     assert_eq!(rows.len(), 1);
@@ -321,6 +324,7 @@ async fn a_hosted_agents_approver_card_appears_under_hosted_agents() {
                 remote_agent_id: agent,
                 approval_id: approval,
             },
+            run: None,
         },
         WaitingItem {
             workspace_id: Some(q3),
@@ -331,6 +335,7 @@ async fn a_hosted_agents_approver_card_appears_under_hosted_agents() {
                 workspace_id: Some(q3),
                 handover_id: handover,
             },
+            run: None,
         },
     ]);
     let rows = env.home.needs_you(None).await.expect("needs you");
@@ -365,6 +370,7 @@ async fn error_path_one_hosted_agent_cannot_be_read() {
             workspace_id: q3,
             approval_id: ApprovalId::new(),
         },
+        run: None,
     }]);
     let rows = env.home.needs_you(None).await.expect("no error");
     assert_eq!(rows.len(), 1);
@@ -500,6 +506,7 @@ fn team_grant_item(ws: WorkspaceId, grant: ordin_types::TeamGrantId, title: &str
             workspace_id: ws,
             grant_id: grant,
         },
+        run: None,
     }
 }
 
@@ -577,4 +584,62 @@ async fn edge_a_team_grant_of_a_workspace_in_the_bin_is_not_listed() {
         .await
         .expect("needs you")
         .is_empty());
+}
+
+// Scenario: Happy path — an approval of a coding run (HS-RUN-1, HS-RUN-2): the reader's `run` reaches the
+// row unchanged, on both `needs_you` and `home`.
+// spec: ordin-desktop/components/HomeAndSearch#HS-RUN-1
+#[tokio::test]
+async fn happy_path_an_approval_of_a_coding_run_carries_its_run() {
+    let env = Env::new().await;
+    let (q3, _) = env.workspace("Rates", WorkspaceState::Active);
+    let run_id = RunId::new();
+    let run = crate::WaitingRun::new(run_id, "Retry failed rate fetches with backoff");
+    *env.reader.waiting.lock().expect("lock") = Some(vec![WaitingItem {
+        workspace_id: Some(q3),
+        kind: "approval".to_owned(),
+        title: "Allow the test command".to_owned(),
+        since: Timestamp::now(),
+        opens: OpenTarget::Approval {
+            workspace_id: q3,
+            approval_id: ApprovalId::new(),
+        },
+        run: Some(run.clone()),
+    }]);
+    let rows = env.home.needs_you(None).await.expect("needs you");
+    assert_eq!(rows[0].run.as_ref(), Some(&run));
+    let home = env.home.home(None).await.expect("home");
+    assert_eq!(home.waiting[0].run.as_ref(), Some(&run));
+}
+
+// Scenario: Edge case — a run with no coding task (HS-RUN-2): no `run` on the row, and none written.
+// spec: ordin-desktop/components/HomeAndSearch#HS-RUN-1
+#[tokio::test]
+async fn edge_case_an_item_with_no_coding_run_has_no_run() {
+    let env = Env::new().await;
+    let (q3, _) = env.workspace("Rates", WorkspaceState::Active);
+    *env.reader.waiting.lock().expect("lock") = Some(vec![WaitingItem {
+        workspace_id: Some(q3),
+        kind: "approval".to_owned(),
+        title: "Send the summary".to_owned(),
+        since: Timestamp::now(),
+        opens: OpenTarget::Approval {
+            workspace_id: q3,
+            approval_id: ApprovalId::new(),
+        },
+        run: None,
+    }]);
+    let rows = env.home.needs_you(None).await.expect("needs you");
+    assert!(rows[0].run.is_none());
+    let json = serde_json::to_value(&rows[0]).expect("json");
+    assert!(json.get("run").is_none());
+}
+
+// Scenario: Edge case — a long request is cut (HS-RUN-1).
+// spec: ordin-desktop/components/HomeAndSearch#HS-RUN-1
+#[test]
+fn edge_case_a_long_request_is_cut_to_80_characters() {
+    let long: String = "é".repeat(200);
+    let run = crate::WaitingRun::new(RunId::new(), &long);
+    assert_eq!(run.request.chars().count(), 80);
 }

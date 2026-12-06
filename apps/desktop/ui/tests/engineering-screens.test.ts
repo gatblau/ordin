@@ -193,14 +193,14 @@ describe('Editor helpers and the lazy loading of Monaco and xterm', () => {
 });
 
 describe('SM-UP-1 — the engineering screens are offered only when every command is answered', () => {
-  it('registers four screens, each gated by its commands', async () => {
+  it('registers five screens, each gated by its commands (Code settings… is SM-CG-8.1)', async () => {
     clearScreens();
     await import('../src/lib/views/engineering/register');
     const { ENGINEERING_SCREENS } = await import('../src/lib/views/engineering/register');
     for (const id of Object.values(ENGINEERING_SCREENS)) {
       const def = getScreen(id);
       expect(def?.commands?.length, id).toBeGreaterThan(0);
-      expect(answersAll({ groups: new Set(['projects', 'files']) }, def?.commands ?? []), id).toBe(true);
+      expect(answersAll({ groups: new Set(['projects', 'files', 'workspaces']) }, def?.commands ?? []), id).toBe(true);
       expect(answersAll({ groups: new Set(['files']) }, def?.commands ?? []), id).toBe(false);
     }
     expect(SCREEN_IDS.home).toBe('home');

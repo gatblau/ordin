@@ -21,7 +21,7 @@ pub use service::{HomeSearch, HomeSearchDeps};
 pub use types::{
     CopyUpdateSummary, FoundResult, GoToKind, GoToResult, HomeRow, HomeSourceError, HomeView,
     JournalReader, OpenTarget, RunAgainInput, RunAgainSubject, RunSummary, SearchAnswer,
-    SearchSource, VersionCheck, WaitingItem,
+    SearchSource, VersionCheck, WaitingItem, WaitingRun,
 };
 
 /// The `component` field of every log line (*Observability*).

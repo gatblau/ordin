@@ -225,6 +225,9 @@
           <span class="number">{step.position}</span>
           <span class="step-body">
             <span><b>{agentName(step.agent)}</b>: {step.line}</span>
+            <!-- SM-CG-8.3: a coding step reads "Changes code in [repository]". -->
+            <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-8 -->
+            {#if step.code_in}<span class="secondary small" data-testid="workflow-step-changes-code">{t('workflow-step-changes-code', { repository: c.repositoryNames[step.code_in] ?? step.code_in })}</span>{/if}
             {#if step.uses.length > 0}<span class="secondary small">{t('workflow-uses', { uses: step.uses.map(useWords).join(', ') })}</span>{/if}
             {#if step.asks_first || step.ordin_checks || (step.if_it_fails !== undefined && step.if_it_fails !== 'ordin_takes_over')}
               <span class="marks">
@@ -514,10 +517,31 @@
             {#if happens.together !== null}<li>{t('workflow-happens-together', { steps: happens.together })}</li>{/if}
             <li>{t('workflow-happens-limits', { minutes: c.limits.wall_clock_minutes, rounds: c.limits.max_rounds })}</li>
             {#if happens.asks.length > 0}<li>{t('workflow-happens-asks', { steps: formatList(happens.asks) })}</li>{/if}
+            {#if c.codingPlaces(view.file).length > 0}
+              <li data-testid="workflow-code-happens">{view.file.commit_when_finishes && c.commitAllowed ? t('workflow-code-commits-to-branch', { branch: c.branchFor(view.file.name) }) : t('workflow-code-review-at-end')}</li>
+            {/if}
             {#if estimate !== null}<li>{t('workflow-happens-estimate', { band: t(`block-estimate-${estimate.band}`), percent: formatPercent(estimate.typical_day_permille / 1000) })}</li>{/if}
           </ul>
         </div>
       {/if}
+    {/if}
+
+    {#if c.editing && c.draft !== null && c.codingPlaces().length > 0}
+      <!-- SM-CG-8.2: Commit when it finishes, off by default; disabled where the workspace does not allow it. -->
+      <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-8 -->
+      <label class="commit-switch">
+        <input
+          type="checkbox"
+          role="switch"
+          data-testid="workflow-commit-when-finishes"
+          checked={c.draft.commit_when_finishes === true}
+          disabled={!c.commitAllowed}
+          aria-describedby={c.commitAllowed ? undefined : 'workflow-commit-not-allowed'}
+          onchange={(e) => c.setCommitWhenFinishes(e.currentTarget.checked)}
+        />
+        {t('workflow-commit-when-finishes')}
+      </label>
+      {#if !c.commitAllowed}<p id="workflow-commit-not-allowed" class="secondary small">{t('workflow-commit-not-allowed')}</p>{/if}
     {/if}
 
     {#if c.editing && c.draft !== null}

@@ -3071,6 +3071,8 @@ export interface HomeRow {
   is_new: boolean;
   line: string;
   opens: OpenTarget;
+  /** The coding run the item waits for; omitted for every other item (HomeAndSearch.md HS-RUN-1). */
+  run?: (WaitingRun | null);
   run_again: boolean;
   workspace_id?: string | null;
   workspace_name?: string | null;
@@ -8655,6 +8657,13 @@ export interface VoiceUpdateInput {
   notes?: string | null;
   register?: (VoiceRegister | null);
   tone?: (VoiceTone | null);
+}
+
+/** A coding run an item of *Needs you* belongs to (HomeAndSearch.md HS-RUN-1). */
+export interface WaitingRun {
+  /** The coding task's request, at most 80 characters. */
+  request: string;
+  run_id: string;
 }
 
 /** A page ordin itself names, which `app.open_web_page` opens; never a free address (SVC-WEB-1). */

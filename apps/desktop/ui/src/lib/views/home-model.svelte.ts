@@ -58,6 +58,34 @@ export function groupRows(rows: readonly HomeRow[]): HomeGroup[] {
 }
 
 /** The subject of Run again…, for a row that opens a run or a crew run. */
+/** A group's rows split by coding run: the rows of no run first, then one sub-group per run (SM-CG-7.3). */
+export interface RunSplit {
+  plain: HomeRow[];
+  runs: { runId: string; request: string; rows: HomeRow[] }[];
+}
+
+/**
+ * SM-CG-7.3: inside a workspace's group of *Needs you*, rows whose `run` is present are grouped under
+ * the run's request, one sub-group per run in the order the runs first appear; the other rows keep their
+ * order above them.
+ */
+// spec: ordin-desktop/components/ScreensModule#SM-CG-7
+export function splitByRun(rows: readonly HomeRow[]): RunSplit {
+  const plain: HomeRow[] = [];
+  const byRun = new Map<string, { runId: string; request: string; rows: HomeRow[] }>();
+  for (const row of rows) {
+    const run = row.run;
+    if (run === null || run === undefined) {
+      plain.push(row);
+      continue;
+    }
+    const group = byRun.get(run.run_id);
+    if (group === undefined) byRun.set(run.run_id, { runId: run.run_id, request: run.request, rows: [row] });
+    else group.rows.push(row);
+  }
+  return { plain, runs: [...byRun.values()] };
+}
+
 export function runAgainSubject(row: HomeRow): RunAgainSubject | null {
   if (row.opens.kind === 'run') return { kind: 'run', run_id: row.opens.run_id };
   if (row.opens.kind === 'crew_run') return { kind: 'crew_run', crew_run_id: row.opens.crew_run_id };

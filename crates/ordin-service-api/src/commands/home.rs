@@ -89,6 +89,20 @@ pub struct HomeRow {
     pub is_new: bool,
     pub opens: OpenTarget,
     pub run_again: bool,
+    /// The coding run the item waits for; omitted for every other item (HomeAndSearch.md HS-RUN-1).
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-7
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run: Option<WaitingRun>,
+}
+
+/// A coding run an item of *Needs you* belongs to (HomeAndSearch.md HS-RUN-1).
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-7
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct WaitingRun {
+    pub run_id: RunId,
+    /// The coding task's request, at most 80 characters.
+    pub request: String,
 }
 
 /// Home: what waits for the person, what runs, and what changed since Home was last opened.

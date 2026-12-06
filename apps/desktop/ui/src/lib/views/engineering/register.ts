@@ -9,6 +9,7 @@
 import { registerScreen } from '../../shell/screens';
 import ChangesWaiting from './ChangesWaiting.svelte';
 import CodeEditor from './CodeEditor.svelte';
+import CodeSettings from './CodeSettings.svelte';
 import ProjectSettings from './ProjectSettings.svelte';
 import Terminal from './Terminal.svelte';
 
@@ -17,6 +18,7 @@ export const ENGINEERING_SCREENS = {
   changesWaiting: 'changes-waiting',
   terminal: 'terminal',
   projectSettings: 'project-settings',
+  codeSettings: 'code-settings',
 } as const;
 
 registerScreen({
@@ -42,4 +44,12 @@ registerScreen({
   titleId: 'engineering-settings-title',
   component: ProjectSettings,
   commands: ['projects.set_check_commands', 'projects.language_servers_answer', 'projects.answer_language_servers'],
+});
+// SM-CG-8.1: Code settings… for a workspace; the instance is the workspace id.
+// spec: ordin-desktop/components/ScreensModule#SM-CG-8
+registerScreen({
+  id: ENGINEERING_SCREENS.codeSettings,
+  titleId: 'code-settings',
+  component: CodeSettings,
+  commands: ['workspaces.code_settings', 'workspaces.set_workflow_commit', 'workspaces.links'],
 });

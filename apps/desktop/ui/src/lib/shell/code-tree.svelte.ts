@@ -5,7 +5,7 @@
 // spec: ordin-desktop/components/ScreensModule#SM-CG-1
 // spec: ordin-desktop/components/ScreensModule#SM-CG-2
 // spec: ordin-desktop/components/ScreensModule#SM-CG-3
-import { SvelteMap } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 import type { BackendHandle } from '../backend/backend';
 import { t } from '../i18n/fluent';
@@ -36,6 +36,13 @@ function notFound(): ServiceError {
   return { code: 'PROJ_NOT_FOUND', message: t('error-proj-not-found') };
 }
 
+/**
+ * The workspaces whose links include a code repository, as the Code group last read them: the workspace's
+ * actions menu holds Code settings… only for these (SM-CG-8.1).
+ */
+// spec: ordin-desktop/components/ScreensModule#SM-CG-8
+export const workspacesWithCode = new SvelteSet<string>();
+
 export class CodeTreeModel {
   repositories = $state.raw<CodeRepository[]>([]);
   error = $state.raw<ServiceError | null>(null);
@@ -58,6 +65,8 @@ export class CodeTreeModel {
     }
     this.error = null;
     const repos = links.result.filter((l) => l.kind === 'git_repository_folder' && typeof l.place_id === 'string' && l.place_id !== '');
+    if (repos.length > 0) workspacesWithCode.add(this.#workspaceId);
+    else workspacesWithCode.delete(this.#workspaceId);
     this.repositories = await Promise.all(repos.map((link) => this.#repository(link)));
   }
 

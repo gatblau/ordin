@@ -20,6 +20,7 @@
   import { getApp } from './context';
   import AgentsTreeGroup from './AgentsTreeGroup.svelte';
   import CodeTreeGroup from './CodeTreeGroup.svelte';
+  import { workspacesWithCode } from './code-tree.svelte';
   import DashboardsTreeGroup from './DashboardsTreeGroup.svelte';
   import DocumentsTreeGroup from './DocumentsTreeGroup.svelte';
   import KnowledgeTreeGroup from './KnowledgeTreeGroup.svelte';
@@ -124,6 +125,11 @@
         };
       });
     });
+  }
+
+  // SM-CG-8.1: the workspace's Code settings… screen; its instance is the workspace id.
+  function openCodeSettings(backend: BackendState, workspaceId: string): void {
+    openScreen(app, backend.id, workspaceId, `code-settings:${workspaceId}`);
   }
 
   function addTo(backend: BackendState, workspaceId: string): void {
@@ -254,6 +260,9 @@
                   <button type="button" role="menuitem" onclick={() => pickShare(share, 'sharing')}><Icon name="publish" />{t('tree-share')}</button>
                 {/if}
               {/if}
+              <!-- SM-CG-8.1: Code settings… in a workspace that links a code repository. -->
+              <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-8 -->
+              {#if workspacesWithCode.has(workspace.id) && answersAll(backend, ['workspaces.code_settings', 'workspaces.set_workflow_commit'])}<button type="button" role="menuitem" onclick={() => { menuFor = null; openCodeSettings(backend, workspace.id); }}><Icon name="info" />{t('code-settings')}</button>{/if}
               {#if offered.rename}<button type="button" role="menuitem" onclick={() => { menuFor = null; lifecycle(backend).startRename(workspace.id); }}><Icon name="edit" />{t('ws-rename')}</button>{/if}
               {#if offered.archive}<button type="button" role="menuitem" onclick={() => { menuFor = null; void lifecycle(backend).archive(workspace); }}><Icon name="fold" />{t('ws-archive')}</button>{/if}
               {#if offered.remove}<button type="button" role="menuitem" onclick={() => { menuFor = null; void lifecycle(backend).askBin(workspace, 'rail'); }}><Icon name="bin" />{t('ws-remove')}</button>{/if}

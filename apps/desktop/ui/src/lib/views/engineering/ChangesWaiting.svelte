@@ -8,17 +8,21 @@
 
   import { t } from '../../i18n/fluent';
   import type { ScreenProps } from '../../shell/screens';
+  import ConfirmDialog from '../ConfirmDialog.svelte';
   import ErrorLine from '../ErrorLine.svelte';
   import { ChangesController } from './changes.svelte';
   import { takeChangesFocus } from './changes-focus';
   import OpenInIde from './OpenInIde.svelte';
   import ProblemsLine from './ProblemsLine.svelte';
   import { projectOf } from './projects';
+  import type { WorkflowBranch } from '../../service-api/types.gen';
 
   let { backend, instance }: ScreenProps = $props();
 
   const controller = new ChangesController(backend.handle, instance ?? '');
   let message = $state('');
+  /** SM-CG-9: the branch whose Remove branch… confirmation is open. */
+  let removing = $state.raw<WorkflowBranch | null>(null);
   const groups = $derived.by(() => {
     const by = new Map<string, typeof controller.tasks>();
     for (const review of controller.tasks) {
@@ -51,6 +55,25 @@
     <OpenInIde {backend} projectId={instance ?? ''} name={projectOf(backend.handle.id, instance ?? '')?.display_name ?? t('engineering-changes-title')} />
   {/if}
   <ErrorLine error={controller.error} onretry={() => void controller.load()} />
+  <!-- SM-CG-9: a workflow run that committed to its own branch, at the top of Changes waiting. -->
+  <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-9 -->
+  {#if controller.branches.length > 0}
+    <ul class="branch-lines">
+      {#each controller.branches as branch (branch.branch)}
+        <li data-testid="changes-branch-line">
+          <span>{t('changes-branch-line', { workflow: branch.workflow_name, branch: branch.branch })}</span>
+          <button type="button" class="small" disabled={controller.busy} onclick={() => void controller.bringIn(branch)}>{t('changes-bring-in')}</button>
+          <button type="button" class="small" disabled={controller.busy || branch.state === 'push_asked'} onclick={() => void controller.pushBranch(branch)}>{t('changes-push-branch')}</button>
+          <button type="button" class="small" disabled={controller.busy} onclick={() => (removing = branch)}>{t('changes-remove-branch')}</button>
+          {#if controller.branchErrors[branch.branch]}
+            <ErrorLine error={controller.branchErrors[branch.branch] ?? null} />
+          {:else if branch.last_error}
+            <ErrorLine error={{ code: branch.last_error, message: t(`error-${branch.last_error.toLowerCase().replace(/_/g, '-')}`) }} />
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  {/if}
   {#each groups as group, g (g)}
     <div class="attempts" class:side-by-side={group.length > 1}>
       {#each group as review (review.task.id)}
@@ -67,16 +90,30 @@
           {#if review.change_set}
             <ul class="entries">
               {#each review.change_set.entries as entry (entry.id)}
+                {@const overlap = controller.overlapOf(review, entry.id)}
                 <li data-entry-file={entry.file}>
                   <span class="entry-file">{entry.file}</span>
                   <pre class="entry-hunk">{#each entry.hunk.split('\n') as line, i (i)}{#if i > 0}{'\n'}{/if}<span class:added={line.startsWith('+')} class:removed={line.startsWith('-')}>{line}</span>{/each}</pre>
-                  {#if entry.state === 'pending'}
+                  {#if entry.state === 'pending' && !overlap?.conflicts_with_accepted}
                     <button type="button" class="small" disabled={controller.busy} onclick={() => void controller.decide(entry.id, { kind: 'accept' })}>
                       {t('engineering-entry-accept')}
                     </button>
                     <button type="button" class="small" disabled={controller.busy} onclick={() => void controller.decide(entry.id, { kind: 'reject' })}>
                       {t('engineering-entry-reject')}
                     </button>
+                  {/if}
+                  <!-- SM-CG-7.4: another run's change set also changes this file. -->
+                  <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-7 -->
+                  {#if overlap && overlap.also_changed_by.length > 0}
+                    <p class="also-changed" data-testid="changes-also-changed-by">
+                      {#each overlap.also_changed_by as other, i (other)}{#if i > 0}<br />{/if}{t('changes-also-changed-by', { run: controller.requestOf(other) })}{/each}
+                    </p>
+                  {/if}
+                  {#if overlap?.conflicts_with_accepted && entry.state === 'pending'}
+                    <div class="conflict">
+                      <button type="button" class="small" disabled={controller.busy} onclick={() => void controller.decide(entry.id, { kind: 'reject' })}>{t('changes-keep-accepted')}</button>
+                      <button type="button" class="small" disabled={controller.busy} onclick={() => void controller.decide(entry.id, { kind: 'accept' })}>{t('changes-use-this')}</button>
+                    </div>
                   {/if}
                   {#if controller.conflicts[entry.id]}
                     <div class="conflict">
@@ -112,6 +149,20 @@
     </label>
     <button type="submit" class="primary" disabled={controller.busy || message.trim() === ''}>{t('engineering-commit-and-push')}</button>
   </form>
+  {#if removing}
+    <ConfirmDialog
+      title={t('changes-remove-branch-title', { branch: removing.branch })}
+      body={t('changes-remove-branch-body')}
+      verb={t('changes-remove-branch-verb')}
+      destructive
+      onconfirm={() => {
+        const branch = removing;
+        removing = null;
+        if (branch) void controller.removeBranch(branch);
+      }}
+      oncancel={() => (removing = null)}
+    />
+  {/if}
 </section>
 
 <style>
@@ -160,6 +211,7 @@
     grid-row: 1;
   }
   .entry-hunk,
+  .also-changed,
   .conflict {
     grid-column: 1 / -1;
   }
@@ -233,6 +285,32 @@
     background: none;
     font-size: 14px;
     font-weight: 700;
+  }
+  .also-changed {
+    margin: 0;
+    font-size: 13px;
+    color: var(--color-text-muted);
+  }
+  .branch-lines {
+    list-style: none;
+    margin: 0 0 var(--space-12);
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-06);
+  }
+  .branch-lines > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-06);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-list);
+    padding: var(--space-sm) var(--space-10);
+    font-size: 13px;
+  }
+  .branch-lines > li > span {
+    flex: 1 1 auto;
   }
   .commit {
     display: flex;

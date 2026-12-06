@@ -336,6 +336,12 @@ impl JournalReader for DesktopJournalReader {
                         workspace_id: card.workspace_id,
                         approval_id: card.approval_id,
                     },
+                    // SPEC-GAP-1: HS-RUN-2 fills `run` from the run's coding task ("when the run's start
+                    // carried coding_task_id"), but SessionSupervisor.md SUP-CODE-6 keeps that id inside
+                    // the Supervisor ("neither the 2C Run nor RunView carries it, because no other
+                    // component reads a run's coding task"), so nothing here can read it. Until the spec
+                    // names how Home reads it, every approval's `run` is `None` (HS-RUN-3's fallback).
+                    run: None,
                 });
             }
             cursor = page.next_cursor;
@@ -373,6 +379,7 @@ impl JournalReader for DesktopJournalReader {
                         workspace_id: view.workspace_id,
                         run_id,
                     },
+                    run: None,
                 });
             }
             cursor = page.next_cursor;
@@ -399,6 +406,7 @@ impl JournalReader for DesktopJournalReader {
                         opens: OpenTarget::Workspace {
                             workspace_id: held.workspace_id,
                         },
+                        run: None,
                     });
                 }
             }
@@ -435,6 +443,7 @@ impl JournalReader for DesktopJournalReader {
                             workspace_id,
                             grant_id: grant.id,
                         },
+                        run: None,
                     });
                 }
             }
@@ -451,6 +460,7 @@ impl JournalReader for DesktopJournalReader {
                         workspace_id: block.workspace_id,
                         block_id: block.block_id,
                     },
+                    run: None,
                 });
             }
         }
