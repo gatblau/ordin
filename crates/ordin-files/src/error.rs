@@ -238,6 +238,15 @@ impl CodedError for FileError {
         FileError::retryable(self)
     }
 
+    /// FS-LIVE-5: the live run whose claim refused the move, for the screen to name.
+    // spec: ordin-desktop/components/FileService#FS-LIVE-5
+    fn held_by_run(&self) -> Option<RunId> {
+        match self {
+            FileError::MoveInUse { by_run } => Some(*by_run),
+            _ => None,
+        }
+    }
+
     /// The `action` column of the Error Table.
     fn repair(&self) -> Option<RepairAction> {
         match self {

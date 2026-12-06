@@ -25591,6 +25591,14 @@
           "description": "Stable code, never shown to the person (07 — Error handling).",
           "type": "string"
         },
+        "held_by_run": {
+          "description": "The run whose task holds the item the command was refused on; set only with\n`FILE_MOVE_IN_USE` (2C wire W-HOLD-1).",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "message": {
           "description": "One plain-language sentence in the person's locale, built by Localisation.",
           "type": "string"

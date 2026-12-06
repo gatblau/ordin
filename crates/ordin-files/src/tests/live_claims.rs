@@ -95,6 +95,16 @@ async fn error_a_live_runs_claim_still_refuses() {
     assert!(fx.root(&own).join("other/b.md").exists());
 }
 
+// The refusal carries its run to the screen (FS-LIVE-5; ErrorHandling.md EH-HOLD-1).
+// spec: ordin-desktop/components/FileService#FS-LIVE-5
+#[test]
+fn the_in_use_refusal_names_its_run_and_no_other_error_does() {
+    use ordin_types::CodedError;
+    let run = RunId::new();
+    assert_eq!(FileError::MoveInUse { by_run: run }.held_by_run(), Some(run));
+    assert_eq!(FileError::MoveIntoItself.held_by_run(), None);
+}
+
 // spec: ordin-desktop/components/FileService#FS-LIVE-1
 #[tokio::test]
 async fn edge_a_dead_runs_claim_does_not_hide_a_live_one_beneath_it() {

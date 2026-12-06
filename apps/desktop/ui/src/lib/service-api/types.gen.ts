@@ -6614,6 +6614,8 @@ export interface ServiceError {
   action?: (RepairAction | null);
   /** Stable code, never shown to the person (07 — Error handling). */
   code: string;
+  /** The run whose task holds the item the command was refused on; set only with `FILE_MOVE_IN_USE` (2C wire W-HOLD-1). */
+  held_by_run?: string | null;
   /** One plain-language sentence in the person's locale, built by Localisation. */
   message: string;
   /** The Diagnostics line identifier, shown as "Reference r-81" under an error that offers a repair (11 §6, UX-A70); never a path, token or internal state (2C wire §1, decision 80: C-30). */

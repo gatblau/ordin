@@ -184,12 +184,17 @@ impl DesktopServiceApi {
             message: self.sentences.sentence(code),
             action: repair.or_else(|| self.sentences.action(code)),
             reference: None,
+            held_by_run: None,
         }
     }
 
     /// A module error `e` → `ServiceError { code: e.code(), message, action: e.repair() or … }`.
+    // spec: ordin-desktop/cross-cutting/ErrorHandling#EH-HOLD-1
     fn module_error<E: CodedError>(&self, error: E) -> ServiceError {
-        self.refuse(error.code(), error.repair())
+        ServiceError {
+            held_by_run: error.held_by_run(),
+            ..self.refuse(error.code(), error.repair())
+        }
     }
 
     fn not_answered(&self) -> ServiceError {

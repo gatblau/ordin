@@ -26,6 +26,7 @@ pub(crate) fn unfilled(code: &str) -> ServiceError {
         message: String::new(),
         action: None,
         reference: None,
+        held_by_run: None,
     }
 }
 
