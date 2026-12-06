@@ -16,6 +16,16 @@ pub(crate) fn project_opened(project_id: ProjectId, is_git: bool) {
     );
 }
 
+// spec: ordin-desktop/components/ProjectService#PRJ-CHK-5
+pub(crate) fn check_defaults_unreadable(project_id: ProjectId, marker: &str) {
+    tracing::warn!(
+        component = COMPONENT,
+        project_id = project_id.to_string().as_str(),
+        marker,
+        "projects.check_defaults_unreadable"
+    );
+}
+
 pub(crate) fn coding_task_started(task_id: CodingTaskId) {
     tracing::info!(
         component = COMPONENT,

@@ -243,12 +243,35 @@ pub(crate) async fn set_check_commands(
     id: ProjectId,
     commands: &[String],
 ) -> Result<(), ProjectError> {
-    sqlx::query("UPDATE projects SET check_commands = ?2 WHERE id = ?1")
-        .bind(id.to_string())
-        .bind(text_of(&commands)?)
-        .execute(pool)
-        .await?;
+    // spec: ordin-desktop/components/ProjectService#PRJ-CHK-1
+    sqlx::query(
+        "UPDATE projects SET check_commands = ?2, check_commands_defaulted = 1 WHERE id = ?1",
+    )
+    .bind(id.to_string())
+    .bind(text_of(&commands)?)
+    .execute(pool)
+    .await?;
     Ok(())
+}
+
+/// Writes the detected list and marks it written, only while the project was never defaulted
+/// (PRJ-CHK-1): one statement, so the list and the mark change together. `true` when it wrote.
+// spec: ordin-desktop/components/ProjectService#PRJ-CHK-1
+// spec: ordin-desktop/components/ProjectService#PRJ-CHK-4
+pub(crate) async fn default_check_commands(
+    pool: &SqlitePool,
+    id: ProjectId,
+    commands: &[String],
+) -> Result<bool, ProjectError> {
+    let done = sqlx::query(
+        "UPDATE projects SET check_commands = ?2, check_commands_defaulted = 1 \
+         WHERE id = ?1 AND check_commands_defaulted = 0",
+    )
+    .bind(id.to_string())
+    .bind(text_of(&commands)?)
+    .execute(pool)
+    .await?;
+    Ok(done.rows_affected() == 1)
 }
 
 pub(crate) async fn set_servers_in_use(

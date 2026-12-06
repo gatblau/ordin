@@ -23,6 +23,67 @@ const LANGUAGE_MARKERS: [(&str, &str); 6] = [
     ("tsconfig.json", "typescript"),
 ];
 
+/// npm's placeholder test script, which adds no command (PRJ-CHK-2).
+const NPM_PLACEHOLDER_TEST: &str = "echo \"Error: no test specified\" && exit 1";
+
+/// A `package.json` larger than this adds nothing (PRJ-CHK-2).
+const MAX_PACKAGE_JSON_BYTES: u64 = 1024 * 1024;
+
+/// The check commands a project's root suggests, in PRJ-CHK-2's order. Only the root is read. A
+/// marker that cannot be read for a reason other than "not found" adds nothing and is logged
+/// (PRJ-CHK-5).
+// spec: ordin-desktop/components/ProjectService#PRJ-CHK-2
+// spec: ordin-desktop/components/ProjectService#PRJ-CHK-5
+pub(crate) fn default_check_commands(project_id: ProjectId, root: &std::path::Path) -> Vec<String> {
+    let mut commands = Vec::new();
+    for (marker, command) in [
+        ("go.mod", "go test ./..."),
+        ("Cargo.toml", "cargo test"),
+        ("tsconfig.json", "npx tsc --noEmit"),
+    ] {
+        match std::fs::metadata(root.join(marker)) {
+            Ok(meta) if meta.is_file() => commands.push(command.to_owned()),
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => crate::log::check_defaults_unreadable(project_id, marker),
+        }
+    }
+    if package_json_has_test(project_id, &root.join("package.json")) {
+        commands.push("npm test".to_owned());
+    }
+    commands
+}
+
+/// Whether a root `package.json` names a real `scripts.test` (PRJ-CHK-2).
+fn package_json_has_test(project_id: ProjectId, path: &std::path::Path) -> bool {
+    let meta = match std::fs::metadata(path) {
+        Ok(meta) => meta,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return false,
+        Err(_) => {
+            crate::log::check_defaults_unreadable(project_id, "package.json");
+            return false;
+        }
+    };
+    if !meta.is_file() || meta.len() > MAX_PACKAGE_JSON_BYTES {
+        return false;
+    }
+    let text = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(_) => {
+            crate::log::check_defaults_unreadable(project_id, "package.json");
+            return false;
+        }
+    };
+    let Ok(serde_json::Value::Object(map)) = serde_json::from_slice::<serde_json::Value>(&text)
+    else {
+        return false;
+    };
+    matches!(
+        map.get("scripts").and_then(|s| s.get("test")),
+        Some(serde_json::Value::String(test)) if test != NPM_PLACEHOLDER_TEST
+    )
+}
+
 /// The display name's limit (Data Model).
 const MAX_DISPLAY_NAME_CHARS: usize = 120;
 
@@ -121,12 +182,39 @@ impl ProjectService {
                 row.project.id
             }
         };
+        self.default_checks(id, workspace_id, &folder).await?;
         self.files.watch(&[place_id]).await.map_err(file_failed)?;
         crate::log::project_opened(id, branch.is_some());
         self.ensure_git_host_settings(id).await?;
         self.tell_registry(&["github", "gitlab"]);
         self.mark_indexed_when_covered(id, place_id).await?;
         self.project(id).await
+    }
+
+    /// PRJ-CHK-1: a project never defaulted gets its root's commands once; a failed write is
+    /// `PROJ_DATASTORE_UNAVAILABLE` through the store's error, and the project does not open.
+    // spec: ordin-desktop/components/ProjectService#PRJ-CHK-1
+    async fn default_checks(
+        &self,
+        id: ProjectId,
+        workspace_id: WorkspaceId,
+        folder: &std::path::Path,
+    ) -> Result<(), ProjectError> {
+        let root = folder.to_path_buf();
+        let commands = tokio::task::spawn_blocking(move || default_check_commands(id, &root))
+            .await
+            .unwrap_or_default();
+        if store::default_check_commands(&self.pool, id, &commands).await? {
+            self.record(
+                "check_commands_defaulted",
+                None,
+                Some(workspace_id),
+                "The project's check commands were filled from its root.",
+                json!({ "project_id": id.to_string(), "count": commands.len() }),
+            )
+            .await;
+        }
+        Ok(())
     }
 
     /// Internal Logic 2.3.

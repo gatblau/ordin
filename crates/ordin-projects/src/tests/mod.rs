@@ -6,6 +6,7 @@
 pub(crate) mod support;
 
 mod acceptance;
+mod check_defaults;
 mod clone;
 mod error_table;
 // The host tests drive `gh` and `glab` stand-ins that are shell scripts, so they run on Unix only.
