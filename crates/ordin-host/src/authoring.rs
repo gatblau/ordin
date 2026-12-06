@@ -69,6 +69,7 @@ impl OrdinHost {
             attached_artefacts: vec![],
             run_again_of: None,
             requested_at: Timestamp::now(),
+            summary: None,
         };
         let (run_id, end) = self.run_task(task).await?;
         let _ = run_id;
@@ -173,6 +174,7 @@ impl AuthoringHost for OrdinHost {
             attached_artefacts: vec![],
             run_again_of: None,
             requested_at: Timestamp::now(),
+            summary: None,
         };
         self.ports
             .supervisor
@@ -226,6 +228,7 @@ impl AuthoringHost for OrdinHost {
             attached_artefacts: vec![],
             run_again_of: None,
             requested_at: Timestamp::now(),
+            summary: None,
         };
         let (run_id, (_, message, approvals)) =
             self.run_task(task)

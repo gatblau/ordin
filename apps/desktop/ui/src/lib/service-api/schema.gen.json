@@ -177,15 +177,24 @@
       ]
     },
     "AdapterVerb": {
-      "enum": [
-        "start",
-        "progress",
-        "pause",
-        "resume",
-        "read",
-        "cancel"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "start",
+            "progress",
+            "pause",
+            "resume",
+            "read",
+            "cancel"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "ask",
+          "description": "One question, answered once, with no tools and no session kept (RA-ASK-1). `Tell`\n(RA-TELL-1), which the spec places before it, is not built yet.",
+          "type": "string"
+        }
+      ]
     },
     "AddAgentInput": {
       "additionalProperties": false,
@@ -29168,6 +29177,13 @@
         },
         "run_again_of": {
           "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "summary": {
+          "description": "What was asked, in one line of at most 80 characters in the person's language (SUP-ASK-4).\nAbsent on every task stored before it, so earlier tasks read as before.",
           "type": [
             "string",
             "null"

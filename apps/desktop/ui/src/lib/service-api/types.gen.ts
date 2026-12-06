@@ -49,7 +49,7 @@ export interface ActiveLocale {
 
 export type AdapterKind = (("claude_local" | "copilot_local" | "slack_thread") | "hosted_agent");
 
-export type AdapterVerb = "start" | "progress" | "pause" | "resume" | "read" | "cancel";
+export type AdapterVerb = (("start" | "progress" | "pause" | "resume" | "read" | "cancel") | "ask");
 
 export interface AddAgentInput {
   /** A WorkspaceProfile part offered by the Catalogue Service. */
@@ -7533,6 +7533,8 @@ export interface Task {
   id: string;
   requested_at: Timestamp;
   run_again_of?: string | null;
+  /** What was asked, in one line of at most 80 characters in the person's language (SUP-ASK-4). Absent on every task stored before it, so earlier tasks read as before. */
+  summary?: string | null;
   target: TaskTarget;
   workspace_id: string;
 }

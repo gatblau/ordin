@@ -133,7 +133,8 @@ pub(crate) async fn insert_task(store: &Datastore, task: &Task) -> Result<(), sq
     db::execute(
         store,
         "INSERT INTO tasks (id, workspace_id, target, command, free_text, arguments, \
-         attached_artefacts, run_again_of, requested_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+         attached_artefacts, run_again_of, requested_at, summary) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
         &[
             Arg::Text(task.id.to_string()),
             Arg::Text(task.workspace_id.to_string()),
@@ -144,6 +145,7 @@ pub(crate) async fn insert_task(store: &Datastore, task: &Task) -> Result<(), sq
             Arg::Text(json_text(&task.attached_artefacts)?),
             Arg::OptText(task.run_again_of.map(|t| t.to_string())),
             Arg::Text(task.requested_at.to_wire()),
+            Arg::OptText(task.summary.clone()),
         ],
     )
     .await?;
@@ -158,7 +160,7 @@ pub(crate) async fn task(store: &Datastore, id: TaskId) -> Result<Option<Task>, 
     let Some(row) = db::fetch_optional(
         store,
         "SELECT id, workspace_id, target, command, free_text, arguments, attached_artefacts, \
-         run_again_of, requested_at FROM tasks WHERE id = $1",
+         run_again_of, requested_at, summary FROM tasks WHERE id = $1",
         &[Arg::Text(id.to_string())],
     )
     .await?
@@ -183,6 +185,7 @@ pub(crate) async fn task(store: &Datastore, id: TaskId) -> Result<Option<Task>, 
             .transpose()
             .map_err(decode)?,
         requested_at: timestamp(&row.text(8)?)?,
+        summary: row.opt_text(9)?,
     }))
 }
 

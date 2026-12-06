@@ -34,6 +34,11 @@
   const LIVE = ['queued', 'running', 'paused'];
   const live = $derived(view !== null && LIVE.includes(view.run.state));
   const brief = $derived(view?.task?.free_text ?? view?.task?.command ?? null);
+  // SM-RS-10: when the task has a summary, the summary is what was asked, on one line, and Show full
+  // request unfolds the request under it.
+  // spec: ordin-desktop/components/ScreensModule#SM-RS-10
+  const summary = $derived(view?.task?.summary ?? null);
+  let requestOpen = $state(false);
   // SM-RS-9: what was asked is folded to two lines; Show all unfolds it when it is longer.
   // spec: ordin-desktop/components/ScreensModule#SM-RS-9
   let asked = $state<HTMLElement | null>(null);
@@ -108,7 +113,13 @@
   {#if view !== null && runId !== null}
     <h2 id="run-screen-heading">{agentName ?? t('screen-run')}</h2>
     <p class="state">{t(stateMessageId(view.run.state))}</p>
-    {#if brief !== null}
+    {#if summary !== null && brief !== null}
+      <p class="asked one-line" id="run-screen-asked">{t('run-screen-asked', { brief: summary })}</p>
+      <button type="button" class="small request-toggle" aria-expanded={requestOpen} aria-controls="run-screen-request" onclick={() => (requestOpen = !requestOpen)}>
+        {t(requestOpen ? 'run-screen-hide-request' : 'run-screen-show-request')}
+      </button>
+      <p class="request" id="run-screen-request" hidden={!requestOpen}>{brief}</p>
+    {:else if brief !== null}
       <p class="asked" class:folded={!askedOpen} id="run-screen-asked" bind:this={asked}>{t('run-screen-asked', { brief })}</p>
       {#if askedLong || askedOpen}
         <button type="button" class="small asked-toggle" aria-expanded={askedOpen} aria-controls="run-screen-asked" onclick={() => (askedOpen = !askedOpen)}>
@@ -160,7 +171,18 @@
     line-clamp: 2;
     overflow: hidden;
   }
-  .asked-toggle {
+  .asked.one-line {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .request {
+    margin: 0;
+    white-space: pre-wrap;
+    color: var(--color-text-muted);
+  }
+  .asked-toggle,
+  .request-toggle {
     align-self: flex-start;
   }
   .try-again {

@@ -57,6 +57,10 @@ pub enum AdapterVerb {
     Resume,
     Read,
     Cancel,
+    /// One question, answered once, with no tools and no session kept (RA-ASK-1). `Tell`
+    /// (RA-TELL-1), which the spec places before it, is not built yet.
+    // spec: ordin-desktop/components/RuntimeAdapterInterface#RA-ASK-1
+    Ask,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

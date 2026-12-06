@@ -1165,6 +1165,7 @@ impl OrdinHost {
             attached_artefacts: vec![],
             run_again_of,
             requested_at: Timestamp::now(),
+            summary: None,
         };
         let run_id = self
             .ports

@@ -2333,6 +2333,7 @@ impl OrdinHost {
             attached_artefacts: attached,
             run_again_of: d.args.run_again_of,
             requested_at: Timestamp::now(),
+            summary: None,
         };
         // OH-TA-1: Try again is the person's own press, so the run is started by the person; so is
         // a task from its form (OH-TF-1 step 7 (d)).

@@ -30,6 +30,7 @@ use tokio_util::sync::CancellationToken;
 use crate::agent::QueueRun;
 use crate::error::SupervisorError;
 use crate::store::{self, enum_text, RunRow};
+use crate::summary;
 use crate::types::{
     ConversationStart, MetricsSink, RecoveryReport, RunView, ShutdownReason, ShutdownReport,
     StartRequest, SupervisorConfig, SupervisorHost,
@@ -216,7 +217,11 @@ impl SessionSupervisor {
     pub fn migrations() -> ModuleMigrations {
         ModuleMigrations {
             module: Self::MODULE,
-            sqlite: &[(1, "session supervisor", include_str!("sql/sqlite_v1.sql"))],
+            // spec: ordin-desktop/components/SessionSupervisor#SUP-ASK-2
+            sqlite: &[
+                (1, "session supervisor", include_str!("sql/sqlite_v1.sql")),
+                (2, "task summary", include_str!("sql/sqlite_v2.sql")),
+            ],
             postgres: &[(1, "session supervisor", include_str!("sql/postgres_v1.sql"))],
         }
     }
@@ -312,6 +317,71 @@ impl SessionSupervisor {
 
     // ---- A. Tasks
 
+    /// SUP-ASK-1: one question to the adapter of the harness the workspace's tasks run on (the
+    /// program's local adapter), bounded by `within`. Any adapter error comes back as
+    /// `SupervisorError::Adapter`; the callers fall back and never fail their own work on it.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-ASK-1
+    pub async fn ask_once(
+        &self,
+        workspace_id: WorkspaceId,
+        req: ordin_runtime_adapter::AskOnce,
+        within: Duration,
+    ) -> Result<ordin_runtime_adapter::AskAnswer, SupervisorError> {
+        let adapter = self.adapter(self.config.local_adapter)?;
+        let ctx = AdapterContext {
+            correlation_id: format!("ask:{workspace_id}"),
+            deadline: std::time::Instant::now() + within,
+            cancel: CancellationToken::new(),
+        };
+        // The adapter ends the harness at the deadline; this bound covers an adapter that does not.
+        match tokio::time::timeout(within, adapter.ask_once(&ctx, req)).await {
+            Ok(answer) => answer.map_err(SupervisorError::Adapter),
+            Err(_) => Err(SupervisorError::Adapter(AdapterError::Deadline)),
+        }
+    }
+
+    /// SUP-ASK-2 and SUP-ASK-3: the task's summary before it is stored. A given summary is kept when
+    /// it passes SUP-ASK-4; a request of one line of at most 80 characters is its own summary and the
+    /// column stays empty; a longer one is asked about for up to 10 s, and on any error, timeout or
+    /// invalid answer the task is stored with none. Logged as SUP-ASK-5, never the text.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-ASK-2
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-ASK-3
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-ASK-5
+    async fn with_summary(&self, mut task: Task) -> Task {
+        let started = Instant::now();
+        let given = task.summary.take().and_then(|text| summary::valid(&text));
+        let request = summary::request_text(&task);
+        let outcome = if let Some(text) = given {
+            task.summary = Some(text);
+            "given"
+        } else if !summary::needs_asking(&request) {
+            "short"
+        } else {
+            let answer = self
+                .ask_once(
+                    task.workspace_id,
+                    summary::question(&request),
+                    summary::ASK_WITHIN,
+                )
+                .await;
+            task.summary = answer
+                .ok()
+                .and_then(|answer| summary::from_answer(&answer.text));
+            if task.summary.is_some() {
+                "asked"
+            } else {
+                "none"
+            }
+        };
+        tracing::info!(
+            task_id = task.id.to_string().as_str(),
+            outcome,
+            ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            "supervisor.task_summary"
+        );
+        task
+    }
+
     /// Records a task (immutable) and starts its run. `TaskTarget::Crew` is refused.
     pub async fn submit_task(
         &self,
@@ -339,6 +409,7 @@ impl SessionSupervisor {
         if self.stopping.load(Ordering::SeqCst) {
             return Err(SupervisorError::Stopping);
         }
+        let task = self.with_summary(task).await;
         store::insert_task(&self.datastore, &task).await?;
         let input = task_input(&task);
         let work_key = format!(

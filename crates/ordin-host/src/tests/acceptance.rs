@@ -3323,6 +3323,7 @@ fn stopped_task(
         attached_artefacts: vec![],
         run_again_of: None,
         requested_at: Timestamp::now(),
+        summary: None,
     };
     let run_id = RunId::new();
     let run: ordin_types::domain::runs::Run = serde_json::from_value(json!({

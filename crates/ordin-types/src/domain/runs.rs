@@ -24,6 +24,11 @@ pub struct Task {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub run_again_of: Option<TaskId>,
     pub requested_at: Timestamp,
+    /// What was asked, in one line of at most 80 characters in the person's language (SUP-ASK-4).
+    /// Absent on every task stored before it, so earlier tasks read as before.
+    // spec: ordin-desktop/phase-2c-shared-types-domain#D-SUM-1
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

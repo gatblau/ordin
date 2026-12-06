@@ -861,7 +861,9 @@ async fn happy_path_the_host_is_told_before_an_agent_task_starts() {
         RunTarget::AgentInstance { agent_instance_id } if agent_instance_id == agent
     ));
     let calls = h.calls.lock().unwrap().clone();
-    assert_eq!(calls, ["run_starting", "start"]);
+    // The command with its arguments is more than one line, so its summary is asked for before the
+    // task is stored (SUP-ASK-3); the host is still told before the run starts.
+    assert_eq!(calls, ["ask_once", "run_starting", "start"]);
 }
 
 #[tokio::test]

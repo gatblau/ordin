@@ -798,6 +798,25 @@ impl RuntimeAdapter for ClaudeLocalAdapter {
         &[]
     }
 
+    /// One question with no tools, at the model the level maps to (RA-ASK-4).
+    // spec: ordin-desktop/components/RuntimeAdapterInterface#RA-ASK-4
+    async fn ask_once(
+        &self,
+        ctx: &AdapterContext,
+        req: ordin_runtime_adapter::AskOnce,
+    ) -> Result<ordin_runtime_adapter::AskAnswer, AdapterError> {
+        let inner = &self.inner;
+        crate::ask::ask_once(
+            &inner.config.claude_path,
+            &inner.check_env(),
+            &inner.config.sign_in,
+            inner.host.timings.cli_check,
+            ctx,
+            req,
+        )
+        .await
+    }
+
     async fn start(&self, ctx: &AdapterContext, req: StartRun) -> Result<RunHandle, AdapterError> {
         let run_id = req.run_id;
         self.start_checked(ctx, req).await.map_err(|failure| {

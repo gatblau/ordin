@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::AdapterError;
 use crate::{
-    AdapterKind, AdapterVerb, ModelChoice, RunLimits, RunProgress, RunState, RunTarget,
+    AdapterKind, AdapterVerb, ModelChoice, ModelLevel, RunLimits, RunProgress, RunState, RunTarget,
     ThinkingLevel, ToolCaller,
 };
 
@@ -52,6 +52,41 @@ pub trait RuntimeAdapter: Send + Sync {
 
     /// cancel, where the route offers it; otherwise `AdapterError::VerbNotOffered`.
     async fn cancel(&self, ctx: &AdapterContext, run: &RunHandle) -> Result<(), AdapterError>;
+
+    /// One question, answered once, with no tools and no session kept. An adapter with no one-shot
+    /// run keeps this default; the hosted, Slack and NATS adapters do.
+    // spec: ordin-desktop/components/RuntimeAdapterInterface#RA-ASK-1
+    async fn ask_once(
+        &self,
+        _ctx: &AdapterContext,
+        _req: AskOnce,
+    ) -> Result<AskAnswer, AdapterError> {
+        Err(AdapterError::VerbNotOffered {
+            verb: AdapterVerb::Ask,
+        })
+    }
+}
+
+/// One question, answered once, with no tools and no session kept (RA-ASK-1).
+// spec: ordin-desktop/components/RuntimeAdapterInterface#RA-ASK-1
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct AskOnce {
+    /// Always `Smaller` from Ordin's callers.
+    pub level: ModelLevel,
+    /// 1..=4 000 characters.
+    pub instructions: String,
+    /// 1..=24 000 characters.
+    pub input: String,
+    /// 1..=2 000.
+    pub max_answer_chars: u32,
+}
+
+/// The harness's answer to an [`AskOnce`], cut to its `max_answer_chars`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct AskAnswer {
+    pub text: String,
 }
 
 /// Per-call context: correlation identifier and a deadline for this call (not for the run).
