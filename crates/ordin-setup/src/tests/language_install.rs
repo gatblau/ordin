@@ -20,7 +20,10 @@ fn stand_in(env: &Env, path: &[&Path], more: &[(&str, &str)]) {
     if !path.is_empty() {
         vars.insert("PATH".to_owned(), std::env::join_paths(path).expect("join"));
     }
-    vars.insert("HOME".to_owned(), env.dir.path().join("home").into_os_string());
+    vars.insert(
+        "HOME".to_owned(),
+        env.dir.path().join("home").into_os_string(),
+    );
     for (name, value) in more {
         vars.insert((*name).to_owned(), OsString::from(value));
     }
@@ -30,7 +33,9 @@ fn stand_in(env: &Env, path: &[&Path], more: &[(&str, &str)]) {
 fn collector() -> (Arc<Mutex<Vec<String>>>, impl Fn(String) + Send + Sync) {
     let lines = Arc::new(Mutex::new(Vec::new()));
     let sink = lines.clone();
-    (lines, move |line: String| sink.lock().expect("lines").push(line))
+    (lines, move |line: String| {
+        sink.lock().expect("lines").push(line)
+    })
 }
 
 // Scenario: Happy path — gopls is installed with the person's go (SET-LSI-1, SET-LSI-3, SET-LSI-4, SET-LSI-5)
@@ -90,7 +95,10 @@ async fn error_the_toolchain_fails_is_install_failed_and_retryable() {
     let env = Env::new().await;
     let bin = env.dir.path().join("cargo-bin");
     std::fs::create_dir_all(&bin).expect("bin");
-    write_script(&bin.join("rustup"), "echo 'network unreachable' >&2\nexit 1");
+    write_script(
+        &bin.join("rustup"),
+        "echo 'network unreachable' >&2\nexit 1",
+    );
     stand_in(&env, &[&bin], &[]);
     assert!(env.setup.language_toolchain_found("rust"));
     let (lines, sink) = collector();
@@ -114,7 +122,10 @@ async fn error_a_toolchain_over_its_time_is_killed_and_install_failed() {
     let bin = env.dir.path().join("slow-bin");
     std::fs::create_dir_all(&bin).expect("bin");
     // Only the install sleeps; the run that waits for the file to be executable passes no arguments.
-    write_script(&bin.join("go"), "[ \"$1\" = install ] && /bin/sleep 30\nexit 0");
+    write_script(
+        &bin.join("go"),
+        "[ \"$1\" = install ] && /bin/sleep 30\nexit 0",
+    );
     stand_in(&env, &[&bin], &[]);
     env.setup
         .use_language_install_timeout(Duration::from_millis(300));

@@ -211,11 +211,7 @@ async fn install_with_no_toolchain_starts_nothing() {
 async fn row_a_language_not_offered_is_refused() {
     let f = ready().await;
     for language in ["java", "cobol"] {
-        let error = f
-            .service
-            .check_language_helper(language)
-            .await
-            .unwrap_err();
+        let error = f.service.check_language_helper(language).await.unwrap_err();
         assert_eq!(error.code(), "PROJ_LANGUAGE_NOT_OFFERED");
         let error = f
             .service

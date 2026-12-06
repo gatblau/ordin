@@ -2151,7 +2151,10 @@ fn svc_lh_language_helper_check_and_install() {
     let check = command("projects.check_language_helper").expect("listed");
     assert_eq!((check.scope, check.effect), (Scope::Local, Effect::Read));
     let install = command("projects.install_language_helper").expect("listed");
-    assert_eq!((install.scope, install.effect), (Scope::Local, Effect::Change));
+    assert_eq!(
+        (install.scope, install.effect),
+        (Scope::Local, Effect::Change)
+    );
     assert_person_only(&["projects.install_language_helper"]);
     for name in [
         "projects.check_language_helper",

@@ -12,7 +12,9 @@ use tokio::process::Command;
 
 use crate::assistant::{read, SetupAssistant};
 use crate::error::SetupError;
-use crate::process::{claude_code_folders, is_executable_file, minimal_env, nvm_bin_folders, path_with_folder};
+use crate::process::{
+    claude_code_folders, is_executable_file, minimal_env, nvm_bin_folders, path_with_folder,
+};
 use crate::TARGET;
 
 /// SET-LSI-5: how long a toolchain may run before it is killed.
@@ -71,12 +73,7 @@ const TOOLCHAINS: [Toolchain; 3] = [
         } else {
             &["npm"]
         },
-        args: &[
-            "install",
-            "-g",
-            "typescript-language-server",
-            "typescript",
-        ],
+        args: &["install", "-g", "typescript-language-server", "typescript"],
     },
 ];
 

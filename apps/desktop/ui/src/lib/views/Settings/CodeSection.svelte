@@ -160,15 +160,14 @@
     display: block;
   }
   .details {
-    font-family: var(--font-mono, monospace);
-    font-size: 0.85em;
+    font-family: var(--font-mono);
     white-space: pre-wrap;
-    margin: var(--space-xs, 4px) 0 0;
+    margin: var(--space-04) 0 0;
   }
   .more-actions {
     display: flex;
-    gap: var(--space-xs, 4px);
-    margin-top: var(--space-xs, 4px);
+    gap: var(--space-04);
+    margin-top: var(--space-04);
   }
   .code {
     display: flex;

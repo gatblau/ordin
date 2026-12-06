@@ -139,10 +139,11 @@ fn person_only_commands_are_catalogue_commands() {
     // memory.merge_stance and memory.stances_not_alike (SVC-ST-1). One more with confluence.replace_token
     // (SVC-CONF-TOKEN-2). One more with workspaces.file_link (SVC-LF-3). Four more with the group
     // commands that change groups (SVC-GR-7). One more with workspaces.set_workflow_commit (SVC-CG-4). Three more with projects.bring_in_branch,
-    // projects.push_branch and projects.remove_branch (SVC-CG-4).
+    // projects.push_branch and projects.remove_branch (SVC-CG-4). One more with
+    // projects.install_language_helper (SVC-LH-1).
     assert_eq!(
         PERSON_ONLY_COMMANDS.len(),
-        if cfg!(feature = "minutes") { 53 } else { 46 }
+        if cfg!(feature = "minutes") { 54 } else { 47 }
     );
     for name in PERSON_ONLY_COMMANDS {
         let meta = command(name).unwrap_or_else(|| panic!("{name} in the catalogue"));

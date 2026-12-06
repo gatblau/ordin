@@ -365,7 +365,10 @@ async fn a_helper_is_checked_and_installed_with_a_stand_in_toolchain() {
             ("PATH".to_owned(), joined),
             ("HOME".to_owned(), home.as_os_str().to_owned()),
             // No go found outside PATH: GOROOT points at an empty folder.
-            ("GOROOT".to_owned(), dir.path().join("no-goroot").into_os_string()),
+            (
+                "GOROOT".to_owned(),
+                dir.path().join("no-goroot").into_os_string(),
+            ),
         ]
     };
     let executable = |file: &std::path::Path, body: &str| {
@@ -398,7 +401,10 @@ async fn a_helper_is_checked_and_installed_with_a_stand_in_toolchain() {
     setup.use_language_env(with_path(&bin));
     let health = projects.check_language_helper("go").await.expect("checked");
     assert_eq!(health.state, LanguageHelperState::NotInstalled);
-    let started = projects.install_language_helper("go").await.expect("install");
+    let started = projects
+        .install_language_helper("go")
+        .await
+        .expect("install");
     assert_eq!(started.state, LanguageHelperState::Installing);
     let mut health = started;
     for _ in 0..200 {
@@ -412,7 +418,10 @@ async fn a_helper_is_checked_and_installed_with_a_stand_in_toolchain() {
     assert_eq!(health.version.as_deref(), Some("0.20.0"));
     assert!(health.answer_ms.is_some());
     assert_eq!(health.install_failed, Some(false));
-    assert!(health.install_lines.iter().any(|l| l == "go: downloading gopls"));
+    assert!(health
+        .install_lines
+        .iter()
+        .any(|l| l == "go: downloading gopls"));
     // The install's lines are shown once.
     let again = projects.check_language_helper("go").await.expect("checked");
     assert_eq!(again.state, LanguageHelperState::Ready);
