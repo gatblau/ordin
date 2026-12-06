@@ -269,7 +269,7 @@ Phase = depth in the dependency graph (0 = the shared types crate; 1 = depends o
 | Memory Service | `ordin-memory-service` | wrapper (`memory` lib) | 5 | MCP Front, Journal, Knowledge Query Client (*amended January 2026, ADR-113*) | M | D P A |
 | Craft Toolkit | `ordin-craft-toolkit` | module | 5 | MCP Front, Rules Engine, File Service, Organisation Profile, Journal | L | D P |
 | Confluence Adapter | `ordin-confluence` | adapter | 5 | Identity, Approval Service, File Service, Journal | L | D |
-| Project Service | `ordin-projects` | module | 5 | MCP Front, File Service, Rules Engine, Identity, Journal | XL | D P |
+| Project Service | `ordin-projects` | module | 5 | MCP Front, File Service, Rules Engine, Identity, Journal, Approval Service (amended 2026-12-06: a workflow branch is pushed through the approval card, ProjectService.md PRJ-CG-8) | XL | D P |
 | Claude Local Adapter | `ordin-claude-adapter` | adapter (implements Runtime Adapter interface) | 5 | Runtime Adapter interface, MCP Front, Hook Relay, Rules Engine | L | D P A |
 | Copilot Local Adapter | `ordin-copilot-adapter` | adapter (implements Runtime Adapter interface) | 5 | Runtime Adapter interface, MCP Front, Hook Relay, Rules Engine, Identity | L | D P |
 | Connection Binder | `ordin-connection-binder` | module (HTTP Connector, Outbound Publisher) | 5 | Agent Configuration, MCP Front, Rules Engine, Telemetry | L | A |
