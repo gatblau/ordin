@@ -155,20 +155,25 @@ impl FileService {
     }
 
     /// Rescans `ids`. Claims the last process left are settled first, and its wide claims close for
-    /// the places a rescan covers (Internal Logic 6a); a failure keeps them for the next start.
+    /// each place whose rescan succeeded, whatever happened to the others (Internal Logic 6a,
+    /// FS-LIVE-4); a place whose rescan failed keeps its row for the next start.
+    // spec: ordin-desktop/components/FileService#FS-LIVE-4
     fn spawn_rescan(&self, ids: Vec<PlaceId>, left: LeftOver) {
         let Some(service) = self.me.upgrade() else {
             return;
         };
         let task = tokio::spawn(async move {
-            let mut scanned = service.settle_left_over(&left).await.is_ok();
+            if service.settle_left_over(&left).await.is_err() {
+                tracing::warn!(component = crate::log::COMPONENT, "files.claims_left_open");
+            }
+            let mut failed = std::collections::BTreeSet::new();
             for id in ids {
                 if let Err(error) = service.rescan_place(id).await {
                     log::watch_failed(id, error_class(&error));
-                    scanned = false;
+                    failed.insert(id);
                 }
             }
-            if scanned && service.close_left_over(left).await.is_err() {
+            if service.close_left_over(left, &failed).await.is_err() {
                 tracing::warn!(component = crate::log::COMPONENT, "files.claims_left_open");
             }
         });
@@ -645,7 +650,7 @@ fn removed_change(place_id: PlaceId, path: &str) -> PlaceChange {
     }
 }
 
-fn error_class(error: &FileError) -> &'static str {
+pub(crate) fn error_class(error: &FileError) -> &'static str {
     match error {
         FileError::DatastoreUnavailable => "datastore",
         FileError::WatchFailed => "watch",

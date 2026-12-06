@@ -92,6 +92,19 @@ impl Clock for SystemClock {
 // ---------------------------------------------------------------- SupervisorHost (row 3.19)
 
 /// `SupervisorHost` over the Rules Engine, the Package Inspector and the Memory Service.
+/// `RunLiveness` over the Session Supervisor, for the File Service (FS-LIVE-6), as the Hook Relay's
+/// `SupervisorPort` asks `is_live`.
+// spec: ordin-desktop/components/FileService#FS-LIVE-6
+pub struct SupervisorLiveness {
+    pub supervisor: Arc<ordin_session_supervisor::SessionSupervisor>,
+}
+
+impl ordin_files::RunLiveness for SupervisorLiveness {
+    fn is_live(&self, run_id: ordin_types::RunId) -> bool {
+        self.supervisor.is_live(run_id)
+    }
+}
+
 pub struct DesktopSupervisorHost {
     pub late: Arc<Late>,
 }

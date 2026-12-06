@@ -400,15 +400,16 @@ impl FileService {
         Ok(row.is_some())
     }
 
-    /// An open claim over a path or anything beneath it, or one covering every path (FS-MV-3).
+    /// An open claim of a live run over a path or anything beneath it, or one covering every path
+    /// (FS-MV-3). A claim of a run not alive is looked past to the next, so a live run's claim
+    /// further down is still found (FS-LIVE-1, FS-LIVE-2).
+    // spec: ordin-desktop/components/FileService#FS-LIVE-1
     pub(crate) async fn claim_at_or_under(
         &self,
         place_id: PlaceId,
         path: &str,
     ) -> Result<Option<Claim>, FileError> {
-        if let Some(claim) = self.claim_over(place_id, path).await? {
-            return Ok(Some(claim));
-        }
+        let mut claims = self.claims_covering(place_id, path).await?;
         let rows = sqlx::query(
             "SELECT run_id, tool, path FROM agent_write_claims WHERE place_id = ?1 AND path IS NOT NULL",
         )
@@ -425,15 +426,15 @@ impl FileService {
             };
             if under {
                 let run_id: String = row.try_get("run_id")?;
-                return Ok(Some(Claim {
+                claims.push(Claim {
                     run_id: ordin_types::RunId::parse(&run_id)
                         .map_err(|_| FileError::DatastoreUnavailable)?,
                     tool: row.try_get("tool")?,
                     wide: false,
-                }));
+                });
             }
         }
-        Ok(None)
+        Ok(self.first_live(place_id, claims))
     }
 
     /// In one transaction, every moved file's versions, held edit, index rows and published copies'

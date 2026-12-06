@@ -42,7 +42,7 @@ mod tests;
 
 use std::time::Duration;
 
-pub use attribution::AgentWriteTarget;
+pub use attribution::{AgentWriteTarget, RunLiveness};
 pub use documents::{
     DocumentArgumentProblem, DocumentCall, DocumentFailure, DocumentPart, DocumentReader,
     DOC_MAX_TEXT_BYTES, DOC_PART_CHARS,
