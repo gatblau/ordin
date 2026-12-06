@@ -36,6 +36,7 @@ mod ports;
 mod seed;
 mod send_back;
 mod store;
+mod subject;
 mod task_form;
 #[cfg(any(test, feature = "testkit"))]
 pub mod testkit;
@@ -57,4 +58,5 @@ pub use minutes_tools::{check_path, export_name, LocalFile, MinutesExportFormat,
 /// The error a `MinutesPort` answers with (OH-MIN-5).
 #[cfg(feature = "minutes")]
 pub use ports::DepError;
+pub use subject::SUBJECT_INSTRUCTIONS_VERSION;
 pub use types::*;

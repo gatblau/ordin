@@ -38,6 +38,7 @@ mod reader;
 mod search;
 mod service;
 mod store;
+mod subject;
 mod suggest;
 mod team;
 mod tools;
@@ -48,6 +49,7 @@ mod tests;
 pub use error::{KnowledgeError, ALL_CODES};
 pub use model::*;
 pub use ports::*;
+pub use subject::{KnowledgeAsk, UNSORTED};
 pub use service::{
     KnowledgeService, DESCRIPTION_MAX, INDEX_DEBOUNCE, MAX_LINKS_PER_PAGE, MAX_LINK_SUGGESTIONS,
     MAX_PAGES_PER_WORKSPACE, MAX_READ_PAGES_PER_FOLDER, MAX_TOOL_LINKS, MAX_VERIFIED, MODULE,

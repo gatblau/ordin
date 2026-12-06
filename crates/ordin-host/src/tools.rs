@@ -813,8 +813,6 @@ pub(crate) struct Delegated {
     pub form: Option<Box<crate::task_form::FormStart>>,
     /// OH-ACC-3: the work changes a linked document; its working copy is asked for read and change.
     pub changes_documents: bool,
-    /// OH-OUT-2: the kind Ordin gave in `delegate`, one of the eight.
-    pub kind: Option<String>,
     /// OH-OUT-1 step 3: the command's title (`task_title`) for a command task Ordin knows.
     pub title: Option<String>,
 }
@@ -822,11 +820,10 @@ pub(crate) struct Delegated {
 /// OH-OUT-1: what names a task's output folder.
 #[derive(Debug, Clone)]
 pub(crate) struct TaskNaming {
-    pub task_id: TaskId,
-    pub title: Option<String>,
-    pub kind: Option<String>,
-    pub command: Option<String>,
-    pub brief: String,
+    /// OH-SUB-1: the request — the free text, or the command's title and its argument values.
+    pub request: String,
+    /// OH-SUB-1: the inputs and attached files, as (place, relative path), in order.
+    pub files: Vec<(ordin_types::PlaceId, String)>,
 }
 
 #[derive(Debug, Clone)]
@@ -1412,7 +1409,6 @@ impl OrdinHost {
                 run_again_of: None,
                 form: None,
                 changes_documents: d.changes_documents,
-                kind: d.kind,
                 title,
             },
             stage: Stage::Reuse,
@@ -1522,7 +1518,6 @@ impl OrdinHost {
                 run_again_of: Some(task.id),
                 form: None,
                 changes_documents: false,
-                kind: None,
                 title: None,
             },
             stage: Stage::Estimate,
@@ -2287,16 +2282,40 @@ impl OrdinHost {
         // OH-TW-1: a coding task gets no results folder; its files reach the team through the
         // repository itself.
         // OH-OUT-1: in a workspace with no results folder, the workspace's own folder.
+        // OH-SUB-1: the request as the person gave it, for the one question.
+        let request = match (&free_text, &command) {
+            (Some(text), _) => text.clone(),
+            (None, Some(c)) => {
+                let mut text = d.args.title.clone().unwrap_or_else(|| c.clone());
+                for a in &arguments {
+                    text.push('\n');
+                    text.push_str(&a.value);
+                }
+                text
+            }
+            (None, None) => d.args.brief.clone(),
+        };
+        let mut filed = crate::subject::Filed::default();
         if coding_task_id.is_none() {
-            let place = crate::tools::TaskNaming {
-                task_id,
-                title: d.args.title.clone(),
-                kind: d.args.kind.clone(),
-                command: d.args.command.clone(),
-                brief: d.args.brief.clone(),
+            let files: Vec<(ordin_types::PlaceId, String)> = match &d.args.form {
+                Some(form) => form
+                    .documents
+                    .iter()
+                    .map(|doc| (doc.place_id, doc.relative_path.clone()))
+                    .collect(),
+                None => lock(&self.state)
+                    .convs
+                    .get(&ws)
+                    .map(|c| c.attached_files.clone())
+                    .unwrap_or_default(),
             };
-            self.name_task_folder(ws, d.agent, &place, &mut arguments, &mut free_text)
+            let place = crate::tools::TaskNaming { request, files };
+            filed = self
+                .name_task_folder(ws, d.agent, &place, &mut arguments, &mut free_text)
                 .await;
+        } else {
+            // OH-SUB-1: a coding task asks for the summary only.
+            filed.summary = self.ask_subject(ws, &request, &[], &[], true).await.and_then(|a| a.summary);
         }
         // OH-PLF-1: a task started from its form is asked for a plan, after the folder sentence.
         // spec: ordin-desktop/components/OrdinHost#OH-PLF-1
@@ -2333,7 +2352,8 @@ impl OrdinHost {
             attached_artefacts: attached,
             run_again_of: d.args.run_again_of,
             requested_at: Timestamp::now(),
-            summary: None,
+            // spec: ordin-desktop/components/OrdinHost#OH-SUB-9
+            summary: filed.summary.take(),
         };
         // OH-TA-1: Try again is the person's own press, so the run is started by the person; so is
         // a task from its form (OH-TF-1 step 7 (d)).
@@ -2354,6 +2374,10 @@ impl OrdinHost {
                 return Delegated8::Failed(own(&e));
             }
         };
+        // OH-SUB-6: a task filed to `Unsorted/` is asked about once more when it ends.
+        if let Some(unsorted) = filed.unsorted.take() {
+            lock(&self.state).unsorted.insert(run_id, unsorted);
+        }
         if let Some(form) = &d.args.form {
             // OH-TF-1 step 8: the form Ordin opened reads "Form sent"; nothing goes to Ordin.
             if let Some(block_id) = form.block_id {
@@ -2424,8 +2448,9 @@ impl OrdinHost {
     }
 
     /// OH-OUT-1: a task that is not a coding task is told where to save its files — a team
-    /// workspace's results folder (OH-TW-1), else the workspace's own folder under
-    /// `<kind>/<title> <date>/`. A failure leaves the sentence out; the task always starts.
+    /// workspace's results folder (OH-TW-1), else the workspace's own folder under the subject the
+    /// one question names (OH-SUB-1 to OH-SUB-5). A failure leaves the sentence out; the task always
+    /// starts.
     // spec: ordin-desktop/components/OrdinHost#OH-OUT-1
     pub(crate) async fn name_task_folder(
         &self,
@@ -2434,21 +2459,22 @@ impl OrdinHost {
         naming: &TaskNaming,
         arguments: &mut Vec<TaskArgument>,
         free_text: &mut Option<String>,
-    ) {
+    ) -> crate::subject::Filed {
+        let mut filed = crate::subject::Filed::default();
         let sentence = match self.ports.workspaces.results_folder(ws).await {
             Ok(Some(place_id)) => match self.team_sentence(ws, agent, place_id).await {
                 Ok(Some(sentence)) => sentence,
-                Ok(None) => return,
+                Ok(None) => return filed,
                 Err(e) => {
                     self.results_folder_unread(ws, &e);
-                    return;
+                    return filed;
                 }
             },
             Err(e) => {
                 self.results_folder_unread(ws, &e);
-                return;
+                return filed;
             }
-            Ok(None) => match self.own_folder_sentence(ws, agent, naming).await {
+            Ok(None) => match self.own_folder_sentence(ws, agent, naming, &mut filed).await {
                 Ok(sentence) => sentence,
                 Err((stage, e)) => {
                     tracing::warn!(
@@ -2458,28 +2484,140 @@ impl OrdinHost {
                         stage,
                         "ordin_host.output_folder_unread"
                     );
-                    return;
+                    return filed;
                 }
             },
         };
         self.add_folder_sentence(ws, sentence, arguments, free_text);
+        filed
     }
 
-    /// OH-OUT-1 steps 1 to 5: the own folder, the kind, the task's sub-folder, the grant, and the
-    /// sentence; the error names the step that failed (`own_folder`, `name` or `grant`).
+    /// OH-SUB-3: the own folder's top-level folders and their direct sub-folders, names only, at
+    /// most 200, leaving out the fixed folders and the kind folders. Answers the offered list, the
+    /// top-level names, and the sub-folders by top-level name.
+    // spec: ordin-desktop/components/OrdinHost#OH-SUB-3
+    async fn subject_folders(&self, own: ordin_types::PlaceId) -> SubjectFolders {
+        use crate::subject::{offered, FOLDERS_OFFERED};
+        let mut list = Vec::new();
+        let mut subs = std::collections::HashMap::new();
+        // The `Unsorted` folder in the person's language is left out as the en-GB one is.
+        let unsorted = self
+            .ports
+            .localisation
+            .message(&LocMessage::OutputFolderUnsorted);
+        let tops: Vec<String> = self
+            .ports
+            .files
+            .subfolders(own, "")
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|t| offered(t) && *t != unsorted)
+            .collect();
+        for top in &tops {
+            if list.len() >= FOLDERS_OFFERED {
+                break;
+            }
+            list.push(top.clone());
+            let below = self
+                .ports
+                .files
+                .subfolders(own, &format!("{top}/"))
+                .await
+                .unwrap_or_default();
+            for sub in &below {
+                if list.len() >= FOLDERS_OFFERED {
+                    break;
+                }
+                list.push(format!("{top}/{sub}"));
+            }
+            subs.insert(top.clone(), below);
+        }
+        (list, tops, subs)
+    }
+
+    /// OH-SUB-1: the first text files of `files` (at most three), with their first characters.
+    // spec: ordin-desktop/components/OrdinHost#OH-SUB-1
+    async fn subject_file_heads(
+        &self,
+        files: &[(ordin_types::PlaceId, String)],
+    ) -> Vec<(String, String)> {
+        let mut heads = Vec::new();
+        for (place_id, path) in files {
+            if heads.len() >= crate::subject::FILES_READ {
+                break;
+            }
+            let Ok(file) = self.ports.files.read_file(*place_id, path).await else {
+                continue;
+            };
+            let Ok(text) = String::from_utf8(file.bytes) else {
+                continue;
+            };
+            let name = path.rsplit('/').next().unwrap_or(path).to_owned();
+            heads.push((
+                name,
+                text.chars().take(crate::subject::FILE_HEAD_CHARS).collect(),
+            ));
+        }
+        heads
+    }
+
+    /// OH-SUB-1, OH-SUB-5: the one question and its parsed answer; `None` on a timeout, an adapter
+    /// error or an answer that is not the JSON object, logged `ordin_host.subject_unread`.
+    // spec: ordin-desktop/components/OrdinHost#OH-SUB-5
+    pub(crate) async fn ask_subject(
+        &self,
+        ws: WorkspaceId,
+        request: &str,
+        files: &[(String, String)],
+        folders: &[String],
+        summary_only: bool,
+    ) -> Option<crate::subject::Answer> {
+        let locale = self.ports.localisation.active_locale();
+        let question = crate::subject::question(request, files, folders, &locale, summary_only);
+        let answer = self
+            .ports
+            .supervisor
+            .ask_once(ws, question, crate::subject::ASK_WITHIN)
+            .await;
+        let reason = match answer {
+            Ok(a) => match crate::subject::parse(&a.text) {
+                Some(parsed) => return Some(parsed),
+                None => "invalid",
+            },
+            Err(e) if e.code == "RA_DEADLINE" || e.code.ends_with("TIMEOUT") => "timeout",
+            Err(_) => "unavailable",
+        };
+        self.subject_unread(ws, reason);
+        None
+    }
+
+    fn subject_unread(&self, ws: WorkspaceId, reason: &str) {
+        tracing::warn!(
+            component = COMPONENT,
+            workspace_id = ws.to_string().as_str(),
+            reason,
+            "ordin_host.subject_unread"
+        );
+    }
+
+    /// OH-OUT-1 steps 1, 4 and 5 with OH-SUB-1 to OH-SUB-5 in place of steps 2 and 3: the own
+    /// folder, the subject folder, the grant, and the sentence; the error names the step that failed
+    /// (`own_folder` or `grant`).
     // spec: ordin-desktop/components/OrdinHost#OH-OUT-1
-    // spec: ordin-desktop/components/OrdinHost#OH-OUT-2
     // spec: ordin-desktop/components/OrdinHost#OH-OUT-4
+    // spec: ordin-desktop/components/OrdinHost#OH-SUB-1
+    // spec: ordin-desktop/components/OrdinHost#OH-SUB-4
+    // spec: ordin-desktop/components/OrdinHost#OH-SUB-9
     async fn own_folder_sentence(
         &self,
         ws: WorkspaceId,
         agent: AgentInstanceId,
         naming: &TaskNaming,
+        filed: &mut crate::subject::Filed,
     ) -> Result<String, (&'static str, crate::ports::DepError)> {
-        use crate::output_folder::{
-            folder_name, free_text_title, kind_of, output_sentence, MAX_NUMBERED,
-        };
         use ordin_types::domain::places::{FolderAccess, Grantee};
+        let started = Instant::now();
         let own = self
             .ports
             .workspaces
@@ -2493,35 +2631,54 @@ impl OrdinHost {
             .await
             .map_err(|e| ("own_folder", e))?
             .path;
-        let title = match (&naming.title, &naming.command) {
-            (Some(t), _) => t.clone(),
-            (None, Some(c)) => c.clone(),
-            (None, None) => free_text_title(&naming.brief),
+        let (offered, tops, subs) = self.subject_folders(own).await;
+        let heads = self.subject_file_heads(&naming.files).await;
+        let answer = self
+            .ask_subject(ws, &naming.request, &heads, &offered, false)
+            .await;
+        let chosen = answer.as_ref().and_then(|a| {
+            let folder = crate::subject::folder_of(a, &tops, |c| {
+                subs.get(c).cloned().unwrap_or_default()
+            });
+            if folder.is_none() {
+                self.subject_unread(ws, "invalid");
+            }
+            folder
+        });
+        filed.summary = answer.and_then(|a| a.summary);
+        let new_category = chosen.as_ref().is_some_and(|f| {
+            let category = f.split('/').next().unwrap_or(f);
+            !tops.iter().any(|t| t == category)
+        });
+        let folder = match chosen {
+            Some(folder) => folder,
+            // OH-SUB-5: `Unsorted/`, in the person's language.
+            // spec: ordin-desktop/components/OrdinHost#OH-SUB-5
+            None => {
+                let unsorted = self
+                    .ports
+                    .localisation
+                    .message(&LocMessage::OutputFolderUnsorted);
+                filed.unsorted = Some(crate::subject::Unsorted {
+                    own,
+                    folder: unsorted.clone(),
+                    request: naming.request.clone(),
+                });
+                unsorted
+            }
         };
-        let words = format!("{} {}", naming.command.as_deref().unwrap_or(""), title);
-        let kind = kind_of(naming.kind.as_deref(), &words);
-        let date = chrono::Local::now().format("%Y-%m-%d").to_string();
-        let base = folder_name(&title, &date);
-        let mut name = base.clone();
-        let mut n = 1;
-        loop {
-            let taken = self
-                .ports
-                .files
-                .folder_exists(own, &format!("{kind}/{name}"))
-                .await
-                .map_err(|e| ("name", e))?;
-            if !taken {
-                break;
-            }
-            n += 1;
-            if n > MAX_NUMBERED {
-                let id = naming.task_id.to_string();
-                name = format!("{base} {}", id.chars().take(8).collect::<String>());
-                break;
-            }
-            name = format!("{base} ({n})");
-        }
+        tracing::info!(
+            component = COMPONENT,
+            workspace_id = ws.to_string().as_str(),
+            outcome = if filed.unsorted.is_some() {
+                "unsorted"
+            } else {
+                "subject"
+            },
+            new_category,
+            ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            "ordin_host.subject_filed"
+        );
         let grants = self
             .ports
             .workspaces
@@ -2540,7 +2697,70 @@ impl OrdinHost {
                 .await
                 .map_err(|e| ("grant", e))?;
         }
-        Ok(output_sentence(&root, kind, &name))
+        Ok(crate::subject::output_sentence(&root, &folder))
+    }
+
+    /// OH-SUB-6: a task filed to `Unsorted/` is asked about once more when it ends, with the first
+    /// files it wrote there; on a valid folder each file it left unchanged where it left it is moved
+    /// there (`KeepBoth`). Nothing else is moved; a refusal leaves the file and is logged.
+    // spec: ordin-desktop/components/OrdinHost#OH-SUB-6
+    // spec: ordin-desktop/components/OrdinHost#OH-SUB-7
+    pub(crate) async fn file_unsorted(&self, ws: WorkspaceId, run_id: RunId) {
+        let Some(unsorted) = lock(&self.state).unsorted.remove(&run_id) else {
+            return;
+        };
+        let prefix = format!("{}/", unsorted.folder);
+        let written: Vec<(String, String)> =
+            match self.ports.files.run_written_hashes(run_id).await {
+                Ok(rows) => rows
+                    .into_iter()
+                    .filter(|(place, path, _)| *place == unsorted.own && path.starts_with(&prefix))
+                    .map(|(_, path, hash)| (path, hash))
+                    .collect(),
+                Err(e) => {
+                    log_subject_move_skipped(&e.code);
+                    return;
+                }
+            };
+        if written.is_empty() {
+            return;
+        }
+        let files: Vec<(ordin_types::PlaceId, String)> = written
+            .iter()
+            .map(|(path, _)| (unsorted.own, path.clone()))
+            .collect();
+        let heads = self.subject_file_heads(&files).await;
+        let (offered, tops, subs) = self.subject_folders(unsorted.own).await;
+        let Some(answer) = self
+            .ask_subject(ws, &unsorted.request, &heads, &offered, false)
+            .await
+        else {
+            return;
+        };
+        let Some(folder) = crate::subject::folder_of(&answer, &tops, |c| {
+            subs.get(c).cloned().unwrap_or_default()
+        }) else {
+            self.subject_unread(ws, "invalid");
+            return;
+        };
+        for (path, hash) in written {
+            // The person's change is kept: only a file still where the run left it, as it left it.
+            let current = match self.ports.files.read_file(unsorted.own, &path).await {
+                Ok(file) => file.hash.0,
+                Err(_) => continue,
+            };
+            if current != hash {
+                continue;
+            }
+            if let Err(e) = self
+                .ports
+                .files
+                .move_into(unsorted.own, &path, &format!("{folder}/"))
+                .await
+            {
+                log_subject_move_skipped(&e.code);
+            }
+        }
     }
 
     /// OH-TW-1 item 1: the sentence as the last argument `results_folder` of a command task, or after
@@ -2940,6 +3160,7 @@ impl OrdinHost {
                             host.finish_knowledge_read(ws, run_id, read, Some(end.reason))
                                 .await;
                         }
+                        host.file_unsorted(ws, run_id).await;
                         host.show_task_end(ws, run_id, agent, &end, since).await;
                         host.count_run(ws, run_id).await;
                         host.consolidate(ws, run_id).await;
@@ -3588,4 +3809,16 @@ pub(crate) fn add_plan_first(
         );
     }
     fits
+}
+
+/// OH-SUB-3: the subject folders offered, the top-level names, and the sub-folders of each.
+type SubjectFolders = (
+    Vec<String>,
+    Vec<String>,
+    std::collections::HashMap<String, Vec<String>>,
+);
+
+/// OH-SUB-6: a file of `Unsorted/` that stays where it is.
+fn log_subject_move_skipped(code: &str) {
+    tracing::info!(component = COMPONENT, code, "ordin_host.subject_move_skipped");
 }

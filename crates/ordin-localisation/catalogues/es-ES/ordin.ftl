@@ -26,6 +26,8 @@ ordin-doing-show = preparando lo que se va a mostrar
 ordin-turn-no-answer = No he recibido respuesta esta vez. Envía de nuevo tu mensaje. Si sigue pasando, elige Guardar registros para soporte… en Ajustes › Diagnósticos.
 # OH-SIL-2: a delegated task Ordin can no longer follow.
 ordin-task-lost = Ordin ha perdido el hilo de la tarea de { $agent }, así que aquí no se mostrará cómo termina. Sus archivos siguen guardados en la carpeta del espacio de trabajo.
+# OH-SUB-5, KS-SUB-3: the folder of work whose subject could not be read.
+output-folder-unsorted = Sin clasificar
 # OH-MIN-11: the working line while Ordin uses a minutes tool.
 ordin-doing-transcribe-recording = convirtiendo una grabación en texto
 ordin-doing-import-minutes = preparando el acta

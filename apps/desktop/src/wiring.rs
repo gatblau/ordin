@@ -1346,6 +1346,11 @@ impl ModuleRunner {
         )
         .await
         .map_err(failed(row))?;
+        // A new page with no folder is filed by subject (KS-SUB-2), asked of the smallest model.
+        // spec: ordin-desktop/components/KnowledgeService#KS-SUB-2
+        knowledge.set_asker(Arc::new(crate::hosts::SupervisorAsk {
+            supervisor: earlier(&self.modules.supervisor, row)?,
+        }));
         let _ = self.late.knowledge.set(knowledge.clone());
         self.modules.knowledge = Some(knowledge);
         Ok(())

@@ -15,5 +15,6 @@ mod forget;
 mod links;
 mod okf;
 mod pages;
+mod subject;
 mod passages;
 mod team;

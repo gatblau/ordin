@@ -105,6 +105,38 @@ impl ordin_files::RunLiveness for SupervisorLiveness {
     }
 }
 
+/// KS-SUB-2 over SUP-ASK-1: the Knowledge Service's one question, asked of the smallest model.
+pub struct SupervisorAsk {
+    pub supervisor: Arc<ordin_session_supervisor::SessionSupervisor>,
+}
+
+#[async_trait::async_trait]
+impl ordin_knowledge::KnowledgeAsk for SupervisorAsk {
+    async fn ask_once(
+        &self,
+        workspace_id: ordin_types::WorkspaceId,
+        instructions: String,
+        input: String,
+        max_answer_chars: u32,
+        within: std::time::Duration,
+    ) -> Result<String, String> {
+        self.supervisor
+            .ask_once(
+                workspace_id,
+                ordin_runtime_adapter::AskOnce {
+                    level: ordin_runtime_adapter::ModelLevel::Smaller,
+                    instructions,
+                    input,
+                    max_answer_chars,
+                },
+                within,
+            )
+            .await
+            .map(|a| a.text)
+            .map_err(|e| e.code().to_owned())
+    }
+}
+
 pub struct DesktopSupervisorHost {
     pub late: Arc<Late>,
 }

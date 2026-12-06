@@ -90,6 +90,17 @@ pub trait SupervisorPort: Send + Sync {
     async fn run_task(&self, run_id: RunId) -> Result<Option<RunWithTask>, DepError>;
     /// Conditional on C-29 (SA-CLOSE-07).
     fn context_used_percent(&self, run_id: RunId) -> Option<u8>;
+    /// SUP-ASK-1: one question to the smallest model, bounded by `within` (OH-SUB-1). A stand-in
+    /// with no harness answers that the verb is not offered, so the caller falls back.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-ASK-1
+    async fn ask_once(
+        &self,
+        _workspace_id: WorkspaceId,
+        _req: ordin_runtime_adapter::AskOnce,
+        _within: std::time::Duration,
+    ) -> Result<ordin_runtime_adapter::AskAnswer, DepError> {
+        Err(DepError::new("RA_VERB_NOT_OFFERED", false))
+    }
 }
 
 pub struct RealSupervisor(pub Arc<ordin_session_supervisor::SessionSupervisor>);
@@ -135,6 +146,17 @@ impl SupervisorPort for RealSupervisor {
             .list(Some(workspace_id), None)
             .await
             .map(|page| page.items)
+            .map_err(|e| DepError::of(&e))
+    }
+    async fn ask_once(
+        &self,
+        workspace_id: WorkspaceId,
+        req: ordin_runtime_adapter::AskOnce,
+        within: std::time::Duration,
+    ) -> Result<ordin_runtime_adapter::AskAnswer, DepError> {
+        self.0
+            .ask_once(workspace_id, req, within)
+            .await
             .map_err(|e| DepError::of(&e))
     }
     async fn run_task(&self, run_id: RunId) -> Result<Option<RunWithTask>, DepError> {
@@ -1390,6 +1412,25 @@ pub trait FilesPort: Send + Sync {
     ) -> Result<ordin_files::RunChanges, DepError>;
     /// OH-UR-2 (X-27 `undo_run`, FileService.md FS-UR-6).
     async fn undo_run(&self, run_id: RunId) -> Result<ordin_files::RunUndone, DepError>;
+    /// OH-SUB-3 (X-27 `list_folder`): the names of the folders directly in `folder` ("" is the
+    /// place's root), first page only.
+    // spec: ordin-desktop/components/OrdinHost#OH-SUB-3
+    async fn subfolders(&self, place_id: PlaceId, folder: &str) -> Result<Vec<String>, DepError>;
+    /// OH-SUB-6 (FileService.md FS-UR-1): the files the run left, with the hash it left each at.
+    // spec: ordin-desktop/components/OrdinHost#OH-SUB-6
+    async fn run_written_hashes(
+        &self,
+        run_id: RunId,
+    ) -> Result<Vec<(PlaceId, String, String)>, DepError>;
+    /// OH-SUB-6 (X-27 `move_entry`, FS-MV-4 `KeepBoth`): moves a file into `to_folder` of the same
+    /// place; answers its new path.
+    // spec: ordin-desktop/components/OrdinHost#OH-SUB-6
+    async fn move_into(
+        &self,
+        place_id: PlaceId,
+        from: &str,
+        to_folder: &str,
+    ) -> Result<String, DepError>;
 }
 
 pub struct RealFiles(pub Arc<ordin_files::FileService>);
@@ -1449,6 +1490,49 @@ impl FilesPort for RealFiles {
     async fn undo_run(&self, run_id: RunId) -> Result<ordin_files::RunUndone, DepError> {
         self.0.undo_run(run_id).await.map_err(|e| DepError::of(&e))
     }
+    async fn subfolders(&self, place_id: PlaceId, folder: &str) -> Result<Vec<String>, DepError> {
+        match self
+            .0
+            .list_folder(place_id, folder, ordin_files::FolderSort::NameAsc, None)
+            .await
+        {
+            Ok(page) => Ok(page
+                .items
+                .into_iter()
+                .filter(|e| e.is_folder)
+                .map(|e| e.name)
+                .collect()),
+            Err(ordin_files::FileError::NotFound) => Ok(vec![]),
+            Err(e) => Err(DepError::of(&e)),
+        }
+    }
+    async fn run_written_hashes(
+        &self,
+        run_id: RunId,
+    ) -> Result<Vec<(PlaceId, String, String)>, DepError> {
+        self.0
+            .run_written_hashes(run_id)
+            .await
+            .map_err(|e| DepError::of(&e))
+    }
+    async fn move_into(
+        &self,
+        place_id: PlaceId,
+        from: &str,
+        to_folder: &str,
+    ) -> Result<String, DepError> {
+        self.0
+            .move_entry(ordin_files::MoveEntry {
+                from_place: place_id,
+                from: from.to_owned(),
+                to_place: place_id,
+                to_folder: to_folder.to_owned(),
+                on_clash: ordin_files::OnClash::KeepBoth,
+            })
+            .await
+            .map(|m| m.path)
+            .map_err(|e| DepError::of(&e))
+    }
 }
 
 // ---------------------------------------------------------------- X-30 Localisation
@@ -1493,6 +1577,8 @@ pub enum LocMessage {
     TaskLost {
         agent: String,
     },
+    /// OH-SUB-5: the name of the folder of a task with no subject, in the person's language.
+    OutputFolderUnsorted,
     /// OH-MIN-11: the working line while Ordin uses a minutes tool.
     #[cfg(feature = "minutes")]
     DoingTranscribeRecording,
@@ -1634,6 +1720,8 @@ impl LocalisationPort for RealLocalisation {
                 id::ORDIN_TASK_LOST,
                 MessageArgs::new().with("agent", ArgValue::Text(agent.clone())),
             ),
+            // spec: ordin-desktop/components/OrdinHost#OH-SUB-5
+            LocMessage::OutputFolderUnsorted => (id::OUTPUT_FOLDER_UNSORTED, MessageArgs::new()),
             // spec: ordin-desktop/components/OrdinHost#OH-MIN-11
             #[cfg(feature = "minutes")]
             LocMessage::DoingTranscribeRecording => {

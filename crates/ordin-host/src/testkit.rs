@@ -153,6 +153,11 @@ pub struct FakeSupervisor {
     pub forgotten: Mutex<Vec<RunId>>,
     /// What `run_task` answers, by run (`get`).
     pub stored: Mutex<HashMap<RunId, RunWithTask>>,
+    /// OH-SUB-1: each question asked, in order.
+    pub asked: Mutex<Vec<ordin_runtime_adapter::AskOnce>>,
+    /// OH-SUB-1: the answers, taken in order; with none left, `RA_VERB_NOT_OFFERED`. An `Err` holds
+    /// the code answered.
+    pub answers: Mutex<std::collections::VecDeque<Result<String, String>>>,
 }
 
 impl FakeSupervisor {
@@ -171,6 +176,8 @@ impl FakeSupervisor {
             context_percent: Mutex::new(None),
             forgotten: Mutex::new(vec![]),
             stored: Mutex::new(HashMap::new()),
+            asked: Mutex::new(vec![]),
+            answers: Mutex::new(std::collections::VecDeque::new()),
         }
     }
 
@@ -340,6 +347,20 @@ impl SupervisorPort for FakeSupervisor {
 
     fn context_used_percent(&self, _run_id: RunId) -> Option<u8> {
         *self.context_percent.lock().unwrap()
+    }
+
+    async fn ask_once(
+        &self,
+        _workspace_id: WorkspaceId,
+        req: ordin_runtime_adapter::AskOnce,
+        _within: std::time::Duration,
+    ) -> Result<ordin_runtime_adapter::AskAnswer, DepError> {
+        self.asked.lock().unwrap().push(req);
+        match self.answers.lock().unwrap().pop_front() {
+            Some(Ok(text)) => Ok(ordin_runtime_adapter::AskAnswer { text }),
+            Some(Err(code)) => Err(DepError::new(&code, false)),
+            None => Err(DepError::new("RA_VERB_NOT_OFFERED", false)),
+        }
     }
 }
 
@@ -1265,6 +1286,9 @@ impl ProjectsPort for FakeProjects {
 
 // ---------------------------------------------------------------- File Service
 
+/// OH-SUB-6: what `run_written_hashes` answers for one run, as (place, path, hash).
+pub type WrittenHashes = Vec<(PlaceId, String, String)>;
+
 pub struct FakeFiles {
     pub f: Arc<Fails>,
     /// Paths that answer `FILE_NOT_FOUND` (OH-TF-1 `document_gone`).
@@ -1281,6 +1305,12 @@ pub struct FakeFiles {
     pub undo_calls: Mutex<Vec<RunId>>,
     /// OH-AK-7: a file's bytes by path; any other path reads as its own path's bytes.
     pub contents: Mutex<HashMap<String, Vec<u8>>>,
+    /// OH-SUB-3: the folders directly in each folder ("" is the root).
+    pub subfolders: Mutex<HashMap<String, Vec<String>>>,
+    /// OH-SUB-6: what `run_written_hashes` answers per run.
+    pub written_hashes: Mutex<HashMap<RunId, WrittenHashes>>,
+    /// OH-SUB-6: each move, as (from, to folder).
+    pub moved: Mutex<Vec<(String, String)>>,
 }
 
 #[async_trait::async_trait]
@@ -1379,6 +1409,44 @@ impl FilesPort for FakeFiles {
                 skipped: vec![],
             }))
     }
+    async fn subfolders(&self, _place_id: PlaceId, folder: &str) -> Result<Vec<String>, DepError> {
+        self.f.check("files.subfolders")?;
+        let key = folder.trim_end_matches('/');
+        Ok(self
+            .subfolders
+            .lock()
+            .unwrap()
+            .get(key)
+            .cloned()
+            .unwrap_or_default())
+    }
+    async fn run_written_hashes(
+        &self,
+        run_id: RunId,
+    ) -> Result<Vec<(PlaceId, String, String)>, DepError> {
+        self.f.check("files.run_written_hashes")?;
+        Ok(self
+            .written_hashes
+            .lock()
+            .unwrap()
+            .get(&run_id)
+            .cloned()
+            .unwrap_or_default())
+    }
+    async fn move_into(
+        &self,
+        _place_id: PlaceId,
+        from: &str,
+        to_folder: &str,
+    ) -> Result<String, DepError> {
+        self.f.check("files.move_into")?;
+        self.moved
+            .lock()
+            .unwrap()
+            .push((from.to_owned(), to_folder.to_owned()));
+        let name = from.rsplit('/').next().unwrap_or(from);
+        Ok(format!("{to_folder}{name}"))
+    }
 }
 
 // ---------------------------------------------------------------- Localisation
@@ -1427,6 +1495,7 @@ impl LocalisationPort for FakeLocalisation {
             LocMessage::TurnNoAnswer => {
                 return "I didn't get an answer back this time. Please send your message again. If it keeps happening, choose Save logs for support… in Settings › Diagnostics.".to_owned();
             }
+            LocMessage::OutputFolderUnsorted => return "Unsorted".to_owned(),
             LocMessage::TaskLost { agent } => {
                 return format!("Ordin lost track of {agent}'s task, so its end won't be shown here. Its files are still saved in the workspace's folder.");
             }
@@ -1626,6 +1695,9 @@ impl Fakes {
             undone: Mutex::new(HashMap::new()),
             undo_calls: Mutex::new(vec![]),
             contents: Mutex::new(HashMap::new()),
+            subfolders: Mutex::new(HashMap::new()),
+            written_hashes: Mutex::new(HashMap::new()),
+            moved: Mutex::new(vec![]),
         });
         let ports = Ports {
             supervisor: supervisor.clone(),

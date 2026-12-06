@@ -614,6 +614,24 @@ impl FileService {
         Ok(out)
     }
 
+    /// The files a run created or changed and still left in place, each with the hash the run left
+    /// it at (FS-UR-1 `after_hash`). The Ordin Host moves only a file whose hash still matches, so a
+    /// file the person changed after the run stays where it is (OrdinHost.md OH-SUB-6).
+    // spec: ordin-desktop/components/OrdinHost#OH-SUB-6
+    // spec: ordin-desktop/components/FileService#FS-UR-1
+    pub async fn run_written_hashes(
+        &self,
+        run_id: RunId,
+    ) -> Result<Vec<(PlaceId, String, String)>, FileError> {
+        Ok(self
+            .change_rows(run_id)
+            .await?
+            .into_iter()
+            .filter(|row| !row.undone)
+            .filter_map(|row| row.after_hash.map(|hash| (row.place_id, row.path, hash)))
+            .collect())
+    }
+
     /// FS-UR-5's `not_undoable` for a row not undone, from the disk as it is now.
     async fn not_undoable(&self, row: &ChangeRow) -> Result<Option<String>, FileError> {
         if row.before == "not_kept" {
