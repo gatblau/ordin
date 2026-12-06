@@ -15,3 +15,12 @@ export function takeChangesFocus(projectId: string): string | null {
   wanted.delete(projectId);
   return file;
 }
+
+/** SM-CG-7.1: asks the next *Changes waiting* of `projectId` to scroll to `taskId`'s change set. */
+// spec: ordin-desktop/components/ScreensModule#SM-CG-7
+export function focusChangesOnTask(projectId: string, taskId: string): void {
+  wanted.set(projectId, `${TASK_PREFIX}${taskId}`);
+}
+
+/** The prefix that marks a wanted task rather than a file. */
+export const TASK_PREFIX = 'task:';

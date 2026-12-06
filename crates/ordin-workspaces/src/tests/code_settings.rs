@@ -235,3 +235,26 @@ fn round_trip_repository_code_setting() {
         setting
     );
 }
+
+// Scenario: Happy path — a link is read by its id (WS-LINK-1)
+// spec: ordin-desktop/components/WorkspaceService#WS-LINK-1
+#[tokio::test]
+async fn happy_a_link_is_read_by_its_id() {
+    let env = Env::new().await;
+    let (ws, link, place) = with_repository(&env).await;
+    let read = env.service.source_link(link).await.unwrap();
+    assert_eq!(read.id, link);
+    assert_eq!(read.workspace_id, ws);
+    assert_eq!(read.place_id, Some(place));
+}
+
+// Scenario: Error path — an unknown link (WS-LINK-1)
+// spec: ordin-desktop/components/WorkspaceService#WS-LINK-1
+#[tokio::test]
+async fn error_an_unknown_link() {
+    let env = Env::new().await;
+    assert_eq!(
+        code(env.service.source_link(ordin_types::SourceLinkId::new()).await),
+        "WS_LINK_NOT_FOUND"
+    );
+}

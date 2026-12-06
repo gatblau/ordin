@@ -11,7 +11,7 @@
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import ErrorLine from '../ErrorLine.svelte';
   import { ChangesController } from './changes.svelte';
-  import { takeChangesFocus } from './changes-focus';
+  import { TASK_PREFIX, takeChangesFocus } from './changes-focus';
   import OpenInIde from './OpenInIde.svelte';
   import ProblemsLine from './ProblemsLine.svelte';
   import { projectOf } from './projects';
@@ -41,7 +41,10 @@
     void controller.load().then(() => {
       if (file === null || root === null) return;
       requestAnimationFrame(() => {
-        const first = [...(root?.querySelectorAll<HTMLElement>('[data-entry-file]') ?? [])].find((el) => el.dataset['entryFile'] === file);
+        // SM-CG-7.1: from a run's screen, the run's change set.
+        const first = file.startsWith(TASK_PREFIX)
+          ? [...(root?.querySelectorAll<HTMLElement>('[data-task-id]') ?? [])].find((el) => el.dataset['taskId'] === file.slice(TASK_PREFIX.length))
+          : [...(root?.querySelectorAll<HTMLElement>('[data-entry-file]') ?? [])].find((el) => el.dataset['entryFile'] === file);
         first?.scrollIntoView({ block: 'start' });
       });
     });
@@ -78,7 +81,7 @@
   {#each groups as group, g (g)}
     <div class="attempts" class:side-by-side={group.length > 1}>
       {#each group as review (review.task.id)}
-        <article class="task" aria-label={review.task.request}>
+        <article class="task" aria-label={review.task.request} data-task-id={review.task.id}>
           <h3>{review.task.request}</h3>
           <p class="branch">{review.task.branch}</p>
           {#if review.task.test_outcome}

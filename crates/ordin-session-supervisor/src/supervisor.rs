@@ -1077,6 +1077,7 @@ impl SessionSupervisor {
             startup,
             workspace_id: row.workspace_id,
             task,
+            coding_task_id: row.coding_task_id,
         })
     }
 

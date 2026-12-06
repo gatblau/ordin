@@ -211,6 +211,61 @@ describe('A workflow\'s Commit when it finishes (SM-CG-8.2, SM-CG-8.3)', () => {
   });
 });
 
+describe('A step\'s repository (SM-CG-8.4)', () => {
+  const place = uid('repo');
+  const other = uid('docs');
+  const base = (code_in?: string, commit = false): WorkflowFile =>
+    ({
+      format: 3,
+      name: 'Nightly',
+      purpose: '',
+      origin: '',
+      inputs: [],
+      agents: [],
+      limits: { max_rounds: 1, wall_clock_minutes: 1, failure_repeat_limit: 1 },
+      commit_when_finishes: commit,
+      steps: [{ kind: 'agent', agent: 'a', line: 'Fix it', position: '1', uses: [], asks_first: false, ordin_checks: false, ordin_checks_result: false, if_it_fails: 'ordin_takes_over', ...(code_in ? { code_in } : {}) }],
+    }) as unknown as WorkflowFile;
+
+  it('offers the active repositories open as projects, not other links', async () => {
+    const { handle } = await backendWith({
+      setup: (t) =>
+        t
+          .on('workspaces.code_settings', ok([]))
+          .on('workspaces.links', ok([
+            { id: uid('l1'), kind: 'git_repository_folder', state: 'active', place_id: place, display_name: 'rates-service' },
+            { id: uid('l2'), kind: 'local_folder', state: 'active', place_id: other, display_name: 'Notes' },
+          ]))
+          .on('projects.for_place', ok({ id: PROJECT })),
+    });
+    const c = new WorkflowController(handle, uid('wf'), WS);
+    await c.loadCodeSettings();
+    expect(c.codingRepositories).toEqual([place]);
+    expect(c.repositoryNames[place]).toBe('rates-service');
+  });
+
+  it('choosing a repository makes the step a coding step there', async () => {
+    const { handle } = await backendWith();
+    const c = new WorkflowController(handle, uid('wf'), WS);
+    c.editing = true;
+    c.draft = base();
+    c.setStepCodeIn(0, place);
+    expect((c.draft?.steps[0] as { code_in?: string }).code_in).toBe(place);
+    expect(c.codingPlaces()).toEqual([place]);
+  });
+
+  it('None takes the repository away and turns Commit when it finishes off', async () => {
+    const { handle } = await backendWith();
+    const c = new WorkflowController(handle, uid('wf'), WS);
+    c.editing = true;
+    c.draft = base(place, true);
+    c.codeSettings = { [place]: true };
+    c.setStepCodeIn(0, null);
+    expect((c.draft?.steps[0] as { code_in?: string }).code_in).toBeUndefined();
+    expect(c.draft?.commit_when_finishes).toBe(false);
+  });
+});
+
 describe('Needs you by run (SM-CG-7.3)', () => {
   const row = (line: string, run?: { run_id: string; request: string }): HomeRow =>
     ({ workspace_id: WS, workspace_name: 'Rates', line, at: '2026-12-06T10:00:00Z', is_new: false, opens: { kind: 'workspace', workspace_id: WS }, run_again: false, ...(run ? { run } : {}) }) as HomeRow;

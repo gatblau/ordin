@@ -855,6 +855,93 @@ impl DesktopServiceApi {
         }
     }
 
+    /// PRJ-CG-10: at start, each active `git_repository_folder` link of every workspace not in the bin
+    /// is opened as a project; one already open is left alone and a refusal is logged, never undoing
+    /// the link.
+    // spec: ordin-desktop/components/ProjectService#PRJ-CG-10
+    pub(crate) async fn open_linked_repositories(&self) {
+        let Some(workspaces) = self.modules.workspaces.as_ref() else {
+            return;
+        };
+        let Ok(all) = workspaces
+            .list(ordin_workspaces::WorkspaceListFilter::NotInBin)
+            .await
+        else {
+            tracing::warn!(component = "service_api", "linked_repositories_unread");
+            return;
+        };
+        for workspace in all {
+            match workspaces.source_links(workspace.id).await {
+                Ok(links) => {
+                    for link in &links {
+                        self.open_repository_project(link).await;
+                    }
+                }
+                Err(error) => tracing::warn!(
+                    component = "service_api",
+                    workspace_id = workspace.id.to_string().as_str(),
+                    code = error.code(),
+                    "linked_repositories_unread"
+                ),
+            }
+        }
+    }
+
+    /// PRJ-CG-11: after a `git_repository_folder` link is removed, its project is closed unless another
+    /// active link of any workspace still holds the same place. A failure is logged; the removal stands.
+    // spec: ordin-desktop/components/ProjectService#PRJ-CG-11
+    pub(crate) async fn close_unlinked_repository(
+        &self,
+        link: &ordin_types::domain::places::SourceLink,
+    ) {
+        if link.kind != ordin_types::domain::places::SourceLinkKind::GitRepositoryFolder {
+            return;
+        }
+        let (Some(place), Some(projects), Some(workspaces)) = (
+            link.place_id,
+            self.modules.projects.as_ref(),
+            self.modules.workspaces.as_ref(),
+        ) else {
+            return;
+        };
+        if let Ok(all) = workspaces
+            .list(ordin_workspaces::WorkspaceListFilter::NotInBin)
+            .await
+        {
+            for workspace in all {
+                let Ok(links) = workspaces.source_links(workspace.id).await else {
+                    continue;
+                };
+                if links.iter().any(|l| {
+                    l.id != link.id
+                        && l.place_id == Some(place)
+                        && l.state == ordin_types::domain::places::SourceLinkState::Active
+                }) {
+                    return;
+                }
+            }
+        }
+        match projects.project_for_place(place).await {
+            Ok(Some(project)) => {
+                if let Err(error) = projects.close_project(project.id).await {
+                    tracing::warn!(
+                        component = "service_api",
+                        source_link_id = link.id.to_string().as_str(),
+                        code = error.code(),
+                        "repository_project_close_failed"
+                    );
+                }
+            }
+            Ok(None) => {}
+            Err(error) => tracing::warn!(
+                component = "service_api",
+                source_link_id = link.id.to_string().as_str(),
+                code = error.code(),
+                "repository_project_close_failed"
+            ),
+        }
+    }
+
     /// A repository folder that became an active link of a workspace is opened as a project by the
     /// program (ProjectService.md *Who calls what*: `open_project` on `source_link_added` of kind
     /// `git_repository_folder`), so the Code group finds it with `projects.for_place` (PRJ-CG-1) and

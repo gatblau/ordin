@@ -290,6 +290,23 @@
           <span class="number">{step.position}</span>
           <span class="step-edit">
             <input type="text" class="line" value={step.line} aria-label={`${step.position} · ${agentName(step.agent)}`} oninput={(e) => c.setStepLine(at, e.currentTarget.value)} />
+            {#if c.codingRepositories.length > 0 || step.code_in}
+              <!-- SM-CG-8.4: the step's Repository; None makes it a step that changes no code. -->
+              <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-8
+              -->
+              <label class="field">
+                {t('workflow-step-repository')}
+                <select data-testid="workflow-step-repository" value={step.code_in ?? ''} onchange={(e) => c.setStepCodeIn(at, e.currentTarget.value === '' ? null : e.currentTarget.value)}>
+                  <option value="">{t('workflow-step-repository-none')}</option>
+                  {#each c.codingRepositories as place (place)}
+                    <option value={place}>{c.repositoryNames[place] ?? place}</option>
+                  {/each}
+                  {#if step.code_in && !c.codingRepositories.includes(step.code_in)}
+                    <option value={step.code_in}>{c.repositoryNames[step.code_in] ?? step.code_in}</option>
+                  {/if}
+                </select>
+              </label>
+            {/if}
             {@render problemLines(step.position)}
             <span class="step-buttons">
               {@render moves(at, steps.length, label)}

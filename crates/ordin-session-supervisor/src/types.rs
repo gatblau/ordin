@@ -49,6 +49,10 @@ pub struct RunView {
     pub workspace_id: WorkspaceId,
     /// The `tasks` row of a `RunOrigin::Task` run; `None` for any other origin.
     pub task: Option<Task>,
+    /// The run's coding task, from the row's column; `None` for a run with no coding task.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-9
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coding_task_id: Option<ordin_types::CodingTaskId>,
 }
 
 /// ADR-107. Local to this crate; the program maps the Rules Engine's `CheckPoint` and

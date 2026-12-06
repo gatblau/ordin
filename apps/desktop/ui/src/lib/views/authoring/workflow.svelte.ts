@@ -482,6 +482,8 @@ export class WorkflowController {
     this.askingRemove = null;
     this.savedAs = null;
     this.editing = true;
+    // SM-CG-8.4: the Repository choice needs the workspace's repositories open as projects.
+    if (this.codingRepositories.length === 0) void this.loadCodeSettings();
   }
 
   // ---- coding steps and Commit when it finishes (SM-CG-8.2, SM-CG-8.3) ------------------------------
@@ -526,6 +528,30 @@ export class WorkflowController {
     const links = await this.#handle.call('workspaces.links', { workspace_id: workspaceId });
     if (links.kind === 'ok') {
       this.repositoryNames = Object.fromEntries(links.result.filter((l) => l.place_id).map((l) => [l.place_id as string, l.display_name]));
+      // SM-CG-8.4: the Repository choice lists the active repository links open as projects.
+      const repositories = links.result.filter((l) => l.kind === 'git_repository_folder' && l.state === 'active' && l.place_id);
+      const open: string[] = [];
+      for (const link of repositories) {
+        const project = await this.#handle.call('projects.for_place', { place_id: link.place_id as string });
+        if (project.kind === 'ok' && project.result) open.push(link.place_id as string);
+      }
+      this.codingRepositories = open;
+    }
+  }
+
+  /** SM-CG-8.4: the places a coding step may change: the workspace's repository links open as projects. */
+  codingRepositories = $state.raw<string[]>([]);
+
+  /** SM-CG-8.4: the step's **Repository**: a place makes it a coding step there; `null` (None) makes it not one. */
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-8
+  setStepCodeIn(at: Address | number, placeId: string | null): void {
+    this.#edit(at, (step) => {
+      if (step.kind !== 'agent') return;
+      if (placeId === null) delete step.code_in;
+      else step.code_in = placeId;
+    });
+    if (this.draft !== null && this.draft.commit_when_finishes && !this.commitAllowed) {
+      this.draft = { ...this.draft, commit_when_finishes: false };
     }
   }
 

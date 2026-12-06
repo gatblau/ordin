@@ -178,6 +178,12 @@ impl WorkspaceService {
         self.files.places(&ids, false).await.map_err(file_failed)
     }
 
+    /// WS-LINK-1: one link by id, in any state; unknown → `WS_LINK_NOT_FOUND` as `remove_link` answers.
+    // spec: ordin-desktop/components/WorkspaceService#WS-LINK-1
+    pub async fn source_link(&self, link: SourceLinkId) -> Result<SourceLink, WorkspaceError> {
+        store::load_link(&self.pool, link).await
+    }
+
     pub async fn source_links(&self, id: WorkspaceId) -> Result<Vec<SourceLink>, WorkspaceError> {
         self.workspace(id).await?;
         self.links_of(id).await

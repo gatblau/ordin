@@ -23,6 +23,10 @@ pub struct RunView {
     pub workspace_id: WorkspaceId,
     /// The task of a task run; `None` for any other origin.
     pub task: Option<ordin_types::domain::runs::Task>,
+    /// The run's coding task; `None` for a run with no coding task.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-9
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coding_task_id: Option<ordin_types::CodingTaskId>,
 }
 
 /// `runs.get`.

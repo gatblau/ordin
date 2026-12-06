@@ -124,3 +124,41 @@ async fn a_row_with_no_coding_task_reads_back_as_none() {
         .expect("started");
     assert_eq!(start.coding_task_id, None);
 }
+
+// Scenario: Happy path — a coding run's view names its coding task (SUP-CODE-9)
+// spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-9
+#[tokio::test]
+async fn a_coding_runs_view_names_its_coding_task() {
+    let h = Harness::desktop().await;
+    let coding = CodingTaskId::new();
+    let mut req = request(
+        RunTarget::AgentInstance {
+            agent_instance_id: AgentInstanceId::new(),
+        },
+        None,
+    );
+    req.coding_task_id = Some(coding);
+    let run = h.sup.start_run(req).await.expect("start");
+    assert_eq!(h.sup.get(run).await.unwrap().coding_task_id, Some(coding));
+}
+
+// Scenario: Edge case — a run with no coding task leaves the field out (SUP-CODE-9)
+// spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-9
+#[tokio::test]
+async fn a_run_with_no_coding_task_leaves_the_field_out() {
+    let h = Harness::desktop().await;
+    let run = h
+        .sup
+        .start_run(request(
+            RunTarget::AgentInstance {
+                agent_instance_id: AgentInstanceId::new(),
+            },
+            None,
+        ))
+        .await
+        .expect("start");
+    let view = h.sup.get(run).await.unwrap();
+    assert_eq!(view.coding_task_id, None);
+    let json = serde_json::to_value(&view).unwrap();
+    assert!(json.get("coding_task_id").is_none());
+}

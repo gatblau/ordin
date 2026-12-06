@@ -1,6 +1,6 @@
 # SPEC: Session Supervisor
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (the person's own input, SA-SUP-INPUT-01; the current pause for a late subscriber, SA-SUP-PAUSE-01; approved by the user on 2026-01-10) · amended January 2026 (`RunView.workspace_id` and `RunView.task`, SUP-REC-1; Approved by the user January 2026) · amended January 2026 (several named values in one command run, SUP-TF-1, ADR-119; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (at most three coding runs at once, SUP-CODE-1 to SUP-CODE-5; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-133: a task's summary and the one question, SUP-ASK-1 to SUP-ASK-5; Approved by the user 2026-12-06) · amended 2026-12-06 (a run's row keeps its coding task, SUP-CODE-6 to SUP-CODE-8; Approved by the user 2026-12-06)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (the person's own input, SA-SUP-INPUT-01; the current pause for a late subscriber, SA-SUP-PAUSE-01; approved by the user on 2026-01-10) · amended January 2026 (`RunView.workspace_id` and `RunView.task`, SUP-REC-1; Approved by the user January 2026) · amended January 2026 (several named values in one command run, SUP-TF-1, ADR-119; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (at most three coding runs at once, SUP-CODE-1 to SUP-CODE-5; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-133: a task's summary and the one question, SUP-ASK-1 to SUP-ASK-5; Approved by the user 2026-12-06) · amended 2026-12-06 (a run's row keeps its coding task, SUP-CODE-6 to SUP-CODE-8; Approved by the user 2026-12-06) · amended 2026-12-06 (`RunView` carries the coding task, SUP-CODE-9; Approved by the user 2026-12-06)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-session-supervisor` · **Build phase:** 3 · **Programs:** D P A
@@ -1237,11 +1237,27 @@ None.
 
 > **Status:** Approved by the user 2026-12-06 ("yes, add the coding task to the run record"). Source: plan 29 Phase 8b found that SUP-CODE-5 cannot be met: a run's stored row keeps no coding task, so a run read back at restart (D step 2, G.4) is rebuilt with none, is not counted against the three, and starts outside its worktree.
 
-- **SUP-CODE-6 The column.** `runs` gains `coding_task_id` (SQLite `TEXT`, length 36 when set; PostgreSQL `uuid`), nullable. Migration `session_supervisor` v3 on SQLite and v2 on PostgreSQL adds it with `ALTER TABLE runs ADD COLUMN`; every row stored before it reads as no coding task. The column is internal to this module: the crate-private `RunRow` gains `coding_task_id: Option<CodingTaskId>`; neither the 2C `Run` nor `RunView` carries it, because no other component reads a run's coding task from the Supervisor (the Project Service owns the coding task itself).
+- **SUP-CODE-6 The column.** `runs` gains `coding_task_id` (SQLite `TEXT`, length 36 when set; PostgreSQL `uuid`), nullable. Migration `session_supervisor` v3 on SQLite and v2 on PostgreSQL adds it with `ALTER TABLE runs ADD COLUMN`; every row stored before it reads as no coding task. The column is internal to this module: the crate-private `RunRow` gains `coding_task_id: Option<CodingTaskId>`; the 2C `Run` does not carry it; `RunView` does, as SUP-CODE-9 says (amended 2026-12-06: Home and the run screen read it, HomeAndSearch.md HS-RUN-2 and ScreensModule.md SM-CG-7.1; the Project Service still owns the coding task itself).
 - **SUP-CODE-7 Written once.** The column is written when the run row is inserted (`queued`), from the start request's `coding_task_id`, and never updated.
 - **SUP-CODE-8 Read back at restart.** A re-queued `Task` run (D step 2), a re-attached run, and a paused run known again (G.4) take their `coding_task_id` from the row, so a run with one is a coding run: it counts against `coding_run_limit` and waits as SUP-CODE-3 says, and its harness starts in the coding task's worktree as before the restart. A row whose column is empty is not a coding run.
 
 ### Acceptance Criteria (Gherkin, added)
+
+- **SUP-CODE-9 `RunView` carries it (amended 2026-12-06; Approved by the user 2026-12-06).** `RunView` (the Supervisor's and the wire `runs.get` answer alike) gains `#[serde(default, skip_serializing_if = "Option::is_none")] pub coding_task_id: Option<CodingTaskId>`, read from the row's column; `None` for a run with no coding task and for a row stored before the column. `get` fills it; nothing writes it. Home (HS-RUN-2) and the run screen (SM-CG-7.1) read it.
+
+```gherkin
+Feature: RunView carries the run's coding task (SUP-CODE-9)
+
+  Scenario: Happy path — a coding run's view names its coding task
+    Given a run started with coding_task_id "t1"
+    When the Supervisor's get answers for it
+    Then the RunView's coding_task_id is "t1"
+
+  Scenario: Edge case — a run with no coding task leaves the field out
+    Given a document run
+    When runs.get answers for it
+    Then the answer has no coding_task_id field
+```
 
 ```gherkin
 Feature: A run's row keeps its coding task (SUP-CODE-6 to SUP-CODE-8)

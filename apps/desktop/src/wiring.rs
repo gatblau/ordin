@@ -1826,7 +1826,15 @@ impl ModuleRunner {
             sentences.clone(),
         );
         self.modules.sentences = Some(sentences);
-        self.modules.service_api = Some(Arc::new(api));
+        let api = Arc::new(api);
+        // ProjectService.md PRJ-CG-10: every linked repository is open as a project from the start,
+        // in the background so the window does not wait for it.
+        // spec: ordin-desktop/components/ProjectService#PRJ-CG-10
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            let opener = api.clone();
+            runtime.spawn(async move { opener.open_linked_repositories().await });
+        }
+        self.modules.service_api = Some(api);
         Ok(())
     }
 

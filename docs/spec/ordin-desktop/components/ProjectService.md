@@ -1,6 +1,6 @@
 # SPEC: Project Service
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (`FetchOutcome` and `CheckResult` are named `ProjectFetchOutcome` and `ProjectCheckResult`, apart from the Catalogue Service's and the Setup Assistant's types) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-01-29 (the push host a test may override, PROJ-SEAM-1 to PROJ-SEAM-3; Approved by the user 2026-01-29) · amended 2026-02-28 (a GitHub repository downloaded to this computer, PRJ-CL-1 to PRJ-CL-9; Approved) · amended 2026-12-06 (ADR-131: language servers the person installed, PRJ-LSF-1 to PRJ-LSF-6; default check commands, PRJ-CHK-1 to PRJ-CHK-5; Approved by the user 2026-12-06) · amended 2026-12-06 (several coding runs and workflows that change code, PRJ-MR-1 to PRJ-MR-3, PRJ-WFC-1 to PRJ-WFC-6; the commands the coding screens need, PRJ-CG-1 to PRJ-CG-9; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-134: a language helper's health check and install, PRJ-LHC-1 to PRJ-LHC-8; Approved by the user 2026-12-06)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (`FetchOutcome` and `CheckResult` are named `ProjectFetchOutcome` and `ProjectCheckResult`, apart from the Catalogue Service's and the Setup Assistant's types) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-01-29 (the push host a test may override, PROJ-SEAM-1 to PROJ-SEAM-3; Approved by the user 2026-01-29) · amended 2026-02-28 (a GitHub repository downloaded to this computer, PRJ-CL-1 to PRJ-CL-9; Approved) · amended 2026-12-06 (ADR-131: language servers the person installed, PRJ-LSF-1 to PRJ-LSF-6; default check commands, PRJ-CHK-1 to PRJ-CHK-5; Approved by the user 2026-12-06) · amended 2026-12-06 (several coding runs and workflows that change code, PRJ-MR-1 to PRJ-MR-3, PRJ-WFC-1 to PRJ-WFC-6; the commands the coding screens need, PRJ-CG-1 to PRJ-CG-9; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-134: a language helper's health check and install, PRJ-LHC-1 to PRJ-LHC-8; Approved by the user 2026-12-06) · amended 2026-12-06 (every linked repository open as a project, PRJ-CG-10 to PRJ-CG-11; Approved by the user 2026-12-06)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-projects` · **Build phase:** 5 · **Programs:** D P
@@ -1915,7 +1915,7 @@ Feature: Several coding runs and workflows that change code
   ```
 
   Steps: (1) the task unknown → `PROJ_TASK_NOT_FOUND`; (2) `workflow_commit_on` false → `PROJ_WORKFLOW_COMMIT_OFF`; (3) `workspaces.workflow_commit_allowed(workspace_id, the project's place_id)` (WorkspaceService.md WS-CC-3) false → `PROJ_WORKFLOW_COMMIT_OFF`, and an error from it → `PROJ_DATASTORE_UNAVAILABLE`; (4) the checks of PRJ-WFC-4; (5) commit and record the row of PRJ-CG-4 in state `waiting`. The workspace's switch is read here, at commit time, so turning it off refuses every workflow at once (PRJ-WFC-3).
-- **PRJ-CG-9 A run's request** (closes G-CG-7 with HomeAndSearch.md HS-RUN-1). `coding_task(task_id) -> Result<CodingTask, ProjectError>` reads one task; unknown → `PROJ_TASK_NOT_FOUND`. Called by the program's `JournalReader` only (HomeAndSearch.md HS-RUN-2); no Service API command.
+- **PRJ-CG-9 A run's request** (closes G-CG-7 with HomeAndSearch.md HS-RUN-1). `coding_task(task_id) -> Result<CodingTask, ProjectError>` reads one task; unknown → `PROJ_TASK_NOT_FOUND`. Called by the program's `JournalReader` (HomeAndSearch.md HS-RUN-2) and, from 2026-12-06, by the Service API command `projects.coding_task` (ServiceApi.md SVC-CG-5), which the run screen reads for a coding run's changes (ScreensModule.md SM-CG-7.1; amended 2026-12-06, Approved by the user 2026-12-06).
 
 ### Codes reconciled (closes PRJ-WFC-G1)
 
@@ -2098,3 +2098,36 @@ None.
 
 None.
 
+
+## Amendment 2026-12-06 — Every linked repository is open as a project (PRJ-CG-10 to PRJ-CG-11) (Approved by the user 2026-12-06)
+
+> **Status:** Approved by the user 2026-12-06. Source: the smoke test of 2026-12-06 found repositories linked before the program opened them on linking stayed without a project ("That project wasn't found"); the user approved opening every linked repository at start. Refines *Callers of the public interface*: `open_project`, `close_project` "on the Workspace Service's journal entry `source_link_added` of kind `git_repository_folder`, and on its removal".
+
+- **PRJ-CG-10 At start.** Once the Service API is built, the program, in the background, lists the workspaces not in the bin (`WorkspaceService::list(NotInBin)`), reads each one's `source_links`, and for each `active` link of kind `git_repository_folder` with a place calls `open_project(place, workspace)`. `PROJ_PLACE_ALREADY_OPEN` is success. Any other refusal is logged `repository_project_open_failed { source_link_id, code }` at `warn` and never undoes the link; a workspace whose links cannot be read is logged `linked_repositories_unread` and skipped. The window does not wait for it.
+- **PRJ-CG-11 On removal.** `workspaces.remove_link` reads the link first (WorkspaceService.md WS-LINK-1). After a removal of a `git_repository_folder` link, the program closes the project on its place (`project_for_place`, then `close_project`) unless another `active` link of any workspace not in the bin holds the same place. A failure is logged `repository_project_close_failed { source_link_id, code }` at `warn`; the removal stands.
+
+### Error Table (rows added)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A linked repository cannot be opened at start | logged, not returned | — | log `repository_project_open_failed` |
+| The project of a removed repository link cannot be closed | logged, not returned | — | log `repository_project_close_failed` |
+
+```gherkin
+Feature: Every linked repository is open as a project (PRJ-CG-10, PRJ-CG-11)
+
+  Scenario: Happy path — a repository linked before is open after a start (PRJ-CG-10)
+    Given a workspace with an active git_repository_folder link whose place has no open project
+    When the program starts
+    Then projects.for_place on that place answers a project
+
+  Scenario: Happy path — removing the only link closes its project (PRJ-CG-11)
+    Given a repository linked in one workspace and open as a project
+    When the person removes the link
+    Then projects.for_place on its place answers none
+
+  Scenario: Edge case — another workspace still links the repository (PRJ-CG-11)
+    Given the same repository linked in two workspaces
+    When the person removes it from one of them
+    Then its project stays open
+```

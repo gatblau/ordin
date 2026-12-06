@@ -1,6 +1,6 @@
 # SPEC: Workspace Service
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (the SharePoint item types are named `SharePointItem`, `SharePointItemRef` and `SharePointVersion`, apart from the Confluence Adapter's `RemoteItem` family, so each has one name in the generated screen types) · amended 2026-01-10 (automatic Confluence publishing off where an agent that can run commands may change a linked folder, SA-WS-AUTO-01 to 03; approved by the user on 2026-01-10; G-AUTO-1 closed by ServiceApi.md SVC-AUTO-1 and ScreensModule.md SM-SF-7 and SM-SF-10, Approved by the user 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended January 2026 (a team workspace: the results folder, links from a description, waiting grants, WS-TW-1 to WS-TW-9, ADR-121; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (links filed in the own folder's folders, WS-LF-1 to WS-LF-9; Approved) · amended 2026-02-28 (the Documents tree as groups, WS-GR-1 to WS-GR-13, ADR-130; Approved) · amended 2026-12-06 (workflows may commit to their own branch, WS-CC-1 to WS-CC-6; Approved by the user 2026-12-06)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (the SharePoint item types are named `SharePointItem`, `SharePointItemRef` and `SharePointVersion`, apart from the Confluence Adapter's `RemoteItem` family, so each has one name in the generated screen types) · amended 2026-01-10 (automatic Confluence publishing off where an agent that can run commands may change a linked folder, SA-WS-AUTO-01 to 03; approved by the user on 2026-01-10; G-AUTO-1 closed by ServiceApi.md SVC-AUTO-1 and ScreensModule.md SM-SF-7 and SM-SF-10, Approved by the user 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended January 2026 (a team workspace: the results folder, links from a description, waiting grants, WS-TW-1 to WS-TW-9, ADR-121; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (links filed in the own folder's folders, WS-LF-1 to WS-LF-9; Approved) · amended 2026-02-28 (the Documents tree as groups, WS-GR-1 to WS-GR-13, ADR-130; Approved) · amended 2026-12-06 (workflows may commit to their own branch, WS-CC-1 to WS-CC-6; Approved by the user 2026-12-06) · amended 2026-12-06 (one link by id, WS-LINK-1; Approved by the user 2026-12-06)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-workspaces` · **Build phase:** 6 · **Programs:** D P
@@ -2545,3 +2545,20 @@ Feature: Workflows may commit to their own branch (WS-CC-1 to WS-CC-6)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-06 — One link by id (WS-LINK-1) (ProjectService.md PRJ-CG-11; Approved by the user 2026-12-06)
+
+- **WS-LINK-1** `pub async fn source_link(&self, link: SourceLinkId) -> Result<SourceLink, WorkspaceError>`: the link in any state; unknown → `WS_LINK_NOT_FOUND`. Read by the program before `remove_link`, so the removed repository's project can be closed (ProjectService.md PRJ-CG-11). No Service API command.
+
+```gherkin
+Feature: One link by id (WS-LINK-1)
+
+  Scenario: Happy path — a link is read by its id
+    Given an active link L
+    When source_link(L) is called
+    Then it answers L
+
+  Scenario: Error path — an unknown link
+    When source_link is called with an id no link has
+    Then it fails with WS_LINK_NOT_FOUND
+```

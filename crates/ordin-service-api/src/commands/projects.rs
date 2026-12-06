@@ -327,6 +327,10 @@ input!(/// `projects.for_place` (ProjectService.md PRJ-CG-1): `project_for_place
 // spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-8
 input!(/// `projects.workflow_branches` (PRJ-CG-4): the rows not removed and not brought in, newest first.
     ProjectsWorkflowBranchesInput { project_id: ProjectId });
+// spec: ordin-desktop/components/ServiceApi#SVC-CG-5
+input!(/// `projects.coding_task` (ProjectService.md PRJ-CG-9): one coding task, for the run screen's
+    /// changes (ScreensModule.md SM-CG-7.1).
+    ProjectsCodingTaskInput { task_id: CodingTaskId });
 input!(/// `projects.bring_in_branch` (PRJ-CG-5); person only (SVC-CG-4).
     ProjectsBringInBranchInput { project_id: ProjectId, branch: String });
 input!(/// `projects.push_branch` (PRJ-CG-6), always through the approval card; person only (SVC-CG-4).

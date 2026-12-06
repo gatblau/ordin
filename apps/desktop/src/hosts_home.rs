@@ -19,7 +19,7 @@ use std::sync::Arc;
 use ordin_catalogue::CatalogueService;
 use ordin_home_search::{
     GoToKind, GoToResult, HomeSourceError, JournalReader, OpenTarget, RunAgainSubject, RunSummary,
-    SearchSource, WaitingItem,
+    SearchSource, WaitingItem, WaitingRun,
 };
 use ordin_journal::{Journal, RunIndexEntry};
 use ordin_knowledge::KnowledgeBlock;
@@ -87,6 +87,45 @@ fn state_name(state: RunState) -> String {
 /// The Session Supervisor's view of `run_id`, or `None` when it is not built or cannot read it.
 async fn run_view(late: &Late, run_id: RunId) -> Option<RunView> {
     late.supervisor.get()?.get(run_id).await.ok()
+}
+
+/// HS-RUN-2: the coding run an approval belongs to — the run's view, then its coding task's request.
+/// A run with no coding task is `None`; a read that fails is `None` and logged (HS-RUN-3). Each run
+/// is read once per `waiting_items` call (HS-RUN-4).
+// spec: ordin-desktop/components/HomeAndSearch#HS-RUN-2
+// spec: ordin-desktop/components/HomeAndSearch#HS-RUN-3
+async fn coding_run(
+    late: &Late,
+    seen: &mut std::collections::HashMap<RunId, Option<WaitingRun>>,
+    run_id: RunId,
+) -> Option<WaitingRun> {
+    if let Some(known) = seen.get(&run_id) {
+        return known.clone();
+    }
+    let found = match run_view(late, run_id).await {
+        None => {
+            tracing::warn!(component = "home", run_id = %run_id, "home.run_unresolved");
+            None
+        }
+        Some(view) => match view.coding_task_id {
+            None => None,
+            Some(task_id) => match late.projects.get() {
+                None => {
+                    tracing::warn!(component = "home", run_id = %run_id, "home.run_unresolved");
+                    None
+                }
+                Some(projects) => match projects.coding_task(task_id).await {
+                    Ok(task) => Some(WaitingRun::new(run_id, &task.request)),
+                    Err(_) => {
+                        tracing::warn!(component = "home", run_id = %run_id, "home.run_unresolved");
+                        None
+                    }
+                },
+            },
+        },
+    };
+    seen.insert(run_id, found.clone());
+    found
 }
 
 // ---------------------------------------------------------------- RefResolver (SA-CLOSE-01)
@@ -317,6 +356,9 @@ impl JournalReader for DesktopJournalReader {
     // spec: ordin-desktop/components/OrdinDesktop#DSK-REC-18
     async fn waiting_items(&self) -> Result<Vec<WaitingItem>, HomeSourceError> {
         let mut items = Vec::new();
+        // HS-RUN-4: each run is read once per call.
+        let mut runs_seen: std::collections::HashMap<RunId, Option<WaitingRun>> =
+            std::collections::HashMap::new();
         // Approvals waiting for the person.
         let mut cursor = None;
         for _ in 0..MAX_PAGES {
@@ -336,12 +378,12 @@ impl JournalReader for DesktopJournalReader {
                         workspace_id: card.workspace_id,
                         approval_id: card.approval_id,
                     },
-                    // SPEC-GAP-1: HS-RUN-2 fills `run` from the run's coding task ("when the run's start
-                    // carried coding_task_id"), but SessionSupervisor.md SUP-CODE-6 keeps that id inside
-                    // the Supervisor ("neither the 2C Run nor RunView carries it, because no other
-                    // component reads a run's coding task"), so nothing here can read it. Until the spec
-                    // names how Home reads it, every approval's `run` is `None` (HS-RUN-3's fallback).
-                    run: None,
+run: match &card.asked_by {
+                        ordin_types::wire::approval::ApprovalAsker::Run { run_id } => {
+                            coding_run(&self.late, &mut runs_seen, *run_id).await
+                        }
+                        _ => None,
+                    },
                 });
             }
             cursor = page.next_cursor;

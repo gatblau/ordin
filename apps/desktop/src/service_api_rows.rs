@@ -303,8 +303,13 @@ macro_rules! delegate {
         let m = $api.handle(&$api.modules.workspaces)?;
         let input = $input;
         let p0 = $api.restate(input.source_link_id)?;
+        // PRJ-CG-11: the link is read first, so its repository's project can be closed after it.
+        let before = m.source_link(p0).await.ok();
         let out = m.remove_link(p0).await.map_err(|e| $api.module_error(e))?;
         let _ = out;
+        if let Some(link) = before {
+            $api.close_unlinked_repository(&link).await;
+        }
         Ok(::ordin_service_api::Done {})
     }};
     ($api:expr, $ctx:expr, $input:expr, workspaces_link_progress) => {{
@@ -2053,6 +2058,15 @@ macro_rules! delegate {
         let p0 = $api.restate(input.entry)?;
         let p1 = $api.restate(input.decision)?;
         let out = m.decide_entry(p0, p1).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_coding_task) => {{
+        // projects.coding_task: ordin-projects `coding_task` (PRJ-CG-9, SVC-CG-5)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0 = $api.restate(input.task_id)?;
+        let out = m.coding_task(p0).await.map_err(|e| $api.module_error(e))?;
         $api.restate(out)
     }};
     ($api:expr, $ctx:expr, $input:expr, projects_workflow_branches) => {{

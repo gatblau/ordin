@@ -155,6 +155,8 @@ async fn owner_refusals_pass_through_with_their_sentence() {
 // it when the link becomes active (ProjectService.md *Who calls what*), so `projects.for_place`
 // finds it (PRJ-CG-1); a second workspace linking the same folder finds the same project.
 // spec: ordin-desktop/components/ProjectService#PRJ-CG-1
+// spec: ordin-desktop/components/ProjectService#PRJ-CG-10
+// spec: ordin-desktop/components/ProjectService#PRJ-CG-11
 #[tokio::test]
 async fn a_linked_repository_is_open_as_a_project() {
     let dir = TempDir::new("linked-repo-project");
@@ -197,7 +199,39 @@ async fn a_linked_repository_is_open_as_a_project() {
             project.is_object(),
             "{name}: the linked repository is open as a project"
         );
-        found.push(project["id"].clone());
+        found.push((project["id"].clone(), link["id"].clone(), link["place_id"].clone()));
     }
-    assert_eq!(found[0], found[1], "one project per folder");
+    assert_eq!(found[0].0, found[1].0, "one project per folder");
+
+    // PRJ-CG-10: a project closed since (as one linked before the program opened it on linking) is
+    // open again after a start.
+    call("projects.close", json!({ "project_id": found[0].0 }))
+        .await
+        .expect("closed");
+    let place = found[0].2.clone();
+    let none = call("projects.for_place", json!({ "place_id": place }))
+        .await
+        .expect("read");
+    assert!(none.is_null(), "closed before the start");
+    api.open_linked_repositories().await;
+    let again = call("projects.for_place", json!({ "place_id": place }))
+        .await
+        .expect("read");
+    assert!(again.is_object(), "open again after the start");
+
+    // PRJ-CG-11: removing one of two links keeps the project; removing the last closes it.
+    call("workspaces.remove_link", json!({ "source_link_id": found[0].1 }))
+        .await
+        .expect("removed");
+    let kept = call("projects.for_place", json!({ "place_id": place }))
+        .await
+        .expect("read");
+    assert!(kept.is_object(), "another workspace still links it");
+    call("workspaces.remove_link", json!({ "source_link_id": found[1].1 }))
+        .await
+        .expect("removed");
+    let closed = call("projects.for_place", json!({ "place_id": place }))
+        .await
+        .expect("read");
+    assert!(closed.is_null(), "the last link removed closes the project");
 }
