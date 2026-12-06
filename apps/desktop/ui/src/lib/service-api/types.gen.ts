@@ -3673,7 +3673,7 @@ export interface LanguageHelperHealth {
 }
 
 /** D-LH-1: why a found helper is not working. */
-export type LanguageHelperProblem = "no_answer" | "version_unreadable" | "version_untested" | "path_invalid";
+export type LanguageHelperProblem = (("no_answer" | "version_unreadable" | "version_untested" | "path_invalid") | "typescript_missing");
 
 /** D-LH-1: the state of one language's helper. */
 export type LanguageHelperState = "ready" | "not_installed" | "cannot_install" | "not_working" | "installing" | "off";

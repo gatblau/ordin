@@ -14260,13 +14260,22 @@
     },
     "LanguageHelperProblem": {
       "description": "D-LH-1: why a found helper is not working.",
-      "enum": [
-        "no_answer",
-        "version_unreadable",
-        "version_untested",
-        "path_invalid"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "no_answer",
+            "version_unreadable",
+            "version_untested",
+            "path_invalid"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "typescript_missing",
+          "description": "The TypeScript helper is installed but no TypeScript is beside it or in the folder (PRJ-LHC-9).",
+          "type": "string"
+        }
+      ]
     },
     "LanguageHelperState": {
       "description": "D-LH-1: the state of one language's helper.",
