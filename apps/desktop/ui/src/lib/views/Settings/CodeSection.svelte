@@ -7,12 +7,12 @@
   // Each language's server is the person's own (ADR-131): once looked for, the row names the version
   // found, or carries the sentence naming its install command (ProjectService.md PRJ-LSF-5;
   // SetupAssistant.md SET-LSF-7). Java is not offered and never listed (PRJ-LSF-1).
-  // SPEC-GAP-1: ScreensModule.md has no line for the found and missing states nor for choosing the
-  // server's program file (PRJ-LSF-4); the row reuses `settings-code-pinned` for the version found and
-  // the Setup Assistant's own sentence for a missing server (plan 29 FU-008).
+  // The found and missing lines and the program-file chooser are ScreensModule.md SM-LH-1 to SM-LH-4;
+  // person-facing words say "language helper".
   //
   // spec: ordin-desktop/components/ProjectService#PRJ-LSF-5
   // spec: ordin-desktop/components/ScreensModule#SM-NS-1
+  // spec: ordin-desktop/components/ScreensModule#SM-LH-1
   import { onMount } from 'svelte';
 
   import { t } from '../../i18n/fluent';
@@ -60,11 +60,19 @@
         <span class="grow">
           <b class="language">{plugin.language}</b>
           <small>
-            <span class="server">{serverInUse(plugin)}</span>{#if plugin.server_found} · <span class="found">{t('settings-code-pinned', { version: plugin.server_found.version })}</span>{:else if plugin.pinned_version} · {t('settings-code-pinned', { version: plugin.pinned_version })}{/if} · <span class="tag">{t(plugin.source === 'organisation_profile' ? 'settings-code-from-company' : 'settings-code-from-agent')}</span>
+            <span class="server">{serverInUse(plugin)}</span>{#if plugin.pinned_version} · {t('settings-code-pinned', { version: plugin.pinned_version })}{/if} · <span class="tag">{t(plugin.source === 'organisation_profile' ? 'settings-code-from-company' : 'settings-code-from-agent')}</span>
           </small>
-          {#if plugin.server_missing}
+          <!-- SM-LH-1, SM-LH-2; SM-LH-4: neither line before the helper was looked for. -->
+          {#if plugin.server_found}
+            <small class="found">{t('settings-code-helper-found', { name: serverInUse(plugin), version: plugin.server_found.version })}</small>
+          {:else if plugin.server_missing}
+            <small class="missing-name">{t('settings-code-helper-missing', { name: serverInUse(plugin) })}</small>
             <small class="missing">{t(`error-${plugin.server_missing}`)}</small>
           {/if}
+          {#if plugin.server_path}
+            <small class="set-path">{t('settings-code-helper-set-path', { path: plugin.server_path })}</small>
+          {/if}
+          <ErrorLine error={model.pathErrors[plugin.language] ?? null} />
         </span>
         <span class="row-actions">
           <label class="switch-line">
@@ -75,6 +83,11 @@
             <select value={serverInUse(plugin)} aria-label={t('settings-code-server-for', { language: plugin.language })} onchange={(e) => void model.configure(plugin, { chosen_server: e.currentTarget.value })}>
               {#each plugin.approved_servers as server (server)}<option value={server}>{server}</option>{/each}
             </select>
+          {/if}
+          <!-- SM-LH-3 -->
+          <button type="button" class="small" onclick={() => void model.choosePath(plugin)}>{t('settings-code-helper-choose')}</button>
+          {#if plugin.server_path}
+            <button type="button" class="small" onclick={() => void model.setPath(plugin, null)}>{t('settings-code-helper-clear')}</button>
           {/if}
           {#if plugin.enabled}
             <button type="button" class="small" onclick={() => void model.restart(plugin, t('settings-code-restarted', { language: plugin.language }))}>{t('settings-code-restart')}</button>
@@ -88,6 +101,10 @@
 </section>
 
 <style>
+  .missing,
+  .set-path {
+    color: var(--color-text-muted);
+  }
   .code {
     display: flex;
     flex-direction: column;

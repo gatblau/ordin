@@ -475,6 +475,38 @@ async fn error_path_the_editor_cannot_send_arbitrary_lsp_methods() {
     assert!(!error.retryable());
 }
 
+// spec: ordin-desktop/components/ProjectService#PRJ-ED-1
+#[tokio::test]
+async fn the_editor_session_names_its_document_inside_the_project_folder() {
+    let f = fixture().await;
+    f.service.reconcile_settings().await.unwrap();
+    let (project, _) = f.project().await;
+    let session = f
+        .service
+        .editor_open(project.id, "src/rates.go")
+        .await
+        .unwrap();
+    assert!(
+        session.document_uri.starts_with("file://"),
+        "{}",
+        session.document_uri
+    );
+    assert!(
+        session.document_uri.ends_with("/src/rates.go"),
+        "{}",
+        session.document_uri
+    );
+    // A message naming it passes the document check of lsp_send.
+    f.service
+        .lsp_send(
+            session.stream,
+            json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {
+                "uri": session.document_uri, "languageId": "go", "version": 1, "text": "package x\n"}}}),
+        )
+        .await
+        .unwrap();
+}
+
 #[tokio::test]
 async fn without_a_profile_entry_the_built_in_table_approves_the_language_server() {
     let f = fixture().await;

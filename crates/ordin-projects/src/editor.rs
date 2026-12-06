@@ -6,7 +6,7 @@ use ordin_types::ProjectId;
 use serde_json::Value;
 
 use crate::error::ProjectError;
-use crate::lsp::{path_of, EditorState, InstanceKey};
+use crate::lsp::{path_of, uri_of, EditorState, InstanceKey};
 use crate::service::{lock, ProjectService};
 use crate::types::{EditorSession, StreamId, StreamPayload};
 
@@ -85,6 +85,12 @@ impl ProjectService {
                 Err(_) => {}
             }
         }
+        // spec: ordin-desktop/components/ProjectService#PRJ-ED-1
+        let document_uri = if crate::git::relative_path_ok(path) {
+            uri_of(&folder.join(path))
+        } else {
+            uri_of(&folder)
+        };
         lock(&self.lsp.sessions).insert(
             stream,
             EditorState {
@@ -98,6 +104,7 @@ impl ProjectService {
             language,
             server_line,
             asks_to_start_servers,
+            document_uri,
         })
     }
 

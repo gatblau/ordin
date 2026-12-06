@@ -67,6 +67,38 @@ export class CodeModel {
     return false;
   }
 
+  /** A refusal of choosing or clearing a helper's program file, drawn under that language (SM-LH-3). */
+  pathErrors = $state.raw<Record<string, ServiceError>>({});
+
+  /**
+   * SM-LH-3: `projects.set_language_server_path` with the chosen file, or `null` for **Use the one Ordin
+   * finds**; the list is read again so the found or missing line follows.
+   */
+  // spec: ordin-desktop/components/ScreensModule#SM-LH-3
+  async setPath(plugin: LanguagePlugin, path: string | null): Promise<boolean> {
+    const out = await this.#handle.call('projects.set_language_server_path', { language: plugin.language, path });
+    if (out.kind === 'error') {
+      this.pathErrors = { ...this.pathErrors, [plugin.language]: out.error };
+      return false;
+    }
+    const { [plugin.language]: _, ...rest } = this.pathErrors;
+    this.pathErrors = rest;
+    await this.load();
+    return true;
+  }
+
+  /** SM-LH-3: the operating system's file chooser; the first file chosen is the program; none → nothing. */
+  async choosePath(plugin: LanguagePlugin): Promise<boolean> {
+    const picked = await this.#handle.call('app.pick_files', {});
+    if (picked.kind === 'error') {
+      this.pathErrors = { ...this.pathErrors, [plugin.language]: picked.error };
+      return false;
+    }
+    const file = picked.result.files[0];
+    if (file === undefined) return false;
+    return this.setPath(plugin, file);
+  }
+
   /** **Restart**, then the line that says it restarted. */
   async restart(plugin: LanguagePlugin, doneLine = ''): Promise<void> {
     this.done = '';

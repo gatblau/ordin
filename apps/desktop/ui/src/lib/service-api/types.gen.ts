@@ -1935,6 +1935,8 @@ export interface EditDraft {
 
 export interface EditorSession {
   asks_to_start_servers: boolean;
+  /** The opened file's `file://` URI inside the project folder (PRJ-ED-1). */
+  document_uri: string;
   language?: string | null;
   server_line: string;
   stream: StreamId;

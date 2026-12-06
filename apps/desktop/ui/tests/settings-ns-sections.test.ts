@@ -501,11 +501,49 @@ describe('Settings › Code (SM-NS-1.8)', () => {
     const model = new CodeModel(t.handle);
     await model.load();
     const out = text(clean(html(CodeSection, { backend: t.state, model })));
-    expect(out).toContain('version 0.24.0');
-    expect(out).not.toContain('version 0.20.0');
+    expect(out).toContain('gopls 0.24.0 — found');
+    expect(out).toContain('rust-analyzer — not found');
     expect(out).toContain('Install it with `rustup component add rust-analyzer`, then open the file again.');
     expect(out).not.toContain('jdtls');
     expect(out).not.toMatch(/\bjava\b/);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-LH-4
+  it('SM-LH-4 — a helper not looked for yet draws neither line; every language offers Choose program file…', async () => {
+    const t = await loaded(GROUPS, (tr) => tr.on('projects.ides', ok([])).on('projects.language_plugins', ok([plugin({ language: 'go', default_server: 'gopls', approved_servers: ['gopls'] })])));
+    const model = new CodeModel(t.handle);
+    await model.load();
+    const out = text(clean(html(CodeSection, { backend: t.state, model })));
+    expect(out).not.toContain('— found');
+    expect(out).not.toContain('— not found');
+    expect(out).toContain('Choose program file…');
+    expect(out).not.toContain('Use the one Ordin finds');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-LH-3
+  it('SM-LH-3 — choosing the program file sends it; a set path shows Uses … and can be cleared; a refusal is kept under the language', async () => {
+    const t = await loaded(GROUPS, (tr) =>
+      tr
+        .on('projects.ides', ok([]))
+        .on('projects.language_plugins', ok([plugin({ language: 'go', default_server: 'gopls', approved_servers: ['gopls'], server_path: '/opt/bin/gopls', server_found: { version: '0.24.0', source: 'set_path' } })]))
+        .on('app.pick_files', ok({ files: ['/opt/bin/gopls'] }))
+        .on('projects.set_language_server_path', ok({})),
+    );
+    const model = new CodeModel(t.handle);
+    await model.load();
+    const out = text(clean(html(CodeSection, { backend: t.state, model })));
+    expect(out).toContain('Uses /opt/bin/gopls');
+    expect(out).toContain('Use the one Ordin finds');
+    expect(await model.choosePath(model.plugins[0]!)).toBe(true);
+    expect(t.transport.sentOf('projects.set_language_server_path')[0]?.input).toEqual({ language: 'go', path: '/opt/bin/gopls' });
+    expect(await model.setPath(model.plugins[0]!, null)).toBe(true);
+    expect(t.transport.sentOf('projects.set_language_server_path')[1]?.input).toEqual({ language: 'go', path: null });
+    t.transport.on('app.pick_files', ok({ files: [] }));
+    expect(await model.choosePath(model.plugins[0]!)).toBe(false);
+    expect(t.transport.sentOf('projects.set_language_server_path')).toHaveLength(2);
+    t.transport.on('app.pick_files', ok({ files: ['/tmp/nothing'] })).on('projects.set_language_server_path', err('PROJ_SERVER_PATH_INVALID', "There's no program at the path you set for this language helper."));
+    expect(await model.choosePath(model.plugins[0]!)).toBe(false);
+    expect(model.pathErrors['go']?.code).toBe('PROJ_SERVER_PATH_INVALID');
   });
 
   it('Edge case — no IDE found says so', async () => {

@@ -211,6 +211,8 @@ pub struct EditorSession {
     pub server_line: String,
     /// The screens ask whether language servers may run on this repository (SA-RECON-11).
     pub asks_to_start_servers: bool,
+    /// The opened file's `file://` URI inside the project folder (PRJ-ED-1).
+    pub document_uri: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

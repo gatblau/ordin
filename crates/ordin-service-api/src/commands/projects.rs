@@ -137,6 +137,8 @@ pub struct EditorSession {
     pub language: Option<String>,
     pub server_line: String,
     pub asks_to_start_servers: bool,
+    /// The opened file's `file://` URI inside the project folder (PRJ-ED-1).
+    pub document_uri: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
