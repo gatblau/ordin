@@ -1,0 +1,13 @@
+# Keeps the ONNX Runtime library that `ort-sys` (pinned through `ort = "=2.0.0-rc.15"`, used by the
+# memory service's embeddings) downloads at build time in the cargo cache that every test run mounts,
+# instead of the throwaway `$HOME/.cache` of each container. Without it a fresh CARGO_TARGET_DIR has to
+# download the library again, and a failed download fails the build. `ort-sys` reads XDG_CACHE_HOME on
+# Linux (its `cache_dir`), and checks the file against the hash it pins.
+#
+# Built on the server after Dockerfile.lsp, once per base image:
+#   docker build -f scripts/test-image/Dockerfile.ort --build-arg BASE=ordin-ci:1.96 -t ordin-ci:1.96 .
+#   docker build -f scripts/test-image/Dockerfile.ort --build-arg BASE=ordin-rust:1.96 -t ordin-rust:1.96 .
+# Runs mount the server's cargo cache at /tmp/cargo-home (CARGO_HOME), so the library is kept there.
+ARG BASE=ordin-ci:1.96
+FROM ${BASE}
+ENV XDG_CACHE_HOME=/tmp/cargo-home/xdg-cache
