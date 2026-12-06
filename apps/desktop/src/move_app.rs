@@ -544,10 +544,7 @@ mod tests {
             ditto_fails: true,
             ..FakeTools::default()
         };
-        assert_eq!(
-            mv(&app, &home, "s", 1, &tools),
-            Err(MoveError::CopyFailed)
-        );
+        assert_eq!(mv(&app, &home, "s", 1, &tools), Err(MoveError::CopyFailed));
         assert!(!home.join("Applications/ordin.app").exists());
         assert!(tools.opened.borrow().is_none());
     }
@@ -562,10 +559,7 @@ mod tests {
             start_fails: true,
             ..FakeTools::default()
         };
-        assert_eq!(
-            mv(&app, &home, "s", 1, &tools),
-            Err(MoveError::StartFailed)
-        );
+        assert_eq!(mv(&app, &home, "s", 1, &tools), Err(MoveError::StartFailed));
         assert!(
             home.join("Applications/ordin.app").exists(),
             "the copy stays"
@@ -591,7 +585,10 @@ mod tests {
             std::fs::read(target.join("Contents/MacOS/ordin")).unwrap(),
             b"new"
         );
-        assert!(!older.exists(), "the copy in ~/Applications goes to the Bin");
+        assert!(
+            !older.exists(),
+            "the copy in ~/Applications goes to the Bin"
+        );
         let binned = home.join(".Trash/ordin 2026-12-06 17.00.00 2.app/Contents/MacOS/ordin");
         assert_eq!(std::fs::read(binned).unwrap(), b"old");
         assert!(tools

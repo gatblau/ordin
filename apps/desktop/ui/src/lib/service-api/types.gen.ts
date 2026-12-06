@@ -3247,6 +3247,8 @@ export interface InputUsed {
 /** `app.install_place` (SVC-MOVE-1): whether ordin runs from an Applications folder, and where `app.move_to_applications` would put it. */
 export interface InstallPlace {
   installed: boolean;
+  /** An older copy in an Applications folder the person's account cannot write to, which the move leaves in place (OrdinDesktop.md DSK-MOVE-6); absent when there is none. */
+  older_copy?: string | null;
   target: string;
 }
 
