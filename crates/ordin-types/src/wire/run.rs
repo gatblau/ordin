@@ -42,7 +42,7 @@ pub enum StepMark {
 pub enum AdapterKind {
     ClaudeLocal,
     CopilotLocal,
-    /// The wrightrun HTTP Adapter; the Hosted Agent Adapter from revision 0.43.0.
+    /// The Hosted Agent Adapter.
     HostedAgent,
     SlackThread,
 }

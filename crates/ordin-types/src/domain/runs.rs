@@ -288,7 +288,7 @@ pub struct ExternalAction {
     pub confirmed_at: Option<Timestamp>,
 }
 
-/// Kinds named across 04: Slack post (04:198), declared-connection write (04:198), wrightrun run start (04:198),
+/// Kinds named across 04: Slack post (04:198), declared-connection write (04:198), hosted agent run start (04:198),
 /// email send (04:98), origin push (04:103), copy publish (04:125), Telegram post (04:295);
 /// pull request opened and handover written (amended January 2026, decision 80: C-7).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -297,7 +297,7 @@ pub struct ExternalAction {
 pub enum ExternalActionKind {
     SlackPost,
     ConnectionWrite,
-    WrightrunRunStart,
+    HostedRunStart,
     EmailSend,
     OriginPush,
     CopyPublish,

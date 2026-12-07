@@ -2148,8 +2148,8 @@ export interface ExternalAction {
   state: ExternalActionState;
 }
 
-/** Kinds named across 04: Slack post (04:198), declared-connection write (04:198), wrightrun run start (04:198), email send (04:98), origin push (04:103), copy publish (04:125), Telegram post (04:295); pull request opened and handover written (amended January 2026, decision 80: C-7). */
-export type ExternalActionKind = "slack_post" | "connection_write" | "wrightrun_run_start" | "email_send" | "origin_push" | "copy_publish" | "telegram_post" | "pull_request_opened" | "handover_written";
+/** Kinds named across 04: Slack post (04:198), declared-connection write (04:198), hosted agent run start (04:198), email send (04:98), origin push (04:103), copy publish (04:125), Telegram post (04:295); pull request opened and handover written (amended January 2026, decision 80: C-7). */
+export type ExternalActionKind = "slack_post" | "connection_write" | "hosted_run_start" | "email_send" | "origin_push" | "copy_publish" | "telegram_post" | "pull_request_opened" | "handover_written";
 
 export type ExternalActionState = "sent" | "confirmed" | "unknown_outcome" | "refused";
 

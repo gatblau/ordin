@@ -51,7 +51,7 @@ async fn edge_migration_step_4_on_an_existing_database_on_postgres() {
     support::migrate(&store).await;
 
     let versions: Vec<i64> = applied(&store).await.into_iter().map(|(_, v)| v).collect();
-    assert_eq!(versions, [1, 2, 3, 4]);
+    assert_eq!(versions, [1, 2, 3, 4, 5]);
     assert_eq!(
         count(
             &store,
