@@ -28,8 +28,9 @@ const RETRYABLE: &[&str] = &[
 #[test]
 fn every_code_of_this_crate_is_registered_under_a_prefix_it_owns() {
     // 63 with the eleven PROJ_CLONE_ codes (ProjectService.md PRJ-CL); 67 with the four of PRJ-LSF;
-    // 68 with CODE_BASE_INVALID (PRJ-WFC-1); 74 with the six workflow-branch codes (PRJ-CG-8).
-    assert_eq!(ALL_CODES.len(), 74);
+    // 68 with CODE_BASE_INVALID (PRJ-WFC-1); 74 with the six workflow-branch codes (PRJ-CG-8); 75 with
+    // PATH_NOT_CHANGED (PRJ-CP-1).
+    assert_eq!(ALL_CODES.len(), 75);
     for code in ALL_CODES {
         let entry = lookup(code).unwrap_or_else(|| panic!("{code} is not registered"));
         assert_eq!(entry.owner_crate, PACKAGE, "{code}");
