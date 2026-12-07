@@ -203,7 +203,7 @@ describe('The Code group (SM-CG-1 to SM-CG-4)', () => {
     const { app, transport, target } = await draw();
     await openMenu(target, 'Code');
     // SM-CP-9: Commit… after Review changes.
-    expect(items()).toEqual(['Review changes', 'Commit…', 'Open in IntelliJ IDEA', 'Open terminal', 'Check the code against the documents', 'Remove from this workspace…']);
+    expect(items()).toEqual(['Review changes', 'Commit…', 'Open in IntelliJ IDEA', 'Open terminal', 'New coding task…', 'Check the code against the documents', 'Remove from this workspace…']);
     const before = front(app);
     await pick('Check the code against the documents');
     const sent = transport.sent.find((s) => s.command === 'ordin.send_message');

@@ -232,7 +232,8 @@ describe('SM-RST — the run strip in a workspace with code', () => {
   it('Happy path — in the agent layout the lines show, named for the workspace, with no fold button (SM-RST-3)', async () => {
     const target = await strip([row('Fix login')], true);
     expect(target.querySelector('[data-testid="agent-runs-toggle"]')).toBeNull();
-    expect(target.querySelector('ul[aria-label="Agent work in Code-test"]')).not.toBeNull();
+    // Fluent isolates the name with U+2068/U+2069, so the accessible name is read without them.
+    expect(target.querySelector('ul')!.getAttribute('aria-label')!.replace(/[\u2068\u2069]/g, '')).toBe('Agent work in Code-test');
   });
 
   it('Happy path — a coding task started from the strip asks Ordin in words (SM-RST-5)', async () => {

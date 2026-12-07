@@ -171,6 +171,11 @@ describe('icons — the whole window', () => {
       // January 2026): Details, Correct, History, Keep it, Remember everywhere, Forget and Open the page as
       // small icon buttons in the editor toolbar's style, each named and with a tooltip.
       'src/lib/views/fixed/FactLine.svelte',
+      // The agent work strip's New coding task…, Show/Hide the agent work and Open, and the New coding task
+      // dialog's Start and Cancel (SM-RST-2, SM-RST-3, SM-RST-5; UX-A109; user decision 2026-12-07).
+      // spec: ordin-desktop/components/ScreensModule#SM-RST-2
+      'src/lib/shell/AgentRuns.svelte',
+      'src/lib/shell/NewCodingTaskDialog.svelte',
       // Hide and show the side panel and the conversation (SM-PC-1, amended January 2026; user decision;
       // Approved by the user January 2026), and the agent-work layout (SM-PC-1, amended January 2026; user
       // decision; Approved by the user January 2026).
