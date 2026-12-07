@@ -230,15 +230,15 @@ pub trait KnowledgeRunContext: Send + Sync {
 
 /// wrightrun's counter names, unchanged (SA-OBS-02).
 pub trait KnowledgeMetrics: Send + Sync {
-    /// wrightrun_knowledge_queries_total
+    /// ordin_knowledge_queries_total
     fn query(&self, source: &str, operation: &'static str);
-    /// wrightrun_notes_written_total
+    /// ordin_notes_written_total
     fn note_written(&self, source: &str, operation: &'static str);
-    /// wrightrun_note_writes_refused_total
+    /// ordin_note_writes_refused_total
     fn note_refused(&self, source: &str, reason: &'static str);
-    /// wrightrun_knowledge_items_written_total (family 36, SA-CLOSE-02)
+    /// ordin_knowledge_items_written_total (family 36, SA-CLOSE-02)
     fn items_written(&self, source: &str, count: u64);
-    /// wrightrun_ingest_thread_failures_total (family 37, SA-CLOSE-02)
+    /// ordin_ingest_thread_failures_total (family 37, SA-CLOSE-02)
     fn ingest_thread_failed(&self, source: &str);
 }
 

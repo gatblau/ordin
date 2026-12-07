@@ -575,7 +575,7 @@ impl RunTask {
 
     fn lease_lost_ending(&self) -> Ending {
         tracing::warn!(run_id = self.id_text().as_str(), "sup_lease_lost");
-        self.sup.count("wrightrun_run_leases_lost_total", &[]);
+        self.sup.count("ordin_run_leases_lost_total", &[]);
         Ending {
             code: Some("SUP_LEASE_LOST".into()),
             ..Ending::plain(RunState::Interrupted, None)

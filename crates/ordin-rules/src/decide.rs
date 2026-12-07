@@ -633,11 +633,7 @@ impl RulesEngine {
                     );
                     return Ok((
                         Decided::deny(RuleSource::DeclarationGate, &gate.name, &why, None),
-                        Some((
-                            "wrightrun_tool_calls_refused_total",
-                            gate.name.clone(),
-                            *source,
-                        )),
+                        Some(("ordin_tool_calls_refused_total", gate.name.clone(), *source)),
                     ));
                 }
                 Ok(false) => {}
@@ -659,11 +655,7 @@ impl RulesEngine {
                 );
                 return Ok((
                     Decided::deny(RuleSource::DeclarationArgumentRule, &rule.name, &why, None),
-                    Some((
-                        "wrightrun_tool_calls_refused_total",
-                        rule.name.clone(),
-                        *source,
-                    )),
+                    Some(("ordin_tool_calls_refused_total", rule.name.clone(), *source)),
                 ));
             }
             if rule.form == ArgumentForm::RefuseUnless
@@ -766,7 +758,7 @@ impl RulesEngine {
         };
         let metric = asking.rule_source.map(|s| {
             (
-                "wrightrun_tool_calls_paused_by_rule_total",
+                "ordin_tool_calls_paused_by_rule_total",
                 asking.rule_id.clone(),
                 s,
             )

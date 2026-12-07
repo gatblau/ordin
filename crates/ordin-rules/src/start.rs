@@ -134,7 +134,7 @@ impl RulesEngine {
             self.release_leases(&mut facts).await;
             if let (Some(sink), Some((control, source))) = (self.metrics(), ended_by.as_ref()) {
                 sink.add(
-                    "wrightrun_runs_ended_by_control_total",
+                    "ordin_runs_ended_by_control_total",
                     &[
                         ("agent", set.package_name.as_str()),
                         ("control", control.as_str()),
@@ -689,7 +689,7 @@ impl RulesEngine {
             );
             self.metric(
                 &set,
-                "wrightrun_run_endings_refused_total",
+                "ordin_run_endings_refused_total",
                 &first,
                 gate.source_label(),
             );
@@ -769,7 +769,7 @@ impl RulesEngine {
                 tracing::info!(control = name.as_str(), "rules_set_aside");
                 self.metric(
                     &set,
-                    "wrightrun_controls_set_aside_total",
+                    "ordin_controls_set_aside_total",
                     name,
                     gate.source_label(),
                 );

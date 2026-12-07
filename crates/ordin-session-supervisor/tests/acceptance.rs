@@ -647,7 +647,7 @@ async fn agent_profile_lease_lost() {
     );
     assert_eq!(h.local.cancels.lock().unwrap().as_slice(), &[run]);
     assert!(h.codes(run).await.contains(&"SUP_LEASE_LOST".to_owned()));
-    assert_eq!(h.counters.count("wrightrun_run_leases_lost_total"), 1);
+    assert_eq!(h.counters.count("ordin_run_leases_lost_total"), 1);
     // Never started again, and the record is left for another instance's `mark_interrupted`.
     tokio::time::sleep(Duration::from_millis(1_500)).await;
     assert_eq!(h.local.start_count(), 1);
@@ -764,7 +764,7 @@ async fn agent_profile_the_input_check_blocks_before_the_model() {
     let outcome = view.outcome.unwrap();
     assert!(outcome.safe_reply);
     assert_eq!(outcome.reply.as_deref(), Some(SAFE_REPLY));
-    assert_eq!(h.counters.count("wrightrun_safe_replies_total"), 1);
+    assert_eq!(h.counters.count("ordin_safe_replies_total"), 1);
 }
 
 #[tokio::test]
