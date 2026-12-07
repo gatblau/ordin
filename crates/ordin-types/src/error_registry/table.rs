@@ -5,7 +5,7 @@
 use super::RegistryEntry;
 
 #[rustfmt::skip]
-pub(super) static REGISTRY: [RegistryEntry; 2221] = [
+pub(super) static REGISTRY: [RegistryEntry; 2222] = [
     RegistryEntry { code: "ADRAFT_BRANCH_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-branch-invalid" },
     RegistryEntry { code: "ADRAFT_LIST_TOO_LONG", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-list-too-long" },
     RegistryEntry { code: "ADRAFT_NAME_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-name-invalid" },
@@ -1376,6 +1376,7 @@ pub(super) static REGISTRY: [RegistryEntry; 2221] = [
     RegistryEntry { code: "PROJ_NOT_A_REPOSITORY", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-not-a-repository" },
     RegistryEntry { code: "PROJ_NOT_FOUND", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-not-found" },
     RegistryEntry { code: "PROJ_ORIGIN_CHANGED", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-origin-changed" },
+    RegistryEntry { code: "PROJ_PATH_NOT_CHANGED", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-path-not-changed" },
     RegistryEntry { code: "PROJ_PLACE_ALREADY_OPEN", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-place-already-open" },
     RegistryEntry { code: "PROJ_PUSH_DENIED", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "proj-push-denied" },
     RegistryEntry { code: "PROJ_PUSH_REFUSED", owner_crate: "ordin-projects", http_status: Some(200), retryable: true, sentence_id: "proj-push-refused" },

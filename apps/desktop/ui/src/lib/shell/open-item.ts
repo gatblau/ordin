@@ -8,10 +8,12 @@ import { ScreenAreaState } from './screen-area.svelte';
 import { parseKey, screenKeyFor } from './screens';
 
 export function openScreen(app: AppContext, backend: BackendId, workspaceId: string | null, key: string, options: { title?: string; inFront?: boolean } = {}): void {
-  // A code editor's tab is named by its file (instance `<project id>:<path>`), whatever opened it.
+  // A code editor's tab is named by its file (instance `<project id>:<path>`), whatever opened it; so is a
+  // file's diff (SM-CP-3).
   // spec: ordin-desktop/components/ScreensModule#SM-TB-5
+  // spec: ordin-desktop/components/ScreensModule#SM-CP-3
   const parsed = parseKey(key);
-  if (options.title === undefined && parsed.id === 'code-editor' && parsed.instance !== null) {
+  if (options.title === undefined && (parsed.id === 'code-editor' || parsed.id === 'file-diff') && parsed.instance !== null) {
     const path = parsed.instance.slice(parsed.instance.indexOf(':') + 1);
     const name = path.slice(path.lastIndexOf('/') + 1);
     if (name !== '') options = { ...options, title: name };

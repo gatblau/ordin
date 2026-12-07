@@ -49,18 +49,10 @@ describe('Changes waiting', () => {
     expect(transport.commandsSent()).toEqual(['projects.decide_entry']);
   });
 
-  it('commit then push, and no push after a failed commit', async () => {
-    const { handle, transport } = await backendWith({
-      setup: (t) => t.on('projects.commit', ok({})).on('projects.push', ok({})).on('projects.review', ok([])).on('projects.status', ok([])),
-    });
-    const c = new ChangesController(handle, PROJECT);
-    expect(await c.commitAndPush('Fix totals')).toBe(true);
-    expect(transport.commandsSent().slice(0, 2)).toEqual(['projects.commit', 'projects.push']);
-    transport.sent.length = 0;
-    transport.on('projects.commit', err('PROJ_FILES_FAILED', 'Nothing to commit.'));
-    expect(await c.commitAndPush('x')).toBe(false);
-    expect(transport.commandsSent()).toEqual(['projects.commit']);
-    expect(c.error?.message).toBe('Nothing to commit.');
+  // SM-CP-8 (amends SM-CG-5.3): Changes waiting no longer commits; the Commit pane does.
+  // spec: ordin-desktop/components/ScreensModule#SM-CP-8
+  it('SM-CP-8 — the controller no longer commits or pushes', () => {
+    expect('commitAndPush' in ChangesController.prototype).toBe(false);
   });
 
   it('keeping one of several attempts sends keep_attempt', async () => {

@@ -10,16 +10,13 @@ import { registerScreen } from '../../shell/screens';
 import ChangesWaiting from './ChangesWaiting.svelte';
 import CodeEditor from './CodeEditor.svelte';
 import CodeSettings from './CodeSettings.svelte';
+import FileDiff from './FileDiff.svelte';
 import ProjectSettings from './ProjectSettings.svelte';
 import Terminal from './Terminal.svelte';
 
-export const ENGINEERING_SCREENS = {
-  codeEditor: 'code-editor',
-  changesWaiting: 'changes-waiting',
-  terminal: 'terminal',
-  projectSettings: 'project-settings',
-  codeSettings: 'code-settings',
-} as const;
+// The identifiers live in their own module, so a screen can name another without registering them all.
+import { ENGINEERING_SCREENS } from './screen-ids';
+export { ENGINEERING_SCREENS };
 
 registerScreen({
   id: ENGINEERING_SCREENS.codeEditor,
@@ -31,7 +28,7 @@ registerScreen({
   id: ENGINEERING_SCREENS.changesWaiting,
   titleId: 'engineering-changes-title',
   component: ChangesWaiting,
-  commands: ['projects.review', 'projects.decide_entry', 'projects.commit', 'projects.push'],
+  commands: ['projects.review', 'projects.decide_entry'],
 });
 registerScreen({
   id: ENGINEERING_SCREENS.terminal,
@@ -52,4 +49,12 @@ registerScreen({
   titleId: 'code-settings',
   component: CodeSettings,
   commands: ['workspaces.code_settings', 'workspaces.set_workflow_commit', 'workspaces.links'],
+});
+// SM-CP-3: a file's diff, titled with the file's name (`openScreen`); the instance is `<project id>:<path>`.
+// spec: ordin-desktop/components/ScreensModule#SM-CP-3
+registerScreen({
+  id: ENGINEERING_SCREENS.fileDiff,
+  titleId: 'file-diff-title',
+  component: FileDiff,
+  commands: ['projects.diff'],
 });

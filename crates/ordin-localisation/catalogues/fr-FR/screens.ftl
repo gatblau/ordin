@@ -28,6 +28,16 @@ pane-focus-screen = Se concentrer sur cet écran
 pane-focus-screen-waiting = Se concentrer sur cet écran · { $count } en attente de vous
 agent-runs-heading = Travail des agents dans cet espace de travail
 agent-runs-open = Ouvrir
+agent-runs-title = Travail des agents
+agent-runs-list = Travail des agents dans { $name }
+agent-runs-show = Afficher le travail des agents
+agent-runs-hide = Masquer le travail des agents
+agent-runs-none-code = Aucune tâche de programmation en cours.
+code-task-new = Nouvelle tâche de programmation…
+code-task-title = Nouvelle tâche de programmation
+code-task-what = Que doit-elle faire ?
+code-task-hint = Chaque tâche travaille sur sa propre copie. Jusqu’à trois à la fois.
+code-task-start = Démarrer
 rail-settings = Paramètres
 rail-server-on = Sur { $server }
 rail-server-not-connected = Non connecté · état au { $time }
@@ -432,6 +442,40 @@ code-row-git-conflicted = Conflit
 code-check-documents = Vérifier le code par rapport aux documents
 code-show-as-document = Afficher comme document
 code-show-in-code = Afficher dans Code
+# SM-MK-3, SM-MK-4: a Makefile's targets above the code editor.
+makefile-targets = Cibles
+makefile-run = Lancer
+makefile-run-target = Lancer { $target }
+makefile-unsaved = Lance le Makefile enregistré
+# SM-CP-1 to SM-CP-9: the Commit pane in the side rail, and a file's diff.
+commit-open = Valider…
+commit-pane-title = Valider
+commit-pane-close = Fermer le volet Valider
+commit-pane-resize = Redimensionner le volet Valider
+commit-pane-count = { $chosen } sur { $total } { $total ->
+    [one] fichier
+   *[other] fichiers
+}
+commit-pane-review-first = La modification d'un agent sur ce fichier attend votre relecture.
+commit-pane-nothing = Rien à valider
+commit-pane-message = Message de validation
+commit-pane-commit = Valider
+commit-pane-commit-push = Valider et pousser
+commit-pane-committing = Validation…
+commit-pane-done = { $count ->
+    [one] { $count } fichier validé
+   *[other] { $count } fichiers validés
+}
+commit-pane-pushed = { $count ->
+    [one] { $count } fichier validé et poussé
+   *[other] { $count } fichiers validés et poussés
+}
+commit-pane-not-pushed = { $count ->
+    [one] { $count } fichier validé, non poussé
+   *[other] { $count } fichiers validés, non poussés
+}
+code-row-git-deleted = Supprimé
+file-diff-title = Modifications d'un fichier
 code-also-in-code = Aussi { $path } dans Code
 code-check-question = Le code correspond-il aux documents de cet espace de travail ?
 

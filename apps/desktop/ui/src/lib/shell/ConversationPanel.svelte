@@ -19,6 +19,7 @@
   import ErrorLine from '../views/ErrorLine.svelte';
   import MemoryModelsCard from '../views/memory/MemoryModelsCard.svelte';
   import AgentRuns from './AgentRuns.svelte';
+  import { workspacesWithCode } from './code-tree.svelte';
   import { getApp } from './context';
   import { ConversationPickerModel } from './conversation-picker.svelte';
   import MessageBox from './MessageBox.svelte';
@@ -301,11 +302,12 @@
     {/each}
   </div>
 
-  {#if agentRuns && shell.openWorkspace !== null}
+  <!-- SM-WL-3, SM-RST-1: in the agent layout, or always in a workspace that links code. -->
+  {#if shell.openWorkspace !== null && (agentRuns || workspacesWithCode.has(shell.openWorkspace))}
     {@const runsBackend = app.stateFor(shell.openBackend)}
     {#if runsBackend !== undefined}
       {#key `${shell.openBackend}:${shell.openWorkspace}`}
-        <AgentRuns {app} backend={runsBackend} workspaceId={shell.openWorkspace} />
+        <AgentRuns {app} backend={runsBackend} workspaceId={shell.openWorkspace} workspaceName={workspaceName(shell.openBackend, shell.openWorkspace)} hasCode={workspacesWithCode.has(shell.openWorkspace)} agentLayout={agentRuns} />
       {/key}
     {/if}
   {/if}

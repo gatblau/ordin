@@ -2173,3 +2173,30 @@ Feature: A TypeScript project with no TypeScript to use (PRJ-LSF-11)
     Then no typescript-language-server instance starts
     And projects.language_plugins answers server_missing "setup-language-server-typescript-missing" for typescript
 ```
+
+## Amendment 2026-12-07 — Commit the chosen files (PRJ-CP-1) (UX-A106; ScreensModule.md SM-CP-5; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("approve"). Source: user smoke test 2026-12-07 (plan 32).
+
+- **PRJ-CP-1 `commit` takes the paths to commit.** `commit(project, message, paths: Option<Vec<String>>, terminal)`; the wire's `projects.commit` gains `paths: Option<Vec<String>>` (absent or `null`: every change, as before). With `paths`: each path must be repository-relative and confined (`git::relative_path_ok`), else `PROJ_PATH_NOT_CHANGED`; each must be a path `status` lists, else `PROJ_PATH_NOT_CHANGED`; an empty list → `PROJ_NOTHING_TO_COMMIT`; refused while a change-set entry of one of those paths is `pending` (`PROJ_UNDECIDED_CHANGES`; entries of other paths no longer hold it). Only those paths are staged (a deleted one as a removal, a renamed one as its rename) and committed with the repository's `user.name`/`user.email`; the other changes stay in the working copy as they were, staged or not.
+
+| Condition | Result | Code | Sentence |
+|---|---|---|---|
+| A chosen path that is not a change of the working copy, or not confined | `Err(permanent)` | `PROJ_PATH_NOT_CHANGED` | "One of the chosen files has no change to commit. Refresh the list and try again." |
+
+```gherkin
+  Scenario: Happy path — two of three changed files committed (PRJ-CP-1)
+    Given a.rs and c.rs are modified and b.rs is new
+    When commit is called with paths ["a.rs", "b.rs"] and message "Fix rates"
+    Then the new commit holds a.rs and b.rs
+    And status still lists c.rs as modified
+
+  Scenario: Error — a path that has not changed (PRJ-CP-1)
+    When commit is called with paths ["README.md"] and README.md is unchanged
+    Then it fails with PROJ_PATH_NOT_CHANGED and nothing is committed
+
+  Scenario: Edge — a pending entry on another file does not hold it (PRJ-CP-1)
+    Given d.rs has a pending change-set entry
+    When commit is called with paths ["a.rs"]
+    Then a.rs is committed
+```

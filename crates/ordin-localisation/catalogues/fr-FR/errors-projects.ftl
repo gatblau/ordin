@@ -50,6 +50,7 @@ error-proj-nothing-to-commit = Il n'y a rien à enregistrer comme nouvelle versi
 error-proj-not-a-repository = Ce dossier n'est pas un projet avec historique de versions. Choisissez un autre dossier.
 error-proj-not-found = Ce projet est introuvable. Il a peut-être été supprimé.
 error-proj-origin-changed = La copie partagée a changé depuis l'ouverture de ces fichiers. Actualisez et réessayez.
+error-proj-path-not-changed = L'un des fichiers choisis n'a aucune modification à valider. Actualisez la liste et réessayez.
 error-proj-place-already-open = Cet emplacement est déjà ouvert comme projet.
 error-proj-push-refused = La copie partagée a refusé vos modifications. Vous n'avez peut-être pas l'autorisation, ou la branche est protégée. Mettez à jour et réessayez.
 error-proj-rate-limited = L'hébergeur de code demande une pause. Réessayez dans quelques minutes.

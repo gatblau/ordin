@@ -5576,6 +5576,8 @@ export interface ProjectsCodingTaskInput {
 /** `projects.commit`. */
 export interface ProjectsCommitInput {
   message: string;
+  /** ProjectService.md PRJ-CP-1: the paths to commit; absent or `null` commits every change. */
+  paths?: string[] | null;
   project_id: string;
   terminal?: (StreamId | null);
 }

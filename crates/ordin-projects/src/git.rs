@@ -903,6 +903,119 @@ pub(crate) fn commit_all(path: &Path, message: &str) -> Result<CommitSummary, Pr
     summary(&created)
 }
 
+/// Stages only `paths` and commits them with the repository's `user.name` and `user.email`; every
+/// other change stays in the working copy as it was, staged or not. Each path must be one `status`
+/// lists, else `PROJ_PATH_NOT_CHANGED`. A deleted path is staged as its removal and a renamed one
+/// as its rename (both of its names).
+// spec: ordin-desktop/components/ProjectService#PRJ-CP-1
+pub(crate) fn commit_paths(
+    path: &Path,
+    message: &str,
+    paths: &[String],
+) -> Result<CommitSummary, ProjectError> {
+    if paths.is_empty() {
+        return Err(ProjectError::NothingToCommit);
+    }
+    if !paths.iter().all(|chosen| relative_path_ok(chosen)) {
+        return Err(ProjectError::PathNotChanged);
+    }
+    let repo = open(path)?;
+    let root = repo
+        .workdir()
+        .ok_or(ProjectError::NotARepository)?
+        .to_path_buf();
+    let mut options = StatusOptions::new();
+    options
+        .include_untracked(true)
+        .recurse_untracked_dirs(true)
+        .include_ignored(false)
+        .renames_head_to_index(true)
+        .renames_index_to_workdir(true);
+    let statuses = repo.statuses(Some(&mut options)).map_err(failed)?;
+    // Every name the chosen entries touch: a rename brings its old name, so it is staged as one.
+    let mut touched: Vec<String> = Vec::new();
+    for chosen in paths {
+        let entry = statuses
+            .iter()
+            .find(|entry| entry.path().ok() == Some(chosen.as_str()))
+            .ok_or(ProjectError::PathNotChanged)?;
+        let deltas = [entry.head_to_index(), entry.index_to_workdir()];
+        let names = deltas
+            .iter()
+            .flatten()
+            .flat_map(|delta| [delta.old_file().path(), delta.new_file().path()])
+            .flatten()
+            .filter_map(|name| name.to_str().map(str::to_owned));
+        for name in std::iter::once(chosen.clone()).chain(names) {
+            if !touched.contains(&name) {
+                touched.push(name);
+            }
+        }
+    }
+    drop(statuses);
+    // The repository's index takes the chosen names as they are in the working copy.
+    let mut index = repo.index().map_err(failed)?;
+    for name in &touched {
+        let on_disk = std::fs::symlink_metadata(root.join(name)).is_ok();
+        if on_disk {
+            index.add_path(Path::new(name)).map_err(failed)?;
+        } else {
+            match index.remove_path(Path::new(name)) {
+                Ok(()) => {}
+                Err(error) if error.code() == ErrorCode::NotFound => {}
+                Err(error) => return Err(failed(error)),
+            }
+        }
+    }
+    index.write().map_err(failed)?;
+    let parent = match repo.head() {
+        Ok(head) => Some(head.peel_to_commit().map_err(failed)?),
+        Err(error) if error.code() == ErrorCode::UnbornBranch => None,
+        Err(error) => return Err(failed(error)),
+    };
+    // The commit's tree is `HEAD`'s with only the chosen names taken from the index, so changes
+    // staged earlier on other paths are not committed.
+    let mut chosen_index = git2::Index::new().map_err(failed)?;
+    if let Some(parent) = &parent {
+        chosen_index
+            .read_tree(&parent.tree().map_err(failed)?)
+            .map_err(failed)?;
+    }
+    for name in &touched {
+        match index.get_path(Path::new(name), 0) {
+            Some(entry) => chosen_index.add(&entry).map_err(failed)?,
+            None => match chosen_index.remove_path(Path::new(name)) {
+                Ok(()) => {}
+                Err(error) if error.code() == ErrorCode::NotFound => {}
+                Err(error) => return Err(failed(error)),
+            },
+        }
+    }
+    let tree_id = chosen_index.write_tree_to(&repo).map_err(failed)?;
+    let unchanged = match &parent {
+        Some(parent) => parent.tree_id() == tree_id,
+        None => repo.find_tree(tree_id).map_err(failed)?.is_empty(),
+    };
+    if unchanged {
+        return Err(ProjectError::NothingToCommit);
+    }
+    let tree = repo.find_tree(tree_id).map_err(failed)?;
+    let signature = repo.signature().map_err(failed)?;
+    let parents: Vec<&git2::Commit<'_>> = parent.iter().collect();
+    let id = repo
+        .commit(
+            Some("HEAD"),
+            &signature,
+            &signature,
+            message,
+            &tree,
+            &parents,
+        )
+        .map_err(failed)?;
+    let created = repo.find_commit(id).map_err(failed)?;
+    summary(&created)
+}
+
 /// Pushes the current branch without force; a rejection is `PROJ_PUSH_REFUSED` and the commit stays
 /// local. Returns the commit and the branch.
 pub(crate) fn push(

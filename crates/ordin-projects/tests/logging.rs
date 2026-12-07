@@ -130,7 +130,7 @@ async fn the_events_carry_their_fields_and_no_content() {
         .unwrap();
     support::write(&folder, "README.md", "edited\n");
     f.service
-        .commit(project.id, "A commit message not for the log", None)
+        .commit(project.id, "A commit message not for the log", None, None)
         .await
         .unwrap();
 

@@ -50,6 +50,7 @@ error-proj-nothing-to-commit = No hay nada que guardar como versión nueva. Haz 
 error-proj-not-a-repository = Esta carpeta no es un proyecto con historial de versiones. Elige otra carpeta.
 error-proj-not-found = No se ha encontrado ese proyecto. Puede que se haya eliminado.
 error-proj-origin-changed = La copia compartida cambió desde que abriste estos archivos. Actualiza e inténtalo de nuevo.
+error-proj-path-not-changed = Uno de los archivos elegidos no tiene ningún cambio que confirmar. Actualiza la lista y vuelve a intentarlo.
 error-proj-place-already-open = Ese lugar ya está abierto como proyecto.
 error-proj-push-refused = La copia compartida rechazó tus cambios. Puede que no tengas permiso o que la rama esté protegida. Actualiza e inténtalo de nuevo.
 error-proj-rate-limited = El servidor de código pide una pausa. Inténtalo de nuevo en unos minutos.

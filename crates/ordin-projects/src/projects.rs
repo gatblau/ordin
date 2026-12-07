@@ -357,18 +357,38 @@ impl ProjectService {
 
     /// Internal Logic 10.2.
     // spec: ordin-desktop/components/ProjectService#SA-RECON-04
+    // spec: ordin-desktop/components/ProjectService#PRJ-CP-1
     pub async fn commit(
         &self,
         project_id: ProjectId,
         message: &str,
+        paths: Option<Vec<String>>,
         terminal: Option<StreamId>,
     ) -> Result<CommitSummary, ProjectError> {
         let (row, folder) = self.repository_folder(project_id).await?;
-        if store::pending_in_project(&self.pool, project_id).await? > 0 {
-            return Err(ProjectError::UndecidedChanges);
-        }
         let text = message.to_owned();
-        let summary = git::blocking(move || git::commit_all(&folder, &text)).await?;
+        let summary = match paths {
+            None => {
+                if store::pending_in_project(&self.pool, project_id).await? > 0 {
+                    return Err(ProjectError::UndecidedChanges);
+                }
+                git::blocking(move || git::commit_all(&folder, &text)).await?
+            }
+            // spec: ordin-desktop/components/ProjectService#PRJ-CP-1
+            Some(paths) => {
+                if paths.is_empty() {
+                    return Err(ProjectError::NothingToCommit);
+                }
+                if !paths.iter().all(|chosen| git::relative_path_ok(chosen)) {
+                    return Err(ProjectError::PathNotChanged);
+                }
+                // Only entries on the chosen paths hold the commit.
+                if store::pending_on_paths(&self.pool, project_id, &paths).await? > 0 {
+                    return Err(ProjectError::UndecidedChanges);
+                }
+                git::blocking(move || git::commit_paths(&folder, &text, &paths)).await?
+            }
+        };
         self.record(
             "git_committed",
             None,

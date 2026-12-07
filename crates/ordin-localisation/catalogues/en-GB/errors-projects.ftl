@@ -50,6 +50,7 @@ error-proj-nothing-to-commit = There is nothing to save as a new version. Make a
 error-proj-not-a-repository = This folder isn't a project with version history. Choose another folder.
 error-proj-not-found = That project wasn't found. It may have been removed.
 error-proj-origin-changed = The shared copy changed since you opened these files. Refresh and try again.
+error-proj-path-not-changed = One of the chosen files has no change to commit. Refresh the list and try again.
 error-proj-place-already-open = That place is already open as a project.
 error-proj-push-refused = The shared copy refused your changes. You may not have permission, or the branch is protected. Update and try again.
 error-proj-rate-limited = The code host is asking for a pause. Try again in a few minutes.

@@ -36,6 +36,18 @@ export interface CodeRepository {
 export type GitMark = 'modified' | 'new' | 'renamed' | 'conflicted';
 const GIT_MARKS: ReadonlySet<string> = new Set(['modified', 'new', 'renamed', 'conflicted']);
 
+/** The Git states the Commit pane draws: the tree's, and `deleted` (SM-CP-2); the tree never draws `deleted`. */
+// spec: ordin-desktop/components/ScreensModule#SM-CP-2
+export type PaneGitMark = GitMark | 'deleted';
+/** A Git state's letter mark (SM-CT-3; `D` for the pane's `deleted`, SM-CP-2). */
+export const GIT_LETTER: Readonly<Record<PaneGitMark, string>> = { modified: 'M', new: 'A', renamed: 'R', conflicted: 'C', deleted: 'D' };
+/** A Git state's colour class (SM-CT-3; the pane's `deleted` in the changed colour, struck through). */
+export const GIT_COLOUR: Readonly<Record<PaneGitMark, string>> = { modified: 'git-changed', new: 'git-new', renamed: 'git-changed', conflicted: 'git-conflict', deleted: 'git-changed' };
+/** The pane's mark of a `projects.status` state; `null` for a state it does not know. */
+export function paneGitMark(status: string): PaneGitMark | null {
+  return GIT_MARKS.has(status) || status === 'deleted' ? (status as PaneGitMark) : null;
+}
+
 /**
  * Raised after a save or a commit in a repository (SM-CT-3): an open Code group reads its repositories'
  * Git state again. No backend event carries this, so the screens that save or commit raise it here.

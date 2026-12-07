@@ -9717,3 +9717,104 @@ Feature: The editor's language helper and Settings › Code (SM-ED, SM-LH)
     When edge.rs opens in the code editor
     Then the editor reads "rust-analyzer isn't installed for this project's Rust version. Run `rustup component add rust-analyzer` in the project's folder, then open the file again." with Check again
 ```
+
+## Amendment 2026-12-07 — The Commit pane, a terminal within reach, and a Makefile's targets (SM-CP-1 to SM-CP-9, SM-TM-1 to SM-TM-3, SM-MK-1 to SM-MK-4) (UX-A106, UX-A107, UX-A108; ProjectService.md PRJ-CP-1; amends SM-CG-1, SM-CG-2, SM-CG-5.3, SM-TB-3; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("approve"; ⌥⌘K accepted with the drafts). Source: user smoke test 2026-12-07 (plan 32). Commands: `projects.status`, `projects.diff`, `projects.commit` (gains `paths`, PRJ-CP-1), `projects.push`, `projects.review`, `projects.terminal_open`, `projects.terminal_input`, `files.preview`; no other new command or event.
+
+- **SM-CP-1 Where the pane is.** The *Commit* pane is drawn in the side rail below the tree, with its own heading `commit-pane-title` ("Commit"), the repository's name and branch, and a close button (`commit-pane-close`). It is opened by **Commit…** (`commit-open`) in the *Code* group's and each repository row's menu, by **Commit…** on *Changes waiting* (SM-CP-8), and by ⌥⌘K (Alt+Ctrl+K on Windows and Linux) for the repository in front (the repository of the screen in front, else the first under *Code*). The rail splits its height between tree and pane; the split can be dragged and is kept per workspace in `ordin.view.commit_pane_height`. One pane at a time; opening it for another repository replaces it.
+- **SM-CP-2 The file list.** `projects.status { project_id }` gives the changed files (`deleted` included), grouped under their folders, each with a tick box, the file-type icon (SM-CT-2) and the Git colour and letter (SM-CT-3, `deleted` drawn struck through with mark `D` and accessible name `code-row-git-deleted`). Every file is ticked when the pane opens; a folder row's tick box ticks or clears its files; the heading shows `commit-pane-count` ("{ $chosen } of { $total } files"). A file with an agent's entry still `pending` (`projects.review`) is drawn with the waiting mark, cannot be ticked, and has the line `commit-pane-review-first` with **Review changes** (opens `changes-waiting:<project id>` at that file). With no change, the list is the line `commit-pane-nothing` ("Nothing to commit").
+- **SM-CP-3 The diff.** Choosing a file's name (not its tick box) opens the screen `file-diff:<project id>:<path>` in the centre, titled with the file's name, drawing `projects.diff { project_id, path }` (the field is `path`, `ProjectsDiffInput`; corrected 2026-12-07 while building, within the approval) as a unified diff with added and removed lines coloured as *Changes waiting* draws hunks; **Open in editor** (icon button) opens `code-editor:<project id>:<path>`. A refusal is drawn by `ErrorLine`.
+- **SM-CP-4 The message.** A multi-line box labelled `commit-pane-message` ("Commit message"); the first line is the subject. **Commit** and **Commit and push** are off while the box is empty or no file is ticked.
+- **SM-CP-5 Commit.** **Commit** (`commit-pane-commit`, the pane's main action, in words) sends `projects.commit { project_id, message, paths: the ticked files, terminal: null }`; **Commit and push** (`commit-pane-commit-push`) then sends `projects.push { project_id, terminal: null }`. While either runs both are off and the pane shows `commit-pane-committing`. On success the message box empties, `gitStateChanged()` is raised (SM-CT-3), the list is read again, and the polite status line says `commit-pane-done` ("Committed { $count } files") or `commit-pane-pushed` ("Committed and pushed { $count } files").
+- **SM-CP-6 Refusals.** `PROJ_NOTHING_TO_COMMIT`, `PROJ_UNDECIDED_CHANGES`, `PROJ_PATH_NOT_CHANGED` and `PROJ_PUSH_REFUSED` (the commit stays; the status line says it was committed and not pushed) are drawn by `ErrorLine` under the buttons; the message is kept.
+- **SM-CP-7 Refresh.** The list is read again when the pane opens, on `gitStateChanged()`, after a commit and when the window regains focus; ticks of files still listed are kept.
+- **SM-CP-8 *Changes waiting* (amends SM-CG-5.3).** *Changes waiting* keeps the review of agents' change sets (accept, reject, keep an attempt, branch lines) and no longer draws the message box or **Commit and push**; in their place, **Commit…** (`commit-open`) opens the pane for its repository.
+- **SM-CP-9 The Code group's and repository row's menus (amend SM-CG-1, SM-CG-2).** **Commit…** is added after **Review changes**.
+- **SM-TM-1 Open terminal on a repository row (amends SM-CG-2).** A repository row draws **Open terminal** (`code-open-terminal`, icon `term`) as an icon button beside its ⋯, shown on hover and focus as the tree's row actions; it opens `terminal:<project id>`. The menu item stays.
+- **SM-TM-2 In the code editor (amends SM-TB-3).** The code editor's toolbar draws **Open terminal** (icon `term`) after **Show in Code**; it opens the terminal of the editor's project. The ⋯ menu lists it in words.
+- **SM-TM-3 The shortcut.** Ctrl+` (on every system) opens the terminal of the repository in front (as SM-CP-1); with no repository in the workspace it does nothing.
+- **SM-MK-1 Which files.** A file whose name is `Makefile`, `makefile` or `GNUmakefile`, or ends in `.mk`, opened in the code editor (as text, FileService.md FS-TXT-1).
+- **SM-MK-2 The targets.** Read from the editor's text, each time it changes: a line that does not start with a tab or `#`, whose text before the first `:` holds one or more names separated by spaces, and where that `:` is not followed by `=` (so `:=` and `::=` assignments are left out) and the text before it holds no `=` (so `URL = http://…` is an assignment, not a target; clarified 2026-12-07 while building, within the approval). Each name is a target unless it starts with `.` (`.PHONY`, `.DEFAULT_GOAL`) or holds `%` or `$` (pattern rules, variables). Names are listed once, in the order of the file.
+- **SM-MK-3 The list.** Above the editor, a row **Targets** (`makefile-targets`) that folds and unfolds (unfolded when there are 1 to 12 targets, folded otherwise), with one entry per target: its name and **Run** (`makefile-run`, accessible name `makefile-run-target` "Run { $target }"). With no target, the row is not drawn.
+- **SM-MK-4 Run.** **Run** opens (or brings to the front) `terminal:<project id>`, waits for it to be open, then sends `projects.terminal_input { terminal, bytes: "make <target>\n" }` with the target's name as written; with unsaved edits the run uses the file as saved, and the line `makefile-unsaved` ("Runs the saved Makefile") is drawn under the list.
+
+### Acceptance Criteria (Gherkin) — added scenarios
+
+```gherkin
+  Scenario: Happy path — commit two of three files (SM-CP-2, SM-CP-5)
+    Given projects.status answers a.rs modified, b.rs new and c.rs modified
+    When the Commit pane opens for the repository
+    Then the three files are ticked and the heading reads "3 of 3 files"
+    When the person clears c.rs, types "Fix rates" and chooses Commit
+    Then projects.commit is sent with message "Fix rates" and paths ["a.rs", "b.rs"]
+    And the status line says "Committed 2 files"
+
+  Scenario: Edge — an agent's change still waiting (SM-CP-2)
+    Given a.rs has a pending entry
+    Then a.rs cannot be ticked and offers Review changes
+
+  Scenario: Error — the push is refused (SM-CP-6)
+    Given projects.push answers PROJ_PUSH_REFUSED
+    When the person chooses Commit and push
+    Then the status line says the files were committed and not pushed
+    And the refusal's sentence is drawn under the buttons
+
+  Scenario: Happy path — a file's diff (SM-CP-3)
+    When the person chooses the name a.rs in the pane
+    Then file-diff:<project>:a.rs opens with projects.diff for path a.rs
+
+  Scenario: Happy path — the terminal from the editor and the shortcut (SM-TM-2, SM-TM-3)
+    Given main.go is open in the code editor
+    When the person chooses Open terminal
+    Then terminal:<project> opens
+    When the person presses Ctrl+`
+    Then terminal:<project> is in front
+
+  Scenario: Happy path — a Makefile's targets (SM-MK-2, SM-MK-4)
+    Given a Makefile with lines ".PHONY: build test", "build:", "\tcargo build", "test: build", "VERSION := 1", "%.o: %.c"
+    Then the Targets list shows build and test
+    When the person chooses Run on test
+    Then the terminal opens and receives "make test\n"
+```
+
+## Amendment 2026-12-07 — The run strip in a workspace with code, and New coding task… (SM-RST-1 to SM-RST-6) (UX-A109; amends SM-WL-3; Approved 2026-12-07)
+
+Amends SM-WL-3's condition and its "with no rows, nothing is drawn" for a workspace that links a code repository. In a workspace without one, SM-WL-3 stands unchanged.
+
+- **SM-RST-1 When the strip is drawn.** The conversation draws the agent-run strip (`apps/desktop/ui/src/lib/shell/AgentRuns.svelte`) for the open workspace when either SM-WL-3's condition holds (the agent layout is on and the side panel is a strip) or the workspace links a code repository (`workspacesWithCode` in `apps/desktop/ui/src/lib/shell/code-tree.svelte.ts` holds its id). Outside both, nothing is drawn.
+- **SM-RST-2 The head.** In a workspace with code the strip starts with a head: the words `agent-runs-title` ("Agent work"), the number of rows when the lines are folded, then icon buttons drawn as the conversation head's (`icon-btn`, small icons), each with its verb as `aria-label` and `title`: **New coding task…** (`i-plus`, `code-task-new`), shown while the backend answers `ordin.send_message`; and, only while SM-WL-3's condition does not hold, **Show the agent work** (`i-unfold`, `agent-runs-show`) or **Hide the agent work** (`i-fold`, `agent-runs-hide`) with `aria-expanded`. The lines start folded outside the agent layout and are always shown inside it. Folding is kept for the window's life, not stored.
+- **SM-RST-3 The lines.** Each line is SM-WL-3's line, with **Open** an icon button (`i-open`, `agent-runs-open` as `aria-label` and `title`). The list's accessible name is `agent-runs-list` with the workspace's name ("Agent work in Q3").
+- **SM-RST-4 Nothing running.** In a workspace with code and no rows, the strip draws its head and, when the lines are shown, the line `agent-runs-none-code` ("No coding tasks running.").
+- **SM-RST-5 New coding task….** The strip's button and **New coding task…** (`i-plus`) in the *Code* group's menu (after **Open terminal**) open a modal dialog: heading `code-task-title` ("New coding task"), a text area labelled `code-task-what` ("What should it do?"), the hint `code-task-hint` ("Each task works on its own copy. Up to three run at once."), and two icon buttons, **Start** (`i-play`, `code-task-start`, disabled while the text is blank or sending) and **Cancel** (`i-remove`, `confirm-cancel`). Escape cancels, Tab stays inside, and focus returns to the opener on closing. **Start** sends the trimmed text with `askOrdin` (`ordin.send_message`, as SM-CG-6), brings the workspace's conversation tab to the front, and closes the dialog; a refusal is drawn in the dialog with `ErrorLine` and the dialog stays open.
+- **SM-RST-6 Words.** `agent-runs-title`, `agent-runs-list`, `agent-runs-show`, `agent-runs-hide`, `agent-runs-none-code`, `code-task-new`, `code-task-title`, `code-task-what`, `code-task-hint` and `code-task-start` are added to `screens.ftl` in every catalogue.
+
+```gherkin
+Feature: The run strip in a workspace with code (SM-RST-1 to SM-RST-6)
+
+  Scenario: Happy path — nothing running, the strip still shows (SM-RST-1, SM-RST-4)
+    Given the workspace links a code repository and nothing runs
+    And the agent layout is off
+    Then the conversation shows "Agent work" with New coding task… and Show the agent work
+    When the person chooses Show the agent work
+    Then the line "No coding tasks running." is shown
+
+  Scenario: Happy path — a coding task started from the strip (SM-RST-5)
+    When the person chooses New coding task…, types "Add *.log to .gitignore" and chooses Start
+    Then ordin.send_message is sent with text "Add *.log to .gitignore"
+    And the dialog closes
+
+  Scenario: Edge — a workspace without code (SM-RST-1)
+    Given the workspace links no code repository and the agent layout is off
+    Then no agent work strip is drawn
+
+  Scenario: Error — the message is refused (SM-RST-5)
+    Given ordin.send_message answers an error
+    When the person chooses Start
+    Then the error is drawn in the dialog and the dialog stays open
+```
+
+### Gaps (SM-RST)
+
+- **G-RST-1.** Open. SM-WL-3's number of changes waiting per line still waits on G-WL-3 (`HomeRow` carries no count).
+- **G-RST-2.** Open. "Starts when one finishes" at three coding runs, and "Also changed by [run]" on a line (UX-A94), need the row to say it is a coding run and what it overlaps; `HomeRow` carries neither. Not in this amendment.

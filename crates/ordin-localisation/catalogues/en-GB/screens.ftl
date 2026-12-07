@@ -30,6 +30,16 @@ pane-focus-screen = Focus on this screen
 pane-focus-screen-waiting = Focus on this screen · { $count } waiting for you
 agent-runs-heading = Agent work in this workspace
 agent-runs-open = Open
+agent-runs-title = Agent work
+agent-runs-list = Agent work in { $name }
+agent-runs-show = Show the agent work
+agent-runs-hide = Hide the agent work
+agent-runs-none-code = No coding tasks running.
+code-task-new = New coding task…
+code-task-title = New coding task
+code-task-what = What should it do?
+code-task-hint = Each task works on its own copy. Up to three run at once.
+code-task-start = Start
 rail-settings = Settings
 rail-server-on = On { $server }
 rail-server-not-connected = Not connected · as of { $time }
@@ -435,6 +445,40 @@ code-row-git-conflicted = Conflict
 code-check-documents = Check the code against the documents
 code-show-as-document = Show as a document
 code-show-in-code = Show in Code
+# SM-MK-3, SM-MK-4: a Makefile's targets above the code editor.
+makefile-targets = Targets
+makefile-run = Run
+makefile-run-target = Run { $target }
+makefile-unsaved = Runs the saved Makefile
+# SM-CP-1 to SM-CP-9: the Commit pane in the side rail, and a file's diff.
+commit-open = Commit…
+commit-pane-title = Commit
+commit-pane-close = Close the Commit pane
+commit-pane-resize = Resize the Commit pane
+commit-pane-count = { $chosen } of { $total } { $total ->
+    [one] file
+   *[other] files
+}
+commit-pane-review-first = An agent's change to this file is waiting for your review.
+commit-pane-nothing = Nothing to commit
+commit-pane-message = Commit message
+commit-pane-commit = Commit
+commit-pane-commit-push = Commit and push
+commit-pane-committing = Committing…
+commit-pane-done = Committed { $count } { $count ->
+    [one] file
+   *[other] files
+}
+commit-pane-pushed = Committed and pushed { $count } { $count ->
+    [one] file
+   *[other] files
+}
+commit-pane-not-pushed = Committed { $count } { $count ->
+    [one] file
+   *[other] files
+}, not pushed
+code-row-git-deleted = Deleted
+file-diff-title = Changes to a file
 code-also-in-code = Also { $path } in Code
 code-check-question = Does the code match the documents in this workspace?
 

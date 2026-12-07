@@ -50,6 +50,7 @@ error-proj-nothing-to-commit = Es gibt nichts, das als neue Version gespeichert 
 error-proj-not-a-repository = Dieser Ordner ist kein Projekt mit Versionsverlauf. Wählen Sie einen anderen Ordner.
 error-proj-not-found = Dieses Projekt wurde nicht gefunden. Es wurde möglicherweise entfernt.
 error-proj-origin-changed = Die gemeinsame Kopie hat sich geändert, seit Sie diese Dateien geöffnet haben. Aktualisieren Sie und versuchen Sie es erneut.
+error-proj-path-not-changed = Eine der ausgewählten Dateien hat keine Änderung zum Committen. Aktualisieren Sie die Liste und versuchen Sie es erneut.
 error-proj-place-already-open = Dieser Ort ist bereits als Projekt geöffnet.
 error-proj-push-refused = Die gemeinsame Kopie hat Ihre Änderungen abgelehnt. Vielleicht fehlt Ihnen die Berechtigung oder der Branch ist geschützt. Aktualisieren Sie und versuchen Sie es erneut.
 error-proj-rate-limited = Der Code-Host bittet um eine Pause. Versuchen Sie es in ein paar Minuten erneut.

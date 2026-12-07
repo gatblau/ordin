@@ -228,7 +228,7 @@ async fn the_engineer_commits_and_pushes_to_the_remote() {
     write(&r.folder, "rates.md", "mine\n");
     let commit = f
         .service
-        .commit(r.project, "Update rates", None)
+        .commit(r.project, "Update rates", None, None)
         .await
         .unwrap();
     let pushed = f.service.push(r.project, None).await.unwrap();
@@ -248,7 +248,11 @@ async fn proj_push_refused_when_the_push_is_rejected_and_the_commit_stays() {
     let r = remote(&f).await;
     teammate_commits(&f, &r, "sam", "main", "theirs\n");
     write(&r.folder, "rates.md", "mine\n");
-    let local = f.service.commit(r.project, "Mine", None).await.unwrap();
+    let local = f
+        .service
+        .commit(r.project, "Mine", None, None)
+        .await
+        .unwrap();
     let error = f.service.push(r.project, None).await.unwrap_err();
     assert_eq!(error.code(), "PROJ_PUSH_REFUSED");
     assert!(error.retryable());
@@ -446,7 +450,10 @@ async fn an_instead_of_rewrite_to_another_host_is_refused_before_any_connection(
         code
     );
     write(&r.folder, "rates.md", "mine\n");
-    f.service.commit(r.project, "Mine", None).await.unwrap();
+    f.service
+        .commit(r.project, "Mine", None, None)
+        .await
+        .unwrap();
     assert_eq!(
         unreachable_code(f.service.push(r.project, None).await),
         code
@@ -466,7 +473,10 @@ async fn a_push_url_to_another_host_is_refused_before_any_connection() {
         .set_str("remote.origin.pushurl", &format!("{}acme.git", host.url))
         .unwrap();
     write(&r.folder, "rates.md", "mine\n");
-    f.service.commit(r.project, "Mine", None).await.unwrap();
+    f.service
+        .commit(r.project, "Mine", None, None)
+        .await
+        .unwrap();
     assert_eq!(
         unreachable_code(f.service.push(r.project, None).await),
         "PROJ_REMOTE_UNREACHABLE"
@@ -529,7 +539,10 @@ async fn a_test_host_takes_the_push_with_its_own_token() {
             .unwrap();
     }
     write(&r.folder, "rates.md", "mine\n");
-    f.service.commit(r.project, "Mine", None).await.unwrap();
+    f.service
+        .commit(r.project, "Mine", None, None)
+        .await
+        .unwrap();
     // Without the seam the loopback address is no repository host.
     assert_eq!(
         unreachable_code(f.service.push(r.project, None).await),
@@ -660,7 +673,7 @@ async fn two_attempts_one_kept_accepted_checked_committed_and_pushed() {
 
     let commit = f
         .service
-        .commit(r.project, "Greet with feeling", None)
+        .commit(r.project, "Greet with feeling", None, None)
         .await
         .unwrap();
     let pushed = f.service.push(r.project, None).await.unwrap();
@@ -706,7 +719,7 @@ async fn a_repository_document_edited_committed_and_pushed_is_told_to_the_push_s
     );
     let commit = f
         .service
-        .commit(r.project, "New rates", None)
+        .commit(r.project, "New rates", None, None)
         .await
         .unwrap();
     f.service.push(r.project, None).await.unwrap();

@@ -28,6 +28,7 @@ const SCREEN_ICON: Readonly<Record<string, IconName>> = {
   terminal: 'term',
   'code-editor': 'code',
   'changes-waiting': 'edit',
+  'file-diff': 'edit',
   workflow: 'keptcrew',
   agents: 'agent',
   'earlier-conversation': 'chat',

@@ -30,6 +30,16 @@ pane-focus-screen = Centrarse en esta pantalla
 pane-focus-screen-waiting = Centrarse en esta pantalla · { $count } esperando tu respuesta
 agent-runs-heading = Trabajo de agentes en este espacio de trabajo
 agent-runs-open = Abrir
+agent-runs-title = Trabajo de agentes
+agent-runs-list = Trabajo de agentes en { $name }
+agent-runs-show = Mostrar el trabajo de agentes
+agent-runs-hide = Ocultar el trabajo de agentes
+agent-runs-none-code = No hay tareas de programación en curso.
+code-task-new = Nueva tarea de programación…
+code-task-title = Nueva tarea de programación
+code-task-what = ¿Qué debe hacer?
+code-task-hint = Cada tarea trabaja en su propia copia. Hasta tres a la vez.
+code-task-start = Empezar
 rail-settings = Ajustes
 rail-server-on = En { $server }
 rail-server-not-connected = Sin conexión · actualizado a las { $time }
@@ -435,6 +445,40 @@ code-row-git-conflicted = En conflicto
 code-check-documents = Comprobar el código con los documentos
 code-show-as-document = Mostrar como documento
 code-show-in-code = Mostrar en Código
+# SM-MK-3, SM-MK-4: a Makefile's targets above the code editor.
+makefile-targets = Objetivos
+makefile-run = Ejecutar
+makefile-run-target = Ejecutar { $target }
+makefile-unsaved = Ejecuta el Makefile guardado
+# SM-CP-1 to SM-CP-9: the Commit pane in the side rail, and a file's diff.
+commit-open = Confirmar…
+commit-pane-title = Confirmar
+commit-pane-close = Cerrar el panel Confirmar
+commit-pane-resize = Cambiar el tamaño del panel Confirmar
+commit-pane-count = { $chosen } de { $total } { $total ->
+    [one] archivo
+   *[other] archivos
+}
+commit-pane-review-first = Un cambio de un agente en este archivo espera tu revisión.
+commit-pane-nothing = No hay nada que confirmar
+commit-pane-message = Mensaje de confirmación
+commit-pane-commit = Confirmar
+commit-pane-commit-push = Confirmar y subir
+commit-pane-committing = Confirmando…
+commit-pane-done = { $count ->
+    [one] Confirmado { $count } archivo
+   *[other] Confirmados { $count } archivos
+}
+commit-pane-pushed = { $count ->
+    [one] Confirmado y subido { $count } archivo
+   *[other] Confirmados y subidos { $count } archivos
+}
+commit-pane-not-pushed = { $count ->
+    [one] Confirmado { $count } archivo, sin subir
+   *[other] Confirmados { $count } archivos, sin subir
+}
+code-row-git-deleted = Eliminado
+file-diff-title = Cambios en un archivo
 code-also-in-code = También { $path } en Código
 code-check-question = ¿El código coincide con los documentos de este espacio de trabajo?
 

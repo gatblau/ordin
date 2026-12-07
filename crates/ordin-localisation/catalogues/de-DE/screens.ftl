@@ -30,6 +30,16 @@ pane-focus-screen = Auf diesen Bildschirm konzentrieren
 pane-focus-screen-waiting = Auf diesen Bildschirm konzentrieren · { $count } warten auf Sie
 agent-runs-heading = Agentenarbeit in diesem Arbeitsbereich
 agent-runs-open = Öffnen
+agent-runs-title = Agentenarbeit
+agent-runs-list = Agentenarbeit in { $name }
+agent-runs-show = Agentenarbeit anzeigen
+agent-runs-hide = Agentenarbeit ausblenden
+agent-runs-none-code = Keine Programmieraufgaben laufen.
+code-task-new = Neue Programmieraufgabe…
+code-task-title = Neue Programmieraufgabe
+code-task-what = Was soll sie tun?
+code-task-hint = Jede Aufgabe arbeitet an ihrer eigenen Kopie. Bis zu drei laufen gleichzeitig.
+code-task-start = Starten
 rail-settings = Einstellungen
 rail-server-on = Auf { $server }
 rail-server-not-connected = Nicht verbunden · Stand { $time }
@@ -435,6 +445,40 @@ code-row-git-conflicted = Konflikt
 code-check-documents = Den Code mit den Dokumenten abgleichen
 code-show-as-document = Als Dokument anzeigen
 code-show-in-code = Im Code anzeigen
+# SM-MK-3, SM-MK-4: a Makefile's targets above the code editor.
+makefile-targets = Ziele
+makefile-run = Ausführen
+makefile-run-target = { $target } ausführen
+makefile-unsaved = Führt das gespeicherte Makefile aus
+# SM-CP-1 to SM-CP-9: the Commit pane in the side rail, and a file's diff.
+commit-open = Committen…
+commit-pane-title = Commit
+commit-pane-close = Commit-Bereich schließen
+commit-pane-resize = Größe des Commit-Bereichs ändern
+commit-pane-count = { $chosen } von { $total } { $total ->
+    [one] Datei
+   *[other] Dateien
+}
+commit-pane-review-first = Die Änderung eines Agenten an dieser Datei wartet auf Ihre Prüfung.
+commit-pane-nothing = Nichts zu committen
+commit-pane-message = Commit-Nachricht
+commit-pane-commit = Committen
+commit-pane-commit-push = Committen und pushen
+commit-pane-committing = Wird committet…
+commit-pane-done = { $count } { $count ->
+    [one] Datei
+   *[other] Dateien
+} committet
+commit-pane-pushed = { $count } { $count ->
+    [one] Datei
+   *[other] Dateien
+} committet und gepusht
+commit-pane-not-pushed = { $count } { $count ->
+    [one] Datei
+   *[other] Dateien
+} committet, nicht gepusht
+code-row-git-deleted = Gelöscht
+file-diff-title = Änderungen an einer Datei
 code-also-in-code = Auch { $path } im Code
 code-check-question = Entspricht der Code den Dokumenten in diesem Arbeitsbereich?
 

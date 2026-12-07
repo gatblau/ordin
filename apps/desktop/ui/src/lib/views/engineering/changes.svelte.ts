@@ -1,6 +1,6 @@
 // Changes waiting: the coding tasks of a project and the entries of their change sets, accepted or
-// rejected one by one; then the engineer's commit and push (no approval card: the engineer is the
-// approver, ADR-021). Editor and review traffic is never journalled.
+// rejected one by one (no approval card: the engineer is the approver, ADR-021). The commit is made in the
+// Commit pane (SM-CP-8). Editor and review traffic is never journalled.
 //
 // spec: ordin-desktop/components/ScreensModule#SM-SF-2
 import type {
@@ -12,7 +12,6 @@ import type {
   StatusEntry,
   WorkflowBranch,
 } from '../../service-api/types.gen';
-import { gitStateChanged } from '../../shell/code-tree.svelte';
 import { Announcer, type Handle } from '../fixed/util';
 
 export class ChangesController {
@@ -142,28 +141,6 @@ export class ChangesController {
       this.error = out.error;
       return false;
     }
-    await this.load();
-    return true;
-  }
-
-  /** The engineer's commit, then push. A failed commit sends no push. */
-  async commitAndPush(message: string): Promise<boolean> {
-    this.busy = true;
-    const commit = await this.#handle.call('projects.commit', { message, project_id: this.projectId });
-    if (commit.kind === 'error') {
-      this.busy = false;
-      this.error = commit.error;
-      return false;
-    }
-    // spec: ordin-desktop/components/ScreensModule#SM-CT-3
-    gitStateChanged();
-    const push = await this.#handle.call('projects.push', { project_id: this.projectId });
-    this.busy = false;
-    if (push.kind === 'error') {
-      this.error = push.error;
-      return false;
-    }
-    this.error = null;
     await this.load();
     return true;
   }

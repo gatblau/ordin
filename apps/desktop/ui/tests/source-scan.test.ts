@@ -151,6 +151,8 @@ describe('icons — the whole window', () => {
       'src/lib/shell/KnowledgeTreeGroup.svelte',
       // The ⋯ of the Code row, each repository and each file in the side tree (SM-CG-1 to SM-CG-3).
       // spec: ordin-desktop/components/ScreensModule#SM-CG-1
+      // And a repository row's Open terminal beside its ⋯ (SM-TM-1, UX-A107; Approved 2026-12-07).
+      // spec: ordin-desktop/components/ScreensModule#SM-TM-1
       'src/lib/shell/CodeTreeGroup.svelte',
       // The Workflows row's arrow and the ⋯ of the row and of each workflow (SM-WF-1, SM-WF-3, SM-WF-4).
       'src/lib/shell/WorkflowsTreeGroup.svelte',
@@ -200,6 +202,12 @@ describe('icons — the whole window', () => {
       // spec: ordin-desktop/components/ScreensModule#SM-TB-3
       'src/lib/views/engineering/CodeEditor.svelte',
       'src/lib/views/engineering/OpenInIde.svelte',
+      // The Commit pane's close button (SM-CP-1) and a file diff's Open in editor (SM-CP-3), UX-A106;
+      // Approved 2026-12-07.
+      // spec: ordin-desktop/components/ScreensModule#SM-CP-1
+      // spec: ordin-desktop/components/ScreensModule#SM-CP-3
+      'src/lib/views/engineering/CommitPane.svelte',
+      'src/lib/views/engineering/FileDiff.svelte',
     ]);
     const offenders: string[] = [];
     let seen = 0;

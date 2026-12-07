@@ -161,12 +161,18 @@ describe('SM-WL-3 — agent runs at the top of the conversation', () => {
   const row = (line: string, run: string): HomeRow => ({
     at: '2026-12-06T10:00:00Z', is_new: false, line, opens: { kind: 'run', run_id: uid(run), workspace_id: WS }, run_again: false, workspace_id: WS, workspace_name: 'Q3',
   });
-  async function runs(running: HomeRow[]) {
+  async function runs(running: HomeRow[], extra: { hasCode?: boolean; agentLayout?: boolean; workspaceName?: string } = {}, sent: unknown[] = []) {
     const { storage } = store();
-    const { app } = await window_(storage, (t) => t.on('home.view', ok({ new_count: 0, waiting: [], running, since_last_looked: [] })));
+    const { app } = await window_(storage, (t) => {
+      t.on('home.view', ok({ new_count: 0, waiting: [], running, since_last_looked: [] }));
+      t.on('ordin.send_message', (params: unknown) => {
+        sent.push(params);
+        return ok({ accepted: true });
+      });
+    });
     const target = document.createElement('div');
     document.body.appendChild(target);
-    drawn.push(mount(AgentRuns, { target, props: { app, backend: app.local, workspaceId: WS } }));
+    drawn.push(mount(AgentRuns, { target, props: { app, backend: app.local, workspaceId: WS, ...extra } }));
     await flush();
     return target;
   }
@@ -177,11 +183,72 @@ describe('SM-WL-3 — agent runs at the top of the conversation', () => {
     expect(list).not.toBeNull();
     const lines = [...list.querySelectorAll('li')];
     expect(lines.map((l) => l.querySelector('.line')!.textContent)).toEqual(['Comparing the Q3 rates', 'Drafting the brief']);
-    for (const l of lines) expect(l.querySelector('button')!.textContent).toBe('Open');
+    for (const l of lines) expect(l.querySelector('button')!.getAttribute('aria-label')).toBe('Open');
   });
 
   it('Edge — nothing running: no agent work lines are drawn', async () => {
     const target = await runs([]);
     expect(target.querySelector('ul')).toBeNull();
+  });
+});
+
+describe('SM-RST — the run strip in a workspace with code', () => {
+  const WS = uid('ws');
+  const row = (line: string): HomeRow => ({
+    at: '2026-12-07T10:00:00Z', is_new: false, line, opens: { kind: 'run', run_id: uid('run'), workspace_id: WS }, run_again: false, workspace_id: WS, workspace_name: 'Code-test',
+  });
+  async function strip(running: HomeRow[], agentLayout: boolean, sent: unknown[] = []) {
+    const { storage } = store();
+    const { app } = await window_(storage, (t) => {
+      t.on('home.view', ok({ new_count: 0, waiting: [], running, since_last_looked: [] }));
+      t.on('ordin.send_message', (params: unknown) => {
+        sent.push(params);
+        return ok({ accepted: true });
+      });
+    });
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    drawn.push(mount(AgentRuns, { target, props: { app, backend: app.local, workspaceId: WS, workspaceName: 'Code-test', hasCode: true, agentLayout } }));
+    await flush();
+    return target;
+  }
+
+  it('Happy path — nothing running, the strip still shows, folded, with icon buttons (SM-RST-1, SM-RST-2, SM-RST-4)', async () => {
+    const target = await strip([], false);
+    const head = target.querySelector('[data-testid="run-strip"]')!;
+    expect(head).not.toBeNull();
+    expect(head.textContent).toContain('Agent work');
+    const toggle = target.querySelector<HTMLButtonElement>('[data-testid="agent-runs-toggle"]')!;
+    expect(toggle.getAttribute('aria-label')).toBe('Show the agent work');
+    expect(toggle.textContent!.trim()).toBe('');
+    expect(target.querySelector('[data-testid="new-coding-task"]')!.getAttribute('aria-label')).toBe('New coding task…');
+    expect(target.textContent).not.toContain('No coding tasks running.');
+    toggle.click();
+    await flush();
+    expect(target.textContent).toContain('No coding tasks running.');
+    expect(toggle.getAttribute('aria-label')).toBe('Hide the agent work');
+  });
+
+  it('Happy path — in the agent layout the lines show, named for the workspace, with no fold button (SM-RST-3)', async () => {
+    const target = await strip([row('Fix login')], true);
+    expect(target.querySelector('[data-testid="agent-runs-toggle"]')).toBeNull();
+    expect(target.querySelector('ul[aria-label="Agent work in Code-test"]')).not.toBeNull();
+  });
+
+  it('Happy path — a coding task started from the strip asks Ordin in words (SM-RST-5)', async () => {
+    const sent: unknown[] = [];
+    const target = await strip([], true, sent);
+    target.querySelector<HTMLButtonElement>('[data-testid="new-coding-task"]')!.click();
+    await flush();
+    const area = document.querySelector<HTMLTextAreaElement>('[role="dialog"] textarea')!;
+    const start = document.querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Start"]')!;
+    expect(start.disabled).toBe(true);
+    area.value = '  Add *.log to .gitignore ';
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    start.click();
+    await flush();
+    expect(sent).toEqual([expect.objectContaining({ workspace_id: WS, text: 'Add *.log to .gitignore' })]);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 });

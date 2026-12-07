@@ -120,7 +120,7 @@ async fn proj_nothing_to_commit() {
     let (project, _) = f.project().await;
     let error = f
         .service
-        .commit(project.id, "Nothing", None)
+        .commit(project.id, "Nothing", None, None)
         .await
         .unwrap_err();
     assert_row(&error, "PROJ_NOTHING_TO_COMMIT", false, None);
@@ -136,7 +136,11 @@ async fn proj_undecided_changes_while_an_entry_waits() {
         .end_coding_run(started.task.id, RunId::new())
         .await
         .unwrap();
-    let error = f.service.commit(project.id, "No", None).await.unwrap_err();
+    let error = f
+        .service
+        .commit(project.id, "No", None, None)
+        .await
+        .unwrap_err();
     assert_row(&error, "PROJ_UNDECIDED_CHANGES", false, None);
 }
 
@@ -160,7 +164,7 @@ async fn proj_working_copy_dirty_when_a_switch_would_overwrite() {
     f.service.switch_branch(project.id, "other").await.unwrap();
     write(&folder, "README.md", "on other\n");
     f.service
-        .commit(project.id, "On other", None)
+        .commit(project.id, "On other", None, None)
         .await
         .unwrap();
     f.service.switch_branch(project.id, "main").await.unwrap();

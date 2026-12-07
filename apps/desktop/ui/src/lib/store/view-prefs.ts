@@ -33,7 +33,12 @@ export const KEYS = {
   workflowsUnfolded: 'ordin.view.tree.workflows_unfolded',
   /** The window's text size, as a percentage of the default (ScreensModule.md SM-TS-3). */
   textSize: 'ordin.view.text_size',
+  /** The Commit pane's height in the side rail, in pixels, per workspace (ScreensModule.md SM-CP-1). */
+  commitPaneHeight: 'ordin.view.commit_pane_height',
 } as const;
+
+/** The Commit pane's height in the side rail, in pixels (SM-CP-1). */
+export const COMMIT_PANE = { min: 160, max: 900, default: 320 } as const;
 
 /** The conversation's share of the width left in the agent layout, in percent (SM-WL-2). */
 export const AGENT_SPLIT = { min: 30, max: 75 } as const;
@@ -247,6 +252,21 @@ export class ViewPrefs {
   }
   setWorkflowsUnfolded(nodeKeys: string[]): void {
     this.#write(KEYS.workflowsUnfolded, nodeKeys);
+  }
+
+  /** SM-CP-1: the Commit pane's height in the rail for `workspaceId`, kept within its range. */
+  // spec: ordin-desktop/components/ScreensModule#SM-CP-1
+  commitPaneHeight(workspaceId: string): number {
+    const v = this.#read<Record<string, unknown>>(KEYS.commitPaneHeight, {}, isRecord)[workspaceId];
+    const px = typeof v === 'number' && Number.isFinite(v) ? v : COMMIT_PANE.default;
+    return Math.min(COMMIT_PANE.max, Math.max(COMMIT_PANE.min, Math.round(px)));
+  }
+  setCommitPaneHeight(workspaceId: string, px: number): number {
+    const v = Math.min(COMMIT_PANE.max, Math.max(COMMIT_PANE.min, Math.round(px)));
+    const all = this.#read<Record<string, unknown>>(KEYS.commitPaneHeight, {}, isRecord);
+    all[workspaceId] = v;
+    this.#write(KEYS.commitPaneHeight, all);
+    return v;
   }
 
   /** The window's text size (SM-TS-3); a value that is not one of the steps reads as the default. */

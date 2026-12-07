@@ -16,6 +16,9 @@
   import { AGENT_SPLIT, CONVERSATION, RAIL } from './lib/store/view-prefs';
   import { textSizeFor } from './lib/shell/text-size.svelte';
   import QuitDialog from './lib/views/QuitDialog.svelte';
+  import { terminalShortcut } from './lib/views/engineering/terminal-run.svelte';
+  import CommitPaneHost from './lib/shell/CommitPaneHost.svelte';
+  import { commitPane, commitShortcut } from './lib/views/engineering/commit-pane.svelte';
   import FirstStart from './lib/views/setup/FirstStart.svelte';
   import MoveToApplications from './lib/views/setup/MoveToApplications.svelte';
   import RecordingIndicator from './lib/views/minutes/RecordingIndicator.svelte';
@@ -188,9 +191,20 @@
       const available: Region[] = shell.narrow && !shell.conversationOverlayOpen ? ['tree', 'screen'] : ['tree', 'screen', 'conversation'];
       const next = nextRegion(regionOf(document.activeElement), event.shiftKey, available);
       if (next !== null) focusRegion(next);
+    } else if (commitShortcut(app, event)) {
+      // SM-CP-1: ⌥⌘K (Alt+Ctrl+K on Windows and Linux) opens the Commit pane for the repository in front;
+      // read before Ctrl/⌘+K, which would otherwise take Alt+Ctrl+K as Search.
+      // spec: ordin-desktop/components/ScreensModule#SM-CP-1
+      event.preventDefault();
     } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       shell.searchOpen = true;
+    } else if (terminalShortcut(app, event)) {
+      // SM-TM-3: Ctrl+` opens the terminal of the repository in front: the project of the screen in front
+      // (code editor, Changes waiting, terminal, project settings), else the first repository under the
+      // open workspace's Code group; with none, nothing happens.
+      // spec: ordin-desktop/components/ScreensModule#SM-TM-3
+      event.preventDefault();
     }
   }
 
@@ -296,9 +310,11 @@
   style:--conversation-width={conversationCollapsed ? 'var(--pane-strip)' : agentLayout ? `calc((100% - var(--rail-width)) * ${layout.share / 100})` : `${conversationWidth}px`}
   lang={i18n.locale}
 >
-  <div bind:this={railEl} class="region rail" class:collapsed={railCollapsed} data-region="tree">
+  <div bind:this={railEl} class="region rail" class:collapsed={railCollapsed} class:with-commit={commitPane.target !== null && !railCollapsed} data-region="tree">
     {#if railCollapsed}{@render paneToggle('rail', true)}{/if}
     <div class="pane-body" hidden={railCollapsed}><SideRail toggle={railCollapsed ? undefined : railToggle} /></div>
+    <!-- SM-CP-1: the Commit pane below the tree, the rail's height split between them. -->
+    {#if !railCollapsed}<CommitPaneHost />{/if}
   </div>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a window splitter is focusable by WAI-ARIA) -->
   <div
@@ -400,6 +416,17 @@
   /* The chevron points to where the pane goes: towards the edge to collapse, away from it to restore. */
   .pane-toggle.points-start :global(.icon) {
     transform: scaleX(-1);
+  }
+  /* SM-CP-1: with the Commit pane open, the tree scrolls above it and the pane keeps its height. */
+  .rail.with-commit {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .rail.with-commit > .pane-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
   }
   .rail.collapsed {
     padding: var(--space-04) 0;

@@ -351,8 +351,16 @@ input!(/// `projects.create_branch`.
     ProjectsCreateBranchInput { project_id: ProjectId, name: String });
 input!(/// `projects.switch_branch`.
     ProjectsSwitchBranchInput { project_id: ProjectId, name: String });
+// spec: ordin-desktop/components/ProjectService#PRJ-CP-1
 input!(/// `projects.commit`.
-    ProjectsCommitInput { project_id: ProjectId, message: String, terminal: Option<StreamId> });
+ProjectsCommitInput {
+    project_id: ProjectId,
+    message: String,
+    /// ProjectService.md PRJ-CP-1: the paths to commit; absent or `null` commits every change.
+    #[serde(default)]
+    paths: Option<Vec<String>>,
+    terminal: Option<StreamId>,
+});
 input!(/// `projects.push`.
     ProjectsPushInput { project_id: ProjectId, terminal: Option<StreamId> });
 input!(/// `projects.save_file` (9 MiB body).

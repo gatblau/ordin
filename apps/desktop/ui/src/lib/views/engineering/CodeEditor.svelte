@@ -13,6 +13,12 @@
   // spec: ordin-desktop/components/ScreensModule#SM-SF-3
   // spec: ordin-desktop/components/ScreensModule#SM-ED-1
   // spec: ordin-desktop/components/ScreensModule#SM-TB-3
+  //
+  // Open terminal follows Show in Code in the toolbar and is listed in the ⋯ menu (SM-TM-2). A Makefile
+  // shows its targets above the text, each run in the project's terminal (SM-MK-1 to SM-MK-4).
+  //
+  // spec: ordin-desktop/components/ScreensModule#SM-TM-2
+  // spec: ordin-desktop/components/ScreensModule#SM-MK-1
   import type * as Monaco from 'monaco-editor';
   import { onDestroy, onMount, untrack } from 'svelte';
 
@@ -31,9 +37,12 @@
   import { LspClient, type HelperProblem } from './lsp-client.svelte';
   import { loadMonaco, languageFor } from './monaco';
   import { projectOf } from './projects';
+  import MakefileTargets from './MakefileTargets.svelte';
+  import { isMakefile, makeTargets } from './makefile-targets';
+  import { openTerminal, runInTerminal } from './terminal-run.svelte';
   import { editedFiles, gitStateChanged, revealInCode } from '../../shell/code-tree.svelte';
 
-  let { backend, instance }: ScreenProps = $props();
+  let { backend, workspaceId, instance }: ScreenProps = $props();
 
   const handle = backend.handle;
   const hub = hubFor(handle);
@@ -51,6 +60,9 @@
   let saveError = $state<import('../../service-api/types.gen').ServiceError | null>(null);
   let truncated = $state(false);
   let dirty = $state(false);
+  // SM-MK-2: the editor's text as it now stands, read again on each change, for a Makefile's targets.
+  let source = $state('');
+  const targets = $derived(isMakefile(path) ? makeTargets(source) : []);
   let saved = '';
   let disposers: Array<() => void> = [];
   let setText: ((text: string) => void) | null = null;
@@ -214,7 +226,9 @@
     getText = () => model.getValue();
     monacoRef = monaco;
     modelRef = model;
+    source = model.getValue();
     const sub = model.onDidChangeContent(() => {
+      source = model.getValue();
       dirty = model.getValue() !== saved;
       helper?.change(model.getValue());
     });
@@ -272,6 +286,18 @@
     if (await ides.open(ide, projectId, path, notice)) app?.shell.announce(notice);
   }
 
+  // SM-TM-2: the terminal of the editor's project.
+  function terminal(): void {
+    menuOpen = false;
+    if (app !== null && projectId !== '') openTerminal(app, backend.id, workspaceId, projectId);
+  }
+
+  // SM-MK-4: `make <target>` in the project's terminal, the name as written; make reads the saved file.
+  // spec: ordin-desktop/components/ScreensModule#SM-MK-4
+  function runTarget(target: string): void {
+    if (app !== null && projectId !== '') runInTerminal(app, backend.id, workspaceId, projectId, `make ${target}\n`);
+  }
+
   function onkeydown(event: KeyboardEvent): void {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
       event.preventDefault();
@@ -302,6 +328,9 @@
     {#if path !== '' && ides.ides.length === 1}<OpenInIde {backend} {projectId} {path} name={lastSegment(path)} model={ides} icon />{/if}
     <!-- SM-TB-2 for the editor (user request 2026-12-07): select this file's row in the Code tree. -->
     {#if placeId !== null && path !== ''}<button type="button" class="icon-btn" data-testid="editor-show-in-code" aria-label={t('code-show-in-code')} title={t('code-show-in-code')} onclick={() => revealInCode(placeId, path)}><Icon name="folder" size="small" /></button>{/if}
+    <!-- spec: ordin-desktop/components/ScreensModule#SM-TM-2
+    -->
+    {#if projectId !== ''}<button type="button" class="icon-btn" data-testid="editor-open-terminal" aria-label={t('code-open-terminal')} title={t('code-open-terminal')} onclick={terminal}><Icon name="term" size="small" /></button>{/if}
     <span class="menu-anchor">
       <button type="button" class="icon-btn" aria-haspopup="menu" aria-expanded={menuOpen} aria-label={t('more-actions-for', { name: lastSegment(path) })} title={t('more-actions-tip')} onclick={() => (menuOpen = !menuOpen)}><Icon name="more" size="small" /></button>
       {#if menuOpen}
@@ -309,6 +338,7 @@
           <button type="button" role="menuitem" disabled={!dirty} onclick={() => { menuOpen = false; void save(); }}><Icon name="save" />{t('engineering-save')}</button>
           <button type="button" role="menuitem" disabled={!dirty} onclick={() => { menuOpen = false; discard(); }}><Icon name="undo" />{t('engineering-discard-edits')}</button>
           {#if placeId !== null && path !== ''}<button type="button" role="menuitem" onclick={() => { menuOpen = false; revealInCode(placeId, path); }}><Icon name="folder" />{t('code-show-in-code')}</button>{/if}
+          {#if projectId !== ''}<button type="button" role="menuitem" onclick={terminal}><Icon name="term" />{t('code-open-terminal')}</button>{/if}
           {#if path !== '' && idesOffered}
             {#each ides.ides as ide (ide.id)}
               <button type="button" role="menuitem" onclick={() => { menuOpen = false; void openIn(ide); }}><Icon name="code" />{t('open-in-ide', { ide: ide.name })}</button>
@@ -324,6 +354,9 @@
   <ErrorLine error={helperMissing ? null : (helper?.error ?? null)} />
   {#if fixer !== null}<EditorHelperLine helper={fixer} />{/if}
   <ErrorLine error={saveError} onretry={() => void save()} />
+  <!-- spec: ordin-desktop/components/ScreensModule#SM-MK-3
+  -->
+  <MakefileTargets {targets} {dirty} onrun={runTarget} />
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   {#if editorFailed}<p class="server-line" role="alert" data-testid="editor-failed">{t('engineering-editor-failed')}</p>{/if}
   <div class="editor-host" bind:this={host} {onkeydown}></div>

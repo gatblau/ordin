@@ -2015,8 +2015,9 @@ macro_rules! delegate {
         let input = $input;
         let p0 = $api.restate(input.project_id)?;
         let p1: String = $api.restate(input.message)?;
-        let p2 = $api.restate(input.terminal)?;
-        let out = m.commit(p0, &p1, p2).await.map_err(|e| $api.module_error(e))?;
+        let p2: Option<Vec<String>> = $api.restate(input.paths)?;
+        let p3 = $api.restate(input.terminal)?;
+        let out = m.commit(p0, &p1, p2, p3).await.map_err(|e| $api.module_error(e))?;
         $api.restate(out)
     }};
     ($api:expr, $ctx:expr, $input:expr, projects_push) => {{

@@ -916,6 +916,29 @@ pub(crate) async fn pending_in_project(
     .await?)
 }
 
+/// The pending change-set entries of the project on one of `paths`, of tasks not settled or set
+/// aside: entries of other paths do not hold a commit of the chosen files.
+// spec: ordin-desktop/components/ProjectService#PRJ-CP-1
+pub(crate) async fn pending_on_paths(
+    pool: &SqlitePool,
+    project: ProjectId,
+    paths: &[String],
+) -> Result<i64, ProjectError> {
+    let chosen = serde_json::to_string(paths).map_err(|_| ProjectError::DatastoreUnavailable)?;
+    Ok(sqlx::query_scalar(
+        "SELECT COUNT(*) FROM change_set_entries e \
+         JOIN change_sets s ON s.id = e.change_set_id \
+         JOIN coding_tasks t ON t.id = s.coding_task_id \
+         WHERE s.project_id = ?1 AND e.state = 'pending' \
+         AND t.state NOT IN ('settled','set_aside') \
+         AND e.file IN (SELECT value FROM json_each(?2))",
+    )
+    .bind(project.to_string())
+    .bind(chosen)
+    .fetch_one(pool)
+    .await?)
+}
+
 /// Pending entries of one file in the project (Internal Logic 2.2).
 pub(crate) async fn pending_entries_for_file(
     pool: &SqlitePool,

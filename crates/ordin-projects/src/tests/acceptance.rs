@@ -372,7 +372,7 @@ async fn error_path_commit_with_undecided_changes() {
         .unwrap();
     let error = f
         .service
-        .commit(project.id, "Change", None)
+        .commit(project.id, "Change", None, None)
         .await
         .unwrap_err();
     assert_eq!(error.code(), "PROJ_UNDECIDED_CHANGES");
@@ -825,7 +825,11 @@ async fn the_engineer_s_git_views_read_the_repository() {
     let all = f.service.diff(project.id, None).await.unwrap();
     assert!(all.contains("new.txt"));
 
-    let commit = f.service.commit(project.id, "Tidy up", None).await.unwrap();
+    let commit = f
+        .service
+        .commit(project.id, "Tidy up", None, None)
+        .await
+        .unwrap();
     assert_eq!(commit.subject, "Tidy up");
     assert_eq!(commit.author, "Asha Rao");
     let history = f.service.history(project.id, None, 10).await.unwrap();
@@ -908,7 +912,7 @@ async fn the_engineer_s_commit_is_told_to_the_terminal_stream() {
     write(&folder, "README.md", "changed\n");
     let stream = crate::StreamId(uuid::Uuid::now_v7());
     f.service
-        .commit(project.id, "Say \"hi\"", Some(stream))
+        .commit(project.id, "Say \"hi\"", None, Some(stream))
         .await
         .unwrap();
     let text = f.streams.terminal_text(stream);
@@ -1163,7 +1167,11 @@ async fn an_entry_of_an_attempt_set_aside_can_no_longer_be_decided_or_hold_a_com
         .unwrap_err();
     assert_eq!(error.code(), "PROJ_TASK_STATE_INVALID");
     write(&folder, "README.md", "changed\n");
-    assert!(f.service.commit(project.id, "Free", None).await.is_ok());
+    assert!(f
+        .service
+        .commit(project.id, "Free", None, None)
+        .await
+        .is_ok());
     let again = f.service.keep_attempt(other.task.id).await.unwrap_err();
     assert_eq!(again.code(), "PROJ_TASK_STATE_INVALID");
 }

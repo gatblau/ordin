@@ -13,6 +13,8 @@
   // spec: ordin-desktop/components/ScreensModule#SM-CT-1
   // spec: ordin-desktop/components/ScreensModule#SM-CT-2
   // spec: ordin-desktop/components/ScreensModule#SM-CT-3
+  // spec: ordin-desktop/components/ScreensModule#SM-TM-1
+  // spec: ordin-desktop/components/ScreensModule#SM-RST-5
   import { onMount, tick } from 'svelte';
 
   import { answers } from '../backend/groups';
@@ -28,8 +30,11 @@
   import { focusChangesOn } from '../views/engineering/changes-focus';
   import { ENGINEERING_SCREENS } from '../views/engineering/register';
   import { OpenInIdeModel } from '../views/engineering/open-in-ide.svelte';
+  import { openCommitPane } from '../views/engineering/commit-pane.svelte';
+  import { firstRepositoryOf } from '../views/engineering/terminal-run.svelte';
   import { appOrNull } from '../views/fixed/util';
-  import { CodeTreeModel, codeReveal, editedFiles, foldersAbove, gitState, type CodeRepository, type GitMark } from './code-tree.svelte';
+  import NewCodingTaskDialog from './NewCodingTaskDialog.svelte';
+  import { CodeTreeModel, GIT_COLOUR, GIT_LETTER, codeReveal, editedFiles, foldersAbove, gitState, type CodeRepository, type GitMark } from './code-tree.svelte';
   import { openScreen } from './open-item';
   import { makeKey, SCREEN_IDS } from './screens';
 
@@ -50,6 +55,8 @@
   // svelte-ignore state_referenced_locally
   let open = $state(initiallyOpen);
   let menuFor = $state<string | null>(null);
+  let startingTask = $state(false);
+  const offersTask = $derived(answers(backend, 'ordin.send_message'));
   /** The repositories and folders unfolded, by `<place id>:<folder>`. */
   let unfolded = $state<string[]>([]);
   let ideError = $state<ServiceError | null>(null);
@@ -110,10 +117,14 @@
     for (const key of editedFiles) if (key.startsWith(prefix)) return true;
     return false;
   }
-  const GIT_LETTER: Readonly<Record<GitMark, string>> = { modified: 'M', new: 'A', renamed: 'R', conflicted: 'C' };
-  const GIT_COLOUR: Readonly<Record<GitMark, string>> = { modified: 'git-changed', new: 'git-new', renamed: 'git-changed', conflicted: 'git-conflict' };
 
   const first = $derived(model.repositories.find((r) => r.project !== null) ?? null);
+  // SM-TM-3: Ctrl+` falls back to the first repository under Code when no repository's screen is in front.
+  $effect(() => {
+    const projectId = first?.project?.id ?? null;
+    if (projectId === null) firstRepositoryOf.delete(workspaceId);
+    else firstRepositoryOf.set(workspaceId, projectId);
+  });
 
   function show(key: string): void {
     menuFor = null;
@@ -126,6 +137,14 @@
   // SM-CG-5.2: a repository's Markdown file opens as a document, on its repository's place.
   const documentOf = (placeId: string, path: string): string => makeKey(SCREEN_IDS.document, `${placeId}:${path}`);
   const isMarkdown = (path: string): boolean => /\.md$/i.test(path);
+
+  // SM-CP-9: Commit… after Review changes, in the Code group's and each repository row's menu; it opens the
+  // Commit pane for the repository (SM-CP-1).
+  // spec: ordin-desktop/components/ScreensModule#SM-CP-9
+  function commitOn(projectId: string): void {
+    menuFor = null;
+    openCommitPane(backend.id, workspaceId, projectId);
+  }
 
   // SM-CG-3: Review changes on a file opens Changes waiting at the file's first entry.
   function reviewFile(projectId: string, path: string): void {
@@ -242,8 +261,10 @@
   {/if}
 {/snippet}
 
-{#snippet menuButton(key: string, name: string)}
+{#snippet menuButton(key: string, name: string, terminalFor: string | null = null)}
   <span class="tree-actions" class:shown={menuFor === key}>
+    <!-- SM-TM-1: a repository row's Open terminal beside its ⋯, shown with the row's actions. -->
+    {#if terminalFor !== null}<button type="button" class="tree-action" data-testid="row-open-terminal" aria-label={t('code-open-terminal')} title={t('code-open-terminal')} onclick={() => show(terminalOf(terminalFor))}><Icon name="term" /></button>{/if}
     <button type="button" class="tree-action" aria-haspopup="menu" aria-expanded={menuFor === key} aria-label={t('more-actions-for', { name })} title={t('more-actions-tip')} onclick={() => (menuFor = menuFor === key ? null : key)}><Icon name="more" /></button>
   </span>
 {/snippet}
@@ -304,8 +325,11 @@
           {#if first?.project != null}
             {@const project = first.project}
             <button type="button" role="menuitem" onclick={() => show(changesOf(project.id))}><Icon name="eye" />{t('code-open-changes')}</button>
+            <button type="button" role="menuitem" onclick={() => commitOn(project.id)}><Icon name="check" />{t('commit-open')}</button>
             {@render ideItems(project.id, null, project.display_name)}
             <button type="button" role="menuitem" onclick={() => show(terminalOf(project.id))}><Icon name="term" />{t('code-open-terminal')}</button>
+            <!-- SM-RST-5: New coding task… after Open terminal. -->
+            {#if offersTask}<button type="button" role="menuitem" data-testid="code-new-task" onclick={() => { menuFor = null; startingTask = true; }}><Icon name="plus" />{t('code-task-new')}</button>{/if}
             {#if offersCheck}<button type="button" role="menuitem" onclick={() => void checkAgainstDocuments()}><Icon name="check" />{t('code-check-documents')}</button>{/if}
           {/if}
           {#if offersRemove && model.repositories[0] !== undefined}
@@ -333,10 +357,11 @@
               <!-- spec: ordin-desktop/components/ScreensModule#SM-CT-7
               -->
               <button type="button" class="tree-row leaf" style={indent(0)} onclick={() => void toggle(placeId, '')} oncontextmenu={(e) => contextMenu(e, key)}><span class="icon-tile"><Icon name={hostIcon(repo)} /></span><span class="tree-name">{project.display_name}{#if project.current_branch}<span class="branch">{project.current_branch}</span>{/if}</span>{#if repo.pending > 0}<span class="count" aria-label={t('code-row-waiting', { count: repo.pending })}>{repo.pending}</span>{/if}</button>
-              {@render menuButton(key, project.display_name)}
+              {@render menuButton(key, project.display_name, project.id)}
               {#if menuFor === key}
                 <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: project.display_name })} onkeydown={menuKey} use:focusFirst>
                   <button type="button" role="menuitem" onclick={() => show(changesOf(project.id))}><Icon name="eye" />{t('code-open-changes')}</button>
+                  <button type="button" role="menuitem" onclick={() => commitOn(project.id)}><Icon name="check" />{t('commit-open')}</button>
                   {@render ideItems(project.id, null, project.display_name)}
                   <button type="button" role="menuitem" onclick={() => show(terminalOf(project.id))}><Icon name="term" />{t('code-open-terminal')}</button>
                   <button type="button" role="menuitem" onclick={() => show(settingsOf(project.id))}><Icon name="info" />{t('code-open-settings')}</button>
@@ -350,6 +375,10 @@
       {/each}
     {/if}
   </div>
+{/if}
+
+{#if startingTask}
+  <NewCodingTaskDialog {backend} {workspaceId} onclose={() => (startingTask = false)} />
 {/if}
 
 {#if removing !== null}

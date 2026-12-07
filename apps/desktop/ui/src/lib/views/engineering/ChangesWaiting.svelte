@@ -1,9 +1,10 @@
 <script lang="ts">
   // Changes waiting for a project (engineering mode): each coding task with its request, test outcome
-  // and problems line (SM-SF-2), its entries accepted or rejected one by one, and the engineer's commit
-  // and push. Attempts at one request sit side by side, each with Keep this one.
+  // and problems line (SM-SF-2), its entries accepted or rejected one by one, and Commit…, which
+  // opens the Commit pane (SM-CP-8). Attempts at one request sit side by side, each with Keep this one.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-SF-2
+  // spec: ordin-desktop/components/ScreensModule#SM-CP-8
   import { onMount } from 'svelte';
 
   import { t } from '../../i18n/fluent';
@@ -11,16 +12,16 @@
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import ErrorLine from '../ErrorLine.svelte';
   import { ChangesController } from './changes.svelte';
+  import { openCommitPane } from './commit-pane.svelte';
   import { TASK_PREFIX, takeChangesFocus } from './changes-focus';
   import OpenInIde from './OpenInIde.svelte';
   import ProblemsLine from './ProblemsLine.svelte';
   import { projectOf } from './projects';
   import type { WorkflowBranch } from '../../service-api/types.gen';
 
-  let { backend, instance }: ScreenProps = $props();
+  let { backend, workspaceId, instance }: ScreenProps = $props();
 
   const controller = new ChangesController(backend.handle, instance ?? '');
-  let message = $state('');
   /** SM-CG-9: the branch whose Remove branch… confirmation is open. */
   let removing = $state.raw<WorkflowBranch | null>(null);
   const groups = $derived.by(() => {
@@ -141,19 +142,14 @@
       {#each controller.own as entry (entry.path)}<li>{entry.path}</li>{/each}
     </ul>
   {/if}
-  <form
-    class="commit"
-    onsubmit={(e) => {
-      e.preventDefault();
-      if (message.trim() !== '') void controller.commitAndPush(message.trim());
-    }}
-  >
-    <label>
-      {t('engineering-commit-message')}
-      <input type="text" bind:value={message} />
-    </label>
-    <button type="submit" class="primary" disabled={controller.busy || message.trim() === ''}>{t('engineering-commit-and-push')}</button>
-  </form>
+  <!-- SM-CP-8: the commit is made in the Commit pane; Commit… opens it for this repository. -->
+  <!-- spec: ordin-desktop/components/ScreensModule#SM-CP-8
+  -->
+  {#if (instance ?? '') !== '' && workspaceId !== null}
+    <div class="commit">
+      <button type="button" class="primary" data-testid="changes-commit-open" onclick={() => openCommitPane(backend.id, workspaceId ?? '', instance ?? '')}>{t('commit-open')}</button>
+    </div>
+  {/if}
   {#if removing}
     <ConfirmDialog
       title={t('changes-remove-branch-title', { branch: removing.branch })}
@@ -319,18 +315,6 @@
   }
   .commit {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-06);
     align-items: flex-start;
-  }
-  .commit label {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-04);
-    align-self: stretch;
-    font-size: 13px;
-  }
-  .commit input {
-    font: 13px var(--font-mono);
   }
 </style>

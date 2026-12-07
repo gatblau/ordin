@@ -123,7 +123,9 @@ describe('The Code group (SM-CG-1 to SM-CG-4)', () => {
     await click(row(target, 'Code'));
     expect(clean(row(target, 'supplier-portal').querySelector('.branch')?.textContent)).toBe('main');
     await openMenu(target, 'supplier-portal');
-    expect(items()).toEqual(['Review changes', 'Open in IntelliJ IDEA', 'Open terminal', 'Project settings', 'Copy path']);
+    // SM-CP-9: Commit… after Review changes.
+    // spec: ordin-desktop/components/ScreensModule#SM-CP-9
+    expect(items()).toEqual(['Review changes', 'Commit…', 'Open in IntelliJ IDEA', 'Open terminal', 'Project settings', 'Copy path']);
     await pick('Project settings');
     expect(front(app)).toBe(`project-settings:${PROJECT}`);
   });
@@ -200,7 +202,8 @@ describe('The Code group (SM-CG-1 to SM-CG-4)', () => {
   it('sends the question to the conversation from Check the code against the documents and opens no screen', async () => {
     const { app, transport, target } = await draw();
     await openMenu(target, 'Code');
-    expect(items()).toEqual(['Review changes', 'Open in IntelliJ IDEA', 'Open terminal', 'Check the code against the documents', 'Remove from this workspace…']);
+    // SM-CP-9: Commit… after Review changes.
+    expect(items()).toEqual(['Review changes', 'Commit…', 'Open in IntelliJ IDEA', 'Open terminal', 'Check the code against the documents', 'Remove from this workspace…']);
     const before = front(app);
     await pick('Check the code against the documents');
     const sent = transport.sent.find((s) => s.command === 'ordin.send_message');

@@ -58,6 +58,7 @@ pub const ALL_CODES: &[&str] = &[
     "PROJ_NOT_A_REPOSITORY",
     "PROJ_NOT_FOUND",
     "PROJ_ORIGIN_CHANGED",
+    "PROJ_PATH_NOT_CHANGED",
     "PROJ_PLACE_ALREADY_OPEN",
     "PROJ_PUSH_DENIED",
     "PROJ_PUSH_REFUSED",
@@ -106,6 +107,10 @@ pub enum ProjectError {
     NothingToCommit,
     #[error("PROJ_UNDECIDED_CHANGES")]
     UndecidedChanges,
+    /// A chosen path that is not a change of the working copy, or not confined.
+    // spec: ordin-desktop/components/ProjectService#PRJ-CP-1
+    #[error("PROJ_PATH_NOT_CHANGED")]
+    PathNotChanged,
     #[error("PROJ_BRANCH_EXISTS")]
     BranchExists,
     #[error("PROJ_WORKING_COPY_DIRTY")]
@@ -220,6 +225,7 @@ impl ProjectError {
             ProjectError::PushRefused => "PROJ_PUSH_REFUSED",
             ProjectError::NothingToCommit => "PROJ_NOTHING_TO_COMMIT",
             ProjectError::UndecidedChanges => "PROJ_UNDECIDED_CHANGES",
+            ProjectError::PathNotChanged => "PROJ_PATH_NOT_CHANGED",
             ProjectError::BranchExists => "PROJ_BRANCH_EXISTS",
             ProjectError::WorkingCopyDirty => "PROJ_WORKING_COPY_DIRTY",
             ProjectError::TooManyAttempts => "PROJ_TOO_MANY_ATTEMPTS",
