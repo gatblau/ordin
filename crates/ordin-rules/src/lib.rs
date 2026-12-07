@@ -74,8 +74,8 @@ pub const RUN_FACTS_TTL_SECONDS: u64 = 86_400;
 pub const BUNDLE_DIR_PREFIXES: [&str; 4] = ["/.apm/", "/knowledge/", "/acceptance/", "/brand/"];
 pub const BUNDLE_FILES: [&str; 3] = [
     "/AGENTS.md",
-    "/wrightrun-manifest.json",
-    "/wrightrun-declaration.yaml",
+    "/ordin-manifest.json",
+    "/ordin-declaration.yaml",
 ];
 pub const DUTY_ENDINGS: [&str; 5] = [
     "stop-present",

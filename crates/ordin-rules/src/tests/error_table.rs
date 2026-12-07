@@ -83,7 +83,7 @@ async fn a_control_names_a_tool_that_is_not_bound() {
         ..Gates::default()
     });
     let place = assert_load(f.engine.load_rule_set(s.clone()), "RULE_UNBOUND_TOOL");
-    assert_eq!(place, "wrightrun-declaration.yaml: gates.argument-rules[0]");
+    assert_eq!(place, "ordin-declaration.yaml: gates.argument-rules[0]");
     // A step gate, a called condition, a tools outcome and a reviewer that is not a sub-agent.
     s.declaration = declaring(Gates {
         steps: vec![StepGate {

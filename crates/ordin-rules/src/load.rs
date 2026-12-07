@@ -352,7 +352,7 @@ pub(crate) fn compile_set(
     };
 
     // A.2 The package's declaration, in declared order.
-    const DECL: &str = "wrightrun-declaration.yaml: ";
+    const DECL: &str = "ordin-declaration.yaml: ";
     let declaration = set.declaration.clone().unwrap_or_default();
     let gates = &declaration.gates;
     for (i, duty) in gates.duties.iter().enumerate() {

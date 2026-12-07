@@ -306,7 +306,7 @@ pub struct Gates {
     pub argument_rules: Vec<ArgumentRule>,
 }
 
-/// The parts of `wrightrun-declaration.yaml` this engine reads; parsed by the Package Inspector.
+/// The parts of `ordin-declaration.yaml` this engine reads; parsed by the Package Inspector.
 // spec: ordin-desktop/components/RulesEngine#SA-CLOSE-01
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]

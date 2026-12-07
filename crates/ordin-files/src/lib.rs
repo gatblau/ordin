@@ -116,8 +116,8 @@ pub const WF_BUNDLE_DIR_PREFIXES: [&str; 4] = ["/.apm/", "/knowledge/", "/accept
 /// WR-FileTree; ADR-098 keeps the declaration's file name.
 pub const WF_BUNDLE_FILES: [&str; 3] = [
     "/AGENTS.md",
-    "/wrightrun-manifest.json",
-    "/wrightrun-declaration.yaml",
+    "/ordin-manifest.json",
+    "/ordin-declaration.yaml",
 ];
 /// Extensions the incoming-file safety check refuses (Internal Logic 11.2).
 pub const INCOMING_REFUSED_EXTENSIONS: [&str; 26] = [

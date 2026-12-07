@@ -358,7 +358,7 @@ pub struct IntakeEntry {
     #[serde(default)]
     pub secret_env: Option<String>,
     #[serde(default = "signature_header")]
-    pub signature_header: String, // "X-Wrightrun-Signature"
+    pub signature_header: String, // "X-Ordin-Signature"
     #[serde(default)]
     pub timestamp_header: Option<String>,
     #[serde(default = "body_64k")]
@@ -1755,7 +1755,7 @@ fn message_field() -> String {
     "message".to_owned()
 }
 fn signature_header() -> String {
-    "X-Wrightrun-Signature".to_owned()
+    "X-Ordin-Signature".to_owned()
 }
 fn rs256() -> Vec<String> {
     vec!["RS256".to_owned()]

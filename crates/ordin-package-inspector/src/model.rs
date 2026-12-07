@@ -178,7 +178,7 @@ pub struct PackageModel {
     pub authority: Authority,
     pub authority_source: AuthoritySource,
     pub not_carried: Vec<NotCarried>,
-    /// SHA-256 hex of `wrightrun-declaration.yaml` when present.
+    /// SHA-256 hex of `ordin-declaration.yaml` when present.
     pub declaration_sha256: Option<String>,
     /// `reason` of each `Package` control line `load_rule_set` returned for the instance.
     pub declared_rules: Vec<String>,
