@@ -99,7 +99,6 @@ pub enum KnowledgeError {
     PublishFailed,
     #[error("KNOW_PROFILE_MISMATCH")]
     ProfileMismatch,
-    // wrightrun codes, carried unchanged
     #[error("KNOW_UNKNOWN_SOURCE")]
     UnknownSource,
     #[error("KNOW_UNKNOWN_KIND")]

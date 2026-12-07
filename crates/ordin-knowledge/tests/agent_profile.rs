@@ -1103,7 +1103,7 @@ async fn row_malformed_cursor_on_notes_or_entries(engine: Engine) {
 }
 
 #[tokio::test(flavor = "current_thread")]
-async fn the_tools_are_offered_to_the_hosted_agent_with_wrightruns_names() {
+async fn the_tools_are_offered_to_the_hosted_agent_with_ordins_names() {
     let ag = agent(Engine::Sqlite).await;
     let names: Vec<String> = ag.svc.tool_provider().servers()[0]
         .tools

@@ -1,4 +1,4 @@
-//! `parse_address` (RulesEngine.md *Internal Logic* I; wrightrun section E in Rust).
+//! `parse_address` (RulesEngine.md *Internal Logic* I).
 
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::sync::OnceLock;

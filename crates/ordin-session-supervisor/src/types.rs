@@ -103,7 +103,7 @@ pub trait SupervisorHost: Send + Sync + 'static {
     ) -> Vec<StartUpReportItem>;
     /// The route of a remote agent: `HostedAgent` or `SlackThread`; None when the agent is unknown.
     fn remote_route(&self, remote_agent_id: RemoteAgentId) -> Option<AdapterKind>;
-    /// Agent profile: wrightrun CommandExpansion over the obtained release's bundle.
+    /// Agent profile: CommandExpansion over the obtained release's bundle.
     async fn expand_command(
         &self,
         target: &RunTarget,

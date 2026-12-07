@@ -25,7 +25,7 @@ use crate::store::{self, enum_text};
 use crate::supervisor::{handle_of, Control, Extra, SessionSupervisor};
 use crate::types::{RunControls, StartRequest};
 
-/// A worker with a free place takes at most one record a second (wrightrun SA-77).
+/// A worker with a free place takes at most one record a second (SA-77).
 const TAKE_PAUSE: Duration = Duration::from_secs(1);
 /// The lease is renewed every 10 s (2D-4 *Run lease*: 30 s, renewed every 10 s).
 const RENEW_EVERY: Duration = Duration::from_secs(10);
@@ -621,7 +621,7 @@ pub(crate) async fn end_record(task: &mut RunTask, ending: &Ending) {
     } else {
         match ending.state {
             RunState::Completed => (RunEndKind::Completed, "finished", None),
-            // wrightrun's states have no `cancelled`: a stopped run is reported `interrupted`.
+            // The reported states have no `cancelled`: a stopped run is reported `interrupted`.
             RunState::Interrupted | RunState::Cancelled => {
                 (RunEndKind::Failed, "interrupted", ending.code.clone())
             }

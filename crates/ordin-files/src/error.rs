@@ -163,7 +163,7 @@ pub enum FileError {
     /// shared paging helper refused, carried as its string.
     #[error("{0}")]
     Invalid(&'static str),
-    /// Work folder (WR-FileTree codes); they keep wrightrun's names.
+    /// Work folder (WR-FileTree codes).
     // spec: ordin-desktop/components/FileService#SA-RECON-08
     #[error("{0}")]
     WorkFolder(&'static str),

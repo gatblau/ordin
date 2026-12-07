@@ -18,7 +18,7 @@ pub struct RunRecord {
     pub started_by: RunStarter,
     pub scope_id: ScopeId,
     pub request: RunRequest,
-    /// Gathered context; its shape is wrightrun's (LD-38).
+    /// Gathered context (LD-38).
     pub gathered_context: serde_json::Value,
     pub state: RunRecordState,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -144,7 +144,7 @@ pub struct AgentConfig {
     pub work_namespace: Option<String>,
     pub run_limit_minutes: u32,
     #[serde(default)]
-    pub writable_paths: Option<Vec<String>>, // None: whole work folder; Some([]): none (ADR-055 of wrightrun)
+    pub writable_paths: Option<Vec<String>>, // None: whole work folder; Some([]): none
     #[serde(default)]
     pub tools: ToolsConfig,
     #[serde(default)]
@@ -167,7 +167,7 @@ pub struct AgentConfig {
     pub mappings: Vec<OperationMapping>,
     #[serde(default)]
     pub auth: Option<AuthConfig>,
-    // ---- keys added by ordin (all optional; absent = wrightrun's behaviour, ADR-098 item 2) ----
+    // ---- keys added by ordin (all optional; absent = the default behaviour) ----
     #[serde(default)]
     pub harness: Option<HarnessChoice>, // chosen here; default Claude
     #[serde(default)]
@@ -240,7 +240,7 @@ pub struct ToolsConfig {
     pub http: Vec<HttpConnection>,
     #[serde(default)]
     pub publish: Vec<PublishConnection>,
-    /// wrightrun's Python plug-in contract is not kept (ADR-098 item 2); any item is refused (V-21).
+    /// No plug-in contract is offered; any item is refused (V-21).
     #[serde(default)]
     pub connectors: Vec<serde_json::Value>,
     #[serde(default)]
@@ -920,7 +920,7 @@ pub struct OperationMapping {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 pub struct ReachConfig {
-    /// Chat identifiers of the channels the agent answers in; absent = every enabled channel (wrightrun).
+    /// Chat identifiers of the channels the agent answers in; absent = every enabled channel.
     #[serde(default)]
     pub channels: Option<Vec<String>>,
     /// Chat identifiers of the people the agent answers in those channels; absent = every member.
@@ -1402,7 +1402,7 @@ pub struct Declaration {
 pub struct Manifest {
     pub schema_version: u32, // MANIFEST_SCHEMA_VERSION = 3 (Release Builder)
     pub ordin_version: String,
-    pub compiler: String, // "ordin <version>"; replaces wrightrun's apm_version
+    pub compiler: String, // "ordin <version>"
     pub package: PackageFacts,
     pub authority: Authority,
     pub instruction_count: u32,
@@ -1938,7 +1938,7 @@ pub struct HarnessToolPolicy {
     pub builtin_file_writing: bool, // false (ADR-098 item 3; C-79)
     pub builtin_file_reading_bundle_only: bool, // true (C-79)
     pub shell: bool,                // false (ADR-098 item 3: off)
-    pub web: bool,                  // false (assumed here: wrightrun offered no web tool)
+    pub web: bool,                  // false (assumed here: no web tool is offered)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

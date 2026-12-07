@@ -4,7 +4,7 @@
 //!
 //! Sources, strongest first: the application's own policy (folder grants, the shell policy, the
 //! approval policy for externally visible actions, the profile's email and server rules), the
-//! package's declaration in the wrightrun control vocabulary, and the agent's own tool policy,
+//! package's declaration in the control vocabulary, and the agent's own tool policy,
 //! which can only narrow. Every decision is journalled with the rule that produced it, and an *ask*
 //! becomes an approval through the Approval Service before the decision returns. Counters, locks
 //! and per-run facts live in the Journal's datastore (module `rules`).
@@ -57,7 +57,7 @@ pub use vocab::{
     StepGate, ToolDescription,
 };
 
-/// wrightrun A-18, SA-71.
+/// SA-71.
 pub const MAX_PATTERN_CHARS: usize = 200;
 /// Text a pattern or keyword list is matched against.
 pub const MAX_MATCH_CHARS: usize = 4000;

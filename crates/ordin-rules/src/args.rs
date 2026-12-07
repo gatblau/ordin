@@ -1,4 +1,4 @@
-//! Argument rules (RulesEngine.md *Internal Logic* D.5.8 and D.7.1; wrightrun section G.4).
+//! Argument rules (RulesEngine.md *Internal Logic* D.5.8 and D.7.1).
 
 use std::collections::HashMap;
 

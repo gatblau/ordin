@@ -618,7 +618,7 @@ impl RulesEngine {
         policy::check_email(&self.snapshot(), email)
     }
 
-    /// I. Public for wrightrun parity; used inside the engine by argument rules.
+    /// I. Public; used inside the engine by argument rules.
     pub fn parse_address(text: &str) -> Result<crate::types::Address, RulesError> {
         crate::address::parse(text)
     }
@@ -771,7 +771,7 @@ impl RulesEngine {
         store::prune_before(self.pool()?, cutoff.unix_millis()).await
     }
 
-    /// J. A rule kept as a setting (wrightrun section D).
+    /// J. A rule kept as a setting.
     pub fn check_setting_rule(
         &self,
         agent_instance_id: AgentInstanceId,

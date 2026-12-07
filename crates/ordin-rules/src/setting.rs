@@ -1,4 +1,4 @@
-//! `check_setting_rule` (RulesEngine.md *Internal Logic* J; wrightrun section D), and the reading
+//! `check_setting_rule` (RulesEngine.md *Internal Logic* J), and the reading
 //! of setting rules at a run's start (B.5).
 
 use std::sync::OnceLock;

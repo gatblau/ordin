@@ -1150,7 +1150,7 @@ fn result_line(n: usize, item: &KnowledgeItem, label: ResultLabel) -> String {
     )
 }
 
-/// The search result text (wrightrun's, verbatim).
+/// The search result text.
 fn render_results(results: &[SearchResult]) -> String {
     if results.is_empty() {
         return "No results.".to_owned();
