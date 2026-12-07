@@ -604,7 +604,11 @@ async fn a_rust_file_with_the_helper_missing_keeps_the_rust_id() {
     let f = ready().await;
     let (project, _) = f.project().await;
     *f.installer.program.lock().unwrap() = None;
-    let session = f.service.editor_open(project.id, "src/edge.rs").await.unwrap();
+    let session = f
+        .service
+        .editor_open(project.id, "src/edge.rs")
+        .await
+        .unwrap();
     assert_eq!(session.language.as_deref(), Some("rust"));
     assert_eq!(session.server_line, "highlighted · no language server");
     let refused = f
@@ -630,7 +634,11 @@ async fn a_rust_file_with_the_helper_missing_keeps_the_rust_id() {
 async fn a_rust_file_with_the_helper_present_starts_it() {
     let f = ready().await;
     let (project, _) = f.project().await;
-    let session = f.service.editor_open(project.id, "src/edge.rs").await.unwrap();
+    let session = f
+        .service
+        .editor_open(project.id, "src/edge.rs")
+        .await
+        .unwrap();
     assert_eq!(session.server_line, "Rust · rust-analyzer · Running");
     let plugins = f.service.language_plugins().await.unwrap();
     let rust = plugins.iter().find(|p| p.language == "rust").unwrap();
