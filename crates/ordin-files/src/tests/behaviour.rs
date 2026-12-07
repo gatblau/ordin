@@ -262,6 +262,28 @@ async fn previews_by_kind() {
         fx.service.preview(place.id, "blob.bin").await.unwrap(),
         Preview::None
     );
+    // FS-TXT-1: a file of no known kind that reads as text is shown as text; one with a NUL is not.
+    fx.put(
+        &place,
+        "LICENSE",
+        "Apache License\nVersion 2.0\n".as_bytes(),
+    );
+    match fx.service.preview(place.id, "LICENSE").await.unwrap() {
+        Preview::Text {
+            text,
+            markdown,
+            truncated,
+        } => {
+            assert_eq!(text, "Apache License\nVersion 2.0\n");
+            assert!(!markdown && !truncated);
+        }
+        other => panic!("{other:?}"),
+    }
+    fx.put(&place, "Makefile.bin", b"all:\x00");
+    assert_eq!(
+        fx.service.preview(place.id, "Makefile.bin").await.unwrap(),
+        Preview::None
+    );
     // An Office file gets a Quick Look thumbnail on macOS when it can; otherwise a Word, Excel or
     // PowerPoint file shows its text, one paragraph a line (FS-PV-1), and one that is not readable nothing.
     fx.put(&place, "memo.docx", b"not really a document");

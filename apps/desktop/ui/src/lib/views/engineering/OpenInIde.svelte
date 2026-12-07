@@ -115,6 +115,17 @@
     background: var(--color-accent-soft);
     color: var(--color-accent-ink);
   }
+  /* The wrapper can be as wide as its row (it holds the notice), so the list opens under the button,
+     from its start, and draws as a menu, not as a bulleted list (smoke test 2026-12-07, SM-TB-5). */
+  .open-in-ide :global(ul.tree-menu-list) {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+    list-style: none;
+    margin: 0;
+  }
+  .open-in-ide :global(ul.tree-menu-list > li) {
+    display: contents;
+  }
   .notice {
     font-size: 12px;
     color: var(--color-text-muted);

@@ -174,9 +174,11 @@
   }
 
   // SM-CG-1: choosing Code opens Changes waiting for its first repository and unfolds the group.
+  // SM-CG-10 (amends SM-CG-1): choosing Code folds and unfolds the group only; Changes waiting opens from
+  // a repository's menu.
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-10
   function chooseCode(): void {
     open = !open;
-    if (first?.project != null) show(changesOf(first.project.id));
   }
 
   async function toggle(placeId: string, folder: string): Promise<void> {
@@ -328,7 +330,9 @@
           {:else}
             {@const project = repo.project}
             <div class="tree-line">
-              <button type="button" class="tree-row" style={indent(0)} onclick={() => void toggle(placeId, '')} oncontextmenu={(e) => contextMenu(e, key)}><span class="icon-tile"><Icon name={hostIcon(repo)} /></span><span class="tree-name">{project.display_name}{#if project.current_branch}<span class="branch">{project.current_branch}</span>{/if}</span>{#if repo.pending > 0}<span class="count" aria-label={t('code-row-waiting', { count: repo.pending })}>{repo.pending}</span>{/if}</button>
+              <!-- spec: ordin-desktop/components/ScreensModule#SM-CT-7
+              -->
+              <button type="button" class="tree-row leaf" style={indent(0)} onclick={() => void toggle(placeId, '')} oncontextmenu={(e) => contextMenu(e, key)}><span class="icon-tile"><Icon name={hostIcon(repo)} /></span><span class="tree-name">{project.display_name}{#if project.current_branch}<span class="branch">{project.current_branch}</span>{/if}</span>{#if repo.pending > 0}<span class="count" aria-label={t('code-row-waiting', { count: repo.pending })}>{repo.pending}</span>{/if}</button>
               {@render menuButton(key, project.display_name)}
               {#if menuFor === key}
                 <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: project.display_name })} onkeydown={menuKey} use:focusFirst>

@@ -8,8 +8,9 @@
 #   docker build -f scripts/test-image/Dockerfile.ort --build-arg BASE=ordin-ci:1.96 -t ordin-ci:1.96 .
 #   docker tag ordin-ci:1.96 ordin-rust:1.96
 # `ordin-rust` is the same image: it once lacked Node, and nothing relies on that.
-FROM node:24-bookworm-slim AS node
-FROM rust:1.96-bookworm
+FROM node:24-trixie-slim AS node
+# Debian 13 (trixie): the prebuilt ONNX Runtime the memory service links needs glibc 2.38 and GCC 14's libstdc++.
+FROM rust:1.96-trixie
 
 # Tauri's Linux libraries (the desktop crate builds and its tests run), whisper.cpp's CMake and Clang
 # (the minutes switch), the audio and D-Bus headers (dictation, keychain), and the release scripts' tools.

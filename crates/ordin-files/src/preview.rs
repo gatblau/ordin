@@ -20,6 +20,18 @@ const IMAGE_PREVIEW_LIMIT: u64 = 20 * 1024 * 1024;
 const PDF_PREVIEW_LIMIT: u64 = 64 * 1024 * 1024;
 const THUMBNAIL_LIMIT: Duration = Duration::from_secs(10);
 
+/// FS-TXT-1: bytes read as text when they hold no NUL and are valid UTF-8, allowing one character
+/// cut short at the end of the read.
+fn reads_as_text(bytes: &[u8]) -> bool {
+    if bytes.contains(&0) {
+        return false;
+    }
+    match std::str::from_utf8(bytes) {
+        Ok(_) => true,
+        Err(e) => e.error_len().is_none() && bytes.len() - e.valid_up_to() < 4,
+    }
+}
+
 fn b64(bytes: &[u8]) -> String {
     base64::engine::general_purpose::STANDARD.encode(bytes)
 }
@@ -112,6 +124,31 @@ impl FileService {
                 return Ok(Preview::Thumbnail { png_b64: b64(&png) });
             }
             return office_text(abs, kind, size).await;
+        }
+        // FS-TXT-1: a file of no known kind (`LICENSE`, `Makefile`, `Dockerfile`, `.env.example`) is shown
+        // as text when its start reads as text: no NUL byte and valid UTF-8, a character cut at the end of
+        // the read allowed.
+        // spec: ordin-desktop/components/FileService#FS-TXT-1
+        if holder.is_some() {
+            return Ok(Preview::None);
+        }
+        let target = abs.clone();
+        let head = blocking(move || -> std::io::Result<Vec<u8>> {
+            use std::io::Read;
+            let mut buffer = Vec::new();
+            std::fs::File::open(&target)?
+                .take(PREVIEW_TEXT_BYTES as u64)
+                .read_to_end(&mut buffer)?;
+            Ok(buffer)
+        })
+        .await?
+        .map_err(|_| FileError::NotFound)?;
+        if reads_as_text(&head) {
+            return Ok(Preview::Text {
+                text: String::from_utf8_lossy(&head).into_owned(),
+                markdown: false,
+                truncated: size > PREVIEW_TEXT_BYTES as u64,
+            });
         }
         Ok(Preview::None)
     }

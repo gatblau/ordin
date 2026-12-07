@@ -2335,3 +2335,21 @@ Feature: A write claim refuses only while its run is alive (FS-LIVE)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-07 — A file of no known kind that reads as text is shown as text (FS-TXT-1) (user smoke test 2026-12-07; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 (smoke test: "any text file that is not recognised shows blank in the editor e.g. LICENSE"). Amends `preview` (FS-PV-1); adds no command, error or stored value.
+
+- **FS-TXT-1 Text by content.** `preview` of a file whose kind is not a text, HTML, PDF, image, Office or diagram kind (`LICENSE`, `Makefile`, `Dockerfile`, `.env.example`, `.bin`) reads at most `PREVIEW_TEXT_BYTES` from its start. When those bytes hold no NUL byte and are valid UTF-8 (a character cut short at the end of the read allowed), the answer is `Preview::Text { markdown: false, truncated: size > PREVIEW_TEXT_BYTES }`; otherwise `Preview::None`, as before. A diagram file keeps FS-DG-3 to FS-DG-5.
+
+```gherkin
+  Scenario: Happy path — LICENSE is shown as text (FS-TXT-1)
+    Given a file "LICENSE" holding "Apache License\nVersion 2.0\n"
+    When preview is called for it
+    Then the answer is Text "Apache License\nVersion 2.0\n", not Markdown, not truncated
+
+  Scenario: Edge — a file of no known kind holding a NUL byte (FS-TXT-1)
+    Given a file "Makefile.bin" holding "all:" and a NUL byte
+    When preview is called for it
+    Then the answer is None
+```

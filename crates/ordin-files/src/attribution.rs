@@ -180,7 +180,13 @@ impl FileService {
             let place: String = row.try_get("place_id")?;
             let path: String = row.try_get("path")?;
             let place = PlaceId::parse(&place).map_err(|_| FileError::DatastoreUnavailable)?;
-            self.attribute(place, &path).await?;
+            // A claimed path gone while it settles (its folder renamed or binned by the person, racing
+            // the background settling of FS-LIVE-2) has nothing to record; the claim still settles.
+            // spec: ordin-desktop/components/FileService#FS-LIVE-2
+            match self.attribute(place, &path).await {
+                Err(FileError::NotFound) => {}
+                other => other?,
+            }
         }
         sqlx::query("DELETE FROM agent_write_claims WHERE claim = ?1 AND path IS NOT NULL")
             .bind(claim)

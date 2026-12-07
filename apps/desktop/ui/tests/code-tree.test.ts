@@ -97,14 +97,15 @@ async function unfoldToFile(target: HTMLElement): Promise<void> {
 }
 
 describe('The Code group (SM-CG-1 to SM-CG-4)', () => {
-  // Scenario: Happy path — the Code group opens Changes waiting (SM-CG-1)
-  // spec: ordin-desktop/components/ScreensModule#SM-CG-1
-  it('shows Code with the changes waiting and opens Changes waiting for the repository', async () => {
+  // Scenario: Happy path — choosing Code unfolds the group and opens no screen (SM-CG-1, SM-CG-10)
+  // spec: ordin-desktop/components/ScreensModule#SM-CG-10
+  it('shows Code with the changes waiting and unfolds the group without opening a screen', async () => {
     const { app, transport, target } = await draw();
     const code = row(target, 'Code');
     expect(clean(code.querySelector('.count')?.getAttribute('aria-label'))).toBe('2 changes waiting for your review');
     await click(code);
-    expect(front(app)).toBe(`changes-waiting:${PROJECT}`);
+    expect(front(app)).toBeNull();
+    expect(code.closest('[role="treeitem"]')?.getAttribute('aria-expanded')).toBe('true');
     expect(transport.sent.some((s) => s.command === 'projects.for_place' && (s.input as { place_id: string }).place_id === PLACE)).toBe(true);
   });
 
@@ -315,6 +316,16 @@ describe('The Code tree as an IDE (SM-CT-1 to SM-CT-5)', () => {
     editedFiles.delete(`${PLACE}:src/edge.rs`);
     flushSync();
     expect(row(target, 'edge.rs').querySelector('.git-mark')).toBeNull();
+  });
+
+  // SM-CT-7: the repository row is the name as it is, with the branch after it in the muted style.
+  // spec: ordin-desktop/components/ScreensModule#SM-CT-7
+  it("draws the repository's name as it is and its branch after it", async () => {
+    const { target } = await draw({ replies: { 'files.list_folder': ideTree } });
+    await click(row(target, 'Code'));
+    const repo = row(target, 'supplier-portal');
+    expect(repo.classList.contains('leaf')).toBe(true);
+    expect(clean(repo.querySelector('.branch')?.textContent)).toBe('main');
   });
 
   // RISK-001: the group heading keeps its capitals.
