@@ -15,6 +15,7 @@ error-setup-language-server-not-approved = Tu configuración compartida no permi
 error-setup-language-server-not-found = El asistente de idioma de este lenguaje aún no está en este ordenador. Instálalo y vuelve a abrir el archivo.
 error-setup-language-server-path-invalid = No hay ningún programa en la ruta que indicaste para este asistente de idioma. Vuelve a elegir su archivo en Ajustes › Código.
 error-setup-language-server-platform-unsupported = Ese asistente de idioma no está disponible para este ordenador.
+error-setup-language-server-typescript-missing = El asistente de idioma de TypeScript está instalado, pero TypeScript no lo está, ni en este proyecto ni junto al asistente. Ejecuta `npm install -g typescript` o añade TypeScript al proyecto y vuelve a abrir el archivo.
 error-setup-language-server-untested = Esta versión del asistente de idioma aún no se ha comprobado en tu configuración compartida. Instala la versión que indica y vuelve a abrir el archivo.
 error-setup-language-toolchain-missing = Las herramientas propias del lenguaje no están en este ordenador, así que aún no se puede instalar su asistente de idioma.
 error-setup-language-toolchain-missing-go = Go no está en este ordenador, así que aún no se puede instalar su asistente de idioma. Instala Go y vuelve a comprobarlo.

@@ -10,12 +10,16 @@
   // spec: ordin-desktop/components/ScreensModule#SM-CG-4
   // spec: ordin-desktop/components/ScreensModule#SM-CG-5
   // spec: ordin-desktop/components/ScreensModule#SM-CG-6
+  // spec: ordin-desktop/components/ScreensModule#SM-CT-1
+  // spec: ordin-desktop/components/ScreensModule#SM-CT-2
+  // spec: ordin-desktop/components/ScreensModule#SM-CT-3
   import { onMount, tick } from 'svelte';
 
   import { answers } from '../backend/groups';
   import { askOrdin, canAsk } from '../blocks/ask';
   import { t } from '../i18n/fluent';
   import Icon from '../icons/Icon.svelte';
+  import { codeFileIcon, codeFileTint } from '../icons/kinds';
   import type { IconName } from '../icons/sprite';
   import type { FileEntry, Ide, ServiceError, SourceLink } from '../service-api/types.gen';
   import type { BackendState } from '../store/backend-state.svelte';
@@ -25,7 +29,7 @@
   import { ENGINEERING_SCREENS } from '../views/engineering/register';
   import { OpenInIdeModel } from '../views/engineering/open-in-ide.svelte';
   import { appOrNull } from '../views/fixed/util';
-  import { CodeTreeModel, type CodeRepository } from './code-tree.svelte';
+  import { CodeTreeModel, codeReveal, foldersAbove, gitState, type CodeRepository, type GitMark } from './code-tree.svelte';
   import { openScreen } from './open-item';
   import { makeKey, SCREEN_IDS } from './screens';
 
@@ -64,6 +68,40 @@
     void revision;
     if (given === undefined) void model.load();
   });
+
+  // SM-CT-3: the Git state is read again after a save or a commit elsewhere, and when the window regains focus.
+  let seenGit = gitState.revision;
+  $effect(() => {
+    const now = gitState.revision;
+    if (now === seenGit) return;
+    seenGit = now;
+    void model.refreshStatus();
+  });
+  // SM-TB-2: Show in Code unfolds the group, the repository and each folder above the file, then selects its row.
+  let selected = $state<string | null>(null);
+  let seenReveal = codeReveal.revision;
+  $effect(() => {
+    const now = codeReveal.revision;
+    if (now === seenReveal) return;
+    seenReveal = now;
+    void reveal(codeReveal.placeId, codeReveal.path);
+  });
+  async function reveal(placeId: string, path: string): Promise<void> {
+    if (!model.repositories.some((r) => r.link.place_id === placeId)) return;
+    open = true;
+    for (const folder of ['', ...foldersAbove(path)]) {
+      const key = `${placeId}:${folder}`;
+      if (!unfolded.includes(key)) unfolded = [...unfolded, key];
+      await model.list(placeId, folder);
+    }
+    selected = `${placeId}:${path}`;
+    await tick();
+    const row = document.querySelector<HTMLElement>(`[data-code-row="${CSS.escape(selected)}"]`);
+    row?.scrollIntoView?.({ block: 'nearest' });
+    row?.focus();
+  }
+  const GIT_LETTER: Readonly<Record<GitMark, string>> = { modified: 'M', new: 'A', renamed: 'R', conflicted: 'C' };
+  const GIT_COLOUR: Readonly<Record<GitMark, string>> = { modified: 'git-changed', new: 'git-new', renamed: 'git-changed', conflicted: 'git-conflict' };
 
   const first = $derived(model.repositories.find((r) => r.project !== null) ?? null);
 
@@ -215,15 +253,18 @@
     <!-- SM-CG-3: a folder row expands only; its menu holds no Open in item (SM-CG-4). -->
     <div role="treeitem" aria-selected="false" aria-expanded={unfolded.includes(key)} tabindex="-1" class="tree-leaf">
       <div class="tree-line">
-        <button type="button" class="tree-row" style={indent(depth)} onclick={() => void toggle(placeId, item.path)}><span class="icon-tile"><Icon name="folder" /></span><span class="tree-name">{item.name.replace(/\/$/, '')}</span></button>
+        <!-- SM-CT-1: the name as it is; SM-CT-3: a folder holding a changed file in the changed colour, no mark. -->
+        <button type="button" class="tree-row leaf" style={indent(depth)} onclick={() => void toggle(placeId, item.path)}><span class="icon-tile"><Icon name="folder" /></span><span class="tree-name" class:git-changed={repo.changedFolders.has(item.path.replace(/\/$/, ''))}>{item.name.replace(/\/$/, '')}</span></button>
       </div>
       {#if unfolded.includes(key)}{@render level(repo, projectId, placeId, item.path, depth + 1)}{/if}
     </div>
   {:else}
     {@const waiting = repo.pendingByFile.get(item.path) ?? 0}
-    <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf">
+    {@const icon = codeFileIcon(item.name)}
+    {@const git = repo.gitByFile.get(item.path)}
+    <div role="treeitem" aria-selected={selected === key} tabindex="-1" class="tree-leaf">
       <div class="tree-line">
-        <button type="button" class="tree-row leaf" style={indent(depth)} onclick={() => show(isMarkdown(item.path) ? documentOf(placeId, item.path) : editorOf(projectId, item.path))} oncontextmenu={(e) => contextMenu(e, key)}><span class="icon-tile"><Icon name={isMarkdown(item.path) ? 'page' : 'code'} /></span><span class="tree-name">{item.name}</span>{#if waiting > 0}<span class="count" aria-label={t(repo.bothChanged.has(item.path) ? 'code-row-both-changed' : 'code-row-waiting', { count: waiting })}>{waiting}</span>{/if}</button>
+        <button type="button" class="tree-row leaf" class:selected={selected === key} data-code-row={key} style={indent(depth)} onclick={() => show(isMarkdown(item.path) ? documentOf(placeId, item.path) : editorOf(projectId, item.path))} oncontextmenu={(e) => contextMenu(e, key)}><span class="icon-tile" data-tint={codeFileTint(icon)}><Icon name={icon} /></span><span class={['tree-name', git !== undefined && GIT_COLOUR[git]]}>{item.name}</span>{#if git !== undefined}<span class={['git-mark', GIT_COLOUR[git]]} role="img" aria-label={t(`code-row-git-${git}`)} title={t(`code-row-git-${git}`)}>{GIT_LETTER[git]}</span>{/if}{#if waiting > 0}<span class="count" aria-label={t(repo.bothChanged.has(item.path) ? 'code-row-both-changed' : 'code-row-waiting', { count: waiting })}>{waiting}</span>{/if}</button>
         {@render menuButton(key, item.name)}
         {#if menuFor === key}
           <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: item.name })} onkeydown={menuKey} use:focusFirst>
@@ -238,6 +279,8 @@
     </div>
   {/if}
 {/snippet}
+
+<svelte:window onfocus={() => void model.refreshStatus()} />
 
 {#if model.repositories.length > 0}
   <div role="treeitem" aria-selected="false" aria-expanded={open} tabindex="-1" class="tree-leaf" data-testid="tree-code">
@@ -312,6 +355,21 @@
     margin-inline-start: var(--space-06, 6px);
     color: var(--color-text-muted);
     font-size: 12px;
+  }
+  /* SM-CT-3, SM-CT-4: a row's Git state, by the name's colour and a letter mark before the waiting mark. */
+  .git-changed {
+    color: var(--color-git-changed);
+  }
+  .git-new {
+    color: var(--color-git-new);
+  }
+  .git-conflict {
+    color: var(--color-git-conflict);
+  }
+  .git-mark {
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 600;
   }
   .menu-sep {
     display: block;

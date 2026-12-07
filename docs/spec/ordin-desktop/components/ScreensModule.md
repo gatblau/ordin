@@ -9655,3 +9655,61 @@ Feature: The editor's language helper and Settings › Code (SM-ED, SM-LH)
     Then "Use a different gopls…" is not visible until More is chosen
 ```
 
+
+## Amendment 2026-12-07 — Editor toolbars, the Code tree as an IDE's, and a missing helper installed from the editor (SM-TB-1 to SM-TB-4, SM-CT-1 to SM-CT-5, SM-ED-6) (UX-A103, UX-A104, UX-A105; amends SM-CG-3, SM-CG-5.2, SM-ED-5; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed with recommendations ensure other analysers fix this too"): every control on the two editor screens is an icon. Source: user reports 2026-12-07 (plan 31). Adds no command, event or stored value: every command named below is already on the wire (`projects.status`, `projects.check_language_helper`, `projects.install_language_helper`, `files.list_folder`).
+
+- **SM-TB-1 The document screen's toolbar (amends SM-CG-5.2).** A document page draws one toolbar above its content holding, as icon buttons with their verb as accessible name and tooltip, in this order: **Open in editor** (`code-open-in-editor`, repository documents only), **Edit**, **Send back** (where it was drawn before) and the zoom control (moved from the preview pane). Edit mode keeps its own toolbar (**Done**, **Cancel**, unchanged).
+- **SM-TB-2 The document screen's quiet header (amends SM-CG-5.2).** The page body draws the document's icon and name, then the document. The location line, the `code-also-in-code` line and the last-change line are no longer drawn in the body. The page's ⋯ menu lists, in words: **Open in editor**, **Edit**, **Send back**, **Show in Code** (repository documents; selects the file's row in the Code tree) and the location as a disabled first line. The last change is the name's tooltip.
+- **SM-TB-3 The code editor's toolbar.** **Save** (disabled while the text is unchanged), **Discard edits** (disabled while unchanged) and **Open in [IDE]** (SM-CG-4) are icon buttons in one toolbar above the editor, with their verb as accessible name and tooltip, and are listed in words in the screen's ⋯ menu. The server line (SM-ED-5) is drawn at the toolbar's end in the muted style.
+- **SM-TB-4 Refusals.** Unchanged: a refusal is drawn by `ErrorLine` under the toolbar.
+- **SM-CT-1 Names as they are (amends SM-CG-3).** Folder and file rows of the Code group draw their names with no change of case; the group heading keeps its capitals.
+- **SM-CT-2 File-type icons.** A file row draws the icon of its type by extension, tinted by type: `.go` Go, `.rs` Rust, `.ts`/`.tsx` TypeScript, `.js`/`.mjs`/`.cjs`/`.jsx` JavaScript, `.java` Java, `.py` Python, `.json` JSON, `.yaml`/`.yml` YAML, `.toml` TOML, `.sh` shell, `.sql` SQL, `.html` HTML, `.css` CSS, `.svelte` Svelte, `.md` Markdown, and the document and image kinds of the Documents tree; any other file the plain file icon untinted. Each tint has a light and a dark value with at least 3:1 contrast against the row background.
+- **SM-CT-3 Git state on the row.** The Code group reads `projects.status { project_id }` for each repository when the group is drawn, after a save from the editor or the document page, after a commit, and when the window regains focus. A file whose `status` is `modified` draws its name in the changed colour and the mark `M`; `new` the new colour and `A`; `renamed` the changed colour and `R`; `conflicted` the conflict colour and `C`; the mark's accessible name is `code-row-git-modified`, `code-row-git-new`, `code-row-git-renamed` or `code-row-git-conflicted`. A folder containing any such file draws its name in the changed colour, with no mark. `deleted` entries draw nothing in the tree (they stay on *Changes waiting*). A refused `projects.status` leaves the rows uncoloured and draws nothing. The pending-changes mark of SM-CG-3 is drawn after the Git mark, unchanged.
+- **SM-CT-4 Colours.** Changed blue, new green, conflict red, each with light and dark values of at least 4.5:1 contrast against the row background, defined as tokens.
+- **SM-CT-5 The rail's top row stays in view.** The side rail's top row does not scroll with the tree.
+- **SM-ED-6 A missing helper from the editor (amends SM-ED-5; UX-A105).** When `projects.lsp_send` is refused with `PROJ_SERVER_NOT_FOUND`, or the session has a language and its server line says no language server after the person allowed helpers, the editor sends `projects.check_language_helper { language }` once and draws the answer under the toolbar with SM-LHS-2's line and buttons (**Install**, **Reinstall**, **Get [toolchain]**, **Check again**), and SM-LHS-3/SM-LHS-4's install behaviour. On `ready` the editor opens its session again. The generic `PROJ_SERVER_NOT_FOUND` sentence is not drawn. **Every language (user decision 2026-12-07).** After a start failure the editor reads `projects.language_plugins` and, where its language has `server_missing`, draws that message id's sentence (`error-<id>`) under the toolbar instead of the refusal's: `setup-language-server-missing-<language>` with SM-LHS-2's **Install**; any other id (a project-scoped cause, such as the Rust case below or a project whose own TypeScript or Go set-up the helper cannot use) with **Check again**, which sends `projects.check_language_helper` and then opens the session again. Where the project pins a Rust version that lacks rust-analyzer while the helper Ordin finds elsewhere is ready (ProjectService.md PRJ-LSF-10; `language_plugins` answers `server_missing` `setup-language-server-missing-rust-toolchain`), the editor draws that message's sentence (which names `rustup component add rust-analyzer`, run in the project's folder) with **Check again**, never Settings' ready line: Settings › Code checks the helper outside any project and stays ready.
+
+### Acceptance Criteria (Gherkin) — added scenarios
+
+```gherkin
+  Scenario: Happy path — a document reads like an editor (SM-TB-1, SM-TB-2)
+    Given rates.md of a linked repository is open as a document
+    Then the toolbar holds icon buttons named "Open in editor", "Edit", "Send back" and the zoom
+    And the body draws no location line, no "Also in Code" line and no last-change line
+    And the ⋯ menu lists Open in editor, Edit, Send back and Show in Code in words
+
+  Scenario: Happy path — the code editor's toolbar (SM-TB-3)
+    Given main.go is open in the code editor with no edits
+    Then Save and Discard edits are icon buttons and are disabled
+    When the person types
+    Then Save and Discard edits are enabled
+
+  Scenario: Happy path — names and icons (SM-CT-1, SM-CT-2)
+    Given a repository with folder "src" and file "edge.rs"
+    Then the folder row reads "src"
+    And the file row draws the Rust icon with the Rust tint
+
+  Scenario: Happy path — Git state colours (SM-CT-3)
+    Given projects.status answers [{path "src/edge.rs", status "modified"}, {path "new.go", status "new"}]
+    Then "edge.rs" is drawn in the changed colour with mark "M" named "Changed"
+    And "src" is drawn in the changed colour
+    And "new.go" is drawn in the new colour with mark "A"
+
+  Scenario: Error path — status refused (SM-CT-3)
+    Given projects.status is refused
+    Then no row is coloured and no error is drawn in the tree
+
+  Scenario: Error path — rust-analyzer missing (SM-ED-6)
+    Given the person allowed helpers and rust-analyzer is not on this computer
+    When edge.rs opens in the code editor
+    Then the editor reads "The Rust language helper (rust-analyzer) isn't on this computer yet. Install it with `rustup component add rust-analyzer`, then open the file again." with Install
+    And the sentence "The language helper for this language isn't on this computer yet" is not drawn
+
+  Scenario: Error path — the project's pinned Rust lacks rust-analyzer (SM-ED-6)
+    Given rust-toolchain.toml pins "1.96.0" without the rust-analyzer component
+    And Settings › Code reads rust-analyzer as ready
+    When edge.rs opens in the code editor
+    Then the editor reads "rust-analyzer isn't installed for this project's Rust version. Run `rustup component add rust-analyzer` in the project's folder, then open the file again." with Check again
+```

@@ -47,10 +47,16 @@ describe('The document page shows content only (SM-NS-4, SM-ASK-1; amended Janua
     await settled();
     const words = (target.textContent ?? '').replace(/[⁨⁩]/g, '');
     expect(target.querySelector('h2')?.textContent).toBe(PATH);
-    expect(words).toContain('In Sample documents › Q3');
+    // Amended 2026-12-07 (SM-TB-2): the location is the ⋯ menu's first line, disabled, not a body line.
+    expect(words).not.toContain('In Sample documents › Q3');
     expect(words).toContain("There's no preview of this kind of file.");
     const labels = [...target.querySelectorAll('button, summary')].map((b) => (b.textContent ?? '') + (b.getAttribute('aria-label') ?? ''));
-    for (const action of ['Ask', 'Open in its app', 'Move to Bin', 'More actions']) expect(labels.filter((l) => l.includes(action)), action).toEqual([]);
+    for (const action of ['Ask', 'Open in its app', 'Move to Bin']) expect(labels.filter((l) => l.includes(action)), action).toEqual([]);
+    (target.querySelector('[role="toolbar"] [aria-haspopup="menu"]') as HTMLButtonElement).click();
+    flushSync();
+    const location = target.querySelector('[role="menu"] [role="menuitem"]') as HTMLButtonElement;
+    expect((location.textContent ?? '').replace(/[⁨⁩]/g, '')).toBe('In Sample documents › Q3');
+    expect(location.disabled).toBe(true);
     expect(transport.sentOf('workspaces.links')[0]?.input).toEqual({ workspace_id: WS });
   });
 });

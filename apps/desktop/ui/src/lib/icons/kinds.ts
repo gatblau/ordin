@@ -101,6 +101,48 @@ export function fileKindTint(icon: IconName): string | undefined {
   }
 }
 
+/** A Code row's file-type icon by extension (SM-CT-2), each tinted by its own kind. */
+const CODE_FILE_ICON: Readonly<Record<string, IconName>> = {
+  go: 'lang-go',
+  rs: 'lang-rust',
+  ts: 'lang-ts',
+  tsx: 'lang-ts',
+  js: 'lang-js',
+  mjs: 'lang-js',
+  cjs: 'lang-js',
+  jsx: 'lang-js',
+  java: 'lang-java',
+  py: 'lang-py',
+  json: 'lang-json',
+  yaml: 'lang-yaml',
+  yml: 'lang-yaml',
+  toml: 'lang-toml',
+  sh: 'lang-sh',
+  sql: 'lang-sql',
+  html: 'lang-html',
+  css: 'lang-css',
+  svelte: 'lang-svelte',
+};
+
+/**
+ * A file row's icon in the Code group (SM-CT-2): its language's, else the Documents tree's document or
+ * image kind, else the plain file icon `code`, untinted.
+ */
+// spec: ordin-desktop/components/ScreensModule#SM-CT-2
+export function codeFileIcon(name: string): IconName {
+  const dot = name.lastIndexOf('.');
+  const ext = dot < 0 ? '' : name.slice(dot + 1).toLowerCase();
+  return CODE_FILE_ICON[ext] ?? fileKindIcon(name) ?? 'code';
+}
+
+/** The tint of a Code row's icon (SM-CT-2): a language icon its own kind, Markdown its own, others as V8. */
+// spec: ordin-desktop/components/ScreensModule#SM-CT-2
+export function codeFileTint(icon: IconName): string | undefined {
+  if (icon.startsWith('lang-')) return icon;
+  if (icon === 'md') return 'lang-md';
+  return fileKindTint(icon);
+}
+
 /** A part of an agent repository by kind (`ptIco`). */
 export function partKindIcon(kind: string): IconName {
   switch (kind) {

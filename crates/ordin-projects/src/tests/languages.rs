@@ -596,3 +596,86 @@ async fn prj_lsf_a_version_the_company_did_not_test() {
     assert!(!error.retryable());
     assert!(lock(&f.service.lsp.instances).is_empty(), "nothing starts");
 }
+
+// Scenario: Error path — rust-analyzer missing, from the editor (ScreensModule.md SM-ED-6)
+// spec: ordin-desktop/components/ProjectService#PRJ-LSF-3
+#[tokio::test]
+async fn a_rust_file_with_the_helper_missing_keeps_the_rust_id() {
+    let f = ready().await;
+    let (project, _) = f.project().await;
+    *f.installer.program.lock().unwrap() = None;
+    let session = f.service.editor_open(project.id, "src/edge.rs").await.unwrap();
+    assert_eq!(session.language.as_deref(), Some("rust"));
+    assert_eq!(session.server_line, "highlighted · no language server");
+    let refused = f
+        .service
+        .lsp_send(
+            session.stream,
+            json!({"method": "textDocument/didOpen", "params": {"textDocument": {"uri": session.document_uri, "languageId": "rust", "version": 1, "text": ""}}}),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), "PROJ_SERVER_NOT_FOUND");
+    let plugins = f.service.language_plugins().await.unwrap();
+    let rust = plugins.iter().find(|p| p.language == "rust").unwrap();
+    assert_eq!(
+        rust.server_missing.as_deref(),
+        Some("setup-language-server-missing-rust")
+    );
+    assert!(lock(&f.service.lsp.instances).is_empty(), "nothing starts");
+}
+
+// Scenario: Happy path — a Rust file with the helper present starts it (ScreensModule.md SM-ED-6)
+#[tokio::test]
+async fn a_rust_file_with_the_helper_present_starts_it() {
+    let f = ready().await;
+    let (project, _) = f.project().await;
+    let session = f.service.editor_open(project.id, "src/edge.rs").await.unwrap();
+    assert_eq!(session.server_line, "Rust · rust-analyzer · Running");
+    let plugins = f.service.language_plugins().await.unwrap();
+    let rust = plugins.iter().find(|p| p.language == "rust").unwrap();
+    assert_eq!(rust.server_missing, None);
+}
+
+// Scenario: Error path — TypeScript itself is in neither the project nor beside the helper (PRJ-LSF-11)
+// spec: ordin-desktop/components/ProjectService#PRJ-LSF-11
+#[tokio::test]
+async fn prj_lsf_typescript_missing_for_the_project_keeps_its_own_id() {
+    let f = ready().await;
+    let mut changed = settings();
+    changed.language_servers.insert(
+        "typescript".to_owned(),
+        ApprovedServers {
+            approved: vec![pin("typescript-language-server", "4.3.3")],
+            default: "typescript-language-server".to_owned(),
+        },
+    );
+    f.settings.send(changed).unwrap();
+    f.service.reconcile_settings().await.unwrap();
+    f.service
+        .configure_language("typescript", None, true, json!({}))
+        .await
+        .unwrap();
+    let (project, folder) = f.project().await;
+    // The stand-in helper has no TypeScript beside it, and the project has none of its own.
+    let session = f.service.editor_open(project.id, "main.ts").await.unwrap();
+    assert_eq!(session.server_line, "highlighted · no language server");
+    let error = f
+        .service
+        .start_instance(
+            InstanceKey::Editor(project.id, "typescript".to_owned()),
+            &folder,
+            "typescript",
+        )
+        .await
+        .err()
+        .expect("not started");
+    assert_eq!(error.code(), "PROJ_SERVER_NOT_FOUND");
+    let plugins = f.service.language_plugins().await.unwrap();
+    let typescript = plugins.iter().find(|p| p.language == "typescript").unwrap();
+    assert_eq!(
+        typescript.server_missing.as_deref(),
+        Some("setup-language-server-typescript-missing")
+    );
+    assert!(lock(&f.service.lsp.instances).is_empty(), "nothing starts");
+}

@@ -26,6 +26,56 @@ export interface CodeRepository {
    * engineer's and an agent's change to the same file (SM-CG-3, 11 §5.11).
    */
   bothChanged: ReadonlySet<string>;
+  /** The working copy's Git state by repository-relative file, `deleted` left out; empty when refused (SM-CT-3). */
+  gitByFile: ReadonlyMap<string, GitMark>;
+  /** The folders holding a file of `gitByFile`, drawn in the changed colour (SM-CT-3). */
+  changedFolders: ReadonlySet<string>;
+}
+
+/** The Git states a Code row draws (SM-CT-3); `deleted` draws nothing in the tree. */
+export type GitMark = 'modified' | 'new' | 'renamed' | 'conflicted';
+const GIT_MARKS: ReadonlySet<string> = new Set(['modified', 'new', 'renamed', 'conflicted']);
+
+/**
+ * Raised after a save or a commit in a repository (SM-CT-3): an open Code group reads its repositories'
+ * Git state again. No backend event carries this, so the screens that save or commit raise it here.
+ */
+// spec: ordin-desktop/components/ScreensModule#SM-CT-3
+export const gitState = $state({ revision: 0 });
+export function gitStateChanged(): void {
+  gitState.revision += 1;
+}
+
+/**
+ * **Show in Code** on a repository document's page (SM-TB-2): the Code group unfolds to the file's row,
+ * selects it and moves focus to it. Raised by the page; answered by every open Code group that holds the place.
+ */
+// spec: ordin-desktop/components/ScreensModule#SM-TB-2
+export const codeReveal = $state({ placeId: '', path: '', revision: 0 });
+export function revealInCode(placeId: string, path: string): void {
+  codeReveal.placeId = placeId;
+  codeReveal.path = path;
+  codeReveal.revision += 1;
+}
+
+/** The folders above `path` as the tree lists them (`"a/"`, `"a/b/"`), outermost first. */
+export function foldersAbove(path: string): string[] {
+  const parts = path.split('/').slice(0, -1);
+  return parts.map((_, i) => `${parts.slice(0, i + 1).join('/')}/`);
+}
+
+/** The Git state of a `projects.status` answer, and the folders that hold it (SM-CT-3). */
+function gitMarks(entries: ReadonlyArray<{ path: string; status: string }>): { byFile: Map<string, GitMark>; folders: Set<string> } {
+  const byFile = new Map<string, GitMark>();
+  const folders = new Set<string>();
+  for (const entry of entries) {
+    if (!GIT_MARKS.has(entry.status)) continue;
+    const path = entry.path.replace(/\\/g, '/').replace(/\/$/, '');
+    byFile.set(path, entry.status as GitMark);
+    const parts = path.split('/');
+    for (let i = 1; i < parts.length; i++) folders.add(parts.slice(0, i).join('/'));
+  }
+  return { byFile, folders };
 }
 
 /** A folder level of a repository: its entries, or the refusal to list it. */
@@ -71,7 +121,7 @@ export class CodeTreeModel {
   }
 
   async #repository(link: SourceLink): Promise<CodeRepository> {
-    const none = { link, project: null, pending: 0, pendingByFile: new Map<string, number>(), bothChanged: new Set<string>() };
+    const none = { link, project: null, pending: 0, pendingByFile: new Map<string, number>(), bothChanged: new Set<string>(), gitByFile: new Map<string, GitMark>(), changedFolders: new Set<string>() };
     const found = await this.#handle.call('projects.for_place', { place_id: link.place_id ?? '' });
     if (found.kind === 'error') return { ...none, error: found.error };
     if (found.result === null || found.result === undefined) return { ...none, error: notFound() };
@@ -89,12 +139,31 @@ export class CodeTreeModel {
       }
     }
     // spec: ordin-desktop/components/ScreensModule#SM-CG-3
+    // spec: ordin-desktop/components/ScreensModule#SM-CT-3
+    // Read for every repository; a refusal colours nothing and draws nothing.
     const both = new Set<string>();
-    if (byFile.size > 0) {
-      const status = await this.#handle.call('projects.status', { project_id: project.id });
-      if (status.kind === 'ok') for (const entry of status.result) if (byFile.has(entry.path)) both.add(entry.path);
-    }
-    return { link, project, error: null, pending, pendingByFile: byFile, bothChanged: both };
+    const status = await this.#handle.call('projects.status', { project_id: project.id });
+    const entries = status.kind === 'ok' ? status.result : [];
+    for (const entry of entries) if (byFile.has(entry.path)) both.add(entry.path);
+    const git = gitMarks(entries);
+    return { link, project, error: null, pending, pendingByFile: byFile, bothChanged: both, gitByFile: git.byFile, changedFolders: git.folders };
+  }
+
+  /** Reads `projects.status` again for every repository (SM-CT-3: after a save, a commit, the window's focus). */
+  // spec: ordin-desktop/components/ScreensModule#SM-CT-3
+  async refreshStatus(): Promise<void> {
+    const next = await Promise.all(
+      this.repositories.map(async (repo) => {
+        if (repo.project === null) return repo;
+        const status = await this.#handle.call('projects.status', { project_id: repo.project.id });
+        const entries = status.kind === 'ok' ? status.result : [];
+        const both = new Set<string>();
+        for (const entry of entries) if (repo.pendingByFile.has(entry.path)) both.add(entry.path);
+        const git = gitMarks(entries);
+        return { ...repo, bothChanged: both, gitByFile: git.byFile, changedFolders: git.folders };
+      }),
+    );
+    this.repositories = next;
   }
 
   /** The Code group's mark: the pending changes across every repository. */

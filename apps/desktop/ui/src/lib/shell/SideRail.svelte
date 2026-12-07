@@ -223,7 +223,13 @@
     font-size: 18px;
     color: var(--color-text);
   }
+  /* SM-CT-5: the rail's top row stays in view while the tree scrolls under it. */
+  /* spec: ordin-desktop/components/ScreensModule#SM-CT-5 */
   .find-row {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background: var(--color-surface);
     display: flex;
     gap: var(--space-04);
     align-items: center;

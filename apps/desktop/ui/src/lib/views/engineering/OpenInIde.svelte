@@ -24,8 +24,10 @@
     /** What is opened, named in the notice: the repository's or the file's name. */
     name: string;
     model?: OpenInIdeModel;
+    /** The icon-button form, for an editor's toolbar (SM-TB-3): the verb is the name and the tooltip. */
+    icon?: boolean;
   }
-  let { backend, projectId, path = null, name, model: given }: Props = $props();
+  let { backend, projectId, path = null, name, model: given, icon = false }: Props = $props();
   // svelte-ignore state_referenced_locally
   const model = given ?? new OpenInIdeModel(backend.handle);
   const app = appOrNull();
@@ -49,20 +51,25 @@
     {#if model.ides.length === 1}
       {@const ide = model.ides[0]}
       {#if ide !== undefined}
-        <button type="button" class="small" onclick={() => void open(ide)}>{t('open-in-ide', { ide: ide.name })}</button>
+        {#if icon}
+          <button type="button" class="icon-btn" aria-label={t('open-in-ide', { ide: ide.name })} title={t('open-in-ide', { ide: ide.name })} onclick={() => void open(ide)}><Icon name="code" size="small" /></button>
+        {:else}
+          <button type="button" class="small" onclick={() => void open(ide)}>{t('open-in-ide', { ide: ide.name })}</button>
+        {/if}
       {/if}
     {:else}
       <button
         type="button"
-        class="small"
+        class={icon ? 'icon-btn' : 'small'}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         aria-controls={menuId}
         aria-label={t('open-in-ide-menu')}
+        title={icon ? t('open-in-ide-menu') : undefined}
         onclick={() => (menuOpen = !menuOpen)}
         onkeydown={(e) => {
           if (e.key === 'Escape') menuOpen = false;
-        }}><Icon name="more" /></button
+        }}><Icon name={icon ? 'code' : 'more'} size={icon ? 'small' : undefined} /></button
       >
       {#if menuOpen}
         <ul id={menuId} class="tree-menu-list" role="menu" aria-label={t('open-in-ide-menu')}>
@@ -93,6 +100,20 @@
     flex-wrap: wrap;
     gap: var(--space-06);
     align-items: center;
+  }
+  /* The editor toolbar's icon button (MarkdownEditor.svelte `.md-tool`). */
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+    min-height: 0;
+    padding: 0;
+  }
+  .icon-btn[aria-expanded='true'] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-ink);
   }
   .notice {
     font-size: 12px;

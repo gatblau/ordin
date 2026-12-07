@@ -141,7 +141,8 @@ describe('SM-NS-4 — the document page', () => {
     const { state } = await backendWith({ groups: ['files', 'home', 'ordin', 'craft'] });
     const markup = text(html(DocumentPage, { backend: state, workspaceId: WS, instance: `${PLACE}:${PATH}` }));
     expect(markup).toContain('rates.md');
-    expect(markup).toContain('In Rates');
+    // Amended 2026-12-07 (SM-TB-2): the location is the ⋯ menu's first line, no longer drawn in the body.
+    expect(markup).not.toContain('In Rates');
     expect(markup).not.toContain(t('doc-move-to-bin'));
     expect(markup).not.toMatch(/Send back|Publish a copy/);
   });

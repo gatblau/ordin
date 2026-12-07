@@ -10,6 +10,7 @@
 import { exact, wellFormed } from '../../editor/confluence-storage';
 import { formatDate } from '../../format/intl';
 import { t } from '../../i18n/fluent';
+import { gitStateChanged } from '../../shell/code-tree.svelte';
 import type { FileVersion, FileVersionOrigin, Preview, PublishedCopy, ServiceError } from '../../service-api/types.gen';
 import { Announcer, lastSegment, type Handle } from '../fixed/util';
 
@@ -273,6 +274,8 @@ export class DocumentController {
       return false;
     }
     this.saveError = null;
+    // spec: ordin-desktop/components/ScreensModule#SM-CT-3
+    if (project !== null) gitStateChanged();
     this.editing = false;
     this.askingDiscard = false;
     this.savedNotSent = true;

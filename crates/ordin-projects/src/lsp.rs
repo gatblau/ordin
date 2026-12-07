@@ -556,6 +556,14 @@ impl ProjectService {
             self.keep_server_outcome(language, Some(ServerOutcome::Missing(id)));
             return Err(ProjectError::ServerNotFound);
         }
+        // PRJ-LSF-11: typescript-language-server refuses `initialize` with no TypeScript in the
+        // folder or beside it (PRJ-LHC-9), so it is not started and the cause is kept by its own id.
+        // spec: ordin-desktop/components/ProjectService#PRJ-LSF-11
+        if language == "typescript" && tsserver_choice(root, &launch.program) == TsServer::Missing {
+            let id = "setup-language-server-typescript-missing".to_owned();
+            self.keep_server_outcome(language, Some(ServerOutcome::Missing(id)));
+            return Err(ProjectError::ServerNotFound);
+        }
         self.make_room().await?;
         let mut command = Command::new(&launch.program);
         command

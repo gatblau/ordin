@@ -427,8 +427,14 @@ code-row-both-changed = { $count } { $count ->
     [one] change
    *[other] changes
 } waiting — you and the agent both changed this file
+# SM-CT-3: the accessible name of a Code row's Git mark (M, A, R, C).
+code-row-git-modified = Changed
+code-row-git-new = New
+code-row-git-renamed = Renamed
+code-row-git-conflicted = Conflict
 code-check-documents = Check the code against the documents
 code-show-as-document = Show as a document
+code-show-in-code = Show in Code
 code-also-in-code = Also { $path } in Code
 code-check-question = Does the code match the documents in this workspace?
 

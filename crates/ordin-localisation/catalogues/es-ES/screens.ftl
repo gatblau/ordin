@@ -427,8 +427,14 @@ code-row-both-changed = { $count } { $count ->
     [one] cambio espera
    *[other] cambios esperan
 } — tú y el agente cambiasteis este archivo
+# SM-CT-3: el nombre accesible de la marca Git de una fila de Código (M, A, R, C).
+code-row-git-modified = Cambiado
+code-row-git-new = Nuevo
+code-row-git-renamed = Renombrado
+code-row-git-conflicted = En conflicto
 code-check-documents = Comprobar el código con los documentos
 code-show-as-document = Mostrar como documento
+code-show-in-code = Mostrar en Código
 code-also-in-code = También { $path } en Código
 code-check-question = ¿El código coincide con los documentos de este espacio de trabajo?
 

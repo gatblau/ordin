@@ -15,6 +15,7 @@ error-setup-language-server-not-approved = Your shared settings don't allow that
 error-setup-language-server-not-found = The language helper for this language isn't on this computer yet. Install it, then open the file again.
 error-setup-language-server-path-invalid = There's no program at the path you set for this language helper. Choose its file again in Settings › Code.
 error-setup-language-server-platform-unsupported = That language helper isn't available for this computer.
+error-setup-language-server-typescript-missing = The TypeScript language helper is installed, but TypeScript itself isn't, in this project or beside the helper. Run `npm install -g typescript`, or add TypeScript to the project, then open the file again.
 error-setup-language-server-untested = This version of the language helper hasn't been checked in your shared settings yet. Install the version they list, then open the file again.
 error-setup-language-toolchain-missing = The language's own tools aren't on this computer, so its language helper can't be installed yet.
 error-setup-language-toolchain-missing-go = Go isn't on this computer, so its language helper can't be installed yet. Install Go, then check again.

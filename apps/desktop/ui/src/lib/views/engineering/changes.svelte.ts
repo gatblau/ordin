@@ -12,6 +12,7 @@ import type {
   StatusEntry,
   WorkflowBranch,
 } from '../../service-api/types.gen';
+import { gitStateChanged } from '../../shell/code-tree.svelte';
 import { Announcer, type Handle } from '../fixed/util';
 
 export class ChangesController {
@@ -154,6 +155,8 @@ export class ChangesController {
       this.error = commit.error;
       return false;
     }
+    // spec: ordin-desktop/components/ScreensModule#SM-CT-3
+    gitStateChanged();
     const push = await this.#handle.call('projects.push', { project_id: this.projectId });
     this.busy = false;
     if (push.kind === 'error') {

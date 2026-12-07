@@ -2,9 +2,12 @@
 // The Code group in the side tree (ScreensModule.md SM-CG-1 to SM-CG-4): one test per Gherkin scenario of
 // the amendment that Phase 5 of plan 29 builds, plus the file's waiting mark.
 import { flushSync, mount, unmount } from 'svelte';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import CodeTreeGroup from '../src/lib/shell/CodeTreeGroup.svelte';
+import { gitStateChanged, revealInCode } from '../src/lib/shell/code-tree.svelte';
 import { APP_KEY } from '../src/lib/shell/context';
 import { takeChangesFocus } from '../src/lib/views/engineering/changes-focus';
 import { ScreenAreaState } from '../src/lib/shell/screen-area.svelte';
@@ -243,5 +246,111 @@ describe('The Code group (SM-CG-1 to SM-CG-4)', () => {
     const { target } = await draw({ replies: { 'projects.status': ok([{ path: 'internal/invoice.go', status: 'modified' }]) } });
     await unfoldToFile(target);
     expect(clean(row(target, 'invoice.go').querySelector('.count')?.getAttribute('aria-label'))).toBe('1 change waiting — you and the agent both changed this file');
+  });
+});
+
+// The Code tree as an IDE's (ScreensModule.md amendment 2026-12-07, SM-CT-1 to SM-CT-5).
+describe('The Code tree as an IDE (SM-CT-1 to SM-CT-5)', () => {
+  const UI = join(__dirname, '..');
+  const ideTree = (input: unknown) => {
+    const folder = (input as { folder: string }).folder;
+    const items = folder === '' ? [entry('src', 'src/', true), entry('new.go', 'new.go', false), entry('old.txt', 'old.txt', false)] : [entry('edge.rs', 'src/edge.rs', false)];
+    return ok({ items, next_cursor: null });
+  };
+  async function unfoldSrc(target: HTMLElement): Promise<void> {
+    await click(row(target, 'Code'));
+    await click(row(target, 'supplier-portal'));
+    await click(row(target, 'src'));
+  }
+  const iconOf = (button: HTMLElement): { name: string | null | undefined; tint: string | null | undefined } => ({
+    name: button.querySelector('.icon-tile use')?.getAttribute('href'),
+    tint: button.querySelector('.icon-tile')?.getAttribute('data-tint'),
+  });
+
+  // Scenario: Happy path — names and icons (SM-CT-1, SM-CT-2)
+  // spec: ordin-desktop/components/ScreensModule#SM-CT-1
+  // spec: ordin-desktop/components/ScreensModule#SM-CT-2
+  it('draws the folder "src" as it is and edge.rs with the Rust icon and tint', async () => {
+    const { target } = await draw({ replies: { 'files.list_folder': ideTree } });
+    await unfoldSrc(target);
+    const src = row(target, 'src');
+    expect(clean(src.querySelector('.tree-name')?.textContent)).toBe('src');
+    // The leaf style draws a name with no change of case (tokens.css `.tree-row.leaf`).
+    expect(src.classList.contains('leaf')).toBe(true);
+    expect(readFileSync(join(UI, 'src/styles/tokens.css'), 'utf8')).toMatch(/\.tree-row\.leaf \{[^}]*text-transform: none;/);
+    const rs = iconOf(row(target, 'edge.rs'));
+    expect(String(rs.name)).toContain('i-lang-rust');
+    expect(rs.tint).toBe('lang-rust');
+    const plain = iconOf(row(target, 'old.txt'));
+    expect(String(plain.name)).toContain('i-code');
+    expect(plain.tint).toBeNull();
+  });
+
+  // Show in Code from a document page (SM-TB-2): the group unfolds to the file and selects its row.
+  // spec: ordin-desktop/components/ScreensModule#SM-TB-2
+  it('reveals and selects a file asked for by Show in Code', async () => {
+    const { target } = await draw({ replies: { 'files.list_folder': ideTree } });
+    revealInCode(PLACE, 'src/edge.rs');
+    await settle();
+    await settle();
+    flushSync();
+    const edge = row(target, 'edge.rs');
+    expect(edge.classList.contains('selected')).toBe(true);
+    expect(edge.closest('[role="treeitem"]')?.getAttribute('aria-selected')).toBe('true');
+  });
+
+  // RISK-001: the group heading keeps its capitals.
+  it("keeps the group heading's capitals", async () => {
+    const { target } = await draw({ replies: { 'files.list_folder': ideTree } });
+    expect(row(target, 'Code').classList.contains('leaf')).toBe(false);
+    expect(readFileSync(join(UI, 'src/styles/tokens.css'), 'utf8')).toMatch(/\.tree-row \{[^}]*text-transform: uppercase;/);
+  });
+
+  // Scenario: Happy path — Git state colours (SM-CT-3)
+  // spec: ordin-desktop/components/ScreensModule#SM-CT-3
+  it('colours a changed file and its folder, and a new file, with their marks', async () => {
+    const { target } = await draw({ replies: { 'files.list_folder': ideTree, 'projects.status': ok([{ path: 'src/edge.rs', status: 'modified' }, { path: 'new.go', status: 'new' }, { path: 'gone.go', status: 'deleted' }]) } });
+    await unfoldSrc(target);
+    const edge = row(target, 'edge.rs');
+    expect(edge.querySelector('.tree-name')?.classList.contains('git-changed')).toBe(true);
+    const mark = edge.querySelector('.git-mark');
+    expect(clean(mark?.textContent)).toBe('M');
+    expect(mark?.getAttribute('aria-label')).toBe('Changed');
+    expect(row(target, 'src').querySelector('.tree-name')?.classList.contains('git-changed')).toBe(true);
+    expect(row(target, 'src').querySelector('.git-mark')).toBeNull();
+    const added = row(target, 'new.go');
+    expect(added.querySelector('.tree-name')?.classList.contains('git-new')).toBe(true);
+    expect(clean(added.querySelector('.git-mark')?.textContent)).toBe('A');
+    expect(row(target, 'gone.go')).toBeUndefined();
+  });
+
+  // Scenario: Error path — status refused (SM-CT-3)
+  it('colours nothing and draws no error when projects.status is refused', async () => {
+    const { target } = await draw({ replies: { 'files.list_folder': ideTree, 'projects.status': err('PROJ_FILES_FAILED', 'The files could not be read.') } });
+    await unfoldSrc(target);
+    expect(target.querySelector('.git-mark, .git-changed, .git-new, .git-conflict')).toBeNull();
+    expect(target.querySelector('.error-line, [role=alert]')).toBeNull();
+  });
+
+  // SM-CT-3: a save or a commit elsewhere, and the window's focus, read the Git state again.
+  it('reads projects.status again after a save or a commit and on focus', async () => {
+    const { transport, target } = await draw({ replies: { 'files.list_folder': ideTree } });
+    const reads = (): number => transport.sentOf('projects.status').length;
+    const before = reads();
+    gitStateChanged();
+    await flush();
+    expect(reads()).toBe(before + 1);
+    window.dispatchEvent(new Event('focus'));
+    await flush();
+    expect(reads()).toBe(before + 2);
+    expect(target).toBeTruthy();
+  });
+
+  // SM-CT-5: the rail's top row is sticky, so the tree scrolls under it.
+  // spec: ordin-desktop/components/ScreensModule#SM-CT-5
+  it("keeps the rail's top row in view", () => {
+    const rail = readFileSync(join(UI, 'src/lib/shell/SideRail.svelte'), 'utf8');
+    expect(rail).toMatch(/<div class="find-row">/);
+    expect(rail).toMatch(/\.find-row \{[^}]*position: sticky;[^}]*inset-block-start: 0;/);
   });
 });

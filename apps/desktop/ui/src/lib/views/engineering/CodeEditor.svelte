@@ -6,21 +6,32 @@
   // The editor tells its language helper about the document and shows the helper's completion and
   // problems (SM-ED-1 to SM-ED-5).
   //
+  // Save, Discard edits and Open in [IDE] are icon buttons in one toolbar, also listed in words in the
+  // screen's ⋯ menu; the server line sits at the toolbar's end (SM-TB-3). A helper that did not start is
+  // said with its own sentence and Install or Check again (SM-ED-6).
+  //
   // spec: ordin-desktop/components/ScreensModule#SM-SF-3
   // spec: ordin-desktop/components/ScreensModule#SM-ED-1
+  // spec: ordin-desktop/components/ScreensModule#SM-TB-3
   import type * as Monaco from 'monaco-editor';
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
 
+  import { answers } from '../../backend/groups';
   import { t } from '../../i18n/fluent';
+  import Icon from '../../icons/Icon.svelte';
   import type { ScreenProps } from '../../shell/screens';
   import ErrorLine from '../ErrorLine.svelte';
   import { appOrNull, lastSegment } from '../fixed/util';
   import CodeCheckingBar from './CodeCheckingBar.svelte';
+  import EditorHelperLine from './EditorHelperLine.svelte';
   import OpenInIde from './OpenInIde.svelte';
+  import { EditorHelper } from './editor-helper.svelte';
+  import { OpenInIdeModel } from './open-in-ide.svelte';
   import { editorText, hubFor, type OpenEditor } from './editor-hub.svelte';
   import { LspClient, type HelperProblem } from './lsp-client.svelte';
   import { loadMonaco, languageFor } from './monaco';
   import { projectOf } from './projects';
+  import { gitStateChanged } from '../../shell/code-tree.svelte';
 
   let { backend, instance }: ScreenProps = $props();
 
@@ -52,8 +63,17 @@
 
   const bar = $derived(hub.bars.get(projectId));
   const editor = $derived(hub.editors.get(`${projectId}:${path}`));
+  // SM-TB-3: the IDEs are read once and shared by the toolbar's button and the ⋯ menu.
+  const ides = new OpenInIdeModel(handle);
+  const idesOffered = $derived(answers(backend, 'projects.ides') && answers(backend, 'projects.open_in_ide'));
+  let menuOpen = $state(false);
+  // SM-ED-6: the answer for a helper that did not start, one per opened session.
+  let fixer = $state<EditorHelper | null>(null);
+  /** The helper's refusal that SM-ED-6 replaces with its own line. */
+  const helperMissing = $derived(helper?.error?.code === 'PROJ_SERVER_NOT_FOUND');
 
   onMount(() => {
+    if (idesOffered) void ides.load();
     void start();
     return () => {
       for (const d of disposers) d();
@@ -62,6 +82,7 @@
   });
 
   onDestroy(() => {
+    fixer?.close();
     // SM-ED-2: didClose goes before the session closes.
     const closing = helper;
     helper = null;
@@ -113,6 +134,37 @@
   $effect(() => {
     connect(editor);
   });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-ED-6
+  $effect(() => {
+    const session = editor;
+    if (!helperMissing || session === undefined || session.language === null) return;
+    untrack(() => {
+      if (fixer?.stream === session.stream) return;
+      fixer?.close();
+      const next = new EditorHelper(handle, session.stream, session.language ?? '', reopen);
+      fixer = next;
+      void next.afterStartFailure();
+    });
+  });
+
+  // SM-ED-6: on `ready` after Install or Check again, the session is opened again.
+  $effect(() => {
+    if (fixer?.readyAfterAction) untrack(() => void reopen());
+  });
+
+  /** Closes the session and opens it again, so the Project Service starts the helper anew (SM-ED-6). */
+  async function reopen(): Promise<void> {
+    fixer?.close();
+    fixer = null;
+    const closing = helper;
+    helper = null;
+    helperStream = null;
+    await closing?.close();
+    await hub.close(`${projectId}:${path}`);
+    const opened = await hub.open(projectId, path);
+    if (!opened.ok) error = opened.error;
+  }
 
   async function start(): Promise<void> {
     await hub.loadProject(projectId);
@@ -185,6 +237,8 @@
       saved = text;
       dirty = false;
       saveError = null;
+      // SM-CT-3: the Code tree reads the Git state again after a save.
+      gitStateChanged();
       void helper?.saved();
     } else {
       saveError = out.error;
@@ -194,6 +248,17 @@
   function discard(): void {
     setText?.(saved);
     dirty = false;
+  }
+
+  function focusFirst(node: HTMLElement): void {
+    node.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus();
+  }
+
+  /** The ⋯ menu's Open in [IDE] (SM-TB-3): the toolbar button's own action. */
+  async function openIn(ide: import('../../service-api/types.gen').Ide): Promise<void> {
+    const name = lastSegment(path);
+    const notice = t('open-in-ide-opened', { name, ide: ide.name });
+    if (await ides.open(ide, projectId, path, notice)) app?.shell.announce(notice);
   }
 
   function onkeydown(event: KeyboardEvent): void {
@@ -217,15 +282,32 @@
     />
   {/if}
   <ErrorLine {error} />
-  {#if editor !== undefined}<p class="server-line">{editor.serverLine}</p>{/if}
-  <!-- SM-ED-5: a refusal of the helper, once, under the server line; the text stays editable. -->
-  <ErrorLine error={helper?.error ?? null} />
-  <div class="editor-actions">
-    <button type="button" class="small primary" disabled={!dirty} onclick={() => void save()}>{t('engineering-save')}</button>
-    <button type="button" class="small" disabled={!dirty} onclick={discard}>{t('engineering-discard-edits')}</button>
-    <!-- Open in [IDE] for this file (UX-A25); the Code group of the side tree is not drawn in this build. -->
-    {#if path !== ''}<OpenInIde {backend} {projectId} {path} name={lastSegment(path)} />{/if}
+  <!-- SM-TB-3: one toolbar of icon buttons, each named by its verb, with the server line at its end. -->
+  <div class="editor-actions" role="toolbar" aria-label={t('tree-node-menu', { name: lastSegment(path) })}>
+    <button type="button" class="icon-btn" data-testid="editor-save" aria-label={t('engineering-save')} title={t('engineering-save')} disabled={!dirty} onclick={() => void save()}><Icon name="save" size="small" /></button>
+    <button type="button" class="icon-btn" data-testid="editor-discard" aria-label={t('engineering-discard-edits')} title={t('engineering-discard-edits')} disabled={!dirty} onclick={discard}><Icon name="undo" size="small" /></button>
+    <!-- Open in [IDE] for this file (UX-A25, SM-CG-4), in its icon form. -->
+    {#if path !== ''}<OpenInIde {backend} {projectId} {path} name={lastSegment(path)} model={ides} icon />{/if}
+    <span class="menu-anchor">
+      <button type="button" class="icon-btn" aria-haspopup="menu" aria-expanded={menuOpen} aria-label={t('more-actions-for', { name: lastSegment(path) })} title={t('more-actions-tip')} onclick={() => (menuOpen = !menuOpen)}><Icon name="more" size="small" /></button>
+      {#if menuOpen}
+        <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: lastSegment(path) })} use:focusFirst onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); menuOpen = false; } }}>
+          <button type="button" role="menuitem" disabled={!dirty} onclick={() => { menuOpen = false; void save(); }}><Icon name="save" />{t('engineering-save')}</button>
+          <button type="button" role="menuitem" disabled={!dirty} onclick={() => { menuOpen = false; discard(); }}><Icon name="undo" />{t('engineering-discard-edits')}</button>
+          {#if path !== '' && idesOffered}
+            {#each ides.ides as ide (ide.id)}
+              <button type="button" role="menuitem" onclick={() => { menuOpen = false; void openIn(ide); }}><Icon name="code" />{t('open-in-ide', { ide: ide.name })}</button>
+            {/each}
+          {/if}
+        </div>
+      {/if}
+    </span>
+    {#if editor !== undefined}<span class="server-line">{editor.serverLine}</span>{/if}
   </div>
+  <!-- SM-TB-4, SM-ED-5: a refusal of the helper, once, under the toolbar; the text stays editable. A
+       helper that did not start is said by SM-ED-6's line instead of the generic refusal. -->
+  <ErrorLine error={helperMissing ? null : (helper?.error ?? null)} />
+  {#if fixer !== null}<EditorHelperLine helper={fixer} />{/if}
   <ErrorLine error={saveError} onretry={() => void save()} />
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   {#if editorFailed}<p class="server-line" role="alert" data-testid="editor-failed">{t('engineering-editor-failed')}</p>{/if}
@@ -269,7 +351,28 @@
   }
   .editor-actions {
     display: flex;
-    gap: var(--space-06);
+    gap: var(--space-04);
     align-items: center;
+  }
+  /* SM-TB-3: the server line at the toolbar's end, muted. */
+  .editor-actions .server-line {
+    margin-inline-start: auto;
+  }
+  .menu-anchor {
+    position: relative;
+  }
+  /* The editor toolbar's icon button (MarkdownEditor.svelte `.md-tool`). */
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+    min-height: 0;
+    padding: 0;
+  }
+  .icon-btn[aria-expanded='true'] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-ink);
   }
 </style>

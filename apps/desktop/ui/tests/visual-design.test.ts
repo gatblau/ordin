@@ -163,6 +163,9 @@ describe('VisualDesign — contrast of the default values (V7)', () => {
     ['--color-accent-ink', '--color-approval-background', 4.5],
     ['--color-on-status', '--color-accent', 4.5], ['--color-on-status', '--color-done', 4.5], ['--color-on-status', '--color-danger', 4.5],
     ...[1, 2, 3, 4, 5, 6, 7, 8].map((n): [string, string, number] => [`--chart-${n}`, '--color-surface', 3]),
+    // SM-CT-2, SM-CT-4: the Code group's file-type tints (3:1) and Git colours (4.5:1) on the row's background.
+    ...['go', 'rust', 'ts', 'js', 'java', 'py', 'json', 'yaml', 'toml', 'sh', 'sql', 'html', 'css', 'svelte', 'md'].flatMap((k): Array<[string, string, number]> => [[`--color-lang-${k}`, '--color-surface', 3], [`--color-lang-${k}`, '--color-background', 3]]),
+    ...['changed', 'new', 'conflict'].flatMap((k): Array<[string, string, number]> => [[`--color-git-${k}`, '--color-surface', 4.5], [`--color-git-${k}`, '--color-background', 4.5]]),
   ];
   it.each(PAIRS)('%s on %s passes %d:1 in both themes', (fg, bg, threshold) => {
     for (const theme of ['light', 'dark'] as const) {

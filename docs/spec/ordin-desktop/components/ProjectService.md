@@ -1,6 +1,6 @@
 # SPEC: Project Service
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (`FetchOutcome` and `CheckResult` are named `ProjectFetchOutcome` and `ProjectCheckResult`, apart from the Catalogue Service's and the Setup Assistant's types) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-01-29 (the push host a test may override, PROJ-SEAM-1 to PROJ-SEAM-3; Approved by the user 2026-01-29) · amended 2026-02-28 (a GitHub repository downloaded to this computer, PRJ-CL-1 to PRJ-CL-9; Approved) · amended 2026-12-06 (ADR-131: language servers the person installed, PRJ-LSF-1 to PRJ-LSF-6; default check commands, PRJ-CHK-1 to PRJ-CHK-5; Approved by the user 2026-12-06) · amended 2026-12-06 (several coding runs and workflows that change code, PRJ-MR-1 to PRJ-MR-3, PRJ-WFC-1 to PRJ-WFC-6; the commands the coding screens need, PRJ-CG-1 to PRJ-CG-9; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-134: a language helper's health check and install, PRJ-LHC-1 to PRJ-LHC-8; Approved by the user 2026-12-06) · amended 2026-12-06 (TypeScript for the TypeScript helper, PRJ-LHC-9; approved by the user 2026-12-06 (smoke-test fix)) · amended 2026-12-06 (every linked repository open as a project, PRJ-CG-10 to PRJ-CG-11; Approved by the user 2026-12-06)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (`FetchOutcome` and `CheckResult` are named `ProjectFetchOutcome` and `ProjectCheckResult`, apart from the Catalogue Service's and the Setup Assistant's types) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-01-29 (the push host a test may override, PROJ-SEAM-1 to PROJ-SEAM-3; Approved by the user 2026-01-29) · amended 2026-02-28 (a GitHub repository downloaded to this computer, PRJ-CL-1 to PRJ-CL-9; Approved) · amended 2026-12-06 (ADR-131: language servers the person installed, PRJ-LSF-1 to PRJ-LSF-6; default check commands, PRJ-CHK-1 to PRJ-CHK-5; Approved by the user 2026-12-06) · amended 2026-12-06 (several coding runs and workflows that change code, PRJ-MR-1 to PRJ-MR-3, PRJ-WFC-1 to PRJ-WFC-6; the commands the coding screens need, PRJ-CG-1 to PRJ-CG-9; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-134: a language helper's health check and install, PRJ-LHC-1 to PRJ-LHC-8; Approved by the user 2026-12-06) · amended 2026-12-06 (TypeScript for the TypeScript helper, PRJ-LHC-9; approved by the user 2026-12-06 (smoke-test fix)) · amended 2026-12-06 (every linked repository open as a project, PRJ-CG-10 to PRJ-CG-11; Approved by the user 2026-12-06) · amended 2026-12-07 (every language's start failure keeps a message id, PRJ-LSF-11; Approved by the user 2026-12-07)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.66.0
 > **Crate:** `ordin-projects` · **Build phase:** 5 · **Programs:** D P
@@ -2151,4 +2151,25 @@ Feature: A project's pinned Rust version without rust-analyzer (PRJ-LSF-10)
     Given the folder's toolchain has rust-analyzer
     When the editor opens a .rs file
     Then the instance starts as before
+```
+
+## Amendment 2026-12-07 — Every language's start failure keeps a message id (PRJ-LSF-11)
+
+> **Status:** Approved by the user 2026-12-07 ("ensure other analysers fix this too"). Source: ScreensModule.md SM-ED-6, which draws the kept message id from the editor. Every section above stays in force except where this amendment changes it.
+
+| Language | Cause in the project, detectable before the helper starts | Message id kept (`server_missing`) |
+|---|---|---|
+| `rust` | The folder's pinned toolchain lacks rust-analyzer (PRJ-LSF-10) | `setup-language-server-missing-rust-toolchain` (unchanged) |
+| `typescript` | Neither the folder's own `node_modules/typescript/lib/tsserver.js` nor a global TypeScript beside the helper (PRJ-LHC-9 `TsServer::Missing`) | `setup-language-server-typescript-missing` (new) |
+| `go` | None detectable today; a failure of gopls after it starts keeps no id | none |
+
+- **PRJ-LSF-11 TypeScript itself missing.** Before an instance for `typescript` starts in a folder, the TypeScript of PRJ-LHC-9 is looked for in that folder and beside the found program. When neither exists, no instance starts: the outcome kept for `typescript` is `Missing("setup-language-server-typescript-missing")` and the call fails with `PROJ_SERVER_NOT_FOUND`, so the editor draws the sentence `error-setup-language-server-typescript-missing` ("The TypeScript language helper is installed, but TypeScript itself isn't, in this project or beside the helper. Run `npm install -g typescript`, or add TypeScript to the project, then open the file again.") with **Check again** (SM-ED-6). Settings › Code's health check is unchanged: it answers `not_working` with problem `typescript_missing` (PRJ-LHC-9).
+
+```gherkin
+Feature: A TypeScript project with no TypeScript to use (PRJ-LSF-11)
+  Scenario: Error path — TypeScript itself is in neither the project nor beside the helper
+    Given typescript-language-server is found and no tsserver.js is in the project or beside it
+    When the editor opens a .ts file in that project
+    Then no typescript-language-server instance starts
+    And projects.language_plugins answers server_missing "setup-language-server-typescript-missing" for typescript
 ```
