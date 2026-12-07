@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import CodeTreeGroup from '../src/lib/shell/CodeTreeGroup.svelte';
-import { gitStateChanged, revealInCode } from '../src/lib/shell/code-tree.svelte';
+import { editedFiles, gitStateChanged, revealInCode } from '../src/lib/shell/code-tree.svelte';
 import { APP_KEY } from '../src/lib/shell/context';
 import { takeChangesFocus } from '../src/lib/views/engineering/changes-focus';
 import { ScreenAreaState } from '../src/lib/shell/screen-area.svelte';
@@ -145,6 +145,10 @@ describe('The Code group (SM-CG-1 to SM-CG-4)', () => {
     expect(clean(file.querySelector('.count')?.getAttribute('aria-label'))).toBe('1 change waiting for your review');
     await click(file);
     expect(front(app)).toBe(`code-editor:${PROJECT}:internal/invoice.go`);
+    // SM-TB-5: the editor's tab is titled with the file's name.
+    // spec: ordin-desktop/components/ScreensModule#SM-TB-5
+    const tab = app.screens.tabs(ScreenAreaState.scope(LOCAL, WS)).find((t) => t.key === `code-editor:${PROJECT}:internal/invoice.go`);
+    expect(tab?.title).toBe('invoice.go');
   });
 
   // Scenario: Happy path — Open in IntelliJ IDEA from a file row (SM-CG-4)
@@ -297,6 +301,20 @@ describe('The Code tree as an IDE (SM-CT-1 to SM-CT-5)', () => {
     const edge = row(target, 'edge.rs');
     expect(edge.classList.contains('selected')).toBe(true);
     expect(edge.closest('[role="treeitem"]')?.getAttribute('aria-selected')).toBe('true');
+  });
+
+  // SM-CT-6: a file with unsaved edits is drawn as changed, and so is its folder; clean again, it is not.
+  // spec: ordin-desktop/components/ScreensModule#SM-CT-6
+  it('draws a file with unsaved edits as changed until the edits are gone', async () => {
+    const { target } = await draw({ replies: { 'files.list_folder': ideTree } });
+    await unfoldSrc(target);
+    editedFiles.add(`${PLACE}:src/edge.rs`);
+    flushSync();
+    expect(row(target, 'edge.rs').querySelector('.git-mark')?.textContent).toBe('M');
+    expect(row(target, 'src').querySelector('.tree-name')?.classList.contains('git-changed')).toBe(true);
+    editedFiles.delete(`${PLACE}:src/edge.rs`);
+    flushSync();
+    expect(row(target, 'edge.rs').querySelector('.git-mark')).toBeNull();
   });
 
   // RISK-001: the group heading keeps its capitals.

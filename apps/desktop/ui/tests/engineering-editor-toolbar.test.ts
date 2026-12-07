@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import CodeEditor from '../src/lib/views/engineering/CodeEditor.svelte';
 import EditorHelperLine from '../src/lib/views/engineering/EditorHelperLine.svelte';
 import { EditorHelper } from '../src/lib/views/engineering/editor-helper.svelte';
-import { forgetProjects } from '../src/lib/views/engineering/projects';
+import { forgetProjects, rememberProject } from '../src/lib/views/engineering/projects';
 import { ok, settle } from './support/fake-backend';
 import { html, loadWindowCatalogue } from './support/ssr';
 import { backendWith, buttons, PROJECT, text } from './fixed-support';
@@ -52,6 +52,22 @@ describe('SM-TB-3 — the code editor toolbar', () => {
     expect(discard).toContain('disabled');
     // The ⋯ menu's button is in the toolbar.
     expect(buttons(out).some((b) => b.includes('aria-haspopup="menu"') && b.includes('More actions for'))).toBe(true);
+  });
+});
+
+describe('SM-TB-5 — the code editor toolbar after the smoke test', () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-TB-5
+  it('Happy path — Show in Code is a toolbar button; with several IDEs no IDE button is drawn beside the ⋯ menu', async () => {
+    forgetProjects();
+    const { state } = await backendWith({
+      setup: (tr) => tr.on('projects.ides', ok([{ id: 'idea', name: 'IntelliJ IDEA', enabled: true }, { id: 'code', name: 'VS Code', enabled: true }])),
+    });
+    rememberProject(state.handle.id, { id: PROJECT, place_id: 'place-1', display_name: 'ordin' } as never);
+    const out = html(CodeEditor, { backend: state, workspaceId: null, instance: `${PROJECT}:src/edge.rs` });
+    const show = buttons(out).find((b) => b.includes('aria-label="Show in Code"'));
+    expect(show).toBeDefined();
+    expect(show).toContain('title="Show in Code"');
+    expect(buttons(out).some((b) => b.includes('aria-label="Open in an IDE"') || b.includes('Open in IntelliJ IDEA'))).toBe(false);
   });
 });
 

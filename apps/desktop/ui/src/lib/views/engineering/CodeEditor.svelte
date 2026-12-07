@@ -31,7 +31,7 @@
   import { LspClient, type HelperProblem } from './lsp-client.svelte';
   import { loadMonaco, languageFor } from './monaco';
   import { projectOf } from './projects';
-  import { gitStateChanged } from '../../shell/code-tree.svelte';
+  import { editedFiles, gitStateChanged, revealInCode } from '../../shell/code-tree.svelte';
 
   let { backend, instance }: ScreenProps = $props();
 
@@ -71,6 +71,17 @@
   let fixer = $state<EditorHelper | null>(null);
   /** The helper's refusal that SM-ED-6 replaces with its own line. */
   const helperMissing = $derived(helper?.error?.code === 'PROJ_SERVER_NOT_FOUND');
+
+  // SM-CT-6: while the text differs from the saved file, the Code tree draws the file as changed.
+  // spec: ordin-desktop/components/ScreensModule#SM-CT-6
+  const placeId = $derived(projectOf(handle.id, projectId)?.place_id ?? null);
+  $effect(() => {
+    if (placeId === null || path === '') return;
+    const key = `${placeId}:${path}`;
+    if (dirty) editedFiles.add(key);
+    else editedFiles.delete(key);
+    return () => editedFiles.delete(key);
+  });
 
   onMount(() => {
     if (idesOffered) void ides.load();
@@ -287,13 +298,17 @@
     <button type="button" class="icon-btn" data-testid="editor-save" aria-label={t('engineering-save')} title={t('engineering-save')} disabled={!dirty} onclick={() => void save()}><Icon name="save" size="small" /></button>
     <button type="button" class="icon-btn" data-testid="editor-discard" aria-label={t('engineering-discard-edits')} title={t('engineering-discard-edits')} disabled={!dirty} onclick={discard}><Icon name="undo" size="small" /></button>
     <!-- Open in [IDE] for this file (UX-A25, SM-CG-4), in its icon form. -->
-    {#if path !== ''}<OpenInIde {backend} {projectId} {path} name={lastSegment(path)} model={ides} icon />{/if}
+    <!-- With several IDEs they are listed once, in the ⋯ menu; one IDE is also this button. -->
+    {#if path !== '' && ides.ides.length === 1}<OpenInIde {backend} {projectId} {path} name={lastSegment(path)} model={ides} icon />{/if}
+    <!-- SM-TB-2 for the editor (user request 2026-12-07): select this file's row in the Code tree. -->
+    {#if placeId !== null && path !== ''}<button type="button" class="icon-btn" data-testid="editor-show-in-code" aria-label={t('code-show-in-code')} title={t('code-show-in-code')} onclick={() => revealInCode(placeId, path)}><Icon name="folder" size="small" /></button>{/if}
     <span class="menu-anchor">
       <button type="button" class="icon-btn" aria-haspopup="menu" aria-expanded={menuOpen} aria-label={t('more-actions-for', { name: lastSegment(path) })} title={t('more-actions-tip')} onclick={() => (menuOpen = !menuOpen)}><Icon name="more" size="small" /></button>
       {#if menuOpen}
         <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: lastSegment(path) })} use:focusFirst onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); menuOpen = false; } }}>
           <button type="button" role="menuitem" disabled={!dirty} onclick={() => { menuOpen = false; void save(); }}><Icon name="save" />{t('engineering-save')}</button>
           <button type="button" role="menuitem" disabled={!dirty} onclick={() => { menuOpen = false; discard(); }}><Icon name="undo" />{t('engineering-discard-edits')}</button>
+          {#if placeId !== null && path !== ''}<button type="button" role="menuitem" onclick={() => { menuOpen = false; revealInCode(placeId, path); }}><Icon name="folder" />{t('code-show-in-code')}</button>{/if}
           {#if path !== '' && idesOffered}
             {#each ides.ides as ide (ide.id)}
               <button type="button" role="menuitem" onclick={() => { menuOpen = false; void openIn(ide); }}><Icon name="code" />{t('open-in-ide', { ide: ide.name })}</button>
@@ -360,6 +375,11 @@
   }
   .menu-anchor {
     position: relative;
+  }
+  /* The toolbar sits at the screen's start, so its menu opens towards the screen, not off its edge. */
+  .menu-anchor :global(.tree-menu-list) {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
   }
   /* The editor toolbar's icon button (MarkdownEditor.svelte `.md-tool`). */
   .icon-btn {

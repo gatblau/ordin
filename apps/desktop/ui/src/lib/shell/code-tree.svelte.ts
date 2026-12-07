@@ -58,6 +58,13 @@ export function revealInCode(placeId: string, path: string): void {
   codeReveal.revision += 1;
 }
 
+/**
+ * Files with unsaved edits in an open code editor, as `<place id>:<path>` (SM-CT-3): the Code tree draws
+ * them as changed while they are edited, before the save reaches Git.
+ */
+// spec: ordin-desktop/components/ScreensModule#SM-CT-6
+export const editedFiles = new SvelteSet<string>();
+
 /** The folders above `path` as the tree lists them (`"a/"`, `"a/b/"`), outermost first. */
 export function foldersAbove(path: string): string[] {
   const parts = path.split('/').slice(0, -1);

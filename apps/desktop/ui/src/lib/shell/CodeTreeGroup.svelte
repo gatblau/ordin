@@ -29,7 +29,7 @@
   import { ENGINEERING_SCREENS } from '../views/engineering/register';
   import { OpenInIdeModel } from '../views/engineering/open-in-ide.svelte';
   import { appOrNull } from '../views/fixed/util';
-  import { CodeTreeModel, codeReveal, foldersAbove, gitState, type CodeRepository, type GitMark } from './code-tree.svelte';
+  import { CodeTreeModel, codeReveal, editedFiles, foldersAbove, gitState, type CodeRepository, type GitMark } from './code-tree.svelte';
   import { openScreen } from './open-item';
   import { makeKey, SCREEN_IDS } from './screens';
 
@@ -99,6 +99,16 @@
     const row = document.querySelector<HTMLElement>(`[data-code-row="${CSS.escape(selected)}"]`);
     row?.scrollIntoView?.({ block: 'nearest' });
     row?.focus();
+  }
+  // SM-CT-3: a file with unsaved edits in an open editor is drawn as changed, and so are its folders.
+  function gitOf(repo: CodeRepository, placeId: string, path: string): GitMark | undefined {
+    return repo.gitByFile.get(path) ?? (editedFiles.has(`${placeId}:${path}`) ? 'modified' : undefined);
+  }
+  function folderChanged(repo: CodeRepository, placeId: string, folder: string): boolean {
+    if (repo.changedFolders.has(folder)) return true;
+    const prefix = `${placeId}:${folder}/`;
+    for (const key of editedFiles) if (key.startsWith(prefix)) return true;
+    return false;
   }
   const GIT_LETTER: Readonly<Record<GitMark, string>> = { modified: 'M', new: 'A', renamed: 'R', conflicted: 'C' };
   const GIT_COLOUR: Readonly<Record<GitMark, string>> = { modified: 'git-changed', new: 'git-new', renamed: 'git-changed', conflicted: 'git-conflict' };
@@ -254,14 +264,14 @@
     <div role="treeitem" aria-selected="false" aria-expanded={unfolded.includes(key)} tabindex="-1" class="tree-leaf">
       <div class="tree-line">
         <!-- SM-CT-1: the name as it is; SM-CT-3: a folder holding a changed file in the changed colour, no mark. -->
-        <button type="button" class="tree-row leaf" style={indent(depth)} onclick={() => void toggle(placeId, item.path)}><span class="icon-tile"><Icon name="folder" /></span><span class="tree-name" class:git-changed={repo.changedFolders.has(item.path.replace(/\/$/, ''))}>{item.name.replace(/\/$/, '')}</span></button>
+        <button type="button" class="tree-row leaf" style={indent(depth)} onclick={() => void toggle(placeId, item.path)}><span class="icon-tile"><Icon name="folder" /></span><span class="tree-name" class:git-changed={folderChanged(repo, placeId, item.path.replace(/\/$/, ''))}>{item.name.replace(/\/$/, '')}</span></button>
       </div>
       {#if unfolded.includes(key)}{@render level(repo, projectId, placeId, item.path, depth + 1)}{/if}
     </div>
   {:else}
     {@const waiting = repo.pendingByFile.get(item.path) ?? 0}
     {@const icon = codeFileIcon(item.name)}
-    {@const git = repo.gitByFile.get(item.path)}
+    {@const git = gitOf(repo, placeId, item.path)}
     <div role="treeitem" aria-selected={selected === key} tabindex="-1" class="tree-leaf">
       <div class="tree-line">
         <button type="button" class="tree-row leaf" class:selected={selected === key} data-code-row={key} style={indent(depth)} onclick={() => show(isMarkdown(item.path) ? documentOf(placeId, item.path) : editorOf(projectId, item.path))} oncontextmenu={(e) => contextMenu(e, key)}><span class="icon-tile" data-tint={codeFileTint(icon)}><Icon name={icon} /></span><span class={['tree-name', git !== undefined && GIT_COLOUR[git]]}>{item.name}</span>{#if git !== undefined}<span class={['git-mark', GIT_COLOUR[git]]} role="img" aria-label={t(`code-row-git-${git}`)} title={t(`code-row-git-${git}`)}>{GIT_LETTER[git]}</span>{/if}{#if waiting > 0}<span class="count" aria-label={t(repo.bothChanged.has(item.path) ? 'code-row-both-changed' : 'code-row-waiting', { count: waiting })}>{waiting}</span>{/if}</button>
