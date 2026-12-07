@@ -1,6 +1,6 @@
 # SPEC: GracefulShutdown
 
-> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-115) · **Mode:** greenfield · **derivedFromHld:** 0.66.0
+> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-115) · **Mode:** greenfield · **derivedFromHld:** 0.92.0
 > **Implemented in:** `apps/desktop` (`Core::shutdown`, OrdinDesktop.md *Internal Logic* steps 10–11), `apps/server` (*orderly stop*, OrdinServer.md *Internal Logic* step 11, decision P4-2), `ordin-session-supervisor` (`shutdown`, `runs_going`, `stop_taking_runs`, `wait_for_runs`; SessionSupervisor.md H.5, I, SA-CLOSE-03), `ordin-caller-api` (`serve`, `SHUTDOWN_SECONDS`), `ordin-job-runner` (`JOB_STOP_GRACE_SECONDS`). Each module's own `shutdown()` or cancellation token is its spec's; this concern fixes the order and the bounds. The cancellation type is `tokio_util::sync::CancellationToken` (05 — *Utility and cryptography crates*).
 
 ## Purpose
@@ -9,7 +9,7 @@ Fixes, for each program, what ends the program (a person's quit, the operating s
 
 ## Approach
 
-One ordered, bounded stop sequence per program, written in the composition root (2B-1 rule 3), since only the program holds every module. Each step has a time bound; an overrun is logged with the program's step-timeout code and the next step runs, so one stuck module cannot keep the journal from closing. Producers stop first (entry points refuse new work), then the Session Supervisor ends or drains runs, then providers and hubs, then the Hook Relay, then the Journal and the datastore last. The personal server stops the same modules as the desktop, in the desktop's order, preceded by its own inputs (Channel Gateway, Remote API, Trigger Service), and lets running runs finish until 30 s after the signal before cancelling them; the agent profile never cuts a run short (decision P4-2). Rejected: each module subscribing to the signal on its own, because the order (journal last) could not be guaranteed; an unbounded wait for runs on the desktop and personal server, because a hung harness would block quit (SA-STOP-01 sets 10 s on the desktop); cutting agent-profile runs short at `SIGTERM`, because a run instance's stop period is sized to the run limit (wrightrun *GracefulShutdown*).
+One ordered, bounded stop sequence per program, written in the composition root (2B-1 rule 3), since only the program holds every module. Each step has a time bound; an overrun is logged with the program's step-timeout code and the next step runs, so one stuck module cannot keep the journal from closing. Producers stop first (entry points refuse new work), then the Session Supervisor ends or drains runs, then providers and hubs, then the Hook Relay, then the Journal and the datastore last. The personal server stops the same modules as the desktop, in the desktop's order, preceded by its own inputs (Channel Gateway, Remote API, Trigger Service), and lets running runs finish until 30 s after the signal before cancelling them; the agent profile never cuts a run short (decision P4-2). Rejected: each module subscribing to the signal on its own, because the order (journal last) could not be guaranteed; an unbounded wait for runs on the desktop and personal server, because a hung harness would block quit (SA-STOP-01 sets 10 s on the desktop); cutting agent-profile runs short at `SIGTERM`, because a run instance's stop period is sized to the run limit.
 
 ## Applicability by program
 
@@ -17,7 +17,7 @@ One ordered, bounded stop sequence per program, written in the composition root 
 |---|---|---|---|
 | Desktop (D) | Yes | Ask before ending running sessions; then the bounded sequence of *Internal Logic* A; sleep marks sessions that cannot continue *interrupted* on wake. | SA-XC-13, SA-STOP-01; OrdinDesktop.md steps 10–11 |
 | Personal server (P) | Yes | `SIGTERM`/`SIGINT` runs sequence B without asking: the desktop's modules in the desktop's order after the server's own inputs; runs may finish until 30 s after the signal; the stop ends at most 54 s after the signal, inside systemd `TimeoutStopSec=60s` and the container's 60 s stop period. | SA-XC-13, SA-STOP-01; OrdinServer.md step 11.1 (P4-2) |
-| Agent profile (A) | Yes | wrightrun's *GracefulShutdown* order per role (sequence C), single and scaled shapes alike: readiness 503 at once, no new run, runs finish within the deployment's stop period and are never cut short by ordin, workers checkpoint jobs. The single shape also sends `STOPPING=1` first and writes `run/clean-stop` last. | SA-XC-13, SA-STOP-01; OrdinServer.md step 11.2 (P4-2); SessionSupervisor.md H.5, SA-CLOSE-03 |
+| Agent profile (A) | Yes | The agent-profile stop order per role (sequence C), single and scaled shapes alike: readiness 503 at once, no new run, runs finish within the deployment's stop period and are never cut short by ordin, workers checkpoint jobs. The single shape also sends `STOPPING=1` first and writes `run/clean-stop` last. | SA-XC-13, SA-STOP-01; OrdinServer.md step 11.2 (P4-2); SessionSupervisor.md H.5, SA-CLOSE-03 |
 
 ## Shared Context
 
@@ -37,8 +37,8 @@ One ordered, bounded stop sequence per program, written in the composition root 
 | Agent profile: runs at `SIGTERM` | never cut short by ordin; a run still executing when the process ends keeps its Run Queue record `executing` until its lease lapses and is then recorded `interrupted` by another instance's `mark_interrupted` | Session Supervisor, Run Queue | P4-2; SessionSupervisor.md H.5, SA-CLOSE-03; OrdinServer.md step 11.2 |
 | Agent profile stop period (run instances, scaled) | Helm `roles.runs.stopPeriodSeconds`, default `3660`; requests 40, chat and jobs 60 | OrdinServer (Helm chart) | OrdinServer.md *Helm values*; SessionSupervisor.md (2D-3) |
 | Agent profile stop period (single shape) | `ordin-server-agent.service` `TimeoutStopSec=` the run limit plus 60 s, default `3660s` | OrdinServer | OrdinServer.md unit file |
-| Caller API drain | `SHUTDOWN_SECONDS` = 25 | Caller API | CallerApi.md *Constants* (wrightrun) |
-| Job stop grace | `JOB_STOP_GRACE_SECONDS` = 20 | Job Runner | JobRunner.md (wrightrun) |
+| Caller API drain | `SHUTDOWN_SECONDS` = 25 | Caller API | CallerApi.md *Constants* |
+| Job stop grace | `JOB_STOP_GRACE_SECONDS` = 20 | Job Runner | JobRunner.md |
 
 ```rust
 // apps/desktop (OrdinDesktop.md)
@@ -117,7 +117,7 @@ HookRelay::shutdown; Journal::shutdown; Datastore::close; run/clean-stop written
 8. `hook_relay.shutdown()`.
 9. `journal.shutdown()`, then `datastore.close()`; write `run/clean-stop`; exit 0. The stop ends at most 54 s after the signal, inside `TimeoutStopSec=60s` and the container's 60 s stop period. At the next start, `run/started` present and `run/clean-stop` absent means the last run did not stop in order, and the server sends its restart message from the recovery report; it then writes `run/started` and deletes `run/clean-stop` (OrdinServer.md, *Restart message*).
 
-**C. Agent profile, single and scaled shapes** (OrdinServer.md step 11.2; SessionSupervisor.md H.5; wrightrun *GracefulShutdown* order; P4-2: ordin never cuts a run short). The single shape also sends `STOPPING=1` first and writes `run/clean-stop` last.
+**C. Agent profile, single and scaled shapes** (OrdinServer.md step 11.2; SessionSupervisor.md H.5; P4-2: ordin never cuts a run short). The single shape also sends `STOPPING=1` first and writes `run/clean-stop` last.
 
 1. Readiness answers 503 at once (`SRV_NOT_READY`); liveness keeps answering.
 2. `requests` role: stop accepting new connections; finish requests in flight within `SHUTDOWN_SECONDS` (25 s, inside the role's 40 s stop period).

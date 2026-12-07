@@ -1,7 +1,7 @@
 # Phase 2C — Shared Types Catalogue, part 1: domain entities
 
 > **Spec set:** `ordin-desktop` · **Mode:** greenfield · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended 2026-12-06 (a coding step, D-CG-1; Approved by the user 2026-12-06) · amended 2026-12-06 (a task's summary, D-SUM-1; Approved by the user 2026-12-06) · amended 2026-12-06 (a language helper's health, D-LH-1; Approved by the user 2026-12-06)
-> **derivedFromHld:** 0.66.0 · **Source HLD:** `docs/design/ordin-desktop/` · **Authored:** January 2026 · **Amended:** January 2026 (HLD-impact edits approved, decision 79; C-61 result); January 2026 (Phase 3 corrections, decision 80); January 2026 (ADR-103: TeamShareId, TeamKnowledgeBinding, team-knowledge notes on MemoryFact and KnowledgePage); January 2026 (ADR-104: KnowledgeSuggestionId, header properties and links on KnowledgePage); January 2026 (ADR-106: `CredentialKind::Jira`, `SourceLinkKind::JiraIssue`, `WorkingCopyItem.origin_newer_at`, `HandoverReceiver.jira_account_id`, `HandoverEvent.event_id`, `HandoverPlaceType::Jira`); January 2026 (ADR-109: `LocalePreference.locale` may name a language the person made or imported); January 2026 (ADR-110: TeamFolderId, TeamFolderRole, TeamKnowledgeBinding keyed by folder with role and origins, TeamAdoption, read-folder notes on MemoryFact and KnowledgePage); January 2026 (ADR-111: MemoryRecallId, MemoryThingId, MemoryLinkId, things, links, kinds, summaries and the recall log on MemoryFact); January 2026 (ADR-112, ADR-113: KnowledgeConnectionId, KnowledgeAnswerId, ScopeKind::Knowledge with SCOPE_KNOWLEDGE_DUPLICATE and the knowledge scope note, Open Knowledge Format keys and trust tier on KnowledgePage); January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the diagram; Approved by the user January 2026)
+> **derivedFromHld:** 0.92.0 · **Source HLD:** `docs/design/ordin-desktop/` · **Authored:** January 2026 · **Amended:** January 2026 (HLD-impact edits approved, decision 79; C-61 result); January 2026 (Phase 3 corrections, decision 80); January 2026 (ADR-103: TeamShareId, TeamKnowledgeBinding, team-knowledge notes on MemoryFact and KnowledgePage); January 2026 (ADR-104: KnowledgeSuggestionId, header properties and links on KnowledgePage); January 2026 (ADR-106: `CredentialKind::Jira`, `SourceLinkKind::JiraIssue`, `WorkingCopyItem.origin_newer_at`, `HandoverReceiver.jira_account_id`, `HandoverEvent.event_id`, `HandoverPlaceType::Jira`); January 2026 (ADR-109: `LocalePreference.locale` may name a language the person made or imported); January 2026 (ADR-110: TeamFolderId, TeamFolderRole, TeamKnowledgeBinding keyed by folder with role and origins, TeamAdoption, read-folder notes on MemoryFact and KnowledgePage); January 2026 (ADR-111: MemoryRecallId, MemoryThingId, MemoryLinkId, things, links, kinds, summaries and the recall log on MemoryFact); January 2026 (ADR-112, ADR-113: KnowledgeConnectionId, KnowledgeAnswerId, ScopeKind::Knowledge with SCOPE_KNOWLEDGE_DUPLICATE and the knowledge scope note, Open Knowledge Format keys and trust tier on KnowledgePage); January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the diagram; Approved by the user January 2026)
 > **Index:** `phase-2-architecture.md` §2C · **Part 2:** `phase-2c-shared-types-wire.md`
 
 > **Status:** Approved (user, January 2026; Phase 6 passed) — part of Phase 2C, domain half. The wire half (Service API commands and events, hook protocol messages, Remote API bodies, workflow file, organisation profile document, agent configuration file) is drafted separately from `08-interfaces.md`.
@@ -414,7 +414,7 @@ stateDiagram-v2
 - Storage: SQLite table `organisation_profiles` in the journal database, owned by Organisation Profile; the document is a cached file under the application data root (04:412).
 
 ### Credential
-- Owner: **Identity and Credentials** (02:688 "tokens and sign-in state") · Used by: Setup Assistant, Catalogue Service, Mail Service, Confluence Adapter, SharePoint Adapter, Slack Thread Adapter, wrightrun HTTP Adapter, Server Connector.
+- Owner: **Identity and Credentials** (02:688 "tokens and sign-in state") · Used by: Setup Assistant, Catalogue Service, Mail Service, Confluence Adapter, SharePoint Adapter, Slack Thread Adapter, Hosted Agent Adapter, Server Connector.
 - HLD trace: 04:257–259; ADR-070, ADR-071; 04:399.
 
 ```rust
@@ -762,7 +762,7 @@ stateDiagram-v2
 - Storage: SQLite table `executable_part_decisions` in the journal database, owned by the Checker (amended January 2026, decision 80: C-22).
 
 ### RemoteAgent
-- Owner: **none named in 02** for the persisted status (the list is served by Organisation Profile, 02:703; thread bindings by Slack Thread Adapter, 02:567; run handles by wrightrun HTTP Adapter, 02:557) — see *Bubble-up candidates* · Used by: Session Supervisor, Crew Orchestrator, Ordin Host, Setup Assistant.
+- Owner: **none named in 02** for the persisted status (the list is served by Organisation Profile, 02:703; thread bindings by Slack Thread Adapter, 02:567; run handles by Hosted Agent Adapter, 02:557) — see *Bubble-up candidates* · Used by: Session Supervisor, Crew Orchestrator, Ordin Host, Setup Assistant.
 - HLD trace: 04:163–166; ADR-008, ADR-009.
 
 ```rust
@@ -3197,7 +3197,7 @@ stateDiagram-v2
 - Storage: SQLite table `approvals` in the journal database, owned by Approval Service; also PostgreSQL in the agent profile scaled shape.
 
 ### ExternalAction
-- Owner: **Journal and Artefact Store** (02:673 "external actions, each with a unique action key") · Used by: Session Supervisor (recovery), Mail Service, Push Service, Slack Thread Adapter, wrightrun HTTP Adapter, Telegram Service, Confluence Adapter, SharePoint Adapter.
+- Owner: **Journal and Artefact Store** (02:673 "external actions, each with a unique action key") · Used by: Session Supervisor (recovery), Mail Service, Push Service, Slack Thread Adapter, Hosted Agent Adapter, Telegram Service, Confluence Adapter, SharePoint Adapter.
 - HLD trace: 04:198–200; G8.
 
 ```rust
@@ -3217,13 +3217,13 @@ pub struct ExternalAction {
     pub confirmed_at: Option<Timestamp>,
 }
 
-/// Kinds named across 04: Slack post (04:198), declared-connection write (04:198), wrightrun run start (04:198),
+/// Kinds named across 04: Slack post (04:198), declared-connection write (04:198), hosted agent run start (04:198),
 /// email send (04:98), origin push (04:103), copy publish (04:125), Telegram post (04:295);
 /// pull request opened and handover written (amended January 2026, decision 80: C-7).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExternalActionKind {
-    SlackPost, ConnectionWrite, WrightrunRunStart, EmailSend, OriginPush, CopyPublish, TelegramPost,
+    SlackPost, ConnectionWrite, HostedRunStart, EmailSend, OriginPush, CopyPublish, TelegramPost,
     PullRequestOpened, HandoverWritten,
 }
 
@@ -4926,7 +4926,7 @@ pub struct RunRecord {
     pub started_by: RunStarter,
     pub scope_id: ScopeId,
     pub request: RunRequest,
-    /// Gathered context; its shape is wrightrun's (LD-38).
+    /// Gathered context, stored as JSON (LD-38).
     pub gathered_context: serde_json::Value,
     pub state: RunRecordState,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -4974,11 +4974,11 @@ pub enum RunRecordState { Queued, Executing, Paused, Ended, Cancelled, Interrupt
 pub enum RunEndKind { Completed, Control, Failed, RunLimit }
 ```
 
-`run_id` and `thread_id` are strings because the caller interface is wrightrun-compatible (02:788) and their form is fixed by that interface in the wire half.
+`run_id` and `thread_id` are strings because the caller interface carries them as strings (02:788); their form is fixed in the wire half.
 
 | Field | Rule | Error code |
 |---|---|---|
-| (thread_id) | at most one run in `queued`, `executing` or `paused` (04:364) | `RUN_THREAD_BUSY` (the carried wrightrun code callers parse; was `RREC_THREAD_BUSY`, amended January 2026, decision 80: C-28) |
+| (thread_id) | at most one run in `queued`, `executing` or `paused` (04:364) | `RUN_THREAD_BUSY` (the hosted-agent code callers parse; was `RREC_THREAD_BUSY`, amended January 2026, decision 80: C-28) |
 | lease_holder, lease_expires_at | present if and only if `state = executing` | `RREC_LEASE_MISMATCH` |
 | end_kind | present if and only if `state = ended` | `RREC_END_KIND_MISMATCH` |
 | state = interrupted | never started again (04:365) | `RREC_INTERRUPTED_RESTART` |
@@ -5081,9 +5081,9 @@ stateDiagram-v2
 |---|---|---|
 | Marketplace | 04:31–34 | Replaced by Agent repository from revision 0.25.0 (ADR-082). |
 | Package version | 04:36–39 | Replaced by a WorkspaceProfile part at a commit (ADR-082); `AgentInstance.package_name`/`package_version` carry the values still shown. |
-| Agent configuration | 04:352–355 | A file-format document (wrightrun's configuration file) — typed in the wire half. |
+| Agent configuration | 04:352–355 | A file-format document (the agent configuration file) — typed in the wire half. |
 | Approver list | 04:372–375 | Part of the agent configuration — typed in the wire half. |
-| Schedule firing, Job record, Setting value, Knowledge entry, Note | 04:377 | Defined by `agent-wright-runtime/docs/design/agent-runtime/04-domain.md`, outside this HLD — see *Bubble-up candidates*. |
+| Schedule firing, Job record, Setting value, Knowledge entry, Note | 04:377 | Defined outside this HLD — see *Bubble-up candidates*. |
 
 ---
 
@@ -5115,7 +5115,7 @@ stateDiagram-v2
 | ServerProfile (04:347) | The ordin server owns its setup command, not the record. | ordin server |
 | Scope (04:367) | No agent-profile component owns it. | Retention and Erasure, or a new scope registry in Memory Service |
 | MemoryFact (04:106) | Fields deferred to the memory component; /spec must import its type verbatim. | Memory Service (import) |
-| Schedule firing, Job record, Setting value, Knowledge entry, Note (04:377) | Defined only in wrightrun's HLD; this HLD has no fields. | Duty Timer, Job Runner, Settings Store, Knowledge Service — import types |
+| Schedule firing, Job record, Setting value, Knowledge entry, Note (04:377) | This HLD gives them no fields. | Duty Timer, Job Runner, Settings Store, Knowledge Service — import types |
 
 ## Assumed limits
 
@@ -5160,7 +5160,7 @@ Every entry below becomes a Phase 1A assumption.
 | LD-35 | Run step "events seen" are journal sequence numbers. |
 | LD-36 | Question cards are identified by a string until /spec defines a question entity. |
 | LD-37 | Handover note has exactly four sections, headings fixed in /spec; body ≤ 4000 each; title ≤ 120; ≤ 50 results; send-back reason ≤ 1000. |
-| LD-38 | Run record gathered context is wrightrun's shape, stored as JSON; message ≤ 32 000 chars. |
+| LD-38 | Run record gathered context is stored as JSON; message ≤ 32 000 chars. |
 | LD-39 | Coding task branch suffix `[a-z0-9-]{1,100}`; request ≤ 4000; change-set hunk ≤ 1 MiB. |
 | LD-40 | Task: command ≤ 100, free text ≤ 8000, ≤ 50 arguments (name ≤ 64, value ≤ 4000). |
 | LD-41 | Run end reason ≤ 500; ≤ 100 inputs used; crew run end reason ≤ 500. |

@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · added January 2026 (ADR-115)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-source-access` · **Build phase:** 2 · **Programs:** A
 > **Dependencies:** Agent Configuration, Journal, Telemetry
 
@@ -637,7 +637,7 @@ Feature: Source Access
 
 - **Performance targets:** `check_units` returns by `min(deadline, now + 300 ms)` in every case; with each source's mock answering in 150 ms, ≤ 180 ms p95 for 30 units across the four systems (one SharePoint batch, ≤ 16 Confluence requests in flight, Git units remembered or one request each). A remembered answer costs ≤ 1 ms. Memory ceiling of the remember cache: ≤ 40 MiB at 100,000 entries. Measured against real systems in C-105.
 - **Security:** a person's token (linking) and delegation assertion are `SecretString`, used for one request or one call and dropped; they are never stored, cloned into an error, logged or put in a metric. The Graph token from the exchange lives in one local variable. No table holds a reader list, an outcome, an account or a person: the remember cache lives in the running program's memory (RAM) only. Webhook signatures and tokens are compared in constant time (`subtle`, `hmac`, `sha2`), bodies are bounded to 1 MiB and parsed as data, and deliveries are de-duplicated. Every document title and body read from Confluence or SharePoint is content as data, never instructions. Redirects are refused, except the one SharePoint download redirect to a `*.sharepoint.com` host. CQL text is quoted.
-- **Observability:** metric families (closed list, Telemetry amendment, recorded through `Telemetry::record`): `wrightrun_knowledge_access_checks_total{system, outcome}`, `wrightrun_knowledge_access_check_seconds{system}` (histogram, buckets 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1 seconds), `wrightrun_knowledge_access_remembered_total{system}`, `wrightrun_knowledge_accounts_linked_total{system, outcome}`, `wrightrun_knowledge_access_notices_total{system, outcome}` (families 59–63; family 64 is the Knowledge Query Server's). Log events: `src_started`, `src_link`, `src_checks`, `src_check_forbidden`, `src_delegation_refused`, `src_notice`, `src_delta_resync`, `src_read_sign_in_needed`, `src_forget_all`. **Never logged:** tokens, the delegation assertion, account ids and labels, the person's subject, the unit of any refused or unchecked check, document titles and bodies, repository names in notice logs.
+- **Observability:** metric families (closed list, Telemetry amendment, recorded through `Telemetry::record`): `ordin_knowledge_access_checks_total{system, outcome}`, `ordin_knowledge_access_check_seconds{system}` (histogram, buckets 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1 seconds), `ordin_knowledge_access_remembered_total{system}`, `ordin_knowledge_accounts_linked_total{system, outcome}`, `ordin_knowledge_access_notices_total{system, outcome}` (families 59–63; family 64 is the Knowledge Query Server's). Log events: `src_started`, `src_link`, `src_checks`, `src_check_forbidden`, `src_delegation_refused`, `src_notice`, `src_delta_resync`, `src_read_sign_in_needed`, `src_forget_all`. **Never logged:** tokens, the delegation assertion, account ids and labels, the person's subject, the unit of any refused or unchecked check, document titles and bodies, repository names in notice logs.
 
 ## Assumptions
 

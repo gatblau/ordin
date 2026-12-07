@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (Phase 1 build corrections: `engineering.coding_tasks.max_attempts`, as Configuration.md 2D-2 lists it; approved by the user January 2026) · amended 2026-01-10 (as-built readings)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-organisation-profile` · **Build phase:** 1 · **Programs:** D P A
 > **Dependencies:** Shared types
 
@@ -154,7 +154,7 @@ pub enum VoiceRegister { Everyday, Formal }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExternalActionKind {
-    SlackPost, ConnectionWrite, WrightrunRunStart, EmailSend, OriginPush, CopyPublish, TelegramPost,
+    SlackPost, ConnectionWrite, HostedRunStart, EmailSend, OriginPush, CopyPublish, TelegramPost,
     PullRequestOpened, HandoverWritten,   // 2C, decision 80: C-7
 }
 ```

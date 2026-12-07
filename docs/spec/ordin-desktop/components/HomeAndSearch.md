@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (the SharePoint item types are named `SharePointItem`, `SharePointItemRef` and `SharePointVersion`, apart from the Confluence Adapter's `RemoteItem` family, so each has one name in the generated screen types) · amended January 2026 (ADR-121: a colleague's added agent or access waits in *Needs you*, HS-TW-1 to HS-TW-3; Approved by the user January 2026) · amended January 2026 (user decision; Approved by the user January 2026) (a card set aside leaves *Needs you*, HS-DIS-1) · amended 2026-12-06 (a Needs you item carries its coding run, HS-RUN-1 to HS-RUN-4; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-home-search` · **Build phase:** 8 · **Programs:** D P
 > **Dependencies:** Journal, Knowledge Service, File Service, Workspace Service, SharePoint Adapter, Confluence Adapter
 

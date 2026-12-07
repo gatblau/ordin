@@ -1,15 +1,15 @@
 # SPEC: Pagination
 
-> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · **Mode:** greenfield · **derivedFromHld:** 0.66.0
+> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · **Mode:** greenfield · **derivedFromHld:** 0.92.0
 > **Implemented in:** `ordin-types` module `ordin_types::paging` (`Page<T>`, `PageRequest`, `Cursor`, `PAGE_SIZE`, `CURSOR_MAX_CHARS`); each paged reader applies it to its own keyset query.
 
 ## Purpose
 
-Fixes one page form for every listing ordin serves — Service API commands (over Tauri IPC and the Remote API), the Caller API and the agent profile's operator routes — and the rule for adapter reads that page through a provider. The form is wrightrun's (SA-PAGE-01): `{"items": [...], "next_cursor": "<opaque>" | null}`, page size 100, an opaque cursor of at most 1,024 characters, a malformed cursor refused with `SRV_BAD_CURSOR`. The screens page the journal and artefact lists through these commands (07 — *Pagination*).
+Fixes one page form for every listing ordin serves — Service API commands (over Tauri IPC and the Remote API), the Caller API and the agent profile's operator routes — and the rule for adapter reads that page through a provider. The form is (SA-PAGE-01): `{"items": [...], "next_cursor": "<opaque>" | null}`, page size 100, an opaque cursor of at most 1,024 characters, a malformed cursor refused with `SRV_BAD_CURSOR`. The screens page the journal and artefact lists through these commands (07 — *Pagination*).
 
 ## Approach
 
-Keyset (cursor) pagination with an opaque cursor that is base64url of the JSON form of the last row's sort key, and a fixed page size, defined once in `ordin-types` so every reader imports the same type. Each listing names a total order (a sort key ending in a unique column), so a page boundary never skips or repeats a row while rows are added. Rejected: offset pagination, because an insert between two requests shifts every later page and the journal is append-heavy; rejected: a caller-chosen page size, because wrightrun's Caller API fixes 100 and one size keeps every surface alike.
+Keyset (cursor) pagination with an opaque cursor that is base64url of the JSON form of the last row's sort key, and a fixed page size, defined once in `ordin-types` so every reader imports the same type. Each listing names a total order (a sort key ending in a unique column), so a page boundary never skips or repeats a row while rows are added. Rejected: offset pagination, because an insert between two requests shifts every later page and the journal is append-heavy; rejected: a caller-chosen page size, because the Caller API fixes 100 and one size keeps every surface alike.
 
 ## Applicability by program
 
@@ -17,7 +17,7 @@ Keyset (cursor) pagination with an opaque cursor that is base64url of the JSON f
 |---|---|---|---|
 | Desktop (D) | Yes | Service API listings over Tauri IPC; adapter reads (SharePoint, Confluence, GitHub through `gh`, Slack replies) follow the provider's own cursor inside the adapter. | SA-XC-10; SA-PAGE-01 |
 | Personal server (P) | Yes | The same Service API listings over the Remote API. | SA-XC-10; SA-PAGE-01 |
-| Agent profile (A) | Yes | Caller API and operator routes (runs, settings, jobs, notes, entries, work-folder files), wrightrun's form unchanged. | SA-XC-10; SA-PAGE-01; ADR-098 |
+| Agent profile (A) | Yes | Caller API and operator routes (runs, settings, jobs, notes, entries, work-folder files), in the same form. | SA-XC-10; SA-PAGE-01; ADR-098 |
 
 ## Shared Context
 
@@ -74,7 +74,7 @@ The paged listings, with each one's stable order (enumerated from the component 
 | Settings `GET /operator/scopes/{scope}/settings` | Caller API over Settings Store | Caller API route 13 | declared names sorted; cursor = the last name | CallerApi.md step 33 |
 | Jobs `GET /operator/jobs` (Job Runner `list`) | Job Runner | Caller API route 16 | newest first, `(created_at, id) < (:c, :i)` → `Cursor::encode(&(created_at, id))` | JobRunner.md step 8 |
 | Notes `GET /operator/scopes/{scope}/notes`; entries `…/entries` | Knowledge Service | Caller API routes 18, 21 | `(created_at DESC, item_id DESC)` → `Cursor::encode(&(created_at, item_id))` | KnowledgeService.md Internal Logic 6a |
-| Work-folder files `GET /work-folder/files?prefix=&cursor=` | File Service | Caller API route 7 | by path (wrightrun *FileList*) | CallerApi.md |
+| Work-folder files `GET /work-folder/files?prefix=&cursor=` | File Service | Caller API route 7 | by path | CallerApi.md |
 | Duties `GET /operator/duties` | Caller API | Caller API route 26 | one page, `next_cursor` always `null` | CallerApi.md |
 
 Request: Service API commands carry `"cursor": string | null` in their input (absent or `null` = first page); Caller API routes carry `?cursor=` in the query. Response: `Page<T>`.
@@ -98,7 +98,7 @@ The cursor decodes to `["2026-01-10T08:15:30.123Z","0192a1bf-77aa-7c10-9e2f-0a1b
 3. It returns the first 100 rows as `items`. When a 101st row came back, `next_cursor = Cursor::encode(&key of the 100th row)`; otherwise `next_cursor = None`, serialised as `null`.
 4. Adapter cursors (SharePoint, Confluence) wrap the provider's continuation link in the same `Cursor` type, so the screens treat every listing alike.
 5. A client follows `next_cursor` until it is `null`; ordin's own operator client (`OperatorClient::pages`) does so and refuses a 200 body without `items`.
-6. On the Remote API, `SRV_BAD_CURSOR` is answered by the Service API's `accept` step as status 422 (ServiceApi.md Internal Logic 2.9); on the Caller API, as 400 with wrightrun's body.
+6. On the Remote API, `SRV_BAD_CURSOR` is answered by the Service API's `accept` step as status 422 (ServiceApi.md Internal Logic 2.9); on the Caller API, as 400 with the Caller API's error body.
 
 ## Data Model
 

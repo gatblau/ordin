@@ -1,11 +1,11 @@
 # SPEC: LicenceCheck
 
-> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · **Mode:** greenfield · **derivedFromHld:** 0.66.0
+> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · **Mode:** greenfield · **derivedFromHld:** 0.92.0
 > **Implemented in:** build configuration, not a crate — `deny.toml` at the Cargo workspace root (*chosen here*; the file name `cargo-deny` reads by default), the `make check` target and the container image build (SA-LIC-01, HLD 05 — *Licence and vulnerability checks*), and the screens module's npm check under `apps/desktop/ui/` (SA-LAYOUT-01).
 
 ## Purpose
 
-Fails the build when any dependency ordin ships carries a licence the Open Source Initiative does not approve, or the GPL or the AGPL, or a known vulnerability, so that the open-source rule ordin carried from wrightrun (ADR-098 item 6; wrightrun ADR-071, ADR-072, ADR-077) is enforced by a machine on every build rather than by review. Exactly three named exceptions exist, each decided by the user and recorded here with its reason.
+Fails the build when any dependency ordin ships carries a licence the Open Source Initiative does not approve, or the GPL or the AGPL, or a known vulnerability, so that ordin's open-source rule (ADR-135) is enforced by a machine on every build rather than by review. Exactly three named exceptions exist, each decided by the user and recorded here with its reason.
 
 ## Approach
 

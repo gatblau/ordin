@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-duty-timer` · **Build phase:** 3 · **Programs:** A
 > **Dependencies:** Agent Configuration, Run Queue, Telemetry, Journal
 
@@ -21,22 +21,22 @@
 
 ## Purpose
 
-The Duty Timer fires the schedule entries of the agent release an instance runs (02:805–807, ADR-097 item 6, ADR-098 item 5). It reads the entries from the agent configuration at start; every 10 seconds it works out which entries have come due; for each due instant it asks the Run Queue to queue the firing's run, which happens once across all instances, so one firing starts one run whatever the number of instances. The run is on a new thread with the entry's command and arguments. An instance that starts looks back 60 seconds; a firing older than one minute when an instance looks is not made up (2D-4 *Missed schedule firing*). The Duty Timer also records each firing it queued (the *Schedule firing* entity it owns, 02:806 amendment). No component reads the record back: the operator's `duty status` reads the Caller API's duty routes and the work folder, as wrightrun's does (SA-RECON-01).
+The Duty Timer fires the schedule entries of the agent release an instance runs (02:805–807, ADR-097 item 6, ADR-098 item 5). It reads the entries from the agent configuration at start; every 10 seconds it works out which entries have come due; for each due instant it asks the Run Queue to queue the firing's run, which happens once across all instances, so one firing starts one run whatever the number of instances. The run is on a new thread with the entry's command and arguments. An instance that starts looks back 60 seconds; a firing older than one minute when an instance looks is not made up (2D-4 *Missed schedule firing*). The Duty Timer also records each firing it queued (the *Schedule firing* entity it owns, 02:806 amendment). No component reads the record back: the operator's `duty status` reads the Caller API's duty routes and the work folder (SA-RECON-01).
 
 ## Approach
 
-A loop with a fixed 10-second tick that asks a cron library for the due instants between the last tick and now, and calls `RunQueue::enqueue_firing`, whose unique index on (entry key, due instant) makes the one-run-per-firing guarantee a single statement on the Run Queue's own table (see Run Queue spec, `run_records_one_per_firing`). Every instance computes the same instants from the same expression, so no leader is needed. The firing record in this crate's `schedule_firings` table is written by the instance whose call queued the run; it is a report, not the guard. Cron expressions are evaluated with the **`croner`** crate (MIT, POSIX five-field syntax) (HLD 05, row *Cron expressions (agent profile)*). Error prefix: `TIMER_` (wrightrun's). Rejected: a lock that elects one timer instance — a firing would wait for the lease to pass when the holder stops, and the unique index already gives one winner. Rejected: a Kubernetes timed workload per entry — entries live in the agent release and must change with it, with no change to deployment files (wrightrun ADR-048).
+A loop with a fixed 10-second tick that asks a cron library for the due instants between the last tick and now, and calls `RunQueue::enqueue_firing`, whose unique index on (entry key, due instant) makes the one-run-per-firing guarantee a single statement on the Run Queue's own table (see Run Queue spec, `run_records_one_per_firing`). Every instance computes the same instants from the same expression, so no leader is needed. The firing record in this crate's `schedule_firings` table is written by the instance whose call queued the run; it is a report, not the guard. Cron expressions are evaluated with the **`croner`** crate (MIT, POSIX five-field syntax) (HLD 05, row *Cron expressions (agent profile)*). Error prefix: `TIMER_`. Rejected: a lock that elects one timer instance — a firing would wait for the lease to pass when the holder stops, and the unique index already gives one winner. Rejected: a Kubernetes timed workload per entry — entries live in the agent release and must change with it, with no change to deployment files.
 
 ### Reconciliation assumptions
 
-- **SA-RECON-01** The Duty Timer offers no read of its firing records (reconciliation row 449, ruling R6): wrightrun's `duty status` reads `GET /operator/duties` and the work folder (wrightrun OperatorCommands.md step 14), so the Caller API keeps wrightrun's duty routes unchanged and needs no Duty Timer edge.
+- **SA-RECON-01** The Duty Timer offers no read of its firing records (reconciliation row 449, ruling R6): the operator's `duty status` reads `GET /operator/duties` and the work folder, so the Caller API's duty routes serve it and need no Duty Timer edge.
 - **SA-RECON-02** The crate exports `migrations() -> ModuleMigrations` with `MigrationStep` tuples and counts through `Telemetry::record(TelemetryEvent::ScheduleFired { duty })` (rulings R3, R4); `ScheduleEntry` is imported from `ordin_types::domain::agent_profile` (reconciliation row 591, N126).
 
 ## Shared Context
 
 ### From Agent Configuration (types in `ordin_types::domain::agent_profile`, copied from AgentConfiguration.md)
 
-wrightrun's `schedules[]` key; the configuration validator has already checked each entry (duty is a recurring duty of the package, command is a command of the package, five-field cron, interval not shorter than the run limit, 02:771).
+The agent configuration's `schedules[]` key; the configuration validator has already checked each entry (duty is a recurring duty of the package, command is a command of the package, five-field cron, interval not shorter than the run limit, 02:771).
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -74,7 +74,7 @@ impl Telemetry {
     pub fn record(&self, event: TelemetryEvent);
 }
 pub enum TelemetryEvent { ScheduleFired { duty: String }, /* … other variants not used here */ }
-// family 4: wrightrun_schedule_firings_total{duty}, fed by the Duty Timer
+// family 4: ordin_schedule_firings_total{duty}, fed by the Duty Timer
 ```
 
 ### Shared types (2C)
@@ -94,9 +94,9 @@ pub struct ModuleMigrations { pub module: &'static str, pub sqlite: &'static [Mi
 
 | Constant | Value | Source |
 |---|---|---|
-| `TIMER_TICK_SECONDS` | 10 | wrightrun `DutyTimer.md` (SA-77) |
+| `TIMER_TICK_SECONDS` | 10 | SA-77 |
 | `FIRING_LATE_SECONDS` | 60 | 2D-4; 02:805 ("older than one minute is not made up") |
-| `MAX_ENTRY_KEY_CHARS` | 512 | wrightrun |
+| `MAX_ENTRY_KEY_CHARS` | 512 | this spec |
 
 ## Public Interface
 
@@ -107,7 +107,7 @@ use ordin_types::domain::agent_profile::ScheduleEntry;
 /// "<duty>/<command>/<cron>", the same text as the run's RunStarter::ScheduleEntry { entry }.
 pub fn entry_key(entry: &ScheduleEntry) -> String;
 
-/// The Schedule firing entity (wrightrun's fields; owned here, 02:806 amendment).
+/// The Schedule firing entity (owned here, 02:806 amendment).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ScheduleFiring {
     pub entry_key: String,
@@ -215,7 +215,7 @@ CREATE TABLE schedule_firings (
 );
 ```
 
-A row holds no content of a person. Kept for: until the organisation deletes rows (wrightrun `DutyTimer.md` §Data Model; the retention job does not reach this table). An entry firing every minute writes about 0.5 million rows a year; a row older than 60 s is never read by the timer.
+A row holds no content of a person. Kept for: until the organisation deletes rows (the retention job does not reach this table). An entry firing every minute writes about 0.5 million rows a year; a row older than 60 s is never read by the timer.
 
 ## Error Table
 
@@ -241,7 +241,7 @@ Feature: Duty Timer
     When the clocks move to 2026-01-10T09:00:03Z and each timer ticks at the same instant
     Then run_records holds exactly 1 run started by ScheduleEntry "triage/run-triage/0 9 * * 1-5", command "run-triage", argument "queue=support", state queued, on a thread no other run is on
     And schedule_firings holds exactly 1 row with due 2026-01-10T09:00:00.000Z
-    And the sum of wrightrun_schedule_firings_total{duty="triage"} over the three timers rose by 1
+    And the sum of ordin_schedule_firings_total{duty="triage"} over the three timers rose by 1
 
   Scenario: Each firing starts a new thread and the earlier thread is kept
     Given one DutyTimer
@@ -317,7 +317,7 @@ Feature: Duty Timer
 
 - **Performance targets:** one tick every 10 s per run instance, the first at once. A tick with nothing due sends no statement and takes under 5 ms for 100 entries. A tick with `k` due instants sends `k` `enqueue_firing` calls (p95 under 20 ms each on PostgreSQL) and at most `k` firing inserts. A firing's run is queued 10–11 s after its due instant while one run instance runs and the datastore answers, and at most 60 s after it otherwise. No connection is held between ticks.
 - **Security:** the timer starts runs inside the agent and needs no token. It can queue only the commands the running release's configuration lists, with the arguments that configuration states; nothing a caller, an event or the agent supplies reaches it, and no agent tool reaches it. It logs entry keys, instants and identifiers, never arguments. Statements are bound.
-- **Observability:** agent profile only. Counter (name unchanged, SA-OBS-02): `wrightrun_schedule_firings_total{duty}`, added when `enqueue_firing` returned a run, so the sum over instances is the number of firings whose run was queued (the Run Queue's `wrightrun_runs_queued_total{started_by="schedule"}` counts the same runs). Log events (target `ordin_duty_timer`): `timer_started`, `firing_queued`, `firing_late` (WARN), `firing_not_queued` (ERROR), `timer_tick_failed` (WARN), `firing_record_failed` (WARN). No trace span.
+- **Observability:** agent profile only. Counter (name unchanged, SA-OBS-02): `ordin_schedule_firings_total{duty}`, added when `enqueue_firing` returned a run, so the sum over instances is the number of firings whose run was queued (the Run Queue's `ordin_runs_queued_total{started_by="schedule"}` counts the same runs). Log events (target `ordin_duty_timer`): `timer_started`, `firing_queued`, `firing_late` (WARN), `firing_not_queued` (ERROR), `timer_tick_failed` (WARN), `firing_record_failed` (WARN). No trace span.
 
 ## Gaps
 
@@ -374,7 +374,7 @@ impl DutyTimer {
 }
 ```
 
-`TelemetryEvent::ScheduleFired { duty }` is recorded with `duty` = the kind, so `wrightrun_schedule_firings_total{duty="knowledge_fetch"}` counts built-in firings beside schedule entries.
+`TelemetryEvent::ScheduleFired { duty }` is recorded with `duty` = the kind, so `ordin_schedule_firings_total{duty="knowledge_fetch"}` counts built-in firings beside schedule entries.
 
 **Called by.** `register_built_in`: the server program, agent profile, in each instance of the `runs` role and of the single shape, after `DutyTimer::new` and before `run_forever`, with the Knowledge Reader's `duty()` when the configuration has a `knowledge-agent` section (OrdinServer.md amendment January 2026).
 
@@ -449,7 +449,7 @@ Feature: Duty Timer — built-in duties
 
 - **Performance targets:** a tick with no built-in instant due adds no statement; a due instant adds one insert (p95 under 20 ms on PostgreSQL). `fire` never runs on the tick's own task.
 - **Security:** a built-in duty is fixed code the program registers; no configuration key, caller, event or agent tool can register one or start one.
-- **Observability:** log events added: `built_in_fired`, `built_in_skipped`, `built_in_completed`, `built_in_failed` (WARN). The counter `wrightrun_schedule_firings_total{duty}` gains the label value `knowledge_fetch`.
+- **Observability:** log events added: `built_in_fired`, `built_in_skipped`, `built_in_completed`, `built_in_failed` (WARN). The counter `ordin_schedule_firings_total{duty}` gains the label value `knowledge_fetch`.
 
 ### Gaps
 

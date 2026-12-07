@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended 2026-01-10 (as-built readings) · amended January 2026 (a member's question cut to 500 characters, CO-PQ-1; Approved by the user 2026-01-29) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (coding steps in workflows, CO-CODE-1 to CO-CODE-7; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-crew-orchestrator` · **Build phase:** 4 · **Programs:** D P
 > **Dependencies:** Session Supervisor, Runtime Adapter interface, Rules Engine, Approval Service, Usage Planner, Organisation Profile, Journal
 

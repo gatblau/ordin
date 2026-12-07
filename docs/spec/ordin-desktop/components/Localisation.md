@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended January 2026 (where `following_operating_system` comes from, LOC-REC-1; Approved by the user 2026-01-10) · amended January 2026 (a bundled language is offered only when its catalogue is complete, LOC-CMP-1; the user's decision of January 2026) · amended January 2026 (the fallback sentence sends the person to no one; user decision) · amended 2026-12-06 (no company wording, LOC-NC-1; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-localisation` · **Build phase:** 2 · **Programs:** D P A
 > **Dependencies:** Organisation Profile, Journal
 

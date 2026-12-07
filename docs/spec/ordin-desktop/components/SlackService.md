@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-slack-service` · **Build phase:** 7 · **Programs:** D P
 > **Dependencies:** Identity and Credentials, Approval Service, MCP Front, Workspace Service, Organisation Profile, Journal
 
@@ -216,7 +216,7 @@ pub struct ExternalAction {
     pub confirmed_at: Option<Timestamp>,
 }
 pub enum ExternalActionKind {
-    SlackPost, ConnectionWrite, WrightrunRunStart, EmailSend, OriginPush, CopyPublish, TelegramPost,
+    SlackPost, ConnectionWrite, HostedRunStart, EmailSend, OriginPush, CopyPublish, TelegramPost,
     PullRequestOpened, HandoverWritten,
 }
 pub enum ExternalActionState { Sent, Confirmed, UnknownOutcome, Refused }

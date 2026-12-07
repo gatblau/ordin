@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (ADR-072) · amended January 2026 (`bundled_language_servers`, SET-REC-1; Draft, awaiting the user's approval) · amended January 2026 (the highest version started, SET-REC-2, closing OrdinDesktop.md OQ-REC-11; Approved by the user 2026-01-10) · amended January 2026 (Claude Code found outside the short PATH, SET-R1-7 and SET-R1-8; no sentence sends the person to IT, SET-R1-9; user decision) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-12-06 (ADR-131: language servers are the person's own, found and checked, SET-LSF-1 to SET-LSF-9; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-134: a missing language helper installed with the person's own toolchain, SET-LSI-1 to SET-LSI-7; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-setup` · **Build phase:** 8 · **Programs:** D P
 > **Dependencies:** Organisation Profile, Identity, Package Catalogue, Catalogue Service, Craft Toolkit, Journal
 

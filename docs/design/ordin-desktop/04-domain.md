@@ -205,11 +205,11 @@ Key fields are named without types; `/spec` fixes types and shapes.
   - **Lifecycle:** published in the organisation profile; changed only by a new profile.
   - *Amended in revision 0.36.0: the app that opens a kind for the person and the Craft tool agents change it with can differ. Word, Excel and PowerPoint open in the person's own Microsoft app (the system's default app); agents change Word through WordCraft and PowerPoint through DeckCraft, and do not change spreadsheets yet (GridCraft makes new ones when a report is saved). PDF opens in PdfCraft and images in PhotoCraft, which agents also use to change them. A kind with no entry offers "No editor for this kind of file — open it in your usual app?". The person edits by hand only Markdown documents, knowledge pages, agents' own memory pages and email drafts (ADR-029, ADR-048).*
 
-- **Remote agent.** A wrightrun-deployed agent listed in the organisation profile's remote agent catalogue. The person picks it by name; addresses, routes and identity settings come from the profile.
+- **Remote agent.** A hosted ordin agent listed in the organisation profile's remote agent catalogue. The person picks it by name; addresses, routes and identity settings come from the profile.
   - **Fields:** display name, route (HTTP or Slack), the deployment's address (HTTP), the agent's Slack account and the dedicated channel (Slack), identity provider settings (HTTP), status.
   - **Relationships:** has many runs; may be a member of many crew charters.
   - **Lifecycle:** listed by the profile → enabled when the person first uses it (sign-in to the route's account) → verified (one successful read of the deployment or the channel) → withdrawn when the profile drops it.
-  - *Amended in revision 0.48.0 (ADR-098): ordin replaces wrightrun, so a remote agent is a **hosted ordin agent**, an ordin server in the agent profile, not a wrightrun-deployed agent.*
+  - *Amended in revision 0.48.0 (ADR-098): a remote agent is a **hosted ordin agent**, an ordin server in the agent profile.*
 
 - **Task.** What a person asked for.
   - **Fields:** target (agent instance, remote agent or crew), command or free text, arguments, attached artefacts, requested at, run again of (the earlier task, when started with Run again; revision 0.10.13, ADR-060).
@@ -241,10 +241,9 @@ Key fields are named without types; `/spec` fixes types and shapes.
   - **Fields:** run or crew round, action, destination, affected records, consequence text, state (pending, approved, rejected, expired), decided by, decided at.
   - **Lifecycle:** *pending* → *approved*, *rejected* or *expired* (its run ended first). Survives a restart while pending.
 
-- **External action.** An action with effect outside the application: a Slack post as the person, a write through a declared connection, a wrightrun run started. *Amended in revision 0.49.0 (`/spec` Phase 3): kinds add* pull request opened *and* handover written.
+- **External action.** An action with effect outside the application: a Slack post as the person, a write through a declared connection, a hosted ordin agent's run started. *Amended in revision 0.49.0 (`/spec` Phase 3): kinds add* pull request opened *and* handover written.
   - **Fields:** unique action key, the run that took it, *when one did — publishing, handovers, **Publish a copy…**, a person's own email send, automatic updates of copies and linked-folder publishing have none (revision 0.49.0)*, kind, destination, state (sent, confirmed, unknown outcome).
   - **Lifecycle:** *sent* → *confirmed*, or *unknown outcome* after a crash. Never resent automatically. *Amended in revision 0.49.0 (`/spec` Phase 3):* unknown outcome → confirmed when the person chooses *It arrived — mark as done* (03 — Recovery after restart); *Send it again* creates a new action with a new key after a new approval.
-  - *Amended in revision 0.48.0 (ADR-098): "a wrightrun run started" reads "a hosted ordin agent's run started".*
 
 - **Artefact.** A file a person supplied or a run produced.
   - **Fields:** artefact identifier, path in its agent folder or place, version, hash, producing run, media type.
@@ -416,8 +415,8 @@ Key fields are named without types; `/spec` fixes types and shapes.
   - **Relationships:** one per server installation.
   - **Lifecycle:** set by the setup command → fixed for the installation's life.
 
-- **Agent configuration** (revision 0.43.0; ADR-098). Every per-agent choice of a hosted agent; wrightrun's configuration format with ADR-097's optional keys.
-  - **Fields:** as `agent-wright-runtime/docs/design/agent-runtime/08-interfaces.md` lists for the configuration file, plus who may reach the agent (channels, users, groups), approvers, whether the asker may approve actions that stay inside the company, and the connections marked external. No secret: credentials are named, and their values are in the server's secret store.
+- **Agent configuration** (revision 0.43.0; ADR-098). Every per-agent choice of a hosted agent; ordin's agent configuration format with ADR-097's optional keys.
+  - **Fields:** the agent configuration file's own fields (see 08-interfaces), plus who may reach the agent (channels, users, groups), approvers, whether the asker may approve actions that stay inside the company, and the connections marked external. No secret: credentials are named, and their values are in the server's secret store.
   - **Relationships:** one per agent release; checked by the Agent Configuration module.
   - **Lifecycle:** written by a team → checked → published in an agent release; changed only by publishing a new release.
   - *Amended in revision 0.61.0 (ADR-113):* **Fields** also, optional: the **knowledge-agent section** — the agent's name; repositories and glossaries (each an address, an optional sub-path and branch, the name of the secret variable whose credential reads it, and the operator's statement that the whole audience may read it), audience groups and the claim that carries them, front doors allowed to ask, proxies to ask with the service identity used to ask them, the most proxies asked for one question, the daily reading budget, the fetch interval, the hot-copy threshold, the MCP endpoint switch, and the sources record switch with its retention period. An agent whose configuration has this section is a **knowledge agent**.
@@ -468,7 +467,7 @@ Key fields are named without types; `/spec` fixes types and shapes.
   - **Relationships:** read by knowledge agents that list its glossary, and by a person's ordin as a read folder; gives the things it names their preferred name.
   - **Lifecycle:** owned and changed by a team through Git review; when two glossaries an agent lists give one other name to different things, the first listed wins and the agent's status names the conflict.
 
-- **Schedule firing, Job record, Setting value, Knowledge entry, Note** (revision 0.43.0; ADR-098). Kept as wrightrun's design defines them (`agent-wright-runtime/docs/design/agent-runtime/04-domain.md`), owned by the Duty Timer, the Job Runner, the Settings Store and the Knowledge Service respectively. *Amended in revision 0.48.0: five entities have four owners; the Knowledge Service owns both the Knowledge entry and the Note.*
+- **Schedule firing, Job record, Setting value, Knowledge entry, Note** (revision 0.43.0; ADR-098). Owned by the Duty Timer, the Job Runner, the Settings Store and the Knowledge Service respectively. *Amended in revision 0.48.0: five entities have four owners; the Knowledge Service owns both the Knowledge entry and the Note.*
 
 - **Problem, Lesson, LessonResult, Suggestion, Trial** (revision 0.77.0; ADR-127). owned by Self Improvement; global per person's ordin; carry workspace, model, harness and kind of work as labels only.
 
@@ -486,7 +485,7 @@ Key fields are named without types; `/spec` fixes types and shapes.
 | Input and result artefacts | The person; runs | The agent folder, or the workspace place a run wrote to | Until the person deletes them or removes the instance | The person and the instance's sessions; crew members receive a copy of the artefacts the orchestrator passes |
 | Journal (runs, rounds, tool requests, decisions, approvals, external actions) | The core | The local database (ADR-010) | 90 days by default, configurable by the person (assumption A-08). Pending approvals and in-progress runs are never pruned. | The person (Diagnostics), read-only |
 | Copilot session state | Copilot CLI server | The CLI's own session storage under the application data root | As long as the run it belongs to is resumable, and pruned with the journal | Not shown directly |
-| Remote conversation content | wrightrun / Slack *(amended in revision 0.48.0: hosted ordin agents / Slack, ADR-098)* | The journal stores the result text and the thread link; Slack and wrightrun keep their own copies under their own retention | As the journal | The person. In Slack, everyone in the dedicated channel. |
+| Remote conversation content | Hosted ordin agents / Slack (ADR-098) | The journal stores the result text and the thread link; Slack and hosted agents keep their own copies under their own retention | As the journal | The person. In Slack, everyone in the dedicated channel. |
 | A server's state shown on the desktop (revision 0.42.0; ADR-096) | The ordin server's Remote API | The desktop's memory while it runs; the last state received is kept in the local database so a closed desktop reopens showing it, marked **Not connected** until it catches up | Until the server is removed from the desktop | The person. The server's own journal stays the record; the desktop's copy is never sent back or merged into its own workspaces |
 | Workflows and their versions (revision 0.11.0; ADR-064) | Ordin, the person, a duplicate or an imported file | The local database (ADR-010), per workspace | Until the person removes the workflow or the workspace; an exported file is the person's, wherever they saved it | The person (workflow screen); Ordin and the Crew Orchestrator read them |
 | Reports and dashboards (revision 0.13.0; ADR-067) | Agents and Ordin, through the MCP Front's report tool | The local database (ADR-010), per workspace | A report with its run (A-08); a dashboard until the person removes it or the workspace | The person (report and dashboard screens); Ordin and the workspace's agents read them as earlier results |

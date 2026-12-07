@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (identifier prefix `urn:ordin:`, ADR-082 as amended; approved by the user January 2026) · amended January 2026 (Phase 1 build corrections: `LoadingMode` is ordered, so `PartRef`'s derived `Ord` and `required_overlays`' `BTreeMap` compile with 2C's ordered `PartKind`; approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended January 2026 (a task's title and inputs, AM-TF-1 to AM-TF-6, ADR-119; Approved by the user January 2026)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-agent-model` · **Build phase:** 1 · **Programs:** D P A
 > **Dependencies:** Shared types
 

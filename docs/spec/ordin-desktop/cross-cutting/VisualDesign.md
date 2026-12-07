@@ -1,6 +1,6 @@
 # SPEC: VisualDesign
 
-> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed; ADR-116, decision 98) · amended January 2026 (ADR-117, decision 99: V8 Icons; promoted to Approved by the user January 2026) · **Mode:** greenfield · **derivedFromHld:** 0.66.0
+> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed; ADR-116, decision 98) · amended January 2026 (ADR-117, decision 99: V8 Icons; promoted to Approved by the user January 2026) · **Mode:** greenfield · **derivedFromHld:** 0.92.0
 > **Implemented in:** the screens module `apps/desktop/ui/` — `src/styles/tokens.css` (every value below), the font file `apps/desktop/ui/src/assets/fonts/Jost-wght.ttf` with `apps/desktop/ui/src/assets/fonts/OFL.txt` (copies of `docs/logo/font/Jost[wght].ttf` and `docs/logo/font/OFL.txt`), the style blocks of its Svelte components, and the brand-token step of start-up (`src/lib/i18n/fluent.ts`, `brandTokens` and `applyBrandToDocument`); the default brand pack `crates/ordin-brand/build-brand/brand.json` (the brandable values); *from January 2026 (ADR-117)* the icon sprite `apps/desktop/ui/src/assets/icons/ordin-icons.svg` (the same bytes as the build pack's `crates/ordin-brand/build-brand/icons-light.svg`), the icon part `apps/desktop/ui/src/lib/icons/Icon.svelte` and its sprite step `apps/desktop/ui/src/lib/icons/sprite.ts`. Programs: D only.
 
 ## Table of contents

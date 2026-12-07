@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (tasks with several inputs on a hosted agent, AL-TF-1, ADR-119; Approved by the user January 2026)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-agent-loader` · **Build phase:** 6 · **Programs:** A
 > **Dependencies:** Agent Configuration, Model Policy, Connection Binder, MCP Front, Rules Engine, File Service
 
@@ -21,20 +21,20 @@
 
 ## Purpose
 
-Obtains the agent release a deployment names and verifies its digest; refuses a release prepared with an ordin version or a contract version outside the range this ordin supports, and a datastore schema older than ordin needs; and builds what each run's harness session is given — the bundle as the working folder, read-only; the model settings; the tools the Connection Binder exposes and the File Service's file tools, which the server program registers on the MCP Front; the reviewer and general-purpose sub-agents under the Rules Engine; the controls; and the form of the single-call answer (`02:788`). It also builds the start-up report with wrightrun's items and logs it once when an instance starts (`02:791`, `08:35`). It owns the loaded release (`02:790`) and the release's local folder form, archive form and registry client (`08:42`, ADR-098 item 2: "the same artefact … the same reference form, media types and digest check"), which the Release Builder also uses to publish. It runs in every instance of the agent profile at start, in the obtain-a-release sub-command, and in the check and run-once commands (`03:1543`–`1574`).
+Obtains the agent release a deployment names and verifies its digest; refuses a release prepared with an ordin version or a contract version outside the range this ordin supports, and a datastore schema older than ordin needs; and builds what each run's harness session is given — the bundle as the working folder, read-only; the model settings; the tools the Connection Binder exposes and the File Service's file tools, which the server program registers on the MCP Front; the reviewer and general-purpose sub-agents under the Rules Engine; the controls; and the form of the single-call answer (`02:788`). It also builds the start-up report and logs it once when an instance starts (`02:791`, `08:35`). It owns the loaded release (`02:790`) and the release's local folder form, archive form and registry client (`08:42`, ADR-098 item 2: "the same artefact … the same reference form, media types and digest check"), which the Release Builder also uses to publish. It runs in every instance of the agent profile at start, in the obtain-a-release sub-command, and in the check and run-once commands (`03:1543`–`1574`).
 
 ## Approach
 
 One asynchronous `load` performs a fixed sequence — release record and ranges, manifest, configuration, datastore schema, model settings, connections, file tools, rules, session set-up, start-up report — and returns one immutable `LoadedAgent` the server program hands to the Session Supervisor and the Caller API. The release code (folder form, archives, digest, registry client) is a module of this crate because both the obtain step here and the Release Builder's publish step need it, and the Release Builder depends on this crate (2B-3). Reads and writes that need the Journal's datastore — the schema version, the release record and the start-up report — go through a `LoaderStore` trait this crate defines and the server program implements over the Journal, because 2B-3 gives this crate no Journal dependency. Rejected: building the session set-up per run, because every run of a release gets the same set-up and a failure must stop the instance before it reports ready (`03:1574`); a registry client written by hand, because SA-OCI-01 names `oci-client`.
 
-**Error prefixes:** `LOAD_` (wrightrun's, kept) and `REL_` (wrightrun's, kept; this crate's `release` module raises every `REL_` code, the Release Builder's publish included).
+**Error prefixes:** `LOAD_` and `REL_` (this crate's `release` module raises every `REL_` code, the Release Builder's publish included).
 
 ### Reconciliation assumptions
 
 - **SA-RECON-01** The obtain sub-command is `ordin-server agent release obtain`; OrdinServer owns the command table (reconciliation row 583, ruling R6).
 - **SA-RECON-02** The Agent Loader supplies the hosted agent's single `workspace_id`, read or created through `LoaderStore::hosted_workspace` so that every instance sharing a datastore agrees (reconciliation row 588, O75).
 - **SA-CLOSE-01** *(K16)* The hosted agent's `AgentInstanceId` is the server program's: minted once as a UUIDv7 on the first agent start, kept in its `server_settings` table, passed in `LoadInput.agent_instance_id` and returned unchanged in `LoadedAgent.agent_instance_id`. This crate never mints or stores it.
-- **SA-CLOSE-02** *(chosen here; owns the codes SessionSupervisor.md attributes to this crate)* Command expansion (wrightrun *CommandExpansion*, kept) is `LoadedAgent::expand_command(slug, arguments)` over the loaded bundle and manifest (L-23). It raises `CommandError` with exactly the three codes `CMD_UNKNOWN_COMMAND`, `CMD_PROMPT_UNREADABLE` and `CMD_PLACEHOLDER_MISSING`, which the server program's `SupervisorHost::expand_command` passes through as `HostError { code }`; the Session Supervisor then ends the run's Run Queue record `failed` with that code (SessionSupervisor.md, Error Table, *Command expansion fails*). It is synchronous, reads one file of the read-only bundle, and logs nothing, because the arguments are a person's message or an event's content.
+- **SA-CLOSE-02** *(chosen here; owns the codes SessionSupervisor.md attributes to this crate)* Command expansion is `LoadedAgent::expand_command(slug, arguments)` over the loaded bundle and manifest (L-23). It raises `CommandError` with exactly the three codes `CMD_UNKNOWN_COMMAND`, `CMD_PROMPT_UNREADABLE` and `CMD_PLACEHOLDER_MISSING`, which the server program's `SupervisorHost::expand_command` passes through as `HostError { code }`; the Session Supervisor then ends the run's Run Queue record `failed` with that code (SessionSupervisor.md, Error Table, *Command expansion fails*). It is synchronous, reads one file of the read-only bundle, and logs nothing, because the arguments are a person's message or an event's content.
 - **SA-RECON-03** The callees are used under their own names (rulings R2, R5, R6): `RulesEngine::load_rule_set(InstanceRuleSet)` replaces `HostedRules::install`; `ToolRegistry::served_tools(&ServerName)`; the File Service's `WorkFolder` is wrapped here as the `files` provider (`delete_file` and the File Service's argument names), opened through the program's `WorkFolderOpener` because this crate has no Journal edge.
 - **SA-RECON-04** This crate registers no tool provider with the MCP Front (McpFront.md *Registration at start-up*: only the programs call `register`; re-audit rows 11 and 76). `load` builds the `files` provider and returns it through `LoadedAgent::tool_provider()`; the Connection Binder's `agent` provider is returned through `LoadedAgent.bound.tool_provider()`. The server program registers both after `load` returns and before `McpFront::start`. The only MCP Front call this crate makes is `ToolRegistry::served_tools` (L-17).
 
@@ -48,7 +48,7 @@ One asynchronous `load` performs a fixed sequence — release record and ranges,
 | `ORDIN_REGISTRY_AUTH_FILE` | path | No; without it the registry is read with no credential | Agent Loader, Release Builder | Credentials file for the container registry. Never printed or logged. |
 | `ORDIN_RELEASE_DIR` | path | Yes, for the agent-profile start, obtain and `agent job run-one` sub-commands | Agent Loader | Folder holding the obtained release; the bundle is read-only there. |
 
-The server program reads these once at start and passes them in (2D-1a). The sub-commands are `ordin-server agent <command>` with wrightrun's command names in kebab-case (`08:47`, *fixed* in 0.48.0).
+The server program reads these once at start and passes them in (2D-1a). The sub-commands are `ordin-server agent <command>` with command names in kebab-case (`08:47`, *fixed* in 0.48.0).
 
 **From 2C (copied).**
 
@@ -88,7 +88,7 @@ pub struct RuleNotEnforced { pub rule: String, pub reason: String }
 // limits: each list ≤ 500 items of ≤ 500 characters (LD-42)
 ```
 
-**From the Agent Configuration spec (copied; `ordin_types::domain::agent_profile` and `ordin-agent-configuration`).** `AgentConfig` (fields used: `package`, `work_namespace`, `run_limit_minutes`, `writable_paths: Option<Vec<String>>`, `chat`, `knowledge`, `controls`, `settings`, `contract`, `mappings`, `auth`, `traces`, `reach: Option<ReachConfig { channels, users, direct_message_users }>`, `approvers: Option<ApproversConfig { users, groups, group_claim, asker_may_approve_internal }>`, `intakes`, `schedules`, `retention`); `Manifest` (fields `schema_version`, `ordin_version`, `compiler`, `package { name, version }`, `authority { outcome, modes }`, `instruction_count`, `skills`, `tools`, `mcp_servers`, `commands`, `reviewer: Option<ReviewerFacts { name, description }>`, `recurring_duties`, `memory_skill`, `declaration: Option<Declaration>`), `Declaration.gates.duties: Vec<DutyGate { duty, command, folder, .. }>`; functions `load_config(&Path)`, `check_against_manifest(&AgentConfig, &Manifest)`, `not_carried(&AgentConfig)`; constants `NAMESPACE`, `GENERAL_PURPOSE = "general-purpose"`, `CONFIG_FILE_NAME_IN_RELEASE = "wrightrun.yaml"`. Errors: `ConfigError { code, message, location }` (`CFG_*`), passed through unchanged.
+**From the Agent Configuration spec (copied; `ordin_types::domain::agent_profile` and `ordin-agent-configuration`).** `AgentConfig` (fields used: `package`, `work_namespace`, `run_limit_minutes`, `writable_paths: Option<Vec<String>>`, `chat`, `knowledge`, `controls`, `settings`, `contract`, `mappings`, `auth`, `traces`, `reach: Option<ReachConfig { channels, users, direct_message_users }>`, `approvers: Option<ApproversConfig { users, groups, group_claim, asker_may_approve_internal }>`, `intakes`, `schedules`, `retention`); `Manifest` (fields `schema_version`, `ordin_version`, `compiler`, `package { name, version }`, `authority { outcome, modes }`, `instruction_count`, `skills`, `tools`, `mcp_servers`, `commands`, `reviewer: Option<ReviewerFacts { name, description }>`, `recurring_duties`, `memory_skill`, `declaration: Option<Declaration>`), `Declaration.gates.duties: Vec<DutyGate { duty, command, folder, .. }>`; functions `load_config(&Path)`, `check_against_manifest(&AgentConfig, &Manifest)`, `not_carried(&AgentConfig)`; constants `NAMESPACE`, `GENERAL_PURPOSE = "general-purpose"`, `CONFIG_FILE_NAME_IN_RELEASE = "ordin.yaml"`. Errors: `ConfigError { code, message, location }` (`CFG_*`), passed through unchanged.
 
 **From the Model Policy spec (copied).** `pub async fn ordin_model_policy::build(config: &AgentConfig, keys: &KeySource) -> Result<ModelPolicy, ModelPolicyError>`; `ModelPolicy::harness_settings() -> HarnessModelSettings`; `ModelPolicy::report() -> ModelPolicyReport { model, fallback, gateway_used, safe_reply, key_from, not_carried, environment_names }`; `KeySource { key_file, secret_store, environment_secrets: Arc<dyn EnvironmentSecrets> }` (the program supplies `environment_secrets`, ADR-107); `HarnessModelSettings { provider: ModelProvider /* struct(String) */, primary_model, fallback_model, gateway_url, key: Option<OrganisationKey>, environment: Vec<HarnessEnvVar> }` (in `ordin_types::domain::agent_profile`; *amended January 2026, ADR-107*: `key` is `None` only for a provider other than the default with no key set; `environment` holds the resolved `model.environment` entries, whose values are never logged). Errors `MPOL_*` (including `MPOL_SECRET_MISSING`, ADR-107), passed through.
 
@@ -155,13 +155,13 @@ pub enum ControlSource { Package, Configuration, Application, AgentPolicy }
 
 ## Public Interface
 
-### Module `release` (the artefact; wrightrun `AgentRelease.md`, kept)
+### Module `release` (the artefact)
 
 ```rust
-pub const ARTIFACT_TYPE: &str = "application/vnd.wrightrun.release.v1";
-pub const RECORD_MEDIA_TYPE: &str = "application/vnd.wrightrun.release.record.v1+json";
-pub const BUNDLE_MEDIA_TYPE: &str = "application/vnd.wrightrun.release.bundle.v1.tar+gzip";
-pub const CONFIG_MEDIA_TYPE: &str = "application/vnd.wrightrun.release.config.v1.tar+gzip";
+pub const ARTIFACT_TYPE: &str = "application/vnd.ordin.release.v1";
+pub const RECORD_MEDIA_TYPE: &str = "application/vnd.ordin.release.record.v1+json";
+pub const BUNDLE_MEDIA_TYPE: &str = "application/vnd.ordin.release.bundle.v1.tar+gzip";
+pub const CONFIG_MEDIA_TYPE: &str = "application/vnd.ordin.release.config.v1.tar+gzip";
 pub const MANIFEST_MEDIA_TYPE: &str = "application/vnd.oci.image.manifest.v1+json";
 pub const MAX_MANIFEST_BYTES: u64 = 65_536;
 pub const MAX_RECORD_BYTES: u64 = 1_048_576;
@@ -172,7 +172,7 @@ pub const CONNECT_SECONDS: u64 = 10;
 pub const REQUEST_SECONDS: u64 = 60;
 pub const RELEASE_BUNDLE_DIR: &str = "bundle";
 pub const RELEASE_CONFIG_DIR: &str = "config";
-pub const RELEASE_CONFIG_FILE: &str = "config/wrightrun.yaml";
+pub const RELEASE_CONFIG_FILE: &str = "config/ordin.yaml";
 pub const RELEASE_RECORD_FILE: &str = "release.json";
 pub const RELEASE_OBTAINED_FILE: &str = "obtained.json";
 pub const CONTRACT_VERSION: u32 = 1;
@@ -187,7 +187,7 @@ pub struct ReleaseRecord {
     pub package_name: String,
     pub package_version: String,
     pub release_id: String,                // RELEASE_ID
-    pub runtime_version: String,           // the ordin version the release was prepared with (wrightrun's key, kept)
+    pub runtime_version: String,           // the ordin version the release was prepared with
     pub contract_version: u32,
     pub manifest_schema_version: u32,
     pub startup_report: String,            // the check's report text, no digest; ≤ 500,000 characters
@@ -225,8 +225,8 @@ pub struct ReleaseError { pub code: &'static str, pub message: String, pub locat
 ### Module `manifest`
 
 ```rust
-pub const MANIFEST_FILE_NAME: &str = "wrightrun-manifest.json";
-pub const MANIFEST_SCHEMA_VERSION: u32 = 3;   // ordin's form; 2 was wrightrun's (no wrightrun release exists)
+pub const MANIFEST_FILE_NAME: &str = "ordin-manifest.json";
+pub const MANIFEST_SCHEMA_VERSION: u32 = 3;   // ordin's form
 pub fn read_manifest(bundle_dir: &std::path::Path) -> Result<Manifest, LoadError>;
 ```
 
@@ -254,7 +254,7 @@ pub struct HarnessToolPolicy {
     pub builtin_file_writing: bool,              // false (ADR-098 item 3; C-79)
     pub builtin_file_reading_bundle_only: bool,  // true (C-79)
     pub shell: bool,                             // false (ADR-098 item 3: off)
-    pub web: bool,                               // false (assumed here: wrightrun offered no web tool)
+    pub web: bool,                               // false (assumed here: no web tool is offered)
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SubagentSetup { pub name: String, pub tools: SubagentTools }
@@ -312,7 +312,7 @@ pub struct LoadedAgent {
     pub session: HostedSessionSetup,
     pub bound: ordin_connection_binder::BoundConnections,
     pub controls: Vec<ControlLine>,
-    pub report_text: String,                  // the start-up report, wrightrun's text form
+    pub report_text: String,                  // the start-up report, in the L-22 text form
     pub report: StartupReport,                // the 2C record of the same report
     pub namespace: (String, String),          // ("ordin", <work namespace>)
     /// The single workspace the hosted agent's tool calls and memory belong to (2C `ToolCall.workspace_id`).
@@ -330,7 +330,7 @@ impl LoadedAgent {
     pub fn expand_command(&self, slug: &str, arguments: &str) -> Result<String, CommandError>;
 }
 pub const PLACEHOLDER: &str = "${input:arguments}";
-pub const FRONT_MATTER: &str = r"(?s)\A---\s*\n(.*?)\n---\s*\n";   // wrightrun `FRONT_MATTER` (regex crate syntax), matched at the start of the file
+pub const FRONT_MATTER: &str = r"(?s)\A---\s*\n(.*?)\n---\s*\n";   // regex crate syntax, matched at the start of the file
 #[derive(Debug, thiserror::Error)]
 #[error("error[{code}]: {message}{}", .location.as_ref().map(|l| format!(" ({l})")).unwrap_or_default())]
 pub struct CommandError { pub code: &'static str /* CMD_* */, pub message: String, pub location: Option<String> }
@@ -405,7 +405,7 @@ traces: on
 
 ## Internal Logic
 
-**Obtain** (`ordin-server agent release obtain`; wrightrun `AgentRelease.md` *obtain*, kept):
+**Obtain** (`ordin-server agent release obtain`):
 
 1. **L-1 Reference.** `parse_reference(ORDIN_RELEASE)`; a text of another form, over 512 characters, or with no digest → `REL_REFERENCE_INVALID` ("a release is obtained by its digest; write <registry>/<repository>@sha256:<hex>", location `ORDIN_RELEASE`). The registry is reached over `https`, or over `http` only for `localhost` or `127.0.0.1`.
 2. **L-2 Credentials.** `read_auth_file(ORDIN_REGISTRY_AUTH_FILE)`: absent → anonymous. Present: a JSON file of the container-runtime form `{"auths": {"<registry>": {"auth": "<base64 user:password>"}}}` or `{"auths": {"<registry>": {"username": …, "password": …}}}`; unreadable, not that form, or no entry for the reference's registry → `REL_AUTH_FILE` (location `ORDIN_REGISTRY_AUTH_FILE`). The credential is never logged or printed.
@@ -415,19 +415,19 @@ traces: on
 6. **L-6 Unpack.** `flate2::read::GzDecoder` + `tar::Archive` into `dest/bundle/` and `dest/config/`. An entry with an absolute path, a `..` or empty segment, or a type other than a regular file or a folder → `REL_UNSAFE_ARCHIVE`; more than `MAX_ENTRIES` entries or `MAX_RELEASE_BYTES` of content → `REL_TOO_LARGE`. Files are written with mode `0o444`, folders `0o555`, whatever the archive states.
 7. **L-7 Finish.** Write `dest/release.json` from the record blob, remove `.partial`, write `dest/obtained.json` (`{"reference": …, "digest": "sha256:<hex>"}`) last. `read_release(dest)`; a release identifier in the reference that differs from the record's → `REL_REFERENCE_INVALID`; `check_supported`. On any error in L-4 to L-7, everything written under `dest` is removed; `dest` itself stays (a volume mount point). Log `info` `release_obtained` with `release_id` and `digest`.
 
-**`read_release(dir)`** (L-8): `release.json` must exist, be UTF-8 JSON of at most `MAX_RECORD_BYTES` with exactly the seven keys and their types → else `REL_INCOMPLETE` naming the file and the first failing key; `bundle/wrightrun-manifest.json` and `config/wrightrun.yaml` must be regular files → else `REL_INCOMPLETE` naming the part; an `obtained.json`, when present, must hold a string `reference` and a `digest` matching `^sha256:[a-f0-9]{64}$` → else `REL_INCOMPLETE`. No network call.
+**`read_release(dir)`** (L-8): `release.json` must exist, be UTF-8 JSON of at most `MAX_RECORD_BYTES` with exactly the seven keys and their types → else `REL_INCOMPLETE` naming the file and the first failing key; `bundle/ordin-manifest.json` and `config/ordin.yaml` must be regular files → else `REL_INCOMPLETE` naming the part; an `obtained.json`, when present, must hold a string `reference` and a `digest` matching `^sha256:[a-f0-9]{64}$` → else `REL_INCOMPLETE`. No network call.
 
 **`check_supported(record, ordin_version)`** (L-9): read both versions by their leading `<digits>.<digits>.<digits>`; the record's must have the same major and minor and a patch not above ordin's → else `REL_RUNTIME_RANGE` ("the release was prepared with ordin <r>; this image holds ordin <o> and supports releases prepared with <M.m>.0 to <o>"); `contract_version` outside `CONTRACT_MIN..=CONTRACT_MAX` → `REL_CONTRACT_RANGE`. The ordin range is checked first.
 
-**`write_release_dir(out_dir, bundle_dir, config_path, named, record)`** (L-9a; wrightrun's, kept): `out_dir` absent or an empty folder → else `REL_OUTPUT_EXISTS`. `read_manifest(bundle_dir)` (`LOAD_*` pass through); the record's `release_id` matches `RELEASE_ID`, `package_name`/`package_version` equal the manifest's, `manifest_schema_version` equals the manifest's, `runtime_version` begins `<digits>.<digits>.<digits>`, `contract_version ≥ 1`, `startup_report` at most 500,000 characters (it may be empty for the first write of check and publish) → else `REL_INVALID_INPUT` naming the field. `config_path` a regular file; each `named` path a regular file under `config_path`'s folder and not at the relative path `wrightrun.yaml` → else `REL_INVALID_INPUT`. In a temporary folder beside `out_dir`: copy `bundle_dir` to `bundle/` (links not followed), the configuration to `config/wrightrun.yaml` byte for byte, each named file to `config/<relative path>`, write `release.json`; rename to `out_dir`; on any error remove the temporary folder.
+**`write_release_dir(out_dir, bundle_dir, config_path, named, record)`** (L-9a): `out_dir` absent or an empty folder → else `REL_OUTPUT_EXISTS`. `read_manifest(bundle_dir)` (`LOAD_*` pass through); the record's `release_id` matches `RELEASE_ID`, `package_name`/`package_version` equal the manifest's, `manifest_schema_version` equals the manifest's, `runtime_version` begins `<digits>.<digits>.<digits>`, `contract_version ≥ 1`, `startup_report` at most 500,000 characters (it may be empty for the first write of check and publish) → else `REL_INVALID_INPUT` naming the field. `config_path` a regular file; each `named` path a regular file under `config_path`'s folder and not at the relative path `ordin.yaml` → else `REL_INVALID_INPUT`. In a temporary folder beside `out_dir`: copy `bundle_dir` to `bundle/` (links not followed), the configuration to `config/ordin.yaml` byte for byte, each named file to `config/<relative path>`, write `release.json`; rename to `out_dir`; on any error remove the temporary folder.
 
-**`publish_dir(dir, reference, auth)`** (L-9b; wrightrun's, kept): `read_release(dir)`; the reference must have a release identifier equal to the record's and no digest → else `REL_REFERENCE_INVALID`. Pack `bundle/` and `config/` so that equal content gives equal bytes: entries sorted by UTF-8 path, relative paths with `/`, regular files and folders only (anything else → `REL_UNSAFE_ARCHIVE`), modification time 0, owner and group 0 with empty names, mode `0o444` for files and `0o555` for folders, gzip header time 0 and no file name. Above `MAX_ENTRIES`, `MAX_RELEASE_BYTES`, `MAX_PART_BYTES` or `MAX_RECORD_BYTES` → `REL_TOO_LARGE`. Build the manifest as JSON with sorted keys and no white space (`{"artifactType":…,"config":{…},"layers":[{…bundle},{…config}],"mediaType":"application/vnd.oci.image.manifest.v1+json","schemaVersion":2}`); the release digest is the SHA-256 of those bytes. Look up the manifest under the release identifier: the same digest → return it, nothing written; another digest → `REL_EXISTS_DIFFERENT` (message names the identifier and the digest held). Otherwise push each part the registry lacks, then the manifest under the identifier; pull it back by digest and compare → else `REL_DIGEST_MISMATCH`. Registry failures map as in L-5. Return the digest.
+**`publish_dir(dir, reference, auth)`** (L-9b): `read_release(dir)`; the reference must have a release identifier equal to the record's and no digest → else `REL_REFERENCE_INVALID`. Pack `bundle/` and `config/` so that equal content gives equal bytes: entries sorted by UTF-8 path, relative paths with `/`, regular files and folders only (anything else → `REL_UNSAFE_ARCHIVE`), modification time 0, owner and group 0 with empty names, mode `0o444` for files and `0o555` for folders, gzip header time 0 and no file name. Above `MAX_ENTRIES`, `MAX_RELEASE_BYTES`, `MAX_PART_BYTES` or `MAX_RECORD_BYTES` → `REL_TOO_LARGE`. Build the manifest as JSON with sorted keys and no white space (`{"artifactType":…,"config":{…},"layers":[{…bundle},{…config}],"mediaType":"application/vnd.oci.image.manifest.v1+json","schemaVersion":2}`); the release digest is the SHA-256 of those bytes. Look up the manifest under the release identifier: the same digest → return it, nothing written; another digest → `REL_EXISTS_DIFFERENT` (message names the identifier and the digest held). Otherwise push each part the registry lacks, then the manifest under the identifier; pull it back by digest and compare → else `REL_DIGEST_MISMATCH`. Registry failures map as in L-5. Return the digest.
 
 **`load(input)`:**
 
 10. **L-10 Release.** `release = read_release(release_dir)`; `check_supported(&release.record, ordin_version)`. In `Serve` mode a folder with no `obtained.json` is accepted (an image built with the release inside it), and `digest` is `None`.
-11. **L-11 Manifest.** `read_manifest(release_dir/bundle)`: no folder or no `wrightrun-manifest.json` → `LOAD_BUNDLE_MISSING`; JSON that does not parse, has other keys or types, or `schema_version ≠ MANIFEST_SCHEMA_VERSION` → `LOAD_MANIFEST_INVALID` naming the first failing key. `bundle/AGENTS.md`, `bundle/.ordin/claude/instructions.md` and the folder `bundle/.ordin/claude/plugin/` must exist → else `LOAD_BUNDLE_MISSING` naming the missing path. When `manifest.reviewer` is set, `bundle/.apm/agents/<name>.agent.md` must exist and hold text after its front matter → else `LOAD_BUNDLE_MISSING`.
-12. **L-12 Configuration.** `config = load_config(release_dir/config/wrightrun.yaml)`; `check_against_manifest(&config, &manifest)`. `ConfigError` passes through unchanged.
+11. **L-11 Manifest.** `read_manifest(release_dir/bundle)`: no folder or no `ordin-manifest.json` → `LOAD_BUNDLE_MISSING`; JSON that does not parse, has other keys or types, or `schema_version ≠ MANIFEST_SCHEMA_VERSION` → `LOAD_MANIFEST_INVALID` naming the first failing key. `bundle/AGENTS.md`, `bundle/.ordin/claude/instructions.md` and the folder `bundle/.ordin/claude/plugin/` must exist → else `LOAD_BUNDLE_MISSING` naming the missing path. When `manifest.reviewer` is set, `bundle/.apm/agents/<name>.agent.md` must exist and hold text after its front matter → else `LOAD_BUNDLE_MISSING`.
+12. **L-12 Configuration.** `config = load_config(release_dir/config/ordin.yaml)`; `check_against_manifest(&config, &manifest)`. `ConfigError` passes through unchanged.
 13. **L-13 Schema** (`Serve` only; `Check` and `RunOnce` skip it). `store.schema_status()`: `Err` → `LOAD_STORE_UNAVAILABLE` (retryable by restart); `Older { found, needed }` → `LOAD_SCHEMA_OLD` ("the datastore schema is <found>; this ordin needs <needed>; run ordin-server agent apply-schema"); `NewerIncompatible { found }` → `LOAD_SCHEMA_NEWER`; `Current` and `NewerCompatible` pass (within one minor line a change only adds, ADR-098 item 5). Then `workspace_id = store.hosted_workspace()`; `Err` → `LOAD_STORE_UNAVAILABLE`. `Check` and `RunOnce` use a new `WorkspaceId` for the process (nothing is stored).
 14. **L-14 Model.** `policy = ordin_model_policy::build(&config, keys).await`; `ModelPolicyError` passes through.
 15. **L-15 Connections.** `bound = ordin_connection_binder::bind(BindInput { config, manifest, config_dir: release_dir/config, secrets, hosts }).await`; `BindError` passes through. Nothing is registered here (SA-RECON-04).
@@ -438,7 +438,7 @@ traces: on
 20. **L-20 Report.** Build `report_text` (L-22) and the `StartupReport` record: `enforced_rules` = names of enforced control lines; `rules_not_enforced` = the others with their reason; `unavailable_parts` = unconnected tool sections; `available_tools` = every offered name (Connection Binder, file tools, knowledge tools); `adapter_verbs_not_offered` = empty (`claude_local` offers every verb). Lists are cut to 500 items of 500 characters (LD-42).
 21. **L-21 Record.** `Serve`: `store.record_loaded(&AgentRelease { state: Running, … }, &report)`; `Err` → `LOAD_STORE_UNAVAILABLE`. Log the report once as `info` event `startup_report` with field `text` and the fields `release_id`, `digest` (`03:1569`). `Check` and `RunOnce` log nothing; the command prints the text. Return `LoadedAgent`.
 
-**`LoadedAgent::expand_command(slug, arguments)`** (L-23; wrightrun *CommandExpansion*, kept; SA-CLOSE-02). `bundle` = `self.session.working_dir`.
+**`LoadedAgent::expand_command(slug, arguments)`** (L-23; SA-CLOSE-02). `bundle` = `self.session.working_dir`.
 1. **Slug.** `slug` not the `slug` of an item of `self.manifest.commands` → `CMD_UNKNOWN_COMMAND`, `location` = `slug`, message "unknown command; the commands are: " followed by the known slugs sorted and separated by `, `, or "unknown command; the package has no command" when the manifest holds none. The slug is compared with the manifest before any path is built from it, so a slug such as `../../x` never reaches the file system.
 2. **Read.** Read `bundle/.apm/prompts/<slug>.prompt.md` as UTF-8; a missing file, an unreadable file or bytes that are not UTF-8 → `CMD_PROMPT_UNREADABLE`, message "the prompt file of the command cannot be read", `location` = the path relative to the bundle.
 3. **Body.** `FRONT_MATTER` must match at the start of the text → else `CMD_PROMPT_UNREADABLE`, message "the prompt file has no front matter", same `location`. The body is the text after the match, unchanged (no line removed, no white space trimmed).
@@ -447,7 +447,7 @@ traces: on
 
 Steps 2 to 4 fail only when the bundle no longer holds what the Release Builder checked; the bundle is read-only (L-6), so in a running instance they indicate a damaged image.
 
-**L-22 The report text** (`build_report_text`, pure). wrightrun's line order and forms (`StartupReport.md`), with these changes: first line `ordin start-up report`; the `release:` line only when a digest exists; `runtime: ordin <version>, claude code <harness version>`; `model policy: fallback <model or none>, temperature not carried, gateway used|not used` (the word `temperature not carried` only for the mapping form); after `safe reply:`, the line `who may reach:` — channels (the list, or `every enabled channel`), users (the list, or `every member`), direct messages (the list, or `none`), and `callers with the role claim <auth.role-claim>` when `auth` is set (R-91; ADR-097 item 3: "the start-up report lists, beside each connection, who may reach the agent"); the line `approvers:` (users as `<chat-user>/<subject>`, groups, and whether the asker may approve actions that stay inside the company), or `approvers: none; operators approve through the resume route` (ADR-097 item 4); each connection line gains `, external` after its kind when marked; the line `traces: on`, `traces: off`, or `traces: switched on, not sent — ORDIN_OTLP_ENDPOINT is not set` (2D); `single-call answer: one harness turn with no tool` or `single-call answer: one turn offered only the read tools`; `work folder: namespace ordin/<name>`; under `not carried across`, wrightrun's fixed lines with "the runtime" read as "ordin", plus one line per `not_carried(&config)` entry (`model.temperature`) and the line `- Gemini models and connector plug-ins are refused by the check (OQ-65, ADR-098 item 2).`; the `shell:` line reads `shell: off (ADR-098 item 3)`. A configuration text that is printed has each line break and tab written as one space. Two calls with equal inputs give equal bytes.
+**L-22 The report text** (`build_report_text`, pure). ordin's start-up report line order and forms, with these lines: first line `ordin start-up report`; the `release:` line only when a digest exists; `runtime: ordin <version>, claude code <harness version>`; `model policy: fallback <model or none>, temperature not carried, gateway used|not used` (the word `temperature not carried` only for the mapping form); after `safe reply:`, the line `who may reach:` — channels (the list, or `every enabled channel`), users (the list, or `every member`), direct messages (the list, or `none`), and `callers with the role claim <auth.role-claim>` when `auth` is set (R-91; ADR-097 item 3: "the start-up report lists, beside each connection, who may reach the agent"); the line `approvers:` (users as `<chat-user>/<subject>`, groups, and whether the asker may approve actions that stay inside the company), or `approvers: none; operators approve through the resume route` (ADR-097 item 4); each connection line gains `, external` after its kind when marked; the line `traces: on`, `traces: off`, or `traces: switched on, not sent — ORDIN_OTLP_ENDPOINT is not set` (2D); `single-call answer: one harness turn with no tool` or `single-call answer: one turn offered only the read tools`; `work folder: namespace ordin/<name>`; under `not carried across`, ordin's fixed lines, plus one line per `not_carried(&config)` entry (`model.temperature`) and the line `- Gemini models and connector plug-ins are refused by the check (OQ-65, ADR-098 item 2).`; the `shell:` line reads `shell: off (ADR-098 item 3)`. A configuration text that is printed has each line break and tab written as one space. Two calls with equal inputs give equal bytes.
 
 ## Data Model
 
@@ -467,17 +467,17 @@ All errors are in-process values; each stops the obtain sub-command (exit status
 | The destination folder holds something other than this release | `Err(permanent)` | `REL_DEST_NOT_EMPTY` | `error[REL_DEST_NOT_EMPTY]: the folder holds files that are not this release (/var/lib/ordin/release)` |
 | The registry holds no manifest under the digest, or lacks a part | `Err(permanent)` | `REL_NOT_FOUND` | `error[REL_NOT_FOUND]: the registry holds no release with this digest (registry.example.org/agents/support-agent@sha256:9f2c…0f24)` |
 | The manifest or a part does not match its digest or size | `Err(permanent)` | `REL_DIGEST_MISMATCH` | `error[REL_DIGEST_MISMATCH]: expected sha256:9f2c…0f24 and found sha256:07aa…c1d3 (manifest)` |
-| The artefact is not an agent release | `Err(permanent)` | `REL_NOT_A_RELEASE` | `error[REL_NOT_A_RELEASE]: the artefact has the type application/vnd.oci.image.config.v1+json and not application/vnd.wrightrun.release.v1 (registry.example.org/agents/support-agent@sha256:9f2c…0f24)` |
+| The artefact is not an agent release | `Err(permanent)` | `REL_NOT_A_RELEASE` | `error[REL_NOT_A_RELEASE]: the artefact has the type application/vnd.oci.image.config.v1+json and not application/vnd.ordin.release.v1 (registry.example.org/agents/support-agent@sha256:9f2c…0f24)` |
 | An archive holds a link, a device, an absolute path or a `..` segment | `Err(permanent)` | `REL_UNSAFE_ARCHIVE` | `error[REL_UNSAFE_ARCHIVE]: a release holds regular files and folders only; this entry is a symbolic link (bundle/knowledge/latest.md)` |
 | A part, the manifest, the entry count or the unpacked size is above its limit | `Err(permanent)` | `REL_TOO_LARGE` | `error[REL_TOO_LARGE]: the bundle part has 301989888 bytes; the limit is 268435456 (bundle)` |
 | The registry cannot be reached or a request times out | `Err(retryable)` — by the deployment restarting the step | `REL_REGISTRY_UNREACHABLE` | `error[REL_REGISTRY_UNREACHABLE]: the registry did not answer within 10 seconds (registry.example.org)` |
 | The registry refuses the credentials (401, 403) | `Err(permanent)` | `REL_REGISTRY_REFUSED` | `error[REL_REGISTRY_REFUSED]: the registry refused the request with status 403 (registry.example.org/agents/support-agent)` |
 | The registry answers an unexpected status | `Err(retryable)` | `REL_REGISTRY_ERROR` | `error[REL_REGISTRY_ERROR]: the registry answered pull_manifest with status 500 (registry.example.org/agents/support-agent)` |
-| The release folder lacks a part, or its record or `obtained.json` is malformed | `Err(permanent)` | `REL_INCOMPLETE` | `error[REL_INCOMPLETE]: the release holds no config/wrightrun.yaml (/var/lib/ordin/release)` |
+| The release folder lacks a part, or its record or `obtained.json` is malformed | `Err(permanent)` | `REL_INCOMPLETE` | `error[REL_INCOMPLETE]: the release holds no config/ordin.yaml (/var/lib/ordin/release)` |
 | The release was prepared with an ordin version outside the supported range | `Err(permanent)` | `REL_RUNTIME_RANGE` | `error[REL_RUNTIME_RANGE]: the release was prepared with ordin 0.9.4; this image holds ordin 1.0.2 and supports releases prepared with 1.0.0 to 1.0.2 (release.json: runtime_version)` |
 | The release was prepared with a contract version outside the supported range | `Err(permanent)` | `REL_CONTRACT_RANGE` | `error[REL_CONTRACT_RANGE]: the release was prepared with contract version 2; this image offers version 1 and supports 1 to 1 (release.json: contract_version)` |
 | The bundle, its manifest, `AGENTS.md`, the Claude Code instructions or plugin folder, or the reviewer file is missing | `Err(permanent)` | `LOAD_BUNDLE_MISSING` | `error[LOAD_BUNDLE_MISSING]: the bundle holds no reviewer file (/var/lib/ordin/release/bundle/.apm/agents/work-reviewer.agent.md)` |
-| The manifest does not parse or has another schema version | `Err(permanent)` | `LOAD_MANIFEST_INVALID` | `error[LOAD_MANIFEST_INVALID]: the manifest has schema version 2; this ordin reads 3 (bundle/wrightrun-manifest.json: schema_version)` |
+| The manifest does not parse or has another schema version | `Err(permanent)` | `LOAD_MANIFEST_INVALID` | `error[LOAD_MANIFEST_INVALID]: the manifest has schema version 2; this ordin reads 3 (bundle/ordin-manifest.json: schema_version)` |
 | The datastore schema is older than ordin needs | `Err(permanent)` | `LOAD_SCHEMA_OLD` | `error[LOAD_SCHEMA_OLD]: the datastore schema is 1.0.3; this ordin needs 1.0.5; run ordin-server agent apply-schema` |
 | The datastore schema is newer and removed or narrowed something | `Err(permanent)` | `LOAD_SCHEMA_NEWER` | `error[LOAD_SCHEMA_NEWER]: the datastore schema 1.2.0 is newer than this ordin can read` |
 | The datastore cannot be read or written | `Err(retryable)` — by restart | `LOAD_STORE_UNAVAILABLE` | `error[LOAD_STORE_UNAVAILABLE]: the datastore cannot be reached` |
@@ -606,7 +606,7 @@ Feature: Agent Loader
 
 - **Performance targets:** `read_release` and `read_manifest` under 20 ms p95; `load` without MCP servers under 2 s p95 for a 100 MB bundle (no bundle file is read but the manifest, the instructions file and the reviewer file); obtain bounded by the registry, with each request limited to `REQUEST_SECONDS` and unpacking of a 256 MiB part under 30 s p95 *(assumed here)*; memory during unpack under 64 MiB (streaming).
 - **Security:** No inbound entry point. A release is loaded only when its digest matches what the deployment names (07 security row for hosted agents); every part is verified before anything is unpacked; archive entries are limited to regular files and folders inside the destination, written read-only; the bundle is the read-only working folder; the harness's own file-writing tools and shell are off and reading is limited to the bundle (C-79); the agent reaches the work folder only through the File Service's tools; a duty's `STOP` and `escalation.md` cannot be removed by the agent. The registry credentials, the model key and connection credentials are never logged or printed. The organisation key travels only inside `HarnessModelSettings` to the Claude Local Adapter (C-74).
-- **Observability:** Log events (`tracing`, JSON): `release_obtained` (`info`; `release_id`, `digest`), `startup_report` (`info`; `release_id`, `digest`, `text`), logged once per instance start (`03:1569`); `release_load_failed` (`error`; `code`, `location`) before the process exits. Metrics: the program calls `Telemetry::set_release(release_id, digest)` after `load` returns, before the instance reports ready (`wrightrun_release_info`). No span.
+- **Observability:** Log events (`tracing`, JSON): `release_obtained` (`info`; `release_id`, `digest`), `startup_report` (`info`; `release_id`, `digest`, `text`), logged once per instance start (`03:1569`); `release_load_failed` (`error`; `code`, `location`) before the process exits. Metrics: the program calls `Telemetry::set_release(release_id, digest)` after `load` returns, before the instance reports ready (`ordin_release_info`). No span.
 
 ## Gaps
 

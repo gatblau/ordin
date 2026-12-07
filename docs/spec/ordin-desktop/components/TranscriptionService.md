@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** added (amended January 2026; user decision; Approved by the user January 2026) — meeting minutes from transcripts, recordings and OBS
 > **Mode:** greenfield
-> **derivedFromHld:** 0.72.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-dictation`, module `transcription`, behind the crate feature `transcription` · **Build phase:** 3 · **Programs:** D · **Build switch:** `minutes`
 > **Dependencies:** Localisation
 

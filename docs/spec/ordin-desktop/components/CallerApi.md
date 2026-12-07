@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-caller-api` · **Build phase:** 9 · **Programs:** A
 > **Dependencies:** Caller Authentication, Run Queue, File Service, Settings Store, Knowledge Service, Retention and Erasure, Rules Engine, Telemetry, Approval Service
 
@@ -22,20 +22,20 @@
 
 ## Purpose
 
-The Caller API is the agent profile's HTTP server, served by instances in the `requests` role and in the single shape (02:793–795). It serves five groups of routes on one port: the **caller interface**, wrightrun-compatible — start a run on a new or existing thread, resume a paused run, read a run — plus the two routes ADR-098 item 2 adds, one run's **event stream** (Server-Sent Events with `Last-Event-ID`) and **cancel**; one **intake** route per configured intake, each starting one fixed command from a signed or token-bearing event; the **operator** routes (runs, settings by scope, jobs, notes, knowledge entries, erasure, duties); the **work-folder** routes; and **health and metrics**. It executes no run: it records an accepted run in the Run Queue and answers with the thread and run identifiers; a thread takes one run at a time. It owns the routes, the error form and the page form (02:794), all kept from wrightrun so callers written for wrightrun work unchanged (ADR-098 item 2; SA-ENV-02; SA-PAGE-01; SA-TIME-01 exception).
+The Caller API is the agent profile's HTTP server, served by instances in the `requests` role and in the single shape (02:793–795). It serves five groups of routes on one port: the **caller interface** — start a run on a new or existing thread, resume a paused run, read a run — plus the two routes ADR-098 item 2 adds, one run's **event stream** (Server-Sent Events with `Last-Event-ID`) and **cancel**; one **intake** route per configured intake, each starting one fixed command from a signed or token-bearing event; the **operator** routes (runs, settings by scope, jobs, notes, knowledge entries, erasure, duties); the **work-folder** routes; and **health and metrics**. It executes no run: it records an accepted run in the Run Queue and answers with the thread and run identifiers; a thread takes one run at a time. It owns the routes, the error form and the page form (02:794) (ADR-098 item 2; SA-ENV-02; SA-PAGE-01; SA-TIME-01 exception).
 
 ## Approach
 
-One `axum` 0.8 router served by `axum-server` 0.8 (SA-HTTP-01), built by one function from the objects it is given (2B-1 rule 3: the program constructs and passes them). Every route follows the same steps: check the token and least role through Caller Authentication before reading a body, read the body under the route's ceiling, check the request against its schema in this crate's code, call one method of one module, render JSON in wrightrun's forms. Two needs fall outside the 2B-3 dependency list: the job routes need the Job Runner (same build phase, so no edge is allowed) and the intake secrets and manifest facts need the Agent Configuration and Agent Loader; this crate owns a small trait (`JobDesk`) and plain settings structs, and the program fills them (ADR-100, 2B-1 rule 4). Error prefixes owned here: `SRV_`, `OPS_`, `INTAKE_` (wrightrun's, unchanged); codes of called modules pass through with the status this spec gives them. Rejected: one generic route taking an action name — paths would tell an ingress rule or a log reader nothing (wrightrun OperatorRoutes). Rejected: axum's `DefaultBodyLimit` alone — its refusal is not in the error form.
+One `axum` 0.8 router served by `axum-server` 0.8 (SA-HTTP-01), built by one function from the objects it is given (2B-1 rule 3: the program constructs and passes them). Every route follows the same steps: check the token and least role through Caller Authentication before reading a body, read the body under the route's ceiling, check the request against its schema in this crate's code, call one method of one module, render JSON in the forms this spec gives. Two needs fall outside the 2B-3 dependency list: the job routes need the Job Runner (same build phase, so no edge is allowed) and the intake secrets and manifest facts need the Agent Configuration and Agent Loader; this crate owns a small trait (`JobDesk`) and plain settings structs, and the program fills them (ADR-100, 2B-1 rule 4). Error prefixes owned here: `SRV_`, `OPS_`, `INTAKE_`; codes of called modules pass through with the status this spec gives them. Rejected: one generic route taking an action name — paths would tell an ingress rule or a log reader nothing. Rejected: axum's `DefaultBodyLimit` alone — its refusal is not in the error form.
 
 ### Reconciliation assumptions
 
 - **SA-RECON-01** The resume route ignores `Principal.approver` (reconciliation row 431): ADR-097 item 4 sends approvals to the approvers' cards and keeps resume for operators where approvers are configured; letting an approver resume here would skip the asker rule the Approval Service applies.
-- **SA-CLOSE-01** *(K15, chosen here)* wrightrun's spec (`agent-wright-runtime/docs/spec/`, read January 2026) defines no approver route, so the approver cards of ADR-097 item 9 are served by two routes of this crate: 31 `GET /v1/approvals?state=pending` (the approver's open cards) and 32 `POST /v1/approvals/{approval_id}/decision` with `{ "decision": "approve" | "reject", "note": string? }`. The approver is the token's holder: `Principal.subject` with `Principal.approver = true`; the Approval Service applies the approver and asker rules.
+- **SA-CLOSE-01** *(K15, chosen here)* The approver cards of ADR-097 item 9 are served by two routes of this crate: 31 `GET /v1/approvals?state=pending` (the approver's open cards) and 32 `POST /v1/approvals/{approval_id}/decision` with `{ "decision": "approve" | "reject", "note": string? }`. The approver is the token's holder: `Principal.subject` with `Principal.approver = true`; the Approval Service applies the approver and asker rules.
 - **SA-CLOSE-02** *(K14)* The resume route reads `PendingItem.approval_id` (RunQueue.md SA-CLOSE-01): for each pending tool call that carries one, it calls `ApprovalService::decide_by_operator(approval_id, decision, principal.subject)` before `runs.resume`, so the card and the run agree (closes O50).
 - **SA-CLOSE-03** *(chosen here)* Route 32 passes `principal.groups` as `PressOrigin::Approver.groups`, so an approver named in the configuration only by group is recognised by the Approval Service.
 - **SA-RECON-02** The readiness check is asynchronous (`ReadyCheck`), because the program's check pings the datastore (reconciliation row 429, ruling R6).
-- **SA-RECON-03** The Caller API crate owns `health_router` and `OperatorClient` (reconciliation rows 428 and 430, ruling R6): the health routes and the operator client are the two halves of wrightrun's routes this crate already owns. `health_router` takes the Telemetry handle as well as the readiness check so that the roles without caller routes still serve `/metrics`.
+- **SA-RECON-03** The Caller API crate owns `health_router` and `OperatorClient` (reconciliation rows 428 and 430, ruling R6): the health routes and the operator client are the two halves of the routes this crate already owns. `health_router` takes the Telemetry handle as well as the readiness check so that the roles without caller routes still serve `/metrics`.
 - **SA-RECON-04** The callees are used under their own names (rulings R4, R5, R6): the File Service's `WorkFolder::operator_*`, the Knowledge Service's `KnowledgeIndex` (`None` for the agent-wide scope), `RulesEngine::{take_intake_place, lock_held}` with `RULE_STATE_UNAVAILABLE`, `Telemetry::record` and the OpenMetrics `render`, and 2C `Page<T>`/`Cursor`.
 
 ## Shared Context
@@ -124,7 +124,7 @@ Scope mapping: the agent-wide scope is `None` for `open`, `notes` and `note_reti
 
 ```rust
 impl RulesEngine {
-    /// Agent profile: Caller API intake limit (wrightrun take_intake_place).
+    /// Agent profile: Caller API intake limit.
     pub async fn take_intake_place(&self, intake: &str, run_id: &str, limit: u32) -> Result<bool, RulesError>;
     /// Agent profile: whether a lock is held now, for the operator's duty routes.
     pub async fn lock_held(&self, key: &str) -> Result<bool, RulesError>;   // RULE_STATE_UNAVAILABLE
@@ -181,12 +181,12 @@ pub struct CallerApiSettings {
     pub approvers_configured: bool,                 // the configuration names approvers (ADR-097 item 4)
     pub intakes: Vec<IntakeSettings>,
 }
-pub struct IntakeSettings {                         // wrightrun intakes[] (EventIntake.md)
+pub struct IntakeSettings {
     pub name: String,                               // slug
     pub command: String,                            // command slug
     pub accept_token: bool,                         // default true
     pub secret: Option<IntakeSecret>,               // resolved by the program from the secret store or ORDIN_SECRETS_DIR (2D-1d)
-    pub signature_header: String,                   // default "X-Wrightrun-Signature"
+    pub signature_header: String,                   // default "X-Ordin-Signature"
     pub timestamp_header: Option<String>,
     pub max_body_bytes: usize,                      // 1..=1_048_576, default 65_536
     pub max_runs_in_progress: u32,                  // 1..=1000, default 10
@@ -195,22 +195,22 @@ pub struct IntakeSettings {                         // wrightrun intakes[] (Even
 pub struct IntakeSecret(String);
 ```
 
-The header names `X-Wrightrun-Signature` (default) and `X-Wrightrun-Modified-At` are kept from wrightrun so senders and tools written for wrightrun work unchanged (ADR-098 item 2) *(assumed here: ADR-098 keeps the routes "as wrightrun's 08 states them", which includes these header names)*.
+The header names `X-Ordin-Signature` (default) and `X-Ordin-Modified-At` are ordin's own (ADR-135).
 
 ### Constants
 
 | Constant | Value | Source |
 |---|---|---|
-| `MAX_START_BODY_BYTES` | 1,048,576 | wrightrun `RuntimeServer.md` |
-| `MAX_DECISION_BODY_BYTES` | 65,536 | wrightrun |
-| `MAX_TEXT_CHARS` | 262,144 | wrightrun |
-| `MAX_DECISION_MESSAGE_CHARS` | 2,000 | wrightrun |
-| `MAX_OPERATOR_BODY_BYTES` | 65,536 | wrightrun `OperatorRoutes.md` |
-| `MAX_CONNECTIONS` | 100 | wrightrun |
-| `SHUTDOWN_SECONDS` | 25 | wrightrun |
-| `SIGNATURE_PREFIX` | `sha256=` | wrightrun `EventIntake.md` |
-| `TIMESTAMP_TOLERANCE_SECONDS` | 300 | wrightrun |
-| `RETRY_AFTER_SECONDS` | 30 | wrightrun |
+| `MAX_START_BODY_BYTES` | 1,048,576 | Fixed here |
+| `MAX_DECISION_BODY_BYTES` | 65,536 | Fixed here |
+| `MAX_TEXT_CHARS` | 262,144 | Fixed here |
+| `MAX_DECISION_MESSAGE_CHARS` | 2,000 | Fixed here |
+| `MAX_OPERATOR_BODY_BYTES` | 65,536 | Fixed here |
+| `MAX_CONNECTIONS` | 100 | Fixed here |
+| `SHUTDOWN_SECONDS` | 25 | Fixed here |
+| `SIGNATURE_PREFIX` | `sha256=` | Fixed here |
+| `TIMESTAMP_TOLERANCE_SECONDS` | 300 | Fixed here |
+| `RETRY_AFTER_SECONDS` | 30 | Fixed here |
 | `MIN_SECRET_CHARS` | 32 | 2D-4 *Intake shared secret* |
 | `STREAM_POLL_MILLIS` | 1,000 | *chosen here*: how often an open event stream reads new events |
 | `STREAM_HEARTBEAT_SECONDS` | 20 | ADR-096 item 3 (the resume rule ADR-098 item 2 applies to this stream) |
@@ -247,7 +247,7 @@ pub trait JobDesk: Send + Sync {
     async fn list(&self, cursor: Option<&str>) -> Result<ordin_types::paging::Page<JobRow>, DeskError>;
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)] pub enum JobKindText { Ingest, Retention }
-/// The *Job* body of the operator routes (wrightrun schema), times already in the wire form.
+/// The *Job* body of the operator routes times already in the wire form.
 #[derive(Debug, Clone, Serialize)]
 pub struct JobRow {
     pub job_id: String, pub kind: &'static str, pub key: String, pub state: &'static str,
@@ -272,9 +272,9 @@ pub async fn serve(router: axum::Router, port: u16, stop: tokio_util::sync::Canc
 /// HMAC-SHA256 check of an intake event (pure).
 pub fn verify_signature(secret: &IntakeSecret, body: &[u8], signature: Option<&str>, timestamp: Option<&str>,
                         signed_timestamp: bool, now_unix: i64) -> bool;
-/// "2026-01-10T09:15:02.418000Z": UTC, six fractional digits, Z (wrightrun's form, SA-TIME-01 exception).
+/// "2026-01-10T09:15:02.418000Z": UTC, six fractional digits, Z (SA-TIME-01 exception).
 pub fn wire_time(t: &ordin_types::Timestamp) -> String;
-/// The wrightrun wire state of a run.
+/// The wire state of a run.
 pub fn wire_state(view: &ordin_run_queue::RunView) -> &'static str;
 
 #[derive(Debug, thiserror::Error)]
@@ -288,7 +288,7 @@ pub enum CallerApiError {
 }
 impl CallerApiError { pub fn code(&self) -> &'static str; }
 
-/// wrightrun's ServerClient: the client the operator commands of group S (`ordin-server agent duty status`,
+/// The client the operator commands of group S (`ordin-server agent duty status`,
 /// `runs …`, `files …`, `settings …`, `jobs …`, `notes …`, `entries …`, `erase …`) use to call a running
 /// hosted agent's routes. Holds the token; `Debug` prints "[redacted]" for it (reconciliation row 430).
 pub struct OperatorClient { /* reqwest::Client (rustls, no redirect), base URL, bearer token, timeout */ }
@@ -331,7 +331,7 @@ impl OperatorClientError { pub fn code(&self) -> &'static str; }  // SRV_URL_MIS
 | `health_router` | the server program, in the `runs`, `chat` and `jobs` roles (OrdinServer step 6) |
 | `OperatorClient`, `OperatorClient::from_env`, `call`, `pages` | the server program's operator commands of group S (OrdinServer step 10) |
 | `verify_signature`, `wire_time`, `wire_state` | this crate's routes; exposed for the conformance tests |
-| Routes 1–6 (caller interface) | callers written for wrightrun; the Hosted Agent Adapter (desktop, a hosted agent by role) |
+| Routes 1–6 (caller interface) | HTTP callers; the Hosted Agent Adapter (desktop, a hosted agent by role) |
 | Routes 7–27 | the operator commands through `OperatorClient` |
 | Routes 28–30 | the deployment's probes and metrics scraper |
 | Routes 31–32 | an approver's ordin desktop that reaches the hosted agent by role (ADR-097 item 9; 03 *A desktop uses a hosted agent by role*) |
@@ -377,7 +377,7 @@ impl OperatorClientError { pub fn code(&self) -> &'static str; }  // SRV_URL_MIS
 | 31 | `GET /v1/approvals?state=pending` | `approvals.list` | caller, and `Principal.approver` | — | 200 *ApproverCards* |
 | 32 | `POST /v1/approvals/{approval_id}/decision` | `approvals.decide` | caller, and `Principal.approver` | — | 200 `{"approval_id", "state"}` |
 
-Routes 5 and 6 are the two additions ADR-098 item 2 names, with paths *chosen here* (08 "paths fixed in `/spec`"). Every JSON response has `Content-Type: application/json`. Every time on the wire is `wire_time` form. A `POST /v1/runs` sent twice starts two runs (no idempotency key, as wrightrun). `{scope}` is `agent-wide` or `<connection>:<chat identifier>`.
+Routes 5 and 6 are the two additions ADR-098 item 2 names, with paths *chosen here* (08 "paths fixed in `/spec`"). Every JSON response has `Content-Type: application/json`. Every time on the wire is `wire_time` form. A `POST /v1/runs` sent twice starts two runs (no idempotency key). `{scope}` is `agent-wide` or `<connection>:<chat identifier>`.
 
 **Error form.** Every refusal of every route: `{"error": "<one sentence>", "code": "<CODE>"}` in that order, with the status of the Error Table; `error` never holds a token, a body, a file's content, a message's text, an argument's value or a person's identifier. No `action` key (SA-ENV-02).
 
@@ -393,11 +393,11 @@ Routes 5 and 6 are the two additions ADR-098 item 2 names, with paths *chosen he
 
 **Event stream** (route 5): `text/event-stream`; each stored run event is sent as `id: <seq>`, `event: run_state_changed` or `event: run_progress`, `data: <JSON>` where `run_state_changed` data is `{"run_id", "state": <wire state>, "at": <wire time>}` and `run_progress` data is `{"run_id", "line", "at"}`. The event names reuse the Service API event kinds (08 *Service API*, revision 0.48.0). A `Last-Event-ID` header (a non-negative integer) resumes after that sequence number; absent → from the first event. A comment line `: keep-alive` every 20 s. The stream closes after it sends a state of `finished`, `failed`, `ended-at-limit`, `ended-by-control`, `interrupted` or `cancelled`, or after 3,600 s.
 
-**Work-folder schemas** (wrightrun): *FileList* `{"items": [{"path", "size_bytes", "modified_at"}], "next_cursor"}`; *FileWritten* `{"path", "size_bytes"}`; *FileRemoved* `{"path"}`. Route 7 takes `prefix` (default `/`) and `cursor`. Route 8 answers the bytes with `application/octet-stream` and `X-Wrightrun-Modified-At: <wire time>`. Route 9 takes the raw bytes (≤ 10,485,760). The URL path is the work-folder path without its leading `/`.
+**Work-folder schemas**: *FileList* `{"items": [{"path", "size_bytes", "modified_at"}], "next_cursor"}`; *FileWritten* `{"path", "size_bytes"}`; *FileRemoved* `{"path"}`. Route 7 takes `prefix` (default `/`) and `cursor`. Route 8 answers the bytes with `application/octet-stream` and `X-Ordin-Modified-At: <wire time>`. Route 9 takes the raw bytes (≤ 10,485,760). The URL path is the work-folder path without its leading `/`.
 
 **Intake** (route 11): body = the event's UTF-8 text, 1..=`max_body_bytes`; token form `Authorization: Bearer <JWT>` (caller or operator role); signature form `<signature_header>: sha256=<hex HMAC-SHA256 of the body>` — of `<timestamp>.<body>` when `timestamp_header` is set, with that header carrying Unix seconds. Success 202 `{"intake": "<name>", "thread_id", "run_id"}`.
 
-**Operator schemas** are wrightrun's (`OperatorRoutes.md`), with one addition: *ErasureReport* `counts` holds `memory_items` (ordin keeps memory pages by scope, ADR-097 item 5). *RunRow* `{"run_id","thread_id","state","started_by","command","scope","pending","created_at","started_at","ended_at"}`; *Setting* `{"name","kind","label","who","value","version","is_default"}`; *SettingChange* `{"value", "version"?: int|null}`; *Job* as `JobRow` plus `created` on route 17; *JobRequest* `{"kind": "ingest"|"retention", "key"?: string ≤ 200}`; *Item* `{"id","source","kind": "entries"|"notes","scope","text","time","run_id","retired","verified"}`; *EntryAdd* `{"source": slug ≤ 64, "text": 1–20,000 chars}`; *Erase* `{"target": "person"|"scope", "dry_run": bool, "connection"+"user" | "scope"}` (`dry_run` required).
+**Operator schemas** are as follows, with one addition: *ErasureReport* `counts` holds `memory_items` (ordin keeps memory pages by scope, ADR-097 item 5). *RunRow* `{"run_id","thread_id","state","started_by","command","scope","pending","created_at","started_at","ended_at"}`; *Setting* `{"name","kind","label","who","value","version","is_default"}`; *SettingChange* `{"value", "version"?: int|null}`; *Job* as `JobRow` plus `created` on route 17; *JobRequest* `{"kind": "ingest"|"retention", "key"?: string ≤ 200}`; *Item* `{"id","source","kind": "entries"|"notes","scope","text","time","run_id","retired","verified"}`; *EntryAdd* `{"source": slug ≤ 64, "text": 1–20,000 chars}`; *Erase* `{"target": "person"|"scope", "dry_run": bool, "connection"+"user" | "scope"}` (`dry_run` required).
 
 ### Example
 
@@ -464,7 +464,7 @@ GET /v1/runs/01929a3e-7c31-7f7a-8b19-5c3d2e1f0a9b      (token of another caller)
 
 **Route 4 — resume**
 
-15. Find the run as step 14. When `settings.approvers_configured` and `principal.role != Operator` → 403 `AUTH_FORBIDDEN` (ADR-097 item 4: approvals go to the configured approvers; operators may still resume, as in wrightrun). `principal.approver` is not consulted here: an approver decides on the Approval Service's card in chat or on a desktop, where the rule barring the asker from approving their own outbound action is applied; the resume route carries no such check, so an approver flag does not open it (SA-RECON-01). Parse and check *Resume*; a `message` beside `approve` → 400 `SRV_BAD_REQUEST`.
+15. Find the run as step 14. When `settings.approvers_configured` and `principal.role != Operator` → 403 `AUTH_FORBIDDEN` (ADR-097 item 4: approvals go to the configured approvers; operators may still resume). `principal.approver` is not consulted here: an approver decides on the Approval Service's card in chat or on a desktop, where the rule barring the asker from approving their own outbound action is applied; the resume route carries no such check, so an approver flag does not open it (SA-RECON-01). Parse and check *Resume*; a `message` beside `approve` → 400 `SRV_BAD_REQUEST`.
 16. State not paused → 409 `RUN_NOT_PAUSED` "The run is not paused.". `calls` = pending items of kind `tool-call`, `gates` = gates of `refused-ending` items. `len(decisions) != len(calls)` → 400 `SRV_DECISION_MISMATCH` "the run awaits <n> decisions and the request holds <m>". A `set_aside` name not in `gates` → 400 `SRV_UNKNOWN_GATE`.
 16a. *(SA-CLOSE-02)* For the i-th pending tool call whose `approval_id` is `Some(id)`: `approvals.decide_by_operator(id, <Approve when decisions[i].type is approve, else Reject>, principal.subject)`, in pending order, before step 17. `APPR_OPERATOR_NOT_ALLOWED` → 409 `APPR_OPERATOR_NOT_ALLOWED` (approvers decide this card); `APPR_CARD_ALREADY_DECIDED` → 409 `SRV_APPROVAL_ALREADY_DECIDED` "this approval was already decided"; `APPR_CARD_CLOSED` → 409 `RUN_NOT_PAUSED`; `APPR_NOT_FOUND` → the item is resumed without a card decision and `approval_missing` is logged (WARN; `run_id`, `approval_id`); a store error → 503 `SRV_APPROVAL_UNAVAILABLE`. A decision already recorded for one card stays recorded when a later one fails; the run is then not resumed and the operator sends the resume again (an already-decided card answers 409, so the operator reads the run first).
 17. `runs.resume(run_id, {"decisions": [...], "set_aside": [...]})`; `RUN_NOT_PAUSED` (a concurrent resume won) → 409. Log `run_resumed` (INFO; `subject`, `role`, `approved`, `rejected`, `set_aside`); decision messages are never logged. Answer 202 *Accepted*.
@@ -487,12 +487,12 @@ GET /v1/runs/01929a3e-7c31-7f7a-8b19-5c3d2e1f0a9b      (token of another caller)
 
 20. Find the run as step 14. `runs.cancel(run_id)`: `Cancelled(view)` → 202 `{"state": "cancelled"}`; `Requested(view)` → 202 `{"state": "executing"}`; `RUN_NOT_CANCELLABLE` → 409. Log `run_cancel_asked` (INFO; `run_id`, `subject`, `role`, `outcome`).
 
-**Routes 7–10 — work folder** (wrightrun RuntimeServer steps 22–26)
+**Routes 7–10 — work folder**
 
 21. `path = normalise_path("/" + path)` (`WF_INVALID_PATH` 400); route 9 with a path ending `/` → 400 `WF_INVALID_PATH`; `is_bundle_path` → 400 `WF_BUNDLE_PATH` before the body is read.
-22. 7: `prefix = normalise_path(query prefix or "/")`; `work_folder.operator_list(prefix, cursor)`; times in `wire_time`. 8: `operator_read` → bytes; `X-Wrightrun-Modified-At` is the `modified_at` of the entry `operator_list(path, None)` returns for exactly that path (the read returns bytes only). 9: body ≤ 10,485,760 (else 413 `SRV_BODY_TOO_LARGE`); `operator_write`; log `work_folder_written` (INFO; `path`, `bytes`, `subject`); `record(WorkFolderChange { action: Write })`. 10: `operator_exists` false → 404 `WF_NOT_FOUND`; `operator_remove`; log `work_folder_removed`; `record(WorkFolderChange { action: Remove })`. An operator may remove a duty's `STOP` and `escalation.md` (the agent may not, ADR-098 item 3).
+22. 7: `prefix = normalise_path(query prefix or "/")`; `work_folder.operator_list(prefix, cursor)`; times in `wire_time`. 8: `operator_read` → bytes; `X-Ordin-Modified-At` is the `modified_at` of the entry `operator_list(path, None)` returns for exactly that path (the read returns bytes only). 9: body ≤ 10,485,760 (else 413 `SRV_BODY_TOO_LARGE`); `operator_write`; log `work_folder_written` (INFO; `path`, `bytes`, `subject`); `record(WorkFolderChange { action: Write })`. 10: `operator_exists` false → 404 `WF_NOT_FOUND`; `operator_remove`; log `work_folder_removed`; `record(WorkFolderChange { action: Remove })`. An operator may remove a duty's `STOP` and `escalation.md` (the agent may not, ADR-098 item 3).
 
-**Route 11 — intake** (wrightrun EventIntake steps 4–11)
+**Route 11 — intake**
 
 23. Unknown `name` → 404 `INTAKE_UNKNOWN` (logged and counted with `connection="unknown"`).
 24. Body above `max_body_bytes` (by `Content-Length` or while reading) → 413 `INTAKE_TOO_LARGE`.
@@ -503,7 +503,7 @@ GET /v1/runs/01929a3e-7c31-7f7a-8b19-5c3d2e1f0a9b      (token of another caller)
 29. `record(IntakeAccepted { intake: name })`; log `intake_accepted` (INFO; `intake`, `thread_id`, `run_id`, `bytes`); 202. Every refusal: `record(IntakeRefused { intake: <name or "unknown">, code })` and log `intake_refused` (WARN; `intake`, `reason`). No header value, signature, token, secret or event content is logged, counted or answered.
 30. `verify_signature`: signature absent or not starting `sha256=` → false. With a signed timestamp: it must match `^\d{1,12}$` and be within 300 s of now, else false; signed bytes = `<timestamp>.<body>`; else the body. Compute HMAC-SHA256 with the secret (`hmac` 0.12, `sandbox/sandbox-host/Cargo.toml:45`; `sha2` 0.10, `memory/Cargo.toml:44`), decode the hex after the prefix (lower-cased; invalid hex → false) and compare with `Mac::verify_slice` (constant time).
 
-**Routes 12–27 — operator** (wrightrun OperatorRoutes steps 2–23)
+**Routes 12–27 — operator**
 
 31. `{scope}`: `parse_scope_text` (`ERASE_BAD_TARGET` → 400 `OPS_BAD_SCOPE`); `retention.scopes().resolve(address)`; none → 404 `OPS_NOT_FOUND` "no such scope". Settings and entries routes on `agent-wide` → 400 `OPS_SCOPE_NOT_ALLOWED`. Bodies: JSON object, schema checked → 400 `OPS_BAD_REQUEST` naming the key, never its value.
 32. 12: `state` query values (repeatable) must be wire states; map to `RunRecordState` (`finished`, `ended-by-control`, `ended-at-limit`, `failed` → `Ended`, filtered further in this crate by end kind); `runs.list(states, cursor)`; render *RunRow* (`scope` = `scope_text` of `scopes.get(scope_id)`, or `"unknown"` when the scope row is gone; `pending` = count of pending items). Input, arguments, message and reply are not returned.
@@ -517,18 +517,18 @@ GET /v1/runs/01929a3e-7c31-7f7a-8b19-5c3d2e1f0a9b      (token of another caller)
 
 **Routes 28–30 — health and metrics** (no token; SA-XC-08). `build_router` and `health_router` mount the same three handlers.
 
-40. 28: 200 while the process serves. 29: `(deps.ready)().await` → 200, else 503 `SRV_NOT_READY` *(chosen here: wrightrun's HealthChecks code set is not in this workspace; a readiness refusal needs a code in the error form)*. 30: `let (body, media_type) = telemetry.render()`; answer `body` with `Content-Type: media_type` (OpenMetrics).
+40. 28: 200 while the process serves. 29: `(deps.ready)().await` → 200, else 503 `SRV_NOT_READY` *(chosen here: a readiness refusal needs a code in the error form)*. 30: `let (body, media_type) = telemetry.render()`; answer `body` with `Content-Type: media_type` (OpenMetrics).
 
 **`serve(router, port, stop)`**
 
-41. Bind `0.0.0.0:<port>` with `axum_server::bind` and a `Handle`; a bind error → `PortUnavailable(port)` (the program exits 1 with `SRV_PORT_UNAVAILABLE`). HTTP/1.1 and HTTP/2 cleartext; TLS ends at the ingress or reverse proxy in front of the instance *(assumed here, as wrightrun: "the organisation's ingress ends TLS"; SA-HTTP-01 puts TLS 1.3 on the Remote API only)*. On `stop`: `handle.graceful_shutdown(Some(25 s))`; open event streams are ended; return `Ok(())` and log `server_stopped`. The server ending without `stop` → `Stopped`.
+41. Bind `0.0.0.0:<port>` with `axum_server::bind` and a `Handle`; a bind error → `PortUnavailable(port)` (the program exits 1 with `SRV_PORT_UNAVAILABLE`). HTTP/1.1 and HTTP/2 cleartext; TLS ends at the ingress or reverse proxy in front of the instance *(assumed here: the organisation's ingress ends TLS; SA-HTTP-01 puts TLS 1.3 on the Remote API only)*. On `stop`: `handle.graceful_shutdown(Some(25 s))`; open event streams are ended; return `Ok(())` and log `server_stopped`. The server ending without `stop` → `Stopped`.
 
 
 **`health_router(ready, telemetry)`**
 
 42. Build an `axum::Router` holding routes 28, 29 and 30 only, with the step 40 handlers, the error form for a refusal and `SRV_NO_ROUTE` 404 for any other path. No token is checked and Caller Authentication is not called. A readiness check that has not resolved within 2 s counts as not ready (503 `SRV_NOT_READY`). The router is served with `serve`.
 
-**`OperatorClient`** (wrightrun ServerClient, OperatorCommands.md steps 4–6)
+**`OperatorClient`**
 
 43. `from_env`: `url = ORDIN_SERVER_URL`; unset or empty → `UrlMissing`. The address check: scheme `https`, or `http` with host `localhost` or `127.0.0.1`; no user information; no fragment; at most 2,048 characters; else `UrlRefused` (the address is not printed). `ORDIN_TOKEN_FILE` unset or empty, or the file unreadable, or its content empty after trimming white space → `TokenMissing`. Then `new(url, token, 30 s)`.
 44. `new`: the same address check; build one `reqwest::Client` with rustls, redirects off, the timeout given, and the default header `Authorization: Bearer <token>`.
@@ -614,7 +614,7 @@ Feature: Caller API
   Background:
     Given the router built with a SQLite Run Queue, a Settings Store, in-memory doubles of the File Service work folder, the Knowledge Service index, the Rules Engine and JobDesk, a Retention on the same datastore, and an identity provider stub
     And caller tokens for "bot-a" and "bot-b", an operator token for "ops-1"
-    And the commands "run-go-no-go" and "cut-release", the duty "watch-readiness", and the intake "release-candidate" (command run-go-no-go, secret of 40 characters, timestamp header X-Wrightrun-Timestamp, max-runs-in-progress 2)
+    And the commands "run-go-no-go" and "cut-release", the duty "watch-readiness", and the intake "release-candidate" (command run-go-no-go, secret of 40 characters, timestamp header X-Ordin-Timestamp, max-runs-in-progress 2)
 
   Scenario: Happy path — a caller starts a run and reads it
     When POST /v1/runs is sent by "bot-a" with {"command": "run-go-no-go", "arguments": "RC-12"}
@@ -825,9 +825,9 @@ Feature: Caller API
 
 ## Performance / Security / Observability
 
-- **Performance targets:** with keys cached, p95 `POST /v1/runs` ≤ 100 ms and `GET /v1/runs/{run_id}` ≤ 50 ms at 200 requests/s for one 1-CPU requests instance (wrightrun targets); an intake event of 64 KiB with a signature ≤ 100 ms p95 at 50 events/s; an operator listing of 100 rows ≤ 200 ms p95, a single operator read/write ≤ 100 ms; a work-folder write of 10 MiB ≤ 2 s. At most 100 open requests per instance (above that, 503); bodies held at once bounded by 100 × 10 MiB; the Helm values' memory request for the requests role is 512 MiB (wrightrun). An open event stream costs one `events_after` statement per second; at 100 open streams, 100 statements/s. `serve` returns within 25 s of stop.
+- **Performance targets:** with keys cached, p95 `POST /v1/runs` ≤ 100 ms and `GET /v1/runs/{run_id}` ≤ 50 ms at 200 requests/s for one 1-CPU requests instance; an intake event of 64 KiB with a signature ≤ 100 ms p95 at 50 events/s; an operator listing of 100 rows ≤ 200 ms p95, a single operator read/write ≤ 100 ms; a work-folder write of 10 MiB ≤ 2 s. At most 100 open requests per instance (above that, 503); bodies held at once bounded by 100 × 10 MiB; the Helm values' memory request for the requests role is 512 MiB. An open event stream costs one `events_after` statement per second; at 100 open streams, 100 statements/s. `serve` returns within 25 s of stop.
 - **Security:** every route but intakes, health and metrics checks a token and its least role before reading a body (ADR-098 item 6). A caller reads, follows, resumes, cancels and continues only what it started; another caller's record and a missing record give the same 404. Resume is operator-only when approvers are configured (ADR-097 item 4). Intake events are authenticated by a token or a constant-time HMAC check; an intake starts one fixed command and can read nothing. Bodies are bounded on every route; JSON bodies refuse unknown keys (SA-XC-12). No CORS; a request with `Origin` is refused (SA-XC-11). No request can name a tool's arguments: approve runs the call unchanged, reject stops it. Error texts and log lines never hold a token, a body, file content, an argument, a decision message, an intake secret or signature, or a chat user's identifier; a work-folder path and an operator's subject are logged.
-- **Observability:** agent profile only. Counters (names unchanged, SA-OBS-02): `wrightrun_http_requests_total{route, status}`, `wrightrun_http_refusals_total{code}`, `wrightrun_work_folder_changes_total{action}`, `wrightrun_intake_events_accepted_total{connection}`, `wrightrun_intake_events_refused_total{connection, reason}`, `wrightrun_operator_requests_total{route, outcome}`, each through `Telemetry::record` (families 40, 41, 42, 7, 8, 43). Log events (target `ordin_caller_api`): `server_routes_built`, `server_stopped`, `run_accepted`, `run_resumed`, `run_cancel_asked`, `stream_opened`, `stream_ended`, `work_folder_written`, `work_folder_removed`, `intake_accepted`, `intake_refused` (WARN), `intake_start_failed` (ERROR), `job_requested`, `note_retired`, `entry_added`, `entry_verified`, `entry_removed`, `erase_done` (WARN), `operator_refused`, `request_refused`, `server_error` (ERROR). No trace span from this crate (wrightrun ADR-013; spans are fixed in Phase 4).
+- **Observability:** agent profile only. Counters (SA-OBS-02): `ordin_http_requests_total{route, status}`, `ordin_http_refusals_total{code}`, `ordin_work_folder_changes_total{action}`, `ordin_intake_events_accepted_total{connection}`, `ordin_intake_events_refused_total{connection, reason}`, `ordin_operator_requests_total{route, outcome}`, each through `Telemetry::record` (families 40, 41, 42, 7, 8, 43). Log events (target `ordin_caller_api`): `server_routes_built`, `server_stopped`, `run_accepted`, `run_resumed`, `run_cancel_asked`, `stream_opened`, `stream_ended`, `work_folder_written`, `work_folder_removed`, `intake_accepted`, `intake_refused` (WARN), `intake_start_failed` (ERROR), `job_requested`, `note_retired`, `entry_added`, `entry_verified`, `entry_removed`, `erase_done` (WARN), `operator_refused`, `request_refused`, `server_error` (ERROR). No trace span from this crate (spans are fixed in Phase 4).
 
 ## Gaps
 
@@ -948,7 +948,7 @@ Feature: Caller API — owners' memory route
 
 - **Performance:** the route adds ≤ 5 ms to the Memory Service's own targets (MemoryService.md amendment January 2026).
 - **Security:** operator role only; the scope must exist; the body is passed as data to the Memory Service, which validates each command's input; **Remember everywhere** is not offered. Never logged: request or response bodies, statements, thing names.
-- **Observability:** the existing `wrightrun_http_requests_total{route="operator.memory", status}`; journal `memory_operator_call {verb, scope_id, operator_subject_digest}`.
+- **Observability:** the existing `ordin_http_requests_total{route="operator.memory", status}`; journal `memory_operator_call {verb, scope_id, operator_subject_digest}`.
 
 ### Gaps
 
@@ -967,7 +967,7 @@ A knowledge agent serves six more routes on the same port: a query, its table of
 
 ### Approach (addition)
 
-The Knowledge Query Server builds its own `axum::Router` for the six paths (`KnowledgeQueryServer::router`), and this crate merges it into its router behind one layer, `knowledge_layer`, that runs `check_knowledge_request` and places the `KnowledgePrincipal` in the request's extensions; route 37 (`GET /v1/knowledge/about`) has least role `none` and passes the layer with no token and no principal (CallerAuthentication.md SA-CAUTH-KA-05). The server's handlers read it there and apply the audience and front-door rules. One port and one listener keep a knowledge agent to the deployment wrightrun's routes already have (ADR-098 item 6). The new edge Caller API → Knowledge Query Server (phase 9 → 6) points downwards. Rejected: *a second listener for knowledge* — a second port, certificate and ingress rule for each knowledge agent; *restating the six routes' bodies here* — the server owns their schemas, as the Memory Service owns route 33's through `MemoryDesk`; *passing a `Principal` with an invented role* — a member of an audience is not a caller of the agent's runs (CallerAuthentication.md, amendment January 2026).
+The Knowledge Query Server builds its own `axum::Router` for the six paths (`KnowledgeQueryServer::router`), and this crate merges it into its router behind one layer, `knowledge_layer`, that runs `check_knowledge_request` and places the `KnowledgePrincipal` in the request's extensions; route 37 (`GET /v1/knowledge/about`) has least role `none` and passes the layer with no token and no principal (CallerAuthentication.md SA-CAUTH-KA-05). The server's handlers read it there and apply the audience and front-door rules. One port and one listener keep a knowledge agent to the deployment the agent profile's routes already have. The new edge Caller API → Knowledge Query Server (phase 9 → 6) points downwards. Rejected: *a second listener for knowledge* — a second port, certificate and ingress rule for each knowledge agent; *restating the six routes' bodies here* — the server owns their schemas, as the Memory Service owns route 33's through `MemoryDesk`; *passing a `Principal` with an invented role* — a member of an audience is not a caller of the agent's runs (CallerAuthentication.md, amendment January 2026).
 
 Assumptions (*chosen here*):
 
@@ -1106,7 +1106,7 @@ Feature: Caller API — knowledge routes
 
 - **Performance:** the layer adds ≤ 2 ms p95 to the server's own targets (front-door overhead ≤ 50 ms p95, cached answer ≤ 50 ms p95; KnowledgeQueryServer.md).
 - **Security:** every knowledge route but route 37 needs a verified identity-provider token (route 37 returns no content); the caller interface's ownership rules are untouched, and a knowledge principal never reaches a run route. No CORS. Never logged: request or response bodies, queries, statements, groups.
-- **Observability:** the existing `wrightrun_http_requests_total{route, status}` with the six new route names; `server_routes_built` with the new count.
+- **Observability:** the existing `ordin_http_requests_total{route, status}` with the six new route names; `server_routes_built` with the new count.
 
 ### Gaps
 
@@ -1237,7 +1237,7 @@ Feature: Caller API — account, notice and forget-checks routes
 
 - **Performance:** the layer adds ≤ 2 ms p95 to routes 41–44; route 45 answers within 10 ms p95.
 - **Security:** routes 41 and 42 need a verified company token; routes 43 and 44 are verified by the host's signature or token in Source Access before anything changes; route 45 needs an operator token; no CORS. Never logged: account bodies, notice bodies, the delegation header.
-- **Observability:** `wrightrun_http_requests_total{route, status}` with the five new route names (`knowledge.link_accounts`, `knowledge.unlink_account`, `knowledge.notice_github`, `knowledge.notice_gitlab`, `knowledge.forget_checks`); `server_routes_built` with the new count; journal entry `knowledge_checks_forgotten`.
+- **Observability:** `ordin_http_requests_total{route, status}` with the five new route names (`knowledge.link_accounts`, `knowledge.unlink_account`, `knowledge.notice_github`, `knowledge.notice_gitlab`, `knowledge.forget_checks`); `server_routes_built` with the new count; journal entry `knowledge_checks_forgotten`.
 
 ### Gaps
 

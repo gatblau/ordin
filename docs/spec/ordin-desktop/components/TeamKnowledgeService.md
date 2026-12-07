@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · added January 2026 (ADR-103, decision 83) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended January 2026 (ADR-118; Approved by the user January 2026) · amended January 2026 (a team workspace, ADR-121; Approved by the user January 2026) · amended January 2026 (user decision: Change… after sharing, results to SharePoint and Confluence, the GitHub login)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.68.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-team-knowledge` · **Build phase:** 8 · **Programs:** D P
 > **Dependencies:** Memory Service, Knowledge Service, Push Service, Project Service, Workspace Service, Identity and Credentials, Journal; Organisation Profile through the program (amendment January 2026); Package Catalogue, Catalogue Service, Package Inspector and Session Supervisor through the program (amendment January 2026, ADR-121)
 

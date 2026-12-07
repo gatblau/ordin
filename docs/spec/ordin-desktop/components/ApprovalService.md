@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-approval` · **Build phase:** 2 · **Programs:** D P A
 > **Dependencies:** Journal
 
@@ -703,7 +703,7 @@ Feature: Approval Service
 
 - **Performance targets:** `request` p95 ≤ 15 ms and `decide` p95 ≤ 10 ms on SQLite on a supported laptop, excluding the Journal's delivery to subscribers; `wait` wakes within 5 ms of the decision. In-memory state is one watch channel per pending approval (under 1 KiB each); at most 1,000 pending approvals (assumed: far above any person's backlog) keep it under 1 MiB. The approval screen's event reaches the screens within the 150 ms of A-03 because the card is complete in the event.
 - **Security:** No entry point takes text from Ordin or an agent as card text without the limits of B.1; the card is drawn as text (ADR-028). A `CardRef` carries 128 random bits and is single use; presses are refused after use, after a decision elsewhere and after the run ended (2C). Pairing of desktops and chats is authenticated before `decide` by the Remote API and the Channel Gateway; in the agent profile the approver's identity comes from the identity-provider token or the chat link. A typed "yes" is never an approval: only `decide` with a button reference decides (decision 10). Never logged: card text, message bodies, email content, recipients, the asker's identity (desktop profiles).
-- **Observability:** log events (`tracing`, target `ordin_approval`): `approval_requested` {approval_id, workspace_id, asked_by_kind, run_id?, crew_run_id?}; `approval_decided` {approval_id, state, origin_kind, approver? (agent profile only)}; `approval_expired` {approval_id, run_id?}; `approval_withdrawn` {approval_id}; `approval_recovered` {count}; `approval_emit_failed` {approval_id, error_code}; `approval_expiry_failed` {code}; `approval_sink_lagged` {next_seq}. No metric of its own (Metrics.md N-1: only the 50 families of the closed list exist (49 before ADR-107); tool calls paused for approval are counted by the Run Queue's `wrightrun_tool_calls_paused_for_approval_total`). No spans of its own.
+- **Observability:** log events (`tracing`, target `ordin_approval`): `approval_requested` {approval_id, workspace_id, asked_by_kind, run_id?, crew_run_id?}; `approval_decided` {approval_id, state, origin_kind, approver? (agent profile only)}; `approval_expired` {approval_id, run_id?}; `approval_withdrawn` {approval_id}; `approval_recovered` {count}; `approval_emit_failed` {approval_id, error_code}; `approval_expiry_failed` {code}; `approval_sink_lagged` {next_seq}. No metric of its own (Metrics.md N-1: only the 50 families of the closed list exist (49 before ADR-107); tool calls paused for approval are counted by the Run Queue's `ordin_tool_calls_paused_for_approval_total`). No spans of its own.
 
 Reconciliation assumptions (January 2026):
 - **SA-RECON-01** — R6: callers adopt this service's names: `request` returns the card, `get(id)?.state` replaces a `state` call, `withdraw` is the one way to take back an approval, and every caller builds `ApprovalRequest` as defined here.

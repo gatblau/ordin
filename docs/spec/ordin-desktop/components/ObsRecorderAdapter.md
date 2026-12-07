@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** added (amended January 2026; user decision; Approved by the user January 2026; amended January 2026: `RecordingStarted.record_folder`, user decision; amended 2026-02-01: OBS-PRO-1 to OBS-PRO-3 and OBS-STOP-1, user decision) — meeting minutes from transcripts, recordings and OBS
 > **Mode:** greenfield
-> **derivedFromHld:** 0.72.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-obs` · **Build phase:** 3 · **Programs:** D · **Build switch:** `minutes`
 > **Dependencies:** Identity and Credentials, Localisation
 

@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended 2026-01-10 (as-built readings) · amended January 2026 (ADR-116; promoted to Approved by the user January 2026) · amended January 2026 (ADR-117; promoted to Approved by the user January 2026)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-brand` · **Build phase:** 3 · **Programs:** D
 > **Dependencies:** Organisation Profile, Localisation, Journal
 

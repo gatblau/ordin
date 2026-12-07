@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-02-28 (the Documents tree as groups, FS-GR-1 to FS-GR-3, ADR-130; Approved) · amended 2026-12-06 (ADR-132: a write claim refuses only while its run is alive, FS-LIVE-1 to FS-LIVE-6; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-files` · **Build phase:** 4 · **Programs:** D P A
 > **Dependencies:** Agent Folder Manager, Rules Engine, Journal
 
@@ -21,7 +21,7 @@
 - [Amendment January 2026 — Moving a file (ADR-104)](#amendment-january-2026--moving-a-file-adr-104)
 - [Amendment January 2026 — Folder paths in their plain form on Windows](#amendment-november-2026--folder-paths-in-their-plain-form-on-windows)
 
-Line references: `02:N` is `docs/design/ordin-desktop/02-architecture.md` line N; `04:N`, `07:N`, `08:N`, `10:N`, `11:N` likewise; `09 ADR-0NN` is an ADR in `09-decisions.md`; `2C` is `docs/spec/ordin-desktop/phase-2c-shared-types-*.md`; `WR-FileTree` is `agent-wright-runtime/docs/spec/components/FileTree.md`.
+Line references: `02:N` is `docs/design/ordin-desktop/02-architecture.md` line N; `04:N`, `07:N`, `08:N`, `10:N`, `11:N` likewise; `09 ADR-0NN` is an ADR in `09-decisions.md`; `2C` is `docs/spec/ordin-desktop/phase-2c-shared-types-*.md`.
 
 ## Purpose
 
@@ -29,7 +29,7 @@ The File Service is the person's friendly access to the file system (02:719, 09 
 
 ## Approach
 
-One module owns every table about files: places, the file index (SQLite FTS5, SA-DB-01), versions with content-addressed copies under the application data root (04 *Data Lifecycle*, "File versions"), published copies, held edits and the agent-profile work folder. Watching uses the `notify` crate with a start-up rescan that compares size, modification time and hash against the index, so changes made while ordin was closed are found (D-8, *assumed here*: a watcher alone misses offline changes). The work folder ports wrightrun's FileTree semantics (`WR-FileTree`) onto `sqlx` tables instead of a LangGraph store. Rejected: one index database file per place (cross-workspace search would open up to 20 files per query and miss A-21's 1 s); reading files on demand for search (A-22 rejects it as too slow for 100,000 files).
+One module owns every table about files: places, the file index (SQLite FTS5, SA-DB-01), versions with content-addressed copies under the application data root (04 *Data Lifecycle*, "File versions"), published copies, held edits and the agent-profile work folder. Watching uses the `notify` crate with a start-up rescan that compares size, modification time and hash against the index, so changes made while ordin was closed are found (D-8, *assumed here*: a watcher alone misses offline changes). The work folder keeps its file tree in `sqlx` tables. Rejected: one index database file per place (cross-workspace search would open up to 20 files per query and miss A-21's 1 s); reading files on demand for search (A-22 rejects it as too slow for 100,000 files).
 
 ## Shared Context
 
@@ -288,7 +288,7 @@ impl AgentFolderManager {
 - **SA-RECON-05** The File Service does not implement the MCP Front's `ToolProvider`; the Agent Loader wraps `WorkFolder` and registers it (2B-2 D4, R2). Tool names follow R9.
 - **SA-RECON-06** In the agent profile the program implements the Rules Engine's `RulesHost` work-folder facts (`path_exists`, `path_contains`, `read_text`, `append_line`, `remove`) over `WorkFolder::operator_exists`, `operator_read`, `operator_write` and `operator_remove` (decision D3).
 - **SA-RECON-07** Service API command names are this module's own list, adopted by the catalogue (R1). The File Service appends no Service API event: a tree-visible change is announced as `workspace_changed` by the Workspace Service, which calls every place-changing method here (reconciliation row 673). ServiceApi.md's `workspace_changed` emitter list no longer names the File Service (closing decision K3).
-- **SA-RECON-08** The work-folder codes `WF_*` are wrightrun's and keep their names; only ordin's workflow-file codes take `WFF_` (decision D8).
+- **SA-RECON-08** The work-folder codes are `WF_*` (ADR-135); only ordin's workflow-file codes take `WFF_` (decision D8).
 - **SA-RECON-09** `notify` is accepted as a named licence exception (decision D1); the other new libraries are accepted under decision D2.
 - **SA-RECON-14** (*chosen here*) — Agent writes through a harness's own tools are attributed by claims opened before the call runs (Internal Logic 6a). The Hook Relay cannot depend on this crate (same build phase), so it holds the service behind its own `AgentWrites` trait, and the program joins the two.
 - **SA-RECON-15** (*chosen here*) — A transaction here that reads and then writes begins with `BEGIN IMMEDIATE`. A deferred one that upgrades after another writer committed fails at once with `SQLITE_BUSY_SNAPSHOT`, whatever the busy timeout, which a write racing a scan saw as `FILE_DATASTORE_UNAVAILABLE`.
@@ -306,11 +306,11 @@ impl AgentFolderManager {
 | `INDEX_MAX_SOURCE_BYTES` | files above 50 MiB are indexed by name only | *assumed here* |
 | `WATCH_DEBOUNCE` | 500 ms per path | *assumed here* |
 | `SNIPPET_CHARS` | 160 characters around the first match | *assumed here*; one line in the search dialog |
-| `WF_MAX_FILE_BYTES` | 10,485,760 bytes | WR-FileTree `MAX_FILE_BYTES`; 07 *Scale* (agent profile) |
-| `WF_MAX_PATH_CHARS` | 1,024 | WR-FileTree |
-| `WF_BUNDLE_DIR_PREFIXES` | `/.apm/`, `/knowledge/`, `/acceptance/`, `/brand/` | WR-FileTree |
-| `WF_BUNDLE_FILES` | `/AGENTS.md`, `/wrightrun-manifest.json`, `/wrightrun-declaration.yaml` | WR-FileTree; ADR-098 keeps the declaration's file name |
-| `WF_NAMESPACE_PATTERN` | `^[A-Za-z0-9_@+:~-]{1,64}$` | WR-FileTree |
+| `WF_MAX_FILE_BYTES` | 10,485,760 bytes | 07 *Scale* (agent profile) |
+| `WF_MAX_PATH_CHARS` | 1,024 | |
+| `WF_BUNDLE_DIR_PREFIXES` | `/.apm/`, `/knowledge/`, `/acceptance/`, `/brand/` | |
+| `WF_BUNDLE_FILES` | `/AGENTS.md`, `/ordin-manifest.json`, `/ordin-declaration.yaml` | ADR-098 |
+| `WF_NAMESPACE_PATTERN` | `^[A-Za-z0-9_@+:~-]{1,64}$` | |
 | `INCOMING_REFUSED_EXTENSIONS` | `exe`, `msi`, `bat`, `cmd`, `com`, `scr`, `pif`, `ps1`, `vbs`, `vbe`, `js`, `jse`, `wsf`, `jar`, `app`, `dmg`, `pkg`, `sh`, `command`, `dll`, `so`, `dylib`, `lnk`, `docm`, `xlsm`, `pptm` | *assumed here*: the HLD names the check (02:399, 09:1576) without its rules |
 
 ### Libraries (1A, 05, and B7 contract D-11)
@@ -319,7 +319,7 @@ impl AgentFolderManager {
 
 ## Public Interface
 
-Error prefix: `FILE_` for this component's own codes; the 2C validation codes above; `WF_` for the work folder (codes carried from wrightrun, SA-ERR-01).
+Error prefix: `FILE_` for this component's own codes; the 2C validation codes above; `WF_` for the work folder (SA-ERR-01).
 
 ### Construction and registration
 
@@ -592,7 +592,7 @@ impl FileService {
 
 A person's own read (Mail's `read_for_person`) is `read_file` followed by the caller's size test; no separate method is added.
 
-### Work folder (agent profile only; ADR-098, WR-FileTree)
+### Work folder (agent profile only; ADR-098)
 
 ```rust
 pub struct WorkFolderConfig {
@@ -600,7 +600,7 @@ pub struct WorkFolderConfig {
     pub namespace: String,
     /// The obtained release's bundle folder on local disk (read-only).
     pub bundle_dir: std::path::PathBuf,
-    /// None: every work-folder path writable; Some(empty): none writable (WR-FileTree step 4).
+    /// None: every work-folder path writable; Some(empty): none writable (step 4).
     pub writable_paths: Option<Vec<String>>,
     /// `<duty folder>STOP` and `<duty folder>escalation.md` of each declared duty.
     pub protected_paths: Vec<String>,
@@ -628,7 +628,7 @@ impl WorkFolder {
     pub async fn delete(&self, path: &str) -> Result<(), AgentRefusal>;
     pub async fn glob(&self, pattern: &str, path: Option<&str>) -> Result<Vec<String>, AgentRefusal>;
     pub async fn grep(&self, pattern: &str, path: Option<&str>, max_count: Option<u32>) -> Result<Vec<GrepMatch>, AgentRefusal>;
-    // Operator routes (no writable-path or protected-path test; WR-FileTree `WorkFolder`)
+    // Operator routes (no writable-path or protected-path test)
     pub async fn operator_list(&self, prefix: &str, cursor: Option<Cursor>) -> Result<Page<WorkFileEntry>, FileError>;
     pub async fn operator_read(&self, path: &str) -> Result<Vec<u8>, FileError>;
     pub async fn operator_write(&self, path: &str, content: Vec<u8>) -> Result<(), FileError>;
@@ -641,7 +641,7 @@ impl WorkFolder {
 #[error("{0}")]
 pub struct AgentRefusal(pub String);
 
-/// WR-FileTree `MAX_FILE_BYTES`; equals the constant `WF_MAX_FILE_BYTES`. Called by: Caller API.
+/// Equals the constant `WF_MAX_FILE_BYTES`. Called by: Caller API.
 pub const MAX_FILE_BYTES: usize = 10 * 1024 * 1024;
 /// The work-folder path rule of Internal Logic 10.2; `Err(FileError::WorkFolder("WF_INVALID_PATH"))`.
 /// Called by: Caller API, and every `WorkFolder` method.
@@ -685,7 +685,7 @@ The File Service does not implement the MCP Front's `ToolProvider`: it has no de
 | `glob` | `{ "pattern": string, "path": string? }` | `glob` | "Looked for files by name in the work folder" |
 | `grep` | `{ "pattern": string, "path": string?, "max_count": u32? }` | `grep` | "Searched text in the work folder" |
 
-Every tool is `sandbox_callable = false`; the names fit both the MCP Front pattern and wrightrun's (R9). An `Err(AgentRefusal(text))` becomes `ToolFailure { code: "FILE_AGENT_REFUSED", message: text, retryable: false }`, the text verbatim (WR-FileTree). Called by: Agent Loader (step L-16).
+Every tool is `sandbox_callable = false`; the names fit the MCP Front pattern (R9). An `Err(AgentRefusal(text))` becomes `ToolFailure { code: "FILE_AGENT_REFUSED", message: text, retryable: false }`, the text verbatim. Called by: Agent Loader (step L-16).
 
 ### Errors
 
@@ -715,7 +715,7 @@ pub enum FileError {
     #[error("FILE_RESTORE_TARGET_EXISTS")] RestoreTargetExists,
     /// A 2C validation code (PLACE_*, FVER_*, PUB_*), carried as its string.
     #[error("{0}")] Invalid(&'static str),
-    /// Work folder (WR-FileTree codes).
+    /// Work folder (codes).
     #[error("{0}")] WorkFolder(&'static str),
 }
 impl FileError { pub fn code(&self) -> &'static str; pub fn retryable(&self) -> bool; }
@@ -897,7 +897,7 @@ Limits of the claims, each accepted or open for the user. A process a shell star
 
 ### 10. Work folder (agent profile)
 
-Ported from WR-FileTree steps 1–26 with these mappings:
+Steps 1–26 below carry these mappings:
 
 1. `new`: `namespace` must match `WF_NAMESPACE_PATTERN` → else `WF_INVALID_NAMESPACE`; `bundle_dir` must be a folder → else `FILE_FOLDER_UNREADABLE`; each writable path is normalised and must not be a bundle path → `FileError::WorkFolder("WF_INVALID_PATH")`.
 2. Path rules: `normalise_path` refuses a path that does not start with `/`, holds NUL, a `..` segment or `~`, or exceeds 1,024 chars; collapses `//` and `.`. Bundle path: in `WF_BUNDLE_FILES`, or under a `WF_BUNDLE_DIR_PREFIXES` entry, or equal to one without its trailing `/`. A path refused here, in any tool → `Error: <path> is not a valid work-folder path`.
@@ -906,7 +906,7 @@ Ported from WR-FileTree steps 1–26 with these mappings:
 5. Storage errors → `Error: the work folder cannot be reached`, log `work_folder_unreachable` (fields `operation`, `error_class`).
 6. Text content is stored as UTF-8 with `encoding = 'utf-8'`; bytes that are not UTF-8 (operator writes) as base64 with `encoding = 'base64'`.
 7. Operator methods: no writable-path or protected-path test; a bundle path → `WF_BUNDLE_PATH`; missing → `WF_NOT_FOUND`; too large → `WF_TOO_LARGE`; storage error → `WF_STORE_UNAVAILABLE`; `operator_list` pages by path with `PAGE_SIZE`.
-8. A successful `write` returns `Ok(())` and reports nothing further. The run's ledger flag `changed_work_folder` (WR-FileTree step 18) is the Rules Engine's: it sets the flag when it allows a write tool.
+8. A successful `write` returns `Ok(())` and reports nothing further. The run's ledger flag `changed_work_folder` (step 18) is the Rules Engine's: it sets the flag when it allows a write tool.
 
 ### 11. Incoming-file safety check and `save_incoming`
 
@@ -1239,7 +1239,7 @@ Feature: File Service
 - **Performance targets.** `list_folder` first page ≤ 300 ms p95 at 100,000 files in a place (A-21); `search` first results ≤ 1 s p95 across all of a person's workspaces at A-21's limits (A-21, C-36); `place`, `versions`, `published_copies_of` ≤ 50 ms p95 (*chosen here*, part of A-03's 150 ms); a watcher event reaches subscribers ≤ 1 s after the debounce window; start-up rescan of 100,000 unchanged files ≤ 60 s in the background, never blocking start (A-03's 3 s); resident memory for indexing ≤ 200 MiB (*chosen here*). Index text extraction runs on at most 2 blocking threads.
 - **Security.** Paths come only from the system folder picker or a drop (02:722); every relative path is checked to stay under its place after resolving links; protected locations are refused through the Rules Engine; agent folders and worktrees are never listed; previews never interpret markup (SVG as image only, Markdown as text); the version store is mode `0700`; files in places are never deleted, only moved to the system bin; the work folder enforces the bundle, writable-path and protected-path rules before any storage call. Service API inputs are typed with unknown fields refused (SA-API-02).
 - **Never logged.** File content, extracted text, search queries, snippets, absolute paths of the person's folders (logs carry `place_id` and the extension only), work-folder content.
-- **Observability (desktop and personal server: logs only, SA-XC-04/05).** `tracing` events with `component = "files"`: `place_added {place_id, kind}`, `place_removed {place_id}`, `place_missing {place_id}`, `index_build_started {place_id}`, `index_build_finished {place_id, indexed, total, skipped, elapsed_ms}`, `index_extract_failed {place_id, kind, error_class}`, `watch_failed {place_id, error_class}`, `file_version_written {place_id, version, origin_kind, run_id?}`, `grants_published {workspace_id, count}`, `versions_pruned {removed, bytes_freed}`, `work_folder_unreachable {operation, error_class}`. **Agent profile:** no metric of its own (Metrics.md N-1: only the 50 families of the closed list exist (49 before ADR-107); work-folder changes are counted by the Caller API's `wrightrun_work_folder_changes_total{action}`); refusals are logged with their `code`; `work_folder.<operation>` with no path or content is a local `tracing` span only, never exported (Tracing.md T-9: the exported spans are the five of the Telemetry allow list).
+- **Observability (desktop and personal server: logs only, SA-XC-04/05).** `tracing` events with `component = "files"`: `place_added {place_id, kind}`, `place_removed {place_id}`, `place_missing {place_id}`, `index_build_started {place_id}`, `index_build_finished {place_id, indexed, total, skipped, elapsed_ms}`, `index_extract_failed {place_id, kind, error_class}`, `watch_failed {place_id, error_class}`, `file_version_written {place_id, version, origin_kind, run_id?}`, `grants_published {workspace_id, count}`, `versions_pruned {removed, bytes_freed}`, `work_folder_unreachable {operation, error_class}`. **Agent profile:** no metric of its own (Metrics.md N-1: only the 50 families of the closed list exist (49 before ADR-107); work-folder changes are counted by the Caller API's `ordin_work_folder_changes_total{action}`); refusals are logged with their `code`; `work_folder.<operation>` with no path or content is a local `tracing` span only, never exported (Tracing.md T-9: the exported spans are the five of the Telemetry allow list).
 
 ## Gaps
 

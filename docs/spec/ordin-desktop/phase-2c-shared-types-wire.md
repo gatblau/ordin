@@ -1,7 +1,7 @@
 # Phase 2C — Shared Types Catalogue, part 2: wire and file-format types
 
 > **Spec set:** `ordin-desktop` · **Mode:** greenfield · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended 2026-01-10 (`StartRun.started_by_person`; approved by the user on 2026-01-10) · amended January 2026 (`ResultBlock::Checklist.confluence_link_id`, closing ScreensModule.md OQ-WR-2; Approved by the user 2026-01-10) · amended January 2026 (`Person.question` 0–16,000 characters, WIRE-PQ-1; Approved by the user 2026-01-29) · amended January 2026 (`Answer.text` 1–16,384 characters, WIRE-ANS-1; Approved by the user 2026-01-29) · amended January 2026 (a form for an agent's task, WIRE-TF-1 and WIRE-TF-2, ADR-119; Approved by the user January 2026) · amended January 2026 (a team workspace, §18 WIRE-TW-1 to WIRE-TW-4, ADR-121; Approved by the user January 2026) · amended 2026-02-28 (`ResultBlock::WorkflowSaved`, OrdinHost.md OH-WF-2; plan 26; Approved by the user 2026-02-28) · amended 2026-12-06 (coding runs and workflows that change code, W-CG-1 to W-CG-8; Approved by the user 2026-12-06) · amended 2026-12-06 (an error names the task that holds the item, W-HOLD-1; Approved by the user 2026-12-06)
-> **derivedFromHld:** 0.69.0 · **Source HLD:** `docs/design/ordin-desktop/` · **Authored:** January 2026 · **Amended:** January 2026 (HLD-impact edits approved, decision 79; C-61 result); January 2026 (Phase 3 corrections, decision 80); January 2026 (ADR-103: team_knowledge commands noted); January 2026 (ADR-106: command count 354 in 38 groups, the `jira` group); January 2026 (ADR-108: command count 355; promoted to Approved by the user January 2026); January 2026 (ADR-109: command count 368, event kind `language_changed`, 19 kinds); January 2026 (ADR-110: command count 377, `TeamFolderStatus`, typed recall sub-queries and folder filters, the M-8 memory types, three team folder files); January 2026 (ADR-111: command count 390, `MessageBlock.memory_used`, the memory view types, the M-9 memory types); January 2026 (ADR-112, ADR-113: §12 the module `wire::knowledge_query` with `PageTier` and `PageStatus`, command count 395 in 39 groups, event kinds `knowledge_agents_changed` and `more_found`, the page and recall view additions); January 2026 (ADR-115: §12 per-document read access types); January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the diagram; Approved by the user January 2026); January 2026 (ADR-121: a team workspace, §18; Approved by the user January 2026)
+> **derivedFromHld:** 0.92.0 · **Source HLD:** `docs/design/ordin-desktop/` · **Authored:** January 2026 · **Amended:** January 2026 (HLD-impact edits approved, decision 79; C-61 result); January 2026 (Phase 3 corrections, decision 80); January 2026 (ADR-103: team_knowledge commands noted); January 2026 (ADR-106: command count 354 in 38 groups, the `jira` group); January 2026 (ADR-108: command count 355; promoted to Approved by the user January 2026); January 2026 (ADR-109: command count 368, event kind `language_changed`, 19 kinds); January 2026 (ADR-110: command count 377, `TeamFolderStatus`, typed recall sub-queries and folder filters, the M-8 memory types, three team folder files); January 2026 (ADR-111: command count 390, `MessageBlock.memory_used`, the memory view types, the M-9 memory types); January 2026 (ADR-112, ADR-113: §12 the module `wire::knowledge_query` with `PageTier` and `PageStatus`, command count 395 in 39 groups, event kinds `knowledge_agents_changed` and `more_found`, the page and recall view additions); January 2026 (ADR-115: §12 per-document read access types); January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the diagram; Approved by the user January 2026); January 2026 (ADR-121: a team workspace, §18; Approved by the user January 2026)
 > **Index:** `phase-2-architecture.md` §2C · **Part 1:** `phase-2c-shared-types-domain.md`
 
 > **Status:** Approved (user, January 2026; Phase 6 passed)
@@ -22,7 +22,7 @@
 | Optional fields | `#[serde(skip_serializing_if = "Option::is_none")]` on every `Option<T>`; empty `Vec<T>` fields are serialised. |
 | Unknown fields | Rejected (`#[serde(deny_unknown_fields)]`) on every type that enters the core from outside (Remote API bodies, hook requests, blocks, MCP tool arguments, workflow files). Types the core emits accept unknown fields on read so that a newer minor version can add fields. |
 | Text | UTF-8, NFC-normalised at the boundary; control characters other than `\n` and `\t` are rejected. Text is always drawn as text (ADR-028, ADR-067). |
-| Error codes | `SCREAMING_SNAKE_CASE` with an area prefix: `SVC_` Service API, `RA_` Runtime Adapter, `RULE_` Rules Engine, `HOOK_` hook protocol, `APPR_` approval card, `START_` start-up report, `BLOCK_` block catalogue, `WFF_` workflow file (renamed from `WF_` on January 2026, decision 80 / D8, because `WF_` is a carried wrightrun prefix). The person never sees a code (`07-cross-cutting.md:21`). |
+| Error codes | `SCREAMING_SNAKE_CASE` with an area prefix: `SVC_` Service API, `RA_` Runtime Adapter, `RULE_` Rules Engine, `HOOK_` hook protocol, `APPR_` approval card, `START_` start-up report, `BLOCK_` block catalogue, `WFF_` workflow file (renamed from `WF_` on January 2026, decision 80 / D8, because `WF_` is a hosted-agent prefix). The person never sees a code (`07-cross-cutting.md:21`). |
 
 ```rust
 // Shared id newtype shape used for every identifier in this part.
@@ -336,7 +336,7 @@ impl EventKind {
 ### AdapterKind
 - **Crosses:** core-internal module boundary (Session Supervisor and Crew Orchestrator ↔ each adapter crate); shown in the start-up report.
 - **Producer / Consumers:** each adapter declares it; Session Supervisor, Crew Orchestrator, Journal (`Run.adapter`) consume.
-- **HLD trace:** `02-architecture.md:494-502`, `:504`, `:539`, `:549-558` (wrightrun HTTP Adapter, becoming the Hosted Agent Adapter at 0.43.0), `:560`; `04-domain.md:174` (`Run` field *adapter*).
+- **HLD trace:** `02-architecture.md:494-502`, `:504`, `:539`, `:549-558` (Remote HTTP Adapter, becoming the Hosted Agent Adapter at 0.43.0), `:560`; `04-domain.md:174` (`Run` field *adapter*).
 - **Rust definition:**
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -344,14 +344,14 @@ impl EventKind {
 pub enum AdapterKind {
     ClaudeLocal,
     CopilotLocal,
-    /// The wrightrun HTTP Adapter; the Hosted Agent Adapter from revision 0.43.0.
+    /// The Hosted Agent Adapter.
     HostedAgent,
     SlackThread,
 }
 ```
 - **JSON example:** `"claude_local"`
 - **Validation:** closed set; an unknown value on read is `RA_ADAPTER_UNKNOWN`.
-- **Single definition (amended January 2026, decision 80: C-1, C-3):** this is the only definition. It lives in `ordin-types` (`wire::run`), the domain part's `Run.adapter` re-exports it, and the stored value is `hosted_agent` (the domain part's earlier `WrightrunHttp` variant is withdrawn, ADR-098).
+- **Single definition (amended January 2026, decision 80: C-1, C-3):** this is the only definition. It lives in `ordin-types` (`wire::run`), the domain part's `Run.adapter` re-exports it, and the stored value is `hosted_agent` (the domain part's earlier variant is withdrawn, ADR-098).
 
 ### AdapterVerb
 - **Crosses:** adapter → Session Supervisor; core → WebView (start-up report "adapter verbs not offered").

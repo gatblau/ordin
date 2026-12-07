@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (the bundled agents, CAT-REC-1; Approved by the user 2026-01-10) · amended January 2026 (the 10-repository limit, CAT-LIM-1; Approved 2026-01-29) · amended January 2026 (the shipped agents' tasks have titles and inputs, CAT-TF-1 to CAT-TF-4 and CAT-TF-6, ADR-119; Approved by the user January 2026) · amended January 2026 (the software-engineering agent offers the plan index, CAT-TF-5; Approved by the user January 2026) · amended January 2026 (the bundled catalogue is read again when its contents change, §A step 1 and migration 3, CAT-BND-1; user decision) · amended January 2026 (no sentence sends the person to IT; user decision) · amended 2026-02-28 (a result is never left in the agent's own folder, CAT-RES-1; Approved by the user 2026-02-28)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-catalogue` · **Build phase:** 6 · **Programs:** D P A
 > **Dependencies:** Organisation Profile, Project Service, Format Plug-ins, Checker, Agent Model, Journal
 

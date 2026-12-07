@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (Phase 1 build corrections: `OrganisationKey::new` and `HarnessEnvVar::new`; approved by the user January 2026) · amended 2026-01-10 (as-built readings)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-model-policy` · **Build phase:** 2 · **Programs:** A
 > **Dependencies:** Agent Configuration, Identity
 
@@ -21,13 +21,13 @@
 
 ## Purpose
 
-Turns the agent configuration's model choices into the settings a hosted agent's harness session is given, and decides the text a run or a sub-agent ends with when the model does not answer (`02:813`, ADR-098 item 3). It resolves the primary model, the fallback model tried once, the gateway address and the organisation's model key (from `ORDIN_MODEL_KEY_FILE` or the server's secret store, ADR-097 item 2), and it owns the safe reply — used when both models fail or a content filter blocks the agent's own call — and the fixed texts that replace a sub-agent's failure (wrightrun ADR-068). It reports what wrightrun's model policy offered and ordin does not carry: a sampling temperature, which Claude Code does not expose, and Gemini models, which the Agent Configuration already refuses (C-77, OQ-65). It owns the model settings of the loaded release (`02:813` *Owns*). The key it resolves reaches the Claude Code process only (C-74).
+Turns the agent configuration's model choices into the settings a hosted agent's harness session is given, and decides the text a run or a sub-agent ends with when the model does not answer (`02:813`, ADR-098 item 3). It resolves the primary model, the fallback model tried once, the gateway address and the organisation's model key (from `ORDIN_MODEL_KEY_FILE` or the server's secret store, ADR-097 item 2), and it owns the safe reply — used when both models fail or a content filter blocks the agent's own call — and the fixed texts that replace a sub-agent's failure. It reports two model settings ordin does not carry: a sampling temperature, which Claude Code does not expose, and Gemini models, which the Agent Configuration already refuses (C-77, OQ-65). It owns the model settings of the loaded release (`02:813` *Owns*). The key it resolves reaches the Claude Code process only (C-74).
 
 *Amended January 2026 (ADR-107; HLD 0.55.0):* Model Policy names no provider. The provider is the text before `:` in the configured model, and what the harness's own provider mode needs is the configuration's `model.environment`: Model Policy resolves each declared secret, checks the form of each entry and hands the names and values to the Claude Local Adapter, which sets them in the Claude Code child alone. `MPOL_PROVIDER_NOT_READY` is removed; C-77's question for providers is closed by the local test T1 of January 2026 (a base address and a key given in the child's environment are honoured, with no sign-in).
 
 ## Approach
 
-A pure builder: `build` reads the configuration's `model` key through the Agent Configuration crate, resolves the key once at start, and returns an immutable `ModelPolicy` whose `harness_settings` value the Agent Loader places in every run's session set-up; the Claude Local Adapter turns it into Claude Code options. The decisions wrightrun made inside its model middleware (fallback once, one more attempt without gathered context after a block, safe reply, sub-agent text) become small decision functions the Session Supervisor calls, because in ordin the harness makes the model calls and ordin sees only their outcome in the event stream. Rejected: setting Claude Code flags here, because the option names are C-77's to read and belong to the adapter that runs the harness; re-reading the key file per run, because a key change reaches an instance by a restart (2D-1a).
+A pure builder: `build` reads the configuration's `model` key through the Agent Configuration crate, resolves the key once at start, and returns an immutable `ModelPolicy` whose `harness_settings` value the Agent Loader places in every run's session set-up; the Claude Local Adapter turns it into Claude Code options. The model-failure decisions (fallback once, one more attempt without gathered context after a block, safe reply, sub-agent text) are small decision functions the Session Supervisor calls, because in ordin the harness makes the model calls and ordin sees only their outcome in the event stream. Rejected: setting Claude Code flags here, because the option names are C-77's to read and belong to the adapter that runs the harness; re-reading the key file per run, because a key change reaches an instance by a restart (2D-1a).
 
 **Error prefix:** `MPOL_` *(chosen here)*.
 
@@ -174,7 +174,7 @@ pub const MAX_KEY_BYTES: u64 = 4_096;
 pub const SUBAGENT_STOPPED_MODEL_FAILED: &str = "The sub-agent stopped before it finished this task: the model did not answer. What it did before it stopped is not reported here.";
 pub const SUBAGENT_STOPPED_CONTENT_FILTER: &str = "The sub-agent stopped before it finished this task: the model provider blocked a request. What it did before it stopped is not reported here.";
 pub const SUBAGENT_STOPPED_SUMMARY_FAILED: &str = "The sub-agent stopped before it finished this task: its conversation grew too long and the model did not shorten it. It can be called again with a smaller task.";
-// the three texts are wrightrun's SUBAGENT_STOPPED, verbatim (ModelPolicy.md)
+// the three fixed SUBAGENT_STOPPED texts
 
 pub struct ModelPolicy { /* settings, safe reply, not-carried list, key origin */ }
 
@@ -185,7 +185,7 @@ pub async fn build(config: &AgentConfig, keys: &KeySource) -> Result<ModelPolicy
 impl ModelPolicy {
     pub fn harness_settings(&self) -> HarnessModelSettings;
     /// The text a run (Agent) or a sub-agent call (Subagent) ends with for this cause.
-    /// Agent + SummaryFailed is `None`: the run ends as failed with no safe reply (wrightrun ADR-066).
+    /// Agent + SummaryFailed is `None`: the run ends as failed with no safe reply.
     pub fn reply_for(&self, cause: ModelFailureCause, place: CallPlace) -> Option<&str>;
     /// After a content-filter block of the agent's own call: try once more without the gathered
     /// context when the run carried some and has not been tried without it yet; otherwise the safe reply.
@@ -271,13 +271,13 @@ Configuration `model: {primary: anthropic:claude-sonnet-4-6, fallback: anthropic
 |---|---|---|
 | `ModelFailed` | `Some(safe_reply)` | `Some(SUBAGENT_STOPPED_MODEL_FAILED)` |
 | `ContentFilter` | `Some(safe_reply)` | `Some(SUBAGENT_STOPPED_CONTENT_FILTER)` |
-| `SummaryFailed` | `None` (the run ends as failed; wrightrun ADR-066) | `Some(SUBAGENT_STOPPED_SUMMARY_FAILED)` |
+| `SummaryFailed` | `None` (the run ends as failed) | `Some(SUBAGENT_STOPPED_SUMMARY_FAILED)` |
 
-The provider's own text never becomes a reply: the Session Supervisor logs it (cut at 4,000 characters, wrightrun Logging step 9) and gives the person this text.
+The provider's own text never becomes a reply: the Session Supervisor logs it (cut at 4,000 characters) and gives the person this text.
 
-`after_block(carried, already_retried)` (MP-8): `carried && !already_retried` → `RetryWithoutGatheredContext` (wrightrun ADR-052: the run is tried once more; `StartRun` carries no context, so the Session Supervisor re-sends the same request); otherwise `SafeReply`. *Amended January 2026 (ADR-107):* the block is the verdict of a `content-check` control whose `on-block` is `retry-without-context` (Session Supervisor J.7); a control whose `on-block` is `end` never asks this function and ends with the safe reply.
+`after_block(carried, already_retried)` (MP-8): `carried && !already_retried` → `RetryWithoutGatheredContext` (the run is tried once more; `StartRun` carries no context, so the Session Supervisor re-sends the same request); otherwise `SafeReply`. *Amended January 2026 (ADR-107):* the block is the verdict of a `content-check` control whose `on-block` is `retry-without-context` (Session Supervisor J.7); a control whose `on-block` is `end` never asks this function and ends with the safe reply.
 
-`report()` (MP-9): the fields as built; `safe_reply` with each line break and tab written as one space (wrightrun StartupReport rule); `environment_names` the names of `environment`, never a value (ADR-107).
+`report()` (MP-9): the fields as built; `safe_reply` with each line break and tab written as one space; `environment_names` the names of `environment`, never a value (ADR-107).
 
 ## Data Model
 
@@ -383,7 +383,7 @@ Feature: Model Policy
 
 - **Performance targets:** `build` completes in under 50 ms p95 with a key file and under 500 ms p95 with the secret store (one read, *assumed here*); every other function is synchronous and under 1 µs. Memory under 64 KiB.
 - **Security:** No network entry point. The key is read from a file path or the secret store only, never from ordin's own environment (2D-1d rule) and never from the configuration file; it is held in `OrganisationKey`, whose `Debug` is redacted and which implements neither `Serialize` nor `Display`; it appears in no error, log line, metric or span. The Agent Loader passes it to the Claude Local Adapter only, which gives it to the Claude Code process alone (C-74). The provider's own failure text never reaches a caller or a chat user (MP-7). *Amended January 2026 (ADR-107):* every `model.environment` value, a literal included, is held in `HarnessEnvVar`, whose `Debug` is redacted, and reaches the Claude Code child alone, by the same route and under the same C-74 finding as the key; only names are reported or logged.
-- **Observability:** One `tracing` event, `model_policy_built` (`info`; fields `provider`, `model`, `fallback`, `gateway`, `key_from`, `environment`). No metric of its own: `wrightrun_safe_replies_total` and `wrightrun_fallback_runs_total` are recorded by the Session Supervisor through the Telemetry bridge when it applies `reply_for`. No span.
+- **Observability:** One `tracing` event, `model_policy_built` (`info`; fields `provider`, `model`, `fallback`, `gateway`, `key_from`, `environment`). No metric of its own: `ordin_safe_replies_total` and `ordin_fallback_runs_total` are recorded by the Session Supervisor through the Telemetry bridge when it applies `reply_for`. No span.
 
 ## Gaps
 

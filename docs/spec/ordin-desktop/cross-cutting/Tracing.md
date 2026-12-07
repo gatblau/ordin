@@ -1,6 +1,6 @@
 # SPEC: Tracing
 
-> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · **Mode:** greenfield · **derivedFromHld:** 0.66.0
+> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · **Mode:** greenfield · **derivedFromHld:** 0.92.0
 > **Implemented in:** `ordin-telemetry` (Telemetry component spec) — span allow list, OTLP exporter, counting span queue, `traceparent`; spans are opened with `tracing::info_span!` by the Session Supervisor, MCP Front, Hook Relay and Connection Binder; installed by `apps/server` (agent profile only).
 
 ## Purpose
@@ -98,7 +98,7 @@ Trace of run `0192a1c2-3344-7556-8677-8899aabbccdd` (trace identifier `0192a1c23
 2. **T-2 Exporter.** Only when `On`: OTLP span exporter over HTTP with protobuf to `<endpoint>/v1/traces`, timeout `EXPORT_TIMEOUT`, built with explicit builder settings so no `OTEL_*` variable is read and no environment resource detector runs. Outbound TLS uses the platform verifier and the system proxy (SA-HTTP-02, A-39). A build failure stops the start with `TEL_EXPORTER_BUILD`.
 3. **T-3 Sampling.** Always on: every span of an allow-listed name is recorded. The volume bound is the queue (T-5), not a sampler: at most `SPAN_QUEUE` spans wait, and an overflow is dropped and counted.
 4. **T-4 Allow list.** The layer exports a span only when its name is one of the five; it records only the fields its row lists, cutting each value at `MAX_LABEL_CHARS`; any other field is dropped before export. This keeps message text, arguments, file content, addresses and person identifiers out of every span even if a caller records them.
-5. **T-5 Queue and drops.** `on_end` puts the span in a channel of `SPAN_QUEUE`; full → `wrightrun_spans_dropped_total{reason="queue-full"}` += 1, never blocking. A background task exports up to `SPAN_BATCH` spans, or what is waiting every `SPAN_FLUSH_EVERY`; an error or timeout → `{reason="export-failed"}` += batch size and a `WARNING` line `spans_dropped` (`reason`, `count`) at most once a minute. A failed batch is not sent again.
+5. **T-5 Queue and drops.** `on_end` puts the span in a channel of `SPAN_QUEUE`; full → `ordin_spans_dropped_total{reason="queue-full"}` += 1, never blocking. A background task exports up to `SPAN_BATCH` spans, or what is waiting every `SPAN_FLUSH_EVERY`; an error or timeout → `{reason="export-failed"}` += batch size and a `WARNING` line `spans_dropped` (`reason`, `count`) at most once a minute. A failed batch is not sent again.
 6. **T-6 Trace identity.** The identifier generator gives each `ordin.run_stretch` the trace identifier of its `run_id` (the UUID's 16 bytes); spans opened inside it inherit the trace; a resumed run's next stretch therefore joins the same trace. If the pinned SDK refuses a chosen trace identifier, the trace identifier is random and `run_id` stays an attribute of the stretch span (Telemetry S-3).
 7. **T-7 Propagation.** Outbound: the Connection Binder adds `traceparent` (`00-<trace>-<span>-01`, from `Telemetry::traceparent()`) to each outbound HTTP request of a connection when traces are on; no `tracestate` and no `baggage` is sent. Inbound: the Caller API does not read `traceparent` from callers; a run's trace starts at its stretch span. Inside the program: a task spawned for a run is instrumented with the current span (Logging spec, L-3).
 8. **T-8 Shutdown.** `shutdown()` closes the queue, sends what waits within `SHUTDOWN_FLUSH`, counts the rest as `{reason="shutdown"}` and shuts the provider down (Graceful Shutdown spec, agent profile).
@@ -115,8 +115,8 @@ N/A — spans are held in memory until sent or dropped; no table, no file.
 | `ORDIN_OTLP_ENDPOINT` malformed, another scheme, `http` to a non-loopback host, or holding a user name or password | `Err(permanent)`; start stops, never ready | `TEL_ENDPOINT_INVALID` | `error[TEL_ENDPOINT_INVALID]: must be an https address, or http to localhost, with no user name or password (ORDIN_OTLP_ENDPOINT)` |
 | Exporter or tracer provider cannot be built | `Err(permanent)`; start stops | `TEL_EXPORTER_BUILD` | `error[TEL_EXPORTER_BUILD]: the trace exporter could not be built (exporter)` |
 | `init` called twice in one program | `Err(permanent)` | `TEL_ALREADY_INITIALISED` | `error[TEL_ALREADY_INITIALISED]: telemetry is already set up for this process` |
-| Span queue full | no error; span dropped | — | `wrightrun_spans_dropped_total{reason="queue-full"}` += 1 |
-| Export fails or times out | no error; batch dropped | — | `wrightrun_spans_dropped_total{reason="export-failed"}` += batch size; `WARNING` `spans_dropped` |
+| Span queue full | no error; span dropped | — | `ordin_spans_dropped_total{reason="queue-full"}` += 1 |
+| Export fails or times out | no error; batch dropped | — | `ordin_spans_dropped_total{reason="export-failed"}` += batch size; `WARNING` `spans_dropped` |
 
 ## Acceptance Criteria (Gherkin)
 
@@ -148,7 +148,7 @@ Feature: Tracing
   Scenario: Error path — the collector is down
     Given traces are on and the collector refuses every request
     When 600 spans end
-    Then wrightrun_spans_dropped_total{reason="export-failed"} increases by 600
+    Then ordin_spans_dropped_total{reason="export-failed"} increases by 600
     And every run finishes as it would with traces off
 
   Scenario: Error path — a plain-http endpoint to a remote host stops the start
@@ -161,7 +161,7 @@ Feature: Tracing
 
 - **Performance targets:** span `on_end` under 5 µs p95 and never awaiting; queue memory at most `SPAN_QUEUE` spans; tracing adds no latency to a run (07).
 - **Security:** export only to `https` or loopback; allow-listed names and fields only; no `tracestate`, no `baggage`; the endpoint is never logged; no `OTEL_*` variable is read, so no exporter header can be set outside 2D.
-- **Observability:** `wrightrun_spans_dropped_total{reason}` (Metrics spec, family 47); log `telemetry_started` (`INFO`; `traces`, `families`) and `spans_dropped` (`WARNING`).
+- **Observability:** `ordin_spans_dropped_total{reason}` (Metrics spec, family 47); log `telemetry_started` (`INFO`; `traces`, `families`) and `spans_dropped` (`WARNING`).
 
 ## Gaps
 

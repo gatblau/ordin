@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (the SharePoint item types are named `SharePointItem`, `SharePointItemRef` and `SharePointVersion`, apart from the Confluence Adapter's `RemoteItem` family, so each has one name in the generated screen types) · amended 2026-01-10 (an approved item is sent only at the version the person approved: §C2, *Error Table*, *Acceptance Criteria*) · amended 2026-01-10 (no automatic update of a linked folder's copies, SA-PUSH-LINKED-01; no **Try again** and no **Update copies** for them, SA-PUSH-LINKED-02 and 03, `PUSH_COPY_LINKED`; approved by the user on 2026-01-10) · amended January 2026 (a team workspace's results and description travel by the existing team-share and published-copy paths, PS-TW-1 and PS-TW-2, ADR-121; Approved by the user January 2026)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-push` · **Build phase:** 6 · **Programs:** D P
 > **Dependencies:** Approval Service, SharePoint Adapter, Confluence Adapter, Project Service, Craft Toolkit, File Service, Journal
 
@@ -151,7 +151,7 @@ pub struct ExternalAction {
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum ExternalActionKind { SlackPost, ConnectionWrite, WrightrunRunStart, EmailSend, OriginPush, CopyPublish, TelegramPost,
+pub enum ExternalActionKind { SlackPost, ConnectionWrite, HostedRunStart, EmailSend, OriginPush, CopyPublish, TelegramPost,
                               PullRequestOpened, HandoverWritten }   // 2C C-7
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112; promoted to Approved by the user January 2026) · amended January 2026 (`KnowledgeMemory` carries the workspace and read folder, KNOW-REC-1; Approved by the user January 2026) · amended January 2026 (ADR-118; Approved by the user January 2026) · amended January 2026 (activity lines in a team folder's log, KS-TW-1, ADR-121; withdrawn, Approved by the user January 2026) · amended 2026-12-06 (ADR-133: a new page with no folder filed by subject, KS-SUB-1 to KS-SUB-4; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.68.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-knowledge` · **Build phase:** 7 · **Programs:** D P A
 > **Dependencies:** MCP Front, File Service, Workspace Service, Memory Service, Rules Engine, Push Service, Journal
 
@@ -32,15 +32,15 @@
 The Knowledge Service keeps knowledge in two forms, one per program family.
 
 1. **Workspace knowledge pages** (desktop and personal server; 02:359–368, ADR-057). Each workspace keeps Markdown pages in a `knowledge/` folder of its own folder, each with a header that records the title, who wrote it, when it last changed and every source with the version read (08:23). Only Ordin and the person write pages. The service writes and reads the page files through the File Service, which keeps every version; marks a page "may be out of date" when a cited source has a newer version; holds a proposed update until the person chooses **Use the update**; answers the knowledge tools *search pages* and *read page* for sessions in the workspace through the MCP Front, withholding a page that cites a place the session's agent cannot read (Rules Engine); gives the Memory Service each page's sections to index; and lists each installed agent's `knowledge/` folder as read-only reference pages.
-2. **Knowledge sources of a hosted agent** (agent profile; 02:360, ADR-098, 04:387). It keeps wrightrun's three kinds of knowledge item — chat history of enabled scopes (written by the Job Runner's ingest), entries operators add and verify, and the agent's notes — in one table with ranked full-text search, and serves wrightrun's knowledge tools (`search_<source>`, `recent_<source>`, `open_<source>`) and note tools (`note_write`, `note_replace`, `note_retire`) on the MCP Front with the names, argument forms and result texts of `agent-wright-runtime/docs/spec/components/KnowledgeIndex.md` (08:45). It owns the Knowledge entry and the Note entities (04:387, amended 0.48.0).
+2. **Knowledge sources of a hosted agent** (agent profile; 02:360, ADR-098, 04:387). It keeps three kinds of knowledge item — chat history of enabled scopes (written by the Job Runner's ingest), entries operators add and verify, and the agent's notes — in one table with ranked full-text search, and serves knowledge tools (`search_<source>`, `recent_<source>`, `open_<source>`) and note tools (`note_write`, `note_replace`, `note_retire`) on the MCP Front with the names, argument forms and result texts in *MCP server `knowledge`* below (08:45). It owns the Knowledge entry and the Note entities (04:387, amended 0.48.0).
 
 It makes no model call. It never sends anything outside the computer; publishing a page to Confluence is requested from the Push Service, which builds the approval card (ADR-057 *Leaving the computer*).
 
 ## Approach
 
-The page file in the workspace's `knowledge/` folder is the original; the `knowledge_pages` row is the service's index of it (metadata, a copy of the body for full-text search, freshness marks), rebuilt from the file whenever the File Service reports that the file changed. Freshness is event-driven (File Service and Workspace Service change streams) with a synchronous re-check on every *read page*, bounded at 5 s. The agent-profile half is a direct Rust port of wrightrun's KnowledgeIndex, keeping its tool names, result texts, visibility rules and error codes, with one storage trait implemented on PostgreSQL (scaled shape, the wrightrun statements unchanged in meaning) and on SQLite with FTS5 (single shape) (SA-DB-01). Rejected: keeping page bodies only in the database — 08:23 makes the Markdown file the page and the File Service its version keeper. Rejected: periodic polling of every cited source for freshness — at 500 pages × 100 sources (A-28, LD-25) it would read SharePoint and Confluence thousands of times an hour.
+The page file in the workspace's `knowledge/` folder is the original; the `knowledge_pages` row is the service's index of it (metadata, a copy of the body for full-text search, freshness marks), rebuilt from the file whenever the File Service reports that the file changed. Freshness is event-driven (File Service and Workspace Service change streams) with a synchronous re-check on every *read page*, bounded at 5 s. The agent-profile half is the knowledge index, with one storage trait implemented on PostgreSQL (scaled shape) and on SQLite with FTS5 (single shape) (SA-DB-01). Rejected: keeping page bodies only in the database — 08:23 makes the Markdown file the page and the File Service its version keeper. Rejected: periodic polling of every cited source for freshness — at 500 pages × 100 sources (A-28, LD-25) it would read SharePoint and Confluence thousands of times an hour.
 
-Error-code prefix: `KNOW_` (2C; wrightrun's `KNOW_*` codes carried unchanged).
+Error-code prefix: `KNOW_` (2C).
 
 Reconciliation assumptions (Phase 3 reconciliation):
 
@@ -55,7 +55,7 @@ Reconciliation assumptions (Phase 3 reconciliation):
 - **SA-RECON-09** The Rules Engine has no `may_read_source`: the program implements `KnowledgeRules::may_read_source` by resolving a SharePoint or Confluence source to its working-copy place and calling `RulesEngine::may_read` (RulesEngine.md SA-RECON-03).
 - **KS-VIS-1 Which session finds a page** (amended February 2026; user decision). Ordin's own session (`ToolCaller::Ordin`) acts for the person, who sees every page of the workspace in the tree, so `knowledge_search_pages`, `knowledge_read_page` and the link fields never withhold a page from it, whatever the page's sources. Any other session (an agent's task, a crew member, the hosted agent) still has a page withheld when `may_read_source` answers `false` for one of its sources. A source that resolves to nothing — its place or link was removed from the workspace, or it has no working copy — no longer exists, so there is nothing for a rule to protect: `may_read_source` answers `true` for it and it never withholds a page. `RulesUnavailable` still withholds (fail closed).
 - **SA-CLOSE-01** (*chosen here*; closing decision K22, PushService G-PUSH-5) `publish_to_confluence` passes `PublishCopyRequest.page_file = Some((place_id, relative_path))` from the page's `knowledge_pages` row, because 2C `CopyOriginal::KnowledgePage` carries only the page id and the Push Service reads the original through the page's file. The Push Service refuses a knowledge-page request without it (`PUSH_REQUEST_INVALID`).
-- **SA-CLOSE-02** (*chosen here*; closing decision K17, Telemetry.md SA-CLOSE-01) `KnowledgeMetrics` gains the counters of Telemetry families 36 and 37, which this service feeds from its chat-history ingest step: `items_written(source, count)` → `wrightrun_knowledge_items_written_total{source}`, called once per step after `upsert` succeeds, with the page's item count (not called for an empty page); `ingest_thread_failed(source)` → `wrightrun_ingest_thread_failures_total{source}`, called once per step that fails while reading the chat history (section I step 4) or indexing it (section I step 5). A step refused before any read (unknown source, scope not enabled, checkpoint of another shape) counts nothing. The server program's sink adapter turns both into `record(event_from_named(…))`.
+- **SA-CLOSE-02** (*chosen here*; closing decision K17, Telemetry.md SA-CLOSE-01) `KnowledgeMetrics` gains the counters of Telemetry families 36 and 37, which this service feeds from its chat-history ingest step: `items_written(source, count)` → `ordin_knowledge_items_written_total{source}`, called once per step after `upsert` succeeds, with the page's item count (not called for an empty page); `ingest_thread_failed(source)` → `ordin_ingest_thread_failures_total{source}`, called once per step that fails while reading the chat history (section I step 4) or indexing it (section I step 5). A step refused before any read (unknown source, scope not enabled, checkpoint of another shape) counts nothing. The server program's sink adapter turns both into `record(event_from_named(…))`.
 - **SA-RECON-10** **Publish to Confluence** carries the destination the person picks and whether to keep the copy up to date, because the Push Service's `publish_copy` needs both; the result is the `PublishedCopyId`.
 
 ## Shared Context
@@ -200,7 +200,7 @@ pub trait ToolRegistry: Send + Sync {
 
 How this spec reads the earlier shape (SA-RECON, reconciliation rows 279, 283–286, 294–297): what it called `tools(session)` is `servers()` (the full tool list with `ToolSpec`s) plus `offer(&grant)` (the keys this session gets); `session.caller`, `session.workspace_id`, `session.scope_id` are the grant's or the context's fields of the same names, and the agent instance is `agent_instance_id`; `session.program` is `grant.profile` (`AgentSingle` / `AgentScaled` both read as `AgentProfile`; a provider that must tell the single and scaled shapes apart reads its own configuration, row 285); the session's progress channel is `ctx.progress`. A `ToolError::InvalidArguments { code, reason }` raised by a schema or type check is returned from `check_arguments` as `ArgumentProblem { at, reason }` (the MCP Front answers `MCP_ARGUMENTS_INVALID`); an invalid-argument finding that needs state (a missing record) stays in `call` as `ToolFailure { code, message: reason, retryable: false }`. `ToolError::Refused { code, reason }` → `ToolFailure { code, message: reason, retryable: false }`; `ToolError::Unavailable { code, reason, retryable }` → `ToolFailure { code, message: reason, retryable }`; `ToolError::Internal { code }` → `ToolFailure { code, message: <the error table's sentence>, retryable: false }`. `ToolResult { content }` → `ToolOutput { text: <content as compact JSON, or the result text where this spec gives one>, structured: Some(content) for JSON content, None for a text result }`. `session_ended` / session end → `session_closed(run_id)`.
 
-`ProgramKind { Desktop, PersonalServer, AgentSingle, AgentScaled }` stays this crate's own value, passed to `new` by the program. The MCP Front asks the Rules Engine before forwarding a call; this service receives only allowed calls. In the agent profile, a refusal is still returned as text in `ToolOutput.text` (wrightrun's rule); `ToolFailure` is used only where this spec names `ToolError`.
+`ProgramKind { Desktop, PersonalServer, AgentSingle, AgentScaled }` stays this crate's own value, passed to `new` by the program. The MCP Front asks the Rules Engine before forwarding a call; this service receives only allowed calls. In the agent profile, a refusal is still returned as text in `ToolOutput.text`; `ToolFailure` is used only where this spec names `ToolError`.
 
 ### Journal (owned by `ordin-journal`, JournalAndArtefactStore.md; ruling R3)
 
@@ -315,7 +315,7 @@ pub struct PublishCopyRequest { pub workspace_id: WorkspaceId, pub original: Cop
 | `ORDIN_LOG_LEVEL` | log level, read by the program | 2D-1a |
 | No environment variable is read by this crate. | | |
 
-Agent profile: the knowledge sources of the agent configuration file (`knowledge[]`, wrightrun's form) are parsed by the Agent Configuration component and converted by the server program into `KnowledgeSourceConfig` (Public Interface) at construction.
+Agent profile: the knowledge sources of the agent configuration file (`knowledge[]`) are parsed by the Agent Configuration component and converted by the server program into `KnowledgeSourceConfig` (Public Interface) at construction.
 
 ## Public Interface
 
@@ -341,7 +341,7 @@ pub struct AgentKnowledgeDeps {
     pub runs: Arc<dyn KnowledgeRunContext>,
     /// Chat history for the ingest step (SA-RECON-01).
     pub chat_history: Arc<dyn ChatHistory>,
-    /// true when the configuration's `contract.capabilities` lists `notes` (wrightrun ADR-035).
+    /// true when the configuration's `contract.capabilities` lists `notes`.
     pub note_tools: bool,
 }
 
@@ -372,18 +372,18 @@ pub enum SettingsReadError { Unknown, Unavailable }
 
 #[async_trait::async_trait]
 pub trait KnowledgeRunContext: Send + Sync {   // implemented by the server program over the Run Queue's run record
-    /// The run's incoming message when it started with free text (wrightrun `run.input.message`).
+    /// The run's incoming message when it started with free text.
     async fn question(&self, run_id: RunId) -> Option<String>;
-    /// Records an item the run opened (wrightrun ledger `opened_items`), once per item.
+    /// Records an item the run opened, once per item.
     async fn item_opened(&self, run_id: RunId, item_id: uuid::Uuid);
 }
 
-pub trait KnowledgeMetrics: Send + Sync {   // wrightrun's counter names, unchanged (SA-OBS-02)
-    fn query(&self, source: &str, operation: &'static str);            // wrightrun_knowledge_queries_total
-    fn note_written(&self, source: &str, operation: &'static str);     // wrightrun_notes_written_total
-    fn note_refused(&self, source: &str, reason: &'static str);        // wrightrun_note_writes_refused_total
-    fn items_written(&self, source: &str, count: u64);                 // wrightrun_knowledge_items_written_total (family 36, SA-CLOSE-02)
-    fn ingest_thread_failed(&self, source: &str);                      // wrightrun_ingest_thread_failures_total (family 37, SA-CLOSE-02)
+pub trait KnowledgeMetrics: Send + Sync {   // counter names per SA-OBS-02
+    fn query(&self, source: &str, operation: &'static str);            // ordin_knowledge_queries_total
+    fn note_written(&self, source: &str, operation: &'static str);     // ordin_notes_written_total
+    fn note_refused(&self, source: &str, reason: &'static str);        // ordin_note_writes_refused_total
+    fn items_written(&self, source: &str, count: u64);                 // ordin_knowledge_items_written_total (family 36, SA-CLOSE-02)
+    fn ingest_thread_failed(&self, source: &str);                      // ordin_ingest_thread_failures_total (family 37, SA-CLOSE-02)
 }
 ```
 
@@ -549,11 +549,11 @@ Result content (JSON, snake_case):
 
 `withheld` is the number of matching pages left out because they cite a place the agent cannot read; their titles are never returned.
 
-### MCP server `knowledge` — agent profile (wrightrun tool names, unchanged; ToolBinder.md, KnowledgeIndex.md)
+### MCP server `knowledge` — agent profile (ToolBinder.md)
 
 ```rust
 #[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "kebab-case", deny_unknown_fields)]   // wrightrun's configuration casing (SA-JSON-01 exception)
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]   // the configuration's casing (SA-JSON-01 exception)
 pub struct KnowledgeSourceConfig {
     pub name: String,                     // slug ^[a-z0-9][a-z0-9-]{0,56}$ (SA-RECON-04)
     pub kind: ItemKind,
@@ -600,7 +600,7 @@ pub struct Sender { pub id: String, pub name: Option<String>, pub from_program: 
                     pub last_active: chrono::DateTime<chrono::Utc>, pub items: u64 }
 pub use ordin_types::paging::{Page, Cursor};   // 2C (C-15): Page<T> { items: Vec<T>, next_cursor: Option<Cursor> }; SA-PAGE-01, page size 100
 
-/// wrightrun's KnowledgeIndex protocol, in Rust. Callers: this crate's tools and ingest step (upsert),
+/// The knowledge index protocol. Callers: this crate's tools and ingest step (upsert),
 /// Retention and Erasure (delete_*, count_*), the Caller API operator routes and the operator commands.
 #[async_trait::async_trait]
 pub trait KnowledgeIndex: Send + Sync {
@@ -632,8 +632,8 @@ impl KnowledgeService {
     pub fn ingest(&self) -> Option<Arc<dyn KnowledgeIngest>>; // Some in the agent profile only
 }
 
-/// One page of an ingest of one chat-history source in one scope (wrightrun KnowledgeIngest;
-/// SA-RECON-01). Called by the Job Runner once per step.
+/// One page of an ingest of one chat-history source in one scope
+/// (SA-RECON-01). Called by the Job Runner once per step.
 pub struct IngestStep {
     /// Differs from every earlier checkpoint of the same job.
     pub checkpoint: serde_json::Value,
@@ -698,9 +698,9 @@ pub const OPEN_TEXT_CHARS: usize = 20_000;
 pub const MAX_ENTRY_CHARS: usize = 20_000;
 ```
 
-Scope mapping (*chosen here*): wrightrun's `Scope(connection, channel)` becomes the 2C `ScopeId` of the channel or direct-chat scope; wrightrun's agent-wide value `None` stays `None`. The `connection` a chat-history row belongs to is stored beside it for erasure by sender.
+Scope (*chosen here*): a scope is the 2C `ScopeId` of the channel or direct-chat scope; the agent-wide value is `None`. The `connection` a chat-history row belongs to is stored beside it for erasure by sender.
 
-Agent-profile tools, each built for every source and every operation the source lists under `expose`, in the order search, recent, open; then the note tools when a `notes` source exists. Names: `<operation>_<source with '-' written '_'>`, and `note_write`, `note_replace`, `note_retire`. Argument schemas, descriptions and result texts are wrightrun's, verbatim:
+Agent-profile tools, each built for every source and every operation the source lists under `expose`, in the order search, recent, open; then the note tools when a `notes` source exists. Names: `<operation>_<source with '-' written '_'>`, and `note_write`, `note_replace`, `note_retire`. Argument schemas, descriptions and result texts are these, verbatim:
 
 | Tool | `input_schema` | Description |
 |---|---|---|
@@ -738,7 +738,7 @@ unreadable:      The knowledge index cannot be read at the moment (KNOW_DB_UNAVA
 note tool, unreachable: The knowledge index cannot be reached at the moment, and whether the note was changed is not known (KNOW_DB_UNAVAILABLE).
 ```
 
-A refusal in an agent-profile tool is returned as text in `ToolOutput`, never as `ToolFailure` (wrightrun's rule); `check_arguments` returns an `ArgumentProblem` only when the MCP arguments are not a JSON object.
+A refusal in an agent-profile tool is returned as text in `ToolOutput`, never as `ToolFailure`; `check_arguments` returns an `ArgumentProblem` only when the MCP arguments are not a JSON object.
 
 ### Errors
 
@@ -762,7 +762,7 @@ pub enum KnowledgeError {
     #[error("KNOW_AGENT_PAGE_NOT_FOUND")] AgentPageNotFound,
     #[error("KNOW_PUBLISH_FAILED")] PublishFailed,
     #[error("KNOW_PROFILE_MISMATCH")] ProfileMismatch,
-    // wrightrun codes, carried unchanged
+    // agent-profile codes
     #[error("KNOW_UNKNOWN_SOURCE")] UnknownSource,
     #[error("KNOW_UNKNOWN_KIND")] UnknownKind,
     #[error("KNOW_BAD_PATTERN")] BadPattern { at: String },
@@ -828,7 +828,7 @@ and gives the Memory Service two sections, `("Review", "Rates are reviewed…")`
 
 ### A. Start-up
 
-1. `new` checks `program`: `deps.agent` is `Some` if and only if `program ∈ {AgentSingle, AgentScaled}`, else `KNOW_PROFILE_MISMATCH` (start stops; the program has wired the module wrongly). In the agent profile it compiles every pattern of every `QuestionType` (`regex` crate, as wrightrun's `compile_pattern`, each ≤ 200 chars); a pattern that does not compile is `KNOW_BAD_PATTERN` with `at = "knowledge[<name>].ranking.favour-links-and-steps[<type>]"`. A `notes` source without both `max-notes-per-scope` and `max-note-chars` is refused by the Agent Configuration's validator before load (*assumed here*: that validator is wrightrun's ConfigurationValidator, ported, and runs first); when note tools are wanted (the configuration's `contract.capabilities` lists `notes`) and no `notes` source exists, `new` returns `KNOW_NO_NOTES_SOURCE`.
+1. `new` checks `program`: `deps.agent` is `Some` if and only if `program ∈ {AgentSingle, AgentScaled}`, else `KNOW_PROFILE_MISMATCH` (start stops; the program has wired the module wrongly). In the agent profile it compiles every pattern of every `QuestionType` (`regex` crate, each ≤ 200 chars); a pattern that does not compile is `KNOW_BAD_PATTERN` with `at = "knowledge[<name>].ranking.favour-links-and-steps[<type>]"`. A `notes` source without both `max-notes-per-scope` and `max-note-chars` is refused by the Agent Configuration's validator before load (*assumed here*: that validator runs first); when note tools are wanted (the configuration's `contract.capabilities` lists `notes`) and no `notes` source exists, `new` returns `KNOW_NO_NOTES_SOURCE`.
 2. `run` (desktop and personal server) starts three tasks: the file-change listener (C), the origin-change listener (C) and the memory-index task (F). In the agent profile `run` starts nothing; the index is driven by calls only.
 3. `tool_provider` returns the one provider with server name `"knowledge"` (desktop tools, or the agent-profile knowledge and note tools); the program registers it (SA-RECON-05).
 
@@ -883,9 +883,9 @@ C-35 (memory indexes Markdown pages by section and returns a page reference with
 4. `knowledge_read_page`: load the page of `ctx.workspace_id`; absent, removed, in another workspace, or failing the visibility check of step 3 → `ToolFailure { code: "KNOW_PAGE_NOT_FOUND", message: "No page with that id is available in this workspace.", retryable: false }` (the same text for all four, so a withheld page is not revealed). Run `check_page` (5 s budget). Return `ToolOutput { text: <the JSON of the Public Interface>, structured: Some(<it>) }`. Journal `knowledge.page_read` with `{run_id, page_id, state}`.
 5. Database failure in either tool → `ToolFailure { code: "KNOW_DB_UNAVAILABLE", message: "The knowledge pages cannot be read at the moment.", retryable: true }`.
 
-### H. Knowledge index — agent profile (port of wrightrun's KnowledgeIndex)
+### H. Knowledge index — agent profile
 
-Every method follows wrightrun's *Internal Logic* step for step; the differences are the storage engine and the scope type.
+Every method follows the steps below; the storage engine and the scope type differ by shape.
 
 1. **Visibility rules** (all hold for `search`, `recent` and the tool `open_<source>`; the method `open` applies rule 1 only):
    1. *Scope*: an item is visible when its `scope_id` equals the run's scope, or it is a note of the agent-wide scope (`scope_id IS NULL`). A run with `scope_id = None` reads the agent-wide notes only.
@@ -895,12 +895,12 @@ Every method follows wrightrun's *Internal Logic* step for step; the differences
    5. *Own messages*: a chat-history item with `own = true` is visible only when the source names `own-messages-setting` and `settings.flag(scope, name)` is true.
    Settings are read at every call; nothing is cached. With `scope = None` both are the defaults (no hidden sender, own messages hidden).
 2. **Writing rules**: a note is written to the run's scope (`ctx.scope_id`), which satisfies 2C's direct-chat `Scope` rule (code `MEM_SCOPE_CROSS_WRITE`, raised by the Memory Service) — a direct chat's run never writes outside its scope. `note_replace`/`note_retire` act only on a note of the given scope. Entries belong to a channel scope (never `None`).
-3. **`question_type`**, **`has_link`**, **`has_steps`**: pure functions exactly as wrightrun defines them (keywords matched against the lower-cased words of the question; patterns with the compiled regexes, input read up to 4,000 chars; `has_link` = `http://` or `https://` followed by a non-space; `has_steps` = at least two lines beginning, after optional white space, with 1–2 digits and `.` or `)`, or with `-`, `*`, `•`, then white space and a further character).
+3. **`question_type`**, **`has_link`**, **`has_steps`**: pure functions (keywords matched against the lower-cased words of the question; patterns with the compiled regexes, input read up to 4,000 chars; `has_link` = `http://` or `https://` followed by a non-space; `has_steps` = at least two lines beginning, after optional white space, with 1–2 digits and `.` or `)`, or with `-`, `*`, `•`, then white space and a further character).
 4. **`upsert`**: source must be `chat-history` → `KNOW_UNKNOWN_SOURCE`; last item wins per `origin_id`; text cut to 40,000 chars; SHA-256 hex of the text; one statement per call (K1); unchanged items (hash, language, thread, sender name, program and own flags all equal) are not written. Returns the number written. PostgreSQL `undefined_object` (SQLSTATE 42704) on the language → `KNOW_LANGUAGE_UNKNOWN`.
 5. **`search`**: sources must exist (`KNOW_UNKNOWN_SOURCE`), duplicates removed; `limit` bounded 1..=50; query cut to 500 chars. Per source: read visibility settings (a `SettingsReadError::Unavailable` rises as `KNOW_DB_UNAVAILABLE`); `boost` when chat-history and `question_type` is `Some`; statement K2 with `candidates = min(limit × 3, 150)`. Join all sources, order by rank desc, `origin_time` desc, `item_id`. Thread replies (K3) for sources with `thread-replies`, removing attached replies from the list; one result per text hash for sources with `one-per-text`; cut to `limit`. `metrics.query(source, "search")` once per source. Log `knowledge_search` with sources, scope id, result count, `boosted`, question type name — never the query, question or a text.
-6. **`recent`**, **`open`**, **`senders`**, notes, entries and deletes: as wrightrun (K4–K19), including: `note_write` trims the text; empty → `KNOW_NOTE_EMPTY`; over `max-note-chars` → `KNOW_NOTE_TOO_LONG`; the insert-if-under-limit statement returning no row → `KNOW_NOTE_LIMIT`; a `note_id`/`item_id` that is not a UUID → `KNOW_NOTE_NOT_FOUND` / `None` with no statement executed; `entry_add` text 1–20,000 chars → else `KNOW_ENTRY_INVALID`; unknown entry → `KNOW_ENTRY_NOT_FOUND`; `delete_older_than` kind outside the three → `KNOW_UNKNOWN_KIND` (unreachable through the typed `ItemKind`, kept for the operator command's string input); `delete_by_sender` deletes chat-history items of that connection and sender only.
+6. **`recent`**, **`open`**, **`senders`**, notes, entries and deletes: by ordin's statements K4–K19, including: `note_write` trims the text; empty → `KNOW_NOTE_EMPTY`; over `max-note-chars` → `KNOW_NOTE_TOO_LONG`; the insert-if-under-limit statement returning no row → `KNOW_NOTE_LIMIT`; a `note_id`/`item_id` that is not a UUID → `KNOW_NOTE_NOT_FOUND` / `None` with no statement executed; `entry_add` text 1–20,000 chars → else `KNOW_ENTRY_INVALID`; unknown entry → `KNOW_ENTRY_NOT_FOUND`; `delete_older_than` kind outside the three → `KNOW_UNKNOWN_KIND` (unreachable through the typed `ItemKind`, kept for the operator command's string input); `delete_by_sender` deletes chat-history items of that connection and sender only.
 6a. **`notes` and `entries` pages** (Pagination.md; SA-PAGE-01; *order chosen here*): one keyset query over `knowledge_items` with `kind = 'notes'` (and `scope_id IS ?` for the given scope, `NULL` for agent-wide) or `kind = 'entries'` and `scope_id = ?`; order `(created_at DESC, item_id DESC)`, newest first; `LIMIT 101`. A `cursor` is decoded with `Cursor::decode::<(String, String)>()` to the last row's `(created_at, item_id)` and adds `AND (created_at, item_id) < (?, ?)`; a cursor that does not decode → `SRV_BAD_CURSOR` with no statement run. The first 100 rows are returned; `next_cursor = Cursor::encode(&(created_at, item_id))` of the 100th row when 101 came back, else `None`.
-7. **Tool functions**: scope = `ctx.scope_id`; question = the run's incoming message, read through `KnowledgeRunContext::question(run_id)` (*chosen here*; the program implements it over the Run Queue's run record); run id = `ctx.run_id`. `search_<source>` reads the result count from `results-setting` (bounded 1..=50) when the scope is set, else `default-results`, and searches `[source, every notes source]`. `open_<source>` treats as not found an item of another source, a retired note, an unverified entry, a hidden sender's item or an own message not included. A found item is recorded with `KnowledgeRunContext::item_opened(run_id, item_id)` (wrightrun's ledger `opened_items`). Note tools count `metrics.note_written(source, "write"|"replace")` and `metrics.note_refused(source, "limit"|"too-long")`. A database error or `SettingsReadError::Unavailable` is logged `knowledge_unavailable` with `code = "KNOW_DB_UNAVAILABLE"` and returns the stated text.
+7. **Tool functions**: scope = `ctx.scope_id`; question = the run's incoming message, read through `KnowledgeRunContext::question(run_id)` (*chosen here*; the program implements it over the Run Queue's run record); run id = `ctx.run_id`. `search_<source>` reads the result count from `results-setting` (bounded 1..=50) when the scope is set, else `default-results`, and searches `[source, every notes source]`. `open_<source>` treats as not found an item of another source, a retired note, an unverified entry, a hidden sender's item or an own message not included. A found item is recorded with `KnowledgeRunContext::item_opened(run_id, item_id)` (the run's ledger `opened_items`). Note tools count `metrics.note_written(source, "write"|"replace")` and `metrics.note_refused(source, "limit"|"too-long")`. A database error or `SettingsReadError::Unavailable` is logged `knowledge_unavailable` with `code = "KNOW_DB_UNAVAILABLE"` and returns the stated text.
 8. **SQLite (single shape)**: the same table with an FTS5 external-content index. The any-word query is the query's tokens (split on Unicode word boundaries, lower-cased, each double-quoted) joined with `OR`; a query with no token returns no row. Rank = `-bm25(fts)` × 1.5 when boosted and the item has a link or steps. Two FTS5 tables (*chosen here*): `knowledge_items_fts_porter` (`tokenize = 'porter unicode61 remove_diacritics 2'`) for rows whose `language = 'english'`, `knowledge_items_fts_plain` (`tokenize = 'unicode61 remove_diacritics 2'`) for every other language. SQLite applies no stop-word list (*assumed here*; see findings SA-KNOW-03).
 
 
@@ -1078,7 +1078,7 @@ CREATE INDEX knowledge_items_kind_time ON knowledge_items (kind, origin_time);
 
 The `0001_pages` migration has no PostgreSQL variant: pages exist only on the desktop and the personal server, both on SQLite (2B-1 item 5).
 
-Statements K1–K19 are wrightrun's (`KnowledgeIndex.md` *Data Model*) with three mechanical changes: the scope predicate `scope_connection/scope_channel IS NOT DISTINCT FROM` becomes `scope_id IS NOT DISTINCT FROM $scope`, the agent-wide test `scope_connection IS NULL` becomes `scope_id IS NULL`, and `delete_by_sender`/`count_by_sender` filter on `connection`. The visibility predicate V (PostgreSQL):
+Statements K1–K19 are ordin's knowledge-index statements: the scope predicate is `scope_id IS NOT DISTINCT FROM $scope`, the agent-wide test is `scope_id IS NULL`, and `delete_by_sender`/`count_by_sender` filter on `connection`. The visibility predicate V (PostgreSQL):
 
 ```sql
 (i.scope_id IS NOT DISTINCT FROM $1::uuid OR (i.kind = 'notes' AND i.scope_id IS NULL))
@@ -1087,7 +1087,7 @@ AND (i.kind <> 'entries' OR i.verified)
 AND (i.kind <> 'chat-history' OR (($2::boolean OR NOT i.own) AND NOT (i.sender = ANY($3::text[]))))
 ```
 
-The any-word query Q (PostgreSQL) is wrightrun's: `plainto_tsquery($language::regconfig, $query)`, null when `numnode = 0`, with `' & '` replaced by `' | '`. K2 ranks `ts_rank(tsv, tsq) × (1.5 when boosted and has_link or has_steps)`.
+The any-word query Q (PostgreSQL) is `plainto_tsquery($language::regconfig, $query)`, null when `numnode = 0`, with `' & '` replaced by `' | '`. K2 ranks `ts_rank(tsv, tsq) × (1.5 when boosted and has_link or has_steps)`.
 
 **Rollback.** All migrations are additive (new tables only). Rollback is the SA-XC-07 backup copy (desktop, personal server, single shape); in the scaled shape, dropping `knowledge_items` loses every ingested message, entry and note — it is never part of a down migration shipped with ordin (sql-safety layer rule; applying migrations to the shared PostgreSQL is the operator's schema command).
 
@@ -1117,7 +1117,7 @@ The any-word query Q (PostgreSQL) is wrightrun's: `plainto_tsquery($language::re
 | `KnowledgeReader` call in the agent profile | `Err(permanent)` | `KNOW_PROFILE_MISMATCH` | — (wiring defect, logged) |
 | `ingest_step`: the scope has no enabled chat of the source's connection, or the chat system refuses | `Err(permanent)` | `KNOW_SCOPE_NOT_ENABLED` | — (the Job Runner fails the job with this code) |
 | `ingest_step`: the chat history cannot be read | `Err(retryable)` | `KNOW_HISTORY_UNAVAILABLE` | — (the Job Runner retries the step) |
-| `ingest_step`: the chat history cannot be read, or indexing the page fails (SA-CLOSE-02) | the step's own error as in the rows above and below; `wrightrun_ingest_thread_failures_total{source}` incremented by 1 | `KNOW_HISTORY_UNAVAILABLE` / `KNOW_SCOPE_NOT_ENABLED` / `KNOW_DB_UNAVAILABLE` / `KNOW_LANGUAGE_UNKNOWN` | — (counted, then the Job Runner retries or fails the job) |
+| `ingest_step`: the chat history cannot be read, or indexing the page fails (SA-CLOSE-02) | the step's own error as in the rows above and below; `ordin_ingest_thread_failures_total{source}` incremented by 1 | `KNOW_HISTORY_UNAVAILABLE` / `KNOW_SCOPE_NOT_ENABLED` / `KNOW_DB_UNAVAILABLE` / `KNOW_LANGUAGE_UNKNOWN` | — (counted, then the Job Runner retries or fails the job) |
 | `ingest_step`: checkpoint of another shape | `Err(permanent)` | `KNOW_CHECKPOINT_INVALID` | — (the Job Runner fails the job) |
 | `ingest_step`: source unknown, or not `chat-history` | `Err(permanent)` | `KNOW_UNKNOWN_SOURCE` / `KNOW_UNKNOWN_KIND` | — |
 | `knowledge_read_page` with a value that is not a UUID | `ArgumentProblem` (the model sees `MCP_ARGUMENTS_INVALID`) | `KNOW_PAGE_ID_INVALID` | `page_id must be a page id a search returned.` |
@@ -1402,7 +1402,7 @@ Feature: Knowledge Service — Home and Search reads
 - **Observability** (`tracing` JSON; field names fixed in Phase 4 *Logging*).
   - Log events: `knowledge_page_written {page_id, written_by, version}`, `knowledge_page_marked {page_id, open_marks}`, `knowledge_check_incomplete {page_id, unchecked}`, `knowledge_freshness_resync {pages}`, `knowledge_memory_index_failed {page_id, attempts}` (warn), `knowledge_memory_remove_failed {page_id}` (warn), `knowledge_rules_unavailable {page_id}` (warn), `knowledge_header_invalid {page_id}` (warn), `knowledge_search {sources, scope_id, results, boosted, question_type}`, `knowledge_unavailable {code}` (error), `knowledge_start_failed {code}` (error).
   - Journal records (*chosen here*): `knowledge.page_written`, `knowledge.page_marked`, `knowledge.page_left`, `knowledge.update_proposed`, `knowledge.update_used`, `knowledge.update_kept_page`, `knowledge.page_removed`, `knowledge.page_restored`, `knowledge.publish_requested`, `knowledge.header_invalid`, `knowledge.searched`, `knowledge.page_read`.
-  - Metrics (agent profile only, SA-XC-04): `wrightrun_knowledge_queries_total{source, operation}`, `wrightrun_notes_written_total{source, operation}`, `wrightrun_note_writes_refused_total{source, reason}`, `wrightrun_knowledge_items_written_total{source}`, `wrightrun_ingest_thread_failures_total{source}` (SA-CLOSE-02), through `KnowledgeMetrics`. No metrics or spans on the desktop or the personal server.
+  - Metrics (agent profile only, SA-XC-04): `ordin_knowledge_queries_total{source, operation}`, `ordin_notes_written_total{source, operation}`, `ordin_note_writes_refused_total{source, reason}`, `ordin_knowledge_items_written_total{source}`, `ordin_ingest_thread_failures_total{source}` (SA-CLOSE-02), through `KnowledgeMetrics`. No metrics or spans on the desktop or the personal server.
 
 ## Gaps
 

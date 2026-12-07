@@ -1,15 +1,15 @@
 # SPEC: Logging
 
-> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended January 2026 (forbidden field names; Approved 2026-01-29) · amended January 2026 (E-1, the support file holds the last 3 days of the desktop's logs; user decision) · amended January 2026 (L-1, the desktop sets `subscriber` over its own files; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (identifiers and names written as text, LOG-ID-1 to LOG-ID-3) · **Mode:** greenfield · **derivedFromHld:** 0.66.0
+> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended January 2026 (forbidden field names; Approved 2026-01-29) · amended January 2026 (E-1, the support file holds the last 3 days of the desktop's logs; user decision) · amended January 2026 (L-1, the desktop sets `subscriber` over its own files; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (identifiers and names written as text, LOG-ID-1 to LOG-ID-3) · **Mode:** greenfield · **derivedFromHld:** 0.92.0
 > **Implemented in:** `ordin-types`, module `log` *(chosen here)* — the line form, the field rules and the argument digest; installed by the two composition roots `apps/desktop` (Ordin Desktop spec, Internal Logic step 2) and `apps/server` (Ordin Server spec, Internal Logic step 3). Every crate writes lines through the `tracing` macros only.
 
 ## Purpose
 
-Fixes, once for the whole workspace, what one log line holds, how a line is tied to the run, crew run, thread and command it belongs to, which levels exist and where they are set, and what a line may never hold. HLD 07 — *Logging* requires structured JSON lines with time, level, component, run identifier and crew-run identifier, and forbids tokens, message content, file content and tool arguments, which appear only as digests; support export is a person's action and passes through a redaction step. The agent profile keeps wrightrun's line form and run summary unchanged, so operators' log searches keep working (SA-OBS-01). This spec makes the three programs write one line form, so a component spec names its events and fields and nothing else.
+Fixes, once for the whole workspace, what one log line holds, how a line is tied to the run, crew run, thread and command it belongs to, which levels exist and where they are set, and what a line may never hold. HLD 07 — *Logging* requires structured JSON lines with time, level, component, run identifier and crew-run identifier, and forbids tokens, message content, file content and tool arguments, which appear only as digests; support export is a person's action and passes through a redaction step. The agent profile writes the same line form and run summary (SA-OBS-01). This spec makes the three programs write one line form, so a component spec names its events and fields and nothing else.
 
 ## Approach
 
-One formatter in `ordin-types::log`, an implementation of `tracing_subscriber::fmt::FormatEvent`, writes every line in wrightrun's key order (`time`, `level`, `logger`, `event`, then the binding identifiers, then the event's fields) on all three programs; only the destination differs (daily files on the desktop and the personal server, standard output in the agent profile). Binding identifiers are read from the enclosing `tracing` spans, so a component logs `run_id` once by entering the run's span rather than repeating it on every call. Redaction is enforced in two layers: the formatter refuses forbidden field names and bounds every value, and each component spec's Security section forbids content-bearing values. Rejected: `tracing-subscriber`'s stock JSON formatter, because its keys (`timestamp`, `target`, `fields`) differ from wrightrun's and would break the agent profile's log searches; a per-program formatter, because the desktop and server would drift.
+One formatter in `ordin-types::log`, an implementation of `tracing_subscriber::fmt::FormatEvent`, writes every line in one key order (`time`, `level`, `logger`, `event`, then the binding identifiers, then the event's fields) on all three programs; only the destination differs (daily files on the desktop and the personal server, standard output in the agent profile). Binding identifiers are read from the enclosing `tracing` spans, so a component logs `run_id` once by entering the run's span rather than repeating it on every call. Redaction is enforced in two layers: the formatter refuses forbidden field names and bounds every value, and each component spec's Security section forbids content-bearing values. Rejected: `tracing-subscriber`'s stock JSON formatter, because its keys (`timestamp`, `target`, `fields`) differ from the line form fixed here; a per-program formatter, because the desktop and server would drift.
 
 ## Applicability by program
 
@@ -17,7 +17,7 @@ One formatter in `ordin-types::log`, an implementation of `tracing_subscriber::f
 |---|---|---|---|
 | Desktop (D) | Yes | JSON lines to `<data root>/logs/ordin.<date>.log` (and `ordin.<date>.<n>.log`), a new file each UTC day and at 20 MB, at most 14 files and 100 MB kept (amended January 2026 (user decision; Approved by the user January 2026); OrdinDesktop.md DSK-LOG-1, DSK-LOG-2), level `info` fixed (the desktop reads no environment variable of its own, 2D precedence item 6) | SA-XC-03, SA-OBS-01, A-09; Ordin Desktop step 2 |
 | Personal server (P) | Yes | JSON lines to `<ORDIN_DATA_DIR>/logs/ordin-server.log.<date>`, daily rotation, 14 kept, level from `ORDIN_LOG_LEVEL` | SA-XC-03, SA-OBS-01; Ordin Server step 3 |
-| Agent profile (A) | Yes | JSON lines on standard output with wrightrun's field names and run summary; level from `ORDIN_LOG_LEVEL`; the cluster's log collector keeps them | SA-XC-03, SA-OBS-01; Ordin Server step 3 |
+| Agent profile (A) | Yes | JSON lines on standard output with the field names and run summary fixed here; level from `ORDIN_LOG_LEVEL`; the cluster's log collector keeps them | SA-XC-03, SA-OBS-01; Ordin Server step 3 |
 
 ## Shared Context
 
@@ -97,14 +97,14 @@ where W: for<'w> tracing_subscriber::fmt::MakeWriter<'w> + Send + Sync + 'static
 /// arguments reach a log line, a journal row or a Rules Engine record.
 pub fn arguments_digest(arguments: &serde_json::Value) -> Sha256Hex;
 
-pub const EVENT_NAME: &str = r"^[a-z][a-z0-9_.]{0,63}$";      // wrightrun Logging spec
-pub const FIELD_NAME: &str = r"^[a-z][a-z0-9_]{0,39}$";        // wrightrun Logging spec
+pub const EVENT_NAME: &str = r"^[a-z][a-z0-9_.]{0,63}$";
+pub const FIELD_NAME: &str = r"^[a-z][a-z0-9_]{0,39}$";
 pub const RESERVED_KEYS: [&str; 7] = ["time", "level", "logger", "event", "run_id", "crew_run_id", "thread_id"];
 pub const FORBIDDEN_FIELDS: [&str; 14] = ["token", "secret", "password", "authorization", "signature", "cookie",
-    "url", "uri", "dsn", "address", "content", "body", "arguments", "prompt"]; // wrightrun Logging spec
-pub const MAX_FIELD_CHARS: usize = 4_000;                      // wrightrun Logging spec
+    "url", "uri", "dsn", "address", "content", "body", "arguments", "prompt"];
+pub const MAX_FIELD_CHARS: usize = 4_000;
 pub const MAX_REPORT_CHARS: usize = 262_144;                   // field `report` of event `startup_report` only
-pub const MAX_LIST_ITEMS: usize = 200;                         // wrightrun Logging spec
+pub const MAX_LIST_ITEMS: usize = 200;
 pub const MAX_PANIC_MESSAGE_CHARS: usize = 200;                // Ordin Desktop spec, step 2
 ```
 
@@ -112,8 +112,8 @@ pub const MAX_PANIC_MESSAGE_CHARS: usize = 200;                // Ordin Desktop 
 
 | Key | Type | Present | Content |
 |---|---|---|---|
-| `time` | string | always | UTC, RFC 3339, milliseconds, `Z` (SA-TIME-01; wrightrun's form is the same) |
-| `level` | string | always | `DEBUG`, `INFO`, `WARNING`, `ERROR` (wrightrun's spelling; `tracing`'s `WARN` is written `WARNING`, `TRACE` is never enabled) |
+| `time` | string | always | UTC, RFC 3339, milliseconds, `Z` (SA-TIME-01) |
+| `level` | string | always | `DEBUG`, `INFO`, `WARNING`, `ERROR` (`tracing`'s `WARN` is written `WARNING`, `TRACE` is never enabled) |
 | `logger` | string | always | the event's `tracing` target: the crate's module path (`ordin_mcp_front`) unless the call sets `target:`. This is HLD 07's *component* |
 | `event` | string | always | the event's name, its `message` (`mcp_front.call`, `run_summary`); `library_record` for a line a library wrote |
 | `run_id` | string | while a span with `run_id` encloses the event, or given as a field | UUIDv7 |
@@ -141,8 +141,8 @@ Agent profile, a refused field name in a component's call (a programming fault c
 **Installation (programs).**
 
 1. **L-1 Desktop.** Ordin Desktop step 2: after `<data root>` and `logs/` exist, `install(LogSink::DailyFiles { dir: <data root>/logs, prefix: "ordin", suffix: "log", keep: 14 }, Level::INFO)`; amended January 2026 (user decision; Approved by the user January 2026): the desktop's files also start a new file at 20 MB and keep at most 100 MB in all, written by the program's own writer behind `tracing-appender`'s non-blocking thread (OrdinDesktop.md DSK-LOG-1, DSK-LOG-2). Amended January 2026 (user decision): so the desktop does not call `install`; it sets `subscriber(<that non-blocking writer>, Level::INFO)` as the global subscriber, so its lines take JsonLineFormat, rules R-1 to R-7 and the V-1 level filter exactly as `install`'s would, and `tracing-subscriber`'s stock JSON formatter is never used. Failure to create the folder is `DSK_DATA_ROOT_UNWRITABLE` and stops start before any line is written. A panic hook logs event `panic` (`ERROR`) with `location` only, never the panic's message, which can quote the text being handled (amended January 2026 (user decision; Approved by the user January 2026)), then calls the default hook.
-2. **L-2 Server.** Ordin Server step 3: `level_from_env(ORDIN_LOG_LEVEL)`; `Err` → exit 1 with `SERVER_ENV_INVALID`, written to standard error in the `error[CODE]: sentence` form because no subscriber exists yet. Personal profile and single shape: `LogSink::DailyFiles { dir: <ORDIN_DATA_DIR>/logs, prefix: "ordin-server", suffix: "log", keep: 14 }`. Agent profile `agent start` and `agent job run-one`: `LogSink::Stdout`. Every other command: `LogSink::Stderr`, so standard output holds the command's result (wrightrun Logging spec, *Where a command logs*). An unwritable `logs/` is `SERVER_DATA_ROOT_UNWRITABLE`.
-3. **L-3 Binding.** Session Supervisor enters `ordin.run_stretch` (field `run_id`; in A also `thread_id`) around every adapter call and event of a run; the Crew Orchestrator enters a span with `crew_run_id` around its supervisor task; the Service API's `handle` and the MCP Front's call path enter a span with `correlation_id`. A task spawned inside such a span is `.instrument`ed with the current span, so it carries the identifiers. A field given on the event that differs from the bound identifier is written as given and the line adds `binding_conflict: true` (the wrightrun rule raised an error; a log line must never fail in Rust).
+2. **L-2 Server.** Ordin Server step 3: `level_from_env(ORDIN_LOG_LEVEL)`; `Err` → exit 1 with `SERVER_ENV_INVALID`, written to standard error in the `error[CODE]: sentence` form because no subscriber exists yet. Personal profile and single shape: `LogSink::DailyFiles { dir: <ORDIN_DATA_DIR>/logs, prefix: "ordin-server", suffix: "log", keep: 14 }`. Agent profile `agent start` and `agent job run-one`: `LogSink::Stdout`. Every other command: `LogSink::Stderr`, so standard output holds the command's result. An unwritable `logs/` is `SERVER_DATA_ROOT_UNWRITABLE`.
+3. **L-3 Binding.** Session Supervisor enters `ordin.run_stretch` (field `run_id`; in A also `thread_id`) around every adapter call and event of a run; the Crew Orchestrator enters a span with `crew_run_id` around its supervisor task; the Service API's `handle` and the MCP Front's call path enter a span with `correlation_id`. A task spawned inside such a span is `.instrument`ed with the current span, so it carries the identifiers. A field given on the event that differs from the bound identifier is written as given and the line adds `binding_conflict: true` (a log line must never fail).
 
 **Formatting (`JsonLineFormat`).**
 
@@ -152,7 +152,7 @@ Agent profile, a refused field name in a component's call (a programming fault c
 7. **R-4 Values.** Kept to a depth of four containers: `null`, booleans, integers; a non-finite float becomes `null`; a string longer than `MAX_FIELD_CHARS` (or `MAX_REPORT_CHARS` for `startup_report.report`) is cut and `…[cut]` appended; a list keeps at most `MAX_LIST_ITEMS` items, the last replaced by `…[cut]`; an object's keys are cut to 200 characters; a value recorded with `?` (`Debug`) is written as the text `<debug>`, so a type's `Debug` output — which may hold content — never reaches a line. Types holding secrets print `[redacted]` in `Debug` anyway (Identity and Credentials, Caller API, Journal `DatabaseUrl`, Model Policy `OrganisationKey`).
 8. **R-5 Libraries.** Events from crates outside the workspace are written only at `WARNING` and above, as event `library_record` with field `template` (the message cut to 200 characters); their field values are not written, because a library's fields may hold an address or a header.
 9. **R-6 Errors.** An error is logged as its `code()` in field `code` (or `error_code`), never as its `Display` text or source chain. A provider's own text is never logged, with the one exception the Model Policy spec fixes (`provider_text`, cut at `MAX_FIELD_CHARS`).
-10. **R-7 Redaction rule (binding on every crate).** No line holds: a token, secret, password, `Authorization` header, signature, shared secret, cookie, key material; the value of an environment variable; a connection's or collector's address; a database connection string; message text (chat, mail, Slack, Telegram, harness transcript); document, file, page or attachment content; a knowledge item, note or memory fact text; a model's message; a tool argument's name-and-value or value; terminal content (07 — *Security posture*). A line may hold: identifiers ordin mints, a path inside a place, an agent folder or the data root, a slug or declared name (connection, intake, control, rule, tool, setting, model, command, server), a kind, a state, a registry code, a count, a size, a duration, a digest. A name taken from a request is logged only after it matched a declared name; otherwise the word `unknown` (wrightrun Logging spec, step 8).
+10. **R-7 Redaction rule (binding on every crate).** No line holds: a token, secret, password, `Authorization` header, signature, shared secret, cookie, key material; the value of an environment variable; a connection's or collector's address; a database connection string; message text (chat, mail, Slack, Telegram, harness transcript); document, file, page or attachment content; a knowledge item, note or memory fact text; a model's message; a tool argument's name-and-value or value; terminal content (07 — *Security posture*). A line may hold: identifiers ordin mints, a path inside a place, an agent folder or the data root, a slug or declared name (connection, intake, control, rule, tool, setting, model, command, server), a kind, a state, a registry code, a count, a size, a duration, a digest. A name taken from a request is logged only after it matched a declared name; otherwise the word `unknown`.
 11. **R-8 Failure to write.** A failed write (disk full, closed stream) loses that line; `tracing-appender`'s non-blocking writer drops lines when its buffer is full rather than blocking the caller. Nothing is raised.
 
 **Levels.**
@@ -161,9 +161,9 @@ Agent profile, a refused field name in a component's call (a programming fault c
 
 **Run summary (agent profile).**
 
-13. **S-1.** The Session Supervisor writes event `run_summary` once per stretch with wrightrun's fields in wrightrun's order (`run_id`, `thread_id`, `started_by`, `connection`, `scope`, `command`, `tools`, `tool_calls`, `tokens`, `used_fallback`, `context`, `context_cut`, `context_left_out`, `retried_without_context`, `controls`, `gates_set_aside`, `actions_left_out`, `argument_rules`, `events`, `state`, `ending`, `error_code`, `safe_reply`, `resumed`, `elapsed_seconds`, `limit_seconds`; Session Supervisor spec, step 2 of the run summary). The Agent Loader writes `startup_report` once per instance.
+13. **S-1.** The Session Supervisor writes event `run_summary` once per stretch with these fields in this order (`run_id`, `thread_id`, `started_by`, `connection`, `scope`, `command`, `tools`, `tool_calls`, `tokens`, `used_fallback`, `context`, `context_cut`, `context_left_out`, `retried_without_context`, `controls`, `gates_set_aside`, `actions_left_out`, `argument_rules`, `events`, `state`, `ending`, `error_code`, `safe_reply`, `resumed`, `elapsed_seconds`, `limit_seconds`; Session Supervisor spec, step 2 of the run summary). The Agent Loader writes `startup_report` once per instance.
 
-13a. **S-1a (amended January 2026, ADR-107).** Two fields are appended after wrightrun's, so every existing search keeps working: `checks` (content checks asked for in the stretch) and `checks_blocked` (of them, those that blocked). The field `context` is filled for a chat run: one object per configured context step, in step order, `{step, kind, outcome, items, bytes, observed_bytes}` — `step` the position from 1, `kind` the step kind (`transcript`, `images`, `channel-documents`, `knowledge-lookup`, `recent-messages`, `precedence-note`), `outcome` `piece`, `cut`, `empty`, `left-out` or `skipped` (a `recent-messages` step whose keywords were not in the question, a `precedence-note` whose two steps did not both give a piece), `items` the number of items the step supplied (messages, images, canvases or documents, knowledge hits; 0 for `empty`, `left-out` and `skipped`), `bytes` the UTF-8 bytes it supplied, `observed_bytes` the UTF-8 size observed before a cut or of an item left out for size (absent otherwise). A step that found nothing is listed with `items` 0, so a run that read no channel document shows it. Content is never a field: no text, no label beyond the step kind, no source item identifier.
+13a. **S-1a (amended January 2026, ADR-107).** Two fields are appended after them: `checks` (content checks asked for in the stretch) and `checks_blocked` (of them, those that blocked). The field `context` is filled for a chat run: one object per configured context step, in step order, `{step, kind, outcome, items, bytes, observed_bytes}` — `step` the position from 1, `kind` the step kind (`transcript`, `images`, `channel-documents`, `knowledge-lookup`, `recent-messages`, `precedence-note`), `outcome` `piece`, `cut`, `empty`, `left-out` or `skipped` (a `recent-messages` step whose keywords were not in the question, a `precedence-note` whose two steps did not both give a piece), `items` the number of items the step supplied (messages, images, canvases or documents, knowledge hits; 0 for `empty`, `left-out` and `skipped`), `bytes` the UTF-8 bytes it supplied, `observed_bytes` the UTF-8 size observed before a cut or of an item left out for size (absent otherwise). A step that found nothing is listed with `items` 0, so a run that read no channel document shows it. Content is never a field: no text, no label beyond the step kind, no source item identifier.
 
 **Support export (desktop and personal server).**
 
@@ -207,7 +207,7 @@ Feature: Logging
     When the line is formatted
     Then the field holds 4,000 characters followed by "…[cut]"
 
-  Scenario: Agent profile — lines go to standard output in wrightrun's form
+  Scenario: Agent profile — lines go to standard output in the fixed form
     Given ORDIN_LOG_LEVEL is unset and the program runs "ordin-server agent start"
     When a run stretch ends
     Then standard output holds one line with event "run_summary" and level "INFO"
@@ -290,15 +290,15 @@ Feature: Logging for per-document read access (ADR-115)
 
 *Amended January 2026. Approved 2026-01-29 (user decision: complete the high and medium follow-ups). A security review found that R-2 drops a field only when its name is, or ends in `_` plus, one of the fourteen `FORBIDDEN_FIELDS` words, so a field named `api_key`, `bearer`, `access_key`, `private_key`, `credential`, `credentials` or `passphrase` was written. `client_secret` was already dropped (it ends in `_secret`). Every rule above stays in force; LOG-FB-1 lengthens the list R-2 reads, and LOG-FB-2 keeps the names the workspace already logs.*
 
-- **LOG-FB-1 The forbidden words.** `FORBIDDEN_FIELDS` holds twenty-three words: the fourteen of wrightrun's Logging spec, then `bearer`, `credential`, `credentials`, `passphrase`, `api_key`, `apikey`, `access_key`, `private_key`, `secret_key`. The declaration in *Public Interface* becomes:
+- **LOG-FB-1 The forbidden words.** `FORBIDDEN_FIELDS` holds twenty-three words: the fourteen of the original list, then `bearer`, `credential`, `credentials`, `passphrase`, `api_key`, `apikey`, `access_key`, `private_key`, `secret_key`. The declaration in *Public Interface* becomes:
 
   ```rust
   pub const FORBIDDEN_FIELDS: [&str; 23] = ["token", "secret", "password", "authorization", "signature", "cookie",
-      "url", "uri", "dsn", "address", "content", "body", "arguments", "prompt",           // wrightrun Logging spec
+      "url", "uri", "dsn", "address", "content", "body", "arguments", "prompt",     
       "bearer", "credential", "credentials", "passphrase", "api_key", "apikey", "access_key", "private_key", "secret_key"];
   ```
 
-  R-2's matching rule is unchanged: a field name equal to a word, or ending with `_` plus a word, is not written and is listed in `dropped_fields`. So `x_api_key`, `aws_access_key`, `signing_private_key`, `git_credentials` and `key_passphrase` are dropped as well. The agent profile's lines keep wrightrun's form: a longer list only drops more fields.
+  R-2's matching rule is unchanged: a field name equal to a word, or ending with `_` plus a word, is not written and is listed in `dropped_fields`. So `x_api_key`, `aws_access_key`, `signing_private_key`, `git_credentials` and `key_passphrase` are dropped as well. The agent profile's line form is unchanged: a longer list only drops more fields.
 - **LOG-FB-2 The bare word `key` is not forbidden.** Fields such as `key`, `action_key`, `scope_key` and `entry_key` name a record, not a secret, and stay allowed; only the compound words of LOG-FB-1 that name a credential are dropped. A component spec that adds an event field checks it against this list; each component spec's tests already assert that its events produce no `dropped_fields` (R-2).
 
 ```gherkin

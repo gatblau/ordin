@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (`handover.list` takes the Service API catalogue's `{ filter }` input) · amended January 2026 (the SharePoint item types renamed `SharePointItem`, `SharePointItemRef`, `SharePointVersion`)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-handover` · **Build phase:** 9 · **Programs:** D P
 > **Dependencies:** Catalogue Service, Checker, Approval Service, Push Service, Project Service, SharePoint Adapter, Jira Adapter, Mail Service, Slack Service, Workspace Service, Ordin Host, Identity, Journal
 

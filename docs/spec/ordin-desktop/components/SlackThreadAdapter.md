@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-slack-thread-adapter` · **Build phase:** 2 · **Programs:** D P
 > **Dependencies:** Identity, Runtime Adapter interface
 
@@ -26,11 +26,11 @@ The Slack Thread Adapter is the Runtime Adapter for remote agents reached throug
 
 ## Approach
 
-**Closing assumptions** (*chosen here*): **SA-CLOSE-01** (closes G-STA-1) — `slack.dedicated_channel` (2D-2) and `RemoteAgent.slack_channel` hold a Slack channel identifier matching `^[CG][A-Z0-9]{8,20}$`, and `RemoteAgent.slack_account` holds the agent's Slack member identifier matching `^[UW][A-Z0-9]{8,20}$`; names are not accepted, because posting and recognising the agent's replies need identifiers and a name lookup would need a scope the HLD does not ask for. The Organisation Profile checks both forms when it reads the profile; a value outside its pattern reaching this adapter refuses the run with `STA_AGENT_UNKNOWN`. **SA-CLOSE-02** (closes G-STA-3) — two agent messages mean "the decision is being made elsewhere": a message carrying Slack buttons (an `actions` block, the form wrightrun agents use in the thread) and the hosted ordin agent's fixed text `This request is waiting for approval.` (03:1617; its approvers decide on cards in their direct chats, ADR-097 item 4). Either pauses the run with `DecisionElsewhere` and the message's link; a later agent message that is neither is the result. A button message that is not an approval is still treated as a decision in Slack: the person sees **Open in Slack**, which is the right place to answer any button.
+**Closing assumptions** (*chosen here*): **SA-CLOSE-01** (closes G-STA-1) — `slack.dedicated_channel` (2D-2) and `RemoteAgent.slack_channel` hold a Slack channel identifier matching `^[CG][A-Z0-9]{8,20}$`, and `RemoteAgent.slack_account` holds the agent's Slack member identifier matching `^[UW][A-Z0-9]{8,20}$`; names are not accepted, because posting and recognising the agent's replies need identifiers and a name lookup would need a scope the HLD does not ask for. The Organisation Profile checks both forms when it reads the profile; a value outside its pattern reaching this adapter refuses the run with `STA_AGENT_UNKNOWN`. **SA-CLOSE-02** (closes G-STA-3) — two agent messages mean "the decision is being made elsewhere": a message carrying Slack buttons (an `actions` block) and the hosted ordin agent's fixed text `This request is waiting for approval.` (03:1617; its approvers decide on cards in their direct chats, ADR-097 item 4). Either pauses the run with `DecisionElsewhere` and the message's link; a later agent message that is neither is the result. A button message that is not an approval is still treated as a decision in Slack: the person sees **Open in Slack**, which is the right place to answer any button.
 
 **Reconciliation assumptions** (decision 80): **SA-RECON-01** — refusals return 2C `AdapterError::Refused { code }` or `InvalidRequest { code }` (2C C-13). **SA-RECON-02** — `SlackUserTokenSource` is implemented by the program over Identity's `access_token` and `report_refused` (row 487). **SA-RECON-03** — `abandon` is called by the program on the Session Supervisor's behalf (row 488).
 
-A polling client of the Slack Web API, one follow task per run, over `reqwest` 0.13.5 (SA-HTTP-02): `chat.postMessage` to post and `conversations.replies` to read (Slack method names as wrightrun's ChatClient uses them, `agent-wright-runtime/docs/spec/components/ChatClient.md:25`, `:30`). The reply rule is fixed code: the first message in the thread from the agent's Slack account, posted after ordin's message, is the result, unless it carries Slack buttons, in which case it is an approval request made in Slack. The adapter keeps no table: the thread it posted in is carried in `RunHandle.remote_thread_id`, which the Session Supervisor journals. Error prefix *chosen here*: `STA_`; at the trait boundary every failure is an `AdapterError` (`RA_…`). Rejected: receiving Slack events (ADR-008: the application receives no Slack events and holds no bot token); asking the Approval Service from inside the adapter — the crate depends only on Identity and the Runtime Adapter interface (2B-3), so the approval to post as the person is obtained by the caller before `start` (MCP Front decision on Ordin's `delegate`, or the Crew Orchestrator's approval point).
+A polling client of the Slack Web API, one follow task per run, over `reqwest` 0.13.5 (SA-HTTP-02): `chat.postMessage` to post and `conversations.replies` to read . The reply rule is fixed code: the first message in the thread from the agent's Slack account, posted after ordin's message, is the result, unless it carries Slack buttons, in which case it is an approval request made in Slack. The adapter keeps no table: the thread it posted in is carried in `RunHandle.remote_thread_id`, which the Session Supervisor journals. Error prefix *chosen here*: `STA_`; at the trait boundary every failure is an `AdapterError` (`RA_…`). Rejected: receiving Slack events (ADR-008: the application receives no Slack events and holds no bot token); asking the Approval Service from inside the adapter — the crate depends only on Identity and the Runtime Adapter interface (2B-3), so the approval to post as the person is obtained by the caller before `start` (MCP Front decision on Ordin's `delegate`, or the Crew Orchestrator's approval point).
 
 ## Shared Context
 
@@ -323,7 +323,7 @@ pub enum AdapterError {
 
 The adapter reads no environment variable.
 
-### Slack Web API calls (method names from `agent-wright-runtime/docs/spec/components/ChatClient.md:25`, `:30`; field names *assumed here* from Slack's published Web API, checked by a recorded-response test at first build)
+### Slack Web API calls (method names as the Slack Web API publishes them; field names *assumed here* from Slack's published Web API, checked by a recorded-response test at first build)
 
 | Call | Request (form-encoded or JSON, `Authorization: Bearer <user token>`) | Fields read from the answer |
 |---|---|---|

@@ -28,28 +28,28 @@ This file is append-only. A decision is amended by a new entry, never by overwri
   - *Copilot SDK in TypeScript or Python.* Rejected: it would add a second language runtime, where the Rust SDK is official.
   - *A custom Rust agent loop.* Rejected: most implementation responsibility, and no subscription route.
 
-### ADR-002: wrightrun is not the local harness in the first release
+### ADR-002: The earlier hosted-agent runtime is not the local harness in the first release
 
-- **Status.** Decided by the user, January 2026 ("local SDKs now"). To be reconsidered once wrightrun has code. *Superseded in revision 0.43.0 by ADR-098: wrightrun is not built; hosted agents run in the ordin server's agent profile.*
-- **Decision.** Local sessions do not run in a desktop-hosted wrightrun. wrightrun is reached only as a remote runtime.
+- **Status.** Decided by the user, January 2026 ("local SDKs now"). *Superseded in revision 0.43.0 by ADR-098: hosted agents run in the ordin server's agent profile.*
+- **Decision.** Local sessions do not run in a desktop-hosted copy of the earlier runtime. It is reached only as a remote runtime.
 - **Context.** The analysis of January 2026 found the following:
-  - wrightrun's models are limited to `anthropic` and `google_genai` with API keys (wrightrun SA-04), so it cannot use a Copilot subscription.
+  - The earlier runtime's models are limited to `anthropic` and `google_genai` with API keys, so it cannot use a Copilot subscription.
   - Durable runs and the work folder need PostgreSQL.
   - The work folder lives in the database, not on disk.
   - Every request needs an identity-provider token.
   - It has no live output and no cancel (A-33), and serves one agent per deployment.
   - It has no code yet, and its spec audit is Failed.
 - **Consequences.**
-  - The rules of a declaration are enforced by two implementations, wrightrun's and this application's. ADR-007 limits the drift between them.
+  - The rules of a declaration are enforced by two implementations, the earlier runtime's and this application's. ADR-007 limits the drift between them.
   - The desktop keeps direct access to local files and uses Copilot seats.
 - **Alternatives considered.**
-  - *wrightrun local with an embedded database and a desktop profile.* Rejected for now: it needs several wrightrun RFCs that reverse its non-goals, and it gives no Copilot subscription.
-  - *wrightrun "run once".* Rejected: kept for checks, with nothing persisted.
+  - *The earlier runtime locally, with an embedded database and a desktop profile.* Rejected: it needs several changes that reverse its non-goals, and it gives no Copilot subscription.
+  - *The earlier runtime's "run once".* Rejected: kept for checks, with nothing persisted.
 
-### ADR-003: One runtime adapter interface, in wrightrun's caller vocabulary
+### ADR-003: One runtime adapter interface, in the caller vocabulary
 
-- **Status.** Proposed. *Amended in revision 0.43.0 (ADR-098): the caller vocabulary is ordin's own from now, kept compatible with wrightrun's caller interface; the wrightrun HTTP Adapter becomes the Hosted Agent Adapter.*
-- **Decision.** Every agent route — local Copilot, wrightrun over HTTP, wrightrun through Slack, and a later Claude adapter — implements one interface:
+- **Status.** Proposed. *Amended in revision 0.43.0 (ADR-098): the caller vocabulary is ordin's own; the remote HTTP adapter is the Hosted Agent Adapter.*
+- **Decision.** Every agent route — local Copilot, a hosted agent over HTTP, a hosted agent through Slack, and a later Claude adapter — implements one interface:
   - start (command and arguments, or free text);
   - progress events;
   - pause for a decision;
@@ -58,10 +58,10 @@ This file is append-only. A decision is amended by a new entry, never by overwri
   - cancel.
 
   An adapter declares the verbs it cannot offer.
-- **Context.** Crews mix local and remote members (decision of January 2026). wrightrun's caller interface already fixes the remote verbs. The Copilot SDK's permission handler and events map onto the same set.
+- **Context.** Crews mix local and remote members (decision of January 2026). The hosted agent's caller interface fixes the remote verbs. The Copilot SDK's permission handler and events map onto the same set.
 - **Consequences.**
   - The Crew Orchestrator and Session Supervisor do not depend on a route.
-  - Missing verbs (cancel and progress for wrightrun; structured approval for Slack) show in the start-up report.
+  - Missing verbs (cancel and progress for the earlier remote runtime; structured approval for Slack) show in the start-up report.
   - A Claude adapter can be added later without touching crews.
 - **Alternatives considered.**
   - *Route-specific code paths in the orchestrator.* Rejected: every new route would change crew logic.
@@ -106,9 +106,9 @@ This file is append-only. A decision is amended by a new entry, never by overwri
   - The orchestrator checks every crew-tool call against the charter's guardrails in fixed code, then dispatches it.
   - Every message between members passes through the orchestrator.
 - **Context.**
-  - Both the builder and wrightrun keep crews as a non-goal, so neither can own them.
+  - The builder keeps crews as a non-goal, so it cannot own them.
   - The builder already builds routing-only agents with a single-pass loop (observe and escalate), which fits "one coordinator turn per round".
-  - Guardrails that hold whatever the model says follow wrightrun's principle (wrightrun ADR-023).
+  - Guardrails hold whatever the model says.
 - **Consequences.**
   - Coordinators are ordinary packages; no builder change is needed to start.
   - The crew-tool contract becomes public towards AgentWright.
@@ -119,49 +119,49 @@ This file is append-only. A decision is amended by a new entry, never by overwri
   - *Members talking directly.* Rejected: unobservable, and impossible to bound.
   - *A coordinator inside one Copilot session using the SDK's custom sub-agents.* Rejected: remote members cannot be sub-agents, and guardrails would sit inside the model's session.
 
-### ADR-007: The Rules Engine conforms to wrightrun's declaration semantics, checked by shared scenarios
+### ADR-007: The Rules Engine conforms to the declaration semantics, checked by shared scenarios
 
-- **Status.** Decided in direction by the user, January 2026 (accepted "rules engine exists twice"). The method is proposed. *Superseded in revision 0.43.0 by ADR-098: there is one Rules Engine, with wrightrun's ControlEvaluator semantics in full; its scenarios are ordin's own tests.*
+- **Status.** Decided in direction by the user, January 2026 (accepted "rules engine exists twice"). The method is proposed. *Superseded in revision 0.43.0 by ADR-098: there is one Rules Engine, with the full rules vocabulary; its scenarios are ordin's own tests.*
 - **Decision.**
-  - The Rules Engine implements the declaration semantics that apply to a local session, as wrightrun's ControlEvaluator spec states them.
-  - A conformance suite runs the applicable scenarios of wrightrun's spec set against the Rust engine.
+  - The Rules Engine implements the declaration semantics that apply to a local session.
+  - A conformance suite runs the applicable declaration scenarios against the Rust engine.
   - Rules that do not apply to a local session are reported as not enforced, by name: chat triggers, recurring-duty gates, settings that only a chat system edits.
-- **Context.** Two implementations of one contract drift unless something checks them against each other. wrightrun's specs carry scenarios in a form a test can replay.
+- **Context.** Two implementations of one contract drift unless something checks them against each other. The earlier runtime's specs carried scenarios in a form a test can replay.
 - **Consequences.**
-  - A wrightrun spec change can break the application's suite; the suite pins the wrightrun spec revision it was derived from.
+  - A change to the shared scenarios can break the application's suite; the suite pins the scenario revision it was derived from.
   - The declaration format is Draft on both sides (R-03).
 - **Alternatives considered.**
   - *Ignoring the declaration locally.* Rejected: G7.
-  - *Embedding wrightrun's Python evaluator.* Rejected: it brings a Python runtime into the installer for one component.
+  - *Embedding the earlier runtime's Python evaluator.* Rejected: it brings a Python runtime into the installer for one component.
 
 ### ADR-008: Slack route posts as the person in a dedicated channel
 
-- **Status.** Decided by the user, January 2026 ("posts as the person (with their Slack sign-in)"; "thread delivery in a dedicated channel"). *Amended in revision 0.43.0 (ADR-098): the Slack route reaches hosted ordin agents, which replace wrightrun agents.*
+- **Status.** Decided by the user, January 2026 ("posts as the person (with their Slack sign-in)"; "thread delivery in a dedicated channel"). *Amended in revision 0.43.0 (ADR-098): the Slack route reaches hosted ordin agents.*
 - **Decision.**
   - The Slack Thread Adapter signs in to Slack as the person.
   - It posts mentions of the remote agent in a thread of one dedicated channel per workspace, and reads the agent's replies from that thread.
   - The application receives no Slack events and holds no bot token.
-- **Context.** Some wrightrun agents are reachable only through Slack. Posting as the person means wrightrun treats the message as an ordinary person asking, so how it treats messages from programs does not matter.
+- **Context.** Some hosted agents are reachable only through Slack. Posting as the person means the agent treats the message as an ordinary person asking, so how it treats messages from programs does not matter.
 - **Consequences.**
   - The application acts with the person's Slack permissions, so posts are approval-gated.
   - Workspace administrators must approve the app's user scopes.
   - Polling adds delay.
   - Approvals a remote agent asks for in Slack are decided in Slack.
 - **Alternatives considered.**
-  - *Posting as a bot.* Rejected: wrightrun may treat program messages differently, and replies always go visible for programs (wrightrun A-16).
+  - *Posting as a bot.* Rejected: the agent may treat program messages differently, and replies always go visible for programs.
   - *Only the HTTP route.* Rejected: some agents are only in Slack.
 
 ### ADR-009: Remote agents used through Slack reply in the thread
 
 - **Status.** Decided by the user, January 2026. *Amended in revision 0.43.0 (ADR-098): applies to hosted ordin agents reached through Slack.*
-- **Decision.** The wrightrun configuration of every agent the application reaches through Slack sets `delivery: thread` for the trigger the application uses. The adapter treats a missing reply as that configuration's absence and reports it.
-- **Context.** wrightrun's default reply is visible to the asker only (`chat_postEphemeral`, wrightrun A-16). Such replies are not stored by Slack for later reading. This is unverified and recorded as confirmation item C-04.
+- **Decision.** The agent configuration of every agent the application reaches through Slack sets `delivery: thread` for the trigger the application uses. The adapter treats a missing reply as that configuration's absence and reports it.
+- **Context.** A hosted agent's default reply is visible to the asker only (`chat_postEphemeral`). Such replies are not stored by Slack for later reading. This is unverified and recorded as confirmation item C-04.
 - **Consequences.**
   - Questions and answers are visible to the dedicated channel.
-  - A wrightrun configuration change is needed per agent; no wrightrun code change.
+  - An agent configuration change is needed per agent; no code change.
 - **Alternatives considered.**
   - *Private replies, with the application reading them.* Rejected: not expected to be readable.
-  - *A wrightrun change to copy private replies elsewhere.* Rejected: unnecessary given thread delivery.
+  - *An agent change to copy private replies elsewhere.* Rejected: unnecessary given thread delivery.
 
 ### ADR-010: The journal is an embedded SQLite database
 
@@ -182,9 +182,9 @@ This file is append-only. A decision is amended by a new entry, never by overwri
 - **Decision.** A package's recurring duty is not scheduled by the application. It is listed as not carried across. Crews run only while the application is open, and pause on sleep or quit.
 - **Context.**
   - Sleep, offline and closure need explicit behaviour, and unattended work is a remote concern.
-  - wrightrun has a duty timer.
+  - A hosted agent has a duty timer.
 - **Consequences.**
-  - Business users who need standing duties are pointed at a wrightrun deployment.
+  - Business users who need standing duties are pointed at a hosted agent.
   - No background service is installed.
 - **Alternatives considered.**
   - *A background service that runs duties.* Rejected: sleep, battery and offline behaviour, and a second resident program to support.
@@ -225,7 +225,7 @@ This file is append-only. A decision is amended by a new entry, never by overwri
 - **Context.**
   - Every technical setting must come from somewhere other than the business user (ADR-012).
   - APM already supports an organisation-recommended executable set (`apm approve --recommended`, `executables.recommend`) and policy discovery (`apm policy status`).
-  - The wrightrun configuration change for thread delivery (ADR-009) is IT's action, so the remote agent catalogue is the natural place to list the agents ready for it.
+  - The agent configuration change for thread delivery (ADR-009) is IT's action, so the remote agent catalogue is the natural place to list the agents ready for it.
 - **Consequences.**
   - The application depends on IT publishing and maintaining a profile; without one, setup cannot finish (R-11).
   - The first-draft assumption that the person reviews executable parts (A-14) is withdrawn.
@@ -1218,16 +1218,16 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
 
 ### ADR-060: Finished work can be run again in one step; repeating work on a schedule stays off the desktop and is asked of IT
 
-- **Status.** Decided by the user, January 2026 (same decision as ADR-058). The mechanism is proposed. **Keeps ADR-011.** *Amended in revision 0.43.0 (ADR-098): the request to IT asks for a hosted ordin agent with a recurring duty, in place of wrightrun.* *Amended in revision 0.53.0 (ADR-105): where the person has an ordin server that reads NATS events, the request asks IT to have the company's own scheduler start the work by sending an event; ordin keeps no timetable.*
+- **Status.** Decided by the user, January 2026 (same decision as ADR-058). The mechanism is proposed. **Keeps ADR-011.** *Amended in revision 0.43.0 (ADR-098): the request to IT asks for a hosted ordin agent with a recurring duty.* *Amended in revision 0.53.0 (ADR-105): where the person has an ordin server that reads NATS events, the request asks IT to have the company's own scheduler start the work by sending an event; ordin keeps no timetable.*
 - **Decision.**
   - **Run again.** A finished task or crew run shows **Run again…** on its progress screen and on its Home row. It opens the same task form (11 — UX guidelines §5.3) or crew plan (§5.7), filled with the previous inputs.
   - **Newer inputs.** When an input has a newer version than the one read last time, the form uses the newer one and says so ("Quote — Kestrel.pdf: newer version since last time"). Nothing starts until the person presses the form's button or **Start**.
   - **Words.** Asking "run that again" does the same.
   - **What the journal keeps.** Each finished run's inputs by name, with where each lives and the version read (A-29). Content is not copied; a run again reads each input from its source.
-  - **Repeating on a schedule.** **Every week…**, offered beside **Run again…** on a finished run's progress screen, or asking to repeat work on a schedule, has Ordin explain in one line that this computer may be asleep or closed, so repeating work is set up on the company's agent service (wrightrun), and offer **Ask IT to set it up…**. It opens an approval card that sends a request to IT naming the agent, the task, the inputs by name only, and how often. Nothing is scheduled on the computer.
+  - **Repeating on a schedule.** **Every week…**, offered beside **Run again…** on a finished run's progress screen, or asking to repeat work on a schedule, has Ordin explain in one line that this computer may be asleep or closed, so repeating work is set up on the company's agent service (a hosted agent), and offer **Ask IT to set it up…**. It opens an approval card that sends a request to IT naming the agent, the task, the inputs by name only, and how often. Nothing is scheduled on the computer.
 - **Context.**
   - People repeat the same work, such as a weekly supplier summary. Starting it again from the conversation costs a model turn to rebuild the request, and a changed input can go unnoticed.
-  - A laptop sleeps and closes, and ADR-011 keeps unattended work off the desktop; wrightrun has a duty timer.
+  - A laptop sleeps and closes, and ADR-011 keeps unattended work off the desktop; a hosted agent has a duty timer.
 - **Consequences.**
   - 04 — Domain: a run keeps its inputs with the version read.
   - 08 — Interfaces: a repeating-work request to IT.
@@ -1236,7 +1236,7 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
 - **Alternatives considered.**
   - *Run again starts at once.* Rejected: inputs may have changed, and a task can end in a push; the form shows what will be used.
   - *Schedule on the computer while ordin is open.* Rejected: ADR-011; the work would silently not happen while the laptop is closed.
-  - *Ordin sets up the schedule in wrightrun itself.* Rejected: ordin is a client of one person and deploys nothing in wrightrun; IT owns deployments there.
+  - *Ordin sets up the schedule on the hosted agent itself.* Rejected: ordin is a client of one person and deploys nothing there; IT owns those deployments.
 
 ### ADR-061: ordin is open source under the Apache License 2.0, published by gatblau
 
@@ -1809,7 +1809,7 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
 
 ### ADR-076: The ordin server runs all the time, listening to Telegram and Slack; Slack is a chat channel through Socket Mode
 
-- **Status.** Decided by the user, January 2026 ("Add ability for ordin to run all the time when listening to telegram or slack in headless mode", decision 44). The mechanism is proposed. **Extends ADR-073** (brings Slack forward from second channel to this step, decision 41) **and ADR-074.** **Keeps ADR-008** (the Slack Thread Adapter that reaches wrightrun agents as the person is unchanged) **and ADR-072** (no root, no inbound port). The desktop is unchanged: it still runs only while open (ADR-011).
+- **Status.** Decided by the user, January 2026 ("Add ability for ordin to run all the time when listening to telegram or slack in headless mode", decision 44). The mechanism is proposed. **Extends ADR-073** (brings Slack forward from second channel to this step, decision 41) **and ADR-074.** **Keeps ADR-008** (the Slack Thread Adapter that reaches hosted agents as the person is unchanged) **and ADR-072** (no root, no inbound port). The desktop is unchanged: it still runs only while open (ADR-011).
   - *Checked against the publishers' documentation, January 2026 (decision 50; C-56, C-57). Slack: Socket Mode works with an app-level token (`xapp-`, scope `connections:write`) and a bot token (`xoxb-`); events, button presses and direct messages (`message.im`, scope `im:history`, Messages tab on) arrive over it, each acknowledged; up to 10 connections; Socket Mode apps cannot be listed in the public Slack Marketplace, which does not affect an internal app; where app approval is on, the company's Slack owners approve it. Messages are kept to 4,000 characters of text and 50 blocks; button values carry the card reference within 2,000 characters; files are sent with `files.getUploadURLExternal` and `files.completeUploadExternal`, since `files.upload` stopped working on 12 November 2025. Claude Code: `claude auth status` reports JSON by default and exits with code 1 when signed out; version 2.1.302 reports no expiry time. The warning 3 days before expiry is withdrawn: ordin checks the sign-in every 6 hours and before each harness session starts, and tells the person at once when it has ended (R-67 amended). Whether systemd's watchdog works in a user unit is still to be tried (C-57).*
 - **Decision.**
   - **Always on.** On the ordin server, ordin starts with the server and keeps running until the server owner stops it. It never quits because the person is away, a channel is quiet or a run has finished.
@@ -1823,7 +1823,7 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
     - It connects with **Socket Mode**: an outbound WebSocket that Slack opens with the app-level token, so the server opens no port and needs no public address. Events and button presses arrive over that connection, and ordin acknowledges each envelope on receipt (C-56).
     - **Pairing.** As for Telegram: the setup command shows a one-time code, valid for 10 minutes; the person sends it to the app in a direct message. From then on ordin answers only that Slack user identifier, in that workspace, in that direct message. Messages from anyone else, and in any channel, start nothing.
     - **Cards** are Block Kit messages with the same sentence and buttons as in Telegram (**Approve**, **Not now**, **Show details**); each button's value is a single-use card reference. After a decision ordin updates the message to show the result and remove the buttons. Commands are the same words: **stop**, **status**, **run**, **triggers**, typed in the direct message (Slack's own slash commands are not used, so no command has to be registered per workspace).
-    - **Tokens.** The bot token and the app-level token are set through the setup command and kept in the server's secret store (ADR-073). They are separate from the person's own Slack user token that the Slack Thread Adapter uses for wrightrun agents (ADR-008).
+    - **Tokens.** The bot token and the app-level token are set through the setup command and kept in the server's secret store (ADR-073). They are separate from the person's own Slack user token that the Slack Thread Adapter uses for hosted agents (ADR-008).
     - **Data** stays in the company's own Slack workspace, under its retention, which makes Slack the channel to prefer where the company has it (R-63).
   - **Telegram and Slack at once.** Both can be paired with the same installation, for the same person. Ordin replies on the channel the person wrote on. An approval card goes to every paired channel; the first press decides, and the card on the other channel is updated: "Decided in Slack, 10:44". What *Needs you* holds goes to the channel the person last wrote on, or to both when the person chose that in the setup command.
   - **The Telegram tools for agents (ADR-075) are unchanged.** Slack tools for agents are not added by this decision. *Amended in revision 0.50.0: ADR-102 adds them, through the Slack Service and the person's own user token, not through this channel's app.*
@@ -2479,23 +2479,23 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
 
 ### ADR-097: The ordin server runs in one of two profiles: as one person, or as a hosted agent with an identity of its own
 
-- **Status.** Decided by the user, January 2026 ("what if the ordin server could be deployed to serve multiple users via inbound chanels? why building two systems if one can act in multiple ways?"; "what if the server runs under an agent identity, no multitenancy, just a hosted agent (in addition to the option to run as a specific person)"; "go with recommendations, but ensure it can fully replcase wrightrun, so only one build is required"; and, on desktops, "need to consider if when a local node connect to a headless instance running as an agent identity what happens? should this be possible?"; decision 73). The mechanism is proposed. **Amends ADR-044** (the agent profile gives the harness an organisation key), **ADR-073** (one person per installation becomes the personal profile), **ADR-096** (a desktop connects to an agent-profile server by role, not by pairing), and **ADR-011, ADR-060, ADR-074 and decision 41** for the agent profile only (it schedules recurring duties). **Keeps ADR-045, ADR-072 and decision 10.** ADR-098 states how this profile replaces wrightrun. *Amended in revision 0.61.0 (ADR-113): an agent-profile server whose configuration has a `knowledge-agent` section is a knowledge agent. Its Caller API port also serves a knowledge query route group and a read-only MCP endpoint, apart from the caller interface, to askers in its audience (item 3); its knowledge graph is kept in one scope of kind knowledge (item 5); fetching and reading is a built-in recurring duty (item 6).*
+- **Status.** Decided by the user, January 2026 ("what if the ordin server could be deployed to serve multiple users via inbound chanels? why building two systems if one can act in multiple ways?"; "what if the server runs under an agent identity, no multitenancy, just a hosted agent (in addition to the option to run as a specific person)"; "go with recommendations, but ensure it can fully replcase [the earlier runtime], so only one build is required"; and, on desktops, "need to consider if when a local node connect to a headless instance running as an agent identity what happens? should this be possible?"; decision 73). The mechanism is proposed. **Amends ADR-044** (the agent profile gives the harness an organisation key), **ADR-073** (one person per installation becomes the personal profile), **ADR-096** (a desktop connects to an agent-profile server by role, not by pairing), and **ADR-011, ADR-060, ADR-074 and decision 41** for the agent profile only (it schedules recurring duties). **Keeps ADR-045, ADR-072 and decision 10.** ADR-098 states how this profile is built. *Amended in revision 0.61.0 (ADR-113): an agent-profile server whose configuration has a `knowledge-agent` section is a knowledge agent. Its Caller API port also serves a knowledge query route group and a read-only MCP endpoint, apart from the caller interface, to askers in its audience (item 3); its knowledge graph is kept in one scope of kind knowledge (item 5); fetching and reading is a built-in recurring duty (item 6).*
   - *Open question settled by the user, January 2026 ("go with recommendations and commit", decision 74): a crew run as one hosted agent waits until single hosted agents are in use (OQ-64).*
 - **Decision.**
   - **1. Two profiles, one build.** The ordin server runs in exactly one profile, chosen by its setup command when it is installed and fixed for the installation's life:
     - **Personal profile.** Today's ordin server (ADR-073 to ADR-076, ADR-096), unchanged: one person, their own harness sign-in, their own sign-ins to documents and mail, approvals from their paired chats and desktops, nothing scheduled.
-    - **Agent profile.** One **hosted agent** with an identity of its own, serving the people the organisation allows. One installation runs one agent package, with the agent configuration file that ADR-098 defines. Ordin, the coordinating agent, is not part of this profile: the people who talk to a hosted agent talk to that agent, as they would to a wrightrun deployment. A crew run as one hosted agent is OQ-64.
+    - **Agent profile.** One **hosted agent** with an identity of its own, serving the people the organisation allows. One installation runs one agent package, with the agent configuration file that ADR-098 defines. Ordin, the coordinating agent, is not part of this profile: the people who talk to a hosted agent talk to that agent. A crew run as one hosted agent is OQ-64.
   - **2. The agent acts as itself.** No person's credential is used anywhere in the agent profile:
     - **Model.** An organisation API key, or the address of the organisation's model gateway with its key, from the server's secrets (ADR-073's secret store; a Kubernetes secret in the scaled shape, ADR-098). No person's subscription is used, so Anthropic's rule against routing Free, Pro or Max credentials on behalf of other users (ADR-044, *Context*) does not arise. In this profile the Claude adapter gives the key to Claude Code and never runs `claude auth login`. The key reaches the Claude Code process only; no hook, MCP server, sandbox or tool receives it (C-74).
-    - **Connections.** Each system the agent reaches is reached with the credentials the agent configuration names for that connection: a service account, a bot token or an application registration. The agent never acts for the asking person with that person's own credentials (wrightrun ADR-017, carried across by ADR-098).
+    - **Connections.** Each system the agent reaches is reached with the credentials the agent configuration names for that connection: a service account, a bot token or an application registration. The agent never acts for the asking person with that person's own credentials (ADR-098).
     - **Copilot.** Whether an account that is not a person's can hold a Copilot seat and sign in to the Copilot CLI is not confirmed (C-75). Until it is, the agent profile offers Claude only. The check command refuses an agent configuration that names Copilot, and states why.
   - **3. Who may talk to it.** Closed by default:
-    - **Chat.** The agent answers in a channel only where its chat account has been added (an *enabled scope*, as in wrightrun), and only to messages addressed to it: a mention, a command, or a mention in a thread it is part of. The configuration can narrow this to the channels and users it lists. A direct message is answered only from a user the configuration lists. A message from anyone else gets no reply and starts nothing; the journal counts it without its content.
+    - **Chat.** The agent answers in a channel only where its chat account has been added (an *enabled scope*), and only to messages addressed to it: a mention, a command, or a mention in a thread it is part of. The configuration can narrow this to the channels and users it lists. A direct message is answered only from a user the configuration lists. A message from anyone else gets no reply and starts nothing; the journal counts it without its content.
     - **The caller interface and intakes.** As ADR-098 item 6 states: an identity-provider token with the caller role, or the token or signature an intake names.
     - **Stated at start.** Whoever may talk to the agent gets everything the agent may reach. The start-up report therefore lists, beside each connection, who may reach the agent and through which way in (R-91).
-  - **4. Approvals.** An action that needs approval pauses the run, and its card goes to the **approvers** the configuration names (users, or a group the identity provider asserts), in each approver's direct chat with the agent and on the desktops of approvers connected as item 9 says. The first approver to decide decides, once. The person who asked may not approve an action of their own run that leaves the company: email to an outside address, a post in a channel the configuration does not list, or a call to a connection the configuration marks external. For every other action the configuration may let the person who asked approve it. Where the configuration names no approvers, operators approve through the caller interface's resume, as in wrightrun. A paused run has no deadline in this profile: the harness process ends at the pause, and the run resumes from its saved session when an approver decides (ADR-098 item 3). A typed "yes" is never an approval (decision 10).
-  - **5. Memory and scopes.** What the agent keeps — notes, knowledge, settings, memory pages and conversation — is kept by **scope**, as wrightrun's is: one scope per channel, one per direct chat, and one agent-wide scope. What is said in a channel is remembered for that channel. A direct chat's content is never written to the agent-wide scope or to any other scope. The agent's first reply in each scope says this in one sentence. This is a separation inside one organisation, not a tenant boundary (07 — Multi-tenancy).
-  - **6. Recurring duties.** In the agent profile the Duty Timer runs a package's recurring duties on their schedules, and keeps each duty's lock, heartbeat, state and escalation files between cycles (ADR-098; wrightrun G4). The personal profile and the desktop still schedule nothing (ADR-011, ADR-060, decision 41).
+  - **4. Approvals.** An action that needs approval pauses the run, and its card goes to the **approvers** the configuration names (users, or a group the identity provider asserts), in each approver's direct chat with the agent and on the desktops of approvers connected as item 9 says. The first approver to decide decides, once. The person who asked may not approve an action of their own run that leaves the company: email to an outside address, a post in a channel the configuration does not list, or a call to a connection the configuration marks external. For every other action the configuration may let the person who asked approve it. Where the configuration names no approvers, operators approve through the caller interface's resume. A paused run has no deadline in this profile: the harness process ends at the pause, and the run resumes from its saved session when an approver decides (ADR-098 item 3). A typed "yes" is never an approval (decision 10).
+  - **5. Memory and scopes.** What the agent keeps — notes, knowledge, settings, memory pages and conversation — is kept by **scope**: one scope per channel, one per direct chat, and one agent-wide scope. What is said in a channel is remembered for that channel. A direct chat's content is never written to the agent-wide scope or to any other scope. The agent's first reply in each scope says this in one sentence. This is a separation inside one organisation, not a tenant boundary (07 — Multi-tenancy).
+  - **6. Recurring duties.** In the agent profile the Duty Timer runs a package's recurring duties on their schedules, and keeps each duty's lock, heartbeat, state and escalation files between cycles (ADR-098). The personal profile and the desktop still schedule nothing (ADR-011, ADR-060, decision 41).
   - **7. Chat systems.** Slack first, through the Slack Channel Adapter in Socket Mode (ADR-076), extended for channels, mentions, threads, reply actions and the settings form (ADR-098). Telegram (ADR-073, ADR-075) and Matrix follow for the agent profile once the Slack route is in use.
   - **8. Not in the agent profile.** Ordin and its crews; workspaces linked with a person's own sign-ins; folders on a person's computer; engineering mode; ArtCraft windows; dictation. The check command and the start-up report name each of these as not carried across when a package asks for one (G9).
   - **9. Desktops and an agent-profile server.** A person's ordin desktop can reach an agent-profile server, but never as *their* server. The desktop-key pairing of ADR-096 belongs to the personal profile, where one person owns the server. An agent-profile server refuses it, and the setup command does not offer it. A desktop reaches a hosted agent with the person's company sign-in (the identity provider's token), and what it shows depends on the person's role:
@@ -2504,77 +2504,76 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
     - **Operator.** The desktop shows the hosted agent under **Hosted agents** in the side rail: its runs with their state and who started them, paused approvals, recurring duties with their heartbeats and locks, settings by scope, knowledge entries, notes, and the start-up report of the running release. These are the operator routes of ADR-098 item 6 behind screens. Erasure is offered here with its full statement of what it covers. An operator does not read the content of the agent's conversations from the desktop, beyond what the operator routes return.
     - **What does not happen.** The server's state is never merged into the desktop's own workspaces (OQ-39 holds). The desktop's Ordin does not take over the hosted agent's sessions. The hosted agent never reaches the desktop's files or the person's sign-ins.
     - The screens for the operator role are drawn in a later revision (UX-A67). *Drawn in revision 0.43.2: prototype group "§5.8 Hosted agents".*
-- **Context.** ADR-073 made one person per server installation a rule. It did so to keep within Anthropic's terms: a person's subscription may run Claude Code for that person, "including where a platform hosts Claude Code", and for no one else. The user asked why ordin and wrightrun should be two systems. The analysis of January 2026 found that the one-person rule follows from whose credentials the server uses, not from how the server is built. A server that uses an organisation key and credentials held for each connection can serve many people without any per-person separation: wrightrun's own model (one deployment, one agent, one organisation). Per-user tenancy would need on-behalf-of credentials and separated data, and was not chosen.
+- **Context.** ADR-073 made one person per server installation a rule. It did so to keep within Anthropic's terms: a person's subscription may run Claude Code for that person, "including where a platform hosts Claude Code", and for no one else. The user asked why ordin and the earlier runtime should be two systems. The analysis of January 2026 found that the one-person rule follows from whose credentials the server uses, not from how the server is built. A server that uses an organisation key and credentials held for each connection can serve many people without any per-person separation: one deployment, one agent, one organisation. Per-user tenancy would need on-behalf-of credentials and separated data, and was not chosen.
 - **Consequences.**
   - The setup command gains the choice of profile, and the agent profile's own set-up: the agent release or package with its configuration, the model key, the connection credentials, and the chat app.
   - The Claude Local Adapter has two sign-in modes: the person's own sign-in (ADR-044) and the organisation key (item 2).
   - The Approval Service gains approver lists and the rule that bars the asker from approving their own actions that leave the company.
   - The Memory Service, the Knowledge Service and the journal keep content by scope in this profile.
   - Content from many people is now stored. Retention by kind of content and erasure for one person or one scope apply (ADR-098 item 6; 06).
-  - 00 — decision 73, G46, G35 note, non-goals, glossary; 01 — hosted agents, callers and approvers, trust boundary 7; 02 — *Server profiles and replacing wrightrun*; 03 — sequences *A hosted agent answers in a channel and an approver approves* and *A desktop uses a hosted agent*; 04 — Server profile, Agent configuration, Scope, Approver list; 06; 07; 08; 10 — A-48, OQ-61 to OQ-64, C-74, C-75, R-88, R-91; 11 — UX-A67.
+  - 00 — decision 73, G46, G35 note, non-goals, glossary; 01 — hosted agents, callers and approvers, trust boundary 7; 02 — *Server profiles*; 03 — sequences *A hosted agent answers in a channel and an approver approves* and *A desktop uses a hosted agent*; 04 — Server profile, Agent configuration, Scope, Approver list; 06; 07; 08; 10 — A-48, OQ-61 to OQ-64, C-74, C-75, R-88, R-91; 11 — UX-A67.
 - **Alternatives considered.**
   - *One server serving many people, each as themselves.* Not chosen: every action would need that person's credentials, through an on-behalf-of flow for each system, and memory, journals and documents would need separating per person. Both are new work, and neither is needed for a hosted agent.
   - *A hosted agent on one person's subscription.* Rejected: Anthropic forbids routing subscription credentials for other users (ADR-044).
   - *A desktop pairs with an agent-profile server as it does with a personal server.* Rejected: the pairing gives one person the whole server, and an agent-profile server has no single owner. Access by company sign-in and role gives each person only what their role allows.
-  - *Hosted agents stay in wrightrun.* Rejected by ADR-098.
+  - *Hosted agents stay in the earlier runtime.* Rejected by ADR-098.
 - *Amended in revision 0.55.0 by ADR-107: item 3 — a content check the configuration declares receives every question, every answer or both; the start-up report names it beside its connection, as it names who may reach the agent.*
 
-### ADR-098: ordin replaces wrightrun: one build runs the desktop, the personal server and hosted agents, from one machine to a scaled deployment
+### ADR-098: One build runs the desktop, the personal server and hosted agents, from one machine to a scaled deployment
 
-- **Status.** Decided by the user, January 2026 ("ensure it can fully replcase wrightrun, so only one build is required", decision 73). The mechanism is proposed. **Supersedes ADR-002** (there is no separate wrightrun to reconsider as a harness) **and ADR-007** (one Rules Engine, so no second implementation to agree with). **Amends ADR-003** (the adapter vocabulary is ordin's own from now), **ADR-008 and ADR-009** (the Slack route reaches hosted ordin agents), **ADR-060** (IT sets up repeating work as a hosted ordin agent), **ADR-096** (each module's storage on SQLite or PostgreSQL), **A-10** (metrics and traces in the agent profile) **and 07 — Multi-tenancy** (unchanged in substance, restated for hosted agents). *Amended in revision 0.61.0 (ADR-113): item 6 — the Caller API gains the knowledge query route group and the knowledge MCP endpoint, and Caller Authentication reads a groups claim and tells people from services; item 5 — a knowledge agent runs single or scaled like any hosted agent, with its cache, tables of contents and sources record in its own tables.*
-  - *Open questions settled by the user, January 2026 ("go with recommendations and commit", decision 74): Gemini models are not offered, and the check refuses such a configuration with the reason, until C-83 confirms Google's Gemini CLI can serve as a third harness adapter, which is then the route (OQ-65); Claude Code is accepted as the one exception to the open-source rule, installed by the deploying organisation and never shipped in ordin's image, with the rule kept for everything ordin ships (OQ-62); the wrightrun repository's README carries a notice that ordin supersedes it, and its documents stay as the requirements record (OQ-63).*
+- **Status.** Decided by the user, January 2026 ("ensure it can fully replcase [the earlier runtime], so only one build is required", decision 73). The mechanism is proposed. **Supersedes ADR-002** (there is no separate runtime to reconsider as a harness) **and ADR-007** (one Rules Engine, so no second implementation to agree with). **Amends ADR-003** (the adapter vocabulary is ordin's own from now), **ADR-008 and ADR-009** (the Slack route reaches hosted ordin agents), **ADR-060** (IT sets up repeating work as a hosted ordin agent), **ADR-096** (each module's storage on SQLite or PostgreSQL), **A-10** (metrics and traces in the agent profile) **and 07 — Multi-tenancy** (unchanged in substance, restated for hosted agents). *Amended in revision 0.61.0 (ADR-113): item 6 — the Caller API gains the knowledge query route group and the knowledge MCP endpoint, and Caller Authentication reads a groups claim and tells people from services; item 5 — a knowledge agent runs single or scaled like any hosted agent, with its cache, tables of contents and sources record in its own tables.*
+  - *Open questions settled by the user, January 2026 ("go with recommendations and commit", decision 74): Gemini models are not offered, and the check refuses such a configuration with the reason, until C-83 confirms Google's Gemini CLI can serve as a third harness adapter, which is then the route (OQ-65); Claude Code is accepted as the one exception to the open-source rule, installed by the deploying organisation and never shipped in ordin's image, with the rule kept for everything ordin ships (OQ-62).*
 - **Decision.**
-  - **1. One build replaces two.** wrightrun is not built. Every capability that wrightrun's design states (`agent-wright-runtime/docs/design/agent-runtime/`, revision 0.24.2, with its spec set in `agent-wright-runtime/docs/spec/`) is provided by the ordin server in the agent profile (ADR-097). 02 — *Replacing wrightrun* maps each of wrightrun's components and cross-cutting concerns to the ordin module that provides it, and leaves none unmapped. One Cargo workspace (ADR-096) builds the desktop and the ordin server, and one container image of the ordin server runs the personal profile, the agent profile on one machine, and the agent profile scaled on Kubernetes.
-  - **2. What stays compatible.** wrightrun's public forms are kept, so that packages, configurations and callers written for wrightrun work unchanged with ordin:
-    - **Package declaration.** `wrightrun-declaration.yaml` keeps its file name, its format and its format and contract version ranges, as `agent-wright-runtime/docs/spec/components/PrepareStage.md` fixes them. ordin owns the format from now; builder RFC 35 is unchanged.
-    - **Agent configuration file.** The agent profile reads wrightrun's configuration file: one YAML file, no secret, validated against a schema, with every key `agent-wright-runtime/docs/design/agent-runtime/08-interfaces.md` lists. ADR-097's keys (who may talk to it, approvers, connections marked external) are added as optional keys. Where they are absent, the agent behaves as wrightrun would.
-    - **Caller interface.** The paths, bodies, error form and page form that `agent-wright-runtime/docs/spec/components/RuntimeServer.md` and `agent-wright-runtime/docs/spec/cross-cutting/Pagination.md` fix: start a run on a new thread or an existing one, resume a paused run, read a run's state and result. Two additions, which wrightrun lacked (its A-33): an event stream for one run (Server-Sent Events, with the resume rule of ADR-096 item 3), and cancelling a run.
-    - **Tools the agent sees.** The runtime contract's tools (notes, events, facts of the run), the reply-action tool, the channel-document tool and the knowledge tools, with the names, argument forms and result texts fixed in `agent-wright-runtime/docs/spec/components/ToolBinder.md`, served on the MCP Front. How those names appear to the model through MCP is C-76.
-    - **Agent release.** The same artefact in the organisation's container registry: the bundle, the configuration and the files it names, and the record, with the same reference form, media types and digest check (`agent-wright-runtime/docs/spec/components/AgentRelease.md`). A release is immutable, and a deployment names it and obtains it at start.
-    - **Operator commands.** wrightrun's command list (prepare, publish, obtain a release, check, run once, expand a command, duty status, runs, work folder, apply the database schema, settings, jobs, notes, knowledge entries, erase, list connection hosts, start with what it serves, run one job), as sub-commands of the ordin server's command, whose name `/spec` fixes.
-    - **What operators read.** The run summary's fields (`agent-wright-runtime/docs/spec/cross-cutting/Logging.md`), the metric names `/spec` carries across, and the items of the start-up report.
-    - **Not kept: the connector plug-in contract.** wrightrun's was a Python entry point. In ordin a connector plug-in is an MCP server the organisation installs into its image and declares as a connection. The exposure rule, the approval list and the argument rules apply to its tools as to any other connection's. No wrightrun plug-in exists, so nothing breaks.
-  - **3. The engine is the vendor harness, not Deep Agents.** A hosted agent runs in Claude Code through the Claude Local Adapter, as every ordin agent does (ADR-036, ADR-038). Deep Agents and LangGraph are not used. Where that changes what wrightrun designed:
-    - **Model policy.** Primary model, a fallback model tried once, the gateway address and the safe reply text, through the harness's own settings (C-77). The providers are those Claude Code supports with an organisation key: Anthropic directly, a gateway, or any provider whose settings the configuration declares (*amended in revision 0.55.0 by ADR-107*; the list named two vendors before). **Not carried, and reported as not carried:** a sampling temperature, which Claude Code does not expose (C-77), and Google's Gemini models (wrightrun's `google_genai`, OQ-65).
-    - **Single-call answer.** One harness turn with no tool offered (C-77). Where that cannot be had, the start-up report states the form in use, as wrightrun's did.
+  - **1. One build.** Every hosted-agent capability is provided by the ordin server in the agent profile (ADR-097). 02 maps each hosted-agent component and cross-cutting concern to the ordin module that provides it, and leaves none unmapped. One Cargo workspace (ADR-096) builds the desktop and the ordin server, and one container image of the ordin server runs the personal profile, the agent profile on one machine, and the agent profile scaled on Kubernetes.
+  - **2. Public forms.** *Superseded by ADR-135 as to compatibility: these forms are ordin's own, kept for no earlier deployment.* The agent profile's public forms are:
+    - **Package declaration.** `ordin-declaration.yaml` keeps its file name, its format and its format and contract version ranges. ordin owns the format from now; builder RFC 35 is unchanged.
+    - **Agent configuration file.** The agent profile reads ordin's agent configuration file: one YAML file, no secret, validated against a schema, with every key 08 — Interfaces lists. ADR-097's keys (who may talk to it, approvers, connections marked external) are added as optional keys. Where they are absent, the defaults apply.
+    - **Caller interface.** The paths, bodies, error form and page form fixed in /spec: start a run on a new thread or an existing one, resume a paused run, read a run's state and result. Two further routes: an event stream for one run (Server-Sent Events, with the resume rule of ADR-096 item 3), and cancelling a run.
+    - **Tools the agent sees.** The runtime contract's tools (notes, events, facts of the run), the reply-action tool, the channel-document tool and the knowledge tools, with the names, argument forms and result texts fixed in /spec, served on the MCP Front. How those names appear to the model through MCP is C-76.
+    - **Agent release.** The same artefact in the organisation's container registry: the bundle, the configuration and the files it names, and the record, with the same reference form, media types and digest check. A release is immutable, and a deployment names it and obtains it at start.
+    - **Operator commands.** The command list (prepare, publish, obtain a release, check, run once, expand a command, duty status, runs, work folder, apply the database schema, settings, jobs, notes, knowledge entries, erase, list connection hosts, start with what it serves, run one job), as sub-commands of the ordin server's command, whose name `/spec` fixes.
+    - **What operators read.** The run summary's fields, the metric names `/spec` carries across, and the items of the start-up report.
+    - **Connector plug-ins.** In ordin a connector plug-in is an MCP server the organisation installs into its image and declares as a connection. The exposure rule, the approval list and the argument rules apply to its tools as to any other connection's.
+  - **3. The engine is the vendor harness, not Deep Agents.** A hosted agent runs in Claude Code through the Claude Local Adapter, as every ordin agent does (ADR-036, ADR-038). Deep Agents and LangGraph are not used. This sets:
+    - **Model policy.** Primary model, a fallback model tried once, the gateway address and the safe reply text, through the harness's own settings (C-77). The providers are those Claude Code supports with an organisation key: Anthropic directly, a gateway, or any provider whose settings the configuration declares (*amended in revision 0.55.0 by ADR-107*; the list named two vendors before). **Not carried, and reported as not carried:** a sampling temperature, which Claude Code does not expose (C-77), and Google's Gemini models (OQ-65).
+    - **Single-call answer.** One harness turn with no tool offered (C-77). Where that cannot be had, the start-up report states the form in use.
     - **Reviewer.** The package's reviewer runs as a sub-agent of the harness. The Rules Engine refuses every call it makes except reading and searching files, which needs the hook to tell which sub-agent made a call (C-78).
     - **Work folder.** The bundle is on the instance's local disk, read-only, as the obtained release. The work folder is kept in the datastore, under one namespace per agent, so it survives restarts and new releases with no volume mounted. The agent reaches it only through the File Service's file tools on the MCP Front. In this profile, the harness's own file-writing tools are switched off, and its reading tools are limited to the bundle (C-79). A duty's `STOP` and `escalation.md` cannot be removed by the agent.
-    - **Pause and resume across instances.** At a pause, the Session Supervisor stores the harness's session record in the datastore and ends the harness process. On a decision, whichever run instance takes the run restores the record and resumes it (`--resume`). The approved call is allowed once, matched by tool and arguments (C-80). A run whose instance stops without warning is recorded as interrupted and is not started again, so no tool call is made twice (wrightrun ADR-047).
-    - **Shell.** Off, as in wrightrun's first release. Where the configuration grants it, commands run only in the sandbox (ADR-037, ADR-040).
-  - **4. One Rules Engine with the full vocabulary.** The Rules Engine implements wrightrun's ControlEvaluator semantics in full, for every profile: at the start of a run (message rules; the single-call answer; a stated reply; starting a stated command; limits on starts of a command, of a scope or of an asker within a period; limits on runs in progress; suppression of a repeated message), before a tool call (gates, argument rules and the approval list), and at the end of a run. Counters and locks are kept in the datastore, so a count is exact across instances. Patterns are matched with the Rust `regex` crate, whose matching time grows with the length of the text only (wrightrun R-24). The scenarios of `agent-wright-runtime/docs/spec/components/ControlEvaluator.md` become ordin's own tests; there is no second implementation to agree with.
+    - **Pause and resume across instances.** At a pause, the Session Supervisor stores the harness's session record in the datastore and ends the harness process. On a decision, whichever run instance takes the run restores the record and resumes it (`--resume`). The approved call is allowed once, matched by tool and arguments (C-80). A run whose instance stops without warning is recorded as interrupted and is not started again, so no tool call is made twice.
+    - **Shell.** Off by default. Where the configuration grants it, commands run only in the sandbox (ADR-037, ADR-040).
+  - **4. One Rules Engine with the full vocabulary.** The Rules Engine implements the full rules vocabulary, for every profile: at the start of a run (message rules; the single-call answer; a stated reply; starting a stated command; limits on starts of a command, of a scope or of an asker within a period; limits on runs in progress; suppression of a repeated message), before a tool call (gates, argument rules and the approval list), and at the end of a run. Counters and locks are kept in the datastore, so a count is exact across instances. Patterns are matched with the Rust `regex` crate, whose matching time grows with the length of the text only. The rules scenarios are ordin's own tests; there is no second implementation to agree with.
   - **5. Two deployment shapes of the agent profile.**
     - **Single.** One process on one Linux machine, or one container, with the SQLite datastore, kept running by a systemd user unit or a container restart policy (ADR-076). It needs no other service. It suits one agent at the load of A-48.
-    - **Scaled.** Kubernetes, with the PostgreSQL datastore as the only service, and the one image started in roles: requests, runs, chat connections, jobs, or chat connections with jobs, each role scaled on its own (wrightrun ADR-032, ADR-046). Runs wait in a **Run Queue** in PostgreSQL, and a run instance takes each run with a lease it renews. The Duty Timer records each firing and queues its run in one statement, so one firing starts one run across instances (wrightrun ADR-065). The deployment files are a Helm chart of ordin's own, with a values schema, the schema step as a hook, and an example Argo CD application (wrightrun ADR-075). The scale targets are A-48's.
-    - **Datastore.** Every module that owns tables has two storage implementations behind its own interface: SQLite (the desktop, the personal profile and the single shape) and PostgreSQL (the scaled shape). ADR-096's ownership by table holds on both. The schema is versioned with ordin and applied by the schema command before the instances of a new release start; within one minor line a change only adds, so the previous image can still read what the next one wrote (wrightrun ADR-025, ADR-080). Search uses SQLite FTS5 or PostgreSQL text search, and the recall test runs on both (R-89).
-  - **6. Operating a hosted agent, as wrightrun designed it.**
-    - **Authentication and roles.** Every route but health, metrics and a signed intake needs an identity-provider token, checked for signature, issuer and audience in ordin's own code. A caller may start runs and read and resume the runs they started. An operator may also read and resume any run, and use the operator routes and the work-folder routes. The claim that carries the role is named in the configuration (wrightrun ADR-011, ADR-012, ADR-043, ADR-054).
-    - **Intakes.** An HTTP intake route for each intake, verified by a token or a signature made with a shared secret, starting one fixed command with the event as its arguments, within the intake's limit of runs in progress (wrightrun ADR-018). This adds to the NATS triggers of ADR-074.
-    - **Knowledge sources.** Chat history of enabled scopes, entries operators add and verify, and the agent's notes, ingested by the Job Runner in batches with checkpoints, and searched by ranked full-text match (wrightrun ADR-026, ADR-044, ADR-058).
-    - **Settings.** The Settings Store keeps declared settings by scope, changed through the chat's settings form, the entry commands and the operator routes (wrightrun ADR-028, ADR-033).
-    - **Observability.** JSON log lines to standard output with one run summary per stretch of a run; Prometheus counters on every instance; OpenTelemetry traces to the organisation's collector when the configuration switches them on, with no content in a span (wrightrun ADR-013, ADR-029, ADR-076). A-10 still holds for the desktop and the personal profile.
-    - **Retention and erasure.** A retention period for each kind of stored content, applied by a retention job; erasure of one person's stored content, or of one scope's, with a statement of what it covers and what it does not (wrightrun ADR-049, ADR-069, ADR-070).
+    - **Scaled.** Kubernetes, with the PostgreSQL datastore as the only service, and the one image started in roles: requests, runs, chat connections, jobs, or chat connections with jobs, each role scaled on its own. Runs wait in a **Run Queue** in PostgreSQL, and a run instance takes each run with a lease it renews. The Duty Timer records each firing and queues its run in one statement, so one firing starts one run across instances. The deployment files are a Helm chart of ordin's own, with a values schema, the schema step as a hook, and an example Argo CD application. The scale targets are A-48's.
+    - **Datastore.** Every module that owns tables has two storage implementations behind its own interface: SQLite (the desktop, the personal profile and the single shape) and PostgreSQL (the scaled shape). ADR-096's ownership by table holds on both. The schema is versioned with ordin and applied by the schema command before the instances of a new release start; within one minor line a change only adds, so the previous image can still read what the next one wrote. Search uses SQLite FTS5 or PostgreSQL text search, and the recall test runs on both (R-89).
+  - **6. Operating a hosted agent.**
+    - **Authentication and roles.** Every route but health, metrics and a signed intake needs an identity-provider token, checked for signature, issuer and audience in ordin's own code. A caller may start runs and read and resume the runs they started. An operator may also read and resume any run, and use the operator routes and the work-folder routes. The claim that carries the role is named in the configuration.
+    - **Intakes.** An HTTP intake route for each intake, verified by a token or a signature made with a shared secret, starting one fixed command with the event as its arguments, within the intake's limit of runs in progress. This adds to the NATS triggers of ADR-074.
+    - **Knowledge sources.** Chat history of enabled scopes, entries operators add and verify, and the agent's notes, ingested by the Job Runner in batches with checkpoints, and searched by ranked full-text match.
+    - **Settings.** The Settings Store keeps declared settings by scope, changed through the chat's settings form, the entry commands and the operator routes.
+    - **Observability.** JSON log lines to standard output with one run summary per stretch of a run; Prometheus counters on every instance; OpenTelemetry traces to the organisation's collector when the configuration switches them on, with no content in a span. A-10 still holds for the desktop and the personal profile.
+    - **Retention and erasure.** A retention period for each kind of stored content, applied by a retention job; erasure of one person's stored content, or of one scope's, with a statement of what it covers and what it does not.
     - **Health and shutdown.** Liveness and readiness on every instance. An instance told to stop takes no new run and lets its runs finish within the stop period. A worker records each job's checkpoint before it exits.
-    - **Build checks.** Every dependency and every service a deployment runs carries a licence the Open Source Initiative approves, other than the GPL and the AGPL, and a check of the build fails otherwise. The locked dependencies are audited for known vulnerabilities. The tools are chosen in `/spec` (wrightrun ADR-071, ADR-072, ADR-077). The harness is the exception in item 7.
-  - **7. The harness and the licence rule.** ordin is Apache-2.0 (`LICENSE`). Claude Code is Anthropic's own program, used unmodified under Anthropic's terms. It is not inside ordin's image. The deploying organisation adds it from Anthropic's installer, at the version ordin pins, in an image layer of its own or at the server's setup, and supplies its own key. wrightrun's rule of "no vendor licence key" becomes "no key of ordin's vendor": the only keys are the organisation's own, for its model provider (C-81, OQ-62).
+    - **Build checks.** Every dependency and every service a deployment runs carries a licence the Open Source Initiative approves, other than the GPL and the AGPL, and a check of the build fails otherwise. The locked dependencies are audited for known vulnerabilities. The tools are chosen in `/spec`. The harness is the exception in item 7.
+  - **7. The harness and the licence rule.** ordin is Apache-2.0 (`LICENSE`). Claude Code is Anthropic's own program, used unmodified under Anthropic's terms. It is not inside ordin's image. The deploying organisation adds it from Anthropic's installer, at the version ordin pins, in an image layer of its own or at the server's setup, and supplies its own key. The rule is "no key of ordin's vendor": the only keys are the organisation's own, for its model provider (C-81, OQ-62).
   - **8. What changes on the desktop.**
-    - The **wrightrun HTTP Adapter** becomes the **Hosted Agent Adapter**. It reaches a hosted agent's caller interface with the person's company sign-in, and gains live progress and cancel from the run event stream. It still queues a second request on a busy thread.
-    - The **Slack Thread Adapter** reaches hosted ordin agents through Slack, as it reached wrightrun agents (ADR-008, ADR-009).
-    - The administrator registers hosted ordin agents in the profile's remote agent catalogue, as they registered wrightrun agents.
+    - The **Hosted Agent Adapter** reaches a hosted agent's caller interface with the person's company sign-in, and gains live progress and cancel from the run event stream. It still queues a second request on a busy thread.
+    - The **Slack Thread Adapter** reaches hosted ordin agents through Slack (ADR-008, ADR-009).
+    - The administrator registers hosted ordin agents in the profile's remote agent catalogue.
     - When Ordin offers to ask IT to set up repeating work (ADR-060), the request now asks for a hosted ordin agent with a recurring duty.
     - A person's desktop reaches a hosted agent by role (ADR-097 item 9).
-  - **9. The wrightrun repository.** Its design and spec set stay as the record of the requirements this decision covers, cited by path from 02 — *Replacing wrightrun*. Marking that repository as superseded is a change in that repository (OQ-63).
-- **Context.** Neither ordin nor wrightrun has code. ordin already holds the parts wrightrun would have duplicated: a Rules Engine that had to reach the same decisions as wrightrun's on the same scenarios (ADR-007), an MCP Front, a Session Supervisor, a journal, chat channels and triggers. Keeping both meant two rules engines in two languages kept in agreement, two release processes, and two ways to run an agent. ADR-096 made ordin a modular monolith whose modules own their data, which lets a module's storage change without touching its callers. ADR-097 gave the server an agent identity, which removes the reason ordin could not serve many people.
+- **Context.** Neither ordin nor the earlier runtime had code. ordin already held the parts the earlier runtime would have duplicated: a Rules Engine that had to reach the same decisions as the earlier runtime's on the same scenarios (ADR-007), an MCP Front, a Session Supervisor, a journal, chat channels and triggers. Keeping both meant two rules engines in two languages kept in agreement, two release processes, and two ways to run an agent. ADR-096 made ordin a modular monolith whose modules own their data, which lets a module's storage change without touching its callers. ADR-097 gave the server an agent identity, which removes the reason ordin could not serve many people.
 - **Consequences.**
-  - The ordin server grows by the size of wrightrun's design: the Agent Configuration, Release Builder, Agent Loader, Caller API, Caller Authentication, Run Queue, Duty Timer, Job Runner, Connection Binder (with the HTTP Connector and Outbound Publisher), Settings Store, Model Policy, Telemetry, and Retention and Erasure modules are new, and the File Service, Knowledge Service, Rules Engine, Session Supervisor, Trigger Service, Slack Channel Adapter and Start-up report are extended (02). R-90 records the size, and the rollout puts the single shape first.
+  - The ordin server grows by the size of the hosted-agent design: the Agent Configuration, Release Builder, Agent Loader, Caller API, Caller Authentication, Run Queue, Duty Timer, Job Runner, Connection Binder (with the HTTP Connector and Outbound Publisher), Settings Store, Model Policy, Telemetry, and Retention and Erasure modules are new, and the File Service, Knowledge Service, Rules Engine, Session Supervisor, Trigger Service, Slack Channel Adapter and Start-up report are extended (02). R-90 records the size, and the rollout puts the single shape first.
   - Every module that owns tables gains a PostgreSQL storage implementation.
   - The pause-and-resume path of a hosted agent depends on Claude Code's session record being portable between machines (C-80, R-87).
-  - wrightrun's open items that concern a library it no longer uses — Deep Agents, LangGraph and its checkpointer, `slack_sdk`, `google-re2` and the Python toolchain — fall away. Its items about the registry artefact, the Helm hook and Slack hold for ordin.
-  - 00 — decision 73, G47, non-goals, glossary; 01 — hosted agents, the container registry, PostgreSQL, the model provider; 02 — *Server profiles and replacing wrightrun*, the mapping table, new and extended components, the four control loops; 03 — sequences *Publish and deploy a hosted agent* and *A hosted agent answers in a channel and an approver approves*; 04 — Agent release, Run record, Schedule firing, Job record, Setting value, Knowledge entry, data lifecycle rows; 05 — datastore, deployment, observability, identity and licence rows; 06; 07 — authentication, authorisation, observability, migrations, scale, multi-tenancy, security; 08 — the interfaces of item 2; 10 — A-48, A-49, OQ-61 to OQ-64, C-76 to C-83, R-87 to R-92, dependencies, rollout; 11 — UX-A67.
+  - Open items about libraries ordin does not use — Deep Agents, LangGraph and its checkpointer, `slack_sdk`, `google-re2` and the Python toolchain — fall away. Open items about the registry artefact, the Helm hook and Slack hold for ordin.
+  - 00 — decision 73, G47, non-goals, glossary; 01 — hosted agents, the container registry, PostgreSQL, the model provider; 02 — *Server profiles*, the mapping table, new and extended components, the four control loops; 03 — sequences *Publish and deploy a hosted agent* and *A hosted agent answers in a channel and an approver approves*; 04 — Agent release, Run record, Schedule firing, Job record, Setting value, Knowledge entry, data lifecycle rows; 05 — datastore, deployment, observability, identity and licence rows; 06; 07 — authentication, authorisation, observability, migrations, scale, multi-tenancy, security; 08 — the interfaces of item 2; 10 — A-48, A-49, OQ-61 to OQ-64, C-76 to C-83, R-87 to R-92, dependencies, rollout; 11 — UX-A67.
 - **Alternatives considered.**
-  - *Keep wrightrun for hosted agents, and ordin for people.* Rejected by the user: two builds.
+  - *Keep the earlier runtime for hosted agents, and ordin for people.* Rejected by the user: two builds.
   - *Run Deep Agents inside ordin as a second engine.* Rejected: a Python runtime inside a Rust build, and a second engine beside the vendor harnesses that every other ordin agent uses.
   - *ordin's own agent loop over the providers' model interfaces.* Not chosen now: ordin is an exo-harness (ADR-036) and leaves the inner loop to the vendor's harness. It remains a way to reach Gemini models (OQ-65).
-  - *The agent profile on one machine only, without Kubernetes.* Rejected: it would not replace wrightrun's scale (wrightrun's 07, *Scale*), which the user requires.
+  - *The agent profile on one machine only, without Kubernetes.* Rejected: it would not reach the scale the user requires.
 - *Amended in revision 0.55.0 by ADR-107: item 3, Model policy — the providers are no longer a closed list of named vendors. A deployment reaches any provider Claude Code supports by declaring the settings that provider needs, which ordin sets in the harness child's environment only; ordin holds no provider-specific code. The sampling temperature stays not carried. Item 4 — the Rules Engine gains a content check through a declared connection, and the hosted chat's context before the model becomes a configured list of steps.*
 
 ### ADR-099: A lifecycle may branch, run stages side by side and send work back to any earlier stage
@@ -3370,3 +3369,33 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
   - *Only show the install command.* Rejected by the user: setting up should be simple, without a terminal.
   - *Install the toolchain too.* Rejected: a toolchain is a large install with its own installer and choices; Ordin links to its official page.
 
+
+### ADR-135: Ordin uses its own names; nothing is kept for compatibility with the earlier runtime
+
+- **Status.** Approved by the user 2026-12-07 ("if ordin took over then there should not be any old references?", then "proceed"), after a drift check found a start-up rule for the earlier runtime's environment variables that was never built. **Supersedes ADR-098 item 2** (what stays compatible: names kept for an existing deployment).
+- **Decision.**
+  - **Origin, once.** Ordin began as a rewrite of wrightrun, an earlier hosted-agent runtime. This sentence is the only place the design names it.
+  - **No compatibility promise.** No deployment of the earlier runtime exists, so ordin keeps none of its names, formats or behaviours for compatibility. Where the design or spec described a behaviour as "kept" or "unchanged" from it, the behaviour is ordin's own and is stated as such.
+  - **Rename table.** Every name below changes; behaviour does not.
+
+    | Kind | Earlier name | Ordin name |
+    |---|---|---|
+    | Metric family prefix | `wrightrun_` | `ordin_` (for example `ordin_runs_started_total`, `ordin_release_info`) |
+    | Agent package manifest | `wrightrun-manifest.json` | `ordin-manifest.json` |
+    | Agent package declaration | `wrightrun-declaration.yaml` | `ordin-declaration.yaml` |
+    | Agent configuration file in a release | `config/wrightrun.yaml` | `config/ordin.yaml` |
+    | Release media type | `application/vnd.wrightrun.release.v1…` | `application/vnd.ordin.release.v1…` |
+    | Signature header | `X-Wrightrun-Signature` | `X-Ordin-Signature` |
+    | Work-folder time header | `X-Wrightrun-Modified-At` | `X-Ordin-Modified-At` |
+    | Stored external-action kind | `wrightrun_run_start` | `hosted_run_start` |
+    | Domain enum variant | `ExternalActionKind::WrightrunRunStart` | `ExternalActionKind::HostedRunStart` |
+    | Environment variables | `WRIGHTRUN_*` | none; only `ORDIN_*` exist, and ordin does not look for or warn about the old names |
+  - **Stored data moves.** The journal's stored kind changes by a migration that rewrites existing rows; nothing reads the old value afterwards.
+- **Context.** ADR-098 item 2 kept the earlier runtime's names so that a deployment moving across would keep its dashboards, packages and callers. There is no such deployment, and in an open-source project the kept names only puzzle newcomers. The design and spec carried about 1,100 mentions and the code about 90 lines.
+- **Consequences.**
+  - Metrics, Telemetry, Rules Engine, Package Inspector, File Service, Agent Configuration, Agent Loader, Caller API, shared domain types, Journal and Artefact Store and Database Migrations specs adopt the rename table.
+  - Configuration drops SA-CFG-02's start-up warning about `WRIGHTRUN_*` variables and the "replaces `WRIGHTRUN_…`" notes.
+  - The code follows in plan 33 phases 2 to 5; until then the code still carries the earlier names.
+- **Alternatives considered.**
+  - *Keep the names (ADR-098 item 2 as written).* Rejected: they serve no deployment.
+  - *Keep reading the old package file names as a fallback.* Rejected: no package uses them (the agents repository holds neither file).

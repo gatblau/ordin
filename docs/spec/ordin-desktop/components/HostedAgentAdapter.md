@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (no sentence sends the person to IT; user decision)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-hosted-agent-adapter` · **Build phase:** 2 · **Programs:** D P
 > **Dependencies:** Identity, Runtime Adapter interface
 
@@ -21,15 +21,15 @@
 
 ## Purpose
 
-The Hosted Agent Adapter is the Runtime Adapter for agents that run elsewhere as **hosted ordin agents** (an ordin server in the agent profile). It was the wrightrun HTTP Adapter until revision 0.43.0 (02:549–558, 09 ADR-098 item 8). It starts a run on a new or an existing thread of the hosted agent's caller interface with the person's company sign-in (an identity-provider token from Identity and Credentials), follows the run's event stream instead of polling, resumes a paused run with approve or reject, reads state and result, cancels a run, and keeps a second request for a busy thread waiting until the first run on that thread has ended (02:557, wrightrun ADR-064). It lets the Session Supervisor, the Crew Orchestrator and, through them, the Ordin Host use a hosted agent exactly as they use a local one (09 ADR-003).
+The Hosted Agent Adapter is the Runtime Adapter for agents that run elsewhere as **hosted ordin agents** (an ordin server in the agent profile). It starts a run on a new or an existing thread of the hosted agent's caller interface with the person's company sign-in (an identity-provider token from Identity and Credentials), follows the run's event stream instead of polling, resumes a paused run with approve or reject, reads state and result, cancels a run, and keeps a second request for a busy thread waiting until the first run on that thread has ended (02:557). It lets the Session Supervisor, the Crew Orchestrator and, through them, the Ordin Host use a hosted agent exactly as they use a local one (09 ADR-003).
 
 ## Approach
 
-**Closing assumption** (*chosen here*): **SA-CLOSE-01** (closes G-HAA-2; closing decision K15) — wrightrun's spec defines no approver route, so the Caller API serves `GET /v1/approvals?state=pending` and `POST /v1/approvals/{approval_id}/decision` with `{ "decision": "approve" | "reject", "note"?: string }`, the approver's identity taken from the caller token. This adapter is their client: it lists the person's approver cards for *Needs you* and sends the decision; the Caller API passes it to the Approval Service, which applies the asker rule and resumes the run.
+**Closing assumption** (*chosen here*): **SA-CLOSE-01** (closes G-HAA-2; closing decision K15) — the Caller API serves `GET /v1/approvals?state=pending` and `POST /v1/approvals/{approval_id}/decision` with `{ "decision": "approve" | "reject", "note"?: string }`, the approver's identity taken from the caller token. This adapter is their client: it lists the person's approver cards for *Needs you* and sends the decision; the Caller API passes it to the Approval Service, which applies the asker rule and resumes the run.
 
 **Reconciliation assumptions** (decision 80): **SA-RECON-02** — refusals return 2C `AdapterError::Refused { code }` or `InvalidRequest { code }`, and a pause for the hosted agent's approvers is `PauseReason::RemoteApprovers` (2C C-13, C-14). **SA-RECON-03** — `CompanyTokenSource` is implemented by the program over Identity's audience-token calls (row 425). **SA-RECON-01** — the run's event stream is the Caller API's (`run_state_changed`, `run_progress`, `: keep-alive`, no reset frame, cancel answered *Cancelled*); this adapter reads the run once where the stream carries less (X1, rows 418–423).
 
-The adapter is a stateless-on-disk HTTP client: every fact needed to recover a run after a restart is in the `RunHandle` the Session Supervisor journals (remote run identifier in `runtime_session_id`, thread identifier in `remote_thread_id`), and the adapter keeps only in-memory state (live stream followers and the per-thread waiting queue). Each run is followed by one task that reads the run's Server-Sent Events stream (`reqwest` 0.13.5 with `rustls-platform-verifier` 0.7.1 and `sse-stream` 0.3.0, SA-HTTP-02) and maps each event to a `RunEvent`; when the stream cannot be opened it falls back to reading the run every 5 seconds (SA-RATE-01). Error prefix *chosen here*: `HAA_`; at the `RuntimeAdapter` boundary every failure is an `AdapterError` (`RA_…` codes). Rejected: polling only (the wrightrun behaviour, 02:552) — ADR-098 gives the caller interface an event stream so progress is live; a table of the adapter's own for handles and queues — the crate does not depend on the Journal (2B-3), and the Supervisor's journalled `RunHandle` already carries the identifiers recovery needs.
+The adapter is a stateless-on-disk HTTP client: every fact needed to recover a run after a restart is in the `RunHandle` the Session Supervisor journals (remote run identifier in `runtime_session_id`, thread identifier in `remote_thread_id`), and the adapter keeps only in-memory state (live stream followers and the per-thread waiting queue). Each run is followed by one task that reads the run's Server-Sent Events stream (`reqwest` 0.13.5 with `rustls-platform-verifier` 0.7.1 and `sse-stream` 0.3.0, SA-HTTP-02) and maps each event to a `RunEvent`; when the stream cannot be opened it falls back to reading the run every 5 seconds (SA-RATE-01). Error prefix *chosen here*: `HAA_`; at the `RuntimeAdapter` boundary every failure is an `AdapterError` (`RA_…` codes). Rejected: polling only (02:552) — ADR-098 gives the caller interface an event stream so progress is live; a table of the adapter's own for handles and queues — the crate does not depend on the Journal (2B-3), and the Supervisor's journalled `RunHandle` already carries the identifiers recovery needs.
 
 ## Shared Context
 
@@ -301,7 +301,7 @@ pub enum AdapterError {
 
 Validation rules from 2C that this adapter applies: `remote_thread_id` and `runtime_session_id` 1–256 characters (`RA_HANDLE_INVALID`); `target` must be `remote_agent` (`RA_TARGET_MISMATCH`); `input.arguments` 0–16,384 and `input.text` 1–16,384 characters (`RA_INPUT_TOO_LARGE`); `Reject.reason` 0–500 characters; the event stream has exactly one `started` first and one `ended` last (`RA_EVENT_ORDER`); `Abandoned` may come from `hosted_agent`; `NoReply` never does (`RA_EVENT_INVALID`). Declared verbs not offered for `hosted_agent`: none from revision 0.43.0 (2C §2 table; 02:557–558).
 
-### Caller interface of a hosted agent (from `agent-wright-runtime/docs/spec/components/RuntimeServer.md`, kept by ADR-098)
+### Caller interface of a hosted agent (fixed in /spec)
 
 | Method and path | Name | Success | Body |
 |---|---|---|---|
@@ -311,7 +311,7 @@ Validation rules from 2C that this adapter applies: `remote_thread_id` and `runt
 | `POST /v1/runs/{run_id}/resume` | `runs.resume` | 202 *Accepted* | `{"decisions":[{"type":"approve"\|"reject","message"?}], "set_aside"?}` (≤ 65,536 bytes; `message` ≤ 2,000 characters, reject only) |
 | `GET /v1/runs/{run_id}/events` | `runs.events` — *chosen here* (ADR-098 addition; 08:43 "paths fixed in `/spec`") | 200, `text/event-stream` | — |
 | `POST /v1/runs/{run_id}/cancel` | `runs.cancel` (CallerApi.md route 6) | 202 *Cancelled* | `{}` |
-| `GET /v1/approvals?state=pending` | approver cards — *chosen here* (SA-CLOSE-01; wrightrun's spec defines no approver route) | 200 *ApproverCards* | — |
+| `GET /v1/approvals?state=pending` | approver cards — *chosen here* (SA-CLOSE-01) | 200 *ApproverCards* | — |
 | `POST /v1/approvals/{approval_id}/decision` | approver decision — *chosen here* (SA-CLOSE-01) | 200 `{"approval_id", "state": "approved" \| "rejected"}` | `{"decision": "approve" \| "reject", "note"?: string}` (`note` ≤ 2,000 characters) |
 
 *ApproverCards* (200): `{"approvals": [{"approval_id": "<uuid>", "run_id": "<uuid>", "asked_by": "<caller's display name>", "question": "<one sentence>", "scope": "<what the action reaches>", "asked_at": "<RFC 3339>"}]}`, at most 100 entries, only cards the token's subject may decide (an approver, never the asker; the Caller API applies the Approval Service's rules and takes the approver's identity from the token).

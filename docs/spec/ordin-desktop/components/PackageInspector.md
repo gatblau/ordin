@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended 2026-01-10 (as-built readings) · amended January 2026 (each task carries its title and inputs, PKI-TF-1, ADR-119; Approved by the user January 2026) · amended January 2026 (an update candidate is inspected in its bundle folder; user decision)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-package-inspector` · **Build phase:** 4 · **Programs:** D P A
 > **Dependencies:** Rules Engine, Format Plug-ins, Agent Model
 
@@ -21,15 +21,15 @@
 
 ## Purpose
 
-The Package Inspector reads an installed agent without executing it — its agent folder and its lock file (ADR-085, ADR-093 item 6) — and derives the agent's **parsed package model**: its task list (its commands), its declared tools and connections, its authority (document-only or system-changing, derived from what its tools and connections may do — SA-CLOSE-01) and the parts the application cannot carry across (02:472–480). It answers **What it's made of** for an installed agent (its parts grouped by kind in plain words, ADR-093 item 1, 11 §5.29) and **Show the installed files** (the agent folder as the Installers wrote it, the lock file first, ADR-093 item 3). When the folder holds `wrightrun-declaration.yaml`, it hands the declaration to the Rules Engine, which loads it (02:480). It also derives what an agent **may do** (its tools, reads, connections and policy) and compares two such summaries in plain words, so an update that changes what an agent may do is put to the person (A-16); and it serves the Ordin Host's **agent directory** for a workspace, with a change notification. APM-era sources (`apm.yml` and the files it deploys) are read only through the APM format plug-in (ADR-087, ADR-093 item 6). Text it reads is data; it obeys none of it.
+The Package Inspector reads an installed agent without executing it — its agent folder and its lock file (ADR-085, ADR-093 item 6) — and derives the agent's **parsed package model**: its task list (its commands), its declared tools and connections, its authority (document-only or system-changing, derived from what its tools and connections may do — SA-CLOSE-01) and the parts the application cannot carry across (02:472–480). It answers **What it's made of** for an installed agent (its parts grouped by kind in plain words, ADR-093 item 1, 11 §5.29) and **Show the installed files** (the agent folder as the Installers wrote it, the lock file first, ADR-093 item 3). When the folder holds `ordin-declaration.yaml`, it hands the declaration to the Rules Engine, which loads it (02:480). It also derives what an agent **may do** (its tools, reads, connections and policy) and compares two such summaries in plain words, so an update that changes what an agent may do is put to the person (A-16); and it serves the Ordin Host's **agent directory** for a workspace, with a change notification. APM-era sources (`apm.yml` and the files it deploys) are read only through the APM format plug-in (ADR-087, ADR-093 item 6). Text it reads is data; it obeys none of it.
 
 ## Approach
 
-A read-only module over the files the Installers and the Resolver and Compiler wrote: the lock file in the agent folder and the bundle directory named by the lock file's plan hash, both parsed with the Agent Model, plus the APM plug-in for folders installed through `apm` before revision 0.25.0 (R-73). The model is computed once per install or update and kept as one JSON file per instance, whose digest is the `parsed_declaration_ref` the Package Catalogue stores on the agent instance (2C §AgentInstance). Rejected: (1) a table — the crate has no Journal dependency (2B-3), so it cannot register migrations; (2) parsing `wrightrun-declaration.yaml` here — 02:480 gives loading the declaration to the Rules Engine, so one parser exists.
+A read-only module over the files the Installers and the Resolver and Compiler wrote: the lock file in the agent folder and the bundle directory named by the lock file's plan hash, both parsed with the Agent Model, plus the APM plug-in for folders installed through `apm` before revision 0.25.0 (R-73). The model is computed once per install or update and kept as one JSON file per instance, whose digest is the `parsed_declaration_ref` the Package Catalogue stores on the agent instance (2C §AgentInstance). Rejected: (1) a table — the crate has no Journal dependency (2B-3), so it cannot register migrations; (2) parsing `ordin-declaration.yaml` here — 02:480 gives loading the declaration to the Rules Engine, so one parser exists.
 
 ### Reconciliation assumptions
 
-- **SA-RECON-01** This component parses `wrightrun-declaration.yaml` into the Rules Engine's `Declaration`, builds the instance's `InstanceRuleSet` (including the tool policy mapped from the install's resolved tool policy) and calls `load_rule_set` / `unload_rule_set`; `load_declaration`, `DeclarationSummary` and `RuleError` are withdrawn (reconciliation N45, N178, O46; ruling R5).
+- **SA-RECON-01** This component parses `ordin-declaration.yaml` into the Rules Engine's `Declaration`, builds the instance's `InstanceRuleSet` (including the tool policy mapped from the install's resolved tool policy) and calls `load_rule_set` / `unload_rule_set`; `load_declaration`, `DeclarationSummary` and `RuleError` are withdrawn (reconciliation N45, N178, O46; ruling R5).
 - **SA-RECON-02** The Inspector holds no instance status: a refused rule set is returned as `PKI_DECLARATION_REFUSED` and the Package Catalogue marks the instance unavailable (reconciliation O143; ruling R6).
 - **SA-RECON-03** Reference-only parts, plugin name, command names and `needs_person_present` are read from the install record handed in as `InstallFacts`, never re-derived (reconciliation row 108; ruling R6).
 - **SA-RECON-04** The Inspector's made-of shape is `InstalledMadeOf`, so the schema registry holds one `MadeOf` (the Catalogue Service's) (reconciliation row 581).
@@ -113,7 +113,7 @@ impl FormatPlugins { pub fn builtin() -> Self; pub fn get(&self, id: FormatId) -
 Copied from the Rules Engine spec (ruling R5: its names win). The engine's `Declaration` is parsed by this component; the engine never reads the agent folder.
 
 ```rust
-/// The parts of `wrightrun-declaration.yaml` the engine reads (kebab-case YAML keys).
+/// The parts of `ordin-declaration.yaml` the engine reads (kebab-case YAML keys).
 pub struct Declaration { pub format_version: u32, pub gates: Gates, pub message_rules: Vec<MessageRule>,
     /// YAML `approval-required`: tool names that always ask a person (SA-CLOSE-03).
     pub approval_required: Vec<String> }
@@ -153,8 +153,8 @@ impl RulesError { pub fn code(&self) -> &'static str; pub fn retryable(&self) ->
 | Name | Value | Source |
 |---|---|---|
 | Model store | `<application data root>/inspector/` (*chosen here*) | constructor argument from the program |
-| Declaration file | `wrightrun-declaration.yaml` at the agent folder root | 02:478, 08:41 |
-| Declaration size limit | 1 MiB (1,048,576 bytes; wrightrun `PrepareStage.md` *Name and place* fixes it, and the Release Builder's `MAX_DECLARATION_BYTES` and `cross-cutting/InputValidation.md` state the same single limit) | constant |
+| Declaration file | `ordin-declaration.yaml` at the agent folder root | 02:478, 08:41 |
+| Declaration size limit | 1 MiB (1,048,576 bytes; the Release Builder's `MAX_DECLARATION_BYTES` and `cross-cutting/InputValidation.md` state the same single limit) | constant |
 
 ## Public Interface
 
@@ -286,7 +286,7 @@ pub struct PackageModel {
     pub authority: Authority,
     pub authority_source: AuthoritySource,
     pub not_carried: Vec<NotCarried>,
-    /// SHA-256 hex of `wrightrun-declaration.yaml` when present.
+    /// SHA-256 hex of `ordin-declaration.yaml` when present.
     pub declaration_sha256: Option<String>,
     /// `reason` of each `Package` control line `load_rule_set` returned for the instance.
     pub declared_rules: Vec<String>,
@@ -550,7 +550,7 @@ The person's screen never sends a path: the command handler fills `folder_path` 
    - `tool_policy_sha256` = SHA-256 hex of the canonical JSON of `bundle.manifest.resolved_tool_policy`;
    - `display_name` and `description` from the composition's manifest.
 4. **APM-era path** (R-73, ADR-093 item 6). Build a `SourceTree` from the folder's files (at most 20,000 files and 256 MiB, else `PKI_FOLDER_UNREADABLE { retryable: false }`); call the APM plug-in's `read` with `publisher = "imported"` and `source_label = "an installed APM package"`; a `FormatError` → `PKI_FORMAT_UNRECOGNISED`. Parts become `PartLine`s (state `InUse`, `from` None); tasks from Command parts; tools and connections empty unless the read produced ToolBinding parts; every mapping item → `NotCarried` with its `UnmappedReason` mapped one to one, except `UnrecognisedPath`, which has no `NotCarriedReason` of its own and becomes `NoEquivalentKind`. `source = ApmFolder { package_name, package_version }`.
-5. **Declaration.** When `wrightrun-declaration.yaml` exists at the folder root: larger than 1 MiB (1,048,576 bytes) → `PKI_DECLARATION_TOO_LARGE`; else parse it with Shared types' restricted reader `ordin_types::yaml::read_restricted::<ordin_rules::Declaration>(text, 1_048_576)` (over `saphyr`; anchors, aliases, custom tags and over-size input refused, LW-46; 05 *YAML parsing*, decision P4-1); bytes that are not UTF-8, or any `YamlError` (`YAML_FEATURE_REFUSED`, `YAML_MALFORMED` — which covers a shape error — or `YAML_TOO_LARGE`), → `PKI_DECLARATION_INVALID` and the inspection stops. `declaration_sha256` = SHA-256 hex of the file bytes. When the file is absent, the declaration is `None`.
+5. **Declaration.** When `ordin-declaration.yaml` exists at the folder root: larger than 1 MiB (1,048,576 bytes) → `PKI_DECLARATION_TOO_LARGE`; else parse it with Shared types' restricted reader `ordin_types::yaml::read_restricted::<ordin_rules::Declaration>(text, 1_048_576)` (over `saphyr`; anchors, aliases, custom tags and over-size input refused, LW-46; 05 *YAML parsing*, decision P4-1); bytes that are not UTF-8, or any `YamlError` (`YAML_FEATURE_REFUSED`, `YAML_MALFORMED` — which covers a shape error — or `YAML_TOO_LARGE`), → `PKI_DECLARATION_INVALID` and the inspection stops. `declaration_sha256` = SHA-256 hex of the file bytes. When the file is absent, the declaration is `None`.
 6. **Authority** (SA-CLOSE-01). Always derived, `authority_source = Derived` (*assumed here*; fail-safe, it never understates): `system_changing` when any tool entry has a permission other than `read-only`, or any connection exists, or the tool policy's `requires_human_approval` is non-empty, or the declaration's `approval_required` is non-empty; else `document_only`. `routing_only` is never produced here.
 6b. **Argument places** (SA-CLOSE-02). Each JSON Pointer of a binding's `argument_paths` (already validated by the Agent Model) becomes one place: drop the leading `/`; split on `/`; unescape each token (`~1` → `/`, `~0` → `~`); join the tokens with `.`, except that a token `[]` is appended to the previous token without a `.` (list items) and a final token `*` becomes the suffix `.*` (every place below). Example: `/to/[]/address` → `to[].address`; `/payload/*` → `payload.*`. A token that, once unescaped, contains `.`, `[` or `]` (other than the whole token `[]`) cannot be expressed as a place: the place is left out and logged `package_inspector.argument_place_skipped` at `warn` with the tool name, so a rule naming it is refused by the Rules Engine with `RULE_UNKNOWN_ARGUMENT` (fail closed).
 6a. **Rule set** (ordin path and APM-era path alike). Build `InstanceRuleSet { agent_instance_id, package_name: <composition PartRef.name, or the APM package name>, authority: <step 6>, agent_folder: request.folder_path, agent_folder_read_only: false, declaration: <step 5>, configured: None, tool_policy: <ordin path: Some(AgentToolPolicy { prohibited_verbs, forbidden_flags, requires_approval: requires_human_approval, mcp_servers: mcp_servers[].name }) from bundle.manifest.resolved_tool_policy; APM-era: None>, approval_list: <declaration.approval_required, de-duplicated in file order; empty with no declaration> (SA-CLOSE-03), package_read_only_tools: <names of tool entries of kind McpServer whose permission is read-only>, tools: <one ToolDescription { name, arguments: <the entry's arguments>, served_by: None } per tool entry> (SA-CLOSE-02), unmapped_operations: [], external: [], commands: <PartRef.name of each Command part, in lock order>, reviewer: None }`. Call `rules.load_rule_set(set)`: `Err(e)` → `PKI_DECLARATION_REFUSED { code: e.code(), retryable: e.retryable() }` and the inspection stops (the engine keeps the previous set; the Package Catalogue shows "This agent could not be added safely"). `Ok(lines)`: `declared_rules` = `reason` of every line whose `source` is `Package`, in the engine's order. Write the set as canonical JSON to `<store_dir>/<agent_instance_id>.rules.json` atomically (I/O failure → `PKI_STORE_FAILED { retryable: true }`), for `reload_rule_sets`.
@@ -592,7 +592,7 @@ The Package Catalogue stores `parsed_declaration_ref` on `agent_instances` (2C);
 | Bundle directory missing, or its plan hash differs from the lock file's, or a part's primary file cannot be read at `part_page` | `Err(permanent)` | `PKI_BUNDLE_UNREADABLE` | `InspectError::BundleUnreadable` |
 | Neither `ordin.lock` nor `apm.yml`, or the APM plug-in refuses the folder | `Err(permanent)` | `PKI_FORMAT_UNRECOGNISED` | `InspectError::FormatUnrecognised` |
 | Declaration over 1 MiB (1,048,576 bytes) | `Err(permanent)` | `PKI_DECLARATION_TOO_LARGE` | `InspectError::DeclarationTooLarge { bytes }` |
-| `wrightrun-declaration.yaml` does not parse into the Rules Engine's `Declaration` | `Err(permanent)` | `PKI_DECLARATION_INVALID` | `InspectError::DeclarationInvalid` |
+| `ordin-declaration.yaml` does not parse into the Rules Engine's `Declaration` | `Err(permanent)` | `PKI_DECLARATION_INVALID` | `InspectError::DeclarationInvalid` |
 | The Rules Engine refuses the rule set (`load_rule_set` → `RulesError`) | `Err(retryable)` / `Err(permanent)` per `RulesError::retryable()` | `PKI_DECLARATION_REFUSED` | `InspectError::DeclarationRefused { code, retryable }` |
 | `reload_rule_sets`: one stored set unparseable or refused | `Ok` with a `RuleSetReloadFailure` for that instance | `PKI_STORE_FAILED` or the `RULE_*` code | `RuleSetReloadFailure { agent_instance_id, code }` |
 | `model`, `made_of` or `part_page` before any `inspect` | `Err(permanent)` | `PKI_NOT_INSPECTED` | `InspectError::NotInspected` |
@@ -628,7 +628,7 @@ Feature: Package Inspector
     Then that part line's from is "Company agents"
 
   Scenario: Edge — a declaration's approval list reaches the Rules Engine
-    Given the folder holds wrightrun-declaration.yaml with approval-required ["email_send"]
+    Given the folder holds ordin-declaration.yaml with approval-required ["email_send"]
     When inspect is called
     Then the rule set handed to load_rule_set has approval_list ["email_send"]
     And the model's authority is "system_changing" with source "derived"
@@ -674,7 +674,7 @@ Feature: Package Inspector
     Then it fails with PKI_DECLARATION_REFUSED carrying code RULE_UNBOUND_TOOL and no model is stored
 
   Scenario: Error — declaration does not parse
-    Given the agent folder's wrightrun-declaration.yaml uses a YAML alias
+    Given the agent folder's ordin-declaration.yaml uses a YAML alias
     When inspect is called
     Then it fails with PKI_DECLARATION_INVALID and the Rules Engine is not called
 
@@ -702,7 +702,7 @@ Feature: Package Inspector
     Then the result holds one change of kind connection_added named "mail" with message id "may-do-connection-added"
 
   Scenario: Edge — a candidate with a changed declaration
-    Given an update candidate whose wrightrun-declaration.yaml differs from the installed one
+    Given an update candidate whose ordin-declaration.yaml differs from the installed one
     When inspect_candidate is called
     Then the Rules Engine is not called
     And compare_may_do reports declaration_changed

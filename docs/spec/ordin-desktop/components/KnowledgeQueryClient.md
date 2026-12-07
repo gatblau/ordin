@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · added January 2026 (ADR-113) · amended January 2026 (the `knowledge_agents.*` commands take the Service API catalogue's shapes; `add_connection` also returns `about`, `remove_connection` and `details` take the connection id alone) · amended January 2026 (ADR-115) · amended 2026-01-10 (as-built readings)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-knowledge-query-client` · **Build phase:** 2 · **Programs:** D P A
 > **Dependencies:** Identity and Credentials, Journal
 

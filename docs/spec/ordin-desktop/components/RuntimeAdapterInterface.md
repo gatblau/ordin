@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (`StartRun.started_by_person`, SA-RA-INPUT-01; approved by the user on 2026-01-10) · amended January 2026 (`Person.question` 0–16,000 characters, RA-PQ-1; Approved by the user 2026-01-29) · amended January 2026 (`Answer.text` 1–16,384 characters, RA-ANS-1; Approved by the user 2026-01-29) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (ADR-133: one question with no tools, RA-ASK-1 to RA-ASK-6; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-runtime-adapter` · **Build phase:** 1 · **Programs:** D P A
 > **Dependencies:** Shared types
 
@@ -47,7 +47,7 @@ Reconciliation assumptions (decision 80, rulings R6 and R7):
 pub enum AdapterKind {
     ClaudeLocal,
     CopilotLocal,
-    /// The wrightrun HTTP Adapter; the Hosted Agent Adapter from revision 0.43.0.
+    /// The Hosted Agent Adapter.
     HostedAgent,
     SlackThread,
 }

@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended 2026-01-10 (as-built readings) · amended January 2026 (provider reply size; Approved 2026-01-29)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.69.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-identity` · **Build phase:** 1 · **Programs:** D P A
 > **Dependencies:** Shared types
 

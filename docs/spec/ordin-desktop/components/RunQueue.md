@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-run-queue` · **Build phase:** 2 · **Programs:** A
 > **Dependencies:** Journal
 
@@ -21,11 +21,11 @@
 
 ## Purpose
 
-The Run Queue keeps the record of every run and every thread of a hosted agent (agent profile only): who started it, its scope, its request, its state, its lease, its outcome and, while it is paused, the harness's saved session record (02:801–803, 04 *Run record*, ADR-098 item 5). A run that the Caller API, the Duty Timer, an intake or a chat connection accepts is recorded as queued. A run instance (the Session Supervisor in the runs role) takes one queued run in one statement, with a lease of 30 seconds that it renews, so one run is executed by one instance at a time; a run whose lease lapses is recorded as interrupted and never started again, because a tool call already made would be made twice (02:801, 04 *Run record* lifecycle, wrightrun ADR-047). A paused run is queued again when its decision arrives. The Run Queue also keeps each run's event list, which the Caller API's run event stream reads (ADR-098 item 2, "an event stream for one run"), records cancellation (ADR-098 item 2, "cancelling a run"), and counts and deletes records for the retention job and an operator's erasure (ADR-098 item 6).
+The Run Queue keeps the record of every run and every thread of a hosted agent (agent profile only): who started it, its scope, its request, its state, its lease, its outcome and, while it is paused, the harness's saved session record (02:801–803, 04 *Run record*, ADR-098 item 5). A run that the Caller API, the Duty Timer, an intake or a chat connection accepts is recorded as queued. A run instance (the Session Supervisor in the runs role) takes one queued run in one statement, with a lease of 30 seconds that it renews, so one run is executed by one instance at a time; a run whose lease lapses is recorded as interrupted and never started again, because a tool call already made would be made twice (02:801, 04 *Run record* lifecycle). A paused run is queued again when its decision arrives. The Run Queue also keeps each run's event list, which the Caller API's run event stream reads (ADR-098 item 2, "an event stream for one run"), records cancellation (ADR-098 item 2, "cancelling a run"), and counts and deletes records for the retention job and an operator's erasure (ADR-098 item 6).
 
 ## Approach
 
-Three tables owned by this crate — `run_threads`, `run_records`, `run_events` — and one statement (or one short transaction on SQLite) for each change of state, written so that the test and the change are the same statement and the datastore picks the single winner: the take uses `UPDATE … WHERE id = (SELECT … FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING` on PostgreSQL and the same statement without the lock clause on SQLite, whose single writer serialises it (wrightrun `RunQueue.md` step 7, E-61). The guarantee that one schedule firing starts one run is a unique index on `run_records (started_by_id, firing_due)` for schedule runs, so `enqueue_firing` is one `INSERT … ON CONFLICT DO NOTHING` on this crate's own table and needs no table of another module (2B-1 rule 5). The storage trait `RunStore` is implemented twice, `SqliteRunStore` and `PgRunStore` (SA-DB-01). Error prefix: `RUN_` for queue operations (wrightrun's codes, kept because the Caller API returns them unchanged, SA-ENV-02), `DB_` for `DB_UNAVAILABLE` (also a wrightrun carried code, kept under its own name for the same reason and passed through unchanged by the Caller API, Duty Timer, Job Runner and Retention and Erasure, EH-D12), and the 2C `RREC_` codes for record validation. Rejected: `LISTEN`/`NOTIFY` to wake run instances — one take per second per free place costs less than a second channel to keep alive (wrightrun SA-77). Rejected: writing the Duty Timer's `schedule_firings` table in the same statement as wrightrun did — no module writes another's table here (2B-1 rule 5).
+Three tables owned by this crate — `run_threads`, `run_records`, `run_events` — and one statement (or one short transaction on SQLite) for each change of state, written so that the test and the change are the same statement and the datastore picks the single winner: the take uses `UPDATE … WHERE id = (SELECT … FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING` on PostgreSQL and the same statement without the lock clause on SQLite, whose single writer serialises it (E-61). The guarantee that one schedule firing starts one run is a unique index on `run_records (started_by_id, firing_due)` for schedule runs, so `enqueue_firing` is one `INSERT … ON CONFLICT DO NOTHING` on this crate's own table and needs no table of another module (2B-1 rule 5). The storage trait `RunStore` is implemented twice, `SqliteRunStore` and `PgRunStore` (SA-DB-01). Error prefix: `RUN_` for queue operations (the Caller API returns them unchanged, SA-ENV-02), `DB_` for `DB_UNAVAILABLE` (passed through unchanged by the Caller API, Duty Timer, Job Runner and Retention and Erasure, EH-D12), and the 2C `RREC_` codes for record validation. Rejected: `LISTEN`/`NOTIFY` to wake run instances — one take per second per free place costs less than a second channel to keep alive (SA-77). Rejected: writing the Duty Timer's `schedule_firings` table in the same statement — no module writes another's table here (2B-1 rule 5).
 
 ### Reconciliation assumptions
 
@@ -66,7 +66,7 @@ pub struct RunRecord {
     pub started_by: RunStarter,
     pub scope_id: ScopeId,
     pub request: RunRequest,
-    /// Gathered context; its shape is wrightrun's (LD-38).
+    /// Gathered context (LD-38).
     pub gathered_context: serde_json::Value,
     pub state: RunRecordState,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -118,7 +118,7 @@ pub enum RunEndKind { Completed, Control, Failed, RunLimit }
 
 | Field | Rule | Error code |
 |---|---|---|
-| (thread_id) | at most one run in `queued`, `executing` or `paused` | `RUN_THREAD_BUSY` (2C C-28; the carried wrightrun code callers parse, SA-ENV-02, SA-ERR-01) |
+| (thread_id) | at most one run in `queued`, `executing` or `paused` | `RUN_THREAD_BUSY` (2C C-28; a code callers parse, SA-ENV-02, SA-ERR-01) |
 | lease_holder, lease_expires_at | present if and only if `state = executing` | `RREC_LEASE_MISMATCH` |
 | end_kind | present if and only if `state = ended` | `RREC_END_KIND_MISMATCH` |
 | state = interrupted | never started again | `RREC_INTERRUPTED_RESTART` |
@@ -161,14 +161,14 @@ impl Cursor {
 
 | Constant | Value | Source |
 |---|---|---|
-| `LEASE_SECONDS` | 30 | 2D-4 *Run lease* (wrightrun `RunQueue.md:92`, SA-77) |
+| `LEASE_SECONDS` | 30 | 2D-4 *Run lease* (SA-77) |
 | `MAX_PROGRESS_LINE_CHARS` | 160 | LW-7 (`RunProgress.line`) |
 | `MAX_EVENTS_PER_RUN` | 10,000 | *chosen here*: bounds one run's stream rows |
-| `MAX_MESSAGE_CHARS` | 262,144 | wrightrun `RuntimeServer.md` `MAX_TEXT_CHARS` |
-| `MAX_ARGUMENTS_BYTES` | 1,048,576 | *chosen here*: the largest intake body (wrightrun `EventIntake.md` `max-body-bytes` ceiling), which becomes a command's arguments |
-| `MAX_STARTER_ID_CHARS` | 512 | wrightrun `0002_runs.sql` |
+| `MAX_MESSAGE_CHARS` | 262,144 | this spec |
+| `MAX_ARGUMENTS_BYTES` | 1,048,576 | *chosen here*: the largest intake body (the event intake's `max-body-bytes` ceiling), which becomes a command's arguments |
+| `MAX_STARTER_ID_CHARS` | 512 | this spec |
 | `MAX_SESSION_RECORD_BYTES` | 67,108,864 (64 MiB) | *chosen here*: the harness session record of one paused run (C-80 measures the real size) |
-| `MAX_DELETE_LIMIT` | 500 | wrightrun `RETENTION_BATCH` |
+| `MAX_DELETE_LIMIT` | 500 | this spec |
 
 No environment variable and no configuration key is read by this crate.
 
@@ -181,7 +181,7 @@ use ordin_types::{ApprovalId, RunRecord, RunRecordId, RunRecordState, RunEndKind
                   ScopeId, TaskArgument, Timestamp};
 use ordin_types::paging::Page;
 
-/// One item awaiting a decision while the run is paused (wrightrun RunResult.pending).
+/// One item awaiting a decision while the run is paused.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PendingItem {
     pub kind: PendingKind,
@@ -201,7 +201,7 @@ pub enum PendingKind {
     #[serde(rename = "refused-ending")] RefusedEnding,
 }
 
-/// What a run produced, kept beside the 2C record (chosen here; wrightrun's RunResult keys,
+/// What a run produced, kept beside the 2C record (chosen here;
 /// stored as one JSON object in `run_records.outcome`). `RunRecord.result` holds `reply`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct RunOutcome {
@@ -214,7 +214,7 @@ pub struct RunOutcome {
     #[serde(default)] pub opened_items: Vec<String>,
     pub error_code: Option<String>,
     #[serde(default)] pub safe_reply: bool,
-    /// True when a control ended the run with no model call (wrightrun "ended-by-control").
+    /// True when a control ended the run with no model call ("ended-by-control").
     #[serde(default)] pub ended_by_control: bool,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -389,7 +389,7 @@ Interface rules fixed here:
 
 - `enqueue` mints `run_id` and, for a new thread, `thread_id` as UUIDv7 strings (SA-ID-01) when not given. `RunRecord.id` is the same UUID as `run_id` (*chosen here*). A given `run_id` that is not a UUIDv7 string raises `BadInput { field: "run_id" }`; one a run already has raises `DuplicateId`.
 - A run on an existing thread keeps the `started_by` given; the thread keeps the starter it was created with.
-- `enqueue_firing` records the run of one schedule firing on a new thread, started by `RunStarter::ScheduleEntry { entry: entry_key }`, request `Command { command, arguments: [TaskArgument { name: "arguments", value: arguments }] }` (the argument name `arguments` is *chosen here*; wrightrun passes one text). It returns `None`, writing nothing, when a run for this `entry_key` and `due` exists. `entry_key` is 1–512 characters; `command` is 1–64 characters matching `^[a-z0-9]+(-[a-z0-9]+)*$`.
+- `enqueue_firing` records the run of one schedule firing on a new thread, started by `RunStarter::ScheduleEntry { entry: entry_key }`, request `Command { command, arguments: [TaskArgument { name: "arguments", value: arguments }] }` (the argument name `arguments` is *chosen here*). It returns `None`, writing nothing, when a run for this `entry_key` and `due` exists. `entry_key` is 1–512 characters; `command` is 1–64 characters matching `^[a-z0-9]+(-[a-z0-9]+)*$`.
 - `end` accepts `end_kind` ∈ {`Completed`, `Control`, `Failed`, `RunLimit`}. `Completed` with `outcome.ended_by_control` true is stored as `Control`; `Control` with `outcome.ended_by_control` false raises `BadInput { field: "end_kind" }`; `interrupted` is written by `mark_interrupted` only; `cancelled` by `cancel` and `record_cancelled` only.
 - `end`, `pause`, `record_cancelled` and `append_progress` raise `LeaseLost` when the run is not executing under this instance's name.
 - `renew` returns `CancelRequested` (and extends the lease) when a cancel was requested for an executing run; the instance then stops the harness and calls `record_cancelled`.
@@ -451,11 +451,11 @@ Every numbered step is one statement unless it says "transaction". `R` stands fo
 2. With `thread_id = None`, one transaction: insert `run_threads (thread_id, started_by_kind, started_by_id, started_by_asker, created_at)`; insert `run_records` with `state='queued'`, `queued_at = created_at = now`; insert the first `run_events` row (`seq` 1, kind `run_state_changed`, data `{"state":"queued"}`). Return the record.
 3. With a `thread_id`: the same transaction without the thread insert, preceded by `SELECT 1 FROM run_threads WHERE thread_id = ?`; no row → `ThreadNotFound`.
 4. A unique violation: constraint `run_records_one_open_per_thread` → `ThreadBusy`; primary key → `DuplicateId`.
-5. `metrics.add("wrightrun_runs_queued_total", [("started_by", kind)], 1)`; log `run_queued` (INFO; `run_id`, `thread_id`, `started_by` = kind, `command` or `"none"`). Arguments, message and context are never logged.
+5. `metrics.add("ordin_runs_queued_total", [("started_by", kind)], 1)`; log `run_queued` (INFO; `run_id`, `thread_id`, `started_by` = kind, `command` or `"none"`). Arguments, message and context are never logged.
 
 **`enqueue_firing(entry_key, due, scope_id, command, arguments)`**
 
-6. Validate (`BadInput`): `entry_key` 1–512 chars; `command` a slug ≤64 chars; `arguments` ≤4,096 chars (wrightrun `ScheduleEntry.arguments`).
+6. Validate (`BadInput`): `entry_key` 1–512 chars; `command` a slug ≤64 chars; `arguments` ≤4,096 chars.
 7. One transaction: `INSERT INTO run_records (…, started_by_kind, started_by_id, firing_due, …) VALUES (…, 'schedule', :entry_key, :due, …) ON CONFLICT (started_by_id, firing_due) WHERE started_by_kind = 'schedule' DO NOTHING RETURNING R`. No row returned → roll back, return `None` (nothing counted, nothing logged). A row → insert its `run_threads` row and the first `run_events` row in the same transaction, commit, count and log as step 5, return the record. On PostgreSQL the thread row is inserted first inside the transaction and the whole transaction is rolled back when the run insert returns no row, so no orphan thread remains.
 
 **`thread_owner(thread_id)`**
@@ -474,7 +474,7 @@ Every numbered step is one statement unless it says "transaction". `R` stands fo
    RETURNING R;
    ```
    SQLite: the same statement without `FOR UPDATE SKIP LOCKED`, inside `BEGIN IMMEDIATE`, with `lease_expires_at = strftime('%Y-%m-%dT%H:%M:%fZ','now','+30 seconds')`. In the same transaction append a `run_state_changed` event `{"state":"executing"}`.
-10. No row → `None`. A row → `metrics.add("wrightrun_runs_started_total", [("started_by", kind)], 1)`; log `run_taken` (INFO; `run_id`, `thread_id`, `instance`); return `TakenRun` with `decision` and `session_record` read from the same row. A resumed run keeps its first `started_at`.
+10. No row → `None`. A row → `metrics.add("ordin_runs_started_total", [("started_by", kind)], 1)`; log `run_taken` (INFO; `run_id`, `thread_id`, `instance`); return `TakenRun` with `decision` and `session_record` read from the same row. A resumed run keeps its first `started_at`.
 
 **`renew(run_id, instance)`**
 
@@ -483,12 +483,12 @@ Every numbered step is one statement unless it says "transaction". `R` stands fo
 **`end(run_id, instance, end)`**
 
 12. Validate: `end.end_kind = Control` with `end.outcome.ended_by_control` false → `BadInput { field: "end_kind" }`; `Completed` with `ended_by_control` true → write `Control`. Transaction: `UPDATE run_records SET state='ended', end_kind=?, result=:outcome.reply, outcome=?, ended_at=now, lease_holder=NULL, lease_expires_at=NULL, session_record=NULL, stretch_summaries = stretch_summaries || :summary WHERE id=? AND lease_holder=? AND state='executing'`; no row → `LeaseLost`. Append event `run_state_changed` with `{"state": <wire state>}` where the wire state is `finished` (Completed), `ended-by-control` (Control), `failed` (Failed) or `ended-at-limit` (RunLimit).
-13. `metrics.add("wrightrun_runs_ended_total", [("state", <wire state>)], 1)`; log `run_ended` (INFO; `run_id`, `state`).
+13. `metrics.add("ordin_runs_ended_total", [("state", <wire state>)], 1)`; log `run_ended` (INFO; `run_id`, `state`).
 
 **`pause(run_id, instance, pause)`**
 
 14. `pause.outcome.pending` empty → `BadInput { field: "pending" }`; an item of kind `refused-ending` with `approval_id` set → `BadInput { field: "pending.approval_id" }` (SA-CLOSE-01); `session_record` longer than 64 MiB → `SessionRecordTooLarge`. Transaction: `UPDATE … SET state='paused', outcome=?, decision=NULL, session_record=?, lease_holder=NULL, lease_expires_at=NULL, stretch_summaries = … || :summary WHERE id=? AND lease_holder=? AND state='executing'`; no row → `LeaseLost`. Append `run_state_changed` `{"state":"paused"}`.
-15. For each pending item with reason `approval-list`: `metrics.add("wrightrun_tool_calls_paused_for_approval_total", [("tool", tool)], 1)`. Log `run_paused` (INFO; `run_id`, `pending` = count). **C-80 (bound assertion):** the stored session record is restored by whichever run instance takes the run. If C-80 shows the record is not portable, the Session Supervisor ends such a run with `end(Failed)` and the configuration's fixed text and never re-runs it (R-87); this crate stores and returns the bytes unchanged either way.
+15. For each pending item with reason `approval-list`: `metrics.add("ordin_tool_calls_paused_for_approval_total", [("tool", tool)], 1)`. Log `run_paused` (INFO; `run_id`, `pending` = count). **C-80 (bound assertion):** the stored session record is restored by whichever run instance takes the run. If C-80 shows the record is not portable, the Session Supervisor ends such a run with `end(Failed)` and the configuration's fixed text and never re-runs it (R-87); this crate stores and returns the bytes unchanged either way.
 
 **`resume(run_id, decision)`**
 
@@ -496,7 +496,7 @@ Every numbered step is one statement unless it says "transaction". `R` stands fo
 
 **`cancel(run_id)`**
 
-17. Transaction: (a) `UPDATE … SET state='cancelled', ended_at=now, session_record=NULL WHERE id=? AND state IN ('queued','paused') RETURNING R` — a row → append `run_state_changed` `{"state":"cancelled"}`, `metrics.add("wrightrun_runs_ended_total", [("state","cancelled")], 1)`, log `run_cancelled` (INFO; `run_id`, `from`), return `Cancelled`. (b) Otherwise `UPDATE … SET cancel_requested_at = coalesce(cancel_requested_at, now) WHERE id=? AND state='executing' RETURNING R` — a row → log `run_cancel_requested` (INFO; `run_id`), return `Requested`. (c) Otherwise (the run has ended, is cancelled or interrupted, or does not exist) → `NotCancellable`. The Caller API calls `get` first to tell an absent run from an ended one.
+17. Transaction: (a) `UPDATE … SET state='cancelled', ended_at=now, session_record=NULL WHERE id=? AND state IN ('queued','paused') RETURNING R` — a row → append `run_state_changed` `{"state":"cancelled"}`, `metrics.add("ordin_runs_ended_total", [("state","cancelled")], 1)`, log `run_cancelled` (INFO; `run_id`, `from`), return `Cancelled`. (b) Otherwise `UPDATE … SET cancel_requested_at = coalesce(cancel_requested_at, now) WHERE id=? AND state='executing' RETURNING R` — a row → log `run_cancel_requested` (INFO; `run_id`), return `Requested`. (c) Otherwise (the run has ended, is cancelled or interrupted, or does not exist) → `NotCancellable`. The Caller API calls `get` first to tell an absent run from an ended one.
 
 **`record_cancelled(run_id, instance, outcome)`**
 
@@ -504,7 +504,7 @@ Every numbered step is one statement unless it says "transaction". `R` stands fo
 
 **`mark_interrupted()`**
 
-18. Transaction: `UPDATE run_records SET state = CASE WHEN cancel_requested_at IS NULL THEN 'interrupted' ELSE 'cancelled' END, ended_at=now, lease_expires_at=NULL WHERE state='executing' AND lease_expires_at < now RETURNING id, thread_id, lease_holder, state` (*assumed here*: a run the caller asked to cancel whose instance then vanished is recorded as cancelled, the end the caller asked for). `lease_holder` keeps the instance name. Append one `run_state_changed` event per row. For each `interrupted` row: `metrics.add("wrightrun_runs_interrupted_total", [], 1)` and log `run_interrupted` (WARN; `run_id`, `thread_id`, `instance`). Return the run ids. Nothing is queued again (04 *Run record*: "never started again"). Called every 10 seconds by the server program in every run instance.
+18. Transaction: `UPDATE run_records SET state = CASE WHEN cancel_requested_at IS NULL THEN 'interrupted' ELSE 'cancelled' END, ended_at=now, lease_expires_at=NULL WHERE state='executing' AND lease_expires_at < now RETURNING id, thread_id, lease_holder, state` (*assumed here*: a run the caller asked to cancel whose instance then vanished is recorded as cancelled, the end the caller asked for). `lease_holder` keeps the instance name. Append one `run_state_changed` event per row. For each `interrupted` row: `metrics.add("ordin_runs_interrupted_total", [], 1)` and log `run_interrupted` (WARN; `run_id`, `thread_id`, `instance`). Return the run ids. Nothing is queued again (04 *Run record*: "never started again"). Called every 10 seconds by the server program in every run instance.
 
 **`get(run_id)`** / **`decision(run_id)`**
 
@@ -530,7 +530,7 @@ Every numbered step is one statement unless it says "transaction". `R` stands fo
 
 23. `limit` is clamped to 1–500. `SELECT run_id, seq, kind, data, at FROM run_events WHERE run_id = ? AND seq > ? ORDER BY seq LIMIT ?`. An unknown run returns an empty list.
 
-**Retention and erasure deletes** (wrightrun `RunQueue.md` steps 18–20a, with this crate's tables)
+**Retention and erasure deletes** (this crate's tables)
 
 24. Each delete is one transaction of the form: select the thread ids `<S>` (ordered by `thread_id`, limited where stated); collect the run ids on those threads; `DELETE FROM run_threads WHERE thread_id IN (<S>)` (runs and their events go through `ON DELETE CASCADE`); return `DeletedRuns { runs, thread_ids, run_ids }`. The `count_…` twin runs the same selection and deletes nothing. `limit` is clamped to 1–500.
    - `<S>` for `…_ended_before(cutoff, limit)`: threads with at least one run whose `ended_at < cutoff` and no run with `ended_at IS NULL OR ended_at >= cutoff`; `ORDER BY thread_id LIMIT :limit`. A thread with a queued, executing or paused run is kept whole.
@@ -695,7 +695,7 @@ In-process API; the Caller API maps codes to HTTP statuses (its own Error Table)
 | `end`, `pause`, `record_cancelled`, `append_progress` by an instance that no longer holds the lease | `Err(permanent)` | `RUN_LEASE_LOST` | `RunQueueError::LeaseLost` |
 | `pause` with a session record over 64 MiB | `Err(permanent)` | `RUN_SESSION_RECORD_TOO_LARGE` (*chosen here*) | `RunQueueError::SessionRecordTooLarge` |
 | `list` with a cursor that cannot be decoded or is not one integer | `Err(permanent)` | `SRV_BAD_CURSOR` | `RunQueueError::BadCursor` — "the cursor is not one this listing returned" |
-| The datastore does not answer | `Err(retryable)` | `DB_UNAVAILABLE` (wrightrun carried, EH-D12) | `RunQueueError::Unavailable` — "The runtime database did not answer." |
+| The datastore does not answer | `Err(retryable)` | `DB_UNAVAILABLE` (EH-D12) | `RunQueueError::Unavailable` — "The runtime database did not answer." |
 
 ## Acceptance Criteria (Gherkin)
 
@@ -712,7 +712,7 @@ Feature: Run Queue
     And end is called by "runs-a" with Completed and an outcome whose reply is "Go."
     Then get returns the state Ended, end_kind Completed, result "Go." and started_at and ended_at set
     And events_after(run_id, 0, 10) returns run_state_changed events with states queued, executing, finished in that order
-    And wrightrun_runs_queued_total{started_by="caller"}, wrightrun_runs_started_total{started_by="caller"} and wrightrun_runs_ended_total{state="finished"} each rose by 1
+    And ordin_runs_queued_total{started_by="caller"}, ordin_runs_started_total{started_by="caller"} and ordin_runs_ended_total{state="finished"} each rose by 1
 
   Scenario: A run a control ended is recorded with the end kind Control
     Given a run taken by "runs-a"
@@ -756,7 +756,7 @@ Feature: Run Queue
     When mark_interrupted is called
     Then it returns that run_id and get shows the state Interrupted with ended_at set
     And take returns None
-    And wrightrun_runs_interrupted_total rose by 1
+    And ordin_runs_interrupted_total rose by 1
 
   Scenario: [pg] A renewal and the interruption of the same run have one outcome
     Given a run taken by "runs-a" whose lease_expires_at is 1 second in the past
@@ -800,7 +800,7 @@ Feature: Run Queue
   Scenario: Edge case — an executing run asked to cancel whose instance vanished is recorded as cancelled
     Given a run E taken by "runs-a", cancel(E) called, and its lease 1 second in the past
     When mark_interrupted is called
-    Then get(E) shows the state Cancelled and wrightrun_runs_interrupted_total did not rise
+    Then get(E) shows the state Cancelled and ordin_runs_interrupted_total did not rise
 
   Scenario: [pg] A firing and its run are recorded once across fifty instances
     When enqueue_firing("triage/run-triage/0 9 * * 1-5", 2026-01-10T09:00:00.000Z, agent_wide, "run-triage", "queue=support") runs on 50 connections at once, in 60 rounds with a new due instant
@@ -855,9 +855,9 @@ Feature: Run Queue
 
 ## Performance / Security / Observability
 
-- **Performance targets:** at A-48's scale (100 runs at once, 20,000 runs a day): p95 below 20 ms for `take`, `renew`, `end`, `pause`, `resume`, `cancel`, `get`, `in_progress`, `append_progress`, `events_after` on PostgreSQL, and below 200 ms for one page of `list` (wrightrun `RunQueue.md` targets; E-61 measured 1.3 ms take, 2.2 ms renewal). Single shape on SQLite: p95 below 10 ms for the same calls at 8 runs at once. Load: one `take` a second per free place, one `renew` every 10 s per executing run, one `mark_interrupted` every 10 s per run instance. At 90 days' retention the table holds about 1.8 million rows; the take and lease statements read partial indexes sized by open runs. Memory: no state held between calls; a session record is held only while it is written or returned.
+- **Performance targets:** at A-48's scale (100 runs at once, 20,000 runs a day): p95 below 20 ms for `take`, `renew`, `end`, `pause`, `resume`, `cancel`, `get`, `in_progress`, `append_progress`, `events_after` on PostgreSQL, and below 200 ms for one page of `list` (E-61 measured 1.3 ms take, 2.2 ms renewal). Single shape on SQLite: p95 below 10 ms for the same calls at 8 runs at once. Load: one `take` a second per free place, one `renew` every 10 s per executing run, one `mark_interrupted` every 10 s per run instance. At 90 days' retention the table holds about 1.8 million rows; the take and lease statements read partial indexes sized by open runs. Memory: no state held between calls; a session record is held only while it is written or returned.
 - **Security:** the queue checks no identity; the Caller API checks ownership with `RunRecord.started_by` and `thread_owner` before calling `enqueue` on a thread, `get`, `resume`, `cancel` or `events_after`. Every statement is fixed text with bound parameters. `request`, `gathered_context`, `outcome`, `decision`, `session_record` and progress lines can hold what people wrote; no method logs any of them. `started_by_asker` is a person's chat identifier: returned only in records, read through the operator role only, and never logged. No agent tool reaches this crate.
-- **Observability:** agent profile only (SA-XC-04). Counters through `MetricsSink`, names unchanged from wrightrun (SA-OBS-02): `wrightrun_runs_queued_total{started_by}`, `wrightrun_runs_started_total{started_by}`, `wrightrun_runs_ended_total{state}` (`state` ∈ `finished`, `ended-by-control`, `ended-at-limit`, `failed`, `cancelled`), `wrightrun_runs_interrupted_total`, `wrightrun_tool_calls_paused_for_approval_total{tool}`. `started_by` ∈ `caller`, `schedule`, `intake`, `chat`. Log events (`tracing`, target `ordin_run_queue`): `run_queued`, `run_taken`, `run_paused`, `run_resumed`, `run_ended`, `run_cancelled`, `run_cancel_requested`, `run_interrupted` (WARN), `run_events_full` (WARN), `runs_deleted`, `run_queue_unavailable` (WARN), with the fields of *Internal Logic*. No trace span (wrightrun ADR-013).
+- **Observability:** agent profile only (SA-XC-04). Counters through `MetricsSink` (SA-OBS-02): `ordin_runs_queued_total{started_by}`, `ordin_runs_started_total{started_by}`, `ordin_runs_ended_total{state}` (`state` ∈ `finished`, `ended-by-control`, `ended-at-limit`, `failed`, `cancelled`), `ordin_runs_interrupted_total`, `ordin_tool_calls_paused_for_approval_total{tool}`. `started_by` ∈ `caller`, `schedule`, `intake`, `chat`. Log events (`tracing`, target `ordin_run_queue`): `run_queued`, `run_taken`, `run_paused`, `run_resumed`, `run_ended`, `run_cancelled`, `run_cancel_requested`, `run_interrupted` (WARN), `run_events_full` (WARN), `runs_deleted`, `run_queue_unavailable` (WARN), with the fields of *Internal Logic*. No trace span.
 
 ## Gaps
 

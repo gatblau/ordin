@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended 2026-01-10 (as-built readings) · amended January 2026 (a task's title and inputs, FP-TF-1 to FP-TF-3, ADR-119; Approved by the user January 2026)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-format-plugins` · **Build phase:** 2 · **Programs:** D P A
 > **Dependencies:** Agent Model
 

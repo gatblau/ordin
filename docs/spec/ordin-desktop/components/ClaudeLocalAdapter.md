@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended 2026-01-10 (SA-RECON-06 the person's own input, SA-RECON-08 the adopted run's limit; approved by the user on 2026-01-10) · amended January 2026 (`--model` from `StartRun.model` when `SessionSetup.model` is `None`, CLA-REC-1; Approved by the user 2026-01-10) · amended January 2026 (the start request's attachments passed to `session_setup`, CLA-REC-2; Approved by the user 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended January 2026 (Ordin's conversation stays open between turns, CLA-CONV-1..6; Approved by the user 2026-01-29) · amended January 2026 (an answer of up to 16,384 characters, CLA-ANS-1; Approved by the user 2026-01-29) · amended January 2026 (the folder of `claude_path` on the child's `PATH`, CLA-PATH-1; user decision) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-claude-adapter` · **Build phase:** 5 · **Programs:** D P A
 > **Dependencies:** Runtime Adapter interface, MCP Front, Hook Relay, Rules Engine
 

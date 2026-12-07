@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (publish gate names a set of evaluations; Approved — user, 2026-01-10, "proceed with recommendations") · amended 2026-01-10 (the publish gate is read in the agent's own repository; bundled agents are outside the company trust policy; Approved — user, 2026-01-10, "proceed with recommendations") · amended January 2026 (a task's title and inputs are checked, CHK-TF-1 and CHK-TF-2, ADR-119; Approved by the user January 2026)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-checker` · **Build phase:** 3 · **Programs:** D P A
 > **Dependencies:** Agent Model, Resolver and Compiler, Organisation Profile, Journal
 

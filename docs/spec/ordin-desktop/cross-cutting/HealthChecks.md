@@ -1,6 +1,6 @@
 # SPEC: Health Checks
 
-> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · **Mode:** greenfield · **derivedFromHld:** 0.66.0
+> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · **Mode:** greenfield · **derivedFromHld:** 0.92.0
 > **Implemented in:** desktop: `ordin-setup` (Setup Assistant check runner); personal server: `apps/server` (watchdog task, control socket, `ordin-server health`); agent profile: `ordin-caller-api` (`health_router`, routes 28–30) with the readiness check built by `apps/server`.
 
 ## Purpose

@@ -49,7 +49,7 @@ flowchart TB
         LOC["Localisation"]
         BRD["Brand"]
         DIC["Dictation Service"]
-        WHA["wrightrun HTTP Adapter"]
+        WHA["Remote HTTP Adapter"]
         SLA["Slack Thread Adapter"]
         MLS["Mail Service<br/>(IMAP and SMTP; then Graph; then Gmail)"]
         HOV["Handover Service"]
@@ -235,9 +235,9 @@ flowchart LR
 
 The desktop's screens send commands for the desktop's own workspaces to the desktop core, and commands for a server's workspaces to the Server Connector, which calls that server's Remote API. Events from every backend reach the screens through the Command Bridge, each with its backend and its sequence number. The server never connects to the desktop.
 
-### Server profiles and replacing wrightrun (revision 0.43.0; ADR-097, ADR-098)
+### Server profiles (revision 0.43.0; ADR-097, ADR-098)
 
-The ordin server runs in one of two profiles, chosen at setup: the **personal profile** (ADR-073 to ADR-076, ADR-096: one person's own ordin) or the **agent profile** (ADR-097: one hosted agent with an identity of its own). The agent profile replaces wrightrun (ADR-098). It runs in one of two shapes: **single**, one process with SQLite, or **scaled**, one image started in roles on Kubernetes, with PostgreSQL as the only service.
+The ordin server runs in one of two profiles, chosen at setup: the **personal profile** (ADR-073 to ADR-076, ADR-096: one person's own ordin) or the **agent profile** (ADR-097: one hosted agent with an identity of its own). It runs in one of two shapes: **single**, one process with SQLite, or **scaled**, one image started in roles on Kubernetes, with PostgreSQL as the only service.
 
 ```mermaid
 flowchart LR
@@ -286,44 +286,7 @@ flowchart LR
 
 In the single shape, every box above runs in one process, with SQLite in place of PostgreSQL and no Kubernetes. Each instance obtains the agent release from the container registry at start and checks its digest. The personal profile is the server of the earlier sections, unchanged.
 
-**Replacing wrightrun.** Each component and cross-cutting unit of wrightrun's design (`agent-wright-runtime/docs/design/agent-runtime/02-architecture.md`, revision 0.24.2) and spec set (`agent-wright-runtime/docs/spec/components/`, `agent-wright-runtime/docs/spec/cross-cutting/`) is provided by the ordin module named here. *New* is a component this revision adds; *extended* is an existing component given more to do; *existing* is unchanged.
-
-| wrightrun component | ordin module | Status |
-|---|---|---|
-| Configuration validator (`ConfigurationValidator.md`) | Agent Configuration | New |
-| Prepare stage (`PrepareStage.md`) | Release Builder, using the Checker and the Resolver and Compiler (ADR-082) in place of `apm compile` | New |
-| Agent release (`AgentRelease.md`) | Release Builder (publish) and Agent Loader (obtain) | New |
-| Load stage (`LoadStage.md`) | Agent Loader | New |
-| File tree (`FileTree.md`) | File Service: bundle read-only on disk, work folder in the datastore, file tools on the MCP Front | Extended |
-| Runtime server (`RuntimeServer.md`) | Caller API | New |
-| Run queue (`RunQueue.md`) | Run Queue | New |
-| Run executor (`RunExecutor.md`), command expansion (`CommandExpansion.md`) | Session Supervisor, taking runs from the Run Queue, through the Claude Local Adapter | Extended |
-| Duty timer (`DutyTimer.md`) | Duty Timer | New |
-| Tool binder (`ToolBinder.md`) | Connection Binder on the MCP Front | New |
-| HTTP connector (`HttpConnector.md`) | HTTP Connector, in the Connection Binder | New |
-| Outbound publisher (`OutboundPublisher.md`) | Outbound Publisher, in the Connection Binder | New |
-| Connector plug-ins (`ConnectorPlugins.md`) | MCP servers the organisation installs, declared as connections (ADR-098 item 2) | Existing, through the MCP Front |
-| Event intake (`EventIntake.md`) | Caller API (intake routes) and Trigger Service | Extended |
-| Chat connector, chat client (`ChatConnector.md`, `ChatClient.md`) | Slack Channel Adapter and Channel Gateway | Extended |
-| Knowledge sources, index and ingest (`KnowledgeIndex.md`, `KnowledgeIngest.md`) | Knowledge Service, with ingest by the Job Runner | Extended |
-| Control evaluator (`ControlEvaluator.md`) | Rules Engine, full vocabulary (ADR-098 item 4) | Extended |
-| Run guard (`RunGuard.md`) | Session Supervisor: run limit, run summary | Extended |
-| Model policy (`ModelPolicy.md`) | Model Policy | New |
-| Settings store (`SettingsStore.md`) | Settings Store | New |
-| Authentication check (`AuthenticationCheck.md`) | Caller Authentication | New |
-| Operator routes (`OperatorRoutes.md`) | Caller API (operator and work-folder routes) | New |
-| Trace writer, metrics emitter (`MetricsEmitter.md`) | Telemetry | New |
-| Start-up report (`StartupReport.md`) | The start-up report (08 — Interfaces), built by the Agent Loader with wrightrun's items | Extended |
-| Runtime database (`RuntimeDatabase.md`) | Each module's own tables, on SQLite or PostgreSQL (ADR-098 item 5) | Extended |
-| Job runner (`JobRunner.md`) | Job Runner | New |
-| Worker (`Worker.md`) | The ordin server started in the chat or jobs role | Extended (ordin server) |
-| Retention and erasure (`RetentionAndErasure.md`) | Retention and Erasure | New |
-| Operator commands (`OperatorCommands.md`) | The ordin server's command, with wrightrun's sub-commands | Extended (ordin server) |
-| Deployment files (`DeploymentFiles.md`) | Helm chart of the ordin server | New |
-| The reviewer as a read-only sub-agent (wrightrun G5, FR-16) | Rules Engine, deciding by sub-agent (C-78) | Extended |
-| Cross-cutting: authentication, environment configuration, error handling, graceful shutdown, health checks, input validation, licence check, logging, metrics, pagination, testing | 07 — Cross-cutting, agent-profile rows (ADR-098 item 6) | Extended |
-
-What does not carry across: Deep Agents, LangGraph and its checkpointer (the harness and the datastore take their place); the Python connector plug-in contract (replaced by MCP); a sampling temperature and Gemini models (ADR-098 item 3, OQ-65). Each is reported by the check command and the start-up report (G9).
+The agent profile does not offer Deep Agents, LangGraph and its checkpointer (the harness and the datastore take their place); the Python connector plug-in contract (replaced by MCP); a sampling temperature and Gemini models (ADR-098 item 3, OQ-65). Each is reported by the check command and the start-up report (G9).
 
 ### Knowledge agents (revision 0.61.0; ADR-112, ADR-113)
 
@@ -439,7 +402,7 @@ Before a new version applies its first migration the Journal copies the datastor
   *Amended in revision 0.61.0 (ADR-112, ADR-113): a page-backed fact's trust follows its concept's Open Knowledge Format verification — human-reviewed 1.0, machine-confirmed 0.9, unverified 0.8, documents still 0.5 — and a deprecated concept's facts are returned only when nothing else matches; draft and out-of-date marks travel with the fact. In a workspace connected to a front door, recall asks the front door through the Knowledge Query Client when its own answer is not confident (fewer than three facts above the reranker's threshold, or the question names a thing the front door knows and the workspace does not), or when the person asks to look wider, and fuses the two by rank; the recall record keeps each knowledge-agent fact's agent, repository, path, commit, section, "as of" and answer id, never its statement. In the agent profile it keeps a knowledge agent's graph in one scope of kind *knowledge*, lists the most-connected things for the table of contents, and never asks a front door.* *Depends on: + Knowledge Query Client.*
 
 - **Knowledge Service** (revision 0.10.12). Keeps each workspace's knowledge pages (ADR-057).
-  *Amended in revision 0.43.0 (ADR-098): in the agent profile it also keeps wrightrun's knowledge sources — chat history of enabled scopes, entries operators add and verify, and the agent's notes — ingested by the Job Runner and searched by ranked full-text match, and serves wrightrun's knowledge tools on the MCP Front.*
+  *Amended in revision 0.43.0 (ADR-098): in the agent profile it also keeps the hosted agent's knowledge sources — chat history of enabled scopes, entries operators add and verify, and the agent's notes — ingested by the Job Runner and searched by ranked full-text match, and serves the knowledge tools on the MCP Front.*
   *Amended in revision 0.51.0 (ADR-103): it exports and imports page files for team shares; a page's header records who first shared it and when; when two people changed the same page, the newer version is used and the other kept as an earlier version; a shared page citing a file on another person's computer is withheld from agents.*
   *Amended in revision 0.59.0 (ADR-110): another team's pages are kept read-only in a table of their own, apart from the workspace's pages and never exported; their links resolve within their own folder; a page is adopted as a new page of the workspace through the same checks.*
   *Amended in revision 0.60.0 (ADR-111): it gives the Memory Service each page's title, other names and links to other pages when it indexes the page, so the page's title names a thing and a link between pages becomes a link between things; it answers which page explains a thing, for "Explained in".*
@@ -448,7 +411,7 @@ Before a new version applies its first migration the Journal copies the datastor
   - **Freshness.** Compares the version of each cited source recorded on a page with the source's current version, from the File Service's watcher and the SharePoint and Confluence adapters, and marks the page "may be out of date". Re-checks before Ordin relies on a page.
   - **Serving.** Answers *search pages* and *read page* for sessions in the workspace through the MCP Front, withholding a page that cites a place the agent cannot read (Rules Engine). Gives the Memory Service each page's sections to index, and the File Service's search index the page text.
   - **Agents' reference.** Lists each installed package's `knowledge/` folder as read-only pages.
-  - **Owns:** the knowledge pages of every workspace. *Amended in revision 0.48.0: in the agent profile it also owns knowledge entries and the agent's notes, whose types are imported from wrightrun's domain (`agent-wright-runtime/docs/design/agent-runtime/04-domain.md`), because this HLD gives them no fields.*
+  - **Owns:** the knowledge pages of every workspace. *Amended in revision 0.48.0: in the agent profile it also owns knowledge entries and the agent's notes; this HLD gives their types no fields.*
   - **Depends on:** File Service, Workspace Service, Memory Service, Rules Engine, Push Service (publishing a page to Confluence), Journal. *Amended in revision 0.48.0 (ADR-100): + MCP Front; it implements the MCP Front's `ToolProvider` and registers its tools with the MCP Front at start.*
   - *Amended in revision 0.55.0 (ADR-107):* adds a lookup of the question, the same ranked search with no model, used by the knowledge-lookup context step; chat-history ingest also reads thread replies.
   *Amended in revision 0.61.0 (ADR-112): every page file is an Open Knowledge Format 0.2 concept. Beside ordin's own keys it writes `type` (Explanation, How-to, Decision, Reference or Glossary; Explanation by default), `title`, a one-sentence `description`, `tags` and `generated`, adds a `verified` entry with the person's Git host login when the person writes or edits a page or accepts **Use the update**, and gives each `sources` entry `resource`, `id` and `last_modified`; it reads `status` and `stale_after`. `index.md` and `log.md` are never pages; it writes the knowledge folder's `index.md` when pages change. Links it writes are standard Markdown links to the page's path; `[[Title]]` links are still read and left as typed. It reads concepts written by other producers as pages, tolerating unknown types and keys, broken links and a missing index, and keeps every key and `sources` field it does not own, byte for byte, when it rewrites a file. It gives the Memory Service each page's trust and status, and its Open Knowledge Format reader and writer are the ones the Knowledge Reader uses.*
@@ -562,7 +525,7 @@ Before a new version applies its first migration the Journal copies the datastor
   - `apm.yml` (name, version);
   - the commands, skills, instructions, knowledge and loop texts the package deploys;
   - the build report;
-  - `wrightrun-declaration.yaml` when present.
+  - `ordin-declaration.yaml` when present.
 
   It derives the agent's task list (its commands), its declared tools and connections, its authority (document-only, system-changing or routing-only, as the builder states it) and the parts the application cannot carry across. Text it reads is data; it obeys none of it.
   - **Owns:** the parsed package model per instance.
@@ -585,7 +548,7 @@ Before a new version applies its first migration the Journal copies the datastor
   - *Amended in revision 0.55.0 (ADR-107):* the Supervisor asks for the input check before the harness starts and the output check on the final text, and records the checks and every context step's outcome and size on the run summary; it no longer reads a content-filter block from the harness's output.
   - *Amended in revision 0.60.0 (ADR-111):* before a task session of an agent whose package carries a memory part starts, the Supervisor registers that agent's memory rules with the Memory Service (and clears any earlier rules when the package now carries none); rules are not cleared when the session ends, so a crew member of the same agent keeps its checks; the session is then offered the memory server's *remember* and *recall*. An agent with no memory part gets no memory.
 
-- **Runtime Adapter interface.** One interface for every kind of agent. Its verbs follow wrightrun's caller vocabulary (ADR-003):
+- **Runtime Adapter interface.** One interface for every kind of agent. Its verbs follow the caller vocabulary (ADR-003):
   - start a run with a command and arguments, or with free text;
   - receive progress events where the route offers them;
   - receive a pause for a decision;
@@ -643,24 +606,24 @@ Before a new version applies its first migration the Journal copies the datastor
   - **Owns:** session handles and the mapping of SDK events to run events.
   - **Depends on:** Copilot CLI server, Rules Engine, Identity and Credentials. *Amended in revision 0.48.0 (ADR-100): + Runtime Adapter interface, which it implements; + MCP Front and Hook Relay, because Craft and sandbox tools reach every harness through the MCP Front (ADR-037) and every harness runs the ordin hook (ADR-045). The diagram's edges to the Craft Toolkit, the Sandbox and the Project Service do not hold.* *Amended in revision 0.49.0 (`/spec`): the permission handler and the SDK's pre-tool-use hook both call the Hook Relay in process, so the decision, the approval hold and fail-closed are the Hook Relay's single implementation; no hook file is written into the agent folder.*
 
-- **wrightrun HTTP Adapter.** Reaches a wrightrun deployment's caller interface:
+- **Remote HTTP Adapter.** Reaches a remote agent's caller interface:
   - starts a run on a new or existing thread;
-  - polls the run's state, because wrightrun sends no partial output (wrightrun A-33);
+  - polls the run's state, because the remote agent sends no partial output;
   - resumes a paused run with approve or reject when the person decides in the application;
   - reads the result.
 
-  It offers no cancel, because wrightrun has none in its first release. It queues a second request for a thread until the first ends, because wrightrun refuses a second run on a busy thread (wrightrun ADR-064).
+  It offers no cancel, because the remote caller interface has none. It queues a second request for a thread until the first ends, because the remote agent refuses a second run on a busy thread.
   *Amended in revision 0.43.0 (ADR-098): this becomes the **Hosted Agent Adapter**. It reaches a hosted ordin agent's caller interface with the person's company sign-in, follows the run's event stream instead of polling, and offers cancel; it still queues a second request on a busy thread.*
   - **Owns:** remote run handles. *Amended in revision 0.49.0 (`/spec`): held in memory and in the run handle the Session Supervisor journals; the adapter keeps no table, because it depends on Identity and the Runtime Adapter interface only (ADR-100).*
   - **Depends on:** Identity and Credentials (OIDC token).
 
-- **Slack Thread Adapter.** Reaches a wrightrun agent through Slack, as the person (ADR-008):
+- **Slack Thread Adapter.** Reaches a remote agent through Slack, as the person (ADR-008):
   - posts a message that mentions the agent, in a thread of the dedicated channel, with the person's user token;
   - polls that thread for the agent's replies;
   - treats the reply as the run's result.
 
   *From revision 0.43.0 (ADR-098) the agent it reaches is a hosted ordin agent.*
-  When the agent asks for an approval in Slack, the adapter reports the run as paused and shows a link to the thread; the decision is made in Slack. It requires that the remote agent's trigger delivers into the thread (`delivery: thread`), because wrightrun's default private reply (`chat_postEphemeral`, wrightrun A-16) cannot be read back (ADR-009).
+  When the agent asks for an approval in Slack, the adapter reports the run as paused and shows a link to the thread; the decision is made in Slack. It requires that the remote agent's trigger delivers into the thread (`delivery: thread`), because the agent's default private reply (`chat_postEphemeral`) cannot be read back (ADR-009).
   - **Owns:** thread bindings per remote agent. *Amended in revision 0.49.0 (`/spec`): held in memory and in the run handle the Session Supervisor journals; the adapter keeps no table, because it depends on Identity and the Runtime Adapter interface only (ADR-100).*
   - **Depends on:** Identity and Credentials (Slack user token). *Amended in revision 0.49.0:* the approval to post as the person is raised before the adapter is called — by the Rules Engine's decision on Ordin's `delegate` call in the MCP Front, or by the Crew Orchestrator's approval point — because the Slack Thread Adapter does not depend on the Approval Service (ADR-100).
 
@@ -694,7 +657,7 @@ Before a new version applies its first migration the Journal copies the datastor
   - **Out:** Ordin's replies; approval and question cards with buttons, each button carrying a random single-use card reference; files; images; and edits of earlier cards once decided. Everything *Needs you* would show is sent as it happens.
   - **Text forms of blocks:** every block of the fixed catalogue has a text form (11 — §5.23); a block without one says so and saves its content as a file in the workspace.
   - **Commands:** **/stop** pauses every run; **/status** lists what is running; from revision 0.19.0, **/run** starts a saved workflow and **/triggers** lists triggers (ADR-074).
-  - **Owns:** the pairing (one chat account per installation), open card references and the channel's send queue within its rate limit. *Amended in revision 0.49.0 (`/spec` Phase 3):* pending questions and delivered replies, as wrightrun's chat connector kept them.
+  - **Owns:** the pairing (one chat account per installation), open card references and the channel's send queue within its rate limit. *Amended in revision 0.49.0 (`/spec` Phase 3):* pending questions and delivered replies.
   - **Depends on:** Ordin Host, Approval Service, Dictation Service, Workspace Service, Journal, Organisation Profile (allowed channels, A-40). *Amended in revision 0.48.0 (ADR-100): the Dictation Service is removed, because voice notes are answered with fixed text on the server (ADR-078).* *Amended in revision 0.49.0 (`/spec` Phase 3):* + Retention and Erasure, whose scope registry enables a scope.
   - *Amended in revision 0.55.0 (ADR-107):* the Gateway runs the configured **context steps** before the model (thread, images, channel documents, knowledge lookup, recent messages, precedence note); decides **list-backed link** buttons by keywords in fixed code; posts a hand-off to its target channel with mentions and offers it only when it has a route; replaces an asker-only reply after a button is used; and shows the **working** signal while a run is queued or running.
 
@@ -706,7 +669,7 @@ Before a new version applies its first migration the Journal copies the datastor
   - **Depends on:** Identity and Credentials (bot token), Channel Gateway.
 
 - **Slack Channel Adapter** (revision 0.21.0; ADR-076). The Channel Gateway's second adapter, for the server installation's Slack app:
-  *Amended in revision 0.43.0 (ADR-097, ADR-098): in the agent profile it is the hosted agent's chat connection: it answers mentions, commands and thread mentions in enabled channels and direct messages from listed users, enables and disables channels as the agent's account is added and removed (checked against Slack's list once an hour), and offers reply actions, the settings form, entry commands, job commands and a version command, as wrightrun's chat connector does. In the scaled shape it runs in instances started in the chat role.*
+  *Amended in revision 0.43.0 (ADR-097, ADR-098): in the agent profile it is the hosted agent's chat connection: it answers mentions, commands and thread mentions in enabled channels and direct messages from listed users, enables and disables channels as the agent's account is added and removed (checked against Slack's list once an hour), and offers reply actions, the settings form, entry commands, job commands and a version command. In the scaled shape it runs in instances started in the chat role.*
   - connects by Socket Mode (an outbound WebSocket opened with the app-level token), acknowledges each envelope on receipt, and reconnects with backoff from 1 second to 5 minutes, never giving up;
   - accepts only the paired Slack user identifier in that workspace's direct message with the app;
   - sends cards as Block Kit messages whose button values are single-use card references, and updates them once decided; reads the words **stop**, **status**, **run** and **triggers** in the direct message.
@@ -764,12 +727,12 @@ Before a new version applies its first migration the Journal copies the datastor
   - **Depends on:** Identity and Credentials (NATS credentials), Organisation Profile (servers, TLS, allowed subjects).
 
 - **Rules Engine.** A fixed-code, deterministic evaluator. It makes no model call (ADR-005, ADR-007). *From revision 0.34.0 it also applies each installed agent's own tool policy — prohibited verbs, forbidden flags, actions sent for approval — which can only narrow what is allowed (ADR-090).* It decides:
-  - the declaration's gates, tool-call rules and argument rules for local sessions, with the semantics of wrightrun's ControlEvaluator spec;
+  - the declaration's gates, tool-call rules and argument rules for local sessions, with the Rules Engine's full gate semantics;
   - the application's own policy: the agent-folder and folder-grant limits (grants resolved per workspace), the shell-command policy and the approval policy for externally visible actions.
   - *Amended in revision 0.55.0 (ADR-107):* the Rules Engine owns the **content check**: at the start of a hosted run it sends the question, and at the end the final answer, to the checker a `content-check` control names, through a trait it owns and the program implements over the Connection Binder's checker operation (ADR-100 form); a block, or an unreachable checker under the default, ends the run with the safe reply or retries once without gathered context.
 
-  Each decision is one of allow, deny, or ask a person. Every decision is journalled with the rule that produced it. The engine is tested against the scenarios of wrightrun's spec set that apply to a local session (ADR-007).
-  *Amended in revision 0.43.0 (ADR-098): the engine implements wrightrun's ControlEvaluator semantics in full, for every profile: at the start of a run, before a tool call and at the end of a run, with counters and locks in the datastore and patterns matched by the Rust `regex` crate. In the agent profile it also decides by sub-agent (the reviewer reads and searches only, C-78), allows an approved call once on resume (C-80), and applies ADR-097's approver rules through the Approval Service. There is no second implementation.*
+  Each decision is one of allow, deny, or ask a person. Every decision is journalled with the rule that produced it. The engine is tested against the scenarios that apply to a local session (ADR-007).
+  *Amended in revision 0.43.0 (ADR-098): the engine implements the full gate vocabulary for every profile: at the start of a run, before a tool call and at the end of a run, with counters and locks in the datastore and patterns matched by the Rust `regex` crate. In the agent profile it also decides by sub-agent (the reviewer reads and searches only, C-78), allows an approved call once on resume (C-80), and applies ADR-097's approver rules through the Approval Service. There is no second implementation.*
   - **Owns:** loaded rule sets per instance; the application policy.
   - **Depends on:** Approval Service. *Amended in revision 0.48.0 (ADR-100): + Journal, because every decision is journalled; + Organisation Profile, from which the application policy comes.* *Amended in revision 0.49.0 (`/spec` Phase 3):* on *ask* it opens the approval through the Approval Service before it returns, so the Hook Relay, the MCP Front and the Copilot adapter all receive the approval to wait on. It owns `RulesHost`, which the program implements for work-folder facts, settings, runs in progress, and card and start-up wording (ADR-100 item 1).
 
@@ -802,7 +765,7 @@ Before a new version applies its first migration the Journal copies the datastor
 
 - **Identity and Credentials.** Signs the person in:
   - GitHub, for Copilot;
-  - the organisation's OIDC provider, for wrightrun;
+  - the organisation's OIDC provider, for hosted agents;
   - Slack, as a user, for the Slack route;
   - *from revision 0.15.0 (ADR-070)*, the company's mail system: Microsoft, adding the mail permissions to the SharePoint sign-in (C-43), or Google (C-44), asked the first time a workspace links email;
   - *from revision 0.16.0 (ADR-071)*, the company's own mail server: its single sign-on where the profile says the servers accept it, otherwise the person's mail password or app password, kept in the keychain and handed only to the Mail Service's IMAP and SMTP adapter. After one refused sign-in it stops and asks the person again, so a stale password never locks the account.
@@ -816,7 +779,7 @@ Before a new version applies its first migration the Journal copies the datastor
 - **Organisation Profile.** Reads the organisation profile from the address the installer carries, verifies its signature, and serves its settings to the rest of the core:
   - the marketplace; *from revision 0.25.0 the agent repositories, with whether the person may add more from revision 0.27.0 (ADR-082, ADR-086);*
   - the executable-trust policy; *from revision 0.25.0 over tool bindings and hooks (ADR-082);*
-  - the remote agent catalogue (each wrightrun agent with its route, address and identity settings);
+  - the remote agent catalogue (each hosted agent with its route, address and identity settings);
   - the Slack workspace and dedicated channel;
   - the approved ArtCraft apps with pinned versions, and the file-type map;
   - identity-provider settings;
@@ -911,7 +874,7 @@ Before a new version applies its first migration the Journal copies the datastor
 
 **Agent profile components** (revision 0.43.0; ADR-097, ADR-098). These run only on an ordin server in the agent profile, and in the check and run-once commands where marked. Each is a module under ADR-096's rules: one service interface, its own tables, dependencies as listed.
 
-- **Agent Configuration.** Reads the agent configuration file (wrightrun's format, with ADR-097's optional keys) and checks it against its schema. An unknown key, a missing required key, a credential value where a variable name is expected, a rule or setting that names something that does not exist, a value that would make a bundle path writable or weaken a package's gate, and a schedule shorter than the run limit are each an error that names the key, as wrightrun's configuration validator states them. It refuses an agent configuration that names Copilot until C-75 is settled.
+- **Agent Configuration.** Reads the agent configuration file (ordin's format, with ADR-097's optional keys) and checks it against its schema. An unknown key, a missing required key, a credential value where a variable name is expected, a rule or setting that names something that does not exist, a value that would make a bundle path writable or weaken a package's gate, and a schedule shorter than the run limit are each an error that names the key. It refuses an agent configuration that names Copilot until C-75 is settled.
   - **Owns:** the configuration schema and its versions.
   - **Depends on:** none.
   *Amended in revision 0.61.0 (ADR-113): the configuration may carry a `knowledge-agent` section — the repositories and glossaries to read with the connection each uses, the audience groups and the claim that carries them, the front doors allowed to ask and the proxies to ask, the reading budget, the fetch interval, the hot-copy threshold, the MCP endpoint switch and the sources record with its retention. The check refuses an empty audience, a repository without the operator's statement that its whole audience may read it, an address that is not HTTPS, and lists over their limits.*
@@ -923,9 +886,9 @@ Before a new version applies its first migration the Journal copies the datastor
 - **Agent Loader.** Obtains the named agent release at start and verifies its digest; refuses a release prepared with a runtime or contract version outside the range this ordin supports, and a datastore schema older than ordin needs; builds what each run's harness session is given: the bundle as the working folder, read-only; the model settings; the tools the Connection Binder exposes; the reviewer and general-purpose sub-agents under the Rules Engine; the controls; and the paths of the single-call answer.
   - **Owns:** the loaded release.
   - **Depends on:** Agent Configuration, Model Policy, Connection Binder, Rules Engine, File Service. *Amended in revision 0.49.0 (`/spec` Phase 3):* it owns `LoaderStore`, which the server program implements over the Journal, for the schema version, the release record and the start-up report (ADR-100 item 1).
-  It also builds the start-up report (08 — Interfaces) with wrightrun's items, and logs it once when an instance starts.
+  It also builds the start-up report (08 — Interfaces), and logs it once when an instance starts.
 
-- **Caller API.** The agent profile's HTTP routes, served by instances in the requests role: the caller interface (wrightrun-compatible, plus one run's event stream and cancel), one intake route for each intake, the operator routes and the work-folder routes, health and metrics. It executes no run: it records an accepted run in the Run Queue and answers with the thread and run identifiers. A thread takes one run at a time.
+- **Caller API.** The agent profile's HTTP routes, served by instances in the requests role: the caller interface (with one run's event stream and cancel), one intake route for each intake, the operator routes and the work-folder routes, health and metrics. It executes no run: it records an accepted run in the Run Queue and answers with the thread and run identifiers. A thread takes one run at a time.
   - **Owns:** the routes, the error form, the page form.
   - **Depends on:** Caller Authentication, Run Queue, File Service, Settings Store, Knowledge Service, Retention and Erasure, Rules Engine (intake limits), Telemetry. *Amended in revision 0.49.0 (`/spec` Phase 3):* + Approval Service, for the approver card routes a desktop reaches by role (ADR-097 item 9). It also serves an approver's open cards and their presses, with the card's single-use reference (routes to be named with the Hosted Agent Adapter; Gap G-HAA-2), and reaches the Job Runner for the operator job routes through an interface the Caller API owns (`JobDesk`, ADR-100).
   *Amended in revision 0.61.0 (ADR-113): when the configuration has a `knowledge-agent` section it also serves the knowledge query route group — query, table of contents (also as an Open Knowledge Format `index.md`), about, and a change stream — and a read-only MCP endpoint, unless turned off, mounted from the Knowledge Query Server and kept apart from the caller interface.* *Depends on: + Knowledge Query Server.*
@@ -940,7 +903,7 @@ Before a new version applies its first migration the Journal copies the datastor
   - **Depends on:** the datastore.
 
 - **Duty Timer.** Fires the schedule entries of the running release. The run of one firing is queued in one statement on the Run Queue's own records, unique by entry and due instant, so that one firing starts one run across instances; the instance whose call queued it then records the firing; a firing older than one minute is not made up. *Amended in revision 0.49.0 (`/spec` Phase 3): until this revision the firing was recorded and its run queued in one statement.*
-  - **Owns:** when an entry is due and which instance asks. *Amended in revision 0.48.0: it also owns the schedule firings, whose type is imported from wrightrun's domain, because this HLD gives it no fields.*
+  - **Owns:** when an entry is due and which instance asks. *Amended in revision 0.48.0: it also owns the schedule firings; this HLD gives their type no fields.*
   - **Depends on:** Agent Configuration, Run Queue, Telemetry. *Amended in revision 0.49.0 (`/spec` Phase 3):* + Journal and Artefact Store, which holds the schedule firings it owns.
   *Amended in revision 0.61.0 (ADR-113): it owns a built-in duty interface; a knowledge agent's fetch-and-read cycle is a built-in duty, `knowledge_fetch`, fired on the configured interval with one firing per interval across instances, which calls the Knowledge Reader instead of starting a harness run.*
 
@@ -953,12 +916,12 @@ Before a new version applies its first migration the Journal copies the datastor
   - **Owns:** the model settings of the loaded release.
   - **Depends on:** Agent Configuration, Identity and Credentials (the organisation key).
 
-- **Settings Store.** Keeps the values of declared settings by scope: read fresh on every use, changed through the chat's settings form, the entry commands and the operator routes, with wrightrun's edit rules.
-  - **Owns:** setting values. *Amended in revision 0.48.0: the setting value type is imported from wrightrun's domain, because this HLD gives it no fields.*
+- **Settings Store.** Keeps the values of declared settings by scope: read fresh on every use, changed through the chat's settings form, the entry commands and the operator routes.
+  - **Owns:** setting values. *Amended in revision 0.48.0: this HLD gives the setting value type no fields.*
   - **Depends on:** Agent Configuration, the datastore.
 
 - **Job Runner.** Executes work that makes no model call and is not a run: knowledge ingest and the retention job. A job is requested by writing its record; one instance takes it with a lease and resumes from its checkpoint after a lapse; a second job for the same key is refused while one is requested or running; progress is readable by operators and chat users.
-  - **Owns:** job records, the configuration's job timers. *Amended in revision 0.48.0: the job record type is imported from wrightrun's domain, because this HLD gives it no fields.*
+  - **Owns:** job records, the configuration's job timers. *Amended in revision 0.48.0: this HLD gives the job record type no fields.*
   - **Depends on:** Knowledge Service, Retention and Erasure, the datastore, Telemetry.
 
 - **Retention and Erasure.** Applies the configuration's retention period for each kind of stored content, and erases the stored content of one person or of one scope on an operator's request, with a statement of what it covers and what it does not.
@@ -966,7 +929,7 @@ Before a new version applies its first migration the Journal copies the datastor
   - **Depends on:** every module that keeps content by scope, through their service interfaces. *Amended in revision 0.49.0 (`/spec` Phase 3):* it owns `RetainedContent`, which the Channel Gateway or the Slack Channel Adapter, the Job Runner, and the program over the Rules Engine implement for content kept by modules built after it (ADR-100 item 1).
 
 - **Telemetry.** Prometheus counters on every instance, and OpenTelemetry traces sent to the organisation's collector when the configuration switches them on, with no content in a span. In the agent profile only (A-10 holds elsewhere). *Amended in revision 0.49.0 (`/spec` Phase 3):* counters of modules that do not depend on Telemetry (Run Queue, Rules Engine, Session Supervisor, Slack Channel Adapter, Knowledge Service, Settings Store) are recorded by the ordin server program from their Journal events.
-  - **Owns:** metric and span names, fixed in `/spec` from wrightrun's.
+  - **Owns:** metric and span names, fixed in `/spec`.
   - **Depends on:** none.
 
 - **Knowledge Query Client** (revision 0.61.0; ADR-113). The asking side of knowledge queries, in every program. On a desktop or personal server it keeps each workspace's front-door connections, sends a question — the question and up to four sub-queries, never the conversation — to each connection in parallel with the person's company sign-in, and fuses the answers by rank; in the agent profile a front door uses it to ask its proxies with the agent's own service identity. It applies the deadlines (first result by 1 s, **More found** until 5 s), asks a backup proxy covering the same repositories when the first has not answered after 300 ms, carries the hop budget and the list of agents visited, keeps connections open between questions, and caches each front door's table of contents to tell when a question names a thing the workspace does not know.
@@ -1003,7 +966,7 @@ Four control loops are kept separate. This design places them as follows:
 
 | Loop | Owner in this design |
 |---|---|
-| Agent reasoning and tool use | The Copilot CLI server (local) or wrightrun (remote). The package's own control loop text guides the model. *From revision 0.43.0 (ADR-098): the vendor harness in every case — on the desktop, the personal server and a hosted ordin agent.* |
+| Agent reasoning and tool use | The Copilot CLI server (local) or a hosted agent (remote). The package's own control loop text guides the model. *From revision 0.43.0 (ADR-098): the vendor harness in every case — on the desktop, the personal server and a hosted ordin agent.* |
 | Business workflow | One agent: the package's command and loop, bounded by the Session Supervisor. A crew: the Crew Orchestrator, directed by the coordinator. |
 | Runtime supervision | Session Supervisor: timeouts, failures, cancellation and budgets. |
 | Knowledge and memory lifecycle | Ordin's memory: the Memory Service (ADR-030). The workspace's knowledge pages: the Knowledge Service (ADR-057). Each package's own `memory` skill still writes `memory/` in its agent folder; the application shows and edits those pages in the agent's details. *Until revision 0.10.12 this row said the application adds no store of its own, which ADR-030 had already reversed.* |

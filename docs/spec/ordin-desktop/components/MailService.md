@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (the result of `mail.save_attachment` and `email_save_attachment` is named `SavedAttachment`, apart from the File Service's `SavedFile`) · amended January 2026 (`MAIL_TLS_FAILED`'s sentence sends the person to no one; user decision)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-mail` · **Build phase:** 7 · **Programs:** D P
 > **Dependencies:** MCP Front, Identity, Rules Engine, Approval Service, File Service, Workspace Service, Organisation Profile, Journal
 
@@ -177,7 +177,7 @@ pub struct ExternalAction {
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum ExternalActionKind { SlackPost, ConnectionWrite, WrightrunRunStart, EmailSend, OriginPush, CopyPublish, TelegramPost, PullRequestOpened, HandoverWritten }
+pub enum ExternalActionKind { SlackPost, ConnectionWrite, HostedRunStart, EmailSend, OriginPush, CopyPublish, TelegramPost, PullRequestOpened, HandoverWritten }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExternalActionState { Sent, Confirmed, UnknownOutcome, Refused }

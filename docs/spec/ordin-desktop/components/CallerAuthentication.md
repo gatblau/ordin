@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended January 2026 (no sentence sends the person to IT; user decision)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-caller-auth` · **Build phase:** 2 · **Programs:** A
 > **Dependencies:** Agent Configuration
 
@@ -22,11 +22,11 @@
 
 ## Purpose
 
-Caller Authentication verifies the identity-provider token of every request to a hosted agent's HTTP routes except health, metrics and a signed intake, in ordin's own code: signature against the provider's published keys, then issuer, audience and expiry, then the role from the one claim the agent configuration names (02:797–799, ADR-098 item 6 *Authentication and roles*, wrightrun `AuthenticationCheck.md`). It owns the table that gives every route its least role; a route the table does not hold is refused, and the Caller API refuses to start with one (wrightrun R-11). A caller starts runs and reads, follows, resumes and cancels its own; an operator may do all that and use the operator and work-folder routes. It also tells whether the token's holder is one of the configuration's approvers (ADR-097 item 4) and checks the company sign-in of an ordin desktop that reaches the agent by role, with the same verification (ADR-097 item 9; 03 *A desktop uses a hosted agent by role*).
+Caller Authentication verifies the identity-provider token of every request to a hosted agent's HTTP routes except health, metrics and a signed intake, in ordin's own code: signature against the provider's published keys, then issuer, audience and expiry, then the role from the one claim the agent configuration names (02:797–799, ADR-098 item 6 *Authentication and roles*). It owns the table that gives every route its least role; a route the table does not hold is refused, and the Caller API refuses to start with one. A caller starts runs and reads, follows, resumes and cancels its own; an operator may do all that and use the operator and work-folder routes. It also tells whether the token's holder is one of the configuration's approvers (ADR-097 item 4) and checks the company sign-in of an ordin desktop that reaches the agent by role, with the same verification (ADR-097 item 9; 03 *A desktop uses a hosted agent by role*).
 
 ## Approach
 
-One `Verifier`, built once per instance from the configuration's `auth` section, with an in-memory key-set cache whose timing rules are wrightrun's (300 s lifetime, 30 s cooldown on an unknown `kid`, 5 s fetch limit, 10 s back-off after a failed fetch, 30 s clock leeway), plus pure functions over a fixed route table. JWT decoding and signature checks use the `jsonwebtoken` crate, adopted for this component in 05 under decision 80 (SA-RECON-01) and already in the workspace (`memory/Cargo.toml:47`; its JWK decoding is used at `memory/src/auth/jwks.rs:11-12,106`), and the key set is fetched with `reqwest` (SA-HTTP-02). Error prefix: `AUTH_` (wrightrun's codes, kept unchanged because callers parse them, SA-ENV-02). Rejected: an HTTP middleware that decides everything — the own-runs rules need the run's record, which only the route reads. Rejected: caching keys without expiry — a key the provider removed would stay accepted until a restart.
+One `Verifier`, built once per instance from the configuration's `auth` section, with an in-memory key-set cache with these timing rules (300 s lifetime, 30 s cooldown on an unknown `kid`, 5 s fetch limit, 10 s back-off after a failed fetch, 30 s clock leeway), plus pure functions over a fixed route table. JWT decoding and signature checks use the `jsonwebtoken` crate, adopted for this component in 05 under decision 80 (SA-RECON-01) and already in the workspace (`memory/Cargo.toml:47`; its JWK decoding is used at `memory/src/auth/jwks.rs:11-12,106`), and the key set is fetched with `reqwest` (SA-HTTP-02). Error prefix: `AUTH_` (callers parse them, SA-ENV-02). Rejected: an HTTP middleware that decides everything — the own-runs rules need the run's record, which only the route reads. Rejected: caching keys without expiry — a key the provider removed would stay accepted until a restart.
 
 ### Reconciliation assumptions
 
@@ -43,7 +43,7 @@ One `Verifier`, built once per instance from the configuration's `auth` section,
 
 ### From Agent Configuration (types in `ordin_types::domain::agent_profile`, copied from AgentConfiguration.md; reconciliation rows 589, 591, N60, N125)
 
-wrightrun's `auth` section (YAML keys with hyphens) and ADR-097's optional approver list:
+The agent configuration's `auth` section (YAML keys with hyphens) and ADR-097's optional approver list:
 
 ```rust
 // Copied from AgentConfiguration.md (`ordin_types::domain::agent_profile`); the derive and serde attributes are the ones
@@ -80,14 +80,14 @@ pub struct ApproverUser {
 
 | Constant | Value | Source |
 |---|---|---|
-| `KEY_SET_SECONDS` | 300 | wrightrun `AuthenticationCheck.md` |
-| `KEY_COOLDOWN_SECONDS` | 30 | wrightrun |
-| `KEY_FETCH_TIMEOUT_SECONDS` | 5 | wrightrun |
-| `KEY_RETRY_SECONDS` | 10 | wrightrun |
-| `LEEWAY_SECONDS` | 30 | wrightrun |
-| `MAX_SUBJECT_CHARS` | 255 | wrightrun |
+| `KEY_SET_SECONDS` | 300 | this spec |
+| `KEY_COOLDOWN_SECONDS` | 30 | this spec |
+| `KEY_FETCH_TIMEOUT_SECONDS` | 5 | this spec |
+| `KEY_RETRY_SECONDS` | 10 | this spec |
+| `LEEWAY_SECONDS` | 30 | this spec |
+| `MAX_SUBJECT_CHARS` | 255 | this spec |
 | `MAX_TOKEN_BYTES` | 16,384 | *chosen here*: a bearer token longer than this is refused before decoding |
-| Accepted algorithms | `RS256`, `RS384`, `RS512`, `ES256`, `ES384`, `PS256`, `PS384`, `PS512` | wrightrun's nine less `ES512`, which `jsonwebtoken::Algorithm` does not offer *(assumed here: the crate's enum has no ES512 variant; a configuration naming it is refused at build)* |
+| Accepted algorithms | `RS256`, `RS384`, `RS512`, `ES256`, `ES384`, `PS256`, `PS384`, `PS512` | the nine RS, ES and PS algorithms less `ES512`, which `jsonwebtoken::Algorithm` does not offer *(assumed here: the crate's enum has no ES512 variant; a configuration naming it is refused at build)* |
 
 No environment variable is read by this crate.
 
@@ -163,7 +163,7 @@ impl AuthError {
 
 Not offered here: the Memory Service's `CallerAuthenticator` (`validate(bearer, correlation_id) -> Result<ScopeContext, AuthError>`). The Memory Service implements it itself with its `InProcessAuthenticator`, which mints a per-call bearer for a context it builds; no identity-provider token reaches it, so this crate has no adapter for it (reconciliation row 432, SA-RECON-02).
 
-**The route table, complete** (wrightrun's 28 entries, the two routes ADR-098 item 2 adds, and the Caller API's two approver-card routes; the added paths are *chosen here*):
+**The route table, complete** (28 base entries, the two routes ADR-098 item 2 adds, and the Caller API's two approver-card routes; the added paths are *chosen here*):
 
 | Method | Route path | Least role |
 |---|---|---|
@@ -200,7 +200,7 @@ Not offered here: the Memory Service's `CallerAuthenticator` (`validate(bearer, 
 | `GET` | `/v1/approvals` | caller (the Caller API also requires `approver`; SA-CLOSE-02) |
 | `POST` | `/v1/approvals/{approval_id}/decision` | caller (the Caller API also requires `approver`; SA-CLOSE-02) |
 
-Thirty-two entries. `{*path}` is axum 0.8's wildcard form (SA-HTTP-01) of wrightrun's `{path:path}`. `HEAD` is looked up as `GET`.
+Thirty-two entries. `{*path}` is axum 0.8's wildcard form (SA-HTTP-01). `HEAD` is looked up as `GET`.
 
 **Which component makes which check.** This crate: the token's signature, issuer, audience, expiry, `sub`, the role, the approver flag, the route's least role, and that every route of the application is in the table. The Caller API: the own-runs rules (with `may_act`), the intake's signature, and whether the run's resume is open to callers when approvers are configured.
 
@@ -269,7 +269,7 @@ N/A — keys and tokens are held in memory only, for the times stated; this crat
 
 ## Error Table
 
-Statuses are those the Caller API answers (wrightrun registry, unchanged). The `AUTH_` prefix is carried from wrightrun and belongs to this crate alone (Error Handling, EH-D1): the Authoring Service's codes use `AUTHR_`.
+Statuses are those the Caller API answers. The `AUTH_` prefix belongs to this crate alone (Error Handling, EH-D1): the Authoring Service's codes use `AUTHR_`.
 
 | Condition | Status | Code | Response Body |
 |---|---|---|---|
@@ -417,7 +417,7 @@ Feature: Caller Authentication
 
 - **Performance targets:** with the key set kept, `verify` adds under 5 ms at p95 (one RSA or ECDSA check); `required_role` under 10 µs. A key fetch is bounded by 5 s and happens at most once per 300 s for known keys and once per 30 s for an unknown `kid`; during an outage one attempt per 10 s. Memory: one key set (a few kilobytes) per instance.
 - **Security:** only asymmetric algorithms; `none` and `HS*` cannot be configured and the algorithm list is passed to every decode. `exp`, `iss`, `aud`, `sub` required; leeway 30 s. No private key and no shared secret is held. The key address is read with no redirect and no credential. Every refusal of one code has one message. The token, its claims and the key set never appear in a log line or error; `subject` appears only in `auth_forbidden` and the `no-role` refusal, after verification. A 401 carries no `WWW-Authenticate` header. No rate limit (07 — Rate limiting: limits are declared controls).
-- **Observability:** agent profile only. Log events (target `ordin_caller_auth`): `auth_refused` (WARN; `code`, `reason`, `subject` for `no-role`), `auth_forbidden` (WARN; `subject`, `required`), `auth_keys_unavailable` (ERROR; `error`), `auth_route_unmapped` (ERROR; `method`, `route`). No counter (wrightrun lists none for this unit, and this crate does not depend on Telemetry). No trace span.
+- **Observability:** agent profile only. Log events (target `ordin_caller_auth`): `auth_refused` (WARN; `code`, `reason`, `subject` for `no-role`), `auth_forbidden` (WARN; `subject`, `required`), `auth_keys_unavailable` (ERROR; `error`), `auth_route_unmapped` (ERROR; `method`, `route`). No counter (this crate does not depend on Telemetry). No trace span.
 
 ## Gaps
 

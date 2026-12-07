@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (bundled agents, PKG-REC-1 to PKG-REC-4; Approved by the user 2026-01-10) · amended January 2026 (an installed agent's task forms, PKG-TF-1, ADR-119; Approved by the user January 2026) · amended January 2026 (PKG-REC-3 item 4: the bundled catalogue is re-indexed when its contents change; user decision) · amended January 2026 (no sentence sends the person to IT; user decision) · amended January 2026 (§C3: an update candidate is inspected in its bundle folder; user decision)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-package-catalogue` · **Build phase:** 7 · **Programs:** D P
 > **Dependencies:** Catalogue Service, Resolver and Compiler, Installers, Checker, Organisation Profile, Agent Folder Manager, Package Inspector, Journal
 

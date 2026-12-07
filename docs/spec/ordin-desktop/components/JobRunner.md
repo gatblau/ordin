@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-job-runner` · **Build phase:** 9 · **Programs:** A
 > **Dependencies:** Knowledge Service, Retention and Erasure, Journal, Telemetry
 
@@ -25,12 +25,12 @@ The Job Runner executes a hosted agent's work that makes no model call and is no
 
 ## Approach
 
-The job records are one table; every guarantee is one statement: "one requested or running job per key" is a partial unique index with `INSERT … ON CONFLICT DO NOTHING`; the take is `UPDATE … WHERE id = (SELECT … FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING` on PostgreSQL and the same statement under `BEGIN IMMEDIATE` on SQLite (wrightrun `JobRunner.md`, E-61). One instance executes one job at a time, with one task renewing the lease and watching for a stall beside the job's batches. Unlike wrightrun, where ingest and retention register job functions with the runner, here the runner calls the Knowledge Service's ingest step and the Retention step directly, because it depends on them (2B-3); job timer firings are recorded in this crate's own `job_timer_firings` table. Error prefix: `JOB_` (wrightrun's). Rejected: database advisory locks for the lease — a pool returns connections between statements, which ends a session lock. Rejected: a second table for checkpoints — a job has one current checkpoint, and saving it with the progress in the job's own row keeps the save one statement.
+The job records are one table; every guarantee is one statement: "one requested or running job per key" is a partial unique index with `INSERT … ON CONFLICT DO NOTHING`; the take is `UPDATE … WHERE id = (SELECT … FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING` on PostgreSQL and the same statement under `BEGIN IMMEDIATE` on SQLite (E-61). One instance executes one job at a time, with one task renewing the lease and watching for a stall beside the job's batches. The runner calls the Knowledge Service's ingest step and the Retention step directly, because it depends on them (2B-3); job timer firings are recorded in this crate's own `job_timer_firings` table. Error prefix: `JOB_`. Rejected: database advisory locks for the lease — a pool returns connections between statements, which ends a session lock. Rejected: a second table for checkpoints — a job has one current checkpoint, and saving it with the progress in the job's own row keeps the save one statement.
 
 ### Reconciliation assumptions
 
 - **SA-RECON-01** Knowledge ingest of chat history (ruling R14): the Knowledge Service owns the ingest logic and the index; the Job Runner owns the job record, the timers, the lease and the checkpoint, and calls the Knowledge Service for each step.
-- **SA-RECON-02** The Job Runner owns the outcome wording (`outcome_text`, wrightrun's) because the Channel Gateway's `notify_job_ended` sends the text it is given and adds nothing (ChannelGateway step 13).
+- **SA-RECON-02** The Job Runner owns the outcome wording (`outcome_text`) because the Channel Gateway's `notify_job_ended` sends the text it is given and adds nothing (ChannelGateway step 13).
 - **SA-RECON-03** Counters go through `Telemetry::record(TelemetryEvent::Job { … })` (ruling R4); migrations are `MigrationStep` tuples (R3); paging is 2C `Page<T>`/`Cursor`. Telemetry names the Knowledge Service's ingest step as the source of families 36–37 (Telemetry.md SA-CLOSE-01, K17); this crate emits neither.
 
 ## Shared Context
@@ -58,7 +58,7 @@ Paging (2C `ordin_types::paging`, decision 80: C-15): `Page<T> { items: Vec<T>, 
 ### From Knowledge Service (`ordin-knowledge`, copied from KnowledgeService.md; ruling R14)
 
 ```rust
-/// One page of an ingest of one chat-history source in one scope (wrightrun KnowledgeIngest).
+/// One page of an ingest of one chat-history source in one scope.
 pub struct IngestStep {
     pub checkpoint: serde_json::Value,    // differs from every earlier checkpoint of this job
     pub items_read: u64,                  // cumulative
@@ -98,7 +98,7 @@ impl Retention {
 
 ### From Agent Configuration, passed by the program (this crate does not depend on it)
 
-The timers are built by the program from `knowledge[]` entries of kind `chat-history` with `ingest-cron` and from `retention.cron` (wrightrun configuration keys), and passed as `JobTimer` values (below).
+The timers are built by the program from `knowledge[]` entries of kind `chat-history` with `ingest-cron` and from `retention.cron`, and passed as `JobTimer` values (below).
 
 ### From the Journal (`ordin-journal`, copied from JournalAndArtefactStore.md; ruling R3)
 
@@ -108,14 +108,14 @@ The timers are built by the program from `knowledge[]` entries of kind `chat-his
 
 | Constant | Value | Source |
 |---|---|---|
-| `LEASE_SECONDS` | 30 | wrightrun |
-| `LEASE_RENEW_SECONDS` | 10 | wrightrun |
-| `JOB_POLL_SECONDS` | 15 | wrightrun (A-21) |
-| `JOB_STALL_SECONDS` | 600 | wrightrun |
-| `JOB_STOP_GRACE_SECONDS` | 20 | wrightrun |
-| `MAX_CHECKPOINT_BYTES` | 1,048,576 | wrightrun |
-| `MAX_KEY_CHARS` | 400 | wrightrun |
-| `RETENTION_KEY` | `retention` | wrightrun |
+| `LEASE_SECONDS` | 30 | this spec |
+| `LEASE_RENEW_SECONDS` | 10 | this spec |
+| `JOB_POLL_SECONDS` | 15 | A-21 |
+| `JOB_STALL_SECONDS` | 600 | this spec |
+| `JOB_STOP_GRACE_SECONDS` | 20 | this spec |
+| `MAX_CHECKPOINT_BYTES` | 1,048,576 | this spec |
+| `MAX_KEY_CHARS` | 400 | this spec |
+| `RETENTION_KEY` | `retention` | this spec |
 
 ## Public Interface
 
@@ -133,7 +133,7 @@ pub enum JobState { Requested, Running, Finished, Failed }
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct JobProgress { pub items_read: u64, pub total: Option<u64>, pub started_at: Option<Timestamp> }
 
-/// The Job record entity (wrightrun's fields; owned here, 02:822 amendment).
+/// The Job record entity (owned here, 02:822 amendment).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct JobRecord {
     pub job_id: String,                  // UUIDv7
@@ -147,7 +147,7 @@ pub struct JobRecord {
     pub ended_at: Option<Timestamp>,
 }
 
-/// Share done and time left (wrightrun's one formula, A-37).
+/// Share done and time left (one formula, A-37).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ProgressView { pub items_read: u64, pub total: Option<u64>, pub share_done: Option<f64>, pub seconds_left: Option<u64> }
 pub fn progress_view(job: &JobRecord, now: chrono::DateTime<chrono::Utc>) -> ProgressView;
@@ -194,7 +194,7 @@ impl JobRunner {
 }
 pub fn check_key(kind: JobKind, key: &str) -> Result<(), JobError>;
 pub fn migrations() -> ordin_journal::ModuleMigrations;   // module "job_runner"; version 1 is the Data Model
-/// The one wording of a job's outcome sent to the chat user who asked (wrightrun ChatConnector `outcome_text`);
+/// The one wording of a job's outcome sent to the chat user who asked;
 /// None for a job that is neither finished nor failed.
 pub fn outcome_text(job: &JobRecord) -> Option<String>;
 
@@ -262,7 +262,7 @@ The log line of a finished job (JSON lines, SA-OBS-01):
 6. `checkpoint(job_id)`: `SELECT checkpoint FROM jobs WHERE id = ?`.
 7. `finish` / `fail(code)`: `UPDATE jobs SET state='finished'|'failed', [error_code=?,] ended_at=now, lease_holder=NULL, lease_expires_at=NULL WHERE id=? AND state='running' AND lease_holder=?`; 0 rows → `LeaseLost`.
 8. `get`, `latest(key)` (`ORDER BY created_at DESC, id DESC LIMIT 1`), `list(cursor)` (newest first, `(created_at, id) < (:c, :i)`, 101 rows; cursor = `Cursor::encode(&(created_at, id))`; `cursor.decode::<(Timestamp, String)>()` failing → `BadCursor`).
-9. Retention provider (`retained_content()`, content `Jobs`): `delete_older_than(cutoff, limit)` deletes at most `limit` jobs in `finished`/`failed` with `ended_at < cutoff` (never an open job); `count_scope` / `delete_scope(scope_id)` count or delete every ingest job of that scope in any state; `count_for_asker` / `delete_for_asker(connection, asker)` count, or rewrite, the records whose requester is `ChatConnection { connection, asker }`: the asker is replaced by the fixed text `"erased"` in `requested_by` and in `requested_by_asker` *(chosen here: 2C's `RunStarter::ChatConnection.asker` is a required string, so it cannot become null; the notifier sends nothing for `"erased"`)*; the records stay (wrightrun ADR-069). Log `job_records_changed` (INFO; `reason`, `count`), never the asker.
+9. Retention provider (`retained_content()`, content `Jobs`): `delete_older_than(cutoff, limit)` deletes at most `limit` jobs in `finished`/`failed` with `ended_at < cutoff` (never an open job); `count_scope` / `delete_scope(scope_id)` count or delete every ingest job of that scope in any state; `count_for_asker` / `delete_for_asker(connection, asker)` count, or rewrite, the records whose requester is `ChatConnection { connection, asker }`: the asker is replaced by the fixed text `"erased"` in `requested_by` and in `requested_by_asker` *(chosen here: 2C's `RunStarter::ChatConnection.asker` is a required string, so it cannot become null; the notifier sends nothing for `"erased"`)*; the records stay. Log `job_records_changed` (INFO; `reason`, `count`), never the asker.
 
 **`run_forever(stop)`**
 
@@ -285,7 +285,7 @@ The log line of a finished job (JSON lines, SA-OBS-01):
 18. Outcome: `lease-lost` → log `job_lease_lost`; write nothing (another instance has the job). `interrupted` → log `job_interrupted`; write nothing (the lease ends within 30 s and another instance resumes from the checkpoint). `stalled` → `fail("JOB_STALLED")`. `failed` → `fail(code)`; a panic of a step is caught by the spawned task and recorded as `JOB_FAILED` with the panic's type only. `finished` → `finish`. After `fail`: `telemetry.record(TelemetryEvent::Job { what: JobCounter::Failed, kind: k })`, log `job_failed` (WARN; `job_id`, `kind`, `key`, `instance`, `code`, `items_read`). After `finish`: `telemetry.record(TelemetryEvent::Job { what: JobCounter::Finished, kind: k })`, log `job_finished` (INFO; `items_read`, `seconds`). A `LeaseLost` from `fail`/`finish` → log `job_lease_lost`, nothing changes. Stop the lease task.
 19. **Notify.** After a successful `finish` or `fail`, and for each stalled record of step 13: when a notifier is given and `requested_by` is `ChatConnection` with an asker other than `"erased"`, `notifier.job_ended(&get(job_id))`; an error or panic in it is logged `job_notify_failed` and changes nothing.
 
-**`outcome_text(job)`** (wrightrun ChatConnector `outcome_text`, kept): `Finished` → `"The ingest you asked for finished: <items_read> items read."`; `Failed` → `"The ingest you asked for failed (<error_code>). An operator can read the cause in the log."`; for kind `Retention` the text begins `"The retention job"` in place of `"The ingest you asked for"`; any other state → `None`. The text names no channel and no content.
+**`outcome_text(job)`**: `Finished` → `"The ingest you asked for finished: <items_read> items read."`; `Failed` → `"The ingest you asked for failed (<error_code>). An operator can read the cause in the log."`; for kind `Retention` the text begins `"The retention job"` in place of `"The ingest you asked for"`; any other state → `None`. The text names no channel and no content.
 
 **`run_one(kind, key, stop)`**
 
@@ -419,7 +419,7 @@ Feature: Job Runner
     When request(Ingest, "channel-history/team-slack/C0456XYZ", ChatConnection("team-slack","U02ABCDEF")) is called
     And run_forever runs one turn
     Then the job is Finished with items_read from the last step
-    And wrightrun_jobs_started_total{kind="ingest"} and wrightrun_jobs_finished_total{kind="ingest"} each rose by 1
+    And ordin_jobs_started_total{kind="ingest"} and ordin_jobs_finished_total{kind="ingest"} each rose by 1
     And the notifier was called once with the finished record
     And outcome_text of that record is "The ingest you asked for finished: 1000 items read." when items_read is 1000
     And no log line holds "U02ABCDEF"
@@ -493,7 +493,7 @@ Feature: Job Runner
 
 - **Performance targets:** `request`, `take`, `renew`, `save` one or two statements each; p95 of `take` with 1,000 open jobs under 5 ms on PostgreSQL. A requested job starts within 15 s plus one take when a jobs instance is idle (A-21). One job at a time per instance; a deployment adds instances for more. An idle instance makes two statements per 15 s plus one firing insert per due timer. Memory per job: one 32-byte digest per saved checkpoint plus the checkpoint (≤ 1 MiB).
 - **Security:** no route and no agent tool reaches the runner; the operator routes reach `JobStore::request` and `list` only (through the Caller API). Statements are bound. Keys and instance names are logged; the asker's identifier, a checkpoint's content and an error's text are never logged.
-- **Observability:** agent profile only. Counters (names unchanged, SA-OBS-02): `wrightrun_jobs_started_total{kind}`, `wrightrun_jobs_finished_total{kind}`, `wrightrun_jobs_failed_total{kind}`; the failure code is in the record and the log line, not a label. Log events (target `ordin_job_runner`; each with `job_id`, `kind`, `key`, `instance` where a job is involved): `job_runner_started`, `job_timer_fired`, `job_taken`, `job_finished`, `job_failed` (WARN), `job_interrupted`, `job_lease_lost`, `job_notify_failed` (WARN), `job_db_unavailable` (WARN), `job_records_changed`, `job_runner_stopped`. No trace span.
+- **Observability:** agent profile only. Counters (names unchanged, SA-OBS-02): `ordin_jobs_started_total{kind}`, `ordin_jobs_finished_total{kind}`, `ordin_jobs_failed_total{kind}`; the failure code is in the record and the log line, not a label. Log events (target `ordin_job_runner`; each with `job_id`, `kind`, `key`, `instance` where a job is involved): `job_runner_started`, `job_timer_fired`, `job_taken`, `job_finished`, `job_failed` (WARN), `job_interrupted`, `job_lease_lost`, `job_notify_failed` (WARN), `job_db_unavailable` (WARN), `job_records_changed`, `job_runner_stopped`. No trace span.
 
 ## Gaps
 

@@ -1,6 +1,6 @@
 # SPEC: CORS
 
-> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · **Mode:** greenfield · **derivedFromHld:** 0.66.0
+> **Spec set:** ordin-desktop · **Phase:** 4 — Cross-cutting · **Status:** Approved (user, January 2026; Phase 6 passed) · **Mode:** greenfield · **derivedFromHld:** 0.92.0
 > **Implemented in:** `ordin-remote-api` (request pre-check, step 2 of its *Internal Logic*), `ordin-caller-api` (`build_router` step 4), `apps/desktop` (`tauri.conf.json` content security policy and the `main` capability). No shared helper: two checks of one line each, in two crates that do not depend on each other.
 
 ## Purpose

@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-026, ADR-029: approved content bound to what is sent, a failed first push, the audience read without the restriction scope; awaiting the user's review) · amended 2026-01-10 (automatic publishing off where an agent that can run commands may change the folder, and changed files through **Publish checked items…**, SA-CONF-AUTO-01 to 04, and a failed copy back on **Ready to publish**, SA-CONF-AUTO-05; approved by the user on 2026-01-10) · amended 2026-01-29 (the connection settings a test may override, CONF-SEAM-1 to CONF-SEAM-3; Approved by the user 2026-01-29)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.66.0
+> **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-confluence` · **Build phase:** 5 · **Programs:** D
 > **Dependencies:** Identity, Approval Service, File Service, Journal
 
@@ -149,7 +149,7 @@ pub enum PublishedCopyState { ReadyToPublish, AwaitingApproval, Current, OutOfDa
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum ExternalActionKind { SlackPost, ConnectionWrite, WrightrunRunStart, EmailSend, OriginPush, CopyPublish, TelegramPost,
+pub enum ExternalActionKind { SlackPost, ConnectionWrite, HostedRunStart, EmailSend, OriginPush, CopyPublish, TelegramPost,
                               PullRequestOpened, HandoverWritten }   // 2C C-7
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
