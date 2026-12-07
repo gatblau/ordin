@@ -1020,7 +1020,7 @@ The memory component is named `memory` (OQ-27, settled by the user on January 20
 
 ### ADR-053: Each coding task works in its own git worktree on its own branch; the engineer can ask for several attempts and keep one
 
-- **Status.** Decided by the user, January 2026 ("proceed with recommendations", decision 21). The mechanism is proposed. **Amends ADR-021** (where an agent edits) **and G3.**
+- **Status.** Decided by the user, January 2026 ("proceed with recommendations", decision 21). The mechanism is proposed. **Amends ADR-021** (where an agent edits) **and G3.** **Superseded by ADR-136 (2026-12-07)** except its last two items (which tasks are coding tasks), which stay in force.
 - **Decision.**
   - A **coding task** is one agent's work on one request that changes a linked repository, alone or as a crew step.
   - When a coding task starts, the Project Service creates a git worktree for it under the application data root, on a new local branch `ordin/<task name>`, from the engineer's current branch. The task's session gets that worktree as its granted place (read and change). It never gets the engineer's working copy.
@@ -3399,3 +3399,27 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
 - **Alternatives considered.**
   - *Keep the names (ADR-098 item 2 as written).* Rejected: they serve no deployment.
   - *Keep reading the old package file names as a fallback.* Rejected: no package uses them (the agents repository holds neither file).
+
+### ADR-136: A coding run works on a feature branch in the person's own repository folder, the screens follow it live, and the branch is merged at the end
+
+- **Status.** Approved by the user 2026-12-07 ("approve proceed", with the recommendations on OQ-136-1 and OQ-136-2). User decision 2026-12-07 ("I want to see what the agent does in real time updating the treeview … this is how I work in intellij with claude code", then "there is no need for a separate work in my folder mode, this should be the standard for agentic coding"), and "Ideally any code happens in a feature branch and gets merged at the end", after a smoke test in which a coding run's approval card named a folder under the application data root. **Supersedes ADR-053** (a worktree and branch per coding task; attempts) **except** its last two items (which tasks are coding tasks, by where their files are), which stay. **Amends ADR-021** (where an agent edits).
+- **Decision.**
+  1. **The repository folder is the place, on a feature branch.** When a coding run starts, the Project Service records the branch the person has checked out (the *base branch*) and creates and checks out, in the linked repository's own folder, a new local branch `ordin/<task name>` from it. The run's session gets that folder as its granted place (read and change). No worktree and no copy is made. Check commands run in that folder. Uncommitted edits the person has at the start come onto the feature branch with them, as `git switch -c` does, and are marked as theirs (item 5).
+  2. **The screens follow it live.** The Code tree, an open editor (where the file has no unsaved edits), the Git marks and the Commit pane update as the agent writes, from the same file watching that shows the person's own edits; the tree's repository row shows the feature branch. A file with unsaved edits in the editor keeps them, and the editor says the file changed on disk, as an IDE does.
+  3. **One coding run per repository at a time.** A folder has one branch checked out, so a second coding run, or a workflow step that codes, in a repository where one is working waits in the run strip ("Starts when <run> finishes") and starts when it ends. Runs in different repositories run together.
+  4. **End of the run: review, then merge.** When the run ends, the Project Service commits what it changed on the feature branch as one commit whose message is the run's request (author: the person, with the agent named in a `Co-authored-by` line), and *Changes waiting* shows the branch's diff against the base branch, file by file. Before merging, **Undo this change** puts one file back to the base branch's version on the feature branch. **Merge into <base branch>** switches back to the base branch and merges the feature branch (a fast-forward when the base has not moved, else a merge commit; a conflict stops with both sides shown, as a merge in an IDE does) and deletes the feature branch. **Discard** switches back to the base branch and deletes the feature branch with everything on it. Push stays the person's (ADR-021), from the Commit pane.
+  5. **The person's own edits.** The person may keep editing during the run; their edits land on the feature branch with the agent's and merge with them. A file both changed is marked in *Changes waiting* and the tree (the existing "changed by you and the agent" mark).
+  6. **Branches stay local.** `ordin/` branches reach a remote only through a GitHub or GitLab operation under ADR-023's approvals. A run never pushes, and never switches a branch except at its start and at Merge or Discard.
+- **Context.** ADR-053 kept each run in a worktree under the application data root, so the person saw nothing until the run ended, and the approval card named a folder they did not recognise. People who use coding assistants inside an IDE expect to watch the files change in their own checkout and to steer as it happens.
+- **Consequences.**
+  - No extra checkout, language-server instance or build cache per run (R-37 no longer applies to coding runs).
+  - Two runs never edit one repository at once, so a busy repository queues its runs; the person's checkout is on the feature branch while a run works.
+  - **Attempts** (ADR-053, "try two ways") have no place to run side by side; see *Open questions*.
+  - Per-change accept with a three-way merge (R-38) is replaced by one git merge of the feature branch; R-38 becomes the merge conflict at **Merge**.
+  - 04 — Domain: the coding task keeps its branch and base branch, loses its worktree path, and its change set is the branch's diff against the base.
+- **Alternatives considered.**
+  - *A "work in my folder" mode beside ADR-053's worktrees.* Rejected by the user: one way of working, the one people already use.
+  - *Show the worktree live in the tree.* Rejected: still two places to look, and not how an IDE works.
+- **Settled questions.**
+  - **OQ-136-2 Uncommitted edits at the start** — settled 2026-12-07: carried onto the feature branch (item 1), as `git switch -c` does.
+  - **OQ-136-1 Attempts** — settled 2026-12-07: "try two ways" is dropped from release 3; ADR-053's attempts and their screens are withdrawn with it. It returns only by a later decision.
