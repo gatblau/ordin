@@ -31,7 +31,8 @@ use crate::error::OhError;
 // spec: ordin-desktop/components/OrdinHost#OH-TF-6
 // spec: ordin-desktop/components/OrdinHost#OH-TOP-2
 // spec: ordin-desktop/components/OrdinHost#OH-ST-3
-pub const FIXED_INSTRUCTIONS_VERSION: &str = "1.5.0";
+// spec: ordin-desktop/components/OrdinHost#OH-CMD-3
+pub const FIXED_INSTRUCTIONS_VERSION: &str = "1.6.0";
 
 #[derive(Debug, Clone)]
 pub struct OrdinHostConfig {
@@ -392,10 +393,10 @@ pub struct DelegateArgs {
     #[serde(default)]
     pub code_in: Option<String>,
     /// OH-TF-3: a task's named inputs, at most 8 keys; each text 1–4,000 characters, a list at most
-    /// 20 items. A document is "<link name>: <relative path>". Only when the person's latest message
-    /// names the task (OH-TF-5); for a request in their own words, give a brief and no inputs.
+    /// 20 items. A document is "<link name>: <relative path>". A task's named inputs, filled from the
+    /// request. The form opens only when the person's latest message names the task (OH-TF-5).
     // spec: ordin-desktop/components/OrdinHost#OH-TF-3
-    // spec: ordin-desktop/components/OrdinHost#OH-TF-5
+    // spec: ordin-desktop/components/OrdinHost#OH-CMD-4
     #[serde(default)]
     pub inputs: Option<std::collections::BTreeMap<String, TaskInputText>>,
     /// OH-ACC-3: the work changes a linked document (SharePoint or Confluence); the person is asked for

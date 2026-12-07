@@ -337,7 +337,7 @@ fn specs(desk: Option<Value>) -> Vec<ToolSpec> {
     let mut list = vec![
         // spec: ordin-desktop/components/OrdinHost#OH-TF-3
         // spec: ordin-desktop/components/OrdinHost#OH-TF-5
-        ("delegate", "Give work to one agent as a brief, or a step to a crew member. Pass a task's inputs only when the person named it.", "delegate(agent, brief, command?, arguments?, inputs?: {name: value}, artefacts?, code_in?, kind?)", "Can ask your agents to do work.", schema::<DelegateArgs>()),
+        ("delegate", "Give work to one agent, with the command that fits it, or a step to a crew member.", "delegate(agent, brief, command?, arguments?, inputs?: {name: value}, artefacts?, code_in?, kind?)", "Can ask your agents to do work.", schema::<DelegateArgs>()),
         ("finish", "End the crew run with a summary.", "finish(summary: text)", "Can end a crew's work.", schema::<FinishArgs>()),
         ("escalate", "Ask the person one question when the crew cannot carry on.", "escalate(question: text, recommendation?: text)", "Can ask you a question for the crew.", schema::<EscalateArgs>()),
         ("decide", "Answer the crew's request for a check, a condition or a member's question.", "decide(kind: \"check\", verdict: \"carry_on\"|\"shortfall\", reason) | decide(kind: \"condition\", path, reason) | decide(kind: \"question\", answer)", "Checks results while a crew works.", decide_schema()),
@@ -1336,19 +1336,11 @@ impl OrdinHost {
             // spec: ordin-desktop/components/OrdinHost#OH-TF-3
             if let Some(task) = self.offered_command(&agent, command) {
                 if task.inputs.is_some() {
-                    // OH-TF-5: a task's command and inputs, and so its form, only when the person's
-                    // latest message names the task; a request in their own words is a plain brief.
+                    // OH-TF-5 item 2 now decides only whether the form may open: a command Ordin
+                    // chose starts without one (OH-CMD-1).
                     // spec: ordin-desktop/components/OrdinHost#OH-TF-5
-                    if !self.person_named_task(ws, &agent, &task) {
-                        return Err(fail(
-                            "OH_INPUT_INVALID",
-                            &format!(
-                                "The person did not ask for {} by name. Give the work as a brief, without a command or inputs.",
-                                crate::task_form::task_title(&task)
-                            ),
-                            false,
-                        ));
-                    }
+                    // spec: ordin-desktop/components/OrdinHost#OH-CMD-1
+                    let named = self.person_named_task(ws, &agent, &task);
                     if d.arguments.is_some() {
                         return Err(fail(
                             "OH_INPUT_INVALID",
@@ -1360,7 +1352,7 @@ impl OrdinHost {
                         ));
                     }
                     let given = d.inputs.clone().unwrap_or_default();
-                    return match self.delegate_with_inputs(ws, &agent, &task, &given).await {
+                    return match self.delegate_with_inputs(ws, &agent, &task, &given, named).await {
                         Ok(Delegated8::Started { run_id, name }) => Ok(out(
                             format!("Started: {name} is working on it."),
                             Some(json!({ "run_id": run_id })),
@@ -1811,14 +1803,29 @@ impl OrdinHost {
     /// asks nothing. Nothing is granted here: the person's **Allow** grants (OH-ACC-1).
     // spec: ordin-desktop/components/OrdinHost#OH-ACC-2
     pub(crate) async fn ask_for_folders(&self, d: &Delegation) -> Option<ToolOutput> {
+        let attached: Vec<ordin_types::PlaceId> = {
+            let state = lock(&self.state);
+            let conv = state.convs.get(&d.workspace_id)?;
+            conv.attached_places.clone()
+        };
+        self.ask_for_places(d, attached).await
+    }
+
+    /// OH-ACC-2's card for `places` (OH-CMD-1: also the folders of the documents of a task Ordin
+    /// chose): the places not yet asked about for this agent since the person's latest message.
+    // spec: ordin-desktop/components/OrdinHost#OH-ACC-2
+    pub(crate) async fn ask_for_places(
+        &self,
+        d: &Delegation,
+        places: Vec<ordin_types::PlaceId>,
+    ) -> Option<ToolOutput> {
         let ws = d.workspace_id;
         let needed: Vec<ordin_types::PlaceId> = {
             let state = lock(&self.state);
             let conv = state.convs.get(&ws)?;
-            conv.attached_places
-                .iter()
-                .filter(|p| !conv.folder_asked.contains(&(d.agent, **p)))
-                .copied()
+            places
+                .into_iter()
+                .filter(|p| !conv.folder_asked.contains(&(d.agent, *p)))
                 .collect()
         };
         if needed.is_empty() {
@@ -3796,7 +3803,13 @@ const FOLDER_QUESTION_MAX_CHARS: usize = 500;
 
 /// OH-ACC-2: link names as one phrase: "A", "A and B", "A, B and C".
 fn folder_names(places: &[(ordin_types::PlaceId, String)]) -> String {
-    let names: Vec<&str> = places.iter().map(|(_, n)| n.as_str()).collect();
+    let names: Vec<String> = places.iter().map(|(_, n)| n.clone()).collect();
+    folder_names_of(&names)
+}
+
+/// Names joined as "A", "A and B", "A, B and C" (OH-ACC-2, OH-CMD-1).
+pub(crate) fn folder_names_of(names: &[String]) -> String {
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
     match names.as_slice() {
         [] => String::new(),
         [only] => (*only).to_owned(),

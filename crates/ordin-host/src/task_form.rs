@@ -547,6 +547,20 @@ impl OrdinHost {
                 return Ok(Delegated8::Waiting(asked));
             }
         }
+        // OH-CMD-1 step 3: a task Ordin chose, with a document in a folder the agent cannot read yet,
+        // asks the person with OH-ACC-2's card; nothing is granted here.
+        // spec: ordin-desktop/components/OrdinHost#OH-CMD-1
+        let ungranted: Vec<PlaceId> = if start.by_person || start.grant {
+            Vec::new()
+        } else {
+            let mut places: Vec<PlaceId> = Vec::new();
+            for d in &start.documents {
+                if !places.contains(&d.place_id) {
+                    places.push(d.place_id);
+                }
+            }
+            places
+        };
         let delegation = Delegation {
             workspace_id: ws,
             agent: agent.agent_instance_id,
@@ -565,6 +579,11 @@ impl OrdinHost {
             },
             stage: Stage::Estimate,
         };
+        if !ungranted.is_empty() {
+            if let Some(asked) = self.ask_for_places(&delegation, ungranted).await {
+                return Ok(Delegated8::Waiting(asked));
+            }
+        }
         Ok(self.proceed(delegation, true).await)
     }
 
@@ -875,6 +894,7 @@ impl OrdinHost {
         agent: &DirectoryAgent,
         command: &DirectoryCommand,
         given: &BTreeMap<String, TaskInputText>,
+        named: bool,
     ) -> Result<Delegated8, OhError> {
         let inputs = effective_inputs(command);
         let folders = self
@@ -954,6 +974,45 @@ impl OrdinHost {
                 };
                 return self.launch_task(ws, agent, command, start).await;
             }
+        }
+        // OH-CMD-1: a command Ordin chose never opens a form. Every input valid → it starts, and a
+        // folder the agent cannot read yet is asked for with OH-ACC-2's card; otherwise Ordin is
+        // told which inputs to ask the person for.
+        // spec: ordin-desktop/components/OrdinHost#OH-CMD-1
+        if !named {
+            return match checked {
+                Checked::Ready {
+                    arguments,
+                    documents,
+                } => {
+                    let start = FormStart {
+                        inputs: u32::try_from(arguments.len()).unwrap_or(u32::MAX),
+                        arguments,
+                        documents,
+                        block_id: None,
+                        system_changing: false,
+                        by_person: false,
+                        grant: false,
+                    };
+                    self.launch_task(ws, agent, command, start).await
+                }
+                Checked::Problems(problems) => {
+                    let labels: Vec<String> = inputs
+                        .iter()
+                        .filter(|i| problems.iter().any(|p| p.name == i.name))
+                        .map(|i| i.label.clone())
+                        .collect();
+                    Ok(Delegated8::Failed(crate::tools::fail(
+                        "OH_INPUT_INVALID",
+                        &format!(
+                            "{} needs {}. Ask the person for it in one question, then delegate again.",
+                            task_title(command),
+                            crate::tools::folder_names_of(&labels)
+                        ),
+                        false,
+                    )))
+                }
+            };
         }
         // 4. Otherwise the task's form waits beside the conversation, filled with what Ordin gave.
         let title = task_title(command);

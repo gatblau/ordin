@@ -1612,39 +1612,58 @@ fn turns_with(w: &World, part: &str) -> usize {
         .count()
 }
 
-// Scenario: Happy path — a question in the person's own words is a plain delegation (OH-TF-5)
-// spec: ordin-desktop/components/OrdinHost#OH-TF-5
+// Scenario: A command Ordin chose, with every input filled, starts without a form (OH-CMD-1)
+// spec: ordin-desktop/components/OrdinHost#OH-CMD-1
 #[tokio::test]
-async fn happy_path_a_question_is_a_plain_delegation_with_no_form() {
+async fn happy_path_a_command_ordin_chose_starts_without_a_form() {
     let w = documents_world().await;
     w.f.workspaces.folders.lock().unwrap()[0].granted = true;
     ask_about_cv(&w).await;
-    let e =
+    let out =
         w.f.tool(
             "delegate",
             json!({
                 "agent": w.agent.agent_instance_id.to_string(),
                 "brief": "Summarise CV.pdf",
                 "command": "/summarise-document",
-                "inputs": { "document": "Docs: CVs/CV.pdf" }
+                "inputs": { "document": "Docs: CVs/CV.pdf", "length": "One page" }
             }),
         )
         .await
-        .unwrap_err();
-    assert_eq!(e.code, "OH_INPUT_INVALID");
-    assert_eq!(
-        e.message,
-        "The person did not ask for Summarise a document by name. Give the work as a brief, without a command or inputs."
-    );
-    assert!(waiting_of(&w.f, "form").is_empty(), "no form opens");
-    assert!(w.tasks().is_empty());
-    let out = w.f.tool("delegate", plain_brief(&w)).await.unwrap();
+        .unwrap();
     assert_eq!(out.text, "Started: Document agent is working on it.");
+    assert!(waiting_of(&w.f, "form").is_empty(), "no form opens");
     let tasks = w.tasks();
     assert_eq!(tasks.len(), 1);
-    assert_eq!(tasks[0].0.command, None);
-    assert!(tasks[0].0.free_text.as_deref().unwrap().contains("CV.pdf"));
-    assert!(waiting_of(&w.f, "form").is_empty());
+    assert_eq!(tasks[0].0.command.as_deref(), Some("summarise-document"));
+    assert!(w.grants().is_empty(), "nothing is granted");
+}
+
+// Scenario: Edge — a command Ordin chose, in a folder the agent cannot read, asks with one card (OH-CMD-1)
+// spec: ordin-desktop/components/OrdinHost#OH-CMD-1
+#[tokio::test]
+async fn edge_a_command_ordin_chose_asks_for_the_folder_with_one_card() {
+    let w = documents_world().await;
+    ask_about_cv(&w).await;
+    let out =
+        w.f.tool(
+            "delegate",
+            json!({
+                "agent": w.agent.agent_instance_id.to_string(),
+                "brief": "Summarise CV.pdf",
+                "command": "/summarise-document",
+                "inputs": { "document": "Docs: CVs/CV.pdf", "length": "One page" }
+            }),
+        )
+        .await
+        .unwrap();
+    assert!(out.text.starts_with("Nothing has started yet."), "{}", out.text);
+    assert!(waiting_of(&w.f, "form").is_empty(), "no form opens");
+    let (block_id, q) = question_of(&w).await;
+    assert_eq!(q.question, "Document agent needs to read Docs to answer.");
+    assert!(w.tasks().is_empty());
+    answer(&w, block_id, "Allow").await;
+    assert_eq!(w.tasks().len(), 1, "Allow starts the chosen task");
 }
 
 // Scenario: Edge — a task named in other letters still counts as named (OH-TF-5)
@@ -1680,9 +1699,10 @@ async fn edge_a_task_named_by_title_in_any_case_opens_its_form() {
     );
 }
 
-// Error-table row: no message from the person yet, so no task is named (OH-TF-5).
+// Error-table row: a command Ordin chose with a required input missing (OH-CMD-1 step 4).
+// spec: ordin-desktop/components/OrdinHost#OH-CMD-1
 #[tokio::test]
-async fn error_inputs_before_any_message_of_the_person_are_refused() {
+async fn error_a_chosen_command_missing_an_input_asks_ordin_to_ask_the_person() {
     let w = documents_world().await;
     w.f.open().await;
     let e =
@@ -1692,13 +1712,18 @@ async fn error_inputs_before_any_message_of_the_person_are_refused() {
                 "agent": w.agent.agent_instance_id.to_string(),
                 "brief": "Summarise it",
                 "command": "/summarise-document",
-                "inputs": { "document": "Docs: CVs/CV.pdf" }
+                "inputs": { "length": "One page" }
             }),
         )
         .await
         .unwrap_err();
     assert_eq!(e.code, "OH_INPUT_INVALID");
+    assert_eq!(
+        e.message,
+        "Summarise a document needs Document to summarise. Ask the person for it in one question, then delegate again."
+    );
     assert!(waiting_of(&w.f, "form").is_empty());
+    assert!(w.tasks().is_empty());
 }
 
 // Scenario: Happy path — the agent cannot read the folder, so one card asks (OH-ACC-2)
@@ -1944,14 +1969,15 @@ fn edge_the_run_name_is_the_session_name_without_its_plugin() {
     assert_eq!(crate::task_form::run_command_name(&c), "summarise-document");
 }
 
-// OH-TF-4 (amended): an agent with a task that takes inputs carries the named-tasks line.
+// Scenario: The directory tells Ordin to fill a task's inputs itself (OH-CMD-2)
+// spec: ordin-desktop/components/OrdinHost#OH-CMD-2
 #[test]
-fn edge_the_directory_says_tasks_with_inputs_are_passed_only_when_named() {
+fn edge_the_directory_tells_ordin_to_fill_a_tasks_inputs() {
     let mut a = agent("Document agent");
     a.commands = vec![summarise_command()];
     let text = crate::seed::directory_text(&[a.clone()], false);
     assert!(
-        text.contains(&format!("  {}\n", crate::seed::NAMED_TASKS_LINE)),
+        text.contains("  Tasks with inputs: pass the command and fill its inputs from the request; the form opens only when the person named the task.\n"),
         "{text}"
     );
     a.commands = vec![DirectoryCommand {
@@ -1966,9 +1992,11 @@ fn edge_the_directory_says_tasks_with_inputs_are_passed_only_when_named() {
 // spec: ordin-desktop/components/OrdinHost#OH-TF-6
 // Advanced to 1.4.0 by OH-TOP-2 (amended January 2026 (user decision; Approved by the user January 2026)).
 // spec: ordin-desktop/components/OrdinHost#OH-TOP-2
+// Advanced to 1.6.0 by OH-CMD-3.
+// spec: ordin-desktop/components/OrdinHost#OH-CMD-3
 #[test]
-fn edge_the_fixed_instructions_version_is_1_3_0() {
-    assert_eq!(crate::FIXED_INSTRUCTIONS_VERSION, "1.5.0");
+fn edge_the_fixed_instructions_version_is_1_6_0() {
+    assert_eq!(crate::FIXED_INSTRUCTIONS_VERSION, "1.6.0");
 }
 
 // Scenario: Happy path — Dismiss on a task's form starts nothing and Ordin is told (OH-DIS-2)

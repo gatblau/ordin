@@ -1577,7 +1577,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `OH_DEPENDENCY_FAILED` | Ordin Host | MCP tool | — | yes / no (per row) | Agent instance not ready before its session starts (`ensure_ready`, steps 3.1, 8.3) | ET |
 | `OH_DRAFT_RUNNING` | Ordin Host | Service API | 200 (`kind: error`) | no | `ordin.draft_language` while a draft runs on this installation (ADR-109) | ET |
 | `OH_FOLDER_NOT_LINKED` | Ordin Host | Service API | 200 (`kind: error`) | no | Share to a folder not linked | ET |
-| `OH_INPUT_INVALID` | Ordin Host | Service API, MCP tool | 200 (`kind: error`) | no | Import file name empty, over 255 characters or holding a path separator; answer kind not fitting the block; `delegate` with a task's inputs when the person's latest message does not name the task (OrdinHost.md OH-TF-5; *amended January 2026 (user decision; Approved by the user January 2026)*) | ET |
+| `OH_INPUT_INVALID` | Ordin Host | Service API, MCP tool | 200 (`kind: error`) | no | Import file name empty, over 255 characters or holding a path separator; answer kind not fitting the block; `delegate` with a command Ordin chose whose required input is missing or invalid (OrdinHost.md OH-CMD-1, ADR-137, which withdrew OH-TF-5's refusal of an unnamed task; amended 2026-12-07) | ET |
 | `OH_INPUT_MISSING` | Ordin Host | Service API | 200 (`kind: error`) | no | Immediate start without a required input | ET |
 | `OH_INPUT_UNREADABLE` | Ordin Host | Service API | 200 (`kind: error`) | no | Immediate start: a place-file input cannot be read | ET |
 | `OH_MESSAGE_INVALID` | Ordin Host | Service API | 200 (`kind: error`) | no | Message empty or over 8,000 characters | ET |

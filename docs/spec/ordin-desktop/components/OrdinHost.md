@@ -1,6 +1,6 @@
 # SPEC: Ordin Host
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended 2026-01-10 (a block the MCP Front announces by id is kept in `ordin_blocks`, SA-OH-BLOCK-01 to 03; approved by the user on 2026-01-10) · amended January 2026 (tool descriptions within 120 characters, `FIXED_INSTRUCTIONS_VERSION`, OH-REC-1 and OH-REC-2; Approved by the user 2026-01-10; the value `1.0.0` Approved by the user 2026-01-10) · amended January 2026 (bundled instance ids, the agent maker's folder check, OH-REC-3; Approved by the user 2026-01-10) · amended January 2026 (one object schema for `decide` and `change_setting`, OH-REC-4; Approved by the user 2026-01-10) · amended January 2026 (Keep the key points first, OH-WR-1, closing ScreensModule.md OQ-WR-1; Approved by the user 2026-01-10) · amended January 2026 (Reading one crew plan, OH-WR-2, closing ServiceApi.md G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (a turn within the answer's bound, OH-ANS-1..3; Approved by the user 2026-01-29) · amended January 2026 (a crew that ends before its start is recorded, OH-CL-1 and OH-CL-2; Approved by the user 2026-01-29) · amended January 2026 (ADR-118: Ordin remembers facts as triples, OH-TR-1, `FIXED_INSTRUCTIONS_VERSION` 1.1.0; Approved by the user January 2026) · amended January 2026 (a task started from its form, OH-TF-1 to OH-TF-4, ADR-119; Approved by the user January 2026) · amended January 2026 (the results folder named in a team workspace's tasks, OH-TW-1 and OH-TW-2, ADR-121; Approved by the user January 2026) · amended January 2026 (one claim per fact and a link word that is not a kind of note, OH-TR-3, `FIXED_INSTRUCTIONS_VERSION` 1.2.0; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (a task's form only when the person names the task, one card in the conversation to ask for a folder, and the name a task's command runs under: OH-TF-5, OH-TF-6, OH-ACC-2, OH-DLG-3, `FIXED_INSTRUCTIONS_VERSION` 1.3.0) · amended January 2026 (user decision; Approved by the user January 2026) (setting aside what waits, `BlockAnswer::Dismissed`: OH-DIS-1 to OH-DIS-4) · amended January 2026 (user decision; Approved by the user January 2026) (topics of things: OH-TOP-1, OH-TOP-2, `FIXED_INSTRUCTIONS_VERSION` 1.4.0) · amended 2026-02-16 (user decision) (a software-engineering task's place decided by where its files are, checked before any question, and the reason told to Ordin: OH-TF-7) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (steering one run, OH-STEER-1 to OH-STEER-4; a workflow's Commit when it finishes, OH-WFC-1 to OH-WFC-4; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-133: a task's files filed by subject, OH-SUB-1 to OH-SUB-9, replacing OH-OUT-2; Approved by the user 2026-12-06)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended 2026-01-10 (a block the MCP Front announces by id is kept in `ordin_blocks`, SA-OH-BLOCK-01 to 03; approved by the user on 2026-01-10) · amended January 2026 (tool descriptions within 120 characters, `FIXED_INSTRUCTIONS_VERSION`, OH-REC-1 and OH-REC-2; Approved by the user 2026-01-10; the value `1.0.0` Approved by the user 2026-01-10) · amended January 2026 (bundled instance ids, the agent maker's folder check, OH-REC-3; Approved by the user 2026-01-10) · amended January 2026 (one object schema for `decide` and `change_setting`, OH-REC-4; Approved by the user 2026-01-10) · amended January 2026 (Keep the key points first, OH-WR-1, closing ScreensModule.md OQ-WR-1; Approved by the user 2026-01-10) · amended January 2026 (Reading one crew plan, OH-WR-2, closing ServiceApi.md G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (a turn within the answer's bound, OH-ANS-1..3; Approved by the user 2026-01-29) · amended January 2026 (a crew that ends before its start is recorded, OH-CL-1 and OH-CL-2; Approved by the user 2026-01-29) · amended January 2026 (ADR-118: Ordin remembers facts as triples, OH-TR-1, `FIXED_INSTRUCTIONS_VERSION` 1.1.0; Approved by the user January 2026) · amended January 2026 (a task started from its form, OH-TF-1 to OH-TF-4, ADR-119; Approved by the user January 2026) · amended January 2026 (the results folder named in a team workspace's tasks, OH-TW-1 and OH-TW-2, ADR-121; Approved by the user January 2026) · amended January 2026 (one claim per fact and a link word that is not a kind of note, OH-TR-3, `FIXED_INSTRUCTIONS_VERSION` 1.2.0; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (a task's form only when the person names the task, one card in the conversation to ask for a folder, and the name a task's command runs under: OH-TF-5, OH-TF-6, OH-ACC-2, OH-DLG-3, `FIXED_INSTRUCTIONS_VERSION` 1.3.0) · amended January 2026 (user decision; Approved by the user January 2026) (setting aside what waits, `BlockAnswer::Dismissed`: OH-DIS-1 to OH-DIS-4) · amended January 2026 (user decision; Approved by the user January 2026) (topics of things: OH-TOP-1, OH-TOP-2, `FIXED_INSTRUCTIONS_VERSION` 1.4.0) · amended 2026-02-16 (user decision) (a software-engineering task's place decided by where its files are, checked before any question, and the reason told to Ordin: OH-TF-7) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (steering one run, OH-STEER-1 to OH-STEER-4; a workflow's Commit when it finishes, OH-WFC-1 to OH-WFC-4; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-133: a task's files filed by subject, OH-SUB-1 to OH-SUB-9, replacing OH-OUT-2; Approved by the user 2026-12-06) · amended 2026-12-07 (ADR-137: Ordin chooses an agent's commands, OH-CMD-1 to OH-CMD-5, `FIXED_INSTRUCTIONS_VERSION` 1.6.0; Approved by the user 2026-12-07)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-host` · **Build phase:** 8 · **Programs:** D P
@@ -5720,3 +5720,72 @@ None.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-07 — Ordin chooses an agent's commands (OH-CMD-1 to OH-CMD-5) (ADR-137; amends OH-TF-4, OH-TF-5, OH-TF-6; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("approve"). Source: ADR-137. Evidence read: OH-TF-3, OH-TF-4, OH-TF-5, OH-TF-6, OH-ACC-2, OH-DLG-3; `crates/ordin-host/src/tools.rs` `delegate`, `check_command`, `offered_command`, `person_named_task`; `crates/ordin-host/src/seed.rs` `directory_text` (`NAMED_TASKS_LINE`, the `Lifecycle:` line from `DirectoryAgent.lifecycle`); `crates/ordin-host/src/types.rs` `DelegateArgs.inputs`, `FIXED_INSTRUCTIONS_VERSION` (`"1.5.0"`); `apps/desktop/catalogue/models/@default/workspaces/coordinator/system-role.md` version 0.6.0. OH-TF-5 item 1 (what the host keeps of the person's latest message) and every other rule stay in force.
+>
+> **Withdrawn by this amendment** (kept above as history only): OH-TF-5 item 2's refusal of a command the person did not name, with its Error Table row; OH-TF-4's amended line "Tasks with inputs: pass command and inputs only when the person names the task; otherwise give a brief, with no command or inputs."; OH-TF-6 item 1's first paragraph; OH-TF-5 item 4's `delegate` description.
+
+- **OH-CMD-1 A command Ordin chose is not refused.** In step 8.3, when `command` names a command whose `TaskEntry.inputs` is `Some` and the person's latest message does not name the task (the test of OH-TF-5 item 2, unchanged), the delegation goes on without a form:
+  1. `arguments` present → `OH_INPUT_INVALID` as OH-TF-3 step 1.
+  2. The values are read from `inputs` as OH-TF-3 step 2.
+  3. Every check of OH-TF-1 step 3 passes → OH-ACC-2 runs for the folders it names; with none missing, the task starts as OH-TF-1 steps 5–7, and Ordin is answered "Started: <name> is working on it." with `{run_id}`.
+  4. A required input has no value, or a value fails OH-TF-1 step 3 → no task starts and no form opens: `ToolFailure` permanent `OH_INPUT_INVALID`, message "<title> needs <input labels, joined as "A", "A and B", "A, B and C">. Ask the person for it in one question, then delegate again." (to Ordin only).
+  When the person's latest message names the task, OH-TF-3 applies as written, its form included.
+- **OH-CMD-2 The directory line.** OH-TF-4's amended line becomes, for an agent with at least one command that has inputs: "  Tasks with inputs: pass the command and fill its inputs from the request; the form opens only when the person named the task."
+- **OH-CMD-3 Fixed instructions** (`FIXED_INSTRUCTIONS_VERSION` becomes `"1.6.0"`; `system-role.md` version 0.7.0). Under *Handing work to an agent*, OH-TF-6 item 1's first paragraph is replaced by these, in the active locale; its second paragraph and the one that follows stay:
+
+  > Choosing an agent's commands is your job, not the person's. When the person asks for work in their own words, pick the command of the chosen agent that fits it best, spelt as its directory entry lists it under *Commands*, with a brief and the `inputs` you can fill from the request, the attachments and the workspace. When the entry has a *Lifecycle*, start at the step it names for this kind of work, not at a later one, and run the later steps one `delegate` at a time, each after the previous result. When a step ends with a draft to approve or a question that is the person's, tell them in one sentence and wait; never approve for them. Give a plain brief only when no command fits.
+  >
+  > When the person names a command or task, use it if it fits. If it does not — the agent does not offer it, it skips a step the agent's lifecycle needs first, or it does a different job from the one asked for — start nothing: say in one sentence why, recommend the command that fits, and ask which they want. Follow their answer.
+  >
+  > When the entry lists no commands, never pass one, and never use the title of something the library says an agent can do as a command. When you are told a task needs inputs, ask the person for them in one question.
+  >
+  > Say which step you are starting and why in one sentence of everyday words, for example "I'll have the engineering agent first decide how much process this change needs."
+- **OH-CMD-4 Tool row `delegate`**: the *Description* becomes `Give work to one agent, with the command that fits it, or a step to a crew member.` (80 characters, within OH-REC-1's 120); the published schema's description of `inputs` becomes "A task's named inputs, filled from the request. The form opens only when the person's latest message names the task (OH-TF-5)." `argument_form` and `plain` are unchanged.
+- **OH-CMD-5 Unchanged.** OH-TF-5 item 1; OH-TF-3 for a named task; OH-ACC-2; OH-DLG-3 (the run name); OH_COMMAND_UNKNOWN for a command the agent does not offer; starting a task from the tree (OH-TF-1).
+
+### Error Table (rows added)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| `delegate` with a command that has inputs, not named by the person, and a required input missing or invalid (OH-CMD-1 step 4) | `ToolFailure` permanent; no task, no form | `OH_INPUT_INVALID` | to Ordin only: "<title> needs <input labels>. Ask the person for it in one question, then delegate again." |
+
+The row of OH-TF-5's Error Table ("The person did not ask for <title> by name…") is withdrawn.
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+  Scenario: A command Ordin chose, with every input filled, starts without a form (OH-CMD-1)
+    Given the person's latest message is "summarise CV.pdf for me"
+    And the Document agent offers "Summarise a document" with one required document input
+    And the agent holds a grant on the folder of CV.pdf
+    When Ordin delegates with that command and the input filled
+    Then the task starts, no form opens, and Ordin is answered "Started: Document agent is working on it."
+
+  Scenario: A command Ordin chose with a required input missing asks Ordin to ask the person (OH-CMD-1)
+    Given the person's latest message does not name "Summarise a document"
+    When Ordin delegates with that command and no inputs
+    Then no task starts and no form opens
+    And Ordin is answered "Summarise a document needs Document. Ask the person for it in one question, then delegate again."
+
+  Scenario: A task the person names still opens its form when it cannot start (OH-TF-3, OH-CMD-1)
+    Given the person's latest message is "run Summarise a document on CV.pdf"
+    And the agent holds no grant on the folder of CV.pdf
+    When Ordin delegates with that command and the input filled
+    Then the task's form opens beside the conversation
+
+  Scenario: The directory tells Ordin to fill a task's inputs itself (OH-CMD-2)
+    Given an agent with a command that has inputs
+    When Ordin's conversation starts
+    Then the agent's entry carries "Tasks with inputs: pass the command and fill its inputs from the request; the form opens only when the person named the task."
+
+  Scenario: Ordin's instructions name the new version (OH-CMD-3)
+    When Ordin's conversation starts
+    Then its fixed instructions version is "1.6.0"
+```
+
+### Gaps
+
+None. Whether Ordin picks the right step is the model's judgement (ADR-137 Consequences); no host check decides it.

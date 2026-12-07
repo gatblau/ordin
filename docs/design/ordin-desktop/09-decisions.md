@@ -3423,3 +3423,19 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
 - **Settled questions.**
   - **OQ-136-2 Uncommitted edits at the start** — settled 2026-12-07: carried onto the feature branch (item 1), as `git switch -c` does.
   - **OQ-136-1 Attempts** — settled 2026-12-07: "try two ways" is dropped from release 3; ADR-053's attempts and their screens are withdrawn with it. It returns only by a later decision.
+
+### ADR-137: Ordin chooses an agent's commands; the person's own choice is followed unless it does not fit
+
+- **Status.** Approved by the user 2026-12-07 ("approve"). User decision 2026-12-07: "if I say nothing then ordin picks the most appropriate agent command(s), if I explicitly say then use what I asked unless it is inappropriate in which case advise", after a smoke test in which the person asked for a ping pong game and Ordin gave a software-engineering agent a plain brief, so the agent skipped its own triage, design, specification and plan steps. **Amends ADR-119 and the January 2026 decision on task forms** (OrdinHost.md OH-TF-5): that decision is kept for forms and withdrawn for choosing commands.
+- **Decision.**
+  1. **Ordin chooses when the person does not.** When the person asks for work in their own words, Ordin picks the command, or the sequence of commands, of the chosen agent that best fits the work, and fills the command's inputs from the request, the attachments and the workspace. The person never needs to know a command's name.
+  2. **An agent's process is followed from its start.** When an agent's directory entry describes a lifecycle, Ordin starts at the step that lifecycle names as the entry for this kind of work, and runs the later steps one at a time, each after the previous one's result. When a step ends with a draft to approve or a question that is the person's, Ordin tells the person and waits; it never approves on the person's behalf.
+  3. **The person's choice is followed, unless it does not fit.** When the person names a command or task, Ordin uses it. When it does not fit — the agent does not offer it, it skips a step the agent's lifecycle needs first, or it does a different job from the one asked for — Ordin starts nothing, says why in one sentence, recommends the command that fits, and asks the person to choose. The person's answer is followed.
+  4. **Forms only when the person named the task.** A task's form still opens only for a task the person named or started from the tree (the January 2026 decision). For a command Ordin chose, a required input Ordin cannot fill is asked for in the conversation, as one question; a folder the agent cannot read is asked for with the existing folder card.
+  5. **Ordin says what it chose.** Each delegation is announced in one sentence that names the step in everyday words and why it comes first, for example "I'll have the engineering agent first decide how much process this change needs."
+- **Context.** The January 2026 fix for a form that opened unasked (a question about CV.pdf) tied two things together: showing the person a form, and Ordin choosing a command. It stopped both, so the host refused any command with inputs unless the person had typed its name, and Ordin's instructions told it to give a plain brief otherwise. Ordin's purpose is to make the best use of each agent's commands on the person's behalf; that rule made it the person's job.
+- **Consequences.**
+  - Agents whose value lies in their process (triage, design, specification, plan, apply) run that process without the person knowing its command names.
+  - A request in the person's own words may now start a task with inputs, without a form, when Ordin can fill every required input and the agent holds the folders it needs.
+  - Ordin's fixed instructions change, so `FIXED_INSTRUCTIONS_VERSION` moves to 1.6.0.
+  - Ordin's judgement of "fits" is the model's; the host checks only that a command exists and that its inputs are valid.

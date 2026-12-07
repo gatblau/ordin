@@ -76,7 +76,7 @@ pub(crate) fn listed_command_name(
 
 /// OH-TF-4 (amended January 2026, user decision): the line after the Commands line of an agent with
 /// a task that takes inputs.
-pub(crate) const NAMED_TASKS_LINE: &str = "Tasks with inputs: pass command and inputs only when the person names the task; otherwise give a brief, with no command or inputs.";
+pub(crate) const NAMED_TASKS_LINE: &str = "Tasks with inputs: pass the command and fill its inputs from the request; the form opens only when the person named the task.";
 
 /// OH-TF-4: after a command, ` — "<title>"` when the task has a title, and `; inputs: <name> (<kind>),
 /// …` when it has inputs, each optional input marked `, optional` and each choice followed by its
@@ -140,8 +140,9 @@ pub(crate) fn directory_text(agents: &[DirectoryAgent], claude_code: bool) -> St
                 })
                 .collect();
             out.push_str(&format!("  Commands: {}\n", commands.join("; ")));
-            // OH-TF-4 (amended): a task with inputs is passed by name only when the person names it.
+            // OH-TF-4 as OH-CMD-2 words it: Ordin fills a task's inputs; the form only for a named task.
             // spec: ordin-desktop/components/OrdinHost#OH-TF-4
+            // spec: ordin-desktop/components/OrdinHost#OH-CMD-2
             if a.commands.iter().any(|c| c.inputs.is_some()) {
                 out.push_str(&format!("  {NAMED_TASKS_LINE}\n"));
             }
