@@ -1,0 +1,13 @@
+language-problem-too-long = il dépasse 4 096 caractères.
+language-problem-forbidden-character = il contient un caractère de contrôle caché.
+language-problem-does-not-parse = sa rédaction ne peut pas être lue ; vérifiez les accolades et la ligne après le signe égal.
+language-problem-not-one-message = il contient plus d'un message.
+language-problem-unknown-message = cette version ne contient aucun message portant ce nom.
+language-problem-id-mismatch = le nom du message avant le signe égal a été modifié.
+language-problem-variable-missing = il omet { $name }, que l'anglais utilise.
+language-problem-variable-unknown = il utilise { $name }, que l'anglais n'utilise pas.
+language-problem-attribute-mismatch = ses parties ne correspondent pas à celles du message anglais.
+language-problem-function-not-allowed = il utilise { $name }, qui n'est pas autorisé ici.
+language-problem-reference-unknown = il renvoie à { $id }, qui n'existe pas.
+language-problem-plural-category = « { $key } » n'est pas une forme du pluriel de cette langue.
+language-problem-language-full = cette langue a atteint le nombre maximal de textes qu'ordin conserve pour une seule langue.

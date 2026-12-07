@@ -1,0 +1,13 @@
+language-problem-too-long = es ist länger als 4.096 Zeichen.
+language-problem-forbidden-character = es enthält ein verborgenes Steuerzeichen.
+language-problem-does-not-parse = sein Wortlaut kann nicht gelesen werden; prüfen Sie die geschweiften Klammern und die Zeile nach dem Gleichheitszeichen.
+language-problem-not-one-message = es enthält mehr als eine Nachricht.
+language-problem-unknown-message = diese Version hat keine Nachricht mit diesem Namen.
+language-problem-id-mismatch = der Nachrichtenname vor dem Gleichheitszeichen wurde geändert.
+language-problem-variable-missing = es lässt { $name } aus, das im Englischen verwendet wird.
+language-problem-variable-unknown = es verwendet { $name }, das im Englischen nicht vorkommt.
+language-problem-attribute-mismatch = seine Teile stimmen nicht mit den Teilen der englischen Nachricht überein.
+language-problem-function-not-allowed = es verwendet { $name }, was hier nicht erlaubt ist.
+language-problem-reference-unknown = es verweist auf { $id }, das nicht existiert.
+language-problem-plural-category = „{ $key }“ ist keine Pluralform dieser Sprache.
+language-problem-language-full = diese Sprache hat die Höchstzahl an Texten erreicht, die ordin für eine Sprache speichert.

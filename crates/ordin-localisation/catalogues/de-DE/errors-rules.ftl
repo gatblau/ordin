@@ -1,0 +1,27 @@
+# Regeln für Werkzeuge und Agenten
+error-rule-approval-unavailable = Die Genehmigung konnte gerade nicht angefragt werden, daher wurde die Aktion nicht ausgeführt. Versuchen Sie es erneut.
+error-rule-arguments-too-large = Die Details dieser Aktion waren zu groß zum Prüfen, daher wurde sie angehalten.
+error-rule-bad-pattern = Eines der Muster ist leer, über 200 Zeichen lang oder ungültig. Korrigieren Sie es und versuchen Sie es erneut.
+error-rule-checker-unreachable = Die Inhaltsprüfung war nicht erreichbar, daher ist ordin auf Nummer sicher gegangen und hat die Aktion angehalten.
+error-rule-command-invalid = Dieser Befehl ist leer, zu lang oder nennt keinen vollständigen Ordnerpfad.
+error-rule-command-not-declared = Dieser Befehl gehört nicht zu den Prüfungen, die Ihre gemeinsamen Regeln erlauben.
+error-rule-fact-unavailable = Eine Angabe, die zum Anwenden der Regeln nötig ist, konnte nicht gelesen werden. Versuchen Sie es erneut.
+error-rule-fail-closed-not-deny = Eine Regel, die bei einem Fehler anhalten soll, muss „deny“ angeben. Ändern Sie sie und versuchen Sie es erneut.
+error-rule-gate-override = Eine Kontrolle, die Sie hinzugefügt haben, hat denselben Namen wie eine, die mit den Regeln kommt. Wählen Sie einen anderen Namen.
+error-rule-id-invalid = Der Name der Regel muss zwischen 1 und 128 Zeichen lang sein.
+error-rule-journal-unavailable = Die Aktion konnte nicht aufgezeichnet werden, daher wurde sie nicht ausgeführt. Versuchen Sie es erneut.
+error-rule-not-an-address = Dieser Text ist keine Adresse.
+error-rule-origin-invalid = Diese Aktion stammte von einer Quelle mit einem ungültigen Namen, daher wurde sie angehalten.
+error-rule-path-not-allowed = Dieser Ort ist geschützt oder liegt außerhalb dessen, was dieser Agent verwenden darf.
+error-rule-policy-invalid = Eine der Regeln des Agenten ist nicht korrekt geschrieben. Korrigieren Sie sie und versuchen Sie es erneut.
+error-rule-policy-widens = Die eigenen Regeln eines Agenten können nur strenger, nie lockerer sein als Ihre gemeinsamen Regeln.
+error-rule-reason-invalid = Ein Grund für eine Ablehnung muss aus einfachen Worten bestehen und zwischen 1 und 500 Zeichen lang sein.
+error-rule-ruleset-not-loaded = Die Regeln für diesen Arbeitsbereich sind noch nicht geladen, daher wurde die Aktion angehalten. Versuchen Sie es erneut.
+error-rule-run-unknown = Diese Aktion gehört zu keiner laufenden Arbeit, daher wurde sie angehalten.
+error-rule-session-mismatch = Diese Aktion gehört nicht zu dieser Arbeit, daher wurde sie angehalten.
+error-rule-setting-rule-not-allowed = Diese Art von Regel kann nicht als Einstellung gespeichert werden.
+error-rule-state-unavailable = Der Zustand einer Kontrolle konnte nicht gespeichert oder gelesen werden. Versuchen Sie es erneut.
+error-rule-tool-name-invalid = Der Name dieser Aktion fehlte oder war länger als 128 Zeichen, daher wurde sie angehalten.
+error-rule-too-many-rules = Es gibt zu viele Regeln zu Eingaben. Die Grenze liegt bei 200. Entfernen Sie einige und versuchen Sie es erneut.
+error-rule-unbound-tool = Eine Kontrolle nennt ein Werkzeug oder einen Hilfsagenten, der hier nicht verbunden ist.
+error-rule-unknown-argument = Eine Regel bezieht sich auf etwas, das dieses Werkzeug nicht hat. Prüfen Sie die Regel und versuchen Sie es erneut.

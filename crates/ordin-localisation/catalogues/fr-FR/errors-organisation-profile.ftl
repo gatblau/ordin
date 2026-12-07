@@ -1,0 +1,25 @@
+# ordin-organisation-profile: your shared settings
+error-prof-address-invalid = L'adresse web de vos paramètres partagés doit commencer par https:// et ne pas être trop longue.
+error-prof-cache-invalid = La copie enregistrée de vos paramètres partagés n'est pas fiable. ordin la récupérera à nouveau.
+error-prof-content-invalid = Vos paramètres partagés contiennent quelque chose qu'ordin n'accepte pas ; ordin continue donc sans eux.
+error-prof-datastore-unavailable = ordin n'a pas pu lire ni enregistrer vos paramètres partagés. Réessayez dans un instant.
+error-prof-format-unsupported = Vos paramètres partagés sont dans une forme plus récente que celle qu'ordin comprend. Installez la dernière version d'ordin.
+error-prof-http-status = L'adresse web de vos paramètres partagés n'a pas donné la réponse attendue. Vérifiez l'adresse et réessayez.
+error-prof-installer-invalid = Les informations de configuration fournies avec ordin ne peuvent pas être lues. Réinstallez ordin.
+error-prof-installer-write-failed = ordin n'a pas pu enregistrer ses informations de configuration. Vérifiez qu'il reste assez d'espace disque et réessayez.
+error-prof-key-unknown = Vos paramètres partagés ont été signés avec une clé qu'ordin ne connaît pas. Installez la dernière version d'ordin.
+error-prof-multiple-active = Plusieurs jeux de paramètres partagés sont utilisés en même temps. Redémarrez ordin et réessayez.
+error-prof-not-used = Cette configuration n'utilise pas de fichier de paramètres partagés ; cette option n'est donc pas disponible.
+error-prof-no-address = ordin ne sait pas où trouver vos paramètres partagés ; la configuration ne peut donc pas se terminer.
+error-prof-remote-agent-not-enabled = Cet agent externe n'a pas encore été activé ; il ne peut donc pas être marqué comme vérifié.
+error-prof-remote-agent-not-found = Cet agent externe est introuvable.
+error-prof-remote-agent-withdrawn = Cet agent externe a été retiré ; son statut ne peut donc pas être modifié.
+error-prof-signature-invalid = La signature de vos paramètres partagés n'est pas valide ; ordin ne les a donc pas utilisés.
+error-prof-signature-missing = Vos paramètres partagés n'ont pas de signature ; ordin ne les a donc pas utilisés.
+error-prof-too-large = Vos paramètres partagés sont trop volumineux pour être chargés.
+error-prof-unreachable = ordin n'a pas pu joindre l'adresse de vos paramètres partagés. Vérifiez votre connexion et réessayez.
+error-prof-unverified-activation = Ces paramètres partagés n'ont pas encore été vérifiés ; ils ne peuvent donc pas être activés.
+error-prof-version-not-newer = Ces paramètres partagés ne sont pas plus récents que ceux déjà utilisés.
+error-rag-http-fields-invalid = Cet agent externe a besoin d'une adresse web sécurisée et d'un fournisseur de connexion, sans détails Slack. Vérifiez-les et réessayez.
+error-rag-name-invalid = Le nom de cet agent externe doit comporter de 1 à 120 caractères et ne pas être déjà utilisé. Choisissez un autre nom.
+error-rag-slack-fields-invalid = Cet agent externe a besoin d'un compte Slack et d'un canal Slack dans la bonne forme, sans adresse web. Vérifiez-les et réessayez.

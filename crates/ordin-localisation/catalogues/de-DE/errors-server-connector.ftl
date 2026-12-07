@@ -1,0 +1,24 @@
+# Gekoppeltes System: Kopplung mit einem gekoppelten ordin-System und Kommunikation mit ihm
+error-conn-address-invalid = Diese Adresse ist kein Computername oder keine Nummer, die ordin verwenden kann. Prüfen Sie sie.
+error-conn-address-locked = Ihre gemeinsamen Einstellungen legen diese Adresse fest, daher kann sie nicht geändert werden.
+error-conn-already-started = Die Verbindung wurde bereits gestartet.
+error-conn-bad-answer = Das gekoppelte System hat eine Antwort gegeben, die ordin nicht verstehen konnte. Prüfen Sie, ob Sie die richtige Adresse haben, und versuchen Sie es erneut.
+error-conn-cert-untrusted = Dieser Computer vertraut dem Sicherheitszertifikat des gekoppelten Systems nicht. Fragen Sie nach dessen Fingerabdruck und hinterlegen Sie ihn.
+error-conn-client-cert-unavailable = Ein Zertifikat, das das gekoppelte System braucht, ist auf diesem Computer nicht verfügbar. Installieren Sie es und versuchen Sie es erneut.
+error-conn-code-refused = Dieser Code ist falsch oder abgelaufen. Fragen Sie nach einem neuen.
+error-conn-computer-name-invalid = Das gekoppelte System hat den Namen dieses Computers abgelehnt. Wählen Sie einen anderen Namen.
+error-conn-datastore = ordin konnte seine Verbindungsangaben nicht lesen oder speichern. Versuchen Sie es erneut.
+error-conn-deadline = Das gekoppelte System hat nicht rechtzeitig geantwortet. Versuchen Sie es in einem Moment erneut.
+error-conn-duplicate = Dieser Computer ist bereits mit dieser Adresse gekoppelt. Wählen Sie eine andere.
+error-conn-event-unreadable = ordin konnte eine erhaltene Aktualisierung nicht lesen, daher wurde sie übersprungen.
+error-conn-fingerprint-mismatch = Das gekoppelte System stimmt nicht mit dem hinterlegten Fingerabdruck überein. Prüfen Sie den Fingerabdruck mit der Person, die ihn genannt hat.
+error-conn-keychain = ordin konnte den Passwortspeicher dieses Computers nicht verwenden. Entsperren Sie ihn und versuchen Sie es erneut.
+error-conn-key-refused = Das gekoppelte System akzeptiert diesen Computer nicht mehr. Koppeln Sie es erneut.
+error-conn-not-connected = Sie sind im Moment nicht mit dem gekoppelten System verbunden. Verbinden Sie sich und versuchen Sie es erneut.
+error-conn-pairing-line-invalid = Diese Kopplungszeile ist nicht korrekt geschrieben. Kopieren Sie sie erneut.
+error-conn-pairing-stopped = Die Kopplung wurde nach fünf falschen Codes gestoppt. Fragen Sie nach einem neuen Code.
+error-conn-port-out-of-range = Der Port muss eine Zahl von 1025 bis 65535 sein. Ändern Sie ihn.
+error-conn-refused-for-version = Diese Version von ordin kann nicht mit dem gekoppelten System arbeiten. Aktualisieren Sie ordin.
+error-conn-too-many-desktops = Das gekoppelte System hat bereits die meisten seiner Computer gekoppelt. Entfernen Sie zuerst einen.
+error-conn-unknown-server = ordin kennt diese Verbindung nicht. Wählen Sie eine andere.
+error-conn-unreachable = ordin kann das gekoppelte System nicht erreichen. Prüfen Sie Ihr Netzwerk und versuchen Sie es erneut.

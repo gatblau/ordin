@@ -1,0 +1,25 @@
+# Assistant programs (Runtime Adapter Interface)
+error-ra-adapter-duplicate = Ce type d'assistant a déjà été ajouté.
+error-ra-adapter-unknown = ordin ne dispose pas de ce type d'assistant sur cet ordinateur.
+error-ra-allowance-exhausted = Le quota de votre forfait pour l'assistant est épuisé. Attendez son renouvellement ou changez de forfait.
+error-ra-attachment-not-granted = L'assistant n'a pas reçu l'accès à cette pièce jointe. Partagez-la et réessayez.
+error-ra-command-unknown = Cet agent n'a aucune tâche portant ce nom. Vérifiez le nom et réessayez.
+error-ra-deadline = Cela a pris trop de temps et a été arrêté. Réessayez.
+error-ra-event-invalid = L'assistant a envoyé une mise à jour qui ne correspond pas au travail ; ordin l'a donc ignorée.
+error-ra-event-order = Les mises à jour de l'assistant sont arrivées dans le désordre ; ordin a donc cessé de suivre le travail. Réessayez.
+error-ra-handle-invalid = ordin n'a pas pu rattacher ce travail à la trace que l'assistant en a gardée. Relancez-le.
+error-ra-harness-untested = Cette version de Claude Code n'a pas été testée avec ordin. Elle peut ne pas fonctionner comme prévu.
+error-ra-input-too-large = Ce que vous avez envoyé à l'assistant est trop long. Limitez chaque texte et chaque entrée à 16 384 caractères au maximum, puis réessayez.
+error-ra-limit-out-of-range = L'une des limites est trop basse ou trop haute. Modifiez-la et réessayez.
+error-ra-model-invalid = Ce nom de modèle n'est pas valide. Vérifiez son orthographe.
+error-ra-model-unknown = Un modèle ne peut pas être choisi pour ce type d'assistant. Retirez le modèle et réessayez.
+error-ra-plan-invalid = Le plan de l'assistant n'avait pas la forme attendue ; ordin l'a donc omis. Le travail se poursuit.
+error-ra-resume-mismatch = Cette réponse concerne une autre approbation que celle qu'attend ce travail. Répondez à l'approbation en cours.
+error-ra-signed-out = Claude Code est déconnecté. Reconnectez-vous.
+error-ra-snapshot-inconsistent = L'enregistrement sauvegardé de ce travail est incohérent. Réessayez.
+error-ra-target-mismatch = Cet assistant n'est pas le bon pour ce travail. Choisissez-en un qui corresponde.
+error-ra-thread-busy = La conversation est occupée par autre chose. Réessayez dans un instant.
+error-ra-unknown-run = L'assistant ne connaît pas ce travail.
+error-ra-unreachable = ordin n'a pas pu joindre l'assistant. Vérifiez votre connexion ou qu'il démarre, puis réessayez.
+error-ra-verb-not-offered = Cet assistant ne peut pas faire cela.
+error-ra-run-paused = Ce travail attend votre réponse ; il ne peut donc pas recevoir un autre message maintenant. Répondez d'abord.
