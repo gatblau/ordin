@@ -16,7 +16,8 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // 498 with the five group commands (SVC-GR-1 to SVC-GR-5); 504 with the six clone commands (SVC-CL-7).
     // 512 with the four workflow-branch commands (SVC-CG-1); 514 with the two language-helper
     // commands (SVC-LH-1); 515 with runs.steer (SVC-CG-2); 516 with projects.coding_task (SVC-CG-5).
-    assert_eq!(CATALOGUE.len(), 516);
+    // 518 after ADR-136: three run commands added, keep_attempt removed (SVC-FBR-1, SVC-FBR-2).
+    assert_eq!(CATALOGUE.len(), 518);
     let rows: Vec<_> = CATALOGUE.iter().filter(|m| m.module == "minutes").collect();
     assert_eq!(rows.len(), 20);
     for meta in &rows {
