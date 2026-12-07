@@ -24,6 +24,7 @@
 - [Amendment January 2026 — Reading other teams' knowledge (ADR-110)](#amendment-january-2026--reading-other-teams-knowledge-adr-110)
 - [Amendment January 2026 — Agentic memory as a core capability (ADR-111)](#amendment-january-2026--agentic-memory-as-a-core-capability-adr-111)
 - [Amendment January 2026 — The wiki as an Open Knowledge Format bundle (ADR-112)](#amendment-january-2026--the-wiki-as-an-open-knowledge-format-bundle-adr-112)
+- [Amendment December 2026 — content stated after ADR-135](#amendment-december-2026--content-stated-after-adr-135)
 
 ---
 
@@ -895,10 +896,10 @@ Every method follows the steps below; the storage engine and the scope type diff
    5. *Own messages*: a chat-history item with `own = true` is visible only when the source names `own-messages-setting` and `settings.flag(scope, name)` is true.
    Settings are read at every call; nothing is cached. With `scope = None` both are the defaults (no hidden sender, own messages hidden).
 2. **Writing rules**: a note is written to the run's scope (`ctx.scope_id`), which satisfies 2C's direct-chat `Scope` rule (code `MEM_SCOPE_CROSS_WRITE`, raised by the Memory Service) — a direct chat's run never writes outside its scope. `note_replace`/`note_retire` act only on a note of the given scope. Entries belong to a channel scope (never `None`).
-3. **`question_type`**, **`has_link`**, **`has_steps`**: pure functions (keywords matched against the lower-cased words of the question; patterns with the compiled regexes, input read up to 4,000 chars; `has_link` = `http://` or `https://` followed by a non-space; `has_steps` = at least two lines beginning, after optional white space, with 1–2 digits and `.` or `)`, or with `-`, `*`, `•`, then white space and a further character).
+3. **`question_type`**, **`has_link`**, **`has_steps`**: pure functions (keywords matched against the lower-cased words of the question; patterns with the compiled regexes, input read up to 4,000 chars; `has_link` = `http://` or `https://` followed by a non-space; `has_steps` = at least two lines beginning, after optional white space, with 1–2 digits and `.` or `)`, or with `-`, `*`, `•`, then white space and a further character). The matching steps of `question_type` are stated in KS-135-1 (amended December 2026; ADR-135; Approved by the user 2026-12-07); the keywords are the configuration's, with no built-in list (KS-135-G1).
 4. **`upsert`**: source must be `chat-history` → `KNOW_UNKNOWN_SOURCE`; last item wins per `origin_id`; text cut to 40,000 chars; SHA-256 hex of the text; one statement per call (K1); unchanged items (hash, language, thread, sender name, program and own flags all equal) are not written. Returns the number written. PostgreSQL `undefined_object` (SQLSTATE 42704) on the language → `KNOW_LANGUAGE_UNKNOWN`.
 5. **`search`**: sources must exist (`KNOW_UNKNOWN_SOURCE`), duplicates removed; `limit` bounded 1..=50; query cut to 500 chars. Per source: read visibility settings (a `SettingsReadError::Unavailable` rises as `KNOW_DB_UNAVAILABLE`); `boost` when chat-history and `question_type` is `Some`; statement K2 with `candidates = min(limit × 3, 150)`. Join all sources, order by rank desc, `origin_time` desc, `item_id`. Thread replies (K3) for sources with `thread-replies`, removing attached replies from the list; one result per text hash for sources with `one-per-text`; cut to `limit`. `metrics.query(source, "search")` once per source. Log `knowledge_search` with sources, scope id, result count, `boosted`, question type name — never the query, question or a text.
-6. **`recent`**, **`open`**, **`senders`**, notes, entries and deletes: by ordin's statements K4–K19, including: `note_write` trims the text; empty → `KNOW_NOTE_EMPTY`; over `max-note-chars` → `KNOW_NOTE_TOO_LONG`; the insert-if-under-limit statement returning no row → `KNOW_NOTE_LIMIT`; a `note_id`/`item_id` that is not a UUID → `KNOW_NOTE_NOT_FOUND` / `None` with no statement executed; `entry_add` text 1–20,000 chars → else `KNOW_ENTRY_INVALID`; unknown entry → `KNOW_ENTRY_NOT_FOUND`; `delete_older_than` kind outside the three → `KNOW_UNKNOWN_KIND` (unreachable through the typed `ItemKind`, kept for the operator command's string input); `delete_by_sender` deletes chat-history items of that connection and sender only.
+6. **`recent`**, **`open`**, **`senders`**, notes, entries and deletes: by ordin's statements K4–K19, including: `note_write` trims the text; empty → `KNOW_NOTE_EMPTY`; over `max-note-chars` → `KNOW_NOTE_TOO_LONG`; the insert-if-under-limit statement returning no row → `KNOW_NOTE_LIMIT`; a `note_id`/`item_id` that is not a UUID → `KNOW_NOTE_NOT_FOUND` / `None` with no statement executed; `entry_add` text 1–20,000 chars → else `KNOW_ENTRY_INVALID`; unknown entry → `KNOW_ENTRY_NOT_FOUND`; `delete_older_than` kind outside the three → `KNOW_UNKNOWN_KIND` (unreachable through the typed `ItemKind`, kept for the operator command's string input); `delete_by_sender` deletes chat-history items of that connection and sender only. The numbered steps of every method are stated in KS-135-2 (amended December 2026; ADR-135; Approved by the user 2026-12-07).
 6a. **`notes` and `entries` pages** (Pagination.md; SA-PAGE-01; *order chosen here*): one keyset query over `knowledge_items` with `kind = 'notes'` (and `scope_id IS ?` for the given scope, `NULL` for agent-wide) or `kind = 'entries'` and `scope_id = ?`; order `(created_at DESC, item_id DESC)`, newest first; `LIMIT 101`. A `cursor` is decoded with `Cursor::decode::<(String, String)>()` to the last row's `(created_at, item_id)` and adds `AND (created_at, item_id) < (?, ?)`; a cursor that does not decode → `SRV_BAD_CURSOR` with no statement run. The first 100 rows are returned; `next_cursor = Cursor::encode(&(created_at, item_id))` of the 100th row when 101 came back, else `None`.
 7. **Tool functions**: scope = `ctx.scope_id`; question = the run's incoming message, read through `KnowledgeRunContext::question(run_id)` (*chosen here*; the program implements it over the Run Queue's run record); run id = `ctx.run_id`. `search_<source>` reads the result count from `results-setting` (bounded 1..=50) when the scope is set, else `default-results`, and searches `[source, every notes source]`. `open_<source>` treats as not found an item of another source, a retired note, an unverified entry, a hidden sender's item or an own message not included. A found item is recorded with `KnowledgeRunContext::item_opened(run_id, item_id)` (the run's ledger `opened_items`). Note tools count `metrics.note_written(source, "write"|"replace")` and `metrics.note_refused(source, "limit"|"too-long")`. A database error or `SettingsReadError::Unavailable` is logged `knowledge_unavailable` with `code = "KNOW_DB_UNAVAILABLE"` and returns the stated text.
 8. **SQLite (single shape)**: the same table with an FTS5 external-content index. The any-word query is the query's tokens (split on Unicode word boundaries, lower-cased, each double-quoted) joined with `OR`; a query with no token returns no row. Rank = `-bm25(fts)` × 1.5 when boosted and the item has a link or steps. Two FTS5 tables (*chosen here*): `knowledge_items_fts_porter` (`tokenize = 'porter unicode61 remove_diacritics 2'`) for rows whose `language = 'english'`, `knowledge_items_fts_plain` (`tokenize = 'unicode61 remove_diacritics 2'`) for every other language. SQLite applies no stop-word list (*assumed here*; see findings SA-KNOW-03).
@@ -1078,7 +1079,7 @@ CREATE INDEX knowledge_items_kind_time ON knowledge_items (kind, origin_time);
 
 The `0001_pages` migration has no PostgreSQL variant: pages exist only on the desktop and the personal server, both on SQLite (2B-1 item 5).
 
-Statements K1–K19 are ordin's knowledge-index statements: the scope predicate is `scope_id IS NOT DISTINCT FROM $scope`, the agent-wide test is `scope_id IS NULL`, and `delete_by_sender`/`count_by_sender` filter on `connection`. The visibility predicate V (PostgreSQL):
+Statements K1–K19 are ordin's knowledge-index statements: the scope predicate is `scope_id IS NOT DISTINCT FROM $scope`, the agent-wide test is `scope_id IS NULL`, and `delete_by_sender`/`count_by_sender` filter on `connection`. The text of every statement, on both engines, is in KS-135-3 (amended December 2026; ADR-135; Approved by the user 2026-12-07). The visibility predicate V (PostgreSQL):
 
 ```sql
 (i.scope_id IS NOT DISTINCT FROM $1::uuid OR (i.kind = 'notes' AND i.scope_id IS NULL))
@@ -1406,7 +1407,7 @@ Feature: Knowledge Service — Home and Search reads
 
 ## Gaps
 
-None.
+- KS-135-G2 (amended December 2026; ADR-135; Approved by the user 2026-12-07; KS-135-G1 closed as configuration only): see *Amendment December 2026 — content stated after ADR-135*.
 
 ---
 
@@ -3292,3 +3293,461 @@ Feature: A new page with no folder is filed by subject (KS-SUB)
 ### Gaps
 
 None.
+
+---
+
+## Amendment December 2026 — content stated after ADR-135
+
+> **Status:** (amended December 2026; ADR-135; Approved by the user 2026-12-07). Direction: code → spec. **derivedFromHld:** 0.92.0.
+>
+> Why: ADR-135 removed every reference to the earlier runtime, which left Internal Logic H (steps 3 and 6) and the *Data Model* paragraph on K1–K19 pointing at content that the spec no longer states. This amendment states that content from the code. It changes no behaviour.
+>
+> Evidence read: `crates/ordin-knowledge/src/agent.rs:42-160` (`AgentState::new`, `question_type`, `has_link`, `has_steps`), `crates/ordin-knowledge/src/agent.rs:319-506` (`vis`, `ranked_search`), `crates/ordin-knowledge/src/agent.rs:533-857` (the `KnowledgeIndex` methods and `page_of`), `crates/ordin-knowledge/src/model.rs:425-460` (`Ranking`, `QuestionType`, `MatchMode`), `crates/ordin-knowledge/src/model.rs:569-577` (`MAX_ITEM_CHARS`, `MAX_RESULTS`, `MAX_ENTRY_CHARS`), `crates/ordin-knowledge/src/markdown.rs:469-490` (`tokens`, `fts_any_word`), `crates/ordin-knowledge/src/agent_pg.rs:56-498` (K1–K19, PostgreSQL), `crates/ordin-knowledge/src/agent_sqlite.rs:64-512` (K1–K19, SQLite).
+
+### KS-135-1 Question types (`question_type`; Internal Logic H step 3)
+
+The question types are not built into the code. Each chat-history source declares its own list under `ranking.favour-links-and-steps`; each entry is a `QuestionType { name, keywords, patterns, match }` with `match` `any` (the default) or `all`. There is no built-in keyword list (see Gaps, KS-135-G1).
+
+`AgentState::new` (construction):
+
+1. For every source and every question type of that source, each pattern longer than 200 characters is `KNOW_BAD_PATTERN` with `at = "knowledge[<source>].ranking.favour-links-and-steps[<type>]"`.
+2. Each pattern is compiled with `regex::RegexBuilder` and a compiled size limit of 1 MiB (`1 << 20`); a pattern that does not compile is `KNOW_BAD_PATTERN` with the same `at`.
+3. The compiled patterns are kept under the key (source name, type name).
+4. When note tools are wanted and no source has kind `notes`, construction fails with `KNOW_NO_NOTES_SOURCE`.
+
+`question_type(source, question)`:
+
+1. No question → `None`.
+2. The question's words are its tokens: split on every character that is not alphanumeric, empty pieces dropped, each lower-cased (`markdown::tokens`).
+3. The pattern input is the first 4,000 characters of the question.
+4. The question types are tried in declared order. A type with no keywords and no patterns is skipped.
+5. Keyword part: holds when the type has no keywords; otherwise, with `match = any`, when at least one keyword (lower-cased) equals one of the words; with `match = all`, when every keyword does.
+6. Pattern part: holds when the type has no compiled patterns; otherwise, with `match = any`, when at least one pattern matches the input; with `match = all`, when every pattern does.
+7. The first type for which both parts hold gives `Some(name)`; when none does, `None`.
+
+`question_type` is evaluated only for sources of kind `chat-history`; for every other kind the boost is off.
+
+### KS-135-2 Method steps (Internal Logic H steps 4–6 and 6a, stated in full)
+
+**Visibility settings (`vis`).**
+
+1. Start with the given scope, no hidden sender, own messages hidden.
+2. When the scope is `None`, or the source is not `chat-history`, return these defaults.
+3. When the source names `hidden-senders-setting`, read `settings.selection(scope, name)`: `Unavailable` → `KNOW_DB_UNAVAILABLE`; `Unknown` → no hidden sender.
+4. When the source names `own-messages-setting`, read `settings.flag(scope, name)`: `Unavailable` → `KNOW_DB_UNAVAILABLE`; `Unknown` → own messages hidden.
+
+**`upsert(source, scope, items)`** (K1).
+
+1. The source must exist with kind `chat-history`, else `KNOW_UNKNOWN_SOURCE`.
+2. The connection is the source's `connection`, or the empty string when it has none.
+3. Items are reduced to the last item of each `origin_id`.
+4. Items with empty text are dropped.
+5. Each remaining item gets a new UUIDv7 `item_id`; its text is cut to 40,000 characters; `body_hash` is the SHA-256 hex of the cut text; `has_link` and `has_steps` are computed on the cut text.
+6. When no item remains, return 0 with no statement run.
+7. Run K1 once with all items and the source's `language`; return the number of rows K1 returns.
+
+**`search(sources, scope, query, question, limit)`** (K2, K3; log event `knowledge_search`) and **`lookup`** (log event `knowledge_lookup`, `limit` bounded 1..=20, one source, `query = question`).
+
+1. Every source must exist, else `KNOW_UNKNOWN_SOURCE`; duplicate names are removed.
+2. `limit` is bounded 1..=50; the query is cut to 500 characters; `candidates = min(limit × 3, 150)`.
+3. For each source in turn: read the visibility settings; compute the question type (chat-history sources only); `boost` is true when a type was found; run K2 with `candidates`; count `metrics.query(source, "search")`.
+4. Join the rows of all sources and order them by rank descending, `origin_time` descending, `item_id` ascending.
+5. For each source with `thread-replies`: the roots are that source's results whose `thread` equals their `origin_id`; when there are roots, run K3 with those roots; each result of the source whose `origin_id` is the reply's `thread` takes that reply; every reply attached this way is removed from the result list.
+6. For sources with `one-per-text`, only the first result of each (source, `body_hash`) pair is kept.
+7. The list is cut to `limit`.
+
+**`recent(source, scope, limit)`** (K4).
+
+1. The source must exist, else `KNOW_UNKNOWN_SOURCE`.
+2. Read the visibility settings.
+3. Run K4 with `limit` bounded 1..=50.
+4. Count `metrics.query(source, "recent")`.
+
+**`open(item_id, scope)`** (K5).
+
+1. An `item_id` that is not a UUID → `None`, with no statement run.
+2. Run K5; no row → `None`.
+3. Count `metrics.query(item.source, "open")`.
+4. Return the item when its `scope_id` equals the given scope, or it is a note with `scope_id` `None` (visibility rule 1 only); otherwise `None`.
+
+**`senders(source, scope)`** (K6).
+
+1. The source must exist, else `KNOW_UNKNOWN_SOURCE`.
+2. Run K6 (at most 200 senders, most recently active first).
+
+**`note_write(source, scope, text, run_id)`** (K7).
+
+1. The source must exist with kind `notes`, else `KNOW_UNKNOWN_SOURCE`.
+2. The text is trimmed; empty → `KNOW_NOTE_EMPTY`.
+3. A character count above `max-note-chars` → `KNOW_NOTE_TOO_LONG` (with the maximum and the length).
+4. Run K7 with a new UUIDv7 and `max-notes-per-scope`; no row returned → `KNOW_NOTE_LIMIT`; else return the new id.
+
+**`note_replace(note_id, scope, text, run_id)`** (K5, K8).
+
+1. A `note_id` that is not a UUID → `KNOW_NOTE_NOT_FOUND`.
+2. The text is trimmed; empty → `KNOW_NOTE_EMPTY`.
+3. Run K5; when the row is a note whose source is configured, a character count above that source's `max-note-chars` → `KNOW_NOTE_TOO_LONG`.
+4. Run K8; no row changed → `KNOW_NOTE_NOT_FOUND`.
+
+**`note_retire(note_id, scope)`** (K9).
+
+1. A `note_id` that is not a UUID → `KNOW_NOTE_NOT_FOUND`.
+2. Run K9; no row changed → `KNOW_NOTE_NOT_FOUND`.
+
+**`notes(scope, cursor)`** and **`entries(scope, cursor)`** (K10, K14; step 6a).
+
+1. A cursor that does not decode to `(created_at, item_id)` → `SRV_BAD_CURSOR`, with no statement run.
+2. Run K10 (kind `notes`) or K14 (kind `entries`) with limit 101.
+3. When 101 rows return, keep 100 and set `next_cursor` from the 100th row's `(created_at, item_id)`; otherwise `next_cursor` is `None`.
+
+**`entry_add(source, scope, text, by)`** (K11).
+
+1. The source must exist with kind `entries`, else `KNOW_UNKNOWN_SOURCE`.
+2. A character count of 0 or above 20,000 → `KNOW_ENTRY_INVALID`.
+3. Run K11 with a new UUIDv7 (unverified); return the id.
+
+**`entry_verify(entry_id, by)`** (K12) and **`entry_remove(entry_id)`** (K13).
+
+1. An `entry_id` that is not a UUID → `KNOW_ENTRY_NOT_FOUND`.
+2. Run the statement; no row changed → `KNOW_ENTRY_NOT_FOUND`.
+
+**`delete_older_than(kind, cutoff, limit)`** (K15), **`delete_by_sender(connection, sender)`** (K16), **`delete_scope(scope)`** (K17), **`count_by_sender(connection, sender)`** (K18), **`count_scope(scope)`** (K19).
+
+1. Run the statement and return the number of rows deleted or counted. No other step applies.
+2. `kind_from_text` turns the operator command's string into `ItemKind`; a string outside the three kinds → `KNOW_UNKNOWN_KIND`.
+
+### KS-135-3 Statements K1–K19 (verbatim from the code)
+
+PostgreSQL, scaled shape (`crates/ordin-knowledge/src/agent_pg.rs`). The visibility predicate V and the any-word query Q of the *Data Model* section are written out in each statement.
+
+K1 — chat-history upsert (`agent_pg.rs:57-118`):
+
+```sql
+INSERT INTO knowledge_items (item_id, source, kind, scope_id, connection, origin_id, origin_time, sender, sender_name,
+ from_program, own, thread_root, body, body_hash, language, tsv, has_link, has_steps)
+SELECT n.item_id, $1, 'chat-history', $2, $3, n.origin_id, n.origin_time, n.sender, n.sender_name,
+ n.from_program, n.own, n.thread_root, n.body, n.body_hash, $4, to_tsvector($4::regconfig, n.body), n.has_link, n.has_steps
+FROM unnest($5::uuid[], $6::text[], $7::timestamptz[], $8::text[], $9::text[], $10::boolean[], $11::boolean[],
+            $12::text[], $13::text[], $14::text[], $15::boolean[], $16::boolean[])
+     AS n(item_id, origin_id, origin_time, sender, sender_name, from_program, own, thread_root, body, body_hash, has_link, has_steps)
+ON CONFLICT (source, scope_id, origin_id) WHERE kind = 'chat-history'
+DO UPDATE SET origin_time = EXCLUDED.origin_time, sender = EXCLUDED.sender, sender_name = EXCLUDED.sender_name,
+  from_program = EXCLUDED.from_program, own = EXCLUDED.own, thread_root = EXCLUDED.thread_root,
+  body = EXCLUDED.body, body_hash = EXCLUDED.body_hash, language = EXCLUDED.language, tsv = EXCLUDED.tsv,
+  has_link = EXCLUDED.has_link, has_steps = EXCLUDED.has_steps, updated_at = now()
+WHERE knowledge_items.body_hash <> EXCLUDED.body_hash OR knowledge_items.language <> EXCLUDED.language
+  OR knowledge_items.thread_root IS DISTINCT FROM EXCLUDED.thread_root
+  OR knowledge_items.sender_name IS DISTINCT FROM EXCLUDED.sender_name
+  OR knowledge_items.from_program <> EXCLUDED.from_program OR knowledge_items.own <> EXCLUDED.own
+RETURNING item_id
+```
+
+K2 — ranked search with Q (`agent_pg.rs:120-162`):
+
+```sql
+WITH q AS (SELECT CASE WHEN numnode(p) = 0 THEN NULL ELSE replace(p::text, ' & ', ' | ')::tsquery END AS tsq
+           FROM (SELECT plainto_tsquery($5::regconfig, $6) AS p) AS parsed)
+SELECT i.item_id, i.source, i.kind, i.scope_id, i.origin_id, i.origin_time, i.sender, i.sender_name,
+       i.from_program, i.own, i.body, i.body_hash, i.thread_root, i.verified, i.run_id, i.retired,
+       (ts_rank(i.tsv, q.tsq) * CASE WHEN $7::boolean AND (i.has_link OR i.has_steps) THEN 1.5 ELSE 1.0 END)::float8 AS rank
+FROM knowledge_items AS i, q WHERE i.source = $1 AND i.tsv @@ q.tsq
+AND (i.scope_id IS NOT DISTINCT FROM $2::uuid OR (i.kind = 'notes' AND i.scope_id IS NULL)) AND NOT i.retired
+AND (i.kind <> 'entries' OR i.verified)
+AND (i.kind <> 'chat-history' OR (($3::boolean OR NOT i.own) AND NOT (i.sender = ANY($4::text[]))))
+ORDER BY rank DESC, i.origin_time DESC, i.item_id LIMIT $8
+```
+
+K3 — best-ranked reply of each thread (`agent_pg.rs:164-204`):
+
+```sql
+WITH q AS (SELECT CASE WHEN numnode(p) = 0 THEN NULL ELSE replace(p::text, ' & ', ' | ')::tsquery END AS tsq
+           FROM (SELECT plainto_tsquery($5::regconfig, $6) AS p) AS parsed)
+SELECT DISTINCT ON (i.thread_root) i.item_id, i.source, i.kind, i.scope_id, i.origin_id, i.origin_time, i.sender,
+       i.sender_name, i.from_program, i.own, i.body, i.body_hash, i.thread_root, i.verified, i.run_id, i.retired,
+       ts_rank(i.tsv, q.tsq)::float8 AS rank
+FROM knowledge_items AS i, q WHERE i.source = $1 AND i.thread_root = ANY($7::text[]) AND i.origin_id <> i.thread_root
+AND (i.scope_id IS NOT DISTINCT FROM $2::uuid OR (i.kind = 'notes' AND i.scope_id IS NULL)) AND NOT i.retired
+AND (i.kind <> 'entries' OR i.verified)
+AND (i.kind <> 'chat-history' OR (($3::boolean OR NOT i.own) AND NOT (i.sender = ANY($4::text[]))))
+ORDER BY i.thread_root, rank DESC, i.origin_time DESC, i.item_id
+```
+
+K4 — recent (`agent_pg.rs:206-230`):
+
+```sql
+SELECT i.item_id, i.source, i.kind, i.scope_id, i.origin_id, i.origin_time, i.sender, i.sender_name,
+i.from_program, i.own, i.body, i.body_hash, i.thread_root, i.verified, i.run_id, i.retired
+FROM knowledge_items AS i WHERE i.source = $1
+AND (i.scope_id IS NOT DISTINCT FROM $2::uuid OR (i.kind = 'notes' AND i.scope_id IS NULL)) AND NOT i.retired
+AND (i.kind <> 'entries' OR i.verified)
+AND (i.kind <> 'chat-history' OR (($3::boolean OR NOT i.own) AND NOT (i.sender = ANY($4::text[]))))
+ORDER BY i.origin_time DESC, i.item_id LIMIT $5
+```
+
+K5 — open (`agent_pg.rs:232-243`):
+
+```sql
+SELECT i.item_id, i.source, i.kind, i.scope_id, i.origin_id, i.origin_time, i.sender, i.sender_name,
+i.from_program, i.own, i.body, i.body_hash, i.thread_root, i.verified, i.run_id, i.retired
+FROM knowledge_items AS i WHERE i.item_id = $1
+```
+
+K6 — senders (`agent_pg.rs:245-268`):
+
+```sql
+SELECT i.sender AS id, (array_agg(i.sender_name ORDER BY i.origin_time DESC))[1] AS name,
+bool_or(i.from_program) AS from_program, max(i.origin_time) AS last_active, count(*) AS items
+FROM knowledge_items AS i WHERE i.source = $1 AND i.kind = 'chat-history' AND i.scope_id = $2 AND NOT i.own
+GROUP BY i.sender ORDER BY last_active DESC, i.sender LIMIT 200
+```
+
+K7 — note insert if under the limit (`agent_pg.rs:270-302`):
+
+```sql
+INSERT INTO knowledge_items (item_id, source, kind, scope_id, origin_time, own, body, body_hash, language, tsv,
+has_link, has_steps, run_id)
+SELECT $1, $2, 'notes', $3, now(), true, $4, $5, $6, to_tsvector($6::regconfig, $4), $7, $8, $9
+WHERE (SELECT count(*) FROM knowledge_items AS n WHERE n.source = $2 AND n.kind = 'notes' AND NOT n.retired
+       AND n.scope_id IS NOT DISTINCT FROM $3::uuid) < $10 RETURNING item_id
+```
+
+K8 — note replace (`agent_pg.rs:304-327`):
+
+```sql
+UPDATE knowledge_items SET body = $3, body_hash = $4, tsv = to_tsvector(language::regconfig, $3), has_link = $5,
+has_steps = $6, run_id = $7, origin_time = now(), updated_at = now()
+WHERE item_id = $1 AND kind = 'notes' AND NOT retired AND scope_id IS NOT DISTINCT FROM $2::uuid
+```
+
+K9 — note retire (`agent_pg.rs:329-344`):
+
+```sql
+UPDATE knowledge_items SET retired = true, updated_at = now() WHERE item_id = $1 AND kind = 'notes'
+AND scope_id IS NOT DISTINCT FROM $2::uuid
+```
+
+K10 / K14 — notes page / entries page, one statement with `$1` the kind (`agent_pg.rs:346-382`):
+
+```sql
+SELECT i.item_id, i.source, i.kind, i.scope_id, i.origin_id, i.origin_time, i.sender, i.sender_name,
+i.from_program, i.own, i.body, i.body_hash, i.thread_root, i.verified, i.run_id, i.retired,
+to_char(i.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created
+FROM knowledge_items AS i WHERE i.kind = $1 AND i.scope_id IS NOT DISTINCT FROM $2::uuid
+AND ($3::timestamptz IS NULL OR (i.created_at, i.item_id) < ($3::timestamptz, $4::uuid))
+ORDER BY i.created_at DESC, i.item_id DESC LIMIT $5
+```
+
+K11 — entry add (`agent_pg.rs:384-412`):
+
+```sql
+INSERT INTO knowledge_items (item_id, source, kind, scope_id, origin_time, body, body_hash, language, tsv,
+has_link, has_steps, verified, added_by)
+VALUES ($1, $2, 'entries', $3, now(), $4, $5, $6, to_tsvector($6::regconfig, $4), $7, $8, false, $9)
+```
+
+K12 — entry verify (`agent_pg.rs:414-424`):
+
+```sql
+UPDATE knowledge_items SET verified = true, verified_by = $2, updated_at = now() WHERE item_id = $1 AND kind = 'entries'
+```
+
+K13 — entry remove (`agent_pg.rs:426-434`):
+
+```sql
+DELETE FROM knowledge_items WHERE item_id = $1 AND kind = 'entries'
+```
+
+K15 — delete older than, in batches (`agent_pg.rs:436-453`):
+
+```sql
+DELETE FROM knowledge_items WHERE item_id IN (SELECT item_id FROM knowledge_items
+WHERE kind = $1 AND origin_time < $2 ORDER BY origin_time LIMIT $3 FOR UPDATE SKIP LOCKED)
+```
+
+K16 — delete by sender (`agent_pg.rs:455-467`):
+
+```sql
+DELETE FROM knowledge_items WHERE kind = 'chat-history' AND connection = $1 AND sender = $2
+```
+
+K17 — delete scope; `$1` null = the agent-wide scope (`agent_pg.rs:469-477`):
+
+```sql
+DELETE FROM knowledge_items WHERE scope_id IS NOT DISTINCT FROM $1::uuid
+```
+
+K18 — count by sender (`agent_pg.rs:479-487`):
+
+```sql
+SELECT count(*) FROM knowledge_items WHERE kind = 'chat-history' AND connection = $1 AND sender = $2
+```
+
+K19 — count scope (`agent_pg.rs:489-498`):
+
+```sql
+SELECT count(*) FROM knowledge_items WHERE scope_id IS NOT DISTINCT FROM $1::uuid
+```
+
+SQLite, single shape (`crates/ordin-knowledge/src/agent_sqlite.rs`). Differences from PostgreSQL: `?N` parameters; the scope test `scope_id IS ?N`; booleans as `0`/`1`; the hidden senders bound as one JSON array read with `json_each`; timestamps bound as text (`created_at`, `updated_at` and `origin_time` passed in, not `now()`); no `tsv` column — the two FTS5 tables are kept in step by triggers; `FOR UPDATE SKIP LOCKED` absent from K15.
+
+K1 (`agent_sqlite.rs:106-154`):
+
+```sql
+INSERT INTO knowledge_items (item_id, source, kind, scope_id, connection, origin_id, origin_time, sender, sender_name,
+ from_program, own, thread_root, body, body_hash, language, has_link, has_steps, created_at, updated_at)
+ SELECT json_extract(value, '$.item_id'), ?1, 'chat-history', ?2, ?3, json_extract(value, '$.origin_id'),
+ json_extract(value, '$.origin_time'), json_extract(value, '$.sender'), json_extract(value, '$.sender_name'),
+ json_extract(value, '$.from_program'), json_extract(value, '$.own'), json_extract(value, '$.thread_root'),
+ json_extract(value, '$.body'), json_extract(value, '$.body_hash'), ?4, json_extract(value, '$.has_link'),
+ json_extract(value, '$.has_steps'), ?5, ?5 FROM json_each(?6) WHERE true
+ ON CONFLICT (source, scope_id, origin_id) WHERE kind = 'chat-history' DO UPDATE SET
+ origin_time = excluded.origin_time, sender = excluded.sender, sender_name = excluded.sender_name,
+ from_program = excluded.from_program, own = excluded.own, thread_root = excluded.thread_root,
+ body = excluded.body, body_hash = excluded.body_hash, language = excluded.language,
+ has_link = excluded.has_link, has_steps = excluded.has_steps, updated_at = excluded.updated_at
+ WHERE knowledge_items.body_hash <> excluded.body_hash OR knowledge_items.language <> excluded.language
+ OR knowledge_items.thread_root IS NOT excluded.thread_root OR knowledge_items.sender_name IS NOT excluded.sender_name
+ OR knowledge_items.from_program <> excluded.from_program OR knowledge_items.own <> excluded.own
+ RETURNING item_id
+```
+
+K2 — `SEARCH_PORTER` when the source's language is `english`, else `SEARCH_PLAIN` (the same text with `knowledge_items_fts_plain`); `?6` is the any-word query of `fts_any_word`, and a query with no token returns no row without a statement (`agent_sqlite.rs:64-82`, `156-193`):
+
+```sql
+SELECT i.item_id, i.source, i.kind, i.scope_id, i.origin_id, i.origin_time, i.sender, i.sender_name,
+    i.from_program, i.own, i.body, i.body_hash, i.thread_root, i.verified, i.run_id, i.retired,
+    -bm25(knowledge_items_fts_porter) * CASE WHEN ?5 AND (i.has_link OR i.has_steps) THEN 1.5 ELSE 1.0 END AS rank
+    FROM knowledge_items_fts_porter JOIN knowledge_items i ON i.rowid = knowledge_items_fts_porter.rowid
+    WHERE knowledge_items_fts_porter MATCH ?6 AND i.source = ?1
+    AND (i.scope_id IS ?2 OR (i.kind = 'notes' AND i.scope_id IS NULL)) AND i.retired = 0
+    AND (i.kind <> 'entries' OR i.verified = 1)
+    AND (i.kind <> 'chat-history' OR ((?3 OR i.own = 0) AND i.sender NOT IN (SELECT value FROM json_each(?4))))
+    ORDER BY rank DESC, i.origin_time DESC, i.item_id LIMIT ?7
+```
+
+K3 — `REPLIES_PORTER` / `REPLIES_PLAIN`; SQLite has no `DISTINCT ON`, so the code keeps the first row of each `thread_root` from the ordered result (`agent_sqlite.rs:83-102`, `195-234`):
+
+```sql
+SELECT i.item_id, i.source, i.kind, i.scope_id, i.origin_id, i.origin_time, i.sender, i.sender_name,
+    i.from_program, i.own, i.body, i.body_hash, i.thread_root, i.verified, i.run_id, i.retired,
+    -bm25(knowledge_items_fts_porter) AS rank
+    FROM knowledge_items_fts_porter JOIN knowledge_items i ON i.rowid = knowledge_items_fts_porter.rowid
+    WHERE knowledge_items_fts_porter MATCH ?5 AND i.source = ?1
+    AND i.thread_root IN (SELECT value FROM json_each(?6)) AND i.origin_id <> i.thread_root
+    AND (i.scope_id IS ?2 OR (i.kind = 'notes' AND i.scope_id IS NULL)) AND i.retired = 0
+    AND (i.kind <> 'entries' OR i.verified = 1)
+    AND (i.kind <> 'chat-history' OR ((?3 OR i.own = 0) AND i.sender NOT IN (SELECT value FROM json_each(?4))))
+    ORDER BY i.thread_root, rank DESC, i.origin_time DESC, i.item_id
+```
+
+K4 (`agent_sqlite.rs:236-258`):
+
+```sql
+SELECT i.* FROM knowledge_items i WHERE i.source = ?1
+ AND (i.scope_id IS ?2 OR (i.kind = 'notes' AND i.scope_id IS NULL)) AND i.retired = 0
+ AND (i.kind <> 'entries' OR i.verified = 1)
+ AND (i.kind <> 'chat-history' OR ((?3 OR i.own = 0) AND i.sender NOT IN (SELECT value FROM json_each(?4))))
+ ORDER BY i.origin_time DESC, i.item_id LIMIT ?5
+```
+
+K5 (`agent_sqlite.rs:260-267`):
+
+```sql
+SELECT * FROM knowledge_items WHERE item_id = ?1
+```
+
+K6 (`agent_sqlite.rs:269-294`):
+
+```sql
+SELECT i.sender AS id,
+ (SELECT j.sender_name FROM knowledge_items j WHERE j.source = i.source AND j.scope_id = i.scope_id
+  AND j.kind = 'chat-history' AND j.sender = i.sender ORDER BY j.origin_time DESC LIMIT 1) AS name,
+ MAX(i.from_program) AS from_program, MAX(i.origin_time) AS last_active, COUNT(*) AS items
+ FROM knowledge_items i WHERE i.source = ?1 AND i.kind = 'chat-history' AND i.scope_id = ?2 AND i.own = 0
+ GROUP BY i.sender ORDER BY last_active DESC, i.sender LIMIT 200
+```
+
+K7 (`agent_sqlite.rs:296-329`):
+
+```sql
+INSERT INTO knowledge_items (item_id, source, kind, scope_id, origin_time, own, body, body_hash, language,
+ has_link, has_steps, run_id, created_at, updated_at)
+ SELECT ?1, ?2, 'notes', ?3, ?4, 1, ?5, ?6, ?7, ?8, ?9, ?10, ?4, ?4
+ WHERE (SELECT COUNT(*) FROM knowledge_items n WHERE n.source = ?2 AND n.kind = 'notes' AND n.retired = 0
+        AND n.scope_id IS ?3) < ?11 RETURNING item_id
+```
+
+K8 (`agent_sqlite.rs:331-355`):
+
+```sql
+UPDATE knowledge_items SET body = ?3, body_hash = ?4, has_link = ?5, has_steps = ?6, run_id = ?7,
+ origin_time = ?8, updated_at = ?8 WHERE item_id = ?1 AND kind = 'notes' AND retired = 0 AND scope_id IS ?2
+```
+
+K9 (`agent_sqlite.rs:357-372`):
+
+```sql
+UPDATE knowledge_items SET retired = 1, updated_at = ?3 WHERE item_id = ?1 AND kind = 'notes' AND scope_id IS ?2
+```
+
+K10 / K14 (`agent_sqlite.rs:374-397`):
+
+```sql
+SELECT * FROM knowledge_items WHERE kind = ?1 AND scope_id IS ?2
+ AND (?3 IS NULL OR (created_at, item_id) < (?3, ?4)) ORDER BY created_at DESC, item_id DESC LIMIT ?5
+```
+
+K11 (`agent_sqlite.rs:399-427`):
+
+```sql
+INSERT INTO knowledge_items (item_id, source, kind, scope_id, origin_time, body, body_hash, language, has_link,
+ has_steps, verified, added_by, created_at, updated_at) VALUES (?1, ?2, 'entries', ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, ?10, ?4, ?4)
+```
+
+K12 (`agent_sqlite.rs:429-440`):
+
+```sql
+UPDATE knowledge_items SET verified = 1, verified_by = ?2, updated_at = ?3 WHERE item_id = ?1 AND kind = 'entries'
+```
+
+K13 (`agent_sqlite.rs:442-450`):
+
+```sql
+DELETE FROM knowledge_items WHERE item_id = ?1 AND kind = 'entries'
+```
+
+K15 (`agent_sqlite.rs:452-469`):
+
+```sql
+DELETE FROM knowledge_items WHERE item_id IN (SELECT item_id FROM knowledge_items
+ WHERE kind = ?1 AND origin_time < ?2 ORDER BY origin_time LIMIT ?3)
+```
+
+K16 (`agent_sqlite.rs:471-483`):
+
+```sql
+DELETE FROM knowledge_items WHERE kind = 'chat-history' AND connection = ?1 AND sender = ?2
+```
+
+K17 (`agent_sqlite.rs:485-492`):
+
+```sql
+DELETE FROM knowledge_items WHERE scope_id IS ?1
+```
+
+K18 (`agent_sqlite.rs:494-502`):
+
+```sql
+SELECT COUNT(*) FROM knowledge_items WHERE kind = 'chat-history' AND connection = ?1 AND sender = ?2
+```
+
+K19 (`agent_sqlite.rs:504-512`):
+
+```sql
+SELECT COUNT(*) FROM knowledge_items WHERE scope_id IS ?1
+```
+
+### Gaps
+
+- **KS-135-G1** No built-in `question_type` keyword list exists in the code. Keywords and patterns come only from each source's `ranking.favour-links-and-steps` in the agent configuration (`crates/ordin-knowledge/src/model.rs:425-460`); a source that declares none never boosts. Closed by the user 2026-12-07: ordin ships no default question types; question types and their keyword lists are set by configuration only.
+- **KS-135-G2** `KNOW_UNKNOWN_KIND` is produced only by `kind_from_text` (`crates/ordin-knowledge/src/agent.rs:852-857`), which is marked dead code outside tests: no operator command in this crate calls it yet. The string-input path that step 6 describes is therefore not wired.

@@ -1980,3 +1980,32 @@ Feature: Minutes kept by Ordin (JA-MIN-1 to JA-MIN-3)
 ### Gaps
 
 None.
+
+## Amendment December 2026 — The hosted run start is stored as `hosted_run_start`, migration step 5 (JA-HRS-1) (amended December 2026; ADR-135; Approved by the user 2026-12-07)
+
+> Evidence read: `crates/ordin-journal/src/migrate.rs` (step 5 in both lists), `crates/ordin-journal/src/sql/sqlite_v5.sql`, `crates/ordin-journal/src/sql/postgres_v5.sql`, `crates/ordin-journal/tests/hosted_run_start.rs`. The `external_actions` DDL above already lists `hosted_run_start`; this amendment names the step that brings an existing database to it.
+
+- **JA-HRS-1 Migration step 5 (amended December 2026; ADR-135; Approved by the user 2026-12-07).** Migration step 5 of module `journal`, "the hosted run start keeps ordin's name", files `sqlite_v5.sql` and `postgres_v5.sql`. A database at version 4 may hold `external_actions` rows of kind `wrightrun_run_start`, the name used before ADR-135. Step 5 renames each such row to `hosted_run_start` and leaves every other row, column and index as it was. After the step, the kind list of the `CHECK` constraint holds `hosted_run_start` and not the old name, so a row with the old name is refused.
+  - **SQLite.** SQLite cannot change a `CHECK` constraint, so the step creates `external_actions_v5` with the DDL above, copies every row into it (rewriting `wrightrun_run_start` to `hosted_run_start` and copying every other kind unchanged), drops `external_actions`, renames `external_actions_v5` to `external_actions`, and recreates the indexes `external_actions_run`, `external_actions_state` and `external_actions_kind`. No other table refers to `external_actions`, so no foreign key is affected.
+  - **PostgreSQL.** The step drops `external_actions_kind_check`, updates every row of kind `wrightrun_run_start` to `hosted_run_start`, and adds `external_actions_kind_check` back with the kind list of the DDL above.
+  - **Destructive change.** The step rewrites data on a table that may be populated. It keeps every row; only the value of `kind` changes, and only for rows of the old name.
+  - **Rollback.** Forward-only, as every step (SA-XC-07): no down step. The step 7 backup taken before migrating a SQLite database restores version 4; a PostgreSQL database is restored from the operator's own backup.
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: The hosted run start keeps ordin's name (JA-HRS-1)
+
+  Scenario: Edge — migration step 5 on a database holding the old name
+    Given a journal database at version 4 holding an external action of kind "wrightrun_run_start"
+    When the journal migrations run
+    Then the database is at version 5
+    And that external action has kind "hosted_run_start"
+    And inserting an external action of kind "wrightrun_run_start" is refused by the CHECK constraint
+```
+
+The scenario runs on SQLite and on PostgreSQL (`crates/ordin-journal/tests/hosted_run_start.rs`).
+
+### Gaps
+
+None.

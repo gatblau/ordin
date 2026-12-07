@@ -157,7 +157,7 @@ ordin-server agent <command> ...               the agent profile's operator comm
 
 ### Agent profile operator commands (`ordin-server agent …`; kebab-case, ADR-098 item 2)
 
-Arguments, output on success, confirmations and exit statuses are ordin's own, as below. Group: L local, S calls a running hosted agent (`ORDIN_SERVER_URL`, `ORDIN_TOKEN_FILE`), D database, P instance.
+Arguments, output on success, confirmations and exit statuses are ordin's own, as below. *(Amended December 2026; ADR-135; Approved by the user 2026-12-07.)* Where a row reads "the matching operator route's parameters", the route is the Caller API's (CallerApi.md *Public Interface* › *Routes*): `runs list` route 12, `files list` / `show` / `write` / `remove` routes 7–10, `jobs list` / `jobs start` routes 16–17, `erase person` / `erase scope` route 25. The flag spelling of those parameters, and the routes of `runs show` and `runs resume`, are not fixed here and no command-line parser exists to read them from (Gaps 1). Group: L local, S calls a running hosted agent (`ORDIN_SERVER_URL`, `ORDIN_TOKEN_FILE`), D database, P instance.
 
 | Command | Arguments | Group | Carried out by |
 |---|---|---|---|
@@ -1025,7 +1025,7 @@ Feature: ordin server
 
 ## Gaps
 
-None.
+1. *(amended December 2026; ADR-135; Approved by the user 2026-12-07)* The command-line parser of `ordin-server` is not built: `apps/server/src/main.rs` holds only `fn main() {}`, although `apps/server/Cargo.toml` already depends on `clap` and `rpassword`. So no operator command's arguments can be read from code. Before ADR-135 the rows marked "the matching operator route's parameters" took their flags from another runtime's command list; that reference is gone and nothing replaces it. Not fixed: the flag names and value forms of `runs list`, `runs show`, `runs resume`, `files list`, `files show`, `files write`, `files remove`, `jobs list`, `jobs start`, `erase person` and `erase scope`, and which route `runs show` and `runs resume` call. To be settled in this spec before the Playbook step that builds the parser runs.
 
 ---
 

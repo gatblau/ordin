@@ -874,7 +874,7 @@ Before a new version applies its first migration the Journal copies the datastor
 
 **Agent profile components** (revision 0.43.0; ADR-097, ADR-098). These run only on an ordin server in the agent profile, and in the check and run-once commands where marked. Each is a module under ADR-096's rules: one service interface, its own tables, dependencies as listed.
 
-- **Agent Configuration.** Reads the agent configuration file (ordin's format, with ADR-097's optional keys) and checks it against its schema. An unknown key, a missing required key, a credential value where a variable name is expected, a rule or setting that names something that does not exist, a value that would make a bundle path writable or weaken a package's gate, and a schedule shorter than the run limit are each an error that names the key. It refuses an agent configuration that names Copilot until C-75 is settled.
+- **Agent Configuration.** Reads the agent configuration file (ordin's format, with ADR-097's optional keys) and checks it against its schema. An unknown key, a missing required key, a credential value where a variable name is expected, a rule or setting that names something that does not exist, a value that would make a bundle path writable or weaken a package's gate, and a schedule shorter than the run limit are each an error that names the key; *amended December 2026 (ADR-135):* the code and text of each error are in AgentConfiguration.md, *Error Table*. It refuses an agent configuration that names Copilot until C-75 is settled.
   - **Owns:** the configuration schema and its versions.
   - **Depends on:** none.
   *Amended in revision 0.61.0 (ADR-113): the configuration may carry a `knowledge-agent` section — the repositories and glossaries to read with the connection each uses, the audience groups and the claim that carries them, the front doors allowed to ask and the proxies to ask, the reading budget, the fetch interval, the hot-copy threshold, the MCP endpoint switch and the sources record with its retention. The check refuses an empty audience, a repository without the operator's statement that its whole audience may read it, an address that is not HTTPS, and lists over their limits.*
@@ -886,7 +886,7 @@ Before a new version applies its first migration the Journal copies the datastor
 - **Agent Loader.** Obtains the named agent release at start and verifies its digest; refuses a release prepared with a runtime or contract version outside the range this ordin supports, and a datastore schema older than ordin needs; builds what each run's harness session is given: the bundle as the working folder, read-only; the model settings; the tools the Connection Binder exposes; the reviewer and general-purpose sub-agents under the Rules Engine; the controls; and the paths of the single-call answer.
   - **Owns:** the loaded release.
   - **Depends on:** Agent Configuration, Model Policy, Connection Binder, Rules Engine, File Service. *Amended in revision 0.49.0 (`/spec` Phase 3):* it owns `LoaderStore`, which the server program implements over the Journal, for the schema version, the release record and the start-up report (ADR-100 item 1).
-  It also builds the start-up report (08 — Interfaces), and logs it once when an instance starts.
+  It also builds the start-up report (08 — Interfaces), and logs it once when an instance starts. *Amended December 2026 (ADR-135):* the lines it adds are in AgentLoader.md L-22; the complete line order is open (AgentLoader.md AL-GAP-1).
 
 - **Caller API.** The agent profile's HTTP routes, served by instances in the requests role: the caller interface (with one run's event stream and cancel), one intake route for each intake, the operator routes and the work-folder routes, health and metrics. It executes no run: it records an accepted run in the Run Queue and answers with the thread and run identifiers. A thread takes one run at a time.
   - **Owns:** the routes, the error form, the page form.
@@ -916,7 +916,7 @@ Before a new version applies its first migration the Journal copies the datastor
   - **Owns:** the model settings of the loaded release.
   - **Depends on:** Agent Configuration, Identity and Credentials (the organisation key).
 
-- **Settings Store.** Keeps the values of declared settings by scope: read fresh on every use, changed through the chat's settings form, the entry commands and the operator routes.
+- **Settings Store.** Keeps the values of declared settings by scope: read fresh on every use, changed through the chat's settings form, the entry commands and the operator routes. *Amended December 2026 (ADR-135):* the edit rules — the check of each write against its declaration, operators-only settings, and list edits against a version — are in SettingsStore.md, *Internal Logic* and *Error Table*.
   - **Owns:** setting values. *Amended in revision 0.48.0: this HLD gives the setting value type no fields.*
   - **Depends on:** Agent Configuration, the datastore.
 

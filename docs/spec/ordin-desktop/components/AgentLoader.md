@@ -610,7 +610,7 @@ Feature: Agent Loader
 
 ## Gaps
 
-None.
+- **AL-GAP-1 The base lines of the start-up report and their order (amended December 2026; ADR-135; Approved by the user 2026-12-07).** Before ADR-135, L-22 took the report's base line order and forms, and the fixed lines under `not carried across`, from the earlier runtime's report; ADR-135 removed that reference and nothing replaced it. L-22 and the example under *Public Interface* name the lines this crate adds or changes (`ordin start-up report`, `release:`, `package:`, `runtime:`, `model:`, `model policy:`, `safe reply:`, `who may reach:`, `approvers:`, `connections:`, `approval before:`, `traces:`, `single-call answer:`, `work folder:`, `not carried across`, `shell:`), but not the complete order of every line nor the text of ordin's fixed lines under `not carried across`. The code cannot settle it: `crates/ordin-agent-loader/src/lib.rs` holds no implementation yet, so no `build_report_text` exists to read. To close: the user states the complete line order and the fixed `not carried across` lines, and L-22 lists them; until then `build_report_text` is not consumable by `codegen`.
 
 ---
 

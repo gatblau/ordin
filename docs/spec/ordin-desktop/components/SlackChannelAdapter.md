@@ -126,7 +126,7 @@ impl ChannelGateway {
 | Buttons per message | 10, in one actions block per 5 | *chosen here* |
 | Files sent and received | ≤ 100 MB | *assumed here*: Slack allows 1 GB (C-56); 100 MB bounds memory on a small server |
 | Channel list check | once an hour; at most 50 pages of 200 | 2D-4 |
-| Web API timeout | 15 s per call, 120 s for file transfer; at most 2 waits on a 429 | `CALL_TIMEOUT_SECONDS`, `RATE_LIMIT_RETRIES` |
+| Web API timeout | 15 s per call, 120 s for file transfer; at most 2 waits on a 429 | *chosen here* — ordin's own values, owed to no other runtime *(amended December 2026; ADR-135; Approved by the user 2026-12-07)*: 15 s bounds one Web API call, 120 s bounds one file upload or download, and after a 429 or `ratelimited` the adapter waits `Retry-After` seconds at most 2 times before `SCA_RATE_LIMITED` (*Internal Logic* A, steps 1–2). Not yet in code (Gaps 1) |
 | Silence before reconnect | no frame (including Slack's pings) for 60 s | *chosen here* |
 | Action identifier prefix | `ordin:` | *chosen here* |
 
@@ -519,4 +519,4 @@ Feature: Slack Channel Adapter
 
 ## Gaps
 
-None.
+1. *(amended December 2026; ADR-135; Approved by the user 2026-12-07)* The Web API timeout and 429-retry values of *Constants* (15 s per call, 120 s for file transfer, at most 2 waits) have no implementation: `crates/ordin-slack-channel-adapter/src/lib.rs` is empty, so no constant, timeout or retry loop exists to cite. The values stand as this spec's own choice; the constant names the code will use are not fixed here and are chosen when the Playbook step that builds this adapter runs.
