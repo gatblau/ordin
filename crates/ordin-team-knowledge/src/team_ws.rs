@@ -1307,8 +1307,7 @@ impl TeamKnowledgeService {
     > {
         let unsuitable = || TeamError::permanent("TEAM_LINK_NOT_SUITABLE");
         let (host, repository) = split_url(url).ok_or_else(unsuitable)?;
-        if branch.is_empty()
-            || branch.len() > 255
+        if branch.len() > 255
             || path.len() > 1_024
             || path.split('/').any(|s| s == "..")
             || path.starts_with('/')
@@ -1317,6 +1316,15 @@ impl TeamKnowledgeService {
         }
         let folder = path.trim_end_matches('/').to_owned();
         let access = self.access_of(&host, &repository).await?;
+        // An address naming only the repository opens its default branch (TW-RA-1).
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-RA-1
+        let resolved;
+        let branch = if branch.is_empty() {
+            resolved = self.default_branch_of(&host, &repository).await?;
+            resolved.as_str()
+        } else {
+            branch
+        };
         let temp = self.deps.clones_dir.join(format!("open-{}.git", uuid7()));
         let read = async {
             let tip = self.fetch(temp.clone(), &host, &repository, branch).await?;

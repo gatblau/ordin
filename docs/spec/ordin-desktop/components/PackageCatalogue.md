@@ -1164,3 +1164,9 @@ Scenario: Reset puts back the repository's version (PKG-SI-2)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-07 — An installed agent names its identifier (PKG-AI-1) (ServiceApi.md SVC-AI-1; ScreensModule.md SM-AL-7; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed with recommendations"). Source: user smoke test 2026-12-07: the agent library could not tell which agents were already in the workspace. Evidence read: `crates/ordin-package-catalogue/src/store.rs` (column `agent_instances.agent_identifier`, used by `same_agent_in_workspace` for `PKG_ALREADY_ADDED`).
+
+- **PKG-AI-1** `InstalledAgent` carries `agent_identifier`, read from `agent_instances.agent_identifier`. It is the identifier `agents.add` compares to refuse with `PKG_ALREADY_ADDED`, so the screens can tell the same agent apart without a refused call.

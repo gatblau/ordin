@@ -8,6 +8,7 @@
   // spec: ordin-desktop/components/ScreensModule#SM-AL-3
   // spec: ordin-desktop/components/ScreensModule#SM-AL-4
   // spec: ordin-desktop/components/ScreensModule#SM-AL-6
+  // spec: ordin-desktop/components/ScreensModule#SM-AL-7
   import AskButton from '../../blocks/AskButton.svelte';
   import { i18n, t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
@@ -38,6 +39,19 @@
   let adding = $state<'idle' | 'adding' | 'done'>('idle');
   let outcomeId = $state<string | null>(null);
   let addError = $state<ServiceError | null>(null);
+
+  /** SM-AL-7: the identifiers of the agents already in this workspace, read with `agents.list`. */
+  let inWorkspace = $state<ReadonlySet<string>>(new Set());
+  const isAdded = (e: LibraryEntry): boolean => inWorkspace.has(e.part.part.identifier);
+
+  async function readAdded(): Promise<void> {
+    if (workspaceId === null) return;
+    const out = await backend.handle.call('agents.list', { workspace_id: workspaceId });
+    if (out.kind === 'ok') inWorkspace = new Set(out.result.filter((a) => a.instance.status !== 'removed').map((a) => a.agent_identifier ?? ''));
+  }
+  $effect(() => {
+    void readAdded();
+  });
 
   /** The suggested agent first; the others in the catalogue's order. */
   const ordered = $derived(
@@ -108,6 +122,7 @@
     }
     adding = 'done';
     outcomeId = out.result.kind === 'ready' ? 'library-added' : unavailableId(out.result);
+    void readAdded();
   }
 </script>
 
@@ -125,7 +140,7 @@
   {#if loaded && ordered.length === 0 && listError === null}<p>{t('block-agent-none')}</p>{/if}
   <ul class="list-rows">
     {#each ordered as entry (entry.part.part.id)}
-      <li class="list-row" class:chosen={chosen === entry}>
+      <li class="list-row" class:chosen={chosen === entry} class:added={isAdded(entry)}>
         <button type="button" class="row" aria-pressed={chosen === entry} onclick={() => void choose(entry)}>
           <span class="icon-tile" data-tint="accent-ink"><Icon name="agent" /></span>
           <span class="grow">
@@ -133,6 +148,7 @@
             {#if entry.part.part.identifier === suggested}<small class="suggested">{t('library-suggested')}</small>{/if}
             <small>{entry.part.summary}</small>
             <small>{t('library-from', { from: entry.from })}</small>
+            {#if isAdded(entry)}<small class="added-mark"><Icon name="check" />{t('library-in-workspace')}</small>{/if}
           </span>
         </button>
       </li>
@@ -144,7 +160,9 @@
     <section class="detail" aria-labelledby="library-chosen-heading">
       <div class="head">
         <h3 id="library-chosen-heading">{entry.part.part.name}</h3>
-        {#if preview !== null && adding !== 'done' && unavailableId(preview.available) === null}
+        {#if isAdded(entry) && adding !== 'done'}
+          <span class="added-mark"><Icon name="check" />{t('library-in-workspace')}</span>
+        {:else if preview !== null && adding !== 'done' && unavailableId(preview.available) === null}
           <button type="button" class="primary" disabled={adding === 'adding'} onclick={() => void add(entry)}>
             {adding === 'adding' ? t('library-adding', { agent: entry.part.part.name }) : t('library-add')}
           </button>
@@ -155,7 +173,7 @@
       {#if preview !== null && preview.uses.length > 0}
         <p>{t('library-uses', { uses: preview.uses.map((u) => u.label).join(', ') })}</p>
       {/if}
-      {#if alreadyAdded}<p role="status">{t('library-already-added')}</p>{/if}
+      {#if alreadyAdded && !isAdded(entry)}<p role="status">{t('library-already-added')}</p>{/if}
       {#if preview !== null && adding !== 'done' && unavailableId(preview.available) !== null}
         <p role="status">{t(unavailableId(preview.available) as string)}</p>
       {/if}
@@ -195,6 +213,17 @@
   .list-row.chosen {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
+  }
+  /* SM-AL-7: an agent already in the workspace has a green edge, and always the tick and the words too. */
+  .list-row.added {
+    box-shadow: inset 3px 0 0 var(--color-done);
+  }
+  .added-mark {
+    display: inline-flex;
+    gap: var(--space-04);
+    align-items: center;
+    color: var(--color-done-text);
+    font-weight: 600;
   }
   .suggested {
     font-weight: 600;

@@ -618,7 +618,7 @@ shape_only!(
 
 /// `url`: 1–2,048 bytes.
 const URL_MAX_BYTES: usize = 2048;
-/// `branch`: 1–255 bytes.
+/// `branch`: 1–255 bytes; 0–255 when opening, where empty means the default branch (SVC-TW-RA-1).
 const BRANCH_MAX_BYTES: usize = 255;
 /// `path`: at most 1,024 bytes, no `..`.
 const PATH_MAX_BYTES: usize = 1024;
@@ -629,8 +629,16 @@ const NAME_MAX_CHARS: usize = 80;
 /// object that holds the three fields. Everything that depends on the folder is the owner's.
 // spec: ordin-desktop/components/ServiceApi#SVC-TW-1
 fn check_folder(url: &str, branch: &str, path: &str, at: &str) -> Result<(), InputRejection> {
-    rules::bytes(url, 1, URL_MAX_BYTES, &format!("{at}/url"))?;
     rules::bytes(branch, 1, BRANCH_MAX_BYTES, &format!("{at}/branch"))?;
+    check_open_folder(url, branch, path, at)
+}
+
+/// The folder of an open (preview or open): as `check_folder`, but an empty `branch` is the default
+/// branch (SVC-TW-RA-1).
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-RA-1
+fn check_open_folder(url: &str, branch: &str, path: &str, at: &str) -> Result<(), InputRejection> {
+    rules::bytes(url, 1, URL_MAX_BYTES, &format!("{at}/url"))?;
+    rules::bytes(branch, 0, BRANCH_MAX_BYTES, &format!("{at}/branch"))?;
     rules::bytes(path, 0, PATH_MAX_BYTES, &format!("{at}/path"))?;
     if path.split(['/', '\\']).any(|segment| segment == "..") {
         return Err(rules::reject(&format!("{at}/path")));
@@ -740,13 +748,13 @@ impl CommandInput for TeamKnowledgeShareWorkspaceInput {
 
 impl CommandInput for TeamKnowledgeWorkspaceOpenPreviewInput {
     fn check(&mut self) -> Result<(), InputRejection> {
-        check_folder(&self.url, &self.branch, &self.path, "")
+        check_open_folder(&self.url, &self.branch, &self.path, "")
     }
 }
 
 impl CommandInput for TeamKnowledgeOpenWorkspaceInput {
     fn check(&mut self) -> Result<(), InputRejection> {
-        check_folder(&self.url, &self.branch, &self.path, "")?;
+        check_open_folder(&self.url, &self.branch, &self.path, "")?;
         rules::text(self.name.trim(), 1, NAME_MAX_CHARS, "/name")
     }
 }
@@ -890,11 +898,14 @@ mod tests {
         assert!(passes::<TeamKnowledgeOpenWorkspaceInput>(open(
             &long_url, "main", "", "Q3"
         )));
+        // SVC-TW-RA-1: an empty branch is the repository's default branch.
+        assert!(passes::<TeamKnowledgeOpenWorkspaceInput>(open(
+            URL, "", "", "Q3"
+        )));
         let too_long_url = format!("{long_url}a");
         let cases = [
             (open("", "main", "k", "Q3"), "/input/url"),
             (open(&too_long_url, "main", "k", "Q3"), "/input/url"),
-            (open(URL, "", "k", "Q3"), "/input/branch"),
             (open(URL, &"b".repeat(256), "k", "Q3"), "/input/branch"),
             (open(URL, "main", &"p".repeat(1025), "Q3"), "/input/path"),
             (open(URL, "main", "knowledge/../x", "Q3"), "/input/path"),
@@ -923,12 +934,15 @@ mod tests {
             "notes..old",
             "Q3"
         )));
+        assert!(passes::<TeamKnowledgeWorkspaceOpenPreviewInput>(
+            json!({ "url": URL, "branch": "", "path": "" })
+        ));
+        // A share's new folder still needs its branch (SVC-TW-RA-1 changes only the open inputs).
         assert_eq!(
-            refusal::<TeamKnowledgeWorkspaceOpenPreviewInput>(
-                json!({ "url": URL, "branch": "", "path": "" })
-            )
+            refusal::<TeamKnowledgeWorkspaceSharePreviewInput>(json!({ "ws": WS,
+                "choice": { "kind": "new_folder", "url": URL, "branch": "", "path": "" } }))
             .as_deref(),
-            Some("/input/branch")
+            Some("/input/choice/branch")
         );
         let bad_choice = json!({ "ws": WS,
             "choice": { "kind": "new_folder", "url": URL, "branch": "main", "path": "../x" },

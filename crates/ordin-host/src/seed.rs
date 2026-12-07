@@ -8,6 +8,8 @@ use ordin_types::domain::runs::RunState;
 use ordin_types::domain::{VoiceSettings, WorkflowState};
 use ordin_types::WorkspaceId;
 
+use crate::host::lock;
+
 use crate::error::OhError;
 use crate::host::{block_title, cut_chars, Carry, OrdinHost, COMPONENT, SEED_MAX_CHARS};
 use crate::ids::ConversationId;
@@ -271,6 +273,12 @@ impl OrdinHost {
             let mut c = self.pool.acquire().await?;
             store::workflows_of(&mut c, workspace_id).await?
         };
+        // OH-CODE-2: the list this seed names, for the conversation's later turns to compare with.
+        {
+            let mut named: Vec<String> = repos.iter().map(|r| r.repository.clone()).collect();
+            named.sort();
+            lock(&self.state).seed_repos.insert(workspace_id, named);
+        }
         let mut workspace = format!("## Workspace\nName: {}\n", facts.name);
         if !facts.places.is_empty() {
             workspace.push_str(&format!("Places: {}\n", facts.places.join(", ")));
@@ -279,6 +287,9 @@ impl OrdinHost {
             let mut names: Vec<String> = repos.iter().map(|r| r.repository.clone()).collect();
             names.sort();
             workspace.push_str(&format!("Linked repositories: {}\n", names.join(", ")));
+            // OH-CODE-1: code work in a linked repository goes to an agent, in that repository.
+            // spec: ordin-desktop/components/OrdinHost#OH-CODE-1
+            workspace.push_str(CODE_IN_RULE);
         }
         if !workflows.is_empty() {
             // A draft is named as one, so Ordin never calls it saved (step 2 (3), amended 2026-02-28).
@@ -535,3 +546,10 @@ fn local_time(t: &ordin_types::time::Timestamp) -> String {
     let local: chrono::DateTime<chrono::Local> = t.0.into();
     local.format("%Y-%m-%d %H:%M").to_string()
 }
+
+/// OH-CODE-1: the line after "Linked repositories", so code work lands in the repository, never in
+/// Ordin's own folder.
+pub(crate) const CODE_IN_RULE: &str = "Code changes in a linked repository: never write the code \
+yourself and never create a folder for it. Delegate to an agent with code_in set to that repository's \
+owner/name; the agent works in its own copy of the repository, and the person reviews its changes \
+before they are kept.\n";

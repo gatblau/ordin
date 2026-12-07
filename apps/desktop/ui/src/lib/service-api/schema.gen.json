@@ -12806,6 +12806,11 @@
     },
     "InstalledAgent": {
       "properties": {
+        "agent_identifier": {
+          "default": "",
+          "description": "The agent's identifier, as `LibraryEntry.part.part.identifier` names it (SVC-AI-1).",
+          "type": "string"
+        },
         "instance": {
           "$ref": "#/$defs/AgentInstance"
         },

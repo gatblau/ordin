@@ -152,3 +152,22 @@ describe('Add it (SM-AL-3)', () => {
     expect(button(target, 'Add it')).toBeUndefined();
   });
 });
+
+describe('SM-AL-7 — agents already in the workspace are marked in the list', () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-AL-7
+  it('Happy path — the added agent carries a tick and "Added to this workspace", and its detail offers no Add it', async () => {
+    const installed = [{ instance: { id: uid('inst'), display_name: 'Document agent', status: 'ready' }, agent_identifier: DOC, workspaces: [WS], tasks: [], uses: [], update: null }];
+    const { state, transport } = await backendWith({ setup: (t) => t.on('catalogue.search', LIST).on('agents.list', ok(installed)).on('agents.preview_add', PREVIEW()) });
+    const target = await draw(state, DOC);
+    const rows = [...target.querySelectorAll('li')];
+    const doc = rows.find((li) => text(li).includes('Document agent'));
+    const other = rows.find((li) => text(li).includes('CSPA-431'));
+    expect(doc?.classList.contains('added')).toBe(true);
+    expect(text(doc as Element)).toContain('Added to this workspace');
+    expect(doc?.querySelector('svg, .icon')).not.toBeNull();
+    expect(other?.classList.contains('added')).toBe(false);
+    expect(text(other as Element)).not.toContain('Added to this workspace');
+    expect(button(target, 'Add it')).toBeUndefined();
+    expect(transport.sentOf('agents.list').map((e) => e.input)).toEqual([{ workspace_id: WS }]);
+  });
+});

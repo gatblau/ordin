@@ -2661,3 +2661,16 @@ Feature: The team's facts are taken again (TK-FE-1)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-07 — A repository's own address opens its default branch (TW-RA-1) (ServiceApi.md SVC-TW-RA-1; ScreensModule.md SM-TW-RA-1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed with recommendations"). Source: user smoke test 2026-12-07: pasting `git@github.com:gatblau/team-space.git` into **Open a team workspace…** was refused. Evidence read: `crates/ordin-team-knowledge/src/team_ws.rs` (`read_open` refused an empty branch), `crates/ordin-team-knowledge/src/service.rs` (`split_url` already reads `https://` and `git@` addresses). Amends TW-C steps 1–2; every other rule stays in force.
+
+- **TW-RA-1 Empty branch.** `workspace_open_preview` and `open_workspace` accept `branch` empty. Then, after the access check, the branch is `TeamRepos::default_branch(host, repository)` (a new port method, answered by the Project Service's `GithubAccess::default_branch`), and everything after uses that branch as if it had been given. Errors: `NotFound` → `TEAM_NO_ACCESS`; `SignInNeeded` → `TEAM_SIGN_IN_NEEDED`; `HostNotSupported`, or an answer that is empty or longer than 255 bytes → `TEAM_LINK_NOT_SUITABLE`; anything else → `TEAM_REMOTE_UNREACHABLE`.
+
+```gherkin
+  Scenario: An address naming only the repository opens its default branch (TW-RA-1)
+    Given the team repository's default branch is "main"
+    When workspace_open_preview is called with an empty branch
+    Then the preview is read from "main"
+```

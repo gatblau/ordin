@@ -332,7 +332,10 @@
             {#if offersTask}<button type="button" role="menuitem" data-testid="code-new-task" onclick={() => { menuFor = null; startingTask = true; }}><Icon name="plus" />{t('code-task-new')}</button>{/if}
             {#if offersCheck}<button type="button" role="menuitem" onclick={() => void checkAgainstDocuments()}><Icon name="check" />{t('code-check-documents')}</button>{/if}
           {/if}
-          {#if offersRemove && model.repositories[0] !== undefined}
+          <!-- SM-CG-RM-1: the group's Remove only when it holds one repository; with more, each row has its own. -->
+          <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-RM-1
+          -->
+          {#if offersRemove && model.repositories.length === 1 && model.repositories[0] !== undefined}
             {@const link = model.repositories[0].link}
             <span class="menu-sep" role="separator"></span>
             <button type="button" role="menuitem" onclick={() => askRemove(link)}><Icon name="remove" />{t('tree-remove-link')}</button>
@@ -366,6 +369,10 @@
                   <button type="button" role="menuitem" onclick={() => show(terminalOf(project.id))}><Icon name="term" />{t('code-open-terminal')}</button>
                   <button type="button" role="menuitem" onclick={() => show(settingsOf(project.id))}><Icon name="info" />{t('code-open-settings')}</button>
                   <button type="button" role="menuitem" onclick={() => void copyPath(repo.link.origin_location)}><Icon name="copy" />{t('code-copy-path')}</button>
+                  {#if offersRemove}
+                    <span class="menu-sep" role="separator"></span>
+                    <button type="button" role="menuitem" data-testid="code-repo-remove" onclick={() => askRemove(repo.link)}><Icon name="remove" />{t('tree-remove-link')}</button>
+                  {/if}
                 </div>
               {/if}
             </div>

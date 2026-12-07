@@ -156,3 +156,33 @@ async fn the_events_carry_their_fields_and_no_content() {
     assert!(!text.contains("secret-output"));
     assert!(!text.contains("A commit message not for the log"));
 }
+
+// spec: ordin-desktop/components/ProjectService#PRJ-TERM-1
+#[cfg(unix)]
+#[tokio::test]
+async fn the_terminal_shell_knows_its_terminal_type() {
+    let f = fixture().await;
+    let (project, _) = f.project().await;
+    let stream = f.service.terminal_open(project.id, 80, 24).await.unwrap();
+    f.service
+        .terminal_input(stream, typed("echo \"type=$TERM/$COLORTERM\"", "true"))
+        .await
+        .unwrap();
+    let mut seen = false;
+    for _ in 0..500 {
+        if f.streams
+            .terminal_text(stream)
+            .contains("type=xterm-256color/truecolor")
+        {
+            seen = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    f.service.terminal_close(stream).await;
+    assert!(
+        seen,
+        "TERM and COLORTERM are set: {}",
+        f.streams.terminal_text(stream)
+    );
+}

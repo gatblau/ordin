@@ -324,9 +324,9 @@ describe('Open a team workspace… (SM-TW-3)', () => {
 
   it('an address that is not a folder says so and sends nothing', async () => {
     const { transport } = await rail();
-    type(document.querySelector('.team-ws-dialog input[type=text]') as HTMLInputElement, 'https://github.com/acme/supplier-team');
+    type(document.querySelector('.team-ws-dialog input[type=text]') as HTMLInputElement, 'https://github.com/acme');
     await press('Continue');
-    expect(page()).toContain('Paste the address of a folder as GitHub or GitLab shows it.');
+    expect(page()).toContain("Paste the repository's address, such as git@github.com:team/space.git, or a folder's address as GitHub or GitLab shows it.");
     expect(transport.sentOf('team_knowledge.workspace_open_preview')).toHaveLength(0);
   });
 

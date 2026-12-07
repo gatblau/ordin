@@ -188,6 +188,7 @@ pub trait TeamRepos: Send + Sync {
         host: &str,
         repository: &str,
     ) -> Result<RepoPermission, GithubError>;
+    async fn default_branch(&self, host: &str, repository: &str) -> Result<String, GithubError>;
     async fn branch_review_rules(
         &self,
         host: &str,

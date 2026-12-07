@@ -2200,3 +2200,25 @@ Feature: A TypeScript project with no TypeScript to use (PRJ-LSF-11)
     When commit is called with paths ["a.rs"]
     Then a.rs is committed
 ```
+
+## Amendment 2026-12-07 — The terminal's shell starts as a login shell with a terminal type (PRJ-TERM-1, PRJ-TERM-2) (ScreensModule.md SM-TFIT-1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("approve"). Source: user smoke test 2026-12-07: in ordin's terminal `echo $TERM` printed an empty line, `[[ -o login ]]` answered not-login, Tab completed no file name, and a long pasted line ran off to the right with neither wrapping nor scrolling. Evidence read: `crates/ordin-projects/src/terminal.rs` (`CommandBuilder::new(shell)`, no `TERM`), `portable-pty` 0.9.0 `src/cmdbuilder.rs` (only its default program runs as a login shell). Amends Internal Logic 13 step 1; every other rule stays in force.
+
+- **PRJ-TERM-1 Terminal type.** On macOS and Linux, `terminal_open` sets `TERM=xterm-256color` and `COLORTERM=truecolor` in the shell's environment, replacing any value the program inherited. On Windows nothing is set (ConPTY).
+- **PRJ-TERM-2 Login shell.** On macOS and Linux, when the shell's file name (after the last `/`) is `zsh`, `bash`, `fish`, `sh` or `ksh`, it is started with the single argument `-l`, so it reads the person's login files (`~/.zprofile`, `~/.bash_profile`) as a terminal app's shell does. Any other shell, and every shell on Windows, starts with no argument, as before.
+
+### Acceptance Criteria (Gherkin) — added scenarios
+
+```gherkin
+  Scenario: The terminal's shell knows its terminal type and is a login shell (PRJ-TERM-1, PRJ-TERM-2)
+    Given the person's shell is /bin/zsh on macOS
+    When terminal_open is called
+    And the line "echo $TERM; [[ -o login ]] && echo login" is sent
+    Then the output holds "xterm-256color" and "login"
+
+  Scenario: Edge — an unknown shell gets no argument (PRJ-TERM-2)
+    Given the configured shell is /usr/local/bin/nu
+    When terminal_open is called
+    Then the shell is started with no argument
+```

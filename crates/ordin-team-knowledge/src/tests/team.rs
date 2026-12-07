@@ -1560,3 +1560,17 @@ async fn error_no_github_login_and_no_named_sign_in() {
         "TEAM_SIGN_IN_NEEDED"
     );
 }
+
+// Scenario: Happy path — an address naming only the repository opens its default branch (TW-RA-1)
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-RA-1
+#[tokio::test]
+async fn happy_path_an_empty_branch_opens_the_default_branch() {
+    let (asha, _, _) = shared().await;
+    let priya = asha.colleague("priya-shah", "Priya Shah").await;
+    let preview = priya
+        .service
+        .workspace_open_preview(asha.host.url(), String::new(), FOLDER.into())
+        .await
+        .unwrap();
+    assert_eq!(preview.places[0].display_name, "Contracts");
+}

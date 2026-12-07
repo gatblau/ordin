@@ -163,6 +163,7 @@ impl PackageCatalogue {
         }
         Ok(InstalledAgent {
             instance: row.to_instance(),
+            agent_identifier: row.agent_identifier.clone(),
             workspaces,
             tasks,
             uses,

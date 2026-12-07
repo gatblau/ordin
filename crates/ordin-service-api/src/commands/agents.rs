@@ -131,6 +131,10 @@ pub enum AddOutcome {
 #[serde(rename_all = "snake_case")]
 pub struct InstalledAgent {
     pub instance: AgentInstance,
+    /// The agent's identifier, as `LibraryEntry.part.part.identifier` names it (SVC-AI-1).
+    // spec: ordin-desktop/components/ServiceApi#SVC-AI-1
+    #[serde(default)]
+    pub agent_identifier: String,
     pub workspaces: Vec<WorkspaceId>,
     pub tasks: Vec<String>,
     pub uses: Vec<UsesItem>,

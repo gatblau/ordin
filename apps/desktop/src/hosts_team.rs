@@ -308,6 +308,9 @@ impl TeamRepos for DesktopTeamRepos {
     ) -> Result<RepoPermission, GithubError> {
         GithubAccess::repository_permission(self.projects.as_ref(), host, repository).await
     }
+    async fn default_branch(&self, host: &str, repository: &str) -> Result<String, GithubError> {
+        GithubAccess::default_branch(self.projects.as_ref(), host, repository).await
+    }
     async fn branch_review_rules(
         &self,
         host: &str,

@@ -13,7 +13,7 @@
   import type { ServiceError, TeamPlaceLine, TeamWorkspaceOpenPreview } from '../../service-api/types.gen';
   import { focusableIn, trapIndex } from '../../shell/focus';
   import ErrorLine from '../ErrorLine.svelte';
-  import { splitFolderAddress, type ParsedFolder } from './team.svelte';
+  import { splitFolderAddress, splitRepositoryAddress, type ParsedFolder } from './team.svelte';
   import { accessPhrase, FOUND_MESSAGE, nameAllowed, openPreview, openWorkspace, REACH_MESSAGE } from './team-workspace.svelte';
   import type { Handle } from './util';
 
@@ -55,7 +55,7 @@
   });
 
   async function cont(): Promise<void> {
-    const parsed = splitFolderAddress(address);
+    const parsed = splitFolderAddress(address) ?? splitRepositoryAddress(address);
     addressInvalid = parsed === null;
     if (parsed === null || busy) return;
     busy = true;
@@ -125,7 +125,7 @@
         {t('team-ws-open-address')}
         <input type="text" bind:value={address} aria-invalid={addressInvalid} aria-describedby={addressInvalid ? `${headingId}-invalid` : undefined} />
       </label>
-      {#if addressInvalid}<p id="{headingId}-invalid">{t('team-share-dialog-address-invalid')}</p>{/if}
+      {#if addressInvalid}<p id="{headingId}-invalid">{t('team-ws-open-address-invalid')}</p>{/if}
     {:else}
       <label>
         {t('team-ws-open-name')}

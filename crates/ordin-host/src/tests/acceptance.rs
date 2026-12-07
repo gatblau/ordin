@@ -5785,3 +5785,84 @@ async fn security_the_steering_text_is_not_journalled() {
     assert!(!steered[0].data.to_string().contains("secret plan"));
     assert!(!steered[0].summary.contains("secret plan"));
 }
+
+// Scenario: Ordin is told to hand code work in a linked repository to an agent (OH-CODE-1)
+// spec: ordin-desktop/components/OrdinHost#OH-CODE-1
+#[tokio::test]
+async fn the_seed_tells_ordin_to_delegate_code_work_with_code_in() {
+    let (f, _, _) = background().await;
+    let (without, _) = f
+        .host
+        .build_seed(f.ws, &crate::host::Carry::default())
+        .await
+        .unwrap();
+    assert!(!without.contains(crate::seed::CODE_IN_RULE));
+    f.workspaces.repos.lock().unwrap().push(LinkedRepo {
+        host: ordin_types::domain::ShareHost::Github,
+        repository: "gatblau/ping".to_owned(),
+        host_name: "github.com".to_owned(),
+        place_id: PlaceId::new(),
+    });
+    let (with, _) = f
+        .host
+        .build_seed(f.ws, &crate::host::Carry::default())
+        .await
+        .unwrap();
+    assert!(with.contains("Linked repositories: gatblau/ping\n"));
+    assert!(with.contains(crate::seed::CODE_IN_RULE));
+    assert!(with.contains("code_in"));
+}
+
+// Scenario: A repository linked during the conversation reaches Ordin on its next turn (OH-CODE-2)
+// spec: ordin-desktop/components/OrdinHost#OH-CODE-2
+#[tokio::test]
+async fn a_repository_linked_mid_conversation_reaches_ordin_once() {
+    let f = fixture_with(config(), policy()).await;
+    let run = f.open().await;
+    let send = |text: &'static str| {
+        let f = &f;
+        async move {
+            f.host
+                .send_message(f.ws, text.to_owned(), vec![])
+                .await
+                .unwrap();
+            let sup = f.supervisor.clone();
+            assert!(
+                eventually(|| sup
+                    .turns
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|(r, t)| *r == run && t.ends_with(text)))
+                .await
+            );
+        }
+    };
+    send("Hello").await;
+    f.workspaces.repos.lock().unwrap().push(LinkedRepo {
+        host: ordin_types::domain::ShareHost::Github,
+        repository: "gatblau/ping".to_owned(),
+        host_name: "github.com".to_owned(),
+        place_id: PlaceId::new(),
+    });
+    send("Write a ping pong game in ping").await;
+    send("Thanks").await;
+    let turns: Vec<String> = f
+        .supervisor
+        .turns
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(r, _)| *r == run)
+        .map(|(_, t)| t.clone())
+        .collect();
+    let find = |end: &str| turns.iter().find(|t| t.ends_with(end)).unwrap().clone();
+    assert!(!find("Hello").contains("Linked repositories changed"));
+    let asked = find("Write a ping pong game in ping");
+    assert!(
+        asked.contains("Linked repositories changed: gatblau/ping\n"),
+        "{asked}"
+    );
+    assert!(asked.contains("code_in"), "{asked}");
+    assert!(!find("Thanks").contains("Linked repositories changed"));
+}

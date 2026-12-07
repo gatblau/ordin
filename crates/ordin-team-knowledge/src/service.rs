@@ -843,6 +843,24 @@ impl TeamKnowledgeService {
         }
     }
 
+    /// The repository's default branch, its errors read as `access_of` reads them (TW-RA-1).
+    pub(crate) async fn default_branch_of(
+        &self,
+        host: &str,
+        repository: &str,
+    ) -> Result<String, TeamError> {
+        match self.deps.repos.default_branch(host, repository).await {
+            Ok(branch) if !branch.is_empty() && branch.len() <= 255 => Ok(branch),
+            Ok(_) => Err(TeamError::permanent("TEAM_LINK_NOT_SUITABLE")),
+            Err(GithubError::NotFound) => Err(TeamError::permanent("TEAM_NO_ACCESS")),
+            Err(GithubError::SignInNeeded) => Err(TeamError::of("TEAM_SIGN_IN_NEEDED")),
+            Err(GithubError::HostNotSupported) => {
+                Err(TeamError::permanent("TEAM_LINK_NOT_SUITABLE"))
+            }
+            Err(_) => Err(TeamError::of("TEAM_REMOTE_UNREACHABLE")),
+        }
+    }
+
     // spec: ordin-desktop/components/TeamKnowledgeService#SA-TEAM-01
     pub async fn turn_on(
         &self,

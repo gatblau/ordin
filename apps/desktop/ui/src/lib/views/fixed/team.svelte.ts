@@ -44,6 +44,30 @@ export function splitFolderAddress(text: string): ParsedFolder | null {
 }
 
 /**
+ * A repository's own address, as its clone button shows it: `https://<host>/<owner>/<name>(.git)?` or
+ * `git@<host>:<owner>/<name>(.git)?`. It names the repository's top folder on its default branch, which the
+ * service reads (`branch` empty, SM-TW-RA-1). Any other text is `null`.
+ */
+// spec: ordin-desktop/components/ScreensModule#SM-TW-RA-1
+export function splitRepositoryAddress(text: string): ParsedFolder | null {
+  const trimmed = text.trim();
+  const ssh = /^git@([A-Za-z0-9.-]+):([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/.exec(trimmed);
+  if (ssh !== null) return { url: `git@${ssh[1]}:${ssh[2]}/${ssh[3]}`, branch: '', path: '' };
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== '') return null;
+  const segments = url.pathname.split('/').filter((s) => s !== '');
+  if (segments.length !== 2) return null;
+  const name = (segments[1] ?? '').replace(/\.git$/, '');
+  if (name === '') return null;
+  return { url: `https://${url.host}/${segments[0]}/${name}`, branch: '', path: '' };
+}
+
+/**
  * The sentence for a `last_error` code of the status. The status carries the code only; the sentences
  * below are the Team Knowledge Service's (SM-CU-10).
  */

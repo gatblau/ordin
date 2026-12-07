@@ -4250,3 +4250,10 @@ None.
 | `language` empty or over 40 characters | `Err(permanent)` | `SVC_INPUT_INVALID` | pointer `/input/language` |
 | `projects.install_language_helper` sent by an agent | `Err(permanent)` | as SVC-WEB-1's person-only refusal | — |
 
+
+## Amendment 2026-12-07 — An empty branch when opening a team workspace, and the agent's identifier in the agent list (SVC-TW-RA-1, SVC-AI-1) (TeamKnowledgeService.md TW-RA-1; PackageCatalogue.md PKG-AI-1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed with recommendations"). Source: user smoke test 2026-12-07. Amends SVC-TW-1; every other rule stays in force.
+
+- **SVC-TW-RA-1** `team_knowledge.workspace_open_preview` and `team_knowledge.open_workspace` take `branch` of 0–255 bytes; empty means the repository's default branch (TW-RA-1). Every other command with a folder (`TeamFolderChoice::NewFolder`) keeps 1–255 bytes.
+- **SVC-AI-1** `InstalledAgent` (the answer of `agents.list`, `agents.get` and the commands that return an agent) gains `agent_identifier: String`, the agent's `WorkspaceProfile` identifier, the same text as `LibraryEntry.part.part.identifier`. Absent in an older answer, it reads as empty. Additive: no command changes its input.

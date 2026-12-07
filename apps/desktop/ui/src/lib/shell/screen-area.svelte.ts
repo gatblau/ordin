@@ -99,6 +99,14 @@ export class ScreenAreaState {
     return this.tabs(scope)[0]?.key ?? null;
   }
 
+  /** Gives every open tab of `key` the text title `title` (a screen that learns its name after opening). */
+  retitle(key: string, title: string): void {
+    for (const [scope, tabs] of this.#tabs) {
+      if (!tabs.some((t) => t.key === key && t.title !== title)) continue;
+      this.#tabs.set(scope, tabs.map((t) => (t.key === key ? { ...t, title } : t)));
+    }
+  }
+
   /** Opens `key`, or brings it to the front when it is open. `inFront: false` leaves the person's place (Ordin opened it). */
   open(scope: string, key: string, options: { title?: string; inFront?: boolean } = {}): void {
     const inFront = options.inFront ?? true;

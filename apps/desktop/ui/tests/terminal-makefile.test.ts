@@ -3,7 +3,7 @@
 // Gherkin scenario of the 2026-12-07 amendment for these assertions, the repository row's button, and the
 // target rule's table.
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import CodeTreeGroup from '../src/lib/shell/CodeTreeGroup.svelte';
 import { APP_KEY } from '../src/lib/shell/context';
@@ -62,20 +62,38 @@ const fakes = vi.hoisted(() => {
     cols = 80;
     rows = 24;
     options: Record<string, unknown> = {};
+    resized: Array<(size: { cols: number; rows: number }) => void> = [];
     open(): void {}
     write(): void {}
+    loadAddon(addon: { term: FakeTerm | null }): void {
+      addon.term = this;
+    }
     onData() {
       return { dispose: () => undefined };
     }
-    onResize() {
+    onResize(l: (size: { cols: number; rows: number }) => void) {
+      this.resized.push(l);
       return { dispose: () => undefined };
     }
     dispose(): void {}
   }
-  return { models, monaco, FakeTerm };
+  // The fit add-on's stand-in: each fit grows the terminal by ten columns and five rows, as a larger box would.
+  const fits = { count: 0 };
+  class FakeFit {
+    term: FakeTerm | null = null;
+    fit(): void {
+      fits.count += 1;
+      const t = this.term;
+      if (t === null) return;
+      t.cols += 10;
+      t.rows += 5;
+      for (const l of t.resized) l({ cols: t.cols, rows: t.rows });
+    }
+  }
+  return { models, monaco, FakeTerm, FakeFit, fits };
 });
 vi.mock('../src/lib/views/engineering/monaco', () => ({ loadMonaco: async () => fakes.monaco, languageFor: () => 'plaintext' }));
-vi.mock('../src/lib/views/engineering/xterm', () => ({ loadXterm: async () => ({ Terminal: fakes.FakeTerm }) }));
+vi.mock('../src/lib/views/engineering/xterm', () => ({ loadXterm: async () => ({ Terminal: fakes.FakeTerm, FitAddon: fakes.FakeFit }) }));
 
 beforeAll(loadWindowCatalogue);
 
@@ -346,5 +364,70 @@ describe('SM-MK-2, SM-MK-4 — a Makefile\'s targets and Run', () => {
     const target = draw(app, CodeEditor, { backend: app.local, workspaceId: WS, instance: `${PROJECT}:main.go` });
     await flush();
     expect(target.querySelector('[data-testid=makefile-targets]')).toBeNull();
+  });
+});
+
+describe('SM-TFIT — the terminal fills its pane and names its repository', () => {
+  const observers: Array<() => void> = [];
+  let width = 800;
+  beforeEach(() => {
+    fakes.fits.count = 0;
+    width = 800;
+    observers.length = 0;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: () => void) {
+          observers.push(cb);
+        }
+        observe(): void {}
+        disconnect(): void {}
+      },
+    );
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => {
+      cb();
+      return 1;
+    });
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => width / 2);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-TFIT-1
+  // spec: ordin-desktop/components/ScreensModule#SM-TFIT-2
+  it('Happy path — opens at the fitted size and sends terminal_resize when its box grows', async () => {
+    const { app, transport } = await start({});
+    draw(app, Terminal, { backend: app.local, workspaceId: WS, instance: PROJECT });
+    await flush();
+    expect(transport.sentOf('projects.terminal_open').map((s) => s.input)).toEqual([{ project_id: PROJECT, cols: 90, rows: 29 }]);
+    for (const o of observers) o();
+    await flush();
+    expect(transport.sentOf('projects.terminal_resize').map((s) => s.input)).toContainEqual({ terminal: TERMINAL, cols: 100, rows: 34 });
+  });
+
+  it('Edge — a hidden terminal (a box of zero size) is not fitted', async () => {
+    const { app, transport } = await start({});
+    draw(app, Terminal, { backend: app.local, workspaceId: WS, instance: PROJECT });
+    await flush();
+    const before = fakes.fits.count;
+    width = 0;
+    for (const o of observers) o();
+    await flush();
+    expect(fakes.fits.count).toBe(before);
+    expect(transport.sentOf('projects.terminal_resize')).toHaveLength(0);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-TFIT-3
+  it('Happy path — the tab and the heading read "Terminal: supplier-portal"', async () => {
+    const { app } = await start({});
+    app.screens.open(ScreenAreaState.scope(app.local.id, WS), `terminal:${PROJECT}`);
+    const target = draw(app, Terminal, { backend: app.local, workspaceId: WS, instance: PROJECT });
+    await flush();
+    expect(clean(target.querySelector('h2')?.textContent)).toBe('Terminal: supplier-portal');
+    const tab = app.screens.tabs(ScreenAreaState.scope(app.local.id, WS)).find((t) => t.key === `terminal:${PROJECT}`);
+    expect(clean(tab?.title)).toBe('Terminal: supplier-portal');
   });
 });

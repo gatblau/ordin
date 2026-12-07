@@ -3253,6 +3253,8 @@ export interface InstallPlace {
 }
 
 export interface InstalledAgent {
+  /** The agent's identifier, as `LibraryEntry.part.part.identifier` names it (SVC-AI-1). */
+  agent_identifier?: string;
   instance: AgentInstance;
   /** One form per task, in the order of `tasks` (PackageCatalogue.md PKG-TF-1). */
   task_forms?: TaskForm[];

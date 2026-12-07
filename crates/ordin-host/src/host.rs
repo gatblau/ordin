@@ -148,6 +148,9 @@ pub(crate) struct Conv {
     pub directory_changed: bool,
     /// OH-WC-1: the changed linked documents the last line named, sorted; empty, none named.
     pub changed_named: Vec<ordin_types::WorkingCopyItemId>,
+    /// OH-CODE-2: the linked repositories Ordin was last told about, sorted (first, those its seed
+    /// named); `None` only when the seed's list was not kept, and then the first turn just remembers.
+    pub repos_named: Option<Vec<String>>,
     /// OH-RC-2: the answers of tasks that completed since the last turn, `(agent name, answer)`, oldest first.
     pub finished_tasks: Vec<(String, String)>,
     /// OH-UR-1 step 3: the undo lines for Ordin's next turn, oldest first.
@@ -198,6 +201,9 @@ pub(crate) enum Kept {
 #[derive(Default)]
 pub(crate) struct State {
     pub convs: HashMap<WorkspaceId, Conv>,
+    /// OH-CODE-2: the linked repositories the newest seed of each workspace named, sorted; taken by
+    /// the conversation it opens.
+    pub seed_repos: HashMap<WorkspaceId, Vec<String>>,
     pub kept: HashMap<BlockId, (WorkspaceId, Kept)>,
     /// OH-SUB-6: a task filed to `Unsorted/`, asked about once more when it ends.
     pub unsorted: HashMap<RunId, crate::subject::Unsorted>,
@@ -945,6 +951,7 @@ impl OrdinHost {
         busy: bool,
         stated_locale: Option<String>,
     ) {
+        let seed_repos = lock(&self.state).seed_repos.remove(&row.workspace_id);
         let conv = Conv {
             id: row.id,
             run_id: row.run_id,
@@ -968,6 +975,7 @@ impl OrdinHost {
             breaking: false,
             directory_changed: false,
             changed_named: vec![],
+            repos_named: seed_repos,
             finished_tasks: Vec::new(),
             undone_lines: Vec::new(),
             voice_changed: false,
@@ -1182,6 +1190,7 @@ impl OrdinHost {
             None
         };
         let changed_line = self.changed_documents_line(workspace_id).await;
+        let repos_line = self.linked_repositories_line(workspace_id).await;
         // OH-RC-2: what a task that completed since the last turn said, once.
         // spec: ordin-desktop/components/OrdinHost#OH-RC-2
         let finished_line = {
@@ -1233,6 +1242,7 @@ impl OrdinHost {
         let lines: Vec<String> = directory_line
             .into_iter()
             .chain(changed_line)
+            .chain(repos_line)
             .chain(finished_line)
             .chain(undone_lines)
             .chain(
@@ -1316,6 +1326,53 @@ impl OrdinHost {
             &format!(
                 "Linked documents changed, not sent back (propose_push takes the item):\n{}",
                 entries.join("\n")
+            ),
+            DIRECTORY_PREFIX_MAX_CHARS,
+        ))
+    }
+
+    /// OH-CODE-2: when the linked repositories differ from the set Ordin was last told about, the
+    /// line naming them now, with OH-CODE-1's rule when any is linked. The first turn after the seed
+    /// only remembers the set, which the seed named.
+    // spec: ordin-desktop/components/OrdinHost#OH-CODE-2
+    async fn linked_repositories_line(&self, workspace_id: WorkspaceId) -> Option<String> {
+        let mut names: Vec<String> = match self
+            .ports
+            .workspaces
+            .linked_repositories(workspace_id)
+            .await
+        {
+            Ok(repos) => repos.into_iter().map(|r| r.repository).collect(),
+            Err(e) => {
+                tracing::warn!(
+                    component = COMPONENT,
+                    code = e.code.as_str(),
+                    "ordin_host.linked_repositories_not_read"
+                );
+                return None;
+            }
+        };
+        names.sort();
+        {
+            let mut state = lock(&self.state);
+            let conv = state.convs.get_mut(&workspace_id)?;
+            let first = conv.repos_named.is_none();
+            if conv.repos_named.as_ref() == Some(&names) {
+                return None;
+            }
+            conv.repos_named = Some(names.clone());
+            if first {
+                return None;
+            }
+        }
+        if names.is_empty() {
+            return Some("Linked repositories changed: none are linked now.".to_owned());
+        }
+        Some(cut_at_line(
+            &format!(
+                "Linked repositories changed: {}\n{}",
+                names.join(", "),
+                seed::CODE_IN_RULE.trim_end()
             ),
             DIRECTORY_PREFIX_MAX_CHARS,
         ))

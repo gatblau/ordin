@@ -5668,3 +5668,30 @@ Feature: A task's files are filed by subject (OH-SUB)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-07 — Code work in a linked repository goes to an agent (OH-CODE-1) (amends Internal Logic step 2 (3); ADR-053; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed with recommendations"). Source: user smoke test 2026-12-07: asked to "write a simple go based ping pong game in ping repo", Ordin ran `mkdir -p …/Code-test/Ping` in its own folder instead of working in the linked repository. Evidence read: `crates/ordin-host/src/seed.rs` (the workspace section named the linked repositories and nothing more); step 8.3 (c) (`delegate` with `code_in` starts a coding task in the repository's own worktree). The fixed instructions and `FIXED_INSTRUCTIONS_VERSION` are unchanged: the line belongs to the workspace section (3). Every other rule stays in force.
+
+- **OH-CODE-1** When the workspace has linked repositories, the seed's workspace section carries, after the line `Linked repositories: <owner/name>, …`, the line: "Code changes in a linked repository: never write the code yourself and never create a folder for it. Delegate to an agent with code_in set to that repository's owner/name; the agent works in its own copy of the repository, and the person reviews its changes before they are kept." With no linked repository the line is absent.
+
+```gherkin
+  Scenario: Ordin is told to hand code work in a linked repository to an agent (OH-CODE-1)
+    Given the workspace links the repository "gatblau/ping"
+    When Ordin's conversation starts
+    Then its workspace section names "gatblau/ping" and tells it to delegate code changes with code_in
+```
+
+## Amendment 2026-12-07 — A repository linked during the conversation reaches Ordin (OH-CODE-2) (amends Internal Logic step 4; OH-CODE-1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("fix it"). Source: the seed names the linked repositories once, so a repository linked after the conversation began was unknown to Ordin, which then wrote code in its own folder (OH-CODE-1's report). Every other rule stays in force.
+
+- **OH-CODE-2** The seed keeps the sorted list of linked repositories it named, and the conversation it opens starts from that list. On each turn this crate composes (step 4), it reads `workspaces.linked_repositories(workspace_id)` (X-7), sorted by `owner/name`. When the list differs from the one Ordin was last told, the turn carries, after OH-WC-1's line, "Linked repositories changed: <owner/name>, …" followed by OH-CODE-1's rule on the next line, or "Linked repositories changed: none are linked now." when the list is empty; the conversation then remembers the list. A failed read is logged `ordin_host.linked_repositories_not_read` at `warn`, names nothing and keeps the list.
+
+```gherkin
+  Scenario: A repository linked during the conversation reaches Ordin on its next turn (OH-CODE-2)
+    Given a conversation started with no linked repository
+    When the repository "gatblau/ping" is linked and the person asks for a game in it
+    Then that turn tells Ordin "Linked repositories changed: gatblau/ping" with the code_in rule
+    And the turn after it says nothing about repositories
+```

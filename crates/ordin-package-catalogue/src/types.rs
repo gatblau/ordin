@@ -92,6 +92,9 @@ pub enum AddOutcome {
 #[serde(rename_all = "snake_case")]
 pub struct InstalledAgent {
     pub instance: AgentInstance,
+    /// The agent's identifier (`WorkspaceProfile` part), as a library entry names it (PKG-AI-1).
+    // spec: ordin-desktop/components/PackageCatalogue#PKG-AI-1
+    pub agent_identifier: String,
     pub workspaces: Vec<WorkspaceId>,
     pub tasks: Vec<String>,
     pub uses: Vec<UsesItem>,

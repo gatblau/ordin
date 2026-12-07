@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { stripIsolates, t as rawT } from '../src/lib/i18n/fluent';
-import { splitFolderAddress, teamErrorMessage, TeamController, teamOutcome } from '../src/lib/views/fixed/team.svelte';
+import { splitFolderAddress, splitRepositoryAddress, teamErrorMessage, TeamController, teamOutcome } from '../src/lib/views/fixed/team.svelte';
 import TeamPanel from '../src/lib/views/fixed/TeamPanel.svelte';
 import { ok, err } from './support/fake-backend';
 import { html, loadWindowCatalogue } from './support/ssr';
@@ -265,5 +265,20 @@ describe('memory and knowledge pages travel together', () => {
     transport.on('team_knowledge.status', ok(status({ binding: { folder: 'k' }, last_get: got, last_error: 'TEAM_REMOTE_UNREACHABLE' })));
     await c.load();
     expect(c.outcome).toBeNull();
+  });
+});
+
+// spec: ordin-desktop/components/ScreensModule#SM-TW-RA-1
+describe('SM-TW-RA-1 — a repository address opens its default branch', () => {
+  it.each([
+    ['git@github.com:gatblau/team-space.git', 'git@github.com:gatblau/team-space'],
+    ['git@github.com:gatblau/team-space', 'git@github.com:gatblau/team-space'],
+    ['https://github.com/gatblau/team-space', 'https://github.com/gatblau/team-space'],
+    ['https://gitlab.example.com/acme/team.git', 'https://gitlab.example.com/acme/team'],
+  ])('"%s" names the repository with no branch and no folder', (text, url) => {
+    expect(splitRepositoryAddress(text)).toEqual({ url, branch: '', path: '' });
+  });
+  it.each(['https://github.com/acme', 'https://github.com/a/b/c', 'http://github.com/a/b', 'git@github.com:a', 'git@github.com:a/b/c.git', 'ssh://git@github.com/a/b.git', 'not an address'])('"%s" is not a repository address', (text) => {
+    expect(splitRepositoryAddress(text)).toBeNull();
   });
 });

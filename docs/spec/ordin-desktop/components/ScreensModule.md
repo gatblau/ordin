@@ -9818,3 +9818,74 @@ Feature: The run strip in a workspace with code (SM-RST-1 to SM-RST-6)
 
 - **G-RST-1.** Open. SM-WL-3's number of changes waiting per line still waits on G-WL-3 (`HomeRow` carries no count).
 - **G-RST-2.** Open. "Starts when one finishes" at three coding runs, and "Also changed by [run]" on a line (UX-A94), need the row to say it is a coding run and what it overlaps; `HomeRow` carries neither. Not in this amendment.
+
+## Amendment 2026-12-07 — The terminal fills its pane and is named after its repository (SM-TFIT-1 to SM-TFIT-3) (ProjectService.md PRJ-TERM-1, PRJ-TERM-2; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("approve"). Source: user smoke test 2026-12-07: the terminal stays a small block in its pane, also with Focus on this screen (SM-WL-4) on. Evidence read: `apps/desktop/ui/src/lib/views/engineering/Terminal.svelte` (xterm.js opened with no size, so 80 × 24; `term.onResize` → `projects.terminal_resize` wired but never triggered; `.terminal-host { min-block-size: 240px }`). Every other rule stays in force.
+
+- **SM-TFIT-1 Fill.** The `terminal` screen's terminal takes the whole width and height its screen gives it, less the heading and the error line. Its columns and rows are computed with `@xterm/addon-fit` 0.11.0 (MIT, released with `@xterm/xterm` 6.0.0; loaded with xterm.js on first use) when the terminal opens, so `projects.terminal_open` carries the fitted `cols` and `rows`.
+- **SM-TFIT-2 Refit.** Whenever the terminal's box changes size (a `ResizeObserver` on it: the window, a pane's divider, Focus on this screen, the conversation folding), the terminal is refitted at most once per animation frame; a changed size sends `projects.terminal_resize { terminal, cols, rows }`. A box of zero width or height (a hidden tab) is not fitted.
+- **SM-TFIT-3 The tab names its repository.** A `terminal:<project id>` tab, whatever opened it (SM-CG-1, SM-CG-2, SM-TM-1 to SM-TM-3, SM-MK-4), is titled `engineering-terminal-tab` ("Terminal: { $repository }"), where `repository` is the project's `Project.display_name` read with `projects.get { project_id }` when the screen opens. Until the read answers, and when it is refused, the tab keeps `engineering-terminal-title` ("Terminal"). The screen's heading takes the same text.
+
+### Acceptance Criteria (Gherkin) — added scenarios
+
+```gherkin
+  Scenario: The terminal fills its pane and follows its size (SM-TFIT-1, SM-TFIT-2)
+    Given a terminal screen is open
+    When Focus on this screen is turned on
+    Then the terminal's columns and rows grow to fill the larger pane
+    And projects.terminal_resize is sent with the new size
+
+  Scenario: Edge — a hidden terminal is not resized (SM-TFIT-2)
+    Given a terminal screen is open behind another tab
+    When the window is resized
+    Then no projects.terminal_resize is sent for it
+
+  Scenario: The terminal tab names its repository (SM-TFIT-3)
+    Given a workspace links the repository "ordin"
+    When Open terminal is chosen on its row
+    Then the tab reads "Terminal: ordin"
+```
+
+| Message id | en-GB |
+|---|---|
+| `engineering-terminal-tab` | Terminal: { $repository } |
+
+## Amendment 2026-12-07 — A repository's address opens a team workspace; the library marks agents already added (SM-TW-RA-1, SM-AL-7) (TeamKnowledgeService.md TW-RA-1; ServiceApi.md SVC-TW-RA-1, SVC-AI-1; UX guidelines §10; amends SM-TW-3, SM-AL-1, SM-AL-2; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed with recommendations"). Source: user smoke test 2026-12-07. Every other rule stays in force.
+
+- **SM-TW-RA-1 A repository's address (amends SM-TW-3).** The address field of **Open a team workspace…** also takes a repository's own address as its clone button shows it: `git@<host>:<owner>/<name>(.git)?` or `https://<host>/<owner>/<name>(.git)?`. It is sent as `{ url, branch: "", path: "" }`: the repository's top folder on its default branch. A folder's address (SM-TW-2's rule) is tried first. Any other text → `team-ws-open-address-invalid`, which names both forms with an example; the share dialogs keep `team-share-dialog-address-invalid`.
+- **SM-AL-7 Agents already added (amends SM-AL-1, SM-AL-2).** When the library opens, and after **Add it** succeeds, it reads `agents.list { workspace_id }`; an entry whose `part.part.identifier` equals the `agent_identifier` of an agent in the list whose status is not `removed` is *added*. An added row draws a tick (icon `check`) and the words `library-in-workspace` ("Added to this workspace") under its summary, and a 3 px edge in `--color-done` on its leading side; the colour is never the only mark (11 §10). When an added agent is chosen, its detail draws the same tick and words where **Add it** would be, and no **Add it**. A refused `agents.list` marks nothing; SM-AL-2's `PKG_ALREADY_ADDED` line still covers that case.
+
+| Message id | en-GB |
+|---|---|
+| `team-ws-open-address-invalid` | Paste the repository's address, such as git@github.com:team/space.git, or a folder's address as GitHub or GitLab shows it. |
+| `library-in-workspace` | Added to this workspace |
+
+```gherkin
+  Scenario: A repository's SSH address opens the team workspace (SM-TW-RA-1)
+    When "git@github.com:gatblau/team-space.git" is pasted and Continue chosen
+    Then workspace_open_preview is sent with url "git@github.com:gatblau/team-space", an empty branch and an empty path
+
+  Scenario: An agent already in the workspace is marked in the library (SM-AL-7)
+    Given the workspace has the Document agent
+    When the agent library opens
+    Then the Document agent's row shows a tick and "Added to this workspace"
+    And choosing it offers no Add it
+```
+
+## Amendment 2026-12-07 — Each repository is removed from its own row (SM-CG-RM-1) (amends SM-CG-1, SM-CG-2; UX guidelines §4; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 (smoke-test report: "it tries to remove the first one. also there does not seem to be a remove repo link on the context menu for each repo"). Every other rule stays in force.
+
+- **SM-CG-RM-1** A repository row's ⋯ and right-click menu ends, after **Copy path**, with a separator and **Remove from this workspace…** (`tree-remove-link`), which asks and removes *that* repository's link as SM-CG-1's item did. The **Code** group's menu draws **Remove from this workspace…** only while the group holds exactly one repository; with two or more it draws none, so no item acts on a repository the person did not point at.
+
+```gherkin
+  Scenario: Removing one of two repositories (SM-CG-RM-1)
+    Given the workspace links the repositories "supplier-portal" and "billing"
+    When the Code menu opens
+    Then it offers no Remove
+    When Remove from this workspace… is chosen on the "billing" row and confirmed
+    Then only the "billing" link is removed
+```

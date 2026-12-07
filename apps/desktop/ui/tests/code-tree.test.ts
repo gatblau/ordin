@@ -125,7 +125,7 @@ describe('The Code group (SM-CG-1 to SM-CG-4)', () => {
     await openMenu(target, 'supplier-portal');
     // SM-CP-9: Commit… after Review changes.
     // spec: ordin-desktop/components/ScreensModule#SM-CP-9
-    expect(items()).toEqual(['Review changes', 'Commit…', 'Open in IntelliJ IDEA', 'Open terminal', 'Project settings', 'Copy path']);
+    expect(items()).toEqual(['Review changes', 'Commit…', 'Open in IntelliJ IDEA', 'Open terminal', 'Project settings', 'Copy path', 'Remove from this workspace…']);
     await pick('Project settings');
     expect(front(app)).toBe(`project-settings:${PROJECT}`);
   });
@@ -384,5 +384,32 @@ describe('The Code tree as an IDE (SM-CT-1 to SM-CT-5)', () => {
     const rail = readFileSync(join(UI, 'src/lib/shell/SideRail.svelte'), 'utf8');
     expect(rail).toMatch(/<div class="find-row">/);
     expect(rail).toMatch(/\.find-row \{[^}]*position: sticky;[^}]*inset-block-start: 0;/);
+  });
+});
+
+// spec: ordin-desktop/components/ScreensModule#SM-CG-RM-1
+describe('SM-CG-RM-1 — removing one of several repositories', () => {
+  const PLACE_B = uid('place-b');
+  const PROJECT_B = uid('project-b');
+  const linkB = (): SourceLink => ({ ...repoLink(), id: uid('link-b'), origin_location: '/code/billing', display_name: 'billing', place_id: PLACE_B }) as SourceLink;
+  const projectB = { ...project, id: PROJECT_B, display_name: 'billing', place_id: PLACE_B };
+  const two = () => draw({ links: [repoLink(), linkB()], replies: { 'projects.for_place': (input) => ok((input as { place_id: string }).place_id === PLACE_B ? projectB : project) } });
+
+  it('with two repositories the Code menu offers no Remove', async () => {
+    const { target } = await two();
+    await openMenu(target, 'Code');
+    expect(items()).not.toContain('Remove from this workspace…');
+  });
+
+  it('each repository row offers Remove, and it removes that repository', async () => {
+    const { transport, target } = await two();
+    await click(row(target, 'Code'));
+    await openMenu(target, 'billing');
+    await pick('Remove from this workspace…');
+    expect(clean(document.body.textContent)).toContain('Remove “billing” from this workspace?');
+    const confirm = [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => clean(b.textContent) === 'Remove') as HTMLButtonElement;
+    await click(confirm);
+    const sent = transport.sent.find((s) => s.command === 'workspaces.remove_link');
+    expect((sent?.input as { source_link_id: string }).source_link_id).toBe(uid('link-b'));
   });
 });

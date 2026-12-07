@@ -1073,6 +1073,9 @@ impl TeamRepos for FakeRepos {
     ) -> Result<RepoPermission, GithubError> {
         lock(&self.permission).clone()
     }
+    async fn default_branch(&self, _host: &str, _repository: &str) -> Result<String, GithubError> {
+        Ok("main".into())
+    }
     async fn branch_review_rules(
         &self,
         _h: &str,
