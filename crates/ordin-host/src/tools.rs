@@ -1352,7 +1352,10 @@ impl OrdinHost {
                         ));
                     }
                     let given = d.inputs.clone().unwrap_or_default();
-                    return match self.delegate_with_inputs(ws, &agent, &task, &given, named).await {
+                    return match self
+                        .delegate_with_inputs(ws, &agent, &task, &given, named)
+                        .await
+                    {
                         Ok(Delegated8::Started { run_id, name }) => Ok(out(
                             format!("Started: {name} is working on it."),
                             Some(json!({ "run_id": run_id })),

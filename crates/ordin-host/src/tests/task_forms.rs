@@ -1657,7 +1657,11 @@ async fn edge_a_command_ordin_chose_asks_for_the_folder_with_one_card() {
         )
         .await
         .unwrap();
-    assert!(out.text.starts_with("Nothing has started yet."), "{}", out.text);
+    assert!(
+        out.text.starts_with("Nothing has started yet."),
+        "{}",
+        out.text
+    );
     assert!(waiting_of(&w.f, "form").is_empty(), "no form opens");
     let (block_id, q) = question_of(&w).await;
     assert_eq!(q.question, "Document agent needs to read Docs to answer.");
