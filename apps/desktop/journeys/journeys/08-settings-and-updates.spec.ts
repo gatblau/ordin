@@ -62,12 +62,14 @@ test('settings and updates', async ({ app }) => {
 
   await app.step('Language offers only the languages ordin is complete in', async () => {
     await openSettingsSection(page, 'Language');
-    // Following the computer, and the two languages ordin is complete in (Localisation.md LOC-CMP-1).
+    // Following the computer, and the four languages ordin is complete in (Localisation.md LOC-CMP-1);
+    // French and German joined English and Spanish on 2026-12-07 (plan 31 follow-up).
     const options = screen.getByRole('radio');
-    await expect(options).toHaveCount(3);
+    await expect(options).toHaveCount(5);
     await expect(screen.getByRole('radio', { name: 'Same as this computer' })).toBeChecked();
-    await expect(options.nth(1)).toHaveAccessibleName(/English \(UK\)/);
-    await expect(options.nth(2)).toHaveAccessibleName(/Español/);
+    for (const name of [/English \(UK\)/, /Español/, /Français/, /Deutsch/]) {
+      await expect(screen.getByRole('radio', { name })).toHaveCount(1);
+    }
   });
 
   await app.step('Updates checks for updates and says what it found', async () => {
