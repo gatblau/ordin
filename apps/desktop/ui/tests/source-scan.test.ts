@@ -195,6 +195,11 @@ describe('icons — the whole window', () => {
       // Settings › Sign-ins: the chevron that shows and hides a row's ways to sign in (SM-NS-2.7, amended
       // January 2026; user decision; Approved by the user January 2026).
       'src/lib/views/Settings/SignIns.svelte',
+      // The code editor's toolbar: Save, Discard edits, Show in Code, Open in [IDE] and ⋯ (SM-TB-3,
+      // SM-TB-5, UX-A103; approved by the user 2026-12-07).
+      // spec: ordin-desktop/components/ScreensModule#SM-TB-3
+      'src/lib/views/engineering/CodeEditor.svelte',
+      'src/lib/views/engineering/OpenInIde.svelte',
     ]);
     const offenders: string[] = [];
     let seen = 0;
