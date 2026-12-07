@@ -64,6 +64,13 @@ pub(crate) const SQLITE_STEPS: &[MigrationStep] = &[
         "a workflow run's branch",
         include_str!("sql/sqlite_v6.sql"),
     ),
+    // spec: ordin-desktop/components/ProjectService#PRJ-FBR-1
+    // spec: ordin-desktop/cross-cutting/DatabaseMigrations#MIG-FBR-1
+    (
+        7,
+        "coding runs on a feature branch, without worktrees",
+        include_str!("sql/sqlite_v7.sql"),
+    ),
 ];
 
 /// What the program hands over at construction.
@@ -211,6 +218,14 @@ pub struct ProjectService {
     pub(crate) approvals: std::sync::OnceLock<Arc<ordin_approval::ApprovalService>>,
     /// The workspace's switch read at commit time (PRJ-CG-8); set by the program.
     pub(crate) commit_gate: std::sync::OnceLock<Arc<dyn crate::types::WorkflowCommitGate>>,
+    /// One coding-run step at a time: start, end, undo, merge, discard (PRJ-FBR-3).
+    pub(crate) task_gate: tokio::sync::Mutex<()>,
+    /// Waiting runs as they start (PRJ-FBR-3).
+    pub(crate) task_starts: broadcast::Sender<ordin_types::CodingTaskId>,
+    /// Per project, the files the person saved through Ordin since its last run started (PRJ-FBR-5).
+    pub(crate) person_edits: Mutex<HashMap<ordin_types::ProjectId, HashSet<String>>>,
+    /// Working tasks whose queued run the Session Supervisor starts again (SUP-FBR-1).
+    pub(crate) requeued: Mutex<HashSet<ordin_types::CodingTaskId>>,
 }
 
 /// A poisoned lock still holds consistent data: every critical section is one assignment.
@@ -223,7 +238,7 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 impl ProjectService {
     pub const MODULE: &'static str = "projects";
 
-    /// Data Model as `MigrationStep` tuples, versions 1 to 6; the program registers it (SA-RECON-01).
+    /// Data Model as `MigrationStep` tuples, versions 1 to 7; the program registers it (SA-RECON-01).
     /// Module `projects` runs on programs D and P, so it has no PostgreSQL steps.
     // spec: ordin-desktop/components/ProjectService#SA-RECON-01
     pub fn migrations() -> ModuleMigrations {
@@ -264,6 +279,7 @@ impl ProjectService {
             .cloned()
             .ok_or(ProjectError::DatastoreUnavailable)?;
         let (originals, _) = broadcast::channel(ORIGINAL_CHANNEL);
+        let (task_starts, _) = broadcast::channel(ORIGINAL_CHANNEL);
         Ok(Arc::new_cyclic(|me| ProjectService {
             journal: deps.journal,
             pool,
@@ -290,6 +306,10 @@ impl ProjectService {
             helper_installs: Arc::new(Mutex::new(HashMap::new())),
             approvals: std::sync::OnceLock::new(),
             commit_gate: std::sync::OnceLock::new(),
+            task_gate: tokio::sync::Mutex::new(()),
+            task_starts,
+            person_edits: Mutex::new(HashMap::new()),
+            requeued: Mutex::new(HashSet::new()),
         }))
     }
 
@@ -315,11 +335,12 @@ impl ProjectService {
         Arc::new(crate::tools::ProjectTools::new(self.clone()))
     }
 
-    /// Starts the fetch timer; reconciles settings; removes worktrees of tasks already settled or
-    /// set aside, and the partial folders of clones a stopped program left (crash recovery).
+    /// Starts the fetch timer; reconciles settings; ends runs a restart cut off and prunes worktrees
+    /// an earlier version left (PRJ-FBR-11), and removes the partial folders of clones a stopped
+    /// program left (crash recovery).
     pub async fn start(self: &Arc<Self>) -> Result<(), ProjectError> {
         self.reconcile_settings().await?;
-        self.recover_worktrees().await;
+        self.recover_runs().await;
         self.remove_partial_clones();
         self.spawn(Self::watch_settings);
         self.spawn(Self::watch_places);

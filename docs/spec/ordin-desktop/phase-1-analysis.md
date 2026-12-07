@@ -873,3 +873,13 @@ Source: the user's decisions of January 2026 on meeting minutes from transcripts
 | Principle | A sentence the person writes for a workspace saying what Ordin should favour when it decides an agent's question for them; listed most important first. | "Customers come before internal teams." |
 | Boundary | A sentence the person writes for a workspace saying what Ordin must never choose when it decides for them. Applied by Ordin's judgement, unlike a guardrail, which fixed code enforces. | "Never promise a delivery date." |
 | Autonomous decision | Ordin answering a crew member's question by choosing one of the member's options against the workspace's principles and boundaries, without asking the person; shown in the conversation and changeable while the member works. | "Ordin chose Formal for Writer." |
+
+## Amendment 2026-12-07 — Coding runs no longer have a worktree (A-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136, which supersedes ADR-053's worktree per coding task (ProjectService.md PRJ-FBR-1 to PRJ-FBR-14).
+
+- **A-FBR-1** The coding task of the glossary works on its own local branch `ordin/<task name>` in the linked repository's own folder, not in a git worktree; one runs per repository at a time; its change set is the branch's diff against its base branch, merged or discarded at the end. Base-branch diagnostics come from the base commit's files opened in the same language server, not from a second worktree (ProjectService.md PRJ-FBR-13). C-33 no longer applies to coding runs.
+
+### Gaps
+
+None.

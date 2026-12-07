@@ -1,9 +1,11 @@
 <script lang="ts">
-  // Changes waiting for a project (engineering mode): each coding task with its request, test outcome
-  // and problems line (SM-SF-2), its entries accepted or rejected one by one, and Commit…, which
-  // opens the Commit pane (SM-CP-8). Attempts at one request sit side by side, each with Keep this one.
+  // Changes waiting for a project (engineering mode): each coding run with its request, branch, test
+  // outcome and problems line (SM-SF-2), its files each with Undo this change, then Merge into <base>
+  // and Discard (ADR-136), and Commit…, which opens the Commit pane (SM-CP-8).
   //
   // spec: ordin-desktop/components/ScreensModule#SM-SF-2
+  // spec: ordin-desktop/components/ScreensModule#SM-FBR-3
+  // spec: ordin-desktop/components/ScreensModule#SM-FBR-4
   // spec: ordin-desktop/components/ScreensModule#SM-CP-8
   import { onMount } from 'svelte';
 
@@ -17,23 +19,27 @@
   import OpenInIde from './OpenInIde.svelte';
   import ProblemsLine from './ProblemsLine.svelte';
   import { projectOf } from './projects';
-  import type { WorkflowBranch } from '../../service-api/types.gen';
+  import { ENGINEERING_SCREENS } from './screen-ids';
+  import { openScreen } from '../../shell/open-item';
+  import { makeKey } from '../../shell/screens';
+  import { appOrNull } from '../fixed/util';
+  import type { ReviewTask, WorkflowBranch } from '../../service-api/types.gen';
 
   let { backend, workspaceId, instance }: ScreenProps = $props();
 
   const controller = new ChangesController(backend.handle, instance ?? '');
   /** SM-CG-9: the branch whose Remove branch… confirmation is open. */
   let removing = $state.raw<WorkflowBranch | null>(null);
-  const groups = $derived.by(() => {
-    const by = new Map<string, typeof controller.tasks>();
-    for (const review of controller.tasks) {
-      const key = review.task.attempt_group_id ?? review.task.id;
-      by.set(key, [...(by.get(key) ?? []), review]);
-    }
-    return [...by.values()];
-  });
+  /** SM-FBR-4: the run whose Discard confirmation is open. */
+  let discarding = $state.raw<ReviewTask | null>(null);
 
   let root = $state<HTMLElement | null>(null);
+  const app = appOrNull();
+
+  /** SM-FBR-4: a file a Merge stopped on opens in the code editor, to be resolved there. */
+  function openConflict(file: string): void {
+    if (app !== null && (instance ?? '') !== '') openScreen(app, backend.id, workspaceId, makeKey(ENGINEERING_SCREENS.codeEditor, `${instance ?? ''}:${file}`));
+  }
 
   onMount(() => {
     // SM-CG-3: opened from a file row's Review changes, the screen scrolls to that file's first entry.
@@ -79,63 +85,55 @@
       {/each}
     </ul>
   {/if}
-  {#each groups as group, g (g)}
-    <div class="attempts" class:side-by-side={group.length > 1}>
-      {#each group as review (review.task.id)}
-        <article class="task" aria-label={review.task.request} data-task-id={review.task.id}>
-          <h3>{review.task.request}</h3>
-          <p class="branch">{review.task.branch}</p>
-          {#if review.task.test_outcome}
-            <p>{t(review.task.test_outcome === 'passed' ? 'engineering-tests-passed' : 'engineering-tests-failed')}</p>
-          {/if}
-          <ProblemsLine {review} />
-          {#if group.length > 1}
-            <button type="button" class="small keep" onclick={() => void controller.keepAttempt(review.task.id)}>{t('engineering-keep-this-one')}</button>
-          {/if}
-          {#if review.change_set}
-            <ul class="entries">
-              {#each review.change_set.entries as entry (entry.id)}
-                {@const overlap = controller.overlapOf(review, entry.id)}
-                <li data-entry-file={entry.file}>
-                  <span class="entry-file">{entry.file}</span>
-                  <pre class="entry-hunk">{#each entry.hunk.split('\n') as line, i (i)}{#if i > 0}{'\n'}{/if}<span class:added={line.startsWith('+')} class:removed={line.startsWith('-')}>{line}</span>{/each}</pre>
-                  {#if entry.state === 'pending' && !overlap?.conflicts_with_accepted}
-                    <button type="button" class="small" disabled={controller.busy} onclick={() => void controller.decide(entry.id, { kind: 'accept' })}>
-                      {t('engineering-entry-accept')}
-                    </button>
-                    <button type="button" class="small" disabled={controller.busy} onclick={() => void controller.decide(entry.id, { kind: 'reject' })}>
-                      {t('engineering-entry-reject')}
-                    </button>
-                  {/if}
-                  <!-- SM-CG-7.4: another run's change set also changes this file. -->
-                  <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-7
-                  -->
-                  {#if overlap && overlap.also_changed_by.length > 0}
-                    <p class="also-changed" data-testid="changes-also-changed-by">
-                      {#each overlap.also_changed_by as other, i (other)}{#if i > 0}<br />{/if}{t('changes-also-changed-by', { run: controller.requestOf(other) })}{/each}
-                    </p>
-                  {/if}
-                  {#if overlap?.conflicts_with_accepted && entry.state === 'pending'}
-                    <div class="conflict">
-                      <button type="button" class="small" disabled={controller.busy} onclick={() => void controller.decide(entry.id, { kind: 'reject' })}>{t('changes-keep-accepted')}</button>
-                      <button type="button" class="small" disabled={controller.busy} onclick={() => void controller.decide(entry.id, { kind: 'accept' })}>{t('changes-use-this')}</button>
-                    </div>
-                  {/if}
-                  {#if controller.conflicts[entry.id]}
-                    <div class="conflict">
-                      <button type="button" class="small" onclick={() => void controller.decide(entry.id, { kind: 'keep_yours' })}>{t('engineering-keep-yours')}</button>
-                      <button type="button" class="small" onclick={() => void controller.decide(entry.id, { kind: 'use_the_agents' })}>
-                        {t('engineering-use-the-agents')}
-                      </button>
-                    </div>
-                  {/if}
-                </li>
-              {/each}
-            </ul>
-          {/if}
-        </article>
-      {/each}
-    </div>
+  {#each controller.reviews as review (review.task.id)}
+    {@const conflict = controller.conflicts[review.task.id] ?? (review.task.state === 'merging' ? [] : null)}
+    {@const waitFor = controller.runningRequest}
+    <article class="task" aria-label={review.task.request} data-task-id={review.task.id}>
+      <h3>{review.task.request}</h3>
+      <p class="branch">{t('changes-run-branch', { branch: review.task.branch, base: review.task.base_branch })}</p>
+      {#if review.task.interrupted}
+        <p>{t('changes-run-interrupted')}</p>
+      {/if}
+      {#if review.task.test_outcome}
+        <p>{t(review.task.test_outcome === 'passed' ? 'engineering-tests-passed' : 'engineering-tests-failed')}</p>
+      {/if}
+      <ProblemsLine {review} />
+      {#if conflict !== null}
+        <!-- SM-FBR-4: Merge stopped on these files; the person resolves them and commits. -->
+        <p class="conflict-line" role="status">{t('changes-merge-conflict')}</p>
+        <ul class="entries">
+          {#each conflict as file (file)}
+            <li data-conflict-file={file}><button type="button" class="small entry-file" onclick={() => openConflict(file)}>{file}</button></li>
+          {/each}
+        </ul>
+      {:else}
+        <ul class="entries">
+          {#each review.files as file (file.path)}
+            <li data-entry-file={file.path}>
+              <span class="entry-file">{file.path}</span>
+              {#if review.both_changed?.includes(file.path)}
+                <span class="both" data-testid="changes-both-changed">{t('code-tree-changed-both')}</span>
+              {/if}
+              <button type="button" class="small" disabled={controller.busy || waitFor !== null} onclick={() => void controller.undo(review.task.id, file.path)}>
+                {t('changes-undo')}
+              </button>
+              <pre class="entry-hunk">{#each file.diff.split('\n') as line, i (i)}{#if i > 0}{'\n'}{/if}<span class:added={line.startsWith('+')} class:removed={line.startsWith('-')}>{line}</span>{/each}</pre>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      <div class="actions">
+        {#if conflict === null}
+          <button type="button" class="primary" data-testid="changes-merge" disabled={controller.busy || waitFor !== null} onclick={() => void controller.merge(review.task.id)}>
+            {t('changes-merge', { base: review.task.base_branch })}
+          </button>
+        {/if}
+        <button type="button" data-testid="changes-discard" disabled={controller.busy || waitFor !== null} onclick={() => (discarding = review)}>{t('changes-discard')}</button>
+        {#if waitFor !== null}
+          <span class="wait">{t('changes-wait-for-run', { run: waitFor })}</span>
+        {/if}
+      </div>
+    </article>
   {/each}
   {#if controller.own.length > 0}
     <ul class="own-changes">
@@ -149,6 +147,21 @@
     <div class="commit">
       <button type="button" class="primary" data-testid="changes-commit-open" onclick={() => openCommitPane(backend.id, workspaceId ?? '', instance ?? '')}>{t('commit-open')}</button>
     </div>
+  {/if}
+  {#if discarding}
+    {@const yours = discarding.both_changed ?? []}
+    <ConfirmDialog
+      title={t('changes-discard-confirm', { branch: discarding.task.branch })}
+      body={yours.length > 0 ? t('changes-discard-yours', { files: yours.join(', ') }) : ''}
+      verb={t('changes-discard')}
+      destructive
+      onconfirm={() => {
+        const run = discarding;
+        discarding = null;
+        if (run) void controller.discard(run.task.id);
+      }}
+      oncancel={() => (discarding = null)}
+    />
   {/if}
   {#if removing}
     <ConfirmDialog
@@ -169,7 +182,7 @@
 <style>
   /* Changes waiting (scenes `eng`, `engTwo`: the prototype's `review` and `compareHTML`): a task's lines in
      Small text, each change in its own bordered part with Small buttons on its first row, a diff in Code
-     text with added and removed lines filled; attempts side by side as two pages on the ground. */
+     text with added and removed lines filled. */
   .changes-waiting h3 {
     font-size: 15px;
   }
@@ -211,13 +224,19 @@
   .entries > li > button {
     grid-row: 1;
   }
-  .entry-hunk,
-  .also-changed,
-  .conflict {
+  .entry-hunk {
     grid-column: 1 / -1;
   }
-  .conflict {
+  .both,
+  .wait,
+  .conflict-line {
+    font-size: 13px;
+    color: var(--color-text-muted);
+  }
+  .actions {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-sm);
   }
   .entry-hunk {
@@ -242,36 +261,7 @@
     background: var(--color-diff-removed);
     text-decoration: line-through;
   }
-  .side-by-side {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-sm);
-    margin-block-end: var(--space-12);
-  }
-  .side-by-side > .task {
-    margin: 0;
-    min-width: 0;
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-md);
-    padding: var(--space-10);
-    background: var(--color-background);
-    font-size: 13px;
-  }
-  .side-by-side > .task > h3 {
-    font-size: 13px;
-    font-weight: 400;
-  }
-  /* In a page, Keep this one is the last row, after the change (the prototype's order). */
-  .side-by-side > .task > .keep {
-    order: 1;
-    align-self: flex-start;
-  }
-  .side-by-side .entries > li {
-    border: 0;
-    padding: 0;
-    background: none;
-  }
-  .own-changes {
+          .own-changes {
     list-style: none;
     margin: 0;
     padding: 0;
@@ -287,12 +277,7 @@
     font-size: 14px;
     font-weight: 700;
   }
-  .also-changed {
-    margin: 0;
-    font-size: 13px;
-    color: var(--color-text-muted);
-  }
-  .branch-lines {
+    .branch-lines {
     list-style: none;
     margin: 0 0 var(--space-12);
     padding: 0;

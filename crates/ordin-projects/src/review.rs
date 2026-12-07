@@ -93,8 +93,7 @@ impl ProjectService {
             return Ok(());
         }
         store::settle_change_set(&self.pool, row.change_set_id).await?;
-        store::set_task_state(&self.pool, task.task.id, CodingTaskState::Settled).await?;
-        self.clean_up(task).await
+        store::set_task_state(&self.pool, task.task.id, CodingTaskState::Settled).await
     }
 
     async fn working_copy(
@@ -115,29 +114,16 @@ impl ProjectService {
         }
     }
 
-    /// A whole-file entry's file in the worktree, read through the File Service so the read cannot
-    /// leave the worktree. A symbolic link on the way is refused too: the File Service would follow
-    /// one that stays inside, to bytes that are not the entry's file.
+    /// A whole-file entry's file. Change sets are kept only for runs that started before coding
+    /// runs moved onto a feature branch (SVC-FBR-2); their worktrees are gone, so a whole-file
+    /// entry can no longer be applied and can only be rejected.
+    // spec: ordin-desktop/components/ServiceApi#SVC-FBR-2
     pub(crate) async fn whole_file(
         &self,
-        task: &TaskRow,
-        file: &str,
+        _task: &TaskRow,
+        _file: &str,
     ) -> Result<FileBytes, ProjectError> {
-        let (worktree, name) = (PathBuf::from(&task.task.worktree_path), file.to_owned());
-        let plain = git::blocking(move || Ok(git::plain_file_in(&worktree, &name))).await?;
-        if !plain {
-            return Err(ProjectError::DecisionInvalid);
-        }
-        self.files
-            .read_file(task.worktree_place_id, file)
-            .await
-            .map_err(|error| match error {
-                FileError::NotFound
-                | FileError::PathEscapesPlace
-                | FileError::TooLarge { .. }
-                | FileError::Invalid(_) => ProjectError::DecisionInvalid,
-                other => file_failed(other),
-            })
+        Err(ProjectError::DecisionInvalid)
     }
 
     /// The bytes of a whole-file entry, only when they are the bytes captured with the change set.

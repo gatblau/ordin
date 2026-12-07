@@ -1632,3 +1632,13 @@ The steps of §4 are built in their dependency order, and every step is built wh
 4. **Gates.** Every gate of §4 and §7 runs with the switches of the build being checked. `make check` also runs once with `--all-features`, so every switch's code stays built and linted; the Architecture Test reads the graph with `--all-features` (ArchitectureTest.md amendment January 2026), and `deny.toml` keeps `[graph] all-features = true`.
 5. **A step and its switch.** A step whose crate a switch names may be built before that switch is turned on in any shipped version; its gate runs as in §4.
 6. **A failed spike.** When a confirmation item that gates a whole step fails (C-17 for Step 41; C-81 for the agent profile), the switch that names the step stays off in every shipped version. No spec changes.
+
+## Amendment 2026-12-07 — Coding runs no longer have a worktree (PB-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136, which supersedes ADR-053's worktree per coding task (ProjectService.md PRJ-FBR-1 to PRJ-FBR-14).
+
+- **PB-FBR-1** Confirmation C-33 (servers in a worktree) no longer gates anything for coding runs (ProjectService.md PRJ-FBR-13); its result is kept as history. Plan 34 carries the implementation of ADR-136.
+
+### Gaps
+
+None.

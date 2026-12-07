@@ -42,7 +42,7 @@ pub(crate) struct ChosenDocument {
 /// Where a task works (OH-TF-1 step 7 (c), OH-TF-7, OH-TF-8).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum TaskPlace {
-    /// Its own worktree in this linked repository (`owner/name`).
+    /// Its own branch in this linked repository (`owner/name`, ADR-136).
     Repository(String),
     /// Documents work on the chosen files (OH-TF-7).
     Documents,
@@ -60,7 +60,7 @@ pub(crate) struct FormStart {
     /// The waiting form Ordin opened, when the form was sent from it.
     pub block_id: Option<BlockId>,
     /// The agent's authority is `system_changing` (OH-TF-8 rule 4): with no chosen document in a
-    /// linked repository it may still work in an open project's worktree.
+    /// linked repository it may still work in an open project.
     pub system_changing: bool,
     /// True when the person's press started it; false when Ordin did (OH-TF-3).
     pub by_person: bool,

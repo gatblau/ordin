@@ -2562,3 +2562,13 @@ Feature: One link by id (WS-LINK-1)
     When source_link is called with an id no link has
     Then it fails with WS_LINK_NOT_FOUND
 ```
+
+## Amendment 2026-12-07 — Coding runs no longer have a worktree (WS-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136, which supersedes ADR-053's worktree per coding task (ProjectService.md PRJ-FBR-1 to PRJ-FBR-14).
+
+- **WS-FBR-1** No new `coding_task_worktree` place is made (ADR-136); the refusal of such places above stays for places recorded by earlier versions.
+
+### Gaps
+
+None.

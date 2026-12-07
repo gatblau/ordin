@@ -4257,3 +4257,35 @@ None.
 
 - **SVC-TW-RA-1** `team_knowledge.workspace_open_preview` and `team_knowledge.open_workspace` take `branch` of 0–255 bytes; empty means the repository's default branch (TW-RA-1). Every other command with a folder (`TeamFolderChoice::NewFolder`) keeps 1–255 bytes.
 - **SVC-AI-1** `InstalledAgent` (the answer of `agents.list`, `agents.get` and the commands that return an agent) gains `agent_identifier: String`, the agent's `WorkspaceProfile` identifier, the same text as `LibraryEntry.part.part.identifier`. Absent in an older answer, it reads as empty. Additive: no command changes its input.
+
+## Amendment 2026-12-07 — Undo, Merge and Discard for a coding run; attempts withdrawn (SVC-FBR-1 to SVC-FBR-3) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136 item 4 and OQ-136-1. Evidence read: the *Code (engineering mode)* table rows `projects.review`, `projects.decide_entry`, `projects.keep_attempt`; SVC-CG-1; SVC-CG-5; ProjectService.md PRJ-FBR-1, PRJ-FBR-6, PRJ-FBR-7, PRJ-FBR-9; `apps/desktop/ui/src/lib/service-api/commands.gen.ts` (`projects.keep_attempt`, `projects.decide_entry`, `projects.review`).
+>
+> Every section above stays in force except where an item below names what it changes.
+
+- **SVC-FBR-1 Three commands added** to the *Code (engineering mode)* table, each calling the method of the same name:
+
+  | Command | Input | Result | Scope | Effect | Limits |
+  |---|---|---|---|---|---|
+  | `projects.undo_change` | `{ task: CodingTaskId, path: String }` | `CodingTask` | Local | Change | `path` 1–1,024 characters, relative, no `..` |
+  | `projects.merge_run` | `{ task: CodingTaskId }` | `MergeOutcome` | Local | Change |  |
+  | `projects.discard_run` | `{ task: CodingTaskId }` | `CodingTask` | Local | Change |  |
+
+- **SVC-FBR-2 Withdrawn.** `projects.keep_attempt` is removed from the table and the catalogue. `projects.decide_entry` stays for change sets of tasks that started before ProjectService.md's 2026-12-07 amendment and answers `PROJ_TASK_STATE_INVALID` for any other. The catalogue count changes by +3 −1.
+- **SVC-FBR-3 Types.** `ReviewTask`, `BranchFile`, `MergeOutcome`, `CodingTask` (without `worktree_path` and `attempt_group_id`, with `queued_behind` and `interrupted`) and `CodingTaskState` (`waiting`, `working`, `ready_for_review`, `merging`, `settled`) are as ProjectService.md PRJ-FBR-1 and PRJ-FBR-7 define them; `schema.gen.json` and `types.gen.ts` are regenerated from them. The new error codes `PROJ_DETACHED_HEAD`, `PROJ_BRANCH_SWITCH_FAILED`, `PROJ_BASE_BRANCH_MISSING` and `PROJ_RUN_BRANCH_MISSING` join the registry with the wire bodies of ProjectService.md's Error Table rows.
+
+```gherkin
+  Scenario: Merge is a Service API command (SVC-FBR-1)
+    Given a coding task ready_for_review
+    When projects.merge_run is called with its id
+    Then the result is a MergeOutcome of kind merged
+
+  Scenario: keep_attempt is gone (SVC-FBR-2)
+    When projects.keep_attempt is called
+    Then the call fails as an unknown command
+```
+
+### Gaps
+
+None.

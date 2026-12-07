@@ -181,6 +181,8 @@ pub struct SessionSupervisor {
     /// `stop_taking_runs` takes it exclusively, so no take is in flight once it returns (H.5).
     pub(crate) taking: tokio::sync::RwLock<()>,
     pub(crate) metrics: RwLock<Option<Arc<dyn MetricsSink>>>,
+    /// SUP-FBR-1: set by the program; without one every queued coding run is started again.
+    pub(crate) coding_claim: RwLock<Option<Arc<dyn crate::types::CodingTaskClaim>>>,
     /// Signalled whenever a run ends or a record stops executing.
     pub(crate) changed: Notify,
 }
@@ -262,6 +264,7 @@ impl SessionSupervisor {
             not_taking: AtomicBool::new(false),
             taking: tokio::sync::RwLock::new(()),
             metrics: RwLock::new(None),
+            coding_claim: RwLock::new(None),
             changed: Notify::new(),
         })
     }
@@ -272,6 +275,14 @@ impl SessionSupervisor {
     pub fn set_metrics_sink(&self, sink: Arc<dyn MetricsSink>) {
         if let Ok(mut slot) = self.metrics.write() {
             *slot = Some(sink);
+        }
+    }
+
+    /// SUP-FBR-1: who keeps a re-queued run's coding task (the Project Service, set by the program).
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-FBR-1
+    pub fn set_coding_task_claim(&self, claim: Arc<dyn crate::types::CodingTaskClaim>) {
+        if let Ok(mut slot) = self.coding_claim.write() {
+            *slot = Some(claim);
         }
     }
 
@@ -1318,6 +1329,16 @@ impl SessionSupervisor {
         let RunOrigin::Task { task_id } = row.run.origin else {
             return Ok(None);
         };
+        // SUP-FBR-1: a coding run starts again only while its coding task is still working.
+        // spec: ordin-desktop/components/SessionSupervisor#SUP-FBR-1
+        if let Some(coding) = row.coding_task_id {
+            let claim = self.coding_claim.read().ok().and_then(|c| c.clone());
+            if let Some(claim) = claim {
+                if !claim.claim(coding).await {
+                    return Ok(None);
+                }
+            }
+        }
         let Some(task) = store::task(&self.datastore, task_id).await? else {
             return Ok(None);
         };

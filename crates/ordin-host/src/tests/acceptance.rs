@@ -258,9 +258,9 @@ async fn a_task_over_many_documents_asks_before_it_starts() {
     assert_eq!(task_count(&f), 1, "the Supervisor starts the task");
 }
 
-// Scenario: A coding task starts in its own worktree
+// Scenario: A coding task starts on its own branch in the repository (ADR-136)
 #[tokio::test]
-async fn a_coding_task_starts_in_its_own_worktree() {
+async fn a_coding_task_starts_on_its_own_branch_in_the_repository() {
     let (f, a, _) = background().await;
     let place = PlaceId::new();
     let project = ProjectId::new();
@@ -291,6 +291,54 @@ async fn a_coding_task_starts_in_its_own_worktree() {
     assert_eq!(tasks.len(), 1);
     assert_eq!(tasks[0].1, WorkKind::Code);
     assert!(tasks[0].3.is_some(), "the task carries the coding task id");
+}
+
+// Scenario: Delegating twice to one repository starts the second when the first ends (OH-FBR-2)
+// spec: ordin-desktop/components/OrdinHost#OH-FBR-2
+#[tokio::test]
+async fn delegating_twice_to_one_repository_starts_the_second_when_the_first_ends() {
+    let (f, a, _) = background().await;
+    let place = PlaceId::new();
+    let project = ProjectId::new();
+    f.workspaces.repos.lock().unwrap().push(LinkedRepo {
+        host: ordin_types::domain::ShareHost::Github,
+        repository: "gatblau/ping".to_owned(),
+        host_name: "github.com".to_owned(),
+        place_id: place,
+    });
+    f.projects
+        .projects
+        .lock()
+        .unwrap()
+        .insert(place, (project, true));
+    f.open().await;
+    let args = |brief: &str| json!({ "agent": key(&a), "brief": brief, "code_in": "gatblau/ping" });
+    f.tool("delegate", args("Write a ping pong game"))
+        .await
+        .unwrap();
+    assert_eq!(f.supervisor.tasks.lock().unwrap().len(), 1);
+    // The first run holds the repository now.
+    f.projects.busy.lock().unwrap().insert(project);
+    let answer = f.tool("delegate", args("Add a score board")).await.unwrap();
+    let structured = answer.structured.expect("a structured answer");
+    assert_eq!(structured["started"], json!(false));
+    assert_eq!(structured["waiting_for"], json!("Write a ping pong game"));
+    assert_eq!(
+        f.supervisor.tasks.lock().unwrap().len(),
+        1,
+        "the second run waits"
+    );
+    // The first run ends: the Project Service starts the waiting task, and the Host submits it.
+    f.projects.release_waiting();
+    for _ in 0..200 {
+        if f.supervisor.tasks.lock().unwrap().len() == 2 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    let tasks = f.supervisor.tasks.lock().unwrap().clone();
+    assert_eq!(tasks.len(), 2, "the second run starts once the first ends");
+    assert_eq!(tasks[1].1, WorkKind::Code);
 }
 
 // Scenario: A crew plan carries its estimate
@@ -3445,7 +3493,6 @@ async fn edge_case_try_again_refuses_a_coding_task_and_a_departed_agent() {
             agent_instance_id: a.agent_instance_id,
             request: "Add retry".to_owned(),
             task_name: "retry".to_owned(),
-            attempt_group_id: None,
             based_on: None,
         });
     let e = f.host.try_again_run(f.ws, coding_run).await.unwrap_err();
@@ -5612,7 +5659,6 @@ fn coding_run(f: &Fixture, agent: &DirectoryAgent, state: &str, pause: Option<&s
             agent_instance_id: agent.agent_instance_id,
             request: "Add retry".to_owned(),
             task_name: "retry".to_owned(),
-            attempt_group_id: None,
             based_on: None,
         });
     run_id

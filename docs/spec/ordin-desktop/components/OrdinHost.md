@@ -5695,3 +5695,28 @@ None.
     Then that turn tells Ordin "Linked repositories changed: gatblau/ping" with the code_in rule
     And the turn after it says nothing about repositories
 ```
+
+## Amendment 2026-12-07 — Coding runs on a feature branch: attempts withdrawn, one run per repository (OH-FBR-1 to OH-FBR-4) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136 (supersedes ADR-053 except which tasks are coding tasks; OQ-136-1 attempts withdrawn from release 3). Evidence read: Shared Context `StartCodingTask`, `StartedTask` (lines naming `attempt_group_id` and `worktree_place_id`); step 8.3 (c); OH-TF-7, OH-TF-8; OH-TA-1 step 2 (`OH_RUN_NOT_REPEATABLE`); OH-CODE-1, OH-CODE-2; ProjectService.md PRJ-FBR-1 to PRJ-FBR-14; `crates/ordin-host/src/tools.rs` (`start_task`, path (c)).
+>
+> **Withdrawn by this amendment** (kept above as history only): `StartCodingTask.attempt_group_id` and `StartedTask.worktree_place_id` in Shared Context; every sentence that says a coding task runs "in its own worktree" — read "on its own feature branch in the repository's folder" (step 8.3 (c), OH-TF-7, OH-TF-8, OH-TA-1 step 2, and the Gherkin scenarios that name a worktree). The rules that decide which tasks are coding tasks (OH-TF-7, OH-TF-8, OH-CODE-1, OH-CODE-2) are unchanged. The Authoring Service's `worktree` fields of `rehearse` and its draft worktrees (Catalogue Service drafts) are a different thing and are unchanged.
+
+- **OH-FBR-1 No attempts.** Every `start_coding_task` call this component makes passes no attempt group; Ordin has no tool and no instruction to start several coding tasks on one request.
+- **OH-FBR-2 A run that waits.** When `projects.start_coding_task` returns a task in state `waiting` (ProjectService.md PRJ-FBR-3), the Host records the run as waiting and does not submit it to the Session Supervisor. The run strip shows it with "Starts when <run ahead's title> finishes" (ScreensModule.md SM-FBR-5). `delegate` answers Ordin with the tool result `{ "started": false, "waiting_for": "<first line of the run ahead's request>" }`, and OH-CODE-1's line reads: "Code changes in a linked repository: never write the code yourself and never create a folder for it. Delegate to an agent with code_in set to that repository's owner/name; the agent works on its own branch in the repository, the person watches and merges it at the end, and when the repository is busy the task starts by itself once the run ahead finishes: tell the person." The Host subscribes to `projects.subscribe_task_starts()`; on a task id it holds, it submits that run then, as step 8.3 (c) would have at the start.
+- **OH-FBR-3 Workflows.** A workflow step that codes in a busy repository waits by OH-FBR-2; the crew run is not failed while it waits, and the step's timeout counts from its real start.
+- **OH-FBR-4 Try again.** OH-TA-1 step 2 keeps refusing a coding task with `OH_RUN_NOT_REPEATABLE`; its reason now reads: the run's branch was merged or discarded, so a new request starts a new run.
+
+```gherkin
+  Scenario: Delegating twice to one repository starts the second when the first ends (OH-FBR-2)
+    Given the workspace links "gatblau/ping" open as a project
+    When Ordin delegates two code tasks with code_in "gatblau/ping"
+    Then the first run is submitted and the second is waiting
+    And Ordin's second tool result has started false and names the first run
+    When the first run ends
+    Then the second run is submitted
+```
+
+### Gaps
+
+None.

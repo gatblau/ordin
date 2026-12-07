@@ -721,9 +721,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `CODE_BASE_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | `based_on` names a task of another project (ProjectService.md PRJ-WFC-1; added 2026-12-06) | 2C |
 | `CODE_BRANCH_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | branch: `ordin/` + 1–100 chars `[a-z0-9-]` (assumed), valid git ref | 2C |
 | `CODE_COMMIT_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | base_commit: 40 lowercase hex chars | 2C |
-| `CODE_GROUP_TOO_SMALL` | Project Service | Service API | 200 (`kind: error`) | no | attempt_group_id: a group holds 2 or more tasks on the same request (04:147) | 2C |
 | `CODE_REQUEST_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | request: 1–4000 chars (assumed) | 2C |
-| `CODE_WORKTREE_OUTSIDE_ROOT` | Project Service | Service API | 200 (`kind: error`) | no | worktree_path: under the application data root (02:760) | 2C |
 | `CONF_ACCESS_DENIED` | Confluence Adapter | Service API | 200 (`kind: error`) | no | 403 | ET |
 | `CONF_ACTION_KEY_USED` | Confluence Adapter | Service API | 200 (`kind: error`) | no | External-action key already used | ET |
 | `CONF_APPROVAL_FAILED` | Confluence Adapter | Service API | 200 (`kind: error`) | yes | Approval Service refused the request | ET |
@@ -1711,14 +1709,17 @@ Each prefix with the component specs that raise codes under it and the number of
 | `PROF_UNREACHABLE` | Organisation Profile | Service API | 200 (`kind: error`) | yes | The address cannot be reached (DNS, TLS, proxy, timeout) | ET |
 | `PROF_UNVERIFIED_ACTIVATION` | Organisation Profile | Service API | 200 (`kind: error`) | no | Activation of a row that is not `verified` | ET |
 | `PROF_VERSION_NOT_NEWER` | Organisation Profile | Service API | 200 (`kind: error`) | no | Version not newer than the active one | ET |
+| `PROJ_BASE_BRANCH_MISSING` | Project Service | Service API | 200 (`kind: error`) | no | The branch a coding run started from was deleted or renamed (ProjectService.md PRJ-FBR-7, PRJ-FBR-9; added 2026-12-07, EH-FBR-1) | ET |
 | `PROJ_BRANCH_EXISTS` | Project Service | Service API | 200 (`kind: error`) | no | Branch name taken | ET |
 | `PROJ_BRANCH_IN_USE` | Project Service | Service API | 200 (`kind: error`) | no | The engineer's working copy has the workflow branch checked out (ProjectService.md PRJ-CG-7; added 2026-12-06) | 2C |
 | `PROJ_BRANCH_MISMATCH` | Project Service | Service API | 200 (`kind: error`) | no | 2C rule broken | ET |
+| `PROJ_BRANCH_SWITCH_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | A coding run's feature branch could not be made or checked out (ProjectService.md PRJ-FBR-2; added 2026-12-07, EH-FBR-1) | ET |
 | `PROJ_CHECKS_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | 2C rule broken | ET |
 | `PROJ_CHECK_DENIED` | Project Service | Service API | 200 (`kind: error`) | no | Check command denied by the rules or the person | ET |
 | `PROJ_CHECK_TIMEOUT` | Project Service | Service API | 200 (`kind: error`) | no | Check command over 30 minutes | ET |
 | `PROJ_DATASTORE_UNAVAILABLE` | Project Service | Service API | 200 (`kind: error`) | yes | Own tables unreachable | ET |
 | `PROJ_DECISION_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | Entry id unknown / hunk no longer applies | ET |
+| `PROJ_DETACHED_HEAD` | Project Service | Service API | 200 (`kind: error`) | no | The repository has no branch checked out (ProjectService.md PRJ-FBR-2; added 2026-12-07, EH-FBR-1) | ET |
 | `PROJ_ENTRY_NOT_FOUND` | Project Service | Service API | 200 (`kind: error`) | no | Entry id unknown / hunk no longer applies | ET |
 | `PROJ_FILES_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | File Service write refused | ET |
 | `PROJ_GIT_FAILED` | Project Service | Service API | 200 (`kind: error`) | no | Other git2 error | ET |
@@ -1737,6 +1738,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `PROJ_RATE_LIMITED` | Project Service | Service API | 200 (`kind: error`) | yes | Host rate limit | ET |
 | `PROJ_REMOTE_UNREACHABLE` | Project Service | Service API | 200 (`kind: error`) | yes | Remote unreachable, unsupported host, SSH remote | ET |
 | `PROJ_REMOVE_NOT_CONFIRMED` | Project Service | Service API | 200 (`kind: error`) | no | Remove branch sent without confirmation (ProjectService.md PRJ-CG-7; added 2026-12-06) | 2C |
+| `PROJ_RUN_BRANCH_MISSING` | Project Service | Service API | 200 (`kind: error`) | no | A coding run's own branch was deleted or renamed (ProjectService.md PRJ-FBR-7; added 2026-12-07, EH-FBR-1) | ET |
 | `PROJ_SERVER_CHECK_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | Language server's version unreadable (retryable) or untested (returned permanent) (PRJ-LSF-3) | ET |
 | `PROJ_SERVER_INSTALL_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | Language server could not be installed | ET |
 | `PROJ_SERVER_NOT_FOUND` | Project Service | Service API | 200 (`kind: error`) | no | The language's server is not on this computer (PRJ-LSF-3) | ET |
@@ -1745,14 +1747,12 @@ Each prefix with the component specs that raise codes under it and the number of
 | `PROJ_TASK_NOT_FOUND` | Project Service | Service API | 200 (`kind: error`) | no | Task id unknown / wrong state for the call | ET |
 | `PROJ_TASK_STATE_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | Task id unknown / wrong state for the call | ET |
 | `PROJ_TERMINAL_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | Terminal could not start | ET |
-| `PROJ_TOO_MANY_ATTEMPTS` | Project Service | Service API | 200 (`kind: error`) | no | Attempts above the company's cap | ET |
 | `PROJ_TOO_MANY_FOLLOWED` | Project Service | Service API | 200 (`kind: error`) | no | More than 20 followed repositories | ET |
 | `PROJ_UNDECIDED_CHANGES` | Project Service | Service API | 200 (`kind: error`) | no | Commit while changes wait for a decision | ET |
 | `PROJ_WORKFLOW_BRANCH_NOT_FOUND` | Project Service | Service API | 200 (`kind: error`) | no | No such workflow branch, or it was brought in or removed (ProjectService.md PRJ-CG-5 to PRJ-CG-7; added 2026-12-06) | 2C |
 | `PROJ_WORKFLOW_CHECKS_FAILED` | Project Service | Service API | 200 (`kind: error`) | no | A check command failed before a workflow commit (ProjectService.md PRJ-WFC-4; added 2026-12-06) | 2C |
 | `PROJ_WORKFLOW_COMMIT_OFF` | Project Service | Service API | 200 (`kind: error`) | no | The workflow's or the workspace's commit switch is off (ProjectService.md PRJ-WFC-3, PRJ-CG-8; added 2026-12-06) | 2C |
 | `PROJ_WORKING_COPY_DIRTY` | Project Service | Service API | 200 (`kind: error`) | no | Switch would overwrite uncommitted changes | ET |
-| `PROJ_WORKTREE_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | Worktree or branch could not be created or removed | ET |
 | `PUB_AUDIENCE_INVALID` | File Service | Service API | 200 (`kind: error`) | no | Published copy `audience` outside 1–500 characters | 2C |
 | `PUB_BRANCH_UNEXPECTED` | File Service | Service API | 200 (`kind: error`) | no | Published copy fields break a 2C rule | ET |
 | `PUB_FAILURE_REASON_MISMATCH` | File Service | Service API | 200 (`kind: error`) | no | Published copy fields break a 2C rule | ET |
@@ -2707,3 +2707,13 @@ None.
 > Approved by the user 2026-12-06 ("yes, add the task to the busy message").
 
 - **EH-HOLD-1** `CodedError` gains `fn held_by_run(&self) -> Option<RunId> { None }`: the run that holds what the call was refused on. Only `FileError::MoveInUse { by_run }` answers `Some(by_run)` (FileService.md FS-LIVE-5). The Service API's error mapping (`module_error`) copies it into `ServiceError.held_by_run` (2C wire W-HOLD-1); every `ServiceError` built for a code of the Service API itself, or by the Command Bridge, carries `None`.
+
+## Amendment 2026-12-07 — Coding runs no longer have a worktree (EH-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136, which supersedes ADR-053's worktree per coding task (ProjectService.md PRJ-FBR-1 to PRJ-FBR-14).
+
+- **EH-FBR-1** The rows for `CODE_WORKTREE_OUTSIDE_ROOT`, `CODE_GROUP_TOO_SMALL`, `PROJ_WORKTREE_FAILED` and `PROJ_TOO_MANY_ATTEMPTS` are withdrawn from the registry. Rows added: `PROJ_DETACHED_HEAD`, `PROJ_BRANCH_SWITCH_FAILED`, `PROJ_BASE_BRANCH_MISSING`, `PROJ_RUN_BRANCH_MISSING`, owner Project Service, surfaced through the Service API, wire bodies as ProjectService.md's 2026-12-07 Error Table rows.
+
+### Gaps
+
+None.

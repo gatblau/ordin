@@ -3,7 +3,7 @@
 //! fails a call when the test has named that call in [`Fails`].
 #![allow(clippy::unwrap_used, clippy::expect_used, missing_docs)]
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -1224,6 +1224,20 @@ pub struct FakeProjects {
     pub files: Mutex<Vec<ordin_projects::RepoFile>>,
     /// By file name: bytes and commit.
     pub contents: Mutex<HashMap<String, (Vec<u8>, String)>>,
+    /// Projects whose repository a run holds: a coding task started there waits (PRJ-FBR-3).
+    pub busy: Mutex<HashSet<ProjectId>>,
+    /// Coding tasks waiting for their repository.
+    pub waiting: Mutex<Vec<CodingTaskId>>,
+    pub started: tokio::sync::Notify,
+}
+
+impl FakeProjects {
+    /// The run ahead ended: every waiting task starts (ProjectService.md PRJ-FBR-3).
+    pub fn release_waiting(&self) {
+        self.busy.lock().unwrap().clear();
+        self.waiting.lock().unwrap().clear();
+        self.started.notify_waiters();
+    }
 }
 
 #[async_trait::async_trait]
@@ -1238,10 +1252,36 @@ impl ProjectsPort for FakeProjects {
     async fn start_coding_task(
         &self,
         req: ordin_projects::StartCodingTask,
-    ) -> Result<CodingTaskId, DepError> {
+    ) -> Result<crate::ports::StartedCoding, DepError> {
         self.f.check("projects.start_coding_task")?;
+        let repository_busy = self
+            .coding
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|c| c.project_id == req.project_id)
+            .map(|c| c.request.clone());
+        let busy = self.busy.lock().unwrap().contains(&req.project_id);
         self.coding.lock().unwrap().push(req);
-        Ok(CodingTaskId::new())
+        let id = CodingTaskId::new();
+        if busy {
+            self.waiting.lock().unwrap().push(id);
+        }
+        Ok(crate::ports::StartedCoding {
+            id,
+            waiting_for: if busy { repository_busy } else { None },
+        })
+    }
+    async fn wait_for_start(&self, task: CodingTaskId) -> Result<(), DepError> {
+        loop {
+            let notified = self.started.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            if !self.waiting.lock().unwrap().contains(&task) {
+                return Ok(());
+            }
+            notified.await;
+        }
     }
     async fn is_coding_task(&self, task_id: TaskId) -> Result<bool, DepError> {
         self.f.check("projects.is_coding_task")?;
@@ -1669,6 +1709,9 @@ impl Fakes {
             coding: Mutex::new(vec![]),
             files: Mutex::new(vec![]),
             contents: Mutex::new(HashMap::new()),
+            busy: Mutex::new(HashSet::new()),
+            waiting: Mutex::new(vec![]),
+            started: tokio::sync::Notify::new(),
         });
         let localisation = Arc::new(FakeLocalisation {
             f: f.clone(),

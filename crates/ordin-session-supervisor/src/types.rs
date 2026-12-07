@@ -210,6 +210,14 @@ pub struct ShutdownReport {
 
 /// Counter sink for the agent profile (Metrics.md: a component without a Telemetry edge declares
 /// its own sink and the server program implements it with `event_from_named` and `record`).
+/// Asked at recovery before a queued coding run is started again: true when its coding task is
+/// still working and is now kept for the run; false ends the run as interrupted (SUP-FBR-1).
+// spec: ordin-desktop/components/SessionSupervisor#SUP-FBR-1
+#[async_trait::async_trait]
+pub trait CodingTaskClaim: Send + Sync {
+    async fn claim(&self, task: ordin_types::CodingTaskId) -> bool;
+}
+
 pub trait MetricsSink: Send + Sync {
     fn add(&self, name: &str, labels: &[(&str, &str)], by: u64);
 }

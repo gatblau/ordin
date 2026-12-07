@@ -2116,15 +2116,35 @@ macro_rules! delegate {
             .map_err(|e| $api.module_error(e))?;
         Ok(::ordin_service_api::Done {})
     }};
-    ($api:expr, $ctx:expr, $input:expr, projects_keep_attempt) => {{
-        // projects.keep_attempt: ordin-projects `keep_attempt`
+    ($api:expr, $ctx:expr, $input:expr, projects_undo_change) => {{
+        // projects.undo_change: ordin-projects `undo_change` (PRJ-FBR-6, SVC-FBR-1)
         let _ = $ctx;
         let m = $api.handle(&$api.modules.projects)?;
         let input = $input;
         let p0 = $api.restate(input.task)?;
-        let out = m.keep_attempt(p0).await.map_err(|e| $api.module_error(e))?;
-        let _ = out;
-        Ok(::ordin_service_api::Done {})
+        let out = m
+            .undo_change(p0, &input.path)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_merge_run) => {{
+        // projects.merge_run: ordin-projects `merge_run` (PRJ-FBR-7, SVC-FBR-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0 = $api.restate(input.task)?;
+        let out = m.merge_run(p0).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_discard_run) => {{
+        // projects.discard_run: ordin-projects `discard_run` (PRJ-FBR-9, SVC-FBR-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0 = $api.restate(input.task)?;
+        let out = m.discard_run(p0).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
     }};
     ($api:expr, $ctx:expr, $input:expr, projects_run_check) => {{
         // projects.run_check: ordin-projects `run_check`

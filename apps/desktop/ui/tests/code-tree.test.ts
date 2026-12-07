@@ -36,8 +36,7 @@ const docLink = (): SourceLink =>
 const project = { id: PROJECT, display_name: 'supplier-portal', current_branch: 'main', place_id: PLACE, check_commands: [], is_git_repository: true, language_servers_in_use: [], opened_at: '2026-12-06T10:00:00Z', state: 'open' };
 const entry = (name: string, path: string, is_folder: boolean) =>
   ({ name, path, is_folder, kind: is_folder ? '' : 'go', place_id: PLACE, size_bytes: 1, changed_at: '2026-12-06T10:00:00Z', has_versions: false });
-const pending = (file: string) => ({ id: uid('entry'), file, hunk: '@@', state: 'pending' });
-const review = (files: string[]) => [{ new_problems: [], task: { id: uid('task') }, change_set: { id: uid('cs'), coding_task_id: uid('ct'), created_at: '2026-12-06T10:00:00Z', project_id: PROJECT, run_id: uid('run'), state: 'open', entries: files.map(pending) } }];
+const review = (files: string[]) => [{ new_problems: [], task: { id: uid('task'), state: 'ready_for_review' }, files: files.map((path) => ({ path, status: 'modified', diff: '@@' })) }];
 const IDEA = { id: 'intellij-idea', name: 'IntelliJ IDEA', enabled: true };
 
 async function flush(): Promise<void> {
@@ -249,9 +248,11 @@ describe('The Code group (SM-CG-1 to SM-CG-4)', () => {
     expect(takeChangesFocus(PROJECT)).toBeNull();
   });
 
-  // SM-CG-3: the engineer's and an agent's change to the same file is marked code-row-both-changed.
+  // SM-CG-3: the engineer's and an agent's change to the same file is marked code-row-both-changed; the run
+  // names the file in `both_changed` (SM-FBR-3).
   it('marks a file both the engineer and an agent changed', async () => {
-    const { target } = await draw({ replies: { 'projects.status': ok([{ path: 'internal/invoice.go', status: 'modified' }]) } });
+    const both = [{ ...review(['internal/invoice.go', 'go.mod'])[0], both_changed: ['internal/invoice.go'] }];
+    const { target } = await draw({ replies: { 'projects.status': ok([{ path: 'internal/invoice.go', status: 'modified' }]), 'projects.review': ok(both) } });
     await unfoldToFile(target);
     expect(clean(row(target, 'invoice.go').querySelector('.count')?.getAttribute('aria-label'))).toBe('1 change waiting — you and the agent both changed this file');
   });

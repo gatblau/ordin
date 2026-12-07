@@ -809,3 +809,13 @@ The eight items this section once listed as open are settled; none blocks a spec
 None.
 
 *Amended 2026-02-26 (ADR-128; Approved):* no row added and no edge added. The edges used already exist: Crew Orchestrator → Session Supervisor (`tell`, beside `resume_with_decision` and `cancel`), Ordin Host → Workspace Service (the `WorkspacesPort`, now also reading principles), ordin desktop → Ordin Host, Crew Orchestrator and Workspace Service (DSK-AU-2, DSK-AU-3). The inventory and the build order are unchanged; the graph stays acyclic.
+
+## Amendment 2026-12-07 — Coding runs no longer have a worktree (ARCH-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136, which supersedes ADR-053's worktree per coding task (ProjectService.md PRJ-FBR-1 to PRJ-FBR-14).
+
+- **ARCH-FBR-1** The Project Service derives a coding task's change set from its feature branch in the repository's own folder (git diff of the branch against the task's base commit), not from a worktree.
+
+### Gaps
+
+None.

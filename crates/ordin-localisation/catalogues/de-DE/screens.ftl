@@ -484,9 +484,6 @@ code-check-question = Entspricht der Code den Dokumenten in diesem Arbeitsbereic
 
 ## Programmierläufe und Workflows, die committen (ScreensModule.md SM-CG-7 bis SM-CG-9)
 run-group-heading = { $request }
-changes-also-changed-by = Auch geändert von { $run }
-changes-keep-accepted = Die angenommene behalten
-changes-use-this = Diese verwenden
 code-settings = Code-Einstellungen…
 code-settings-commit = Workflows dürfen in { $repository } in ihren eigenen Branch committen
 code-settings-commit-title = Workflows in { $repository } committen lassen?
@@ -508,3 +505,20 @@ changes-remove-branch = Branch entfernen…
 changes-remove-branch-title = Den Branch { $branch } entfernen?
 changes-remove-branch-body = Seine Commits werden von diesem Computer entfernt. Auf GitHub oder GitLab ändert sich nichts.
 changes-remove-branch-verb = Branch entfernen
+# SM-FBR-1 to SM-FBR-8: a coding run on a feature branch, watched live and finished from Changes waiting (ADR-136).
+editor-changed-on-disk = Diese Datei wurde auf der Festplatte geändert.
+editor-reload = Neu laden
+editor-reload-confirm = Die Datei neu laden? Ihre ungespeicherten Änderungen gehen verloren.
+changes-run-branch = Auf { $branch }, ausgehend von { $base }
+changes-run-interrupted = Unterbrochen – was bisher erledigt wurde, bleibt erhalten.
+changes-undo = Diese Änderung rückgängig machen
+changes-merge = In { $base } zusammenführen
+changes-discard = Verwerfen
+changes-discard-confirm = Alles auf { $branch } verwerfen? Das lässt sich nicht rückgängig machen.
+changes-discard-yours = Ihre Änderungen an { $files } gehen ebenfalls verloren.
+changes-merge-conflict = Diese Dateien wurden auf beiden Seiten geändert. Lösen Sie die Konflikte und committen Sie dann im Commit-Bereich.
+changes-wait-for-run = Wartet, bis { $run } fertig ist.
+code-tree-changed-both = Von Ihnen und dem Agenten geändert
+agent-runs-waiting = Startet, wenn { $run } fertig ist
+approval-place-branch = { $repository } (Branch { $branch })
+commit-pane-title-branch = Commit auf { $branch }

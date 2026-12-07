@@ -1288,7 +1288,10 @@ pub trait ProjectsPort: Send + Sync {
     async fn start_coding_task(
         &self,
         req: ordin_projects::StartCodingTask,
-    ) -> Result<CodingTaskId, DepError>;
+    ) -> Result<StartedCoding, DepError>;
+    /// Returns once the waiting coding task has started on its branch (ProjectService.md PRJ-FBR-3).
+    // spec: ordin-desktop/components/OrdinHost#OH-FBR-2
+    async fn wait_for_start(&self, task: CodingTaskId) -> Result<(), DepError>;
     /// True when a coding task was started for the task (ProjectService.md PROJ-ORIG-1, OH-TA-1).
     async fn is_coding_task(&self, task_id: TaskId) -> Result<bool, DepError>;
     async fn list_files(
@@ -1309,6 +1312,14 @@ pub trait ProjectsPort: Send + Sync {
     async fn default_branch(&self, host: &str, repository: &str) -> Result<String, DepError>;
 }
 
+/// A coding task as `start_coding_task` left it: started, or waiting behind the run whose request
+/// `waiting_for` holds (ProjectService.md PRJ-FBR-3; OH-FBR-2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StartedCoding {
+    pub id: CodingTaskId,
+    pub waiting_for: Option<String>,
+}
+
 pub struct RealProjects(pub Arc<ordin_projects::ProjectService>);
 
 #[async_trait::async_trait]
@@ -1326,12 +1337,51 @@ impl ProjectsPort for RealProjects {
     async fn start_coding_task(
         &self,
         req: ordin_projects::StartCodingTask,
-    ) -> Result<CodingTaskId, DepError> {
-        self.0
+    ) -> Result<StartedCoding, DepError> {
+        let started = self
+            .0
             .start_coding_task(req)
             .await
-            .map(|s| s.task.id)
-            .map_err(|e| DepError::of(&e))
+            .map_err(|e| DepError::of(&e))?;
+        let waiting_for = match started.task.queued_behind {
+            Some(ahead) if started.task.state == ordin_types::domain::CodingTaskState::Waiting => {
+                Some(
+                    self.0
+                        .coding_task(ahead)
+                        .await
+                        .map(|t| t.request.lines().next().unwrap_or_default().to_owned())
+                        .unwrap_or_default(),
+                )
+            }
+            _ => None,
+        };
+        Ok(StartedCoding {
+            id: started.task.id,
+            waiting_for,
+        })
+    }
+    async fn wait_for_start(&self, task: CodingTaskId) -> Result<(), DepError> {
+        let mut starts = self.0.subscribe_task_starts();
+        loop {
+            let state = self
+                .0
+                .coding_task(task)
+                .await
+                .map_err(|e| DepError::of(&e))?
+                .state;
+            if state != ordin_types::domain::CodingTaskState::Waiting {
+                return Ok(());
+            }
+            match starts.recv().await {
+                Ok(id) if id == task => return Ok(()),
+                Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => {
+                    return Err(DepError::of(
+                        &ordin_projects::ProjectError::TaskStateInvalid,
+                    ))
+                }
+            }
+        }
     }
     async fn is_coding_task(&self, task_id: TaskId) -> Result<bool, DepError> {
         self.0

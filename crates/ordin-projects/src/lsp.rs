@@ -30,13 +30,12 @@ use crate::types::{StreamId, StreamPayload, StreamSink};
 /// A frame over this size is malformed.
 const MAX_FRAME_BYTES: usize = 64 * 1024 * 1024;
 
-/// Which instance: one per (project, language) for the editor, one per (coding task, language), and
-/// the transient base instance.
+/// Which instance: one per (project, language) for the editor, one per (coding task, language) on the
+/// project folder (PRJ-FBR-13), and the health check's.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) enum InstanceKey {
     Editor(ProjectId, String),
     Task(CodingTaskId, String),
-    Base(CodingTaskId, String),
     /// Settings › Code's health check: started on an empty folder of Ordin's own, stopped at once
     /// (PRJ-LHC-1).
     Check(String),
@@ -47,7 +46,6 @@ impl InstanceKey {
         match self {
             InstanceKey::Editor(_, language)
             | InstanceKey::Task(_, language)
-            | InstanceKey::Base(_, language)
             | InstanceKey::Check(language) => language,
         }
     }
@@ -656,9 +654,7 @@ impl ProjectService {
     async fn require_language_server_answer(&self, key: &InstanceKey) -> Result<(), ProjectError> {
         let project = match key {
             InstanceKey::Editor(project, _) => *project,
-            InstanceKey::Task(task, _) | InstanceKey::Base(task, _) => {
-                self.task_row(*task).await?.task.project_id
-            }
+            InstanceKey::Task(task, _) => self.task_row(*task).await?.task.project_id,
             // spec: ordin-desktop/components/ProjectService#PRJ-LHC-2
             // The check runs on an empty folder of Ordin's own, never a repository's code.
             InstanceKey::Check(_) => return Ok(()),
@@ -726,7 +722,7 @@ impl ProjectService {
             self.stop_project_instances(project_id).await;
             let running = self.keys_where(|key| !matches!(key, InstanceKey::Editor(..)));
             for (key, _) in running {
-                if let InstanceKey::Task(task, _) | InstanceKey::Base(task, _) = key {
+                if let InstanceKey::Task(task, _) = key {
                     // A server whose task row is gone belongs to no project that can answer for it.
                     let other = self
                         .task_row(task)
@@ -817,9 +813,7 @@ impl ProjectService {
     }
 
     pub(crate) async fn stop_task_instances(&self, task: CodingTaskId) {
-        let keys = self.keys_where(
-            |key| matches!(key, InstanceKey::Task(t, _) | InstanceKey::Base(t, _) if *t == task),
-        );
+        let keys = self.keys_where(|key| matches!(key, InstanceKey::Task(t, _) if *t == task));
         for (key, _) in keys {
             self.stop_instance(&key).await;
         }

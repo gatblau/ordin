@@ -1557,3 +1557,22 @@ None.
 
 None.
 
+
+## Amendment 2026-12-07 — A coding run's session is granted the project folder (MCP-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136 item 1 (a coding run works in the linked repository's own folder, on a feature branch). Evidence read: SA-RECON-01; `SessionGrant.coding_task_id` and `ToolCallContext.coding_task_id` above; ProjectService.md PRJ-FBR-2; `crates/ordin-mcp-front/src/types.rs` (`SessionGrant`), `crates/ordin-mcp-front/src/provider.rs`, `crates/ordin-mcp-front/src/call.rs`.
+>
+> Every section above stays in force except where MCP-FBR-1 names what it changes.
+
+- **MCP-FBR-1 The granted place.** `SessionGrant.coding_task_id` and `ToolCallContext.coding_task_id` keep their names and types. What they reach changes: a session whose `coding_task_id` is `Some(t)` is granted the place of `t`'s project (`StartedTask.place_id`, ProjectService.md PRJ-FBR-1), read and change, as its only place in that repository; no `coding_task_worktree` place exists for it. A provider that resolves a path for a coding task (the Project Service's `code` and `checks` tools) resolves it against that project folder. A session whose task is `waiting` (PRJ-FBR-3) is never started, so no grant names a waiting task.
+
+```gherkin
+  Scenario: A coding run's session reaches the repository's own folder (MCP-FBR-1)
+    Given a coding task on project "ping" whose place is "/Users/asha/src/ping"
+    When its session calls the code tool's definition with path "main.go"
+    Then the path is resolved under "/Users/asha/src/ping"
+```
+
+### Gaps
+
+None.

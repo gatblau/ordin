@@ -5,7 +5,7 @@ use std::path::Path;
 
 use ordin_types::RunId;
 
-use super::support::{change_two_places, fixture, worktree, write, Fixture};
+use super::support::{change_two_places, fixture, write, Fixture};
 use crate::error::ProjectError;
 use crate::Project;
 
@@ -202,11 +202,19 @@ async fn edge_a_pending_entry_on_another_file_does_not_hold_it() {
     let f = fixture().await;
     let (project, folder) = f.project().await;
     let started = f.start_task(&project, "waiting").await;
-    change_two_places(&worktree(&started.task));
+    change_two_places(&f.worktree(&started.task).await);
     f.service
         .end_coding_run(started.task.id, RunId::new())
         .await
         .unwrap();
+    // New runs store no change set (ADR-136); an earlier version's pending entry on the file.
+    super::error_table::legacy_change_set(
+        &f,
+        started.task.id,
+        project.id,
+        &[("src/rates.rs", "@@ -2 +2 @@\n-line 2\n+line two\n")],
+    )
+    .await;
     write(&folder, "a.rs", "a\n");
     f.service
         .commit(project.id, "Add a", paths(&["a.rs"]), None)
@@ -220,11 +228,19 @@ async fn a_pending_entry_on_a_chosen_file_holds_it() {
     let f = fixture().await;
     let (project, folder) = f.project().await;
     let started = f.start_task(&project, "waiting").await;
-    change_two_places(&worktree(&started.task));
+    change_two_places(&f.worktree(&started.task).await);
     f.service
         .end_coding_run(started.task.id, RunId::new())
         .await
         .unwrap();
+    // New runs store no change set (ADR-136); an earlier version's pending entry on the file.
+    super::error_table::legacy_change_set(
+        &f,
+        started.task.id,
+        project.id,
+        &[("src/rates.rs", "@@ -2 +2 @@\n-line 2\n+line two\n")],
+    )
+    .await;
     write(&folder, "src/rates.rs", "mine\n");
     let before = head_commit(&folder);
     let error = f

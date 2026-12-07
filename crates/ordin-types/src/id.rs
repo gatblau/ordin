@@ -79,7 +79,6 @@ uuid_id!(
     GithubOperationSettingId,
     LanguagePluginId,
     CodingTaskId,
-    AttemptGroupId,
     ChangeSetId,
     ChangeSetEntryId,
     CraftInstallationId,

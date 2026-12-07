@@ -166,6 +166,11 @@ impl Core {
                 })?;
         }
         if let Some(supervisor) = &m.supervisor {
+            // SUP-FBR-1: a queued coding run starts again only while its task is still working.
+            // spec: ordin-desktop/components/SessionSupervisor#SUP-FBR-1
+            if let Some(projects) = &m.projects {
+                supervisor.set_coding_task_claim(Arc::new(ProjectsClaim(projects.clone())));
+            }
             step_logged(Row::SessionSupervisor, supervisor.recover().await);
         }
         if let Some(orchestrator) = &m.orchestrator {
@@ -680,6 +685,16 @@ pub fn log_start_failed(error: &StartError) {
         module_code,
         "start_failed"
     );
+}
+
+/// SUP-FBR-1: the Project Service keeps a re-queued run's coding task.
+struct ProjectsClaim(Arc<ordin_projects::ProjectService>);
+
+#[async_trait::async_trait]
+impl ordin_session_supervisor::CodingTaskClaim for ProjectsClaim {
+    async fn claim(&self, task: ordin_types::CodingTaskId) -> bool {
+        self.0.claim_requeued_run(task).await
+    }
 }
 
 #[cfg(test)]

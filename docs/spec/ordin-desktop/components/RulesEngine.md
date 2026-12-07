@@ -1707,3 +1707,13 @@ None.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-07 — Coding runs no longer have a worktree (RE-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136, which supersedes ADR-053's worktree per coding task (ProjectService.md PRJ-FBR-1 to PRJ-FBR-14).
+
+- **RE-FBR-1** RE-WT-1 is withdrawn for new runs: a coding run's commands run in the linked repository's own folder (ProjectService.md PRJ-FBR-2), which is not under the application data root, so K.1.1 decides them as any command in a person's folder. RE-WT-1's exception stays only so that a folder left under `<app_data_root>/worktrees/` by an earlier version is decided as before until the Project Service prunes it (PRJ-FBR-11).
+
+### Gaps
+
+None.

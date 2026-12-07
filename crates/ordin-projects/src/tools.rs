@@ -290,7 +290,11 @@ impl ProjectTools {
             .task_row(task)
             .await
             .map_err(|_| ProjectError::LspUnavailable)?;
-        let root = PathBuf::from(&row.task.worktree_path);
+        let root = self
+            .service
+            .task_folder(&row)
+            .await
+            .map_err(|_| ProjectError::LspUnavailable)?;
         let key = InstanceKey::Task(task, language.to_owned());
         let instance = self
             .service
@@ -300,17 +304,17 @@ impl ProjectTools {
         Ok((instance, root))
     }
 
-    /// Whether the task's worktree differs from its base, untracked files included. A worktree
+    /// Whether the project folder differs from the task's base, untracked files included. A folder
     /// that cannot be read counts as changed.
     async fn worktree_changed(&self, task: CodingTaskId) -> bool {
         let Ok(row) = self.service.task_row(task).await else {
             return true;
         };
-        let (path, base) = (
-            PathBuf::from(&row.task.worktree_path),
-            row.task.base_commit.clone(),
-        );
-        git::blocking(move || git::worktree_changes(&path, &base))
+        let Ok(path) = self.service.task_folder(&row).await else {
+            return true;
+        };
+        let base = row.task.base_commit.clone();
+        git::blocking(move || git::folder_changes(&path, &base))
             .await
             .map_or(true, |changes| !changes.is_empty())
     }
@@ -523,9 +527,8 @@ impl ProjectTools {
     ) -> Result<PathBuf, ProjectError> {
         let service = &self.service;
         if let Some(task) = ctx.coding_task_id {
-            return Ok(PathBuf::from(
-                service.task_row(task).await?.task.worktree_path,
-            ));
+            let row = service.task_row(task).await?;
+            return service.task_folder(&row).await;
         }
         for row in store::open_projects_in(&service.pool, ctx.workspace_id).await? {
             if !row.project.is_git_repository {

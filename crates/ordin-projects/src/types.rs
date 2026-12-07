@@ -4,11 +4,10 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use ordin_types::domain::{ChangeSet, CodingTask, PullRequestRef, PullRequestState, RunOrigin};
+use ordin_types::domain::{CodingTask, PullRequestRef, PullRequestState, RunOrigin};
 use ordin_types::time::Timestamp;
 use ordin_types::{
-    AgentInstanceId, ApprovalId, AttemptGroupId, CodingTaskId, CrewRunId, FileVersionId, PlaceId,
-    ProjectId,
+    AgentInstanceId, ApprovalId, CodingTaskId, CrewRunId, FileVersionId, PlaceId, ProjectId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -23,8 +22,6 @@ pub struct ProjectSettings {
     pub language_servers: BTreeMap<String, ApprovedServers>,
     /// `engineering.github.always_approved_kinds[]` (2D-2): the ceiling.
     pub always_approved_kinds: Vec<String>,
-    /// `engineering.coding_tasks.max_attempts` (2D-2; default 3, ≥ 1; ADR-053).
-    pub max_attempts: u32,
     /// The company's GitLab host name (ADR-051), from the profile key `gitlab.host` (2D-2, K10);
     /// "gitlab.com" when the key is absent (SA-CLOSE-01). A host name only: no scheme, port or path.
     pub gitlab_host: String,
@@ -151,18 +148,22 @@ pub struct StartCodingTask {
     pub agent_instance_id: AgentInstanceId,
     pub request: String,
     pub task_name: String,
-    pub attempt_group_id: Option<AttemptGroupId>,
-    /// Build on an earlier task's copy: the new worktree starts from that task's head, its uncommitted
-    /// changes first committed to its own branch (PRJ-WFC-1).
+    /// Build on an earlier task: the new task continues on that task's feature branch, which must be
+    /// in review (PRJ-WFC-1 as amended by PRJ-FBR-14).
     // spec: ordin-desktop/components/ProjectService#PRJ-WFC-1
+    // spec: ordin-desktop/components/ProjectService#PRJ-FBR-14
     pub based_on: Option<CodingTaskId>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+// spec: ordin-desktop/components/ProjectService#PRJ-FBR-1
 pub struct StartedTask {
+    /// `waiting` when the repository is busy (PRJ-FBR-3); the run starts when
+    /// `subscribe_task_starts` sends its id.
     pub task: CodingTask,
-    pub worktree_place_id: PlaceId,
+    /// The project's own place, granted to the run's session (MCP-FBR-1).
+    pub place_id: PlaceId,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -184,27 +185,42 @@ pub enum DecisionOutcome {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+// spec: ordin-desktop/components/ProjectService#PRJ-FBR-1
+// spec: ordin-desktop/components/ProjectService#PRJ-FBR-5
 pub struct ReviewTask {
     pub task: CodingTask,
-    pub change_set: Option<ChangeSet>,
+    /// The run's branch against its base, one entry per file (PRJ-FBR-5).
+    pub files: Vec<BranchFile>,
     pub new_problems: Vec<Problem>,
-    /// One per entry of `change_set` whose path another open change set of the project also changes.
-    // spec: ordin-desktop/components/ProjectService#PRJ-CG-2
+    /// Files the person also wrote during the run (PRJ-FBR-5).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub overlaps: Vec<EntryOverlap>,
+    pub both_changed: Vec<String>,
 }
 
-/// An entry another run also changes (PRJ-MR-1), or whose path another run's accepted change
-/// already holds (PRJ-MR-2).
-// spec: ordin-desktop/components/ProjectService#PRJ-CG-2
+/// One file a run's branch changed against its base (PRJ-FBR-1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub struct EntryOverlap {
-    pub entry_id: ordin_types::ChangeSetEntryId,
-    /// The other coding tasks whose open change sets change the same path; never this task.
-    pub also_changed_by: Vec<CodingTaskId>,
-    /// True when an entry of another change set for the same path is `accepted` (PRJ-MR-2).
-    pub conflicts_with_accepted: bool,
+pub struct BranchFile {
+    pub path: String,
+    /// `modified`, `new`, `deleted` or `renamed`.
+    pub status: String,
+    /// Unified diff, at most 1 MiB, else "too large to show here".
+    pub diff: String,
+}
+
+/// What `merge_run` did (PRJ-FBR-7).
+// spec: ordin-desktop/components/ProjectService#PRJ-FBR-7
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum MergeOutcome {
+    Merged {
+        commit: String,
+        fast_forward: bool,
+    },
+    /// The merge stopped on these files; the person resolves them and commits.
+    Conflict {
+        files: Vec<String>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

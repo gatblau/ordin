@@ -549,7 +549,9 @@ fn local_time(t: &ordin_types::time::Timestamp) -> String {
 
 /// OH-CODE-1: the line after "Linked repositories", so code work lands in the repository, never in
 /// Ordin's own folder.
+// spec: ordin-desktop/components/OrdinHost#OH-FBR-2
 pub(crate) const CODE_IN_RULE: &str = "Code changes in a linked repository: never write the code \
 yourself and never create a folder for it. Delegate to an agent with code_in set to that repository's \
-owner/name; the agent works in its own copy of the repository, and the person reviews its changes \
-before they are kept.\n";
+owner/name; the agent works on its own branch in the repository, the person watches and merges it at \
+the end, and when the repository is busy the task starts by itself once the run ahead finishes: tell \
+the person.\n";

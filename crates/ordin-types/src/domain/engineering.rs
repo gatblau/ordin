@@ -183,13 +183,18 @@ pub struct CodingTask {
     pub project_id: ProjectId,
     pub agent_instance_id: AgentInstanceId,
     pub request: String,
-    pub worktree_path: String,
-    /// `ordin/<task name>`.
+    /// `ordin/<task name>`, made and checked out in the project's own folder (ADR-136).
     pub branch: String,
     pub base_branch: String,
     pub base_commit: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub attempt_group_id: Option<AttemptGroupId>,
+    /// The task this one waits behind while its repository is busy (PRJ-FBR-3).
+    // spec: ordin-desktop/components/ProjectService#PRJ-FBR-3
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queued_behind: Option<CodingTaskId>,
+    /// The run was cut off by a restart; what it did so far was committed (PRJ-FBR-11).
+    // spec: ordin-desktop/components/ProjectService#PRJ-FBR-11
+    #[serde(default)]
+    pub interrupted: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub test_outcome: Option<TestOutcome>,
     pub new_problems: u32,
@@ -211,11 +216,15 @@ pub enum TestOutcome {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
+// spec: ordin-desktop/phase-2c-shared-types-domain#D-FBR-1
 pub enum CodingTaskState {
+    /// The repository is busy with another run (PRJ-FBR-3).
+    Waiting,
     Working,
     ReadyForReview,
+    /// Merge stopped on a conflict the person resolves (PRJ-FBR-7).
+    Merging,
     Settled,
-    SetAside,
 }
 
 // ---- ChangeSet ----

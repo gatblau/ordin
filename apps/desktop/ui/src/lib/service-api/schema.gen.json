@@ -3233,6 +3233,28 @@
       ],
       "type": "object"
     },
+    "BranchFile": {
+      "description": "One file a run's branch changed against its base (ProjectService.md PRJ-FBR-1).",
+      "properties": {
+        "diff": {
+          "description": "Unified diff, at most 1 MiB, else \"too large to show here\".",
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "status": {
+          "description": "`modified`, `new`, `deleted` or `renamed`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "status",
+        "diff"
+      ],
+      "type": "object"
+    },
     "BrandAsset": {
       "additionalProperties": false,
       "properties": {
@@ -3868,14 +3890,6 @@
       ],
       "type": "object"
     },
-    "ChangeEntryState": {
-      "enum": [
-        "pending",
-        "accepted",
-        "rejected"
-      ],
-      "type": "string"
-    },
     "ChangePartInput": {
       "additionalProperties": false,
       "properties": {
@@ -3888,81 +3902,6 @@
         "part"
       ],
       "type": "object"
-    },
-    "ChangeSet": {
-      "properties": {
-        "coding_task_id": {
-          "format": "uuid",
-          "type": "string"
-        },
-        "created_at": {
-          "$ref": "#/$defs/Timestamp"
-        },
-        "entries": {
-          "items": {
-            "$ref": "#/$defs/ChangeSetEntry"
-          },
-          "type": "array"
-        },
-        "id": {
-          "format": "uuid",
-          "type": "string"
-        },
-        "project_id": {
-          "format": "uuid",
-          "type": "string"
-        },
-        "run_id": {
-          "format": "uuid",
-          "type": "string"
-        },
-        "state": {
-          "$ref": "#/$defs/ChangeSetState"
-        }
-      },
-      "required": [
-        "id",
-        "coding_task_id",
-        "run_id",
-        "project_id",
-        "entries",
-        "state",
-        "created_at"
-      ],
-      "type": "object"
-    },
-    "ChangeSetEntry": {
-      "properties": {
-        "file": {
-          "type": "string"
-        },
-        "hunk": {
-          "description": "Unified-diff hunk text.",
-          "type": "string"
-        },
-        "id": {
-          "format": "uuid",
-          "type": "string"
-        },
-        "state": {
-          "$ref": "#/$defs/ChangeEntryState"
-        }
-      },
-      "required": [
-        "id",
-        "file",
-        "hunk",
-        "state"
-      ],
-      "type": "object"
-    },
-    "ChangeSetState": {
-      "enum": [
-        "open",
-        "in_review",
-        "settled"
-      ],
-      "type": "string"
     },
     "ChangeSetting": {
       "additionalProperties": false,
@@ -4780,13 +4719,6 @@
           "format": "uuid",
           "type": "string"
         },
-        "attempt_group_id": {
-          "format": "uuid",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "base_branch": {
           "type": "string"
         },
@@ -4794,12 +4726,17 @@
           "type": "string"
         },
         "branch": {
-          "description": "`ordin/<task name>`.",
+          "description": "`ordin/<task name>`, made and checked out in the project's own folder (ADR-136).",
           "type": "string"
         },
         "id": {
           "format": "uuid",
           "type": "string"
+        },
+        "interrupted": {
+          "default": false,
+          "description": "The run was cut off by a restart; what it did so far was committed (PRJ-FBR-11).",
+          "type": "boolean"
         },
         "new_problems": {
           "format": "uint32",
@@ -4818,6 +4755,14 @@
           "format": "uuid",
           "type": "string"
         },
+        "queued_behind": {
+          "description": "The task this one waits behind while its repository is busy (PRJ-FBR-3).",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "request": {
           "type": "string"
         },
@@ -4833,9 +4778,6 @@
               "type": "null"
             }
           ]
-        },
-        "worktree_path": {
-          "type": "string"
         }
       },
       "required": [
@@ -4844,7 +4786,6 @@
         "project_id",
         "agent_instance_id",
         "request",
-        "worktree_path",
         "branch",
         "base_branch",
         "base_commit",
@@ -4854,13 +4795,26 @@
       "type": "object"
     },
     "CodingTaskState": {
-      "enum": [
-        "working",
-        "ready_for_review",
-        "settled",
-        "set_aside"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "working",
+            "ready_for_review",
+            "settled"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "waiting",
+          "description": "The repository is busy with another run (PRJ-FBR-3).",
+          "type": "string"
+        },
+        {
+          "const": "merging",
+          "description": "Merge stopped on a conflict the person resolves (PRJ-FBR-7).",
+          "type": "string"
+        }
+      ]
     },
     "CodingTasksPolicy": {
       "additionalProperties": false,
@@ -8278,30 +8232,6 @@
           ]
         }
       },
-      "type": "object"
-    },
-    "EntryOverlap": {
-      "properties": {
-        "also_changed_by": {
-          "items": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "conflicts_with_accepted": {
-          "type": "boolean"
-        },
-        "entry_id": {
-          "format": "uuid",
-          "type": "string"
-        }
-      },
-      "required": [
-        "entry_id",
-        "also_changed_by",
-        "conflicts_with_accepted"
-      ],
       "type": "object"
     },
     "EstimateBand": {
@@ -16928,6 +16858,51 @@
       ],
       "type": "string"
     },
+    "MergeOutcome": {
+      "description": "What `projects.merge_run` did (ProjectService.md PRJ-FBR-7).",
+      "oneOf": [
+        {
+          "properties": {
+            "commit": {
+              "type": "string"
+            },
+            "fast_forward": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "merged",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "commit",
+            "fast_forward"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The merge stopped on these files; the person resolves them and commits.",
+          "properties": {
+            "files": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "conflict",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "files"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "MergeTermReceipt": {
       "properties": {
         "kept": {
@@ -21736,6 +21711,20 @@
       ],
       "type": "object"
     },
+    "ProjectsDiscardRunInput": {
+      "additionalProperties": false,
+      "description": "`projects.discard_run` (SVC-FBR-1).",
+      "properties": {
+        "task": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task"
+      ],
+      "type": "object"
+    },
     "ProjectsEditorCloseInput": {
       "additionalProperties": false,
       "description": "`projects.editor_close`.",
@@ -21853,20 +21842,6 @@
       ],
       "type": "object"
     },
-    "ProjectsKeepAttemptInput": {
-      "additionalProperties": false,
-      "description": "`projects.keep_attempt`.",
-      "properties": {
-        "task": {
-          "format": "uuid",
-          "type": "string"
-        }
-      },
-      "required": [
-        "task"
-      ],
-      "type": "object"
-    },
     "ProjectsLanguagePluginsInput": {
       "additionalProperties": false,
       "description": "`projects.language_plugins`.",
@@ -21898,6 +21873,20 @@
       "required": [
         "session",
         "message"
+      ],
+      "type": "object"
+    },
+    "ProjectsMergeRunInput": {
+      "additionalProperties": false,
+      "description": "`projects.merge_run` (SVC-FBR-1).",
+      "properties": {
+        "task": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task"
       ],
       "type": "object"
     },
@@ -22370,6 +22359,24 @@
         "terminal",
         "cols",
         "rows"
+      ],
+      "type": "object"
+    },
+    "ProjectsUndoChangeInput": {
+      "additionalProperties": false,
+      "description": "`projects.undo_change` (SVC-FBR-1).",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "task": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task",
+        "path"
       ],
       "type": "object"
     },
@@ -24443,27 +24450,25 @@
       "type": "string"
     },
     "ReviewTask": {
+      "description": "A coding run in *Changes waiting* (ProjectService.md PRJ-FBR-1, PRJ-FBR-5).",
       "properties": {
-        "change_set": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ChangeSet"
-            },
-            {
-              "type": "null"
-            }
-          ]
+        "both_changed": {
+          "description": "Files the person also wrote during the run.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "files": {
+          "description": "The run's branch against its base, one entry per file.",
+          "items": {
+            "$ref": "#/$defs/BranchFile"
+          },
+          "type": "array"
         },
         "new_problems": {
           "items": {
             "$ref": "#/$defs/Problem"
-          },
-          "type": "array"
-        },
-        "overlaps": {
-          "description": "Entries another run also changes, or whose path another run's accepted change holds.",
-          "items": {
-            "$ref": "#/$defs/EntryOverlap"
           },
           "type": "array"
         },
@@ -24473,6 +24478,7 @@
       },
       "required": [
         "task",
+        "files",
         "new_problems"
       ],
       "type": "object"
@@ -41653,13 +41659,39 @@
     {
       "effect": "change",
       "input": {
-        "$ref": "#/$defs/ProjectsKeepAttemptInput"
+        "$ref": "#/$defs/ProjectsUndoChangeInput"
       },
-      "ipc_name": "projects_keep_attempt",
-      "name": "projects.keep_attempt",
-      "rest_path": "/v1/projects/keep_attempt",
+      "ipc_name": "projects_undo_change",
+      "name": "projects.undo_change",
+      "rest_path": "/v1/projects/undo_change",
       "result": {
-        "$ref": "#/$defs/Done"
+        "$ref": "#/$defs/CodingTask"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ProjectsMergeRunInput"
+      },
+      "ipc_name": "projects_merge_run",
+      "name": "projects.merge_run",
+      "rest_path": "/v1/projects/merge_run",
+      "result": {
+        "$ref": "#/$defs/MergeOutcome"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ProjectsDiscardRunInput"
+      },
+      "ipc_name": "projects_discard_run",
+      "name": "projects.discard_run",
+      "rest_path": "/v1/projects/discard_run",
+      "result": {
+        "$ref": "#/$defs/CodingTask"
       },
       "scope": "local"
     },

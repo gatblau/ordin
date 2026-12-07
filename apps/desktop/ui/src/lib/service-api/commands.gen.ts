@@ -347,6 +347,7 @@ import type {
   MemoryUsedInput,
   MemoryUsedView,
   MemoryVocabularyInput,
+  MergeOutcome,
   MergeTermReceipt,
   MessagePage,
   MessageRow,
@@ -448,6 +449,7 @@ import type {
   ProjectsDecideEntryInput,
   ProjectsDeleteDownloadedCopyInput,
   ProjectsDiffInput,
+  ProjectsDiscardRunInput,
   ProjectsEditorCloseInput,
   ProjectsEditorOpenInput,
   ProjectsForPlaceInput,
@@ -456,10 +458,10 @@ import type {
   ProjectsHistoryInput,
   ProjectsIdesInput,
   ProjectsInstallLanguageHelperInput,
-  ProjectsKeepAttemptInput,
   ProjectsLanguagePluginsInput,
   ProjectsLanguageServersAnswerInput,
   ProjectsLspSendInput,
+  ProjectsMergeRunInput,
   ProjectsOpenInIdeInput,
   ProjectsOpenInput,
   ProjectsPushBranchInput,
@@ -484,6 +486,7 @@ import type {
   ProjectsTerminalInputInput,
   ProjectsTerminalOpenInput,
   ProjectsTerminalResizeInput,
+  ProjectsUndoChangeInput,
   ProjectsWorkflowBranchesInput,
   PublishCopyRequest,
   PublishedCopy,
@@ -1063,6 +1066,7 @@ export type Commands = {
   "projects.decide_entry": { input: ProjectsDecideEntryInput; result: DecisionOutcome; scope: "local"; effect: "change" };
   "projects.delete_downloaded_copy": { input: ProjectsDeleteDownloadedCopyInput; result: Done; scope: "local"; effect: "change" };
   "projects.diff": { input: ProjectsDiffInput; result: string; scope: "local"; effect: "read" };
+  "projects.discard_run": { input: ProjectsDiscardRunInput; result: CodingTask; scope: "local"; effect: "change" };
   "projects.editor_close": { input: ProjectsEditorCloseInput; result: Done; scope: "local"; effect: "change" };
   "projects.editor_open": { input: ProjectsEditorOpenInput; result: EditorSession; scope: "local"; effect: "change" };
   "projects.for_place": { input: ProjectsForPlaceInput; result: (Project | null); scope: "local"; effect: "read" };
@@ -1071,10 +1075,10 @@ export type Commands = {
   "projects.history": { input: ProjectsHistoryInput; result: CommitSummary[]; scope: "local"; effect: "read" };
   "projects.ides": { input: ProjectsIdesInput; result: Ide[]; scope: "local"; effect: "read" };
   "projects.install_language_helper": { input: ProjectsInstallLanguageHelperInput; result: LanguageHelperHealth; scope: "local"; effect: "change" };
-  "projects.keep_attempt": { input: ProjectsKeepAttemptInput; result: Done; scope: "local"; effect: "change" };
   "projects.language_plugins": { input: ProjectsLanguagePluginsInput; result: LanguagePlugin[]; scope: "local"; effect: "read" };
   "projects.language_servers_answer": { input: ProjectsLanguageServersAnswerInput; result: boolean | null; scope: "local"; effect: "read" };
   "projects.lsp_send": { input: ProjectsLspSendInput; result: Done; scope: "local"; effect: "change" };
+  "projects.merge_run": { input: ProjectsMergeRunInput; result: MergeOutcome; scope: "local"; effect: "change" };
   "projects.open": { input: ProjectsOpenInput; result: Project; scope: "local"; effect: "change" };
   "projects.open_in_ide": { input: ProjectsOpenInIdeInput; result: Done; scope: "local"; effect: "change" };
   "projects.push": { input: ProjectsPushInput; result: PushOutcome; scope: "local"; effect: "change" };
@@ -1096,6 +1100,7 @@ export type Commands = {
   "projects.terminal_input": { input: ProjectsTerminalInputInput; result: Done; scope: "local"; effect: "change" };
   "projects.terminal_open": { input: ProjectsTerminalOpenInput; result: StreamId; scope: "local"; effect: "change" };
   "projects.terminal_resize": { input: ProjectsTerminalResizeInput; result: Done; scope: "local"; effect: "change" };
+  "projects.undo_change": { input: ProjectsUndoChangeInput; result: CodingTask; scope: "local"; effect: "change" };
   "projects.workflow_branches": { input: ProjectsWorkflowBranchesInput; result: WorkflowBranch[]; scope: "local"; effect: "read" };
   "push.choose_version": { input: ChooseVersionInput; result: PendingPush; scope: "any"; effect: "change" };
   "push.copy_action": { input: CopyActionInput; result: PublishedCopy; scope: "any"; effect: "change" };
@@ -1562,6 +1567,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "projects.decide_entry": "projects_decide_entry",
   "projects.delete_downloaded_copy": "projects_delete_downloaded_copy",
   "projects.diff": "projects_diff",
+  "projects.discard_run": "projects_discard_run",
   "projects.editor_close": "projects_editor_close",
   "projects.editor_open": "projects_editor_open",
   "projects.for_place": "projects_for_place",
@@ -1570,10 +1576,10 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "projects.history": "projects_history",
   "projects.ides": "projects_ides",
   "projects.install_language_helper": "projects_install_language_helper",
-  "projects.keep_attempt": "projects_keep_attempt",
   "projects.language_plugins": "projects_language_plugins",
   "projects.language_servers_answer": "projects_language_servers_answer",
   "projects.lsp_send": "projects_lsp_send",
+  "projects.merge_run": "projects_merge_run",
   "projects.open": "projects_open",
   "projects.open_in_ide": "projects_open_in_ide",
   "projects.push": "projects_push",
@@ -1595,6 +1601,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "projects.terminal_input": "projects_terminal_input",
   "projects.terminal_open": "projects_terminal_open",
   "projects.terminal_resize": "projects_terminal_resize",
+  "projects.undo_change": "projects_undo_change",
   "projects.workflow_branches": "projects_workflow_branches",
   "push.choose_version": "push_choose_version",
   "push.copy_action": "push_copy_action",

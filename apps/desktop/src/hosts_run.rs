@@ -162,7 +162,6 @@ impl CrewHost for DesktopCrewHost {
                 agent_instance_id: start.agent_instance_id,
                 request: start.request,
                 task_name: start.task_name,
-                attempt_group_id: None,
                 based_on: start.based_on,
             })
             .await
@@ -1148,7 +1147,6 @@ fn project_settings_of(snapshot: &ProfileSnapshot) -> ProjectSettings {
     ProjectSettings {
         language_servers,
         always_approved_kinds: document.engineering.github.always_approved_kinds.clone(),
-        max_attempts: document.engineering.coding_tasks.max_attempts,
         gitlab_host: document
             .gitlab
             .as_ref()

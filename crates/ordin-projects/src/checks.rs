@@ -228,7 +228,7 @@ pub(crate) async fn execute(
 }
 
 impl ProjectService {
-    /// Where a check runs: the task's worktree, or the project folder for the person.
+    /// Where a check runs: the project folder, for a run's task and for the person alike (ADR-136).
     async fn check_folder(
         &self,
         project: ProjectId,
@@ -241,7 +241,7 @@ impl ProjectService {
                 if row.task.project_id != project {
                     return Err(ProjectError::TaskNotFound);
                 }
-                Ok(PathBuf::from(row.task.worktree_path))
+                self.task_folder(&row).await
             }
             None => self.place_folder(place).await,
         }

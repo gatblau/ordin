@@ -484,9 +484,6 @@ code-check-question = ¿El código coincide con los documentos de este espacio d
 
 ## Coding runs and workflows that commit (ScreensModule.md SM-CG-7 to SM-CG-9)
 run-group-heading = { $request }
-changes-also-changed-by = También lo cambia { $run }
-changes-keep-accepted = Mantener el aceptado
-changes-use-this = Usar este
 code-settings = Ajustes de código…
 code-settings-commit = Los flujos de trabajo pueden confirmar en su propia rama de { $repository }
 code-settings-commit-title = ¿Permitir que los flujos de trabajo confirmen en { $repository }?
@@ -508,3 +505,20 @@ changes-remove-branch = Quitar rama…
 changes-remove-branch-title = ¿Quitar la rama { $branch }?
 changes-remove-branch-body = Sus confirmaciones se quitan de este ordenador. No cambia nada en GitHub ni en GitLab.
 changes-remove-branch-verb = Quitar rama
+# SM-FBR-1 to SM-FBR-8: a coding run on a feature branch, watched live and finished from Changes waiting (ADR-136).
+editor-changed-on-disk = Este archivo ha cambiado en el disco.
+editor-reload = Volver a cargar
+editor-reload-confirm = ¿Volver a cargar el archivo? Se pierden tus cambios sin guardar.
+changes-run-branch = En { $branch }, a partir de { $base }
+changes-run-interrupted = Interrumpida: lo que hizo hasta ahora se conserva.
+changes-undo = Deshacer este cambio
+changes-merge = Fusionar en { $base }
+changes-discard = Descartar
+changes-discard-confirm = ¿Descartar todo lo de { $branch }? No se puede deshacer.
+changes-discard-yours = Tus cambios en { $files } también se pierden.
+changes-merge-conflict = Estos archivos cambiaron en los dos lados. Resuélvelos y después confirma desde el panel Confirmar.
+changes-wait-for-run = Espera a que termine { $run }.
+code-tree-changed-both = Cambiado por ti y por el agente
+agent-runs-waiting = Empieza cuando termine { $run }
+approval-place-branch = { $repository } (rama { $branch })
+commit-pane-title-branch = Confirmar en { $branch }

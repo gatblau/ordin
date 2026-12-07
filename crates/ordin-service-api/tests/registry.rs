@@ -13,7 +13,8 @@ use ordin_types::error_registry::{lookup, owns_prefix};
 // files.restore_folder_from_bin and app.pick_files (SVC-FO-1 to SVC-FO-3, DSK-FO-1).
 // 492 with files.save_exports (DSK-EXA-1); 493 with workspaces.file_link (SVC-LF-1).
 // 498 with the five group commands (SVC-GR-1 to SVC-GR-5).
-const ROWS: usize = if cfg!(feature = "minutes") { 516 } else { 496 };
+// +3 −1 after ADR-136 (SVC-FBR-1, SVC-FBR-2).
+const ROWS: usize = if cfg!(feature = "minutes") { 518 } else { 498 };
 
 #[test]
 fn every_code_is_registered_under_this_crate() {
@@ -110,7 +111,7 @@ fn budgets_follow_the_notes() {
     // (SVC-CG-1). Four more with the workflow-branch commands (SVC-CG-1). Two more with
     // projects.check_language_helper and projects.install_language_helper (SVC-LH-1). One more
     // with runs.steer (SVC-CG-2). One more with projects.coding_task (SVC-CG-5).
-    assert_eq!(others, if cfg!(feature = "minutes") { 496 } else { 478 });
+    assert_eq!(others, if cfg!(feature = "minutes") { 498 } else { 480 });
 }
 
 #[test]

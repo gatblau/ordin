@@ -322,7 +322,7 @@ pub trait CrewHost: Send + Sync + 'static {
 }
 
 /// CO-CODE-2: what the orchestrator gives the Project Service's `start_coding_task` for a coding
-/// step (`origin` is the crew round; `attempt_group_id` is always `None`).
+/// step (`origin` is the crew round).
 // spec: ordin-desktop/components/CrewOrchestrator#CO-CODE-2
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CodingStepStart {

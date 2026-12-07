@@ -484,9 +484,6 @@ code-check-question = Does the code match the documents in this workspace?
 
 ## Coding runs and workflows that commit (ScreensModule.md SM-CG-7 to SM-CG-9)
 run-group-heading = { $request }
-changes-also-changed-by = Also changed by { $run }
-changes-keep-accepted = Keep the accepted one
-changes-use-this = Use this one
 code-settings = Code settings…
 code-settings-commit = Workflows may commit to their own branch in { $repository }
 code-settings-commit-title = Let workflows commit in { $repository }?
@@ -508,3 +505,20 @@ changes-remove-branch = Remove branch…
 changes-remove-branch-title = Remove the branch { $branch }?
 changes-remove-branch-body = Its commits are removed from this computer. Nothing on GitHub or GitLab changes.
 changes-remove-branch-verb = Remove branch
+# SM-FBR-1 to SM-FBR-8: a coding run on a feature branch, watched live and finished from Changes waiting (ADR-136).
+editor-changed-on-disk = This file changed on disk.
+editor-reload = Reload
+editor-reload-confirm = Reload the file? Your unsaved edits are lost.
+changes-run-branch = On { $branch }, from { $base }
+changes-run-interrupted = Interrupted — what it did so far is kept.
+changes-undo = Undo this change
+changes-merge = Merge into { $base }
+changes-discard = Discard
+changes-discard-confirm = Discard everything on { $branch }? This can't be undone.
+changes-discard-yours = Your edits to { $files } go too.
+changes-merge-conflict = These files changed on both sides. Resolve them, then commit from the Commit pane.
+changes-wait-for-run = Waits until { $run } finishes.
+code-tree-changed-both = Changed by you and the agent
+agent-runs-waiting = Starts when { $run } finishes
+approval-place-branch = { $repository } (branch { $branch })
+commit-pane-title-branch = Commit on { $branch }

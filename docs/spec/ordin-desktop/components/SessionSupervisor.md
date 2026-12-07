@@ -187,7 +187,7 @@ pub struct StartRequest {
     pub started_by_person: bool,
     /// A stepped-up level chosen by the caller (Crew Orchestrator retry, ADR-062); None asks the Usage Planner.
     pub model_override: Option<LevelChoice>,
-    /// The coding task whose worktree the run works in (engineering mode; Project Service).
+    /// The coding task whose feature branch the run works on, in the project folder (engineering mode; Project Service; ADR-136).
     pub coding_task_id: Option<CodingTaskId>,
 }
 
@@ -1282,6 +1282,16 @@ Feature: A run's row keeps its coding task (SUP-CODE-6 to SUP-CODE-8)
     When it is read
     Then its coding task is none
 ```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-07 — Coding runs no longer have a worktree (SUP-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136, which supersedes ADR-053's worktree per coding task (ProjectService.md PRJ-FBR-1 to PRJ-FBR-14).
+
+- **SUP-FBR-1** SUP-CODE-8's "its harness starts in the coding task's worktree" reads "its harness starts in the coding task's project folder, on its feature branch". Before a queued run with a coding task is started again at recovery, the Supervisor asks `CodingTaskClaim::claim(coding_task_id)`, which the program sets with `set_coding_task_claim` and the Project Service answers (`claim_requeued_run`): true when the task is still `working`, which also keeps it from PRJ-FBR-11's ending; false ends the run as interrupted, as a queued run with no task row is. Without a claim set, every queued coding run starts again, as before.
 
 ### Gaps
 

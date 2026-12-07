@@ -238,7 +238,6 @@ async fn project_ports_wait_for_the_bridge_and_the_setup_assistant() {
             ),
         ]
     );
-    assert!(settings.max_attempts >= 1);
     assert!(confluence_settings(&profile).borrow().site.is_none());
     drop(early);
 

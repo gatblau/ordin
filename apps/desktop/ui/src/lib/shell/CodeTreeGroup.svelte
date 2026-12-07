@@ -15,7 +15,8 @@
   // spec: ordin-desktop/components/ScreensModule#SM-CT-3
   // spec: ordin-desktop/components/ScreensModule#SM-TM-1
   // spec: ordin-desktop/components/ScreensModule#SM-RST-5
-  import { onMount, tick } from 'svelte';
+  // spec: ordin-desktop/components/ScreensModule#SM-FBR-1
+  import { onMount, tick, untrack } from 'svelte';
 
   import { answers } from '../backend/groups';
   import { askOrdin, canAsk } from '../blocks/ask';
@@ -83,6 +84,22 @@
     if (now === seenGit) return;
     seenGit = now;
     void model.refreshStatus();
+  });
+  // SM-FBR-1: a change on disk in a repository's place (a coding run writing, a save) reads the repository
+  // again: the folders shown, the branch on its row, its marks.
+  // spec: ordin-desktop/components/ScreensModule#SM-FBR-1
+  const seenPlace = new Map<string, number>();
+  $effect(() => {
+    for (const repo of model.repositories) {
+      const placeId = repo.link.place_id ?? '';
+      if (placeId === '') continue;
+      const rev = backend.placeChanges.get(placeId)?.rev ?? 0;
+      const seen = seenPlace.get(placeId);
+      seenPlace.set(placeId, rev);
+      if (seen === undefined || seen === rev) continue;
+      const folders = backend.placeChanges.get(placeId)?.folders ?? [];
+      void untrack(() => model.placeChanged(placeId, folders));
+    }
   });
   // SM-TB-2: Show in Code unfolds the group, the repository and each folder above the file, then selects its row.
   let selected = $state<string | null>(null);

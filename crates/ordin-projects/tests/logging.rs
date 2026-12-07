@@ -104,17 +104,15 @@ async fn the_events_carry_their_fields_and_no_content() {
     let (project, folder) = f.project().await;
     let marker = "line-content-not-for-the-log";
     let started = f.start_task(&project, "logged").await;
-    let tree = support::worktree(&started.task);
+    let tree = f.worktree(&started.task).await;
     support::write(&tree, "src/rates.rs", &format!("{marker}\n"));
     let set = f
         .service
         .end_coding_run(started.task.id, ordin_projects::RunId::new())
         .await
         .unwrap();
-    f.service
-        .decide_entry(set.entries[0].id, ordin_projects::EntryDecision::Reject)
-        .await
-        .unwrap();
+    assert_eq!(set.entries.len(), 1);
+    f.service.discard_run(started.task.id).await.unwrap();
     f.service
         .set_check_commands(project.id, vec!["echo secret-output".to_owned()])
         .await
@@ -151,7 +149,6 @@ async fn the_events_carry_their_fields_and_no_content() {
     );
     assert_eq!(event("change_set_ready").unwrap()["entries"], 1);
     assert!(event("check_run").unwrap()["elapsed_ms"].is_number());
-    assert!(text.contains("entry_decided"));
     assert!(!text.contains(marker));
     assert!(!text.contains("secret-output"));
     assert!(!text.contains("A commit message not for the log"));

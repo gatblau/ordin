@@ -217,7 +217,6 @@ fn project_settings() -> ProjectSettings {
     ProjectSettings {
         language_servers,
         always_approved_kinds: vec!["merge".to_owned()],
-        max_attempts: 3,
         gitlab_host: "gitlab.acme.co.uk".to_owned(),
         profile_version: "1".to_owned(),
     }

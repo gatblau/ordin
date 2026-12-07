@@ -5247,3 +5247,24 @@ pub enum LanguageHelperProblem { NoAnswer, VersionUnreadable, VersionUntested, P
 ```
   `toolchain_page` holds a `WebPage` value of ServiceApi.md SVC-LH-2 (`go_download`, `rustup_install`, `node_download`).
 
+
+## Amendment 2026-12-07 — A coding task's branch, without worktree or attempts (D-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136 (Consequences: "the coding task keeps its branch and base branch, loses its worktree path, and its change set is the branch's diff against the base"). Evidence read: `CodingTask`, its field rules and state table above; `PlaceKind`; ProjectService.md PRJ-FBR-1.
+
+- **D-FBR-1 `CodingTask`.** Loses `worktree_path` and `attempt_group_id`, and the rules `CODE_WORKTREE_OUTSIDE_ROOT` and `CODE_GROUP_TOO_SMALL`; keeps `branch`, `base_branch`, `base_commit` and their rules; gains `queued_behind: Option<CodingTaskId>` (a task of the same project, else `CODE_BASE_INVALID`) and `interrupted: bool`. `AttemptGroupId` is withdrawn. `CodingTaskState` is `Waiting, Working, ReadyForReview, Merging, Settled`:
+
+  | From | Event | To |
+  |---|---|---|
+  | — | the repository is busy | waiting |
+  | —, waiting | the feature branch is made and checked out | working |
+  | working | the run ends with changes (committed on the branch) | ready_for_review |
+  | working | the run ends with no changes | settled |
+  | ready_for_review | Merge stops on a conflict | merging |
+  | ready_for_review, merging | merged, or discarded | settled |
+
+  A coding task's change set is the feature branch's diff against `base_commit`; the `ChangeSet` row of 2C is kept only for tasks that started before this amendment. `PlaceKind::CodingTaskWorktree` stays in the enum for places recorded by earlier versions; no new place of that kind is made.
+
+### Gaps
+
+None.

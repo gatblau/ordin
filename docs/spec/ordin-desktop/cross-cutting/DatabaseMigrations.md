@@ -332,3 +332,21 @@ None.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-07 — The Project Service's step 7 rebuilds `coding_tasks` (MIG-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Evidence read: *Modules that register migrations* (Project Service row); `crates/ordin-projects/src/service.rs` (SQLite steps 1 to 6, `postgres: &[]`); ProjectService.md PRJ-FBR-1 *Data Model (rows changed)*.
+
+- **MIG-FBR-1** The Project Service registers SQLite step 7, `crates/ordin-projects/src/sql/sqlite_v7.sql`, which rebuilds `coding_tasks` as ProjectService.md's 2026-12-07 amendment states (a new table, rows copied in `rowid` order, the old table dropped, the new one renamed, index `coding_tasks_group` dropped and `coding_tasks_project_state` created). It drops columns of a populated table, so the SA-XC-07 backup taken before migrating is its rollback. The module has no PostgreSQL steps, so none is added. The *Modules that register migrations* row is unchanged: the table keeps its name.
+
+```gherkin
+  Scenario: Step 7 migrates a version-6 database (MIG-FBR-1)
+    Given a version-6 projects database with a working task and a set_aside task
+    When the migrations run
+    Then coding_tasks has no worktree_path, worktree_place_id or attempt_group_id column
+    And the working task is settled with interrupted 1 and the set_aside task is settled
+```
+
+### Gaps
+
+None.

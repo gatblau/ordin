@@ -162,3 +162,48 @@ async fn a_run_with_no_coding_task_leaves_the_field_out() {
     let json = serde_json::to_value(&view).unwrap();
     assert!(json.get("coding_task_id").is_none());
 }
+
+/// SUP-FBR-1: a stand-in for the Project Service that keeps only the tasks it was told are working.
+struct Claim(std::collections::HashSet<CodingTaskId>);
+
+#[async_trait::async_trait]
+impl ordin_session_supervisor::CodingTaskClaim for Claim {
+    async fn claim(&self, task: CodingTaskId) -> bool {
+        self.0.contains(&task)
+    }
+}
+
+// Scenario: Edge case — a queued coding run whose coding task ended is not started again (SUP-FBR-1)
+// spec: ordin-desktop/components/SessionSupervisor#SUP-FBR-1
+#[tokio::test]
+async fn a_queued_coding_run_whose_task_ended_is_not_started_again() {
+    let h = Harness::desktop().await;
+    let coding = CodingTaskId::new();
+    let (restarted, waiting) = restart_with_a_waiting_coding_task(&h, coding).await;
+    restarted
+        .sup
+        .set_coding_task_claim(std::sync::Arc::new(Claim(Default::default())));
+    restarted.sup.recover().await.unwrap();
+    restarted.wait_state(waiting, RunState::Interrupted).await;
+    assert!(restarted
+        .local
+        .starts
+        .lock()
+        .unwrap()
+        .iter()
+        .all(|s| s.run_id != waiting));
+}
+
+// Scenario: Happy path — a queued coding run whose task is still working is claimed and started (SUP-FBR-1)
+// spec: ordin-desktop/components/SessionSupervisor#SUP-FBR-1
+#[tokio::test]
+async fn a_queued_coding_run_whose_task_still_works_is_started_again() {
+    let h = Harness::desktop().await;
+    let coding = CodingTaskId::new();
+    let (restarted, waiting) = restart_with_a_waiting_coding_task(&h, coding).await;
+    restarted
+        .sup
+        .set_coding_task_claim(std::sync::Arc::new(Claim([coding].into_iter().collect())));
+    restarted.sup.recover().await.unwrap();
+    restarted.wait_state(waiting, RunState::Running).await;
+}

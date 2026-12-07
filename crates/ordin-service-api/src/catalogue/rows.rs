@@ -380,7 +380,9 @@ service_catalogue! {
     projects save_file projects_save_file => ::ordin_service_api::commands::projects::ProjectsSaveFileInput => ::ordin_service_api::commands::projects::FileVersionId, Local, Change, Interactive;
     projects review projects_review => ::ordin_service_api::commands::projects::ProjectsReviewInput => Vec<::ordin_service_api::commands::projects::ReviewTask>, Local, Read, Interactive;
     projects decide_entry projects_decide_entry => ::ordin_service_api::commands::projects::ProjectsDecideEntryInput => ::ordin_service_api::commands::projects::DecisionOutcome, Local, Change, Interactive;
-    projects keep_attempt projects_keep_attempt => ::ordin_service_api::commands::projects::ProjectsKeepAttemptInput => ::ordin_service_api::Done, Local, Change, Interactive;
+    projects undo_change projects_undo_change => ::ordin_service_api::commands::projects::ProjectsUndoChangeInput => ::ordin_service_api::commands::projects::CodingTask, Local, Change, Interactive;
+    projects merge_run projects_merge_run => ::ordin_service_api::commands::projects::ProjectsMergeRunInput => ::ordin_service_api::commands::projects::MergeOutcome, Local, Change, Interactive;
+    projects discard_run projects_discard_run => ::ordin_service_api::commands::projects::ProjectsDiscardRunInput => ::ordin_service_api::commands::projects::CodingTask, Local, Change, Interactive;
     projects run_check projects_run_check => ::ordin_service_api::commands::projects::ProjectsRunCheckInput => ::ordin_service_api::commands::projects::ProjectCheckResult, Local, Change, Interactive;
     projects git_host_settings projects_git_host_settings => ::ordin_service_api::commands::projects::ProjectsGitHostSettingsInput => Vec<::ordin_service_api::commands::projects::GithubOperationSetting>, Local, Read, Interactive;
     projects set_git_host_approval projects_set_git_host_approval => ::ordin_service_api::commands::projects::ProjectsSetGitHostApprovalInput => ::ordin_service_api::commands::projects::GithubOperationSetting, Local, Change, Interactive;

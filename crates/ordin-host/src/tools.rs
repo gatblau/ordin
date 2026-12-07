@@ -1471,7 +1471,7 @@ impl OrdinHost {
         let TaskTarget::AgentInstance { agent_instance_id } = task.target else {
             return Err(OhError::RunNotRepeatable);
         };
-        // A coding task works in its own worktree, which a plain task would not have.
+        // A coding task works on its own branch, which a plain task would not have (OH-FBR-4).
         let coding = self
             .ports
             .projects
@@ -2262,7 +2262,7 @@ impl OrdinHost {
         let ws = d.workspace_id;
         let task_id = TaskId::new();
         let mut coding_task_id = None;
-        // OH-TF-1 step 7 (c): a task from its form, of any agent, runs in its own worktree when its
+        // OH-TF-1 step 7 (c): a task from its form, of any agent, runs on its own branch in the repository when its
         // place is a linked repository open as a project; otherwise as documents work (OH-TF-7, OH-TF-8).
         // spec: ordin-desktop/components/OrdinHost#OH-TF-1
         // spec: ordin-desktop/components/OrdinHost#OH-TF-7
@@ -2327,15 +2327,70 @@ impl OrdinHost {
                     agent_instance_id: d.agent,
                     request: d.args.brief.clone(),
                     task_name,
-                    attempt_group_id: None,
                     based_on: None,
                 })
                 .await
             {
-                Ok(id) => coding_task_id = Some(id),
+                Ok(started) => {
+                    coding_task_id = Some(started.id);
+                    // OH-FBR-2: the repository is busy, so the run waits for the one ahead.
+                    // spec: ordin-desktop/components/OrdinHost#OH-FBR-2
+                    if let Some(ahead) = started.waiting_for {
+                        return self.wait_then_submit(d, task_id, started.id, ahead);
+                    }
+                }
                 Err(e) => return Delegated8::Failed(own(&e)),
             }
         }
+        self.submit_delegation(d, task_id, coding_task_id).await
+    }
+
+    /// OH-FBR-2: answers Ordin that the run waits, and submits it once the Project Service starts
+    /// its coding task (when the run ahead in the same repository ends).
+    fn wait_then_submit(
+        &self,
+        d: Delegation,
+        task_id: TaskId,
+        coding_task: ordin_types::CodingTaskId,
+        ahead: String,
+    ) -> Delegated8 {
+        let me = self.me.clone();
+        tokio::spawn(async move {
+            let Some(host) = me.upgrade() else { return };
+            if let Err(e) = host.ports.projects.wait_for_start(coding_task).await {
+                tracing::warn!(
+                    component = COMPONENT,
+                    code = e.code.as_str(),
+                    "ordin_host.waiting_run_not_started"
+                );
+                return;
+            }
+            if let Delegated8::Failed(f) =
+                host.submit_delegation(d, task_id, Some(coding_task)).await
+            {
+                tracing::warn!(
+                    component = COMPONENT,
+                    code = f.code.as_str(),
+                    "ordin_host.waiting_run_failed"
+                );
+            }
+        });
+        Delegated8::Waiting(out(
+            format!(
+                "The repository is busy, so this task starts by itself when \"{ahead}\" finishes; tell the person."
+            ),
+            Some(json!({ "started": false, "waiting_for": ahead })),
+        ))
+    }
+
+    /// Steps 8.3 (d) onwards: the task built, granted, named and submitted to the Supervisor.
+    async fn submit_delegation(
+        &self,
+        d: Delegation,
+        task_id: TaskId,
+        coding_task_id: Option<ordin_types::CodingTaskId>,
+    ) -> Delegated8 {
+        let ws = d.workspace_id;
         // OrdinHost.md Internal Logic step 8.3 (d): the one `TaskArgument` is named `arguments`, which
         // the Supervisor renders as the line `arguments: <text>`.
         let (command, mut free_text, mut arguments) = match &d.args.command {

@@ -40,7 +40,8 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // SVC-FO-3); 473 with workspaces.file_link (SVC-LF-1); 478 with the five group commands
     // (SVC-GR-1 to SVC-GR-5); 485 with projects.set_language_server_path (SVC-CG-1); 486 with projects.for_place (SVC-CG-1); 492 with the four workflow-branch commands (SVC-CG-1); 494 with
     // projects.check_language_helper and projects.install_language_helper (SVC-LH-1); 495 with runs.steer (SVC-CG-2); 496 with projects.coding_task (SVC-CG-5).
-    assert_eq!(interactive, 496);
+    // 498 after ADR-136: three run commands added, keep_attempt removed (SVC-FBR-1, SVC-FBR-2).
+    assert_eq!(interactive, 498);
 }
 
 // spec: ordin-desktop/components/ServiceApi#SVC-MIN-3

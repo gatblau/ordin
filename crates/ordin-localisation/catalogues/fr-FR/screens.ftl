@@ -481,9 +481,6 @@ code-check-question = Le code correspond-il aux documents de cet espace de trava
 
 ## Exécutions de code et workflows qui font des commits (ScreensModule.md SM-CG-7 à SM-CG-9)
 run-group-heading = { $request }
-changes-also-changed-by = Aussi modifié par { $run }
-changes-keep-accepted = Garder celle qui a été acceptée
-changes-use-this = Utiliser celle-ci
 code-settings = Paramètres de code…
 code-settings-commit = Les workflows peuvent faire des commits sur leur propre branche dans { $repository }
 code-settings-commit-title = Autoriser les workflows à faire des commits dans { $repository } ?
@@ -505,3 +502,20 @@ changes-remove-branch = Retirer la branche…
 changes-remove-branch-title = Retirer la branche { $branch } ?
 changes-remove-branch-body = Ses commits sont retirés de cet ordinateur. Rien ne change sur GitHub ou GitLab.
 changes-remove-branch-verb = Retirer la branche
+# SM-FBR-1 to SM-FBR-8: a coding run on a feature branch, watched live and finished from Changes waiting (ADR-136).
+editor-changed-on-disk = Ce fichier a changé sur le disque.
+editor-reload = Recharger
+editor-reload-confirm = Recharger le fichier ? Vos modifications non enregistrées seront perdues.
+changes-run-branch = Sur { $branch }, à partir de { $base }
+changes-run-interrupted = Interrompue — ce qui a été fait jusqu'ici est conservé.
+changes-undo = Annuler cette modification
+changes-merge = Fusionner dans { $base }
+changes-discard = Abandonner
+changes-discard-confirm = Abandonner tout ce qui est sur { $branch } ? Impossible de revenir en arrière.
+changes-discard-yours = Vos modifications de { $files } seront perdues aussi.
+changes-merge-conflict = Ces fichiers ont changé des deux côtés. Résolvez-les, puis validez depuis le volet Valider.
+changes-wait-for-run = Attend la fin de { $run }.
+code-tree-changed-both = Modifié par vous et par l'agent
+agent-runs-waiting = Démarre quand { $run } sera terminé
+approval-place-branch = { $repository } (branche { $branch })
+commit-pane-title-branch = Valider sur { $branch }

@@ -74,25 +74,45 @@ pub struct PushOutcome {
     pub branch: String,
 }
 
+/// A coding run in *Changes waiting* (ProjectService.md PRJ-FBR-1, PRJ-FBR-5).
+// spec: ordin-desktop/components/ServiceApi#SVC-FBR-3
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub struct ReviewTask {
     pub task: CodingTask,
-    pub change_set: Option<ChangeSet>,
+    /// The run's branch against its base, one entry per file.
+    pub files: Vec<BranchFile>,
     pub new_problems: Vec<Problem>,
-    /// Entries another run also changes, or whose path another run's accepted change holds.
-    // spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-4
+    /// Files the person also wrote during the run.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub overlaps: Vec<EntryOverlap>,
+    pub both_changed: Vec<String>,
 }
 
-// spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-4
+/// One file a run's branch changed against its base (ProjectService.md PRJ-FBR-1).
+// spec: ordin-desktop/components/ServiceApi#SVC-FBR-3
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub struct EntryOverlap {
-    pub entry_id: ChangeSetEntryId,
-    pub also_changed_by: Vec<CodingTaskId>,
-    pub conflicts_with_accepted: bool,
+pub struct BranchFile {
+    pub path: String,
+    /// `modified`, `new`, `deleted` or `renamed`.
+    pub status: String,
+    /// Unified diff, at most 1 MiB, else "too large to show here".
+    pub diff: String,
+}
+
+/// What `projects.merge_run` did (ProjectService.md PRJ-FBR-7).
+// spec: ordin-desktop/components/ServiceApi#SVC-FBR-3
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum MergeOutcome {
+    Merged {
+        commit: String,
+        fast_forward: bool,
+    },
+    /// The merge stopped on these files; the person resolves them and commits.
+    Conflict {
+        files: Vec<String>,
+    },
 }
 
 /// A branch a workflow run committed to (ProjectService.md PRJ-CG-4).
@@ -374,8 +394,12 @@ input!(/// `projects.review`.
     ProjectsReviewInput { project_id: ProjectId });
 input!(/// `projects.decide_entry`.
     ProjectsDecideEntryInput { entry: ChangeSetEntryId, decision: EntryDecision });
-input!(/// `projects.keep_attempt`.
-    ProjectsKeepAttemptInput { task: CodingTaskId });
+input!(/// `projects.undo_change` (SVC-FBR-1).
+    ProjectsUndoChangeInput { task: CodingTaskId, path: String });
+input!(/// `projects.merge_run` (SVC-FBR-1).
+    ProjectsMergeRunInput { task: CodingTaskId });
+input!(/// `projects.discard_run` (SVC-FBR-1).
+    ProjectsDiscardRunInput { task: CodingTaskId });
 input!(/// `projects.run_check`.
 ProjectsRunCheckInput {
     project_id: ProjectId,
@@ -617,7 +641,9 @@ no_rules!(
     ProjectsSaveFileInput,
     ProjectsReviewInput,
     ProjectsDecideEntryInput,
-    ProjectsKeepAttemptInput,
+    ProjectsUndoChangeInput,
+    ProjectsMergeRunInput,
+    ProjectsDiscardRunInput,
     ProjectsGitHostSettingsInput,
     ProjectsLanguagePluginsInput,
     ProjectsEditorOpenInput,

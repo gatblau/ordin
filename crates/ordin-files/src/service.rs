@@ -378,8 +378,8 @@ impl FileService {
             .ok_or(FileError::Invalid("PLACE_PATH_INVALID"))?
             .to_owned();
         // 2.2: the system's own locations.
-        // A coding task's worktree lies under the application data root (ProjectService.md
-        // `WORKTREE_ROOT`), which K.6 protects; the Project Service is the only caller of this
+        // A coding task's worktree, recorded by versions before ADR-136, lies under the application
+        // data root, which K.6 protects; the Project Service is the only caller of this
         // kind, so the check does not apply to it (Internal Logic 2.2). A working copy lies under
         // the same root (WorkspaceService.md `WORKING_COPY_ROOT`) and the Workspace Service is
         // the only caller that adds that kind, so it is exempt on the same terms.

@@ -14,6 +14,11 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RST-2
   // spec: ordin-desktop/components/ScreensModule#SM-RST-3
   // spec: ordin-desktop/components/ScreensModule#SM-RST-4
+  //
+  // A coding run that waits for the run ahead in its repository is drawn with "Starts when … finishes" in
+  // place of its state (SM-FBR-5); it is read from the repositories' tasks, as it has no session yet.
+  //
+  // spec: ordin-desktop/components/ScreensModule#SM-FBR-5
   import { onMount } from 'svelte';
 
   import { answers } from '../backend/groups';
@@ -25,6 +30,7 @@
   import type { AppContext } from './context';
   import NewCodingTaskDialog from './NewCodingTaskDialog.svelte';
   import { openTarget } from './open-item';
+  import { WaitingRunsModel } from './waiting-runs.svelte';
 
   interface Props {
     app: AppContext;
@@ -45,7 +51,12 @@
   });
   // svelte-ignore state_referenced_locally
   model.filter = workspaceId;
+  // svelte-ignore state_referenced_locally
+  const waitingModel = new WaitingRunsModel(backend.handle, workspaceId);
+  const offersWaiting = $derived(hasCode && answers(backend, 'projects.review'));
   const rows = $derived(model.view?.running ?? []);
+  const waiting = $derived(offersWaiting ? waitingModel.lines : []);
+  const count = $derived(rows.length + waiting.length);
   // SM-RST-2: folded to start with outside the agent layout; kept for the strip's life, never stored.
   let unfolded = $state(false);
   const shown = $derived(agentLayout || unfolded);
@@ -55,8 +66,13 @@
 
   onMount(() => {
     void model.load();
+    if (offersWaiting) void waitingModel.load();
     return backend.subscribe((env) => {
-      if (HOME_REFRESH_EVENTS.has(env.kind)) void model.load();
+      // A waiting task is made by Ordin's delegation, which ends Ordin's turn; it starts with a run.
+      if (env.kind === 'ordin_turn_changed' && offersWaiting) void waitingModel.load();
+      if (!HOME_REFRESH_EVENTS.has(env.kind)) return;
+      void model.load();
+      if (offersWaiting) void waitingModel.load();
     });
   });
 </script>
@@ -71,6 +87,12 @@
         <button type="button" class="icon-btn" aria-label={t('agent-runs-open')} title={t('agent-runs-open')} onclick={() => void model.open(row)}><Icon name="open" size="small" /></button>
       </li>
     {/each}
+    {#each waiting as run (run.id)}
+      <li class="agent-run" data-testid="agent-run-waiting">
+        <span class="line">{run.line}</span>
+        <span class="state state-label">{t('agent-runs-waiting', { run: run.ahead })}</span>
+      </li>
+    {/each}
   </ul>
 {/snippet}
 
@@ -78,7 +100,7 @@
   <section class="run-strip" aria-label={t('agent-runs-title')} data-testid="run-strip">
     <div class="strip-head">
       <span class="title">{t('agent-runs-title')}</span>
-      {#if !shown && rows.length > 0}<span class="count">{rows.length}</span>{/if}
+      {#if !shown && count > 0}<span class="count">{count}</span>{/if}
       <span class="spacer"></span>
       {#if canStart}<button type="button" class="icon-btn" data-testid="new-coding-task" aria-label={t('code-task-new')} title={t('code-task-new')} onclick={() => (starting = true)}><Icon name="plus" size="small" /></button>{/if}
       {#if !agentLayout}
@@ -87,7 +109,7 @@
       {/if}
     </div>
     {#if shown}
-      {#if rows.length > 0}{@render lines()}{:else}<p class="none">{t('agent-runs-none-code')}</p>{/if}
+      {#if count > 0}{@render lines()}{:else}<p class="none">{t('agent-runs-none-code')}</p>{/if}
     {/if}
   </section>
 {:else if agentLayout && rows.length > 0}

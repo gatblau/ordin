@@ -1048,10 +1048,14 @@ async fn coding_task_cannot_start() {
         .lock()
         .unwrap()
         .insert(place, (ordin_types::ProjectId::new(), true));
-    f.f.always("projects.start_coding_task", "CODE_WORKTREE_FAILED", false);
+    f.f.always(
+        "projects.start_coding_task",
+        "PROJ_BRANCH_SWITCH_FAILED",
+        false,
+    );
     assert_tool(
         f.tool("delegate", json!({ "agent": a.agent_instance_id.to_string(), "brief": "Fix it", "code_in": "acme/app" })).await,
-        "CODE_WORKTREE_FAILED",
+        "PROJ_BRANCH_SWITCH_FAILED",
         false,
     );
     assert!(f.supervisor.tasks.lock().unwrap().is_empty());

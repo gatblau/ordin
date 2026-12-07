@@ -31,7 +31,8 @@
     const review = await backend.handle.call('projects.review', { project_id: out.result.project_id });
     if (review.kind !== 'ok') return;
     const mine = review.result.find((r) => r.task.id === codingTaskId);
-    waiting = mine?.change_set?.entries.filter((e) => e.state === 'pending').length ?? 0;
+    // SM-FBR-3: the files on the run's branch, while it waits for review.
+    waiting = mine !== undefined && (mine.task.state === 'ready_for_review' || mine.task.state === 'merging') ? mine.files.length : 0;
   }
 
   $effect(() => {

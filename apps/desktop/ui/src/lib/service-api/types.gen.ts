@@ -757,6 +757,15 @@ export interface BotInfo {
   username: string;
 }
 
+/** One file a run's branch changed against its base (ProjectService.md PRJ-FBR-1). */
+export interface BranchFile {
+  /** Unified diff, at most 1 MiB, else "too large to show here". */
+  diff: string;
+  path: string;
+  /** `modified`, `new`, `deleted` or `renamed`. */
+  status: string;
+}
+
 export interface BrandAsset {
   media_type: string;
   sha256: Sha256Hex;
@@ -937,31 +946,9 @@ export interface ChangeChoiceInput {
   choice: PackChoice;
 }
 
-export type ChangeEntryState = "pending" | "accepted" | "rejected";
-
 export interface ChangePartInput {
   part: string;
 }
-
-export interface ChangeSet {
-  coding_task_id: string;
-  created_at: Timestamp;
-  entries: ChangeSetEntry[];
-  id: string;
-  project_id: string;
-  run_id: string;
-  state: ChangeSetState;
-}
-
-export interface ChangeSetEntry {
-  file: string;
-  /** Unified-diff hunk text. */
-  hunk: string;
-  id: string;
-  state: ChangeEntryState;
-}
-
-export type ChangeSetState = "open" | "in_review" | "settled";
 
 export interface ChangeSetting {
   key: string;
@@ -1173,24 +1160,26 @@ export type CloneState = "running" | "done" | "failed" | "cancelled";
 
 export interface CodingTask {
   agent_instance_id: string;
-  attempt_group_id?: string | null;
   base_branch: string;
   base_commit: string;
-  /** `ordin/<task name>`. */
+  /** `ordin/<task name>`, made and checked out in the project's own folder (ADR-136). */
   branch: string;
   id: string;
+  /** The run was cut off by a restart; what it did so far was committed (PRJ-FBR-11). */
+  interrupted?: boolean;
   new_problems: number;
   origin: RunOrigin;
   /** Some changed code had no language server look at it, so `new_problems` is not the whole answer: 0 here is "not checked", never "no new problems". */
   problems_unchecked?: boolean;
   project_id: string;
+  /** The task this one waits behind while its repository is busy (PRJ-FBR-3). */
+  queued_behind?: string | null;
   request: string;
   state: CodingTaskState;
   test_outcome?: (TestOutcome | null);
-  worktree_path: string;
 }
 
-export type CodingTaskState = "working" | "ready_for_review" | "settled" | "set_aside";
+export type CodingTaskState = (("working" | "ready_for_review" | "settled") | "waiting" | "merging");
 
 /** `engineering.coding_tasks` (2D-2; ADR-053). An absent section or key reads as the default, 3. */
 export interface CodingTasksPolicy {
@@ -2070,12 +2059,6 @@ export type EntryDecision = ({
 export interface EntryFilter {
   kind?: string | null;
   run_id?: string | null;
-}
-
-export interface EntryOverlap {
-  also_changed_by: string[];
-  conflicts_with_accepted: boolean;
-  entry_id: string;
 }
 
 export type EstimateBand = "light" | "medium" | "heavy";
@@ -4403,6 +4386,16 @@ export interface MemoryVocabularyInput {
 /** SVC-MENU-1: the menu item a message came from. */
 export type MenuAction = "ask_about" | "add_to_memory" | "add_to_knowledge";
 
+/** What `projects.merge_run` did (ProjectService.md PRJ-FBR-7). */
+export type MergeOutcome = ({
+  commit: string;
+  fast_forward: boolean;
+  kind: "merged";
+} | {
+  files: string[];
+  kind: "conflict";
+});
+
 export interface MergeTermReceipt {
   kept: TermView;
   rewritten: number;
@@ -5615,6 +5608,11 @@ export interface ProjectsDiffInput {
   project_id: string;
 }
 
+/** `projects.discard_run` (SVC-FBR-1). */
+export interface ProjectsDiscardRunInput {
+  task: string;
+}
+
 /** `projects.editor_close`. */
 export interface ProjectsEditorCloseInput {
   session: StreamId;
@@ -5656,11 +5654,6 @@ export interface ProjectsInstallLanguageHelperInput {
   language: string;
 }
 
-/** `projects.keep_attempt`. */
-export interface ProjectsKeepAttemptInput {
-  task: string;
-}
-
 /** `projects.language_plugins`. */
 export type ProjectsLanguagePluginsInput = Record<string, never>;
 
@@ -5673,6 +5666,11 @@ export interface ProjectsLanguageServersAnswerInput {
 export interface ProjectsLspSendInput {
   message: unknown;
   session: StreamId;
+}
+
+/** `projects.merge_run` (SVC-FBR-1). */
+export interface ProjectsMergeRunInput {
+  task: string;
 }
 
 /** `projects.open_in_ide`. */
@@ -5819,6 +5817,12 @@ export interface ProjectsTerminalResizeInput {
   cols: number;
   rows: number;
   terminal: StreamId;
+}
+
+/** `projects.undo_change` (SVC-FBR-1). */
+export interface ProjectsUndoChangeInput {
+  path: string;
+  task: string;
 }
 
 /** `projects.workflow_branches` (PRJ-CG-4): the rows not removed and not brought in, newest first. */
@@ -6336,11 +6340,13 @@ export type ReviewDraftState = "draft" | "waiting_for_review" | "changes_asked_f
 
 export type ReviewState = "required" | "not_required" | "cannot_tell";
 
+/** A coding run in *Changes waiting* (ProjectService.md PRJ-FBR-1, PRJ-FBR-5). */
 export interface ReviewTask {
-  change_set?: (ChangeSet | null);
+  /** Files the person also wrote during the run. */
+  both_changed?: string[];
+  /** The run's branch against its base, one entry per file. */
+  files: BranchFile[];
   new_problems: Problem[];
-  /** Entries another run also changes, or whose path another run's accepted change holds. */
-  overlaps?: EntryOverlap[];
   task: CodingTask;
 }
 

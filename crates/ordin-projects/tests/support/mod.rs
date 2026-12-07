@@ -307,7 +307,7 @@ pub fn pin(name: &str, version: &str) -> ServerPin {
     }
 }
 
-/// The settings every test starts from: gopls for Go, rust-analyzer for Rust, three attempts.
+/// The settings every test starts from: gopls for Go, rust-analyzer for Rust.
 pub fn settings() -> ProjectSettings {
     let mut language_servers = BTreeMap::new();
     language_servers.insert(
@@ -327,7 +327,6 @@ pub fn settings() -> ProjectSettings {
     ProjectSettings {
         language_servers,
         always_approved_kinds: vec!["merge".to_owned()],
-        max_attempts: 3,
         gitlab_host: "gitlab.acme.co.uk".to_owned(),
         profile_version: "1".to_owned(),
     }
@@ -705,19 +704,21 @@ impl Fixture {
     }
 
     pub async fn start_task(&self, project: &Project, name: &str) -> StartedTask {
-        self.start_in_group(project, name, None).await
-    }
-
-    pub async fn start_in_group(
-        &self,
-        project: &Project,
-        name: &str,
-        group: Option<ordin_projects::AttemptGroupId>,
-    ) -> StartedTask {
         self.service
-            .start_coding_task(start_request(project, name, group))
+            .start_coding_task(start_request(project, name))
             .await
             .expect("start the task")
+    }
+
+    /// The folder a task's run works in: its project's own folder (ADR-136).
+    pub async fn worktree(&self, task: &CodingTask) -> PathBuf {
+        let project = self
+            .service
+            .project(task.project_id)
+            .await
+            .expect("the task's project");
+        let place = self.files.place(project.place_id).await.expect("its place");
+        PathBuf::from(place.path)
     }
 
     /// A journal entry of `kind`, newest first.
@@ -742,11 +743,7 @@ impl Fixture {
     }
 }
 
-pub fn start_request(
-    project: &Project,
-    name: &str,
-    group: Option<ordin_projects::AttemptGroupId>,
-) -> StartCodingTask {
+pub fn start_request(project: &Project, name: &str) -> StartCodingTask {
     StartCodingTask {
         project_id: project.id,
         origin: RunOrigin::Task {
@@ -755,13 +752,8 @@ pub fn start_request(
         agent_instance_id: AgentInstanceId::new(),
         request: "Add retry to the rates client".to_owned(),
         task_name: name.to_owned(),
-        attempt_group_id: group,
         based_on: None,
     }
-}
-
-pub fn worktree(task: &CodingTask) -> PathBuf {
-    PathBuf::from(&task.worktree_path)
 }
 
 /// `src/rates.rs` in a worktree with line 2 and line 15 changed: two hunks.

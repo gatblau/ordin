@@ -488,7 +488,7 @@ pub struct StartRun {
     /// The hosted agent's scope (agent profile only).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scope_id: Option<ScopeId>,
-    /// The coding task whose worktree the session works in (engineering mode only).
+    /// The coding task whose feature branch the session works on, in the project folder (engineering mode only; ADR-136).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub coding_task_id: Option<CodingTaskId>,
     /// True only for a task the person started themselves (origin `Task`, the Session Supervisor's

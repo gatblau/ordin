@@ -14,8 +14,8 @@ use git2::{Repository, Signature};
 use ordin_types::{CodingTaskId, PlaceId, ProjectId, RunId};
 
 use super::support::{
-    self, commit_all, commit_all_as, fixture, fixture_with, read, repository, write, Fixture,
-    SignedIn, GITHUB_TOKEN, NOBODY,
+    commit_all, commit_all_as, fixture, fixture_with, read, repository, write, Fixture, SignedIn,
+    GITHUB_TOKEN, NOBODY,
 };
 use crate::service::lock;
 use crate::Project;
@@ -356,7 +356,7 @@ async fn a_coding_task_commits_nothing_to_the_remote() {
     let r = remote(&f).await;
     let project = f.service.project(r.project).await.unwrap();
     let started = f.start_task(&project, "rates").await;
-    let worktree = support::worktree(&started.task);
+    let worktree = f.worktree(&started.task).await;
     write(&worktree, "rates.md", "agent\n");
     let repo = Repository::open(&worktree).unwrap();
     commit_all(&repo, "Agent commit in the worktree");
@@ -616,52 +616,32 @@ async fn rust_remote(f: &Fixture) -> Remote {
     }
 }
 
-/// Plan 29 Phase 7: two attempts at one change on the Rust fixture; one is kept and the other's
-/// worktree is removed; the kept change is accepted entry by entry, checked with the project's
-/// default check command, committed and pushed to the bare repository.
+/// Plan 29 Phase 7, as amended by ADR-136: one run changes the Rust fixture on its feature branch,
+/// is merged into `main`, checked with the project's default check command and pushed to the bare
+/// repository.
 #[tokio::test]
-async fn two_attempts_one_kept_accepted_checked_committed_and_pushed() {
+async fn a_run_merged_checked_and_pushed() {
     let f = fixture().await;
     let r = rust_remote(&f).await;
     let project = f.service.project(r.project).await.unwrap();
     assert_eq!(project.check_commands, vec!["cargo test".to_owned()]);
 
-    let group = crate::AttemptGroupId::new();
-    let kept = f.start_in_group(&project, "greeting", Some(group)).await;
-    let other = f.start_in_group(&project, "greeting", Some(group)).await;
+    let run = f.start_task(&project, "greeting").await;
     let lib = read(&r.folder, "src/lib.rs");
     let exclaimed = lib
         .replace("hello, {name}", "hello, {name}!")
         .replace("\"hello, world\"", "\"hello, world!\"");
-    let shorter = lib
-        .replace("hello, {name}", "hi, {name}")
-        .replace("\"hello, world\"", "\"hi, world\"");
-    write(&support::worktree(&kept.task), "src/lib.rs", &exclaimed);
-    write(&support::worktree(&other.task), "src/lib.rs", &shorter);
+    write(&r.folder, "src/lib.rs", &exclaimed);
     let set = f
         .service
-        .end_coding_run(kept.task.id, RunId::new())
-        .await
-        .unwrap();
-    f.service
-        .end_coding_run(other.task.id, RunId::new())
+        .end_coding_run(run.task.id, RunId::new())
         .await
         .unwrap();
     assert!(!set.entries.is_empty());
-
-    f.service.keep_attempt(kept.task.id).await.unwrap();
-    assert!(
-        !support::worktree(&other.task).exists(),
-        "the attempt not kept has its worktree removed"
-    );
-    assert!(support::worktree(&kept.task).exists());
-
-    for entry in &set.entries {
-        f.service
-            .decide_entry(entry.id, crate::EntryDecision::Accept)
-            .await
-            .unwrap();
-    }
+    let merged = f.service.merge_run(run.task.id).await.unwrap();
+    let crate::MergeOutcome::Merged { commit, .. } = merged else {
+        panic!("{merged:?}");
+    };
     assert_eq!(read(&r.folder, "src/lib.rs"), exclaimed);
 
     let check = f
@@ -671,17 +651,12 @@ async fn two_attempts_one_kept_accepted_checked_committed_and_pushed() {
         .unwrap();
     assert_eq!(check.exit_code, Some(0), "{}", check.output);
 
-    let commit = f
-        .service
-        .commit(r.project, "Greet with feeling", None, None)
-        .await
-        .unwrap();
     let pushed = f.service.push(r.project, None).await.unwrap();
-    assert_eq!(pushed.commit, commit.commit);
+    assert_eq!(pushed.commit, commit);
     let bare = Repository::open_bare(&r.bare).unwrap();
     assert_eq!(
         bare.refname_to_id("refs/heads/main").unwrap().to_string(),
-        commit.commit
+        commit
     );
     assert_eq!(r.place, project.place_id);
 }

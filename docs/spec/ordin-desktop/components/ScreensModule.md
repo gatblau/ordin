@@ -9889,3 +9889,47 @@ Feature: The run strip in a workspace with code (SM-RST-1 to SM-RST-6)
     When Remove from this workspace… is chosen on the "billing" row and confirmed
     Then only the "billing" link is removed
 ```
+
+## Amendment 2026-12-07 — Watching a coding run live and finishing it from Changes waiting (SM-FBR-1 to SM-FBR-8) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136 items 2 to 5 and OQ-136-1 (attempts withdrawn). Evidence read: SM-SF-2; SM-CG-3; SM-CG-8.4 (overlap marks); SM-CP-8; SM-CT-3; SM-CT-7 (the repository row already names the branch checked out); SM-RST-1 to SM-RST-6; step 7 (approval cards); ProjectService.md PRJ-FBR-1 to PRJ-FBR-14; ServiceApi.md SVC-FBR-1; `apps/desktop/ui/src/lib/views/engineering/changes.svelte.ts` (`projects.keep_attempt`), `ChangesWaiting.svelte`.
+>
+> **Withdrawn by this amendment** (kept above as history only): the side-by-side attempts and **Keep this one** (`engineering-keep-this-one`), wherever SM-SF-2, SM-CP-8 and the Engineering views name them; per-entry **Accept**, **Reject**, **Keep mine** and **Use the agent's** for a coding run's changes (they stay only for change sets of runs that started before this amendment, SVC-FBR-2); SM-CG-8.4's overlap marks (two runs never change one repository at once). Every other section stays in force except where an item below names what it changes.
+
+- **SM-FBR-1 The tree and editor follow the run.** While a coding run works, the Code tree, its Git marks (SM-CT-3) and the Commit pane refresh from the File Service's change events for the project's place, as they do for the person's own saves: a file the agent creates appears, a changed file takes its mark, within one second of the write. The repository row's branch (SM-CT-7) reads `ordin/<task>` while the run's branch is checked out.
+- **SM-FBR-2 Changed on disk.** An open code editor whose file changes on disk reloads it when the editor has no unsaved edits, keeping the caret's line. With unsaved edits it keeps them and draws, above the text, the line `editor-changed-on-disk` ("This file changed on disk.") with **Reload** (`editor-reload`, discards the unsaved edits after a confirmation) and **Keep mine** (`engineering-keep-yours`, hides the line; a later save is checked by `expected_hash` as today).
+- **SM-FBR-3 Changes waiting for a run.** Each run in `ready_for_review` or `merging` (`ReviewTask`) draws a group: the agent, the request, `changes-run-branch` ("On { $branch }, from { $base }"), the test outcome, the problems line of SM-SF-2, then one row per `BranchFile` with its status mark and its diff (Monaco's diff editor, as today). A file in `both_changed` carries the existing "changed by you and the agent" mark. An interrupted run (`interrupted`) draws `changes-run-interrupted` ("Interrupted — what it did so far is kept.").
+- **SM-FBR-4 The actions.** Each file row has **Undo this change** (`changes-undo`, `projects.undo_change`). The group has **Merge into { $base }** (`changes-merge`, the main action, `projects.merge_run`) and **Discard** (`changes-discard`, `projects.discard_run`) after a confirmation `changes-discard-confirm` ("Discard everything on { $branch }? This can't be undone.") which, when `both_changed` is not empty, adds `changes-discard-yours` ("Your edits to { $files } go too."). A `Conflict` result draws `changes-merge-conflict` ("These files changed on both sides. Resolve them, then commit from the Commit pane.") with one row per file opening it in the editor, and the group shows **Discard** only, which aborts the merge. While another run of the repository is working, the three actions are drawn disabled with the hint `changes-wait-for-run` ("Waits until { $run } finishes.").
+- **SM-FBR-5 A run that waits.** A run line in the run strip (SM-RST-3) whose run is waiting draws `agent-runs-waiting` ("Starts when { $run } finishes") in place of its progress.
+- **SM-FBR-6 The approval card names the repository.** An approval card for a coding run's command draws its place line as `approval-place-branch` ("{ $repository } (branch { $branch })") instead of a folder path.
+- **SM-FBR-7 Words.** `editor-changed-on-disk`, `editor-reload`, `changes-run-branch`, `changes-run-interrupted`, `changes-undo`, `changes-merge`, `changes-discard`, `changes-discard-confirm`, `changes-discard-yours`, `changes-merge-conflict`, `changes-wait-for-run`, `agent-runs-waiting`, `approval-place-branch`, `code-tree-changed-both` ("Changed by you and the agent"), `editor-reload-confirm` ("Reload the file? Your unsaved edits are lost.") and `commit-pane-title-branch` ("Commit on { $branch }") are added to `screens.ftl` in every catalogue; `engineering-keep-this-one` is removed from every catalogue.
+- **SM-FBR-8 Commit pane heading.** The Commit pane's heading names the branch checked out (`commit-pane-title-branch`, "Commit on { $branch }"; `commit-pane-title` when no branch is known), so a person committing during a run sees it goes on `ordin/<task>` (plan 34 RISK-001).
+
+```gherkin
+Feature: A coding run on a feature branch (SM-FBR-1 to SM-FBR-6)
+
+  Scenario: A file the agent writes appears in the tree (SM-FBR-1)
+    Given a coding run working in the repository "ping"
+    When the agent creates "main.go"
+    Then the Code tree shows "main.go" with the new-file mark within one second
+    And the repository row reads "ordin/ping-pong"
+
+  Scenario: An editor with unsaved edits keeps them (SM-FBR-2)
+    Given "main.go" is open with unsaved edits
+    When the agent writes "main.go"
+    Then the editor keeps the edits and shows "This file changed on disk."
+
+  Scenario: Merge from Changes waiting (SM-FBR-4)
+    Given a run ready for review on "ordin/ping-pong" from "main"
+    When the person chooses "Merge into main"
+    Then projects.merge_run is called and the group leaves Changes waiting
+    And the repository row reads "main"
+
+  Scenario: A second run waits (SM-FBR-5)
+    Given a run "Ping pong" working in "ping" and a second run waiting behind it
+    Then the second line reads "Starts when Ping pong finishes"
+```
+
+### Gaps
+
+None.

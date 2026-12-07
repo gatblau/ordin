@@ -2353,3 +2353,13 @@ None.
     When preview is called for it
     Then the answer is None
 ```
+
+## Amendment 2026-12-07 — Coding runs no longer have a worktree (FS-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136, which supersedes ADR-053's worktree per coding task (ProjectService.md PRJ-FBR-1 to PRJ-FBR-14).
+
+- **FS-FBR-1** The Project Service no longer adds places of kind `coding_task_worktree`; a coding run writes in the project's own place, whose change events (`subscribe_changes`) the screens already follow (ScreensModule.md SM-FBR-1). The kind and its rules above stay for places recorded by earlier versions, which the Project Service removes with `remove_place` when it prunes their folders (ProjectService.md PRJ-FBR-11).
+
+### Gaps
+
+None.

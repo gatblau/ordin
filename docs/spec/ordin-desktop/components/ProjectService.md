@@ -2222,3 +2222,122 @@ Feature: A TypeScript project with no TypeScript to use (PRJ-LSF-11)
     When terminal_open is called
     Then the shell is started with no argument
 ```
+
+## Amendment 2026-12-07 — A coding run works on a feature branch in the repository's own folder (PRJ-FBR-1 to PRJ-FBR-14) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136 (approved by the user 2026-12-07, "approve proceed"; OQ-136-1 attempts withdrawn from release 3, OQ-136-2 uncommitted edits carried onto the feature branch). ADR-136 supersedes ADR-053 except its two items on which tasks are coding tasks.
+>
+> Evidence read: Shared Context (`CodingTask`, `WORKTREE_ROOT`, `BASE_WORKTREE_ROOT`, SA-RECON-04, SA-RECON-08); Public Interface (`StartCodingTask`, `StartedTask`, `ReviewTask`, `start_coding_task`, `end_coding_run`, `review`, `decide_entry`, `keep_attempt`, `start`); Internal Logic 5, 6, 7, 10, 11; Data Model `coding_tasks`; Error Table; Amendment 2026-12-06 (PRJ-MR-1 to PRJ-MR-3, PRJ-WFC-1 to PRJ-WFC-6); `crates/ordin-projects/src/tasks.rs` (`start_coding_task`, `end_coding_run`, `clean_up`, `recover_worktrees`, `review`, `keep_attempt`); `crates/ordin-projects/src/sql/sqlite_v1.sql:47-48`.
+>
+> **Withdrawn by this amendment** (kept above as history only): the constants `WORKTREE_ROOT` and `BASE_WORKTREE_ROOT`; `StartCodingTask.attempt_group_id`, `StartedTask.worktree_place_id`, `CodingTask.worktree_path`, `CodingTask.attempt_group_id` and `AttemptGroupId`; the settings field `max_attempts`; Internal Logic 5.2, 5.4, 5.5, 5.8, 11.1 to 11.5 for coding tasks; `keep_attempt`; the codes `PROJ_TOO_MANY_ATTEMPTS`, `PROJ_WORKTREE_FAILED`, `CODE_WORKTREE_OUTSIDE_ROOT`, `CODE_GROUP_TOO_SMALL`; the state `set_aside`; the Gherkin scenarios that name a worktree or an attempt; PRJ-MR-1 to PRJ-MR-3 (two runs never change one repository at once, PRJ-FBR-3); SA-RECON-04's "inside coding-task worktrees" (read: "on a coding run's feature branch, PRJ-FBR-6"). Every other section stays in force except where an item below names what it changes. The change-review step 6 (new problems) runs its task instance on the project folder and its base instance is withdrawn: a diagnostic is new when the file's diagnostics at the run's end name it and the run's end commit's parent did not (PRJ-FBR-13).
+
+- **PRJ-FBR-1 Types.** `CodingTask` loses `worktree_path` and `attempt_group_id`; it keeps `branch` (`ordin/<task name>`), `base_branch` and `base_commit`, and gains `queued_behind: Option<CodingTaskId>` (omitted when absent) and `interrupted: bool` (default false). `CodingTaskState` is `Waiting, Working, ReadyForReview, Merging, Settled`. `StartCodingTask` loses `attempt_group_id`. `StartedTask` is `{ task: CodingTask, place_id: PlaceId }`, where `place_id` is the project's own place. `ReviewTask` is `{ task: CodingTask, files: Vec<BranchFile>, new_problems: Vec<Problem>, both_changed: Vec<String> }` with `BranchFile { path: String, status: String /* "modified", "new", "deleted", "renamed" */, diff: String /* unified, ≤ 1 MiB, else "too large to show here" */ }`.
+- **PRJ-FBR-2 Start.** `start_coding_task(req)`: the checks of 5.1 and 5.3 hold (repository, request length, slug, free branch name). Then, when no other task of the project is `working` or `merging` and none is `waiting` ahead of it (PRJ-FBR-3): record `base_branch` (the checked-out branch's short name; a detached `HEAD` → `PROJ_DETACHED_HEAD`) and `base_commit` (its `HEAD`); create `ordin/<slug>` at `base_commit` and check it out with git2's safe checkout, so uncommitted edits in the folder stay as they are and come onto the branch, as `git switch -c` does. Failure → `PROJ_BRANCH_SWITCH_FAILED`, the branch is deleted again and the folder is left on the base branch. Insert the task `working`; journal `coding_task_started {task_id, project_id, branch, base_branch}`. No place is added: the session whose `StartRun.coding_task_id` is this task is granted the project's own place, read and change (SA-RECON-08 as amended by McpFront.md MCP-FBR-1).
+- **PRJ-FBR-3 One run per repository.** When a task of the same project is `working` or `merging`, or `waiting` ahead of it, the new task is inserted `waiting` with `queued_behind` set to the newest such task, no branch is made, and `start_coding_task` returns it. When the task ahead ends (PRJ-FBR-4), the first `waiting` task of the project, oldest first (lowest `rowid`), starts by PRJ-FBR-2 from what is then checked out: its `base_branch` is the base branch of the task it queued behind, and its `base_commit` is that task's end commit, so it builds on the earlier run's work. `ProjectService::subscribe_task_starts() -> tokio::sync::broadcast::Receiver<CodingTaskId>` sends the task's id at that moment; the Ordin Host then starts its run (OrdinHost.md OH-FBR-2). Tasks of different projects never wait on each other.
+- **PRJ-FBR-4 End of the run.** `end_coding_run(task, run_id)`: when the folder differs from `base_commit` (working directory, untracked files included, ignored files excluded), stage every change and commit on the feature branch with the request as the message's first line (cut at 72 characters, the full request below a blank line), author and committer the repository's `user.name`/`user.email`, and a last line `Co-authored-by: <agent instance's identifier> <ordin-agent@localhost>`; the task becomes `ready_for_review`. A folder with no difference → the feature branch is switched off and deleted as PRJ-FBR-9 does, and the task is `settled`. Then the test outcome (5.7, run in the project folder) and new problems (PRJ-FBR-13). `end_coding_run` returns the `ChangeSet` it returned before, built from PRJ-FBR-5's files with one entry per file; it is no longer stored, and `change_sets` rows are written only for tasks that started before this amendment.
+- **PRJ-FBR-5 Review.** `review(project_id)` returns, per task in `waiting`, `working`, `ready_for_review` or `merging`, its `ReviewTask`: `files` is the `git2` tree-to-tree diff from `base_commit` to the feature branch's head (for `working`, to the working directory), with renames detected; `both_changed` lists the files among `files` the person saved through Ordin's editor (`save_file`) since the project's latest run started; the list is kept in memory and is empty after a restart.
+- **PRJ-FBR-6 Undo this change.** `undo_change(task, path) -> Result<CodingTask, ProjectError>`: the task is `ready_for_review` and its branch is checked out, else `PROJ_TASK_STATE_INVALID`; `path` is in the task's `files`, else `PROJ_PATH_NOT_CHANGED`. The file is put back to `base_commit`'s version (removed when new there) in the folder and committed on the feature branch with the message `Undo change to <path>`, author as PRJ-FBR-4 without the `Co-authored-by` line. Journal `coding_change_undone {task_id, path}`.
+- **PRJ-FBR-7 Merge into the base branch.** `merge_run(task) -> Result<MergeOutcome, ProjectError>`, `MergeOutcome = Merged { commit: String, fast_forward: bool } | Conflict { files: Vec<String> }`: the task is `ready_for_review`, else `PROJ_TASK_STATE_INVALID`. (1) Uncommitted edits in the folder are committed on the feature branch first, as PRJ-FBR-4 does with no `Co-authored-by` line and the message `Your edits during <branch>`. (2) The base branch must still exist, else `PROJ_BASE_BRANCH_MISSING`; the feature branch must exist, else `PROJ_RUN_BRANCH_MISSING`. (3) Check out the base branch (safe). (4) When the base branch's head is the merge base: fast-forward it to the feature branch's head → `Merged { fast_forward: true }`. Else merge with a merge commit `Merge <branch> into <base>` (author as PRJ-FBR-4) → `Merged { fast_forward: false }`. (5) Delete the feature branch; task `settled`; journal `coding_run_merged {task_id, commit, fast_forward}`. (6) A conflict leaves the merge in progress in the folder with the conflict markers written and the index marking each conflicted file, as `git merge` does; the task becomes `merging` and the result is `Conflict { files }`. The person resolves the files and commits from the Commit pane; that commit (10.2, which accepts a merge in progress once no file is conflicted) completes it, then step (5) runs. **Discard** on a `merging` task aborts the merge first (`git merge --abort` equivalent: reset the base branch to its head and clean the conflicted files).
+- **PRJ-FBR-8 The base moved.** The merge of PRJ-FBR-7 step (4) is the only treatment of a base branch that moved during the run (the person committed on it from elsewhere, or a waiting run merged first): it never rebases.
+- **PRJ-FBR-9 Discard.** `discard_run(task) -> Result<CodingTask, ProjectError>`: the task is `ready_for_review` or `merging`, else `PROJ_TASK_STATE_INVALID`. Check out the base branch with a forced checkout of the files the feature branch changed (every other file untouched), delete the feature branch with everything on it, task `settled`, journal `coding_run_discarded {task_id}`. The screens name the person's own edits that go with it (`both_changed`) before asking (ScreensModule.md SM-FBR-4). A base branch that no longer exists → `PROJ_BASE_BRANCH_MISSING` and nothing changes.
+- **PRJ-FBR-10 Merging or discarding releases the queue.** After `settled`, the first waiting task of the project starts (PRJ-FBR-3). A waiting task whose `queued_behind` was discarded starts from the base branch instead, with `base_commit` its head.
+- **PRJ-FBR-11 Restart.** `start()` replaces the worktree crash recovery: a task left `working` whose run is not live when the program starts is ended as PRJ-FBR-4 does, with `interrupted = true` (the screens say "Interrupted — what it did so far is kept"); a task left `merging` stays `merging`; a `waiting` task stays waiting. Old rows migrated by PRJ-FBR-14 need no recovery. Worktree folders under `<app data root>/worktrees/` left by earlier versions are pruned with `git worktree prune` once and their `ordin/*` branches kept for the person.
+- **PRJ-FBR-12 Branches only at the start and at Merge or Discard.** The service switches the folder's branch only in PRJ-FBR-2, PRJ-FBR-7 and PRJ-FBR-9; it never pushes an `ordin/` branch. A person who switches branch during a run or a review is not stopped: the next `merge_run`, `undo_change` or `discard_run` checks out the feature branch first when it is not checked out, as a safe checkout, and refuses with `PROJ_WORKING_COPY_DIRTY` when that would overwrite the person's edits. `undo_change`, `merge_run` and `discard_run` refuse with `PROJ_TASK_STATE_INVALID` while another task of the project is `working` or `merging`, since that run's branch is then the one checked out.
+- **PRJ-FBR-13 New problems.** The task's language-server instance is the project's own instance on the project folder. At the run's end each changed file is opened in that instance under its own URI with its text at `base_commit` (a file new on the branch is opened with its text now and has no base reading); after `DIAGNOSTICS_SETTLE` the base diagnostics are read; then each file still present is changed (`didChange`) to its text now, and after `DIAGNOSTICS_SETTLE` the run's diagnostics are read. The comparison of 6.2 is unchanged. C-33 no longer applies to coding runs.
+- **PRJ-FBR-14 Workflows.** PRJ-WFC-1's `based_on: Some(t)`: the new task does not start a new branch; it continues on `t`'s feature branch (its `branch`, `base_branch` and `base_commit` are `t`'s), and `t` becomes `settled` when it starts; `t` not `ready_for_review` → `PROJ_TASK_STATE_INVALID`. PRJ-WFC-2's `commit_workflow_run` commits on the feature branch and creates `workflow/<slug>/<YYYY-MM-DD>` at its head (after PRJ-WFC-4's checks); the run stays `ready_for_review`, held back from `review` until brought in (PRJ-CG-4). PRJ-WFC-3 to PRJ-WFC-6 are unchanged.
+
+### Data Model (rows changed) — migration step 7
+
+```sql
+-- Rebuilds coding_tasks without worktree_path, worktree_place_id, attempt_group_id.
+CREATE TABLE coding_tasks_v7 (
+    id                 TEXT PRIMARY KEY,
+    origin             TEXT NOT NULL,
+    project_id         TEXT NOT NULL REFERENCES projects(id),
+    agent_instance_id  TEXT NOT NULL,
+    request            TEXT NOT NULL CHECK (length(request) BETWEEN 1 AND 4000),
+    branch             TEXT NOT NULL,
+    base_branch        TEXT NOT NULL,
+    base_commit        TEXT NOT NULL CHECK (length(base_commit) = 40),
+    queued_behind      TEXT,
+    interrupted        INTEGER NOT NULL DEFAULT 0,
+    test_outcome       TEXT CHECK (test_outcome IN ('passed','failed')),
+    new_problems       INTEGER NOT NULL DEFAULT 0,
+    problems_unchecked INTEGER NOT NULL DEFAULT 0,
+    new_problem_list   TEXT NOT NULL DEFAULT '[]',
+    state              TEXT NOT NULL CHECK (state IN ('waiting','working','ready_for_review','merging','settled'))
+);
+```
+
+Copy every row; `set_aside` becomes `settled`; a `working` or `ready_for_review` row becomes `settled` with `interrupted = 1` (its worktree is not merged — its `ordin/` branch stays in the repository for the person, PRJ-FBR-11); rows are copied in `rowid` order, which PRJ-FBR-3's "oldest first" reads. Drop `coding_tasks`, rename `coding_tasks_v7`, drop the index `coding_tasks_group`, create `coding_tasks_project_state ON coding_tasks (project_id, state)`. The module registers no PostgreSQL steps (`crates/ordin-projects/src/service.rs`, `postgres: &[]`), so there is no twin (DatabaseMigrations.md MIG-FBR-1). Rollback: the SA-XC-07 backup taken before migrating.
+
+### Error Table (rows added)
+
+| Condition | Result | Code | Wire |
+|---|---|---|---|
+| The repository has no branch checked out | `Err(permanent)` | `PROJ_DETACHED_HEAD` | `{"error":"Check out a branch in this repository before an agent works in it.","code":"PROJ_DETACHED_HEAD","action":null}` |
+| The feature branch could not be made or checked out | `Err(retryable)` | `PROJ_BRANCH_SWITCH_FAILED` | `{"error":"ordin couldn't start a branch for this run. Your files are unchanged.","code":"PROJ_BRANCH_SWITCH_FAILED","action":"try_again"}` |
+| The base branch was deleted or renamed | `Err(permanent)` | `PROJ_BASE_BRANCH_MISSING` | `{"error":"The branch this run started from is gone. Merge it by hand from the terminal.","code":"PROJ_BASE_BRANCH_MISSING","action":null}` |
+| The run's branch was deleted or renamed | `Err(permanent)` | `PROJ_RUN_BRANCH_MISSING` | `{"error":"This run's branch is gone, so there is nothing to merge.","code":"PROJ_RUN_BRANCH_MISSING","action":null}` |
+
+A merge conflict is not an error: it is `MergeOutcome::Conflict`.
+
+### Acceptance Criteria (Gherkin) — added scenarios
+
+```gherkin
+  Scenario: A run starts on a feature branch in the repository's own folder, with the person's edit (PRJ-FBR-2)
+    Given a repository on branch "main" with an uncommitted edit to "notes.md"
+    When start_coding_task is called with task_name "rates retry"
+    Then the folder has branch "ordin/rates-retry" checked out
+    And "notes.md" still holds the person's edit
+    And the task records base_branch "main" and base_commit main's HEAD
+
+  Scenario: The run's end leaves one commit on the branch (PRJ-FBR-4)
+    Given a working task on "ordin/rates-retry" and the agent changed "src/rates.rs"
+    When end_coding_run is called
+    Then "ordin/rates-retry" has one commit above base_commit whose message starts with the request
+    And its last line names the agent in "Co-authored-by"
+    And the task is ready_for_review
+
+  Scenario: A second run in a busy repository waits (PRJ-FBR-3)
+    Given a working task T1 in project P
+    When start_coding_task is called for project P
+    Then the new task is waiting with queued_behind T1 and no branch is made
+    When T1's run ends
+    Then the waiting task starts on its own branch from T1's end commit
+
+  Scenario: Merge fast-forwards when the base has not moved (PRJ-FBR-7)
+    Given a task ready_for_review and main unchanged since the run began
+    When merge_run is called
+    Then main's head is the feature branch's head, the branch is deleted and the task is settled
+
+  Scenario: Merge makes a merge commit when the base moved (PRJ-FBR-8)
+    Given main gained a commit touching another file during the run
+    When merge_run is called
+    Then main's head is a merge commit with two parents and the task is settled
+
+  Scenario: A conflict stops with both sides (PRJ-FBR-7)
+    Given main and the run both changed line 3 of "a.rs"
+    When merge_run is called
+    Then the result is Conflict with files ["a.rs"] and the task is merging
+    And "a.rs" in the folder holds both sides between conflict markers
+
+  Scenario: Undo this change puts one file back (PRJ-FBR-6)
+    Given a task ready_for_review that changed "a.rs" and "b.rs"
+    When undo_change is called with "a.rs"
+    Then review lists only "b.rs" for the task
+
+  Scenario: Discard returns to the base branch (PRJ-FBR-9)
+    Given a task ready_for_review on "ordin/x"
+    When discard_run is called
+    Then the folder is on the base branch, "ordin/x" no longer exists and the task is settled
+
+  Scenario: A run interrupted by a restart is offered for review (PRJ-FBR-11)
+    Given a working task whose run was not live when the program started
+    When start is called
+    Then the task is ready_for_review with interrupted true and its changes committed on its branch
+```
+
+### Gaps
+
+None.

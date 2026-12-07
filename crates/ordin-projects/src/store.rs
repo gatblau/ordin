@@ -1,20 +1,18 @@
 //! The module's tables in the Journal's datastore (Data Model), SQLite only. Every query is
 //! parameterised; no SQL text is built from a value. Each read decodes one row into its 2C type.
 
-use std::collections::HashMap;
-
 use ordin_types::domain::{
-    ChangeEntryState, ChangeSet, ChangeSetEntry, ChangeSetState, CodingTask, CodingTaskState,
-    GithubOperationSetting, GithubSettingSource, LanguagePlugin, LanguagePluginSource,
-    LanguagePluginStatus, Project, ProjectState, RunOrigin, TestOutcome,
+    ChangeEntryState, ChangeSetEntry, CodingTask, CodingTaskState, GithubOperationSetting,
+    GithubSettingSource, LanguagePlugin, LanguagePluginSource, LanguagePluginStatus, Project,
+    ProjectState, RunOrigin, TestOutcome,
 };
 use ordin_types::time::{parse_rfc3339_ms_utc, Timestamp};
 use ordin_types::{
-    AgentInstanceId, AttemptGroupId, ChangeSetEntryId, ChangeSetId, CodingTaskId,
-    GithubOperationSettingId, LanguagePluginId, PlaceId, ProjectId, RunId, WorkspaceId,
+    AgentInstanceId, ChangeSetEntryId, ChangeSetId, CodingTaskId, GithubOperationSettingId,
+    LanguagePluginId, PlaceId, ProjectId, RunId, WorkspaceId,
 };
 use sqlx::sqlite::SqliteRow;
-use sqlx::{Row, Sqlite, SqlitePool, Transaction};
+use sqlx::{Row, SqlitePool};
 
 use crate::error::ProjectError;
 use crate::types::Problem;
@@ -491,32 +489,34 @@ pub(crate) async fn update_plugin(
 #[derive(Debug, Clone)]
 pub(crate) struct TaskRow {
     pub task: CodingTask,
-    pub worktree_place_id: PlaceId,
     pub problems: Vec<Problem>,
 }
 
 fn task_state(raw: &str) -> Result<CodingTaskState, ProjectError> {
     match raw {
+        "waiting" => Ok(CodingTaskState::Waiting),
         "working" => Ok(CodingTaskState::Working),
         "ready_for_review" => Ok(CodingTaskState::ReadyForReview),
+        "merging" => Ok(CodingTaskState::Merging),
         "settled" => Ok(CodingTaskState::Settled),
-        "set_aside" => Ok(CodingTaskState::SetAside),
         _ => Err(bad()),
     }
 }
 
-fn task_state_text(state: CodingTaskState) -> &'static str {
+pub(crate) fn task_state_text(state: CodingTaskState) -> &'static str {
     match state {
+        CodingTaskState::Waiting => "waiting",
         CodingTaskState::Working => "working",
         CodingTaskState::ReadyForReview => "ready_for_review",
+        CodingTaskState::Merging => "merging",
         CodingTaskState::Settled => "settled",
-        CodingTaskState::SetAside => "set_aside",
     }
 }
 
 fn task_of(row: &SqliteRow) -> Result<TaskRow, ProjectError> {
     let origin: String = row.try_get("origin")?;
-    let group: Option<String> = row.try_get("attempt_group_id")?;
+    let behind: Option<String> = row.try_get("queued_behind")?;
+    let interrupted: i64 = row.try_get("interrupted")?;
     let outcome: Option<String> = row.try_get("test_outcome")?;
     let problems: i64 = row.try_get("new_problems")?;
     let unchecked: i64 = row.try_get("problems_unchecked")?;
@@ -529,13 +529,13 @@ fn task_of(row: &SqliteRow) -> Result<TaskRow, ProjectError> {
             project_id: id_of(row, "project_id", ProjectId::parse)?,
             agent_instance_id: id_of(row, "agent_instance_id", AgentInstanceId::parse)?,
             request: row.try_get("request")?,
-            worktree_path: row.try_get("worktree_path")?,
             branch: row.try_get("branch")?,
             base_branch: row.try_get("base_branch")?,
             base_commit: row.try_get("base_commit")?,
-            attempt_group_id: group
-                .map(|g| AttemptGroupId::parse(&g).map_err(|_| bad()))
+            queued_behind: behind
+                .map(|t| CodingTaskId::parse(&t).map_err(|_| bad()))
                 .transpose()?,
+            interrupted: interrupted != 0,
             test_outcome: match outcome.as_deref() {
                 None => None,
                 Some("passed") => Some(TestOutcome::Passed),
@@ -546,7 +546,6 @@ fn task_of(row: &SqliteRow) -> Result<TaskRow, ProjectError> {
             problems_unchecked: unchecked != 0,
             state: task_state(&state)?,
         },
-        worktree_place_id: id_of(row, "worktree_place_id", PlaceId::parse)?,
         problems: json_of(&list)?,
     })
 }
@@ -575,36 +574,59 @@ pub(crate) async fn has_task_with_origin(
     Ok(found.is_some())
 }
 
-pub(crate) async fn insert_task(
-    pool: &SqlitePool,
-    task: &CodingTask,
-    place: PlaceId,
-) -> Result<(), ProjectError> {
-    if task.base_commit.len() != 40
-        || !task
-            .base_commit
+/// A task's base commit must be 40 lower-case hex characters (2C).
+fn commit_ok(commit: &str) -> bool {
+    commit.len() == 40
+        && commit
             .bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-    {
+}
+
+pub(crate) async fn insert_task(pool: &SqlitePool, task: &CodingTask) -> Result<(), ProjectError> {
+    // A waiting task has no base yet; its columns hold a placeholder until it starts (PRJ-FBR-3).
+    if task.state != CodingTaskState::Waiting && !commit_ok(&task.base_commit) {
         return Err(ProjectError::Invalid("CODE_COMMIT_INVALID"));
     }
     sqlx::query(
-        "INSERT INTO coding_tasks (id, origin, project_id, agent_instance_id, request, \
-         worktree_path, worktree_place_id, branch, base_branch, base_commit, attempt_group_id, \
-         state) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+        "INSERT INTO coding_tasks (id, origin, project_id, agent_instance_id, request, branch, \
+         base_branch, base_commit, queued_behind, interrupted, state) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
     )
     .bind(task.id.to_string())
     .bind(text_of(&task.origin)?)
     .bind(task.project_id.to_string())
     .bind(task.agent_instance_id.to_string())
     .bind(&task.request)
-    .bind(&task.worktree_path)
-    .bind(place.to_string())
     .bind(&task.branch)
     .bind(&task.base_branch)
     .bind(&task.base_commit)
-    .bind(task.attempt_group_id.map(|g| g.to_string()))
+    .bind(task.queued_behind.map(|t| t.to_string()))
+    .bind(i64::from(task.interrupted))
     .bind(task_state_text(task.state))
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// A waiting task starts: its branch and base are known now (PRJ-FBR-3).
+pub(crate) async fn start_waiting_task(
+    pool: &SqlitePool,
+    id: CodingTaskId,
+    branch: &str,
+    base_branch: &str,
+    base_commit: &str,
+) -> Result<(), ProjectError> {
+    if !commit_ok(base_commit) {
+        return Err(ProjectError::Invalid("CODE_COMMIT_INVALID"));
+    }
+    sqlx::query(
+        "UPDATE coding_tasks SET branch = ?2, base_branch = ?3, base_commit = ?4, state = 'working' \
+         WHERE id = ?1 AND state = 'waiting'",
+    )
+    .bind(id.to_string())
+    .bind(branch)
+    .bind(base_branch)
+    .bind(base_commit)
     .execute(pool)
     .await?;
     Ok(())
@@ -618,6 +640,17 @@ pub(crate) async fn set_task_state(
     sqlx::query("UPDATE coding_tasks SET state = ?2 WHERE id = ?1")
         .bind(id.to_string())
         .bind(task_state_text(state))
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub(crate) async fn set_interrupted(
+    pool: &SqlitePool,
+    id: CodingTaskId,
+) -> Result<(), ProjectError> {
+    sqlx::query("UPDATE coding_tasks SET interrupted = 1 WHERE id = ?1")
+        .bind(id.to_string())
         .execute(pool)
         .await?;
     Ok(())
@@ -666,33 +699,42 @@ pub(crate) async fn set_problems_unchecked(
     Ok(())
 }
 
-pub(crate) async fn group_tasks(
-    pool: &SqlitePool,
-    group: AttemptGroupId,
-) -> Result<Vec<TaskRow>, ProjectError> {
-    let rows = sqlx::query("SELECT * FROM coding_tasks WHERE attempt_group_id = ?1 ORDER BY id")
-        .bind(group.to_string())
-        .fetch_all(pool)
-        .await?;
-    rows.iter().map(task_of).collect()
-}
-
 pub(crate) async fn tasks_of_project_in(
     pool: &SqlitePool,
     project: ProjectId,
     state: CodingTaskState,
 ) -> Result<Vec<TaskRow>, ProjectError> {
-    let rows =
-        sqlx::query("SELECT * FROM coding_tasks WHERE project_id = ?1 AND state = ?2 ORDER BY id")
-            .bind(project.to_string())
-            .bind(task_state_text(state))
-            .fetch_all(pool)
-            .await?;
+    let rows = sqlx::query(
+        "SELECT * FROM coding_tasks WHERE project_id = ?1 AND state = ?2 ORDER BY rowid",
+    )
+    .bind(project.to_string())
+    .bind(task_state_text(state))
+    .fetch_all(pool)
+    .await?;
     rows.iter().map(task_of).collect()
 }
 
-pub(crate) async fn finished_tasks(pool: &SqlitePool) -> Result<Vec<TaskRow>, ProjectError> {
-    let rows = sqlx::query("SELECT * FROM coding_tasks WHERE state IN ('settled','set_aside')")
+/// The project's tasks not yet settled, oldest first (PRJ-FBR-3, PRJ-FBR-5).
+pub(crate) async fn open_tasks_of_project(
+    pool: &SqlitePool,
+    project: ProjectId,
+) -> Result<Vec<TaskRow>, ProjectError> {
+    let rows = sqlx::query(
+        "SELECT * FROM coding_tasks WHERE project_id = ?1 AND state <> 'settled' ORDER BY rowid",
+    )
+    .bind(project.to_string())
+    .fetch_all(pool)
+    .await?;
+    rows.iter().map(task_of).collect()
+}
+
+/// Every task in `state`, of any project, oldest first (PRJ-FBR-11).
+pub(crate) async fn tasks_in(
+    pool: &SqlitePool,
+    state: CodingTaskState,
+) -> Result<Vec<TaskRow>, ProjectError> {
+    let rows = sqlx::query("SELECT * FROM coding_tasks WHERE state = ?1 ORDER BY rowid")
+        .bind(task_state_text(state))
         .fetch_all(pool)
         .await?;
     rows.iter().map(task_of).collect()
@@ -717,14 +759,6 @@ fn entry_state_text(state: ChangeEntryState) -> &'static str {
     }
 }
 
-fn set_state_text(state: ChangeSetState) -> &'static str {
-    match state {
-        ChangeSetState::Open => "open",
-        ChangeSetState::InReview => "in_review",
-        ChangeSetState::Settled => "settled",
-    }
-}
-
 fn entry_of(row: &SqliteRow) -> Result<ChangeSetEntry, ProjectError> {
     let state: String = row.try_get("state")?;
     Ok(ChangeSetEntry {
@@ -733,93 +767,6 @@ fn entry_of(row: &SqliteRow) -> Result<ChangeSetEntry, ProjectError> {
         hunk: row.try_get("hunk")?,
         state: entry_state(&state)?,
     })
-}
-
-/// Writes the change set and its entries in one transaction; a second one for the task is refused.
-/// `hashes` holds the content hash of each whole-file entry that has one.
-pub(crate) async fn insert_change_set(
-    tx: &mut Transaction<'_, Sqlite>,
-    set: &ChangeSet,
-    hashes: &HashMap<ChangeSetEntryId, String>,
-) -> Result<(), ProjectError> {
-    let done = sqlx::query(
-        "INSERT INTO change_sets (id, coding_task_id, run_id, project_id, state, created_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-    )
-    .bind(set.id.to_string())
-    .bind(set.coding_task_id.to_string())
-    .bind(set.run_id.to_string())
-    .bind(set.project_id.to_string())
-    .bind(set_state_text(set.state))
-    .bind(set.created_at.to_wire())
-    .execute(&mut **tx)
-    .await;
-    match done {
-        Err(error) if is_unique(&error) => return Err(ProjectError::Invalid("CSET_DUPLICATE")),
-        other => {
-            other?;
-        }
-    }
-    for (position, entry) in set.entries.iter().enumerate() {
-        if entry.hunk.len() > crate::MAX_HUNK_BYTES {
-            return Err(ProjectError::Invalid("CSET_HUNK_TOO_LARGE"));
-        }
-        sqlx::query(
-            "INSERT INTO change_set_entries \
-             (id, change_set_id, position, file, hunk, state, content_hash) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-        )
-        .bind(entry.id.to_string())
-        .bind(set.id.to_string())
-        .bind(i64::try_from(position).map_err(|_| bad())?)
-        .bind(&entry.file)
-        .bind(&entry.hunk)
-        .bind(entry_state_text(entry.state))
-        .bind(hashes.get(&entry.id))
-        .execute(&mut **tx)
-        .await?;
-    }
-    Ok(())
-}
-
-pub(crate) async fn change_set_of(
-    pool: &SqlitePool,
-    task: CodingTaskId,
-) -> Result<Option<ChangeSet>, ProjectError> {
-    let row = sqlx::query("SELECT * FROM change_sets WHERE coding_task_id = ?1")
-        .bind(task.to_string())
-        .fetch_optional(pool)
-        .await?;
-    let Some(row) = row else {
-        return Ok(None);
-    };
-    let id: ChangeSetId = id_of(&row, "id", ChangeSetId::parse)?;
-    let entries = sqlx::query(
-        "SELECT id, file, hunk, state FROM change_set_entries WHERE change_set_id = ?1 \
-         ORDER BY position",
-    )
-    .bind(id.to_string())
-    .fetch_all(pool)
-    .await?;
-    let state: String = row.try_get("state")?;
-    let created_at: String = row.try_get("created_at")?;
-    Ok(Some(ChangeSet {
-        id,
-        coding_task_id: id_of(&row, "coding_task_id", CodingTaskId::parse)?,
-        run_id: id_of(&row, "run_id", RunId::parse)?,
-        project_id: id_of(&row, "project_id", ProjectId::parse)?,
-        entries: entries
-            .iter()
-            .map(entry_of)
-            .collect::<Result<Vec<_>, _>>()?,
-        state: match state.as_str() {
-            "open" => ChangeSetState::Open,
-            "in_review" => ChangeSetState::InReview,
-            "settled" => ChangeSetState::Settled,
-            _ => return Err(bad()),
-        },
-        created_at: time_of(&created_at)?,
-    }))
 }
 
 /// An entry and the ids around it.

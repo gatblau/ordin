@@ -857,9 +857,9 @@ async fn engineering_world() -> World {
     .await
 }
 
-// Scenario: Happy path — a software-engineering task runs in its own worktree (OH-TF-1)
+// Scenario: Happy path — a software-engineering task runs on its own branch in the repository (OH-TF-1)
 #[tokio::test]
-async fn happy_path_a_software_engineering_task_runs_in_its_own_worktree() {
+async fn happy_path_a_software_engineering_task_runs_on_its_own_branch() {
     let w = engineering_world().await;
     *w.f.workspaces.repos.lock().unwrap() = vec![repo("acme/payments", w.docs)];
     w.f.projects
@@ -912,7 +912,7 @@ async fn happy_path_a_software_engineering_task_on_a_plain_folder_runs_as_docume
     );
     assert!(
         w.f.projects.coding.lock().unwrap().is_empty(),
-        "no worktree"
+        "not code work"
     );
     let tasks = w.tasks();
     assert_eq!(tasks.len(), 1);
@@ -2103,10 +2103,10 @@ fn open_project(w: &World, place: PlaceId) {
         .insert(place, (ordin_types::ProjectId::new(), true));
 }
 
-// Scenario: Happy path — a document agent's document inside an open project gets a worktree (OH-TF-8)
+// Scenario: Happy path — a document agent's document inside an open project makes it code work (OH-TF-8)
 // spec: ordin-desktop/components/OrdinHost#OH-TF-8
 #[tokio::test]
-async fn happy_path_a_document_agents_document_in_an_open_project_gets_a_worktree() {
+async fn happy_path_a_document_agents_document_in_an_open_project_is_code_work() {
     let w = documents_world().await;
     *w.f.workspaces.repos.lock().unwrap() = vec![repo("acme/payments", w.docs)];
     open_project(&w, w.docs);
@@ -2152,7 +2152,7 @@ async fn happy_path_a_document_agent_outside_a_project_runs_as_documents_work() 
     );
     assert!(
         w.f.projects.coding.lock().unwrap().is_empty(),
-        "no worktree"
+        "not code work"
     );
     let tasks = w.tasks();
     assert_eq!(tasks[0].1, WorkKind::Documents);
