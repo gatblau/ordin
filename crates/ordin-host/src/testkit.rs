@@ -860,6 +860,9 @@ impl FakeJournal {
 
 // ---------------------------------------------------------------- Package Catalogue
 
+/// (repository, identifier, version, name) of a library agent.
+pub type LibraryIdentity = (AgentRepositoryRef, String, String, String);
+
 pub struct FakeCatalogue {
     pub f: Arc<Fails>,
     pub pending: Mutex<Vec<PendingChoice>>,
@@ -868,6 +871,8 @@ pub struct FakeCatalogue {
     pub matches: Mutex<HashMap<String, AgentMatch>>,
     pub identities: Mutex<HashMap<AgentInstanceId, (AgentRepositoryRef, String, String, String)>>,
     pub found: Mutex<Vec<AgentFound>>,
+    /// OH-WF-4: offered library agents by (repository, identifier); absent ones are unknown.
+    pub library: Mutex<HashMap<(AgentRepositoryId, String), LibraryIdentity>>,
     pub send_email: Mutex<Vec<AgentInstanceId>>,
     pub trials: Mutex<Vec<TrialInput>>,
 }
@@ -938,6 +943,19 @@ impl CataloguePort for FakeCatalogue {
     }
     async fn check_proposal(&self, _repo: AgentRepositoryId, _agent: &str) -> Result<(), DepError> {
         self.f.check("catalogue.check_proposal")
+    }
+    async fn library_agent(
+        &self,
+        repository: AgentRepositoryId,
+        identifier: &str,
+    ) -> Result<(AgentRepositoryRef, String, String, String), DepError> {
+        self.f.check("catalogue.library_agent")?;
+        self.library
+            .lock()
+            .unwrap()
+            .get(&(repository, identifier.to_owned()))
+            .cloned()
+            .ok_or_else(|| DepError::new("PKG_AGENT_UNKNOWN", false))
     }
     async fn can_send_email(&self, id: AgentInstanceId) -> bool {
         self.send_email.lock().unwrap().contains(&id)
@@ -1358,6 +1376,19 @@ pub struct FakeFiles {
     pub written_hashes: Mutex<HashMap<RunId, WrittenHashes>>,
     /// OH-SUB-6: each move, as (from, to folder).
     pub moved: Mutex<Vec<(String, String)>>,
+    /// OH-FIND-2: what `search` answers.
+    pub found: Mutex<ordin_files::SearchResults>,
+    /// OH-FIND-2: each search, as (places, query, limit).
+    pub searched: Mutex<Vec<(Vec<PlaceId>, String, u32)>>,
+    /// OH-SAVE-2: a place's kind by id; any other place is a working copy.
+    pub kinds: Mutex<HashMap<PlaceId, ordin_types::domain::places::PlaceKind>>,
+    /// OH-DEST-1: each folder made, as (place, path), in order; a path here already answers
+    /// `FILE_MOVE_NAME_TAKEN`.
+    pub created: Mutex<Vec<(PlaceId, String)>>,
+    /// OH-DEST-3: each folder removed, as (place, path), in order.
+    pub removed: Mutex<Vec<(PlaceId, String)>>,
+    /// OH-DEST-3: folders that are not empty, as paths.
+    pub not_empty: Mutex<Vec<String>>,
 }
 
 #[async_trait::async_trait]
@@ -1398,7 +1429,13 @@ impl FilesPort for FakeFiles {
             id: place_id,
             friendly_name: "Results".to_owned(),
             path,
-            kind: ordin_types::domain::places::PlaceKind::WorkingCopy,
+            kind: self
+                .kinds
+                .lock()
+                .unwrap()
+                .get(&place_id)
+                .copied()
+                .unwrap_or(ordin_types::domain::places::PlaceKind::WorkingCopy),
             added_at: Timestamp::now(),
         })
     }
@@ -1484,6 +1521,49 @@ impl FilesPort for FakeFiles {
             .push((from.to_owned(), to_folder.to_owned()));
         let name = from.rsplit('/').next().unwrap_or(from);
         Ok(format!("{to_folder}{name}"))
+    }
+    async fn search(
+        &self,
+        place_ids: &[PlaceId],
+        query: &str,
+        limit: u32,
+    ) -> Result<ordin_files::SearchResults, DepError> {
+        self.searched
+            .lock()
+            .unwrap()
+            .push((place_ids.to_vec(), query.to_owned(), limit));
+        self.f.check("files.search")?;
+        Ok(self.found.lock().unwrap().clone())
+    }
+    async fn create_folder(
+        &self,
+        place_id: PlaceId,
+        parent: &str,
+        name: &str,
+    ) -> Result<(), DepError> {
+        self.f.check("files.create_folder")?;
+        let path = if parent.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{parent}/{name}")
+        };
+        let mut created = self.created.lock().unwrap();
+        if created.iter().any(|(p, c)| *p == place_id && *c == path) {
+            return Err(DepError::new("FILE_MOVE_NAME_TAKEN", false));
+        }
+        created.push((place_id, path));
+        Ok(())
+    }
+    async fn remove_empty_folder(&self, place_id: PlaceId, path: &str) -> Result<(), DepError> {
+        self.f.check("files.remove_empty_folder")?;
+        if self.not_empty.lock().unwrap().iter().any(|p| p == path) {
+            return Err(DepError::new("FILE_FOLDER_NOT_EMPTY", false));
+        }
+        self.removed
+            .lock()
+            .unwrap()
+            .push((place_id, path.to_owned()));
+        Ok(())
     }
 }
 
@@ -1672,6 +1752,7 @@ impl Fakes {
             matches: Mutex::new(HashMap::new()),
             identities: Mutex::new(HashMap::new()),
             found: Mutex::new(vec![]),
+            library: Mutex::new(HashMap::new()),
             send_email: Mutex::new(vec![]),
             trials: Mutex::new(vec![]),
         });
@@ -1738,6 +1819,18 @@ impl Fakes {
             subfolders: Mutex::new(HashMap::new()),
             written_hashes: Mutex::new(HashMap::new()),
             moved: Mutex::new(vec![]),
+            found: Mutex::new(ordin_files::SearchResults {
+                hits: vec![],
+                coverage: ordin_files::IndexCoverage {
+                    indexed: 0,
+                    total: 0,
+                },
+            }),
+            searched: Mutex::new(vec![]),
+            kinds: Mutex::new(HashMap::new()),
+            created: Mutex::new(vec![]),
+            removed: Mutex::new(vec![]),
+            not_empty: Mutex::new(vec![]),
         });
         let ports = Ports {
             supervisor: supervisor.clone(),
@@ -1802,6 +1895,7 @@ pub fn config() -> OrdinHostConfig {
         coordinator_turn_timeout: Duration::from_secs(5),
         repository_check_period: Duration::from_secs(900),
         max_waiting_messages: 5,
+        sandbox_offered: false,
     }
 }
 

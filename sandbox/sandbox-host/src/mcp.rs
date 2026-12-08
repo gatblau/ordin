@@ -1,8 +1,9 @@
 //! C16 — MCP front door (`sandboxd mcp-stdio`), ADR-028.
 //!
 //! A thin **MCP JSON-RPC 2.0 server over stdin/stdout** that an MCP client (Claude
-//! Code / IDE) launches per session. It exposes exactly **one** tool, `python_sandbox`,
-//! and translates each `tools/call` into a `connect`+`run` on the daemon's control
+//! Code / IDE) launches per session. It exposes one tool per guest kind — `python_sandbox`
+//! and `shell_sandbox` (ADR-043, SG-C16-1) — and translates each `tools/call` into a
+//! `connect`+`run` on the daemon's control
 //! socket — i.e. it is on the **untrusted client side** of the ADR-024 boundary. It
 //! reads the user's `0600` connection-token file, holds no tokens itself, and relays
 //! only `{code, requestedCapabilities}` out and sanitised JSON back. It is the same
@@ -91,7 +92,10 @@ pub async fn run_stdio() -> std::io::Result<()> {
             (Some(id), "tools/list") => {
                 write_msg(
                     &mut stdout,
-                    &ok_response(id, json!({ "tools": [tool_descriptor()] })),
+                    &ok_response(
+                        id,
+                        json!({ "tools": [tool_descriptor(), shell_tool_descriptor()] }),
+                    ),
                 )
                 .await?;
             }
@@ -152,6 +156,19 @@ fn tool_descriptor() -> Value {
     })
 }
 
+/// The shell guest's tool (ADR-043): the same inputs as `python_sandbox`.
+// spec: shell-guest/phase-3-components#SG-C16-1
+fn shell_tool_descriptor() -> Value {
+    let mut d = tool_descriptor();
+    d["name"] = json!("shell_sandbox");
+    d["description"] = json!(
+        "Run a POSIX shell script (a bash subset with a toolbox of text, archive and local git commands; no native programs) in the sandbox; files in /work."
+    );
+    d["inputSchema"]["properties"]["code"]["description"] =
+        json!("Shell script to execute in the sandbox.");
+    d
+}
+
 /// Translate a `tools/call python_sandbox` into a daemon `connect`+`run`, mapping the
 /// outcome to an MCP tool result. Daemon/transport failures become an `isError` tool
 /// result (the protocol call itself succeeded).
@@ -160,9 +177,12 @@ async fn handle_tools_call(params: Option<&Value>) -> Value {
         Some(p) => p,
         None => return tool_error("VAL_ERR: missing params"),
     };
-    if params.get("name").and_then(|n| n.as_str()) != Some("python_sandbox") {
-        return tool_error("VAL_ERR: unknown tool (only python_sandbox is available)");
-    }
+    // spec: shell-guest/phase-3-components#SG-C16-2
+    let guest = match params.get("name").and_then(|n| n.as_str()) {
+        Some("python_sandbox") => "python",
+        Some("shell_sandbox") => "shell",
+        _ => return tool_error("VAL_ERR: unknown tool (python_sandbox or shell_sandbox)"),
+    };
     let args = params
         .get("arguments")
         .cloned()
@@ -184,7 +204,8 @@ async fn handle_tools_call(params: Option<&Value>) -> Value {
         "code": code,
         "requestedCapabilities": requested,
         "dryRun": dry_run,
-        "workspaceId": "default"
+        "workspaceId": "default",
+        "guest": guest
     });
     // Working-folder inputs (C19, ADR-041) pass through unchanged; the daemon validates them.
     if let Some(files) = args.get("files") {

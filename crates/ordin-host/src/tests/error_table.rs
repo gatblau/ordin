@@ -743,9 +743,11 @@ async fn oh_path_unknown() {
     assert!(e.message.contains("yes, no"), "{}", e.message);
 }
 
-// Remote agent in a workflow draft.
+// An agent the workspace does not hold, named by a bare id: OH-WF-4 refuses it as input, since the
+// directory holds installed agents only and a remote agent's key cannot be told from an unknown one.
+// spec: ordin-desktop/components/OrdinHost#OH-WF-4
 #[tokio::test]
-async fn oh_remote_agent_in_workflow() {
+async fn oh_unknown_agent_key_in_workflow() {
     let f = fixture().await;
     f.open().await;
     let e = assert_tool(
@@ -758,10 +760,15 @@ async fn oh_remote_agent_in_workflow() {
             }),
         )
         .await,
-        "OH_REMOTE_AGENT_IN_WORKFLOW",
+        "OH_INPUT_INVALID",
         false,
     );
-    assert_eq!(e.message, "Workflows name agents from the library only.");
+    assert!(
+        e.message
+            .starts_with("agent must be a key from this workspace"),
+        "{}",
+        e.message
+    );
 }
 
 // `show` block refused by the catalogue check.

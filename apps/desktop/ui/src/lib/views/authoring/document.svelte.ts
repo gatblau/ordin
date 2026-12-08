@@ -7,7 +7,7 @@
 // spec: ordin-desktop/components/ScreensModule#FILE_CHANGED_MEANWHILE
 // spec: ordin-desktop/components/ScreensModule#SM-SB-1
 // spec: ordin-desktop/components/ScreensModule#SM-CG-5
-import { exact, wellFormed } from '../../editor/confluence-storage';
+import { exact, hasDiagrams, wellFormed, type DiagramPreview } from '../../editor/confluence-storage';
 import { formatDate } from '../../format/intl';
 import { t } from '../../i18n/fluent';
 import { gitStateChanged } from '../../shell/code-tree.svelte';
@@ -122,6 +122,16 @@ export class DocumentController {
     if (this.#exact?.source !== source) this.#exact = { source, ok: exact(source) };
     return this.#exact.ok;
   }
+  /** A linked Confluence page holding a Mermaid or draw.io macro: its reading view draws them (SM-CE-DG-7). */
+  // spec: ordin-desktop/components/ScreensModule#SM-CE-DG-7
+  get confluenceDiagrams(): boolean {
+    return this.isConfluencePage && this.preview?.kind === 'page' && hasDiagrams(this.preview.source);
+  }
+  /** One file of the page's place, for a diagram on the page (SM-CE-DG-2): its preview, or null when it cannot be read. */
+  readonly readFile = async (path: string): Promise<DiagramPreview | null> => {
+    const answer = await this.#handle.call('files.preview', { place_id: this.placeId, path });
+    return answer.kind === 'ok' ? answer.result : null;
+  };
   /** **Edit** is offered on a Markdown text preview that is not cut (SM-NS-4.6) and on a linked Confluence page that comes back exactly (SM-CE-1). */
   get canEdit(): boolean {
     if (this.isConfluencePage) return this.confluenceExact;

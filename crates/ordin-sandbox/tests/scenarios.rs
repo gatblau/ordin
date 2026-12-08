@@ -359,7 +359,7 @@ async fn the_program_registers_the_provider_and_reads_the_status() {
     assert_eq!(
         f.sandbox.status(),
         SandboxStatus::Ready {
-            guests: vec![GuestKind::Python]
+            guests: vec![GuestKind::Python, GuestKind::Shell]
         }
     );
     let provider = f.sandbox.tool_provider();
@@ -370,12 +370,23 @@ async fn the_program_registers_the_provider_and_reads_the_status() {
     assert_eq!(servers.len(), 1);
     assert_eq!(servers[0].name.as_str(), "sandbox");
     let tools: Vec<_> = servers[0].tools.iter().map(|t| t.name.as_str()).collect();
-    assert_eq!(tools, ["python_sandbox"]);
-    let spec = &servers[0].tools[0];
-    assert!(!spec.sandbox_callable);
-    assert!(spec.description.len() <= 120 && !spec.description.contains('\n'));
-    assert!(spec.argument_form.len() <= 300);
-    assert!(spec.plain.len() <= 200);
+    // SBX-SAVE-4: the shell guest is offered in the default build.
+    assert_eq!(tools, ["python_sandbox", "shell_sandbox"]);
+    for spec in &servers[0].tools {
+        assert!(!spec.sandbox_callable);
+        assert!(spec.description.len() <= 120 && !spec.description.contains('\n'));
+        assert!(spec.argument_form.len() <= 300);
+        assert!(spec.argument_form.starts_with(&format!("{}(", spec.name)));
+        // SBX-SAVE-1a: the argument form names `saveTo`.
+        assert!(spec
+            .argument_form
+            .contains("saveTo?: [{from, placeId, path}]"));
+        assert!(spec.plain.len() <= 200);
+    }
+    assert_eq!(
+        servers[0].tools[1].plain,
+        "Can run shell scripts in a sandbox with no network."
+    );
 }
 
 // Scenario: Edge — a tool name with a hyphen is left out of ordin_tools
@@ -417,4 +428,157 @@ async fn the_hosted_agent_is_not_offered_the_sandbox() {
         .await
         .expect_err("refused");
     assert_eq!(e.code, "SBX_CALLER_NOT_SUPPORTED");
+}
+
+// Feature: A script's results are saved in the task's folder (SBX-SAVE)
+
+// Scenario: Happy path — a chart saved beside the page
+// spec: ordin-desktop/components/Sandbox#SBX-SAVE-1
+// spec: ordin-desktop/components/Sandbox#SBX-SAVE-2
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn happy_path_a_chart_saved_beside_the_page() {
+    let f = fixture().await;
+    let documents = PlaceId::new();
+    f.places.changeable.lock().unwrap().insert(documents);
+    let run = RunId::new();
+    let result = f
+        .call(
+            run,
+            json!({"code": "open('/work/chart.png','wb').write(b'PNG')",
+                   "saveTo": [{"from": "/work/chart.png", "placeId": documents.to_string(),
+                               "path": "casino/docs/chart.png"}]}),
+        )
+        .await
+        .expect("the run succeeds");
+    assert_eq!(result["exitCode"], 0, "{result}");
+    assert_eq!(
+        result["saved"],
+        json!([{"path": "casino/docs/chart.png", "placeId": documents.to_string(),
+                "sha256": sha_hex(b"PNG")}])
+    );
+    let saved = f.places.saved.lock().unwrap();
+    assert_eq!(
+        saved.get(&(documents, "casino/docs/chart.png".to_owned())),
+        Some(&(run, b"PNG".to_vec())),
+        "a new version made by the run"
+    );
+}
+
+// Scenario: Happy path — a shell script with saveTo saves a file (plan 35 Phase 9)
+// spec: ordin-desktop/components/Sandbox#SBX-SAVE-4
+// spec: ordin-desktop/components/Sandbox#SBX-SAVE-2
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn happy_path_a_shell_script_with_save_to_saves_a_file() {
+    let f = fixture().await;
+    let (source, documents) = (PlaceId::new(), PlaceId::new());
+    f.places.put(source, "notes.csv", b"x,3\ny,1\nx,2\n");
+    f.places.changeable.lock().unwrap().insert(documents);
+    let run = RunId::new();
+    let result = f
+        .call_tool(
+            &shell(),
+            run,
+            json!({"code": "cut -d, -f1 notes.csv | sort | uniq -c | awk '{print $2\"=\"$1}' > counts.txt && cat counts.txt",
+                   "inputs": [{"placeId": source.to_string(), "path": "notes.csv"}],
+                   "saveTo": [{"from": "/work/counts.txt", "placeId": documents.to_string(),
+                               "path": "reports/counts.txt"}]}),
+        )
+        .await
+        .expect("the shell run succeeds");
+    assert_eq!(result["exitCode"], 0, "{result}");
+    assert_eq!(result["stdout"], "x=2\ny=1\n");
+    assert_eq!(
+        result["saved"],
+        json!([{"path": "reports/counts.txt", "placeId": documents.to_string(),
+                "sha256": sha_hex(b"x=2\ny=1\n")}])
+    );
+    assert_eq!(
+        f.places.saved.lock().unwrap().get(&(documents, "reports/counts.txt".to_owned())),
+        Some(&(run, b"x=2\ny=1\n".to_vec())),
+    );
+    let runs = f.entries("sandbox_run").await;
+    assert_eq!(runs.last().unwrap().data["tool"], "shell_sandbox");
+}
+
+// Scenario: Edge — a shell run gets no ordin_tools module and names an unsupported feature
+// spec: ordin-desktop/components/Sandbox#SBX-SAVE-4
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn edge_a_shell_run_names_an_unsupported_feature() {
+    let f = fixture().await;
+    let result = f
+        .call_tool(&shell(), RunId::new(), json!({"code": "echo start\nsleep 1 &"}))
+        .await
+        .expect("a result");
+    assert_eq!(result["exitCode"], 2, "{result}");
+    assert_eq!(result["stderr"], "sh: unsupported feature: background jobs (&)\n");
+    assert_eq!(result["stdout"], "");
+}
+
+// Scenario: Error — a folder the agent may only read
+// spec: ordin-desktop/components/Sandbox#SBX-SAVE-2
+// spec: ordin-desktop/components/Sandbox#SBX-SAVE-3
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn error_a_folder_the_agent_may_only_read() {
+    let f = fixture().await;
+    let (read_only, documents) = (PlaceId::new(), PlaceId::new());
+    f.places.put(read_only, "seed.txt", b"seed");
+    f.places.changeable.lock().unwrap().insert(documents);
+    let result = f
+        .call(
+            RunId::new(),
+            json!({"code": "open('/work/a.txt','w').write('a')",
+            "inputs": [{"placeId": read_only.to_string(), "path": "seed.txt"}],
+            "saveTo": [
+                {"from": "/work/a.txt", "placeId": read_only.to_string(), "path": "a.txt"},
+                {"from": "/work/missing.txt", "placeId": documents.to_string(), "path": "m.txt"},
+                {"from": "/work/a.txt", "placeId": documents.to_string(), "path": "a.txt"},
+                {"from": "/work/seed.txt", "placeId": documents.to_string(), "path": "seed.txt"}
+            ]}),
+        )
+        .await
+        .expect("the run succeeds");
+    let saved = result["saved"].as_array().expect("saved").clone();
+    assert_eq!(saved[0]["error"], "not_granted", "{result}");
+    assert_eq!(saved[1]["error"], "not_found");
+    assert_eq!(saved[2]["sha256"], sha_hex(b"a"));
+    // An input the run left unchanged is still under /work after the run.
+    assert_eq!(saved[3]["sha256"], sha_hex(b"seed"));
+    assert_eq!(f.places.saved.lock().unwrap().len(), 2);
+}
+
+// Scenario: Edge — a failed run saves nothing
+// spec: ordin-desktop/components/Sandbox#SBX-SAVE-2
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn edge_a_failed_run_saves_nothing() {
+    let f = fixture().await;
+    let documents = PlaceId::new();
+    f.places.changeable.lock().unwrap().insert(documents);
+    let result = f
+        .call(
+            RunId::new(),
+            json!({"code": "open('/work/a.txt','w').write('a')\nraise SystemExit(1)",
+                   "saveTo": [{"from": "/work/a.txt", "placeId": documents.to_string(), "path": "a.txt"}]}),
+        )
+        .await
+        .expect("a result");
+    assert_eq!(result["exitCode"], 1, "{result}");
+    assert_eq!(result["saved"], json!([]));
+    assert!(f.places.saved.lock().unwrap().is_empty());
+}
+
+// SBX-SAVE-1: an entry of the wrong shape refuses the tool before the run.
+// spec: ordin-desktop/components/Sandbox#SBX-SAVE-1
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_save_to_entry_of_the_wrong_shape_is_refused_before_the_run() {
+    let f = fixture().await;
+    let e = f
+        .call(
+            RunId::new(),
+            json!({"code": "print(1)",
+                   "saveTo": [{"from": "/work/a.txt", "placeId": PlaceId::new().to_string(), "path": "../a.txt"}]}),
+        )
+        .await
+        .expect_err("refused");
+    assert_eq!(e.code, "SBX_ARGS_INVALID");
+    assert!(f.entries("sandbox_run").await.is_empty());
 }

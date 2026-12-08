@@ -2391,6 +2391,18 @@ async fn a_rehearsal_returns_its_evidence() {
             subfolders: std::sync::Mutex::new(std::collections::HashMap::new()),
             written_hashes: std::sync::Mutex::new(std::collections::HashMap::new()),
             moved: std::sync::Mutex::new(vec![]),
+            found: std::sync::Mutex::new(ordin_files::SearchResults {
+                hits: vec![],
+                coverage: ordin_files::IndexCoverage {
+                    indexed: 0,
+                    total: 0,
+                },
+            }),
+            searched: std::sync::Mutex::new(vec![]),
+            kinds: std::sync::Mutex::new(std::collections::HashMap::new()),
+            created: std::sync::Mutex::new(vec![]),
+            removed: std::sync::Mutex::new(vec![]),
+            not_empty: std::sync::Mutex::new(vec![]),
         }),
         localisation: f.localisation.clone(),
         blocks: f.blocks.clone(),
@@ -2964,70 +2976,149 @@ async fn edge_a_task_the_person_stopped_takes_no_turn() {
     );
 }
 
-// OH-ACC-1: found in the Phase 5 walk — the document agent could use none of the workspace's
-// folders, so its writes were refused and nobody was asked. Delegating now asks once, with a tick
-// box per folder, and starts nothing; asked once, the next delegation starts the task.
-// spec: ordin-desktop/components/OrdinHost#OH-ACC-1
-#[tokio::test]
-async fn an_agent_with_no_folder_access_is_offered_access_once() {
-    let (f, a, _) = background().await;
-    f.open().await;
-    *f.workspaces.folders.lock().unwrap() = vec![crate::ports::AgentFolder {
-        place_id: ordin_types::PlaceId::new(),
-        name: "Sample documents".to_owned(),
-        read_only: false,
-        granted: false,
-    }];
-    let first = f
-        .tool(
-            "delegate",
-            json!({ "agent": key(&a), "brief": "Summarise the notes" }),
-        )
-        .await
-        .unwrap();
-    assert!(
-        first
-            .text
-            .starts_with("Supplier analyst can't use any folder of this workspace yet."),
-        "{}",
-        first.text
-    );
-    assert!(
-        f.supervisor.tasks.lock().unwrap().is_empty(),
-        "no task starts"
-    );
-    let rows = poll_rows(&f, "SELECT body FROM ordin_blocks", |b| {
-        b.contains("\"access\"")
-    })
-    .await;
-    let access = rows
+fn read_grants(f: &Fixture, agent: ordin_types::AgentInstanceId) -> Vec<ordin_types::PlaceId> {
+    f.workspaces
+        .grants_set
+        .lock()
+        .unwrap()
         .iter()
-        .find(|b| b.contains("\"access\""))
-        .expect("an access card");
-    assert!(access.contains("Sample documents"), "{access}");
-    let second = f
-        .tool(
-            "delegate",
-            json!({ "agent": key(&a), "brief": "Summarise the notes" }),
-        )
-        .await
-        .unwrap();
-    assert_eq!(second.text, "Started: Supplier analyst is working on it.");
-    assert_eq!(f.supervisor.tasks.lock().unwrap().len(), 1);
+        .filter(|(a, _, access)| {
+            *a == agent && *access == Some(ordin_types::domain::places::FolderAccess::Read)
+        })
+        .map(|(_, p, _)| *p)
+        .collect()
 }
 
-// OH-ACC-1: an agent that may use at least one folder is not asked.
-// spec: ordin-desktop/components/OrdinHost#OH-ACC-1
+fn linked_folder(name: &str, granted: bool) -> crate::ports::AgentFolder {
+    crate::ports::AgentFolder {
+        place_id: ordin_types::PlaceId::new(),
+        name: name.to_owned(),
+        read_only: false,
+        granted,
+    }
+}
+
+// Scenario: Happy path — Ordin's session starts with read on both places (OH-FIND-1 (a))
+// spec: ordin-desktop/components/OrdinHost#OH-FIND-1
 #[tokio::test]
-async fn an_agent_with_some_folder_access_is_not_asked() {
+async fn ordins_session_starts_reading_the_own_folder_and_every_link() {
+    let (f, _, _) = background().await;
+    let own = ordin_types::PlaceId::new();
+    *f.workspaces.own_folder.lock().unwrap() = Some(own);
+    let docs = linked_folder("documents", false);
+    *f.workspaces.folders.lock().unwrap() = vec![docs.clone()];
+    f.open().await;
+    let ordin = f.host.config.ordin_agent_instance_id;
+    let read = read_grants(&f, ordin);
+    assert!(read.contains(&own), "{read:?}");
+    assert!(read.contains(&docs.place_id), "{read:?}");
+}
+
+// Scenario: Happy path — a link added during the conversation is read by Ordin (OH-FIND-1 (b))
+// spec: ordin-desktop/components/OrdinHost#OH-FIND-1
+#[tokio::test]
+async fn a_link_added_mid_conversation_is_read_by_ordin() {
+    let (f, _, _) = background().await;
+    *f.workspaces.own_folder.lock().unwrap() = Some(ordin_types::PlaceId::new());
+    f.open().await;
+    let added = linked_folder("documents", false);
+    f.workspaces.folders.lock().unwrap().push(added.clone());
+    f.host
+        .send_message(f.ws, "Read bluestuff-approach.png".to_owned(), vec![])
+        .await
+        .unwrap();
+    let ordin = f.host.config.ordin_agent_instance_id;
+    let mut found = false;
+    for _ in 0..50 {
+        if read_grants(&f, ordin).contains(&added.place_id) {
+            found = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(found, "{:?}", read_grants(&f, ordin));
+}
+
+// Scenario: Happy path — an agent reads every folder without being asked (OH-FIND-5); OH-ACC-1's
+// read question is withdrawn.
+// spec: ordin-desktop/components/OrdinHost#OH-FIND-5
+#[tokio::test]
+async fn a_delegated_agent_reads_every_folder_without_being_asked() {
     let (f, a, _) = background().await;
     f.open().await;
-    *f.workspaces.folders.lock().unwrap() = vec![crate::ports::AgentFolder {
-        place_id: ordin_types::PlaceId::new(),
-        name: "Sample documents".to_owned(),
-        read_only: false,
-        granted: true,
+    let own = ordin_types::PlaceId::new();
+    *f.workspaces.own_folder.lock().unwrap() = Some(own);
+    let docs = linked_folder("Sample documents", false);
+    *f.workspaces.folders.lock().unwrap() = vec![docs.clone()];
+    let out = f
+        .tool(
+            "delegate",
+            json!({ "agent": key(&a), "brief": "Summarise the notes" }),
+        )
+        .await
+        .unwrap();
+    assert_eq!(out.text, "Started: Supplier analyst is working on it.");
+    let read = read_grants(&f, a.agent_instance_id);
+    assert!(read.contains(&own), "{read:?}");
+    assert!(read.contains(&docs.place_id), "{read:?}");
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let blocks = sqlx::query_scalar::<_, String>("SELECT body FROM ordin_blocks")
+        .fetch_all(&f.pool)
+        .await
+        .unwrap();
+    assert!(
+        blocks.iter().all(|b| !b.contains("\"access\"")),
+        "{blocks:?}"
+    );
+}
+
+// Scenario: Edge — a held ReadAndChange is not lowered (OH-FIND-5)
+// spec: ordin-desktop/components/OrdinHost#OH-FIND-5
+#[tokio::test]
+async fn a_held_read_and_change_grant_is_not_lowered() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let own = ordin_types::PlaceId::new();
+    *f.workspaces.own_folder.lock().unwrap() = Some(own);
+    let docs = linked_folder("Sample documents", true);
+    *f.workspaces.folders.lock().unwrap() = vec![docs.clone()];
+    *f.workspaces.grants.lock().unwrap() = vec![ordin_types::domain::places::FolderGrant {
+        id: ordin_types::FolderGrantId::new(),
+        workspace_id: f.ws,
+        grantee: ordin_types::domain::places::Grantee::AgentInstance {
+            agent_instance_id: a.agent_instance_id,
+        },
+        place_id: docs.place_id,
+        access: ordin_types::domain::places::FolderAccess::ReadAndChange,
+        granted_at: ordin_types::time::Timestamp::now(),
     }];
+    f.tool(
+        "delegate",
+        json!({ "agent": key(&a), "brief": "Summarise the notes" }),
+    )
+    .await
+    .unwrap();
+    let set: Vec<_> = f
+        .workspaces
+        .grants_set
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(agent, p, _)| *agent == a.agent_instance_id && *p == docs.place_id)
+        .cloned()
+        .collect();
+    assert!(set.is_empty(), "{set:?}");
+    assert!(read_grants(&f, a.agent_instance_id).contains(&own));
+}
+
+// Scenario: Edge — a failed grant is logged and the task starts (OH-FIND-5 error row)
+// spec: ordin-desktop/components/OrdinHost#OH-FIND-5
+#[tokio::test]
+async fn a_failed_read_grant_still_starts_the_task() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    *f.workspaces.own_folder.lock().unwrap() = None;
+    *f.workspaces.folders.lock().unwrap() = vec![linked_folder("Sample documents", false)];
     let out = f
         .tool(
             "delegate",
@@ -3432,7 +3523,18 @@ async fn happy_path_try_again_runs_an_interrupted_task_again() {
     assert_eq!(tasks[0].0.run_again_of, Some(old.id));
     assert_ne!(tasks[0].0.id, old.id);
     assert_eq!(tasks[0].0.command.as_deref(), Some("compare-quotes"));
-    assert_eq!(tasks[0].0.arguments, old.arguments);
+    // OH-PLF-2: the run's arguments again, and "Plan first" as every task carries it.
+    let names: Vec<&str> = tasks[0]
+        .0
+        .arguments
+        .iter()
+        .map(|a| a.name.as_str())
+        .collect();
+    assert_eq!(
+        &tasks[0].0.arguments[..old.arguments.len()],
+        &old.arguments[..]
+    );
+    assert_eq!(names.last(), Some(&"plan_first"));
     assert_eq!(tasks[0].0.target, old.target);
     assert!(tasks[0].2, "started by the person");
     assert!(f.usage.reused.lock().unwrap().is_empty());
@@ -5503,6 +5605,96 @@ mod proposed_workflows {
         assert!(shown.iter().any(|s| s.contains("save_as_workflow")));
         assert!(!shown.iter().any(|s| s.contains("workflow_saved")));
     }
+
+    // ---------------------------------------------------------------- OH-WF-4
+
+    fn library_proposal(agent: &str) -> serde_json::Value {
+        json!({
+            "name": "Build", "purpose": "Build the feature", "inputs": [],
+            "agents": [{ "key": "eng", "agent": agent, "role": "builds" }],
+            "steps": [serde_json::to_value(step("1", "eng")).unwrap()]
+        })
+    }
+
+    // Scenario: Happy path — a library agent
+    // Scenario (OH-WF-2): a step naming an agent not in the workspace
+    // spec: ordin-desktop/components/OrdinHost#OH-WF-4
+    #[tokio::test]
+    async fn happy_path_a_library_agent_not_in_the_workspace_is_saved_as_needing_it() {
+        let (f, a, _) = background().await;
+        install(&f, &[("document", &a)]);
+        let repo = ordin_types::AgentRepositoryId::new();
+        f.catalogue.library.lock().unwrap().insert(
+            (repo, "engineering".to_owned()),
+            (
+                ordin_types::wire::workflow_file::AgentRepositoryRef::ProfileKey(
+                    "ordin".to_owned(),
+                ),
+                "engineering".to_owned(),
+                "1.0.0".to_owned(),
+                "Engineering".to_owned(),
+            ),
+        );
+        f.open().await;
+        let out = f
+            .tool(
+                "save_workflow",
+                library_proposal(&format!("{repo}/engineering")),
+            )
+            .await
+            .unwrap();
+        let listed = f.host.workflows_list(f.ws, None).await.unwrap().items;
+        assert_eq!(listed.len(), 1, "{}", out.text);
+        assert_ne!(listed[0].state, WorkflowState::Saved, "{}", out.text);
+        let shown = events(&f, "block_shown");
+        assert!(
+            shown.iter().any(|s| s.contains("save_as_workflow")),
+            "the save offer is shown: {}",
+            out.text
+        );
+        let view = f
+            .host
+            .workflows_get(listed[0].workflow_id, None)
+            .await
+            .unwrap();
+        let text = serde_json::to_string(&view).unwrap();
+        assert!(
+            text.contains("engineering") && text.contains("Engineering"),
+            "{text}"
+        );
+    }
+
+    // Scenario: Error — a value of neither form
+    // spec: ordin-desktop/components/OrdinHost#OH-WF-4
+    #[tokio::test]
+    async fn error_an_agent_of_neither_form_saves_nothing() {
+        let (f, _, _) = background().await;
+        f.open().await;
+        let unknown = format!("{}/engineering", ordin_types::AgentRepositoryId::new());
+        for agent in [
+            "Engineering",
+            "not-a-repository/engineering",
+            unknown.as_str(),
+        ] {
+            let e = f
+                .tool("save_workflow", library_proposal(agent))
+                .await
+                .unwrap_err();
+            assert_eq!(e.code, "OH_INPUT_INVALID", "{agent}");
+            assert_eq!(
+                e.message,
+                "agent must be a key from this workspace or a library agent as find_agent shows it (<repository id>/<identifier>).",
+                "{agent}"
+            );
+        }
+        assert!(f
+            .host
+            .workflows_list(f.ws, None)
+            .await
+            .unwrap()
+            .items
+            .is_empty());
+    }
 }
 
 // ---- OH-WFC-1 to OH-WFC-4: a workflow's "Commit when it finishes"
@@ -5911,4 +6103,130 @@ async fn a_repository_linked_mid_conversation_reaches_ordin_once() {
     );
     assert!(asked.contains("code_in"), "{asked}");
     assert!(!find("Thanks").contains("Linked repositories changed"));
+}
+
+/// A name hit for `find_files`'s fake search.
+fn name_hit(place_id: PlaceId, path: &str, name_match: bool) -> ordin_files::SearchHit {
+    ordin_files::SearchHit {
+        place_id,
+        path: path.to_owned(),
+        name_match,
+        snippet: None,
+        changed_at: Timestamp::now(),
+    }
+}
+
+// Scenario: Happy path — a file is found by name (OH-FIND-2, OH-FIND-3): the search covers the own
+// folder and every link, text-only hits are left out, each line is `<place name>/<path>`.
+// spec: ordin-desktop/components/OrdinHost#OH-FIND-2
+// spec: ordin-desktop/components/OrdinHost#OH-FIND-3
+#[tokio::test]
+async fn find_files_names_each_hit_by_its_place() {
+    let f = fixture_with(config(), policy()).await;
+    let run = f.open().await;
+    let own = PlaceId::new();
+    let documents = PlaceId::new();
+    *f.workspaces.own_folder.lock().unwrap() = Some(own);
+    *f.workspaces.name.lock().unwrap() = "Casino".to_owned();
+    *f.workspaces.folders.lock().unwrap() = vec![crate::ports::AgentFolder {
+        place_id: documents,
+        name: "documents".to_owned(),
+        read_only: false,
+        granted: true,
+    }];
+    *f.files.found.lock().unwrap() = ordin_files::SearchResults {
+        hits: vec![
+            name_hit(documents, "casino/docs/bluestuff-approach.png", true),
+            name_hit(own, "notes/bluestuff.md", true),
+            name_hit(documents, "other.md", false),
+        ],
+        coverage: ordin_files::IndexCoverage {
+            indexed: 10,
+            total: 10,
+        },
+    };
+    let out = f
+        .host
+        .tool(
+            &f.ctx_for(run),
+            "find_files",
+            json!({ "name": "  bluestuff  " }),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        out.text,
+        "documents/casino/docs/bluestuff-approach.png\nCasino/notes/bluestuff.md"
+    );
+    let searched = f.files.searched.lock().unwrap().clone();
+    assert_eq!(
+        searched,
+        vec![(vec![own, documents], "bluestuff".to_owned(), 20)]
+    );
+}
+
+// Scenario: Edge — no match (OH-FIND-3), with the index's coverage below 100 %.
+// spec: ordin-desktop/components/OrdinHost#OH-FIND-3
+#[tokio::test]
+async fn find_files_says_when_nothing_matches_and_how_much_was_searched() {
+    let f = fixture_with(config(), policy()).await;
+    let run = f.open().await;
+    *f.workspaces.own_folder.lock().unwrap() = Some(PlaceId::new());
+    *f.files.found.lock().unwrap() = ordin_files::SearchResults {
+        hits: vec![],
+        coverage: ordin_files::IndexCoverage {
+            indexed: 40,
+            total: 100,
+        },
+    };
+    let out = f
+        .host
+        .tool(
+            &f.ctx_for(run),
+            "find_files",
+            json!({ "name": "nothing-like-this", "limit": 5 }),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        out.text,
+        "No file named like 'nothing-like-this' in this workspace's folders.\n(40 of 100 files searched so far.)"
+    );
+    assert_eq!(f.files.searched.lock().unwrap()[0].2, 5);
+}
+
+// Error table: `find_files` with a bad name or limit, and the File Service failing (OH-FIND-2).
+// spec: ordin-desktop/components/OrdinHost#OH-FIND-2
+#[tokio::test]
+async fn find_files_refuses_bad_arguments_and_reports_a_failed_search() {
+    let f = fixture_with(config(), policy()).await;
+    let run = f.open().await;
+    *f.workspaces.own_folder.lock().unwrap() = Some(PlaceId::new());
+    for args in [
+        json!({ "name": "   " }),
+        json!({ "name": "x".repeat(201) }),
+        json!({ "name": "a", "limit": 0 }),
+        json!({ "name": "a", "limit": 51 }),
+    ] {
+        let e = f
+            .host
+            .tool(&f.ctx_for(run), "find_files", args.clone())
+            .await
+            .unwrap_err();
+        assert_eq!(e.code, "OH_INPUT_INVALID", "{args}");
+        assert_eq!(
+            e.message,
+            "name must be 1 to 200 characters; limit 1 to 50."
+        );
+    }
+    assert!(f.files.searched.lock().unwrap().is_empty());
+    f.f.always("files.search", "FILE_DATASTORE_UNAVAILABLE", true);
+    let e = f
+        .host
+        .tool(&f.ctx_for(run), "find_files", json!({ "name": "a" }))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code, "FILE_DATASTORE_UNAVAILABLE");
+    assert_eq!(e.message, "The search did not run. Try again.");
+    assert!(e.retryable);
 }

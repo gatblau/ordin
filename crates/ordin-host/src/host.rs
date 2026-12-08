@@ -130,8 +130,6 @@ pub(crate) struct Conv {
     pub quiet_turn: bool,
     /// OH-BRK-1: the summary after a break runs in the background until its message is delivered.
     pub breaking: bool,
-    /// OH-ACC-1: the agents already asked about folder access in this conversation.
-    pub access_asked: std::collections::HashSet<ordin_types::AgentInstanceId>,
     /// OH-TF-5: the person's latest message in this conversation, as they typed it; empty before any.
     pub persons_text: String,
     /// OH-ACC-2: the folders of the files the person's latest message attached, in attachment order.
@@ -207,6 +205,17 @@ pub(crate) struct State {
     pub kept: HashMap<BlockId, (WorkspaceId, Kept)>,
     /// OH-SUB-6: a task filed to `Unsorted/`, asked about once more when it ends.
     pub unsorted: HashMap<RunId, crate::subject::Unsorted>,
+    /// OH-SAVE-4, OH-DEST-3: what a run's end puts back, with its workspace and agent.
+    pub finish: HashMap<
+        RunId,
+        (
+            WorkspaceId,
+            ordin_types::AgentInstanceId,
+            crate::subject::Finish,
+        ),
+    >,
+    /// OH-SAVE-7: the `save_in` of a task form Ordin opened, until the person starts it.
+    pub form_save_in: HashMap<BlockId, crate::tools::SaveIn>,
     pub draft: Option<crate::language::DraftJob>,
     pub shares: HashMap<String, ordin_types::WorkflowId>,
     pub counts: HashMap<RunId, crate::memory::RunCounts>,
@@ -833,6 +842,8 @@ impl OrdinHost {
         seed: String,
         only_servers: Option<Vec<String>>,
     ) -> Result<RunId, OhError> {
+        // OH-FIND-1 (a): Ordin's session reads every folder of the workspace from its start.
+        self.ordin_reads_workspace(workspace_id).await;
         let model = self
             .ports
             .usage
@@ -965,7 +976,6 @@ impl OrdinHost {
             persons_turn: false,
             seed_turn: busy,
             quiet_turn: false,
-            access_asked: std::collections::HashSet::new(),
             persons_text: String::new(),
             attached_places: Vec::new(),
             attached_files: Vec::new(),
@@ -1191,6 +1201,8 @@ impl OrdinHost {
         };
         let changed_line = self.changed_documents_line(workspace_id).await;
         let repos_line = self.linked_repositories_line(workspace_id).await;
+        // OH-FIND-1 (b): a link added during the conversation is read by Ordin too.
+        self.ordin_reads_workspace(workspace_id).await;
         // OH-RC-2: what a task that completed since the last turn said, once.
         // spec: ordin-desktop/components/OrdinHost#OH-RC-2
         let finished_line = {
@@ -1329,6 +1341,24 @@ impl OrdinHost {
             ),
             DIRECTORY_PREFIX_MAX_CHARS,
         ))
+    }
+
+    /// OH-FIND-1: Ordin's own session holds `Read` on the workspace's own folder and on the place of
+    /// every active link — set at each session start and before each turn, so a link added during
+    /// the conversation is read too. A failure is logged and the session goes on without it.
+    // spec: ordin-desktop/components/OrdinHost#OH-FIND-1
+    pub(crate) async fn ordin_reads_workspace(&self, workspace_id: WorkspaceId) {
+        if let Err(e) = self
+            .grant_workspace_read(workspace_id, self.config.ordin_agent_instance_id)
+            .await
+        {
+            tracing::warn!(
+                component = COMPONENT,
+                workspace_id = workspace_id.to_string().as_str(),
+                code = e.code.as_str(),
+                "ordin_host.ordin_read_not_granted"
+            );
+        }
     }
 
     /// OH-CODE-2: when the linked repositories differ from the set Ordin was last told about, the

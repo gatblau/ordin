@@ -18,9 +18,28 @@ CHECKSUMS    := CHECKSUMS.txt
 # which `rustup run` does not override), with the lock
 # file enforced and machine-specific paths remapped out of the artefact.
 TOOLCHAIN    := $(shell sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
-GUEST_RUSTFLAGS := --remap-path-prefix=$(HOME)/.cargo/registry/src=/cargo-registry \
-                   --remap-path-prefix=$(HOME)/.rustup=/rustup \
+# The registry and rustup homes are taken from CARGO_HOME / RUSTUP_HOME when set (a
+# container build), else from $(HOME), so every machine remaps the same way.
+CARGO_HOME_DIR  := $(or $(CARGO_HOME),$(HOME)/.cargo)
+RUSTUP_HOME_DIR := $(or $(RUSTUP_HOME),$(HOME)/.rustup)
+GUEST_RUSTFLAGS := --remap-path-prefix=$(CARGO_HOME_DIR)/registry/src=/cargo-registry \
+                   --remap-path-prefix=$(RUSTUP_HOME_DIR)=/rustup \
                    --remap-path-prefix=$(CURDIR)/guest=/guest
+# The shell guest (ADR-043; spec docs/spec/shell-guest/). No dependencies, so only the
+# toolchain and its own source path are remapped.
+SHELL_WASM   := shell-guest/shsandbox-guest.wasm
+SHELL_BUILT  := shell-guest/target/$(GUEST_TARGET)/release/shsandbox-guest.wasm
+# With rust-src installed, std's paths point into the toolchain folder, whose name carries
+# the build machine's triple; without it they are `/rustc/<commit>/…`. Both are mapped to
+# the latter, so the shell guest is byte-identical on every host.
+TOOL_RUSTC   := $(shell rustup which --toolchain $(TOOLCHAIN) rustc 2>/dev/null)
+HOST_TRIPLE  := $(shell $(TOOL_RUSTC) -vV 2>/dev/null | sed -n 's/^host: //p')
+RUSTC_COMMIT := $(shell $(TOOL_RUSTC) -vV 2>/dev/null | sed -n 's/^commit-hash: //p')
+SHELL_RUSTFLAGS := -C link-arg=-zstack-size=16777216 \
+                   --remap-path-prefix=$(RUSTUP_HOME_DIR)=/rustup \
+                   --remap-path-prefix=$(RUSTUP_HOME_DIR)/toolchains/$(TOOLCHAIN)-$(HOST_TRIPLE)/lib/rustlib/src/rust=/rustc/$(RUSTC_COMMIT) \
+                   --remap-path-prefix=$(CURDIR)/shell-guest=/shell-guest
+SHA256       := $(shell command -v sha256sum >/dev/null 2>&1 && echo sha256sum || echo shasum -a 256)
 
 # Local developer install (ADR-030/ADR-031). Mirrors the .pkg postinstall, but targets
 # the current user and binary instead of the console user, so `make install` sets up the
@@ -44,6 +63,7 @@ OIDC_CLIENT  := sandboxd
 OIDC_SCOPES  := openid profile email
 # Pinned guest digest, derived from CHECKSUMS.txt so it never drifts from the bundled wasm.
 GUEST_DIGEST := $(shell grep '$(GUEST_WASM)' $(CHECKSUMS) | awk '{print $$1}')
+SHELL_DIGEST := $(shell grep '$(SHELL_WASM)' $(CHECKSUMS) | awk '{print $$1}')
 
 .DEFAULT_GOAL := help
 
@@ -103,25 +123,62 @@ guest-build: ## Build the wasm32-wasip1 guest and copy it next to its manifest
 	cp $(GUEST_BUILT) $(GUEST_WASM)
 
 .PHONY: guest-verify
-guest-verify: ## Rebuild the guest from source and fail unless it matches the pinned digest
+guest-verify: python-guest-verify shell-guest-verify ## Rebuild both guests from source and fail unless each matches its pinned digest
+
+.PHONY: python-guest-verify
+python-guest-verify: ## Rebuild the Python guest and compare it with its pinned digest
 	@cd guest && RUSTFLAGS="$(GUEST_RUSTFLAGS)" \
 	  RUSTC="$$(rustup which --toolchain $(TOOLCHAIN) rustc)" \
 	  "$$(rustup which --toolchain $(TOOLCHAIN) cargo)" \
 	  build --locked --target $(GUEST_TARGET) --release
-	@built=$$(shasum -a 256 $(GUEST_BUILT) | awk '{print $$1}'); \
+	@built=$$($(SHA256) $(GUEST_BUILT) | awk '{print $$1}'); \
 	  if [ "$$built" = "$(GUEST_DIGEST)" ]; then echo "guest reproduces: $$built"; \
 	  else echo "guest MISMATCH: built $$built, pinned $(GUEST_DIGEST)"; exit 1; fi
 
+.PHONY: shell-guest-verify
+shell-guest-verify: ## Rebuild the shell guest and compare it with its pinned digest (any host)
+	@$(MAKE) --no-print-directory shell-guest-build-only
+	@built=$$($(SHA256) $(SHELL_BUILT) | awk '{print $$1}'); \
+	  if [ "$$built" = "$(SHELL_DIGEST)" ]; then echo "shell guest reproduces: $$built"; \
+	  else echo "shell guest MISMATCH: built $$built, pinned $(SHELL_DIGEST)"; exit 1; fi
+
 .PHONY: guest-checksum
-guest-checksum: ## Re-pin the guest sha256 into CHECKSUMS.txt
-	@digest=$$(shasum -a 256 $(GUEST_WASM) | awk '{print $$1}'); \
-	  { grep '^#' $(CHECKSUMS); echo "$$digest  $(GUEST_WASM)"; } > $(CHECKSUMS).tmp; \
+guest-checksum: ## Re-pin the Python guest sha256 into CHECKSUMS.txt (keeps the shell line)
+	@digest=$$($(SHA256) $(GUEST_WASM) | awk '{print $$1}'); \
+	  { grep '^#' $(CHECKSUMS); echo "$$digest  $(GUEST_WASM)"; grep '  $(SHELL_WASM)$$' $(CHECKSUMS) || true; } > $(CHECKSUMS).tmp; \
 	  mv $(CHECKSUMS).tmp $(CHECKSUMS); \
 	  echo "re-pinned $(GUEST_WASM): $$digest"
 
+# --- WASM guest (shell, ADR-043) ---------------------------------------------
+
+.PHONY: shell-guest
+shell-guest: shell-guest-build shell-guest-checksum ## Rebuild the shell guest and re-pin its checksum
+
+.PHONY: shell-guest-build-only
+shell-guest-build-only:
+	cd shell-guest && RUSTFLAGS="$(SHELL_RUSTFLAGS)" \
+	  RUSTC="$$(rustup which --toolchain $(TOOLCHAIN) rustc)" \
+	  "$$(rustup which --toolchain $(TOOLCHAIN) cargo)" \
+	  build --locked --target $(GUEST_TARGET) --release
+
+.PHONY: shell-guest-build
+shell-guest-build: shell-guest-build-only ## Build the shell guest and copy it next to its manifest
+	cp $(SHELL_BUILT) $(SHELL_WASM)
+
+.PHONY: shell-guest-checksum
+shell-guest-checksum: ## Re-pin the shell guest sha256 into CHECKSUMS.txt (keeps the Python line)
+	@digest=$$($(SHA256) $(SHELL_WASM) | awk '{print $$1}'); \
+	  { grep -v '  $(SHELL_WASM)$$' $(CHECKSUMS); echo "$$digest  $(SHELL_WASM)"; } > $(CHECKSUMS).tmp; \
+	  mv $(CHECKSUMS).tmp $(CHECKSUMS); \
+	  echo "re-pinned $(SHELL_WASM): $$digest"
+
+.PHONY: guest-test
+guest-test: ## Unit tests of the shell guest on the native target
+	cd shell-guest && "$$(rustup which --toolchain $(TOOLCHAIN) cargo)" test --locked
+
 .PHONY: checksum-verify
 checksum-verify: ## Verify the guest artefact matches CHECKSUMS.txt (fail-closed)
-	@grep -vE '^#|^[[:space:]]*$$' $(CHECKSUMS) | shasum -a 256 -c -
+	@grep -vE '^#|^[[:space:]]*$$' $(CHECKSUMS) | $(SHA256) -c -
 
 # --- Coverage ----------------------------------------------------------------
 # Source-based coverage via cargo-llvm-cov (requires: cargo install cargo-llvm-cov
@@ -219,3 +276,4 @@ ci: fmt-check clippy build test-integration ## Reproduce the CI pipeline locally
 clean: ## Remove build artefacts (daemon and guest)
 	cargo clean
 	cd guest && cargo clean
+	cd shell-guest && cargo clean

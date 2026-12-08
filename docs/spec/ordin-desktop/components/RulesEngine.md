@@ -1,6 +1,6 @@
 # SPEC: Rules Engine
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (SA-RECON-12 carries `limit_seconds`; approved by the user on 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-02-28 (RE-WT-1, a coding task's commands in its own worktree; Approved by the user 2026-02-28)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (SA-RECON-12 carries `limit_seconds`; approved by the user on 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-02-28 (RE-WT-1, a coding task's commands in its own worktree; Approved by the user 2026-02-28) · amended 2026-12-08 (ADR-138: a refused command points to the sandbox, RE-RUN-1; Approved by the user 2026-12-08)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-rules` · **Build phase:** 3 · **Programs:** D P A
@@ -1713,6 +1713,25 @@ None.
 > **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136, which supersedes ADR-053's worktree per coding task (ProjectService.md PRJ-FBR-1 to PRJ-FBR-14).
 
 - **RE-FBR-1** RE-WT-1 is withdrawn for new runs: a coding run's commands run in the linked repository's own folder (ProjectService.md PRJ-FBR-2), which is not under the application data root, so K.1.1 decides them as any command in a person's folder. RE-WT-1's exception stays only so that a folder left under `<app_data_root>/worktrees/` by an earlier version is decided as before until the Project Service prunes it (PRJ-FBR-11).
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-08 — A refused command points to the sandbox (RE-RUN-1) (ADR-138 item 5; Approved 2026-12-08)
+
+> **Status:** Approved by the user 2026-12-08 ("approve"). **derivedFromHld:** 0.96.0. Counterparts: OrdinHost.md OH-RUN-1 to OH-RUN-3; Sandbox.md SBX-SAVE-1 to SBX-SAVE-4. Evidence read: D.5.3 (`app.shell`, deny "this agent may not run commands"); `crates/ordin-rules/src/decide.rs` (`NO_COMMANDS`); the smoke test of 2026-12-08 (the document agent's `bash` denied by `app.shell` with no other route named).
+
+- **RE-RUN-1 The reason names the way that works.** D.5.3's deny reason becomes: "Commands do not run on this computer. Run scripts with the sandbox tools (python_sandbox, shell_sandbox); they read this workspace's folders and save with saveTo." When `shell_sandbox` is not offered (SBX-SAVE-4), the reason names `python_sandbox` only. The decision, its source and its rule id (`app_shell_policy`, `app.shell`) are unchanged: shell access for agents that are not `system_changing` stays refused (ADR-031).
+
+```gherkin
+Feature: A refused command points to the sandbox (RE-RUN-1)
+
+  Scenario: The document agent tries bash
+    When a document_only agent calls bash
+    Then the call is denied by app.shell
+    And the reason names python_sandbox and saveTo
+```
 
 ### Gaps
 

@@ -173,6 +173,11 @@ export interface StorageLabels {
   kept: string;
   /** A locked part with no words, by its element name (`editor-kept-piece`). */
   piece: (name: string) => string;
+  /**
+   * Draws a diagram part in its locked block (SM-CE-DG-5): given the block, which holds the part's words, and
+   * the diagram; returns what stops it. Absent, a diagram part is drawn as its words.
+   */
+  diagram?: (block: HTMLElement, part: DiagramPart) => () => void;
 }
 
 const reading = (raw: string, labels: StorageLabels): string => {
@@ -192,6 +197,32 @@ const KeptStorage = Node.create<StorageLabels>({
   parseHTML: () => [{ tag: 'div[data-ordin-kept-storage]' }],
   renderHTML({ node }) {
     return ['div', { 'data-ordin-kept-storage': '', class: 'kept', contenteditable: 'false', title: this.options.kept }, reading(node.attrs.raw as string, this.options)];
+  },
+  // A diagram part is drawn in its block; it stays an atom written back as its slice (SM-CE-DG-5).
+  // spec: ordin-desktop/components/ScreensModule#SM-CE-DG-5
+  addNodeView() {
+    const options = this.options;
+    const draw = options.diagram;
+    if (draw === undefined) return null;
+    return ({ node }) => {
+      const raw = String(node.attrs.raw ?? '');
+      const dom = document.createElement('div');
+      dom.setAttribute('data-ordin-kept-storage', '');
+      dom.className = 'kept';
+      dom.contentEditable = 'false';
+      dom.title = options.kept;
+      dom.textContent = reading(raw, options);
+      const part = diagramPart(raw);
+      const stop = part === null ? undefined : draw(dom, part);
+      return {
+        dom,
+        update: (next) => next.type === node.type && next.attrs.raw === raw,
+        ignoreMutation: () => true,
+        // The diagram's own buttons (the draw.io viewer's page tabs and source switch) keep their presses.
+        stopEvent: (event) => event.target instanceof Element && event.target.closest('button') !== null,
+        destroy: () => stop?.(),
+      };
+    };
   },
 });
 
@@ -479,4 +510,154 @@ export function exact(source: string, labels: StorageLabels = { kept: '', piece:
   } catch {
     return false;
   }
+}
+
+// ---- Diagrams on a page (SM-CE-DG-1 to SM-CE-DG-4) ----
+
+/** A Mermaid or draw.io diagram kept as one of the page's attachments (SM-CE-DG-1). */
+export interface DiagramPart {
+  kind: 'mermaid' | 'drawio';
+  /** The diagram name: the attachment's name as the macro gives it. */
+  name: string;
+}
+
+const START_TAG = /^<[A-Za-z][\w:.-]*(?:\s+[\w:.-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'))?)*\s*>/;
+
+/** An element's text, its tags removed and its references read. */
+function elementText(slice: string): string {
+  return slice
+    .replace(START_TAG, '')
+    .replace(/<\/[^>]*>$/, '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+const attr = (element: StorageElement, name: string): string | undefined => element.attrs.find(([a]) => a.toLowerCase() === name)?.[1];
+
+/** The diagram a kept part is, or null when it is not one (SM-CE-DG-1). */
+// spec: ordin-desktop/components/ScreensModule#SM-CE-DG-1
+export function diagramPart(raw: string): DiagramPart | null {
+  let items: Item[];
+  try {
+    items = topLevel(raw);
+  } catch {
+    return null;
+  }
+  const elements = items.filter((i): i is Extract<Item, { type: 'element' }> => i.type === 'element');
+  const top = elements[0]?.element;
+  if (elements.length !== 1 || top === undefined || top.name !== 'ac:structured-macro') return null;
+  const macro = (attr(top, 'ac:name') ?? '').toLowerCase();
+  const kind = macro.startsWith('mermaid') ? 'mermaid' : macro === 'drawio' || macro === 'inc-drawio' ? 'drawio' : null;
+  if (kind === null) return null;
+  const params = new Map<string, string>();
+  for (const child of top.children) {
+    const key = attr(child, 'ac:name');
+    if (child.name === 'ac:parameter' && key !== undefined && !params.has(key)) params.set(key, elementText(raw.slice(child.start - top.start, child.end - top.start)).trim());
+  }
+  for (const key of ['filename', 'diagramName', 'name']) {
+    const name = params.get(key);
+    if (name !== undefined && name !== '') return { kind, name };
+  }
+  return null;
+}
+
+/** Whether the page holds a diagram part (SM-CE-DG-7). False for a page that does not split. */
+export function hasDiagrams(source: string): boolean {
+  try {
+    return splitStorage(source).some((p) => p.kind === 'kept' && diagramPart(p.raw) !== null);
+  } catch {
+    return false;
+  }
+}
+
+/** The paths tried for a diagram's file, in order (SM-CE-DG-2). */
+// spec: ordin-desktop/components/ScreensModule#SM-CE-DG-2
+export function diagramPaths(pagePath: string, part: DiagramPart): string[] {
+  const base = `${pagePath.replace(/\.confluence\.xhtml$/i, '')}/${part.name.replace(/\//g, '∕')}`;
+  return part.kind === 'drawio' ? [base, `${base}.drawio`, `${base}.png`] : [base];
+}
+
+const MERMAID_KEYWORDS = new Set(['graph', 'flowchart', 'sequenceDiagram', 'classDiagram', 'stateDiagram', 'stateDiagram-v2', 'erDiagram', 'journey', 'gantt', 'pie', 'mindmap', 'timeline', 'gitGraph', 'quadrantChart', 'requirementDiagram', 'C4Context', 'block-beta', 'sankey-beta', 'xychart-beta']);
+
+const isMermaid = (text: string): boolean => {
+  const trimmed = text.trimStart();
+  if (trimmed.startsWith('%%{')) return true;
+  const first = /^[^\s;]+/.exec(trimmed)?.[0] ?? '';
+  return MERMAID_KEYWORDS.has(first);
+};
+
+/** A Mermaid attachment's diagram text, or null when it holds none (SM-CE-DG-3). */
+// spec: ordin-desktop/components/ScreensModule#SM-CE-DG-3
+export function mermaidText(text: string): string | null {
+  if (!text.trimStart().startsWith('{')) return text.trim() === '' ? null : text;
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const search = (v: unknown): string | null => {
+    if (typeof v === 'string') return isMermaid(v) ? v : null;
+    if (Array.isArray(v)) {
+      for (const item of v) {
+        const found = search(item);
+        if (found !== null) return found;
+      }
+      return null;
+    }
+    if (typeof v === 'object' && v !== null) {
+      for (const item of Object.values(v)) {
+        const found = search(item);
+        if (found !== null) return found;
+      }
+    }
+    return null;
+  };
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? search(value) : null;
+}
+
+/** The names of a draw.io file's pages, "Page <n>" for one without a name (SM-CE-DG-4). */
+// spec: ordin-desktop/components/ScreensModule#SM-CE-DG-4
+export function drawioPages(xml: string, unnamed: (n: number) => string): string[] {
+  const out: string[] = [];
+  for (const m of xml.matchAll(/<diagram\b([^>]*)>/g)) {
+    const name = /\bname\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(m[1] ?? '');
+    const value = name?.[1] ?? name?.[2] ?? '';
+    out.push(value === '' ? unnamed(out.length + 1) : elementText(value));
+  }
+  return out;
+}
+
+/** What a diagram part is drawn as, from its file's preview (SM-CE-DG-3, SM-CE-DG-4). */
+export type DiagramDrawing =
+  | { kind: 'mermaid'; text: string }
+  | { kind: 'drawio'; xml: string; pages: string[] }
+  | { kind: 'image'; mediaType: string; bytes: string };
+
+/** A preview of the file, as far as a diagram needs it (the `Preview` of `files.preview`). */
+export type DiagramPreview =
+  | { kind: 'text'; text: string }
+  | { kind: 'diagram'; xml: string; pages: string[] }
+  | { kind: 'image'; media_type: string; bytes_b64: string }
+  | { kind: string };
+
+/** The drawing for a part from its file's preview, or null when the file holds no diagram. */
+export function diagramDrawing(part: DiagramPart, preview: DiagramPreview, unnamed: (n: number) => string): DiagramDrawing | null {
+  if (part.kind === 'mermaid') {
+    if (preview.kind !== 'text' || !('text' in preview)) return null;
+    const text = mermaidText(preview.text);
+    return text === null ? null : { kind: 'mermaid', text };
+  }
+  if (preview.kind === 'diagram' && 'xml' in preview) return { kind: 'drawio', xml: preview.xml, pages: preview.pages };
+  if (preview.kind === 'text' && 'text' in preview && preview.text.trimStart().startsWith('<mxfile')) {
+    return { kind: 'drawio', xml: preview.text, pages: drawioPages(preview.text, unnamed) };
+  }
+  if (preview.kind === 'image' && 'bytes_b64' in preview) return { kind: 'image', mediaType: preview.media_type, bytes: preview.bytes_b64 };
+  return null;
 }

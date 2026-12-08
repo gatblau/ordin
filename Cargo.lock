@@ -6590,13 +6590,18 @@ name = "ordin-host"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "base64 0.22.1",
  "chrono",
  "futures",
+ "ordin-agent-folders",
  "ordin-approval",
  "ordin-checker",
+ "ordin-confluence",
  "ordin-crew-orchestrator",
  "ordin-files",
  "ordin-host",
+ "ordin-identity",
+ "ordin-jira",
  "ordin-journal",
  "ordin-knowledge",
  "ordin-localisation",
@@ -6611,9 +6616,11 @@ dependencies = [
  "ordin-runtime-adapter",
  "ordin-service-api",
  "ordin-session-supervisor",
+ "ordin-sharepoint",
  "ordin-types",
  "ordin-usage-planner",
  "ordin-workspaces",
+ "reqwest 0.13.5",
  "saphyr",
  "schemars 1.2.3",
  "semver",
@@ -6627,7 +6634,9 @@ dependencies = [
  "tokio-util",
  "tracing",
  "tracing-subscriber",
+ "url",
  "uuid",
+ "wiremock",
 ]
 
 [[package]]
@@ -7321,6 +7330,7 @@ dependencies = [
  "bytes",
  "getrandom 0.3.4",
  "ordin-approval",
+ "ordin-files",
  "ordin-identity",
  "ordin-journal",
  "ordin-mcp-front",

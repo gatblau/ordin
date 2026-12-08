@@ -140,7 +140,15 @@ struct World {
 
 /// The document agent in W with the four commands, the linked folder "Docs" on which it holds no grant.
 async fn world(profile: &str, authority: &str, commands: Vec<DirectoryCommand>) -> World {
-    let f = fixture().await;
+    world_on(fixture().await, profile, authority, commands).await
+}
+
+async fn world_on(
+    f: Fixture,
+    profile: &str,
+    authority: &str,
+    commands: Vec<DirectoryCommand>,
+) -> World {
     let mut agent = agent("Document agent");
     agent.commands = commands;
     agent.authority = authority.to_owned();
@@ -1467,7 +1475,10 @@ async fn edge_a_free_text_task_gains_the_sentence_after_a_blank_line() {
     .await
     .unwrap();
     let tasks = w.tasks();
-    let expected = format!("Compare the quotes\n\n{}", results_sentence(&w));
+    let expected = format!(
+        "Compare the quotes\n\n{}\n\n{PLAN_FIRST}",
+        results_sentence(&w)
+    );
     assert_eq!(tasks[0].0.free_text.as_deref(), Some(expected.as_str()));
     assert!(tasks[0].0.arguments.is_empty());
 }
@@ -1996,11 +2007,11 @@ fn edge_the_directory_tells_ordin_to_fill_a_tasks_inputs() {
 // spec: ordin-desktop/components/OrdinHost#OH-TF-6
 // Advanced to 1.4.0 by OH-TOP-2 (amended January 2026 (user decision; Approved by the user January 2026)).
 // spec: ordin-desktop/components/OrdinHost#OH-TOP-2
-// Advanced to 1.6.0 by OH-CMD-3.
+// Advanced to 1.6.0 by OH-CMD-3, then to 1.7.0 by ADR-138 (find_files and save_in).
 // spec: ordin-desktop/components/OrdinHost#OH-CMD-3
 #[test]
-fn edge_the_fixed_instructions_version_is_1_6_0() {
-    assert_eq!(crate::FIXED_INSTRUCTIONS_VERSION, "1.6.0");
+fn edge_the_fixed_instructions_version_is_1_7_0() {
+    assert_eq!(crate::FIXED_INSTRUCTIONS_VERSION, "1.7.0");
 }
 
 // Scenario: Happy path — Dismiss on a task's form starts nothing and Ordin is told (OH-DIS-2)
@@ -2263,7 +2274,7 @@ fn own_folder(w: &World) -> PlaceId {
 /// OH-SUB-4: what the agent is told for `folder`.
 fn own_sentence(folder: &str) -> String {
     format!(
-        "Save the files this task makes in {OWN_ROOT}/{folder}. Create that folder if it is missing. Name each file by what it holds, in a few words; if the name is taken, add (2). Do not change other files in {OWN_ROOT}."
+        "Save the files this task makes in {OWN_ROOT}/{folder}. Name each file by what it holds, in a few words; if the name is taken, add (2). Do not change other files in {OWN_ROOT}."
     )
 }
 
@@ -2539,7 +2550,8 @@ async fn edge_other_is_never_offered_nor_written_to() {
     );
 }
 
-// Scenario: Edge — a team workspace keeps its results folder (OH-OUT-1)
+// Scenario: Edge — a team workspace keeps its results folder (OH-OUT-1); the agent's read on the
+// own folder (OH-FIND-5) is not an output grant.
 #[tokio::test]
 async fn edge_a_team_workspace_keeps_its_results_folder() {
     let w = documents_world().await;
@@ -2549,8 +2561,12 @@ async fn edge_a_team_workspace_keeps_its_results_folder() {
         .await
         .unwrap();
     assert_eq!(results_arguments(&w.tasks()[0]), vec![results_sentence(&w)]);
-    assert!(!w.grants().iter().any(|(_, p, _)| *p == own));
-    assert_eq!(w.f.f.count("workspaces.own_folder"), 0);
+    assert!(!w
+        .grants()
+        .iter()
+        .any(|(_, p, a)| *p == own && *a == Some(FolderAccess::ReadAndChange)));
+    // Read once, for OH-FIND-5's read grant only; OH-OUT-1 does not look for it.
+    assert_eq!(w.f.f.count("workspaces.own_folder"), 1);
 }
 
 // Scenario: Edge — a coding task is not given an output folder; it asks for the summary only
@@ -2583,7 +2599,10 @@ async fn edge_a_coding_task_gets_no_own_folder() {
     let tasks = w.tasks();
     assert_eq!(tasks[0].1, WorkKind::Code);
     assert!(results_arguments(&tasks[0]).is_empty());
-    assert!(!w.grants().iter().any(|(_, p, _)| *p == own));
+    assert!(!w
+        .grants()
+        .iter()
+        .any(|(_, p, a)| *p == own && *a == Some(FolderAccess::ReadAndChange)));
     assert_eq!(
         tasks[0].0.summary.as_deref(),
         Some("Apply phase 2 of the key rotation plan")
@@ -2654,7 +2673,9 @@ async fn error_a_failure_leaves_the_sentence_out_and_the_task_starts() {
         assert_eq!(tasks.len(), 1, "{call}: the task starts");
         assert!(results_arguments(&tasks[0]).is_empty(), "{call}");
         assert!(
-            !w.grants().iter().any(|(_, p, _)| *p == own),
+            !w.grants()
+                .iter()
+                .any(|(_, p, a)| *p == own && *a == Some(FolderAccess::ReadAndChange)),
             "{call}: no grant"
         );
     }
@@ -2689,7 +2710,7 @@ async fn edge_a_kind_is_accepted_and_ignored() {
     .await
     .unwrap();
     let expected = format!(
-        "Turn these notes into something I can send\n\n{}",
+        "Turn these notes into something I can send\n\n{}\n\n{PLAN_FIRST}",
         own_sentence("Unsorted")
     );
     assert_eq!(w.tasks()[0].0.free_text.as_deref(), Some(expected.as_str()));
@@ -2791,9 +2812,10 @@ async fn edge_no_room_or_one_already_there_adds_no_plan_first() {
     assert_eq!(room.len(), 50);
 }
 
-// Scenario: Edge case — Ordin's own brief is unchanged (OH-PLF-1)
+// OH-PLF-2 replaces OH-PLF-1's edge case: a delegated command without a form is asked too.
+// spec: ordin-desktop/components/OrdinHost#OH-PLF-2
 #[tokio::test]
-async fn edge_a_delegated_command_without_a_form_gets_no_plan_first() {
+async fn edge_a_delegated_command_without_a_form_gets_plan_first() {
     let w = documents_world().await;
     w.f.workspaces.folders.lock().unwrap()[0].granted = true;
     w.f.inspector.agents.lock().unwrap()[0]
@@ -2814,5 +2836,622 @@ async fn edge_a_delegated_command_without_a_form_gets_no_plan_first() {
     )
     .await
     .unwrap();
-    assert!(plan_first_values(&w.tasks()[0]).is_empty());
+    assert_eq!(
+        plan_first_values(&w.tasks()[0]),
+        vec![PLAN_FIRST.to_owned()]
+    );
+}
+
+// Scenario: Happy path — a brief in the person's words (OH-PLF-2)
+// spec: ordin-desktop/components/OrdinHost#OH-PLF-2
+#[tokio::test]
+async fn happy_path_a_free_text_brief_ends_with_plan_first() {
+    let w = documents_world().await;
+    w.f.workspaces.folders.lock().unwrap()[0].granted = true;
+    w.f.open().await;
+    w.f.tool(
+        "delegate",
+        json!({
+            "agent": w.agent.agent_instance_id.to_string(),
+            "brief": "Add bluestuff-approach.md to memory"
+        }),
+    )
+    .await
+    .unwrap();
+    let task = &w.tasks()[0];
+    let text = task.0.free_text.clone().unwrap_or_default();
+    assert!(
+        text.starts_with("Add bluestuff-approach.md to memory\n\n"),
+        "{text}"
+    );
+    assert!(text.ends_with(&format!("\n\n{PLAN_FIRST}")), "{text}");
+    assert!(
+        plan_first_values(task).is_empty(),
+        "free text gains no argument"
+    );
+}
+
+// Scenario: Edge — Ordin already asked for a plan (OH-PLF-2)
+#[tokio::test]
+async fn edge_a_brief_that_already_asks_for_a_plan_is_not_asked_twice() {
+    let w = documents_world().await;
+    w.f.workspaces.folders.lock().unwrap()[0].granted = true;
+    w.f.open().await;
+    let brief = format!("Add bluestuff-approach.md to memory.\n\n{PLAN_FIRST}");
+    w.f.tool(
+        "delegate",
+        json!({ "agent": w.agent.agent_instance_id.to_string(), "brief": brief }),
+    )
+    .await
+    .unwrap();
+    let text = w.tasks()[0].0.free_text.clone().unwrap_or_default();
+    assert_eq!(text.matches("Plan first:").count(), 1, "{text}");
+}
+
+// OH-PLF-2 `full`: a free text that would pass 8,000 characters gains nothing.
+#[tokio::test]
+async fn edge_a_free_text_with_no_room_gains_no_plan_first() {
+    let ws = ordin_types::WorkspaceId::new();
+    let added = 2 + PLAN_FIRST.chars().count();
+    let mut args = Vec::new();
+    let mut fits = Some("é".repeat(8_000 - added));
+    assert!(crate::tools::add_plan_first_to_task(
+        ws, None, &mut args, &mut fits
+    ));
+    assert_eq!(fits.expect("text").chars().count(), 8_000);
+    let long = "é".repeat(8_001 - added);
+    let mut over = Some(long.clone());
+    assert!(!crate::tools::add_plan_first_to_task(
+        ws, None, &mut args, &mut over
+    ));
+    assert_eq!(over, Some(long));
+    assert!(args.is_empty());
+}
+
+// ---------------------------------------------------------------- OH-SAVE-1 to OH-SAVE-6, OH-DEST-1 to OH-DEST-3
+
+const DOCS_ROOT: &str = "/Users/asha/Documents/documents";
+
+/// W links "Docs", a person's folder at DOCS_ROOT that the agent may only read; its own folder is
+/// at OWN_ROOT. Answers the own folder's place.
+async fn save_world() -> (World, PlaceId) {
+    save_world_on(documents_world().await).await
+}
+
+/// `save_world` with the agents offered the sandbox's tools (OH-RUN-1).
+async fn sandbox_save_world() -> (World, PlaceId) {
+    let mut config = crate::testkit::config();
+    config.sandbox_offered = true;
+    let f = fixture_with(config, crate::testkit::policy()).await;
+    let w = world_on(
+        f,
+        "urn:ordin:default:workspaces:document-agent",
+        "document_only",
+        vec![summarise_command(), compare_command(), draft_command()],
+    )
+    .await;
+    save_world_on(w).await
+}
+
+async fn save_world_on(w: World) -> (World, PlaceId) {
+    w.f.open().await;
+    let own = own_folder(&w);
+    w.f.files
+        .places
+        .lock()
+        .unwrap()
+        .insert(w.docs, DOCS_ROOT.to_owned());
+    w.f.files.kinds.lock().unwrap().insert(
+        w.docs,
+        ordin_types::domain::places::PlaceKind::PersonsFolder,
+    );
+    w.f.files
+        .kinds
+        .lock()
+        .unwrap()
+        .insert(own, ordin_types::domain::places::PlaceKind::WorkspaceFolder);
+    held(&w, w.docs, FolderAccess::Read);
+    (w, own)
+}
+
+/// The agent holds `access` on `place`, as the Workspace Service answers it.
+fn held(w: &World, place: PlaceId, access: FolderAccess) {
+    let mut grants = w.f.workspaces.grants.lock().unwrap();
+    grants.retain(|g| g.place_id != place);
+    grants.push(ordin_types::domain::places::FolderGrant {
+        id: ordin_types::FolderGrantId::new(),
+        workspace_id: w.f.ws,
+        grantee: ordin_types::domain::places::Grantee::AgentInstance {
+            agent_instance_id: w.agent.agent_instance_id,
+        },
+        place_id: place,
+        access,
+        granted_at: ordin_types::time::Timestamp::now(),
+    });
+}
+
+impl World {
+    async fn delegate_saving(
+        &self,
+        save_in: Option<&str>,
+    ) -> Result<ordin_mcp_front::ToolOutput, ordin_mcp_front::ToolFailure> {
+        let mut args = json!({
+            "agent": self.agent.agent_instance_id.to_string(),
+            "brief": "Write up the casino approach",
+        });
+        if let Some(save_in) = save_in {
+            args["save_in"] = json!(save_in);
+        }
+        self.f.tool("delegate", args).await
+    }
+
+    fn free_text(&self) -> String {
+        self.tasks()[0].0.free_text.clone().unwrap_or_default()
+    }
+
+    /// Ends the first task's run and waits for its end to be handled.
+    async fn end_first_run(&self) {
+        let run_id = self.f.supervisor.task_runs.lock().unwrap()[0];
+        self.f.supervisor.end(run_id);
+        let host = self.f.host.clone();
+        assert!(
+            eventually(move || !crate::host::lock(&host.state).finish.contains_key(&run_id)).await
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+}
+
+fn docs_sentence(folder: &str) -> String {
+    format!(
+        "Save the files this task makes in {DOCS_ROOT}/{folder}. Name each file by what it holds, in a few words; if the name is taken, add (2). Do not change other files in {DOCS_ROOT}."
+    )
+}
+
+// Scenario: Happy path — saved where the person said (OH-SAVE-1 to OH-SAVE-5, OH-DEST-1)
+// spec: ordin-desktop/components/OrdinHost#OH-SAVE-1
+// spec: ordin-desktop/components/OrdinHost#OH-SAVE-3
+// spec: ordin-desktop/components/OrdinHost#OH-SAVE-4
+// spec: ordin-desktop/components/OrdinHost#OH-SAVE-5
+// spec: ordin-desktop/components/OrdinHost#OH-DEST-1
+#[tokio::test]
+async fn happy_path_saved_where_the_person_said() {
+    let (w, _) = save_world().await;
+    answers(&w, &[Ok(r#"{"summary":"Write up the casino approach"}"#)]);
+    let out = w
+        .delegate_saving(Some("docs/casino//./docs"))
+        .await
+        .unwrap();
+    assert_eq!(out.text, "Started: Document agent is working on it.");
+    assert!(
+        w.free_text().contains(&docs_sentence("casino/docs")),
+        "{}",
+        w.free_text()
+    );
+    assert!(w.grants().contains(&(
+        w.agent.agent_instance_id,
+        w.docs,
+        Some(FolderAccess::ReadAndChange)
+    )));
+    // No subject folder: the one question asks for the summary only, and nothing is unsorted.
+    let q = asked(&w);
+    assert_eq!(q.len(), 1);
+    assert!(!q[0].input.contains("FOLDERS:"), "{}", q[0].input);
+    assert_eq!(
+        w.tasks()[0].0.summary.as_deref(),
+        Some("Write up the casino approach")
+    );
+    assert!(crate::host::lock(&w.f.host.state).unsorted.is_empty());
+    assert_eq!(
+        *w.f.files.created.lock().unwrap(),
+        vec![
+            (w.docs, "casino".to_owned()),
+            (w.docs, "casino/docs".to_owned())
+        ]
+    );
+    // The run ends: read again, and a person's folder is left as made.
+    held(&w, w.docs, FolderAccess::ReadAndChange);
+    w.end_first_run().await;
+    assert_eq!(
+        w.grants().last(),
+        Some(&(w.agent.agent_instance_id, w.docs, Some(FolderAccess::Read)))
+    );
+    assert!(w.f.files.removed.lock().unwrap().is_empty());
+}
+
+// Scenario: Happy path — a script runs without asking (OH-RUN-1, OH-RUN-2)
+// spec: ordin-desktop/components/OrdinHost#OH-RUN-1
+// spec: ordin-desktop/components/OrdinHost#OH-RUN-2
+#[tokio::test]
+async fn happy_path_a_script_runs_without_asking() {
+    let (w, _) = sandbox_save_world().await;
+    answers(&w, &[Ok(r#"{"summary":"Write up the casino approach"}"#)]);
+    w.delegate_saving(Some("docs/casino/docs")).await.unwrap();
+    let expected = format!(
+        "Save the files this task makes in {DOCS_ROOT}/casino/docs. Run any script with the sandbox tools, not with commands; to save a script's file there, use saveTo with place id `{}` and a path under `casino/docs`. Name each file by what it holds",
+        w.docs
+    );
+    assert!(w.free_text().contains(&expected), "{}", w.free_text());
+    // The agent holds read and change on the place for the run, so `saveTo` may write there.
+    assert!(w.grants().contains(&(
+        w.agent.agent_instance_id,
+        w.docs,
+        Some(FolderAccess::ReadAndChange)
+    )));
+
+    // Without the sandbox's tools the sentence is left out.
+    let (w, _) = save_world().await;
+    w.delegate_saving(Some("docs/casino/docs")).await.unwrap();
+    assert!(!w.free_text().contains("saveTo"), "{}", w.free_text());
+}
+
+// OH-RUN-2 for the own folder's subject sentence (OH-SUB-4).
+// spec: ordin-desktop/components/OrdinHost#OH-RUN-2
+#[tokio::test]
+async fn the_subject_sentence_names_the_own_folder_for_save_to() {
+    let (w, own) = sandbox_save_world().await;
+    answers(
+        &w,
+        &[Ok(
+            r#"{"summary":"s","category":"Finance","sub_category":"Budgets"}"#,
+        )],
+    );
+    w.delegate_saving(None).await.unwrap();
+    assert!(
+        w.free_text().contains(&format!(
+            "use saveTo with place id `{own}` and a path under `Finance/Budgets`."
+        )),
+        "{}",
+        w.free_text()
+    );
+}
+
+// OH-SAVE-4: a grant the person changed during the run is left as they set it; a grant the agent
+// already held is not made, so nothing is set back.
+// spec: ordin-desktop/components/OrdinHost#OH-SAVE-4
+#[tokio::test]
+async fn edge_a_grant_the_person_changed_or_already_held_is_left() {
+    let (w, _) = save_world().await;
+    w.delegate_saving(Some("Docs/casino")).await.unwrap();
+    // The person took the grant back to Read during the run.
+    held(&w, w.docs, FolderAccess::Read);
+    let before = w.grants().len();
+    w.end_first_run().await;
+    assert_eq!(w.grants().len(), before);
+
+    let (w, _) = save_world().await;
+    held(&w, w.docs, FolderAccess::ReadAndChange);
+    w.delegate_saving(Some("Docs")).await.unwrap();
+    assert!(w
+        .free_text()
+        .contains(&format!("Save the files this task makes in {DOCS_ROOT}. ")));
+    assert!(!w
+        .grants()
+        .iter()
+        .any(|(_, p, a)| *p == w.docs && *a == Some(FolderAccess::ReadAndChange)));
+    assert!(w.f.files.created.lock().unwrap().is_empty());
+}
+
+// Scenario: Happy path — the subject folder is made first (OH-DEST-1, OH-DEST-2)
+// spec: ordin-desktop/components/OrdinHost#OH-DEST-1
+// spec: ordin-desktop/components/OrdinHost#OH-DEST-2
+#[tokio::test]
+async fn happy_path_the_subject_folder_is_made_first() {
+    let (w, own) = save_world().await;
+    answers(&w, &[Err("RA_DEADLINE")]);
+    w.delegate_saving(None).await.unwrap();
+    assert_eq!(
+        *w.f.files.created.lock().unwrap(),
+        vec![(own, "Unsorted".to_owned())]
+    );
+    assert!(
+        w.free_text().contains(&own_sentence("Unsorted")),
+        "{}",
+        w.free_text()
+    );
+    assert!(!w.free_text().contains("Create that folder"));
+}
+
+// Error Table: OH-DEST-1's create_folder fails → the sentence is given and the task starts.
+// spec: ordin-desktop/components/OrdinHost#OH-DEST-2
+#[tokio::test]
+async fn error_a_folder_not_made_still_starts_the_task() {
+    let (w, _) = save_world().await;
+    w.f.f.always("files.create_folder", "FILE_IO", true);
+    let out = w.delegate_saving(Some("Docs/casino/docs")).await.unwrap();
+    assert_eq!(out.text, "Started: Document agent is working on it.");
+    assert!(w.free_text().contains(&docs_sentence("casino/docs")));
+}
+
+// Scenario: Edge — an unused folder is tidied (OH-DEST-3)
+// spec: ordin-desktop/components/OrdinHost#OH-DEST-3
+#[tokio::test]
+async fn edge_an_unused_folder_is_tidied() {
+    let (w, own) = save_world().await;
+    answers(
+        &w,
+        &[Ok(
+            r#"{"summary":"Plan the budget","category":"Finance","sub_category":"Budgets"}"#,
+        )],
+    );
+    w.delegate_saving(None).await.unwrap();
+    assert!(w.free_text().contains(&own_sentence("Finance/Budgets")));
+    w.end_first_run().await;
+    assert_eq!(
+        *w.f.files.removed.lock().unwrap(),
+        vec![
+            (own, "Finance/Budgets".to_owned()),
+            (own, "Finance".to_owned())
+        ]
+    );
+}
+
+// OH-DEST-3: a folder that holds a file stops the walk; nothing above it is removed.
+// spec: ordin-desktop/components/OrdinHost#OH-DEST-3
+#[tokio::test]
+async fn edge_a_folder_with_files_stops_the_tidy() {
+    let (w, own) = save_world().await;
+    w.f.files
+        .not_empty
+        .lock()
+        .unwrap()
+        .push("Finance/Budgets".to_owned());
+    answers(
+        &w,
+        &[Ok(
+            r#"{"summary":"Plan the budget","category":"Finance","sub_category":"Budgets"}"#,
+        )],
+    );
+    w.delegate_saving(None).await.unwrap();
+    w.end_first_run().await;
+    assert!(w.f.files.removed.lock().unwrap().is_empty());
+    // A save_in in the own folder is tidied too.
+    let (w, own2) = save_world().await;
+    let name = w.f.workspaces.name.lock().unwrap().clone();
+    w.delegate_saving(Some(&format!("{name}/Drafts")))
+        .await
+        .unwrap();
+    w.end_first_run().await;
+    assert_eq!(
+        *w.f.files.removed.lock().unwrap(),
+        vec![(own2, "Drafts".to_owned())]
+    );
+    let _ = own;
+}
+
+// Scenario: Error — save_in names an unknown place (OH-SAVE-2)
+// spec: ordin-desktop/components/OrdinHost#OH-SAVE-2
+#[tokio::test]
+async fn error_save_in_names_an_unknown_place() {
+    let (w, _) = save_world().await;
+    let name = w.f.workspaces.name.lock().unwrap().clone();
+    let e = w
+        .delegate_saving(Some("elsewhere/notes"))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code, "OH_INPUT_INVALID");
+    assert_eq!(
+        e.message,
+        format!(
+            "save_in must start with the workspace's name or a linked folder's name: {name}, Docs."
+        )
+    );
+    assert!(w.tasks().is_empty());
+}
+
+// Error Table: save_in's path fails a rule of OH-SAVE-2 → nothing starts.
+// spec: ordin-desktop/components/OrdinHost#OH-SAVE-2
+#[tokio::test]
+async fn error_save_in_paths_that_break_a_rule() {
+    let (w, _) = save_world().await;
+    let deep = format!("Docs/{}", vec!["a"; 21].join("/"));
+    let long = format!("Docs/{}", "a".repeat(1000));
+    for bad in [
+        "",
+        "Docs/../elsewhere",
+        "Docs/knowledge/notes",
+        "Docs/notes/.git",
+        "Docs/a:b",
+        deep.as_str(),
+        long.as_str(),
+    ] {
+        let e = w.delegate_saving(Some(bad)).await.unwrap_err();
+        assert_eq!(e.code, "OH_INPUT_INVALID", "{bad}");
+        assert_eq!(
+            e.message, "save_in's folder is not one a result can be saved in.",
+            "{bad}"
+        );
+    }
+    assert!(w.tasks().is_empty());
+    assert!(w.f.files.created.lock().unwrap().is_empty());
+}
+
+// Scenario: Error — a repository is not a save place (OH-SAVE-2), nor a working copy.
+// spec: ordin-desktop/components/OrdinHost#OH-SAVE-2
+#[tokio::test]
+async fn error_a_repository_is_not_a_save_place() {
+    let (w, _) = save_world().await;
+    let repo = TempDir::new();
+    std::fs::create_dir_all(repo.0.join(".git")).unwrap();
+    w.f.files
+        .places
+        .lock()
+        .unwrap()
+        .insert(w.docs, repo.0.to_string_lossy().into_owned());
+    let e = w.delegate_saving(Some("Docs/docs")).await.unwrap_err();
+    assert_eq!(e.code, "OH_INPUT_INVALID");
+    assert_eq!(
+        e.message,
+        "Results can be saved in the workspace's folder or a linked folder of your own, not in a repository."
+    );
+    w.f.files
+        .kinds
+        .lock()
+        .unwrap()
+        .insert(w.docs, ordin_types::domain::places::PlaceKind::WorkingCopy);
+    let e = w.delegate_saving(Some("Docs/docs")).await.unwrap_err();
+    assert_eq!(e.code, "OH_INPUT_INVALID");
+    assert!(
+        e.message.ends_with("not in a linked document's copy."),
+        "{}",
+        e.message
+    );
+    assert!(w.tasks().is_empty());
+}
+
+// Error Table: OH-SAVE-4's grant fails → the delegation fails and nothing starts.
+// spec: ordin-desktop/components/OrdinHost#OH-SAVE-4
+#[tokio::test]
+async fn error_the_run_grant_fails_and_nothing_starts() {
+    let (w, _) = save_world().await;
+    w.f.f
+        .always("workspaces.set_grant", "WS_STORE_FAILED", true);
+    let e = w.delegate_saving(Some("Docs/casino")).await.unwrap_err();
+    assert_eq!(e.code, "WS_STORE_FAILED");
+    assert!(w.tasks().is_empty());
+    assert!(w.f.files.created.lock().unwrap().is_empty());
+}
+
+// ---------------------------------------------------------------- OH-SAVE-7
+
+// OH-SAVE-7: a task with named inputs keeps `save_in`, whether it starts at once or its form waits
+// for the person.
+// spec: ordin-desktop/components/OrdinHost#OH-SAVE-7
+#[tokio::test]
+async fn save_in_is_kept_by_a_task_with_named_inputs_and_by_its_form() {
+    let (w, _) = save_world().await;
+    w.f.workspaces.folders.lock().unwrap()[0].granted = true;
+    w.f.say(
+        "Run Summarise a document on strategy.pdf, a few lines, and save it in docs/casino",
+        vec![],
+    )
+    .await;
+    let out =
+        w.f.tool(
+            "delegate",
+            json!({
+                "agent": w.agent.agent_instance_id.to_string(),
+                "brief": "Summarise the strategy",
+                "command": "/summarise-document",
+                "inputs": { "document": "Docs: plans/strategy.pdf", "length": "A few lines" },
+                "save_in": "docs/casino"
+            }),
+        )
+        .await
+        .unwrap();
+    assert_eq!(out.text, "Started: Document agent is working on it.");
+    let pairs = argument_pairs(&w.tasks()[0]);
+    assert!(
+        pairs.iter().any(|(_, v)| v == &docs_sentence("casino")),
+        "{pairs:?}"
+    );
+    assert!(w.grants().contains(&(
+        w.agent.agent_instance_id,
+        w.docs,
+        Some(FolderAccess::ReadAndChange)
+    )));
+
+    // An incomplete request opens the form; the person's start carries the folder.
+    let (w, _) = save_world().await;
+    w.f.workspaces.folders.lock().unwrap()[0].granted = true;
+    w.f.say("Please run Compare documents on the Q2 quote", vec![])
+        .await;
+    w.f.tool(
+        "delegate",
+        json!({
+            "agent": w.agent.agent_instance_id.to_string(),
+            "brief": "Compare the quotes",
+            "command": "/compare-documents",
+            "inputs": { "reference": "Docs: q2.pdf" },
+            "save_in": "docs/casino"
+        }),
+    )
+    .await
+    .unwrap();
+    assert!(w.tasks().is_empty());
+    let forms = waiting_of(&w.f, "form");
+    assert_eq!(forms.len(), 1);
+    let mut request = w.request(
+        COMPARE,
+        vec![
+            document("reference", w.docs, "q2.pdf"),
+            document("other", w.docs, "q3.pdf"),
+        ],
+    );
+    request.block_id = Some(forms[0].block_id);
+    let outcome = w.start(request).await.unwrap();
+    assert!(
+        matches!(outcome, StartTaskOutcome::Started { .. }),
+        "{outcome:?}"
+    );
+    let pairs = argument_pairs(&w.tasks()[0]);
+    assert!(
+        pairs.iter().any(|(_, v)| v == &docs_sentence("casino")),
+        "{pairs:?}"
+    );
+}
+
+// OH-SAVE-7: Try again saves in the folder the earlier task was told, with read and change for the
+// run again, the folder made again, and the sentence given once.
+// spec: ordin-desktop/components/OrdinHost#OH-SAVE-7
+#[tokio::test]
+async fn try_again_saves_in_the_folder_the_earlier_task_was_told() {
+    let (w, _) = save_world().await;
+    let old = ordin_types::domain::runs::Task {
+        id: ordin_types::TaskId::new(),
+        workspace_id: w.f.ws,
+        target: ordin_types::domain::runs::TaskTarget::AgentInstance {
+            agent_instance_id: w.agent.agent_instance_id,
+        },
+        command: None,
+        free_text: Some(format!(
+            "Write up the casino approach\n\n{}",
+            docs_sentence("casino/docs")
+        )),
+        arguments: vec![],
+        attached_artefacts: vec![],
+        run_again_of: None,
+        requested_at: ordin_types::time::Timestamp::now(),
+        summary: None,
+    };
+    let run_id = ordin_types::RunId::new();
+    let run: ordin_types::domain::runs::Run = serde_json::from_value(json!({
+        "id": run_id,
+        "origin": { "kind": "task", "task_id": old.id },
+        "agent": { "kind": "agent_instance", "agent_instance_id": w.agent.agent_instance_id },
+        "adapter": "claude_local",
+        "state": "failed",
+        "limits": { "wall_clock_secs": 3600, "idle_timeout_secs": 600 },
+        "usage": { "model_turns": 3, "tool_calls": 1 },
+        "inputs_used": [],
+        "queued_at": ordin_types::time::Timestamp::now(),
+    }))
+    .unwrap();
+    w.f.supervisor
+        .stored
+        .lock()
+        .unwrap()
+        .insert(run_id, (run, w.f.ws, Some(old.clone())));
+    let outcome = w.f.host.try_again_run(w.f.ws, run_id).await.unwrap();
+    assert!(
+        matches!(outcome, crate::TryAgainOutcome::Started { .. }),
+        "{outcome:?}"
+    );
+    let text = w.free_text();
+    assert_eq!(
+        text.matches(&docs_sentence("casino/docs")).count(),
+        1,
+        "{text}"
+    );
+    assert!(w.grants().contains(&(
+        w.agent.agent_instance_id,
+        w.docs,
+        Some(FolderAccess::ReadAndChange)
+    )));
+    assert!(w
+        .f
+        .files
+        .created
+        .lock()
+        .unwrap()
+        .contains(&(w.docs, "casino/docs".to_owned())));
 }

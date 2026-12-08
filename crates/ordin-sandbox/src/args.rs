@@ -12,10 +12,15 @@ pub(crate) const MAX_CODE_BYTES: usize = 262_144;
 const MAX_CAPABILITIES: usize = 50;
 const MAX_FILES: usize = 1_000;
 const MAX_INPUTS: usize = 100;
+/// At most this many `saveTo` entries (SBX-SAVE-1).
+const MAX_SAVE_TO: usize = 100;
+/// The folder a run's files are under in the guest.
+pub(crate) const WORK_ROOT: &str = "/work/";
 /// The capability name reserved for the `ordin_tools` module.
 pub(crate) const RESERVED_CAPABILITY: &str = "ordin_tools";
 
-/// The typed arguments of `python_sandbox` (and the two further tools under `extra-guests`).
+/// The typed arguments of `python_sandbox` and `shell_sandbox` (and the JavaScript tool under
+/// `extra-guests`).
 // spec: ordin-desktop/components/Sandbox#SandboxArgs
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -33,6 +38,26 @@ pub(crate) struct SandboxArgs {
     pub work_session: bool,
     #[serde(default)]
     pub environment: BTreeMap<String, String>,
+    #[serde(default)]
+    pub save_to: Vec<SaveToArg>,
+}
+
+/// One file of `/work` to save into a place after the run (SBX-SAVE-1).
+// spec: ordin-desktop/components/Sandbox#SBX-SAVE-1
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct SaveToArg {
+    pub from: String,
+    pub place_id: String,
+    pub path: String,
+}
+
+impl SaveToArg {
+    /// `from` as a path relative to `/work`; `None` when it is not under `/work`.
+    pub fn work_path(&self) -> Option<&str> {
+        let relative = self.from.strip_prefix(WORK_ROOT)?;
+        crate::work::safe_relative(relative).map(|_| relative)
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -74,7 +99,14 @@ pub(crate) fn input_schema() -> Value {
                                            "as":      { "type": "string" } } }
             },
             "workSession":           { "type": "boolean" },
-            "environment":           { "type": "object", "additionalProperties": { "type": "string" } }
+            "environment":           { "type": "object", "additionalProperties": { "type": "string" } },
+            "saveTo": {
+                "type": "array", "maxItems": 100,
+                "items": { "type": "object", "additionalProperties": false, "required": ["from", "placeId", "path"],
+                           "properties": { "from":    { "type": "string" },
+                                           "placeId": { "type": "string", "format": "uuid" },
+                                           "path":    { "type": "string" } } }
+            }
         }
     })
 }
@@ -145,7 +177,7 @@ pub(crate) fn check(arguments: &Value) -> Result<SandboxArgs, ArgumentProblem> {
     let Some(map) = arguments.as_object() else {
         return Err(problem("", "arguments", "an object is expected"));
     };
-    const KNOWN: [&str; 7] = [
+    const KNOWN: [&str; 8] = [
         "code",
         "requestedCapabilities",
         "dryRun",
@@ -153,6 +185,7 @@ pub(crate) fn check(arguments: &Value) -> Result<SandboxArgs, ArgumentProblem> {
         "inputs",
         "workSession",
         "environment",
+        "saveTo",
     ];
     for key in map.keys() {
         if !KNOWN.contains(&key.as_str()) {
@@ -229,6 +262,9 @@ pub(crate) fn check(arguments: &Value) -> Result<SandboxArgs, ArgumentProblem> {
             }
         }
     }
+    if let Some(value) = map.get("saveTo") {
+        check_save_to(value)?;
+    }
     if let Some(value) = map.get("environment") {
         let Some(vars) = value.as_object() else {
             return Err(problem(
@@ -253,6 +289,37 @@ pub(crate) fn check(arguments: &Value) -> Result<SandboxArgs, ArgumentProblem> {
     }
     serde_json::from_value(arguments.clone())
         .map_err(|_| problem("", "arguments", "they do not match the tool's schema"))
+}
+
+/// SBX-SAVE-1: every entry `{from, placeId, path}`, `placeId` a place identifier, `path` relative
+/// and '/'-separated with each segment passing FileService.md FS-FO-2's name rule.
+// spec: ordin-desktop/components/Sandbox#SBX-SAVE-1
+fn check_save_to(value: &Value) -> Result<(), ArgumentProblem> {
+    for (i, item) in array(value, "saveTo", MAX_SAVE_TO)?.iter().enumerate() {
+        let at = format!("/saveTo/{i}");
+        strings_object(item, &at, "saveTo", &["from", "placeId", "path"], &[])?;
+        let place = item["placeId"].as_str().unwrap_or_default();
+        if ordin_types::PlaceId::parse(place).is_err() {
+            return Err(problem(
+                &format!("{at}/placeId"),
+                "saveTo.placeId",
+                "a place identifier is expected",
+            ));
+        }
+        let path = item["path"].as_str().unwrap_or_default();
+        let named = !path.is_empty()
+            && path
+                .split('/')
+                .all(|segment| ordin_files::check_name(segment).is_ok());
+        if !named {
+            return Err(problem(
+                &format!("{at}/path"),
+                "saveTo.path",
+                "a relative path of plain file and folder names is expected",
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// The run environment's rules (C.2), compiled only with the further guests.
@@ -388,6 +455,56 @@ mod tests {
             let p = check(&arguments).expect_err(&arguments.to_string());
             assert_eq!(p.at, at, "{arguments}");
             assert!(p.reason.len() <= 300 && p.reason.contains("is not valid"));
+        }
+    }
+
+    #[test]
+    fn save_to_entries_are_read_and_checked() {
+        let place = ordin_types::PlaceId::new().to_string();
+        let args = check(&json!({"code": "x", "saveTo": [
+            {"from": "/work/chart.png", "placeId": place, "path": "casino/docs/chart.png"}
+        ]}))
+        .unwrap();
+        assert_eq!(args.save_to[0].work_path(), Some("chart.png"));
+        let cases = [
+            (json!({"code": "x", "saveTo": {}}), "/saveTo"),
+            (
+                json!({"code": "x", "saveTo": vec![json!({"from": "/work/a", "placeId": place, "path": "a"}); 101]}),
+                "/saveTo",
+            ),
+            (
+                json!({"code": "x", "saveTo": [{"from": "/work/a", "placeId": place}]}),
+                "/saveTo/0",
+            ),
+            (
+                json!({"code": "x", "saveTo": [{"from": "/work/a", "placeId": place, "path": "a", "as": "b"}]}),
+                "/saveTo/0/as",
+            ),
+            (
+                json!({"code": "x", "saveTo": [{"from": "/work/a", "placeId": "nope", "path": "a"}]}),
+                "/saveTo/0/placeId",
+            ),
+        ];
+        for (arguments, at) in cases {
+            assert_eq!(check(&arguments).expect_err(&arguments.to_string()).at, at);
+        }
+        for bad in ["", "/abs.png", "../up.png", "a//b.png", "a/./b", ".hidden", "a/b.", "CON", "a:b"] {
+            let arguments =
+                json!({"code": "x", "saveTo": [{"from": "/work/a", "placeId": place, "path": bad}]});
+            assert_eq!(check(&arguments).expect_err(bad).at, "/saveTo/0/path", "{bad}");
+        }
+    }
+
+    #[test]
+    fn from_must_name_a_file_under_work() {
+        let entry = |from: &str| SaveToArg {
+            from: from.to_owned(),
+            place_id: String::new(),
+            path: String::new(),
+        };
+        assert_eq!(entry("/work/out/a.csv").work_path(), Some("out/a.csv"));
+        for bad in ["a.csv", "/work/", "/etc/passwd", "/work/../x", "/workx/a"] {
+            assert_eq!(entry(bad).work_path(), None, "{bad}");
         }
     }
 

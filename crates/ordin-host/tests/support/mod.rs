@@ -74,11 +74,45 @@ impl World {
         World::over(orch::Harness::scripted(script).await).await
     }
 
+    /// As [`World::new`], with `workspaces` in place of the stand-in Workspace Service.
+    pub async fn with_workspaces(workspaces: Arc<dyn ordin_host::ports::WorkspacesPort>) -> World {
+        World::over_with(orch::Harness::new().await, Some(workspaces)).await
+    }
+
+    /// As [`World::with_workspaces`], with `files` in place of the stand-in File Service too.
+    pub async fn with_workspaces_and_files(
+        workspaces: Arc<dyn ordin_host::ports::WorkspacesPort>,
+        files: Arc<dyn ordin_host::ports::FilesPort>,
+    ) -> World {
+        World::over_all(orch::Harness::new().await, Some(workspaces), Some(files)).await
+    }
+
     async fn over(h: orch::Harness) -> World {
+        World::over_with(h, None).await
+    }
+
+    async fn over_with(
+        h: orch::Harness,
+        workspaces: Option<Arc<dyn ordin_host::ports::WorkspacesPort>>,
+    ) -> World {
+        World::over_all(h, workspaces, None).await
+    }
+
+    async fn over_all(
+        h: orch::Harness,
+        workspaces: Option<Arc<dyn ordin_host::ports::WorkspacesPort>>,
+        files: Option<Arc<dyn ordin_host::ports::FilesPort>>,
+    ) -> World {
         let _ = tracing_subscriber::fmt().with_test_writer().try_init();
         migrate(&h).await;
         let fakes = Fakes::new();
         let mut ports = fakes.ports.clone();
+        if let Some(workspaces) = workspaces {
+            ports.workspaces = workspaces;
+        }
+        if let Some(files) = files {
+            ports.files = files;
+        }
         ports.supervisor = Arc::new(RealSupervisor(h.supervisor.clone()));
         ports.orchestrator = Arc::new(RealOrchestrator(h.orch.clone()));
         let mut cfg = config();

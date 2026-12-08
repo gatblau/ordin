@@ -246,7 +246,8 @@ async fn the_sandbox_registers_at_start_answers_an_allowed_call_and_refuses_a_de
     assert!(offered
         .iter()
         .any(|t| t.server.as_str() == "sandbox" && t.tool == "python_sandbox"));
-    assert!(!offered.iter().any(|t| t.tool == "shell_sandbox"));
+    // SBX-SAVE-4: the shell guest is offered in the default build.
+    assert!(offered.iter().any(|t| t.tool == "shell_sandbox"));
     let mut bridge = Bridge::connect(run, &config, "sandbox").await;
     let answer = bridge
         .call(
@@ -357,5 +358,107 @@ async fn place_files_read_through_the_grant_and_write_into_the_agents_folder() {
             .await,
         Err(PlaceFileError::Unreadable)
     );
+    runner.shutdown.cancel();
+}
+
+// SBX-SAVE-2: `write_for_agent` over the real File Service — a version made by the run where the
+// agent holds read and change, refused where it only reads or the path leaves the place.
+// spec: ordin-desktop/components/Sandbox#SBX-SAVE-2
+#[tokio::test]
+async fn place_files_save_a_runs_file_as_a_version_only_where_the_agent_may_change() {
+    use ordin_types::domain::places::{
+        FileVersionOrigin, FolderAccess, FolderGrant, Grantee, PlaceKind,
+    };
+    let dir = TempDir::new("save-to");
+    let runner = wire_all(&dir).await;
+    let files = runner.modules.files.clone().expect("row 3.22");
+    let places = DesktopPlaceFiles {
+        files: files.clone(),
+        agent_folders: runner.modules.agent_folders.clone().expect("row 3.6"),
+    };
+    let (agent_id, _) = agent(&runner, &[]).await;
+    let add = |name: &str| {
+        let path = dir.path().join(name);
+        std::fs::create_dir_all(&path).expect("folder");
+        ordin_files::AddPlace {
+            path,
+            friendly_name: None,
+            kind: PlaceKind::PersonsFolder,
+        }
+    };
+    let documents = files.add_place(add("documents")).await.expect("documents");
+    let reading = files.add_place(add("reading")).await.expect("reading");
+    let workspace = WorkspaceId::new();
+    let grant = |place_id, access| FolderGrant {
+        id: ordin_types::FolderGrantId::new(),
+        workspace_id: workspace,
+        grantee: Grantee::AgentInstance {
+            agent_instance_id: agent_id,
+        },
+        place_id,
+        access,
+        granted_at: ordin_types::time::Timestamp::now(),
+    };
+    // The grants are kept even when the Agent Folder Manager's hand-off answers an error.
+    let _ = files
+        .publish_grants(
+            workspace,
+            vec![
+                grant(documents.id, FolderAccess::ReadAndChange),
+                grant(reading.id, FolderAccess::Read),
+            ],
+        )
+        .await;
+    let run = RunId::new();
+    let hash = places
+        .write_for_agent(
+            agent_id,
+            workspace,
+            run,
+            documents.id,
+            "casino/docs/chart.png",
+            b"PNG",
+        )
+        .await
+        .expect("saved");
+    assert_eq!(
+        std::fs::read(dir.path().join("documents/casino/docs/chart.png")).expect("file"),
+        b"PNG"
+    );
+    let versions = files
+        .versions(documents.id, "casino/docs/chart.png")
+        .await
+        .expect("versions");
+    let last = versions.last().expect("a version");
+    assert_eq!(last.hash, hash);
+    assert_eq!(
+        last.origin,
+        FileVersionOrigin::Run {
+            run_id: run,
+            tool: "python_sandbox".to_owned()
+        }
+    );
+    // The saved file is one of the run's changes, so Undo of the run lists it (FS-UR-5).
+    let changes = files.run_changes(run, 50).await.expect("run changes");
+    assert!(
+        changes
+            .changes
+            .iter()
+            .any(|c| c.place_id == documents.id && c.path == "casino/docs/chart.png"),
+        "{changes:?}"
+    );
+    assert_eq!(
+        places
+            .write_for_agent(agent_id, workspace, run, reading.id, "a.txt", b"x")
+            .await,
+        Err(PlaceFileError::NotGranted)
+    );
+    assert_eq!(
+        places
+            .write_for_agent(agent_id, workspace, run, documents.id, "../a.txt", b"x")
+            .await,
+        Err(PlaceFileError::NotFound)
+    );
+    assert!(!dir.path().join("reading/a.txt").exists());
     runner.shutdown.cancel();
 }

@@ -22,7 +22,7 @@ use tokio::sync::oneshot;
 
 use crate::config::{
     CopilotAdapterConfig, CopilotCli, CopilotCliSource, SessionSetupSource,
-    C48_SERVER_SIGN_IN_CONFIRMED,
+    C48_SERVER_SIGN_IN_CONFIRMED, SA_ASK_02_CONFIRMED,
 };
 use crate::env::{server_environment, ParentEnv};
 use crate::error::{CopilotAdapterError, Failure};
@@ -90,6 +90,8 @@ pub(crate) struct Inner {
     /// While a sign-in started by `probe_start_sign_in` is not seen: when it started and when the probe
     /// server was last started again for it (CPA-CPX-6).
     login: Mutex<Option<(tokio::time::Instant, tokio::time::Instant)>>,
+    /// Whether `ask_once` is offered: [`SA_ASK_02_CONFIRMED`].
+    ask_offered: std::sync::atomic::AtomicBool,
 }
 
 /// CPA-CPX-6: how often, at most, the probe server is started again while a sign-in is awaited, and for
@@ -105,6 +107,10 @@ const LOGIN_RECHECK: Duration = Duration::from_millis(150);
 const LOGIN_RECHECK_FOR: Duration = Duration::from_secs(60);
 
 impl Inner {
+    pub(crate) fn ask_offered(&self) -> bool {
+        self.ask_offered.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
     pub(crate) fn run(&self, run_id: RunId) -> Option<Arc<Run>> {
         lock(&self.runs).get(&run_id).cloned()
     }
@@ -537,6 +543,7 @@ impl CopilotLocalAdapter {
                 starting: Mutex::new(HashSet::new()),
                 probe: tokio::sync::Mutex::new(None),
                 login: Mutex::new(None),
+                ask_offered: std::sync::atomic::AtomicBool::new(SA_ASK_02_CONFIRMED),
             }),
         })
     }
@@ -654,6 +661,22 @@ impl CopilotLocalAdapter {
         self.inner.probe_server().await.map(|_| ())
     }
 
+    /// Offers `ask_once` before SA-ASK-02 is confirmed, so its rules are tested over the scripted port.
+    #[cfg(test)]
+    pub(crate) fn offer_ask(&self) {
+        self.inner
+            .ask_offered
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// A second handle on the same adapter, for a test that asks from another task.
+    #[cfg(test)]
+    pub(crate) fn clone_for_test(&self) -> CopilotLocalAdapter {
+        CopilotLocalAdapter {
+            inner: self.inner.clone(),
+        }
+    }
+
     /// The `HarnessModels` the program gives the Usage Planner (RuntimeAdapterInterface.md, O63).
     pub fn harness_models(&self) -> Arc<dyn HarnessModels> {
         Arc::new(CopilotModels)
@@ -769,6 +792,17 @@ impl RuntimeAdapter for CopilotLocalAdapter {
     // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-TELL-5
     fn unsupported_verbs(&self) -> &'static [AdapterVerb] {
         &[AdapterVerb::Tell]
+    }
+
+    /// One question with no tools (CPA-ASK-1 to CPA-ASK-4); `VerbNotOffered` until SA-ASK-02 is
+    /// confirmed.
+    // spec: ordin-desktop/components/RuntimeAdapterInterface#RA-ASK-5
+    async fn ask_once(
+        &self,
+        ctx: &AdapterContext,
+        req: ordin_runtime_adapter::AskOnce,
+    ) -> Result<ordin_runtime_adapter::AskAnswer, AdapterError> {
+        crate::ask::ask_once(&self.inner, ctx, req).await
     }
 
     async fn start(&self, ctx: &AdapterContext, req: StartRun) -> Result<RunHandle, AdapterError> {

@@ -4,7 +4,7 @@
 use async_trait::async_trait;
 use ordin_types::domain::identity::CredentialKind;
 use ordin_types::num::Sha256Hex;
-use ordin_types::{AgentInstanceId, CredentialId, PlaceId, WorkspaceId};
+use ordin_types::{AgentInstanceId, CredentialId, PlaceId, RunId, WorkspaceId};
 
 /// The company systems an agent instance's sandboxed code may call. Implemented by the program.
 // spec: ordin-desktop/components/Sandbox#SA-RECON-05
@@ -100,6 +100,24 @@ pub trait PlaceFiles: Send + Sync {
     async fn write_agent_output(
         &self,
         agent_instance_id: AgentInstanceId,
+        relative_path: &str,
+        bytes: &[u8],
+    ) -> Result<Sha256Hex, PlaceFileError>;
+
+    /// Writes one `saveTo` file into a place at `relative_path` ('/'-separated, no `..`) as a new
+    /// file version made by the run, so it can be undone; returns its SHA-256. The implementer
+    /// refuses a place on which the agent does not hold read and change (`NotGranted`), a path
+    /// outside the place (`NotFound`), a file over its write limit (`TooLarge`), and answers
+    /// `Unreadable` when the file cannot be written.
+    // spec: ordin-desktop/components/Sandbox#SBX-SAVE-2
+    // SPEC-GAP-38: SBX-SAVE-2 names the version's origin `run` (FS-UR-1), which carries the run's
+    // id, but its signature has no `run_id`; the run's id is passed after `workspace_id`.
+    async fn write_for_agent(
+        &self,
+        agent_instance_id: AgentInstanceId,
+        workspace_id: WorkspaceId,
+        run_id: RunId,
+        place_id: PlaceId,
         relative_path: &str,
         bytes: &[u8],
     ) -> Result<Sha256Hex, PlaceFileError>;

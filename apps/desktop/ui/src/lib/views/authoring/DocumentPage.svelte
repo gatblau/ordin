@@ -18,6 +18,7 @@
 
   import { answers } from '../../backend/groups';
   import ConfluenceEditor from '../../editor/ConfluenceEditor.svelte';
+  import ConfluencePageView from '../../editor/ConfluencePageView.svelte';
   import MarkdownEditor from '../../editor/MarkdownEditor.svelte';
   import PreviewPane from '../../blocks/PreviewPane.svelte';
   import ZoomControl, { ZOOM_DEFAULT } from '../../blocks/ZoomControl.svelte';
@@ -115,7 +116,7 @@
         {/snippet}
       {#if c.editsStorage}
         <!-- SM-CE-4: a linked Confluence page in its own format; locked parts are drawn as their words. -->
-        <ConfluenceEditor bind:value={c.draft} label={c.name} minHeight="60vh" actions={editActions} />
+        <ConfluenceEditor bind:value={c.draft} label={c.name} minHeight="60vh" actions={editActions} pagePath={path} readFile={c.readFile} />
       {:else}
         <MarkdownEditor bind:value={c.draft} label={c.name} minHeight="60vh" actions={editActions} />
       {/if}
@@ -184,7 +185,10 @@
       <button type="button" onclick={() => void c.openUsualApp()}><Icon name="open" />{t('doc-open-usual-app')}</button>
     {/if}
     {#if c.savedNotSent}<p class="secondary" role="status">{t('doc-saved-not-sent')}</p>{/if}
-    {#if c.preview !== null}
+    {#if c.preview?.kind === 'page' && c.confluenceDiagrams}
+      <!-- SM-CE-DG-7: a page with a Mermaid or draw.io macro is read with its diagrams drawn. -->
+      <ConfluencePageView source={c.preview.source} label={c.name} pagePath={path} readFile={c.readFile} {zoomAt} />
+    {:else if c.preview !== null}
       <PreviewPane preview={c.preview} label={c.name} onDocumentPage zoomInToolbar bind:zoomAt onopen={canOpenInApp ? () => void c.openInApp() : undefined} />
       {#if c.truncated}<p class="secondary">{t('doc-cut')}</p>{/if}
     {/if}

@@ -1,6 +1,6 @@
 # SPEC: Sandbox
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended 2026-12-08 (ADR-138: a script's results saved in the task's folder, SBX-SAVE-1 to SBX-SAVE-4; Approved by the user 2026-12-08)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-sandbox` · **Build phase:** 5 · **Programs:** D P
@@ -773,5 +773,48 @@ Feature: Sandbox
   - Journal entry kinds *(chosen here; the Journal's `^[a-z][a-z0-9_]{0,63}$` pattern)*: `sandbox_run`, `sandbox_broker_call`.
 
 ## Gaps
+
+None.
+
+## Amendment 2026-12-08 — A script's results are saved in the task's folder (SBX-SAVE-1 to SBX-SAVE-4) (ADR-138 item 5; Approved 2026-12-08)
+
+> **Catch-up 2026-12-08 (plan 35 Phase 12, user 2026-12-08 "do everything"):** amended to what was built — `run_id` in `write_for_agent`, `SBX_ARGS_INVALID` for a bad `saveTo` shape, `saveTo` in the argument form (SBX-SAVE-1a), and a saved file recorded as the run's change so Undo lists it.
+
+> **Status:** Approved by the user 2026-12-08 ("approve"). User decision 2026-12-08: scripts run in the sandbox, without asking, on the workspace's documents (option A: "there should be a similar principle for executing scripts"; "A"). **derivedFromHld:** 0.96.0. Counterparts: OrdinHost.md OH-RUN-1 to OH-RUN-3; RulesEngine.md RE-RUN-1. Evidence read: this spec's `PlaceFiles` (`write_agent_output` writes only into the agent's own folder), the tool schema's `inputs`, SH-3 (`shell_sandbox` only under feature `extra-guests`, `sandboxd` ADR-043 not implemented); the smoke test of 2026-12-08 (`sandbox.started guests: [Python]`, the `sandbox` provider offering 1 tool).
+
+- **SBX-SAVE-1 The argument.** Every guest tool's input schema gains `saveTo`: an array of at most 100 objects `{ "from": string, "placeId": uuid, "path": string }`, `additionalProperties: false`. `from` is a file under `/work` after the run; `path` is '/'-separated, relative, with no `..`, each segment passing FileService.md FS-FO-2's name rule.
+- **SBX-SAVE-1a The argument form.** `python_sandbox`'s `argument_form` (§ MCP tools above) gains `saveTo`: `python_sandbox(code: string, requestedCapabilities?: [name], dryRun?: bool, files?: [{path, contentBase64}], inputs?: [{placeId, path, as?}], workSession?: bool, saveTo?: [{from, placeId, path}])`. A run with `saveTo` and no `files` is given an empty `/work`, so the script has somewhere to write.
+- **SBX-SAVE-2 The write.** After a run that ends with exit code 0, each entry is written with a new `PlaceFiles` method `write_for_agent(agent_instance_id, workspace_id, run_id, place_id, relative_path, bytes) -> Result<Sha256Hex, PlaceFileError>`, which the program implements over the File Service's grant-checked write: the agent must hold `ReadAndChange` on the place (else `NotGranted`), the path must lie inside it (else `NotFound`), and the write is a file version with origin `run { run_id, tool: "python_sandbox" }` (FS-UR-1). The File Service records the write as one of the run's changes (a `run_file_changes` row, FS-UR-1) in the same call, because the watcher drops the event of Ordin's own write; Undo of the run (FS-UR-5, FS-UR-6) therefore lists and puts back a saved file. A run that ends non-zero writes nothing. Each entry's outcome is added to the result as `saved: [{ "path", "placeId", "sha256" } | { "path", "placeId", "error": "not_granted" | "not_found" | "too_large" | "unreadable" }]`; one failure does not stop the others.
+- **SBX-SAVE-3 Limits.** Each file at most 50 MiB and all `saveTo` files at most 200 MiB per run, else `too_large` for that entry.
+- **SBX-SAVE-4 The shell guest is offered.** The shell guest (SH-3, ADR-040 F3) is built and `shell_sandbox` offered in the default build, not only under `extra-guests`. Until `sandboxd`'s shell guest exists, SH-3 stays as it is and only `python_sandbox` is offered; OH-RUN-2's sentence then names Python only.
+
+### Error Table (additions)
+
+| Condition | Result | Code |
+|---|---|---|
+| `saveTo` entry fails SBX-SAVE-1's shape | `ArgumentProblem` from `check_arguments` naming the field, like every argument check (the model sees `MCP_ARGUMENTS_INVALID`) | `SBX_ARGS_INVALID` |
+| `from` is not a file under `/work` after the run | That entry `not_found` | — |
+| The agent does not hold read and change on the place | That entry `not_granted` | — |
+| Over SBX-SAVE-3's limits | That entry `too_large` | — |
+
+```gherkin
+Feature: A script's results are saved in the task's folder (SBX-SAVE)
+
+  Scenario: Happy path — a chart saved beside the page
+    Given the agent holds read and change on "documents"
+    When python_sandbox runs with saveTo [{from: "/work/chart.png", placeId: <documents>, path: "casino/docs/chart.png"}]
+    And the run exits 0
+    Then "casino/docs/chart.png" is a new version made by the run
+
+  Scenario: Error — a folder the agent may only read
+    When saveTo names a place the agent only reads
+    Then that entry is "not_granted" and the others are still written
+
+  Scenario: Edge — a failed run saves nothing
+    When the run exits 1
+    Then no saveTo file is written
+```
+
+### Gaps
 
 None.

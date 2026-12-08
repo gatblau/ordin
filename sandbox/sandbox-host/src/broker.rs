@@ -11,7 +11,7 @@ use crate::obo::{OboClient, OboError};
 use crate::policy::PolicyEngine;
 use crate::sanitize;
 use crate::types::{
-    AuditEntry, AuthMode, CapabilityHandle, CapabilityKind, ClientIdentity, Credential,
+    AuditEntry, AuthMode, CapabilityHandle, CapabilityKind, ClientIdentity, Credential, GuestKind,
     KeyPlacement, Params, Principal, ResolvedCapability, Session, UntrustedMcpResult,
     UntrustedPart, UntrustedResponse,
 };
@@ -135,6 +135,43 @@ pub trait BrokerCall: Send + Sync {
         tool: &'a str,
         arguments: &'a Value,
     ) -> Pin<Box<dyn Future<Output = Result<UntrustedMcpResult, BrokerError>> + Send + 'a>>;
+
+    /// A REST call with request headers (the shell guest's `curl`, ADR-044, SG-C11-3). Only
+    /// `Accept`, `If-Match` and `Prefer` are ever sent. The default ignores the headers, so
+    /// an existing implementor keeps working.
+    // spec: shell-guest/phase-3-components#SG-C11-3
+    fn call_enveloped_boxed<'a>(
+        &'a self,
+        cap_id: &'a [u8; 16],
+        verb: &'a str,
+        path: &'a str,
+        params: &'a Params,
+        headers: &'a Params,
+        body: &'a [u8],
+    ) -> Pin<Box<dyn Future<Output = Result<UntrustedResponse, BrokerError>> + Send + 'a>> {
+        let _ = headers;
+        self.call_boxed(cap_id, verb, path, params, body)
+    }
+}
+
+/// The request headers a guest may send (ADR-044 / the SDK allowlist); everything else,
+/// `Authorization` included, is dropped.
+pub const GUEST_HEADER_ALLOWLIST: [&str; 3] = ["accept", "if-match", "prefer"];
+
+/// Sets the allowlisted guest headers on an outbound request. Called before the credential
+/// is applied, so a credential header always wins.
+fn apply_guest_headers(req: &mut reqwest::Request, headers: &Params) {
+    for (k, v) in headers {
+        if !GUEST_HEADER_ALLOWLIST.contains(&k.to_ascii_lowercase().as_str()) {
+            continue;
+        }
+        if let (Ok(name), Ok(value)) = (
+            reqwest::header::HeaderName::from_bytes(k.as_bytes()),
+            reqwest::header::HeaderValue::from_str(v),
+        ) {
+            req.headers_mut().insert(name, value);
+        }
+    }
 }
 
 impl BrokerCall for IdentityBroker {
@@ -147,6 +184,18 @@ impl BrokerCall for IdentityBroker {
         body: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<UntrustedResponse, BrokerError>> + Send + 'a>> {
         Box::pin(self.call(cap_id, verb, path, params, body))
+    }
+
+    fn call_enveloped_boxed<'a>(
+        &'a self,
+        cap_id: &'a [u8; 16],
+        verb: &'a str,
+        path: &'a str,
+        params: &'a Params,
+        headers: &'a Params,
+        body: &'a [u8],
+    ) -> Pin<Box<dyn Future<Output = Result<UntrustedResponse, BrokerError>> + Send + 'a>> {
+        Box::pin(self.call_with_headers(cap_id, verb, path, params, headers, body))
     }
 
     fn call_tool_boxed<'a>(
@@ -168,6 +217,8 @@ struct Entry {
     /// the broker holding mutable per-run state shared across concurrent runs.
     run_id: String,
     client_label: String,
+    /// The guest the run's code runs in (ADR-043), recorded in every audit entry.
+    guest: GuestKind,
 }
 
 pub struct IdentityBroker {
@@ -279,6 +330,19 @@ impl IdentityBroker {
         client_label: &str,
         caps: &[ResolvedCapability],
     ) -> Vec<CapabilityHandle> {
+        self.mint_caps_for(principal, run_id, client_label, GuestKind::Python, caps)
+    }
+
+    /// As `mint_caps`, naming the guest kind the handles are minted for (SG-C11-1), so each
+    /// audited call records the guest that made it (SG-C11-2).
+    pub fn mint_caps_for(
+        &self,
+        principal: &Principal,
+        run_id: &str,
+        client_label: &str,
+        guest: GuestKind,
+        caps: &[ResolvedCapability],
+    ) -> Vec<CapabilityHandle> {
         let now = unix_now();
         let mut table = self.table.lock().unwrap();
         let mut handles = Vec::with_capacity(caps.len());
@@ -296,6 +360,7 @@ impl IdentityBroker {
                     expires_at,
                     run_id: run_id.to_string(),
                     client_label: client_label.to_string(),
+                    guest,
                 },
             );
             handles.push(CapabilityHandle {
@@ -316,8 +381,23 @@ impl IdentityBroker {
         params: &Params,
         body: &[u8],
     ) -> Result<UntrustedResponse, BrokerError> {
+        self.call_with_headers(cap_id, verb, path, params, &Vec::new(), body)
+            .await
+    }
+
+    /// As `call`, also sending the allowlisted guest `headers` (SG-C11-3). The OBO exchange
+    /// path has no header field in its contract, so headers are not forwarded there.
+    pub async fn call_with_headers(
+        &self,
+        cap_id: &[u8; 16],
+        verb: &str,
+        path: &str,
+        params: &Params,
+        headers: &Params,
+        body: &[u8],
+    ) -> Result<UntrustedResponse, BrokerError> {
         // Look up + expiry check; clone out so the lock is not held across .await.
-        let (cap, principal, run_id, client_label) = {
+        let (cap, principal, run_id, client_label, guest_kind) = {
             let table = self.table.lock().unwrap();
             let entry = table.get(cap_id).ok_or(BrokerError::CapInvalid)?;
             if unix_now() >= entry.expires_at {
@@ -328,6 +408,7 @@ impl IdentityBroker {
                 entry.principal.clone(),
                 entry.run_id.clone(),
                 entry.client_label.clone(),
+                entry.guest,
             )
         };
 
@@ -385,6 +466,7 @@ impl IdentityBroker {
                 let raw = self
                     .downstream
                     .do_call(&cap, verb, &canon, params, body, |req| {
+                        apply_guest_headers(req, headers);
                         apply_credential(req, &cred)
                     })
                     .await
@@ -418,11 +500,12 @@ impl IdentityBroker {
                             Some(s) => format!("{s} {key}"),
                             None => key.clone(),
                         };
-                        let mut headers = HashMap::new();
-                        headers.insert(name.clone(), value);
-                        let cred = Credential::Headers(headers);
+                        let mut key_headers = HashMap::new();
+                        key_headers.insert(name.clone(), value);
+                        let cred = Credential::Headers(key_headers);
                         self.downstream
                             .do_call(&cap, verb, &canon, params, body, |req| {
+                                apply_guest_headers(req, headers);
                                 apply_credential(req, &cred)
                             })
                             .await
@@ -432,7 +515,9 @@ impl IdentityBroker {
                         let mut q = params.clone();
                         q.push((param.clone(), key.clone()));
                         self.downstream
-                            .do_call(&cap, verb, &canon, &q, body, |_req| {})
+                            .do_call(&cap, verb, &canon, &q, body, |req| {
+                                apply_guest_headers(req, headers)
+                            })
                             .await
                             .map_err(BrokerError::Downstream)?
                     }
@@ -451,7 +536,9 @@ impl IdentityBroker {
             AuthMode::Unauthenticated => {
                 let raw = self
                     .downstream
-                    .do_call(&cap, verb, &canon, params, body, |_req| {})
+                    .do_call(&cap, verb, &canon, params, body, |req| {
+                        apply_guest_headers(req, headers)
+                    })
                     .await
                     .map_err(BrokerError::Downstream)?;
                 let status = raw.status;
@@ -482,6 +569,7 @@ impl IdentityBroker {
             request_bytes: body.len() as u64,
             response_bytes: resp.body.len() as u64,
             duration_ms: started.elapsed().as_millis() as u64,
+            guest_kind,
         });
 
         Ok(resp)
@@ -503,7 +591,7 @@ impl IdentityBroker {
             .ok_or(BrokerError::Mcp(McpError::Unavailable))?;
 
         // Look up + expiry check; clone out so the lock is not held across .await.
-        let (cap, principal, run_id, client_label) = {
+        let (cap, principal, run_id, client_label, guest_kind) = {
             let table = self.table.lock().unwrap();
             let entry = table.get(cap_id).ok_or(BrokerError::CapInvalid)?;
             if unix_now() >= entry.expires_at {
@@ -514,6 +602,7 @@ impl IdentityBroker {
                 entry.principal.clone(),
                 entry.run_id.clone(),
                 entry.client_label.clone(),
+                entry.guest,
             )
         };
 
@@ -563,9 +652,9 @@ impl IdentityBroker {
                             Some(s) => format!("{s} {key}"),
                             None => key.clone(),
                         };
-                        let mut headers = HashMap::new();
-                        headers.insert(name.clone(), value);
-                        let cred = Credential::Headers(headers);
+                        let mut key_headers = HashMap::new();
+                        key_headers.insert(name.clone(), value);
+                        let cred = Credential::Headers(key_headers);
                         mcp.call_tool(&cap, tool, arguments, |req| apply_credential(req, &cred))
                             .await
                     }
@@ -611,6 +700,7 @@ impl IdentityBroker {
             request_bytes,
             response_bytes,
             duration_ms: started.elapsed().as_millis() as u64,
+            guest_kind,
         });
 
         Ok(sanitised)

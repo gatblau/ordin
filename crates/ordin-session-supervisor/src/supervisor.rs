@@ -352,16 +352,79 @@ impl SessionSupervisor {
         req: ordin_runtime_adapter::AskOnce,
         within: Duration,
     ) -> Result<ordin_runtime_adapter::AskAnswer, SupervisorError> {
-        let adapter = self.adapter(self.config.local_adapter)?;
+        let first = self.config.local_adapter;
+        let adapter = self.adapter(first)?;
         let ctx = AdapterContext {
             correlation_id: format!("ask:{workspace_id}"),
             deadline: std::time::Instant::now() + within,
             cancel: CancellationToken::new(),
         };
         // The adapter ends the harness at the deadline; this bound covers an adapter that does not.
-        match tokio::time::timeout(within, adapter.ask_once(&ctx, req)).await {
+        // One bound for both tries (SUP-ASK-6).
+        let both = async {
+            let error = match adapter.ask_once(&ctx, req.clone()).await {
+                Ok(answer) => return Ok(answer),
+                Err(error) => error,
+            };
+            self.ask_other(first, &ctx, req, error).await
+        };
+        match tokio::time::timeout(within, both).await {
             Ok(answer) => answer.map_err(SupervisorError::Adapter),
             Err(_) => Err(SupervisorError::Adapter(AdapterError::Deadline)),
+        }
+    }
+
+    /// SUP-ASK-6: when the first local harness cannot answer (`VerbNotOffered` or `SignedOut`), the
+    /// other local harness is asked once with the same context. When it is not registered, signed
+    /// out or does not offer Ask either, the first error stands; any other error of its own is
+    /// returned. Never logs the question or the answer.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-ASK-6
+    async fn ask_other(
+        &self,
+        first: AdapterKind,
+        ctx: &AdapterContext,
+        req: ordin_runtime_adapter::AskOnce,
+        error: AdapterError,
+    ) -> Result<ordin_runtime_adapter::AskAnswer, AdapterError> {
+        let cannot_answer = |error: &AdapterError| {
+            matches!(
+                error,
+                AdapterError::VerbNotOffered { .. } | AdapterError::SignedOut
+            )
+        };
+        if !cannot_answer(&error) {
+            return Err(error);
+        }
+        let other = match first {
+            AdapterKind::ClaudeLocal => AdapterKind::CopilotLocal,
+            AdapterKind::CopilotLocal => AdapterKind::ClaudeLocal,
+            _ => return Err(error),
+        };
+        let log = |outcome: &str| {
+            tracing::debug!(
+                from = ?first,
+                to = ?other,
+                outcome,
+                "supervisor.ask_fallback"
+            );
+        };
+        let Ok(second) = self.adapter(other) else {
+            log("not_installed");
+            return Err(error);
+        };
+        match second.ask_once(ctx, req).await {
+            Ok(answer) => {
+                log("answered");
+                Ok(answer)
+            }
+            Err(second_error) if cannot_answer(&second_error) => {
+                log("cannot_answer");
+                Err(error)
+            }
+            Err(second_error) => {
+                log("failed");
+                Err(second_error)
+            }
         }
     }
 

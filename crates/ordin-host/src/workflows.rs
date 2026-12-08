@@ -1150,27 +1150,53 @@ impl OrdinHost {
 
     // ---------------------------------------------------------------- Ordin's drafts (steps 11, 12)
 
+    /// OH-WF-4: an agent is named by its workspace key or, when not yet in the workspace, by the
+    /// library address `find_agent` shows (`<agent_repository_id>/<identifier>`); the `Draft` check of
+    /// OH-WF-2 then marks the workflow as needing the agents the workspace lacks.
+    // spec: ordin-desktop/components/OrdinHost#OH-WF-4
     async fn draft_agents(
         &self,
         ws: WorkspaceId,
         agents: &[DraftAgentArg],
     ) -> Result<Vec<WorkflowFileAgent>, ToolFailure> {
+        const NAME_AN_AGENT: &str = "agent must be a key from this workspace or a library agent as find_agent shows it (<repository id>/<identifier>).";
         let mut out = Vec::new();
         for a in agents {
-            let Some(hit) = self.directory_hit(ws, &a.agent).await? else {
-                // A remote agent is not in the directory of installed agents (assumed in step 11).
-                return Err(fail(
-                    "OH_REMOTE_AGENT_IN_WORKFLOW",
-                    "Workflows name agents from the library only.",
-                    false,
-                ));
+            let identity = if let Some(hit) = self.directory_hit(ws, &a.agent).await? {
+                self.ports
+                    .catalogue
+                    .agent_identity(hit.agent_instance_id)
+                    .await
+                    .map_err(|e| crate::tools::dep_fail(&e))?
+            } else {
+                let address = a.agent.trim().split_once('/').and_then(|(repo, ident)| {
+                    let ident = ident.trim();
+                    let repo = repo.trim().parse::<ordin_types::AgentRepositoryId>().ok()?;
+                    (!ident.is_empty() && !ident.contains('/')).then(|| (repo, ident.to_owned()))
+                });
+                let Some((repository, identifier)) = address else {
+                    return Err(fail("OH_INPUT_INVALID", NAME_AN_AGENT, false));
+                };
+                match self
+                    .ports
+                    .catalogue
+                    .library_agent(repository, &identifier)
+                    .await
+                {
+                    Ok(identity) => identity,
+                    // No offered part at that address.
+                    Err(e)
+                        if matches!(
+                            e.code.as_str(),
+                            "PKG_AGENT_UNKNOWN" | "PKG_AGENT_NOT_OFFERED"
+                        ) =>
+                    {
+                        return Err(fail("OH_INPUT_INVALID", NAME_AN_AGENT, false));
+                    }
+                    Err(e) => return Err(crate::tools::dep_fail(&e)),
+                }
             };
-            let (repository, id, version, name) = self
-                .ports
-                .catalogue
-                .agent_identity(hit.agent_instance_id)
-                .await
-                .map_err(|e| crate::tools::dep_fail(&e))?;
+            let (repository, id, version, name) = identity;
             out.push(WorkflowFileAgent {
                 key: a.key.clone(),
                 repository,

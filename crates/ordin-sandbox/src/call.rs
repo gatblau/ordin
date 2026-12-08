@@ -21,7 +21,7 @@ use crate::args::{self, SandboxArgs, RESERVED_CAPABILITY};
 use crate::error::Refusal;
 use crate::grants::{PlaceFileError, SandboxCredential};
 use crate::work::{self, WorkSession, MAX_SESSIONS};
-use crate::{lock, manifest, Core, PYTHON_TOOL, SERVER};
+use crate::{lock, manifest, Core, PYTHON_TOOL, SERVER, SHELL_TOOL};
 
 /// Waiting for a guest slot gives up after this long.
 const SLOT_WAIT: Duration = Duration::from_secs(30);
@@ -34,6 +34,10 @@ const MAX_TOTAL_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_TOTAL_FILES: usize = 1_000;
 /// The folder, inside the agent's folder, for a run's output files.
 const OUTPUT_FOLDER: &str = "sandbox-output";
+/// One `saveTo` file may be at most 50 MiB (SBX-SAVE-3).
+const MAX_SAVE_FILE_BYTES: u64 = 50 * 1024 * 1024;
+/// All `saveTo` files of one run together: at most 200 MiB (SBX-SAVE-3).
+const MAX_SAVE_TOTAL_BYTES: u64 = 200 * 1024 * 1024;
 
 /// Releases what a call holds, on every path: the run context and the run's tokens, and the
 /// work session's busy flag (a session whose first run never wrote its folder is dropped).
@@ -138,8 +142,20 @@ async fn run(
     // C.6 Inputs.
     let (files, files_in, first_inputs) = gather_inputs(core, ctx, &args).await?;
 
-    // C.7 Module prelude.
-    let tools = module_tools(core, run_id);
+    // The guest the tool names (SBX-SAVE-4): `shell_sandbox` runs in the shell guest.
+    // spec: ordin-desktop/components/Sandbox#SBX-SAVE-4
+    let guest = if key.tool == SHELL_TOOL {
+        sandboxd::types::GuestKind::Shell
+    } else {
+        sandboxd::types::GuestKind::Python
+    };
+
+    // C.7 Module prelude. A shell run gets no module.
+    let tools = if guest == sandboxd::types::GuestKind::Python {
+        module_tools(core, run_id)
+    } else {
+        Vec::new()
+    };
     let (prelude, prelude_lines) = prelude(&tools);
     let mut requested = args.requested_capabilities.clone();
     if !tools.is_empty() {
@@ -165,6 +181,12 @@ async fn run(
     } else {
         Vec::new()
     };
+    // What `/work` held before the run, for `saveTo` (SBX-SAVE-2).
+    let sent = if args.save_to.is_empty() {
+        Vec::new()
+    } else {
+        files.clone().unwrap_or_default()
+    };
     let started = Instant::now();
     let request = RunRequest {
         code: format!("{prelude}{}", args.code),
@@ -174,6 +196,7 @@ async fn run(
         workspace_id: workspace.to_string(),
         run_id: Some(run_id.to_string()),
         files,
+        guest,
     };
     let handle = SessionHandle {
         client: ClientIdentity {
@@ -244,6 +267,15 @@ async fn run(
         listed.push(entry);
     }
 
+    // SBX-SAVE-2: a run that ends with exit code 0 saves its `saveTo` files; any other writes none.
+    let saved_to = if args.save_to.is_empty() {
+        None
+    } else if result.exit_code == 0 {
+        Some(save_to(core, ctx, &args, &sent, &changes).await)
+    } else {
+        Some(Vec::new())
+    };
+
     // C.13 Work session.
     let session_changes = if args.work_session {
         Some(update_session(
@@ -308,6 +340,9 @@ async fn run(
         "apiCalls": result.api_calls,
         "changes": listed,
     });
+    if let Some(saved_to) = saved_to {
+        value["saved"] = json!(saved_to);
+    }
     if let Some(session_changes) = session_changes {
         value["sessionChanges"] = json!(session_changes
             .into_iter()
@@ -388,6 +423,7 @@ async fn controller_for(
             module: core.module.clone(),
             guest: core.guest,
             guest_digest: core.guest_digest,
+            shell_guest: core.shell_guest,
         })
         .await?,
     );
@@ -530,7 +566,8 @@ async fn gather_inputs(
         return Err(Refusal::inputs_too_large());
     }
     let count = merged.len();
-    let files = if merged.is_empty() && !args.work_session {
+    // A run with `saveTo` is given a `/work` folder even with no files, so it can write there.
+    let files = if merged.is_empty() && !args.work_session && args.save_to.is_empty() {
         None
     } else {
         Some(merged.into_values().collect())
@@ -673,6 +710,9 @@ pub(crate) fn refusal_for(
             WorkDirError::InputsTooLarge => Refusal::inputs_too_large(),
             WorkDirError::LimitExceeded | WorkDirError::Io => Refusal::internal(),
         },
+        // C.1 offers `shell_sandbox` only when the shell guest is ready, so this is not reached
+        // through the tool list; it is the guest failing to start.
+        ControllerError::GuestUnavailable => Refusal::guest_start_failed(),
     }
 }
 
@@ -724,6 +764,85 @@ async fn save_output(
         })
         .await
         .is_ok()
+}
+
+/// `/work` as the run left it: the files it was given, with its changes applied, as base64.
+fn work_after_run(
+    sent: &[WorkFile],
+    changes: &[sandboxd::workdir::FileChange],
+) -> BTreeMap<String, Option<String>> {
+    let mut files: BTreeMap<String, Option<String>> = sent
+        .iter()
+        .map(|f| (f.path.clone(), Some(f.content_base64.clone())))
+        .collect();
+    for change in changes {
+        match change.kind {
+            ChangeKind::Removed => {
+                files.remove(&change.path);
+            }
+            ChangeKind::Added | ChangeKind::Changed => {
+                files.insert(change.path.clone(), change.content_base64.clone());
+            }
+        }
+    }
+    files
+}
+
+/// SBX-SAVE-2 and SBX-SAVE-3: writes each `saveTo` entry into its place and answers one outcome
+/// per entry, in order; one failure does not stop the others.
+// spec: ordin-desktop/components/Sandbox#SBX-SAVE-2
+// spec: ordin-desktop/components/Sandbox#SBX-SAVE-3
+async fn save_to(
+    core: &Core,
+    ctx: &ToolCallContext,
+    args: &SandboxArgs,
+    sent: &[WorkFile],
+    changes: &[sandboxd::workdir::FileChange],
+) -> Vec<Value> {
+    let work = work_after_run(sent, changes);
+    let b64 = base64::engine::general_purpose::STANDARD;
+    let mut total: u64 = 0;
+    let mut outcomes = Vec::with_capacity(args.save_to.len());
+    for entry in &args.save_to {
+        let outcome: Result<ordin_types::num::Sha256Hex, &str> = async {
+            let place = PlaceId::parse(&entry.place_id).map_err(|_| "not_found")?;
+            let content = entry
+                .work_path()
+                .and_then(|p| work.get(p))
+                .ok_or("not_found")?;
+            let bytes = content
+                .as_deref()
+                .and_then(|c| b64.decode(c).ok())
+                .ok_or("unreadable")?;
+            let size = bytes.len() as u64;
+            if size > MAX_SAVE_FILE_BYTES || total + size > MAX_SAVE_TOTAL_BYTES {
+                return Err("too_large");
+            }
+            total += size;
+            core.place_files
+                .write_for_agent(
+                    ctx.agent_instance_id,
+                    ctx.workspace_id,
+                    ctx.run_id,
+                    place,
+                    &entry.path,
+                    &bytes,
+                )
+                .await
+                .map_err(|e| match e {
+                    PlaceFileError::NotGranted => "not_granted",
+                    PlaceFileError::NotFound => "not_found",
+                    PlaceFileError::TooLarge => "too_large",
+                    PlaceFileError::Unreadable => "unreadable",
+                })
+        }
+        .await;
+        outcomes.push(match outcome {
+            Ok(hash) => json!({"path": entry.path, "placeId": entry.place_id, "sha256": hash.0}),
+            Err(error) => json!({"path": entry.path, "placeId": entry.place_id, "error": error}),
+        });
+    }
+    outcomes
 }
 
 /// C.13: creates the folder on first use, writes this run's inputs and applies its changes, so
@@ -891,6 +1010,39 @@ mod tests {
             &req,
         );
         assert!(signed.message.contains("tickets"));
+    }
+
+    #[test]
+    fn work_after_the_run_applies_the_changes() {
+        use sandboxd::workdir::FileChange;
+        let sent = vec![
+            WorkFile {
+                path: "kept.csv".to_owned(),
+                content_base64: "a2VwdA==".to_owned(),
+            },
+            WorkFile {
+                path: "gone.csv".to_owned(),
+                content_base64: "Z29uZQ==".to_owned(),
+            },
+        ];
+        let changes = vec![
+            FileChange {
+                path: "gone.csv".to_owned(),
+                kind: ChangeKind::Removed,
+                content_base64: None,
+            },
+            FileChange {
+                path: "chart.png".to_owned(),
+                kind: ChangeKind::Added,
+                content_base64: Some("cG5n".to_owned()),
+            },
+        ];
+        let work = work_after_run(&sent, &changes);
+        assert_eq!(
+            work.keys().cloned().collect::<Vec<_>>(),
+            vec!["chart.png".to_owned(), "kept.csv".to_owned()]
+        );
+        assert_eq!(work["chart.png"].as_deref(), Some("cG5n"));
     }
 
     #[test]

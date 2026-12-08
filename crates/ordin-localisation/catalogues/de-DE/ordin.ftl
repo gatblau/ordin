@@ -22,6 +22,7 @@ ordin-doing-recall = prüft das Gedächtnis
 ordin-doing-remember = merkt sich etwas
 ordin-doing-write-page = schreibt eine Seite
 ordin-doing-show = bereitet die Anzeige vor
+ordin-doing-find-files = sucht nach Dateien
 # OH-SIL-1: ein Zug von Ordin, der ohne Antwort endete.
 ordin-turn-no-answer = Diesmal kam keine Antwort zurück. Bitte senden Sie Ihre Nachricht erneut. Wenn das weiterhin passiert, wählen Sie unter Einstellungen › Diagnose die Option Protokolle für den Support speichern….
 # OH-SIL-2: eine delegierte Aufgabe, die Ordin nicht mehr verfolgen kann.

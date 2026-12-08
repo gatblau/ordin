@@ -163,6 +163,27 @@ pub enum Credential {
     Headers(std::collections::HashMap<String, String>),
 }
 
+/// Which guest runs a request (ADR-043; spec shell-guest SG-AS-1). Wire values
+/// `"python"` / `"shell"`; a request without `guest` runs the Python guest.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+)]
+#[serde(rename_all = "lowercase")]
+pub enum GuestKind {
+    #[default]
+    Python,
+    Shell,
+}
+
+impl GuestKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            GuestKind::Python => "python",
+            GuestKind::Shell => "shell",
+        }
+    }
+}
+
 /// The single agent-facing entry payload (native RPC and the MCP tool share it) — C13/C14.
 #[derive(Debug, Clone, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -181,6 +202,9 @@ pub struct RunRequest {
     /// empty — the run gets a fresh folder at `/work` and the result carries `changes`.
     #[serde(default)]
     pub files: Option<Vec<crate::workdir::WorkFile>>,
+    /// The guest that runs `code` (ADR-043, spec shell-guest 2C). Absent → Python.
+    #[serde(default)]
+    pub guest: GuestKind,
 }
 
 /// A dry-run result: planned calls only (static resolution, ADR-009) — C13/C14.
@@ -324,4 +348,6 @@ pub struct AuditEntry {
     pub request_bytes: u64,
     pub response_bytes: u64,
     pub duration_ms: u64,
+    /// The guest kind whose code made the call (ADR-043, SG-C11-2).
+    pub guest_kind: GuestKind,
 }

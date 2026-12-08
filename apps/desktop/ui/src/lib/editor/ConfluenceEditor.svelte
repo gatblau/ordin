@@ -8,6 +8,8 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-CE-4
   // spec: ordin-desktop/components/ScreensModule#SM-CE-5
+  // A Mermaid or draw.io macro is drawn in its locked block from the page's attachment (SM-CE-DG-5).
+  // spec: ordin-desktop/components/ScreensModule#SM-CE-DG-5
   import { Editor, Extension } from '@tiptap/core';
   import { Slice } from '@tiptap/pm/model';
   import { onDestroy, onMount, tick } from 'svelte';
@@ -15,6 +17,7 @@
   import { t } from '../i18n/fluent';
   import Icon from '../icons/Icon.svelte';
   import type { IconName } from '../icons/sprite';
+  import { diagramDrawer, type ReadFile } from './confluence-diagrams';
   import { loadStorage, writeStorage, type StorageContext } from './confluence-storage';
   import { normaliseTypedHref, sanitisePastedHtml } from './markdown';
   import { pastedLinksOnly } from './setup';
@@ -31,8 +34,11 @@
     /** Buttons drawn at the end of the toolbar (the screen's Done and Cancel), so they stay in view while
      *  the text scrolls (amended December 2026, user decision). */
     actions?: Snippet;
+    /** The page's path in its place, and a reader of the place's files: diagram parts are drawn (SM-CE-DG-2). */
+    pagePath?: string;
+    readFile?: ReadFile;
   }
-  let { value = $bindable(''), label, disabled = false, minHeight = '12rem', onchange, actions }: Props = $props();
+  let { value = $bindable(''), label, disabled = false, minHeight = '12rem', onchange, actions, pagePath, readFile }: Props = $props();
 
   type Tool = 'heading' | 'bold' | 'italic' | 'bullets' | 'numbers' | 'link' | 'quote' | 'table' | 'undo' | 'redo' | 'shortcuts';
   /** The buttons in order; `group` starts a new group (a thin line is drawn before it). */
@@ -97,6 +103,9 @@
   /** Pasted HTML cleaned as SM-NS-4.6; no marker of a locked part survives, so nothing pasted becomes an `ac:` or `ri:` element. */
   const cleanPaste = (html: string): string => sanitisePastedHtml(html).replace(/\sdata-ordin-[\w-]*(="[^"]*")?/gi, '');
 
+  /** SM-CE-DG-6: the line under a diagram that cannot be drawn; the drawing's name. */
+  const diagramLabels = () => ({ unavailable: t('editor-diagram-unavailable'), diagram: t('markdown-diagram'), unnamed: (n: number) => `Page ${n}` });
+
   /** Cmd/Ctrl+K opens the link box. */
   const LinkKey = Extension.create({
     name: 'ordinLinkKey',
@@ -110,7 +119,8 @@
 
   onMount(() => {
     if (host === null) return;
-    const loaded = loadStorage(value, { kept: t('editor-kept'), piece: (name) => t('editor-kept-piece', { name }) });
+    const diagram = readFile !== undefined && pagePath !== undefined ? diagramDrawer(readFile, pagePath, diagramLabels()) : undefined;
+    const loaded = loadStorage(value, { kept: t('editor-kept'), piece: (name) => t('editor-kept-piece', { name }), diagram });
     const context: StorageContext = loaded.context;
     let given = value;
     editor = new Editor({
@@ -598,6 +608,20 @@
     border-radius: var(--radius-sm);
     color: var(--color-text-muted);
     white-space: pre-wrap;
+  }
+  .md-host :global(.md-surface .kept.kept-diagram) {
+    color: var(--color-text);
+    white-space: normal;
+    overflow-x: auto;
+  }
+  .md-host :global(.md-surface .kept-diagram img),
+  .md-host :global(.md-surface .kept-diagram svg) {
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+  .md-host :global(.md-surface .diagram-unavailable) {
+    margin-block: var(--space-04) 0;
+    color: var(--color-text-secondary);
   }
   .md-host :global(.md-surface p.is-editor-empty:first-child::before) {
     content: attr(data-placeholder);

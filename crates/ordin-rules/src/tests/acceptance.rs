@@ -662,6 +662,27 @@ async fn shell_for_a_document_only_agent() {
     }
 }
 
+// Scenario: The document agent tries bash (RE-RUN-1)
+// spec: ordin-desktop/components/RulesEngine#RE-RUN-1
+#[tokio::test]
+async fn a_refused_command_points_to_the_sandbox() {
+    let f = fixture().await;
+    let r = running(&f, analyst(&f), None).await;
+    let outcome = f
+        .engine
+        .decide_tool_call(
+            &r.builtin("Bash", json!({ "command": "python3 chart.py" })),
+            &CallContext::default(),
+        )
+        .await;
+    assert_eq!(verdict(&outcome), "deny");
+    assert_eq!(rule(&outcome), "app.shell");
+    let reason = reason(&outcome);
+    assert!(reason.contains("python_sandbox"), "{reason}");
+    assert!(reason.contains("saveTo"), "{reason}");
+    assert!(reason.contains("shell_sandbox"), "the full form names both tools: {reason}");
+}
+
 #[tokio::test]
 async fn ask_an_external_action_opens_one_approval() {
     let f = fixture().await;

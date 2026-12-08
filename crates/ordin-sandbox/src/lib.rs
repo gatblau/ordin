@@ -49,10 +49,16 @@ use work::WorkSession;
 const GUEST_PY: &[u8] = include_bytes!("../../../sandbox/sandbox-host/guest/pysandbox-guest.wasm");
 /// Its SHA-256, computed by `build.rs`.
 const GUEST_PY_DIGEST: &str = env!("ORDIN_SANDBOX_PY_DIGEST");
+/// The shell guest (`sandboxd` ADR-043), committed beside `sandboxd` (SBX-SAVE-4).
+const GUEST_SHELL: &[u8] =
+    include_bytes!("../../../sandbox/sandbox-host/shell-guest/shsandbox-guest.wasm");
+/// Its SHA-256, computed by `build.rs`.
+const GUEST_SHELL_DIGEST: &str = env!("ORDIN_SANDBOX_SHELL_DIGEST");
 
 /// The MCP server this crate serves (SA-NAME-04).
 const SERVER: &str = "sandbox";
 const PYTHON_TOOL: &str = "python_sandbox";
+const SHELL_TOOL: &str = "shell_sandbox";
 /// Concurrent guest executions per program.
 const GUEST_SLOTS: usize = 4;
 /// How often the idle sweeper runs.
@@ -141,6 +147,8 @@ pub(crate) struct Core {
     subscription: Mutex<Option<SubscriptionId>>,
     guest: &'static [u8],
     guest_digest: &'static str,
+    /// The shell guest and its digest when it passed its start-up check (SBX-SAVE-4).
+    shell_guest: Option<(&'static [u8], &'static str)>,
 }
 
 impl Core {
@@ -153,14 +161,26 @@ impl Core {
         if !self.ready() {
             return Vec::new();
         }
-        vec![ToolSpec {
+        let mut specs = vec![ToolSpec {
             name: PYTHON_TOOL.to_owned(),
             description: "Run Python in the sandbox; call granted systems with api.<name>, ordin tools with ordin_tools.<tool>; files in /work.".to_owned(),
             input_schema: args::input_schema(),
-            argument_form: "python_sandbox(code: string, requestedCapabilities?: [name], dryRun?: bool, files?: [{path, contentBase64}], inputs?: [{placeId, path, as?}], workSession?: bool)".to_owned(),
+            argument_form: "python_sandbox(code: string, requestedCapabilities?: [name], dryRun?: bool, files?: [{path, contentBase64}], inputs?: [{placeId, path, as?}], workSession?: bool, saveTo?: [{from, placeId, path}])".to_owned(),
             sandbox_callable: false,
             plain: "Can run Python code in a sandbox with no network and no files of its own.".to_owned(),
-        }]
+        }];
+        // spec: ordin-desktop/components/Sandbox#SBX-SAVE-4
+        if self.shell_guest.is_some() {
+            specs.push(ToolSpec {
+                name: SHELL_TOOL.to_owned(),
+                description: "Run a POSIX shell script in the sandbox (a bash subset, no native programs); files in /work.".to_owned(),
+                input_schema: args::input_schema(),
+                argument_form: "shell_sandbox(code: string, requestedCapabilities?: [name], dryRun?: bool, files?: [{path, contentBase64}], inputs?: [{placeId, path, as?}], workSession?: bool, saveTo?: [{from, placeId, path}])".to_owned(),
+                sandbox_callable: false,
+                plain: "Can run shell scripts in a sandbox with no network.".to_owned(),
+            });
+        }
+        specs
     }
 
     /// Ends one work session (F.3).
@@ -314,6 +334,12 @@ impl Sandbox {
         guest_digest: &'static str,
     ) -> Arc<Sandbox> {
         let (status, audit_key) = Sandbox::prepare(&deps, guest, guest_digest).await;
+        let shell_guest = match &status {
+            SandboxStatus::Ready { guests } if guests.contains(&GuestKind::Shell) => {
+                Some((GUEST_SHELL, GUEST_SHELL_DIGEST))
+            }
+            _ => None,
+        };
         let (audit_tx, mut audit_rx) = mpsc::unbounded_channel::<(AuditEntry, WorkspaceId)>();
         let runs: RunContexts = Arc::new(Mutex::new(HashMap::new()));
         let refs: ModuleRefs = Arc::new(Mutex::new(HashMap::new()));
@@ -341,6 +367,7 @@ impl Sandbox {
             subscription: Mutex::new(None),
             guest,
             guest_digest,
+            shell_guest,
         });
 
         if core.ready() {
@@ -448,18 +475,31 @@ impl Sandbox {
         if !probe {
             return unavailable("SBX_GUEST_DIGEST_MISMATCH", None);
         }
-        #[cfg(feature = "extra-guests")]
-        for guest in ["shell", "javascript"] {
-            // SH-3 of *Changes required in `sandbox/sandbox-host`*: `sandboxd` ships no shell or
-            // JavaScript guest yet, so neither is ready.
-            tracing::warn!(target: "ordin_sandbox", guest, "sandbox.guest_unavailable");
+        // spec: ordin-desktop/components/Sandbox#SBX-SAVE-4
+        // The shell guest is checked the same way; a failure there removes only that guest.
+        let mut guests = vec![GuestKind::Python];
+        let shell_ok = tokio::task::spawn_blocking(|| {
+            sandboxd::runtime::SandboxRuntime::new(
+                GUEST_SHELL_DIGEST,
+                GUEST_SHELL,
+                Arc::new(agent::ProbeBroker),
+            )
+            .is_ok()
+        })
+        .await
+        .unwrap_or(false);
+        if shell_ok {
+            guests.push(GuestKind::Shell);
+        } else {
+            tracing::warn!(target: "ordin_sandbox", guest = "shell", "sandbox.guest_unavailable");
         }
-        (
-            SandboxStatus::Ready {
-                guests: vec![GuestKind::Python],
-            },
-            key,
-        )
+        #[cfg(feature = "extra-guests")]
+        {
+            // SH-3 of *Changes required in `sandbox/sandbox-host`*: `sandboxd` ships no
+            // JavaScript guest yet, so it is not ready.
+            tracing::warn!(target: "ordin_sandbox", guest = "javascript", "sandbox.guest_unavailable");
+        }
+        (SandboxStatus::Ready { guests }, key)
     }
 
     /// The `sandbox` tool provider, for the program to register with the MCP Front before the

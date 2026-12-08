@@ -32,7 +32,7 @@ use crate::error::OhError;
 // spec: ordin-desktop/components/OrdinHost#OH-TOP-2
 // spec: ordin-desktop/components/OrdinHost#OH-ST-3
 // spec: ordin-desktop/components/OrdinHost#OH-CMD-3
-pub const FIXED_INSTRUCTIONS_VERSION: &str = "1.6.0";
+pub const FIXED_INSTRUCTIONS_VERSION: &str = "1.7.0";
 
 #[derive(Debug, Clone)]
 pub struct OrdinHostConfig {
@@ -56,6 +56,10 @@ pub struct OrdinHostConfig {
     pub repository_check_period: Duration,
     /// Default 5: person's messages queued while Ordin's turn runs.
     pub max_waiting_messages: usize,
+    /// Whether the agents Ordin hands work to are offered the sandbox's tools (OH-RUN-1); when
+    /// false, OH-RUN-2's sentence is left out.
+    // spec: ordin-desktop/components/OrdinHost#OH-RUN-1
+    pub sandbox_offered: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -410,6 +414,12 @@ pub struct DelegateArgs {
     #[serde(default)]
     #[schemars(schema_with = "crate::output_folder::kind_schema")]
     pub kind: Option<String>,
+    /// OH-SAVE-1: where the person said the result goes, 1–1,000 characters, as
+    /// `<place name>/<folder path>` (the form `find_files` shows) or `<place name>` alone for the
+    /// place's top. Only when the person's message names it.
+    // spec: ordin-desktop/components/OrdinHost#OH-SAVE-1
+    #[serde(default)]
+    pub save_in: Option<String>,
 }
 
 /// One value of `delegate`'s `inputs`: a text, or a list of texts for a documents input (OH-TF-3).
@@ -651,6 +661,18 @@ pub struct WritePageArgs {
 pub struct FindAgentArgs {
     /// 1–500.
     pub need: String,
+}
+
+/// OH-FIND-2: `find_files(name, limit?)`.
+// spec: ordin-desktop/components/OrdinHost#OH-FIND-2
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FindFilesArgs {
+    /// 1–200 characters, trimmed.
+    pub name: String,
+    /// 1–50, default 20.
+    #[serde(default)]
+    pub limit: Option<u32>,
 }
 
 #[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]

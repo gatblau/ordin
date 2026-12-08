@@ -747,3 +747,56 @@ fn scenario_the_feed_address_is_a_build_input_and_only_https_counts() {
         .update_feed_url
         .is_none());
 }
+
+// OH-WF-4 over the real Catalogue: the bundled catalogue is indexed into SQLite at start, and a
+// workflow's `<repository id>/<identifier>` finds the bundled software-engineering agent through the
+// Package Catalogue the Ordin Host's catalogue port calls; an identifier the library does not hold is unknown.
+// spec: ordin-desktop/components/OrdinHost#OH-WF-4
+// The bundled catalogue (ordin-agents, pinned) is not in this repository's tree, so the test runs
+// only where `apps/desktop/catalogue` has been put in place: `cargo test ... -- --ignored`.
+#[tokio::test]
+#[ignore = "needs the bundled ordin-agents catalogue in apps/desktop/catalogue"]
+async fn a_bundled_agent_is_found_by_its_address_through_the_real_catalogue() {
+    use ordin_resolver::model::BUNDLED_REPOSITORY_ID;
+    let dir = TempDir::new("library-agent");
+    let mut given = inputs(&dir);
+    given.bundled_catalogue = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("catalogue");
+    let mut runner = ModuleRunner::new(given);
+    for step in start_steps() {
+        runner
+            .run(step)
+            .await
+            .unwrap_or_else(|e| panic!("{step:?}: {e:?}"));
+    }
+    // Step 4 indexes the bundled catalogue (`catalogue.start`).
+    runner
+        .modules
+        .catalogue
+        .clone()
+        .expect("the catalogue")
+        .start(runner.shutdown.clone())
+        .await
+        .expect("the bundled catalogue is indexed");
+    let packages = runner.modules.packages.clone().expect("row 3.25");
+    // The Ordin Host's `RealCatalogue::library_agent` only maps this call's error to a `DepError`.
+    let port = packages;
+    let (_, identifier, version, name) = port
+        .library_agent(
+            BUNDLED_REPOSITORY_ID,
+            "urn:ordin:default:workspaces:cspa-431",
+        )
+        .await
+        .expect("the bundled agent is in the library");
+    assert_eq!(identifier, "urn:ordin:default:workspaces:cspa-431");
+    assert_eq!(version, "1.2.0");
+    assert_eq!(name, "Software Engineer (CSPA-431)");
+    let unknown = port
+        .library_agent(
+            BUNDLED_REPOSITORY_ID,
+            "urn:ordin:default:workspaces:no-such-agent",
+        )
+        .await
+        .expect_err("no such agent");
+    assert_eq!(unknown.code, "PKG_AGENT_UNKNOWN");
+    runner.shutdown.cancel();
+}

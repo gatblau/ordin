@@ -1,0 +1,5 @@
+# The guest's shadow stack in linear memory (the Rust default is 1 MiB). Deeply nested
+# functions, `eval` and pipelines need more; 16 MiB stays far inside the 512 MiB memory
+# limit (ADR-019). The Makefile passes the same flag in RUSTFLAGS.
+[target.wasm32-wasip1]
+rustflags = ["-C", "link-arg=-zstack-size=16777216"]

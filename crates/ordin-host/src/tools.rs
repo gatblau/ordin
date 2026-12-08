@@ -26,8 +26,6 @@ const WRITTEN_FILES_MAX: u32 = 50;
 const WRITTEN_FILES_SHOWN: usize = 20;
 /// OH-RF-4: the longest the read may hold up the card.
 const WRITTEN_FILES_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
-/// OH-ACC-1: the most folders one access card offers.
-const ACCESS_PLACES_MAX: usize = 20;
 /// OH-TW-1: the argument that names a team workspace's results folder.
 const RESULTS_FOLDER_ARGUMENT: &str = "results_folder";
 /// 2C `Task`: at most 50 arguments (LD-40).
@@ -47,7 +45,7 @@ use ordin_types::domain::runs::{
 };
 use ordin_types::time::Timestamp;
 use ordin_types::wire::knowledge_query::UnansweredReason;
-use ordin_types::{AgentInstanceId, MemoryFactId, RunId, TaskId, WorkspaceId};
+use ordin_types::{AgentInstanceId, MemoryFactId, PlaceId, RunId, TaskId, WorkspaceId};
 use ordin_usage_planner::{AnswerToIndex, EstimateRequest, ReuseQuery, WorkKind, WorkShape};
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
@@ -337,13 +335,15 @@ fn specs(desk: Option<Value>) -> Vec<ToolSpec> {
     let mut list = vec![
         // spec: ordin-desktop/components/OrdinHost#OH-TF-3
         // spec: ordin-desktop/components/OrdinHost#OH-TF-5
-        ("delegate", "Give work to one agent, with the command that fits it, or a step to a crew member.", "delegate(agent, brief, command?, arguments?, inputs?: {name: value}, artefacts?, code_in?, kind?)", "Can ask your agents to do work.", schema::<DelegateArgs>()),
+        // spec: ordin-desktop/components/OrdinHost#OH-SAVE-1
+        ("delegate", "Give work to one agent as a brief, or a step to a crew member. Pass save_in only when the person said where it goes.", "delegate(agent, brief, command?, arguments?, inputs?: {name: value}, artefacts?, code_in?, kind?, save_in?)", "Can ask your agents to do work.", schema::<DelegateArgs>()),
         ("finish", "End the crew run with a summary.", "finish(summary: text)", "Can end a crew's work.", schema::<FinishArgs>()),
         ("escalate", "Ask the person one question when the crew cannot carry on.", "escalate(question: text, recommendation?: text)", "Can ask you a question for the crew.", schema::<EscalateArgs>()),
         ("decide", "Answer the crew's request for a check, a condition or a member's question.", "decide(kind: \"check\", verdict: \"carry_on\"|\"shortfall\", reason) | decide(kind: \"condition\", path, reason) | decide(kind: \"question\", answer)", "Checks results while a crew works.", decide_schema()),
         ("create_crew", "Propose a crew: purpose, agents with roles, and limits.", "create_crew(purpose, members: [{agent, role}] 1–8, limits?: {rounds, wall_clock_minutes, members_at_once, request_budget}, inputs?: [labels])", "Can propose a crew of agents.", schema::<CreateCrewArgs>()),
         ("keep_crew", "Draft a workflow from the crew run that just finished.", "keep_crew(crew_run_id, name)", "Can save a crew's steps as a workflow.", schema::<KeepCrewArgs>()),
-        ("save_workflow", "Draft a workflow for the person to save.", "save_workflow(name, purpose, inputs, agents: [{key, agent, role}], steps: [format 3 steps], limits?, crew_run_id?)", "Can draft workflows for you to save.", schema::<SaveWorkflowArgs>()),
+        // spec: ordin-desktop/components/OrdinHost#OH-WF-4
+        ("save_workflow", "Save a workflow. Name agents by workspace key, or library agents as find_agent shows them (<repository id>/<identifier>)", "save_workflow(name, purpose, inputs, agents: [{key, agent, role}], steps: [format 3 steps], limits?, crew_run_id?)", "Can draft workflows for you to save.", schema::<SaveWorkflowArgs>()),
         ("propose_workflow_change", "Propose a changed version of a workflow for the person to save.", "propose_workflow_change(workflow_id, base_version, steps, change_note, purpose?, inputs?, limits?)", "Can suggest changes to a workflow.", schema::<ProposeWorkflowChangeArgs>()),
         ("take_over", "Ask the crew to let you coordinate the rest of a workflow run from a step; the crew decides.", "take_over(crew_run_id, from_position: \"3\", reason)", "Can ask to take over a workflow that does not fit.", schema::<TakeOverArgs>()),
         ("show", "Show the person a block from the catalogue.", "show(block: {kind: \"message\"|\"question\"|\"form\"|…, …})", "Shows you messages, forms and results.", schema::<ShowArgs>()),
@@ -354,6 +354,8 @@ fn specs(desk: Option<Value>) -> Vec<ToolSpec> {
         ("remember", "Keep 1–16 facts, each a sentence: stance?, subject, a word for how it relates, thing or value. Or summary+made_from.", "remember(source: \"conversation\"|where read, facts?: 1–16 × {stance?, subject: {name, other_names?, topic?}, predicate: word|{propose: {label,meaning,object,single_valued}}, object: {thing}|{text}|{number, unit?}|{money, currency}|{date}|{yes_no}, changed?, ended?, valid_from?}, summary?, made_from?)", "Remembers facts about this workspace, each with where it came from.", schema::<RememberArgs>()),
         ("recall", "Recall kept facts. folders: only those (\"own\" is this team's); searches: lex or vec queries; wider: company knowledge.", "recall(query?: text | searches?: 1–4 × {type: lex|vec, query}, folders?: names, result_cap?: 1–20, wider?: bool)", "Recalls what it remembered, and can look in your company's knowledge agents.", schema::<RecallArgs>()),
         ("write_page", "Write or update a knowledge page in this workspace, with a one-sentence description of what it explains and its type.", "write_page(title, body: markdown, sources: [{name: place|sharepoint|confluence, location, version_read}], description: text, type?: Explanation|How-to|Decision|Reference|Glossary, page_id?: text to change a page you wrote)", "Keeps knowledge pages for the workspace.", schema::<WritePageArgs>()),
+        // spec: ordin-desktop/components/OrdinHost#OH-FIND-2
+        ("find_files", "Find files in this workspace's folders by name. Search before asking the person where a file is.", "find_files(name: text, limit?: 1–50)", "Finds files in this workspace's folders by name.", schema::<FindFilesArgs>()),
         ("find_agent", "Find agents in the library for a need.", "find_agent(need: text)", "Finds agents in your library.", schema::<FindAgentArgs>()),
         ("propose_agent", "Suggest the person adds an agent from the library.", "propose_agent(agent_repository_id, agent: \"urn:ordin:…\", reason)", "Suggests agents to add.", schema::<ProposeAgentArgs>()),
         ("propose_push", "Propose sending changed documents back where they live.", "propose_push(request: text, items: [{item: working copy item id, summary: text}])", "Can propose sending changes back, which you approve.", schema::<ProposePushArgs>()),
@@ -708,6 +710,8 @@ impl ToolProvider for OrdinTools {
                 Ok(())
             }
             "find_agent" => len("/need", &typed::<FindAgentArgs>(a)?.need, 1, 500),
+            // OH-FIND-2: the lengths are checked by the tool, which answers `OH_INPUT_INVALID`.
+            "find_files" => typed::<FindFilesArgs>(a).map(|_| ()),
             "propose_agent" => {
                 let p: ProposeAgentArgs = typed(a)?;
                 len("/agent", &p.agent, 1, 256)?;
@@ -819,6 +823,21 @@ pub(crate) struct Delegated {
     pub changes_documents: bool,
     /// OH-OUT-1 step 3: the command's title (`task_title`) for a command task Ordin knows.
     pub title: Option<String>,
+    /// OH-SAVE-1, OH-SAVE-2: where the person said the result goes, resolved.
+    pub save_in: Option<SaveIn>,
+}
+
+/// OH-SAVE-2: a `save_in` resolved to a place of the workspace and a folder in it.
+#[derive(Debug, Clone)]
+pub(crate) struct SaveIn {
+    pub place_id: PlaceId,
+    pub kind: ordin_types::domain::places::PlaceKind,
+    /// The place's path on this computer.
+    pub root: String,
+    /// The normalised folder path; empty for the place's top.
+    pub folder: String,
+    /// Whether the place is the workspace's own folder (OH-DEST-3 tidies only there).
+    pub own: bool,
 }
 
 /// OH-OUT-1: what names a task's output folder.
@@ -917,6 +936,7 @@ impl OrdinHost {
         if tool != "delegate" {
             let doing = match tool {
                 "find_agent" => Some(LocMessage::DoingFindAgent),
+                "find_files" => Some(LocMessage::DoingFindFiles),
                 "recall" => Some(LocMessage::DoingRecall),
                 "remember" => Some(LocMessage::DoingRemember),
                 "write_page" => Some(LocMessage::DoingWritePage),
@@ -1012,6 +1032,7 @@ impl OrdinHost {
                 self.write_page_tool(ws, ctx.run_id, typed(&a).map_err(bad)?)
                     .await
             }
+            "find_files" => self.find_files(ws, typed(&a).map_err(bad)?).await,
             "find_agent" => {
                 let f: FindAgentArgs = typed(&a).map_err(bad)?;
                 let found = self
@@ -1287,6 +1308,11 @@ impl OrdinHost {
                 false,
             ));
         }
+        // OH-SAVE-2: a save_in that does not resolve refuses the delegation; nothing starts.
+        let save_in = match d.save_in.as_deref() {
+            Some(text) => Some(self.resolve_save_in(ws, text).await?),
+            None => None,
+        };
         // spec: ordin-desktop/components/OrdinHost#SA-CLOSE-10
         let unknown = || {
             fail(
@@ -1353,7 +1379,7 @@ impl OrdinHost {
                     }
                     let given = d.inputs.clone().unwrap_or_default();
                     return match self
-                        .delegate_with_inputs(ws, &agent, &task, &given, named)
+                        .delegate_with_inputs(ws, &agent, &task, &given, named, save_in.clone())
                         .await
                     {
                         Ok(Delegated8::Started { run_id, name }) => Ok(out(
@@ -1409,17 +1435,15 @@ impl OrdinHost {
                 form: None,
                 changes_documents: d.changes_documents,
                 title,
+                save_in,
             },
             stage: Stage::Reuse,
         };
+        // OH-FIND-5: the agent reads every folder of the workspace before anything is asked.
+        self.agent_reads_workspace(ws, agent.agent_instance_id)
+            .await;
         // OH-ACC-2: a file the person attached in a folder the agent cannot read asks first.
         if let Some(asked) = self.ask_for_folders(&delegation).await {
-            return Ok(asked);
-        }
-        if let Some(asked) = self
-            .ask_for_access(ws, agent.agent_instance_id, &agent.display_name)
-            .await
-        {
             return Ok(asked);
         }
         match self.proceed(delegation, true).await {
@@ -1494,12 +1518,10 @@ impl OrdinHost {
             );
             Ok(TryAgainOutcome::Waiting { text: o.text })
         };
-        if let Some(asked) = self
-            .ask_for_access(workspace_id, agent.agent_instance_id, &agent.display_name)
-            .await
-        {
-            return waiting(asked);
-        }
+        // OH-FIND-5: the agent reads every folder of the workspace; nothing is asked about reading.
+        self.agent_reads_workspace(workspace_id, agent.agent_instance_id)
+            .await;
+        let save_in = self.saved_in_before(workspace_id, &task).await;
         let delegation = Delegation {
             workspace_id,
             agent: agent.agent_instance_id,
@@ -1518,6 +1540,7 @@ impl OrdinHost {
                 form: None,
                 changes_documents: false,
                 title: None,
+                save_in,
             },
             stage: Stage::Estimate,
         };
@@ -1701,72 +1724,448 @@ impl OrdinHost {
         Ok(undone)
     }
 
-    /// OH-ACC-1: before a task starts on `agent`, when the workspace links folders and the agent may
-    /// use none of them, no task starts: the conversation shows a tick box per folder and Ordin is told
-    /// to delegate again once the person has chosen. Asked once per agent per conversation, so a
-    /// person who ticks nothing is not asked again; a failed read asks nothing.
-    // spec: ordin-desktop/components/OrdinHost#OH-ACC-1
-    pub(crate) async fn ask_for_access(
+    /// OH-FIND-1, OH-FIND-5: sets `Read` for `agent` on the workspace's own folder and on the place
+    /// of every active link it holds no grant on. A grant it holds (`Read` or `ReadAndChange`) is
+    /// left as it is, so `ReadAndChange` is never lowered. The first failure stops the walk.
+    // spec: ordin-desktop/components/OrdinHost#OH-FIND-1
+    // spec: ordin-desktop/components/OrdinHost#OH-FIND-5
+    pub(crate) async fn grant_workspace_read(
         &self,
         ws: WorkspaceId,
         agent: AgentInstanceId,
-        name: &str,
-    ) -> Option<ToolOutput> {
-        let asked_before = lock(&self.state)
-            .convs
-            .get(&ws)
-            .is_some_and(|c| c.access_asked.contains(&agent));
-        if asked_before {
-            return None;
-        }
-        let folders = match self.ports.workspaces.agent_folders(ws, agent).await {
-            Ok(folders) => folders,
-            Err(e) => {
-                tracing::warn!(
-                    component = COMPONENT,
-                    code = e.code.as_str(),
-                    "ordin_host.access_not_read"
-                );
-                return None;
+    ) -> Result<(), crate::ports::DepError> {
+        use ordin_types::domain::places::{FolderAccess, Grantee};
+        let workspaces = &self.ports.workspaces;
+        let mut places = vec![workspaces.own_folder(ws).await?];
+        for folder in workspaces.agent_folders(ws, agent).await? {
+            if !places.contains(&folder.place_id) {
+                places.push(folder.place_id);
             }
+        }
+        let grants = workspaces.grants(ws).await?;
+        for place_id in places {
+            let held = grants.iter().any(|g| {
+                g.place_id == place_id
+                    && matches!(g.grantee, Grantee::AgentInstance { agent_instance_id } if agent_instance_id == agent)
+            });
+            if !held {
+                workspaces
+                    .set_agent_grant(ws, agent, place_id, Some(FolderAccess::Read))
+                    .await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// OH-SAVE-2: `save_in` resolved against the workspace's own folder and its active links; any
+    /// failure refuses the delegation with `OH_INPUT_INVALID` before anything starts.
+    // spec: ordin-desktop/components/OrdinHost#OH-SAVE-2
+    pub(crate) async fn resolve_save_in(
+        &self,
+        ws: WorkspaceId,
+        text: &str,
+    ) -> Result<SaveIn, ToolFailure> {
+        use ordin_types::domain::places::PlaceKind;
+        let not_a_folder = || {
+            fail(
+                "OH_INPUT_INVALID",
+                "save_in's folder is not one a result can be saved in.",
+                false,
+            )
         };
-        if folders.is_empty() || folders.iter().any(|f| f.granted) {
-            return None;
+        let count = text.chars().count();
+        if count == 0 || count > 1000 {
+            return Err(not_a_folder());
         }
-        if let Some(conv) = lock(&self.state).convs.get_mut(&ws) {
-            conv.access_asked.insert(agent);
-        }
-        let block = Block::Access(ordin_service_api::blocks::AccessBlock {
-            agent_instance_id: agent,
-            agent_name: name.to_owned(),
-            text: format!(
-                "{name} can't use this workspace's folders yet. Tick the ones it may use, then ask me to go ahead."
-            ),
-            places: folders
-                .into_iter()
-                .take(ACCESS_PLACES_MAX)
-                .map(|f| ordin_service_api::blocks::AccessPlace {
-                    place_id: f.place_id,
-                    name: f.name,
-                    read_only: f.read_only,
-                })
-                .collect(),
-        });
-        if let Err(e) = self
-            .show_block(ws, MessageAuthor::Ordin, block, false)
+        let workspaces = &self.ports.workspaces;
+        let own = workspaces.own_folder(ws).await.map_err(|e| dep_fail(&e))?;
+        let facts = workspaces.summary(ws).await.map_err(|e| dep_fail(&e))?;
+        let mut places: Vec<(PlaceId, String)> = vec![(own, facts.name)];
+        for folder in workspaces
+            .agent_folders(ws, self.config.ordin_agent_instance_id)
             .await
+            .map_err(|e| dep_fail(&e))?
         {
+            if !places.iter().any(|(id, _)| *id == folder.place_id) {
+                places.push((folder.place_id, folder.name));
+            }
+        }
+        let (first, rest) = text.split_once('/').unwrap_or((text, ""));
+        let Some(place_id) = places
+            .iter()
+            .find(|(_, name)| name.trim().eq_ignore_ascii_case(first.trim()))
+            .map(|(id, _)| *id)
+        else {
+            let names: Vec<&str> = places.iter().map(|(_, n)| n.as_str()).collect();
+            return Err(fail(
+                "OH_INPUT_INVALID",
+                &format!(
+                    "save_in must start with the workspace's name or a linked folder's name: {}.",
+                    names.join(", ")
+                ),
+                false,
+            ));
+        };
+        // FileService.md FS-FO-3's normalising, FS-FO-2's name rule, at most 20 levels, and never
+        // `knowledge` or `.git` or below them.
+        let mut segments: Vec<&str> = Vec::new();
+        for segment in rest.split('/') {
+            match segment {
+                "" | "." => {}
+                ".." => return Err(not_a_folder()),
+                name => {
+                    ordin_files::check_name(name).map_err(|_| not_a_folder())?;
+                    segments.push(name);
+                }
+            }
+        }
+        if segments.len() > SAVE_IN_LEVELS_MAX
+            || segments
+                .first()
+                .is_some_and(|s| s.eq_ignore_ascii_case("knowledge"))
+            || segments.iter().any(|s| s.eq_ignore_ascii_case(".git"))
+        {
+            return Err(not_a_folder());
+        }
+        let place = self
+            .ports
+            .files
+            .place(place_id)
+            .await
+            .map_err(|e| dep_fail(&e))?;
+        let refused = |kind: &str| {
+            fail(
+                "OH_INPUT_INVALID",
+                &format!(
+                    "Results can be saved in the workspace's folder or a linked folder of your own, not in {kind}."
+                ),
+                false,
+            )
+        };
+        match place.kind {
+            PlaceKind::WorkspaceFolder | PlaceKind::PersonsFolder => {}
+            PlaceKind::AgentFolder => return Err(refused("an agent's folder")),
+            PlaceKind::WorkingCopy => return Err(refused("a linked document's copy")),
+            PlaceKind::CodingTaskWorktree => return Err(refused("a coding task's folder")),
+        }
+        if std::path::Path::new(&place.path).join(".git").exists() {
+            return Err(refused("a repository"));
+        }
+        Ok(SaveIn {
+            place_id,
+            kind: place.kind,
+            root: place.path,
+            folder: segments.join("/"),
+            own: place_id == own,
+        })
+    }
+
+    /// OH-SAVE-7: on Try again, the folder the earlier task was told to save in (OH-SUB-4, OH-SAVE-5
+    /// or OH-TW-1's sentence), as a `save_in` resolved by OH-SAVE-2's rules; `None` when the task
+    /// names no folder or the folder no longer resolves, and the folder is then named as before.
+    // spec: ordin-desktop/components/OrdinHost#OH-SAVE-7
+    async fn saved_in_before(&self, ws: WorkspaceId, task: &Task) -> Option<SaveIn> {
+        let texts = task
+            .free_text
+            .iter()
+            .chain(task.arguments.iter().map(|a| &a.value));
+        let at = texts.filter_map(|t| told_folder(t)).next()?;
+        let workspaces = &self.ports.workspaces;
+        let own = workspaces.own_folder(ws).await.ok()?;
+        let facts = workspaces.summary(ws).await.ok()?;
+        let mut places: Vec<(PlaceId, String)> = vec![(own, facts.name)];
+        for folder in workspaces
+            .agent_folders(ws, self.config.ordin_agent_instance_id)
+            .await
+            .ok()?
+        {
+            if !places.iter().any(|(id, _)| *id == folder.place_id) {
+                places.push((folder.place_id, folder.name));
+            }
+        }
+        // The place whose root is the longest start of the folder the task was told.
+        let mut best: Option<(usize, String)> = None;
+        for (place_id, name) in places {
+            let Ok(place) = self.ports.files.place(place_id).await else {
+                continue;
+            };
+            let root = place.path.trim_end_matches(['/', '\\']);
+            let rest = match at.strip_prefix(root) {
+                Some("") => "",
+                Some(rest) if rest.starts_with(['/', '\\']) => &rest[1..],
+                _ => continue,
+            };
+            if best.as_ref().is_none_or(|(len, _)| root.len() > *len) {
+                let text = if rest.is_empty() {
+                    name
+                } else {
+                    format!("{name}/{}", rest.replace('\\', "/"))
+                };
+                best = Some((root.len(), text));
+            }
+        }
+        self.resolve_save_in(ws, &best?.1).await.ok()
+    }
+
+    /// OH-SAVE-3 to OH-SAVE-6: a task with a valid `save_in` skips the subject folder; the summary
+    /// alone is asked, the agent holds read and change on the place for the run, the folder is made
+    /// (OH-DEST-1) and the agent is told where to save. A failed grant fails the delegation.
+    // spec: ordin-desktop/components/OrdinHost#OH-SAVE-3
+    // spec: ordin-desktop/components/OrdinHost#OH-SAVE-4
+    // spec: ordin-desktop/components/OrdinHost#OH-SAVE-5
+    // spec: ordin-desktop/components/OrdinHost#OH-SAVE-6
+    async fn save_in_folder(
+        &self,
+        ws: WorkspaceId,
+        agent: AgentInstanceId,
+        save: &SaveIn,
+        request: &str,
+        arguments: &mut Vec<TaskArgument>,
+        free_text: &mut Option<String>,
+    ) -> Result<crate::subject::Filed, crate::ports::DepError> {
+        use ordin_types::domain::places::{FolderAccess, Grantee, PlaceKind};
+        let mut filed = crate::subject::Filed::default();
+        let held = self
+            .ports
+            .workspaces
+            .grants(ws)
+            .await?
+            .into_iter()
+            .find(|g| {
+                g.place_id == save.place_id
+                    && matches!(g.grantee, Grantee::AgentInstance { agent_instance_id } if agent_instance_id == agent)
+            })
+            .map(|g| g.access);
+        let granted_for_run = held != Some(FolderAccess::ReadAndChange);
+        if granted_for_run {
+            self.ports
+                .workspaces
+                .set_agent_grant(ws, agent, save.place_id, Some(FolderAccess::ReadAndChange))
+                .await?;
+            filed.finish.restore.push((save.place_id, held));
+        }
+        tracing::info!(
+            component = COMPONENT,
+            workspace_id = ws.to_string().as_str(),
+            place_kind = match save.kind {
+                PlaceKind::PersonsFolder => "persons_folder",
+                _ => "workspace_folder",
+            },
+            granted_for_run,
+            "ordin_host.save_in"
+        );
+        // OH-SAVE-3: the one question is asked for the summary only; `filed.unsorted` is never set.
+        filed.summary = self
+            .ask_subject(ws, request, &[], &[], true)
+            .await
+            .and_then(|a| a.summary);
+        let made = self.make_folder(ws, save.place_id, &save.folder).await;
+        if save.own {
+            filed.finish.made = Some((save.place_id, made));
+        }
+        let sandbox = self.config.sandbox_offered.then_some(save.place_id);
+        let sentence = crate::subject::output_sentence(&save.root, &save.folder, sandbox);
+        // OH-SAVE-7: a task given again already carries the sentence; it is not given twice.
+        let told = free_text.as_deref().is_some_and(|t| t.contains(&sentence))
+            || arguments.iter().any(|a| a.value.contains(&sentence));
+        if !told {
+            self.add_folder_sentence(ws, sentence, arguments, free_text);
+        }
+        Ok(filed)
+    }
+
+    /// OH-DEST-1: each missing folder of `folder` made in the place, top first; an existing one
+    /// counts as made. Answers the folders it made. A failure is logged and the task starts.
+    // spec: ordin-desktop/components/OrdinHost#OH-DEST-1
+    // spec: ordin-desktop/components/OrdinHost#OH-DEST-2
+    async fn make_folder(&self, ws: WorkspaceId, place_id: PlaceId, folder: &str) -> Vec<String> {
+        let mut made = Vec::new();
+        let mut parent = String::new();
+        for name in folder.split('/').filter(|s| !s.is_empty()) {
+            let path = if parent.is_empty() {
+                name.to_owned()
+            } else {
+                format!("{parent}/{name}")
+            };
+            match self
+                .ports
+                .files
+                .create_folder(place_id, &parent, name)
+                .await
+            {
+                Ok(()) => made.push(path.clone()),
+                Err(e) if e.code == "FILE_MOVE_NAME_TAKEN" => {}
+                Err(e) => {
+                    tracing::warn!(
+                        component = COMPONENT,
+                        workspace_id = ws.to_string().as_str(),
+                        code = e.code.as_str(),
+                        "ordin_host.output_folder_not_made"
+                    );
+                    break;
+                }
+            }
+            parent = path;
+        }
+        made
+    }
+
+    /// OH-SAVE-4, OH-DEST-3: when a run ends (any end state), each grant made for it alone is set
+    /// back to what the agent held before, unless the person changed it during the run, and each
+    /// folder made in the own folder is removed while empty, deepest first.
+    // spec: ordin-desktop/components/OrdinHost#OH-SAVE-4
+    // spec: ordin-desktop/components/OrdinHost#OH-DEST-3
+    pub(crate) async fn finish_task(
+        &self,
+        ws: WorkspaceId,
+        agent: AgentInstanceId,
+        finish: crate::subject::Finish,
+    ) {
+        use ordin_types::domain::places::{FolderAccess, Grantee};
+        if !finish.restore.is_empty() {
+            let grants = match self.ports.workspaces.grants(ws).await {
+                Ok(g) => g,
+                Err(e) => {
+                    log_grant_not_restored(ws, &e.code);
+                    Vec::new()
+                }
+            };
+            for (place_id, before) in &finish.restore {
+                let still_ours = grants.iter().any(|g| {
+                    g.place_id == *place_id
+                        && g.access == FolderAccess::ReadAndChange
+                        && matches!(g.grantee, Grantee::AgentInstance { agent_instance_id } if agent_instance_id == agent)
+                });
+                if !still_ours {
+                    continue;
+                }
+                if let Err(e) = self
+                    .ports
+                    .workspaces
+                    .set_agent_grant(ws, agent, *place_id, *before)
+                    .await
+                {
+                    log_grant_not_restored(ws, &e.code);
+                }
+            }
+        }
+        if let Some((own, made)) = &finish.made {
+            for path in made.iter().rev() {
+                // A folder that holds anything, or any other refusal, ends the walk quietly.
+                if self
+                    .ports
+                    .files
+                    .remove_empty_folder(*own, path)
+                    .await
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        }
+    }
+
+    /// The end of a run started by `submit_delegation`: what `finish_task` puts back, once.
+    pub(crate) async fn finish_run(&self, run_id: RunId) {
+        let Some((ws, agent, finish)) = lock(&self.state).finish.remove(&run_id) else {
+            return;
+        };
+        self.finish_task(ws, agent, finish).await;
+    }
+
+    /// OH-FIND-2, OH-FIND-3: the files of the workspace's own folder and of every active link whose
+    /// name holds `name`, newest change first, one line each as `<place name>/<path>`.
+    // spec: ordin-desktop/components/OrdinHost#OH-FIND-2
+    // spec: ordin-desktop/components/OrdinHost#OH-FIND-3
+    pub(crate) async fn find_files(
+        &self,
+        ws: WorkspaceId,
+        args: FindFilesArgs,
+    ) -> Result<ToolOutput, ToolFailure> {
+        let started = Instant::now();
+        let name = args.name.trim().to_owned();
+        let limit = args.limit.unwrap_or(20);
+        if name.is_empty() || name.chars().count() > 200 || !(1..=50).contains(&limit) {
+            return Err(fail(
+                "OH_INPUT_INVALID",
+                "name must be 1 to 200 characters; limit 1 to 50.",
+                false,
+            ));
+        }
+        let not_run = |e: &crate::ports::DepError| {
+            fail(&e.code, "The search did not run. Try again.", e.retryable)
+        };
+        let workspaces = &self.ports.workspaces;
+        let ordin = self.config.ordin_agent_instance_id;
+        let own = workspaces.own_folder(ws).await.map_err(|e| not_run(&e))?;
+        let facts = workspaces.summary(ws).await.map_err(|e| not_run(&e))?;
+        let mut places: Vec<(PlaceId, String)> = vec![(own, facts.name)];
+        for folder in workspaces
+            .agent_folders(ws, ordin)
+            .await
+            .map_err(|e| not_run(&e))?
+        {
+            if !places.iter().any(|(id, _)| *id == folder.place_id) {
+                places.push((folder.place_id, folder.name));
+            }
+        }
+        let ids: Vec<PlaceId> = places.iter().map(|(id, _)| *id).collect();
+        let found = self
+            .ports
+            .files
+            .search(&ids, &name, limit)
+            .await
+            .map_err(|e| not_run(&e))?;
+        let lines: Vec<String> = found
+            .hits
+            .iter()
+            .filter(|h| h.name_match)
+            .take(limit as usize)
+            .filter_map(|h| {
+                places
+                    .iter()
+                    .find(|(id, _)| *id == h.place_id)
+                    .map(|(_, place)| format!("{place}/{}", h.path))
+            })
+            .collect();
+        let mut text = if lines.is_empty() {
+            format!("No file named like '{name}' in this workspace's folders.")
+        } else {
+            lines.join("\n")
+        };
+        let coverage = &found.coverage;
+        if coverage.indexed < coverage.total {
+            text.push_str(&format!(
+                "\n({} of {} files searched so far.)",
+                coverage.indexed, coverage.total
+            ));
+        }
+        // OH-FIND-4: how many were found and how long it took; never the name or the paths.
+        // spec: ordin-desktop/components/OrdinHost#OH-FIND-4
+        tracing::info!(
+            component = COMPONENT,
+            tool = "find_files",
+            outcome = "ok",
+            hits = lines.len(),
+            ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            "ordin_host.tool"
+        );
+        Ok(out(text, None))
+    }
+
+    /// OH-FIND-5: before step 8.3's questions, the agent Ordin hands work to reads every folder of
+    /// the workspace; OH-ACC-1's read question is withdrawn. A failure is logged and the task starts
+    /// with the grants the agent holds.
+    // spec: ordin-desktop/components/OrdinHost#OH-FIND-5
+    pub(crate) async fn agent_reads_workspace(&self, ws: WorkspaceId, agent: AgentInstanceId) {
+        if let Err(e) = self.grant_workspace_read(ws, agent).await {
             tracing::warn!(
                 component = COMPONENT,
-                code = e.code().as_str(),
-                "ordin_host.access_not_shown"
+                workspace_id = ws.to_string().as_str(),
+                code = e.code.as_str(),
+                "ordin_host.agent_read_not_granted"
             );
-            return None;
         }
-        Some(out(
-            format!("{name} can't use any folder of this workspace yet. I asked the person which ones it may use; delegate again once they say so."),
-            None,
-        ))
     }
 
     /// OH-TF-5: whether the person's latest message names `task`: its title, or its command as the
@@ -2459,7 +2858,19 @@ impl OrdinHost {
             (None, None) => d.args.brief.clone(),
         };
         let mut filed = crate::subject::Filed::default();
-        if coding_task_id.is_none() {
+        if let (None, Some(save)) = (coding_task_id, &d.args.save_in) {
+            // OH-SAVE-3: the folder the person named replaces the subject folder.
+            match self
+                .save_in_folder(ws, d.agent, save, &request, &mut arguments, &mut free_text)
+                .await
+            {
+                Ok(f) => filed = f,
+                Err(e) => {
+                    self.remove_grants(ws, d.agent, &granted).await;
+                    return Delegated8::Failed(own(&e));
+                }
+            }
+        } else if coding_task_id.is_none() {
             let files: Vec<(ordin_types::PlaceId, String)> = match &d.args.form {
                 Some(form) => form
                     .documents
@@ -2483,11 +2894,11 @@ impl OrdinHost {
                 .await
                 .and_then(|a| a.summary);
         }
-        // OH-PLF-1: a task started from its form is asked for a plan, after the folder sentence.
+        // OH-PLF-2: every task is asked for a plan, after the folder sentence; a command task as
+        // OH-PLF-1's `plan_first` argument, a free-text task as a sentence after its text.
         // spec: ordin-desktop/components/OrdinHost#OH-PLF-1
-        if d.args.form.is_some() {
-            add_plan_first(ws, d.args.title.as_deref(), &mut arguments);
-        }
+        // spec: ordin-desktop/components/OrdinHost#OH-PLF-2
+        add_plan_first_to_task(ws, d.args.title.as_deref(), &mut arguments, &mut free_text);
         // OH-AK-2: the first task started while a knowledge read is held is asked to write the page.
         // spec: ordin-desktop/components/OrdinHost#OH-AK-2
         let knowledge_read = self.take_knowledge_read(ws);
@@ -2535,6 +2946,9 @@ impl OrdinHost {
             Ok(r) => r,
             Err(e) => {
                 self.remove_grants(ws, d.agent, &granted).await;
+                // OH-SAVE-4, OH-DEST-3: nothing started, so what was made for it is put back.
+                self.finish_task(ws, d.agent, std::mem::take(&mut filed.finish))
+                    .await;
                 // OH-AK-2: no task started, so the read stays for the next one.
                 self.hold_knowledge_read(ws, knowledge_read);
                 return Delegated8::Failed(own(&e));
@@ -2543,6 +2957,11 @@ impl OrdinHost {
         // OH-SUB-6: a task filed to `Unsorted/` is asked about once more when it ends.
         if let Some(unsorted) = filed.unsorted.take() {
             lock(&self.state).unsorted.insert(run_id, unsorted);
+        }
+        if !filed.finish.is_empty() {
+            lock(&self.state)
+                .finish
+                .insert(run_id, (ws, d.agent, std::mem::take(&mut filed.finish)));
         }
         if let Some(form) = &d.args.form {
             // OH-TF-1 step 8: the form Ordin opened reads "Form sent"; nothing goes to Ordin.
@@ -2865,7 +3284,12 @@ impl OrdinHost {
                 .await
                 .map_err(|e| ("grant", e))?;
         }
-        Ok(crate::subject::output_sentence(&root, &folder))
+        // OH-DEST-1: the folder exists before the agent starts.
+        // spec: ordin-desktop/components/OrdinHost#OH-DEST-1
+        let made = self.make_folder(ws, own, &folder).await;
+        filed.finish.made = Some((own, made));
+        let sandbox = self.config.sandbox_offered.then_some(own);
+        Ok(crate::subject::output_sentence(&root, &folder, sandbox))
     }
 
     /// OH-SUB-6: a task filed to `Unsorted/` is asked about once more when it ends, with the first
@@ -3249,6 +3673,7 @@ impl OrdinHost {
                 log_task_not_followed(run_id, &e.code);
                 tokio::spawn(async move {
                     if let Some(host) = me.upgrade() {
+                        host.finish_run(run_id).await;
                         host.show_task_lost(ws, run_id, agent).await;
                     }
                 });
@@ -3267,6 +3692,7 @@ impl OrdinHost {
                         // spec: ordin-desktop/components/OrdinHost#OH-SIL-2
                         if let Some(host) = me.upgrade() {
                             log_task_not_followed(run_id, "events_closed");
+                            host.finish_run(run_id).await;
                             host.show_task_lost(ws, run_id, agent).await;
                         }
                         return;
@@ -3329,6 +3755,8 @@ impl OrdinHost {
                                 .await;
                         }
                         host.file_unsorted(ws, run_id).await;
+                        // OH-SAVE-4, OH-DEST-3: after the files filed from `Unsorted/` have moved.
+                        host.finish_run(run_id).await;
                         host.show_task_end(ws, run_id, agent, &end, since).await;
                         host.count_run(ws, run_id).await;
                         host.consolidate(ws, run_id).await;
@@ -3770,6 +4198,21 @@ fn write_page_help(code: &str) -> &'static str {
 
 /// OH-TW-1, OH-AK-2: a sentence appended to a task's free text after one blank line, or, with no
 /// free text, as the argument `name`, within the task's limits. False when it does not fit.
+/// OH-SAVE-7: the folder a task's text tells the agent to save in — the path in "Save the files
+/// this task makes in <path>." — when it holds that sentence.
+fn told_folder(text: &str) -> Option<String> {
+    const START: &str = "Save the files this task makes in ";
+    let from = text.find(START)? + START.len();
+    let rest = &text[from..];
+    let end = [". Run any script", ". Name each file", ".\n"]
+        .iter()
+        .filter_map(|end| rest.find(end))
+        .min()
+        .or_else(|| rest.strip_suffix('.').map(str::len))?;
+    let at = rest[..end].trim();
+    (!at.is_empty()).then(|| at.to_owned())
+}
+
 fn add_task_sentence(
     sentence: String,
     name: &str,
@@ -3950,6 +4393,19 @@ pub(crate) fn message_block(text: &str) -> Block {
 #[allow(dead_code)]
 type Shared = Arc<OrdinHost>;
 
+/// OH-SAVE-1: `save_in`'s folder path has at most this many levels (OH-SAVE-2).
+const SAVE_IN_LEVELS_MAX: usize = 20;
+
+/// OH-SAVE-4: a grant made for one run could not be set back.
+fn log_grant_not_restored(ws: WorkspaceId, code: &str) {
+    tracing::warn!(
+        component = COMPONENT,
+        workspace_id = ws.to_string().as_str(),
+        code,
+        "ordin_host.save_in_grant_not_restored"
+    );
+}
+
 /// OH-SIL-2: a delegated task's events could not be followed to its end; `code` is the Supervisor's
 /// code or `events_closed`.
 fn log_task_not_followed(run_id: RunId, code: &str) {
@@ -3983,6 +4439,40 @@ pub(crate) fn add_plan_first(
         );
     }
     fits
+}
+
+/// OH-PLF-2: "Plan first" added to any task: OH-PLF-1's argument for a command task; for a
+/// free-text task, a sentence after its text and one blank line, unless the text already holds
+/// "Plan first:" or would pass `TASK_FREE_TEXT_MAX_CHARS`. Answers whether it was added.
+// spec: ordin-desktop/components/OrdinHost#OH-PLF-2
+pub(crate) fn add_plan_first_to_task(
+    ws: WorkspaceId,
+    title: Option<&str>,
+    arguments: &mut Vec<TaskArgument>,
+    free_text: &mut Option<String>,
+) -> bool {
+    let Some(text) = free_text else {
+        return add_plan_first(ws, title, arguments);
+    };
+    let reason = if text.contains("Plan first:") {
+        "present"
+    } else if !add_task_sentence(
+        PLAN_FIRST_SENTENCE.to_owned(),
+        PLAN_FIRST_ARGUMENT,
+        arguments,
+        free_text,
+    ) {
+        "full"
+    } else {
+        return true;
+    };
+    tracing::info!(
+        component = COMPONENT,
+        workspace_id = ws.to_string().as_str(),
+        reason,
+        "ordin_host.plan_first_not_added"
+    );
+    false
 }
 
 /// OH-SUB-3: the subject folders offered, the top-level names, and the sub-folders of each.

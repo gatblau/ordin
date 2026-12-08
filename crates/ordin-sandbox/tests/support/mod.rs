@@ -208,6 +208,9 @@ impl SandboxGrants for Grants {
     }
 }
 
+/// `saveTo` writes: (place, path) → (run, bytes).
+pub type SavedFiles = HashMap<(PlaceId, String), (RunId, Vec<u8>)>;
+
 /// The program's place files: granted places with their files, and the agent's folder on disk.
 pub struct Places {
     pub agent_root: PathBuf,
@@ -216,6 +219,10 @@ pub struct Places {
     pub unreadable: Mutex<bool>,
     pub fail_writes: Mutex<bool>,
     pub reads: Mutex<usize>,
+    /// Places the agent holds read and change on (SBX-SAVE-2).
+    pub changeable: Mutex<HashSet<PlaceId>>,
+    /// `saveTo` writes: (place, path) → (run, bytes).
+    pub saved: Mutex<SavedFiles>,
 }
 
 impl Places {
@@ -227,6 +234,8 @@ impl Places {
             unreadable: Mutex::new(false),
             fail_writes: Mutex::new(false),
             reads: Mutex::new(0),
+            changeable: Mutex::new(HashSet::new()),
+            saved: Mutex::new(HashMap::new()),
         }
     }
 
@@ -286,6 +295,25 @@ impl PlaceFiles for Places {
         let target = self.agent_root.join(relative_path);
         std::fs::create_dir_all(target.parent().expect("parent")).expect("agent folder");
         std::fs::write(&target, bytes).expect("write output");
+        Ok(Sha256Hex(sha_hex(bytes)))
+    }
+
+    async fn write_for_agent(
+        &self,
+        _agent: AgentInstanceId,
+        _workspace: WorkspaceId,
+        run: RunId,
+        place: PlaceId,
+        relative_path: &str,
+        bytes: &[u8],
+    ) -> Result<Sha256Hex, PlaceFileError> {
+        if !self.changeable.lock().unwrap().contains(&place) {
+            return Err(PlaceFileError::NotGranted);
+        }
+        self.saved
+            .lock()
+            .unwrap()
+            .insert((place, relative_path.to_owned()), (run, bytes.to_vec()));
         Ok(Sha256Hex(sha_hex(bytes)))
     }
 }
@@ -454,6 +482,14 @@ pub fn python() -> ToolKey {
     }
 }
 
+/// The shell guest's tool (SBX-SAVE-4).
+pub fn shell() -> ToolKey {
+    ToolKey {
+        server: ServerName::new("sandbox").unwrap(),
+        tool: "shell_sandbox".to_owned(),
+    }
+}
+
 impl Fixture {
     pub fn ctx(&self, run: RunId) -> ToolCallContext {
         self.ctx_as(run, ToolCaller::Agent)
@@ -483,9 +519,19 @@ impl Fixture {
         run: RunId,
         arguments: Value,
     ) -> Result<Value, ordin_mcp_front::ToolFailure> {
+        self.call_tool(&python(), run, arguments).await
+    }
+
+    /// Calls the sandbox tool `key` for `run` with `arguments`.
+    pub async fn call_tool(
+        &self,
+        key: &ToolKey,
+        run: RunId,
+        arguments: Value,
+    ) -> Result<Value, ordin_mcp_front::ToolFailure> {
         let provider = self.sandbox.tool_provider();
         provider
-            .call(self.ctx(run), &python(), arguments)
+            .call(self.ctx(run), key, arguments)
             .await
             .map(|out| {
                 let structured = out.structured.expect("a structured result");

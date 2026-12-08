@@ -1,6 +1,6 @@
 # SPEC: Session Supervisor
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (the person's own input, SA-SUP-INPUT-01; the current pause for a late subscriber, SA-SUP-PAUSE-01; approved by the user on 2026-01-10) · amended January 2026 (`RunView.workspace_id` and `RunView.task`, SUP-REC-1; Approved by the user January 2026) · amended January 2026 (several named values in one command run, SUP-TF-1, ADR-119; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (at most three coding runs at once, SUP-CODE-1 to SUP-CODE-5; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-133: a task's summary and the one question, SUP-ASK-1 to SUP-ASK-5; Approved by the user 2026-12-06) · amended 2026-12-06 (a run's row keeps its coding task, SUP-CODE-6 to SUP-CODE-8; Approved by the user 2026-12-06) · amended 2026-12-06 (`RunView` carries the coding task, SUP-CODE-9; Approved by the user 2026-12-06)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (the person's own input, SA-SUP-INPUT-01; the current pause for a late subscriber, SA-SUP-PAUSE-01; approved by the user on 2026-01-10) · amended January 2026 (`RunView.workspace_id` and `RunView.task`, SUP-REC-1; Approved by the user January 2026) · amended January 2026 (several named values in one command run, SUP-TF-1, ADR-119; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (at most three coding runs at once, SUP-CODE-1 to SUP-CODE-5; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-133: a task's summary and the one question, SUP-ASK-1 to SUP-ASK-5; Approved by the user 2026-12-06) · amended 2026-12-06 (a run's row keeps its coding task, SUP-CODE-6 to SUP-CODE-8; Approved by the user 2026-12-06) · amended 2026-12-06 (`RunView` carries the coding task, SUP-CODE-9; Approved by the user 2026-12-06) · amended 2026-12-08 (ADR-138: the one question goes to a harness that can answer it, SUP-ASK-6; Approved by the user 2026-12-08)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-session-supervisor` · **Build phase:** 3 · **Programs:** D P A
@@ -1292,6 +1292,38 @@ None.
 > **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136, which supersedes ADR-053's worktree per coding task (ProjectService.md PRJ-FBR-1 to PRJ-FBR-14).
 
 - **SUP-FBR-1** SUP-CODE-8's "its harness starts in the coding task's worktree" reads "its harness starts in the coding task's project folder, on its feature branch". Before a queued run with a coding task is started again at recovery, the Supervisor asks `CodingTaskClaim::claim(coding_task_id)`, which the program sets with `set_coding_task_claim` and the Project Service answers (`claim_requeued_run`): true when the task is still `working`, which also keeps it from PRJ-FBR-11's ending; false ends the run as interrupted, as a queued run with no task row is. Without a claim set, every queued coding run starts again, as before.
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-08 — The one question goes to a harness that can answer it (SUP-ASK-6) (ADR-138; Approved 2026-12-08)
+
+> **Status:** Approved by the user 2026-12-08 ("approve"). **derivedFromHld:** 0.96.0. Counterparts: OrdinHost.md OH-SUB-5; CopilotLocalAdapter.md CPA-ASK-1 to CPA-ASK-4. Evidence read: `crates/ordin-session-supervisor/src/supervisor.rs` (`ask_once` calls `self.adapter(self.config.local_adapter)` only); the smoke test of 2026-12-08 (`ordin_host.subject_unread` {reason: `unavailable`} after 0 ms with the Copilot command line as the local harness, whose adapter keeps RA-ASK's default `VerbNotOffered`).
+
+- **SUP-ASK-6 The other harness answers when the first cannot.** In SUP-ASK-1, when the first adapter answers `VerbNotOffered { verb: Ask }` or `SignedOut`, `ask_once` asks the other local harness's adapter (Claude Code or the Copilot command line) once, when it is installed and signed in, with the same `ctx.deadline`: the 10 s bound covers both tries. Any other error, or the second adapter's error, is returned as today. Logged `debug` `supervisor.ask_fallback` {from, to, outcome}; never the question or the answer.
+
+### Error Table (additions)
+
+| Condition | Result | Code |
+|---|---|---|
+| First adapter `VerbNotOffered` or `SignedOut`, the other harness not installed or signed out | The first adapter's error | the adapter's code |
+| First adapter `VerbNotOffered`, the other answers | Its answer | — |
+
+```gherkin
+Feature: The one question goes to a harness that can answer it (SUP-ASK-6)
+
+  Scenario: Happy path — Claude Code answers for Copilot
+    Given the local harness is the Copilot command line, which does not offer Ask
+    And Claude Code is installed and signed in
+    When ask_once is called
+    Then Claude Code's adapter answers within the same 10 s
+
+  Scenario: Error — no harness can answer
+    Given only the Copilot command line is installed and it does not offer Ask
+    When ask_once is called
+    Then VerbNotOffered is returned at once
+```
 
 ### Gaps
 

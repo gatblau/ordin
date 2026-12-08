@@ -3439,3 +3439,19 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
   - A request in the person's own words may now start a task with inputs, without a form, when Ordin can fill every required input and the agent holds the folders it needs.
   - Ordin's fixed instructions change, so `FIXED_INSTRUCTIONS_VERSION` moves to 1.6.0.
   - Ordin's judgement of "fits" is the model's; the host checks only that a command exists and that its inputs are valid.
+
+### ADR-138: Ordin finds the person's files, saves where the person says, and makes the folder before the agent starts
+
+- **Status.** Approved by the user 2026-12-08 ("approve"). User decisions 2026-12-08, after a smoke test in which the person asked Ordin to read `bluestuff-approach.png` and write a markdown page beside it: Ordin could not find the picture, and the document agent could not save the page. "Shall I write that specification change now, covering all four items? yes"; "Should Ordin be able to read every folder linked to the workspace? yes".
+- **Decision.**
+  1. **Ordin can find a file by name.** Ordin has a tool that searches the names of the files in the workspace's own folder and in every folder linked to the workspace, and Ordin always reads those folders: the access is part of Ordin's role, never asked for, never a grant the person has to give ("ordin should always have access to documents in the workspace", 2026-12-08). The same holds for every agent Ordin hands work to: it reads all the workspace's documents without being asked ("definitely apply to agents ordin hands work to", 2026-12-08); only changing a linked document is still asked about. Ordin never asks the person where a file is before it has searched.
+  2. **A result goes where the person says.** When the person names a folder for the result, the agent is told to save there, and is given read and change on that folder's place for the run only. Otherwise the result is filed by subject in the workspace's own folder, as ADR-133 decided.
+  3. **The folder exists before the agent starts.** Ordin makes the destination folder itself, before the task is handed over. An agent never has to make a folder, so an agent without a shell can always save.
+  4. **The one question works with Copilot.** The small model question of ADR-133 is answered by whichever signed-in harness can answer it, and the Copilot command line answers it in a session with no tools.
+  5. **Scripts run without asking, in the sandbox.** An agent Ordin hands work to runs its scripts in the sandbox (ADR-031, ADR-040) with no question to the person: they read any folder of the workspace and save their results in the task's folder. Commands on the person's computer stay refused for agents that are not system-changing, and the refusal names the sandbox route. The sandbox's shell guest (ADR-040 F3) is built so shell scripts have somewhere to run (user decision 2026-12-08: "there should be a similar principle for executing scripts", option A chosen over running commands directly).
+- **Context.** The smoke test of 2026-12-08 ran on the Copilot command line. Ordin's own session held no folder access, so its file search was refused. The subject question was never answered because the Copilot adapter did not offer it, so the page was filed to `Unsorted`. The agent's `create` tool would not write into the missing `Unsorted` folder, and the agent may not run shell commands.
+- **Consequences.**
+  - Ordin's session reads every linked folder. It never changes them.
+  - An agent may change a folder the person owns for the length of one run, when the person named that folder for the result. Every write is versioned, so it can be undone.
+  - Ordin's fixed instructions change, so `FIXED_INSTRUCTIONS_VERSION` moves to 1.7.0.
+  - Copilot's answer to the one question waits on a spike that confirms a session with no tools.

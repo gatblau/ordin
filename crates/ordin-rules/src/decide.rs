@@ -43,7 +43,10 @@ const COMMAND_TOOL: &str = "command";
 const SEE_THE_COMMAND: &str = "See the command";
 
 const NOT_OFFERED: &str = "the tool is not offered in this run";
-const NO_COMMANDS: &str = "this agent may not run commands";
+/// D.5.3's deny reason names the way that works: both sandbox tools, since the shell guest is
+/// in the default build (Sandbox.md SBX-SAVE-4).
+// spec: ordin-desktop/components/RulesEngine#RE-RUN-1
+const NO_COMMANDS: &str = "Commands do not run on this computer. Run scripts with the sandbox tools (python_sandbox, shell_sandbox); they read this workspace's folders and save with saveTo.";
 const REJECTED: &str = "the person rejected this action";
 const APPROVAL_DOWN: &str = "waiting for the person's approval could not start";
 const MALFORMED: &str = "the tool call is not well formed";

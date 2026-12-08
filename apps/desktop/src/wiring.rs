@@ -1523,6 +1523,8 @@ impl ModuleRunner {
                 coordinator_turn_timeout: Duration::from_secs(10 * 60),
                 repository_check_period: Duration::from_secs(15 * 60),
                 max_waiting_messages: 5,
+                // spec: ordin-desktop/components/OrdinHost#OH-RUN-1
+                sandbox_offered: cfg!(feature = "sandbox"),
             },
             host_policy(
                 &snapshot.document,

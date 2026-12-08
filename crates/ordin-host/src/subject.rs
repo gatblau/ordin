@@ -3,6 +3,7 @@
 //! smallest model answers it; with no usable answer, under `Unsorted/`.
 
 use ordin_runtime_adapter::{AskOnce, ModelLevel};
+use ordin_types::PlaceId;
 
 /// OH-SUB-2: the version of the subject instructions, beside `FIXED_INSTRUCTIONS_VERSION`.
 pub const SUBJECT_INSTRUCTIONS_VERSION: &str = "1.0.0";
@@ -112,6 +113,27 @@ pub(crate) struct Unsorted {
 pub(crate) struct Filed {
     pub summary: Option<String>,
     pub unsorted: Option<Unsorted>,
+    /// OH-DEST-1, OH-SAVE-4: what the run's end undoes.
+    pub finish: Finish,
+}
+
+/// OH-DEST-3, OH-SAVE-4: what a task's end puts back — the grants made for the run alone and the
+/// folders made in the workspace's own folder.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Finish {
+    /// Each place granted read and change for the run, with what the agent held before.
+    pub restore: Vec<(
+        ordin_types::PlaceId,
+        Option<ordin_types::domain::places::FolderAccess>,
+    )>,
+    /// The own folder and the folders OH-DEST-1 made in it, top first.
+    pub made: Option<(ordin_types::PlaceId, Vec<String>)>,
+}
+
+impl Finish {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.restore.is_empty() && self.made.as_ref().is_none_or(|(_, m)| m.is_empty())
+    }
 }
 
 /// The parts of an answer, as the model gave them.
@@ -191,14 +213,38 @@ pub(crate) fn offered(name: &str) -> bool {
     !LEFT_OUT.iter().any(|l| l.eq_ignore_ascii_case(name))
 }
 
-/// OH-SUB-4: what the agent is told (OH-OUT-1 step 5).
+/// OH-SUB-4, OH-SAVE-5: what the agent is told (OH-OUT-1 step 5); OH-DEST-2: the folder is made
+/// before the agent starts, so the sentence no longer asks for it. An empty `folder` is the place's
+/// top. OH-RUN-2: with `sandbox`, the place the agent is offered the sandbox's tools for, the
+/// sandbox sentence follows the first sentence.
 // spec: ordin-desktop/components/OrdinHost#OH-SUB-4
-pub(crate) fn output_sentence(root: &str, folder: &str) -> String {
+// spec: ordin-desktop/components/OrdinHost#OH-SAVE-5
+// spec: ordin-desktop/components/OrdinHost#OH-DEST-2
+// spec: ordin-desktop/components/OrdinHost#OH-RUN-2
+pub(crate) fn output_sentence(root: &str, folder: &str, sandbox: Option<PlaceId>) -> String {
     let root = root.trim_end_matches('/');
+    let at = if folder.is_empty() {
+        root.to_owned()
+    } else {
+        format!("{root}/{folder}")
+    };
+    let run = match sandbox {
+        // SPEC-GAP-39: OH-RUN-2 names "a path under `<folder path>`" and says nothing of a task that
+        // saves at the place's top, where there is no folder path; the sentence then asks for a
+        // path in the place.
+        Some(place_id) if folder.is_empty() => format!(
+            " Run any script with the sandbox tools, not with commands; to save a script's file there, \
+use saveTo with place id `{place_id}` and a path in that place."
+        ),
+        Some(place_id) => format!(
+            " Run any script with the sandbox tools, not with commands; to save a script's file there, \
+use saveTo with place id `{place_id}` and a path under `{folder}`."
+        ),
+        None => String::new(),
+    };
     format!(
-        "Save the files this task makes in {root}/{folder}. Create that folder if it is missing. \
-Name each file by what it holds, in a few words; if the name is taken, add (2). Do not change \
-other files in {root}."
+        "Save the files this task makes in {at}.{run} Name each file by what it holds, in a few words; \
+if the name is taken, add (2). Do not change other files in {root}."
     )
 }
 

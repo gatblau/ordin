@@ -67,3 +67,14 @@ ordin-approval = { workspace = true }
 ordin-organisation-profile = { workspace = true }
 ordin-rules = { workspace = true }
 tracing-subscriber = { workspace = true }
+# The real Workspace Service, File Service and Agent Folder Manager over SQLite in a temporary folder
+# (OH-FIND-1 in session_integration.rs), through the Workspace Service's own test fixture.
+ordin-agent-folders = { workspace = true }
+ordin-identity = { workspace = true }
+ordin-confluence = { workspace = true, features = ["test-support"] }
+ordin-sharepoint = { workspace = true, features = ["test-support"] }
+ordin-jira = { workspace = true, features = ["test-support"] }
+base64 = { workspace = true }
+reqwest = { workspace = true }
+wiremock = { workspace = true }
+url = { workspace = true }

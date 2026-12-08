@@ -68,6 +68,8 @@ pub(crate) struct FormStart {
     /// grants access by itself, OH-ACC-1).
     pub grant: bool,
     pub inputs: u32,
+    /// OH-SAVE-7: where the person said the result goes, carried from `delegate` to the start.
+    pub save_in: Option<crate::tools::SaveIn>,
 }
 
 /// The values of one task checked against its inputs (step 3).
@@ -426,6 +428,11 @@ impl OrdinHost {
         }
         // 5–8.
         let inputs = u32::try_from(arguments.len()).unwrap_or(u32::MAX);
+        // OH-SAVE-7: a form Ordin opened with `save_in` keeps it until the person starts it.
+        // spec: ordin-desktop/components/OrdinHost#OH-SAVE-7
+        let save_in = input
+            .block_id
+            .and_then(|block_id| lock(&self.state).form_save_in.remove(&block_id));
         let start = FormStart {
             arguments,
             documents,
@@ -434,6 +441,7 @@ impl OrdinHost {
             by_person: true,
             grant: true,
             inputs,
+            save_in,
         };
         match self.launch_task(ws, &agent, &command, start).await? {
             Delegated8::Started { run_id, .. } => Ok(StartTaskOutcome::Started { run_id }),
@@ -539,14 +547,9 @@ impl OrdinHost {
             }
             return Ok(Delegated8::Failed(f));
         }
-        if start.documents.is_empty() {
-            if let Some(asked) = self
-                .ask_for_access(ws, agent.agent_instance_id, &agent.display_name)
-                .await
-            {
-                return Ok(Delegated8::Waiting(asked));
-            }
-        }
+        // OH-FIND-5: the agent reads every folder of the workspace; nothing is asked about reading.
+        self.agent_reads_workspace(ws, agent.agent_instance_id)
+            .await;
         // OH-CMD-1 step 3: a task Ordin chose, with a document in a folder the agent cannot read yet,
         // asks the person with OH-ACC-2's card; nothing is granted here.
         // spec: ordin-desktop/components/OrdinHost#OH-CMD-1
@@ -573,6 +576,7 @@ impl OrdinHost {
                 artefacts: Vec::new(),
                 code_in: None,
                 run_again_of: None,
+                save_in: start.save_in.take(),
                 form: Some(Box::new(start)),
                 changes_documents: false,
                 title: Some(task_title(command)),
@@ -895,6 +899,7 @@ impl OrdinHost {
         command: &DirectoryCommand,
         given: &BTreeMap<String, TaskInputText>,
         named: bool,
+        save_in: Option<crate::tools::SaveIn>,
     ) -> Result<Delegated8, OhError> {
         let inputs = effective_inputs(command);
         let folders = self
@@ -971,6 +976,7 @@ impl OrdinHost {
                     system_changing: false,
                     by_person: false,
                     grant: false,
+                    save_in,
                 };
                 return self.launch_task(ws, agent, command, start).await;
             }
@@ -993,6 +999,7 @@ impl OrdinHost {
                         system_changing: false,
                         by_person: false,
                         grant: false,
+                        save_in,
                     };
                     self.launch_task(ws, agent, command, start).await
                 }
@@ -1070,8 +1077,12 @@ impl OrdinHost {
                 command_id: command.command_id.clone(),
             }),
         });
-        self.show_block(ws, MessageAuthor::Ordin, block, true)
+        let block_id = self
+            .show_block(ws, MessageAuthor::Ordin, block, true)
             .await?;
+        if let Some(save) = save_in {
+            lock(&self.state).form_save_in.insert(block_id, save);
+        }
         Ok(Delegated8::Waiting(crate::tools::out(
             format!(
                 "I opened the form for {title} beside the conversation; the person checks it and starts it."

@@ -608,6 +608,7 @@ editor-diagram-tip = Klicken, um den Text des Diagramms zu ändern
 editor-diagram-text = Diagrammtext
 # Eine verknüpfte Confluence-Seite, bearbeitet in ihrem eigenen Format (SM-CE-7).
 editor-kept-piece = Confluence { $name }
+editor-diagram-unavailable = Dieses Diagramm kann hier nicht angezeigt werden.
 doc-edit-not-exact = Diese Seite kann hier nicht bearbeitet werden, ohne Teile davon zu verändern. Bearbeiten Sie sie in Confluence.
 edit-not-saved-format = Diese Seite konnte nicht als Confluence-Seite gespeichert werden. Nichts wurde gespeichert — machen Sie die letzte Änderung rückgängig und versuchen Sie es erneut.
 # Den Editor verlassen (im Januar 2026 geändert, Entscheidung des Nutzers): Fertig speichert und kehrt zum Lesen zurück;

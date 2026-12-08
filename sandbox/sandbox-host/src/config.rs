@@ -72,6 +72,9 @@ pub struct Config {
     pub wasm_max_memory_bytes: u64,
     pub wasm_deadline_seconds: u64,
     pub guest_artifact_digest: String,
+    /// Expected SHA-256 of the bundled shell guest (ADR-043, SG-C1-1). `None`: the shell
+    /// guest is not offered.
+    pub shell_guest_artifact_digest: Option<String>,
     pub otlp_endpoint: Option<String>,
     pub audit_hmac_key: Vec<u8>,
     pub log_level: String,
@@ -173,6 +176,17 @@ impl Config {
         let wasm_deadline_seconds = parse_u64(get, "PYS_WASM_DEADLINE_SECONDS", 30)?;
 
         let guest_artifact_digest = required(get, "PYS_GUEST_ARTIFACT_DIGEST")?;
+        // SG-C1-1: optional; when set, 64 lowercase hex characters.
+        let shell_guest_artifact_digest = match opt(get, "PYS_SHELL_GUEST_ARTIFACT_DIGEST") {
+            Some(v) => {
+                let v = v.trim().to_ascii_lowercase();
+                if v.len() != 64 || !v.chars().all(|c| c.is_ascii_hexdigit()) {
+                    return Err(invalid("PYS_SHELL_GUEST_ARTIFACT_DIGEST"));
+                }
+                Some(v)
+            }
+            None => None,
+        };
         let otlp_endpoint = opt(get, "PYS_OTLP_ENDPOINT");
         let audit_hmac_key = resolver.resolve(&required(get, "PYS_AUDIT_HMAC_KEY_REF")?)?;
         let log_level = opt(get, "PYS_LOG_LEVEL").unwrap_or_else(|| "info".to_string());
@@ -203,6 +217,7 @@ impl Config {
             wasm_max_memory_bytes,
             wasm_deadline_seconds,
             guest_artifact_digest,
+            shell_guest_artifact_digest,
             otlp_endpoint,
             audit_hmac_key,
             log_level,
@@ -325,6 +340,27 @@ mod server_mode_tests {
         let mut env = base_env();
         env.insert("PYS_OIDC_ISSUER".into(), "ftp://bad".into());
         assert_eq!(load(&env).unwrap_err().code, "CFG_INVALID");
+    }
+
+    // spec: shell-guest/phase-3-components#SG-C1-1
+    #[test]
+    fn shell_guest_digest_is_optional_and_checked() {
+        assert!(load(&base_env())
+            .unwrap()
+            .shell_guest_artifact_digest
+            .is_none());
+        let mut env = base_env();
+        env.insert("PYS_SHELL_GUEST_ARTIFACT_DIGEST".into(), "AB".repeat(32));
+        assert_eq!(
+            load(&env).unwrap().shell_guest_artifact_digest,
+            Some("ab".repeat(32))
+        );
+        env.insert("PYS_SHELL_GUEST_ARTIFACT_DIGEST".into(), "xyz".into());
+        let e = load(&env).unwrap_err();
+        assert_eq!(
+            (e.code, e.field.as_str()),
+            ("CFG_INVALID", "PYS_SHELL_GUEST_ARTIFACT_DIGEST")
+        );
     }
 
     #[test]

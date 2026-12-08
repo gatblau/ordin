@@ -1,6 +1,6 @@
 # SPEC: Ordin Host
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended 2026-01-10 (a block the MCP Front announces by id is kept in `ordin_blocks`, SA-OH-BLOCK-01 to 03; approved by the user on 2026-01-10) · amended January 2026 (tool descriptions within 120 characters, `FIXED_INSTRUCTIONS_VERSION`, OH-REC-1 and OH-REC-2; Approved by the user 2026-01-10; the value `1.0.0` Approved by the user 2026-01-10) · amended January 2026 (bundled instance ids, the agent maker's folder check, OH-REC-3; Approved by the user 2026-01-10) · amended January 2026 (one object schema for `decide` and `change_setting`, OH-REC-4; Approved by the user 2026-01-10) · amended January 2026 (Keep the key points first, OH-WR-1, closing ScreensModule.md OQ-WR-1; Approved by the user 2026-01-10) · amended January 2026 (Reading one crew plan, OH-WR-2, closing ServiceApi.md G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (a turn within the answer's bound, OH-ANS-1..3; Approved by the user 2026-01-29) · amended January 2026 (a crew that ends before its start is recorded, OH-CL-1 and OH-CL-2; Approved by the user 2026-01-29) · amended January 2026 (ADR-118: Ordin remembers facts as triples, OH-TR-1, `FIXED_INSTRUCTIONS_VERSION` 1.1.0; Approved by the user January 2026) · amended January 2026 (a task started from its form, OH-TF-1 to OH-TF-4, ADR-119; Approved by the user January 2026) · amended January 2026 (the results folder named in a team workspace's tasks, OH-TW-1 and OH-TW-2, ADR-121; Approved by the user January 2026) · amended January 2026 (one claim per fact and a link word that is not a kind of note, OH-TR-3, `FIXED_INSTRUCTIONS_VERSION` 1.2.0; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (a task's form only when the person names the task, one card in the conversation to ask for a folder, and the name a task's command runs under: OH-TF-5, OH-TF-6, OH-ACC-2, OH-DLG-3, `FIXED_INSTRUCTIONS_VERSION` 1.3.0) · amended January 2026 (user decision; Approved by the user January 2026) (setting aside what waits, `BlockAnswer::Dismissed`: OH-DIS-1 to OH-DIS-4) · amended January 2026 (user decision; Approved by the user January 2026) (topics of things: OH-TOP-1, OH-TOP-2, `FIXED_INSTRUCTIONS_VERSION` 1.4.0) · amended 2026-02-16 (user decision) (a software-engineering task's place decided by where its files are, checked before any question, and the reason told to Ordin: OH-TF-7) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (steering one run, OH-STEER-1 to OH-STEER-4; a workflow's Commit when it finishes, OH-WFC-1 to OH-WFC-4; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-133: a task's files filed by subject, OH-SUB-1 to OH-SUB-9, replacing OH-OUT-2; Approved by the user 2026-12-06) · amended 2026-12-07 (ADR-137: Ordin chooses an agent's commands, OH-CMD-1 to OH-CMD-5, `FIXED_INSTRUCTIONS_VERSION` 1.6.0; Approved by the user 2026-12-07)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended 2026-01-10 (a block the MCP Front announces by id is kept in `ordin_blocks`, SA-OH-BLOCK-01 to 03; approved by the user on 2026-01-10) · amended January 2026 (tool descriptions within 120 characters, `FIXED_INSTRUCTIONS_VERSION`, OH-REC-1 and OH-REC-2; Approved by the user 2026-01-10; the value `1.0.0` Approved by the user 2026-01-10) · amended January 2026 (bundled instance ids, the agent maker's folder check, OH-REC-3; Approved by the user 2026-01-10) · amended January 2026 (one object schema for `decide` and `change_setting`, OH-REC-4; Approved by the user 2026-01-10) · amended January 2026 (Keep the key points first, OH-WR-1, closing ScreensModule.md OQ-WR-1; Approved by the user 2026-01-10) · amended January 2026 (Reading one crew plan, OH-WR-2, closing ServiceApi.md G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (a turn within the answer's bound, OH-ANS-1..3; Approved by the user 2026-01-29) · amended January 2026 (a crew that ends before its start is recorded, OH-CL-1 and OH-CL-2; Approved by the user 2026-01-29) · amended January 2026 (ADR-118: Ordin remembers facts as triples, OH-TR-1, `FIXED_INSTRUCTIONS_VERSION` 1.1.0; Approved by the user January 2026) · amended January 2026 (a task started from its form, OH-TF-1 to OH-TF-4, ADR-119; Approved by the user January 2026) · amended January 2026 (the results folder named in a team workspace's tasks, OH-TW-1 and OH-TW-2, ADR-121; Approved by the user January 2026) · amended January 2026 (one claim per fact and a link word that is not a kind of note, OH-TR-3, `FIXED_INSTRUCTIONS_VERSION` 1.2.0; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (a task's form only when the person names the task, one card in the conversation to ask for a folder, and the name a task's command runs under: OH-TF-5, OH-TF-6, OH-ACC-2, OH-DLG-3, `FIXED_INSTRUCTIONS_VERSION` 1.3.0) · amended January 2026 (user decision; Approved by the user January 2026) (setting aside what waits, `BlockAnswer::Dismissed`: OH-DIS-1 to OH-DIS-4) · amended January 2026 (user decision; Approved by the user January 2026) (topics of things: OH-TOP-1, OH-TOP-2, `FIXED_INSTRUCTIONS_VERSION` 1.4.0) · amended 2026-02-16 (user decision) (a software-engineering task's place decided by where its files are, checked before any question, and the reason told to Ordin: OH-TF-7) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (steering one run, OH-STEER-1 to OH-STEER-4; a workflow's Commit when it finishes, OH-WFC-1 to OH-WFC-4; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-133: a task's files filed by subject, OH-SUB-1 to OH-SUB-9, replacing OH-OUT-2; Approved by the user 2026-12-06) · amended 2026-12-07 (ADR-137: Ordin chooses an agent's commands, OH-CMD-1 to OH-CMD-5, `FIXED_INSTRUCTIONS_VERSION` 1.6.0; Approved by the user 2026-12-07) · amended 2026-12-08 (ADR-138: Ordin finds files, saves where the person says, makes the folder first, scripts run in the sandbox, OH-FIND-1 to OH-FIND-5, OH-SAVE-1 to OH-SAVE-6, OH-DEST-1 to OH-DEST-3, OH-RUN-1 to OH-RUN-3, `FIXED_INSTRUCTIONS_VERSION` 1.7.0; Approved by the user 2026-12-08) · amended 2026-12-08 (every task Ordin hands over asks for a plan, OH-PLF-2; Approved by the user 2026-12-08) · amended 2026-12-08 (a workflow may name a library agent not yet in the workspace, OH-WF-4; Approved by the user 2026-12-08)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-host` · **Build phase:** 8 · **Programs:** D P
@@ -5130,7 +5130,7 @@ None.
 >
 > Every section above stays in force except where OH-PLF-1 names what it extends.
 
-- **OH-PLF-1 A task started from its form carries "Plan first".** In OH-TF-1 step 7, for every task started from its form — by the person's press (OH-TF-1) or by Ordin's `delegate` with inputs that need no form (OH-TF-1 step 3 of the delegate path) — the run's task gains one argument named `plan_first` whose value is the DSK-PLAN-1 sentence, word for word: "Plan first: state 3 to 7 steps in the person's words with `plan`, then mark each step now when you start it and done when it is finished." It is added after the OH-OUT-3 sentence, by the same rule: when the task already holds `TASK_ARGUMENTS_MAX` arguments, or one named `plan_first`, nothing is added and `ordin_host.plan_first_not_added` {workspace_id, run_title} is logged at `info`. A task started without a form (Ordin's own brief, Try again) is unchanged: its brief already follows DSK-PLAN-1, and Try again repeats the arguments of the run it repeats. *Assumption (S6):* a named task is work with more than one stage, so every form start is asked; an agent whose task is one quick step may leave `plan` unused, as DSK-PLAN-1 already allows.
+- **OH-PLF-1 A task started from its form carries "Plan first".** In OH-TF-1 step 7, for every task started from its form — by the person's press (OH-TF-1) or by Ordin's `delegate` with inputs that need no form (OH-TF-1 step 3 of the delegate path) — the run's task gains one argument named `plan_first` whose value is the DSK-PLAN-1 sentence, word for word: "Plan first: state 3 to 7 steps in the person's words with `plan`, then mark each step now when you start it and done when it is finished." It is added after the OH-OUT-3 sentence, by the same rule: when the task already holds `TASK_ARGUMENTS_MAX` arguments, or one named `plan_first`, nothing is added and `ordin_host.plan_first_not_added` {workspace_id, run_title} is logged at `info`. A task started without a form (Ordin's own brief, Try again) is unchanged: its brief already follows DSK-PLAN-1, and Try again repeats the arguments of the run it repeats. *Amended 2026-12-08 (user decision 2026-12-08; OH-PLF-2):* Try again also gains "Plan first", by this rule, when the task it repeats did not carry it. *Assumption (S6):* a named task is work with more than one stage, so every form start is asked; an agent whose task is one quick step may leave `plan` unused, as DSK-PLAN-1 already allows.
 
 ```gherkin
 Feature: A task started from its form is asked for a plan (OH-PLF-1)
@@ -5789,3 +5789,189 @@ The row of OH-TF-5's Error Table ("The person did not ask for <title> by name…
 ### Gaps
 
 None. Whether Ordin picks the right step is the model's judgement (ADR-137 Consequences); no host check decides it.
+
+## Amendment 2026-12-08 — Ordin finds files, saves where the person says, and makes the folder first (OH-FIND-1 to OH-FIND-5, OH-SAVE-1 to OH-SAVE-6, OH-DEST-1 to OH-DEST-3, OH-RUN-1 to OH-RUN-3) (ADR-138; Approved 2026-12-08)
+
+> **Status:** Approved by the user 2026-12-08 ("approve"). Source: user decisions 2026-12-08 after a smoke test ("covering all four items? yes"; "read every folder linked to the workspace? yes"). **derivedFromHld:** 0.96.0. Counterparts: SessionSupervisor.md SUP-ASK-6; CopilotLocalAdapter.md CPA-ASK-1 to CPA-ASK-4.
+>
+> Evidence read: the smoke test's support export (2026-12-08 09:41–09:43): Ordin's run `folder_grants_applied … grants: []` and its `glob` request ended `refused`; the document agent's run held read and change on both places, `create` was allowed by the Rules Engine (`app_folder_policy`) and the hook, and the request still ended `refused`; `bash` was denied by `app.shell`; `ordin_host.subject_unread` {reason: `unavailable`} 0 ms. Code: `crates/ordin-host/src/tools.rs` (`name_task_folder`, `own_folder_sentence`, `subject_folders`, the delegation grants at 1975–2000); `crates/ordin-host/src/subject.rs` (`output_sentence`); `crates/ordin-files/src/search.rs` (`FileService::search`); `crates/ordin-files/src/folders.rs` (`create_folder` refuses a place that is not `PersonsFolder` or `WorkspaceFolder`, or holds `.git`; an existing folder answers `MoveNameTaken`); `crates/ordin-package-catalogue/src/types.rs` (`BundledAgent::Ordin.instance_id()`); FileService.md `search` (name matches first), FS-GR-1, FS-GR-2; OH-ACC-1 to OH-ACC-3, OH-OUT-1, OH-SUB-1 to OH-SUB-9.
+>
+> **Catch-up 2026-12-08 (plan 35 Phase 12; user decision 2026-12-08 "do everything"):** OH-SAVE-7 added — `save_in` is kept by a task with named inputs, by its form, and by Try again; OH-SAVE-1's description and OH-FIND-4's logging amended to what was built.
+>
+> OH-ACC-1's read question is withdrawn by OH-FIND-5. OH-ACC-3's sentence "A person's own folder, a workspace folder or any other kind of place is never granted change this way" stays in force for `changes_documents`; OH-SAVE-4 is the one other way a person's folder is granted change. OH-SUB-4's sentence loses "Create that folder if it is missing." (OH-DEST-2).
+
+### Ordin finds files (OH-FIND)
+
+- **OH-FIND-1 Ordin always reads the workspace's documents** *(user decision 2026-12-08: "ordin should always have access to documents in the workspace")*. Ordin's own session (`BundledAgent::Ordin.instance_id()`) always holds `FolderAccess::Read` on the workspace's own folder and on the place of every active link of the workspace. This access belongs to Ordin's role, not to a grant the person gives: it is never asked for (OH-ACC-1 and OH-ACC-2 do not apply to Ordin), it is not shown as a grant the person can remove, and it does not depend on any task. The Ordin Host makes it hold by setting each missing grant with `workspaces.set_agent_grant(workspace_id, ordin, place_id, Some(Read))` (a) every time a conversation's session starts, for every such place, and (b) when a link is added during the conversation (the event OH-CODE-2 already follows). A `ReadAndChange` grant Ordin already holds is never lowered. A failure is logged `warn` `ordin_host.ordin_read_not_granted` {workspace_id, code} and the session starts without it; the next session start tries again.
+- **OH-FIND-2 The tool.** A new tool of Ordin's session, `find_files`, with `FindFilesArgs { name: String /* 1–200 characters, trimmed */, limit: Option<u32> /* 1–50, default 20 */ }`. Description (within 120 characters): "Find files in this workspace's folders by name. Search before asking the person where a file is." It calls `FileService::search(places, name, limit)` with `places` = the own folder and the place of every active link of the workspace, and keeps only hits with `name_match: true`. Activity label: "Looking for files".
+- **OH-FIND-3 What Ordin is told.** One line per hit, at most `limit`, newest change first: `<place name>/<path>`. `<place name>` is the link's display name, or the workspace's name for its own folder. That form is the one `save_in` takes (OH-SAVE-1), so Ordin can pass a found folder on unchanged. No hit → "No file named like '<name>' in this workspace's folders." The index's coverage is added when it is below 100 %: "(<indexed> of <total> files searched so far.)"
+- **OH-FIND-4 Logging.** `info` `ordin_host.tool` {tool: `find_files`, outcome, hits, ms}; never the name searched or the paths. *Amended 2026-12-08 to what was built (accepted by the user 2026-12-08):* the MCP Front's own `ordin_host.tool` line {workspace_id, run_id, tool, outcome, code, duration_ms}, written for every tool call, is written for `find_files` too, so one search logs two `ordin_host.tool` lines.
+- **OH-FIND-5 An agent Ordin hands work to reads the workspace's documents too** *(user decision 2026-12-08: "definitely apply to agents ordin hands work to")*. In step 8.3, before OH-ACC-1's check, the Ordin Host sets `FolderAccess::Read` for the agent instance on the workspace's own folder and on the place of every active link of the workspace that it does not hold, with `workspaces.set_agent_grant(workspace_id, agent_instance_id, place_id, Some(Read))`. A `ReadAndChange` grant is never lowered. These grants stay (they are not removed when the run ends), so every later task finds them; they are set again on each delegation for a link added since. OH-ACC-1's tick-box question is therefore no longer shown for reading: an agent always holds read on every folder of the workspace when its task starts. OH-ACC-2's card is kept only for OH-ACC-3's change question (a linked document's working copy the work changes). A failure is logged `warn` `ordin_host.agent_read_not_granted` {workspace_id, code} and the task starts with the grants it holds.
+
+### A result goes where the person says (OH-SAVE)
+
+- **OH-SAVE-1 The argument.** `DelegateArgs` gains `save_in: Option<String>`, 1–1 000 characters, of the form `<place name>/<folder path>` (OH-FIND-3), or `<place name>` alone for the place's top. Ordin sets it only when the person's message names where the result goes. `delegate`'s description becomes: "Give work to one agent as a brief, or a step to a crew member. Pass save_in only when the person said where it goes." (116 characters; amended 2026-12-08 to what was built, within the 120-character limit.)
+- **OH-SAVE-2 Resolving it.** The first segment is matched, ignoring case, against the workspace's name (its own folder) and the display names of its active links with a place. The rest is the folder path, normalised as FileService.md FS-FO-3 normalises a path; each segment must pass FS-FO-2's name rule; at most 20 levels; not `knowledge` or below it, not `.git` or below it. The place's kind must be `WorkspaceFolder` or `PersonsFolder`, and its top may not hold `.git`. Any failure refuses the delegation with `OH_INPUT_INVALID` and nothing starts (error table).
+- **OH-SAVE-3 It replaces the subject.** With a valid `save_in`, OH-OUT-1's folder steps and OH-SUB-3 to OH-SUB-6 are skipped for the task. The question of OH-SUB-1 is still asked for the summary only, as for a coding task; `filed.unsorted` is never set. A team workspace's results folder (OH-TW-1) gives way to `save_in` the same way.
+- **OH-SAVE-4 Read and change for this run only.** When the agent does not hold `ReadAndChange` on the place, the Ordin Host sets it before `submit_task` and records it with the grants it made for the run. When the run ends (any end state), each grant recorded this way is set back to what the agent held before (`Read`, or none), as `remove_grants` does for a task started from its form. A grant the person changes during the run is left as the person set it. The person is not asked: they named the folder.
+- **OH-SAVE-5 The sentence.** The agent is told, by OH-TW-1's items 1 and 2 with their limits: "Save the files this task makes in `<place root>/<folder path>`. Name each file by what it holds, in a few words; if the name is taken, add (2). Do not change other files in `<place root>`."
+- **OH-SAVE-6 Logging.** `info` `ordin_host.save_in` {workspace_id, place_kind, granted_for_run: bool}; never the path.
+- **OH-SAVE-7 Every way a task starts keeps it.** *(Added 2026-12-08, plan 35 catch-up; user decision 2026-12-08 "do everything".)* `save_in` holds for every path step 8.3 takes, not only a free-text or plain command task:
+  1. **A task with named inputs** (OH-TF-3): the task that starts at once, or is asked for with OH-ACC-2's card, carries the resolved `save_in` to its start. When its form opens instead, the Ordin Host keeps the resolved `save_in` with the form (in memory, by the form's block id) and the person's start from that form carries it; a form the program forgets on a restart starts without it and its folder is named as OH-OUT-1 names it.
+  2. **Try again** (OH-TA-1): the folder the earlier task was told — the path in its "Save the files this task makes in <path>." sentence (OH-SUB-4, OH-SAVE-5 or OH-TW-1), found in its free text or its arguments — is matched against the root of the workspace's own folder and of each active link (the longest root that starts the path), turned into `<place name>/<folder path>` and resolved by OH-SAVE-2. When it resolves, the task is given again as with `save_in`: OH-SAVE-3 to OH-SAVE-6 and OH-DEST-1 to OH-DEST-3 apply again, and the sentence, already in the task, is not given a second time. When the task names no folder, or the folder no longer resolves, Try again names a folder as before.
+  3. In every case, OH-SAVE-5's sentence is added only when the task does not already contain it word for word.
+
+### The folder exists before the agent starts (OH-DEST)
+
+- **OH-DEST-1 Ordin makes it.** After the destination is known (OH-SUB-4's folder, `Unsorted/` of OH-SUB-5, or OH-SAVE-2's folder) and before `submit_task`, the Ordin Host makes each missing folder of the path, top first, with `files.create_folder(place_id, <parent>, <name>)`. `MoveNameTaken` (the folder exists) counts as made. The folders it made are recorded with the run.
+- **OH-DEST-2 The sentence no longer asks for it.** OH-SUB-4's and OH-SAVE-5's sentences do not say "Create that folder if it is missing." When OH-DEST-1 fails, the sentence is still given, the failure is logged `warn` `ordin_host.output_folder_not_made` {workspace_id, code}, and the task starts: choosing a folder never stops a task (OH-OUT-1).
+- **OH-DEST-3 An empty folder is tidied.** When the run ends, each folder OH-DEST-1 made in the workspace's own folder is removed, deepest first, with `files.remove_empty_folder(own, path)` (FS-GR-1); `FILE_FOLDER_NOT_EMPTY` or any other refusal stops the walk and is not logged as an error. A folder made in a person's folder is left: they named it.
+
+### Scripts run in the sandbox without asking (OH-RUN) *(user decision 2026-12-08: "there should be a similar principle for executing scripts"; option A)*
+
+- **OH-RUN-1 The tools are there.** Every agent Ordin hands work to is offered the sandbox's tools (Sandbox.md: `python_sandbox`, and `shell_sandbox` once SBX-SAVE-4 offers it) in its session, with no question to the person and no per-script approval. The scripts read any folder of the workspace through `inputs`, since the agent holds read on all of them (OH-FIND-5), and save their results through `saveTo` (SBX-SAVE-1) into the task's destination, on which the agent holds read and change (OH-OUT-1 step 4, OH-SAVE-4). Commands on the person's computer stay refused for agents that are not `system_changing` (RulesEngine.md D.5.3, RE-RUN-1).
+- **OH-RUN-2 The agent is told.** OH-SUB-4's and OH-SAVE-5's sentences gain, after their first sentence: "Run any script with the sandbox tools, not with commands; to save a script's file there, use saveTo with place id `<place id>` and a path under `<folder path>`." When the agent is not offered a sandbox tool, the sentence is left out.
+- **OH-RUN-3 Logging.** Nothing new: sandbox runs are logged by the Sandbox and the MCP Front as today.
+
+### Fixed instructions (`FIXED_INSTRUCTIONS_VERSION` becomes `"1.7.0"`)
+
+Under *Handing work to an agent*, after OH-CMD-3's paragraphs, in the active locale: "When the person mentions a file, find it with find_files before you ask where it is. When the person says where the result goes, pass that folder as save_in, in the form find_files shows. Otherwise leave save_in out."
+
+### Error Table (additions)
+
+| Condition | Result | Code | Ordin is told |
+|---|---|---|---|
+| `find_files` with a `name` empty or over 200 characters, or `limit` outside 1–50 | `ToolFailure` permanent | `OH_INPUT_INVALID` | "name must be 1 to 200 characters; limit 1 to 50." |
+| `find_files` and the File Service fails | `ToolFailure` retryable as the File Service says | the dependency's code | "The search did not run. Try again." |
+| `save_in` names no place of the workspace | delegation refused, nothing starts | `OH_INPUT_INVALID` | "save_in must start with the workspace's name or a linked folder's name: <names>." |
+| `save_in`'s path fails a rule of OH-SAVE-2 | as above | `OH_INPUT_INVALID` | "save_in's folder is not one a result can be saved in." |
+| `save_in` names a place that is not a workspace folder or a person's folder, or holds `.git` | as above | `OH_INPUT_INVALID` | "Results can be saved in the workspace's folder or a linked folder of your own, not in <kind>." |
+| OH-SAVE-4's grant fails | delegation fails, nothing starts | the dependency's code | the existing delegation failure |
+| OH-DEST-1's `create_folder` fails | sentence given, task starts | — (`output_folder_not_made`) | — |
+| Try again: the earlier task's folder no longer resolves (OH-SAVE-7) | the folder is named as before (OH-OUT-1); nothing is refused | — | — |
+| OH-FIND-1's grant fails | session starts without it | — (`ordin_read_not_granted`) | — |
+| OH-FIND-5's grant fails | task starts with the grants the agent holds | — (`agent_read_not_granted`) | — |
+
+```gherkin
+Feature: Ordin finds files, saves where the person says, and makes the folder first
+
+  Scenario: Happy path — a file is found by name (OH-FIND-1, OH-FIND-2, OH-FIND-3)
+    Given the workspace "Casino" links the folder "documents"
+    And "documents/casino/docs/bluestuff-approach.png" is indexed
+    When Ordin calls find_files with name "bluestuff-approach"
+    Then Ordin is told "documents/casino/docs/bluestuff-approach.png"
+    And Ordin's session holds read on "documents" and on the workspace's own folder
+
+  Scenario: Happy path — an agent reads every folder without being asked (OH-FIND-5)
+    Given the workspace links "documents" and the document agent holds no grant
+    When Ordin delegates a task to the document agent
+    Then the agent holds read on "documents" and on the workspace's own folder
+    And no folder question is shown
+
+  Scenario: Edge — no match (OH-FIND-3)
+    When Ordin calls find_files with name "nothing-like-this"
+    Then Ordin is told "No file named like 'nothing-like-this' in this workspace's folders."
+
+  Scenario: Happy path — saved where the person said (OH-SAVE-1 to OH-SAVE-5, OH-DEST-1)
+    Given the document agent may only read "documents"
+    When Ordin delegates with save_in "documents/casino/docs"
+    Then the agent holds read and change on "documents" for the run
+    And the agent is told "Save the files this task makes in <documents root>/casino/docs. …"
+    And no subject folder is chosen
+    When the run ends
+    Then the agent holds read on "documents" again
+
+  Scenario: Happy path — the subject folder is made first (OH-DEST-1, OH-DEST-2)
+    Given the subject question cannot be answered
+    When a document task starts
+    Then "Unsorted/" exists in the own folder before the agent starts
+    And the agent's sentence does not ask it to create the folder
+
+  Scenario: Edge — an unused folder is tidied (OH-DEST-3)
+    Given Ordin made "Finance/Budgets/" for a task
+    When the run ends having written nothing there
+    Then "Finance/Budgets/" and "Finance/" are removed
+
+  Scenario: Happy path — a script runs without asking (OH-RUN-1, OH-RUN-2)
+    Given the document agent's task saves in "documents/casino/docs"
+    When the agent runs a script with python_sandbox and saveTo that folder
+    Then no question is shown and the file is saved there
+
+  Scenario: Error — save_in names an unknown place (OH-SAVE-2)
+    When Ordin delegates with save_in "elsewhere/notes"
+    Then nothing starts and Ordin is told which names save_in may start with
+
+  Scenario: Error — a repository is not a save place (OH-SAVE-2)
+    Given the linked folder "app" holds ".git"
+    When Ordin delegates with save_in "app/docs"
+    Then nothing starts and the code is OH_INPUT_INVALID
+```
+
+### Assumptions
+
+- **SA-SAVE-01** Folder access is granted per place, so OH-SAVE-4's grant lets the agent change the whole linked folder for the run, not only the folder named in `save_in`; the sentence (OH-SAVE-5) limits it to that folder, the File Service versions every write (FS-UR-1), and the grant ends with the run. A grant limited to one folder of a place would need the Rules Engine, the File Service and the Workspace Service to carry a sub-path, and is left out of this change.
+- **SA-FIND-01** *(withdrawn 2026-12-08: settled by the user's decision quoted in OH-FIND-1; the own folder is included.)*
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-08 — Every task Ordin hands over asks for a plan (OH-PLF-2) (extends OH-PLF-1; amends OrdinDesktop.md DSK-PLAN-1; Approved 2026-12-08)
+
+> **Status:** Approved by the user 2026-12-08 ("add all the discussed fixes"). Source: the person asked Ordin to add a document to memory and the progress page showed no plan. **derivedFromHld:** 0.96.0. Evidence read: OH-PLF-1 (`plan_first` only for a task started from its form); `crates/ordin-host/src/tools.rs` (`PLAN_FIRST_ARGUMENT`, `PLAN_FIRST_SENTENCE`, `add_plan_first`, called on the form path only; `add_folder_sentence` appends to a free-text task after one blank line, within 8 000 characters); OrdinDesktop.md DSK-PLAN-1 (Ordin itself decides whether its brief asks for a plan, so a plan depends on the model).
+
+- **OH-PLF-2 Every task carries "Plan first".** In step 8.3 (d), every task the Ordin Host starts for an agent — a command task, a free-text task, and a step of a crew — carries the DSK-PLAN-1 sentence word for word (`PLAN_FIRST_SENTENCE`), whatever Ordin's brief says. A command task gains it as OH-PLF-1's `plan_first` argument, by OH-PLF-1's rule. A free-text task gains it as a sentence after its text and one blank line, after the folder sentence (OH-OUT-1, OH-SAVE-5), unless the text already contains "Plan first:" or the result would pass 8 000 characters; then nothing is added and `info` `ordin_host.plan_first_not_added` {workspace_id, reason: `present` | `full`} is logged. A coding task is included. DSK-PLAN-1 stays in Ordin's instructions; the host no longer depends on it.
+
+```gherkin
+Feature: Every task Ordin hands over asks for a plan (OH-PLF-2)
+
+  Scenario: Happy path — a brief in the person's words
+    When Ordin delegates "Add bluestuff-approach.md to memory" as a free-text brief
+    Then the task's text ends with "Plan first: state 3 to 7 steps in the person's words with `plan`, then mark each step now when you start it and done when it is finished."
+
+  Scenario: Edge — Ordin already asked for a plan
+    Given Ordin's brief already contains "Plan first:"
+    When the task starts
+    Then the sentence is not added a second time
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-08 — A workflow may name a library agent not yet in the workspace (OH-WF-4) (amends Internal Logic step 11; restores OH-WF-2's "agent not in the workspace" case; Approved 2026-12-08)
+
+> **Status:** Approved by the user 2026-12-08 ("proceed"). Source: the person found that Ordin could not save a workflow in a new workspace: `save_workflow` accepted only keys of agents added to the workspace, and Ordin had no key for a library agent. **derivedFromHld:** 0.96.0.
+>
+> Evidence read: `crates/ordin-host/src/workflows.rs` `draft_agents` (1153: an `agent` not found by `directory_hit` is refused with `OH_REMOTE_AGENT_IN_WORKFLOW`, "Workflows name agents from the library only.", before the `Draft` check runs); `crates/ordin-host/src/tools.rs` `directory_hit` (1206: the workspace's installed agents only) and `find_agent`'s lines (OH-FA-1: a library agent not in the workspace is given as `agent_repository_id <id>, agent <identifier>`); `crates/ordin-package-catalogue/src/types.rs` `AgentFound` (`agent: PartId`, `agent_repository_id`, `identifier`); `crates/ordin-types/src/domain/agents.rs` `Part` (`identifier`, `name`, `version`); `crates/ordin-catalogue/src/repos.rs` `repository_ref`; OH-WF-2's scenario "a step naming an agent not in the workspace → the workflow stays not saved yet and a SaveAsWorkflow offer is shown", which the code never reaches.
+
+- **OH-WF-4 Two ways to name an agent.** In `save_workflow`, `DraftAgentArg.agent` is either (a) the key of an agent in the workspace (as before, identity from `catalogue.agent_identity`), or (b) a library agent in the form `find_agent` shows: `<agent_repository_id>/<identifier>` (the two values of OH-FA-1's line joined by `/`). For (b) the Ordin Host calls a new catalogue port method `library_agent(repository: AgentRepositoryId, identifier: &str) -> Result<(AgentRepositoryRef, String, String, String), DepError>` — (repository, identifier, version, name) — which the program implements with the Catalogue's offered part of that repository and identifier (`Part.identifier`, `Part.version`, `Part.name`) and `repository_ref`. The agent is written into the file by that identity, and the file goes through OH-WF-2: the `Draft` check marks it `needs_agents` when the agent is not in the workspace, and the person adds it from the workflow's screen.
+- **The refusal.** A value that is neither form, or a library address with no offered part → `OH_INPUT_INVALID`, "agent must be a key from this workspace or a library agent as find_agent shows it (<repository id>/<identifier>)." *Amended 2026-12-08 to what was built:* the agent directory `save_workflow` reads holds installed agents only, and no port lists remote agents, so a remote agent's key reads as an unknown value and is refused with `OH_INPUT_INVALID` and the message above. `OH_REMOTE_AGENT_IN_WORKFLOW` stays only where a crew run is drafted as a workflow (Internal Logic step 11) and a member is a remote agent, with its existing message "Workflows name agents from the library only."
+- **The tool's description** (120 characters, no closing full stop; amended 2026-12-08 to what was built, within the limit): "Save a workflow. Name agents by workspace key, or library agents as find_agent shows them (<repository id>/<identifier>)"
+
+### Error Table (additions)
+
+| Condition | Result | Code | Ordin is told |
+|---|---|---|---|
+| `agent` is neither a workspace key nor `<repository id>/<identifier>` | Nothing saved | `OH_INPUT_INVALID` | the refusal above |
+| The library has no offered agent at that address | Nothing saved | `OH_INPUT_INVALID` | as above |
+| A remote agent's key (read as neither form, amended 2026-12-08) | Nothing saved | `OH_INPUT_INVALID` | the refusal above |
+
+```gherkin
+Feature: A workflow may name a library agent not yet in the workspace (OH-WF-4)
+
+  Scenario: Happy path — a library agent
+    Given the workspace holds only the document agent
+    And find_agent showed "Engineering — … (ordin; agent_repository_id R1, agent engineering)"
+    When Ordin calls save_workflow with agents [{key: "eng", agent: "R1/engineering", role: "builds"}]
+    Then the workflow is saved with the engineering agent's library identity
+    And it is marked as needing agents, with the save offer shown
+
+  Scenario: Error — a value of neither form
+    When Ordin calls save_workflow with agent "Engineering"
+    Then nothing is saved and Ordin is told how to name the agent
+```
+
+### Gaps
+
+None.

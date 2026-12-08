@@ -5,3 +5,4 @@
 # guest/patches/ (sorted code generation; no build environment embedded).
 # format: <sha256>  <path>
 6acf57b3172b1cd59146ae796a01f4b15a811602ae4da7cd1a58eebe9302090a  guest/pysandbox-guest.wasm
+c2f9791acf47b0a06854ad08407c04b98307798732f3cf22dd5e854ed56940f9  shell-guest/shsandbox-guest.wasm

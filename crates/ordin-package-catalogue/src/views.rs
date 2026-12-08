@@ -378,6 +378,47 @@ impl PackageCatalogue {
         Ok(())
     }
 
+    /// OH-WF-4: a library agent's identity, for a workflow file naming an agent not yet in the
+    /// workspace — (repository, identifier, version, name) of the offered part at that address.
+    // spec: ordin-desktop/components/OrdinHost#OH-WF-4
+    pub async fn library_agent(
+        &self,
+        agent_repository_id: AgentRepositoryId,
+        identifier: &str,
+    ) -> Result<(AgentRepositoryRef, String, String, String), PackageError> {
+        let view = self
+            .inner
+            .ports
+            .catalogue
+            .find_part(
+                agent_repository_id,
+                PartKind::WorkspaceProfile,
+                identifier,
+                None,
+            )
+            .await
+            .map_err(|e| match e.code {
+                "CAT_PART_UNKNOWN" | "CAT_REPOSITORY_UNKNOWN" => PackageError::agent_unknown(),
+                _ => PackageError::library_unavailable(e.retryable, e.code),
+            })?;
+        if !view.offered || view.state_label == PartStateLabel::Withdrawn {
+            return Err(PackageError::agent_not_offered("the agent is not offered"));
+        }
+        let reference = self
+            .inner
+            .ports
+            .catalogue
+            .repository_ref(agent_repository_id)
+            .await
+            .map_err(|e| PackageError::library_unavailable(e.retryable, e.code))?;
+        Ok((
+            reference,
+            view.part.identifier,
+            view.part.version,
+            view.part.name,
+        ))
+    }
+
     /// §J6: true when the installed agent may use the Mail Service's tools (`mail` server).
     pub async fn can_send_email(&self, agent_instance_id: AgentInstanceId) -> bool {
         let row = match self.live_row(agent_instance_id).await {

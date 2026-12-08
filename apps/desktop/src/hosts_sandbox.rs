@@ -15,12 +15,12 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use ordin_agent_folders::AgentFolderManager;
-use ordin_files::{FileError, FileService};
+use ordin_files::{FileError, FileService, FileVersionOrigin, WriteVersion};
 use ordin_sandbox::{
     GrantsUnavailable, PlaceFileError, PlaceFiles, SandboxCapability, SandboxGrants,
 };
 use ordin_types::num::Sha256Hex;
-use ordin_types::{AgentInstanceId, PlaceId, WorkspaceId};
+use ordin_types::{AgentInstanceId, PlaceId, RunId, WorkspaceId};
 use sha2::{Digest, Sha256};
 
 /// `SandboxGrants` for the desktop (SPEC-GAP-37).
@@ -45,6 +45,9 @@ pub struct DesktopPlaceFiles {
     pub files: Arc<FileService>,
     pub agent_folders: Arc<AgentFolderManager>,
 }
+
+/// The tool a `saveTo` version names as its maker (FS-UR-1).
+const SAVE_TOOL: &str = "python_sandbox";
 
 /// The File Service's refusal as the Sandbox's: a path outside the place is `NotFound` (trait text).
 fn place_error(error: FileError) -> PlaceFileError {
@@ -152,6 +155,40 @@ impl PlaceFiles for DesktopPlaceFiles {
         .map_err(|_| PlaceFileError::Unreadable)?
         .map_err(|_| PlaceFileError::Unreadable)?;
         Ok(Sha256Hex::from_digest(&digest))
+    }
+
+    // spec: ordin-desktop/components/Sandbox#SBX-SAVE-2
+    async fn write_for_agent(
+        &self,
+        agent_instance_id: AgentInstanceId,
+        workspace_id: WorkspaceId,
+        run_id: RunId,
+        place_id: PlaceId,
+        relative_path: &str,
+        bytes: &[u8],
+    ) -> Result<Sha256Hex, PlaceFileError> {
+        // A path that is not plain names below the place never reaches the File Service.
+        if inside(Path::new(""), relative_path).is_none() {
+            return Err(PlaceFileError::NotFound);
+        }
+        self.files
+            .write_for_agent(
+                agent_instance_id,
+                workspace_id,
+                WriteVersion {
+                    place_id,
+                    path: relative_path.to_owned(),
+                    bytes: bytes.to_vec(),
+                    origin: FileVersionOrigin::Run {
+                        run_id,
+                        tool: SAVE_TOOL.to_owned(),
+                    },
+                    expected_hash: None,
+                },
+            )
+            .await
+            .map(|version| version.hash)
+            .map_err(place_error)
     }
 }
 

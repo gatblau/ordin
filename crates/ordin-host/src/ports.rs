@@ -918,6 +918,12 @@ pub trait CataloguePort: Send + Sync {
         need: &str,
     ) -> Result<Vec<AgentFound>, DepError>;
     async fn check_proposal(&self, repo: AgentRepositoryId, agent: &str) -> Result<(), DepError>;
+    /// OH-WF-4: (repository, identifier, version, name) of the offered library agent at that address.
+    async fn library_agent(
+        &self,
+        repository: AgentRepositoryId,
+        identifier: &str,
+    ) -> Result<(AgentRepositoryRef, String, String, String), DepError>;
     async fn can_send_email(&self, id: AgentInstanceId) -> bool;
     async fn add_trial(&self, input: TrialInput) -> Result<AgentInstanceId, DepError>;
 }
@@ -990,6 +996,17 @@ impl CataloguePort for RealCatalogue {
     async fn check_proposal(&self, repo: AgentRepositoryId, agent: &str) -> Result<(), DepError> {
         self.0
             .check_proposal(repo, agent)
+            .await
+            .map_err(|e| DepError::of(&e))
+    }
+    // spec: ordin-desktop/components/OrdinHost#OH-WF-4
+    async fn library_agent(
+        &self,
+        repository: AgentRepositoryId,
+        identifier: &str,
+    ) -> Result<(AgentRepositoryRef, String, String, String), DepError> {
+        self.0
+            .library_agent(repository, identifier)
             .await
             .map_err(|e| DepError::of(&e))
     }
@@ -1490,6 +1507,28 @@ pub trait FilesPort: Send + Sync {
         from: &str,
         to_folder: &str,
     ) -> Result<String, DepError>;
+    /// OH-FIND-2 (FileService.md `search`): name matches first, newest change first, then text
+    /// matches, with the index's coverage of `place_ids`.
+    // spec: ordin-desktop/components/OrdinHost#OH-FIND-2
+    async fn search(
+        &self,
+        place_ids: &[PlaceId],
+        query: &str,
+        limit: u32,
+    ) -> Result<ordin_files::SearchResults, DepError>;
+    /// OH-DEST-1 (X-27 `create_folder`, FileService.md FS-FO-5): one folder `name` in `parent` of
+    /// the place; an existing folder answers `FILE_MOVE_NAME_TAKEN`.
+    // spec: ordin-desktop/components/OrdinHost#OH-DEST-1
+    async fn create_folder(
+        &self,
+        place_id: PlaceId,
+        parent: &str,
+        name: &str,
+    ) -> Result<(), DepError>;
+    /// OH-DEST-3 (FileService.md FS-GR-1): removes a folder of a workspace's own folder that holds
+    /// nothing; a folder that holds anything answers `FILE_FOLDER_NOT_EMPTY`.
+    // spec: ordin-desktop/components/OrdinHost#OH-DEST-3
+    async fn remove_empty_folder(&self, place_id: PlaceId, path: &str) -> Result<(), DepError>;
 }
 
 pub struct RealFiles(pub Arc<ordin_files::FileService>);
@@ -1581,6 +1620,35 @@ impl FilesPort for RealFiles {
             .map(|m| m.path)
             .map_err(|e| DepError::of(&e))
     }
+    async fn search(
+        &self,
+        place_ids: &[PlaceId],
+        query: &str,
+        limit: u32,
+    ) -> Result<ordin_files::SearchResults, DepError> {
+        self.0
+            .search(place_ids, query, limit)
+            .await
+            .map_err(|e| DepError::of(&e))
+    }
+    async fn create_folder(
+        &self,
+        place_id: PlaceId,
+        parent: &str,
+        name: &str,
+    ) -> Result<(), DepError> {
+        self.0
+            .create_folder(place_id, parent, name)
+            .await
+            .map(|_| ())
+            .map_err(|e| DepError::of(&e))
+    }
+    async fn remove_empty_folder(&self, place_id: PlaceId, path: &str) -> Result<(), DepError> {
+        self.0
+            .remove_empty_folder(place_id, path)
+            .await
+            .map_err(|e| DepError::of(&e))
+    }
 }
 
 // ---------------------------------------------------------------- X-30 Localisation
@@ -1619,6 +1687,7 @@ pub enum LocMessage {
     DoingRemember,
     DoingWritePage,
     DoingShow,
+    DoingFindFiles,
     /// OH-SIL-1: a turn of Ordin's that ended without an answer.
     TurnNoAnswer,
     /// OH-SIL-2: a delegated task Ordin can no longer follow.
@@ -1762,6 +1831,8 @@ impl LocalisationPort for RealLocalisation {
             LocMessage::DoingRemember => (id::ORDIN_DOING_REMEMBER, MessageArgs::new()),
             LocMessage::DoingWritePage => (id::ORDIN_DOING_WRITE_PAGE, MessageArgs::new()),
             LocMessage::DoingShow => (id::ORDIN_DOING_SHOW, MessageArgs::new()),
+            // spec: ordin-desktop/components/OrdinHost#OH-FIND-2
+            LocMessage::DoingFindFiles => (id::ORDIN_DOING_FIND_FILES, MessageArgs::new()),
             // spec: ordin-desktop/components/OrdinHost#OH-SIL-4
             LocMessage::TurnNoAnswer => (id::ORDIN_TURN_NO_ANSWER, MessageArgs::new()),
             LocMessage::TaskLost { agent } => (

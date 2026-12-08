@@ -22,6 +22,7 @@ ordin-doing-recall = consultando la memoria
 ordin-doing-remember = recordando
 ordin-doing-write-page = escribiendo una página
 ordin-doing-show = preparando lo que se va a mostrar
+ordin-doing-find-files = buscando archivos
 # OH-SIL-1: a turn of Ordin's that ended without an answer.
 ordin-turn-no-answer = No he recibido respuesta esta vez. Envía de nuevo tu mensaje. Si sigue pasando, elige Guardar registros para soporte… en Ajustes › Diagnósticos.
 # OH-SIL-2: a delegated task Ordin can no longer follow.

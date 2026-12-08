@@ -36,7 +36,7 @@ async fn tool_name_not_offered() {
     let f = fixture().await;
     let key = ToolKey {
         server: ServerName::new("sandbox").unwrap(),
-        tool: "shell_sandbox".to_owned(),
+        tool: "javascript_sandbox".to_owned(),
     };
     let e = f
         .sandbox

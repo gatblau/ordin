@@ -1,6 +1,6 @@
 # SPEC: Copilot Local Adapter
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (the start request's attachments passed to `session_setup`, CPA-REC-1, with the crew-round rule of OQ-REC-9; Approved by the user 2026-01-10) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (the start request's attachments passed to `session_setup`, CPA-REC-1, with the crew-round rule of OQ-REC-9; Approved by the user 2026-01-10) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-08 (ADR-138: one question with no tools, CPA-ASK-1 to CPA-ASK-4; Approved by the user 2026-12-08)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-copilot-adapter` · **Build phase:** 5 · **Programs:** D P
@@ -1144,3 +1144,40 @@ Feature: Tell a running Copilot agent (CPA-TELL-1 to CPA-TELL-5)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-08 — One question with no tools (CPA-ASK-1 to CPA-ASK-4) (ADR-138; RA-ASK-5; Approved 2026-12-08)
+
+> **Status:** Approved by the user 2026-12-08 ("approve"). **derivedFromHld:** 0.96.0. Counterparts: RuntimeAdapterInterface.md RA-ASK-1 to RA-ASK-6 (this amendment is RA-ASK-5's "answers the same way"); SessionSupervisor.md SUP-ASK-6; OrdinHost.md OH-SUB-5.
+>
+> Evidence read: `crates/ordin-copilot-adapter/src/cli.rs` (`session_params`: `sessionId`, `mcpServers`, `requestPermission`, `hooks`, `envValueMode`, `model`, `additionalDirectories`, `tools`; the methods `connect`, `ping`, `auth.getStatus`, `session.create`; the events `session.start`, `session.idle`, `session.error`; permission answers `approve-once` / `reject`, hook answers `permissionDecision`); the adapter has no `ask_once`, so it keeps RA-ASK-1's default `VerbNotOffered { verb: Ask }`; the smoke test of 2026-12-08 (`subject_unread` `unavailable` after 0 ms).
+
+- **CPA-ASK-1 The session.** `ask_once` uses the adapter's running Copilot server (started as for a run, CPA's server lifecycle). It creates a new session with a new UUIDv7 `sessionId`, `mcpServers: {}`, no `additionalDirectories`, no `tools`, `requestPermission: true`, `hooks: true`, and `model` = the model the adapter maps `req.level` to (C-37). The working folder is a new empty temporary folder, removed afterwards (RA-ASK-2).
+- **CPA-ASK-2 No tool runs.** Every permission request and every pre-tool hook of that session is answered `reject` / deny, with the reason "This session answers one question without tools." Nothing reaches the Rules Engine, the hook relay, the journal or a card: the session is not a run.
+- **CPA-ASK-3 The answer.** The prompt is `req.instructions`, one blank line, then `req.input`. The answer is the session's last assistant message text when `session.idle` arrives, cut to `req.max_answer_chars`. `session.error` → `Unreachable`; signed out (`auth.getStatus`) → `SignedOut`; `ctx.deadline` or `ctx.cancel` → the session is ended and `Unreachable` returned (RA-ASK-3). The session is then ended with `session.abort` and its server stopped; after the stop the adapter removes exactly two paths for that session id, under the home the server was started with (`HOME`, or `USERPROFILE` on Windows): the folder `~/.copilot/session-state/<session id>/` and the file `~/.copilot/session-state/.session-operation-locks/<session id>.lock`. Only the id of the session this `ask_once` created is used, and only when it is a single plain name (no `/`, `\`, `:`, `.` or `..`); no other entry is touched. A path already gone is not an error; a failed removal is logged at `debug` (`adapter.ask_once.leftovers_not_removed` {path, error}) and never changes the answer (SA-ASK-02; user decision 2026-12-08).
+- **CPA-ASK-4 Logging.** RA-ASK-6's `debug` `adapter.ask_once` {harness: `copilot_cli`, level, input_chars, answer_chars, ms}.
+
+### Assumptions
+
+- **SA-ASK-02** A Copilot server session created as CPA-ASK-1 says, with every tool request refused as CPA-ASK-2 says, answers one question in under 10 s at the Smaller model, and can be ended and its saved state removed afterwards. **Confirmed 2026-12-08** (spike run by the person on a signed-in machine, Copilot CLI 1.0.122, five tries): answers in 8007, 5792, 5534, 5404 and 5550 ms; no tool request seen and no tool ran. The CLI offers no method that removes a session's saved state: after `session.abort` and the server's stop each session leaves `~/.copilot/session-state/<session id>/` and `~/.copilot/session-state/.session-operation-locks/<session id>.lock`. User decision 2026-12-08: the one question is switched on, and the adapter removes those two paths itself (CPA-ASK-3). Whether `session.create` takes the command line's `--available-tools` / `--excluded-tools` is unverified, so CPA-ASK-2's refusals stay.
+
+```gherkin
+Feature: One question with no tools on the Copilot command line (CPA-ASK)
+
+  Scenario: Happy path — an answer
+    Given the Copilot command line is signed in
+    When ask_once is called with a 10 s deadline
+    Then a session with no MCP server and no directories answers
+    And its text is returned, cut to max_answer_chars
+
+  Scenario: Edge — the model tries a tool
+    When the session asks to run glob
+    Then the request is refused and no tool runs
+
+  Scenario: Error — past the deadline
+    When no answer arrives within the deadline
+    Then the session is ended and Unreachable is returned
+```
+
+### Gaps
+
+None (SA-ASK-02 is a spike before the build, not a gap in what is asked for).

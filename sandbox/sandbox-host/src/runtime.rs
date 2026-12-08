@@ -416,6 +416,64 @@ impl SandboxRuntime {
                                 }
                             }
                         }
+                        // REST with a request envelope (`curl`, ADR-044): `a`=verb, `b`=request
+                        // JSON `{path, query, headers, bodyBase64}`; the result is the response
+                        // envelope `{untrusted, status, contentType, truncated, bodyBase64}`.
+                        // spec: shell-guest/phase-3-components#SG-C12-2
+                        2 => {
+                            let req = match parse_envelope(&b) {
+                                Some(r) => r,
+                                None => {
+                                    caller
+                                        .data_mut()
+                                        .host_stderr
+                                        .push_str(&format!("broker_call {a} : VAL_ERR\n"));
+                                    return -1;
+                                }
+                            };
+                            match broker
+                                .call_enveloped_boxed(
+                                    &cap_id,
+                                    &a,
+                                    &req.path,
+                                    &req.query,
+                                    &req.headers,
+                                    &req.body,
+                                )
+                                .await
+                            {
+                                Ok(resp) => {
+                                    let env = response_envelope(&resp);
+                                    let n = env.len().min(out_cap.max(0) as usize);
+                                    if mem.write(&mut caller, out_ptr as usize, &env[..n]).is_err()
+                                    {
+                                        return -1;
+                                    }
+                                    caller.data_mut().calls.push(CallSummary {
+                                        provider: String::new(),
+                                        host: String::new(),
+                                        path: req.path,
+                                        method: a,
+                                        status: Some(resp.status),
+                                    });
+                                    n as i32
+                                }
+                                Err(e) => {
+                                    let diag =
+                                        format!("broker_call {a} {}: {}\n", req.path, e.code());
+                                    let data = caller.data_mut();
+                                    data.host_stderr.push_str(&diag);
+                                    data.calls.push(CallSummary {
+                                        provider: String::new(),
+                                        host: String::new(),
+                                        path: req.path,
+                                        method: a,
+                                        status: None,
+                                    });
+                                    -1
+                                }
+                            }
+                        }
                         _ => -1, // unknown tag
                     }
                 })
@@ -475,6 +533,52 @@ fn mcp_result_to_json(r: &UntrustedMcpResult) -> Vec<u8> {
     serde_json::to_vec(&v).unwrap_or_default()
 }
 
+/// A tag-2 request from the guest (SG-G4-3).
+struct Envelope {
+    path: String,
+    query: Vec<(String, String)>,
+    headers: Vec<(String, String)>,
+    body: Vec<u8>,
+}
+
+fn pairs(v: Option<&Value>) -> Option<Vec<(String, String)>> {
+    let mut out = Vec::new();
+    for p in v.map(|v| v.as_array()).unwrap_or(Some(&Vec::new()))? {
+        let p = p.as_array()?;
+        out.push((
+            p.first()?.as_str()?.to_string(),
+            p.get(1)?.as_str()?.to_string(),
+        ));
+    }
+    Some(out)
+}
+
+fn parse_envelope(b: &str) -> Option<Envelope> {
+    let v: Value = serde_json::from_str(b).ok()?;
+    let body = match v.get("bodyBase64").and_then(|x| x.as_str()) {
+        Some(s) => base64::engine::general_purpose::STANDARD.decode(s).ok()?,
+        None => Vec::new(),
+    };
+    Some(Envelope {
+        path: v.get("path")?.as_str()?.to_string(),
+        query: pairs(v.get("query"))?,
+        headers: pairs(v.get("headers"))?,
+        body,
+    })
+}
+
+/// The tag-2 response: the sanitised untrusted envelope (ADR-017), body base64-encoded.
+fn response_envelope(r: &crate::types::UntrustedResponse) -> Vec<u8> {
+    serde_json::to_vec(&json!({
+        "untrusted": r.untrusted,
+        "status": r.status,
+        "contentType": r.content_type,
+        "truncated": r.truncated,
+        "bodyBase64": base64::engine::general_purpose::STANDARD.encode(&r.body),
+    }))
+    .unwrap_or_default()
+}
+
 fn fail(code: i32, stderr: String) -> RunResult {
     RunResult {
         stdout: String::new(),
@@ -529,6 +633,43 @@ fn sha256_hex(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // spec: shell-guest/phase-3-components#SG-C12-2
+    #[test]
+    fn envelope_is_validated() {
+        let ok = parse_envelope(
+            r#"{"path":"/v1","query":[["a","b"]],"headers":[["Accept","x"]],"bodyBase64":"aGk="}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            (ok.path.as_str(), ok.body.as_slice()),
+            ("/v1", b"hi".as_slice())
+        );
+        assert_eq!(ok.query, vec![("a".to_string(), "b".to_string())]);
+        assert!(parse_envelope("not json").is_none());
+        assert!(
+            parse_envelope(r#"{"query":[]}"#).is_none(),
+            "path is required"
+        );
+        assert!(
+            parse_envelope(r#"{"path":"/","bodyBase64":"%%%"}"#).is_none(),
+            "bad base64"
+        );
+        assert!(parse_envelope(r#"{"path":"/","headers":[["only-one"]]}"#).is_none());
+        let env: Value =
+            serde_json::from_slice(&response_envelope(&crate::types::UntrustedResponse {
+                untrusted: true,
+                status: 201,
+                content_type: "text/plain".into(),
+                body: b"ok".to_vec(),
+                truncated: false,
+            }))
+            .unwrap();
+        assert_eq!(
+            env,
+            json!({"untrusted": true, "status": 201, "contentType": "text/plain", "truncated": false, "bodyBase64": "b2s="})
+        );
+    }
 
     #[test]
     fn mcp_result_json_shape() {
