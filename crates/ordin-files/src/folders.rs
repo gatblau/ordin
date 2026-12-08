@@ -14,7 +14,7 @@ use crate::types::{BinTicket, FileEntry, FolderBinTicket, MoveEntry, Moved, OnCl
 use crate::types::{PlaceChange, PlaceChangeKind};
 use crate::versions::blocking;
 use crate::watch::folder_change;
-use crate::{FOLDER_BIN_MAX_FILES, MAX_FOLDER_DEPTH, NAME_MAX_BYTES};
+use crate::{FOLDER_BIN_MAX_FILES, MAX_FOLDER_DEPTH};
 
 /// The folder the Knowledge Service keeps a workspace's pages in (FS-FO-4).
 const KNOWLEDGE_FOLDER: &str = "knowledge";
@@ -25,48 +25,15 @@ const LISTING_FILE: &str = "groups.md";
 /// The largest listing `write_listing` takes, 1 MiB (FS-GR-3).
 const LISTING_MAX_BYTES: usize = 1024 * 1024;
 
-/// Windows' reserved device names, compared ignoring case and extension (FS-FO-2).
-const RESERVED: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
-
-/// FS-FO-2: a name a folder or file may take on macOS and Windows alike.
+/// FS-FO-2: a name a folder or file may take on macOS and Windows alike. The rule itself is
+/// `ordin_types::paths::is_portable_name`, which the Sandbox also applies to a `saveTo` path.
 // spec: ordin-desktop/components/FileService#FS-FO-2
 pub fn check_name(name: &str) -> Result<(), FileError> {
-    let invalid = name.trim().is_empty()
-        || name.len() > NAME_MAX_BYTES
-        || name.chars().any(|c| {
-            c.is_control() || matches!(c, '/' | '\\' | '<' | '>' | ':' | '"' | '|' | '?' | '*')
-        })
-        || name == "."
-        || name == ".."
-        || name.ends_with(' ')
-        || name.ends_with('.')
-        || name.starts_with('.')
-        || is_reserved(name);
-    if invalid {
-        Err(FileError::NameInvalid)
-    } else {
+    if ordin_types::paths::is_portable_name(name) {
         Ok(())
+    } else {
+        Err(FileError::NameInvalid)
     }
-}
-
-fn is_reserved(name: &str) -> bool {
-    let stem = name
-        .split('.')
-        .next()
-        .unwrap_or(name)
-        .trim_end()
-        .to_uppercase();
-    if RESERVED.contains(&stem.as_str()) {
-        return true;
-    }
-    for prefix in ["COM", "LPT"] {
-        if let Some(n) = stem.strip_prefix(prefix) {
-            if n.len() == 1 && matches!(n.as_bytes()[0], b'1'..=b'9') {
-                return true;
-            }
-        }
-    }
-    false
 }
 
 /// `a` joined with `b` for normalised relative paths ("" is the root).
@@ -497,6 +464,7 @@ impl FileService {
 #[cfg(test)]
 mod unit {
     use super::*;
+    use crate::NAME_MAX_BYTES;
 
     #[test]
     fn names() {

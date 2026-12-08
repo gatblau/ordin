@@ -10,6 +10,49 @@
 
 use std::path::PathBuf;
 
+/// The longest file or folder name, in bytes (FileService.md NAME_MAX_BYTES).
+pub const NAME_MAX_BYTES: usize = 255;
+
+/// Windows' reserved device names, compared ignoring case and extension (FS-FO-2).
+const RESERVED: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
+
+/// FS-FO-2: whether `name` is a name a folder or file may take on macOS and Windows alike.
+// spec: ordin-desktop/components/FileService#FS-FO-2
+pub fn is_portable_name(name: &str) -> bool {
+    let invalid = name.trim().is_empty()
+        || name.len() > NAME_MAX_BYTES
+        || name.chars().any(|c| {
+            c.is_control() || matches!(c, '/' | '\\' | '<' | '>' | ':' | '"' | '|' | '?' | '*')
+        })
+        || name == "."
+        || name == ".."
+        || name.ends_with(' ')
+        || name.ends_with('.')
+        || name.starts_with('.')
+        || is_reserved(name);
+    !invalid
+}
+
+fn is_reserved(name: &str) -> bool {
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or(name)
+        .trim_end()
+        .to_uppercase();
+    if RESERVED.contains(&stem.as_str()) {
+        return true;
+    }
+    for prefix in ["COM", "LPT"] {
+        if let Some(n) = stem.strip_prefix(prefix) {
+            if n.len() == 1 && matches!(n.as_bytes()[0], b'1'..=b'9') {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 /// The longest plain path Windows opens without the verbatim prefix, in UTF-16 units (`MAX_PATH`,
 /// counting the terminating NUL).
 const MAX_PATH: usize = 260;

@@ -307,10 +307,7 @@ fn check_save_to(value: &Value) -> Result<(), ArgumentProblem> {
             ));
         }
         let path = item["path"].as_str().unwrap_or_default();
-        let named = !path.is_empty()
-            && path
-                .split('/')
-                .all(|segment| ordin_files::check_name(segment).is_ok());
+        let named = !path.is_empty() && path.split('/').all(ordin_types::paths::is_portable_name);
         if !named {
             return Err(problem(
                 &format!("{at}/path"),

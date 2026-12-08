@@ -7330,7 +7330,6 @@ dependencies = [
  "bytes",
  "getrandom 0.3.4",
  "ordin-approval",
- "ordin-files",
  "ordin-identity",
  "ordin-journal",
  "ordin-mcp-front",

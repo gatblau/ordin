@@ -81,7 +81,7 @@ pub const MAX_PLACE_FILES: u64 = 100_000;
 pub const MAX_FOLDER_DEPTH: usize = 20;
 /// 255 bytes (UTF-8) for one file or folder name, the common limit of APFS and NTFS (FS-FO-2).
 // spec: ordin-desktop/components/FileService#NAME_MAX_BYTES
-pub const NAME_MAX_BYTES: usize = 255;
+pub const NAME_MAX_BYTES: usize = ordin_types::paths::NAME_MAX_BYTES;
 /// At most 5 000 files in one folder sent to the bin (FS-FO-7, SA-FO-01).
 // spec: ordin-desktop/components/FileService#FOLDER_BIN_MAX_FILES
 pub const FOLDER_BIN_MAX_FILES: usize = 5_000;
