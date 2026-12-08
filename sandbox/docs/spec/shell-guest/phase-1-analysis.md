@@ -1,7 +1,7 @@
 # Phase 1 — Analysis & Ambiguity Resolution (`shell-guest`)
 
 > **Status:** Draft (written 2026-12-08 for ordin plan 35 Phase 9, under the user's decision "I want everything done now")
-> **derivedFromHld:** `docs/design/sandbox-host/09-decisions.md` ADR-043 (shell side), ADR-044 (`curl`), ADR-018 (supply chain), ADR-041 (working folder); RFC `docs/wip/rfc/01-agent-sandbox-features.md` feature F3 (ordin ADR-040 F3)
+> **derivedFromHld:** `docs/design/sandbox-host/09-decisions.md` ADR-043 (shell side), ADR-044 (`curl`), ADR-018 (supply chain), ADR-041 (working folder); ordin ADR-040 feature F3
 > **Branch:** new spec set, authored as a **delta** onto `docs/spec/sandbox-host/`. Baseline behaviour of every existing component is inherited unchanged; this set states only what the shell guest adds or changes. The JavaScript guest of ADR-043 is out of scope.
 
 ## Contents
