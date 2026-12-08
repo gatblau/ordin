@@ -286,7 +286,7 @@ require_gate_evidence() {
   record="$(git -C "$ROOT" notes --ref="$GATE_NOTES_REF" show "$head" 2>/dev/null | head -n 1 || true)"
   case "$record" in
     "$GATE_PASSED_PREFIX"*) note "the gate passed on $head: $record (from '$remote')" ;;
-    *) die "there is no record that the gate passed on commit $head in '$remote'. On the computer that runs the tests, check out $head and run make gate-record, then try again; or give RELEASE_GATE=local to run make check here. Nothing was built." ;;
+    *) die "there is no record that the gate passed on commit $head in '$remote'. On the computer that runs the tests, check out $head and run make gate-record, then try again; or give RELEASE_GATE=local to run make check here, or, for a test version, RELEASE_GATE=none to build with no test (PB-REL-32). Nothing was built." ;;
   esac
   require_journeys_evidence "$remote" "$head"
 }
@@ -301,7 +301,7 @@ require_journeys_evidence() { # require_journeys_evidence <remote> <commit>
   record="$(git -C "$ROOT" notes --ref="$JOURNEYS_NOTES_REF" show "$head" 2>/dev/null | head -n 1 || true)"
   case "$record" in
     "$JOURNEYS_PASSED_PREFIX"*) note "the journeys passed on $head: $record (from '$remote')" ;;
-    *) die "there is no record that the journeys passed on commit $head in '$remote'. On the computer that runs the tests, run make journeys-windows COMMIT=$head, then try again. Nothing was built." ;;
+    *) die "there is no record that the journeys passed on commit $head in '$remote'. On the computer that runs the tests, run make journeys-windows COMMIT=$head, then try again; or, for a test version, give RELEASE_GATE=none to build with no test (PB-REL-32). Nothing was built." ;;
   esac
 }
 

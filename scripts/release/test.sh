@@ -781,6 +781,7 @@ echo b > "$REPO/b.txt"; git -C "$REPO" add b.txt; git -C "$REPO" "${GIT_ID[@]}" 
 COMMIT_B="$(git -C "$REPO" rev-parse HEAD)"
 run build.sh VERSION=1.2.3 "${KEYENV[@]}" "${ALLOW[@]}" "${EV[@]}"
 expect_fail "a commit with no record stops release-build, naming it" "there is no record that the gate passed on commit $COMMIT_B"
+expect_fail "a commit with no record names the test versions' way round it" "for a test version, RELEASE_GATE=none"
 printf '%s' "$OUTPUT" | grep -qF "make gate-record" && ok "the refusal says how to record the gate" || bad "the refusal says how to record the gate"
 expect_no_calls "a commit with no record built nothing" 'make|tauri build'
 git -C "$TESTBOX" fetch -q origin && git -C "$TESTBOX" checkout -q --detach "$COMMIT_B"
@@ -788,6 +789,7 @@ run_at "$TESTBOX" gate-record.sh
 expect_pass "gate-record records the second commit"
 run build.sh VERSION=1.2.3 "${KEYENV[@]}" "${ALLOW[@]}" "${EV[@]}"
 expect_fail "a commit whose gate passed but whose journeys have no record stops release-build" "there is no record that the journeys passed on commit $COMMIT_B"
+expect_fail "a commit with no journeys record names the test versions' way round it" "for a test version, give RELEASE_GATE=none"
 expect_no_calls "a commit with no journeys record built nothing" 'make|tauri build'
 run check.sh VERSION=1.2.3
 expect_pass "RELEASE_GATE=local passes on a commit with no record"
