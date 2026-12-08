@@ -488,10 +488,23 @@ mod tests {
         for (arguments, at) in cases {
             assert_eq!(check(&arguments).expect_err(&arguments.to_string()).at, at);
         }
-        for bad in ["", "/abs.png", "../up.png", "a//b.png", "a/./b", ".hidden", "a/b.", "CON", "a:b"] {
-            let arguments =
-                json!({"code": "x", "saveTo": [{"from": "/work/a", "placeId": place, "path": bad}]});
-            assert_eq!(check(&arguments).expect_err(bad).at, "/saveTo/0/path", "{bad}");
+        for bad in [
+            "",
+            "/abs.png",
+            "../up.png",
+            "a//b.png",
+            "a/./b",
+            ".hidden",
+            "a/b.",
+            "CON",
+            "a:b",
+        ] {
+            let arguments = json!({"code": "x", "saveTo": [{"from": "/work/a", "placeId": place, "path": bad}]});
+            assert_eq!(
+                check(&arguments).expect_err(bad).at,
+                "/saveTo/0/path",
+                "{bad}"
+            );
         }
     }
 

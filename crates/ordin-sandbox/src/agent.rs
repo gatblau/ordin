@@ -24,8 +24,8 @@ use sandboxd::policy::PolicyEngine;
 use sandboxd::runtime::{Limits, SandboxRuntime};
 use sandboxd::session::SessionManager;
 use sandboxd::types::{
-    AuditEntry, CapabilityHandle, ClientIdentity, GuestKind, InteractionRequired, Params, Principal,
-    ResolvedCapability, UntrustedMcpResult, UntrustedPart, UntrustedResponse,
+    AuditEntry, CapabilityHandle, ClientIdentity, GuestKind, InteractionRequired, Params,
+    Principal, ResolvedCapability, UntrustedMcpResult, UntrustedPart, UntrustedResponse,
 };
 use serde_json::{json, Value};
 use tokio::sync::mpsc::UnboundedSender;

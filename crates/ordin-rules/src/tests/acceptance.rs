@@ -680,7 +680,10 @@ async fn a_refused_command_points_to_the_sandbox() {
     let reason = reason(&outcome);
     assert!(reason.contains("python_sandbox"), "{reason}");
     assert!(reason.contains("saveTo"), "{reason}");
-    assert!(reason.contains("shell_sandbox"), "the full form names both tools: {reason}");
+    assert!(
+        reason.contains("shell_sandbox"),
+        "the full form names both tools: {reason}"
+    );
 }
 
 #[tokio::test]

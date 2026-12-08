@@ -493,7 +493,11 @@ async fn happy_path_a_shell_script_with_save_to_saves_a_file() {
                 "sha256": sha_hex(b"x=2\ny=1\n")}])
     );
     assert_eq!(
-        f.places.saved.lock().unwrap().get(&(documents, "reports/counts.txt".to_owned())),
+        f.places
+            .saved
+            .lock()
+            .unwrap()
+            .get(&(documents, "reports/counts.txt".to_owned())),
         Some(&(run, b"x=2\ny=1\n".to_vec())),
     );
     let runs = f.entries("sandbox_run").await;
@@ -506,11 +510,18 @@ async fn happy_path_a_shell_script_with_save_to_saves_a_file() {
 async fn edge_a_shell_run_names_an_unsupported_feature() {
     let f = fixture().await;
     let result = f
-        .call_tool(&shell(), RunId::new(), json!({"code": "echo start\nsleep 1 &"}))
+        .call_tool(
+            &shell(),
+            RunId::new(),
+            json!({"code": "echo start\nsleep 1 &"}),
+        )
         .await
         .expect("a result");
     assert_eq!(result["exitCode"], 2, "{result}");
-    assert_eq!(result["stderr"], "sh: unsupported feature: background jobs (&)\n");
+    assert_eq!(
+        result["stderr"],
+        "sh: unsupported feature: background jobs (&)\n"
+    );
     assert_eq!(result["stdout"], "");
 }
 
