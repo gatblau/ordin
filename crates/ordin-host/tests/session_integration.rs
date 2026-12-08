@@ -463,11 +463,12 @@ async fn save_in_makes_the_folder_first_and_puts_everything_back_through_the_rea
     let made = std::path::Path::new(&own_root).join("drafts/casino");
     let out = call("Casino/drafts/casino").await.expect("delegated");
     assert!(out.text.starts_with("Started:"), "{}", out.text);
+    // Deepest first: "drafts" goes after "drafts/casino", so wait for both.
+    let outer = std::path::Path::new(&own_root).join("drafts");
     assert!(
-        until(20, || !made.exists()).await,
-        "an empty folder made in the own folder is tidied"
+        until(20, || !made.exists() && !outer.exists()).await,
+        "every empty folder made in the own folder is tidied"
     );
-    assert!(!std::path::Path::new(&own_root).join("drafts").exists());
 
     // OH-SAVE-6: the place's kind and whether a grant was made; never the path.
     let text = String::from_utf8(lines.0.lock().unwrap().clone()).unwrap();
