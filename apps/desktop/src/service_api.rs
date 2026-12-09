@@ -77,6 +77,9 @@ use crate::error::{DIALOG_CANCELLED, LINK_REFUSED, PICKER_UNAVAILABLE, SAVE_COPY
 use crate::prefs::Preferences;
 use crate::shell::{QuitTrigger, Shell};
 
+/// The own folder's knowledge folder (FileService.md FS-FO-4), which holds no groups (SVC-GR-6).
+const KNOWLEDGE_FOLDER: &str = "knowledge";
+
 /// The code of a row whose owning module this program does not answer.
 pub const NOT_IN_THIS_VERSION: &str = "SVC_NOT_IN_THIS_VERSION";
 /// A restated value whose form differs from its owner's.
@@ -656,7 +659,9 @@ impl DesktopServiceApi {
         folder: &str,
     ) -> Result<(), ServiceError> {
         let path = folder.trim_end_matches('/');
-        if path.is_empty() {
+        // SVC-GR-6 (amended 2026-12-08): the knowledge folder holds no groups (WS-GR filing never
+        // reaches it), so a move or import into it is not a group's and is not checked here.
+        if path.is_empty() || path.split('/').next() == Some(KNOWLEDGE_FOLDER) {
             return Ok(());
         }
         let workspaces = self.handle(&self.modules.workspaces)?;

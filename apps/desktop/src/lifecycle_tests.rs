@@ -1007,6 +1007,32 @@ async fn files_move_checks_the_workspace_and_its_places() {
     .expect("moved");
     assert_eq!(moved["path"], json!("designs/a.md"));
 
+    // SVC-GR-6 (amended 2026-12-08): a folder dragged within Knowledge is moved, not refused as no
+    // group, and no group is made for it.
+    let knowledge = std::path::Path::new(&own.path).join("knowledge");
+    std::fs::create_dir_all(knowledge.join("Payments")).unwrap();
+    std::fs::create_dir_all(knowledge.join("Finance")).unwrap();
+    std::fs::write(knowledge.join("Payments/cards.md"), "c").unwrap();
+    let moved = call(
+        "files.move",
+        json!({ "workspace_id": workspace["id"], "from_place": own.id, "from": "knowledge/Payments",
+                "to_place": own.id, "to_folder": "knowledge/Finance/", "on_clash": "ask" }),
+    )
+    .await
+    .expect("moved within Knowledge");
+    assert_eq!(moved["path"], json!("knowledge/Finance/Payments/"));
+    assert!(knowledge.join("Finance/Payments/cards.md").is_file());
+    let groups = call(
+        "workspaces.groups",
+        json!({ "workspace_id": workspace["id"], "parent": "" }),
+    )
+    .await
+    .expect("groups");
+    assert!(
+        !groups.to_string().contains("knowledge"),
+        "no group is made for Knowledge: {groups}"
+    );
+
     let stranger = dir.path().join("Elsewhere");
     std::fs::create_dir_all(&stranger).unwrap();
     let other = call(
