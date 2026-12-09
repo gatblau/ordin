@@ -8,6 +8,9 @@ use std::time::Duration;
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// Redirects followed at most (OrganisationProfile.md step 2.3).
 pub const MAX_REDIRECTS: usize = 3;
+/// The `User-Agent` every outbound request carries. GitHub's API refuses a request without one
+/// with 403, which the GitHub token check read as a refused token.
+pub const USER_AGENT: &str = concat!("ordin/", env!("CARGO_PKG_VERSION"));
 
 /// Whether a redirect to `next`, after `followed` earlier redirects, is followed: refused when it is
 /// not `https`, or when it would be the fourth.
@@ -28,9 +31,10 @@ pub fn redirect_policy() -> reqwest::redirect::Policy {
     })
 }
 
-/// The program's outbound client: connect timeout 10 s and [`redirect_policy`].
+/// The program's outbound client: connect timeout 10 s, [`redirect_policy`] and [`USER_AGENT`].
 pub fn outbound_client() -> reqwest::Result<reqwest::Client> {
     reqwest::Client::builder()
+        .user_agent(USER_AGENT)
         .connect_timeout(CONNECT_TIMEOUT)
         .redirect(redirect_policy())
         .build()
@@ -93,5 +97,25 @@ mod tests {
             0,
             "the http hop is never requested"
         );
+    }
+
+    // GitHub's API refuses a request without a User-Agent; every outbound request names ordin.
+    #[tokio::test]
+    async fn every_request_names_ordin_as_its_user_agent() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let address = format!("http://{}", listener.local_addr().expect("address"));
+        let server = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.expect("accept");
+            let mut buf = [0u8; 4096];
+            let read = stream.read(&mut buf).await.expect("read");
+            let reply = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            let _ = stream.write_all(reply.as_bytes()).await;
+            String::from_utf8_lossy(&buf[..read]).to_ascii_lowercase()
+        });
+        let client = outbound_client().expect("client");
+        client.get(format!("{address}/user")).send().await.expect("sent");
+        let request = server.await.expect("server");
+        let expected = format!("user-agent: {}", USER_AGENT.to_ascii_lowercase());
+        assert!(request.contains(&expected), "{request}");
     }
 }
