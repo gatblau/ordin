@@ -47,10 +47,15 @@ struct CallGuard<'a> {
     run_id: RunId,
     work_session: bool,
     controller: Option<Arc<AgentController>>,
+    /// The run's start mark was written, so its end mark is due on every path.
+    marked: bool,
 }
 
 impl Drop for CallGuard<'_> {
     fn drop(&mut self) {
+        if self.marked {
+            crate::markers::end(self.run_id);
+        }
         lock(&self.core.runs).remove(&self.run_key);
         if let Some(c) = &self.controller {
             c.creds.clear();
@@ -118,6 +123,19 @@ async fn run(
         return Err(Refusal::environment_unsupported());
     }
 
+    // Start mark and line, before anything that waits or runs, so a call that takes the process
+    // down is named on the next start. The code itself is never written, only its size and digest.
+    let start_sha256 = work::hex(&work::sha256(args.code.as_bytes()));
+    let active = crate::markers::start(run_id, key.tool.as_str(), &args.code, &start_sha256);
+    tracing::info!(
+        target: "ordin_sandbox",
+        run_id = run_id.to_string().as_str(), agent_instance_id = agent.to_string().as_str(),
+        workspace_id = workspace.to_string().as_str(), tool = key.tool.as_str(), active,
+        code_bytes = args.code.len(), code_sha256 = start_sha256.as_str(),
+        work_session = args.work_session,
+        "sandbox.run_started"
+    );
+
     // C.3 Concurrency.
     let mut guard = CallGuard {
         core,
@@ -125,6 +143,7 @@ async fn run(
         run_id,
         work_session: false,
         controller: None,
+        marked: true,
     };
     if args.work_session {
         reserve_session(core, run_id)?;

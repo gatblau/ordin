@@ -527,6 +527,7 @@ impl Core {
             journal_shut_down = summary.journal_shut_down,
             "shutdown"
         );
+        crate::flight::shutdown(reason.log_name());
         after
     }
 

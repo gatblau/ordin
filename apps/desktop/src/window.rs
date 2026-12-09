@@ -294,6 +294,8 @@ fn install_logging(logs: &std::path::Path) {
             .location()
             .map(|l| format!("{}:{}", l.file(), l.line()))
             .unwrap_or_default();
+        // Straight to disk first: the log writer is buffered and dies with the process.
+        crate::flight::panic(&location);
         tracing::error!(component = "desktop", location = location.as_str(), "panic");
         default_hook(info);
     }));
@@ -357,12 +359,18 @@ fn inputs(app: &AppHandle, shell: Arc<TauriShell>) -> Result<CoreInputs, StartEr
     let installation_id = uuid::Uuid::now_v7();
     let paths = DesktopPaths::new(data_root, &exe_dir, &installation_id.to_string());
     paths.prepare()?;
+    // The flight recorder opens before logging so a panic while logging starts is still marked.
+    let previous = crate::flight::open(&paths.data_root, env!("CARGO_PKG_VERSION"));
+    crate::flight::register_sandbox_marks();
     install_logging(&paths.logs);
     tracing::info!(
         component = "desktop",
         features = features().join(",").as_str(),
         "start"
     );
+    if let Some(previous) = &previous {
+        crate::flight::report(previous);
+    }
     let resources = path.resource_dir().unwrap_or_else(|_| exe_dir.clone());
     // spec: ordin-desktop/components/OrdinDesktop#DSK-MD-2
     let models = crate::memory_models::models_input(

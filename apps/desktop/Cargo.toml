@@ -101,6 +101,8 @@ ordin-telegram-service = { workspace = true, optional = true }
 ordin-hosted-agent-adapter = { workspace = true, optional = true }
 async-trait = { workspace = true }
 chrono = { workspace = true }
+# The flight recorder's signal marks (flight.rs).
+libc = { workspace = true }
 http = { workspace = true }
 reqwest = { workspace = true }
 serde = { workspace = true }

@@ -8,6 +8,7 @@ pub mod core;
 pub mod dashboard_export;
 pub mod document_tools;
 pub mod error;
+pub mod flight;
 pub mod groups;
 pub mod hosts;
 #[cfg(feature = "copilot")]
