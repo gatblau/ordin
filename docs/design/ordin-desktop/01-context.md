@@ -43,7 +43,7 @@ flowchart LR
     ORD -->|"help request with redacted details (person's choice)"| ADM
     ORD -->|"read / write, limited to agent folders and the workspace's granted places"| FS
     ORD -->|"store and read secrets"| KC
-    ORD -->|"clone and fetch (HTTPS, the person's GitHub sign-in); publish by pull request through gh"| AREP
+    ORD -->|"clone and fetch (HTTPS, the person's GitHub sign-in); publish by pull request through the GitHub API (ADR-139)"| AREP
     REV -->|"review and merge publishing pull requests on GitHub"| AREP
     ORD -->|"Copilot SDK → Copilot CLI server; GitHub OAuth sign-in"| GH
     ORD -->|"HTTPS caller interface; OIDC bearer token"| WR
@@ -58,7 +58,7 @@ flowchart LR
     ORD -->|"read page trees and pages; publish pages and attachments for linked folders (HTTPS; the person's own Confluence token)"| CONF
     ORD -->|"read linked issues and their comments and attachments; on an approved handover create an issue, comment, label and assign (HTTPS, Jira REST v3; the person's own Atlassian API token or Atlassian OAuth token)"| JIRA
     ORD -->|"read libraries and files; push approved new versions; publish and update copies of Markdown originals (Microsoft Graph; the person's own Microsoft token)"| SP
-    ORD -->|"read Markdown; commit and push approved changes through git and gh"| GIT
+    ORD -->|"read Markdown; commit and push approved changes through git and the host API (ADR-139)"| GIT
     ORD -->|"read the workspace's linked email; send approved emails as the person (IMAP and SMTP over TLS, then Graph, then Gmail API; the person's own sign-in)"| MAIL
     GIT -->|"push"| GH
     ORD -->|"HTTPS knowledge query route group; the person's company sign-in (OIDC bearer); the question and its filters only"| KA
@@ -103,7 +103,7 @@ flowchart LR
 - **SharePoint** (revision 0.8.0). The company's Microsoft 365 document libraries, typically Word and PowerPoint. **Interaction:** Microsoft Graph over HTTPS with the person's own Microsoft account; reading, and pushing new file versions only after the person approves (ADR-029; C-14). *From revision 0.14.0 (ADR-069):* creating published copies of Markdown originals (Word, PDF, slides) on an approved first publish, and updating copies the person chose to keep up to date when a change reaches the original's origin.
 - **Company mail system** (revision 0.15.0; ADR-070, ADR-071). The person's own mailbox, as the organisation profile names, in this order of release: the company's own mail server, read through IMAP and sent through SMTP submission, both over TLS, with the company's single sign-on or the person's mail password (revision 0.16.0); Microsoft 365 (Outlook) through Microsoft Graph; Google Workspace (Gmail) through the Gmail API. **Interaction:** with the person's own sign-in: reading messages that match a workspace's email links, and sending an email only after the person approves it on a card the Approval Service built. Messages from outside the company are untrusted content (R-27, R-58).
 - **Git repositories on the computer** (revision 0.8.0). Clones holding documentation, typically Markdown kept on GitHub. **Interaction:** read as places; approved changes are committed and pushed under ADR-023.
-- **GitLab** (revision 0.10.8, ADR-051). gitlab.com or the company's own GitLab, for documents and code repositories. **Interaction:** git over HTTPS and the bundled `glab`, with the person's own GitLab token, held by Identity and Credentials in the keychain (*amended in revision 0.49.0, decision 80*).
+- **GitLab** (revision 0.10.8, ADR-051). gitlab.com or the company's own GitLab, for documents and code repositories. **Interaction:** git over HTTPS and the GitLab API (*from revision 0.97.0, ADR-139*: called by ordin directly; `glab` only for agents' GitLab tool), with the person's own GitLab token, held by Identity and Credentials in the keychain (*amended in revision 0.49.0, decision 80*).
 - **Microphone and speech services.** The person's microphone, and Apple's on-device speech framework on macOS 26 and later. **Interaction:** audio captured only while the person dictates, transcribed on the computer, never stored or sent (ADR-043).
 - **OS keychain.** Stores the GitHub, Okta and Slack tokens, any connector secrets and, where the company's mail server takes only a password, the person's mail password (ADR-071). **Interaction:** the platform keychain interface, in-process.
 - **Local files.** Documents the person attaches to a task, and folders the person adds to a workspace and grants to its agents. **Interaction:** read and write, limited to each agent's own agent folder and the places granted to it in the workspace a run started in.

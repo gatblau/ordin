@@ -3455,3 +3455,18 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
   - An agent may change a folder the person owns for the length of one run, when the person named that folder for the result. Every write is versioned, so it can be undone.
   - Ordin's fixed instructions change, so `FIXED_INSTRUCTIONS_VERSION` moves to 1.7.0.
   - Copilot's answer to the one question waits on a spike that confirms a session with no tools.
+
+
+### ADR-139: Ordin calls GitHub and GitLab directly; `gh` and `glab` are for agents only
+
+- **Status.** Approved by the user 2026-12-09 ("approve"). User decision 2026-12-09 after a smoke test: "yes, do the small fix now then the rfc"; RFC 29 classified Standard by the user.
+- **Decision.**
+  1. Ordin's own work on GitHub and GitLab (access checks, default branches, review rules, files, pull requests and reviews) sends its web requests itself, with the person's stored token, through the program's one outbound client.
+  2. `gh` and `glab` stay only for the GitHub and GitLab tools agents use, under the Rules Engine's approval by operation kind (ADR-023, ADR-051, ADR-072).
+  3. Git transport (clone, fetch, push) is unchanged: HTTPS with the same token.
+- **Context.** On 2026-12-09 ordin, opened from Finder, could not start `gh` from `/opt/homebrew/bin`, because a program opened from Finder or the Dock gets only the system's short `PATH`; opening a team workspace then failed with "Your team's knowledge can't be reached just now." Ordin used `gh api` and `glab api` only as web clients: it built each request and read back the status, headers and body. A stop-gap (ProjectService.md PRJ-GHP-1) finds the tools in the Homebrew folders.
+- **Consequences.**
+  - Team workspaces, GitHub documents, the agent library and pull requests work with a token alone, whatever the person has installed.
+  - The test stand-in becomes a loopback web server only; no stand-in program is needed for these calls.
+  - The 128 KiB limit on one file sent to a new branch, which came from a process argument, goes away.
+  - Error codes and their meanings do not change.

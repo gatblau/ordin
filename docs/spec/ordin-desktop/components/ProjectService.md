@@ -303,7 +303,7 @@ pub enum StreamPayload { TerminalBytes(Vec<u8>), Lsp(serde_json::Value), Closed 
 | `DIAGNOSTICS_SETTLE` | 3 s without a new `publishDiagnostics` before diagnostics are read | *chosen here* |
 | `MAX_LANGUAGE_INSTANCES` | 12 server processes at once | *chosen here*; R-37 |
 | `EDITOR_LSP_METHODS` | client → server: `initialize`-free; `textDocument/didOpen`, `didChange`, `didClose`, `didSave`, `completion`, `completionItem/resolve`, `signatureHelp`, `hover`, `definition`, `semanticTokens/full` | ADR-056 (completion, signature, resolve) |
-| `GH_TIMEOUT` | 120 s per `gh` or `glab` call | *chosen here* |
+| `GH_TIMEOUT` | 120 s per `gh` or `glab` call, and per direct host request (PRJ-DH-6) | *chosen here* |
 
 ### Confirmation items bound here
 
@@ -760,7 +760,7 @@ let outcome = projects.decide_entry(cs.entries[0].id, EntryDecision::Accept).awa
 
 ### 14. Repository hosts in process (`GithubAccess`)
 
-1. Host: `github.com` → GitHub (`gh api`, `GH_TOKEN`); `settings.gitlab_host` or `gitlab.com` → GitLab (`glab api`, `GITLAB_TOKEN`, `GITLAB_HOST`); any other host → `GH_HOST_NOT_SUPPORTED`. Every method except `git_credentials`, `list_files`, `read_file` and `file_last_commit` is GitHub-only and returns `GH_HOST_NOT_SUPPORTED` for GitLab. Tokens come from `identity.access_token(kind, None)` per call (step 3.2); `CRED_SIGN_IN_REQUIRED` → `GH_SIGN_IN_NEEDED`. Each call has `GH_TIMEOUT`, `GH_PROMPT_DISABLED=1`, `NO_COLOR=1`, argument lists only; exit status with an HTTP 404 or 403 without a rate-limit header → `GH_NOT_FOUND`; 403 or 429 with a rate-limit header → `GH_RATE_LIMITED { retry_after_s }`; no connection → `GH_UNREACHABLE`; other failures → `GH_FAILED` with the tool's first error line (never the token).
+1. *Amended 2026-12-09 (PRJ-DH-1 to PRJ-DH-9, ADR-139; Approved 2026-12-09): these calls go direct over HTTPS, without `gh` or `glab`.* Host: `github.com` → GitHub (`gh api`, `GH_TOKEN`); `settings.gitlab_host` or `gitlab.com` → GitLab (`glab api`, `GITLAB_TOKEN`, `GITLAB_HOST`); any other host → `GH_HOST_NOT_SUPPORTED`. Every method except `git_credentials`, `list_files`, `read_file` and `file_last_commit` is GitHub-only and returns `GH_HOST_NOT_SUPPORTED` for GitLab. Tokens come from `identity.access_token(kind, None)` per call (step 3.2); `CRED_SIGN_IN_REQUIRED` → `GH_SIGN_IN_NEEDED`. Each call has `GH_TIMEOUT`, `GH_PROMPT_DISABLED=1`, `NO_COLOR=1`, argument lists only; exit status with an HTTP 404 or 403 without a rate-limit header → `GH_NOT_FOUND`; 403 or 429 with a rate-limit header → `GH_RATE_LIMITED { retry_after_s }`; no connection → `GH_UNREACHABLE`; other failures → `GH_FAILED` with the tool's first error line (never the token).
 2. `git_credentials(host)`: `GitCredential { username: "x-access-token" (GitHub) or "oauth2" (GitLab), token }`; no call to the host.
 3. GitHub REST requests (`gh api <path>` with `--method` and `-f`/`-F` fields): `repository_permission` — `GET repos/{repository}` → highest true flag of `permissions` (`admin`, `maintain`, `push` → `Write`, `triage`, `pull` → `Read`), no `permissions` → `None`; `default_branch` — the same response's `default_branch`; `commit_verified` — `GET repos/{repository}/commits/{sha}` → `commit.verification.verified`; `branch_review_rules` — `GET repos/{repository}/branches/{branch}/protection` → `required_pull_request_reviews` (`required_approving_review_count`, `require_code_owner_reviews`), a 404 → all false and 0; `pull_request` — `GET repos/{repository}/pulls/{number}` (`state`, `merged`, `merge_commit_sha`, `head.ref`, `base.ref`, `html_url`) and `GET repos/{repository}/pulls/{number}/reviews` (latest review per reviewer: any `CHANGES_REQUESTED` → `ChangesRequested`, else any `APPROVED` → `Approved`, else `Pending`; `change_requests` = the `CHANGES_REQUESTED` bodies); `open_pull_request` — `POST repos/{repository}/pulls` (`title`, `head`, `base`, `body`), then `POST repos/{repository}/issues/{number}/labels` when labels are given and `POST repos/{repository}/pulls/{number}/requested_reviewers` when reviewers are given; `create_branch_with_files` (each file's text travels as a `-f` field of one `gh api` argument list, so one file is limited to what one process argument holds, 128 KiB on Linux; the method has no other route for a larger file, and a file that is not UTF-8 text is refused with `GH_FAILED`) — `GET repos/{repository}/git/ref/heads/{base}` for the base commit, `POST repos/{repository}/git/trees` with `base_tree` and one entry per file (`mode` `100644`, `content`), `POST repos/{repository}/git/commits` with that tree and the base commit as parent, `POST repos/{repository}/git/refs` with `refs/heads/{branch}` (an existing branch → `GH_CONFLICT`); `review_requests(label)` — `GET search/issues?q=is:pr is:open review-requested:@me label:"{label}"`; `review` — `POST repos/{repository}/pulls/{number}/reviews` with `event` `APPROVE` or `REQUEST_CHANGES` and `body`; `merge` — `PUT repos/{repository}/pulls/{number}/merge` → `merged`, a 405 → `false`; `pull_request_for_branch` — `GET repos/{repository}/pulls?head={owner}:{head}&state=all&per_page=1&sort=created&direction=desc` → the first item's `number`, `html_url` and state (`merged_at` set → `Merged`), or `None`; `close` — `PATCH repos/{repository}/pulls/{number}` with `state=closed`; `reviewers(query)` — `GET repos/{repository}/collaborators?per_page=100`, logins containing `query` case-insensitively, at most 10, each completed with `GET users/{login}` (`name`, `email`); `file_at` — `GET repos/{repository}/contents/{path}?ref={git_ref}` → decoded `content` and `sha`; `update_file` — `PUT repos/{repository}/contents/{path}` with `message`, base64 `content`, `sha = expected_sha`, `branch`; a 409 or 422 naming the sha → `GH_CONFLICT { current_sha }` read again with `file_at`.
 4. Repository folders (GitHub and GitLab): `list_files(folder, glob)` — GitHub `GET repos/{repository}/contents/{folder}`, GitLab `GET projects/{url-encoded repository}/repository/tree?path={folder}`; keep files whose name matches `glob` (`*` and `?` only, *chosen here*); for each, the last commit touching it — GitHub `GET repos/{repository}/commits?path={folder}/{name}&per_page=1`, GitLab `GET projects/{id}/repository/commits?path=…&per_page=1` — gives `last_changed_by` (author name), `last_changed_at`, `commit`; at most 200 files. `read_file` — GitHub `file_at` on the default branch, GitLab `GET projects/{id}/repository/files/{path}/raw?ref={default branch}`, with the commit from `file_last_commit`. Missing → `GH_NOT_FOUND`.
@@ -2345,3 +2345,62 @@ None.
 ## Amendment 2026-12-09 — `gh` and `glab` found outside the short `PATH` (PRJ-GHP-1) (smoke-test fix; Approved by the user 2026-12-09)
 
 - **PRJ-GHP-1 Finding the host tools.** Before starting `gh` or `glab` (Internal Logic 8.3, step 1 of the GitHub and GitLab access), a program given as a bare name is looked up in the process's `PATH` entries, then, on macOS, in `/opt/homebrew/bin` and `/usr/local/bin`, in that order; the first executable file found is started by its full path. A program given with a folder, or found nowhere, is started unchanged, and its failure to start keeps its existing outcome (`GH_FAILED`). A program opened from Finder or the Dock gets only the system's short `PATH`, which leaves the Homebrew folders out. SetupAssistant.md SET-UP-28 counts a tool found in these folders as present.
+
+## Amendment 2026-12-09 — Ordin's own host calls go direct over HTTPS (PRJ-DH-1 to PRJ-DH-9) (ADR-139; RFC 29; Approved by the user 2026-12-09)
+
+> **Status:** Approved by the user 2026-12-09 ("approve"). **derivedFromHld:** 0.97.0 (ADR-139). Source: `docs/wip/rfc/29-direct-github-gitlab-api-calls.md` (smoke test 2026-12-09: Ordin opened from Finder could not start `/opt/homebrew/bin/gh`, so opening a team workspace failed). Supersedes, for the `GithubAccess` methods only, the words "`gh api`", "`glab api`", "`GH_PROMPT_DISABLED=1`, `NO_COLOR=1`, argument lists only" and "the tool's first error line" in §14 steps 1 and 3; the `github.gh` and `gitlab.glab` tools agents use (Internal Logic step 8.3) are unchanged and keep PRJ-GHP-1.
+
+- **PRJ-DH-1 No child process.** Every `GithubAccess` method of §14 that calls a host sends its request with the program's shared outbound client (`CoreInputs.http`: connect timeout 10 s, at most 3 redirects and only to `https`, `User-Agent: ordin/<version>`). No `GithubAccess` method starts `gh`, `glab` or any other program. `git_credentials` stays a call-free answer (§14 step 2).
+- **PRJ-DH-2 Address.** GitHub: `https://api.github.com/<path>`. GitLab: `https://<settings.gitlab_host>/api/v4/<path>`, with `gitlab.com` when no host is set. `<path>` is the path §14 steps 3 and 4 already name (for example `repos/{repository}`, `projects/{url-encoded repository}/repository/tree`), unchanged.
+- **PRJ-DH-3 Headers.** Every request carries `Authorization: Bearer <token>`, where the token comes from `identity.access_token(kind, None)` per call as before (`CRED_SIGN_IN_REQUIRED` → `GH_SIGN_IN_NEEDED`). A GitHub request also carries `Accept: application/vnd.github+json` and `X-GitHub-Api-Version: 2022-11-28`. The token appears in no address, log line or error text.
+- **PRJ-DH-4 Fields.** A call's fields are sent as `gh api -f` sent them. For `GET` they become query parameters, percent-encoded, in their order. For `POST`, `PUT` and `PATCH` they become one JSON object body with `Content-Type: application/json`. In it, a key `k` sets the string `k`; a key `k[]` appends the string to the array `k`; a key `k[][f]` sets `f` on the last object of the array `k`, starting a new object when that object already has `f`. Every value is a JSON string. A call with no fields sends no body. This lifts §14 step 3's 128 KiB limit on one file of `create_branch_with_files`; its other rules stand.
+- **PRJ-DH-5 Reply.** The reply's status, headers (names lower-cased) and body are read into the same form the tool's `--include` output gave, and everything after that point is unchanged: the rate-limit reading (429, or 403 with `x-ratelimit-remaining: 0`, `ratelimit-remaining: 0` or `retry-after` → `GH_RATE_LIMITED { retry_after_s }`, `retry-after` or 60 s), `failure_of` (403 or 404 → `GH_NOT_FOUND`; other non-2xx → `GH_FAILED` with the body's `message`, else "The host answered <status>."), and each method's reading of a 2xx body.
+- **PRJ-DH-6 No reply.** A request that gets no reply within `GH_TIMEOUT` (120 s per request), cannot connect, or cannot resolve the host → `GH_UNREACHABLE` (retryable). A refused redirect, or any other client failure → `GH_FAILED` with the sentence "The request could not be sent." (never the client's own text, which may hold the address).
+- **PRJ-DH-7 Log.** Each request logs `git_host_api {operation, host_kind, status, elapsed_ms}` as before, with `status` 0 when there was no reply.
+- **PRJ-DH-8 Test seam.** The test build alone may send every host request to a loopback base address in place of `https://api.github.com/` and `https://<gitlab_host>/api/v4/`, as PROJ-SEAM-1 does for the push host. No release build reads it.
+- **PRJ-DH-9 Start-up check.** SetupAssistant.md SET-UP-28 is unchanged by this amendment: `gh` and `glab` remain needed for the agents' `github.gh` and `gitlab.glab` tools.
+
+### Error Table (amendment)
+
+No new code. `GH_SIGN_IN_NEEDED`, `GH_NOT_FOUND`, `GH_RATE_LIMITED`, `GH_UNREACHABLE`, `GH_CONFLICT`, `GH_HOST_NOT_SUPPORTED` and `GH_FAILED` keep their rows; `GH_FAILED`'s condition reads "any other host or client failure" in place of "any other tool failure".
+
+### Scenarios
+
+```gherkin
+Scenario: PRJ-DH an access check needs no installed tool
+  Given gh_program and glab_program name a file that does not exist
+  And the GitHub stand-in answers GET /repos/acme/team with permissions.push true
+  When repository_permission("github.com", "acme/team") is called
+  Then it answers Write
+  And the request carried "Authorization: Bearer <token>", "Accept: application/vnd.github+json" and a User-Agent starting "ordin/"
+
+Scenario Outline: PRJ-DH replies map to the same codes
+  Given the GitHub stand-in answers GET /repos/acme/x with <status> and <headers>
+  When repository_permission("github.com", "acme/x") is called
+  Then it fails with <code>
+  Examples:
+    | status | headers                     | code             |
+    | 404    | none                        | GH_NOT_FOUND     |
+    | 403    | none                        | GH_NOT_FOUND     |
+    | 403    | x-ratelimit-remaining: 0    | GH_RATE_LIMITED  |
+    | 429    | retry-after: 30             | GH_RATE_LIMITED  |
+    | 500    | body {"message":"boom"}     | GH_FAILED        |
+
+Scenario: PRJ-DH no reply is unreachable
+  Given nothing listens at the stand-in's address
+  When repository_permission is called
+  Then it fails with GH_UNREACHABLE, retryable
+
+Scenario: PRJ-DH nested fields become JSON
+  When create_branch_with_files sends two files
+  Then the tree request's body is {"base_tree":"<sha>","tree":[{"path":"a","mode":"100644","type":"blob","content":"…"},{"path":"b","mode":"100644","type":"blob","content":"…"}]}
+
+Scenario: PRJ-DH GitLab goes to api/v4
+  Given settings.gitlab_host is "git.example"
+  When list_files is called for a GitLab repository
+  Then the request goes to https://git.example/api/v4/projects/<encoded>/repository/tree with "Authorization: Bearer <token>"
+```
+
+### Gaps
+
+None.
