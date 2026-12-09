@@ -519,23 +519,32 @@ impl RulesEngine {
                 }
                 None => None,
             };
-            let allowed = path
-                .and_then(|p| policy::absolute(Some(&set.folder), &p))
-                .is_some_and(|p| {
-                    self.path_allowed(
+            let writes = policy::is_write_tool(tool);
+            let absolute = path.and_then(|p| policy::absolute(Some(&set.folder), &p));
+            let allowed = absolute.as_ref().is_some_and(|p| {
+                self.path_allowed(
+                    set,
+                    Some(facts.workspace_id),
+                    facts.crew_charter_id,
+                    p,
+                    writes,
+                )
+            });
+            if !allowed {
+                let reason = absolute.as_ref().map_or(FOLDER_REASON, |p| {
+                    self.folder_reason(
                         set,
                         Some(facts.workspace_id),
                         facts.crew_charter_id,
-                        &p,
-                        policy::is_write_tool(tool),
+                        p,
+                        writes,
                     )
                 });
-            if !allowed {
                 return Ok((
                     Decided::deny(
                         RuleSource::AppFolderPolicy,
                         "app.folder_grant",
-                        FOLDER_REASON,
+                        reason,
                         None,
                     ),
                     None,

@@ -559,6 +559,41 @@ async fn a_stated_plan_emits_plan_changed_and_later_events_are_seen_by_the_curre
     assert_eq!(done.marks_set.len(), 3);
 }
 
+// Scenario: A step goes straight from next to done
+// spec: ordin-desktop/components/JournalAndArtefactStore#mark_step
+#[tokio::test]
+async fn a_step_goes_straight_from_next_to_done() {
+    let f = sqlite_journal().await;
+    let run = RunId::new();
+    f.journal.state_plan(run, steps(4)).await.unwrap();
+    f.journal.mark_step(run, 1, StepMark::Now).await.unwrap();
+    let done = f.journal.mark_step(run, 3, StepMark::Done).await.unwrap();
+    assert_eq!(done.mark, StepMark::Done);
+    let events = f.journal.events_since(0, 10).await.unwrap();
+    let last = events.last().unwrap();
+    assert_eq!(last.kind, "step_marked");
+    assert_eq!(last.data["position"], 3);
+    let current = f.journal.current_plan(run).await.unwrap();
+    assert_eq!(current[0].mark, StepMark::Now);
+}
+
+// Scenario: A done step cannot be marked again
+#[tokio::test]
+async fn a_done_step_cannot_be_marked_again() {
+    let f = sqlite_journal().await;
+    let run = RunId::new();
+    f.journal.state_plan(run, steps(4)).await.unwrap();
+    f.journal.mark_step(run, 2, StepMark::Done).await.unwrap();
+    assert_code(
+        &f.journal
+            .mark_step(run, 2, StepMark::Now)
+            .await
+            .unwrap_err(),
+        "RSTEP_IMMUTABLE",
+        false,
+    );
+}
+
 // Scenario: A plan of an ended run cannot change
 #[tokio::test]
 async fn a_plan_of_an_ended_run_cannot_change() {

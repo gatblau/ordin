@@ -1191,7 +1191,10 @@ async fn error_table_plan_marks_a_second_step_now() {
             json!({"action": "mark", "position": 2, "mark": "now"}),
         )
         .await;
-    assert_eq!(text_of(&second), "Mark step 2 done or skipped first.");
+    assert_eq!(
+        text_of(&second),
+        "Step 1 is in progress: mark it done or skipped first."
+    );
     assert_eq!(call_codes(session.run)[2], "MCP_PLAN_ONE_NOW");
     // After the first is done, the second may be now.
     let done = bridge

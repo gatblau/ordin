@@ -1,6 +1,6 @@
 # SPEC: Journal and Artefact Store
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (Phase 1 build corrections: the stored report types are `ReportSection`, `ReportTableColumn`, `ReportKeyFigure` and `ReportFigureChange`, as 2C part 1; approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended January 2026 (`artefact(id)`, JRNL-REC-1; Draft, awaiting the user's approval)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (Phase 1 build corrections: the stored report types are `ReportSection`, `ReportTableColumn`, `ReportKeyFigure` and `ReportFigureChange`, as 2C part 1; approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended January 2026 (`artefact(id)`, JRNL-REC-1; Draft, awaiting the user's approval) · amended 2026-12-09 (user decision: a step may go from next straight to done, `mark_step`; Approved by the user 2026-12-09)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-journal` · **Build phase:** 1 · **Programs:** D P A
@@ -1095,7 +1095,7 @@ Rollback consideration: migrations are forward-only. A broken release is undone 
 
 1. `state_plan`: 3–7 steps (`RSTEP_PLAN_SIZE_OUT_OF_RANGE`), each line 1–80 characters (`RSTEP_LINE_TOO_LONG`); the run must not have ended according to `journal_runs` (`RSTEP_IMMUTABLE`); `plan_version` = highest existing + 1, or 1; at most 20 plan versions per run (LW-35) → `RSTEP_PLAN_VERSION_GAP` beyond 20 *(code reused; chosen here)*. This is the one code for a 21st version: the MCP Front maps it to its own reply and does not raise a second code for the same rule. Insert one row per step with `position` 1…n, `mark = next`, `marks_set = [{next, now}]`, `events_seen = []`.
 2. In the same transaction, append the event `plan_changed` with `{"run_id", "plan_version", "steps"}` through step 4 (so the screens and the chat see it).
-3. `mark_step`: on the highest plan version of the run; position must exist (`JRNL_PLAN_NOT_FOUND`); run not ended (`RSTEP_IMMUTABLE`). Allowed transitions: `next → now`, `now → done`, `next → skipped`, `now → skipped`; anything else → `RSTEP_IMMUTABLE`. At most one step of a plan is `now`: marking a second step `now` while another is `now` is refused with `RSTEP_IMMUTABLE`, so the caller marks the earlier step `done` or `skipped` first. Append to `marks_set`, then append the event `step_marked` with `position` as u8.
+3. `mark_step`: on the highest plan version of the run; position must exist (`JRNL_PLAN_NOT_FOUND`); run not ended (`RSTEP_IMMUTABLE`). Allowed transitions: `next → now`, `now → done`, `next → done`, `next → skipped`, `now → skipped`; anything else (from `done` or `skipped`) → `RSTEP_IMMUTABLE`. *`next → done` added 2026-12-09 (user decision: a step that finished before it was marked now is still done).* At most one step of a plan is `now`: marking a second step `now` while another is `now` is refused with `RSTEP_IMMUTABLE`, so the caller marks the earlier step `done` or `skipped` first. Append to `marks_set`, then append the event `step_marked` with `position` as u8.
 
 ### 14. Retention and pruning (A-08, UX-A58)
 
@@ -1602,6 +1602,18 @@ Feature: Journal and Artefact Store
     And an event "plan_changed" is appended
     When step 1 is marked now and an event with run_id R is appended with seq 77
     Then step 1's events_seen contains 77
+
+  Scenario: A step goes straight from next to done
+    Given run R has a stated plan of 4 steps and step 1 is now
+    When mark_step is called for step 3 with done
+    Then step 3's mark is done
+    And an event "step_marked" is appended with position 3
+    And step 1 is still now
+
+  Scenario: A done step cannot be marked again
+    Given step 2 of run R is done
+    When mark_step is called for step 2 with now
+    Then it fails with RSTEP_IMMUTABLE
 
   Scenario: A plan of an ended run cannot change
     Given run R's last run_state_changed event has state completed

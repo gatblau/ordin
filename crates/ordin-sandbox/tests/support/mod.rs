@@ -270,13 +270,19 @@ impl PlaceFiles for Places {
         if *self.unreadable.lock().unwrap() {
             return Err(PlaceFileError::Unreadable);
         }
-        let bytes = self
-            .files
-            .lock()
-            .unwrap()
-            .get(&(place, path.to_owned()))
-            .cloned()
-            .ok_or(PlaceFileError::NotFound)?;
+        let files = self.files.lock().unwrap();
+        let Some(bytes) = files.get(&(place, path.to_owned())).cloned() else {
+            let folder = format!("{path}/");
+            let is_folder = files
+                .keys()
+                .any(|(p, name)| *p == place && name.starts_with(&folder));
+            return Err(if is_folder {
+                PlaceFileError::IsFolder
+            } else {
+                PlaceFileError::NotFound
+            });
+        };
+        drop(files);
         if bytes.len() as u64 > max_bytes {
             return Err(PlaceFileError::TooLarge);
         }

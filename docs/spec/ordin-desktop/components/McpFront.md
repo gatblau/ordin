@@ -1,6 +1,6 @@
 # SPEC: MCP Front
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (a block announced by id is kept for `ordin.block`, SA-MCP-BLOCK-01 to 04; approved by the user on 2026-01-10)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (a block announced by id is kept for `ordin.block`, SA-MCP-BLOCK-01 to 04; approved by the user on 2026-01-10) · amended 2026-12-09 (user decision: plan refusals name the step in progress, `MCP_PLAN_STEP_CLOSED`; Approved by the user 2026-12-09)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-mcp-front` · **Build phase:** 4 · **Programs:** D P A
@@ -909,7 +909,7 @@ A wrong call:
     0. No resolver bound → the call fails as step 25.1 (`MCP_REF_RESOLVER_NOT_BOUND`). `blocks.check_plan_tool(&raw_arguments, run_id, refs.as_ref())` (interaction I-5) applies the Service API's rules: 3–7 steps of 1–80 characters (`BLOCK_PLAN_INVALID`), at most 20 plan versions (`BLOCK_PLAN_TOO_MANY_VERSIONS`), a mark position within the current plan (`BLOCK_PLAN_POSITION_INVALID`). Any rejection fails the call with that code and the rejection's reason.
     1. `State { steps }`: `journal.state_plan(run_id, steps → PlannedStep { line, came_from: StepSource::AgentsPlan })` (interaction I-7) returns the new plan's `RunStep`s; the new `plan_version` is their `plan_version`; the Journal emits `plan_changed`. A plan stated after another tool call is accepted (ADR-068 asks the agent to state it first; the progress screen shows what was seen either way).
        A `journal.state_plan` error fails the call, retryable, with `MCP_JOURNAL_FAILED`, the text "The plan could not be saved; try again." and log `error` `mcp_front.journal_failed`; so does any `journal.mark_step` error other than `RSTEP_IMMUTABLE`.
-    2. `Mark { position, mark }`: no plan yet → `MCP_PLAN_NOT_STATED`; `mark = now` while another step is `now` → `MCP_PLAN_ONE_NOW`, text "Mark step <p> done or skipped first."; otherwise `journal.mark_step(run_id, position as u32, mark as StepMark)` (interaction I-8; it acts on the highest plan version and emits `step_marked`). A Journal refusal `RSTEP_IMMUTABLE` is answered as `MCP_PLAN_ONE_NOW`.
+    2. `Mark { position, mark }`: no plan yet → `MCP_PLAN_NOT_STATED`; `mark = now` while another step `<n>` is `now` → `MCP_PLAN_ONE_NOW`, text "Step <n> is in progress: mark it done or skipped first.", where `<n>` is the step that is `now`, never `<p>`; otherwise `journal.mark_step(run_id, position as u32, mark as StepMark)` (interaction I-8; it acts on the highest plan version and emits `step_marked`). A step may go from `next` straight to `done` (JournalAndArtefactStore.md `mark_step`). A Journal refusal `RSTEP_IMMUTABLE` for any other reason is answered as `MCP_PLAN_STEP_CLOSED`, text "Step <p> is already done or skipped, or the task has ended; it cannot be marked again." *(Amended 2026-12-09, user decision: the earlier text named the step being marked, so the agent was told to do what had just been refused.)*
     3. The tracker (current version, step count, which step is `now`) is held in the session state and rebuilt from `journal.current_plan(run_id)` (interaction I-9; an empty list means no plan) when a session is opened for a run that already has a plan (a resumed run).
 27. `read_rest`: reference absent from the session's store (never issued, evicted, or another session's) → `MCP_REST_UNKNOWN`, text "That reference has expired; ask for the document again."; `from` beyond the end → `MCP_REST_OFFSET_INVALID`, text "That offset is past the end (<n> characters)."; `from` before the first character the store kept (only the remainder after the trimmed answer is stored, at the offset `<b>` where the answer stopped) → `MCP_REST_OFFSET_INVALID`, text "That offset is before the part kept (it starts at <b>).". A `from` equal to the end is accepted and returns no characters and `[End.]`. Otherwise return up to `trim_keep_chars` characters from `from`, plus a final line `[Next: from <n>]` or `[End.]`.
 
@@ -971,7 +971,8 @@ In-process API errors (`McpError`) and tool-call results (`ToolCallResult.is_err
 | A 21st plan version | `isError` | `BLOCK_PLAN_TOO_MANY_VERSIONS` | text "This run already has 20 plans; mark the current one." |
 | `plan` mark with no plan | `isError` | `MCP_PLAN_NOT_STATED` | text "State your steps first with plan(action: \"state\")." |
 | `plan` mark position outside the plan | `isError` | `BLOCK_PLAN_POSITION_INVALID` | text "The plan has <n> steps." plus the correct form |
-| `plan` marks a second step `now` | `isError` | `MCP_PLAN_ONE_NOW` | text "Mark step <p> done or skipped first." |
+| `plan` marks a second step `now` | `isError` | `MCP_PLAN_ONE_NOW` | text "Step <n> is in progress: mark it done or skipped first." (`<n>` is the step that is `now`) |
+| `plan` marks a step that is done or skipped, or the run has ended | `isError` | `MCP_PLAN_STEP_CLOSED` | text "Step <p> is already done or skipped, or the task has ended; it cannot be marked again." |
 | `read_rest` reference unknown or evicted | `isError` | `MCP_REST_UNKNOWN` | text "That reference has expired; ask for the document again." |
 | `read_rest` offset beyond the end, or before the part kept | `isError` | `MCP_REST_OFFSET_INVALID` | text "That offset is past the end (<n> characters)."; before the part kept, "That offset is before the part kept (it starts at <b>)." |
 | Journal write fails after a call | answer unchanged | `MCP_JOURNAL_FAILED` | log only (`error`) |
@@ -1054,6 +1055,18 @@ Feature: MCP Front
     When tools/call plan is sent with {"action":"mark","position":1,"mark":"now"}
     And tools/call plan is sent with {"action":"mark","position":2,"mark":"now"}
     Then the second answer has code MCP_PLAN_ONE_NOW
+    And its text is "Step 1 is in progress: mark it done or skipped first."
+
+  Scenario: Happy path — steps go straight to done
+    Given a stated plan of 6 steps with step 1 now
+    When tools/call plan marks step 1 done, step 3 done, step 5 done and step 6 skipped
+    Then every answer is accepted
+    And no step is now
+
+  Scenario: Error — a done step is marked again
+    Given step 3 of the plan is done
+    When tools/call plan is sent with {"action":"mark","position":3,"mark":"now"}
+    Then the answer has code MCP_PLAN_STEP_CLOSED
 
   Scenario: Edge — a report with one failing part is shown without it
     Given the block check rejects /parts/1/content/source of a 3-part report

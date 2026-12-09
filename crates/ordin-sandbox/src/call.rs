@@ -543,6 +543,7 @@ async fn gather_inputs(
             .map_err(|e| match e {
                 PlaceFileError::NotGranted => Refusal::input_not_granted(),
                 PlaceFileError::NotFound => Refusal::input_not_found(&input.path),
+                PlaceFileError::IsFolder => Refusal::input_is_folder(&input.path),
                 PlaceFileError::TooLarge => Refusal::inputs_too_large(),
                 PlaceFileError::Unreadable => Refusal::input_unreadable(&input.path),
             })?;
@@ -850,7 +851,7 @@ async fn save_to(
                 .await
                 .map_err(|e| match e {
                     PlaceFileError::NotGranted => "not_granted",
-                    PlaceFileError::NotFound => "not_found",
+                    PlaceFileError::NotFound | PlaceFileError::IsFolder => "not_found",
                     PlaceFileError::TooLarge => "too_large",
                     PlaceFileError::Unreadable => "unreadable",
                 })

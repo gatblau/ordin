@@ -889,7 +889,7 @@ The same call with `https://api.example.org/api/public/rates` passes the rule, b
    1. *Server switches* (`app.server.external_off`, source `app_approval_policy`): `ctx.class` is `External { kind }` and `kind` is in the profile's `server.external_actions_off[]` (personal server only) → deny "This kind of action is switched off on this server.".
    1b. *Server Slack switch* (`app.server.slack_off`, source `app_approval_policy`; ADR-102): on the personal server, when `"slack_post"` is in the profile's `server.external_actions_off[]` and the tool, after the `mcp__slack__` prefix is removed, is `slack_draft_post` or `slack_ask_to_post` with origin `OrdinMcpFront { server: "slack" }` → deny "Slack posts are switched off on this server.". `slack_search` and `slack_read` are not denied by this check (reading posts nothing).
    1a. *Crew restriction* (`app.crew.external_not_allowed`, `app_approval_policy`): the run's `RunRestriction` says `external_actions_allowed = false` and the call is classified `External`, its tool is in `set.external`, or its origin is `PackageMcpServer` → deny "This crew member may not act outside ordin.".
-   2. *Folder policy* (`app.folder_grant`, `app_folder_policy`): for a built-in file tool (H.1), every path argument must pass H.2; otherwise deny "the path is outside the places this agent may use".
+   2. *Folder policy* (`app.folder_grant`, `app_folder_policy`): for a built-in file tool (H.1), every path argument must pass H.2; otherwise deny "the path is outside the places this agent may use", except as RE-RO-FOLDER below.
    3. *Shell policy* (`app.shell`, `app_shell_policy`): a shell tool (H.3) when `authority ≠ system_changing` → deny "this agent may not run commands".
    4. *Agent tool policy* (`agent_tool_policy`, rule id = the verb or flag): for a shell tool or a `gh` operation tool, read the command by the one reading of SA-RECON-10, which gives every command the text runs, nested ones included; for each, take `verb = basename(program) + "." + first later token not starting with "-"` (or `basename(program)` alone), where for `git` the value after `-C`, `-c`, `--git-dir`, `--work-tree` or `--namespace` is not that token; deny when a prohibited verb equals the verb or equals its program part, or when any token equals a forbidden flag, starts with `<flag>=`, or is a shortening of a forbidden long flag (Git and GNU tools accept one as the flag). For other tools, deny when a prohibited verb equals the tool name.
    5. *Tool subset* (rule = deciding rule): `subset` set, tool is a bound tool and not in it → deny "the tool is not offered in this run".
@@ -1065,7 +1065,7 @@ No table holds a message, an argument value or a path's content: only digests, c
 | A command from a person that is not a declared check (K.1.3) | `deny` | `RULE_COMMAND_NOT_DECLARED` | rule `app.shell.person_undeclared`, reason "Only the project's declared checks run from here." |
 | A command request with empty or over-long text, or a relative working folder (K.1.1) | `deny` | `RULE_COMMAND_INVALID` | rule `app.input.command`, source `fail_closed` |
 | The Approval Service fails while a caller waits (K.2) | `Err(retryable)` | `RULE_APPROVAL_UNAVAILABLE` | `RulesError::ApprovalUnavailable`; the caller denies the call |
-| A path checked outside a call is protected or outside the grants (K.5) | `deny` | `RULE_PATH_NOT_ALLOWED` | rule `app.folder_grant`, reason "the path is outside the places this agent may use" |
+| A path checked outside a call is protected or outside the grants (K.5) | `deny` | `RULE_PATH_NOT_ALLOWED` | rule `app.folder_grant`, reason "the path is outside the places this agent may use" (a write the agent could read: RE-RO-FOLDER's sentence) |
 | A lock or retained-content statement fails (K.8, K.9) | `Err(retryable)` | `RULE_STATE_UNAVAILABLE` | `RulesError::State` |
 
 The person never sees these codes; deny reasons go to the model and to Diagnostics (07 — Error handling).
@@ -1736,3 +1736,21 @@ Feature: A refused command points to the sandbox (RE-RUN-1)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-09 — a refused write says the folder is read-only
+
+> **Source:** RCA 02 (smoke test, workspace `casino`), approved by the user 2026-12-09. A write refused on a folder the agent may read was told "the path is outside the places this agent may use", which is untrue for that folder and sent the agent looking for another way to save.
+
+- **RE-RO-FOLDER The read-only sentence.** When the folder policy (D.5.2 or K.5) refuses a path for writing and the same path passes H.2 for reading, the deny reason is exactly "You may read this folder but not change it. Tell the person in one sentence that you need to save here, and ask them to allow changes to this folder." Rule, source and code are unchanged (`app.folder_grant`, `app_folder_policy`, `RULE_PATH_NOT_ALLOWED` under K.5). Every other folder refusal keeps "the path is outside the places this agent may use". The reason is agent-facing and not localised.
+
+```gherkin
+Scenario: RE-RO-FOLDER a write to a folder granted for reading names it read-only
+  Given agent A holds a Read grant on /Users/asha/Documents/Quotes
+  When A calls Write on /Users/asha/Documents/Quotes/q3.xlsx
+  Then the verdict is deny with rule "app.folder_grant"
+  And the reason is "You may read this folder but not change it. Tell the person in one sentence that you need to save here, and ask them to allow changes to this folder."
+
+Scenario: RE-RO-FOLDER a write outside every grant keeps the folder sentence
+  When A calls Write on /Users/asha/Documents/Elsewhere/q3.xlsx
+  Then the reason is "the path is outside the places this agent may use"
+```

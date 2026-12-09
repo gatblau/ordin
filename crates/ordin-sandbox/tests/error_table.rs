@@ -172,6 +172,18 @@ async fn input_file_not_found_too_large_and_unreadable() {
     assert_eq!(e.code, "SBX_INPUT_NOT_FOUND");
     assert_eq!(e.message, "`missing.csv` was not found in that place.");
 
+    // SBX-IN-FOLDER: a folder is named as one, with what to do instead.
+    f.places.put(place, "docs/a.md", b"x");
+    let e = f
+        .call(RunId::new(), input("docs"))
+        .await
+        .expect_err("refused");
+    assert_eq!(e.code, "SBX_INPUT_NOT_FOUND");
+    assert_eq!(
+        e.message,
+        "`docs` is a folder; inputs take files. Pass each file you need, and save results with saveTo."
+    );
+
     let e = f
         .call(RunId::new(), input("big.bin"))
         .await

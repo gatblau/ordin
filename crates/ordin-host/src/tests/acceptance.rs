@@ -2989,6 +2989,19 @@ fn read_grants(f: &Fixture, agent: ordin_types::AgentInstanceId) -> Vec<ordin_ty
         .collect()
 }
 
+fn change_grants(f: &Fixture, agent: ordin_types::AgentInstanceId) -> Vec<ordin_types::PlaceId> {
+    f.workspaces
+        .grants_set
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(a, _, access)| {
+            *a == agent && *access == Some(ordin_types::domain::places::FolderAccess::ReadAndChange)
+        })
+        .map(|(_, p, _)| *p)
+        .collect()
+}
+
 fn linked_folder(name: &str, granted: bool) -> crate::ports::AgentFolder {
     crate::ports::AgentFolder {
         place_id: ordin_types::PlaceId::new(),
@@ -3009,8 +3022,9 @@ async fn ordins_session_starts_reading_the_own_folder_and_every_link() {
     *f.workspaces.folders.lock().unwrap() = vec![docs.clone()];
     f.open().await;
     let ordin = f.host.config.ordin_agent_instance_id;
+    let change = change_grants(&f, ordin);
+    assert!(change.contains(&own), "{change:?}");
     let read = read_grants(&f, ordin);
-    assert!(read.contains(&own), "{read:?}");
     assert!(read.contains(&docs.place_id), "{read:?}");
 }
 
@@ -3039,8 +3053,8 @@ async fn a_link_added_mid_conversation_is_read_by_ordin() {
     assert!(found, "{:?}", read_grants(&f, ordin));
 }
 
-// Scenario: Happy path — an agent reads every folder without being asked (OH-FIND-5); OH-ACC-1's
-// read question is withdrawn.
+// Scenario: Happy path — an agent reads and changes every folder without being asked (OH-FIND-5);
+// OH-ACC-1's question is withdrawn.
 // spec: ordin-desktop/components/OrdinHost#OH-FIND-5
 #[tokio::test]
 async fn a_delegated_agent_reads_every_folder_without_being_asked() {
@@ -3049,6 +3063,15 @@ async fn a_delegated_agent_reads_every_folder_without_being_asked() {
     let own = ordin_types::PlaceId::new();
     *f.workspaces.own_folder.lock().unwrap() = Some(own);
     let docs = linked_folder("Sample documents", false);
+    f.files
+        .places
+        .lock()
+        .unwrap()
+        .insert(docs.place_id, "/Users/p/Documents".to_owned());
+    f.files.kinds.lock().unwrap().insert(
+        docs.place_id,
+        ordin_types::domain::places::PlaceKind::PersonsFolder,
+    );
     *f.workspaces.folders.lock().unwrap() = vec![docs.clone()];
     let out = f
         .tool(
@@ -3058,9 +3081,9 @@ async fn a_delegated_agent_reads_every_folder_without_being_asked() {
         .await
         .unwrap();
     assert_eq!(out.text, "Started: Supplier analyst is working on it.");
-    let read = read_grants(&f, a.agent_instance_id);
-    assert!(read.contains(&own), "{read:?}");
-    assert!(read.contains(&docs.place_id), "{read:?}");
+    let change = change_grants(&f, a.agent_instance_id);
+    assert!(change.contains(&own), "{change:?}");
+    assert!(change.contains(&docs.place_id), "{change:?}");
     tokio::time::sleep(Duration::from_millis(100)).await;
     let blocks = sqlx::query_scalar::<_, String>("SELECT body FROM ordin_blocks")
         .fetch_all(&f.pool)
@@ -3108,7 +3131,57 @@ async fn a_held_read_and_change_grant_is_not_lowered() {
         .cloned()
         .collect();
     assert!(set.is_empty(), "{set:?}");
-    assert!(read_grants(&f, a.agent_instance_id).contains(&own));
+    assert!(change_grants(&f, a.agent_instance_id).contains(&own));
+}
+
+// Scenario: Happy path — a read grant set earlier is raised (OH-FIND-5)
+// spec: ordin-desktop/components/OrdinHost#OH-FIND-5
+#[tokio::test]
+async fn a_read_grant_set_earlier_is_raised() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let own = ordin_types::PlaceId::new();
+    *f.workspaces.own_folder.lock().unwrap() = Some(own);
+    *f.workspaces.grants.lock().unwrap() = vec![ordin_types::domain::places::FolderGrant {
+        id: ordin_types::FolderGrantId::new(),
+        workspace_id: f.ws,
+        grantee: ordin_types::domain::places::Grantee::AgentInstance {
+            agent_instance_id: a.agent_instance_id,
+        },
+        place_id: own,
+        access: ordin_types::domain::places::FolderAccess::Read,
+        granted_at: ordin_types::time::Timestamp::now(),
+    }];
+    f.tool(
+        "delegate",
+        json!({ "agent": key(&a), "brief": "Summarise the notes" }),
+    )
+    .await
+    .unwrap();
+    assert!(change_grants(&f, a.agent_instance_id).contains(&own));
+}
+
+// Scenario: Edge — a working copy stays read (OH-FIND-5, OH-ACC-3)
+// spec: ordin-desktop/components/OrdinHost#OH-FIND-5
+#[tokio::test]
+async fn a_working_copy_stays_read() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    *f.workspaces.own_folder.lock().unwrap() = Some(ordin_types::PlaceId::new());
+    let page = linked_folder("Confluence page", false);
+    f.files.kinds.lock().unwrap().insert(
+        page.place_id,
+        ordin_types::domain::places::PlaceKind::WorkingCopy,
+    );
+    *f.workspaces.folders.lock().unwrap() = vec![page.clone()];
+    f.tool(
+        "delegate",
+        json!({ "agent": key(&a), "brief": "Summarise the notes" }),
+    )
+    .await
+    .unwrap();
+    assert!(read_grants(&f, a.agent_instance_id).contains(&page.place_id));
+    assert!(!change_grants(&f, a.agent_instance_id).contains(&page.place_id));
 }
 
 // Scenario: Edge — a failed grant is logged and the task starts (OH-FIND-5 error row)

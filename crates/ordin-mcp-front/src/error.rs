@@ -32,6 +32,7 @@ pub const ALL_CODES: &[&str] = &[
     "MCP_OUTPUT_TRUNCATED",
     "MCP_PLAN_NOT_STATED",
     "MCP_PLAN_ONE_NOW",
+    "MCP_PLAN_STEP_CLOSED",
     "MCP_PROVIDER_DUPLICATE",
     "MCP_PROVIDER_FAILED",
     "MCP_PROVIDER_PANICKED",
@@ -171,7 +172,7 @@ mod tests {
         for prefix in ["MCP", "BLOCK"] {
             assert!(owns_prefix("ordin-mcp-front", prefix), "{prefix}");
         }
-        assert_eq!(ALL_CODES.len(), 43);
+        assert_eq!(ALL_CODES.len(), 44);
     }
 
     #[test]

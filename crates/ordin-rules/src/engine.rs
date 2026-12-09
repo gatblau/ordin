@@ -60,6 +60,8 @@ const MAX_READ_PATH: usize = 4_096;
 const MAX_REASON_CHARS: usize = 500;
 
 pub(crate) const FOLDER_REASON: &str = "the path is outside the places this agent may use";
+/// A write refused where the agent may read (RE-RO-FOLDER).
+pub(crate) const READ_ONLY_REASON: &str = "You may read this folder but not change it. Tell the person in one sentence that you need to save here, and ask them to allow changes to this folder.";
 pub(crate) const NOT_LOADED_REASON: &str = "This agent's rules are not loaded.";
 
 /// Where the engine reads the organisation profile: the service in the programs, a fixed
@@ -476,6 +478,24 @@ impl RulesEngine {
         granted(writes)
     }
 
+    /// The reason for a refused path: a write the agent could read is refused with the read-only
+    /// sentence; anything else with the folder sentence.
+    // spec: ordin-desktop/components/RulesEngine#RE-RO-FOLDER
+    pub(crate) fn folder_reason(
+        &self,
+        set: &ControlSet,
+        workspace: Option<WorkspaceId>,
+        crew: Option<CrewCharterId>,
+        path: &Path,
+        writes: bool,
+    ) -> &'static str {
+        if writes && self.path_allowed(set, workspace, crew, path, false) {
+            READ_ONLY_REASON
+        } else {
+            FOLDER_REASON
+        }
+    }
+
     /// K.6.
     pub fn is_protected_location(&self, path: &Path) -> bool {
         let Some(path) = policy::absolute(None, path) else {
@@ -525,7 +545,18 @@ impl RulesEngine {
                         ) {
                             Decided::allow(RuleSource::AppFolderPolicy, "app.folder_grant")
                         } else {
-                            folder_deny()
+                            Decided::deny(
+                                RuleSource::AppFolderPolicy,
+                                "app.folder_grant",
+                                self.folder_reason(
+                                    &set,
+                                    req.workspace_id,
+                                    req.crew_charter_id,
+                                    &path,
+                                    writes,
+                                ),
+                                Some(codes::PATH_NOT_ALLOWED),
+                            )
                         }
                     }
                 },

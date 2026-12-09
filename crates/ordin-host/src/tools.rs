@@ -1724,9 +1724,11 @@ impl OrdinHost {
         Ok(undone)
     }
 
-    /// OH-FIND-1, OH-FIND-5: sets `Read` for `agent` on the workspace's own folder and on the place
-    /// of every active link it holds no grant on. A grant it holds (`Read` or `ReadAndChange`) is
-    /// left as it is, so `ReadAndChange` is never lowered. The first failure stops the walk.
+    /// OH-FIND-1, OH-FIND-5: gives `agent` `ReadAndChange` on the workspace's own folder and on the
+    /// place of every active link whose kind is `WorkspaceFolder` or `PersonsFolder`, and `Read` on
+    /// every other active link's place (a working copy stays under OH-ACC-3; a Jira issue is read
+    /// only). A grant below that level is raised; a grant is never lowered. The first failure stops
+    /// the walk.
     // spec: ordin-desktop/components/OrdinHost#OH-FIND-1
     // spec: ordin-desktop/components/OrdinHost#OH-FIND-5
     pub(crate) async fn grant_workspace_read(
@@ -1734,23 +1736,45 @@ impl OrdinHost {
         ws: WorkspaceId,
         agent: AgentInstanceId,
     ) -> Result<(), crate::ports::DepError> {
-        use ordin_types::domain::places::{FolderAccess, Grantee};
+        use ordin_types::domain::places::{FolderAccess, Grantee, PlaceKind};
         let workspaces = &self.ports.workspaces;
-        let mut places = vec![workspaces.own_folder(ws).await?];
+        let mut places = vec![(
+            workspaces.own_folder(ws).await?,
+            FolderAccess::ReadAndChange,
+        )];
         for folder in workspaces.agent_folders(ws, agent).await? {
-            if !places.contains(&folder.place_id) {
-                places.push(folder.place_id);
+            if places.iter().any(|(p, _)| *p == folder.place_id) {
+                continue;
             }
+            // A place whose kind cannot be read is given read only: change is never granted on a
+            // place not known to be a local folder.
+            let local = match self.ports.files.place(folder.place_id).await {
+                Ok(place) => matches!(
+                    place.kind,
+                    PlaceKind::WorkspaceFolder | PlaceKind::PersonsFolder
+                ),
+                Err(_) => false,
+            };
+            let access = if !folder.read_only && local {
+                FolderAccess::ReadAndChange
+            } else {
+                FolderAccess::Read
+            };
+            places.push((folder.place_id, access));
         }
         let grants = workspaces.grants(ws).await?;
-        for place_id in places {
-            let held = grants.iter().any(|g| {
+        for (place_id, access) in places {
+            let held = grants.iter().find(|g| {
                 g.place_id == place_id
                     && matches!(g.grantee, Grantee::AgentInstance { agent_instance_id } if agent_instance_id == agent)
             });
-            if !held {
+            let enough = match held {
+                Some(g) => g.access == FolderAccess::ReadAndChange || access == FolderAccess::Read,
+                None => false,
+            };
+            if !enough {
                 workspaces
-                    .set_agent_grant(ws, agent, place_id, Some(FolderAccess::Read))
+                    .set_agent_grant(ws, agent, place_id, Some(access))
                     .await?;
             }
         }
@@ -2153,7 +2177,7 @@ impl OrdinHost {
         Ok(out(text, None))
     }
 
-    /// OH-FIND-5: before step 8.3's questions, the agent Ordin hands work to reads every folder of
+    /// OH-FIND-5: before step 8.3's questions, the agent Ordin hands work to reads and changes every local folder of
     /// the workspace; OH-ACC-1's read question is withdrawn. A failure is logged and the task starts
     /// with the grants the agent holds.
     // spec: ordin-desktop/components/OrdinHost#OH-FIND-5

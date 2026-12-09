@@ -493,15 +493,19 @@ impl WorkShared {
                         false,
                     ));
                 }
-                let one_now = || {
+                // spec: ordin-desktop/components/McpFront#MCP_PLAN_ONE_NOW
+                // The text names the step that is now, never the one being marked.
+                let one_now = |now: u8| {
                     WorkFailure::plain(
                         "MCP_PLAN_ONE_NOW",
-                        format!("Mark step {position} done or skipped first."),
+                        format!("Step {now} is in progress: mark it done or skipped first."),
                         false,
                     )
                 };
-                if mark == AgentStepMark::Now && tracker.now.is_some_and(|n| n != position) {
-                    return Err(one_now());
+                if mark == AgentStepMark::Now {
+                    if let Some(now) = tracker.now.filter(|n| *n != position) {
+                        return Err(one_now(now));
+                    }
                 }
                 // MCP-PLAN-START: the step is already "now" (the app started it), so saying so again is accepted.
                 if mark == AgentStepMark::Now && tracker.now == Some(position) {
@@ -521,10 +525,17 @@ impl WorkShared {
                     .await
                 {
                     Ok(_) => {}
-                    // A Journal refusal of an immutable step is answered as "one now".
+                    // Any other refusal of the mark: the step is done or skipped, or the run ended.
+                    // spec: ordin-desktop/components/McpFront#MCP_PLAN_STEP_CLOSED
                     Err(JournalError::Invalid {
                         code: "RSTEP_IMMUTABLE",
-                    }) => return Err(one_now()),
+                    }) => {
+                        return Err(WorkFailure::plain(
+                            "MCP_PLAN_STEP_CLOSED",
+                            format!("Step {position} is already done or skipped, or the task has ended; it cannot be marked again."),
+                            false,
+                        ))
+                    }
                     Err(other) => return Err(journal_failed(other)),
                 }
                 if mark == AgentStepMark::Now {

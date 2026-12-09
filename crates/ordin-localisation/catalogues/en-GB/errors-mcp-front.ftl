@@ -23,6 +23,7 @@ error-mcp-not-started = The assistant connection isn't running yet. Try again in
 error-mcp-output-truncated = The result was too long, so only the first part is shown.
 error-mcp-plan-not-stated = A step can't be marked until a plan has been written. Write the plan first.
 error-mcp-plan-one-now = Only one step can be marked as current at a time.
+error-mcp-plan-step-closed = That step is already done or skipped, or the task has ended, so it can't be marked again.
 error-mcp-provider-duplicate = That source of actions has already been added.
 error-mcp-provider-failed = A source of actions didn't answer in time, so its actions may be missing. Try again in a moment.
 error-mcp-provider-panicked = A source of actions stopped working part-way through. Try again.

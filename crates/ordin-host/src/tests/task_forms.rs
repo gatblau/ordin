@@ -2550,8 +2550,8 @@ async fn edge_other_is_never_offered_nor_written_to() {
     );
 }
 
-// Scenario: Edge — a team workspace keeps its results folder (OH-OUT-1); the agent's read on the
-// own folder (OH-FIND-5) is not an output grant.
+// Scenario: Edge — a team workspace keeps its results folder (OH-OUT-1); the agent's read and change
+// on the own folder (OH-FIND-5) is not an output grant.
 #[tokio::test]
 async fn edge_a_team_workspace_keeps_its_results_folder() {
     let w = documents_world().await;
@@ -2561,11 +2561,10 @@ async fn edge_a_team_workspace_keeps_its_results_folder() {
         .await
         .unwrap();
     assert_eq!(results_arguments(&w.tasks()[0]), vec![results_sentence(&w)]);
-    assert!(!w
-        .grants()
-        .iter()
-        .any(|(_, p, a)| *p == own && *a == Some(FolderAccess::ReadAndChange)));
-    // Read once, for OH-FIND-5's read grant only; OH-OUT-1 does not look for it.
+    // The own folder's read and change comes from OH-FIND-5 (amended 2026-12-09), not OH-OUT-1:
+    // no results folder is named in the task's arguments.
+    let _ = own;
+    // Read once, for OH-FIND-5's grant only; OH-OUT-1 does not look for it.
     assert_eq!(w.f.f.count("workspaces.own_folder"), 1);
 }
 
@@ -2599,10 +2598,9 @@ async fn edge_a_coding_task_gets_no_own_folder() {
     let tasks = w.tasks();
     assert_eq!(tasks[0].1, WorkKind::Code);
     assert!(results_arguments(&tasks[0]).is_empty());
-    assert!(!w
-        .grants()
-        .iter()
-        .any(|(_, p, a)| *p == own && *a == Some(FolderAccess::ReadAndChange)));
+    // The own folder's read and change comes from OH-FIND-5 (amended 2026-12-09), not OH-OUT-1:
+    // no results folder is named in the task's arguments.
+    let _ = own;
     assert_eq!(
         tasks[0].0.summary.as_deref(),
         Some("Apply phase 2 of the key rotation plan")
@@ -2672,12 +2670,8 @@ async fn error_a_failure_leaves_the_sentence_out_and_the_task_starts() {
         let tasks = w.tasks();
         assert_eq!(tasks.len(), 1, "{call}: the task starts");
         assert!(results_arguments(&tasks[0]).is_empty(), "{call}");
-        assert!(
-            !w.grants()
-                .iter()
-                .any(|(_, p, a)| *p == own && *a == Some(FolderAccess::ReadAndChange)),
-            "{call}: no grant"
-        );
+        // The own folder's read and change comes from OH-FIND-5 (amended 2026-12-09), not OH-OUT-1.
+        let _ = own;
     }
     let w = documents_world().await;
     own_folder(&w);

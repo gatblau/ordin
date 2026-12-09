@@ -108,7 +108,8 @@ impl PlaceFiles for DesktopPlaceFiles {
         relative_path: &str,
         max_bytes: u64,
     ) -> Result<Vec<u8>, PlaceFileError> {
-        self.files
+        let result = self
+            .files
             .read_for_agent(
                 agent_instance_id,
                 workspace_id,
@@ -117,7 +118,23 @@ impl PlaceFiles for DesktopPlaceFiles {
                 max_bytes,
             )
             .await
-            .map_err(place_error)
+            .map_err(place_error);
+        // A folder is not "not found": the agent is told it named a folder (SBX-IN-FOLDER).
+        if let Err(PlaceFileError::NotFound) = result {
+            if let Ok(place) = self.files.place(place_id).await {
+                if let Some(path) = inside(Path::new(&place.path), relative_path) {
+                    let is_folder = tokio::task::spawn_blocking(move || {
+                        std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_dir())
+                    })
+                    .await
+                    .unwrap_or(false);
+                    if is_folder {
+                        return Err(PlaceFileError::IsFolder);
+                    }
+                }
+            }
+        }
+        result
     }
 
     async fn write_agent_output(

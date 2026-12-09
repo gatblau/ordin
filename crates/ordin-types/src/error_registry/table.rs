@@ -5,7 +5,7 @@
 use super::RegistryEntry;
 
 #[rustfmt::skip]
-pub(super) static REGISTRY: [RegistryEntry; 2222] = [
+pub(super) static REGISTRY: [RegistryEntry; 2223] = [
     RegistryEntry { code: "ADRAFT_BRANCH_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-branch-invalid" },
     RegistryEntry { code: "ADRAFT_LIST_TOO_LONG", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-list-too-long" },
     RegistryEntry { code: "ADRAFT_NAME_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-name-invalid" },
@@ -1039,6 +1039,7 @@ pub(super) static REGISTRY: [RegistryEntry; 2222] = [
     RegistryEntry { code: "MCP_OUTPUT_TRUNCATED", owner_crate: "ordin-mcp-front", http_status: Some(200), retryable: false, sentence_id: "mcp-output-truncated" },
     RegistryEntry { code: "MCP_PLAN_NOT_STATED", owner_crate: "ordin-mcp-front", http_status: None, retryable: false, sentence_id: "mcp-plan-not-stated" },
     RegistryEntry { code: "MCP_PLAN_ONE_NOW", owner_crate: "ordin-mcp-front", http_status: None, retryable: false, sentence_id: "mcp-plan-one-now" },
+    RegistryEntry { code: "MCP_PLAN_STEP_CLOSED", owner_crate: "ordin-mcp-front", http_status: None, retryable: false, sentence_id: "mcp-plan-step-closed" },
     RegistryEntry { code: "MCP_PROVIDER_DUPLICATE", owner_crate: "ordin-mcp-front", http_status: Some(200), retryable: false, sentence_id: "mcp-provider-duplicate" },
     RegistryEntry { code: "MCP_PROVIDER_FAILED", owner_crate: "ordin-mcp-front", http_status: Some(200), retryable: false, sentence_id: "mcp-provider-failed" },
     RegistryEntry { code: "MCP_PROVIDER_PANICKED", owner_crate: "ordin-mcp-front", http_status: None, retryable: false, sentence_id: "mcp-provider-panicked" },

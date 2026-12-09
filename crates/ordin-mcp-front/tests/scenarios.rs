@@ -326,8 +326,57 @@ async fn happy_path_a_plan_is_stated_and_marked() {
         )
         .await;
     assert!(is_error(&second));
-    assert_eq!(text_of(&second), "Mark step 2 done or skipped first.");
+    assert_eq!(
+        text_of(&second),
+        "Step 1 is in progress: mark it done or skipped first."
+    );
     assert!(call_codes(session.run).contains(&"MCP_PLAN_ONE_NOW".to_owned()));
+}
+
+// Scenario: Happy path — steps go straight to done
+// spec: ordin-desktop/components/McpFront#MCP_PLAN_STEP_CLOSED
+#[tokio::test]
+async fn happy_path_steps_go_straight_to_done() {
+    let (env, _s, _m) = started(|_| {}).await;
+    let session = env.open(&[], &[]).await;
+    let mut bridge = session.connect("work").await;
+    let stated = bridge
+        .call(
+            1,
+            "plan",
+            json!({"action": "state", "steps": ["One", "Two", "Three", "Four", "Five", "Six"]}),
+        )
+        .await;
+    assert!(!is_error(&stated), "{stated}");
+    let marks = [(1, "done"), (3, "done"), (5, "done"), (6, "skipped")];
+    for (i, (position, mark)) in marks.iter().enumerate() {
+        let answer = bridge
+            .call(
+                2 + i as i64,
+                "plan",
+                json!({"action": "mark", "position": position, "mark": mark}),
+            )
+            .await;
+        assert!(!is_error(&answer), "step {position}: {answer}");
+    }
+    let steps = env.journal.current_plan(session.run).await.unwrap();
+    assert!(steps
+        .iter()
+        .all(|s| s.mark != ordin_types::wire::run::StepMark::Now));
+    // A done step marked again is refused with its own code.
+    let again = bridge
+        .call(
+            9,
+            "plan",
+            json!({"action": "mark", "position": 3, "mark": "now"}),
+        )
+        .await;
+    assert!(is_error(&again));
+    assert_eq!(
+        text_of(&again),
+        "Step 3 is already done or skipped, or the task has ended; it cannot be marked again."
+    );
+    assert!(call_codes(session.run).contains(&"MCP_PLAN_STEP_CLOSED".to_owned()));
 }
 
 fn rejection_at_part_one() -> BlockRejection {

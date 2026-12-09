@@ -709,6 +709,8 @@ pub(crate) fn transition_allowed(from: StepMark, to: StepMark) -> bool {
         (from, to),
         (StepMark::Next, StepMark::Now)
             | (StepMark::Now, StepMark::Done)
+            // spec: ordin-desktop/components/JournalAndArtefactStore#mark_step
+            | (StepMark::Next, StepMark::Done)
             | (StepMark::Next, StepMark::Skipped)
             | (StepMark::Now, StepMark::Skipped)
     )

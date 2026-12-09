@@ -127,6 +127,8 @@ pub trait PlaceFiles: Send + Sync {
 pub enum PlaceFileError {
     NotGranted,
     NotFound,
+    /// The path names a folder, not a file (SBX-IN-FOLDER).
+    IsFolder,
     TooLarge,
     Unreadable,
 }

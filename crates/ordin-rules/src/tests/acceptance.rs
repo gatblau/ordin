@@ -227,6 +227,23 @@ async fn folder_grant_a_write_to_a_place_granted_for_reading_is_denied() {
     assert_eq!(verdict(&outcome), "deny");
     assert_eq!(outcome.decision.rule.source, RuleSource::AppFolderPolicy);
     assert_eq!(rule(&outcome), "app.folder_grant");
+    // RE-RO-FOLDER: the agent is told it may read but not change, and what to ask.
+    assert_eq!(reason(&outcome), crate::engine::READ_ONLY_REASON);
+    let elsewhere = f
+        .engine
+        .decide_tool_call(
+            &r.builtin(
+                "Write",
+                json!({"file_path": abs!("/Users/asha/Documents/Elsewhere/q3.xlsx")}),
+            ),
+            &CallContext::default(),
+        )
+        .await;
+    assert_eq!(verdict(&elsewhere), "deny");
+    assert_eq!(
+        reason(&elsewhere),
+        "the path is outside the places this agent may use"
+    );
 }
 
 #[tokio::test]

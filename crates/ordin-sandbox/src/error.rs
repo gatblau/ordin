@@ -184,6 +184,15 @@ impl Refusal {
         )
     }
 
+    // spec: ordin-desktop/components/Sandbox#SBX-IN-FOLDER
+    pub fn input_is_folder(path: &str) -> Refusal {
+        Refusal::of(
+            "SBX_INPUT_NOT_FOUND",
+            false,
+            format!("`{path}` is a folder; inputs take files. Pass each file you need, and save results with saveTo."),
+        )
+    }
+
     // spec: ordin-desktop/components/Sandbox#SBX_INPUTS_TOO_LARGE
     pub fn inputs_too_large() -> Refusal {
         Refusal::of(

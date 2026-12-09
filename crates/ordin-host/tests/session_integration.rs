@@ -140,9 +140,11 @@ async fn ordins_session_reads_every_folder_of_the_workspace() {
         .await
         .expect("the folder is linked");
     let documents_place = documents.place_id.expect("a linked folder has a place");
-    let w = World::with_workspaces(std::sync::Arc::new(ordin_host::ports::RealWorkspaces(
-        env.service.clone(),
-    )))
+    // The real File Service tells the link's kind, which decides read and change (OH-FIND-1).
+    let w = World::with_workspaces_and_files(
+        std::sync::Arc::new(ordin_host::ports::RealWorkspaces(env.service.clone())),
+        std::sync::Arc::new(ordin_host::ports::RealFiles(env.files.clone())),
+    )
     .await;
     let ordin = w.ordin();
     w.h.local.behave(move |_, _| {
@@ -160,11 +162,11 @@ async fn ordins_session_reads_every_folder_of_the_workspace() {
     let run_id = w.host.current_run(ws).expect("Ordin has a run");
     let held = grants_of(&env, ws, ordin).await;
     assert!(
-        held.contains(&(workspace.own_folder_place_id, FolderAccess::Read)),
+        held.contains(&(workspace.own_folder_place_id, FolderAccess::ReadAndChange)),
         "{held:?}"
     );
     assert!(
-        held.contains(&(documents_place, FolderAccess::Read)),
+        held.contains(&(documents_place, FolderAccess::ReadAndChange)),
         "{held:?}"
     );
 
@@ -190,7 +192,7 @@ async fn ordins_session_reads_every_folder_of_the_workspace() {
     for _ in 0..250 {
         if grants_of(&env, ws, ordin)
             .await
-            .contains(&(added_place, FolderAccess::Read))
+            .contains(&(added_place, FolderAccess::ReadAndChange))
         {
             granted = true;
             break;
@@ -433,8 +435,9 @@ async fn save_in_makes_the_folder_first_and_puts_everything_back_through_the_rea
     };
 
     // A person's folder: made before the agent starts, left when the run ends.
-    // The agent reads every folder of the workspace (OH-FIND-5), so read is what it holds before.
-    let before = Some(FolderAccess::Read);
+    // The agent reads and changes every local folder of the workspace (OH-FIND-5), so read and
+    // change is what it holds before, and after.
+    let before = Some(FolderAccess::ReadAndChange);
     let out = call("documents/casino/docs").await.expect("delegated");
     assert!(out.text.starts_with("Started:"), "{}", out.text);
     assert!(
@@ -478,7 +481,9 @@ async fn save_in_makes_the_folder_first_and_puts_everything_back_through_the_rea
         .collect();
     assert_eq!(saved.len(), 2, "{text}");
     assert!(
-        saved[0].contains("persons_folder") && saved[0].contains(r#""granted_for_run":true"#),
+        // The agent already holds read and change on a linked person's folder (OH-FIND-5), so no
+        // grant is made for the run.
+        saved[0].contains("persons_folder") && saved[0].contains(r#""granted_for_run":false"#),
         "{}",
         saved[0]
     );

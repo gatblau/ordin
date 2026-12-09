@@ -1343,7 +1343,7 @@ impl OrdinHost {
         ))
     }
 
-    /// OH-FIND-1: Ordin's own session holds `Read` on the workspace's own folder and on the place of
+    /// OH-FIND-1: Ordin's own session holds read and change on the workspace's own folder and read (and change, for a local folder) on the place of
     /// every active link — set at each session start and before each turn, so a link added during
     /// the conversation is read too. A failure is logged and the session goes on without it.
     // spec: ordin-desktop/components/OrdinHost#OH-FIND-1

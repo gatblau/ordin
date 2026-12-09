@@ -1,7 +1,7 @@
 // One test per block kind, each using the kind's JSON example from 2C §7 (a kind with no example in 2C is
 // built from its Rust definition, and says so). Rendering is server-side with no DOM: what a component
 // reads in an effect (a command's reply) is not drawn here; those paths are tested through their helpers.
-import { blockTitle, plainLine } from '../src/lib/blocks/titles';
+import { blockTitle, plainLine, titleRepeatsBody } from '../src/lib/blocks/titles';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import BlockBody from '../src/lib/blocks/BlockBody.svelte';
@@ -530,5 +530,16 @@ describe('block titles from Markdown text (SM-MSG-1, SM-RES-1)', () => {
   it('Happy path — a message, a produced result and a question carry plain titles', () => {
     expect(blockTitle({ kind: 'message', text: '**Done.** All of it.\n\n- one', attachments: [] } as never)).toBe('Done. All of it.');
     expect(blockTitle({ kind: 'result', of: 'produced', run_id: 'r', summary: '# Summary\n\nText', items: [] } as never)).toBe('Summary');
+  });
+});
+
+describe('RCA 02 H4: a long reply\'s first sentence is seen once on its screen', () => {
+  it('hides the cut title above a text that opens with it, and keeps other titles', () => {
+    const summary = "I couldn't save the Markdown file, so the result is below. The docs folder isn't in the folder ordin gave me.";
+    const result = { kind: 'result', of: 'produced', run_id: 'r', summary, items: [] } as never;
+    expect(blockTitle(result).endsWith('…')).toBe(true);
+    expect(titleRepeatsBody(result)).toBe(true);
+    expect(titleRepeatsBody({ kind: 'message', text: summary, attachments: [] } as never)).toBe(true);
+    expect(titleRepeatsBody({ kind: 'table', title: 'Rates', columns: [], rows: [] } as never)).toBe(false);
   });
 });

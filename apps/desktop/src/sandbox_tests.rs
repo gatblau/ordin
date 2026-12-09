@@ -460,5 +460,18 @@ async fn place_files_save_a_runs_file_as_a_version_only_where_the_agent_may_chan
         Err(PlaceFileError::NotFound)
     );
     assert!(!dir.path().join("reading/a.txt").exists());
+    // SBX-IN-FOLDER: a folder named as an input is reported as a folder, not as missing.
+    assert_eq!(
+        places
+            .read_for_agent(agent_id, workspace, documents.id, "casino/docs", 1024)
+            .await,
+        Err(PlaceFileError::IsFolder)
+    );
+    assert_eq!(
+        places
+            .read_for_agent(agent_id, workspace, documents.id, "casino/none", 1024)
+            .await,
+        Err(PlaceFileError::NotFound)
+    );
     runner.shutdown.cancel();
 }

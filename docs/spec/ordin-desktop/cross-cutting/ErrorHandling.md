@@ -1406,6 +1406,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `MCP_OUTPUT_TRUNCATED` | MCP Front | Service API | 200 (`kind: error`) | no | Output above 4 MiB | ET |
 | `MCP_PLAN_NOT_STATED` | MCP Front | MCP tool | — | no | `plan` mark with no plan | ET |
 | `MCP_PLAN_ONE_NOW` | MCP Front | MCP tool | — | no | `plan` marks a second step `now` | ET |
+| `MCP_PLAN_STEP_CLOSED` | MCP Front | MCP tool | — | no | `plan` marks a step that is done or skipped, or its run has ended *(added 2026-12-09)* | ET |
 | `MCP_PROVIDER_DUPLICATE` | MCP Front | Service API | 200 (`kind: error`) | no | Same `provider_id` registered twice | ET |
 | `MCP_PROVIDER_FAILED` | MCP Front | MCP tool, Service API | 200 (`kind: error`) | yes / no (per row) | `tools_changed`: the provider's `offer` fails or exceeds 2 s for an open session | ET |
 | `MCP_PROVIDER_PANICKED` | MCP Front | MCP tool | — | no | Provider panics | ET |
