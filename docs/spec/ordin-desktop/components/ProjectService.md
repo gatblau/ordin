@@ -2341,3 +2341,7 @@ A merge conflict is not an error: it is `MergeOutcome::Conflict`.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-09 — `gh` and `glab` found outside the short `PATH` (PRJ-GHP-1) (smoke-test fix; Approved by the user 2026-12-09)
+
+- **PRJ-GHP-1 Finding the host tools.** Before starting `gh` or `glab` (Internal Logic 8.3, step 1 of the GitHub and GitLab access), a program given as a bare name is looked up in the process's `PATH` entries, then, on macOS, in `/opt/homebrew/bin` and `/usr/local/bin`, in that order; the first executable file found is started by its full path. A program given with a folder, or found nowhere, is started unchanged, and its failure to start keeps its existing outcome (`GH_FAILED`). A program opened from Finder or the Dock gets only the system's short `PATH`, which leaves the Homebrew folders out. SetupAssistant.md SET-UP-28 counts a tool found in these folders as present.

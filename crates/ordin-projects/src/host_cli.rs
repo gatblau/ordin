@@ -214,6 +214,65 @@ pub(crate) fn first_line(text: &[u8], token: &str) -> String {
     }
 }
 
+/// The folders searched for `gh` and `glab` after `PATH`: on macOS the two Homebrew folders. A
+/// program started from Finder or the Dock gets only the system's short `PATH`, which leaves them out.
+// spec: ordin-desktop/components/ProjectService#PRJ-GHP-1
+fn tool_folders() -> Vec<PathBuf> {
+    if cfg!(target_os = "macos") {
+        vec![
+            PathBuf::from("/opt/homebrew/bin"),
+            PathBuf::from("/usr/local/bin"),
+        ]
+    } else {
+        Vec::new()
+    }
+}
+
+/// `program` unchanged when it names a folder, or is found on `path`; otherwise the first executable
+/// of that name in `extra`, else `program` unchanged (starting it then fails as before).
+// spec: ordin-desktop/components/ProjectService#PRJ-GHP-1
+pub(crate) fn resolve_tool(program: PathBuf, path: Option<&std::ffi::OsStr>, extra: &[PathBuf]) -> PathBuf {
+    if program.components().count() != 1 {
+        return program;
+    }
+    let names: Vec<PathBuf> = if cfg!(windows) {
+        vec![program.with_extension("exe"), program.clone()]
+    } else {
+        vec![program.clone()]
+    };
+    let on_path = path
+        .into_iter()
+        .flat_map(std::env::split_paths)
+        .chain(extra.iter().cloned());
+    for dir in on_path {
+        for name in &names {
+            let candidate = dir.join(name);
+            if is_executable(&candidate) {
+                return candidate;
+            }
+        }
+    }
+    program
+}
+
+fn is_executable(path: &Path) -> bool {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return false;
+    };
+    if !meta.is_file() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        meta.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        true
+    }
+}
+
 /// A failure with no HTTP reply: no connection, or the tool's own error.
 fn without_reply(stderr: &[u8], token: &str) -> GithubError {
     let text = String::from_utf8_lossy(stderr).to_ascii_lowercase();
@@ -272,6 +331,8 @@ impl ProjectService {
             HostKind::Github => tunables.gh_program.clone(),
             HostKind::Gitlab => tunables.glab_program.clone(),
         };
+        let path = std::env::var_os("PATH");
+        let program = resolve_tool(program, path.as_deref(), &tool_folders());
         (program, tunables.gh_timeout)
     }
 
@@ -445,6 +506,30 @@ mod tests {
         assert_eq!(plain.rate_limit(), None);
         let many = parse_included(b"HTTP/1.1 429 Too Many\n\n").unwrap();
         assert_eq!(many.rate_limit(), Some(DEFAULT_RETRY_AFTER_S));
+    }
+
+    // spec: ordin-desktop/components/ProjectService#PRJ-GHP-1
+    #[test]
+    fn a_tool_off_the_short_path_is_found_in_the_extra_folders() {
+        let root = std::env::temp_dir().join(format!("ordin-ghp-{}", std::process::id()));
+        let folder = root.join("brew");
+        let empty = root.join("short");
+        std::fs::create_dir_all(&folder).expect("folder");
+        std::fs::create_dir_all(&empty).expect("empty");
+        let gh = folder.join("gh");
+        std::fs::write(&gh, "#!/bin/sh\n").expect("write");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&gh, std::fs::Permissions::from_mode(0o755)).expect("mode");
+        }
+        let short = empty.as_os_str();
+        let extra = [folder.clone()];
+        assert_eq!(resolve_tool("gh".into(), Some(short), &extra), gh);
+        assert_eq!(resolve_tool("gh".into(), Some(short), &[]), PathBuf::from("gh"));
+        let named = PathBuf::from("/no/such/gh");
+        assert_eq!(resolve_tool(named.clone(), Some(short), &extra), named);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
