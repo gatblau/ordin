@@ -305,7 +305,7 @@ describe('GitHub personal access token (SM-NS-2.6)', () => {
     const out = text(clean(row(html(SignIns, { backend: t.state, model }))));
     expect(out).toContain('With a token');
     expect(out).toContain('Paste a GitHub personal access token');
-    expect(out).toContain('Contents to Read and write');
+    expect(out).toContain('set both of these to Read and write: Contents, and Pull requests');
     expect(out).toContain("Open GitHub's token page");
     expect(out).not.toContain('With one click');
     expect(out).not.toContain('Sign in');

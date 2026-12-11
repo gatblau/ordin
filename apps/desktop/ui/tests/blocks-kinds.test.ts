@@ -482,7 +482,7 @@ describe('Happy path — progress in three layers', () => {
     expect(text(out)).toMatch(/○ next Write the summary/);
     expect(text(out)).toContain('12 of 40');
     expect(out).toMatch(/aria-expanded="false"[^>]*>Show what happened/);
-    expect(a.local.runs.get(run)?.progressLines).toEqual([{ kind: 'plan_changed', plan_version: 1 }, { kind: 'line', line: 'Read 12 of 40 quotes' }]);
+    expect(a.local.runs.get(run)?.progressLines).toEqual([{ kind: 'plan_changed', plan_version: 1, seq: 1 }, { kind: 'line', line: 'Read 12 of 40 quotes', seq: 2 }]);
   });
 });
 
