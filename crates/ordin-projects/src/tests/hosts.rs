@@ -1429,7 +1429,10 @@ async fn prj_dh_an_access_check_needs_no_installed_tool() {
     no_tools(&h);
     Mock::given(method("GET"))
         .and(path("/repos/acme/team"))
-        .and(header("authorization", format!("Bearer {GITHUB_TOKEN}").as_str()))
+        .and(header(
+            "authorization",
+            format!("Bearer {GITHUB_TOKEN}").as_str(),
+        ))
         .and(header("accept", "application/vnd.github+json"))
         .and(wiremock::matchers::header_regex("user-agent", "^ordin/"))
         .respond_with(
@@ -1496,7 +1499,10 @@ async fn prj_dh_an_access_check_needs_no_installed_tool() {
     gitlab_project(&h.server).await;
     Mock::given(method("GET"))
         .and(path("/projects/platform%2Fknowledge/repository/tree"))
-        .and(header("authorization", format!("Bearer {GITLAB_TOKEN}").as_str()))
+        .and(header(
+            "authorization",
+            format!("Bearer {GITLAB_TOKEN}").as_str(),
+        ))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
         .mount(&h.server)
         .await;
@@ -1529,12 +1535,27 @@ async fn prj_dh_an_access_run_starts_no_tool() {
         tunables.gh_program = gh;
         tunables.glab_program = glab;
     }
-    get(&h.server, "/repos/acme/team", 200, json!({"permissions": {"pull": true}, "default_branch": "main"})).await;
+    get(
+        &h.server,
+        "/repos/acme/team",
+        200,
+        json!({"permissions": {"pull": true}, "default_branch": "main"}),
+    )
+    .await;
     gitlab_project(&h.server).await;
     let _ = h.service().repository_permission(GITHUB, "acme/team").await;
     let _ = GithubAccess::default_branch(&**h.service(), GITHUB, "acme/team").await;
-    let _ = h.service().branch_review_status(GITHUB, "acme/team", "main").await;
-    let _ = h.service().repository_permission(GITLAB, "platform/knowledge").await;
-    let _ = h.service().branch_review_status(GITLAB, "platform/knowledge", "main").await;
+    let _ = h
+        .service()
+        .branch_review_status(GITHUB, "acme/team", "main")
+        .await;
+    let _ = h
+        .service()
+        .repository_permission(GITLAB, "platform/knowledge")
+        .await;
+    let _ = h
+        .service()
+        .branch_review_status(GITLAB, "platform/knowledge", "main")
+        .await;
     assert!(!marker.exists(), "an access call started a program");
 }

@@ -38,11 +38,11 @@ use tokio::sync::{mpsc, Semaphore};
 use tokio_util::sync::CancellationToken;
 
 pub use error::ALL_CODES;
-pub use markers::{set_run_markers, RunMarkers, RunStarted};
 pub use grants::{
     GrantsUnavailable, KeyPlacementSpec, PlaceFileError, PlaceFiles, SandboxCapability,
     SandboxCapabilityKind, SandboxCredential, SandboxGrants,
 };
+pub use markers::{set_run_markers, RunMarkers, RunStarted};
 
 use agent::{AgentController, ModuleRefs, ModuleRoute, RunContexts};
 use work::WorkSession;

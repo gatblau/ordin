@@ -169,7 +169,11 @@ fn tool_folders() -> Vec<PathBuf> {
 /// `program` unchanged when it names a folder, or is found on `path`; otherwise the first executable
 /// of that name in `extra`, else `program` unchanged (starting it then fails as before).
 // spec: ordin-desktop/components/ProjectService#PRJ-GHP-1
-pub(crate) fn resolve_tool(program: PathBuf, path: Option<&std::ffi::OsStr>, extra: &[PathBuf]) -> PathBuf {
+pub(crate) fn resolve_tool(
+    program: PathBuf,
+    path: Option<&std::ffi::OsStr>,
+    extra: &[PathBuf],
+) -> PathBuf {
     if program.components().count() != 1 {
         return program;
     }
@@ -340,10 +344,11 @@ impl ProjectService {
     ) -> Result<HostReply, GithubError> {
         let method = reqwest::Method::from_bytes(call.method.as_bytes())
             .map_err(|_| GithubError::Other(SEND_FAILED.to_owned()))?;
-        let mut url = reqwest::Url::parse(address)
-            .map_err(|_| GithubError::Other(SEND_FAILED.to_owned()))?;
+        let mut url =
+            reqwest::Url::parse(address).map_err(|_| GithubError::Other(SEND_FAILED.to_owned()))?;
         if method == reqwest::Method::GET && !call.fields.is_empty() {
-            url.query_pairs_mut().extend_pairs(fields_query(&call.fields));
+            url.query_pairs_mut()
+                .extend_pairs(fields_query(&call.fields));
         }
         let mut request = self
             .http
@@ -564,7 +569,10 @@ mod tests {
                 .collect(),
             body: Vec::new(),
         };
-        let exhausted = reply(403, &[("x-ratelimit-remaining", "0"), ("retry-after", "30")]);
+        let exhausted = reply(
+            403,
+            &[("x-ratelimit-remaining", "0"), ("retry-after", "30")],
+        );
         assert_eq!(exhausted.rate_limit(), Some(30));
         let plain = reply(403, &[]);
         assert_eq!(plain.rate_limit(), None);
@@ -590,7 +598,10 @@ mod tests {
         let short = empty.as_os_str();
         let extra = [folder.clone()];
         assert_eq!(resolve_tool("gh".into(), Some(short), &extra), gh);
-        assert_eq!(resolve_tool("gh".into(), Some(short), &[]), PathBuf::from("gh"));
+        assert_eq!(
+            resolve_tool("gh".into(), Some(short), &[]),
+            PathBuf::from("gh")
+        );
         let named = PathBuf::from("/no/such/gh");
         assert_eq!(resolve_tool(named.clone(), Some(short), &extra), named);
         let _ = std::fs::remove_dir_all(&root);
@@ -636,19 +647,28 @@ mod tests {
         }
         assert_eq!(
             fields_query(&[f("a", "1"), f("b", "2")]),
-            vec![("a".to_owned(), "1".to_owned()), ("b".to_owned(), "2".to_owned())]
+            vec![
+                ("a".to_owned(), "1".to_owned()),
+                ("b".to_owned(), "2".to_owned())
+            ]
         );
     }
 
     // spec: ordin-desktop/components/ProjectService#PRJ-DH-2
     #[test]
     fn the_address_is_the_api_root_of_each_host() {
-        assert_eq!(host_api_base(HostKind::Github, "github.com"), "https://api.github.com/");
+        assert_eq!(
+            host_api_base(HostKind::Github, "github.com"),
+            "https://api.github.com/"
+        );
         assert_eq!(
             host_api_base(HostKind::Gitlab, "git.example"),
             "https://git.example/api/v4/"
         );
-        assert_eq!(host_api_base(HostKind::Gitlab, ""), "https://gitlab.com/api/v4/");
+        assert_eq!(
+            host_api_base(HostKind::Gitlab, ""),
+            "https://gitlab.com/api/v4/"
+        );
     }
     /// Maps a direct reply as `api()` will: a rate limit first, then `failure_of`.
     fn outcome(reply: Result<HostReply, GithubError>) -> Result<u16, GithubError> {
@@ -681,9 +701,10 @@ mod tests {
             .and(header("accept", "application/vnd.github+json"))
             .and(header("x-github-api-version", "2022-11-28"))
             .and(header_regex("user-agent", "^ordin/"))
-            .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(
-                serde_json::json!({"permissions": {"push": true}}),
-            ))
+            .respond_with(
+                wiremock::ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({"permissions": {"push": true}})),
+            )
             .expect(1)
             .mount(&server)
             .await;
@@ -748,7 +769,12 @@ mod tests {
         let rows: [Row; 5] = [
             (404, None, None, "GH_NOT_FOUND"),
             (403, None, None, "GH_NOT_FOUND"),
-            (403, Some(("x-ratelimit-remaining", "0")), None, "GH_RATE_LIMITED"),
+            (
+                403,
+                Some(("x-ratelimit-remaining", "0")),
+                None,
+                "GH_RATE_LIMITED",
+            ),
             (429, Some(("retry-after", "30")), None, "GH_RATE_LIMITED"),
             (500, None, Some("boom"), "GH_FAILED"),
         ];
@@ -775,7 +801,10 @@ mod tests {
             .unwrap_err();
             assert_eq!(error.code(), code, "{status}");
             if status == 429 {
-                assert!(matches!(error, GithubError::RateLimited { retry_after_s: 30 }));
+                assert!(matches!(
+                    error,
+                    GithubError::RateLimited { retry_after_s: 30 }
+                ));
             }
             if status == 500 {
                 assert!(matches!(&error, GithubError::Other(m) if m == "boom"));

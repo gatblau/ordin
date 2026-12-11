@@ -158,7 +158,11 @@ pub fn shutdown(reason: &str) {
 pub fn panic(location: &str) {
     let thread = std::thread::current();
     let name = thread.name().unwrap_or("unnamed").replace(' ', "_");
-    let at = if location.is_empty() { "unknown" } else { location };
+    let at = if location.is_empty() {
+        "unknown"
+    } else {
+        location
+    };
     mark(&format!("panic at={} thread={name}", at.replace(' ', "_")));
 }
 

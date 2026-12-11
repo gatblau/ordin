@@ -113,7 +113,11 @@ mod tests {
             String::from_utf8_lossy(&buf[..read]).to_ascii_lowercase()
         });
         let client = outbound_client().expect("client");
-        client.get(format!("{address}/user")).send().await.expect("sent");
+        client
+            .get(format!("{address}/user"))
+            .send()
+            .await
+            .expect("sent");
         let request = server.await.expect("server");
         let expected = format!("user-agent: {}", USER_AGENT.to_ascii_lowercase());
         assert!(request.contains(&expected), "{request}");
