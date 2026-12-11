@@ -963,7 +963,7 @@ Feature: Coding steps in workflows (CO-CODE-1 to CO-CODE-7)
 
 > **Status:** Approved by the user 2026-12-11 ("approve, most capable, run /breakdown"). Source: RFC 30, HLD ADR-140 (revision 0.98.0), user decisions 2026-12-11 ("proceed with recommendations"). **derivedFromHld:** 0.98.0. **Amends the 2026-02-26 amendment CO-AU-1 to CO-AU-14 (not yet built, roadmap 2026-12-07)**: every CO-AU assertion stays in force except where this amendment replaces it.
 >
-> Evidence read: this file's CO-AU-1 to CO-AU-14 (above); `crates/ordin-crew-orchestrator/src/types.rs` (`CrewToolCall::Delegate { brief, .. }`, brief ≤ 2,000 characters per this file's Public Interface); `crates/ordin-host/src/coordinator.rs:272-331` (`answer_member`); `docs/releases/roadmap.md:186` (ADR-128 code not built, so no stored data or behaviour is migrated).
+> Evidence read: this file's CO-AU-1 to CO-AU-14 (above); `crates/ordin-crew-orchestrator/src/types.rs` (`CrewToolCall::Delegate { brief, .. }`, brief ≤ 2,000 characters per this file's Public Interface); `crates/ordin-host/src/coordinator.rs:272-331` (`answer_member`); ADR-128 code is not built, so no stored data or behaviour is migrated.
 
 ### Types (changed in `crates/ordin-crew-orchestrator/src/types.rs`)
 

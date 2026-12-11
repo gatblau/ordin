@@ -2575,7 +2575,7 @@ None.
 
 ## Amendment 2026-12-11 — A workspace answers for the person by default, with or without principles (WS-DR-1 to WS-DR-2) (ADR-140; Approved 2026-12-11)
 
-> **Status:** Approved by the user 2026-12-11 ("approve, most capable, run /breakdown"). Source: RFC 30, HLD ADR-140 item 1 (revision 0.98.0). **derivedFromHld:** 0.98.0. Amends WS-PR-1, WS-PR-2 and WS-PR-5 (not yet built, `docs/releases/roadmap.md:186`). Nothing stored is migrated.
+> **Status:** Approved by the user 2026-12-11 ("approve, most capable, run /breakdown"). Source: RFC 30, HLD ADR-140 item 1 (revision 0.98.0). **derivedFromHld:** 0.98.0. Amends WS-PR-1, WS-PR-2 and WS-PR-5 (not yet built). Nothing stored is migrated.
 >
 > Evidence read: this file's WS-PR-1 to WS-PR-7 (above).
 
