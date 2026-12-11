@@ -907,6 +907,7 @@ impl Stack {
             streams: Arc::new(NullSink),
             settings: project_settings_rx,
             data_root: data.clone(),
+            http: reqwest::Client::new(),
         })
         .await
         .expect("project service");

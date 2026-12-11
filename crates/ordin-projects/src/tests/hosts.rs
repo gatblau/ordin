@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use wiremock::matchers::{body_string_contains, header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use super::standin::{hosts, hosts_with, point_tools};
+use super::standin::{hosts, hosts_with, linked_script};
 use super::support::{fixture, GITHUB_TOKEN, GITLAB_TOKEN, NOBODY};
 use crate::error::GithubError;
 use crate::{
@@ -320,10 +320,10 @@ async fn happy_path_a_pull_request_is_opened_with_labels_and_reviewers() {
         .and(path("/repos/acme/agents/pulls"))
         .and(header(
             "Authorization",
-            format!("token {GITHUB_TOKEN}").as_str(),
+            format!("Bearer {GITHUB_TOKEN}").as_str(),
         ))
-        .and(body_string_contains("head=ordin/rates"))
-        .and(body_string_contains("base=main"))
+        .and(body_string_contains(r#""head":"ordin/rates""#))
+        .and(body_string_contains(r#""base":"main""#))
         .respond_with(ResponseTemplate::new(201).set_body_json(json!({
             "number": 41,
             "html_url": "https://github.com/acme/agents/pull/41",
@@ -333,14 +333,14 @@ async fn happy_path_a_pull_request_is_opened_with_labels_and_reviewers() {
         .await;
     Mock::given(method("POST"))
         .and(path("/repos/acme/agents/issues/41/labels"))
-        .and(body_string_contains("labels[]=handover"))
+        .and(body_string_contains(r#""labels":["handover"]"#))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
         .expect(1)
         .mount(&h.server)
         .await;
     Mock::given(method("POST"))
         .and(path("/repos/acme/agents/pulls/41/requested_reviewers"))
-        .and(body_string_contains("reviewers[]=samlee"))
+        .and(body_string_contains(r#""reviewers":["samlee"]"#))
         .respond_with(ResponseTemplate::new(201).set_body_json(json!({})))
         .expect(1)
         .mount(&h.server)
@@ -454,7 +454,7 @@ async fn happy_path_workflow_files_are_listed_in_a_gitlab_folder() {
     assert_eq!(files[0].commit, "c0ffee");
     assert_eq!(files[1].last_changed_by, "Sam Lee");
     let received = h.server.received_requests().await.unwrap();
-    let token = format!("token {GITLAB_TOKEN}");
+    let token = format!("Bearer {GITLAB_TOKEN}");
     assert!(received
         .iter()
         .all(|r| r.headers.get("authorization").unwrap().to_str().unwrap() == token));
@@ -570,7 +570,7 @@ async fn gh_unreachable_when_the_host_cannot_be_reached() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     drop(listener);
-    point_tools(&f, &base);
+    f.service.use_test_host(&base, "unused").unwrap();
     let error = f
         .service
         .repository_permission(GITHUB, "acme/x")
@@ -665,16 +665,7 @@ async fn gh_failed_for_any_other_tool_failure_and_never_with_the_token() {
         .unwrap_err();
     assert_row(&error, "GH_FAILED", false, None);
     assert!(matches!(&error, GithubError::Other(line) if line == "Server error"));
-    {
-        let mut tunables = crate::service::lock(&h.fixture.service.tunables);
-        tunables.gh_program = "/no/such/gh".into();
-    }
-    let missing = h
-        .service()
-        .repository_permission(GITHUB, "acme/x")
-        .await
-        .unwrap_err();
-    assert_eq!(missing.code(), "GH_FAILED");
+    assert!(!error.to_string().contains(super::support::GITHUB_TOKEN));
 }
 
 // ---- every other answer and method
@@ -1108,23 +1099,23 @@ async fn create_branch_with_files_posts_the_tree_the_commit_and_the_ref() {
     .await;
     Mock::given(method("POST"))
         .and(path("/repos/acme/agents/git/trees"))
-        .and(body_string_contains("tree[][mode]=100644"))
-        .and(body_string_contains("tree[][path]=a.txt"))
-        .and(body_string_contains("base_tree=base"))
+        .and(body_string_contains(r#""mode":"100644""#))
+        .and(body_string_contains(r#""path":"a.txt""#))
+        .and(body_string_contains(r#""base_tree":"base""#))
         .respond_with(ResponseTemplate::new(201).set_body_json(json!({"sha": "tree"})))
         .expect(1)
         .mount(&h.server)
         .await;
     Mock::given(method("POST"))
         .and(path("/repos/acme/agents/git/commits"))
-        .and(body_string_contains("parents[]=base"))
+        .and(body_string_contains(r#""parents":["base"]"#))
         .respond_with(ResponseTemplate::new(201).set_body_json(json!({"sha": "new"})))
         .expect(1)
         .mount(&h.server)
         .await;
     Mock::given(method("POST"))
         .and(path("/repos/acme/agents/git/refs"))
-        .and(body_string_contains("ref=refs/heads/fresh"))
+        .and(body_string_contains(r#""ref":"refs/heads/fresh""#))
         .respond_with(ResponseTemplate::new(201).set_body_json(json!({})))
         .expect(1)
         .mount(&h.server)
@@ -1176,7 +1167,7 @@ async fn review_merge_and_close_send_their_requests() {
     let h = hosts().await;
     Mock::given(method("POST"))
         .and(path("/repos/acme/agents/pulls/5/reviews"))
-        .and(body_string_contains("event=REQUEST_CHANGES"))
+        .and(body_string_contains(r#""event":"REQUEST_CHANGES""#))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
         .expect(1)
         .mount(&h.server)
@@ -1207,7 +1198,7 @@ async fn review_merge_and_close_send_their_requests() {
     .await;
     Mock::given(method("PATCH"))
         .and(path("/repos/acme/agents/pulls/5"))
-        .and(body_string_contains("state=closed"))
+        .and(body_string_contains(r#""state":"closed""#))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
         .expect(1)
         .mount(&h.server)
@@ -1278,8 +1269,8 @@ async fn files_on_a_branch_are_read_and_updated_without_a_clone() {
     assert_eq!(sha, "blob");
     Mock::given(method("PUT"))
         .and(path("/repos/acme/agents/contents/a/b.md"))
-        .and(body_string_contains("content=aGVsbG8="))
-        .and(body_string_contains("sha=blob"))
+        .and(body_string_contains(r#""content":"aGVsbG8=""#))
+        .and(body_string_contains(r#""sha":"blob""#))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(json!({"commit": {"sha": "written"}})),
         )
@@ -1420,4 +1411,130 @@ async fn commit_verified_and_default_branch_read_the_repository() {
             .unwrap(),
         "trunk"
     );
+}
+
+// ---- PRJ-DH: Ordin's own host requests start no program
+
+fn no_tools(h: &super::standin::Hosts) {
+    let mut tunables = crate::service::lock(&h.fixture.service.tunables);
+    tunables.gh_program = "/no/such/gh".into();
+    tunables.glab_program = "/no/such/glab".into();
+}
+
+/// RFC 29 criterion 1: with neither `gh` nor `glab` present, the access calls still answer.
+// spec: ordin-desktop/components/ProjectService#PRJ-DH-1
+#[tokio::test]
+async fn prj_dh_an_access_check_needs_no_installed_tool() {
+    let h = hosts().await;
+    no_tools(&h);
+    Mock::given(method("GET"))
+        .and(path("/repos/acme/team"))
+        .and(header("authorization", format!("Bearer {GITHUB_TOKEN}").as_str()))
+        .and(header("accept", "application/vnd.github+json"))
+        .and(wiremock::matchers::header_regex("user-agent", "^ordin/"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({"permissions": {"push": true}})),
+        )
+        .mount(&h.server)
+        .await;
+    assert_eq!(
+        h.service()
+            .repository_permission(GITHUB, "acme/team")
+            .await
+            .unwrap(),
+        RepoPermission::Write
+    );
+    Mock::given(method("POST"))
+        .and(path("/repos/acme/team/pulls"))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({
+            "number": 7,
+            "html_url": "https://github.com/acme/team/pull/7",
+        })))
+        .expect(1)
+        .mount(&h.server)
+        .await;
+    h.service()
+        .open_pull_request(OpenPullRequest {
+            host: GITHUB.to_owned(),
+            repository: "acme/team".to_owned(),
+            head: "ordin/x".to_owned(),
+            base: "main".to_owned(),
+            title: "t".to_owned(),
+            body: String::new(),
+            labels: Vec::new(),
+            reviewers: Vec::new(),
+        })
+        .await
+        .unwrap();
+    get(
+        &h.server,
+        "/repos/acme/team/contents/flows",
+        200,
+        json!([{"name": "a.yaml", "type": "file", "path": "flows/a.yaml"}]),
+    )
+    .await;
+    get(
+        &h.server,
+        "/repos/acme/team/commits",
+        200,
+        json!([{"sha": "c1", "commit": {"author": {"name": "Sam", "date": "2026-12-01T10:00:00Z"}}}]),
+    )
+    .await;
+    let github = h
+        .service()
+        .list_files(
+            &RepoFolderRef {
+                host: GITHUB.to_owned(),
+                repository: "acme/team".to_owned(),
+                folder: "flows".to_owned(),
+            },
+            "*.yaml",
+        )
+        .await
+        .unwrap();
+    assert_eq!(github.len(), 1);
+    gitlab_project(&h.server).await;
+    Mock::given(method("GET"))
+        .and(path("/projects/platform%2Fknowledge/repository/tree"))
+        .and(header("authorization", format!("Bearer {GITLAB_TOKEN}").as_str()))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+        .mount(&h.server)
+        .await;
+    let gitlab = h
+        .service()
+        .list_files(
+            &RepoFolderRef {
+                host: GITLAB.to_owned(),
+                repository: "platform/knowledge".to_owned(),
+                folder: "flows".to_owned(),
+            },
+            "*.yaml",
+        )
+        .await
+        .unwrap();
+    assert!(gitlab.is_empty());
+}
+
+/// RFC 29 criterion 6: a whole access run starts no `gh` or `glab`.
+// spec: ordin-desktop/components/ProjectService#PRJ-DH-1
+#[tokio::test]
+async fn prj_dh_an_access_run_starts_no_tool() {
+    let h = hosts().await;
+    let marker = h.fixture.dir.0.join("started");
+    let body = format!("touch '{}'\nexit 1", marker.display());
+    let gh = linked_script(&h.fixture.dir.0, "marking-gh", &body);
+    let glab = linked_script(&h.fixture.dir.0, "marking-glab", &body);
+    {
+        let mut tunables = crate::service::lock(&h.fixture.service.tunables);
+        tunables.gh_program = gh;
+        tunables.glab_program = glab;
+    }
+    get(&h.server, "/repos/acme/team", 200, json!({"permissions": {"pull": true}, "default_branch": "main"})).await;
+    gitlab_project(&h.server).await;
+    let _ = h.service().repository_permission(GITHUB, "acme/team").await;
+    let _ = GithubAccess::default_branch(&**h.service(), GITHUB, "acme/team").await;
+    let _ = h.service().branch_review_status(GITHUB, "acme/team", "main").await;
+    let _ = h.service().repository_permission(GITLAB, "platform/knowledge").await;
+    let _ = h.service().branch_review_status(GITLAB, "platform/knowledge", "main").await;
+    assert!(!marker.exists(), "an access call started a program");
 }

@@ -1099,6 +1099,7 @@ impl ModuleRunner {
             streams: Arc::new(BridgeStreams::new(self.late.clone())),
             settings: project_settings(&*earlier(&self.modules.profile, row)?),
             data_root: self.data_root(),
+            http: self.inputs.http.clone(),
         })
         .await
         .map_err(failed(row))?;

@@ -1,7 +1,6 @@
-//! Starting `gh` and `glab` (Internal Logic 8.3, 14.1). Each child's environment is built
-//! explicitly, never inherited wholesale (2D-1c); the token travels in the environment, never in an
-//! argument. `--include` puts the status line and the headers on standard output, so the HTTP
-//! status of a reply is read directly, whatever the tool's exit status.
+//! Ordin's own host requests, sent direct over HTTPS (PRJ-DH-1 to PRJ-DH-8), and starting `gh` and
+//! `glab` for the agents' tools (Internal Logic 8.3). Each child's environment is built explicitly,
+//! never inherited wholesale (2D-1c); the token travels in the environment, never in an argument.
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -75,11 +74,11 @@ impl HostKind {
     }
 }
 
-/// One `-f key=value` field of a `gh api` call: always a string.
+/// One field of a host request, as `gh api -f key=value` sent it: always a string (PRJ-DH-4).
 #[derive(Debug, Clone)]
 pub(crate) struct Field(pub String, pub String);
 
-/// One REST call through `gh api` or `glab api`.
+/// One REST call to GitHub or GitLab (PRJ-DH-2).
 #[derive(Debug, Clone)]
 pub(crate) struct ApiCall {
     pub operation: &'static str,
@@ -110,21 +109,6 @@ impl ApiCall {
             path,
             fields,
         }
-    }
-
-    fn arguments(&self) -> Vec<String> {
-        let mut args = vec![
-            "api".to_owned(),
-            self.path.clone(),
-            "--method".to_owned(),
-            self.method.to_owned(),
-            "--include".to_owned(),
-        ];
-        for Field(key, value) in &self.fields {
-            args.push("-f".to_owned());
-            args.push(format!("{key}={value}"));
-        }
-        args
     }
 }
 
@@ -165,52 +149,6 @@ impl HostReply {
                 .and_then(|value| value.trim().parse().ok())
                 .unwrap_or(DEFAULT_RETRY_AFTER_S)
         })
-    }
-}
-
-/// Reads the output of `--include`: `HTTP/2.0 200 OK`, the headers, a blank line, the body.
-pub(crate) fn parse_included(output: &[u8]) -> Option<HostReply> {
-    if !output.starts_with(b"HTTP/") {
-        return None;
-    }
-    let (head, body) = [&b"\r\n\r\n"[..], &b"\n\n"[..]]
-        .iter()
-        .filter_map(|mark| {
-            output
-                .windows(mark.len())
-                .position(|window| window == *mark)
-                .map(|at| (at, at + mark.len()))
-        })
-        .min()
-        .map(|(end, start)| (&output[..end], &output[start..]))
-        .unwrap_or((output, &output[output.len()..]));
-    let head = String::from_utf8_lossy(head);
-    let mut lines = head.lines();
-    let status = lines.next()?.split_whitespace().nth(1)?.parse().ok()?;
-    let headers = lines
-        .filter_map(|line| {
-            line.split_once(':')
-                .map(|(key, value)| (key.trim().to_ascii_lowercase(), value.trim().to_owned()))
-        })
-        .collect();
-    Some(HostReply {
-        status,
-        headers,
-        body: body.to_vec(),
-    })
-}
-
-/// A tool's first error line, without the token.
-pub(crate) fn first_line(text: &[u8], token: &str) -> String {
-    let text = String::from_utf8_lossy(text);
-    let line = text
-        .lines()
-        .find(|line| !line.trim().is_empty())
-        .unwrap_or("The tool failed without saying why.");
-    if token.is_empty() {
-        line.to_owned()
-    } else {
-        line.replace(token, "***")
     }
 }
 
@@ -273,24 +211,173 @@ fn is_executable(path: &Path) -> bool {
     }
 }
 
-/// A failure with no HTTP reply: no connection, or the tool's own error.
-fn without_reply(stderr: &[u8], token: &str) -> GithubError {
-    let text = String::from_utf8_lossy(stderr).to_ascii_lowercase();
-    let offline = [
-        "connect",
-        "dial tcp",
-        "timeout",
-        "timed out",
-        "no such host",
-        "resolve",
-        "network",
-    ]
-    .iter()
-    .any(|word| text.contains(word));
-    if offline {
+/// PRJ-DH-4: the fields of a `POST`, `PUT` or `PATCH` as one JSON object, as `gh api -f` sent them.
+/// `k` sets the string `k`; `k[]` appends to the array `k`; `k[][f]` sets `f` on the last object of
+/// the array `k`, starting a new object when that object already has `f`. Every value is a string.
+// spec: ordin-desktop/components/ProjectService#PRJ-DH-4
+pub(crate) fn fields_json(fields: &[Field]) -> serde_json::Value {
+    use serde_json::{Map, Value};
+    let mut body = Map::new();
+    for Field(key, value) in fields {
+        let text = Value::String(value.clone());
+        if let Some(name) = key.strip_suffix("[]") {
+            if let Value::Array(items) = body
+                .entry(name.to_owned())
+                .or_insert_with(|| Value::Array(Vec::new()))
+            {
+                items.push(text);
+            }
+        } else if let Some((name, field)) = key
+            .strip_suffix(']')
+            .and_then(|rest| rest.split_once("[]["))
+        {
+            if let Value::Array(items) = body
+                .entry(name.to_owned())
+                .or_insert_with(|| Value::Array(Vec::new()))
+            {
+                let start_new = match items.last() {
+                    Some(Value::Object(last)) => last.contains_key(field),
+                    _ => true,
+                };
+                if start_new {
+                    items.push(Value::Object(Map::new()));
+                }
+                if let Some(Value::Object(last)) = items.last_mut() {
+                    last.insert(field.to_owned(), text);
+                }
+            }
+        } else {
+            body.insert(key.clone(), text);
+        }
+    }
+    Value::Object(body)
+}
+
+/// PRJ-DH-4: the fields of a `GET` as query parameters, in their order.
+// spec: ordin-desktop/components/ProjectService#PRJ-DH-4
+pub(crate) fn fields_query(fields: &[Field]) -> Vec<(String, String)> {
+    fields
+        .iter()
+        .map(|Field(key, value)| (key.clone(), value.clone()))
+        .collect()
+}
+
+/// PRJ-DH-2: `https://api.github.com/`, or `https://<host>/api/v4/` for GitLab.
+// spec: ordin-desktop/components/ProjectService#PRJ-DH-2
+pub(crate) fn host_api_base(kind: HostKind, host: &str) -> String {
+    match kind {
+        HostKind::Github => "https://api.github.com/".to_owned(),
+        HostKind::Gitlab => {
+            let host = if host.is_empty() { "gitlab.com" } else { host };
+            format!("https://{host}/api/v4/")
+        }
+    }
+}
+
+/// PRJ-DH-6: never the client's own text, which may hold the address.
+const SEND_FAILED: &str = "The request could not be sent.";
+
+/// PRJ-DH-6: a client failure with no reply. A refused redirect, or anything other than a timeout
+/// or a failed connection (which covers a host that does not resolve), is `GH_FAILED`.
+// spec: ordin-desktop/components/ProjectService#PRJ-DH-6
+fn client_failure(error: &reqwest::Error) -> GithubError {
+    if !error.is_redirect() && (error.is_timeout() || error.is_connect()) {
         GithubError::Unreachable
     } else {
-        GithubError::Other(first_line(stderr, token))
+        GithubError::Other(SEND_FAILED.to_owned())
+    }
+}
+
+impl ProjectService {
+    /// PRJ-DH-2, PRJ-DH-8: where host requests go; a test's stand-in host when one is set.
+    // spec: ordin-desktop/components/ProjectService#PRJ-DH-8
+    pub(crate) fn api_base(&self, kind: HostKind, host: &str) -> String {
+        #[cfg(any(test, feature = "test-support"))]
+        if let Some(test) = &lock(&self.tunables).test_host {
+            return test.address.clone();
+        }
+        host_api_base(kind, host)
+    }
+
+    /// One host request over the shared client (PRJ-DH-1), its reply read into the form the tool's
+    /// `--include` output gave.
+    // spec: ordin-desktop/components/ProjectService#PRJ-DH-1
+    // spec: ordin-desktop/components/ProjectService#PRJ-DH-3
+    // spec: ordin-desktop/components/ProjectService#PRJ-DH-5
+    // spec: ordin-desktop/components/ProjectService#PRJ-DH-6
+    // spec: ordin-desktop/components/ProjectService#PRJ-DH-7
+    pub(crate) async fn send_direct(
+        &self,
+        kind: HostKind,
+        host: &str,
+        token: &str,
+        call: &ApiCall,
+    ) -> Result<HostReply, GithubError> {
+        let limit = lock(&self.tunables).gh_timeout;
+        let address = format!(
+            "{}{}",
+            self.api_base(kind, host),
+            call.path.trim_start_matches('/')
+        );
+        let started = Instant::now();
+        let reply = self.request(kind, token, call, &address, limit).await;
+        crate::log::git_host_api(
+            call.operation,
+            kind.name(),
+            reply.as_ref().map_or(0, |reply| reply.status),
+            u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+        );
+        reply
+    }
+
+    async fn request(
+        &self,
+        kind: HostKind,
+        token: &str,
+        call: &ApiCall,
+        address: &str,
+        limit: Duration,
+    ) -> Result<HostReply, GithubError> {
+        let method = reqwest::Method::from_bytes(call.method.as_bytes())
+            .map_err(|_| GithubError::Other(SEND_FAILED.to_owned()))?;
+        let mut url = reqwest::Url::parse(address)
+            .map_err(|_| GithubError::Other(SEND_FAILED.to_owned()))?;
+        if method == reqwest::Method::GET && !call.fields.is_empty() {
+            url.query_pairs_mut().extend_pairs(fields_query(&call.fields));
+        }
+        let mut request = self
+            .http
+            .request(method.clone(), url)
+            .timeout(limit)
+            .bearer_auth(token);
+        if kind == HostKind::Github {
+            request = request
+                .header("accept", "application/vnd.github+json")
+                .header("x-github-api-version", "2022-11-28");
+        }
+        if !call.fields.is_empty() && method != reqwest::Method::GET {
+            request = request
+                .header("content-type", "application/json")
+                .body(fields_json(&call.fields).to_string());
+        }
+        let response = request.send().await.map_err(|e| client_failure(&e))?;
+        let status = response.status().as_u16();
+        let headers = response
+            .headers()
+            .iter()
+            .map(|(name, value)| {
+                (
+                    name.as_str().to_ascii_lowercase(),
+                    String::from_utf8_lossy(value.as_bytes()).trim().to_owned(),
+                )
+            })
+            .collect();
+        let body = response.bytes().await.map_err(|e| client_failure(&e))?;
+        Ok(HostReply {
+            status,
+            headers,
+            body: body.to_vec(),
+        })
     }
 }
 
@@ -407,7 +494,7 @@ impl ProjectService {
         })
     }
 
-    /// One API call. The token and the network are step 1's; a rate limit is always an error; every
+    /// One API call, sent direct (PRJ-DH-1). The token and the network are step 1's; a rate limit is always an error; every
     /// other status is the caller's to read.
     pub(crate) async fn api(
         &self,
@@ -416,18 +503,7 @@ impl ProjectService {
         call: ApiCall,
     ) -> Result<HostReply, GithubError> {
         let token = self.host_token(kind).await?;
-        let started = Instant::now();
-        let run = self
-            .run_tool(kind, host, &token, &call.arguments(), None)
-            .await?;
-        let reply = parse_included(&run.stdout);
-        crate::log::git_host_api(
-            call.operation,
-            kind.name(),
-            reply.as_ref().map_or(0, |reply| reply.status),
-            u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-        );
-        let reply = reply.ok_or_else(|| without_reply(&run.stderr, &token))?;
+        let reply = self.send_direct(kind, host, &token, &call).await?;
         if let Some(retry_after_s) = reply.rate_limit() {
             return Err(GithubError::RateLimited { retry_after_s });
         }
@@ -479,32 +555,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_included_reply_is_split_into_status_headers_and_body() {
-        let reply =
-            parse_included(b"HTTP/2.0 200 OK\r\nX-Thing: 1\r\nContent-Type: a\r\n\r\n{\"a\":1}")
-                .unwrap();
-        assert_eq!(reply.status, 200);
-        assert_eq!(reply.header("x-thing"), Some("1"));
-        assert_eq!(reply.json().unwrap()["a"], 1);
-        let plain = parse_included(b"HTTP/1.1 404 Not Found\nA: b\n\n{}").unwrap();
-        assert_eq!(plain.status, 404);
-        assert!(parse_included(b"gh: something else").is_none());
-        assert!(parse_included(b"HTTP/2.0 204 No Content\r\n")
-            .unwrap()
-            .body
-            .is_empty());
-    }
-
-    #[test]
     fn a_rate_limit_needs_its_header_on_a_403() {
-        let exhausted = parse_included(
-            b"HTTP/1.1 403 Forbidden\nX-RateLimit-Remaining: 0\nRetry-After: 30\n\n",
-        )
-        .unwrap();
+        let reply = |status: u16, headers: &[(&str, &str)]| HostReply {
+            status,
+            headers: headers
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+                .collect(),
+            body: Vec::new(),
+        };
+        let exhausted = reply(403, &[("x-ratelimit-remaining", "0"), ("retry-after", "30")]);
         assert_eq!(exhausted.rate_limit(), Some(30));
-        let plain = parse_included(b"HTTP/1.1 403 Forbidden\n\n").unwrap();
+        let plain = reply(403, &[]);
         assert_eq!(plain.rate_limit(), None);
-        let many = parse_included(b"HTTP/1.1 429 Too Many\n\n").unwrap();
+        let many = reply(429, &[]);
         assert_eq!(many.rate_limit(), Some(DEFAULT_RETRY_AFTER_S));
     }
 
@@ -532,16 +596,208 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    // spec: ordin-desktop/components/ProjectService#PRJ-DH-4
     #[test]
-    fn the_token_never_reaches_an_error_line() {
-        assert_eq!(first_line(b"\nbad secret here\n", "secret"), "bad *** here");
-        assert!(matches!(
-            without_reply(b"dial tcp: refused", ""),
-            GithubError::Unreachable
-        ));
-        assert!(matches!(
-            without_reply(b"some other complaint", ""),
-            GithubError::Other(_)
-        ));
+    fn fields_become_json_as_gh_sent_them() {
+        let f = |k: &str, v: &str| Field(k.to_owned(), v.to_owned());
+        let cases: Vec<(&str, Vec<Field>, serde_json::Value)> = vec![
+            ("empty", vec![], serde_json::json!({})),
+            (
+                "tree",
+                vec![
+                    f("base_tree", "sha"),
+                    f("tree[][path]", "a"),
+                    f("tree[][mode]", "100644"),
+                    f("tree[][type]", "blob"),
+                    f("tree[][content]", "x"),
+                    f("tree[][path]", "b"),
+                    f("tree[][mode]", "100644"),
+                    f("tree[][type]", "blob"),
+                    f("tree[][content]", "y"),
+                ],
+                serde_json::json!({"base_tree": "sha", "tree": [
+                    {"path": "a", "mode": "100644", "type": "blob", "content": "x"},
+                    {"path": "b", "mode": "100644", "type": "blob", "content": "y"},
+                ]}),
+            ),
+            (
+                "labels",
+                vec![f("labels[]", "handover"), f("labels[]", "x")],
+                serde_json::json!({"labels": ["handover", "x"]}),
+            ),
+            (
+                "parents",
+                vec![f("message", "m"), f("tree", "t"), f("parents[]", "base")],
+                serde_json::json!({"message": "m", "tree": "t", "parents": ["base"]}),
+            ),
+        ];
+        for (name, fields, expected) in cases {
+            assert_eq!(fields_json(&fields), expected, "{name}");
+        }
+        assert_eq!(
+            fields_query(&[f("a", "1"), f("b", "2")]),
+            vec![("a".to_owned(), "1".to_owned()), ("b".to_owned(), "2".to_owned())]
+        );
+    }
+
+    // spec: ordin-desktop/components/ProjectService#PRJ-DH-2
+    #[test]
+    fn the_address_is_the_api_root_of_each_host() {
+        assert_eq!(host_api_base(HostKind::Github, "github.com"), "https://api.github.com/");
+        assert_eq!(
+            host_api_base(HostKind::Gitlab, "git.example"),
+            "https://git.example/api/v4/"
+        );
+        assert_eq!(host_api_base(HostKind::Gitlab, ""), "https://gitlab.com/api/v4/");
+    }
+    /// Maps a direct reply as `api()` will: a rate limit first, then `failure_of`.
+    fn outcome(reply: Result<HostReply, GithubError>) -> Result<u16, GithubError> {
+        let reply = reply?;
+        if let Some(retry_after_s) = reply.rate_limit() {
+            return Err(GithubError::RateLimited { retry_after_s });
+        }
+        if reply.success() {
+            Ok(reply.status)
+        } else {
+            Err(failure_of(&reply))
+        }
+    }
+
+    async fn on_stand_in() -> (crate::tests::support::Fixture, wiremock::MockServer) {
+        let f = crate::tests::support::fixture().await;
+        let server = wiremock::MockServer::start().await;
+        f.service.use_test_host(&server.uri(), "unused").unwrap();
+        (f, server)
+    }
+
+    // spec: ordin-desktop/components/ProjectService#PRJ-DH-3
+    #[tokio::test]
+    async fn a_direct_request_carries_the_bearer_token_and_github_headers() {
+        use wiremock::matchers::{header, header_regex, method, path};
+        let (f, server) = on_stand_in().await;
+        wiremock::Mock::given(method("GET"))
+            .and(path("/repos/acme/team"))
+            .and(header("authorization", "Bearer t"))
+            .and(header("accept", "application/vnd.github+json"))
+            .and(header("x-github-api-version", "2022-11-28"))
+            .and(header_regex("user-agent", "^ordin/"))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(
+                serde_json::json!({"permissions": {"push": true}}),
+            ))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let call = ApiCall::get("repository_permission", "repos/acme/team".to_owned());
+        let reply = f
+            .service
+            .send_direct(HostKind::Github, "github.com", "t", &call)
+            .await
+            .unwrap();
+        assert_eq!(reply.status, 200);
+        assert_eq!(reply.json().unwrap()["permissions"]["push"], true);
+    }
+
+    // spec: ordin-desktop/components/ProjectService#PRJ-DH-4
+    #[tokio::test]
+    async fn a_post_sends_one_json_body_and_a_get_sends_a_query() {
+        use wiremock::matchers::{body_json, header, method, path, query_param};
+        let (f, server) = on_stand_in().await;
+        wiremock::Mock::given(method("POST"))
+            .and(path("/repos/acme/team/issues/3/labels"))
+            .and(header("content-type", "application/json"))
+            .and(body_json(serde_json::json!({"labels": ["handover"]})))
+            .respond_with(wiremock::ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&server)
+            .await;
+        wiremock::Mock::given(method("GET"))
+            .and(path("/search/issues"))
+            .and(query_param("q", "is:pr label:\"a b\""))
+            .respond_with(wiremock::ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let post = ApiCall::with(
+            "labels",
+            "POST",
+            "repos/acme/team/issues/3/labels".to_owned(),
+            vec![Field("labels[]".to_owned(), "handover".to_owned())],
+        );
+        let get = ApiCall::with(
+            "search",
+            "GET",
+            "search/issues".to_owned(),
+            vec![Field("q".to_owned(), "is:pr label:\"a b\"".to_owned())],
+        );
+        for call in [post, get] {
+            let reply = f
+                .service
+                .send_direct(HostKind::Github, "github.com", "t", &call)
+                .await
+                .unwrap();
+            assert_eq!(reply.status, 200, "{}", call.operation);
+        }
+    }
+
+    // spec: ordin-desktop/components/ProjectService#PRJ-DH-5
+    #[tokio::test]
+    async fn replies_map_to_the_same_codes() {
+        use wiremock::matchers::{method, path};
+        /// Status, one header, the body's `message`, the code.
+        type Row<'a> = (u16, Option<(&'a str, &'a str)>, Option<&'a str>, &'a str);
+        let rows: [Row; 5] = [
+            (404, None, None, "GH_NOT_FOUND"),
+            (403, None, None, "GH_NOT_FOUND"),
+            (403, Some(("x-ratelimit-remaining", "0")), None, "GH_RATE_LIMITED"),
+            (429, Some(("retry-after", "30")), None, "GH_RATE_LIMITED"),
+            (500, None, Some("boom"), "GH_FAILED"),
+        ];
+        for (status, header, message, code) in rows {
+            let (f, server) = on_stand_in().await;
+            let mut template = wiremock::ResponseTemplate::new(status);
+            if let Some((name, value)) = header {
+                template = template.insert_header(name, value);
+            }
+            if let Some(message) = message {
+                template = template.set_body_json(serde_json::json!({"message": message}));
+            }
+            wiremock::Mock::given(method("GET"))
+                .and(path("/repos/acme/x"))
+                .respond_with(template)
+                .mount(&server)
+                .await;
+            let call = ApiCall::get("repository_permission", "repos/acme/x".to_owned());
+            let error = outcome(
+                f.service
+                    .send_direct(HostKind::Github, "github.com", "t", &call)
+                    .await,
+            )
+            .unwrap_err();
+            assert_eq!(error.code(), code, "{status}");
+            if status == 429 {
+                assert!(matches!(error, GithubError::RateLimited { retry_after_s: 30 }));
+            }
+            if status == 500 {
+                assert!(matches!(&error, GithubError::Other(m) if m == "boom"));
+            }
+        }
+    }
+
+    // spec: ordin-desktop/components/ProjectService#PRJ-DH-6
+    #[tokio::test]
+    async fn no_listener_is_unreachable() {
+        let f = crate::tests::support::fixture().await;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        drop(listener);
+        f.service.use_test_host(&base, "unused").unwrap();
+        let call = ApiCall::get("repository_permission", "repos/acme/x".to_owned());
+        let error = f
+            .service
+            .send_direct(HostKind::Github, "github.com", "t", &call)
+            .await
+            .unwrap_err();
+        assert!(matches!(error, GithubError::Unreachable));
+        assert!(error.retryable());
     }
 }

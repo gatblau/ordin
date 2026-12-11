@@ -573,6 +573,10 @@ pub async fn fixture_with(signed_in: SignedIn) -> Fixture {
         streams: streams.clone(),
         settings: receiver,
         data_root: data_root.clone(),
+        http: reqwest::Client::builder()
+            .user_agent("ordin/test")
+            .build()
+            .expect("client"),
     })
     .await
     .expect("project service");

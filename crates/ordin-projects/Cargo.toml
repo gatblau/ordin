@@ -25,6 +25,8 @@ chrono = { workspace = true }
 # amended January 2026; user decision; Approved by the user January 2026).
 git2 = { workspace = true, features = ["https", "ssh", "vendored-libgit2", "vendored-openssl"] }
 portable-pty = { workspace = true }
+# Ordin's own GitHub and GitLab requests go out over the program's shared client (PRJ-DH-1).
+reqwest = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 # The hash of a repository's identity, which a language-server answer is bound to (SA-RECON-11).
@@ -48,8 +50,6 @@ test-support = []
 # The real Rules Engine and File Service collaborators of the tests (lower-phase crates, dev edges only).
 ordin-agent-folders = { workspace = true }
 ordin-organisation-profile = { workspace = true }
-# The client `IdentityConfig` requires; no test sends a request through it.
-reqwest = { workspace = true }
 tracing-subscriber = { workspace = true }
 # The GitHub and GitLab stand-ins (loopback only; plan 01, "HTTP stand-ins").
 wiremock = { workspace = true }

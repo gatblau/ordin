@@ -87,6 +87,8 @@ pub struct ProjectDeps {
     pub streams: Arc<dyn StreamSink>,
     pub settings: watch::Receiver<ProjectSettings>,
     pub data_root: PathBuf,
+    /// The program's shared outbound client, for every `GithubAccess` host request (PRJ-DH-1).
+    pub http: reqwest::Client,
 }
 
 /// The limits and programs of the service, as their constants state them. Tests shorten the times
@@ -197,6 +199,7 @@ pub struct ProjectService {
     pub(crate) streams: Arc<dyn StreamSink>,
     pub(crate) settings: watch::Receiver<ProjectSettings>,
     pub(crate) data_root: PathBuf,
+    pub(crate) http: reqwest::Client,
     pub(crate) me: Weak<ProjectService>,
     pub(crate) originals: broadcast::Sender<RepositoryOriginChange>,
     pub(crate) cancel: CancellationToken,
@@ -291,6 +294,7 @@ impl ProjectService {
             streams: deps.streams,
             settings: deps.settings,
             data_root: deps.data_root,
+            http: deps.http,
             me: me.clone(),
             originals,
             cancel: CancellationToken::new(),
