@@ -4308,3 +4308,9 @@ None.
   - `last_seq`: the highest journal `seq` the reply covers. The window ignores a later live `run_progress`, `plan_changed` or `step_marked` for the run whose `seq` is at or below it.
   - When either journal read fails, `progress` is `None` and `runs.get` still answers. This is logged `svc.run_progress_not_read` at `warn` with `run_id` and `code`.
   - A paired server's `runs.get` that does not send the field is read as `None`. No version bump: the field is additive.
+
+## Amendment 2026-12-11 — Starting and opening a team workspace answer before the slow work (SVC-TW-BG-1) (TeamKnowledgeService.md TW-BG-1 to TW-BG-6)
+
+> **Status:** Approved by the user 2026-12-11 ("approve, run /breakdown"). Source: smoke test 2026-12-11 (`team_knowledge.start_workspace` answered `SVC_DEADLINE` after 10 s with the workspace already created). Evidence read: `crates/ordin-service-api/src/catalogue/rows.rs:470-471` (both rows `Local, Change, Interactive`); `crates/ordin-command-bridge/src/route.rs:64-70`.
+
+- **SVC-TW-BG-1** `team_knowledge.start_workspace` and `team_knowledge.open_workspace` keep the `Interactive` budget (10 s), their input and their reply type. Their reply now comes right after the workspace is created, with `status.busy = opening` (TeamKnowledgeService.md TW-BG-1). The rest arrives as status changes (`workspace_changed`), as for `team_knowledge.share_workspace`. Errors from after the reply arrive as `status.last_error`, not as the call's error (TW-BG-3). A repeat of `start_workspace` or `open_workspace` for the same address, branch and folder while the first is still running answers the first's workspace (TW-BG-4). The error set of both calls is unchanged.

@@ -2732,3 +2732,63 @@ None.
 ### Gaps
 
 None. G-ER-1 (the Push Service's first push) is closed by PushService.md PSH-ER-1.
+
+## Amendment 2026-12-11 — Starting and opening a team workspace finish in the background (TW-BG-1 to TW-BG-6) (ServiceApi.md SVC-TW-BG-1)
+
+> **Status:** Approved by the user 2026-12-11 ("approve, run /breakdown"). **derivedFromHld:** 0.98.0 (no HLD change: the calls keep their place in the architecture; only how long the request is held changes). Source: smoke test 2026-12-11. **Start a team workspace** on `gatblau/team-space` answered `SVC_DEADLINE` after 10 s, although the workspace had been created and Team Knowledge turned on at 7.5 s; pressing again answered `TEAM_WS_NAME_IN_USE`. User decision 2026-12-11: finish the long work in the background, as `share_workspace` does. Evidence read: `crates/ordin-team-knowledge/src/team_ws.rs:1530-1677` (`open_workspace`, `start_workspace`: the preview's read, `workspaces.create`, `turn_on_locked` and, for a start, `share_workspace`, all inside the request); `crates/ordin-team-knowledge/src/service.rs:889-966` (`turn_on_locked` fetches, then runs §D `check`, which fetches again), `:1023-1074` (`start_long`, `finish_long`: `busy` while the work runs, the error code kept for the status), `:658-683` (the status of a workspace with no binding still carries `busy` and `last_error`); `crates/ordin-command-bridge/src/route.rs:64-70` (`Interactive` = 10 s); `crates/ordin-service-api/src/envelope.rs:377-391` (on the deadline the call is dropped, and what it did stays done). Amends TW-C step 4 and TW-ER-3 steps 5–7; every other step of both stands.
+
+- **TW-BG-1 What the request does.** `start_workspace` runs TW-ER-3 steps 1–4 and `open_workspace` runs TW-C steps 1–2 and step 4's `workspaces.create`, inside the request, with their errors as before. Nothing that lasts is stored before `workspaces.create`, so every refusal before it leaves nothing behind. Right after `workspaces.create` succeeds, the call marks the workspace `busy: opening`, starts the rest as one long command (TW-BG-2), and returns `TeamWorkspaceOpened { workspace_id, status }` with `status.busy = opening`. The request does no git fetch, no §D check, and no share.
+- **TW-BG-2 What the long command does.** Under the workspace's lock, in this order:
+  - *open:* TW-C step 4.1 (Team Knowledge on, with its fetch and §D check), then steps 4.2 to 4.6, then the get of step 4.6. `busy` stays `opening` until the get ends.
+  - *start:* TW-ER-3 step 5 (Team Knowledge on, with its fetch and §D check), the journal entry `team_knowledge.workspace_started { workspace_id }`, then TW-ER-3 step 6's share as TW-A steps 1–8, run inside this same long command (not through a second `start_long`, which would see the workspace busy and do nothing). `busy` is `opening` until Team Knowledge is on, then `sharing` until the share is proposed on its card or refused.
+  - When the command ends, `busy` is cleared and the status is sent (`workspace_changed`), as for every long command.
+- **TW-BG-3 A failure after the reply keeps the workspace.** The person already has the new workspace open when the long command runs, so it is not deleted. A failure in TW-C step 4.1 or TW-ER-3 step 5 leaves an ordinary workspace with no Team Knowledge, whose status carries `last_error` = the failure's code (for example `TEAM_REMOTE_UNREACHABLE`, `TEAM_CLONE_FAILED`). This replaces "A failure here deletes the new workspace again" in TW-C step 4.1 and TW-ER-3 step 5. A failure of the share in a start is TW-ER-3 step 7, unchanged. The journal records `team_knowledge.workspace_start_failed { workspace_id, code }` or `team_knowledge.workspace_open_failed { workspace_id, code }`, and Team Knowledge can be turned on again later from the workspace as for any workspace (§B).
+- **TW-BG-4 A second press while it runs.** While a workspace's long command from TW-BG-1 runs, a `start_workspace` or `open_workspace` with the same address, branch and folder answers that workspace's `TeamWorkspaceOpened` with its current status, and creates nothing. The match is on the normalised address (§B step 2), the branch after TW-RA-1, and the folder. The record of a running start or open lives in memory only and is removed when its long command ends.
+- **TW-BG-5 The request fits its budget.** With TW-BG-1, the request holds at most the preview's own work (TW-C steps 1–2: two host calls and one fetch into a temporary clone) and `workspaces.create`. That is the same work `workspace_open_preview` already does within its `Interactive` budget. If that work alone overruns 10 s, the request is answered `SVC_DEADLINE` before `workspaces.create`, so nothing is left behind and a retry is safe.
+- **TW-BG-6 Logging.** The long command logs `team.workspace_started` (start) or `team.workspace_opened` (open) when Team Knowledge is on, and `team.long_failed { workspace_id, busy, code }` when TW-BG-3 applies. No address, path or name is logged.
+
+### Error Table (amendment)
+
+No new code. `TEAM_REMOTE_UNREACHABLE`, `TEAM_CLONE_FAILED`, `TEAM_LINK_NOT_SUITABLE`, `TEAM_NO_ACCESS` and `TEAM_SIGN_IN_NEEDED` can now reach the person as the status's `last_error` after the reply, as well as an answer to the call.
+
+| Condition | Where it shows | Workspace afterwards |
+|---|---|---|
+| Refusal before `workspaces.create` (TW-ER-3 steps 1–3, TW-C steps 1–2) | the call's error | none created |
+| `WS_NAME_DUPLICATE` with no running start for the same folder | the call's error `TEAM_WS_NAME_IN_USE` | none created |
+| Team Knowledge cannot be turned on (TW-C 4.1, TW-ER-3 step 5) | status `last_error`, `busy` cleared | kept, ordinary |
+| The share is refused or rejected (TW-ER-3 steps 6–7) | as TW-A | kept, ordinary (TW-ER-3 step 7) |
+
+### Scenarios
+
+```gherkin
+Scenario: TW-BG starting a team workspace answers before the slow work
+  Given an empty repository the person can write to
+  And each git fetch from it takes 5 seconds
+  When start_workspace is called with the name "Team space"
+  Then it answers within the 10-second budget with busy "opening"
+  And the workspace "Team space" exists
+  And later Team Knowledge is on, busy goes "sharing", and the share's card is shown
+
+Scenario: TW-BG a second press while starting finds the same workspace
+  Given start_workspace for gatblau/team-space, branch main, folder "" is still running in the background
+  When start_workspace is called again with the same address, branch and folder and any name
+  Then it answers that workspace's id and status
+  And no second workspace is created and no TEAM_WS_NAME_IN_USE is answered
+
+Scenario: TW-BG a failure after the reply keeps the workspace
+  Given start_workspace has answered with busy "opening"
+  And the repository becomes unreachable before Team Knowledge is on
+  When the long command ends
+  Then the workspace is still there with no Team Knowledge
+  And its status has busy cleared and last_error "TEAM_REMOTE_UNREACHABLE"
+
+Scenario: TW-BG opening a team workspace answers before the get
+  Given a repository folder that holds ordin-team-workspace.json
+  When open_workspace is called
+  Then it answers with busy "opening" right after the workspace is created
+  And the places, agents and get run after the answer
+```
+
+### Gaps
+
+None.
