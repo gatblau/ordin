@@ -165,7 +165,8 @@ describe('what the events change', () => {
     await state.receive(event(LOCAL, 3, { kind: 'run_progress', run_id: 'r1', progress: { line: 'Read 12 of 40 quotes', count: { done: 12, total: 40 } } }));
     const view = state.runs.get('r1');
     expect(view?.plan?.steps.map((s) => s.mark)).toEqual(['done', 'now', 'next', 'next']);
-    expect(view?.progressLines).toEqual([{ kind: 'plan_changed', plan_version: 1 }, { kind: 'line', line: 'Read 12 of 40 quotes' }]);
+    // SM-PG-6: a live line keeps its event's sequence number.
+    expect(view?.progressLines).toEqual([{ kind: 'plan_changed', plan_version: 1, seq: 1 }, { kind: 'line', line: 'Read 12 of 40 quotes', seq: 3 }]);
     expect(view?.count).toEqual({ done: 12, total: 40 });
   });
 
@@ -177,7 +178,7 @@ describe('what the events change', () => {
     const view = state.runs.get('r1');
     expect(view?.progressLines.length).toBe(PROGRESS_LINES_KEPT);
     expect(view?.folded).toBe(25);
-    expect(view?.progressLines[0]).toEqual({ kind: 'line', line: 'line 26' });
+    expect(view?.progressLines[0]).toEqual({ kind: 'line', line: 'line 26', seq: 26 });
   });
 
   it('a burst of 500 events applies in well under 100 ms', async () => {

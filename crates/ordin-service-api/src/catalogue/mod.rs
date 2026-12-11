@@ -27,6 +27,7 @@ pub(crate) fn unfilled(code: &str) -> ServiceError {
         action: None,
         reference: None,
         held_by_run: None,
+        can_start: None,
     }
 }
 
@@ -239,6 +240,8 @@ pub const PERSON_ONLY_COMMANDS: &[&str] = &[
     "runs.start_task",
     // spec: ordin-desktop/components/ServiceApi#SVC-TW-2
     "team_knowledge.open_workspace",
+    // spec: ordin-desktop/components/ServiceApi#SVC-TW-ER-1
+    "team_knowledge.start_workspace",
     "team_knowledge.allow_grant",
     "team_knowledge.decline_grant",
     // spec: ordin-desktop/components/ServiceApi#SVC-LOG-1

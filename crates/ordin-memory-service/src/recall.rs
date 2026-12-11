@@ -132,6 +132,19 @@ impl MemoryService {
             .recall_as(who, input, &new_correlation_id())
             .await
     }
+
+    /// The tool sentence for a `MEM_FOLDER_UNKNOWN` refusal of `recall` with these `folders`
+    /// (Error Table), for a caller that answers the model itself.
+    // spec: ordin-desktop/components/MemoryService#MEM-RCF-2
+    pub async fn folder_unknown_sentence(
+        &self,
+        workspace_id: WorkspaceId,
+        folders: &[String],
+    ) -> String {
+        self.inner
+            .folder_unknown_sentence(workspace_id, folders)
+            .await
+    }
 }
 
 impl Inner {
@@ -282,6 +295,23 @@ impl Inner {
         })
     }
 
+    /// The `MEM_FOLDER_UNKNOWN` sentence of the Error Table, naming the folder that is not known.
+    // spec: ordin-desktop/components/MemoryService#MEM-RCF-2
+    pub(crate) async fn folder_unknown_sentence(
+        &self,
+        workspace_id: WorkspaceId,
+        folders: &[String],
+    ) -> String {
+        let named = match self.folders() {
+            Some(known) => known.collections_for(workspace_id, folders).await.err(),
+            None => folders.iter().find(|n| *n != "own").cloned(),
+        };
+        let name = named
+            .or_else(|| folders.first().cloned())
+            .unwrap_or_default();
+        format!("No folder named \"{name}\" here; use a folder name recall returned, or \"own\".")
+    }
+
     /// §5 step 2 (ADR-110).
     async fn collections_of(
         &self,
@@ -292,8 +322,18 @@ impl Inner {
             return Ok(None);
         };
         let unknown = || MemoryError::invalid("MEM_FOLDER_UNKNOWN", "folders");
-        let (Some(folders), Some(workspace_id)) = (self.folders(), workspace_of(who)) else {
+        let Some(workspace_id) = workspace_of(who) else {
             return Err(unknown());
+        };
+        // spec: ordin-desktop/components/MemoryService#MEM-RCF-1
+        // With no `MemoryFolders` (no Team Knowledge in this build) the workspace has only its own
+        // facts, kept in collection "" — so "own" still restricts the recall to them.
+        let Some(folders) = self.folders() else {
+            return if names.iter().all(|n| n == "own") {
+                Ok(Some(vec![String::new()]))
+            } else {
+                Err(unknown())
+            };
         };
         folders
             .collections_for(workspace_id, names)

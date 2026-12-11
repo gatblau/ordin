@@ -183,6 +183,20 @@ struct TaskFailure {
     reason: Option<String>,
 }
 
+/// OH-TALK-2: a run's state as its wire word (`running`, `completed`, …).
+fn state_word(state: RunState) -> String {
+    serde_json::to_value(state)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+/// OH-TALK-2, OH-TALK-3: a run that is unknown or of another workspace.
+fn run_unknown() -> ToolFailure {
+    let e = crate::OhError::RunUnknown;
+    fail(&e.code(), e.message(), false)
+}
+
 pub(crate) fn fail(code: &str, message: &str, retryable: bool) -> ToolFailure {
     ToolFailure {
         code: code.to_owned(),
@@ -329,7 +343,7 @@ pub(crate) fn change_setting_schema() -> Value {
 }
 
 /// The tool table: name, description, argument form, plain words and input schema.
-fn specs(desk: Option<Value>) -> Vec<ToolSpec> {
+pub(crate) fn specs(desk: Option<Value>) -> Vec<ToolSpec> {
     // spec: ordin-desktop/components/OrdinHost#OH-REC-1
     // `decide` and `change_setting` take an enum; each publishes one object schema (OH-REC-4).
     let mut list = vec![
@@ -337,6 +351,9 @@ fn specs(desk: Option<Value>) -> Vec<ToolSpec> {
         // spec: ordin-desktop/components/OrdinHost#OH-TF-5
         // spec: ordin-desktop/components/OrdinHost#OH-SAVE-1
         ("delegate", "Give work to one agent as a brief, or a step to a crew member. Pass save_in only when the person said where it goes.", "delegate(agent, brief, command?, arguments?, inputs?: {name: value}, artefacts?, code_in?, kind?, save_in?)", "Can ask your agents to do work.", schema::<DelegateArgs>()),
+        // spec: ordin-desktop/components/OrdinHost#OH-TALK-1
+        ("task_progress", "See how a task you started is going: its latest steps. Without run_id, every task still running here.", "task_progress(run_id?, lines?: 1–20)", "Can tell you how a running task is going.", schema::<TaskProgressArgs>()),
+        ("tell_task", "Pass the person's note to a running task; the agent reads it at its next step.", "tell_task(run_id, note: text 1–4,000)", "Can pass your notes to a task while it works.", schema::<TellTaskArgs>()),
         ("finish", "End the crew run with a summary.", "finish(summary: text)", "Can end a crew's work.", schema::<FinishArgs>()),
         ("escalate", "Ask the person one question when the crew cannot carry on.", "escalate(question: text, recommendation?: text)", "Can ask you a question for the crew.", schema::<EscalateArgs>()),
         ("decide", "Answer the crew's request for a check, a condition or a member's question.", "decide(kind: \"check\", verdict: \"carry_on\"|\"shortfall\", reason) | decide(kind: \"condition\", path, reason) | decide(kind: \"question\", answer)", "Checks results while a crew works.", decide_schema()),
@@ -712,6 +729,9 @@ impl ToolProvider for OrdinTools {
             "find_agent" => len("/need", &typed::<FindAgentArgs>(a)?.need, 1, 500),
             // OH-FIND-2: the lengths are checked by the tool, which answers `OH_INPUT_INVALID`.
             "find_files" => typed::<FindFilesArgs>(a).map(|_| ()),
+            // OH-TALK-2, OH-TALK-3: the ranges are checked by the tool, which answers `OH_INPUT_INVALID`.
+            "task_progress" => typed::<TaskProgressArgs>(a).map(|_| ()),
+            "tell_task" => typed::<TellTaskArgs>(a).map(|_| ()),
             "propose_agent" => {
                 let p: ProposeAgentArgs = typed(a)?;
                 len("/agent", &p.agent, 1, 256)?;
@@ -1033,6 +1053,8 @@ impl OrdinHost {
                     .await
             }
             "find_files" => self.find_files(ws, typed(&a).map_err(bad)?).await,
+            "task_progress" => self.task_progress(ws, typed(&a).map_err(bad)?).await,
+            "tell_task" => self.tell_task(ws, typed(&a).map_err(bad)?).await,
             "find_agent" => {
                 let f: FindAgentArgs = typed(&a).map_err(bad)?;
                 let found = self
@@ -1382,10 +1404,13 @@ impl OrdinHost {
                         .delegate_with_inputs(ws, &agent, &task, &given, named, save_in.clone())
                         .await
                     {
-                        Ok(Delegated8::Started { run_id, name }) => Ok(out(
-                            format!("Started: {name} is working on it."),
-                            Some(json!({ "run_id": run_id })),
-                        )),
+                        Ok(Delegated8::Started { run_id, name }) => {
+                            self.show_progress_card(ws, run_id).await;
+                            Ok(out(
+                                format!("Started: {name} is working on it."),
+                                Some(json!({ "run_id": run_id })),
+                            ))
+                        }
                         Ok(Delegated8::Waiting(o)) => Ok(o),
                         Ok(Delegated8::Failed(f)) => Err(f),
                         Err(e) => {
@@ -1447,12 +1472,32 @@ impl OrdinHost {
             return Ok(asked);
         }
         match self.proceed(delegation, true).await {
-            Delegated8::Started { run_id, name } => Ok(out(
-                format!("Started: {name} is working on it."),
-                Some(json!({ "run_id": run_id })),
-            )),
+            Delegated8::Started { run_id, name } => {
+                self.show_progress_card(ws, run_id).await;
+                Ok(out(
+                    format!("Started: {name} is working on it."),
+                    Some(json!({ "run_id": run_id })),
+                ))
+            }
             Delegated8::Waiting(o) => Ok(o),
             Delegated8::Failed(f) => Err(f),
+        }
+    }
+
+    /// OH-PG-1: a run `delegate` started shows its progress card in the conversation at once, before
+    /// the tool's result goes back to Ordin. A failure is logged and the delegation goes on.
+    // spec: ordin-desktop/components/OrdinHost#OH-PG-1
+    async fn show_progress_card(&self, ws: WorkspaceId, run_id: RunId) {
+        let card = Block::PlanProgress(ordin_service_api::blocks::PlanProgressBlock {
+            subject: ordin_types::wire::StartUpSubject::Run { run_id },
+        });
+        if let Err(e) = self.show_block(ws, MessageAuthor::Ordin, card, false).await {
+            tracing::warn!(
+                component = COMPONENT,
+                run_id = %run_id,
+                code = e.code().as_str(),
+                "ordin_host.progress_card_not_shown"
+            );
         }
     }
 
@@ -2101,6 +2146,164 @@ impl OrdinHost {
     /// name holds `name`, newest change first, one line each as `<place name>/<path>`.
     // spec: ordin-desktop/components/OrdinHost#OH-FIND-2
     // spec: ordin-desktop/components/OrdinHost#OH-FIND-3
+    /// OH-TALK-2: the latest steps of one task, or of every task the workspace still follows.
+    // spec: ordin-desktop/components/OrdinHost#OH-TALK-2
+    pub(crate) async fn task_progress(
+        &self,
+        ws: WorkspaceId,
+        args: TaskProgressArgs,
+    ) -> Result<ToolOutput, ToolFailure> {
+        let lines = args.lines.unwrap_or(5);
+        if !(1..=20).contains(&lines) {
+            return Err(fail("OH_INPUT_INVALID", "lines must be 1 to 20.", false));
+        }
+        let runs: Vec<RunId> = match args.run_id {
+            Some(run_id) => vec![run_id],
+            None => lock(&self.state)
+                .following
+                .get(&ws)
+                .map(|runs| runs.iter().map(|(run, _)| *run).collect())
+                .unwrap_or_default(),
+        };
+        if runs.is_empty() {
+            return Ok(out("Nothing is running here now.", None));
+        }
+        let mut parts = Vec::with_capacity(runs.len());
+        for run_id in &runs {
+            let (run, owner, _) = self
+                .ports
+                .supervisor
+                .run_task(*run_id)
+                .await
+                .map_err(|e| dep_fail(&e))?
+                .ok_or_else(run_unknown)?;
+            if owner != ws {
+                return Err(run_unknown());
+            }
+            let name = self.run_agent_name(ws, &run.agent).await;
+            let live = matches!(
+                run.state,
+                RunState::Queued | RunState::Running | RunState::Paused
+            );
+            let mut part = format!(
+                "{name} ({run_id}): {}",
+                if live {
+                    state_word(run.state)
+                } else {
+                    "ended".to_owned()
+                }
+            );
+            if !live {
+                part.push_str(&format!(". Finished: {}.", state_word(run.state)));
+            } else {
+                let steps = self
+                    .ports
+                    .journal
+                    .progress_lines(*run_id, lines)
+                    .await
+                    .map_err(|e| dep_fail(&e))?;
+                if steps.is_empty() {
+                    part.push_str("\nNo steps reported yet.");
+                } else {
+                    for step in steps {
+                        part.push_str("\n- ");
+                        part.push_str(&step);
+                    }
+                }
+            }
+            parts.push(part);
+        }
+        tracing::debug!(
+            component = COMPONENT,
+            run_id = args
+                .run_id
+                .map(|r| r.to_string())
+                .unwrap_or_default()
+                .as_str(),
+            runs = runs.len(),
+            "ordin_host.task_progress_read"
+        );
+        Ok(out(parts.join("\n\n"), None))
+    }
+
+    /// OH-TALK-3: the person's note for one running task, read by its agent at its next step.
+    /// Nothing is queued on a refusal, and the note is never logged.
+    // spec: ordin-desktop/components/OrdinHost#OH-TALK-3
+    // spec: ordin-desktop/components/OrdinHost#OH-TALK-4
+    // spec: ordin-desktop/components/OrdinHost#OH-TALK-5
+    pub(crate) async fn tell_task(
+        &self,
+        ws: WorkspaceId,
+        args: TellTaskArgs,
+    ) -> Result<ToolOutput, ToolFailure> {
+        let chars = args.note.chars().count();
+        if chars == 0 || chars > STEER_TEXT_MAX {
+            return Err(fail(
+                "OH_INPUT_INVALID",
+                "note must be 1 to 4,000 characters.",
+                false,
+            ));
+        }
+        let run_id = args.run_id;
+        let (run, owner, _) = self
+            .ports
+            .supervisor
+            .run_task(run_id)
+            .await
+            .map_err(|e| dep_fail(&e))?
+            .ok_or_else(run_unknown)?;
+        if owner != ws {
+            return Err(run_unknown());
+        }
+        let refusal = |e: crate::OhError| fail(&e.code(), e.message(), false);
+        match run.state {
+            RunState::Queued => return Err(refusal(crate::OhError::SteerNotStarted)),
+            RunState::Paused if run.pause_reason == Some(RunPauseReason::Person) => {
+                return Err(fail(
+                    "OH_TASK_WAITS_FOR_ANSWER",
+                    "The task is waiting for an answer to its question; answer it on its card.",
+                    false,
+                ));
+            }
+            RunState::Running | RunState::Paused => {}
+            _ => return Err(refusal(crate::OhError::RunEnded)),
+        }
+        self.ports
+            .supervisor
+            .tell(run_id, &args.note)
+            .await
+            .map_err(|e| match e.code.as_str() {
+                "SUP_RUN_ENDED" => refusal(crate::OhError::RunEnded),
+                "SUP_VERB_NOT_OFFERED" => refusal(crate::OhError::SteerUnsupported),
+                "SUP_RUN_NOT_RUNNING" => fail(
+                    "OH_TASK_NOT_TAKING_NOTES",
+                    "The task can't take a note right now; try again in a moment.",
+                    false,
+                ),
+                _ => dep_fail(&e),
+            })?;
+        tracing::info!(
+            component = COMPONENT,
+            run_id = run_id.to_string().as_str(),
+            "ordin_host.task_told"
+        );
+        let name = self.run_agent_name(ws, &run.agent).await;
+        Ok(out(
+            format!("Passed on. {name} will read it at its next step."),
+            None,
+        ))
+    }
+
+    /// OH-TALK-2: a run's agent as OH-SIL-5 names it; "The agent" when it is not found.
+    async fn run_agent_name(&self, ws: WorkspaceId, agent: &AgentRef) -> String {
+        if let AgentRef::AgentInstance { agent_instance_id } = agent {
+            if let Ok(Some(a)) = self.directory_hit(ws, &agent_instance_id.to_string()).await {
+                return a.display_name;
+            }
+        }
+        "The agent".to_owned()
+    }
+
     pub(crate) async fn find_files(
         &self,
         ws: WorkspaceId,
@@ -3704,6 +3907,8 @@ impl OrdinHost {
                 return;
             }
         };
+        // spec: ordin-desktop/components/OrdinHost#OH-SIL-5
+        self.start_following(ws, run_id, agent);
         tokio::spawn(async move {
             let mut approvals = 0u32;
             loop {
@@ -3715,6 +3920,7 @@ impl OrdinHost {
                         // OH-SIL-2 (2): the events closed before `Ended`.
                         // spec: ordin-desktop/components/OrdinHost#OH-SIL-2
                         if let Some(host) = me.upgrade() {
+                            host.stop_following(ws, run_id);
                             log_task_not_followed(run_id, "events_closed");
                             host.finish_run(run_id).await;
                             host.show_task_lost(ws, run_id, agent).await;
@@ -3728,6 +3934,7 @@ impl OrdinHost {
                         reason: PauseReason::Approval { .. },
                     } => approvals += 1,
                     RunEvent::Ended { end } => {
+                        host.stop_following(ws, run_id);
                         if eligible && end.reason == RunEndReason::Completed {
                             if let Some(text) = end.final_message.clone() {
                                 let actions = host

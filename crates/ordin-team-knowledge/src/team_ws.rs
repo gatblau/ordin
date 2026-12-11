@@ -1338,7 +1338,11 @@ impl TeamKnowledgeService {
                 ));
             }
             let Some(desc) = tip.files.get(files::DESCRIPTION_FILE) else {
-                return Err(TeamError::permanent("TEAM_WS_NOT_A_TEAM_WORKSPACE"));
+                // TW-ER-2: a folder with no description may be started by someone who can write.
+                // spec: ordin-desktop/components/TeamKnowledgeService#TW-ER-2
+                let mut refusal = TeamError::permanent("TEAM_WS_NOT_A_TEAM_WORKSPACE");
+                refusal.can_start = Some(matches!(access, TeamAccess::ReadWrite));
+                return Err(refusal);
             };
             wanted.push((
                 files::DESCRIPTION_FILE.to_owned(),
@@ -1584,6 +1588,89 @@ impl TeamKnowledgeService {
                 me.finish_long(ws, outcome).await;
             });
         }
+        Ok(TeamWorkspaceOpened {
+            workspace_id: ws,
+            status,
+        })
+    }
+
+    /// TW-ER-3: starts a team workspace in a folder that holds none — a new workspace, Team
+    /// Knowledge on the folder, then the first share (TW-A), which the person approves on its card.
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-ER-3
+    pub async fn start_workspace(
+        &self,
+        url: String,
+        branch: String,
+        path: String,
+        name: String,
+    ) -> Result<TeamWorkspaceOpened, TeamError> {
+        // Step 2.
+        let name = name.trim().to_owned();
+        if name.is_empty() || name.chars().count() > 80 {
+            return Err(TeamError::permanent("TEAM_WS_NAME_IN_USE"));
+        }
+        // Steps 1 and 3: the folder must hold no description, and the person must be able to write.
+        match self.read_open(&url, &branch, &path).await {
+            Ok((.., temp)) => {
+                let _ = std::fs::remove_dir_all(&temp);
+                return Err(TeamError::permanent("TEAM_WS_FOLDER_TAKEN"));
+            }
+            Err(e) if e.code == "TEAM_WS_NOT_A_TEAM_WORKSPACE" => {
+                if e.can_start != Some(true) {
+                    return Err(TeamError::permanent("TEAM_READ_ONLY"));
+                }
+            }
+            Err(e) => return Err(e),
+        }
+        // TW-RA-1: an address naming only the repository starts on its default branch.
+        let branch = if branch.is_empty() {
+            let (host, repository) =
+                split_url(&url).ok_or_else(|| TeamError::permanent("TEAM_LINK_NOT_SUITABLE"))?;
+            self.default_branch_of(&host, &repository).await?
+        } else {
+            branch
+        };
+        // Step 4.
+        let workspace = match self.deps.workspaces.create(name).await {
+            Ok(w) => w,
+            Err(ref e) if e.code() == "WS_NAME_DUPLICATE" => {
+                return Err(TeamError::permanent("TEAM_WS_NAME_IN_USE"))
+            }
+            Err(e) => return Err(ws_error(&e, "TEAM_WS_OPEN_FAILED")),
+        };
+        let ws = workspace.id;
+        // Step 5.
+        let guard = self.workspace_lock(ws);
+        let held = guard.lock().await;
+        let choice = TeamFolderChoice::NewFolder { url, branch, path };
+        let turned_on = self.turn_on_locked(ws, &choice).await;
+        drop(held);
+        let binding = match turned_on {
+            Ok(b) => b,
+            Err(e) => {
+                let _ = self.deps.workspaces.move_to_bin(ws).await;
+                let _ = self.deps.workspaces.delete_from_bin(ws).await;
+                return Err(e);
+            }
+        };
+        self.journal(
+            "workspace_started",
+            ws,
+            "A team workspace was started in an empty folder.",
+            serde_json::json!({ "workspace_id": ws }),
+        )
+        .await;
+        tracing::info!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), "team.workspace_started");
+        // Step 6: the first share, on the link step 5 added; its outcome is the call's outcome.
+        let status = self
+            .share_workspace(
+                ws,
+                TeamFolderChoice::Link {
+                    source_link_id: binding.source_link_id,
+                },
+                TeamResultsChoice::TeamFolder {},
+            )
+            .await?;
         Ok(TeamWorkspaceOpened {
             workspace_id: ws,
             status,
@@ -2475,7 +2562,7 @@ impl TeamKnowledgeService {
     async fn confirm_names(
         &self,
         clone: std::path::PathBuf,
-        tip: Oid,
+        tip: Option<Oid>,
         folder: &str,
         settings: Vec<NameCheck>,
         activity: Vec<(String, String)>,
@@ -2487,7 +2574,10 @@ impl TeamKnowledgeService {
         let folder = folder.to_owned();
         let result = tokio::task::spawn_blocking(move || -> Result<Vec<bool>, git::GitFailure> {
             let repo = git2::Repository::open_bare(&clone).map_err(|_| git::GitFailure::Disk)?;
-            let history = git::history(&repo, tip, HISTORY_LIMIT)?;
+            let history = match tip {
+                Some(tip) => git::history(&repo, tip, HISTORY_LIMIT)?,
+                None => Vec::new(),
+            };
             let mut descriptions: HashMap<Oid, Option<TeamWorkspaceFile>> = HashMap::new();
             let mut description_at = |commit: Oid| -> Option<TeamWorkspaceFile> {
                 let blob = git::blob_at(&repo, commit, &folder, files::DESCRIPTION_FILE)?;

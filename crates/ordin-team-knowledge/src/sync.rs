@@ -72,6 +72,13 @@ fn oid_text(oid: Oid) -> String {
     oid.to_string()
 }
 
+/// A tip as stored text; "" for a repository with no branch yet (TW-ER-4: the share row's column is
+/// NOT NULL, so `T = None` is stored as the empty string).
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-ER-4
+fn tip_text(tip: Option<Oid>) -> String {
+    tip.map(oid_text).unwrap_or_default()
+}
+
 /// The item paths of a tip (terms excluded: they have no record, TK-TR-1).
 fn item_paths(tip: &Tip) -> BTreeMap<String, (ItemKind, String, Oid)> {
     tip.files
@@ -108,7 +115,7 @@ impl TeamKnowledgeService {
         let tip = self.fetch_folder(&b).await?;
         self.recheck_access(&mut b).await;
         self.settle_shares(ws, &b, &tip).await?;
-        let tip_text = oid_text(tip.commit);
+        let tip_text = tip_text(tip.commit);
         if b.last_checked_commit.as_deref() == Some(tip_text.as_str()) {
             store::touch_checked(&pool, ws).await?;
             return Ok(());
@@ -332,7 +339,7 @@ impl TeamKnowledgeService {
             counts: TeamCounts::default(),
             not_taken: 0,
             skipped_files: 0,
-            commit: oid_text(tip.commit),
+            commit: tip_text(tip.commit),
         };
         let problem = |p: &str, oid: Oid| (p.to_owned(), oid_text(oid));
         let mut unreadable: Vec<(String, String)> = Vec::new();
@@ -897,15 +904,22 @@ impl TeamKnowledgeService {
         let (commit, planned) = self
             .build_commit(ws, &b, &tip, &plan, &name, login.as_deref())
             .await?;
-        // Step 7: review.
-        let rules = self
-            .deps
-            .repos
-            .branch_review_rules(&b.host, &b.repository, &b.branch)
-            .await
-            .map_err(|_| TeamError::of("TEAM_REMOTE_UNREACHABLE"))?;
+        // Step 7: review. TW-ER-6: with no tip the branch does not exist yet, so it has no review
+        // rule; the first share is a direct push that creates it (PushService.md PSH-ER-1).
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-ER-6
+        let review_required = match tip.commit {
+            Some(_) => {
+                self.deps
+                    .repos
+                    .branch_review_rules(&b.host, &b.repository, &b.branch)
+                    .await
+                    .map_err(|_| TeamError::of("TEAM_REMOTE_UNREACHABLE"))?
+                    .review_required
+            }
+            None => false,
+        };
         let share_id = TeamShareId::new();
-        let review_branch = rules.review_required.then(|| text::review_branch(share_id));
+        let review_branch = review_required.then(|| text::review_branch(share_id));
         // Step 8: the card.
         let workspace_name = self
             .active_workspace(ws)
@@ -924,7 +938,7 @@ impl TeamKnowledgeService {
             id: share_id,
             workspace_id: ws,
             state: "proposed".to_owned(),
-            base_commit: oid_text(tip.commit),
+            base_commit: tip_text(tip.commit),
             commit_id: commit.clone(),
             pull_request: None,
             counts: plan.counts,
@@ -1244,7 +1258,7 @@ impl TeamKnowledgeService {
         store::set_share_rebuilt(
             &pool,
             share.id,
-            &oid_text(tip.commit),
+            &tip_text(tip.commit),
             &commit,
             &planned,
             moves,
@@ -1278,6 +1292,7 @@ impl TeamKnowledgeService {
                 let commit = share.commit_id.clone();
                 let tip_oid = tip.commit;
                 tokio::task::spawn_blocking(move || {
+                    let tip_oid = tip_oid?;
                     let repo = git2::Repository::open_bare(&path).ok()?;
                     let commit = Oid::from_str(&commit).ok()?;
                     Some(git::contains(&repo, tip_oid, commit))

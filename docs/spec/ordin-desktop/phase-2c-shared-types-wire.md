@@ -2767,3 +2767,11 @@ Gaps: none.
 |---|---|---|
 | A reply without `held_by_run` | — | Read as `None`; the screen draws the error's own sentence |
 | `held_by_run` with a code other than `FILE_MOVE_IN_USE` | — | Not produced; a screen ignores it |
+
+## Amendment 2026-12-11 — A refusal says whether a team workspace can be started (W-ER-1) (TeamKnowledgeService.md TW-ER-2; ServiceApi.md SVC-TW-ER-1; plan 38 Phase 7; Approved by the user 2026-12-11)
+
+- **W-ER-1** `ServiceError` gains, after `held_by_run`, `#[serde(default, skip_serializing_if = "Option::is_none")] pub can_start: Option<bool>`. It is set only with `TEAM_WS_NOT_A_TEAM_WORKSPACE` from `team_knowledge.workspace_open_preview` (TW-ER-2); every other code leaves it `None`, and a reply without the key reads as `None`. It carries a flag only, never a path or internal state, so §1's rule for `reference` still holds. Additive: no version bump.
+
+### Gaps
+
+None.

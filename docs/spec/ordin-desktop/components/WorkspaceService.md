@@ -2572,3 +2572,32 @@ Feature: One link by id (WS-LINK-1)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-11 — A workspace answers for the person by default, with or without principles (WS-DR-1 to WS-DR-2) (ADR-140; Draft)
+
+> **Status:** Draft, 2026-12-11. Source: RFC 30, HLD ADR-140 item 1 (revision 0.98.0). **derivedFromHld:** 0.98.0. Amends WS-PR-1, WS-PR-2 and WS-PR-5 (not yet built, `docs/releases/roadmap.md:186`). Nothing stored is migrated.
+>
+> Evidence read: this file's WS-PR-1 to WS-PR-7 (above).
+
+- **WS-DR-1 On by default.** A workspace with no row in the autonomy table reads `autonomy_on: true` (was `false`, WS-PR-2). WS-PR-1's "never true while `principles` is empty" is withdrawn: `autonomy_on` may be true with no principle, because Ordin's guidelines then apply (OrdinHost.md OH-DR-3).
+- **WS-DR-2 No refusal for an empty list.** `set_autonomy(workspace_id, true)` with no principle succeeds (WS-PR-5's `WS_AUTONOMY_NEEDS_PRINCIPLE` is withdrawn and the code is not registered). `set_principles` with empty lists leaves `autonomy_on` as it is.
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: On by default (WS-DR-1, WS-DR-2)
+  Scenario: A new workspace answers for the person
+    Given a workspace with no principles stored
+    When principles(workspace_id) is read
+    Then autonomy_on is true and principles is empty
+  Scenario: Turning it on with no principle succeeds
+    When set_autonomy(workspace_id, true) is called with no principle stored
+    Then it succeeds
+  Scenario: Turning it off is kept
+    Given set_autonomy(workspace_id, false) was called
+    Then principles(workspace_id) reads autonomy_on false
+```
+
+### Gaps
+
+None.

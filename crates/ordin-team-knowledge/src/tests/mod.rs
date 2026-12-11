@@ -2,6 +2,7 @@
 //! base specification (own folder), ADR-111, ADR-118 and the team workspace amendment.
 
 mod base;
+mod empty_repository;
 mod support;
 mod team;
 mod units;

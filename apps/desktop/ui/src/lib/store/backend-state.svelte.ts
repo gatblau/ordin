@@ -17,6 +17,7 @@ import type {
   ProgressCount,
   RunState,
   RunStep,
+  RunView as ApiRunView,
   ServerConnectionState,
   StartUpReportItem,
   StepMark,
@@ -30,7 +31,8 @@ export const PROGRESS_LINES_KEPT = 200;
 const RUN_ENDED: ReadonlySet<string> = new Set(['completed', 'failed', 'stopped_at_limit', 'cancelled', 'interrupted', 'abandoned', 'no_reply']);
 const SUPPORTED_MAJOR = 1;
 
-export type ProgressLine = { kind: 'line'; line: string } | { kind: 'plan_changed'; plan_version: number };
+/** `seq` is the live event's journal sequence number; a seeded line has none (SM-PG-6). */
+export type ProgressLine = ({ kind: 'line'; line: string } | { kind: 'plan_changed'; plan_version: number }) & { seq?: number };
 
 export interface RunView {
   state: RunState;
@@ -44,6 +46,10 @@ export interface RunView {
   startedAt?: string;
   /** When the run reached a state that ends it (SM-PG-4). */
   endedAt?: string;
+  /** Whether the run's progress so far was read with `runs.get` (SM-PG-6); absent is `false`. */
+  seeded?: boolean;
+  /** The highest journal sequence number the seeding covered; absent is `0` (SM-PG-6). */
+  seededTo?: number;
 }
 export interface CrewView {
   round: number;
@@ -280,20 +286,24 @@ export class BackendState implements HasGroups {
         this.#patchRun(e.run_id, (r) => ({ ...r, state: e.state, endedAt: RUN_ENDED.has(e.state) ? (r.endedAt ?? env.at) : undefined }), env.at);
         return true;
       case 'run_progress':
+        // spec: ordin-desktop/components/ScreensModule#SM-PG-6
+        if (this.#seededPast(e.run_id, env.seq)) return true;
         this.#patchRun(e.run_id, (r) => {
-          const lines: ProgressLine[] = [...r.progressLines, { kind: 'line', line: e.progress.line }];
+          const lines: ProgressLine[] = [...r.progressLines, { kind: 'line', line: e.progress.line, seq: env.seq }];
           const over = Math.max(0, lines.length - PROGRESS_LINES_KEPT);
           return { ...r, progressLines: lines.slice(over), folded: r.folded + over, count: e.progress.count ?? null };
         }, env.at);
         return true;
       case 'plan_changed':
+        if (this.#seededPast(e.run_id, env.seq)) return true;
         this.#patchRun(e.run_id, (r) => ({
           ...r,
           plan: { plan_version: e.plan_version, steps: e.steps },
-          progressLines: [...r.progressLines, { kind: 'plan_changed', plan_version: e.plan_version }],
+          progressLines: [...r.progressLines, { kind: 'plan_changed', plan_version: e.plan_version, seq: env.seq }],
         }), env.at);
         return true;
       case 'step_marked':
+        if (this.#seededPast(e.run_id, env.seq)) return true;
         this.#patchRun(e.run_id, (r) =>
           r.plan !== null && r.plan.plan_version === e.plan_version
             ? {
@@ -380,6 +390,59 @@ export class BackendState implements HasGroups {
       default:
         return false;
     }
+  }
+
+  /** A live event the run's seeding already covered (SM-PG-6). */
+  #seededPast(runId: string, seq: number): boolean {
+    return seq <= (this.runs.get(runId)?.seededTo ?? 0);
+  }
+
+  #seeding = new Set<string>();
+
+  /**
+   * SM-PG-6: reads run `runId`'s progress so far with `runs.get` once, so a card opened mid-run shows
+   * what happened before this window saw the run. Live lines received meanwhile are kept after the
+   * seeded ones; a refused `runs.get`, or one with no `progress`, just marks the run seeded.
+   */
+  // spec: ordin-desktop/components/ScreensModule#SM-PG-6
+  async seedRun(runId: string): Promise<void> {
+    if (this.runs.get(runId)?.seeded === true || this.#seeding.has(runId)) return;
+    this.#seeding.add(runId);
+    try {
+      const out = await this.handle.call('runs.get', { run_id: runId });
+      this.seedRunFrom(runId, out.kind === 'ok' ? out.result : null);
+    } finally {
+      this.#seeding.delete(runId);
+    }
+  }
+
+  /** SM-PG-6 with a `runs.get` reply already read (`null` when refused); a seeded run is left as it is. */
+  seedRunFrom(runId: string, view: ApiRunView | null): void {
+    if (this.runs.get(runId)?.seeded === true) return;
+    const so = view?.progress ?? null;
+    this.#patchRun(runId, (r) => {
+      if (view === null || so === null) return { ...r, seeded: true };
+      const live = r.progressLines.filter((l) => l.seq === undefined || l.seq > so.last_seq);
+      const lines: ProgressLine[] = [...so.lines.map((line): ProgressLine => ({ kind: 'line', line })), ...live];
+      const over = Math.max(0, lines.length - PROGRESS_LINES_KEPT);
+      const seededPlan = so.plan_version != null ? { plan_version: so.plan_version, steps: so.steps } : null;
+      // A plan the window saw live is at least as new as the seeded one.
+      const plan = r.plan !== null && (seededPlan === null || r.plan.plan_version >= seededPlan.plan_version) ? r.plan : seededPlan;
+      // A live end state is newer than the reply.
+      const ended = RUN_ENDED.has(r.state);
+      return {
+        ...r,
+        progressLines: lines.slice(over),
+        folded: r.folded + over,
+        count: live.some((l) => l.kind === 'line') ? r.count : (so.count ?? null),
+        plan,
+        state: ended ? r.state : view.run.state,
+        startedAt: view.run.started_at ?? r.startedAt,
+        endedAt: ended ? r.endedAt : (view.run.ended_at ?? undefined),
+        seeded: true,
+        seededTo: so.last_seq,
+      };
+    });
   }
 
   // Views are replaced, never mutated: a `SvelteMap` tracks `set`, not changes inside its values.

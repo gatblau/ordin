@@ -1642,3 +1642,16 @@ The steps of §4 are built in their dependency order, and every step is built wh
 ### Gaps
 
 None.
+
+## 7.19 Ordin drives agents for the person (*added 2026-12-11, ADR-140; Draft*)
+
+- **PB-DR-1 Depends on §7.17.** ADR-128's steps (PB-AU-2) are built first, or in the same plan, in their order. This section's amendments then apply on top: WorkspaceService WS-DR, OrdinDesktop DSK-DR, CrewOrchestrator CO-DR, OrdinHost OH-DR. PB-AU-1's trials stay as they are.
+- **PB-DR-2 The steps,** each with its own gate of §4, in dependency order:
+  1. PackageInspector PI-DIR-1 and PI-DIR-2.
+  2. UsagePlanner UP-OR-1 to UP-OR-5. **Blocked until UP-OR-G1 is decided.**
+  3. CrewOrchestrator CO-DR-1 to CO-DR-9.
+  4. OrdinHost OH-DR-1 to OH-DR-9 and OH-DR-12. OH-DR-9 waits on step 2.
+  5. Ordin's fixed instructions and evaluations in `ordin-agents` (OH-DR-10, OH-DR-11), then `RELEASE_BUNDLED_AGENTS_COMMIT` re-pinned in `release/release.conf`.
+
+  No build switch: the feature is part of the build that carries §7.17.
+- **PB-DR-3 Gate:** `cargo test -p ordin-package-inspector -p ordin-usage-planner -p ordin-crew-orchestrator -p ordin-host -p ordin-workspaces` and the desktop program's tests, the localisation tests, the coordinator evaluations of `ordin-agents` (existing and OH-DR-11's), and the scenarios of every amendment above, all run on the server. The existing crew acceptance tests pass with answering for the person off.

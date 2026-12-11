@@ -33,7 +33,7 @@ export const EN_GB_FTL = Object.values(ftl).join('\n');
 export type Reply = CommandOutcome<unknown> | ((input: unknown, envelope: CommandEnvelope<unknown>) => CommandOutcome<unknown> | Promise<CommandOutcome<unknown>>);
 
 export const ok = <T>(result: T): CommandOutcome<T> => ({ kind: 'ok', result });
-export const err = (code: string, message: string, extra: { action?: 'try_again' | 'sign_in_again'; reference?: string } = {}): CommandOutcome<never> => ({
+export const err = (code: string, message: string, extra: { action?: 'try_again' | 'sign_in_again'; reference?: string; can_start?: boolean } = {}): CommandOutcome<never> => ({
   kind: 'error',
   error: { code, message, ...extra },
 });

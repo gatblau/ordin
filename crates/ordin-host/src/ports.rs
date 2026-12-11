@@ -754,6 +754,8 @@ pub trait JournalPort: Send + Sync {
     /// OH-DLG-2: the code a run ended with — the newest `run_code` entry's `data.code`
     /// (SessionSupervisor.md SA-SUP-END-1); None when the run journalled none.
     async fn run_code(&self, run_id: RunId) -> Result<Option<String>, DepError>;
+    /// OH-TALK-2: the newest `limit` progress lines of a run, oldest first (JA-PG-1).
+    async fn progress_lines(&self, run_id: RunId, limit: u32) -> Result<Vec<String>, DepError>;
 }
 
 /// OH-CLS-1: the most `unknown_outcome` actions read at one start.
@@ -857,6 +859,20 @@ impl JournalPort for RealJournal {
                     .and_then(|e| e.data.get("code"))
                     .and_then(serde_json::Value::as_str)
                     .map(str::to_owned)
+            })
+            .map_err(|e| DepError::of(&e))
+    }
+    // spec: ordin-desktop/components/JournalAndArtefactStore#JA-PG-1
+    async fn progress_lines(&self, run_id: RunId, limit: u32) -> Result<Vec<String>, DepError> {
+        self.0
+            .progress_of(run_id, limit)
+            .await
+            .map(|events| {
+                events
+                    .iter()
+                    .filter_map(|e| e.data.get("progress")?.get("line")?.as_str())
+                    .map(str::to_owned)
+                    .collect()
             })
             .map_err(|e| DepError::of(&e))
     }
@@ -1103,10 +1119,24 @@ impl MemoryPort for RealMemory {
         who: MemoryCaller,
         input: RecallInput,
     ) -> Result<RecallResult, DepError> {
-        self.0
-            .recall(who, input)
-            .await
-            .map_err(|e| DepError::of(&e))
+        let folders = input.folders.clone().unwrap_or_default();
+        let workspace_id = match &who {
+            MemoryCaller::Ordin { workspace_id, .. } => Some(*workspace_id),
+            _ => None,
+        };
+        match self.0.recall(who, input).await {
+            Ok(result) => Ok(result),
+            // spec: ordin-desktop/components/OrdinHost#OH-RCF-1
+            // The model gets the Memory Service's sentence naming the folder, not the bare code.
+            Err(e) if e.code() == "MEM_FOLDER_UNKNOWN" => {
+                let mut dep = DepError::of(&e);
+                if let Some(ws) = workspace_id {
+                    dep.message = self.0.folder_unknown_sentence(ws, &folders).await;
+                }
+                Err(dep)
+            }
+            Err(e) => Err(DepError::of(&e)),
+        }
     }
     fn set_agent_rules(
         &self,
@@ -1690,6 +1720,11 @@ pub enum LocMessage {
     DoingFindFiles,
     /// OH-SIL-1: a turn of Ordin's that ended without an answer.
     TurnNoAnswer,
+    /// OH-SIL-5: a turn without an answer while delegated tasks are still running; `agents` is
+    /// their agents' names, joined with ", ".
+    TurnNoAnswerStillWorking {
+        agents: String,
+    },
     /// OH-SIL-2: a delegated task Ordin can no longer follow.
     TaskLost {
         agent: String,
@@ -1835,6 +1870,11 @@ impl LocalisationPort for RealLocalisation {
             LocMessage::DoingFindFiles => (id::ORDIN_DOING_FIND_FILES, MessageArgs::new()),
             // spec: ordin-desktop/components/OrdinHost#OH-SIL-4
             LocMessage::TurnNoAnswer => (id::ORDIN_TURN_NO_ANSWER, MessageArgs::new()),
+            // spec: ordin-desktop/components/OrdinHost#OH-SIL-5
+            LocMessage::TurnNoAnswerStillWorking { agents } => (
+                id::ORDIN_TURN_NO_ANSWER_STILL_WORKING,
+                MessageArgs::new().with("agents", ArgValue::Text(agents.clone())),
+            ),
             LocMessage::TaskLost { agent } => (
                 id::ORDIN_TASK_LOST,
                 MessageArgs::new().with("agent", ArgValue::Text(agent.clone())),

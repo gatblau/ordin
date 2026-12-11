@@ -113,8 +113,8 @@ impl Host {
             changes.push(((*p).to_owned(), oid));
         }
         let sig = Signature::now(author, "colleague@example.org").expect("sig");
-        let commit =
-            crate::git::commit(&repo, parent, FOLDER, &changes, &sig, "colleague").expect("commit");
+        let commit = crate::git::commit(&repo, Some(parent), FOLDER, &changes, &sig, "colleague")
+            .expect("commit");
         repo.reference("refs/heads/main", commit, true, "colleague")
             .expect("move main");
         commit

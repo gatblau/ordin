@@ -195,6 +195,7 @@ progress-count-so-far = Bisher ausgeführte Aktionen: { $done }
 progress-count-percent = Bearbeitete Elemente: { $done } von { $total } · { $percent } %
 progress-running-for-seconds = Läuft seit { $seconds } s
 progress-doing = Gerade: { $line }
+progress-member-now = { $agent }: { $sentence }
 progress-stop-note = Stoppen – bisher geschriebene Dateien bleiben erhalten
 progress-every-week = Jede Woche…
 

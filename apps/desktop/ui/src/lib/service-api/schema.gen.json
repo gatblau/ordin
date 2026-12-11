@@ -24949,6 +24949,56 @@
       ],
       "type": "object"
     },
+    "RunProgressSoFar": {
+      "description": "A run's progress so far, read from the journal for `runs.get` (SVC-PG-1).",
+      "properties": {
+        "count": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProgressCount"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The count of the newest of those lines."
+        },
+        "last_seq": {
+          "description": "The highest journal sequence number the reply covers.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lines": {
+          "description": "The newest 200 progress lines at most, oldest first.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "plan_version": {
+          "description": "The current plan's version; `None` when the run has stated no plan.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/RunStep"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "lines",
+        "steps",
+        "last_seq"
+      ],
+      "type": "object"
+    },
     "RunState": {
       "enum": [
         "queued",
@@ -25102,6 +25152,17 @@
             "string",
             "null"
           ]
+        },
+        "progress": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunProgressSoFar"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the run has done so far; `None` when the journal could not be read, or from a paired\nserver that does not send it."
         },
         "run": {
           "$ref": "#/$defs/Run"
@@ -26003,6 +26064,13 @@
             }
           ],
           "description": "At most one repair action (07 — Error handling)."
+        },
+        "can_start": {
+          "description": "Whether the person may start a team workspace in the folder; set only with\n`TEAM_WS_NOT_A_TEAM_WORKSPACE` from `team_knowledge.workspace_open_preview` (2C wire W-ER-1).",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "code": {
           "description": "Stable code, never shown to the person (07 — Error handling).",
@@ -30813,6 +30881,32 @@
         "ws",
         "choice",
         "results"
+      ],
+      "type": "object"
+    },
+    "TeamKnowledgeStartWorkspaceInput": {
+      "additionalProperties": false,
+      "description": "`team_knowledge.start_workspace` (SVC-TW-ER-1): the same fields as `open_workspace`.",
+      "properties": {
+        "branch": {
+          "type": "string"
+        },
+        "name": {
+          "description": "The new workspace's name.",
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "branch",
+        "path",
+        "name"
       ],
       "type": "object"
     },
@@ -42784,6 +42878,19 @@
       "ipc_name": "team_knowledge_open_workspace",
       "name": "team_knowledge.open_workspace",
       "rest_path": "/v1/team_knowledge/open_workspace",
+      "result": {
+        "$ref": "#/$defs/TeamWorkspaceOpened"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamKnowledgeStartWorkspaceInput"
+      },
+      "ipc_name": "team_knowledge_start_workspace",
+      "name": "team_knowledge.start_workspace",
+      "rest_path": "/v1/team_knowledge/start_workspace",
       "result": {
         "$ref": "#/$defs/TeamWorkspaceOpened"
       },

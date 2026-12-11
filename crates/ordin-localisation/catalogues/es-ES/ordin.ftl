@@ -26,6 +26,7 @@ ordin-doing-find-files = buscando archivos
 # OH-SIL-1: a turn of Ordin's that ended without an answer.
 ordin-turn-no-answer = No he recibido respuesta esta vez. Envía de nuevo tu mensaje. Si sigue pasando, elige Guardar registros para soporte… en Ajustes › Diagnósticos.
 # OH-SIL-2: a delegated task Ordin can no longer follow.
+ordin-turn-no-answer-still-working = He perdido esta respuesta, pero el trabajo sigue en marcha: { $agents }. Te avisaré aquí cuando termine.
 ordin-task-lost = Ordin ha perdido el hilo de la tarea de { $agent }, así que aquí no se mostrará cómo termina. Sus archivos siguen guardados en la carpeta del espacio de trabajo.
 # OH-SUB-5, KS-SUB-3: the folder of work whose subject could not be read.
 output-folder-unsorted = Sin clasificar

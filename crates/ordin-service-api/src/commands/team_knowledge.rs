@@ -695,6 +695,18 @@ pub struct TeamKnowledgeOpenWorkspaceInput {
     pub name: String,
 }
 
+/// `team_knowledge.start_workspace` (SVC-TW-ER-1): the same fields as `open_workspace`.
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-ER-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct TeamKnowledgeStartWorkspaceInput {
+    pub url: String,
+    pub branch: String,
+    pub path: String,
+    /// The new workspace's name.
+    pub name: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct TeamKnowledgeAllowGrantInput {
@@ -753,6 +765,13 @@ impl CommandInput for TeamKnowledgeWorkspaceOpenPreviewInput {
 }
 
 impl CommandInput for TeamKnowledgeOpenWorkspaceInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        check_open_folder(&self.url, &self.branch, &self.path, "")?;
+        rules::text(self.name.trim(), 1, NAME_MAX_CHARS, "/name")
+    }
+}
+
+impl CommandInput for TeamKnowledgeStartWorkspaceInput {
     fn check(&mut self) -> Result<(), InputRejection> {
         check_open_folder(&self.url, &self.branch, &self.path, "")?;
         rules::text(self.name.trim(), 1, NAME_MAX_CHARS, "/name")
@@ -865,6 +884,15 @@ mod tests {
             "knowledge",
             "Q3"
         )));
+        assert!(passes::<TeamKnowledgeStartWorkspaceInput>(
+            json!({ "url": URL, "branch": "", "path": "", "name": "Team space" })
+        ));
+        assert!(
+            serde_json::from_value::<TeamKnowledgeStartWorkspaceInput>(json!({
+                "url": URL, "branch": "", "path": "", "name": "Q3", "token": "x"
+            }))
+            .is_err()
+        );
         assert!(passes::<TeamKnowledgePendingGrantsInput>(
             json!({ "ws": WS })
         ));

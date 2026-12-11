@@ -9991,3 +9991,53 @@ Feature: Diagrams on a Confluence page are drawn in the editor (SM-CE-DG)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-11 — Start a team workspace in a repository that holds none (SM-TW-ER-1) (TeamKnowledgeService.md TW-ER-1 to TW-ER-6; Approved 2026-12-11)
+
+> **Status:** Approved by the user 2026-12-11. Source: user smoke test and decision 2026-12-11. Amends SM-TW-3.
+
+- **SM-TW-ER-1** When `workspace_open_preview` refuses with `TEAM_WS_NOT_A_TEAM_WORKSPACE` and `can_start: true`, the **Open a team workspace…** dialog does not show the refusal as an error.
+  - It shows `team-ws-start-intro`: "This repository doesn't hold a team workspace yet. Start one here, and everyone who can open the repository can join it."
+  - It shows the name field `team-ws-open-name`, filled with the repository's name.
+  - Its one main action is **Start team workspace** (`team-ws-start-verb`), which sends `team_knowledge.start_workspace { url, branch, path, name }`.
+  - The share card that follows is TW-A's.
+  - With `can_start: false`, the dialog shows `team-ws-start-read-only`: "This repository doesn't hold a team workspace yet, and you can only read it. Ask someone who can change it to start one."
+  - The new strings go in every catalogue (11-ux-guidelines.md §4: one main action per dialog).
+
+## Amendment 2026-12-11 — Progress shows everything so far, for a crew too (SM-PG-6, SM-PG-7) (plan 38 Phase 2; ServiceApi.md SVC-PG-1; OrdinHost.md OH-PG-1; Approved by the user 2026-12-11)
+
+> Evidence read: `apps/desktop/ui/src/lib/store/backend-state.svelte.ts:282-308` (`run_progress`, `plan_changed` and `step_marked` applied from live events only) and `:385-390` (`#patchRun`, the only writer of a `RunView`); `apps/desktop/ui/src/lib/blocks/kinds/PlanProgress.svelte:34-53` (steps, lines and count read from `run` only; a `crew_run` subject draws its state alone); `apps/desktop/ui/src/lib/views/RunScreen.svelte:141`; `crates/ordin-types/src/domain/runs.rs:481-490` (`Round.member_runs`); `crates/ordin-service-api/src/commands/crews.rs:19-22` (`CrewsGetResult { crew_run, rounds }`). From the 2026-12-11 smoke test: the progress pane stayed empty while work went on.
+
+- **SM-PG-6 A progress card starts from what the run has already done.** When a `plan_progress` card or the run screen for run R is drawn and the store's `RunView` for R has no `seeded` mark, the card sends `runs.get { run_id: R }` once. When the reply carries `progress` (ServiceApi.md SVC-PG-1), the store writes R's `progressLines` from `progress.lines`, `count` from `progress.count`, `plan` from `progress.plan_version` and `progress.steps` (none when `plan_version` is `None`), `state` from `run.state`, `startedAt` from `run.started_at`, and `endedAt` from `run.ended_at`. It then sets `seeded` and keeps `progress.last_seq` as R's `seededTo`. A live `run_progress`, `plan_changed` or `step_marked` event for R whose `seq` is at or below `seededTo` is ignored, so no line is drawn twice. Live events received before the reply are kept and drawn after the seeded lines. A refused `runs.get`, or one with no `progress`, sets `seeded` and draws what live events give, as before. `RunView` gains `seeded: boolean` (default `false`) and `seededTo: number` (default `0`).
+- **SM-PG-7 A crew's progress card shows each member at work.** The `plan_progress` card of a crew run C sends `crews.get { crew_run_id: C }` when it is drawn, and again on each `crew_round_changed` event for C. Under the crew's state line it draws one row per run in the newest round's `member_runs`, in that order. Each row has the agent's display name (from `agents.get` for an agent instance, as SM-RS-1 names a run), the member's state word, and its *Now* sentence. The *Now* sentence is the `now` step's line, else the newest progress line, else nothing. Each member run is seeded by SM-PG-6 and then follows live events. A row opens that run's screen on **Review**. A crew with no round yet draws its state line alone, as before. A refused `crews.get` draws the error line with **Try again** below the state line. The row's line uses the new string `progress-member-now` = "{ $agent }: { $sentence }", added to every catalogue.
+
+```gherkin
+Feature: Progress shows everything so far (SM-PG-6, SM-PG-7)
+
+  Scenario: Happy path — a card opened mid-run shows earlier lines
+    Given run R has journalled 12 progress lines and a 4-step plan before the window saw any event for R
+    When the person chooses Show progress for R
+    Then the card shows R's plan with its marks and, under Show what happened, the 12 lines
+    And a new progress line for R appears once, after them
+
+  Scenario: Edge case — the reply arrives after a live event
+    Given the card for R has sent runs.get
+    And a live run_progress for R with seq 40 arrives before the reply
+    When the reply arrives with last_seq 39
+    Then the seeded lines are drawn first and the seq-40 line after them
+
+  Scenario: Error — runs.get is refused
+    Given runs.get for R is refused
+    When the card for R is drawn
+    Then it draws what live events give, and no error line for the seeding
+
+  Scenario: Happy path — a crew's card shows its members
+    Given crew run C's newest round has member runs M1 and M2, both running
+    When the card for C is drawn
+    Then it shows a row for each with the agent's name, "Working" and its Now sentence
+
+  Scenario: Edge case — a new round
+    Given the card for C is drawn
+    When crew_round_changed for C arrives
+    Then the card re-reads crews.get and shows the new round's members
+```

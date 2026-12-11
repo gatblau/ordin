@@ -188,6 +188,7 @@ impl DesktopServiceApi {
             action: repair.or_else(|| self.sentences.action(code)),
             reference: None,
             held_by_run: None,
+            can_start: None,
         }
     }
 
@@ -1026,6 +1027,54 @@ impl DesktopServiceApi {
         })
     }
 
+    /// `runs.get`'s `progress`: the run's newest progress lines and its current plan (SVC-PG-1).
+    /// `None`, logged, when the journal is not built or either read fails; `runs.get` still answers.
+    // spec: ordin-desktop/components/ServiceApi#SVC-PG-1
+    async fn run_progress_so_far(
+        &self,
+        run_id: ordin_types::RunId,
+    ) -> Option<ordin_service_api::commands::runs::RunProgressSoFar> {
+        let journal = self.modules.journal.clone()?;
+        // Read first: every event at or below it is already committed, so the reply covers it.
+        let last_seq = journal.last_seq();
+        let read = async {
+            let events = journal.progress_of(run_id, 200).await?;
+            let steps = journal.current_plan(run_id).await?;
+            Ok::<_, ordin_journal::JournalError>((events, steps))
+        }
+        .await;
+        match read {
+            Ok((events, steps)) => {
+                let count = events
+                    .last()
+                    .and_then(|e| e.data.get("progress")?.get("count"))
+                    .and_then(|c| serde_json::from_value(c.clone()).ok());
+                let lines = events
+                    .iter()
+                    .filter_map(|e| e.data.get("progress")?.get("line")?.as_str())
+                    .map(str::to_owned)
+                    .collect();
+                let last_seq = events.iter().map(|e| e.seq).fold(last_seq, u64::max);
+                Some(ordin_service_api::commands::runs::RunProgressSoFar {
+                    lines,
+                    count,
+                    plan_version: steps.first().map(|s| s.plan_version),
+                    steps,
+                    last_seq,
+                })
+            }
+            Err(e) => {
+                tracing::warn!(
+                    component = "service_api",
+                    run_id = %run_id,
+                    code = ordin_types::CodedError::code(&e),
+                    "svc.run_progress_not_read"
+                );
+                None
+            }
+        }
+    }
+
     /// `service.hello` (DSK-UP-8).
     fn hello(&self) -> Result<ServiceHello, ServiceError> {
         let journal = self.handle(&self.modules.journal)?;
@@ -1823,6 +1872,10 @@ macro_rules! answer {
     ($api:expr, $ctx:expr, $input:expr, team_knowledge_open_workspace) => {{
         let _ = $ctx;
         $api.tk_open_workspace($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_start_workspace) => {{
+        let _ = $ctx;
+        $api.tk_start_workspace($input).await
     }};
     ($api:expr, $ctx:expr, $input:expr, team_knowledge_pending_grants) => {{
         let _ = $ctx;

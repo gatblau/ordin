@@ -958,3 +958,165 @@ Feature: Coding steps in workflows (CO-CODE-1 to CO-CODE-7)
 
 - **CO-CODE-G1** Closed by phase-2c-shared-types-domain.md D-CG-1 and phase-2c-shared-types-wire.md W-CG-1 to W-CG-8 (2026-12-06); the names remain to be built. `AgentStep.code_in`, `StartCodingTask.based_on`, `commit_workflow_run` and `CHRT_CODE_STEP_INVALID` are new names introduced by this amendment and its ProjectService counterpart; none exists in code yet, and the 2C shared types must carry `code_in` (phase 2C amendment not yet drafted); the same 2C amendment carries `WorkflowFile.commit_when_finishes` (OrdinHost.md OH-WFC-1).
 - **CO-CODE-G2** Closed by OrdinHost.md OH-WFC-1 to OH-WFC-4, WorkspaceService.md WS-CC-1 to WS-CC-6 and ProjectService.md PRJ-CG-8 (user decision 2026-12-06), as CO-CODE-5 now states. How the orchestrator reads the two switches ("Workflows may commit…" on the workspace, "Commit when it finishes" on the workflow) is not settled: their storage owner is not named by UX-A95. CO-CODE-5 assumes `commit_workflow_run` checks both and refuses otherwise.
+
+## Amendment 2026-12-11 — Ordin answers for the person from principles, then guidelines (CO-DR-1 to CO-DR-9) (ADR-140; Draft)
+
+> **Status:** Draft, 2026-12-11. Source: RFC 30, HLD ADR-140 (revision 0.98.0), user decisions 2026-12-11 ("proceed with recommendations"). **derivedFromHld:** 0.98.0. **Amends the 2026-02-26 amendment CO-AU-1 to CO-AU-14 (not yet built, roadmap 2026-12-07)**: every CO-AU assertion stays in force except where this amendment replaces it.
+>
+> Evidence read: this file's CO-AU-1 to CO-AU-14 (above); `crates/ordin-crew-orchestrator/src/types.rs` (`CrewToolCall::Delegate { brief, .. }`, brief ≤ 2,000 characters per this file's Public Interface); `crates/ordin-host/src/coordinator.rs:272-331` (`answer_member`); `docs/releases/roadmap.md:186` (ADR-128 code not built, so no stored data or behaviour is migrated).
+
+### Types (changed in `crates/ordin-crew-orchestrator/src/types.rs`)
+
+```rust
+/// Replaces CO-AU's `Principles` (CO-DR-1).
+pub struct DecisionSources {
+    pub principles: Vec<String>,   // 0–20, the person's order
+    pub boundaries: Vec<String>,   // 0–20
+    pub guidelines: Vec<Guideline>, // 1–30, Ordin's decision guidelines (OrdinHost.md OH-DR-2)
+}
+pub struct Guideline { pub id: String /* "ODG-01" */, pub text: String /* 1–300 */ }
+
+/// CO-AU's `OptionVerdict` gains two flags (CO-DR-2).
+pub struct OptionVerdict {
+    pub option: u8,
+    pub breaks_boundary: Option<u8>,
+    pub destructive: bool,   // deletes, overwrites or sends something that cannot be taken back
+    pub widens_scope: bool,  // does more than, or other than, what the person asked for
+}
+/// CO-AU's `OptionsJudgement` gains guideline verdicts and `matters` (CO-DR-2).
+pub struct OptionsJudgement {
+    pub options: Vec<OptionVerdict>,
+    pub principles: Vec<PrincipleVerdict>,
+    pub guidelines: Vec<GuidelineVerdict>, // one per guideline, in order
+    pub matters: bool,                     // the choice changes the result in a way the person would notice
+    pub turns: u32,
+}
+pub struct GuidelineVerdict { pub guideline: u8, pub favours: Favours, pub reason: String } // reason 1–300
+
+/// The basis of a choice Ordin made (CO-DR-4).
+pub enum DecisionBasis {
+    Principle { position: u8, text: String },
+    Guideline { id: String, text: String },
+    OnlyWithinBoundaries,
+    AgentRecommendation,
+}
+
+/// CO-AU's `AskedPersonReason` gains five reasons (CO-DR-3, CO-DR-5).
+pub enum AskedPersonReason {
+    TooFewOptions, NoOptionWithinBoundaries, Tie, PrinciplesConflict, JudgementUnusable,
+    GuidelinesConflict, Destructive, ScopeChange, NotCoveredAndMatters, AnswerLimit,
+}
+
+/// The outcome of the fixed rules (CO-DR-6).
+pub enum RuleOutcome { Choose { option: u8, basis: DecisionBasis, reason: String }, Ask(AskedPersonReason) }
+```
+
+`ChoiceNote` gains `basis: DecisionBasis`. Its `deciding_principle` field is kept and holds the basis rendered as one line (CO-DR-4), so ServiceApi.md SVC-AU-3's `ChoiceBlock` and ScreensModule.md SM-AU need no change.
+
+### Behaviour
+
+- **CO-DR-1 Sources (replaces CO-AU-1's gate).** `Coordinator::principles` becomes `async fn decision_sources(&self, view: &CrewView) -> Result<Option<DecisionSources>, CoordinatorError>`. `None` means answering for the person is off, and only then does E.5 run as before. With the switches on, the result is `Some` even when `principles` is empty, because `guidelines` is never empty. CO-AU-1's exclusions are unchanged: `ask_person`, approvals, guardrail stops and take-overs never take this path.
+- **CO-DR-2 Judging.** `judge_options` takes `&DecisionSources` in place of `&Principles` and returns the `OptionsJudgement` above. The judgement is **unusable** (CO-AU-5) also when `guidelines` is not exactly one verdict per guideline, with positions 1..g in order.
+- **CO-DR-3 The fixed rules (replace CO-AU-5 steps 1 to 6).** In order:
+  1. `within` = the options whose `breaks_boundary` is `None`. Empty → `Ask(NoOptionWithinBoundaries)`.
+  2. Principle votes, as CO-AU-5 step 2. Two or more distinct options → `Ask(PrinciplesConflict)`. Exactly one → candidate, with basis `Principle` (the first principle in the person's order that favours it) and that principle's `reason`.
+  3. Otherwise, guideline votes, counted the same way over `guidelines`. Two or more → `Ask(GuidelinesConflict)`. Exactly one → candidate, with basis `Guideline` (the first guideline in list order that favours it) and its `reason`.
+  4. Otherwise, `within` has one option → candidate, basis `OnlyWithinBoundaries`, reason "It is the only option that keeps within the boundaries."
+  5. Otherwise, `matters` is `false` and the option marked `recommended` is in `within` → candidate, basis `AgentRecommendation`, reason "The choice does not change the result, so Ordin took the agent's recommendation."
+  6. Otherwise → `Ask(NotCoveredAndMatters)` (this replaces CO-AU-5's `Tie` as the outcome when nothing decides; `Tie` stays only for CO-AU's journal values already defined).
+  7. A candidate whose `destructive` is `true` → `Ask(Destructive)`; one whose `widens_scope` is `true` → `Ask(ScopeChange)`. This step comes after steps 2 to 5, so no principle or guideline can bring a destructive or scope-changing option past it. Otherwise `Choose`.
+- **CO-DR-4 The record.** `crew_autonomous_choice` (CO-AU-8) data gains `basis` (`{ "kind": "principle", "position", "text" }`, `{ "kind": "guideline", "id", "text" }`, `{ "kind": "only_within_boundaries" }` or `{ "kind": "agent_recommendation" }`) and `answer_number` (1–5, CO-DR-5). `deciding_principle_text` is kept and filled with the rendered line: "Principle <n>: <text>", "Guideline <id>: <text>", "Only option within the boundaries" or "Agent's recommendation; the choice does not change the result". `crew_asked_person`'s `reason` gains `guidelines_conflict`, `destructive`, `scope_change`, `not_covered_and_matters` and `answer_limit`. Every entry stays readable through `journal.list_entries` (ServiceApi.md), filtered by kind.
+- **CO-DR-5 Five answers per step.** `Live.answers` (new, `Mutex<HashMap<(CrewRunId, String /* step label */), u8>>`) counts the choices made under CO-DR-3 for one step, across a redo (CO-AU-10). A question that arrives once the count is 5 is not judged and no options are asked for: `ask_with_options(view, member, question, &[], AskedPersonReason::AnswerLimit)`. The constant is `MAX_ANSWERS_PER_STEP = 5`, in `crates/ordin-crew-orchestrator/src/dispatch.rs` beside `MAX_MEMBER_QUESTION`.
+- **CO-DR-6 The rules are one public pure function**, so the Ordin Host applies the same rules to a single delegated task (OrdinHost.md OH-DR-6):
+
+  ```rust
+  pub fn decide_by_rules(judgement: &OptionsJudgement, options: &[MemberOption],
+      sources: &DecisionSources) -> RuleOutcome
+  ```
+
+  No I/O, no model call, no clock. CO-DR-3 is its whole body.
+- **CO-DR-7 Longer briefs.** `CrewToolCall::Delegate.brief` may be 1–8,000 characters (was ≤ 2,000). The check stays in the Ordin Host's provider (OrdinHost.md OH-DR-8).
+- **CO-DR-8 Logs.** `crew_autonomy`'s `outcome` (CO-AU-14) gains `chosen:<basis kind>` and `asked_person:<reason>` for the new reasons. No principle, guideline, option or question text is logged.
+- **CO-DR-9 Off means today's path.** With `decision_sources` returning `None`, nothing in CO-DR-1 to CO-DR-8 runs.
+
+### Error Table (rows added)
+
+| Condition | Outcome | Journal / log |
+|---|---|---|
+| Principle votes point to no option, guideline votes to two different options | The person is asked, options as choices | `crew_asked_person { reason: guidelines_conflict }` |
+| The chosen option deletes, overwrites or sends something that cannot be taken back | The person is asked | `crew_asked_person { reason: destructive }` |
+| The chosen option changes what the person asked for | The person is asked | `crew_asked_person { reason: scope_change }` |
+| Nothing decides and the choice matters | The person is asked | `crew_asked_person { reason: not_covered_and_matters }` |
+| A sixth question in one step | The person is asked, no options requested | `crew_asked_person { reason: answer_limit }` |
+| The judgement lacks one verdict per guideline | The person is asked | `crew_asked_person { reason: judgement_unusable }` |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Ordin answers for the person from principles, then guidelines (CO-DR-1 to CO-DR-9)
+
+  Background:
+    Given answering for the person is on
+    And a member gave options "A" (recommended) and "B", both within the boundaries
+
+  Scenario: Happy path — a principle decides (CO-DR-3 step 2, CO-DR-4)
+    Given principle 1 favours "B" and no guideline favours any option
+    When the rules run
+    Then "B" is chosen with basis principle 1
+    And a crew_autonomous_choice entry holds the question, both options, "B" and "Principle 1: <text>"
+    And no question card is shown
+
+  Scenario: Happy path — no principles, a guideline decides (CO-DR-3 step 3)
+    Given the workspace has no principles
+    And guideline ODG-03 favours "A"
+    When the rules run
+    Then "A" is chosen with basis guideline ODG-03 and the entry names ODG-03
+
+  Scenario: Happy path — a minor choice takes the agent's recommendation (CO-DR-3 step 5)
+    Given no principle or guideline favours an option and matters is false
+    When the rules run
+    Then "A" is chosen with basis agent_recommendation
+
+  Scenario: Escalation — nothing covers a choice that matters (CO-DR-3 step 6)
+    Given no principle or guideline favours an option and matters is true
+    When the rules run
+    Then the person is asked with "A" and "B" as choices and reason not_covered_and_matters
+
+  Scenario: Escalation — destructive beats a principle (CO-DR-3 step 7)
+    Given principle 1 favours "B" and "B" is destructive
+    When the rules run
+    Then the person is asked with reason destructive and nothing is chosen
+
+  Scenario: Escalation — scope change (CO-DR-3 step 7)
+    Given guideline ODG-02 favours "B" and "B" widens the scope
+    When the rules run
+    Then the person is asked with reason scope_change
+
+  Scenario: Edge case — conflicting guidelines (CO-DR-3 step 3)
+    Given no principle votes, ODG-01 favours "A" and ODG-04 favours "B"
+    Then the person is asked with reason guidelines_conflict
+
+  Scenario: Limit — the sixth question goes to the person (CO-DR-5)
+    Given Ordin has chosen 5 times in this step
+    When the member asks a sixth question
+    Then no options are requested and the person is asked with reason answer_limit
+
+  Scenario: Off — today's path (CO-DR-9)
+    Given decision_sources returns None
+    When a member asks a question
+    Then answer_member is called as in E.5
+
+  Scenario Outline: The rules are a pure function (CO-DR-6)
+    Given the judgement <judgement>
+    Then decide_by_rules returns <outcome>
+    Examples:
+      | judgement                                          | outcome                         |
+      | every option breaks a boundary                     | Ask(NoOptionWithinBoundaries)   |
+      | principles 1 and 2 favour different options        | Ask(PrinciplesConflict)         |
+      | one option within the boundaries, nothing votes    | Choose(only_within_boundaries)  |
+      | guideline verdict count differs from the list      | treated as unusable by caller   |
+```
+
+### Gaps
+
+None. The guideline list itself is fixed in OrdinHost.md OH-DR-2.

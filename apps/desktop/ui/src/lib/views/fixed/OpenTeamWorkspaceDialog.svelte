@@ -6,6 +6,7 @@
   // Refusals stay in the dialog through `ErrorLine`. **Cancel** is first in focus; Escape is **Cancel**.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-TW-3
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-ER-1
   import { onMount } from 'svelte';
 
   import { formatList } from '../../format/intl';
@@ -14,7 +15,7 @@
   import { focusableIn, trapIndex } from '../../shell/focus';
   import ErrorLine from '../ErrorLine.svelte';
   import { splitFolderAddress, splitRepositoryAddress, type ParsedFolder } from './team.svelte';
-  import { accessPhrase, FOUND_MESSAGE, nameAllowed, openPreview, openWorkspace, REACH_MESSAGE } from './team-workspace.svelte';
+  import { accessPhrase, FOUND_MESSAGE, nameAllowed, openPreview, openWorkspace, REACH_MESSAGE, repositoryName, startChoice, startWorkspace } from './team-workspace.svelte';
   import type { Handle } from './util';
 
   interface Props {
@@ -41,6 +42,8 @@
   let error = $state.raw<ServiceError | null>(null);
   let retry: (() => void) | null = null;
   let busy = $state(false);
+  /** SM-TW-ER-1: the folder holds no team workspace; `start` offers to start one, `read_only` explains. */
+  let start = $state<'start' | 'read_only' | null>(null);
 
   // `name_in_use`: Open stays off until the name changes from the one the preview found taken.
   const nameTaken = $derived(preview !== null && preview.name_in_use && name.trim() === preview.name.trim());
@@ -62,6 +65,13 @@
     const out = await openPreview(handle, parsed);
     busy = false;
     if (!out.ok) {
+      start = startChoice(out.error);
+      if (start !== null) {
+        error = null;
+        folder = parsed;
+        name = repositoryName(parsed.url);
+        return;
+      }
       error = out.error;
       retry = () => void cont();
       return;
@@ -80,6 +90,21 @@
     if (!out.ok) {
       error = out.error;
       retry = () => void open();
+      return;
+    }
+    error = null;
+    onclose();
+    onopened(out.value.workspace_id);
+  }
+
+  async function startOne(): Promise<void> {
+    if (start !== 'start' || folder === null || busy || !nameAllowed(name)) return;
+    busy = true;
+    const out = await startWorkspace(handle, folder, name.trim());
+    busy = false;
+    if (!out.ok) {
+      error = out.error;
+      retry = () => void startOne();
       return;
     }
     error = null;
@@ -116,11 +141,19 @@
     class="team-ws-dialog"
     onsubmit={(e) => {
       e.preventDefault();
-      void (preview === null ? cont() : open());
+      void (start !== null ? startOne() : preview === null ? cont() : open());
     }}
   >
     <h2 id={headingId} bind:this={heading} tabindex="-1">{t('team-ws-open-title')}</h2>
-    {#if preview === null}
+    {#if start === 'start'}
+      <p>{t('team-ws-start-intro')}</p>
+      <label>
+        {t('team-ws-open-name')}
+        <input type="text" maxlength="80" bind:value={name} />
+      </label>
+    {:else if start === 'read_only'}
+      <p>{t('team-ws-start-read-only')}</p>
+    {:else if preview === null}
       <label>
         {t('team-ws-open-address')}
         <input type="text" bind:value={address} aria-invalid={addressInvalid} aria-describedby={addressInvalid ? `${headingId}-invalid` : undefined} />
@@ -155,7 +188,11 @@
 
     <div class="dialog-buttons">
       <button type="button" bind:this={cancelButton} onclick={onclose}>{t('confirm-cancel')}</button>
-      {#if preview === null}
+      {#if start === 'start'}
+        <button type="submit" class="go" disabled={busy || !nameAllowed(name)}>{t('team-ws-start-verb')}</button>
+      {:else if start === 'read_only'}
+        <!-- No main action: the person can only read this repository (SM-TW-ER-1). -->
+      {:else if preview === null}
         <button type="submit" class="go" disabled={busy || address.trim() === ''}>{t('team-ws-open-continue')}</button>
       {:else}
         <button type="submit" class="go" disabled={!canOpen}>{t('team-ws-open-verb')}</button>

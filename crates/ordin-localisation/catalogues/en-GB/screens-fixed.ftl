@@ -322,6 +322,10 @@ team-ws-agent-already-here = Already on this computer
 team-ws-agent-not-found = Not in your agent library, so it won't be added
 team-ws-open-intro = Opening links these places with your own sign-ins and gives these agents the access shown. Your conversations stay yours.
 team-ws-open-verb = Open
+# SM-TW-ER-1: a repository that holds no team workspace yet.
+team-ws-start-intro = This repository doesn't hold a team workspace yet. Start one here, and everyone who can open the repository can join it.
+team-ws-start-verb = Start team workspace
+team-ws-start-read-only = This repository doesn't hold a team workspace yet, and you can only read it. Ask someone who can change it to start one.
 team-ws-busy-opening = Opening the team workspace…
 team-ws-header = Team workspace: { $folder }
 team-ws-proposed = Waiting for your approval to share

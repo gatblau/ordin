@@ -3865,3 +3865,25 @@ Scenario: Edge — the main Applications folder is not writable and holds an old
   When the person chooses Move ordin
   Then the copy is ~/Applications/ordin.app and the older copy in /Applications is left in place
 ```
+
+## Amendment 2026-12-11 — The app's switch starts on (DSK-DR-1) (ADR-140; Draft)
+
+> **Status:** Draft, 2026-12-11. Source: RFC 30, HLD ADR-140 item 1 (revision 0.98.0). **derivedFromHld:** 0.98.0. Amends DSK-AU-1 and DSK-AU-3 (not yet built).
+
+- **DSK-DR-1** `AutonomyPreferences::default()` is `enabled: true`. A preferences file without the `autonomy` key, a new install and an upgrade read `enabled: true`. A file holding `enabled: false` keeps it. DSK-AU-3's refusal of `workspaces.set_autonomy { on: true }` while the app's switch is off is kept.
+
+```gherkin
+Feature: The app's switch starts on (DSK-DR-1)
+  Scenario: A new install answers for the person
+    Given no preferences file
+    When the program starts
+    Then set_autonomy_enabled(true) is called before the first crew can start
+  Scenario: A person's off is kept
+    Given the preferences file holds autonomy.enabled false
+    When the program starts
+    Then set_autonomy_enabled(false) is called
+```
+
+### Gaps
+
+None.

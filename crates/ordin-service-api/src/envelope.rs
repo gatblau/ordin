@@ -309,6 +309,7 @@ fn own_error(
         action: action.or_else(|| sentences.action(code)),
         reference: None,
         held_by_run: None,
+        can_start: None,
     }
 }
 

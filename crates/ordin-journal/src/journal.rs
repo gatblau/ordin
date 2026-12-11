@@ -24,6 +24,8 @@ const MAX_EVENT_BYTES: usize = 262_144;
 const SINK_QUEUE: usize = 1_024;
 /// `events_since` returns 1 to 1,000 events per call (Internal Logic 5.6).
 const MAX_EVENTS_PER_READ: u32 = 1_000;
+/// `PROGRESS_LINES_KEPT` in the window store (JA-PG-1).
+const MAX_PROGRESS_LINES: u32 = 200;
 /// Event sequencing across PostgreSQL instances (Internal Logic 4.2; constant chosen there).
 const EVENT_LOCK_KEY: i64 = 7_243_100_002;
 /// The scaled shape's cross-instance poll (Internal Logic 5.5).
@@ -566,6 +568,38 @@ impl Journal {
                 })
             })
             .collect()
+    }
+
+    /// The newest `limit` `run_progress` events of one run, oldest first (1..=200).
+    // spec: ordin-desktop/components/JournalAndArtefactStore#JA-PG-1
+    pub async fn progress_of(
+        &self,
+        run_id: ordin_types::RunId,
+        limit: u32,
+    ) -> Result<Vec<JournalEvent>, JournalError> {
+        let limit = i64::from(limit.clamp(1, MAX_PROGRESS_LINES));
+        let rows = db::fetch_all(
+            &self.inner.store,
+            "SELECT seq, {t:at}, kind, {s:data} FROM journal_events \
+             WHERE run_id = $1{uuid} AND kind = 'run_progress' ORDER BY seq DESC LIMIT $2",
+            &[Arg::Text(run_id.to_string()), Arg::Int(limit)],
+        )
+        .await
+        .map_err(|_| JournalError::Unavailable)?;
+        let mut events = rows
+            .iter()
+            .map(|row| {
+                Ok(JournalEvent {
+                    backend: self.inner.backend,
+                    seq: codec::u64_of(row.int(0)?)?,
+                    at: codec::ts(&row.text(1)?)?,
+                    kind: row.text(2)?,
+                    data: codec::from_json(&row.text(3)?)?,
+                })
+            })
+            .collect::<Result<Vec<_>, JournalError>>()?;
+        events.reverse();
+        Ok(events)
     }
 
     /// The highest sequence number appended so far (0 before the first event).

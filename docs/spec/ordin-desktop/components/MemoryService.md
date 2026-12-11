@@ -4371,3 +4371,29 @@ Feature: A fact reads as a sentence (MEM-ST-1 to MEM-ST-9)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-11 — "own" works without Team Knowledge, and a refused folder is named (MEM-RCF-1, MEM-RCF-2) (plan 38 Phase 5; Approved by the user 2026-12-11)
+
+> Found by the release-3 smoke test: `recall` with `folders` failed with `MEM_FOLDER_UNKNOWN` on every desktop build, because the program sets no `MemoryFolders` (the `team-knowledge` switch is off), and §5 (changed) step 2 refused every name in that case, including `"own"`, which the tool description offers. Every other section stays in force except where named below.
+
+- **MEM-RCF-1 "own" without `MemoryFolders`.** §5 (changed) step 2 is amended: when no `MemoryFolders` is set and the caller has a workspace, `folders` consisting only of `"own"` restricts the recall to collection `""` (the workspace's own facts, which `remember` keeps there); any other name → `MEM_FOLDER_UNKNOWN`. A caller with no workspace (agent profile) is refused as before.
+- **MEM-RCF-2 The refusal names the folder.** `MemoryService::folder_unknown_sentence(workspace_id, folders) -> String` gives the Error Table's sentence "No folder named "<name>" here; use a folder name recall returned, or "own"." `<name>` is the name `collections_for` refused; with no `MemoryFolders`, the first name that is not `"own"`; else the first name. The tool provider's `recall` uses it for its `MEM_FOLDER_UNKNOWN` failure, and a program that answers the model itself (OrdinHost.md OH-RCF-1) calls it.
+
+```gherkin
+Feature: Recall by folder without Team Knowledge (MEM-RCF-1, MEM-RCF-2)
+
+  Scenario: Happy path — "own" with no MemoryFolders
+    Given no MemoryFolders is set and W keeps a fact
+    When Ordin recalls with folders ["own"]
+    Then the fact is returned
+
+  Scenario: Error — another folder with no MemoryFolders
+    Given no MemoryFolders is set
+    When Ordin recalls with folders ["own", "sales"]
+    Then it fails with MEM_FOLDER_UNKNOWN
+    And folder_unknown_sentence names "sales"
+```
+
+### Gaps
+
+None.

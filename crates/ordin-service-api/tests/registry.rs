@@ -14,7 +14,8 @@ use ordin_types::error_registry::{lookup, owns_prefix};
 // 492 with files.save_exports (DSK-EXA-1); 493 with workspaces.file_link (SVC-LF-1).
 // 498 with the five group commands (SVC-GR-1 to SVC-GR-5).
 // +3 −1 after ADR-136 (SVC-FBR-1, SVC-FBR-2).
-const ROWS: usize = if cfg!(feature = "minutes") { 518 } else { 498 };
+// +1 after team_knowledge.start_workspace (SVC-TW-ER-1).
+const ROWS: usize = if cfg!(feature = "minutes") { 519 } else { 499 };
 
 #[test]
 fn every_code_is_registered_under_this_crate() {
@@ -110,8 +111,9 @@ fn budgets_follow_the_notes() {
     // commands (SVC-CL-7 of the clone amendment). One more with projects.set_language_server_path
     // (SVC-CG-1). Four more with the workflow-branch commands (SVC-CG-1). Two more with
     // projects.check_language_helper and projects.install_language_helper (SVC-LH-1). One more
-    // with runs.steer (SVC-CG-2). One more with projects.coding_task (SVC-CG-5).
-    assert_eq!(others, if cfg!(feature = "minutes") { 498 } else { 480 });
+    // with runs.steer (SVC-CG-2). One more with projects.coding_task (SVC-CG-5). One more with
+    // team_knowledge.start_workspace (SVC-TW-ER-1).
+    assert_eq!(others, if cfg!(feature = "minutes") { 499 } else { 481 });
 }
 
 #[test]
@@ -142,10 +144,11 @@ fn person_only_commands_are_catalogue_commands() {
     // (SVC-CONF-TOKEN-2). One more with workspaces.file_link (SVC-LF-3). Four more with the group
     // commands that change groups (SVC-GR-7). One more with workspaces.set_workflow_commit (SVC-CG-4). Three more with projects.bring_in_branch,
     // projects.push_branch and projects.remove_branch (SVC-CG-4). One more with
-    // projects.install_language_helper (SVC-LH-1). One more with runs.steer (SVC-CG-4).
+    // projects.install_language_helper (SVC-LH-1). One more with runs.steer (SVC-CG-4). One more
+    // with team_knowledge.start_workspace (SVC-TW-ER-1).
     assert_eq!(
         PERSON_ONLY_COMMANDS.len(),
-        if cfg!(feature = "minutes") { 55 } else { 48 }
+        if cfg!(feature = "minutes") { 56 } else { 49 }
     );
     for name in PERSON_ONLY_COMMANDS {
         let meta = command(name).unwrap_or_else(|| panic!("{name} in the catalogue"));

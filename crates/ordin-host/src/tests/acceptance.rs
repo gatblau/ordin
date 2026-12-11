@@ -6097,6 +6097,349 @@ async fn security_the_steering_text_is_not_journalled() {
     assert!(!steered[0].summary.contains("secret plan"));
 }
 
+// ---- OH-TALK: Ordin answers "how is it going?" and passes a note to a working agent
+
+/// OH-TALK: a task run of `agent` in the fixture's workspace in `state` (not a coding run).
+fn task_run(f: &Fixture, agent: &DirectoryAgent, state: &str, pause: Option<&str>) -> RunId {
+    let (run_id, _) = stopped_task(f, f.ws, agent, state);
+    if let Some(reason) = pause {
+        let mut stored = f.supervisor.stored.lock().unwrap();
+        let entry = stored.get_mut(&run_id).expect("stored");
+        entry.0.pause_reason = serde_json::from_value(json!(reason)).unwrap();
+    }
+    run_id
+}
+
+fn progress_args(run_id: Option<RunId>, lines: Option<u32>) -> crate::types::TaskProgressArgs {
+    crate::types::TaskProgressArgs { run_id, lines }
+}
+
+fn tell_args(run_id: RunId, note: &str) -> crate::types::TellTaskArgs {
+    crate::types::TellTaskArgs {
+        run_id,
+        note: note.to_owned(),
+    }
+}
+
+// Scenario: Happy path — the latest steps of a running task (OH-TALK-2)
+// spec: ordin-desktop/components/OrdinHost#OH-TALK-2
+#[tokio::test]
+async fn happy_path_task_progress_lists_the_latest_steps_of_a_running_task() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = task_run(&f, &a, "running", None);
+    f.journal.progress.lock().unwrap().insert(
+        run,
+        vec![
+            "Reading the quotes".to_owned(),
+            "Comparing prices".to_owned(),
+            "Drafting the summary".to_owned(),
+        ],
+    );
+    f.host.start_following(f.ws, run, a.agent_instance_id);
+    let out = f
+        .host
+        .task_progress(f.ws, progress_args(None, None))
+        .await
+        .expect("answered");
+    assert!(out.text.contains("running"), "{}", out.text);
+    let reading = out.text.find("Reading the quotes").expect("first step");
+    let comparing = out.text.find("Comparing prices").expect("second step");
+    let drafting = out.text.find("Drafting the summary").expect("third step");
+    assert!(reading < comparing && comparing < drafting, "oldest first");
+    // `lines` keeps only the newest.
+    let out = f
+        .host
+        .task_progress(f.ws, progress_args(Some(run), Some(1)))
+        .await
+        .unwrap();
+    assert!(out.text.contains("Drafting the summary"));
+    assert!(!out.text.contains("Reading the quotes"));
+}
+
+// Scenario: Edge case — nothing is running (OH-TALK-2)
+#[tokio::test]
+async fn edge_case_task_progress_with_nothing_running() {
+    let (f, _, _) = background().await;
+    f.open().await;
+    let out = f
+        .host
+        .task_progress(f.ws, progress_args(None, None))
+        .await
+        .unwrap();
+    assert_eq!(out.text, "Nothing is running here now.");
+}
+
+// Edge case: a task with no steps yet, and one that has finished (OH-TALK-2)
+#[tokio::test]
+async fn edge_case_task_progress_with_no_steps_and_a_finished_task() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = task_run(&f, &a, "running", None);
+    let out = f
+        .host
+        .task_progress(f.ws, progress_args(Some(run), None))
+        .await
+        .unwrap();
+    assert!(out.text.contains("No steps reported yet."), "{}", out.text);
+    let done = task_run(&f, &a, "completed", None);
+    let out = f
+        .host
+        .task_progress(f.ws, progress_args(Some(done), None))
+        .await
+        .unwrap();
+    assert!(
+        out.text.contains("ended. Finished: completed."),
+        "{}",
+        out.text
+    );
+}
+
+// Row: `lines` outside 1–20, or `note` empty or over 4,000 characters
+// spec: ordin-desktop/components/OrdinHost#OH-TALK-3
+#[tokio::test]
+async fn error_case_task_tools_refuse_bad_lines_or_note() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = task_run(&f, &a, "running", None);
+    for lines in [0, 21] {
+        let e = f
+            .host
+            .task_progress(f.ws, progress_args(Some(run), Some(lines)))
+            .await
+            .unwrap_err();
+        assert_eq!(e.code, "OH_INPUT_INVALID");
+    }
+    for note in [String::new(), "x".repeat(4_001)] {
+        let e = f
+            .host
+            .tell_task(f.ws, tell_args(run, &note))
+            .await
+            .unwrap_err();
+        assert_eq!(e.code, "OH_INPUT_INVALID");
+    }
+    assert!(f.supervisor.told.lock().unwrap().is_empty());
+}
+
+// Scenario: Happy path — a note reaches the running task (OH-TALK-3)
+#[tokio::test]
+async fn happy_path_tell_task_passes_the_note_to_that_run_only() {
+    let (f, a, b) = background().await;
+    f.open().await;
+    let run_a = task_run(&f, &a, "running", None);
+    let _run_b = task_run(&f, &b, "running", None);
+    let turns_before = f.supervisor.turns.lock().unwrap().len();
+    let out = f
+        .host
+        .tell_task(f.ws, tell_args(run_a, "Use the blue template"))
+        .await
+        .expect("passed on");
+    assert!(
+        out.text.starts_with("Passed on.") && out.text.ends_with("will read it at its next step."),
+        "{}",
+        out.text
+    );
+    assert_eq!(
+        f.supervisor.told.lock().unwrap().as_slice(),
+        &[(run_a, "Use the blue template".to_owned())]
+    );
+    assert_eq!(f.supervisor.turns.lock().unwrap().len(), turns_before);
+}
+
+// Scenario: Error case — the task has finished (OH-TALK-3, OH-TALK-4)
+// Row: The run has ended
+// spec: ordin-desktop/components/OrdinHost#OH-TALK-4
+#[tokio::test]
+async fn error_case_tell_task_on_a_finished_task() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = task_run(&f, &a, "completed", None);
+    let e = f
+        .host
+        .tell_task(f.ws, tell_args(run, "too late"))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code, "OH_RUN_ENDED");
+    assert_eq!(
+        e.message,
+        "This run has finished; start a new one to change it."
+    );
+    assert!(!e.retryable);
+    // The Supervisor's own answer for a run that ended between the read and the call.
+    let run = task_run(&f, &a, "running", None);
+    f.f.always("supervisor.tell", "SUP_RUN_ENDED", false);
+    let e = f
+        .host
+        .tell_task(f.ws, tell_args(run, "too late"))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code, "OH_RUN_ENDED");
+    assert!(
+        f.supervisor.told.lock().unwrap().is_empty(),
+        "nothing is queued"
+    );
+}
+
+// Row: The run waits to start
+#[tokio::test]
+async fn error_case_tell_task_on_a_task_that_waits_to_start() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = task_run(&f, &a, "queued", None);
+    let e = f
+        .host
+        .tell_task(f.ws, tell_args(run, "first"))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code, "OH_STEER_NOT_STARTED");
+    assert!(f.supervisor.told.lock().unwrap().is_empty());
+}
+
+// Scenario: Error case — the agent cannot take notes (OH-TALK-3)
+// Row: The agent cannot take a message while it works
+#[tokio::test]
+async fn error_case_tell_task_on_an_agent_that_takes_no_note() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = task_run(&f, &a, "running", None);
+    f.f.always("supervisor.tell", "SUP_VERB_NOT_OFFERED", false);
+    let e = f
+        .host
+        .tell_task(f.ws, tell_args(run, "stop"))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code, "OH_STEER_UNSUPPORTED");
+    assert!(e.message.contains("can't take a message while it works"));
+}
+
+// Row: The run is live but not taking messages
+#[tokio::test]
+async fn error_case_tell_task_on_a_task_not_taking_notes() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = task_run(&f, &a, "running", None);
+    f.f.always("supervisor.tell", "SUP_RUN_NOT_RUNNING", false);
+    let e = f
+        .host
+        .tell_task(f.ws, tell_args(run, "hello"))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code, "OH_TASK_NOT_TAKING_NOTES");
+    assert_eq!(
+        e.message,
+        "The task can't take a note right now; try again in a moment."
+    );
+}
+
+// Scenario: Error case — the task waits for the person's answer (OH-TALK-3)
+// Row: The run is paused on the person's question
+#[tokio::test]
+async fn error_case_tell_task_on_a_task_waiting_for_an_answer() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = task_run(&f, &a, "paused", Some("person"));
+    let turns_before = f.supervisor.turns.lock().unwrap().len();
+    let e = f
+        .host
+        .tell_task(f.ws, tell_args(run, "Use the helper"))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code, "OH_TASK_WAITS_FOR_ANSWER");
+    assert!(f.supervisor.told.lock().unwrap().is_empty());
+    assert_eq!(
+        f.supervisor.turns.lock().unwrap().len(),
+        turns_before,
+        "the question is not answered"
+    );
+}
+
+// Scenario: Error case — another workspace's run (OH-TALK-2, OH-TALK-3)
+// Row: The run is unknown or of another workspace
+#[tokio::test]
+async fn error_case_task_tools_on_another_workspace_s_run() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let (other, _) = stopped_task(&f, ordin_types::WorkspaceId::new(), &a, "running");
+    let e = f
+        .host
+        .task_progress(f.ws, progress_args(Some(other), None))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code, "OH_RUN_UNKNOWN");
+    let e = f
+        .host
+        .tell_task(f.ws, tell_args(other, "hello"))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code, "OH_RUN_UNKNOWN");
+    let e = f
+        .host
+        .tell_task(f.ws, tell_args(RunId::new(), "hello"))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code, "OH_RUN_UNKNOWN");
+    assert!(f.supervisor.told.lock().unwrap().is_empty());
+}
+
+// Row: The Supervisor or journal fails otherwise
+#[tokio::test]
+async fn error_case_task_tools_when_a_dependency_fails() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = task_run(&f, &a, "running", None);
+    f.f.always("journal.progress_lines", "JA_DATASTORE_UNAVAILABLE", true);
+    let e = f
+        .host
+        .task_progress(f.ws, progress_args(Some(run), None))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code, "OH_DEPENDENCY_FAILED");
+    f.f.always("supervisor.tell", "SUP_DATASTORE_UNAVAILABLE", true);
+    let e = f
+        .host
+        .tell_task(f.ws, tell_args(run, "hello"))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code, "OH_DEPENDENCY_FAILED");
+}
+
+// Scenario: Security — the note is not logged (OH-TALK-5)
+// spec: ordin-desktop/components/OrdinHost#OH-TALK-5
+#[tokio::test]
+async fn security_the_note_is_not_journalled() {
+    let (f, a, _) = background().await;
+    f.open().await;
+    let run = task_run(&f, &a, "running", None);
+    f.host
+        .tell_task(f.ws, tell_args(run, "secret plan"))
+        .await
+        .unwrap();
+    for e in f.journal.entries.lock().unwrap().iter() {
+        assert!(!e.data.to_string().contains("secret plan"));
+        assert!(!e.summary.contains("secret plan"));
+    }
+    for (_, data) in f.journal.events.lock().unwrap().iter() {
+        assert!(!data.to_string().contains("secret plan"));
+    }
+}
+
+// OH-TALK-1: both tools are in Ordin's tool table.
+// spec: ordin-desktop/components/OrdinHost#OH-TALK-1
+#[test]
+fn both_talk_tools_are_in_the_tool_table() {
+    let names: Vec<String> = crate::tools::specs(None)
+        .into_iter()
+        .map(|s| s.name)
+        .collect();
+    assert!(names.iter().any(|n| n == "task_progress"));
+    assert!(names.iter().any(|n| n == "tell_task"));
+    for s in crate::tools::specs(None) {
+        if s.name == "task_progress" || s.name == "tell_task" {
+            assert!(s.argument_form.chars().count() <= 300);
+        }
+    }
+}
+
 // Scenario: Ordin is told to hand code work in a linked repository to an agent (OH-CODE-1)
 // spec: ordin-desktop/components/OrdinHost#OH-CODE-1
 #[tokio::test]

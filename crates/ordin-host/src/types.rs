@@ -32,7 +32,8 @@ use crate::error::OhError;
 // spec: ordin-desktop/components/OrdinHost#OH-TOP-2
 // spec: ordin-desktop/components/OrdinHost#OH-ST-3
 // spec: ordin-desktop/components/OrdinHost#OH-CMD-3
-pub const FIXED_INSTRUCTIONS_VERSION: &str = "1.7.0";
+// spec: ordin-desktop/components/OrdinHost#OH-TALK-6
+pub const FIXED_INSTRUCTIONS_VERSION: &str = "1.8.0";
 
 #[derive(Debug, Clone)]
 pub struct OrdinHostConfig {
@@ -661,6 +662,29 @@ pub struct WritePageArgs {
 pub struct FindAgentArgs {
     /// 1–500.
     pub need: String,
+}
+
+/// OH-TALK-1: `task_progress(run_id?, lines?)`.
+// spec: ordin-desktop/components/OrdinHost#OH-TALK-1
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TaskProgressArgs {
+    /// The task's run; without it, every task still running in the workspace.
+    #[serde(default)]
+    pub run_id: Option<RunId>,
+    /// 1–20, default 5.
+    #[serde(default)]
+    pub lines: Option<u32>,
+}
+
+/// OH-TALK-1: `tell_task(run_id, note)`.
+// spec: ordin-desktop/components/OrdinHost#OH-TALK-1
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TellTaskArgs {
+    pub run_id: RunId,
+    /// 1–4,000 characters.
+    pub note: String,
 }
 
 /// OH-FIND-2: `find_files(name, limit?)`.

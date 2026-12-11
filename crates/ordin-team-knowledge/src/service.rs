@@ -149,7 +149,8 @@ pub(crate) struct Local {
 /// The folder at a fetched tip.
 #[derive(Debug, Clone)]
 pub(crate) struct Tip {
-    pub commit: Oid,
+    /// `None` for a repository with no branch yet (TW-ER-1).
+    pub commit: Option<Oid>,
     pub files: BTreeMap<String, Oid>,
 }
 
@@ -397,7 +398,7 @@ impl TeamKnowledgeService {
         host: &str,
         repository: &str,
         branch: &str,
-    ) -> Result<Oid, TeamError> {
+    ) -> Result<Option<Oid>, TeamError> {
         let url = self.remote_url(host, repository);
         let mut attempt = 0;
         loop {
@@ -451,9 +452,16 @@ impl TeamKnowledgeService {
     pub(crate) async fn tip_files(
         &self,
         path: PathBuf,
-        tip: Oid,
+        tip: Option<Oid>,
         folder: &str,
     ) -> Result<Tip, TeamError> {
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-ER-1
+        let Some(tip) = tip else {
+            return Ok(Tip {
+                commit: None,
+                files: BTreeMap::new(),
+            });
+        };
         let folder = folder.to_owned();
         let files = tokio::task::spawn_blocking(move || {
             let repo = git2::Repository::open_bare(&path).map_err(|_| GitFailure::Disk)?;
@@ -462,7 +470,10 @@ impl TeamKnowledgeService {
         .await
         .map_err(|_| TeamError::permanent("TEAM_CLONE_FAILED"))?
         .map_err(|_| TeamError::permanent("TEAM_CLONE_FAILED"))?;
-        Ok(Tip { commit: tip, files })
+        Ok(Tip {
+            commit: Some(tip),
+            files,
+        })
     }
 
     /// Blobs read from the clone, each bounded by `max`; a blob over the bound reads as `None`.

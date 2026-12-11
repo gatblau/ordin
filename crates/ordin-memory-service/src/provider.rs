@@ -515,14 +515,9 @@ impl MemoryToolProvider {
     }
 
     async fn folder_message(&self, ctx: &ToolCallContext, folders: &[String]) -> String {
-        let named = match self.inner.folders() {
-            Some(known) => known.collections_for(ctx.workspace_id, folders).await.err(),
-            None => None,
-        };
-        let name = named
-            .or_else(|| folders.first().cloned())
-            .unwrap_or_default();
-        format!("No folder named \"{name}\" here; use a folder name recall returned, or \"own\".")
+        self.inner
+            .folder_unknown_sentence(ctx.workspace_id, folders)
+            .await
     }
 
     async fn recall(

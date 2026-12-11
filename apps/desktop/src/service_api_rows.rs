@@ -843,7 +843,10 @@ macro_rules! delegate {
         let input = $input;
         let p0 = $api.restate(input.run_id)?;
         let out = m.get(p0).await.map_err(|e| $api.module_error(e))?;
-        $api.restate(out)
+        // spec: ordin-desktop/components/ServiceApi#SVC-PG-1
+        let mut view: ::ordin_service_api::commands::runs::RunView = $api.restate(out)?;
+        view.progress = $api.run_progress_so_far(input.run_id).await;
+        Ok(view)
     }};
     ($api:expr, $ctx:expr, $input:expr, runs_try_again) => {{
         // runs.try_again: ordin-host `try_again_run` (OrdinHost.md OH-TA-1; ServiceApi.md SVC-TA-1)

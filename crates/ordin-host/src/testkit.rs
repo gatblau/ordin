@@ -748,6 +748,8 @@ pub struct FakeJournal {
     pub unknown_outcome: Mutex<Vec<RunId>>,
     /// What `run_code` answers, by run (OH-DLG-2).
     pub run_codes: Mutex<HashMap<RunId, String>>,
+    /// What `progress_lines` answers, by run, oldest first (OH-TALK-2).
+    pub progress: Mutex<HashMap<RunId, Vec<String>>>,
     /// The minutes `keep_minutes` was asked to keep (OH-MIN-2).
     #[cfg(feature = "minutes")]
     pub minutes: Mutex<Vec<ordin_journal::NewMinutes>>,
@@ -844,6 +846,18 @@ impl JournalPort for FakeJournal {
     async fn run_code(&self, run_id: RunId) -> Result<Option<String>, DepError> {
         self.f.check("journal.run_code")?;
         Ok(self.run_codes.lock().unwrap().get(&run_id).cloned())
+    }
+    async fn progress_lines(&self, run_id: RunId, limit: u32) -> Result<Vec<String>, DepError> {
+        self.f.check("journal.progress_lines")?;
+        let all = self
+            .progress
+            .lock()
+            .unwrap()
+            .get(&run_id)
+            .cloned()
+            .unwrap_or_default();
+        let skip = all.len().saturating_sub(limit as usize);
+        Ok(all.into_iter().skip(skip).collect())
     }
 }
 
@@ -1613,6 +1627,9 @@ impl LocalisationPort for FakeLocalisation {
             LocMessage::TurnNoAnswer => {
                 return "I didn't get an answer back this time. Please send your message again. If it keeps happening, choose Save logs for support… in Settings › Diagnostics.".to_owned();
             }
+            LocMessage::TurnNoAnswerStillWorking { agents } => {
+                return format!("I lost track of this reply, but work is still going: {agents}. I'll tell you here when it finishes.");
+            }
             LocMessage::OutputFolderUnsorted => return "Unsorted".to_owned(),
             LocMessage::TaskLost { agent } => {
                 return format!("Ordin lost track of {agent}'s task, so its end won't be shown here. Its files are still saved in the workspace's folder.");
@@ -1742,6 +1759,7 @@ impl Fakes {
             artefact_names: Mutex::new(vec![]),
             unknown_outcome: Mutex::new(vec![]),
             run_codes: Mutex::new(HashMap::new()),
+            progress: Mutex::new(HashMap::new()),
             #[cfg(feature = "minutes")]
             minutes: Mutex::new(vec![]),
         });

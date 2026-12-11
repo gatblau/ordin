@@ -195,6 +195,7 @@ progress-count-so-far = Actions effectuées jusqu'ici : { $done }
 progress-count-percent = Éléments traités : { $done } sur { $total } · { $percent } %
 progress-running-for-seconds = En cours depuis { $seconds } s
 progress-doing = En cours : { $line }
+progress-member-now = { $agent } : { $sentence }
 progress-stop-note = Arrêter — les fichiers écrits jusqu'ici sont conservés
 progress-every-week = Chaque semaine…
 

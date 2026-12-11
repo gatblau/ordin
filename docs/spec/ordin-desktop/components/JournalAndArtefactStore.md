@@ -2021,3 +2021,28 @@ The scenario runs on SQLite and on PostgreSQL (`crates/ordin-journal/tests/hoste
 ### Gaps
 
 None.
+
+## Amendment 2026-12-11 — Reading a run's progress so far (JA-PG-1) (plan 38 Phase 2; ScreensModule.md SM-PG-6; Approved by the user 2026-12-11)
+
+> Evidence read: `crates/ordin-journal/src/sql/sqlite_v1.sql:20` and `postgres_v1.sql:10` (`journal_events_run ON journal_events (run_id, seq) WHERE run_id IS NOT NULL`); `crates/ordin-journal/src/journal.rs:288` (`append_event`), `:504` (`events_since`); `crates/ordin-journal/src/plans.rs:218` (`current_plan`); `crates/ordin-session-supervisor/src/run.rs:702-713` (the supervisor journals each `RunEvent::Progress` as `run_progress`).
+
+- **JA-PG-1** `Journal` gains `pub async fn progress_of(&self, run_id: RunId, limit: u32) -> Result<Vec<JournalEvent>, JournalError>`. It returns the newest `limit` events of kind `run_progress` whose `run_id` is `run_id`, oldest first, read through the existing index `journal_events_run`. `limit` is clamped to 1..=200, which is `PROGRESS_LINES_KEPT` in the window store. A run with no progress gives an empty list. A store failure is `JournalError::Unavailable`, as for `events_since`. No schema change.
+
+```gherkin
+Feature: Reading a run's progress so far (JA-PG-1)
+
+  Scenario: Happy path — the newest lines, oldest first
+    Given run R has 250 run_progress events
+    When progress_of(R, 200) is called
+    Then it returns R's newest 200 run_progress events in seq order
+
+  Scenario: Edge case — no progress yet
+    Given run R has no run_progress events
+    When progress_of(R, 200) is called
+    Then it returns an empty list
+
+  Scenario: Error — the store is unavailable
+    Given the journal's store cannot be read
+    When progress_of(R, 200) is called
+    Then it fails with JournalError::Unavailable
+```

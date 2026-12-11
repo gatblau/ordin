@@ -2007,11 +2007,13 @@ fn edge_the_directory_tells_ordin_to_fill_a_tasks_inputs() {
 // spec: ordin-desktop/components/OrdinHost#OH-TF-6
 // Advanced to 1.4.0 by OH-TOP-2 (amended January 2026 (user decision; Approved by the user January 2026)).
 // spec: ordin-desktop/components/OrdinHost#OH-TOP-2
-// Advanced to 1.6.0 by OH-CMD-3, then to 1.7.0 by ADR-138 (find_files and save_in).
+// Advanced to 1.6.0 by OH-CMD-3, then to 1.7.0 by ADR-138 (find_files and save_in), then to
+// 1.8.0 by OH-TALK-6 (task_progress and tell_task).
 // spec: ordin-desktop/components/OrdinHost#OH-CMD-3
+// spec: ordin-desktop/components/OrdinHost#OH-TALK-6
 #[test]
-fn edge_the_fixed_instructions_version_is_1_7_0() {
-    assert_eq!(crate::FIXED_INSTRUCTIONS_VERSION, "1.7.0");
+fn edge_the_fixed_instructions_version_is_1_8_0() {
+    assert_eq!(crate::FIXED_INSTRUCTIONS_VERSION, "1.8.0");
 }
 
 // Scenario: Happy path — Dismiss on a task's form starts nothing and Ordin is told (OH-DIS-2)

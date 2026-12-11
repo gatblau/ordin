@@ -229,6 +229,9 @@ pub(crate) struct State {
     pub crew_starts: HashMap<WorkspaceId, Arc<tokio::sync::Mutex<()>>>,
     /// OH-CLS-1: the workspaces already told what happened while ordin was closed.
     pub closed_told: std::collections::HashSet<WorkspaceId>,
+    /// OH-SIL-5: the delegated runs `follow_task` is following, by workspace, in the order they
+    /// started, with their agents.
+    pub following: HashMap<WorkspaceId, Vec<(RunId, ordin_types::AgentInstanceId)>>,
     /// OH-MIN-1: the minutes runs in progress, by run.
     #[cfg(feature = "minutes")]
     pub minutes_runs: HashMap<RunId, crate::minutes::MinutesRun>,
@@ -1156,7 +1159,10 @@ impl OrdinHost {
         let (Some(_), Some(conv)) = (failure, conv) else {
             return;
         };
-        let text = self.ports.localisation.message(&LocMessage::TurnNoAnswer);
+        let text = self
+            .ports
+            .localisation
+            .message(&self.no_answer_message(workspace_id).await);
         let block = Block::Message(MessageBlock {
             text: cut_chars(&text, MESSAGE_MAX_CHARS),
             attachments: vec![],
@@ -1172,6 +1178,63 @@ impl OrdinHost {
                 code = e.code().as_str(),
                 "ordin_host.turn_failure_not_shown"
             );
+        }
+    }
+
+    /// OH-SIL-5: OH-SIL-1's message, or the one naming the delegated work still running in the
+    /// workspace — each agent once, in the order its runs started.
+    // spec: ordin-desktop/components/OrdinHost#OH-SIL-5
+    async fn no_answer_message(&self, workspace_id: WorkspaceId) -> LocMessage {
+        let agents: Vec<ordin_types::AgentInstanceId> = {
+            let state = lock(&self.state);
+            let mut seen = Vec::new();
+            for (_, agent) in state.following.get(&workspace_id).into_iter().flatten() {
+                if !seen.contains(agent) {
+                    seen.push(*agent);
+                }
+            }
+            seen
+        };
+        if agents.is_empty() {
+            return LocMessage::TurnNoAnswer;
+        }
+        let mut names = Vec::with_capacity(agents.len());
+        for agent in agents {
+            let name = match self.directory_hit(workspace_id, &agent.to_string()).await {
+                Ok(Some(a)) => a.display_name,
+                _ => "The agent".to_owned(),
+            };
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        LocMessage::TurnNoAnswerStillWorking {
+            agents: names.join(", "),
+        }
+    }
+
+    /// OH-SIL-5: the delegated run `run_id` is followed from now on.
+    pub(crate) fn start_following(
+        &self,
+        workspace_id: WorkspaceId,
+        run_id: RunId,
+        agent: ordin_types::AgentInstanceId,
+    ) {
+        lock(&self.state)
+            .following
+            .entry(workspace_id)
+            .or_default()
+            .push((run_id, agent));
+    }
+
+    /// OH-SIL-5: the following of the delegated run `run_id` has ended.
+    pub(crate) fn stop_following(&self, workspace_id: WorkspaceId, run_id: RunId) {
+        let mut state = lock(&self.state);
+        if let Some(runs) = state.following.get_mut(&workspace_id) {
+            runs.retain(|(r, _)| *r != run_id);
+            if runs.is_empty() {
+                state.following.remove(&workspace_id);
+            }
         }
     }
 

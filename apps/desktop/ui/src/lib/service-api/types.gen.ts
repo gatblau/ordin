@@ -6458,6 +6458,19 @@ export interface RunProgress {
   line: string;
 }
 
+/** A run's progress so far, read from the journal for `runs.get` (SVC-PG-1). */
+export interface RunProgressSoFar {
+  /** The count of the newest of those lines. */
+  count?: (ProgressCount | null);
+  /** The highest journal sequence number the reply covers. */
+  last_seq: number;
+  /** The newest 200 progress lines at most, oldest first. */
+  lines: string[];
+  /** The current plan's version; `None` when the run has stated no plan. */
+  plan_version?: number | null;
+  steps: RunStep[];
+}
+
 export type RunState = "queued" | "running" | "paused" | "completed" | "failed" | "stopped_at_limit" | "cancelled" | "interrupted" | "abandoned" | "no_reply";
 
 export interface RunStep {
@@ -6492,6 +6505,8 @@ export interface RunUndone {
 export interface RunView {
   /** The run's coding task; `None` for a run with no coding task. */
   coding_task_id?: string | null;
+  /** What the run has done so far; `None` when the journal could not be read, or from a paired server that does not send it. */
+  progress?: (RunProgressSoFar | null);
   run: Run;
   startup?: StartUpReportItem[] | null;
   /** The task of a task run; `None` for any other origin. */
@@ -6735,6 +6750,8 @@ export interface ServiceApiVersion {
 export interface ServiceError {
   /** At most one repair action (07 — Error handling). */
   action?: (RepairAction | null);
+  /** Whether the person may start a team workspace in the folder; set only with `TEAM_WS_NOT_A_TEAM_WORKSPACE` from `team_knowledge.workspace_open_preview` (2C wire W-ER-1). */
+  can_start?: boolean | null;
   /** Stable code, never shown to the person (07 — Error handling). */
   code: string;
   /** The run whose task holds the item the command was refused on; set only with `FILE_MOVE_IN_USE` (2C wire W-HOLD-1). */
@@ -7968,6 +7985,15 @@ export interface TeamKnowledgeShareWorkspaceInput {
   choice: TeamFolderChoice;
   results: TeamResultsChoice;
   ws: string;
+}
+
+/** `team_knowledge.start_workspace` (SVC-TW-ER-1): the same fields as `open_workspace`. */
+export interface TeamKnowledgeStartWorkspaceInput {
+  branch: string;
+  /** The new workspace's name. */
+  name: string;
+  path: string;
+  url: string;
 }
 
 export interface TeamKnowledgeStatus {

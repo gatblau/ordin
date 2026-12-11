@@ -4356,3 +4356,157 @@ async fn error_a_conversation_that_cannot_be_deleted() {
     }
     assert_eq!(w.states().await, before, "nothing was deleted");
 }
+
+// ================================================================ OH-PG-1 (plan 38 Phase 2)
+
+// Scenario: Happy path — the card appears when the task starts (OH-PG-1)
+// spec: ordin-desktop/components/OrdinHost#OH-PG-1
+#[tokio::test]
+async fn a_delegated_task_shows_its_progress_card_when_it_starts() {
+    let w = world().await;
+    w.open().await;
+    let checker = agent("Quote Checker");
+    w.f.inspector.agents.lock().unwrap().push(checker.clone());
+    let out = w
+        .tool(
+            "delegate",
+            json!({"agent": checker.agent_instance_id.to_string(), "brief": "Check the Borealis quote."}),
+        )
+        .await
+        .expect("the task starts");
+    let run_id = out.structured.as_ref().unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    // The card is stored before the tool's result returns, so no wait is needed.
+    let bodies: Vec<String> = sqlx::query_scalar(
+        "SELECT body FROM ordin_blocks WHERE workspace_id = ? ORDER BY shown_at",
+    )
+    .bind(w.ws.to_string())
+    .fetch_all(&w.f.pool)
+    .await
+    .unwrap();
+    let cards: Vec<&String> = bodies
+        .iter()
+        .filter(|b| b.contains("\"plan_progress\"") && b.contains(&run_id))
+        .collect();
+    assert_eq!(cards.len(), 1, "one progress card for the run: {bodies:?}");
+}
+
+// ================================================================ OH-SIL-5 (plan 38 Phase 3)
+
+/// The Ordin messages saying work is still going, from the workspace's blocks.
+async fn still_working_messages(w: &W) -> Vec<String> {
+    let bodies: Vec<String> = sqlx::query_scalar("SELECT body FROM ordin_blocks")
+        .fetch_all(&w.f.pool)
+        .await
+        .unwrap();
+    bodies
+        .into_iter()
+        .filter(|b| b.contains("work is still going"))
+        .collect()
+}
+
+/// Delegates a task to "Quote Checker" and returns its run; the world's task script decides when it ends.
+async fn delegate_checker(w: &W) -> RunId {
+    let checker = agent("Quote Checker");
+    w.f.inspector.agents.lock().unwrap().push(checker.clone());
+    let out = w
+        .tool(
+            "delegate",
+            json!({"agent": checker.agent_instance_id.to_string(), "brief": "Check the Borealis quote."}),
+        )
+        .await
+        .expect("the task starts");
+    out.structured.as_ref().unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap()
+}
+
+/// Sends a message Ordin answers with no text, and waits for the turn to end.
+async fn empty_turn(w: &W) {
+    w.f.supervisor.respond(reply_with(""));
+    let _ = w
+        .host
+        .send_message(w.ws, "How is the quote going?".to_owned(), vec![])
+        .await;
+    w.settle().await;
+}
+
+// Scenario: Happy path — a delegated task is still running (OH-SIL-5)
+// spec: ordin-desktop/components/OrdinHost#OH-SIL-5
+#[tokio::test]
+async fn a_turn_without_an_answer_names_the_task_still_running() {
+    let w = world().await;
+    w.open().await;
+    w.settle().await;
+    // The task keeps running for the length of the test.
+    *w.sup.script.lock().unwrap() = Arc::new(|_, _| {
+        Box::pin(async {
+            tokio::time::sleep(Duration::from_secs(30)).await;
+            None
+        })
+    });
+    delegate_checker(&w).await;
+    empty_turn(&w).await;
+    let mut shown = Vec::new();
+    for _ in 0..100 {
+        shown = still_working_messages(&w).await;
+        if !shown.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(shown.len(), 1, "one message: {shown:?}");
+    assert!(shown[0].contains("Quote Checker"), "{shown:?}");
+    assert_eq!(no_answer_messages(&w).await, 0, "no \"send it again\"");
+}
+
+// Scenario: Edge case — nothing is still running (OH-SIL-5)
+// spec: ordin-desktop/components/OrdinHost#OH-SIL-5
+#[tokio::test]
+async fn a_turn_without_an_answer_and_no_task_running_keeps_the_old_message() {
+    let w = world().await;
+    w.open().await;
+    w.settle().await;
+    empty_turn(&w).await;
+    assert_eq!(no_answer_messages_after(&w, 1).await, 1);
+    assert!(still_working_messages(&w).await.is_empty());
+}
+
+// Scenario: Edge case — the delegated task has ended (OH-SIL-5)
+// spec: ordin-desktop/components/OrdinHost#OH-SIL-5
+#[tokio::test]
+async fn a_task_that_ended_is_no_longer_named() {
+    let w = world().await;
+    w.open().await;
+    w.settle().await;
+    // The world's script ends the task at once, completed.
+    delegate_checker(&w).await;
+    assert!(
+        eventually(|| lock_following_empty(&w)).await,
+        "the run is no longer followed"
+    );
+    empty_turn(&w).await;
+    assert_eq!(no_answer_messages_after(&w, 1).await, 1);
+    assert!(still_working_messages(&w).await.is_empty());
+}
+
+fn lock_following_empty(w: &W) -> bool {
+    w.host.state.lock().unwrap().following.is_empty()
+}
+
+// OH-SIL-5: the en-GB words of the message.
+// spec: ordin-desktop/components/OrdinHost#OH-SIL-5
+#[tokio::test]
+async fn the_catalogue_carries_the_still_working_message() {
+    let w = world().await;
+    assert_eq!(
+        w.loc.message(&LocMessage::TurnNoAnswerStillWorking {
+            agents: "Designer".to_owned()
+        }),
+        "I lost track of this reply, but work is still going: \u{2068}Designer\u{2069}. I'll tell you here when it finishes."
+    );
+}

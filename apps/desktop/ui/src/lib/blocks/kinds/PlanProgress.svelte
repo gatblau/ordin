@@ -7,6 +7,8 @@
   // spec: ordin-desktop/components/ScreensModule#SM-PG-2
   // spec: ordin-desktop/components/ScreensModule#SM-PG-3
   // spec: ordin-desktop/components/ScreensModule#SM-PG-4
+  // spec: ordin-desktop/components/ScreensModule#SM-PG-6
+  // spec: ordin-desktop/components/ScreensModule#SM-PG-7
   import { formatNumber } from '../../format/intl';
   import { t } from '../../i18n/fluent';
   import { stateMessageId } from '../../i18n/run-state';
@@ -33,6 +35,54 @@
 
   const run = $derived(block.subject.kind === 'run' ? backend.runs.get(block.subject.run_id) : undefined);
   const crew = $derived(block.subject.kind === 'crew_run' ? backend.crews.get(block.subject.crew_run_id) : undefined);
+  // SM-PG-6: a run's card starts from what the run has already done.
+  $effect(() => {
+    if (block.subject.kind === 'run') void backend.seedRun(block.subject.run_id);
+  });
+
+  // SM-PG-7: a crew's card draws one row per member run of its newest round, re-read on each new round.
+  let members = $state<{ runId: string; name: string | null }[]>([]);
+  let crewError = $state<ServiceError | null>(null);
+  const crewRound = $derived(crew?.round ?? 0);
+  async function loadCrew(crewRunId: string): Promise<void> {
+    if (!answers(backend, 'crews.get')) return;
+    const out = await backend.handle.call('crews.get', { crew_run_id: crewRunId });
+    if (out.kind !== 'ok') {
+      crewError = out.error;
+      return;
+    }
+    crewError = null;
+    const newest = out.result.rounds.reduce<(typeof out.result.rounds)[number] | undefined>((top, r) => (top === undefined || r.number > top.number ? r : top), undefined);
+    const known = members;
+    members = (newest?.member_runs ?? []).map((runId) => ({ runId, name: known.find((m) => m.runId === runId)?.name ?? null }));
+    for (const m of members) if (m.name === null) void loadMember(m.runId);
+  }
+  async function loadMember(runId: string): Promise<void> {
+    const out = await backend.handle.call('runs.get', { run_id: runId });
+    backend.seedRunFrom(runId, out.kind === 'ok' ? out.result : null);
+    if (out.kind !== 'ok') return;
+    const agent = out.result.run.agent;
+    if (agent.kind !== 'agent_instance' || !answers(backend, 'agents.get')) return;
+    const a = await backend.handle.call('agents.get', { agent_instance_id: agent.agent_instance_id });
+    if (a.kind === 'ok') members = members.map((m) => (m.runId === runId ? { ...m, name: a.result.instance.display_name } : m));
+  }
+  $effect(() => {
+    const subject = block.subject;
+    void crewRound;
+    if (subject.kind === 'crew_run') void loadCrew(subject.crew_run_id);
+  });
+  /** A member's *Now* sentence: its `now` step's line, else its newest progress line, else none. */
+  function memberNow(runId: string): string | null {
+    const r = backend.runs.get(runId);
+    const now = r?.plan?.steps.find((s) => s.mark === 'now');
+    if (now !== undefined) return now.line;
+    const last = r?.progressLines.findLast((l) => l.kind === 'line');
+    return last !== undefined && last.kind === 'line' ? last.line : null;
+  }
+  function openMember(runId: string): void {
+    openScreen(app, backend.id, workspaceId, makeKey(SCREEN_IDS.run, runId));
+  }
+
   const stoppableGroup = $derived(block.subject.kind === 'run' ? 'runs' : 'crews');
   // SM-PG-2: a run that completed has finished its plan, so a step the agent never marked is drawn as done.
   // SM-PG-5: once a later step is now or done, an earlier step still marked next is drawn as done.
@@ -129,6 +179,27 @@
     {/if}
     {#if elapsed !== null}<span class="elapsed">{elapsed}</span>{/if}
   </p>
+  {#if block.subject.kind === 'crew_run'}
+    {#if members.length > 0}
+      <ul class="members">
+        {#each members as member (member.runId)}
+          {@const memberRun = backend.runs.get(member.runId)}
+          {@const sentence = memberNow(member.runId)}
+          {@const agent = member.name ?? t('screen-run')}
+          <li>
+            <button type="button" class="member" onclick={() => openMember(member.runId)}>
+              <span class="line">{sentence !== null ? t('progress-member-now', { agent, sentence }) : agent}</span>
+              {#if memberRun !== undefined}<span class="state-label {stateTone(memberRun.state)}">{t(stateMessageId(memberRun.state))}</span>{/if}
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    {#if crewError !== null && block.subject.kind === 'crew_run'}
+      {@const crewRunId = block.subject.crew_run_id}
+      <ErrorLine error={crewError} onretry={() => void loadCrew(crewRunId)} />
+    {/if}
+  {/if}
   {#if steps.length > 0}
     <div class="step-bar" aria-hidden="true">
       {#each steps as step (step.id)}<span class="segment {step.mark}"></span>{/each}
@@ -229,6 +300,22 @@
   }
   .steps li:is(.next, .skipped) .line {
     color: var(--color-text-muted);
+  }
+  .members {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-06);
+  }
+  .member {
+    display: flex;
+    gap: var(--space-sm);
+    align-items: center;
+    flex-wrap: wrap;
+    font-size: 14px;
+    text-align: start;
   }
   .happened {
     margin: 0;

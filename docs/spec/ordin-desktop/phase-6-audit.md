@@ -419,3 +419,27 @@ Scope: WorkspaceService.md WS-GR-1 to WS-GR-13, FileService.md FS-GR-1 to FS-GR-
 | Gaps | None |
 
 **Passed.** Approved by the user 2026-02-28 ("approved, run /breakdown"): WS-GR, FS-GR, SVC-GR, SM-GR, W-GR and EH-GR promoted with HLD revision 0.81.0.
+
+## Audit 2026-12-11 — Ordin drives agents for the person (CO-DR, OH-DR, UP-OR, WS-DR, DSK-DR, PI-DIR)
+
+Scope: CrewOrchestrator.md CO-DR-1 to CO-DR-9, OrdinHost.md OH-DR-1 to OH-DR-12, UsagePlanner.md UP-OR-1 to UP-OR-5, WorkspaceService.md WS-DR-1 to WS-DR-2, OrdinDesktop.md DSK-DR-1, PackageInspector.md PI-DIR-1 to PI-DIR-2, Playbook §7.19; HLD revision 0.98.0 (ADR-140, G52, changelog). Source: RFC 30.
+
+| Check | Result |
+|---|---|
+| Every rule of ADR-140 has an assertion | Pass (1 WS-DR-1, DSK-DR-1, OH-DR-1; 2 OH-DR-2/3, CO-DR-1; 3 CO-DR-2/3; 4 CO-DR-3 step 5; 5 OH-DR-6; 6 CO-DR-5, OH-DR-6.1; 7 CO-DR-4, OH-DR-6; 8 OH-DR-8/10, CO-DR-7; 9 OH-DR-10/11, existing `save_workflow` and **Start**; 10 OH-DR-10/11; 11 UP-OR-1 to 3, OH-DR-9; 12 PI-DIR-1/2) |
+| RFC 30 acceptance criteria traced | Pass (1–3 OH-DR-11 evals; 4 PI-DIR + eval; 5 eval and OH-DR-8; 6 OH-DR-8 + eval; 7–9 CO-DR and OH-DR-6 scenarios; 10 CO-DR-5; 11 CO-DR-4 via `journal.list_entries`; 12 eval; 13 UP-OR + OH-DR-9; 14 PB-DR-3) |
+| Every error path has a code and a test scenario | Pass (USAGE_ORDIN_LEVEL_NOT_ALLOWED, USAGE_ORDIN_MODEL_UNKNOWN, OH_INPUT_INVALID at /brief, OH_SESSION_START_FAILED, the new asked-person reasons) |
+| Schema change | None (ADR-128's unbuilt tables only change their default reading, WS-DR-1) |
+| Safety exclusions kept | Pass (CO-DR-1, OH-DR-7: approvals, Rules Engine, actions leaving the company, *Ask me*, guardrails) |
+| Identifiers cited exist or are introduced here | Pass (read in code: `choose`, `model_for`, `table_level`, `start_ordin_run`, `following`, `directory_text`, `first_sentence`, `UseCase`, `FIXED_INSTRUCTIONS_VERSION`; new names listed in OH-DR-G2 and declared in each Public Interface) |
+| Document paths resolve | Pass (`make doc-ref-check` script: 0 dangling; `decision_guidelines.yaml` allowlisted ahead of the build) |
+| Banned phrases | Pass (two found and reworded) |
+| Locales | Pass (OH-DR-5, OH-DR-9 name catalogue keys for all four locales) |
+| UX check: §4 menus and one main action; UX-A14 | Pass (no new screen, menu or button; one message block per single-task choice; the plan keeps one **Start**) |
+| derivedFromHld matches the HLD revision (0.98.0) | Pass |
+| HLD changelog line present for revision 0.98.0 | Pass |
+| Gaps | One, **UP-OR-G1** (Ordin's level, RFC 30 question 1, left open by the user): blocks the UP-OR and OH-DR-9 Playbook steps only |
+
+### Verdict
+
+**Passed, with one scoped gap.** Every section is Draft until the user approves. On approval, everything except UP-OR and OH-DR-9 may go to `/breakdown`. Those two wait for UP-OR-G1.

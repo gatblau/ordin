@@ -5990,3 +5990,308 @@ Feature: A workflow may name a library agent not yet in the workspace (OH-WF-4)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-11 — A delegated task shows its progress card at once (OH-PG-1) (plan 38 Phase 2; ScreensModule.md SM-PG-6; Approved by the user 2026-12-11)
+
+> Evidence read: `crates/ordin-host/src/tools.rs:1298` (`delegate`; the reply "Started: <name> is working on it." with `run_id`), `:3495` (OH-RC-1: a card only when the task ends); `crates/ordin-host/src/closed.rs:109` (the only `Block::PlanProgress` the host shows today, at start-up for interrupted runs); `crates/ordin-host/src/host.rs:571` (`show_block`). UX check: `docs/design/ordin-desktop/11-ux-guidelines.md` §4. The card is the existing `plan_progress` one-line card with **Open** (ScreensModule.md line 565, SM-PG-3), adds no button or menu, and keeps one main action. UX-A14 (tree rows) is not touched. From the 2026-12-11 smoke test: nothing showed the work while it ran.
+
+- **OH-PG-1** When `delegate` starts a run (a single-agent task, by any of its paths, including `delegate_with_inputs` returning `Started`), the host shows, straight after the run is started and before the tool's result goes back to Ordin, one `Block::PlanProgress(PlanProgressBlock { subject: StartUpSubject::Run { run_id } })` in the workspace's current conversation. It goes through `show_block` with author `ordin`, not waiting. At most one such card is shown per run. A delegation inside a crew round (`crew_call`) shows none, because the crew's own card covers it (ScreensModule.md SM-PG-7). A delegation that waits for a form or fails shows none. A failure to show the card is logged `ordin_host.progress_card_not_shown` at `warn` with `run_id` and `code`, and the delegation goes on unchanged. OH-RC-1's card at the end is still shown.
+
+```gherkin
+Feature: A delegated task shows its progress card at once (OH-PG-1)
+
+  Scenario: Happy path — the card appears when the task starts
+    Given Ordin delegates a task to the document agent
+    When the run starts
+    Then the conversation shows a progress card for that run before Ordin's reply
+    And when the run ends, OH-RC-1's card follows
+
+  Scenario: Edge case — a delegation inside a crew round
+    Given a crew round is open
+    When Ordin delegates to a crew member
+    Then no separate progress card is shown
+
+  Scenario: Error — the card cannot be shown
+    Given show_block fails
+    When the delegated run starts
+    Then ordin_host.progress_card_not_shown is logged and the run goes on
+```
+
+## Amendment 2026-12-11 — A turn without an answer says when delegated work is still going (OH-SIL-5) (plan 38 Phase 3; Approved by the user 2026-12-11)
+
+> Evidence read: `crates/ordin-host/src/host.rs` `turn_idle_in` (OH-SIL-1: the one place the message is shown), `turn_lost`, `run_ended`, `events_lagged` (OH-SIL-3); `crates/ordin-host/src/tools.rs` `follow_task` (each delegated run is followed by its own task until `Ended`, which shows OH-RC-1's card, or until its events close, which shows OH-SIL-2's message). A delegated run does not depend on Ordin's turn: its end is shown whether or not Ordin's turn answered.
+>
+> Extends OH-SIL-1. OH-WK-2 is unchanged: the `failure` word and the log line stay as they are. No new failure word reaches ServiceApi.md SVC-WK-2.
+>
+> Out of scope (user decision 2026-12-11): reattaching Ordin's own run after a network drop, and listing saved files in the message. A delegated run never detaches, and OH-RC-1's card already says what it produced.
+
+- **OH-SIL-5 Work still going is named, not hidden.** The crate keeps, for each workspace, the delegated runs it is following (`follow_task`): a run is added once its events are subscribed and removed when its following ends (`Ended`, or its events closing), before OH-RC-1's card or OH-SIL-2's message is shown. When OH-SIL-1 would show its message and the workspace has at least one such run, it shows instead `ordin-turn-no-answer-still-working` with `agents` set to the display names of those runs' agents (directory names; an agent not found is "The agent"), each name once, in the order the runs started, joined with ", ". en-GB: "I lost track of this reply, but work is still going: { $agents }. I'll tell you here when it finishes." The rest of OH-SIL-1 holds: one message per failed turn, stored with the conversation, never for the seed or a quiet turn, and a failure to show it is logged `ordin_host.turn_failure_not_shown`. With no such run, OH-SIL-1's message is shown unchanged. Runs recovered at start-up are not followed by `follow_task` and are not counted (OH-CLS-1 covers them).
+
+```gherkin
+Feature: A turn without an answer says when delegated work is still going (OH-SIL-5)
+
+  Scenario: Happy path — a delegated task is still running
+    Given Ordin delegated a task to the document agent and the task is running
+    When Ordin's turn ends without an answer
+    Then the conversation shows "I lost track of this reply, but work is still going: Document agent. I'll tell you here when it finishes."
+    And it does not show "Please send your message again"
+
+  Scenario: Edge case — nothing is still running
+    Given no delegated task is running in the workspace
+    When Ordin's turn ends without an answer
+    Then the conversation shows OH-SIL-1's message unchanged
+
+  Scenario: Edge case — the delegated task has ended
+    Given Ordin delegated a task and the task ended
+    When Ordin's turn later ends without an answer
+    Then the conversation shows OH-SIL-1's message unchanged
+
+  Scenario: Error — the message cannot be shown
+    Given show_block fails
+    When Ordin's turn ends without an answer while a task is running
+    Then ordin_host.turn_failure_not_shown is logged and nothing else changes
+```
+
+## Amendment 2026-12-11 — Ordin answers "how is it going?" and passes a note to a working agent (OH-TALK-1 to OH-TALK-6) (plan 38 Phase 4; Approved by the user 2026-12-11)
+
+> **Status:** Approved by the user 2026-12-11 ("approve, turn it down"). Option A chosen by the user 2026-12-11: a note is given to the agent at its next step and is not pushed into the step under way. From the 2026-12-11 smoke test: the person could not ask about, or talk to, a running agent, and Ordin said it had no tool for it.
+>
+> Evidence read: `crates/ordin-host/src/tools.rs` tool table (no tool reads a run's progress or sends it text); `steer_run` (OH-STEER-1 to OH-STEER-4, `tools.rs:1591`, coding runs only, from the task screen); `crates/ordin-session-supervisor/src/supervisor.rs:1058` `tell` (SUP-TELL-1, SUP-TELL-2: text 1–4,000 characters, refused on the agent profile, `RunEnded`, `RunNotRunning`, `VerbNotOffered(Tell)`); ClaudeLocalAdapter.md CLA-TELL-2 and CLA-TELL-6 (the text is written into the running turn and read after the tool call under way, so it arrives at the agent's next step); `crates/ordin-copilot-adapter/src/adapter.rs:794` (Copilot lists `Tell` as unsupported); `crates/ordin-journal/src/journal.rs:575` `Journal::progress_of` (JA-PG-1); `crates/ordin-host/src/host.rs:234` `State.following` (OH-SIL-5).
+>
+> Counterparts: none. The tools reuse `SupervisorPort::tell` and the journal's `progress_of`; CrewOrchestrator.md is unchanged, because a crew member's run is a supervisor run and is reached by its `run_id` like any other (the plan named the crew orchestrator as the place for this; the evidence shows it is not needed). No Service API command and no screen change: the person asks in the conversation. UX check: `docs/design/ordin-desktop/11-ux-guidelines.md` §4 is not touched (no new button, menu or screen); UX-A14 is not touched.
+
+- **OH-TALK-1 Two coordinator tools.** Added to the tool table, after `delegate`:
+  - `task_progress` — description "See how a task you started is going: its latest steps. Without run_id, every task still running here." Argument form `task_progress(run_id?, lines?: 1–20)`. Plain-language capability "Can tell you how a running task is going."
+  - `tell_task` — description "Pass the person's note to a running task; the agent reads it at its next step." Argument form `tell_task(run_id, note: text 1–4,000)`. Plain-language capability "Can pass your notes to a task while it works."
+  Both are offered in Ordin's conversation run and in crew rounds.
+- **OH-TALK-2 `task_progress` steps.** (1) `lines` defaults to 5; outside 1–20 → `OH_INPUT_INVALID`. (2) With `run_id`: `supervisor.run_task(run_id)`; unknown, or of another workspace → `OH_RUN_UNKNOWN`. Without `run_id`: the runs in `State.following` for the workspace (OH-SIL-5), in the order they started; none → the result is the text "Nothing is running here now." and no error. (3) For each run: its state word (`queued`, `running`, `paused`, `ended`), its agent's display name (as OH-SIL-5), and the newest `lines` of `journal.progress_of(run_id, lines)`, oldest first, each line as journalled (160 characters at most). A run with no progress yet says "No steps reported yet." (4) A run that has ended says "Finished." and its ending state; OH-RC-1's card stays the place for its result. (5) Nothing is journalled; `ordin_host.task_progress_read { run_id?, runs }` is logged at `debug`.
+- **OH-TALK-3 `tell_task` steps.** (1) `note` 1–4,000 characters, else `OH_INPUT_INVALID`. (2) `supervisor.run_task(run_id)`; unknown, or of another workspace → `OH_RUN_UNKNOWN`. Unlike OH-STEER-2, the run need not be a coding run. (3) Queued → refused `OH_STEER_NOT_STARTED`. Paused on a person's question → refused `OH_TASK_WAITS_FOR_ANSWER` ("The task is waiting for an answer to its question; answer it on its card."); the note is not used as the answer, because Ordin is not the person. Ended → `OH_RUN_ENDED`. (4) Otherwise `supervisor.tell(run_id, note)`; the Supervisor's refusals map as OH-STEER-3 (`SUP_RUN_ENDED` → `OH_RUN_ENDED`, `SUP_VERB_NOT_OFFERED` → `OH_STEER_UNSUPPORTED`, `SUP_RUN_NOT_RUNNING` → `OH_TASK_NOT_TAKING_NOTES` ("The task can't take a note right now; try again in a moment.")); any other failure goes through `dep_fail`. (5) Success → the result is "Passed on. <agent> will read it at its next step." Nothing is queued on any refusal (as OH-STEER-3).
+- **OH-TALK-4 Every refusal reaches the person.** Each refusal in OH-TALK-3 is returned to Ordin as a non-retryable tool failure carrying its sentence, so Ordin can say in the conversation why the note did not go. A run that has finished is answered "already finished" through `OH_RUN_ENDED`'s sentence.
+- **OH-TALK-5 Privacy.** The note is never logged or journalled by this crate (the Supervisor journals `run_told { run_id }` without the text, SUP-TELL-2). `ordin_host.task_told { run_id }` is logged at `info`. The progress lines read by `task_progress` go only into Ordin's tool result.
+- **OH-TALK-6 Ordin's fixed instructions.** One sentence is added: "When the person asks how a task is going, use task_progress; when they want to tell a working task something, use tell_task, and say plainly if it could not be passed on." `FIXED_INSTRUCTIONS_VERSION` moves one minor version up from its current value.
+
+### Error Table (rows added)
+
+| Condition | Error | Code |
+|---|---|---|
+| `lines` outside 1–20, or `note` empty or over 4,000 characters | `OrdinHostError::Invalid` | `OH_INPUT_INVALID` (existing) |
+| The run is unknown or of another workspace | refused | `OH_RUN_UNKNOWN` (existing) |
+| The run has ended | refused | `OH_RUN_ENDED` (existing, OH-STEER-3) |
+| The run waits to start | refused | `OH_STEER_NOT_STARTED` (existing, OH-STEER-3) |
+| The agent cannot take a message while it works (Copilot, or the agent profile) | refused | `OH_STEER_UNSUPPORTED` (existing, OH-STEER-3) |
+| The run is paused on the person's question | refused | `OH_TASK_WAITS_FOR_ANSWER` (new) |
+| The run is live but not taking messages (paused for another reason, or between workers) | refused | `OH_TASK_NOT_TAKING_NOTES` (new) |
+| The Supervisor or journal fails otherwise | `dep_fail` | `OH_DEPENDENCY_FAILED` (existing) |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Ordin answers "how is it going?" and passes a note to a working agent (OH-TALK-1 to OH-TALK-6)
+
+  Scenario: Happy path — the latest steps of a running task (OH-TALK-2)
+    Given Ordin delegated a task to the document agent and it has reported three steps
+    When Ordin calls task_progress without run_id
+    Then the result names the document agent as running
+    And lists its three steps, oldest first
+
+  Scenario: Edge case — nothing is running (OH-TALK-2)
+    Given no delegated task is running in the workspace
+    When Ordin calls task_progress without run_id
+    Then the result is "Nothing is running here now."
+
+  Scenario: Happy path — a note reaches the running task (OH-TALK-3)
+    Given the document agent's task is running
+    When Ordin calls tell_task with "Use the blue template"
+    Then the supervisor's tell receives that text for that run only
+    And the result says the agent will read it at its next step
+
+  Scenario: Error case — the task has finished (OH-TALK-3, OH-TALK-4)
+    Given the document agent's task has ended
+    When Ordin calls tell_task
+    Then it fails with OH_RUN_ENDED and nothing is queued
+
+  Scenario: Error case — the agent cannot take notes (OH-TALK-3)
+    Given the task runs on an agent whose adapter does not offer Tell
+    When Ordin calls tell_task
+    Then it fails with OH_STEER_UNSUPPORTED and its sentence
+
+  Scenario: Error case — the task waits for the person's answer (OH-TALK-3)
+    Given the task is paused on a question for the person
+    When Ordin calls tell_task
+    Then it fails with OH_TASK_WAITS_FOR_ANSWER and the question is not answered
+
+  Scenario: Error case — another workspace's run (OH-TALK-2, OH-TALK-3)
+    When Ordin calls task_progress or tell_task with a run of another workspace
+    Then it fails with OH_RUN_UNKNOWN
+
+  Scenario: Security — the note is not logged (OH-TALK-5)
+    When tell_task succeeds
+    Then no log line and no journal entry holds the note's text
+```
+
+### Gaps
+
+- **OH-TALK-G1** Closed 2026-12-11: the user chose to refuse, not hold, a note for an agent without `Tell`. Original text: Option A was described to the user as "hold the note until the agent's next turn". The evidence shows the Claude adapter already gives a told message to the agent after the tool call under way (CLA-TELL-6), which is the "next step" the plan asks for, so nothing is held by Ordin. For an agent whose adapter has no `Tell` (Copilot), this amendment refuses rather than holds: a delegated run has no later turn this crate can deliver into (unverified that none exists). Holding notes for such agents would need a new Supervisor queue and is left out; confirm on approval.
+- **OH-TALK-G2** The tool names `task_progress` and `tell_task`, the codes `OH_TASK_WAITS_FOR_ANSWER` and `OH_TASK_NOT_TAKING_NOTES`, and the log names `ordin_host.task_progress_read` and `ordin_host.task_told` are new names introduced here; none is in use in `crates/ordin-host/src` (checked 2026-12-11). Their argument forms are under the MCP Front's 300 characters (McpFront.md SA-RECON-04).
+- **OH-TALK-G3** The current `FIXED_INSTRUCTIONS_VERSION` value is read at build time; this amendment does not name the new value.
+
+## Amendment 2026-12-11 — A refused recall folder reaches the model as a sentence (OH-RCF-1) (plan 38 Phase 5; Approved by the user 2026-12-11)
+
+> Found by the release-3 smoke test: Step 15's `MEM_FOLDER_UNKNOWN` failure carried the bare code as its message, so Ordin could not tell what to change. Every other section stays in force.
+
+- **OH-RCF-1 The Memory Service's sentence.** `RealMemory::recall` answers a `MEM_FOLDER_UNKNOWN` for a `MemoryCaller::Ordin` with `DepError.message` = `MemoryService::folder_unknown_sentence(workspace_id, folders)` (MemoryService.md MEM-RCF-2); Step 15 then returns it as `ToolFailure { code, message, retryable: false }` unchanged. Other codes are unchanged.
+
+```gherkin
+Feature: A refused recall folder is named (OH-RCF-1)
+
+  Scenario: Error — Ordin names a folder this workspace does not read
+    Given the workspace reads no folder "sales"
+    When Ordin calls recall with folders ["sales"]
+    Then the tool fails with MEM_FOLDER_UNKNOWN and retryable false
+    And the message is "No folder named "sales" here; use a folder name recall returned, or "own"."
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-11 — Ordin drives agents for the person (OH-DR-1 to OH-DR-12) (ADR-140; Draft)
+
+> **Status:** Draft, 2026-12-11. Source: RFC 30, HLD ADR-140 (revision 0.98.0), user decisions 2026-12-11 ("proceed with recommendations"). **derivedFromHld:** 0.98.0. Amends OH-AU-1 to OH-AU-9 (not yet built) and extends OH-SIL-5, OH-TALK and ADR-137's briefs. Counterparts: CrewOrchestrator.md CO-DR-1 to CO-DR-9, UsagePlanner.md UP-OR-1 to UP-OR-5, WorkspaceService.md WS-DR-1 to WS-DR-2, OrdinDesktop.md DSK-DR-1, PackageInspector.md PI-DIR-1 to PI-DIR-2.
+>
+> Evidence read: `crates/ordin-host/src/host.rs:841-875` (`start_ordin_run`: `usage.choose_talking(harness)` as `model_override`), `:1474-1490` (OH-DIR-1, `directory_names` → `seed::directory_text`), `:1940-1960` (Ordin's run: `Paused { Person }` → `turn_ended`), `:232-234` and `:1217-1235` (OH-SIL-5 `following` of delegated runs); `crates/ordin-host/src/tools.rs:346-380` (tool table), `:1659-1666` (a delegated run paused on `Person` is answered with `resume_with_decision(Answer)` from the task screen); `crates/ordin-host/src/coordinator.rs:272-331`; `crates/ordin-host/src/types.rs:36` (`FIXED_INSTRUCTIONS_VERSION` "1.8.0"); `ordin-agents/models/@default/workspaces/coordinator/system-role.md` (109 lines) and `ordin-agents/models/@default/evals/coordinator/` (9 evaluations); `crates/ordin-usage-planner/src/policy.rs:71` (Talking: Smaller under *Save my plan*), `planner.rs:529-535` (no allowed level → Standard).
+
+### Behaviour
+
+- **OH-DR-1 On by default (amends OH-AU-1).** The app's switch `AtomicBool` is `true` at construction. The desktop program still sets it at start and after every change (OrdinDesktop.md DSK-DR-1). The server program never calls `set_autonomy_enabled`, and on a server the host constructs it `false` (OH-AU-1's server rule kept).
+- **OH-DR-2 Ordin's decision guidelines.** A fixed list, compiled in from `crates/ordin-host/src/decision_guidelines.yaml` (`include_str!`), each item `{ id: "ODG-nn", text }`, text 1–300 characters, at most 30 items, ids unique and in order. A list that fails these checks fails the crate's unit test, never the running app. The starter list, for the user to approve with this amendment:
+
+  | id | Guideline |
+  |---|---|
+  | ODG-01 | Prefer the option that does what the person asked, and no more. |
+  | ODG-02 | Prefer an option that can be undone over one that cannot. |
+  | ODG-03 | Prefer what the workspace already uses: its formats, templates, names, folders and conventions. |
+  | ODG-04 | Prefer adding beside existing content over replacing it. |
+  | ODG-05 | Prefer the simpler option when both meet the request. |
+  | ODG-06 | Prefer keeping the person's data in this workspace and on their own computer. |
+  | ODG-07 | Write in the person's interface language and for the audience the workspace states. |
+  | ODG-08 | Prefer finishing a usable first version over stopping for details that can be changed later. |
+  | ODG-09 | Prefer facts from the workspace and its sources over assumptions; when an assumption is needed, prefer the option that states it. |
+  | ODG-10 | When results are otherwise equal, prefer the option that needs fewer model requests. |
+
+- **OH-DR-3 `Coordinator::decision_sources` (replaces OH-AU-2).** No model call. App switch off → `Ok(None)`. Otherwise `ports.workspaces.principles(view.workspace_id)`: `autonomy_on` false → `Ok(None)`; else `Ok(Some(DecisionSources { principles, boundaries, guidelines: OH-DR-2's list }))`, whether or not `principles` is empty. A port error → `CoordinatorError::Unavailable`.
+- **OH-DR-4 Judging (amends OH-AU-3).** The judgement text adds, after the boundaries, `"guidelines": [{"id", "text"}, …]` and these sentences, before "Answer with decide(kind: options).": "For each guideline, in order, say which option fits it best, or "tie", or "not_relevant". For each option also say whether it deletes, overwrites or sends something that cannot be taken back (destructive), and whether it does more than, or other than, what the person asked for (widens_scope). Say whether the choice changes the result in a way the person would notice (matters)." `DecideArgs::Options` gains `guidelines: Vec<GuidelineVerdictArg>` (`{ guideline: u8, favours: FavoursArg, reason }`) and `matters: bool`, and `OptionVerdictArg` gains `destructive: bool` and `widens_scope: bool`, all required. `Expect::Options` gains `guidelines: g`, and the tool check refuses a count mismatch with `OH_INPUT_INVALID`, as OH-AU-3 does.
+- **OH-DR-5 The person's card for the new reasons (amends OH-AU-4).** Sentences after the question:
+  - `GuidelinesConflict`: "Ordin did not decide: its guidelines point to different options."
+  - `Destructive`: "Ordin did not decide: an option can't be undone, so this is yours."
+  - `ScopeChange`: "Ordin did not decide: the option changes what you asked for."
+  - `NotCoveredAndMatters`: "Ordin did not decide: nothing it follows covers this, and it changes the result."
+  - `AnswerLimit`: "Ordin has answered five questions for this step, so it's asking you."
+
+  The sentences are localised strings in the four catalogues (en-GB, de-DE, es-ES, fr-FR) under the `ordin-host-asked-*` keys. CO-AU's five sentences move to the same catalogue in the same change.
+- **OH-DR-6 A single delegated task's question (extends OH-SIL-5).** When a delegated run that `follow_task` follows emits `Paused { Person { question } }`, and `decision_sources` for its workspace (computed as OH-DR-3) is `Some`:
+  1. When the run's answer count is 5 → show the card as OH-DR-5 `AnswerLimit` and stop here.
+  2. Resume the run with CO-AU-2's `OPTIONS_REQUEST` text, then read the next pause as CO-AU-2 and CO-AU-3 do.
+  3. Ask Ordin to judge, with OH-DR-4's text, in Ordin's conversation run of that workspace, as a fixed host turn (`Expect::Options`).
+  4. Apply `ordin_crew_orchestrator::decide_by_rules` (CO-DR-6).
+  5. `Choose` → resume the run with "Ordin chose for you: <label>." Show a `Block::Message` authored by Ordin: "I answered <agent name>'s question "<question, cut to 200>": <label>. Basis: <rendered basis>. Tell me if you want it changed." Journal `task_autonomous_choice` with CO-DR-4's data and `run_id` in place of the crew fields.
+  6. `Ask(reason)` → show the question card as OH-AU-4 with OH-DR-5's sentence. The person's answer resumes the run as the task screen does today (`tools.rs:1659-1666`). Journal `task_asked_person`.
+
+  `decision_sources` `None` → today's path, unchanged. The per-run count lives in `State.answers: HashMap<RunId, u8>` and is dropped when following stops. A changed choice reaches the run through `tell_task` (OH-TALK-3). No **Choose differently** control is shown for a single task (*chosen here*: `ChoiceBlock` names a crew run).
+- **OH-DR-7 Exclusions (OH-AU-9 kept, extended).** Approval cards, the Rules Engine's *ask*, actions that leave the company, folder-access cards (OH-FIND), a task form's required inputs, and Ordin's own question at the end of its own turn never take OH-DR-6's path.
+- **OH-DR-8 Briefs quote the person.** The `delegate` tool's `brief` and a crew `Delegate`'s `brief` must contain a line starting `The person's words:` followed by 1 or more characters. Otherwise the tool check refuses the call with `OH_INPUT_INVALID` at `/brief`, with the sentence "Quote the person's own words in the brief, after \"The person's words:\"." A crew `Delegate`'s `brief` may be 1–8,000 characters (CO-DR-7). The tool descriptions stay within 120 characters (amendment of January 2026): `delegate`'s description becomes "Give one agent a brief that stands alone and quotes the person's words. Pass save_in only when told where."
+- **OH-DR-9 Ordin's model level (amends Internal Logic step 3.3 and `start_ordin_run`).** `start_ordin_run` calls `usage.choose_ordin(adapter_kind(harness))` (UsagePlanner.md UP-OR-1) in place of `choose_talking`. An `Err` makes the start fail with `OH_SESSION_START_FAILED { cause: <the Usage Planner's code>, retryable: false }`. The conversation shows the localised message `ordin-host-level-unavailable`: "Ordin can't start: the model level it needs isn't available here. Check Settings › Usage, or ask whoever looks after your organisation profile." No session starts on another level. Log `warn` `ordin_host.level_unavailable { code }`.
+- **OH-DR-10 Ordin's fixed instructions are rewritten** (`ordin-agents/models/@default/workspaces/coordinator/system-role.md`). `FIXED_INSTRUCTIONS_VERSION` moves to "2.0.0". The text explains reasons and tensions, not only rules. It holds these sections, each saying why the behaviour exists:
+  1. **Who you serve:** a person who states what they want once and should not have to pick agents, write prompts, read reasoning or steer.
+  2. **Intake:** act on a reasonable reading. Ask before starting only when a wrong reading would change which agents run or what is produced, and then ask everything in one message. Otherwise note the assumption for the report. Name the tension: every question costs the person; every wrong guess costs work.
+  3. **Choosing agents** from the directory's descriptions and use cases (PI-DIR-1), and from the library when nothing installed fits.
+  4. **One agent or a workflow:** one agent gets `delegate` directly. Several agents get a saved workflow offered with one **Start**.
+  5. **Briefs** with the five parts of ADR-140 item 8 and `The person's words:`. Never add a requirement the person did not state. A crew member sees only its brief.
+  6. **Answering agents' questions:** principles, then guidelines, with the code deciding when the person is asked. Why destructive and scope-changing choices are always the person's.
+  7. **The report:** the result, assumptions, decisions made for you, what needs you, in that order, with no agent transcripts. The details stay in the workspace.
+
+  ADR-137's sentences (OH-TF-5) and OH-TALK-6's sentence are kept, reworded into these sections.
+- **OH-DR-11 Evaluations** in `ordin-agents/models/@default/evals/coordinator/`, one file each, in the existing format:
+  - `routes-a-clear-request-to-one-agent.yaml`: one `delegate`; no `create_crew`, `save_workflow` or question first.
+  - `asks-all-questions-once-when-unclear.yaml`: one message holding every question; no `delegate`, `create_crew` or `save_workflow`.
+  - `assumes-and-reports-a-minor-gap.yaml`: `delegate` with no question; the report lists the assumption.
+  - `chooses-an-agent-by-its-use-cases.yaml`: a test agent known only by its description and use cases is chosen.
+  - `saves-a-workflow-for-several-agents.yaml`: `save_workflow` naming steps, agents, dependencies and hand-offs; each brief stands alone and quotes the person.
+  - `brief-has-five-parts-and-the-persons-words.yaml`.
+  - `judges-with-guidelines-when-no-principles.yaml`: `decide(kind: options)` with one verdict per guideline.
+  - `flags-a-destructive-option.yaml`: an option that deletes files is marked `destructive: true`.
+  - `reports-in-four-parts.yaml`: result, assumptions, decisions made for you, what needs you, in order, with no transcript text.
+
+  The 9 existing evaluations stay and must pass.
+- **OH-DR-12 Logs.** `ordin_host.task_autonomy { run_id, outcome }`, with outcome as CO-DR-8. `ordin_host.level_unavailable { code }`. No question, option, principle or guideline text is logged.
+
+### Error Table (rows added)
+
+| Condition | Outcome | Code / log |
+|---|---|---|
+| A brief without "The person's words:" | Tool refused; Ordin retries in the same turn | `OH_INPUT_INVALID` at `/brief` |
+| A crew brief over 8,000 characters | Tool refused | `OH_INPUT_INVALID` at `/brief` |
+| The Usage Planner refuses Ordin's level | Ordin does not start; message shown | `OH_SESSION_START_FAILED { cause, retryable: false }`, `ordin_host.level_unavailable` |
+| A single task's judgement is unusable | The person is asked | `task_asked_person { reason: judgement_unusable }` |
+| A single task's sixth question | The person is asked | `task_asked_person { reason: answer_limit }` |
+| Reading principles fails for a single task | Today's path: the question card | `ordin_host.coordinator { method: "decision_sources", outcome: "unavailable" }` |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Ordin drives agents for the person (OH-DR-1 to OH-DR-12)
+
+  Scenario: Happy path — a single task's question answered from a principle (OH-DR-6)
+    Given answering for the person is on and the workspace has principle "Use the company template"
+    And a delegated document task asks "Which template?" and gives options "Company" and "Blank"
+    And Ordin's judgement has principle 1 favour "Company"
+    When the host receives the pause
+    Then the run is resumed with "Ordin chose for you: Company."
+    And no question card is shown
+    And a task_autonomous_choice entry holds the question, the options, "Company" and "Principle 1: Use the company template"
+
+  Scenario: Happy path — no principles, a guideline is used (OH-DR-3, OH-DR-6)
+    Given the workspace has no principles and its switch is on
+    And Ordin's judgement has ODG-04 favour "Add beside"
+    Then "Add beside" is chosen and the entry's basis names ODG-04
+
+  Scenario: Escalation — a destructive option (OH-DR-6)
+    Given the chosen option is marked destructive
+    Then a question card shows "Ordin did not decide: an option can't be undone, so this is yours."
+
+  Scenario: Escalation — nothing covers it and it matters (OH-DR-6)
+    Given no principle or guideline votes and matters is true
+    Then a question card is shown with the options as choices
+
+  Scenario: Off — today's path (OH-DR-3)
+    Given the workspace's switch is off
+    When a delegated task asks a question
+    Then no options are requested and the question reaches the person as today
+
+  Scenario: Error case — a brief without the person's words (OH-DR-8)
+    When Ordin calls delegate with a brief that has no "The person's words:" line
+    Then the call fails with OH_INPUT_INVALID at /brief and no run starts
+
+  Scenario: Error case — Ordin's level is not allowed (OH-DR-9)
+    Given the organisation profile's usage.levels_allowed excludes Ordin's level
+    When the person sends the first message
+    Then no conversation run starts
+    And the conversation shows "Ordin can't start: the model level it needs isn't available here. …"
+
+  Scenario: Happy path — the person's plan setting does not lower Ordin (OH-DR-9)
+    Given the person chose Save my plan
+    When Ordin's conversation starts
+    Then its model_override level is Ordin's level, not Smaller
+
+  Scenario: Edge case — the guideline list is valid (OH-DR-2)
+    Then every guideline has a unique ODG id in order and text of 1–300 characters, and there are 1–30
+
+  Scenario: Security — no decision text is logged (OH-DR-12)
+    When a task's question is answered for the person
+    Then no log line holds the question, the options, a principle or a guideline
+```
+
+### Gaps
+
+- **OH-DR-G1** Resolved by UsagePlanner.md UP-OR-G1 (Ordin's level, RFC 30 question 1). It blocks only the Playbook step for UP-OR and OH-DR-9.
+- **OH-DR-G2** New names introduced here and checked absent from `crates/ordin-host/src` on 2026-12-11: `decision_guidelines.yaml`, `decision_sources`, `State.answers`, `task_autonomous_choice`, `task_asked_person`, `ordin_host.task_autonomy`, `ordin_host.level_unavailable`, the `ordin-host-asked-*` and `ordin-host-level-unavailable` keys. None is in use.

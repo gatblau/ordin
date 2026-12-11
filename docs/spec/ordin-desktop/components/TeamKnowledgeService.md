@@ -2674,3 +2674,61 @@ None.
     When workspace_open_preview is called with an empty branch
     Then the preview is read from "main"
 ```
+
+## Amendment 2026-12-11 — A team workspace starts in a repository that holds none (TW-ER-1 to TW-ER-6) (ServiceApi.md SVC-TW-ER-1; ScreensModule.md SM-TW-ER-1; PushService.md PSH-ER-1; Approved 2026-12-11)
+
+> **Status:** Approved by the user 2026-12-11 ("approve it and draft the push service amendment"). TW-ER-6 was added the same day with PushService.md PSH-ER-1 and approved with it ("approve both"). Source: user smoke test 2026-12-11. Pasting `https://github.com/gatblau/team-space.git`, an empty repository, into **Open a team workspace…** gave "Choose a folder in a GitHub or GitLab repository." User decision 2026-12-11: "if the repo is empty, it should set it up. Typically someone creates an empty repo and then makes it available to people in a group to connect." Evidence read: `crates/ordin-team-knowledge/src/git.rs` (`fetch_once` maps a missing remote ref to `GitFailure::NoBranch`, and `commit` requires a parent), `crates/ordin-team-knowledge/src/service.rs` (`NoBranch` → `TEAM_LINK_NOT_SUITABLE`), `crates/ordin-team-knowledge/src/team_ws.rs` (`read_open`). Amends TW-C, TW-RA-1, §B step 4, §E step 6 and TW-A. Every other rule stays in force.
+
+- **TW-ER-1 An empty repository is not an unsuitable link.** In TW-C step 1 and §B step 4, a fetch of the default branch (TW-RA-1) from a remote that advertises no refs at all reads as a tip with no files (`tip = None`), not `GitFailure::NoBranch`. A named branch missing from a remote that has other refs stays `TEAM_LINK_NOT_SUITABLE`. Every reader of the tip (`tip_files`, `folder_files`, §F) treats `None` as an empty folder.
+- **TW-ER-2 The preview offers to start one.** When TW-C step 2 finds no `ordin-team-workspace.json` in the folder at the tip (an empty repository, or one holding only other files such as a README), `workspace_open_preview` answers the refusal `TEAM_WS_NOT_A_TEAM_WORKSPACE` with an added field `can_start: bool`. It is `true` when the access of §B step 3 is `ReadWrite` and the folder holds no `ordin-team-workspace.json`. Otherwise it is `false`. The preview stores nothing, as before.
+- **TW-ER-3 `start_workspace { url, branch, path, name }`.** This is a new call.
+  1. The address and branch are parsed as TW-C step 1 and TW-RA-1.
+  2. `name` is 1–80 characters after trimming.
+  3. Access `ReadOnly` → `TEAM_READ_ONLY`. The folder at the tip already holds `ordin-team-workspace.json` → `TEAM_WS_FOLDER_TAKEN`.
+  4. `workspaces.create(name)`, with TW-C step 4's errors (`TEAM_WS_NAME_IN_USE`, `TEAM_WS_OPEN_FAILED`).
+  5. Team Knowledge mode is turned on with `NewFolder { url, branch, path }` (§B steps 2–6, with TW-ER-1). A failure here deletes the new workspace again, as TW-C step 4.1 does, and returns its code.
+  6. Then `share_workspace(ws, Link { source_link_id: <the link step 5 added> }, results: TeamFolder)` runs as TW-A steps 1–8. The person approves the share on its card as for any share, so nothing reaches the repository until they press **Share**. Its outcome is the call's outcome.
+  7. A rejected share leaves the new workspace as an ordinary workspace on this computer (TW-A step 8 removes the team rows). Journal `team_knowledge.workspace_started { workspace_id }`.
+- **TW-ER-4 The first commit.** In §E step 6, when the tip `T` is `None`, the commit has no parent: its tree is built from an empty tree. The format file is written as for any share. The share row stores `T = None`.
+- **TW-ER-6 No review check before the first share.** In §E step 7, when the tip `T` is `None` the branch does not exist yet, so it can have no review rule. `repos.branch_review_rules` is not called, and `review_branch` is `None`. The proposal goes to the Push Service as a direct push, which creates the branch (PushService.md PSH-ER-1). Every later share checks review rules as §E step 7 says.
+- **TW-ER-5 Errors.**
+
+| Condition | Code | Retryable |
+|---|---|---|
+| Access is read-only | `TEAM_READ_ONLY` | no |
+| The folder already holds a team workspace | `TEAM_WS_FOLDER_TAKEN` | no |
+| The name is taken | `TEAM_WS_NAME_IN_USE` | no |
+| The workspace cannot be made | `TEAM_WS_OPEN_FAILED` | when the error is |
+| The default branch cannot be read | TW-RA-1's codes | per TW-RA-1 |
+| Network failure during fetch | `TEAM_REMOTE_UNREACHABLE` | yes |
+| Someone else's first commit reached the branch first | `TEAM_PUSH_FAILED` | yes; the next attempt fetches the new tip and goes on as TW-A |
+
+```gherkin
+  Scenario: An empty repository offers to start a team workspace (TW-ER-2)
+    Given the team repository has no branches
+    And the person can write to it
+    When workspace_open_preview is called with its address
+    Then it refuses with TEAM_WS_NOT_A_TEAM_WORKSPACE and can_start true
+
+  Scenario: A read-only person cannot start one (TW-ER-2)
+    Given the team repository has no branches
+    And the person can only read it
+    When workspace_open_preview is called with its address
+    Then it refuses with TEAM_WS_NOT_A_TEAM_WORKSPACE and can_start false
+
+  Scenario: Starting a team workspace in an empty repository (TW-ER-3, TW-ER-4)
+    Given the team repository has no branches
+    When start_workspace is called with the name "Team space"
+    Then a workspace "Team space" exists
+    And a share is proposed whose commit has no parent and holds ordin-team-workspace.json
+    And when the person approves it the repository's default branch holds that commit
+
+  Scenario: A rejected first share leaves an ordinary workspace (TW-ER-3 step 7)
+    Given start_workspace proposed the first share
+    When the person rejects it
+    Then the workspace stays, with no team workspace row
+```
+
+### Gaps
+
+None. G-ER-1 (the Push Service's first push) is closed by PushService.md PSH-ER-1.

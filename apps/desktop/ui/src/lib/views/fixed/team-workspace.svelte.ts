@@ -163,6 +163,28 @@ export async function openWorkspace(handle: Handle, folder: ParsedFolder, name: 
   return out.kind === 'ok' ? { ok: true, value: out.result } : { ok: false, error: out.error };
 }
 
+/**
+ * SM-TW-ER-1: what the dialog offers after a preview refusal. `start` when the folder holds no team
+ * workspace and the person can write; `read_only` when they can only read; `null` for any other refusal,
+ * which stays an error.
+ */
+export function startChoice(error: ServiceError): 'start' | 'read_only' | null {
+  if (error.code !== 'TEAM_WS_NOT_A_TEAM_WORKSPACE' || error.can_start == null) return null;
+  return error.can_start ? 'start' : 'read_only';
+}
+
+/** SM-TW-ER-1: the repository's name, which fills the name field (`team` from `…/acme/team.git`). */
+export function repositoryName(url: string): string {
+  const last = url.replace(/\/+$/, '').split('/').pop() ?? '';
+  return last.replace(/\.git$/i, '');
+}
+
+/** **Start team workspace** (SM-TW-ER-1): `team_knowledge.start_workspace`, then the first share's card (TW-A). */
+export async function startWorkspace(handle: Handle, folder: ParsedFolder, name: string): Promise<Outcome<TeamWorkspaceOpened>> {
+  const out = await handle.call('team_knowledge.start_workspace', { url: folder.url, branch: folder.branch, path: folder.path, name });
+  return out.kind === 'ok' ? { ok: true, value: out.result } : { ok: false, error: out.error };
+}
+
 /** `name` of the open preview: 1–80 characters after trimming (SM-TW-3, ServiceApi.md SVC-TW-1). */
 export function nameAllowed(name: string): boolean {
   const n = [...name.trim()].length;

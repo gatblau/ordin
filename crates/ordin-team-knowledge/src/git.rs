@@ -73,12 +73,14 @@ pub fn open_or_init(path: &Path, url: &str) -> Result<Repository, GitFailure> {
 }
 
 /// One fetch of `refs/heads/<branch>` into `refs/remotes/origin/<branch>`; the fetched tip.
+/// `None` when the remote holds no branch at all (TW-ER-1: an empty repository).
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-ER-1
 pub fn fetch_once(
     path: &Path,
     url: &str,
     branch: &str,
     credentials: &Credentials<'_>,
-) -> Result<Oid, GitFailure> {
+) -> Result<Option<Oid>, GitFailure> {
     // A GitHub repository goes over SSH when the person chose a key (ProjectService.md PROJ-SSH-1;
     // amended January 2026; user decision; Approved by the user January 2026).
     // spec: ordin-desktop/components/ProjectService#PROJ-SSH-1
@@ -87,33 +89,60 @@ pub fn fetch_once(
     let repo = open_or_init(path, url)?;
     let mut remote = repo.find_remote("origin").map_err(disk)?;
     let refused: std::cell::RefCell<Option<GitFailure>> = std::cell::RefCell::new(None);
-    let mut callbacks = RemoteCallbacks::new();
-    match &route {
-        Some((_, key)) => ordin_projects::ssh::add_callbacks(&mut callbacks, key),
-        None => {
-            // The token is read through `expose()` inside this callback only, never stored (Security).
-            callbacks.credentials(|_url, _user, allowed| {
-                if !allowed.contains(git2::CredentialType::USER_PASS_PLAINTEXT) {
-                    return Err(git2::Error::from_str("no plain credentials accepted"));
-                }
-                match credentials() {
-                    Ok((user, token)) => git2::Cred::userpass_plaintext(&user, &token),
-                    Err(failure) => {
-                        *refused.borrow_mut() = Some(failure);
-                        Err(git2::Error::from_str("no credentials"))
+    let callbacks = || {
+        let mut callbacks = RemoteCallbacks::new();
+        match &route {
+            Some((_, key)) => ordin_projects::ssh::add_callbacks(&mut callbacks, key),
+            None => {
+                // The token is read through `expose()` inside this callback only, never stored (Security).
+                callbacks.credentials(|_url, _user, allowed| {
+                    if !allowed.contains(git2::CredentialType::USER_PASS_PLAINTEXT) {
+                        return Err(git2::Error::from_str("no plain credentials accepted"));
                     }
-                }
-            });
+                    match credentials() {
+                        Ok((user, token)) => git2::Cred::userpass_plaintext(&user, &token),
+                        Err(failure) => {
+                            *refused.borrow_mut() = Some(failure);
+                            Err(git2::Error::from_str("no credentials"))
+                        }
+                    }
+                });
+            }
         }
-    }
+        callbacks
+    };
     let mut options = FetchOptions::new();
-    options.remote_callbacks(callbacks);
+    options.remote_callbacks(callbacks());
     let refspec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
     if let Err(error) = remote.fetch(&[refspec.as_str()], Some(&mut options), None) {
+        let failure = refused.take().unwrap_or_else(|| classify(&error));
+        if failure != GitFailure::NoBranch {
+            return Err(failure);
+        }
+    } else if let Ok(tip) = repo.refname_to_id(&format!("refs/remotes/origin/{branch}")) {
+        return Ok(Some(tip));
+    }
+    // TW-ER-1: the branch is missing. A remote with no branch at all is an empty repository; a
+    // remote with other branches leaves the link unsuitable.
+    let mut options = FetchOptions::new();
+    options.remote_callbacks(callbacks());
+    if let Err(error) = remote.fetch(
+        &["+refs/heads/*:refs/remotes/origin/*"],
+        Some(&mut options),
+        None,
+    ) {
         return Err(refused.take().unwrap_or_else(|| classify(&error)));
     }
-    repo.refname_to_id(&format!("refs/remotes/origin/{branch}"))
-        .map_err(|_| GitFailure::NoBranch)
+    let any_branch = repo
+        .references_glob("refs/remotes/origin/*")
+        .map_err(disk)?
+        .next()
+        .is_some();
+    if any_branch {
+        Err(GitFailure::NoBranch)
+    } else {
+        Ok(None)
+    }
 }
 
 /// Every file below `folder` at `tip`, by path relative to the folder, with its blob id. A folder
@@ -190,16 +219,25 @@ pub type Change = (String, Option<Oid>);
 
 /// §E step 6: from `parent`'s tree, writes each change under `folder`, builds the trees bottom-up
 /// with `TreeBuilder`, and creates a commit whose only parent is `parent`. No reference is moved.
+/// With no `parent` (TW-ER-4: the branch's first commit) the tree is built from an empty tree and
+/// the commit has no parent.
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-ER-4
 pub fn commit(
     repo: &Repository,
-    parent: Oid,
+    parent: Option<Oid>,
     folder: &str,
     changes: &[Change],
     author: &Signature<'_>,
     message: &str,
 ) -> Result<Oid, GitFailure> {
-    let parent_commit = repo.find_commit(parent).map_err(disk)?;
-    let root = parent_commit.tree().map_err(disk)?;
+    let parent_commit = match parent {
+        Some(parent) => Some(repo.find_commit(parent).map_err(disk)?),
+        None => None,
+    };
+    let root = match &parent_commit {
+        Some(c) => Some(c.tree().map_err(disk)?),
+        None => None,
+    };
     let mut full: Vec<(Vec<String>, Option<Oid>)> = changes
         .iter()
         .map(|(path, blob)| {
@@ -213,9 +251,10 @@ pub fn commit(
         })
         .collect();
     full.sort();
-    let tree = apply(repo, Some(&root), &full)?.ok_or(GitFailure::Disk)?;
+    let tree = apply(repo, root.as_ref(), &full)?.ok_or(GitFailure::Disk)?;
     let tree = repo.find_tree(tree).map_err(disk)?;
-    repo.commit(None, author, author, message, &tree, &[&parent_commit])
+    let parents: Vec<&git2::Commit<'_>> = parent_commit.iter().collect();
+    repo.commit(None, author, author, message, &tree, &parents)
         .map_err(disk)
 }
 

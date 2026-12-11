@@ -875,3 +875,31 @@ Feature: Package Inspector — reading one installed file (PKI-IF-1)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-11 — The agent directory carries what each agent is for (PI-DIR-1 to PI-DIR-2) (ADR-140; Draft)
+
+> **Status:** Draft, 2026-12-11. Source: RFC 30 requirement 2, HLD ADR-140 item 12 (revision 0.98.0). **derivedFromHld:** 0.98.0.
+>
+> Evidence read: `crates/ordin-package-inspector/src/model.rs:252-266` (`AgentDirectoryEntry`), `crates/ordin-package-inspector/src/derive.rs:207-212` (the description cut by `first_sentence`), `crates/ordin-package-inspector/src/fsio.rs:168` (`first_sentence`); `crates/ordin-agent-model/src/manifest.rs:22-39` (`UseCase { title, summary }`, `Metadata.use_cases`); `crates/ordin-host/src/seed.rs` `directory_text` (prints name, key, description, commands, skills).
+
+- **PI-DIR-1 Fuller entries.** `AgentDirectoryEntry.description` holds the manifest's whole `metadata.description`, trimmed and cut at a sentence end to at most 600 characters (was the first sentence). The entry gains `use_cases: Vec<DirectoryUseCase>` with `DirectoryUseCase { title: String, summary: String }`: at most 8, in manifest order, title cut to 80 characters and summary to 200. A package with no manifest has an empty list. `PackageModel`'s own description, shown on screens, is unchanged.
+- **PI-DIR-2 The seed prints them.** `seed::directory_text` (OrdinHost.md OH-DIR-1) prints, under each agent's description, one line `  Use cases: <title> — <summary>; …` when the list is not empty. The seed's 16,384-character limit and drop order are unchanged (OrdinHost.md Internal Logic step 3.2). The directory text stays byte-stable between changes.
+
+```gherkin
+Feature: The agent directory carries what each agent is for (PI-DIR-1, PI-DIR-2)
+  Scenario: Happy path — description and use cases reach Ordin
+    Given an agent whose manifest has a three-sentence description and two use cases
+    When the directory is built
+    Then its entry holds all three sentences and both use cases
+    And the seed's directory text prints "Use cases:" with both titles
+  Scenario: Edge case — a long description is cut at a sentence end
+    Given a description of 900 characters
+    Then the entry's description is at most 600 characters and ends at a sentence end
+  Scenario: Edge case — no use cases
+    Given an agent whose manifest has no use cases
+    Then no "Use cases:" line is printed for it
+```
+
+### Gaps
+
+None.

@@ -180,8 +180,33 @@ mod built {
                 .team()?
                 .workspace_open_preview(i.url, i.branch, i.path)
                 .await
-                .map_err(|e| self.module_error(e))?;
+                .map_err(|e| {
+                    // W-ER-1: the refusal says whether a team workspace can be started here.
+                    // spec: ordin-desktop/phase-2c-shared-types-wire#W-ER-1
+                    let can_start = e.can_start;
+                    ServiceError {
+                        can_start,
+                        ..self.module_error(e)
+                    }
+                })?;
             self.restate(p)
+        }
+
+        // spec: ordin-desktop/components/ServiceApi#SVC-TW-ER-1
+        pub(crate) async fn tk_start_workspace(
+            &self,
+            i: api::TeamKnowledgeStartWorkspaceInput,
+        ) -> Result<api::TeamWorkspaceOpened, ServiceError> {
+            let opened = self
+                .team()?
+                .start_workspace(i.url, i.branch, i.path, i.name)
+                .await
+                .map_err(|e| self.module_error(e))?;
+            let status = self.team_status(opened.status)?;
+            Ok(api::TeamWorkspaceOpened {
+                workspace_id: opened.workspace_id,
+                status,
+            })
         }
 
         pub(crate) async fn tk_open_workspace(
@@ -318,6 +343,7 @@ mod absent {
         tk_share_workspace: api::TeamKnowledgeShareWorkspaceInput => api::TeamKnowledgeStatus;
         tk_workspace_open_preview: api::TeamKnowledgeWorkspaceOpenPreviewInput => api::TeamWorkspaceOpenPreview;
         tk_open_workspace: api::TeamKnowledgeOpenWorkspaceInput => api::TeamWorkspaceOpened;
+        tk_start_workspace: api::TeamKnowledgeStartWorkspaceInput => api::TeamWorkspaceOpened;
         tk_pending_grants: api::TeamKnowledgePendingGrantsInput => Vec<api::TeamPendingGrantView>;
         tk_allow_grant: api::TeamKnowledgeAllowGrantInput => api::TeamKnowledgeStatus;
         tk_decline_grant: api::TeamKnowledgeDeclineGrantInput => api::TeamKnowledgeStatus;

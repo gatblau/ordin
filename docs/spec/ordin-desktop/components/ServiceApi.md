@@ -4289,3 +4289,22 @@ None.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-11 — Start a team workspace (SVC-TW-ER-1) (TeamKnowledgeService.md TW-ER-1 to TW-ER-6; Approved 2026-12-11)
+
+> **Status:** Approved by the user 2026-12-11.
+
+- **SVC-TW-ER-1** A new method, `team_knowledge.start_workspace { url, branch, path, name }`, has the same reply and error shape as `team_knowledge.open_workspace`, plus `TEAM_READ_ONLY` and `TEAM_WS_FOLDER_TAKEN`. Like `open_workspace`, it is in `PERSON_ONLY_COMMANDS` (SVC-TW-2): it creates a workspace and proposes a share (added 2026-12-11 at build, plan 38 Phase 7). The `TEAM_WS_NOT_A_TEAM_WORKSPACE` refusal of `team_knowledge.workspace_open_preview` carries `ServiceError.can_start: Some(bool)` (TW-ER-2; phase-2c-shared-types-wire.md W-ER-1; amended 2026-12-11, user decision: a field set only with this code, as W-HOLD-1, in place of a general `details`).
+
+## Amendment 2026-12-11 — `runs.get` carries the run's progress so far (SVC-PG-1) (plan 38 Phase 2; ScreensModule.md SM-PG-6; JournalAndArtefactStore.md JA-PG-1; Approved by the user 2026-12-11)
+
+> Evidence read: `crates/ordin-service-api/src/commands/runs.rs:19-30` (`RunView { run, startup, workspace_id, task, coding_task_id }`); `crates/ordin-service-api/src/catalogue/rows.rs:151` (`runs.get`, Any, Read, Interactive); `crates/ordin-types/src/domain/runs.rs:899` (`RunStep`); `crates/ordin-types/src/wire/run.rs:12` (`RunProgress`).
+
+- **SVC-PG-1** `RunView` gains `progress: Option<RunProgressSoFar>` (`#[serde(default, skip_serializing_if = "Option::is_none")]`), with
+  `pub struct RunProgressSoFar { pub lines: Vec<String>, pub count: Option<ProgressCount>, pub plan_version: Option<u32>, pub steps: Vec<RunStep>, pub last_seq: u64 }`.
+  - `lines`: the `line` of each event from `Journal::progress_of(run_id, 200)`, oldest first.
+  - `count`: the `count` of the newest of those events.
+  - `plan_version` and `steps`: from `Journal::current_plan(run_id)`; `None` and empty when the run has stated no plan.
+  - `last_seq`: the highest journal `seq` the reply covers. The window ignores a later live `run_progress`, `plan_changed` or `step_marked` for the run whose `seq` is at or below it.
+  - When either journal read fails, `progress` is `None` and `runs.get` still answers. This is logged `svc.run_progress_not_read` at `warn` with `run_id` and `code`.
+  - A paired server's `runs.get` that does not send the field is read as `None`. No version bump: the field is additive.

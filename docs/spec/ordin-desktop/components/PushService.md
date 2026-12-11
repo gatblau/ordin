@@ -1078,3 +1078,32 @@ None.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-11 — A team share that creates its branch (PSH-ER-1) (TeamKnowledgeService.md TW-ER-1 to TW-ER-6; Approved 2026-12-11)
+
+> **Status:** Approved by the user 2026-12-11 ("approve both"). Source: TeamKnowledgeService.md gap G-ER-1 (a team workspace started in an empty repository, user decision 2026-12-11). Evidence read: `crates/ordin-push/src/pulls.rs` (`propose_team_share`, and the send that pushes `<commit>:refs/heads/<target>` from the bare clone with `gitops::push_refspec` and no force, mapping `GitFailure::NonFastForward` to `TeamShareMoved` when there is no review branch) and `crates/ordin-push/src/model.rs` (`TeamShareProposal`). This amendment records behaviour; it needs no change to `TeamShareProposal`.
+
+- **PSH-ER-1 The first commit of a branch.** A `TeamShareProposal` may carry a `commit` with no parent, for a `branch` the remote does not have yet. Then `review_branch` is always `None` (TeamKnowledgeService.md TW-ER-6). The send is the direct push this service already makes: `<commit>:refs/heads/<branch>`, without force. A remote with no such branch creates it, and the send reports `TeamShareSent` as for any share.
+  - If someone else created the branch between the card and the send, the remote refuses the push as not a fast-forward. The service reports `TeamShareMoved` and waits for `resend_team_share`, as for any moved branch (the decision record of the January 2026 amendment). The Team Knowledge Service then fetches the new tip, rebuilds the share on it, and resends under the same approval. When that tip already holds `ordin-team-workspace.json`, the rebuilt share adds nothing to it and changes nothing a colleague wrote.
+  - Nothing is forced, and no new card is raised.
+
+```gherkin
+  Scenario: The first team share creates its branch (PSH-ER-1)
+    Given a remote repository with no branches
+    And a team share proposal whose commit has no parent, for branch "main", with no review branch
+    When the person approves the card
+    Then the remote's "main" is that commit
+    And TeamShareSent is reported
+
+  Scenario: A colleague created the branch first (PSH-ER-1)
+    Given a remote repository with no branches
+    And a team share proposal whose commit has no parent, for branch "main"
+    And a colleague pushes a commit to "main" before the send
+    When the person approves the card
+    Then the remote's "main" is still the colleague's commit
+    And TeamShareMoved is reported
+```
+
+### Gaps
+
+None.

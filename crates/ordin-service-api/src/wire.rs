@@ -94,6 +94,11 @@ pub struct ServiceError {
     // spec: ordin-desktop/phase-2c-shared-types-wire#W-HOLD-1
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held_by_run: Option<RunId>,
+    /// Whether the person may start a team workspace in the folder; set only with
+    /// `TEAM_WS_NOT_A_TEAM_WORKSPACE` from `team_knowledge.workspace_open_preview` (2C wire W-ER-1).
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-ER-1
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub can_start: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -129,6 +134,26 @@ mod tests {
         assert_eq!(CommandName::new("a.b").as_str(), "a.b");
     }
 
+    // W-ER-1: `can_start` is sent only when set, and a reply without it reads as `None`.
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-ER-1
+    #[test]
+    fn can_start_is_sent_only_when_set() {
+        let mut error = ServiceError {
+            code: "TEAM_WS_NOT_A_TEAM_WORKSPACE".to_owned(),
+            message: "m".to_owned(),
+            action: None,
+            reference: None,
+            held_by_run: None,
+            can_start: Some(true),
+        };
+        assert_eq!(serde_json::to_value(&error).unwrap()["can_start"], true);
+        error.can_start = None;
+        let json = serde_json::to_value(&error).unwrap();
+        assert!(json.get("can_start").is_none());
+        let back: ServiceError = serde_json::from_value(json).unwrap();
+        assert_eq!(back.can_start, None);
+    }
+
     // W-HOLD-1: the holder is sent only when set, and a reply without it reads as `None`.
     // spec: ordin-desktop/phase-2c-shared-types-wire#W-HOLD-1
     #[test]
@@ -140,6 +165,7 @@ mod tests {
             action: None,
             reference: None,
             held_by_run: Some(run),
+            can_start: None,
         };
         let json = serde_json::to_value(&error).unwrap();
         assert_eq!(json["held_by_run"], serde_json::to_value(run).unwrap());

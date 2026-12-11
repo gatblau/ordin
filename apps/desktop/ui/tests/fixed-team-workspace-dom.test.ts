@@ -330,6 +330,43 @@ describe('Open a team workspace… (SM-TW-3)', () => {
     expect(transport.sentOf('team_knowledge.workspace_open_preview')).toHaveLength(0);
   });
 
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-ER-1
+  it('SM-TW-ER-1 — an empty repository the person can write offers to start a team workspace', async () => {
+    const { app, transport } = await rail((t) =>
+      t
+        .on('team_knowledge.workspace_open_preview', err('TEAM_WS_NOT_A_TEAM_WORKSPACE', 'Not one.', { can_start: true }))
+        .on('team_knowledge.start_workspace', ok({ workspace_id: NEW_WS, status: status({ busy: 'sharing', team_workspace: teamWs() }) })),
+    );
+    await press('Continue');
+    expect(page()).toContain("This repository doesn't hold a team workspace yet. Start one here");
+    expect(page()).not.toContain('Not one.');
+    expect((document.querySelector('.team-ws-dialog input[type=text]') as HTMLInputElement).value).toBe('supplier-team');
+    await press('Start team workspace');
+    expect(transport.sentOf('team_knowledge.start_workspace')[0]?.input).toEqual({ url: 'https://github.com/acme/supplier-team', branch: 'main', path: 'knowledge', name: 'supplier-team' });
+    await flush();
+    expect(document.querySelector('.team-ws-dialog')).toBeNull();
+    expect(app.shell.openWorkspace).toBe(NEW_WS);
+  });
+
+  it('SM-TW-ER-1 — a read-only person is told, with no main action', async () => {
+    await rail((t) => t.on('team_knowledge.workspace_open_preview', err('TEAM_WS_NOT_A_TEAM_WORKSPACE', 'Not one.', { can_start: false })));
+    await press('Continue');
+    expect(page()).toContain('and you can only read it. Ask someone who can change it to start one.');
+    expect(document.querySelector('.team-ws-dialog button.go')).toBeNull();
+  });
+
+  it('SM-TW-ER-1 — a refused start stays in the dialog as its sentence', async () => {
+    await rail((t) =>
+      t
+        .on('team_knowledge.workspace_open_preview', err('TEAM_WS_NOT_A_TEAM_WORKSPACE', 'Not one.', { can_start: true }))
+        .on('team_knowledge.start_workspace', err('TEAM_WS_FOLDER_TAKEN', 'The sentence of team_ws_folder_taken.')),
+    );
+    await press('Continue');
+    await press('Start team workspace');
+    expect(page()).toContain('The sentence of team_ws_folder_taken.');
+    expect(document.querySelector('.team-ws-dialog')).not.toBeNull();
+  });
+
   it('SM-TW-12 — the rail offers it only when the local backend answers the team knowledge group', async () => {
     const { app } = await appWith();
     draw(SideRail, {}, app);

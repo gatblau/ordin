@@ -85,6 +85,8 @@ pub struct TeamError {
     pub code: &'static str,
     pub retryable: bool,
     pub action: Option<RepairAction>,
+    /// Set only with `TEAM_WS_NOT_A_TEAM_WORKSPACE` from the open preview (TW-ER-2).
+    pub can_start: Option<bool>,
 }
 
 impl TeamError {
@@ -94,6 +96,7 @@ impl TeamError {
             code,
             retryable: false,
             action: None,
+            can_start: None,
         }
     }
 
@@ -104,12 +107,14 @@ impl TeamError {
                 code,
                 retryable: false,
                 action: Some(RepairAction::SignInAgain),
+                can_start: None,
             },
             "TEAM_REMOTE_UNREACHABLE" | "TEAM_SHARE_RACE" | "TEAM_DATASTORE_UNAVAILABLE" => {
                 TeamError {
                     code,
                     retryable: true,
                     action: Some(RepairAction::TryAgain),
+                    can_start: None,
                 }
             }
             _ => TeamError::permanent(code),
@@ -122,6 +127,7 @@ impl TeamError {
             code,
             retryable,
             action: Some(RepairAction::TryAgain),
+            can_start: None,
         }
     }
 

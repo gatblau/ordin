@@ -22,7 +22,8 @@ use support::*;
 // 492 with files.save_exports (DSK-EXA-1); 493 with workspaces.file_link (SVC-LF-1).
 // 498 with the five group commands (SVC-GR-1 to SVC-GR-5); 504 with the six clone commands (SVC-CL-7).
 // +3 −1 after ADR-136 (SVC-FBR-1, SVC-FBR-2): undo_change, merge_run, discard_run added; keep_attempt removed.
-const ROWS: usize = if cfg!(feature = "minutes") { 518 } else { 498 };
+// +1 after team_knowledge.start_workspace (SVC-TW-ER-1).
+const ROWS: usize = if cfg!(feature = "minutes") { 519 } else { 499 };
 
 fn approval_press() -> Value {
     json!({"card_ref": "q8Zt3VxN0pLk2mRb7sYw1A", "decision": "approve"})

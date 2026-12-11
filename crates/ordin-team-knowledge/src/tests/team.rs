@@ -55,7 +55,7 @@ async fn background() -> (Rig, ordin_types::AgentInstanceId) {
 }
 
 /// Shares W as a team workspace and approves the card.
-async fn shared() -> (
+pub(super) async fn shared() -> (
     Rig,
     ordin_types::AgentInstanceId,
     ordin_push::TeamShareProposal,

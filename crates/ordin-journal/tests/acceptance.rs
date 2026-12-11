@@ -1342,3 +1342,53 @@ async fn clearing_the_diagnostics_list_keeps_the_entries() {
     let all = j.list_entries(EntryFilter::default(), None).await.unwrap();
     assert_eq!(all.items.len(), 2);
 }
+
+// Scenario: Happy path — the newest lines, oldest first (JA-PG-1)
+#[tokio::test]
+async fn progress_of_gives_the_newest_lines_oldest_first() {
+    let f = sqlite_journal().await;
+    let j = &f.journal;
+    let (r, other) = (RunId::new(), RunId::new());
+    for i in 0..250 {
+        j.append_event(
+            "run_progress",
+            json!({"run_id": r, "progress": {"line": format!("line {i}")}}),
+        )
+        .await
+        .unwrap();
+        if i % 50 == 0 {
+            j.append_event("run_progress", json!({"run_id": other}))
+                .await
+                .unwrap();
+        }
+    }
+    let events = j.progress_of(r, 200).await.unwrap();
+    assert_eq!(events.len(), 200);
+    assert_eq!(events[0].data["progress"]["line"], "line 50");
+    assert_eq!(events[199].data["progress"]["line"], "line 249");
+    assert!(events.windows(2).all(|w| w[0].seq < w[1].seq));
+    assert!(events.iter().all(|e| e.kind == "run_progress"));
+    // The limit is clamped to 200.
+    assert_eq!(j.progress_of(r, 1_000).await.unwrap().len(), 200);
+}
+
+// Scenario: Edge case — no progress yet (JA-PG-1)
+#[tokio::test]
+async fn progress_of_a_run_with_no_progress_is_empty() {
+    let f = sqlite_journal().await;
+    assert!(f
+        .journal
+        .progress_of(RunId::new(), 200)
+        .await
+        .unwrap()
+        .is_empty());
+}
+
+// Scenario: Error — the store is unavailable (JA-PG-1)
+#[tokio::test]
+async fn progress_of_fails_unavailable_when_the_store_cannot_be_read() {
+    let f = sqlite_journal().await;
+    f.journal.datastore().close().await;
+    let error = f.journal.progress_of(RunId::new(), 200).await.unwrap_err();
+    assert!(matches!(error, JournalError::Unavailable), "{error:?}");
+}

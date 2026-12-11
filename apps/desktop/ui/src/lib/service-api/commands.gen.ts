@@ -622,6 +622,7 @@ import type {
   TeamKnowledgeSetResultsPlaceInput,
   TeamKnowledgeShareInput,
   TeamKnowledgeShareWorkspaceInput,
+  TeamKnowledgeStartWorkspaceInput,
   TeamKnowledgeStatus,
   TeamKnowledgeStatusInput,
   TeamKnowledgeStopReadingInput,
@@ -1175,6 +1176,7 @@ export type Commands = {
   "team_knowledge.set_results_place": { input: TeamKnowledgeSetResultsPlaceInput; result: TeamKnowledgeStatus; scope: "local"; effect: "change" };
   "team_knowledge.share": { input: TeamKnowledgeShareInput; result: TeamKnowledgeStatus; scope: "any"; effect: "change" };
   "team_knowledge.share_workspace": { input: TeamKnowledgeShareWorkspaceInput; result: TeamKnowledgeStatus; scope: "local"; effect: "change" };
+  "team_knowledge.start_workspace": { input: TeamKnowledgeStartWorkspaceInput; result: TeamWorkspaceOpened; scope: "local"; effect: "change" };
   "team_knowledge.status": { input: TeamKnowledgeStatusInput; result: TeamKnowledgeStatus; scope: "any"; effect: "read" };
   "team_knowledge.stop_reading": { input: TeamKnowledgeStopReadingInput; result: TeamKnowledgeStatus; scope: "any"; effect: "change" };
   "team_knowledge.turn_off": { input: TeamKnowledgeTurnOffInput; result: Done; scope: "any"; effect: "change" };
@@ -1676,6 +1678,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "team_knowledge.set_results_place": "team_knowledge_set_results_place",
   "team_knowledge.share": "team_knowledge_share",
   "team_knowledge.share_workspace": "team_knowledge_share_workspace",
+  "team_knowledge.start_workspace": "team_knowledge_start_workspace",
   "team_knowledge.status": "team_knowledge_status",
   "team_knowledge.stop_reading": "team_knowledge_stop_reading",
   "team_knowledge.turn_off": "team_knowledge_turn_off",
