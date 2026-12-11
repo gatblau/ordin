@@ -9,6 +9,7 @@ crates/ordin-source-access | Playbook step for Source Access not run; remove wit
 deploy/argocd/application.yaml | server deployment; remove with its Playbook step
 deploy/container/Containerfile | server image; remove with its Playbook step
 docs/CODEOWNERS | named by the Catalogue Service spec; remove when the file is added
+crates/ordin-host/src/decision_guidelines.yaml | Ordin's decision guidelines (OrdinHost.md OH-DR-2, ADR-140); remove with the Playbook §7.19 OH-DR step
 docs/runbooks | no runbook written yet; remove with the first one
 memory/src/freshness | spec says on purpose it is not built; remove if it is built
 memory/src/grants | spec says on purpose it is not built; remove if it is built

@@ -658,14 +658,14 @@ Feature: The thinking choice gives the effort (SA-AGM-01)
     Then it has no effort
 ```
 
-## Amendment 2026-12-11 — Ordin's own model level, fixed and never lowered (UP-OR-1 to UP-OR-5) (ADR-140; Draft)
+## Amendment 2026-12-11 — Ordin's own model level, fixed and never lowered (UP-OR-1 to UP-OR-5) (ADR-140; Approved 2026-12-11)
 
-> **Status:** Draft, 2026-12-11. Source: RFC 30 requirement 7, HLD ADR-140 item 11 (revision 0.98.0). **derivedFromHld:** 0.98.0. Every section above stays in force except where this amendment changes it.
+> **Status:** Approved by the user 2026-12-11 ("approve, most capable, run /breakdown"). Source: RFC 30 requirement 7, HLD ADR-140 item 11 (revision 0.98.0). **derivedFromHld:** 0.98.0. Every section above stays in force except where this amendment changes it.
 >
 > Evidence read: `crates/ordin-usage-planner/src/planner.rs:521-548` (`choose`: person's level, Claude Code's Automatic → Standard, clamp by `levels_allowed`, an empty list → Standard with a log), `:550-560` (`model_for` → `Option<String>`); `crates/ordin-usage-planner/src/policy.rs:66-80` (`table_level`: Talking is Smaller under *Save my plan*), `:324-331` (`level_for`); `crates/ordin-host/src/host.rs:850-853` (Ordin's session calls `choose_talking`); this file's Internal Logic C.3 (clamp picks the highest allowed level below).
 
 - **UP-OR-1 New method.** `pub fn choose_ordin(&self, harness: AdapterKind) -> Result<LevelChoice, UsageError>`. It is used only for Ordin's own conversation session (OrdinHost.md OH-DR-9). Every other caller keeps `choose`.
-- **UP-OR-2 The level.** `ORDIN_LEVEL: ModelLevel` is a constant of this crate (UP-OR-G1). It is not read from `model_level_per_kind`, `plan_mode` or `table_level`, and the person cannot change it. `thinking` and `effort` are chosen as `choose` chooses them for `WorkKind::Talking`.
+- **UP-OR-2 The level.** `ORDIN_LEVEL: ModelLevel = ModelLevel::MostCapable`, a constant of this crate (UP-OR-G1, user decision 2026-12-11). It is not read from `model_level_per_kind`, `plan_mode` or `table_level`, and the person cannot change it. `thinking` and `effort` are chosen as `choose` chooses them for `WorkKind::Talking`.
 - **UP-OR-3 No clamp, no fallback.** When `ORDIN_LEVEL` is not in `allowed(WorkKind::Talking)` → `Err(UsageError::OrdinLevelNotAllowed)` (`USAGE_ORDIN_LEVEL_NOT_ALLOWED`, permanent). When `model_for(policy, harness, ORDIN_LEVEL)` is `None` and the harness has no automatic default for that level → `Err(UsageError::OrdinModelUnknown)` (`USAGE_ORDIN_MODEL_UNKNOWN`, permanent). C.3's "highest allowed level below" and the empty-list Standard fallback never apply to `choose_ordin`. `stepped_up` is `false`, and `step_up` is never called for Ordin.
 - **UP-OR-4 Logs.** `usage.ordin_level { harness, level }` at info on success. `usage.ordin_level_refused { code }` at warn.
 - **UP-OR-5 Settings stay honest.** `settings.get`'s usage section shows Talking's per-kind level as before. That level now governs only work of kind Talking other than Ordin's own session. The Settings text for it is unchanged (*assumed*: no screen in this release names Ordin's level; ScreensModule is untouched).
@@ -710,4 +710,4 @@ Feature: Ordin's own model level (UP-OR-1 to UP-OR-5)
 
 ### Gaps
 
-- **UP-OR-G1 (blocking for the UP-OR Playbook step only).** The value of `ORDIN_LEVEL` is RFC 30's open question 1, left open by the user on 2026-12-11. The options are `most_capable` (proposed), a named model, or `standard` or above. Until it is decided, the Playbook step for UP-OR-1 to UP-OR-5 and OH-DR-9 does not run. Every other step of §7.19 may.
+- **UP-OR-G1** Closed 2026-12-11: the user chose `ORDIN_LEVEL = ModelLevel::MostCapable` ("most capable"). Original text: the value of `ORDIN_LEVEL` is RFC 30's open question 1, left open by the user on 2026-12-11. The options are `most_capable` (proposed), a named model, or `standard` or above. Until it is decided, the Playbook step for UP-OR-1 to UP-OR-5 and OH-DR-9 does not run. Every other step of §7.19 may.

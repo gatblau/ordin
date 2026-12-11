@@ -876,9 +876,9 @@ Feature: Package Inspector — reading one installed file (PKI-IF-1)
 
 None.
 
-## Amendment 2026-12-11 — The agent directory carries what each agent is for (PI-DIR-1 to PI-DIR-2) (ADR-140; Draft)
+## Amendment 2026-12-11 — The agent directory carries what each agent is for (PI-DIR-1 to PI-DIR-2) (ADR-140; Approved 2026-12-11)
 
-> **Status:** Draft, 2026-12-11. Source: RFC 30 requirement 2, HLD ADR-140 item 12 (revision 0.98.0). **derivedFromHld:** 0.98.0.
+> **Status:** Approved by the user 2026-12-11 ("approve, most capable, run /breakdown"). Source: RFC 30 requirement 2, HLD ADR-140 item 12 (revision 0.98.0). **derivedFromHld:** 0.98.0.
 >
 > Evidence read: `crates/ordin-package-inspector/src/model.rs:252-266` (`AgentDirectoryEntry`), `crates/ordin-package-inspector/src/derive.rs:207-212` (the description cut by `first_sentence`), `crates/ordin-package-inspector/src/fsio.rs:168` (`first_sentence`); `crates/ordin-agent-model/src/manifest.rs:22-39` (`UseCase { title, summary }`, `Metadata.use_cases`); `crates/ordin-host/src/seed.rs` `directory_text` (prints name, key, description, commands, skills).
 

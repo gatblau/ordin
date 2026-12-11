@@ -1643,14 +1643,14 @@ The steps of §4 are built in their dependency order, and every step is built wh
 
 None.
 
-## 7.19 Ordin drives agents for the person (*added 2026-12-11, ADR-140; Draft*)
+## 7.19 Ordin drives agents for the person (*added 2026-12-11, ADR-140; Approved by the user 2026-12-11*)
 
 - **PB-DR-1 Depends on §7.17.** ADR-128's steps (PB-AU-2) are built first, or in the same plan, in their order. This section's amendments then apply on top: WorkspaceService WS-DR, OrdinDesktop DSK-DR, CrewOrchestrator CO-DR, OrdinHost OH-DR. PB-AU-1's trials stay as they are.
 - **PB-DR-2 The steps,** each with its own gate of §4, in dependency order:
   1. PackageInspector PI-DIR-1 and PI-DIR-2.
-  2. UsagePlanner UP-OR-1 to UP-OR-5. **Blocked until UP-OR-G1 is decided.**
+  2. UsagePlanner UP-OR-1 to UP-OR-5.
   3. CrewOrchestrator CO-DR-1 to CO-DR-9.
-  4. OrdinHost OH-DR-1 to OH-DR-9 and OH-DR-12. OH-DR-9 waits on step 2.
+  4. OrdinHost OH-DR-1 to OH-DR-9 and OH-DR-12. OH-DR-9 after step 2.
   5. Ordin's fixed instructions and evaluations in `ordin-agents` (OH-DR-10, OH-DR-11), then `RELEASE_BUNDLED_AGENTS_COMMIT` re-pinned in `release/release.conf`.
 
   No build switch: the feature is part of the build that carries §7.17.

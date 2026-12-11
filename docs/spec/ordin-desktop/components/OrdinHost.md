@@ -6155,9 +6155,9 @@ Feature: A refused recall folder is named (OH-RCF-1)
 
 None.
 
-## Amendment 2026-12-11 — Ordin drives agents for the person (OH-DR-1 to OH-DR-12) (ADR-140; Draft)
+## Amendment 2026-12-11 — Ordin drives agents for the person (OH-DR-1 to OH-DR-12) (ADR-140; Approved 2026-12-11)
 
-> **Status:** Draft, 2026-12-11. Source: RFC 30, HLD ADR-140 (revision 0.98.0), user decisions 2026-12-11 ("proceed with recommendations"). **derivedFromHld:** 0.98.0. Amends OH-AU-1 to OH-AU-9 (not yet built) and extends OH-SIL-5, OH-TALK and ADR-137's briefs. Counterparts: CrewOrchestrator.md CO-DR-1 to CO-DR-9, UsagePlanner.md UP-OR-1 to UP-OR-5, WorkspaceService.md WS-DR-1 to WS-DR-2, OrdinDesktop.md DSK-DR-1, PackageInspector.md PI-DIR-1 to PI-DIR-2.
+> **Status:** Approved by the user 2026-12-11 ("approve, most capable, run /breakdown"), with the starter guidelines of OH-DR-2 as listed. Source: RFC 30, HLD ADR-140 (revision 0.98.0), user decisions 2026-12-11 ("proceed with recommendations"). **derivedFromHld:** 0.98.0. Amends OH-AU-1 to OH-AU-9 (not yet built) and extends OH-SIL-5, OH-TALK and ADR-137's briefs. Counterparts: CrewOrchestrator.md CO-DR-1 to CO-DR-9, UsagePlanner.md UP-OR-1 to UP-OR-5, WorkspaceService.md WS-DR-1 to WS-DR-2, OrdinDesktop.md DSK-DR-1, PackageInspector.md PI-DIR-1 to PI-DIR-2.
 >
 > Evidence read: `crates/ordin-host/src/host.rs:841-875` (`start_ordin_run`: `usage.choose_talking(harness)` as `model_override`), `:1474-1490` (OH-DIR-1, `directory_names` → `seed::directory_text`), `:1940-1960` (Ordin's run: `Paused { Person }` → `turn_ended`), `:232-234` and `:1217-1235` (OH-SIL-5 `following` of delegated runs); `crates/ordin-host/src/tools.rs:346-380` (tool table), `:1659-1666` (a delegated run paused on `Person` is answered with `resume_with_decision(Answer)` from the task screen); `crates/ordin-host/src/coordinator.rs:272-331`; `crates/ordin-host/src/types.rs:36` (`FIXED_INSTRUCTIONS_VERSION` "1.8.0"); `ordin-agents/models/@default/workspaces/coordinator/system-role.md` (109 lines) and `ordin-agents/models/@default/evals/coordinator/` (9 evaluations); `crates/ordin-usage-planner/src/policy.rs:71` (Talking: Smaller under *Save my plan*), `planner.rs:529-535` (no allowed level → Standard).
 
@@ -6293,5 +6293,5 @@ Feature: Ordin drives agents for the person (OH-DR-1 to OH-DR-12)
 
 ### Gaps
 
-- **OH-DR-G1** Resolved by UsagePlanner.md UP-OR-G1 (Ordin's level, RFC 30 question 1). It blocks only the Playbook step for UP-OR and OH-DR-9.
+- **OH-DR-G1** Closed 2026-12-11: Ordin's level is most capable (UsagePlanner.md UP-OR-G1).
 - **OH-DR-G2** New names introduced here and checked absent from `crates/ordin-host/src` on 2026-12-11: `decision_guidelines.yaml`, `decision_sources`, `State.answers`, `task_autonomous_choice`, `task_asked_person`, `ordin_host.task_autonomy`, `ordin_host.level_unavailable`, the `ordin-host-asked-*` and `ordin-host-level-unavailable` keys. None is in use.
