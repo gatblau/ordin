@@ -26,7 +26,7 @@ use crate::files::{
 };
 use crate::git;
 use crate::model::*;
-use crate::service::{parse_origin, sha256_hex, split_url, TeamKnowledgeService, Tip};
+use crate::service::{lock, parse_origin, sha256_hex, split_url, TeamKnowledgeService, Tip};
 use crate::store::{self, Binding, ShareScope};
 use crate::sync::Plan;
 use crate::text::WorkspaceLines;
@@ -1530,6 +1530,10 @@ impl TeamKnowledgeService {
         }
     }
 
+    /// TW-C: opens a team workspace from a repository folder that holds one. TW-BG-1: the request
+    /// runs steps 1–2 and step 4's `workspaces.create`, answers `busy: opening`, and the rest runs
+    /// afterwards.
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-BG-1
     pub async fn open_workspace(
         &self,
         url: String,
@@ -1540,6 +1544,12 @@ impl TeamKnowledgeService {
         let name = name.trim().to_owned();
         if name.is_empty() || name.chars().count() > 80 {
             return Err(TeamError::permanent("TEAM_WS_NAME_IN_USE"));
+        }
+        // TW-BG-4: a second press while the first open runs finds the same workspace.
+        if !branch.is_empty() {
+            if let Some(opened) = self.already_starting(&url, &branch, &path).await? {
+                return Ok(opened);
+            }
         }
         let (host, repository, branch, folder, _access, file, tip, activity, temp) =
             self.read_open(&url, &branch, &path).await?;
@@ -1556,6 +1566,19 @@ impl TeamKnowledgeService {
             .await;
         let _ = activity;
         let _ = std::fs::remove_dir_all(&temp);
+        let key = (
+            host.clone(),
+            repository.clone(),
+            branch.clone(),
+            folder.clone(),
+        );
+        let running = lock(&self.starting).get(&key).copied();
+        if let Some(ws) = running {
+            return Ok(TeamWorkspaceOpened {
+                workspace_id: ws,
+                status: self.status(ws).await?,
+            });
+        }
         self.already_open(&host, &repository, &branch, &folder, &file.workspace_key)
             .await?;
         let workspace = match self.deps.workspaces.create(name).await {
@@ -1566,37 +1589,67 @@ impl TeamKnowledgeService {
             Err(e) => return Err(ws_error(&e, "TEAM_WS_OPEN_FAILED")),
         };
         let ws = workspace.id;
-        let guard = self.workspace_lock(ws);
-        let held = guard.lock().await;
-        let choice = TeamFolderChoice::NewFolder { url, branch, path };
-        if let Err(e) = self.turn_on_locked(ws, &choice).await {
-            let _ = self.deps.workspaces.move_to_bin(ws).await;
-            let _ = self.deps.workspaces.delete_from_bin(ws).await;
-            return Err(e);
-        }
-        let opened = self.open_steps(ws, &file, &confirmed).await;
-        drop(held);
-        opened?;
-        lock_set_busy(self, ws);
-        let status = self.status(ws).await?;
-        if let Some(me) = self.me.upgrade() {
-            tokio::spawn(async move {
-                let guard = me.workspace_lock(ws);
-                let held = guard.lock().await;
-                let outcome = me.get_now(ws).await.map(|_| ());
-                drop(held);
-                me.finish_long(ws, outcome).await;
-            });
-        }
+        let Some(me) = self.me.upgrade() else {
+            return Err(TeamError::datastore());
+        };
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-BG-4
+        lock(&self.starting).insert(key.clone(), ws);
+        self.set_busy(ws, TeamBusy::Opening);
+        let status = self.status(ws).await;
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-BG-2
+        tokio::spawn(async move {
+            #[cfg(test)]
+            let hold = lock(&me.seams).hold_start.clone();
+            #[cfg(test)]
+            if let Some(hold) = hold {
+                hold.notified().await;
+            }
+            let guard = me.workspace_lock(ws);
+            let held = guard.lock().await;
+            let choice = TeamFolderChoice::NewFolder { url, branch, path };
+            let outcome = me.open_steps_locked(ws, &choice, &file, &confirmed).await;
+            drop(held);
+            lock(&me.starting).remove(&key);
+            me.finish_long(ws, outcome).await;
+        });
         Ok(TeamWorkspaceOpened {
             workspace_id: ws,
-            status,
+            status: status?,
         })
+    }
+
+    /// TW-BG-2 for an open: TW-C step 4.1, steps 4.2 to 4.6 (which log `team.workspace_opened`),
+    /// then the get. The caller holds the workspace's lock.
+    async fn open_steps_locked(
+        &self,
+        ws: WorkspaceId,
+        choice: &TeamFolderChoice,
+        file: &TeamWorkspaceFile,
+        confirmed: &[bool],
+    ) -> Result<(), TeamError> {
+        // Step 4.1. TW-BG-3: a failure keeps the workspace, with the code as `last_error`.
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-BG-3
+        if let Err(e) = self.turn_on_locked(ws, choice).await {
+            self.journal(
+                "workspace_open_failed",
+                ws,
+                "A team workspace was created, but Team Knowledge could not be turned on.",
+                serde_json::json!({ "workspace_id": ws, "code": e.code }),
+            )
+            .await;
+            // spec: ordin-desktop/components/TeamKnowledgeService#TW-BG-6
+            tracing::warn!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), busy = "opening", code = e.code, "team.long_failed");
+            return Err(e);
+        }
+        self.open_steps(ws, file, confirmed).await?;
+        self.get_now(ws).await.map(|_| ())
     }
 
     /// TW-ER-3: starts a team workspace in a folder that holds none — a new workspace, Team
     /// Knowledge on the folder, then the first share (TW-A), which the person approves on its card.
+    /// TW-BG-1: the request runs steps 1–4 and answers `busy: opening`; steps 5–7 run afterwards.
     // spec: ordin-desktop/components/TeamKnowledgeService#TW-ER-3
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-BG-1
     pub async fn start_workspace(
         &self,
         url: String,
@@ -1608,6 +1661,12 @@ impl TeamKnowledgeService {
         let name = name.trim().to_owned();
         if name.is_empty() || name.chars().count() > 80 {
             return Err(TeamError::permanent("TEAM_WS_NAME_IN_USE"));
+        }
+        // TW-BG-4: a second press while the first start runs finds the same workspace.
+        if !branch.is_empty() {
+            if let Some(opened) = self.already_starting(&url, &branch, &path).await? {
+                return Ok(opened);
+            }
         }
         // Steps 1 and 3: the folder must hold no description, and the person must be able to write.
         match self.read_open(&url, &branch, &path).await {
@@ -1623,13 +1682,17 @@ impl TeamKnowledgeService {
             Err(e) => return Err(e),
         }
         // TW-RA-1: an address naming only the repository starts on its default branch.
+        let (host, repository) =
+            split_url(&url).ok_or_else(|| TeamError::permanent("TEAM_LINK_NOT_SUITABLE"))?;
         let branch = if branch.is_empty() {
-            let (host, repository) =
-                split_url(&url).ok_or_else(|| TeamError::permanent("TEAM_LINK_NOT_SUITABLE"))?;
             self.default_branch_of(&host, &repository).await?
         } else {
             branch
         };
+        let key = (host, repository, branch.clone(), path.clone());
+        if let Some(opened) = self.already_starting(&url, &branch, &path).await? {
+            return Ok(opened);
+        }
         // Step 4.
         let workspace = match self.deps.workspaces.create(name).await {
             Ok(w) => w,
@@ -1639,17 +1702,76 @@ impl TeamKnowledgeService {
             Err(e) => return Err(ws_error(&e, "TEAM_WS_OPEN_FAILED")),
         };
         let ws = workspace.id;
-        // Step 5.
-        let guard = self.workspace_lock(ws);
-        let held = guard.lock().await;
-        let choice = TeamFolderChoice::NewFolder { url, branch, path };
-        let turned_on = self.turn_on_locked(ws, &choice).await;
-        drop(held);
-        let binding = match turned_on {
+        let Some(me) = self.me.upgrade() else {
+            return Err(TeamError::datastore());
+        };
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-BG-4
+        lock(&self.starting).insert(key.clone(), ws);
+        self.set_busy(ws, TeamBusy::Opening);
+        let status = self.status(ws).await;
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-BG-2
+        tokio::spawn(async move {
+            #[cfg(test)]
+            let hold = lock(&me.seams).hold_start.clone();
+            #[cfg(test)]
+            if let Some(hold) = hold {
+                hold.notified().await;
+            }
+            let guard = me.workspace_lock(ws);
+            let held = guard.lock().await;
+            let choice = TeamFolderChoice::NewFolder { url, branch, path };
+            let outcome = me.start_steps_locked(ws, &choice).await;
+            drop(held);
+            lock(&me.starting).remove(&key);
+            me.finish_long(ws, outcome).await;
+        });
+        Ok(TeamWorkspaceOpened {
+            workspace_id: ws,
+            status: status?,
+        })
+    }
+
+    /// TW-BG-4: the workspace of a start or open still running for this address, branch and folder.
+    async fn already_starting(
+        &self,
+        url: &str,
+        branch: &str,
+        path: &str,
+    ) -> Result<Option<TeamWorkspaceOpened>, TeamError> {
+        let Some((host, repository)) = split_url(url) else {
+            return Ok(None);
+        };
+        let key = (host, repository, branch.to_owned(), path.to_owned());
+        let Some(ws) = lock(&self.starting).get(&key).copied() else {
+            return Ok(None);
+        };
+        Ok(Some(TeamWorkspaceOpened {
+            workspace_id: ws,
+            status: self.status(ws).await?,
+        }))
+    }
+
+    /// TW-BG-2 for a start: TW-ER-3 step 5, the journal entry, then step 6's share (TW-A steps
+    /// 1–8) in this same long command. The caller holds the workspace's lock.
+    async fn start_steps_locked(
+        &self,
+        ws: WorkspaceId,
+        choice: &TeamFolderChoice,
+    ) -> Result<(), TeamError> {
+        // Step 5. TW-BG-3: a failure keeps the workspace, with the code as `last_error`.
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-BG-3
+        let binding = match self.turn_on_locked(ws, choice).await {
             Ok(b) => b,
             Err(e) => {
-                let _ = self.deps.workspaces.move_to_bin(ws).await;
-                let _ = self.deps.workspaces.delete_from_bin(ws).await;
+                self.journal(
+                    "workspace_start_failed",
+                    ws,
+                    "A team workspace was created, but Team Knowledge could not be turned on.",
+                    serde_json::json!({ "workspace_id": ws, "code": e.code }),
+                )
+                .await;
+                // spec: ordin-desktop/components/TeamKnowledgeService#TW-BG-6
+                tracing::warn!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), busy = "opening", code = e.code, "team.long_failed");
                 return Err(e);
             }
         };
@@ -1660,21 +1782,24 @@ impl TeamKnowledgeService {
             serde_json::json!({ "workspace_id": ws }),
         )
         .await;
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-BG-6
         tracing::info!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), "team.workspace_started");
-        // Step 6: the first share, on the link step 5 added; its outcome is the call's outcome.
-        let status = self
-            .share_workspace(
-                ws,
-                TeamFolderChoice::Link {
-                    source_link_id: binding.source_link_id,
-                },
-                TeamResultsChoice::TeamFolder {},
-            )
+        // Step 6: the first share, on the link step 5 added, run here rather than through
+        // `start_long`, which would find this workspace busy and do nothing.
+        self.set_busy(ws, TeamBusy::Sharing);
+        self.changed(ws).await;
+        let link = TeamFolderChoice::Link {
+            source_link_id: binding.source_link_id,
+        };
+        let (b, _, temp) = self.share_checks(ws, &link).await?;
+        if let Some(t) = &temp {
+            let _ = std::fs::remove_dir_all(t);
+        }
+        let results_link = self
+            .check_results_choice(ws, &TeamResultsChoice::TeamFolder {})
             .await?;
-        Ok(TeamWorkspaceOpened {
-            workspace_id: ws,
-            status,
-        })
+        self.login(&b.host).await?;
+        self.share_workspace_locked(ws, link, results_link).await
     }
 
     /// TW-C steps 4.2 to 4.6.
@@ -3355,10 +3480,6 @@ impl TeamKnowledgeService {
 }
 
 use crate::ports::TeamAgentFind;
-
-fn lock_set_busy(service: &TeamKnowledgeService, ws: WorkspaceId) {
-    service.set_busy(ws, TeamBusy::Opening);
-}
 
 #[derive(Debug, Clone)]
 enum NameCheck {

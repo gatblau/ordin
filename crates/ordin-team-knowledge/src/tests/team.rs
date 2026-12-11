@@ -98,6 +98,9 @@ async fn opened_by_priya(asha: &Rig) -> (Rig, ordin_types::WorkspaceId) {
         .await
         .expect("open");
     let ws = opened.workspace_id;
+    // TW-BG-1: the reply comes before the places are linked.
+    assert_eq!(opened.status.busy, Some(TeamBusy::Opening));
+    assert!(opened.status.binding.is_none(), "no binding at reply time");
     for _ in 0..400 {
         if priya.service.busy(ws).is_none() {
             break;
@@ -243,6 +246,13 @@ async fn edge_a_place_this_person_cannot_open_is_left_out() {
         .await
         .unwrap();
     let ws = opened.workspace_id;
+    assert_eq!(opened.status.busy, Some(TeamBusy::Opening));
+    for _ in 0..400 {
+        if sam.service.busy(ws).is_none() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
     assert!(sam
         .workspaces
         .links_of(ws)
@@ -260,7 +270,8 @@ async fn edge_a_place_this_person_cannot_open_is_left_out() {
             .all(|(p, _)| *p == results),
         "no access to Contracts"
     );
-    let tw = opened.status.team_workspace.unwrap();
+    let status = sam.service.status(ws).await.unwrap();
+    let tw = status.team_workspace.unwrap();
     assert!(tw
         .places
         .iter()
@@ -1573,4 +1584,51 @@ async fn happy_path_an_empty_branch_opens_the_default_branch() {
         .await
         .unwrap();
     assert_eq!(preview.places[0].display_name, "Contracts");
+}
+
+// Scenario: TW-BG a second press while opening finds the same workspace
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-BG-4
+#[tokio::test]
+async fn a_second_press_while_opening_finds_the_same_workspace() {
+    let (asha, _, _) = shared().await;
+    let sam = asha.colleague("sam-okafor", "Sam").await;
+    let hold = std::sync::Arc::new(tokio::sync::Notify::new());
+    crate::service::lock(&sam.service.seams).hold_start = Some(hold.clone());
+    let before = sam.workspaces.state.lock().unwrap().workspaces.len();
+    let first = sam
+        .service
+        .open_workspace(asha.host.url(), "main".into(), FOLDER.into(), "Q3".into())
+        .await
+        .expect("open");
+    assert_eq!(first.status.busy, Some(TeamBusy::Opening));
+    assert!(
+        sam.workspaces.links_of(first.workspace_id).is_empty(),
+        "no places linked at reply time"
+    );
+    let again = sam
+        .service
+        .open_workspace(
+            asha.host.url(),
+            "main".into(),
+            FOLDER.into(),
+            "Other".into(),
+        )
+        .await
+        .expect("the same workspace");
+    assert_eq!(again.workspace_id, first.workspace_id);
+    assert_eq!(
+        sam.workspaces.state.lock().unwrap().workspaces.len(),
+        before + 1,
+        "no second workspace"
+    );
+    hold.notify_one();
+    for _ in 0..400 {
+        if sam.service.busy(first.workspace_id).is_none() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+    let status = sam.service.status(first.workspace_id).await.unwrap();
+    assert!(status.binding.is_some(), "Team Knowledge is on after idle");
+    assert_eq!(status.last_error, None);
 }

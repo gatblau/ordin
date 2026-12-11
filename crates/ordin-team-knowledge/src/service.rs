@@ -55,6 +55,8 @@ pub(crate) struct Seams {
     /// The login `git_credentials` would give (SA-TEAM-TW-02); `GitToken` has no public maker.
     pub login: Option<String>,
     pub no_waits: bool,
+    /// Holds a start's long command until the test notifies it.
+    pub hold_start: Option<Arc<tokio::sync::Notify>>,
 }
 
 pub struct TeamKnowledgeService {
@@ -64,6 +66,8 @@ pub struct TeamKnowledgeService {
     locks: Mutex<HashMap<WorkspaceId, Arc<tokio::sync::Mutex<()>>>>,
     busy: Mutex<HashMap<WorkspaceId, TeamBusy>>,
     errors: Mutex<HashMap<WorkspaceId, &'static str>>,
+    /// TW-BG-4: starts and opens whose long command runs, by (host, repository, branch, folder).
+    pub(crate) starting: Mutex<HashMap<(String, String, String, String), WorkspaceId>>,
     pub(crate) runs_tx: mpsc::Sender<RunId>,
     runs_rx: tokio::sync::Mutex<Option<mpsc::Receiver<RunId>>>,
     #[cfg(test)]
@@ -186,6 +190,7 @@ impl TeamKnowledgeService {
             locks: Mutex::new(HashMap::new()),
             busy: Mutex::new(HashMap::new()),
             errors: Mutex::new(HashMap::new()),
+            starting: Mutex::new(HashMap::new()),
             runs_tx,
             runs_rx: tokio::sync::Mutex::new(Some(runs_rx)),
             #[cfg(test)]
