@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (a block announced by id is kept for `ordin.block`, SA-MCP-BLOCK-01 to 04; approved by the user on 2026-01-10) · amended 2026-12-09 (user decision: plan refusals name the step in progress, `MCP_PLAN_STEP_CLOSED`; Approved by the user 2026-12-09)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.2
 > **Crate:** `ordin-mcp-front` · **Build phase:** 4 · **Programs:** D P A
 > **Dependencies:** Rules Engine, Journal, Service API
 

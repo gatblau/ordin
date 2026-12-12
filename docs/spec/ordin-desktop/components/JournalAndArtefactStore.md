@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (Phase 1 build corrections: the stored report types are `ReportSection`, `ReportTableColumn`, `ReportKeyFigure` and `ReportFigureChange`, as 2C part 1; approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended January 2026 (`artefact(id)`, JRNL-REC-1; Draft, awaiting the user's approval) · amended 2026-12-09 (user decision: a step may go from next straight to done, `mark_step`; Approved by the user 2026-12-09)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.2
 > **Crate:** `ordin-journal` · **Build phase:** 1 · **Programs:** D P A
 > **Dependencies:** Shared types
 
