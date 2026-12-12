@@ -26,10 +26,11 @@ use crate::files::{
 };
 use crate::git;
 use crate::model::*;
+use crate::ports::TeamAgentFolder;
 use crate::service::{lock, parse_origin, sha256_hex, split_url, TeamKnowledgeService, Tip};
 use crate::store::{self, Binding, ShareScope};
 use crate::sync::Plan;
-use crate::text::WorkspaceLines;
+use crate::team_agents::agent_folder;
 
 /// At most 5,000 activity files and 5,000 results taken in per get (Configuration additions).
 const MAX_PER_GET: usize = 5_000;
@@ -342,6 +343,12 @@ impl TeamKnowledgeService {
         let pool = self.pool()?;
         let mut tx = pool.begin().await?;
         for table in [
+            // TW-SY-14: the sync rows go with the team workspace's row.
+            "team_workspace_workflows",
+            "team_workspace_documents",
+            // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-19
+            "team_workspace_dashboards",
+            "team_sync_files",
             "team_activity",
             "team_workspace_files",
             "team_workspace_places",
@@ -814,6 +821,8 @@ impl TeamKnowledgeService {
         let (places, stays_here, agents, results_choices) = parts?;
         // The login is needed for the share; the preview says so before Share is pressed.
         self.login(&b.host).await?;
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-9
+        let local_folders = self.local_folder_offers(ws).await;
         Ok(TeamWorkspaceSharePreview {
             folder_name: b.header_line(),
             places,
@@ -821,6 +830,7 @@ impl TeamKnowledgeService {
             agents,
             knowledge: knowledge?,
             results_choices,
+            local_folders,
         })
     }
 
@@ -829,15 +839,18 @@ impl TeamKnowledgeService {
         ws: WorkspaceId,
         choice: TeamFolderChoice,
         results: TeamResultsChoice,
+        copy_folders: Vec<SourceLinkId>,
     ) -> Result<TeamKnowledgeStatus, TeamError> {
         let (b, _, temp) = self.share_checks(ws, &choice).await?;
         if let Some(t) = &temp {
             let _ = std::fs::remove_dir_all(t);
         }
         let results_link = self.check_results_choice(ws, &results).await?;
+        self.check_copy_folders(ws, &copy_folders).await?;
         self.login(&b.host).await?;
         self.start_long(ws, TeamBusy::Sharing, move |me| async move {
-            me.share_workspace_locked(ws, choice, results_link).await
+            me.share_workspace_locked(ws, choice, results_link, copy_folders)
+                .await
         })
         .await
     }
@@ -848,6 +861,7 @@ impl TeamKnowledgeService {
         ws: WorkspaceId,
         choice: TeamFolderChoice,
         results_link: Option<SourceLink>,
+        copy_folders: Vec<SourceLinkId>,
     ) -> Result<(), TeamError> {
         let pool = self.pool()?.clone();
         let results_folder = self
@@ -952,72 +966,9 @@ impl TeamKnowledgeService {
         if let Some((k, link)) = &key {
             self.put_place_row(ws, k, Some(*link), "linked").await?;
         }
+        // TW-SY-9 step 1: the named local folders are copied before the first share is rendered.
+        self.copy_named_folders(ws, &copy_folders).await?;
         self.share_now(ws, ShareScope::Workspace).await.map(|_| ())
-    }
-
-    /// The card's lines for TW-A step 6.
-    pub(crate) async fn share_preview_lines(
-        &self,
-        ws: WorkspaceId,
-        b: &Binding,
-    ) -> Result<WorkspaceLines, TeamError> {
-        let (places, stays, agents, _) = self.preview_parts(ws, b).await?;
-        let row = self.team_row(ws).await?;
-        let results = match row.as_ref().map(|r| r.results_kind.as_str()) {
-            Some("sharepoint" | "confluence") => {
-                let key = row.as_ref().and_then(|r| r.results_place_key.clone());
-                let links = self
-                    .deps
-                    .workspaces
-                    .source_links(ws)
-                    .await
-                    .unwrap_or_default();
-                let rows = self.place_rows(ws).await?;
-                rows.iter()
-                    .find(|(k, _, _)| Some(k) == key.as_ref())
-                    .and_then(|(_, l, _)| links.iter().find(|x| Some(x.id) == *l))
-                    .map(|l| l.display_name.clone())
-                    .unwrap_or_default()
-            }
-            _ => format!("{} › results", b.header_line()),
-        };
-        Ok(WorkspaceLines {
-            places: places.into_iter().map(|p| p.display_name).collect(),
-            stays,
-            agents: agents
-                .into_iter()
-                .map(|a| {
-                    let change: Vec<String> = a
-                        .access
-                        .iter()
-                        .filter(|x| {
-                            x.access == FolderAccess::ReadAndChange
-                                && !x.place_name.ends_with("› results")
-                        })
-                        .map(|x| x.place_name.clone())
-                        .collect();
-                    let read: Vec<String> = a
-                        .access
-                        .iter()
-                        .filter(|x| x.access == FolderAccess::Read)
-                        .map(|x| x.place_name.clone())
-                        .collect();
-                    let mut parts = Vec::new();
-                    if !change.is_empty() {
-                        parts.push(format!("can read and change {}", change.join(", ")));
-                    }
-                    if !read.is_empty() {
-                        parts.push(format!("can read {}", read.join(", ")));
-                    }
-                    if parts.is_empty() {
-                        a.name
-                    } else {
-                        format!("{} ({})", a.name, parts.join("; "))
-                    }
-                })
-                .collect(),
-            results,
-        })
     }
 
     // ---- TW-B, TW-F step 3, TW-G step 2: what a share carries ----
@@ -1119,6 +1070,10 @@ impl TeamKnowledgeService {
                 plan.changes.insert(path, Some(bytes));
             }
         }
+        // TW-SY-1: workflows and copied documents, in a workspace that stays in step by itself.
+        if scope == ShareScope::All && row.state == "team" {
+            self.plan_sync_parts(ws, tip, &login, plan).await?;
+        }
         Ok(())
     }
 
@@ -1185,8 +1140,33 @@ impl TeamKnowledgeService {
             store::clear_problems_with(&pool, ws, "TEAM_WS_RESULT_KEPT").await?;
             tracing::info!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), results = n, "team.results_shared");
         }
+        // TW-SY-1: the records of the workflows and copied documents sent.
+        self.sync_share_sent(share, blobs).await?;
         if row.state == "proposed" {
+            self.first_share_approved(share).await?;
             self.become_team(ws).await?;
+        }
+        Ok(())
+    }
+
+    /// TW-SY-5 step 2: the first share's approval becomes the workspace's standing approval.
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-5
+    async fn first_share_approved(&self, share: &store::Share) -> Result<(), TeamError> {
+        if share.scope != ShareScope::Workspace {
+            return Ok(());
+        }
+        let approval = store::share_approval(self.pool()?, share.id)
+            .await
+            .and_then(|a| ordin_types::ApprovalId::parse(&a).ok());
+        if let Some(approval) = approval {
+            sqlx::query(
+                "UPDATE team_workspaces SET sync_approval_id = ?2, sync_approved_at = ?3 WHERE workspace_id = ?1",
+            )
+            .bind(share.workspace_id.to_string())
+            .bind(approval.to_string())
+            .bind(store::now())
+            .execute(self.pool()?)
+            .await?;
         }
         Ok(())
     }
@@ -1223,6 +1203,7 @@ impl TeamKnowledgeService {
             {
                 self.set_synced(ws, &file).await?;
             }
+            self.first_share_approved(share).await?;
             self.become_team(ws).await?;
         }
         Ok(())
@@ -1244,6 +1225,10 @@ impl TeamKnowledgeService {
         .await;
         tracing::info!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), places, agents, "team.workspace_shared");
         self.changed(ws).await;
+        // TW-SY-15 step 1: the folder's agents/ becomes an agent source; the next share writes the
+        // agents' files there (step 2), so a change is marked for it.
+        self.add_agent_source(ws).await;
+        self.mark_change(ws).await;
         Ok(())
     }
 
@@ -1452,13 +1437,39 @@ impl TeamKnowledgeService {
         }
         let mut agents = Vec::new();
         let ws_probe = WorkspaceId::new();
+        // TW-SY-15 step 4 for the preview: an agent not in the person's repositories is looked for
+        // in the folder's agents/. The source is registered only for the preview, and removed
+        // again when no workspace here binds the folder; the open registers it (step 1).
+        let agent_source = TeamAgentFolder {
+            host: host.clone(),
+            repository: repository.clone(),
+            branch: branch.clone(),
+            folder: folder.clone(),
+        };
+        let mut registered = false;
         for a in &file.agents {
-            let found = match self
+            let mut answer = self
                 .deps
                 .agents
                 .find_agent(ws_probe, &a.repository, &a.id, &a.version)
-                .await
-            {
+                .await;
+            if matches!(answer, Ok(TeamAgentFind::NotInYourRepositories)) {
+                if !registered {
+                    registered = true;
+                    if let Err(e) = self.deps.agents.add_team_source(&agent_source).await {
+                        tracing::warn!(target: "ordin::team_knowledge", code = e.code, "team.agent_source_failed");
+                    }
+                }
+                if let Ok(TeamAgentFind::Available) = self
+                    .deps
+                    .agents
+                    .find_in_team_source(&agent_source, &a.id, &a.version)
+                    .await
+                {
+                    answer = Ok(TeamAgentFind::Available);
+                }
+            }
+            let found = match answer {
                 Ok(TeamAgentFind::Present { .. } | TeamAgentFind::OtherVersion { .. }) => {
                     TeamAgentFound::AlreadyHere
                 }
@@ -1471,6 +1482,19 @@ impl TeamKnowledgeService {
                 access: access_lines(&file, a),
                 found: Some(found),
             });
+        }
+        if registered {
+            let bound_here = store::bindings(self.pool()?).await?.iter().any(|b| {
+                b.host.eq_ignore_ascii_case(&host)
+                    && b.repository.eq_ignore_ascii_case(&repository)
+                    && b.branch == branch
+                    && b.folder == folder
+            });
+            if !bound_here {
+                if let Err(e) = self.deps.agents.remove_team_source(&agent_source).await {
+                    tracing::warn!(target: "ordin::team_knowledge", code = e.code, "team.agent_source_failed");
+                }
+            }
         }
         let mut knowledge = TeamCounts::default();
         for p in tip.files.keys() {
@@ -1641,8 +1665,19 @@ impl TeamKnowledgeService {
             tracing::warn!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), busy = "opening", code = e.code, "team.long_failed");
             return Err(e);
         }
+        // TW-SY-15 step 1: the folder's agents/ is an agent source before step 3's agents are
+        // looked for (step 4).
+        self.add_agent_source(ws).await;
         self.open_steps(ws, file, confirmed).await?;
-        self.get_now(ws).await.map(|_| ())
+        self.get_now(ws).await?;
+        // TW-SY-5 step 3: with read-write access, one card asks to keep the workspace in step.
+        let b = self.bound(ws).await?;
+        if b.access == TeamAccess::ReadWrite {
+            if let Err(e) = self.propose_sync_card(ws, &b).await {
+                tracing::warn!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), code = e.code, "team.sync_card_failed");
+            }
+        }
+        Ok(())
     }
 
     /// TW-ER-3: starts a team workspace in a folder that holds none — a new workspace, Team
@@ -1799,7 +1834,8 @@ impl TeamKnowledgeService {
             .check_results_choice(ws, &TeamResultsChoice::TeamFolder {})
             .await?;
         self.login(&b.host).await?;
-        self.share_workspace_locked(ws, link, results_link).await
+        self.share_workspace_locked(ws, link, results_link, Vec::new())
+            .await
     }
 
     /// TW-C steps 4.2 to 4.6.
@@ -1854,24 +1890,25 @@ impl TeamKnowledgeService {
             .await
             .map_err(|e| ws_error(&e, "TEAM_WS_OPEN_FAILED"))?;
         let workspace = self.active_workspace(ws).await?;
+        let folder = self.bound(ws).await.ok().map(|b| agent_folder(&b));
         let mut added = 0u32;
         for a in &file.agents {
+            // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-15
             let instance = match self
-                .deps
-                .agents
-                .find_agent(ws, &a.repository, &a.id, &a.version)
+                .find_agent_or_team(ws, folder.as_ref(), &a.repository, &a.id, &a.version)
                 .await
             {
-                Ok(
+                Ok((
                     TeamAgentFind::Present { agent_instance_id }
                     | TeamAgentFind::OtherVersion {
                         agent_instance_id, ..
                     },
-                ) => Some(agent_instance_id),
-                Ok(TeamAgentFind::Available) => match self
+                    _,
+                )) => Some(agent_instance_id),
+                Ok((TeamAgentFind::Available, from)) => match self
                     .deps
                     .agents
-                    .add_agent(ws, &a.repository, &a.id, &a.version)
+                    .add_agent(ws, &from, &a.id, &a.version)
                     .await
                 {
                     Ok(id) => {
@@ -2845,15 +2882,34 @@ impl TeamKnowledgeService {
         let g = self.waiting_grant(ws, grant).await?;
         let agent = match g.grant.agent_instance_id {
             Some(a) => a,
-            None => self
+            None => {
+                // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-15
+                // Step 4: an agent not in this person's repositories is added from the folder's
+                // agents/.
+                let folder = self.bound(ws).await.ok().map(|b| agent_folder(&b));
+                let from = match self
+                    .find_agent_or_team(
+                        ws,
+                        folder.as_ref(),
+                        &g.grant.repository,
+                        &g.grant.agent_id,
+                        &g.grant.agent_version,
+                    )
+                    .await
+                {
+                    Ok((_, from)) => from,
+                    Err(_) => g.grant.repository.clone(),
+                };
+                self
                 .deps
                 .agents
-                .add_agent(ws, &g.grant.repository, &g.grant.agent_id, &g.grant.agent_version)
+                .add_agent(ws, &from, &g.grant.agent_id, &g.grant.agent_version)
                 .await
                 .map_err(|e| {
                     tracing::warn!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), code = e.code, "team.agent_not_added");
                     TeamError::permanent("TEAM_WS_AGENT_NOT_ADDED")
-                })?,
+                })?
+            }
         };
         self.put_agent_row(ws, &g.grant.agent_key, Some(agent), "present", None)
             .await?;
@@ -3016,6 +3072,20 @@ impl TeamKnowledgeService {
         }
         tracing::info!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), results = results.len(), "team.activity_recorded");
         self.changed(ws).await;
+        // SA-TEAM-SY-04: the new entry is a change, and the scheduled share carries it and the run's
+        // results in the team folder (TW-SY-1: every share of scope `all`).
+        let standing = self
+            .synced_team(ws)
+            .await
+            .ok()
+            .flatten()
+            .and_then(|r| r.approval);
+        if standing.is_some() {
+            self.mark_change(ws).await;
+            if row.results_kind == "team_folder" {
+                return;
+            }
+        }
         // TW-G step 2.
         if results.is_empty() && row.results_kind != "team_folder" {
             return;
@@ -3059,6 +3129,7 @@ impl TeamKnowledgeService {
         let Some(folder) = self.deps.workspaces.results_folder(ws).await.ok().flatten() else {
             return Ok(());
         };
+        let standing = self.synced_team(ws).await?.and_then(|r| r.approval);
         let unsent: Vec<_> = self
             .deps
             .workspaces
@@ -3130,7 +3201,12 @@ impl TeamKnowledgeService {
                 file_name: name,
             };
             let at = format!("results/{}", r.path);
-            match self.deps.push.publish_result(request).await {
+            // TW-SY-5 step 6: under the standing approval, no card per result.
+            let published = match standing {
+                Some(a) => self.deps.push.publish_result_standing(request, a).await,
+                None => self.deps.push.publish_result(request).await,
+            };
+            match published {
                 Ok(_) => {
                     store::clear_problem(&pool, ws, &at).await?;
                     sent.push((r.path, r.sha256));
@@ -3340,7 +3416,13 @@ impl TeamKnowledgeService {
                 _ => {}
             }
         }
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-15
+        // Step 1: leaving (TW-H) removes the folder's agent source.
+        if let Some(b) = store::binding(&pool, ws).await? {
+            self.remove_agent_source(&b).await;
+        }
         self.delete_team_rows(ws).await?;
+        self.forget_slot(ws);
         if let Err(e) = self.deps.workspaces.end_team(ws).await {
             tracing::warn!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), code = e.code(), "team.end_team_failed");
         }
@@ -3475,6 +3557,8 @@ impl TeamKnowledgeService {
             pending_grants: pending as u32,
             unsent_results: unsent as u32,
             activity_waiting: waiting as u32,
+            sync: self.sync_status(ws, b).await?,
+            folders_offered: self.folders_offered(ws).await?,
         }))
     }
 }

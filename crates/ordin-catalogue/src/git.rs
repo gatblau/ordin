@@ -231,6 +231,75 @@ pub(crate) fn read_commit_tree(
     Ok(files)
 }
 
+/// Every blob under `prefix` (ending in `/`) of the commit's tree, keyed by its path below that
+/// prefix; an empty map when the commit has no such folder (CatalogueService.md CAT-TA-6). The
+/// limits of [`read_commit_tree`] apply to what is read.
+pub(crate) fn read_commit_subtree(
+    path: &Path,
+    commit: &str,
+    prefix: &str,
+) -> Result<BTreeMap<String, Vec<u8>>, TreeFailure> {
+    let text = |e: git2::Error| TreeFailure::Other(e.message().to_owned());
+    let repo = Repository::open(path).map_err(text)?;
+    let commit = repo
+        .find_commit(Oid::from_str(commit).map_err(text)?)
+        .map_err(text)?;
+    let root = commit.tree().map_err(text)?;
+    let folder = prefix.trim_end_matches('/');
+    let tree = if folder.is_empty() {
+        root
+    } else {
+        let Ok(entry) = root.get_path(Path::new(folder)) else {
+            return Ok(BTreeMap::new());
+        };
+        if entry.kind() != Some(ObjectType::Tree) {
+            return Ok(BTreeMap::new());
+        }
+        repo.find_tree(entry.id()).map_err(text)?
+    };
+    let mut files = BTreeMap::new();
+    let mut total: u64 = 0;
+    let mut too_large = false;
+    let mut failure: Option<String> = None;
+    tree.walk(git2::TreeWalkMode::PreOrder, |dir, entry| {
+        if entry.kind() != Some(ObjectType::Blob) || entry.filemode() == 0o120000 {
+            return git2::TreeWalkResult::Ok;
+        }
+        let Ok(name) = entry.name() else {
+            return git2::TreeWalkResult::Ok;
+        };
+        let blob = match repo.find_blob(entry.id()) {
+            Ok(blob) => blob,
+            Err(e) => {
+                failure = Some(e.message().to_owned());
+                return git2::TreeWalkResult::Abort;
+            }
+        };
+        total += blob.size() as u64;
+        if files.len() >= MAX_TREE_FILES || total > MAX_TREE_BYTES || blob.size() > MAX_FILE_BYTES {
+            too_large = true;
+            return git2::TreeWalkResult::Abort;
+        }
+        files.insert(format!("{dir}{name}"), blob.content().to_vec());
+        git2::TreeWalkResult::Ok
+    })
+    .or_else(|e| {
+        if too_large || failure.is_some() {
+            Ok(())
+        } else {
+            Err(e)
+        }
+    })
+    .map_err(text)?;
+    if too_large {
+        return Err(TreeFailure::TooLarge);
+    }
+    if let Some(message) = failure {
+        return Err(TreeFailure::Other(message));
+    }
+    Ok(files)
+}
+
 /// The bytes of one file at one commit; `None` when the commit or the file is not in the clone.
 pub(crate) fn read_blob_at(
     path: &Path,

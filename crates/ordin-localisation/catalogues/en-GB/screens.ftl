@@ -142,6 +142,8 @@ screen-unknown = Page
 needs-you-team-grant = { $person } added { $agent } — allow it?
 needs-you-team-grant-unconfirmed = Someone added { $agent } — allow it? (says it was { $person })
 needs-you-team-grant-gone = This was already answered.
+# HS-TW-SY-1: a team workspace's expired sign-in, waiting in Needs you.
+needs-you-team-sync-sign-in = Sign in again so { $workspace } keeps in step with your team
 
 conv-needs-you = Needs you
 # A turn that ended with no reply (ScreensModule.md SM-RF-1).

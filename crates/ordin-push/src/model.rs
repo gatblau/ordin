@@ -290,6 +290,23 @@ pub struct TeamShareProposal {
     /// At most 65,536 chars.
     pub body: String,
     pub card: CardText,
+    /// A team workspace's standing approval: `Some` sends at once with no card; `None` keeps §I1.
+    // spec: ordin-desktop/components/PushService#PSH-SY-1
+    #[serde(default)]
+    pub standing: Option<ordin_types::ApprovalId>,
+}
+
+/// The standing card for an opened team workspace (PSH-SY-2).
+// spec: ordin-desktop/components/PushService#PSH-SY-2
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamSyncProposal {
+    pub workspace_id: WorkspaceId,
+    /// 1–255 bytes.
+    pub host: String,
+    /// 1–255 bytes.
+    pub repository: String,
+    pub card: CardText,
 }
 
 /// What the Push Service tells its subscribers (Ordin Host, Authoring Service, Handover Service,
@@ -343,5 +360,11 @@ pub enum PushNotice {
     },
     TeamShareRejected {
         share_id: TeamShareId,
+    },
+    /// The standing card of a team workspace was decided (PSH-SY-2).
+    TeamSyncDecided {
+        workspace_id: WorkspaceId,
+        approval_id: ordin_types::ApprovalId,
+        approved: bool,
     },
 }

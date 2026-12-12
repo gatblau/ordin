@@ -39,6 +39,9 @@ pub enum TeamBusy {
     /// **Open a team workspace…** is running (amended January 2026, ADR-121).
     // spec: ordin-desktop/phase-2c-shared-types-wire#WIRE-TW-3
     Opening,
+    /// A team workspace's background sync is running (ADR-141).
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-2
+    Syncing,
 }
 
 /// **Share knowledge with a team…** / **Read another team's knowledge…**: an existing link or a new
@@ -291,6 +294,9 @@ pub struct TeamWorkspaceSharePreview {
     pub knowledge: TeamCounts,
     /// `TeamFolder` first, then each suitable link.
     pub results_choices: Vec<TeamResultsOption>,
+    /// Local folders that can be copied into the team folder; 0–100.
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-2
+    pub local_folders: Vec<TeamFolderOffer>,
 }
 
 /// What **Open a team workspace…** will add; the preview stores nothing.
@@ -382,6 +388,47 @@ pub struct TeamWorkspaceOpened {
     pub status: TeamKnowledgeStatus,
 }
 
+/// Where a team workspace's background sync stands (ADR-141).
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-2
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TeamSyncState {
+    InStep,
+    Syncing,
+    WaitingForNetwork,
+    Paused,
+    WaitingForReview,
+    ReadOnly,
+    NeedsApproval,
+    SignInNeeded,
+}
+
+/// A team workspace's sync: its state and when it last finished in step.
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-2
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamSyncStatus {
+    pub state: TeamSyncState,
+    pub last_synced_at: Option<Timestamp>,
+}
+
+/// A local folder offered for copying into the team folder, with what would stay on this computer.
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-2
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamFolderOffer {
+    pub source_link_id: SourceLinkId,
+    /// 1–200 characters.
+    pub display_name: String,
+    pub files: u32,
+    pub total_bytes: u64,
+    /// The first 20 files over 50 MiB, by path.
+    pub too_large_files: Vec<String>,
+    pub too_large_count: u32,
+    /// More than 500 MiB to copy: the folder stays on this computer.
+    pub folder_too_large: bool,
+}
+
 /// `TeamKnowledgeStatus.team_workspace`.
 // spec: ordin-desktop/phase-2c-shared-types-wire#WIRE-TW-3
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -400,6 +447,12 @@ pub struct TeamWorkspaceStatus {
     pub unsent_results: u32,
     /// Entries of this computer not yet shared.
     pub activity_waiting: u32,
+    /// Where the background sync stands (ADR-141).
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-2
+    pub sync: TeamSyncStatus,
+    /// Local folders linked to the workspace the person has not yet answered; 0–100.
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-2
+    pub folders_offered: Vec<TeamFolderOffer>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -675,6 +728,10 @@ pub struct TeamKnowledgeShareWorkspaceInput {
     pub ws: WorkspaceId,
     pub choice: TeamFolderChoice,
     pub results: TeamResultsChoice,
+    /// Local folders to copy into the team folder; 0–100, empty when the key is absent.
+    // spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-2
+    #[serde(default)]
+    pub copy_folders: Vec<SourceLinkId>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -752,11 +809,45 @@ impl CommandInput for TeamKnowledgeWorkspaceSharePreviewInput {
     }
 }
 
+/// `copy_folders`: at most 100 ids (SVC-TW-SY-2).
+const COPY_FOLDERS_MAX: usize = 100;
+
 impl CommandInput for TeamKnowledgeShareWorkspaceInput {
     fn check(&mut self) -> Result<(), InputRejection> {
-        check_choice(&self.choice)
+        check_choice(&self.choice)?;
+        rules::count(&self.copy_folders, 0, COPY_FOLDERS_MAX, "/copy_folders")
     }
 }
+
+// ---- a team workspace stays in step by itself (ADR-141, SVC-TW-SY-1) ----
+
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-1
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-1
+ws_only!(
+    TeamKnowledgeSyncNowInput,
+    TeamKnowledgePauseSyncInput,
+    TeamKnowledgeResumeSyncInput,
+    TeamKnowledgeKeepInStepInput,
+);
+
+/// `team_knowledge.copy_folder`: copy a linked local folder into the team folder, or keep it here.
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct TeamKnowledgeCopyFolderInput {
+    pub ws: WorkspaceId,
+    pub source_link_id: SourceLinkId,
+    /// True: **Copy to the team folder**; false: **Keep on this computer**.
+    pub copy: bool,
+}
+
+shape_only!(
+    TeamKnowledgeSyncNowInput,
+    TeamKnowledgePauseSyncInput,
+    TeamKnowledgeResumeSyncInput,
+    TeamKnowledgeKeepInStepInput,
+    TeamKnowledgeCopyFolderInput,
+);
 
 impl CommandInput for TeamKnowledgeWorkspaceOpenPreviewInput {
     fn check(&mut self) -> Result<(), InputRejection> {
@@ -1037,7 +1128,9 @@ mod tests {
             "agents_not_here": [{ "key": "a1", "name": "Supplier analyst",
                 "access": [{ "place_name": "Contracts", "access": "read" }], "found": "not_in_your_repositories" }],
             "results": "acme/supplier-team › knowledge › results", "results_here_only": false,
-            "pending_grants": 1, "unsent_results": 0, "activity_waiting": 2
+            "pending_grants": 1, "unsent_results": 0, "activity_waiting": 2,
+            "sync": { "state": "in_step", "last_synced_at": "2026-12-12T10:00:00.000Z" },
+            "folders_offered": []
         }))
         .expect("team workspace status");
         assert_eq!(team.state, TeamWorkspaceState::Team);

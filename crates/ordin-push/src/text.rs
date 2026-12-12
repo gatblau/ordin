@@ -13,6 +13,10 @@ pub(crate) const SHARE_ACTION: &str = "Send changed documents back to where they
 pub(crate) const COPY_ACTION: &str = "Publish a copy";
 pub(crate) const PR_ACTION: &str = "Open a pull request";
 pub(crate) const TEAM_ACTION: &str = "Share team knowledge";
+/// The action of a team workspace's standing card (PSH-SY-2), and the one a standing approval must carry.
+pub(crate) const TEAM_SYNC_ACTION: &str = "Keep a team workspace in step";
+/// The card verb of a first share that asks for the standing approval (PSH-SY-2).
+pub(crate) const TEAM_SYNC_VERB: &str = "Keep in step";
 
 /// Cut `text` to at most `max` characters, ending in an ellipsis when it was cut.
 pub(crate) fn cut(text: &str, max: usize) -> String {

@@ -139,6 +139,7 @@ screen-unknown = Page
 needs-you-team-grant = { $person } a ajouté { $agent } — l'autoriser ?
 needs-you-team-grant-unconfirmed = Quelqu'un a ajouté { $agent } — l'autoriser ? (indique que c'était { $person })
 needs-you-team-grant-gone = Cette demande a déjà reçu une réponse.
+needs-you-team-sync-sign-in = Reconnectez-vous pour que { $workspace } reste à jour avec votre équipe
 
 conv-needs-you = Attend votre réponse
 # Un tour qui s'est terminé sans réponse (ScreensModule.md SM-RF-1).

@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (the bundled agents, CAT-REC-1; Approved by the user 2026-01-10) · amended January 2026 (the 10-repository limit, CAT-LIM-1; Approved 2026-01-29) · amended January 2026 (the shipped agents' tasks have titles and inputs, CAT-TF-1 to CAT-TF-4 and CAT-TF-6, ADR-119; Approved by the user January 2026) · amended January 2026 (the software-engineering agent offers the plan index, CAT-TF-5; Approved by the user January 2026) · amended January 2026 (the bundled catalogue is read again when its contents change, §A step 1 and migration 3, CAT-BND-1; user decision) · amended January 2026 (no sentence sends the person to IT; user decision) · amended 2026-02-28 (a result is never left in the agent's own folder, CAT-RES-1; Approved by the user 2026-02-28)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.1
 > **Crate:** `ordin-catalogue` · **Build phase:** 6 · **Programs:** D P A
 > **Dependencies:** Organisation Profile, Project Service, Format Plug-ins, Checker, Agent Model, Journal
 
@@ -1592,3 +1592,131 @@ None: a refused write is already a rules denial (RulesEngine.md K.1.1), and the 
 ### Gaps
 
 None. The 2,000-character cut of OH-RC-1 applies to a result given in the reply; plan 19 FU-004 tracks whether the person can read a longer one in full.
+
+## Amendment 2026-12-12 — A team folder's agents are an agent source (CAT-TA-1 to CAT-TA-7) (TeamKnowledgeService.md TW-SY-15; ADR-141; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all recommendations"; OQ-SY-1 settled: the team folder's `agents/` becomes an agent source). **derivedFromHld:** 0.99.1. Source: ADR-141 item 1 (*Agents*: a colleague gets the same agent even when it is not in their own agent repositories) and its amendment note of revision 0.99.1. Counterparts: `TeamKnowledgeService.md` TW-SY-15, `OrdinDesktop.md` DSK-TW-SY-4. Every other rule stays in force.
+>
+> Evidence read: `AgentRepository { id, display_name, host, repository, protected_branch, format, format_version, source, …, last_fetched_commit, clone_path, state }`; `RepositorySource { Profile, Person }`; `AgentFormat { Ordin, Apm }`; `Part { id, agent_repository_id, kind, identifier, version, file_path, commit, uses, … }`; `PartFiles(BTreeMap<String, Vec<u8>>)`; `SourceTree`, `detect(tree)`, `FormatPlugin::read`; `fetch_now`, `find_part`, `repository_by_ref`, `repository_ref`; `AgentRepositoryRef { ProfileKey, Address }`.
+
+- **CAT-TA-1 A third source.** `RepositorySource` gains `Team`. A `Team` repository is one folder of a team's repository: its `agents/` sub-folder. It is never offered for publishing or curating (`person_can_publish = false`, `person_can_curate = false`), is not listed in Settings › Agent repositories, and is counted against no repository limit (CAT-LIM).
+- **CAT-TA-2 `add_team_source(source: TeamAgentSource) -> Result<AgentRepository, CatalogueError>`** (new). `pub struct TeamAgentSource { pub host: String, pub repository: String /* owner/name */, pub branch: String, pub folder: String }`. Idempotent per `(host, repository, branch, folder)`. `display_name` = "Team agents — <repository> › <folder>"; `protected_branch` = `branch`; its `AgentRepositoryRef` is `Address("https://<host>/<repository>/tree/<branch>/<folder>/agents")` (`<folder>/` left out when `folder` is empty). The repository is fetched as any other (its own clone, the person's credentials, the fetch timeout and retries of the existing fetch); the tree read is `<folder>/agents/` only. Each direct sub-folder `agents/ordin/` and `agents/apm/` is one `SourceTree`, read with the plug-in of that `AgentFormat`; any other name is ignored. Parts are indexed as from any repository. Errors: as `add_repository` (`CAT_*` codes); a missing `agents/` folder is an empty repository, not an error.
+- **CAT-TA-3 `remove_team_source(source: TeamAgentSource) -> Result<(), CatalogueError>`** (new). State `Removed`, clone deleted; agent instances added from it keep running from their installed copy (as for a removed person's repository).
+- **CAT-TA-4 `agent_files(agent: PartId) -> Result<AgentFiles, CatalogueError>`** (new). `pub struct AgentFiles { pub format: AgentFormat, pub files: PartFiles }`: the `file_path` bytes, read from the repository's clone at each part's `commit`, of the agent part and of every part reached through `uses`, transitively, each once. Paths are relative to the repository's format root, so writing them under `agents/<format>/` reproduces a tree the format's plug-in reads. A part whose repository is not `Cloned`, or whose file is missing at its commit → `CAT_PART_UNREADABLE` (new). At most 500 files and 20 MiB in all → else `CAT_AGENT_TOO_LARGE` (new).
+- **CAT-TA-5 Callers.** `add_team_source`, `remove_team_source`, `agent_files` — the desktop program's `TeamAgents` implementation for the Team Knowledge Service (OrdinDesktop.md DSK-TW-SY-4). No Service API command calls them.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| A part's file cannot be read from its clone | `CAT_PART_UNREADABLE` | no |
+| An agent's files exceed 500 files or 20 MiB | `CAT_AGENT_TOO_LARGE` | no |
+| The team repository cannot be fetched | the existing fetch codes | as they say |
+
+```gherkin
+Feature: Catalogue Service — a team folder's agents (CAT-TA)
+
+  Scenario: Happy path — a team source offers its agents (CAT-TA-2)
+    Given acme/supplier-team branch main holds knowledge/agents/ordin/ with the agent "Supplier analyst" 1.2.0
+    When add_team_source is called for folder "knowledge"
+    Then find_part on that repository finds "Supplier analyst" at 1.2.0
+
+  Scenario: Edge case — no agents folder (CAT-TA-2)
+    When add_team_source is called for a folder with no agents/
+    Then the repository is added with no parts and no error
+
+  Scenario: Happy path — an agent's files with its parts (CAT-TA-4)
+    Given the agent part A uses a skill S
+    When agent_files is called for A
+    Then it returns A's and S's files with paths of A's repository format
+
+  Scenario: Error — too large (CAT-TA-4)
+    Given an agent whose parts hold 25 MiB of files
+    When agent_files is called
+    Then it fails with CAT_AGENT_TOO_LARGE
+```
+
+### Data Model step 4 — team sources (CAT-TA-6, CAT-TA-7; amended 2026-12-12, approved by the user 2026-12-12)
+
+> Source: plan 42 Phase 9 found that `agent_repositories` (migration step 1) cannot hold a `Team` source: its `source` list allows `profile` and `person` only, it holds one `format` per row, it has no column for the team folder, and `ux_agent_repositories_host_repo` allows one live row per `(host, repository)`. The user approved this step on 2026-12-12 ("yes, amend the spec"). Evidence read: `crates/ordin-catalogue/src/sql/sqlite_v1.sql` to `sqlite_v3.sql`; the ingest reads one `FormatId::from(row.format)` per row (§A step 3).
+
+- **CAT-TA-6 One row per format folder** *(assumption, S6: chosen because the ingest of §A step 3 reads exactly one format per row, so no ingest path changes shape)*. `add_team_source` writes up to two `agent_repositories` rows for one `TeamAgentSource`, one per `AgentFormat` (`ordin`, `apm`), each with `source = 'team'`, `team_folder = folder`, `protected_branch = branch`, `signed_merges_required = NULL`, `person_can_publish = 0`, `person_can_curate = 0`, and the `display_name` of CAT-TA-2. Each row's tree read is `<folder>/agents/<format>/`. A row whose sub-folder is absent at the fetched commit is ingested as empty (no parts, `format_version = ''`, no error, and not `CAT_FORMAT_CHANGED`); when the sub-folder appears at a later commit, its detection sets `format_version`. The rows of one source share one clone (`clone_path`). Idempotence (CAT-TA-2) is per `(host, repository, branch, folder, format)`. `remove_team_source` sets both rows `removed` and deletes the clone once (CAT-TA-3). `agent_files` (CAT-TA-4) uses the format of the agent part's row.
+- **CAT-TA-7 Migration step 4**, `(4, "team agent sources", MIGRATION_4_SQL)` in the SQLite slice (the `postgres` slice stays empty, SA-RECON-06). A widening rebuild under DatabaseMigrations rule 12a: `source` gains `team`, the nullable column `team_folder` is added, the person/profile unique index keeps its columns but leaves team rows out, and a second unique index covers team rows. No value is narrowed. Inside the step's transaction, in this order:
+  1. Copy every table that refers to `agent_repositories` or to `parts` with `ON DELETE CASCADE` into a temporary table: `parts`, `part_dependencies`, `part_index`, `vocabulary_terms`, `withdrawn_list_entries`, `lifecycles`, `repository_fetches`.
+  2. Create `agent_repositories_v4` as below, and copy every row of `agent_repositories` into it (`team_folder` `NULL`).
+  3. Drop `agent_repositories` (its cascade empties the seven tables of item 1), and rename `agent_repositories_v4` to `agent_repositories`.
+  4. Restore the seven tables from their temporary copies, parents first (`parts`, then the others), and drop the temporary tables. `part_search` holds no reference and is not touched; part ids are unchanged, so its rows stay valid.
+  5. Recreate the two indexes below. `PRAGMA foreign_key_check` must return nothing before commit.
+
+```sql
+-- catalogue migration 4 (MigrationStep (4, "team agent sources", <this SQL>)); shape of the new table and indexes
+CREATE TABLE agent_repositories_v4 (
+  id TEXT PRIMARY KEY,
+  display_name TEXT NOT NULL CHECK (length(display_name) BETWEEN 1 AND 120),
+  host TEXT NOT NULL,
+  repository TEXT NOT NULL,
+  protected_branch TEXT NOT NULL,
+  format TEXT NOT NULL CHECK (format IN ('ordin','apm')),
+  format_version TEXT NOT NULL,
+  source TEXT NOT NULL CHECK (source IN ('profile','person','team')),
+  signed_merges_required INTEGER,
+  person_can_publish INTEGER NOT NULL,
+  person_can_curate INTEGER NOT NULL,
+  last_fetched_commit TEXT,
+  profile_key TEXT,
+  clone_path TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('named','cloned','dropped','removed')),
+  added_at TEXT NOT NULL,
+  ordin_version TEXT,
+  bundled_digest TEXT,
+  team_folder TEXT,                          -- team rows only; '' is the repository root
+  CHECK ((source = 'profile') = (signed_merges_required IS NOT NULL)),
+  CHECK ((source = 'team') = (team_folder IS NOT NULL))
+);
+-- after the rename:
+CREATE UNIQUE INDEX ux_agent_repositories_host_repo ON agent_repositories(host, repository)
+  WHERE state IN ('named','cloned') AND source <> 'team';
+CREATE UNIQUE INDEX ux_agent_repositories_team ON agent_repositories(host, repository, protected_branch, team_folder, format)
+  WHERE state IN ('named','cloned') AND source = 'team';
+```
+
+The team index carries `protected_branch` and `format` as well as `(host, repository, team_folder)`: CAT-TA-2 is idempotent per branch and folder, and CAT-TA-6 keeps one row per format. A team source and a person's repository at the same `(host, repository)` do not collide, because each index leaves the other's rows out.
+
+Rollback: the step widens one `CHECK` list, adds one nullable column and one `CHECK` that every existing row satisfies (`source` is never `team` and `team_folder` is `NULL`), and narrows no value. It drops and recreates `agent_repositories` as a widening rebuild under DatabaseMigrations rule 12a; the cascading children are copied to temporary tables and restored, and the scenario *migration 4 keeps every repository and part* is the rule's migration test. Rollback is the backup copy of DatabaseMigrations step 7, restored with the previous program, which refuses the migrated file with `JRNL_SCHEMA_NEWER`. The step is not destructive: no row or column is lost.
+
+Error rows: none added. A failure inside the step is the migration runner's existing failure (DatabaseMigrations), and the transaction leaves the database at step 3.
+
+```gherkin
+Feature: Catalogue Service — team agent sources in the data model (CAT-TA-6, CAT-TA-7)
+
+  Scenario: Migration — migration 4 keeps every repository and part (CAT-TA-7)
+    Given a catalogue database at step 3 holding the bundled row, one profile repository and one person's repository
+    And those repositories hold parts, part dependencies, part index rows, vocabulary terms, withdrawn-list entries, lifecycles and fetch records
+    When migration step 4 runs
+    Then the row count of every one of those tables is unchanged
+    And every part keeps its id and part_search still finds it
+    And PRAGMA foreign_key_check returns nothing
+    And every agent_repositories row has team_folder NULL
+
+  Scenario: Happy path — a team source beside a person's repository of the same address (CAT-TA-7)
+    Given the person's repository acme/supplier-team is in state cloned
+    When add_team_source is called for acme/supplier-team branch main folder "knowledge"
+    Then a team row is added with no unique-index failure
+
+  Scenario: Happy path — one row per format (CAT-TA-6)
+    Given acme/supplier-team branch main holds knowledge/agents/ordin/ and no knowledge/agents/apm/
+    When add_team_source is called for folder "knowledge"
+    Then two team rows exist, format ordin with the folder's parts and format apm with no parts
+    And no CAT_FORMAT_CHANGED is recorded
+
+  Scenario: Edge case — the same source twice (CAT-TA-6)
+    Given add_team_source was called for acme/supplier-team branch main folder "knowledge"
+    When it is called again with the same source
+    Then the same rows are returned and no row is added
+
+  Scenario: Edge case — two folders of one repository (CAT-TA-7)
+    When add_team_source is called for folders "team-a" and "team-b" of acme/shared on branch main
+    Then four team rows exist and neither call fails
+```
+
+### Gaps
+
+None. (SPEC-GAP-45, raised by plan 42 Phase 9, is closed by CAT-TA-6 and CAT-TA-7.)

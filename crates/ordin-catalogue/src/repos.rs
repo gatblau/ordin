@@ -61,7 +61,7 @@ pub(crate) struct FetchRun {
     pub code: Option<&'static str>,
 }
 
-fn valid_host(host: &str) -> bool {
+pub(crate) fn valid_host(host: &str) -> bool {
     !host.is_empty()
         && host.len() <= 253
         && host.split('.').all(|label| {
@@ -73,7 +73,7 @@ fn valid_host(host: &str) -> bool {
         })
 }
 
-fn valid_repository(repository: &str) -> bool {
+pub(crate) fn valid_repository(repository: &str) -> bool {
     let mut parts = repository.split('/');
     let (Some(owner), Some(name), None) = (parts.next(), parts.next(), parts.next()) else {
         return false;
@@ -236,6 +236,7 @@ impl CatalogueService {
                 .find(|r| {
                     r.is_read()
                         && !r.is_bundled()
+                        && r.source != RepositorySource::Team
                         && same(&r.host, &entry.host)
                         && same(&r.repository, &entry.repository)
                 })
@@ -244,6 +245,7 @@ impl CatalogueService {
                     rows.iter()
                         .find(|r| {
                             r.state == AgentRepositoryState::Dropped
+                                && r.source != RepositorySource::Team
                                 && same(&r.host, &entry.host)
                                 && same(&r.repository, &entry.repository)
                         })
@@ -328,7 +330,7 @@ impl CatalogueService {
     }
 
     /// §B3 and §K4: the repository's index rows and clone leave; the row stays in `state`.
-    async fn drop_repository(
+    pub(crate) async fn drop_repository(
         &self,
         row: &RepoRow,
         state: AgentRepositoryState,
@@ -555,6 +557,14 @@ impl CatalogueService {
             row.protected_branch.clone(),
         );
         let path = PathBuf::from(&row.clone_path);
+        let clone_lock = row
+            .team_folder
+            .is_some()
+            .then(|| self.clone_lock(&row.clone_path));
+        let _clone_held = match &clone_lock {
+            Some(lock) => Some(lock.lock().await),
+            None => None,
+        };
         let fetched = tokio::task::spawn_blocking(move || {
             let credentials = || {
                 handle
@@ -733,7 +743,13 @@ impl CatalogueService {
     pub async fn list_repositories(&self) -> Result<Vec<RepositorySummary>, CatalogueError> {
         let pool = self.pool()?;
         let mut out = Vec::new();
-        for row in read_repos(pool).await? {
+        // spec: ordin-desktop/components/CatalogueService#CAT-TA-1
+        // A team source is not listed in Settings › Agent repositories.
+        for row in read_repos(pool)
+            .await?
+            .into_iter()
+            .filter(|r| r.source != RepositorySource::Team)
+        {
             let count: i64 = sqlx::query(
                 "SELECT COUNT(*) AS n FROM parts p JOIN part_index i ON i.part_id = p.id \
                  WHERE p.agent_repository_id = ?1 AND p.kind = 'WorkspaceProfile' AND i.at_head = 1 AND i.offered = 1",
@@ -787,7 +803,12 @@ impl CatalogueService {
                 if !row.is_read() || row.is_bundled() {
                     return Err(CatalogueError::repository_unknown());
                 }
-                vec![row]
+                // spec: ordin-desktop/components/CatalogueService#CAT-TA-6
+                // The rows of one team source share one clone, so they are fetched together.
+                match row.team_source() {
+                    Some(source) => self.team_rows(&source).await?,
+                    None => vec![row],
+                }
             }
             None => read_repos(self.pool()?)
                 .await?
@@ -849,10 +870,12 @@ impl CatalogueService {
             ));
         }
         let rows = all_repos(self.pool()?).await?;
-        if rows
-            .iter()
-            .any(|r| r.is_read() && same(&r.host, &host) && same(&r.repository, &repository))
-        {
+        if rows.iter().any(|r| {
+            r.is_read()
+                && r.source != RepositorySource::Team
+                && same(&r.host, &host)
+                && same(&r.repository, &repository)
+        }) {
             return Err(CatalogueError::permanent(
                 "AREPO_DUPLICATE",
                 "the repository is already read",
@@ -1037,7 +1060,7 @@ impl CatalogueService {
         // after removing one of their own.
         let read: i64 = sqlx::query(
             "SELECT COUNT(*) AS n FROM agent_repositories \
-             WHERE state IN ('named','cloned') AND id <> ?1",
+             WHERE state IN ('named','cloned') AND id <> ?1 AND source <> 'team'",
         )
         .bind(BUNDLED_REPOSITORY_ID.to_string())
         .fetch_one(self.pool()?)
@@ -1165,6 +1188,21 @@ impl CatalogueService {
             AgentRepositoryRef::ProfileKey(key) => rows
                 .into_iter()
                 .find(|r| r.profile_key.as_deref() == Some(key.as_str())),
+            AgentRepositoryRef::Address(address)
+                if rows
+                    .iter()
+                    .any(|r| team_address_of(r).as_deref() == Some(address.as_str())) =>
+            {
+                // spec: ordin-desktop/components/CatalogueService#CAT-TA-2
+                // A team source's address names its rows; the `ordin` row answers, and `find_part`
+                // on it reads the source's other row too (CAT-TA-6).
+                let mut team: Vec<RepoRow> = rows
+                    .into_iter()
+                    .filter(|r| team_address_of(r).as_deref() == Some(address.as_str()))
+                    .collect();
+                team.sort_by_key(|r| (r.format != AgentFormat::Ordin) as u8);
+                team.into_iter().next()
+            }
             AgentRepositoryRef::Address(address) => {
                 let url = url::Url::parse(address)
                     .map_err(|_| CatalogueError::name_invalid("not an address"))?;
@@ -1176,8 +1214,12 @@ impl CatalogueService {
                 if !valid_repository(path) {
                     return Err(CatalogueError::name_invalid("not owner/name"));
                 }
-                rows.into_iter()
-                    .find(|r| !r.is_bundled() && same(&r.host, host) && same(&r.repository, path))
+                rows.into_iter().find(|r| {
+                    !r.is_bundled()
+                        && r.source != RepositorySource::Team
+                        && same(&r.host, host)
+                        && same(&r.repository, path)
+                })
             }
         };
         Ok(found.map(|r| r.public()))
@@ -1190,6 +1232,10 @@ impl CatalogueService {
         let row = self.repo(id).await?;
         if row.is_bundled() {
             return Ok(AgentRepositoryRef::ProfileKey("ordin".to_owned()));
+        }
+        // spec: ordin-desktop/components/CatalogueService#CAT-TA-2
+        if let Some(address) = team_address_of(&row) {
+            return Ok(AgentRepositoryRef::Address(address));
         }
         Ok(match row.profile_key {
             Some(key) => AgentRepositoryRef::ProfileKey(key),
@@ -1234,6 +1280,11 @@ impl CatalogueService {
             .map(|r| r.id.to_string())
             .collect())
     }
+}
+
+/// The address of a team row's source (CAT-TA-2); `None` for any other row.
+fn team_address_of(row: &RepoRow) -> Option<String> {
+    row.team_source().map(|source| source.address())
 }
 
 pub(crate) fn github_error(error: GithubError) -> CatalogueError {

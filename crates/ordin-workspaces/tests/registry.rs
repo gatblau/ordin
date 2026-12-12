@@ -8,8 +8,8 @@ const PACKAGE: &str = "ordin-workspaces";
 
 #[test]
 fn every_code_of_this_crate_is_registered_under_a_prefix_it_owns() {
-    // 60 with WS_COMMIT_NOT_CONFIRMED (WS-CC-6).
-    assert_eq!(ALL_CODES.len(), 60);
+    // 62 with WS_FOLDER_TOO_LARGE and WS_DOCUMENTS_FOLDER_NOT_FOUND (WS-SY-3, WS-SY-4).
+    assert_eq!(ALL_CODES.len(), 62);
     for code in ALL_CODES {
         let entry = lookup(code).unwrap_or_else(|| panic!("{code} is not registered"));
         assert_eq!(entry.owner_crate, PACKAGE, "{code}");
@@ -77,6 +77,8 @@ fn the_error_type_reports_the_registrys_codes_and_retry_flags() {
         WorkspaceError::GroupExists,
         WorkspaceError::GroupNotFound,
         WorkspaceError::CommitNotConfirmed,
+        WorkspaceError::FolderTooLarge,
+        WorkspaceError::DocumentsFolderNotFound,
     ];
     let mut seen = Vec::new();
     for error in &errors {

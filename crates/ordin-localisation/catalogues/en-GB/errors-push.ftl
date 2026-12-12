@@ -28,6 +28,7 @@ error-push-origin-not-found = The original document no longer exists where it ca
 error-push-origin-unreachable = The original couldn't be reached. Check your connection and try again.
 error-push-outcome-unknown = Your change may have arrived, but no answer came back. Check the destination before sending again.
 error-push-request-invalid = The details of that change are missing or too long. Check them and try again.
+error-push-review-required = Your team's repository asks for a review before changes arrive.
 error-push-sign-in-needed = Your sign-in for the original has expired. Sign in again and try once more.
 error-push-store-failed = Your changes couldn't be stored. Try again in a moment.
 error-push-summary-invalid = The summary must be 1 to 120 characters on one line. Change it and try again.

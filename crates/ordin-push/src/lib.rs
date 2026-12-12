@@ -26,6 +26,6 @@ pub use model::{
     ApprovedPullRequest, CardText, ChooseVersionInput, CopyAction, CopyActionInput, HeldChoice,
     ProposedItem, PublishCopyRequest, PullRequestContent, PullRequestProposal, PushDeps,
     PushNotice, PushProposal, StoreFailure, SubmissionId, SubmissionOrigin, TeamShareProposal,
-    TryAgainInput, WorkingCopyEntry, WorkingCopyStore,
+    TeamSyncProposal, TryAgainInput, WorkingCopyEntry, WorkingCopyStore,
 };
 pub use service::PushService;

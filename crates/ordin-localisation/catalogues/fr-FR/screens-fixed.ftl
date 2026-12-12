@@ -1186,6 +1186,8 @@ dashboard-refresh = Actualiser
 dashboard-refresh-started = { $name } est en cours de régénération. Il s'affichera ici lorsqu'il sera prêt.
 dashboard-kept-on = Gardé le { $date }
 dashboard-as-of = À jour au { $time }
+# spec: ordin-desktop/components/ScreensModule#SM-TW-SY-9
+dashboard-refreshed-by = Actualisé par { $name }, à jour au { $time }
 dashboard-none-yet = Aucun rapport n'a encore été produit pour ce tableau de bord.
 dashboard-gone = Ce tableau de bord ne fait plus partie de cet espace de travail.
 
@@ -1281,3 +1283,35 @@ workflow-history-summary = Historique · { $versions ->
     *[other] { $versions } versions
    }
 workflow-started = Lancé. Sa progression est ouverte.
+
+## A team workspace stays in step by itself (ScreensModule.md SM-TW-SY-1 to SM-TW-SY-8, ADR-141)
+team-sync-now = Synchroniser maintenant avec l'équipe
+team-sync-in-step = À jour avec votre équipe, { $ago }
+team-sync-in-step-never = Pas encore synchronisé avec votre équipe
+team-sync-syncing = Synchronisation…
+team-sync-waiting-network = En attente du réseau
+team-sync-paused = En pause
+team-sync-review = Le dépôt de votre équipe demande une relecture avant que les modifications arrivent
+team-sync-read-only = Vous pouvez lire cet espace de travail ; vos modifications restent sur cet ordinateur
+team-sync-needs-approval = Cet espace de travail n'est pas encore tenu à jour avec votre équipe.
+team-sync-keep-in-step = Rester à jour avec l'équipe…
+team-sync-approval-waiting = En attente de votre accord dans À traiter
+team-sync-sign-in = Reconnectez-vous pour que cet espace de travail reste à jour avec votre équipe
+team-sync-pause = Suspendre la synchronisation
+team-sync-resume = Reprendre la synchronisation
+team-ws-copy-folder = Copier { $folder } pour votre équipe
+team-ws-copy-folder-size = { $files } fichiers, { $size }
+team-ws-copy-folder-too-large = { $folder } dépasse 500 Mo, il reste donc sur cet ordinateur.
+team-ws-copy-folder-some-stay = { $count } fichiers dépassent 50 Mo et restent sur cet ordinateur.
+team-ws-folder-offer = { $folder } n'est que sur cet ordinateur. Le copier pour votre équipe ?
+team-ws-folder-copy = Copier dans le dossier de l'équipe
+team-ws-folder-keep = Garder sur cet ordinateur
+team-ws-problem-document-too-large = { $file } est trop volumineux pour être partagé ; il reste sur cet ordinateur.
+team-ws-problem-workflow-not-taken = Le workflow { $name } n'a pas pu être ramené ici ; il est inchangé sur cet ordinateur.
+team-ws-change-page-changed = a modifié la page
+team-ws-change-workflow-changed = a modifié le workflow
+team-ws-change-workflow-removed = a supprimé le workflow
+team-ws-change-document-changed = a modifié le document
+team-ws-change-document-removed = a supprimé le document
+team-ws-change-dashboard-changed = a modifié le tableau de bord
+team-ws-change-dashboard-removed = a supprimé le tableau de bord

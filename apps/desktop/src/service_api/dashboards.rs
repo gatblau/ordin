@@ -7,12 +7,13 @@ use std::path::{Path, PathBuf};
 
 use ordin_localisation::{ArgValue, DateTimeStyle, MessageArgs};
 use ordin_service_api::commands::dashboards::{
-    DashboardsAddToPresentationInput, DashboardsExportInput, PresentationUpdated,
+    DashboardNewestReport, DashboardsAddToPresentationInput, DashboardsExportInput,
+    DashboardsNewestReportInput, NewestReport, PresentationUpdated,
 };
 use ordin_service_api::commands::SavedCopy;
 use ordin_service_api::ServiceError;
 use ordin_types::domain::{Dashboard, Report};
-use ordin_types::DashboardId;
+use ordin_types::{DashboardId, ReportId, RunId};
 
 use super::DesktopServiceApi;
 use crate::dashboard_export::{self, Words};
@@ -25,9 +26,11 @@ use crate::error::{
 const MAX_PRESENTATION_FILE_BYTES: u64 = 1 << 30;
 
 impl DesktopServiceApi {
-    /// The dashboard and the report of the last of its `refresh_runs` that has one (as the
-    /// dashboard's screen shows, ScreensModule.md SM-DB-4).
+    /// The dashboard and its newest report (JournalAndArtefactStore.md JA-TD-3): the newer, by
+    /// `as_of`, of the report of the last of its `refresh_runs` that has one and the report got from
+    /// the team (as the dashboard's screen shows, ScreensModule.md SM-DB-4).
     // spec: ordin-desktop/components/OrdinDesktop#DSK-DBX-1
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-TW-SY-5
     async fn newest_dashboard_report(
         &self,
         dashboard_id: DashboardId,
@@ -38,16 +41,44 @@ impl DesktopServiceApi {
             .await
             .map_err(|e| self.module_error(e))?
             .ok_or_else(|| self.own_refusal(DASHBOARD_NOT_FOUND, false))?;
-        for run_id in dashboard.refresh_runs.iter().rev() {
-            if let Some(report) = journal
-                .report_for_run(*run_id)
-                .await
-                .map_err(|e| self.module_error(e))?
-            {
-                return Ok((dashboard, report));
-            }
-        }
-        Err(self.own_refusal(DASHBOARD_NO_REPORT, false))
+        let newest = journal
+            .newest_dashboard_report(dashboard_id)
+            .await
+            .map_err(|e| self.module_error(e))?
+            .ok_or_else(|| self.own_refusal(DASHBOARD_NO_REPORT, false))?;
+        // The files are written from the title, the as-of time and the parts only; a report got
+        // from the team has no run here, so its ids are left nil.
+        let report = Report {
+            id: ReportId(uuid::Uuid::nil()),
+            workspace_id: dashboard.workspace_id,
+            run_id: RunId(uuid::Uuid::nil()),
+            title: newest.title,
+            as_of: newest.as_of,
+            parts: newest.parts,
+        };
+        Ok((dashboard, report))
+    }
+
+    /// `dashboards.newest_report`: the report `newest_dashboard_report` reads (JA-TD-3), with
+    /// `refreshed_by` the colleague's login for the team report and null for a report made here.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-TW-SY-6
+    pub(super) async fn dashboards_newest_report(
+        &self,
+        input: DashboardsNewestReportInput,
+    ) -> Result<DashboardNewestReport, ServiceError> {
+        let journal = self.handle(&self.modules.journal)?;
+        let newest = journal
+            .newest_dashboard_report(input.dashboard_id)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        Ok(DashboardNewestReport {
+            report: newest.map(|r| NewestReport {
+                title: r.title,
+                as_of: r.as_of,
+                parts: r.parts,
+                refreshed_by: Some(r.refreshed_by).filter(|by| !by.is_empty()),
+            }),
+        })
     }
 
     /// The words the files hold, in the active locale; en-GB without Localisation.

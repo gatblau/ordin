@@ -18,7 +18,7 @@ use ordin_memory_service::{
     TeamImportResult, TeamRelationship, TeamTerm,
 };
 use ordin_projects::{BranchReviewRules, GitCredential, GithubError, RepoPermission};
-use ordin_push::{PublishCopyRequest, PushError, PushNotice, TeamShareProposal};
+use ordin_push::{PublishCopyRequest, PushError, PushNotice, TeamShareProposal, TeamSyncProposal};
 use ordin_types::domain::{
     FolderAccess, FolderGrant, Grantee, PlaceKind, RunState, SourceLink, SourceLinkKind,
     SourceLinkState, WorkingCopyItem, WorkingCopyState, Workspace, WorkspaceState,
@@ -28,11 +28,13 @@ use ordin_types::time::Timestamp;
 use ordin_types::wire::workflow_file::AgentRepositoryRef;
 use ordin_types::{
     AgentInstanceId, ApprovalId, FolderGrantId, KnowledgePageId, MemoryFactId, PlaceId,
-    PublishedCopyId, RunId, SourceLinkId, TeamGrantId, TeamShareId, WorkingCopyItemId, WorkspaceId,
+    PublishedCopyId, RunId, SourceLinkId, TeamGrantId, TeamShareId, WorkflowId, WorkingCopyItemId,
+    WorkspaceId,
 };
 use ordin_workspaces::{
-    GrantDecision, LinkLocation, NewPendingGrant, OriginReach, PendingGrant, PendingGrantState,
-    Place, Reach, TeamResultFile, WorkspaceError,
+    GrantDecision, LinkLocation, LocalFolderCopied, LocalFolderSurvey, NewPendingGrant,
+    OriginReach, PendingGrant, PendingGrantState, Place, Reach, TeamDocumentFile,
+    TeamDocumentsFolder, TeamResultFile, WorkspaceError,
 };
 use tokio::sync::broadcast;
 
@@ -432,6 +434,9 @@ pub struct FakePush {
     /// `publish_result` refused with this error, every time while set.
     pub refuse_publish: Mutex<Option<PushError>>,
     pub notices: broadcast::Sender<PushNotice>,
+    /// TW-SY-5: standing cards raised, and results published under a standing approval.
+    pub sync_cards: Mutex<Vec<TeamSyncProposal>>,
+    pub standing_published: Mutex<Vec<(PublishCopyRequest, ApprovalId)>>,
 }
 
 impl Default for FakePush {
@@ -444,6 +449,8 @@ impl Default for FakePush {
             refuse: Mutex::new(None),
             refuse_publish: Mutex::new(None),
             notices: broadcast::channel(64).0,
+            sync_cards: Mutex::new(vec![]),
+            standing_published: Mutex::new(vec![]),
         }
     }
 }
@@ -463,8 +470,10 @@ impl TeamPush for FakePush {
         if let Some(e) = lock(&self.refuse).take() {
             return Err(e);
         }
+        // PSH-SY-1: a share under the standing approval answers that approval.
+        let approval = p.standing.unwrap_or_default();
         lock(&self.proposals).push(p);
-        Ok(ApprovalId::new())
+        Ok(approval)
     }
     async fn resend_team_share(
         &self,
@@ -486,6 +495,18 @@ impl TeamPush for FakePush {
             return Err(PushError::new(e.code, e.detail.clone()));
         }
         lock(&self.published).push(req);
+        Ok(PublishedCopyId::new())
+    }
+    async fn propose_team_sync(&self, p: TeamSyncProposal) -> Result<ApprovalId, PushError> {
+        lock(&self.sync_cards).push(p);
+        Ok(ApprovalId::new())
+    }
+    async fn publish_result_standing(
+        &self,
+        req: PublishCopyRequest,
+        standing: ApprovalId,
+    ) -> Result<PublishedCopyId, PushError> {
+        lock(&self.standing_published).push((req, standing));
         Ok(PublishedCopyId::new())
     }
 }
@@ -518,6 +539,20 @@ pub struct WsState {
     pub locations: HashMap<String, LinkLocation>,
     /// resolve_origin refused for these origins, with this error.
     pub resolve_refused: HashMap<String, WorkspaceError>,
+    /// A local folder link's files: (path, declared size, bytes) (WS-SY-2).
+    pub local_files: HashMap<SourceLinkId, Vec<(String, u64, Vec<u8>)>>,
+    /// Team documents folders: (workspace, key) → (place, name).
+    pub doc_folders: BTreeMap<(WorkspaceId, String), (PlaceId, String)>,
+    /// Team documents: (workspace, key, path) → the file's row.
+    pub documents: BTreeMap<(WorkspaceId, String, String), DocRow>,
+}
+
+/// One row of the fake's `team_document_files`.
+#[derive(Debug, Clone)]
+pub struct DocRow {
+    pub bytes: Vec<u8>,
+    pub sent: Option<Sha256Hex>,
+    pub removed: bool,
 }
 
 pub struct FakeWorkspaces {
@@ -539,6 +574,39 @@ impl Default for FakeWorkspaces {
 }
 
 impl FakeWorkspaces {
+    /// A linked local folder holding `files` (path, declared size).
+    pub fn local_folder(&self, ws: WorkspaceId, name: &str, files: &[(&str, u64)]) -> SourceLink {
+        let link = self.link(
+            ws,
+            SourceLinkKind::LocalFolder,
+            &format!("local:/{name}"),
+            name,
+        );
+        lock(&self.state).local_files.insert(
+            link.id,
+            files
+                .iter()
+                .map(|(p, size)| ((*p).to_owned(), *size, p.as_bytes().to_vec()))
+                .collect(),
+        );
+        link
+    }
+    pub fn document(&self, ws: WorkspaceId, key: &str, path: &str) -> Option<Vec<u8>> {
+        lock(&self.state)
+            .documents
+            .get(&(ws, key.to_owned(), path.to_owned()))
+            .filter(|d| !d.removed)
+            .map(|d| d.bytes.clone())
+    }
+    pub fn doc_keys(&self, ws: WorkspaceId) -> Vec<(String, String)> {
+        lock(&self.state)
+            .doc_folders
+            .iter()
+            .filter(|((w, _), _)| *w == ws)
+            .map(|((_, k), (_, n))| (k.clone(), n.clone()))
+            .collect()
+    }
+
     pub fn workspace(&self, name: &str) -> WorkspaceId {
         let w = Workspace {
             id: WorkspaceId::new(),
@@ -1037,6 +1105,327 @@ impl TeamWorkspaces for FakeWorkspaces {
             .cloned()
             .ok_or(WorkspaceError::SourceNotFound)
     }
+    async fn survey_local_folder(
+        &self,
+        _id: WorkspaceId,
+        link: SourceLinkId,
+    ) -> Result<LocalFolderSurvey, WorkspaceError> {
+        let s = lock(&self.state);
+        let files = s
+            .local_files
+            .get(&link)
+            .ok_or(WorkspaceError::SourceNotFound)?;
+        Ok(fake_survey(files))
+    }
+    async fn copy_local_folder(
+        &self,
+        id: WorkspaceId,
+        link: SourceLinkId,
+        key: &str,
+    ) -> Result<LocalFolderCopied, WorkspaceError> {
+        let mut s = lock(&self.state);
+        let files = s
+            .local_files
+            .get(&link)
+            .cloned()
+            .ok_or(WorkspaceError::SourceNotFound)?;
+        let survey = fake_survey(&files);
+        if survey.folder_too_large {
+            return Err(WorkspaceError::FolderTooLarge);
+        }
+        let name = s
+            .links
+            .iter()
+            .find(|l| l.id == link)
+            .map(|l| l.display_name.clone())
+            .unwrap_or_default();
+        let place = PlaceId::new();
+        s.doc_folders
+            .insert((id, key.to_owned()), (place, name.clone()));
+        let mut copied = 0;
+        let mut left = Vec::new();
+        for (path, size, bytes) in files {
+            if size > ordin_workspaces::TEAM_DOCUMENT_MAX_BYTES {
+                left.push(path);
+                continue;
+            }
+            copied += 1;
+            s.documents.insert(
+                (id, key.to_owned(), path),
+                DocRow {
+                    bytes,
+                    sent: None,
+                    removed: false,
+                },
+            );
+        }
+        s.links.retain(|l| l.id != link);
+        Ok(LocalFolderCopied {
+            place: fake_place(place, &name),
+            copied,
+            left_here: left,
+        })
+    }
+    async fn make_team_documents_folder(
+        &self,
+        id: WorkspaceId,
+        key: &str,
+        name: &str,
+    ) -> Result<Place, WorkspaceError> {
+        let mut s = lock(&self.state);
+        let entry = s
+            .doc_folders
+            .entry((id, key.to_owned()))
+            .or_insert((PlaceId::new(), name.to_owned()));
+        entry.1 = name.to_owned();
+        Ok(fake_place(entry.0, name))
+    }
+    async fn team_documents_folders(
+        &self,
+        id: WorkspaceId,
+    ) -> Result<Vec<TeamDocumentsFolder>, WorkspaceError> {
+        Ok(lock(&self.state)
+            .doc_folders
+            .iter()
+            .filter(|((w, _), _)| *w == id)
+            .map(|((_, key), (place, name))| TeamDocumentsFolder {
+                key: key.clone(),
+                place_id: *place,
+                name: name.clone(),
+            })
+            .collect())
+    }
+    async fn unsent_documents(
+        &self,
+        id: WorkspaceId,
+    ) -> Result<Vec<TeamDocumentFile>, WorkspaceError> {
+        Ok(lock(&self.state)
+            .documents
+            .iter()
+            .filter(|((w, _, _), _)| *w == id)
+            .filter(|(_, d)| {
+                if d.removed {
+                    d.sent.is_some()
+                } else {
+                    d.sent.as_ref() != Some(&sha(&d.bytes))
+                }
+            })
+            .map(|((_, key, path), d)| TeamDocumentFile {
+                key: key.clone(),
+                path: path.clone(),
+                sha256: d
+                    .sent
+                    .clone()
+                    .filter(|_| d.removed)
+                    .unwrap_or_else(|| sha(&d.bytes)),
+                size_bytes: if d.removed { 0 } else { d.bytes.len() as u64 },
+                removed: d.removed,
+            })
+            .collect())
+    }
+    async fn read_document(
+        &self,
+        id: WorkspaceId,
+        key: &str,
+        path: &str,
+    ) -> Result<Vec<u8>, WorkspaceError> {
+        lock(&self.state)
+            .documents
+            .get(&(id, key.to_owned(), path.to_owned()))
+            .map(|d| d.bytes.clone())
+            .ok_or(WorkspaceError::DocumentsFolderNotFound)
+    }
+    async fn store_team_document(
+        &self,
+        id: WorkspaceId,
+        key: &str,
+        path: &str,
+        bytes: Vec<u8>,
+    ) -> Result<Sha256Hex, WorkspaceError> {
+        let digest = sha(&bytes);
+        lock(&self.state).documents.insert(
+            (id, key.to_owned(), path.to_owned()),
+            DocRow {
+                bytes,
+                sent: Some(digest.clone()),
+                removed: false,
+            },
+        );
+        Ok(digest)
+    }
+    async fn remove_team_document(
+        &self,
+        id: WorkspaceId,
+        key: &str,
+        path: &str,
+    ) -> Result<(), WorkspaceError> {
+        lock(&self.state)
+            .documents
+            .remove(&(id, key.to_owned(), path.to_owned()));
+        Ok(())
+    }
+    async fn mark_documents_sent(
+        &self,
+        id: WorkspaceId,
+        sent: Vec<(String, String, Sha256Hex)>,
+    ) -> Result<(), WorkspaceError> {
+        let mut s = lock(&self.state);
+        for (key, path, digest) in sent {
+            let k = (id, key, path);
+            let removed = s.documents.get(&k).is_some_and(|d| d.removed);
+            if removed {
+                s.documents.remove(&k);
+            } else if let Some(d) = s.documents.get_mut(&k) {
+                d.sent = Some(digest);
+            }
+        }
+        Ok(())
+    }
+}
+
+fn fake_survey(files: &[(String, u64, Vec<u8>)]) -> LocalFolderSurvey {
+    let mut survey = LocalFolderSurvey {
+        files: 0,
+        total_bytes: 0,
+        too_large: vec![],
+        folder_too_large: false,
+        unshareable_paths: 0,
+    };
+    for (path, size, _) in files {
+        if *size > ordin_workspaces::TEAM_DOCUMENT_MAX_BYTES {
+            survey.too_large.push((path.clone(), *size));
+        } else {
+            survey.files += 1;
+            survey.total_bytes += size;
+        }
+    }
+    survey.folder_too_large =
+        survey.total_bytes > ordin_workspaces::TEAM_DOCUMENTS_FOLDER_MAX_BYTES;
+    survey
+}
+
+// ---------------------------------------------------------------- Workflows
+
+#[derive(Debug, Clone)]
+pub struct FakeWorkflow {
+    pub ws: WorkspaceId,
+    pub id: WorkflowId,
+    pub name: String,
+    /// Version n is `versions[n - 1]`.
+    pub versions: Vec<String>,
+    pub notes: Vec<String>,
+}
+
+#[derive(Default)]
+pub struct FakeWorkflows {
+    pub state: Mutex<Vec<FakeWorkflow>>,
+    /// `take` refused with this code while set.
+    pub refuse_take: Mutex<Option<&'static str>>,
+    pub removed: Mutex<Vec<WorkflowId>>,
+}
+
+/// A format-3 workflow file whose name is `name` and whose body differs by `body`.
+pub fn workflow_yaml(name: &str, body: &str) -> String {
+    format!("format: 3\nname: {name}\nbody: {body}\n")
+}
+
+impl FakeWorkflows {
+    pub fn save(&self, ws: WorkspaceId, name: &str, body: &str) -> WorkflowId {
+        let mut s = lock(&self.state);
+        if let Some(w) = s.iter_mut().find(|w| w.ws == ws && w.name == name) {
+            w.versions.push(workflow_yaml(name, body));
+            w.notes.push("saved here".into());
+            return w.id;
+        }
+        let id = WorkflowId::new();
+        s.push(FakeWorkflow {
+            ws,
+            id,
+            name: name.into(),
+            versions: vec![workflow_yaml(name, body)],
+            notes: vec!["saved here".into()],
+        });
+        id
+    }
+    pub fn of(&self, ws: WorkspaceId, name: &str) -> Option<FakeWorkflow> {
+        lock(&self.state)
+            .iter()
+            .find(|w| w.ws == ws && w.name == name)
+            .cloned()
+    }
+}
+
+fn yaml_name(yaml: &str) -> Option<String> {
+    yaml.lines()
+        .find_map(|l| l.strip_prefix("name: "))
+        .map(str::to_owned)
+}
+
+#[async_trait::async_trait]
+impl TeamWorkflows for FakeWorkflows {
+    async fn list(&self, ws: WorkspaceId) -> Result<Vec<TeamWorkflowHere>, TeamWorkflowError> {
+        Ok(lock(&self.state)
+            .iter()
+            .filter(|w| w.ws == ws)
+            .map(|w| TeamWorkflowHere {
+                workflow_id: w.id,
+                name: w.name.clone(),
+                latest_version: w.versions.len() as u32,
+            })
+            .collect())
+    }
+    async fn export(
+        &self,
+        workflow: WorkflowId,
+        version: u32,
+    ) -> Result<String, TeamWorkflowError> {
+        lock(&self.state)
+            .iter()
+            .find(|w| w.id == workflow)
+            .and_then(|w| w.versions.get(version as usize - 1).cloned())
+            .ok_or(TeamWorkflowError {
+                code: "OH_WORKFLOW_NOT_FOUND",
+                retryable: false,
+            })
+    }
+    async fn take(
+        &self,
+        ws: WorkspaceId,
+        existing: Option<WorkflowId>,
+        yaml: String,
+        change_note: String,
+    ) -> Result<(WorkflowId, u32), TeamWorkflowError> {
+        if let Some(code) = *lock(&self.refuse_take) {
+            return Err(TeamWorkflowError {
+                code,
+                retryable: false,
+            });
+        }
+        let name = yaml_name(&yaml).ok_or(TeamWorkflowError {
+            code: "WFF_INVALID",
+            retryable: false,
+        })?;
+        let mut s = lock(&self.state);
+        if let Some(w) = existing.and_then(|id| s.iter_mut().find(|w| w.id == id)) {
+            w.versions.push(yaml);
+            w.notes.push(change_note);
+            return Ok((w.id, w.versions.len() as u32));
+        }
+        let id = WorkflowId::new();
+        s.push(FakeWorkflow {
+            ws,
+            id,
+            name,
+            versions: vec![yaml],
+            notes: vec![change_note],
+        });
+        Ok((id, 1))
+    }
+    async fn remove(&self, workflow: WorkflowId) -> Result<(), TeamWorkflowError> {
+        lock(&self.state).retain(|w| w.id != workflow);
+        lock(&self.removed).push(workflow);
+        Ok(())
+    }
 }
 
 // ---------------------------------------------------------------- Repos
@@ -1105,6 +1494,17 @@ pub struct FakeAgents {
     pub library: Mutex<HashSet<String>>,
     pub added: Mutex<Vec<(WorkspaceId, String)>>,
     pub removed: Mutex<Vec<AgentInstanceId>>,
+    /// Team sources registered with the catalogue (TW-SY-15 step 1).
+    pub sources: Mutex<Vec<crate::TeamAgentFolder>>,
+    /// Team sources removed, and refreshes asked for.
+    pub sources_removed: Mutex<Vec<crate::TeamAgentFolder>>,
+    pub refreshed: Mutex<u32>,
+    /// Agents the team folder's agents/ offers, by id (read when its source is registered).
+    pub team_library: Mutex<HashSet<String>>,
+    /// Agents added from a team source, by id.
+    pub added_from_team: Mutex<Vec<String>>,
+    /// `agent_files` answers by agent id; an agent with none gets one file of its id.
+    pub files: Mutex<HashMap<String, Result<crate::TeamAgentFiles, &'static str>>>,
 }
 
 pub fn repository() -> AgentRepositoryRef {
@@ -1159,11 +1559,15 @@ impl TeamAgents for FakeAgents {
     async fn add_agent(
         &self,
         ws: WorkspaceId,
-        _r: &AgentRepositoryRef,
+        r: &AgentRepositoryRef,
         id: &str,
         _v: &str,
     ) -> Result<AgentInstanceId, TeamAgentError> {
-        if !lock(&self.library).contains(id) {
+        let from_team = matches!(r, AgentRepositoryRef::Address(a) if a.contains("/tree/") && a.ends_with("/agents"))
+            && lock(&self.team_library).contains(id);
+        if from_team {
+            lock(&self.added_from_team).push(id.to_owned());
+        } else if !lock(&self.library).contains(id) {
             return Err(TeamAgentError {
                 code: crate::TEAM_WS_AGENT_UNSAFE,
                 retryable: false,
@@ -1182,6 +1586,73 @@ impl TeamAgents for FakeAgents {
         }
         lock(&self.removed).push(agent);
         Ok(())
+    }
+    async fn add_team_source(&self, folder: &crate::TeamAgentFolder) -> Result<(), TeamAgentError> {
+        let mut sources = lock(&self.sources);
+        if !sources.contains(folder) {
+            sources.push(folder.clone());
+        }
+        Ok(())
+    }
+    async fn remove_team_source(
+        &self,
+        folder: &crate::TeamAgentFolder,
+    ) -> Result<(), TeamAgentError> {
+        lock(&self.sources).retain(|f| f != folder);
+        lock(&self.sources_removed).push(folder.clone());
+        Ok(())
+    }
+    async fn refresh_team_source(
+        &self,
+        folder: &crate::TeamAgentFolder,
+    ) -> Result<(), TeamAgentError> {
+        if !lock(&self.sources).contains(folder) {
+            return Err(TeamAgentError {
+                code: "CAT_REPOSITORY_UNKNOWN",
+                retryable: false,
+            });
+        }
+        *lock(&self.refreshed) += 1;
+        Ok(())
+    }
+    async fn find_in_team_source(
+        &self,
+        folder: &crate::TeamAgentFolder,
+        id: &str,
+        _v: &str,
+    ) -> Result<TeamAgentFind, TeamAgentError> {
+        Ok(
+            if lock(&self.sources).contains(folder) && lock(&self.team_library).contains(id) {
+                TeamAgentFind::Available
+            } else {
+                TeamAgentFind::NotInYourRepositories
+            },
+        )
+    }
+    async fn agent_files(
+        &self,
+        ws: WorkspaceId,
+        agent: AgentInstanceId,
+    ) -> Result<crate::TeamAgentFiles, TeamAgentError> {
+        let id = lock(&self.here)
+            .get(&ws)
+            .and_then(|v| v.iter().find(|a| a.agent_instance_id == agent).cloned())
+            .and_then(|a| a.identity.map(|i| i.1))
+            .unwrap_or_default();
+        match lock(&self.files).get(&id).cloned() {
+            Some(Ok(files)) => Ok(files),
+            Some(Err(code)) => Err(TeamAgentError {
+                code,
+                retryable: false,
+            }),
+            None => Ok(crate::TeamAgentFiles {
+                format: "ordin".into(),
+                files: vec![(
+                    format!("models/@acme/workspaces/{id}/workspace-profile.yaml"),
+                    format!("id: {id}\n").into_bytes(),
+                )],
+            }),
+        }
     }
 }
 
@@ -1208,6 +1679,95 @@ pub fn run_facts(ws: WorkspaceId, agent: AgentInstanceId, task: &str) -> TeamRun
     }
 }
 
+/// The program's `TeamDashboards` over the real Journal, as OrdinDesktop.md DSK-TW-SY-5 builds it,
+/// with a failure that can be switched on.
+pub struct FakeDashboards {
+    pub journal: Arc<Journal>,
+    /// `list` fails with this code while set.
+    pub fail_list: Mutex<Option<&'static str>>,
+}
+
+impl FakeDashboards {
+    pub fn over(journal: Arc<Journal>) -> FakeDashboards {
+        FakeDashboards {
+            journal,
+            fail_list: Mutex::new(None),
+        }
+    }
+}
+
+fn dashboard_error(e: ordin_journal::JournalError) -> crate::TeamDashboardError {
+    use ordin_types::CodedError;
+    crate::TeamDashboardError {
+        code: e.code(),
+        retryable: e.retryable(),
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::TeamDashboards for FakeDashboards {
+    async fn list(
+        &self,
+        ws: WorkspaceId,
+    ) -> Result<Vec<crate::TeamDashboardHere>, crate::TeamDashboardError> {
+        if let Some(code) = *lock(&self.fail_list) {
+            return Err(crate::TeamDashboardError {
+                code,
+                retryable: true,
+            });
+        }
+        let page = self
+            .journal
+            .list_dashboards(ws, None)
+            .await
+            .map_err(dashboard_error)?;
+        let mut out = Vec::new();
+        for d in page.items {
+            let newest = self
+                .journal
+                .newest_dashboard_report(d.id)
+                .await
+                .map_err(dashboard_error)?;
+            out.push(crate::TeamDashboardHere {
+                dashboard_id: d.id,
+                name: d.name,
+                made_by: d.made_by,
+                inputs: d.inputs,
+                newest,
+            });
+        }
+        Ok(out)
+    }
+    async fn keep(
+        &self,
+        ws: WorkspaceId,
+        dashboard: Option<ordin_types::DashboardId>,
+        file: crate::TeamDashboardIn,
+    ) -> Result<ordin_types::DashboardId, crate::TeamDashboardError> {
+        self.journal
+            .keep_team_dashboard(
+                ws,
+                dashboard,
+                file.name,
+                file.made_by,
+                file.inputs,
+                file.report,
+            )
+            .await
+            .map(|d| d.id)
+            .map_err(dashboard_error)
+    }
+    async fn remove(
+        &self,
+        dashboard: ordin_types::DashboardId,
+    ) -> Result<(), crate::TeamDashboardError> {
+        self.journal
+            .remove_dashboard(dashboard)
+            .await
+            .map_err(dashboard_error)
+    }
+}
+
 // ---------------------------------------------------------------- the rig
 
 pub struct Rig {
@@ -1221,6 +1781,8 @@ pub struct Rig {
     pub repos: Arc<FakeRepos>,
     pub agents: Arc<FakeAgents>,
     pub runs: Arc<FakeRuns>,
+    pub workflows: Arc<FakeWorkflows>,
+    pub dashboards: Arc<FakeDashboards>,
     pub service: Arc<TeamKnowledgeService>,
     pub ws: WorkspaceId,
     pub link: SourceLink,
@@ -1268,6 +1830,8 @@ impl Rig {
         let repos = Arc::new(FakeRepos::default());
         let agents = Arc::new(FakeAgents::default());
         let runs = Arc::new(FakeRuns::default());
+        let workflows = Arc::new(FakeWorkflows::default());
+        let dashboards = Arc::new(FakeDashboards::over(journal.clone()));
         let service = TeamKnowledgeService::new(TeamKnowledgeDeps {
             journal: journal.clone(),
             memory: memory.clone(),
@@ -1277,6 +1841,8 @@ impl Rig {
             repos: repos.clone(),
             agents: agents.clone(),
             runs: runs.clone(),
+            workflows: workflows.clone(),
+            dashboards: dashboards.clone(),
             clones_dir: dir.path().join("data/team-knowledge"),
         });
         {
@@ -1303,6 +1869,8 @@ impl Rig {
             repos,
             agents,
             runs,
+            workflows,
+            dashboards,
             service,
             ws,
             link,
@@ -1325,6 +1893,8 @@ impl Rig {
         });
         let agents = Arc::new(FakeAgents::default());
         let runs = Arc::new(FakeRuns::default());
+        let workflows = Arc::new(FakeWorkflows::default());
+        let dashboards = Arc::new(FakeDashboards::over(journal.clone()));
         let service = TeamKnowledgeService::new(TeamKnowledgeDeps {
             journal: journal.clone(),
             memory: memory.clone(),
@@ -1334,6 +1904,8 @@ impl Rig {
             repos: repos.clone(),
             agents: agents.clone(),
             runs: runs.clone(),
+            workflows: workflows.clone(),
+            dashboards: dashboards.clone(),
             clones_dir: dir.path().join("data/team-knowledge"),
         });
         {
@@ -1362,6 +1934,8 @@ impl Rig {
             repos,
             agents,
             runs,
+            workflows,
+            dashboards,
             service,
             ws,
             link,
@@ -1466,4 +2040,14 @@ pub fn changed_paths(host: &Host, commit: Oid) -> Vec<(String, bool)> {
             (path, d.status() == git2::Delta::Deleted)
         })
         .collect()
+}
+
+fn fake_place(id: PlaceId, name: &str) -> Place {
+    Place {
+        id,
+        friendly_name: name.into(),
+        path: format!("/docs/ordin/Linked copies/team-documents/{id}"),
+        kind: PlaceKind::WorkingCopy,
+        added_at: Timestamp::now(),
+    }
 }

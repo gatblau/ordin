@@ -1,14 +1,15 @@
 //! Reports and dashboards (JournalAndArtefactStore.md Internal Logic 12; ADR-067).
 
-use ordin_types::domain::runs::{Dashboard, Report};
+use ordin_types::common::InputUsed;
+use ordin_types::domain::runs::{Dashboard, DashboardSource, Report};
 use ordin_types::{Cursor, DashboardId, Page, ReportId, RunId, WorkspaceId};
 
 use crate::codec;
 use crate::db::{self, Arg, Conditions, DbRow, Tx};
 use crate::error::JournalError;
-use crate::journal::Journal;
+use crate::journal::{check_event, Journal};
 use crate::records::{add_keyset, page_of, page_probe};
-use crate::types::{NewDashboard, ReportSummary};
+use crate::types::{NewDashboard, ReportSummary, TeamReport};
 use crate::validate;
 
 /// A dashboard keeps at most this many refresh runs; the oldest are dropped (Internal Logic 12.3).
@@ -25,6 +26,28 @@ fn report_from(row: &DbRow) -> Result<Report, JournalError> {
         as_of: codec::ts(&row.text(4)?)?,
         parts: codec::from_json(&row.text(5)?)?,
     })
+}
+
+/// The longest dashboard name (`dashboards.name`).
+const MAX_DASHBOARD_NAME: usize = 80;
+
+/// JA-TD-2: `name`, or the first of "name (2)", "name (3)" and onwards not in `taken`, each cut to
+/// 80 characters.
+fn free_name(name: &str, taken: &[String]) -> String {
+    let whole = name.to_owned();
+    if !taken.contains(&whole) {
+        return whole;
+    }
+    let mut n = 2u32;
+    loop {
+        let suffix = format!(" ({n})");
+        let room = MAX_DASHBOARD_NAME.saturating_sub(suffix.chars().count());
+        let candidate: String = name.chars().take(room).collect::<String>() + &suffix;
+        if !taken.contains(&candidate) {
+            return candidate;
+        }
+        n += 1;
+    }
 }
 
 const DASHBOARD_COLUMNS: &str =
@@ -238,6 +261,200 @@ impl Journal {
             .map(dashboard_from)
             .collect::<Result<Vec<_>, _>>()?;
         Ok(page_of(items, |d: &Dashboard| (d.kept_at, d.id.0)))
+    }
+
+    /// Keeps a dashboard got from the team (JA-TD-2): a new one when `dashboard` is `None`, else
+    /// its name, `made_by` and `inputs` replaced. A name another dashboard of the workspace holds
+    /// gets " (2)", " (3)" and onwards. `report` is upserted as its team report, or that row
+    /// deleted when `None`. Appends `dashboard_changed` (JA-TD-1).
+    // spec: ordin-desktop/components/JournalAndArtefactStore#JA-TD-2
+    pub async fn keep_team_dashboard(
+        &self,
+        workspace_id: WorkspaceId,
+        dashboard: Option<DashboardId>,
+        name: String,
+        made_by: DashboardSource,
+        inputs: Vec<InputUsed>,
+        report: Option<TeamReport>,
+    ) -> Result<Dashboard, JournalError> {
+        ordin_types::text::check_len(
+            &name,
+            1,
+            MAX_DASHBOARD_NAME,
+            "REPORT_DASHBOARD_NAME_DUPLICATE",
+        )?;
+        validate::inputs(&inputs)?;
+        if let Some(r) = &report {
+            let whole = serde_json::to_string(r).map_err(|_| JournalError::Unavailable)?;
+            validate::report(&r.title, &r.parts, whole.len())?;
+            let len = r.refreshed_by.chars().count();
+            if !(1..=39).contains(&len) {
+                return Err(JournalError::invalid("JRNL_ENTRY_INVALID"));
+            }
+        }
+        let _writer = self.inner.write_lock.lock().await;
+        let mut tx = Tx::begin(&self.inner.store).await?;
+        let existing = match dashboard {
+            Some(id) => Some(
+                tx.fetch_optional(
+                    &format!("SELECT {DASHBOARD_COLUMNS} FROM dashboards WHERE id = $1{{uuid}}"),
+                    &[Arg::Text(id.to_string())],
+                )
+                .await?
+                .map(|row| dashboard_from(&row))
+                .transpose()?
+                .ok_or(JournalError::NotFound)?,
+            ),
+            None => None,
+        };
+        let taken: Vec<String> = tx
+            .fetch_all(
+                "SELECT name FROM dashboards WHERE workspace_id = $1{uuid} AND id <> $2{uuid}",
+                &[
+                    Arg::Text(workspace_id.to_string()),
+                    Arg::Text(
+                        existing
+                            .as_ref()
+                            .map(|d| d.id.to_string())
+                            .unwrap_or_else(|| uuid::Uuid::nil().to_string()),
+                    ),
+                ],
+            )
+            .await?
+            .iter()
+            .map(|row| row.text(0))
+            .collect::<Result<_, _>>()?;
+        let name = free_name(&name, &taken);
+        let kept = match existing {
+            Some(mut d) => {
+                d.name = name;
+                d.made_by = made_by;
+                d.inputs = inputs;
+                tx.execute(
+                    "UPDATE dashboards SET name = $1, made_by = $2{json}, inputs = $3{json} \
+                     WHERE id = $4{uuid}",
+                    &[
+                        Arg::Text(d.name.clone()),
+                        Arg::Text(codec::to_json(&d.made_by)?),
+                        Arg::Text(codec::to_json(&d.inputs)?),
+                        Arg::Text(d.id.to_string()),
+                    ],
+                )
+                .await?;
+                d
+            }
+            None => {
+                let d = Dashboard {
+                    id: DashboardId(uuid::Uuid::now_v7()),
+                    workspace_id,
+                    name,
+                    made_by,
+                    inputs,
+                    refresh_runs: Vec::new(),
+                    kept_at: self.now(),
+                };
+                tx.execute(
+                    "INSERT INTO dashboards (id, workspace_id, name, made_by, inputs, refresh_runs, kept_at) \
+                     VALUES ($1{uuid}, $2{uuid}, $3, $4{json}, $5{json}, $6{json}, $7{ts})",
+                    &[
+                        Arg::Text(d.id.to_string()),
+                        Arg::Text(d.workspace_id.to_string()),
+                        Arg::Text(d.name.clone()),
+                        Arg::Text(codec::to_json(&d.made_by)?),
+                        Arg::Text(codec::to_json(&d.inputs)?),
+                        Arg::Text(codec::to_json(&d.refresh_runs)?),
+                        Arg::Text(d.kept_at.to_wire()),
+                    ],
+                )
+                .await?;
+                d
+            }
+        };
+        match report {
+            Some(r) => {
+                tx.execute(
+                    "INSERT INTO team_dashboard_reports (dashboard_id, title, as_of, parts, refreshed_by, got_at) \
+                     VALUES ($1{uuid}, $2, $3{ts}, $4{json}, $5, $6{ts}) \
+                     ON CONFLICT (dashboard_id) DO UPDATE SET title = excluded.title, \
+                     as_of = excluded.as_of, parts = excluded.parts, \
+                     refreshed_by = excluded.refreshed_by, got_at = excluded.got_at",
+                    &[
+                        Arg::Text(kept.id.to_string()),
+                        Arg::Text(r.title),
+                        Arg::Text(r.as_of.to_wire()),
+                        Arg::Text(codec::to_json(&r.parts)?),
+                        Arg::Text(r.refreshed_by),
+                        Arg::Text(self.now().to_wire()),
+                    ],
+                )
+                .await?;
+            }
+            None => {
+                tx.execute(
+                    "DELETE FROM team_dashboard_reports WHERE dashboard_id = $1{uuid}",
+                    &[Arg::Text(kept.id.to_string())],
+                )
+                .await?;
+            }
+        }
+        const KIND: &str = "dashboard_changed";
+        let data =
+            serde_json::json!({ "workspace_id": kept.workspace_id, "dashboard_id": kept.id });
+        let text = check_event(KIND, &data)?;
+        let event = match self.append_in_tx(&mut tx, KIND, data, text).await {
+            Ok(event) => event,
+            Err(error) => return Err(self.append_failed(KIND, error)),
+        };
+        tx.commit().await?;
+        self.published(event).await;
+        Ok(kept)
+    }
+
+    /// A dashboard's team report, `None` when it has none (JA-TD-2).
+    // spec: ordin-desktop/components/JournalAndArtefactStore#JA-TD-2
+    pub async fn team_dashboard_report(
+        &self,
+        id: DashboardId,
+    ) -> Result<Option<TeamReport>, JournalError> {
+        db::fetch_optional(
+            &self.inner.store,
+            "SELECT title, {t:as_of}, {s:parts}, refreshed_by FROM team_dashboard_reports \
+             WHERE dashboard_id = $1{uuid}",
+            &[Arg::Text(id.to_string())],
+        )
+        .await?
+        .map(|row| {
+            Ok(TeamReport {
+                title: row.text(0)?,
+                as_of: codec::ts(&row.text(1)?)?,
+                parts: codec::from_json(&row.text(2)?)?,
+                refreshed_by: row.text(3)?,
+            })
+        })
+        .transpose()
+    }
+
+    /// The report a dashboard shows and exports (JA-TD-3): the newer, by `as_of`, of the report of
+    /// the last of its `refresh_runs` that has one and its team report. `Ok(None)` when it has
+    /// neither. A report made here comes back with `refreshed_by` empty.
+    // spec: ordin-desktop/components/JournalAndArtefactStore#JA-TD-3
+    pub async fn newest_dashboard_report(
+        &self,
+        id: DashboardId,
+    ) -> Result<Option<TeamReport>, JournalError> {
+        let dashboard = self.dashboard(id).await?.ok_or(JournalError::NotFound)?;
+        let mut here = None;
+        for run_id in dashboard.refresh_runs.iter().rev() {
+            if let Some(report) = self.report_for_run(*run_id).await? {
+                here = Some(TeamReport::from_report(report, String::new()));
+                break;
+            }
+        }
+        let team = self.team_dashboard_report(id).await?;
+        Ok(match (here, team) {
+            (Some(h), Some(t)) => Some(if t.as_of > h.as_of { t } else { h }),
+            (h, t) => h.or(t),
+        })
     }
 
     /// One dashboard by id; `Ok(None)` when absent (SA-CLOSE-01, K6).

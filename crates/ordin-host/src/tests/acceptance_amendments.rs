@@ -1450,9 +1450,11 @@ async fn error_case_ordins_level_is_not_allowed() {
     assert_eq!(e.code(), "OH_SESSION_START_FAILED");
     assert_eq!(w.f.supervisor.starts.lock().unwrap().len(), starts);
     assert!(
-        w.texts(a).await.iter().any(|t| t.starts_with(
-            "Ordin can't start: the model level it needs isn't available here."
-        )),
+        w.texts(a)
+            .await
+            .iter()
+            .any(|t| t
+                .starts_with("Ordin can't start: the model level it needs isn't available here.")),
         "{:?}",
         w.texts(a).await
     );
@@ -3514,7 +3516,10 @@ async fn error_case_a_brief_without_the_persons_words() {
         "The person's words are below.\nCompare them.",
     ] {
         let problem = provider
-            .check_arguments(&ordin_key("delegate"), &json!({"agent": agent, "brief": brief}))
+            .check_arguments(
+                &ordin_key("delegate"),
+                &json!({"agent": agent, "brief": brief}),
+            )
             .unwrap_err();
         assert_eq!(problem.at, "/brief", "{brief}");
         assert_eq!(
@@ -3539,12 +3544,18 @@ async fn happy_path_a_quoting_brief_up_to_8000_characters_is_accepted() {
     assert_eq!(long.chars().count(), 8_000);
     for brief in [head.to_owned(), long.clone()] {
         provider
-            .check_arguments(&ordin_key("delegate"), &json!({"agent": agent, "brief": brief}))
+            .check_arguments(
+                &ordin_key("delegate"),
+                &json!({"agent": agent, "brief": brief}),
+            )
             .unwrap_or_else(|p| panic!("{p:?}"));
     }
     let over = format!("{long}x");
     let problem = provider
-        .check_arguments(&ordin_key("delegate"), &json!({"agent": agent, "brief": over}))
+        .check_arguments(
+            &ordin_key("delegate"),
+            &json!({"agent": agent, "brief": over}),
+        )
         .unwrap_err();
     assert_eq!(problem.at, "/brief");
 }

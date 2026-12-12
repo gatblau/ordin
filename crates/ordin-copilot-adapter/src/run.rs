@@ -274,6 +274,22 @@ impl Run {
         });
     }
 
+    /// CPA-NOW-3: emits a `Progress` with `line` and the count `done`, unless the run's previous
+    /// progress line is the same line.
+    // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-NOW-3
+    pub(crate) fn emit_new_progress(&self, line: String, done: u64) {
+        let repeated = lock(&self.events)
+            .iter()
+            .rev()
+            .find_map(|event| match event {
+                RunEvent::Progress { progress } => Some(progress.line == line),
+                _ => None,
+            });
+        if repeated != Some(true) {
+            self.emit_progress(line, Some(done));
+        }
+    }
+
     pub(crate) fn paused_on(&self) -> Option<PauseReason> {
         match &*lock(&self.phase) {
             Phase::Paused(reason) => Some(reason.clone()),

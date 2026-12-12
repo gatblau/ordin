@@ -180,7 +180,8 @@ describe('the panel of a team workspace (SM-TW-4, SM-TW-5, SM-TW-11)', () => {
     expect(out).toContain('2 results wait to be shared');
     expect(out).toContain('1 change by your team waits for you');
     expect(out).toContain('Review');
-    expect(out).toContain('Leave the team workspace');
+    // SM-TK-4: Leave the team workspace (in place of Stop sharing) is in the panel's ⋯ menu, closed here.
+    expect(out).not.toContain('Leave the team workspace');
     expect(out).not.toContain('Stop sharing with the team');
     expect(out).not.toContain('Share as a team workspace…');
   });
@@ -295,12 +296,15 @@ describe('Needs you opens the access card (HomeAndSearch.md HS-TW-2)', () => {
 });
 
 describe('the words of a team workspace', () => {
-  it('Edge — no Git words: no team-ws-* message names branch, commit, push, pull, merge, rebase, conflict or clone', () => {
+  // SM-TW-SY strings: the test covers every team-sync-* id and the new team-ws-* ids.
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-2
+  it('Edge — no Git words: no team-ws-* or team-sync-* message names branch, commit, push, pull, merge, rebase, conflict or clone', () => {
     const banned = /\b(branch|commit|push|pull|merge|rebase|conflict|clone)\b/i;
     const all = Object.values(ftl).join('\n');
-    const ids = [...all.matchAll(/^(team-ws-[a-z0-9-]+)\s*=/gm)].map((m) => m[1] as string);
-    expect(ids.length).toBeGreaterThanOrEqual(75);
-    const rendered = ids.map((id) => [id, t(id, { workspace: 'W', folder: 'F', places: 'P', names: 'N', agent: 'A', access: 'X', facts: 2, pages: 2, place: 'P', count: 2, person: 'Q', first: 'F', second: 'S', task: 'T', subject: 'S', other: 'O', file: 'F' })] as const);
+    const ids = [...all.matchAll(/^(team-(?:ws|sync)-[a-z0-9-]+)\s*=/gm)].map((m) => m[1] as string);
+    expect(ids.length).toBeGreaterThanOrEqual(75 + 14 + 14);
+    expect(ids).toContain('team-sync-now');
+    const rendered = ids.map((id) => [id, t(id, { workspace: 'W', folder: 'F', places: 'P', names: 'N', agent: 'A', access: 'X', facts: 2, pages: 2, place: 'P', count: 2, person: 'Q', first: 'F', second: 'S', task: 'T', subject: 'S', other: 'O', file: 'F', ago: '2 min ago', files: 3, size: '2 MB', name: 'N' })] as const);
     expect(rendered.filter(([, text]) => banned.test(text)).map(([id]) => id)).toEqual([]);
   });
 

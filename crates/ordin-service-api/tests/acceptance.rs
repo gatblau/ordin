@@ -23,7 +23,9 @@ use support::*;
 // 498 with the five group commands (SVC-GR-1 to SVC-GR-5); 504 with the six clone commands (SVC-CL-7).
 // +3 −1 after ADR-136 (SVC-FBR-1, SVC-FBR-2): undo_change, merge_run, discard_run added; keep_attempt removed.
 // +1 after team_knowledge.start_workspace (SVC-TW-ER-1).
-const ROWS: usize = if cfg!(feature = "minutes") { 519 } else { 499 };
+// +5 after the five team workspace sync commands (SVC-TW-SY-1).
+// +1 after dashboards.newest_report (SVC-TW-SY-5).
+const ROWS: usize = if cfg!(feature = "minutes") { 525 } else { 505 };
 
 fn approval_press() -> Value {
     json!({"card_ref": "q8Zt3VxN0pLk2mRb7sYw1A", "decision": "approve"})

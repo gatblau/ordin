@@ -3,6 +3,8 @@
 //! `InputUsed` are 2C types from `ordin-types`.
 
 use ordin_types::common::InputUsed;
+use ordin_types::domain::runs::ReportSection;
+use ordin_types::time::Timestamp;
 use ordin_types::{CrewCharterId, Cursor, DashboardId, RunId, WorkspaceId};
 use serde::{Deserialize, Serialize};
 
@@ -56,6 +58,39 @@ pub struct DashboardsListInput {
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct DashboardsRemoveInput {
     pub dashboard_id: DashboardId,
+}
+
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-5
+/// `dashboards.newest_report`: the dashboard's newest report by JA-TD-3.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct DashboardsNewestReportInput {
+    pub dashboard_id: DashboardId,
+}
+
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-3
+/// What `dashboards.newest_report` answers: `report` is null when the dashboard has no report yet.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct DashboardNewestReport {
+    pub report: Option<NewestReport>,
+}
+
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-3
+/// A dashboard's newest report; `refreshed_by` is the colleague's login, set only for a team report.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct NewestReport {
+    pub title: String,
+    pub as_of: Timestamp,
+    pub parts: Vec<ReportSection>,
+    pub refreshed_by: Option<String>,
+}
+
+impl CommandInput for DashboardsNewestReportInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
 }
 
 /// What a dashboard is saved as by `dashboards.export` (ScreensModule.md SM-DB-5; amended January 2026;

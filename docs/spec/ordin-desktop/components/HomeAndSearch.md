@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (the SharePoint item types are named `SharePointItem`, `SharePointItemRef` and `SharePointVersion`, apart from the Confluence Adapter's `RemoteItem` family, so each has one name in the generated screen types) · amended January 2026 (ADR-121: a colleague's added agent or access waits in *Needs you*, HS-TW-1 to HS-TW-3; Approved by the user January 2026) · amended January 2026 (user decision; Approved by the user January 2026) (a card set aside leaves *Needs you*, HS-DIS-1) · amended 2026-12-06 (a Needs you item carries its coding run, HS-RUN-1 to HS-RUN-4; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.1
 > **Crate:** `ordin-home-search` · **Build phase:** 8 · **Programs:** D P
 > **Dependencies:** Journal, Knowledge Service, File Service, Workspace Service, SharePoint Adapter, Confluence Adapter
 
@@ -713,6 +713,28 @@ Feature: A Needs you item carries its coding run (HS-RUN-1 to HS-RUN-4)
     Given projects.coding_task fails for the run's task
     When needs_you(None) is called
     Then the item is listed with no run and home.run_unresolved is logged
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-12 — An expired sign-in of a team workspace waits in *Needs you* (HS-TW-SY-1) (TeamKnowledgeService.md TW-SY-12; ADR-141; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all recommendations, then run /breakdown"), after the Phase 6 audit of 2026-12-12 passed; ADR-141 approved 2026-12-12 ("approve, run /spec"). **derivedFromHld:** 0.99.1. Source: ADR-141 item 6 ("The sign-in to the host has expired: one item in Needs you"). Adds to HS-TW-1; every other rule stays in force.
+
+- **HS-TW-SY-1 Source.** The program's `JournalReader::waiting_items` also reads, for every active workspace, the Team Knowledge Service's `status(id)`; when `team_workspace.sync.state` is `sign_in_needed` it adds one `WaitingItem { workspace_id: Some(id), kind: "team_sync_sign_in", title: <needs-you-team-sync-sign-in with the workspace's name>, since: <the status's last_checked_at, else now>, opens: OpenTarget::Workspace { workspace_id: id } }`. One item per workspace, whatever the number of failed attempts; it leaves *Needs you* at the first read after the state changes. New en-GB string (*chosen here*): `needs-you-team-sync-sign-in` = "Sign in again so { $workspace } keeps in step with your team". The desktop notifier raises one notification when the row first appears, as for a `team_grant` row (HS-TW-3).
+
+```gherkin
+  Scenario: Error — an expired sign-in waits once in Needs you (HS-TW-SY-1)
+    Given team workspace W's sync state is sign_in_needed after three failed cycles
+    When Needs you is read
+    Then it holds one row "Sign in again so W keeps in step with your team" opening W
+
+  Scenario: Edge case — the row leaves once signed in (HS-TW-SY-1)
+    Given that row is in Needs you
+    When the next get of W succeeds
+    Then Needs you no longer holds it
 ```
 
 ### Gaps

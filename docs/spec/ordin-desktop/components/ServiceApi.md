@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (`knowledge.publish_to_confluence` takes the Knowledge Service's shape; renamed result types `DictationAvailability`, `ProjectCheckResult`, `ProjectFetchOutcome`, `SharePointItem`, `SavedAttachment`; the catalogue unit test counts 400) · amended January 2026 (ADR-115) · amended 2026-01-10 (as-built readings) · amended January 2026 (`workspaces.confluence_publishing`, SVC-AUTO-1; Approved by the user 2026-01-10) · amended January 2026 (commands the screens wait on, SVC-SCR-1 to SVC-SCR-6; Approved by the user 2026-01-10) · amended January 2026 (OQ-SCR-1 and OQ-SCR-2 resolved: `crews.charter`, SVC-SCR-7, waiting on G-SCR-1; the sources of `workspaces.tree`, SVC-SCR-8; Approved by the user 2026-01-10) · amended January 2026 (`crews.charter` enters the catalogue, SVC-SCR-9, closing G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended 2026-01-28 (the memory models download on first use, SVC-MD-1 to SVC-MD-3; Approved by the user 2026-01-28) · amended January 2026 (starting an agent's task from its form, SVC-TF-1 and SVC-TF-2, ADR-119; Approved by the user January 2026) · amended January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the memory diagram; Approved by the user January 2026) · amended January 2026 (a team workspace: ten `team_knowledge.*` commands, SVC-TW-1 to SVC-TW-4, ADR-121; Approved by the user January 2026) · amended January 2026 (`app.open_web_page`, SVC-WEB-1; `ServerView.address`, SVC-SRV-1; user decision) · amended January 2026 (the page `claude_code_install`, SVC-WEB-1; no sentence sends the person to IT; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (`BlockAnswer` takes a dismissal, SVC-DIS-1) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (clone commands, SVC-CL-1 to SVC-CL-7; Approved) · amended 2026-02-28 (filing a link in a folder, SVC-LF-1 to SVC-LF-6; Approved) · amended 2026-02-28 (the Documents tree as groups, SVC-GR-1 to SVC-GR-7, ADR-130; Approved) · amended 2026-12-06 (catalogue entries for the coding screens, SVC-CG-1 to SVC-CG-4; Approved by the user 2026-12-06) · amended 2026-12-06 (`projects.coding_task`, SVC-CG-5; Approved by the user 2026-12-06) · amended 2026-12-06 (a language helper's check and install, SVC-LH-1 to SVC-LH-2; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.1
 > **Crate:** `ordin-service-api` · **Build phase:** 1 · **Programs:** D P A
 > **Dependencies:** Shared types
 
@@ -3724,6 +3724,7 @@ None.
 ## Amendment February 2026 — A turn's idle event says why it gave no answer (SVC-WK-2) (amended February 2026; user decision; Approved by the user)
 
 - **SVC-WK-2 `failure` on `ordin_turn_changed`.** The event gains `failure?: String`, present only with `state` `idle` and only when the turn ended without an answer. Its value is one word from this closed set: `timeout` (no answer within the turn's limit), `not_sent` (the turn could not be handed to the run), `lost` (the run ended the turn without text), `empty_reply` (the run answered with no text), `run_ended` (the run of Ordin ended while it was working). Any other value is refused with `SVC_EVENT_INVALID`. It never carries message text, a path or an error message. Older readers ignore the field (it is optional and skipped when absent). The generated `types.gen.ts` and `schema.gen.json` carry it.
+- **SVC-WK-3 `now` on `ordin_turn_changed`.** *(Amended 2026-12-12, user decision: "show what ordin is doing at every step" — before this, the line named only Ordin's own tools, so most of its work, such as reading a document, showed nothing.)* The event gains `now?: String`, 1–160 characters, present only with `state` `working`: the latest progress line of Ordin's run (OrdinHost.md OH-WK-3). Any other length, or `now` with `idle`, is refused with `SVC_EVENT_INVALID`. Older readers ignore the field (it is optional and skipped when absent). The generated `types.gen.ts` and `schema.gen.json` carry it.
 
 ```gherkin
 Feature: A turn's idle event says why it gave no answer (SVC-WK-2)
@@ -4314,3 +4315,86 @@ None.
 > **Status:** Approved by the user 2026-12-11 ("approve, run /breakdown"). Source: smoke test 2026-12-11 (`team_knowledge.start_workspace` answered `SVC_DEADLINE` after 10 s with the workspace already created). Evidence read: `crates/ordin-service-api/src/catalogue/rows.rs:470-471` (both rows `Local, Change, Interactive`); `crates/ordin-command-bridge/src/route.rs:64-70`.
 
 - **SVC-TW-BG-1** `team_knowledge.start_workspace` and `team_knowledge.open_workspace` keep the `Interactive` budget (10 s), their input and their reply type. Their reply now comes right after the workspace is created, with `status.busy = opening` (TeamKnowledgeService.md TW-BG-1). The rest arrives as status changes (`workspace_changed`), as for `team_knowledge.share_workspace`. Errors from after the reply arrive as `status.last_error`, not as the call's error (TW-BG-3). A repeat of `start_workspace` or `open_workspace` for the same address, branch and folder while the first is still running answers the first's workspace (TW-BG-4). The error set of both calls is unchanged.
+
+## Amendment 2026-12-12 — A team workspace stays in step by itself (SVC-TW-SY-1 to SVC-TW-SY-4) (TeamKnowledgeService.md TW-SY-1 to TW-SY-15; ADR-141; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all recommendations, then run /breakdown"), after the Phase 6 audit of 2026-12-12 passed; ADR-141 approved 2026-12-12 ("approve, run /spec"). **derivedFromHld:** 0.99.1. Owner of every row: `components/TeamKnowledgeService.md` (amendment 2026-12-12, *Service API commands*); wire shapes: `phase-2c-shared-types-wire.md` W-SY-1 and W-SY-2. Amends SVC-TW-1 and SVC-TW-2; every other rule stays in force.
+
+- **SVC-TW-SY-1 Five commands added to the Team knowledge group**, all scope Local, budget Interactive, refused over the Remote API with `SVC_COMMAND_LOCAL_ONLY` as SVC-TW-1's are:
+
+| Command | Input | Result | Scope | Kind | Note |
+|---|---|---|---|---|---|
+| `team_knowledge.sync_now` | `{ ws }` | `TeamKnowledgeStatus` (`busy: syncing`) | Local | Change | long; ends with `workspace_changed` |
+| `team_knowledge.pause_sync` | `{ ws }` | `TeamKnowledgeStatus` | Local | Change | |
+| `team_knowledge.resume_sync` | `{ ws }` | `TeamKnowledgeStatus` (`busy: syncing`) | Local | Change | person only (SVC-TW-SY-3) |
+| `team_knowledge.keep_in_step` | `{ ws }` | `TeamKnowledgeStatus` | Local | Change | person only (SVC-TW-SY-3) |
+| `team_knowledge.copy_folder` | `{ ws, source_link_id: SourceLinkId, copy: bool }` | `TeamKnowledgeStatus` | Local | Change | person only (SVC-TW-SY-3) |
+
+  Errors: `TEAM_WS_NOT_TEAM`, `TEAM_WS_SYNC_PAUSED` (`sync_now`), `TEAM_READ_ONLY` (`keep_in_step`, `copy_folder`), `TEAM_LINK_NOT_SUITABLE` and `TEAM_WS_FOLDER_TOO_LARGE` (`copy_folder`), `TEAM_DATASTORE_UNAVAILABLE`. The catalogue's command count rises by five.
+- **SVC-TW-SY-2 Changed inputs and results.** `team_knowledge.share_workspace` takes `copy_folders: Vec<SourceLinkId>` (0–100 ids, `#[serde(default)]`, so an input without the key reads as empty). `team_knowledge.status` carries `team_workspace.sync` and `team_workspace.folders_offered`; `team_knowledge.workspace_share_preview` carries `local_folders`. `TeamBusy` gains `syncing`.
+- **SVC-TW-SY-3 Person-only.** `PERSON_ONLY_COMMANDS` gains `"team_knowledge.resume_sync"`, `"team_knowledge.keep_in_step"` and `"team_knowledge.copy_folder"`: each lets ordin send this workspace's content to the team. The Architecture Test's check of that list (SVC-TW-2) covers them. `sync_now` and `pause_sync` are not person-only: the first sends only under the standing approval, and the second sends nothing.
+- **SVC-TW-SY-4 Events and generated files.** No new event kind: every change of a team workspace's sync state is announced with `workspace_changed` (SVC-TW-3). `commands.gen.ts`, `types.gen.ts` and `schema.gen.json` gain the five commands and the types of W-SY-1 and W-SY-2.
+
+```gherkin
+Feature: Service API — a team workspace's sync commands (SVC-TW-SY)
+
+  Scenario: Contract — the five commands are in the catalogue (SVC-TW-SY-1)
+    When the catalogue is read
+    Then it holds team_knowledge.sync_now, pause_sync, resume_sync, keep_in_step and copy_folder with scope Local and budget Interactive
+
+  Scenario: Security — copying a folder is the person's alone (SVC-TW-SY-3)
+    When an agent's tool call asks for team_knowledge.copy_folder
+    Then it is refused as a person-only command
+
+  Scenario: Edge — not offered over the Remote API (SVC-TW-SY-1)
+    When team_knowledge.sync_now arrives over the Remote API
+    Then it is refused with SVC_COMMAND_LOCAL_ONLY
+
+  Scenario: Error — an unknown field (SVC-TW-SY-2)
+    When team_knowledge.copy_folder arrives with an extra field "force"
+    Then it is refused as an invalid input
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-12 — A dashboard's newest report, with who refreshed it (SVC-TW-SY-5) (TeamKnowledgeService.md TW-SY-16, TW-SY-17; JournalAndArtefactStore.md JA-TD-3; ADR-141 revision 0.99.2; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all three", closing SPEC-GAP-46 and SPEC-GAP-47 found by plan 42 Phase 10). **derivedFromHld:** 0.99.2. Source: ADR-141 as amended in revision 0.99.2 (decision 105): a colleague sees a dashboard's numbers with who refreshed them, and the later share wins with the earlier change listed. Additive; every other rule stays in force.
+
+- **SVC-TW-SY-5 One command added to the `dashboards` group.** `dashboards.newest_report`, input `DashboardsNewestReportInput { dashboard_id: DashboardId }` (`deny_unknown_fields`), result `DashboardNewestReport` (W-SY-3), scope Any, effect Read, budget Interactive, answered by the desktop program (OrdinDesktop.md DSK-TW-SY-6). It returns the dashboard's newest report by JA-TD-3, with `refreshed_by` set when that report is a team report. It is not person-only: it sends nothing. No new event kind: a got dashboard is announced with `workspace_changed` as every dashboard change is. `commands.gen.ts`, `types.gen.ts` and `schema.gen.json` gain the command and the types of W-SY-3. The catalogue's row count and `Interactive` count each rise by one.
+
+### Error Table
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| `dashboard_id` names no dashboard | 200 (`kind: error`) | `JRNL_NOT_FOUND` | the Journal's sentence |
+| An unknown input field | refused as invalid input | (SVC-R1's invalid-input code, unchanged) | — |
+| The dashboard has no report yet | 200 | — | `{ report: null }` |
+
+```gherkin
+Feature: Service API — a dashboard's newest report (SVC-TW-SY-5)
+
+  Scenario: Contract — the command is in the catalogue (SVC-TW-SY-5)
+    When the catalogue is read
+    Then it holds dashboards.newest_report with scope Any, effect Read and budget Interactive
+
+  Scenario: Happy path — a got dashboard says who refreshed it (SVC-TW-SY-5)
+    Given B holds "Supplier spend" got from the team, refreshed by A's login as of 14:05
+    When dashboards.newest_report is called for it
+    Then the result's report is as of 14:05 with refreshed_by A's login
+
+  Scenario: Happy path — a report made here has no refreshed_by (SVC-TW-SY-5)
+    Given a dashboard whose newest report is of a refresh on this computer
+    When dashboards.newest_report is called for it
+    Then the result's report has refreshed_by null
+
+  Scenario: Error — an unknown dashboard (SVC-TW-SY-5)
+    When dashboards.newest_report is called with a dashboard id that does not exist
+    Then it is answered with JRNL_NOT_FOUND
+```
+
+### Gaps
+
+None.

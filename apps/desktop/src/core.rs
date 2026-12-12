@@ -431,6 +431,15 @@ impl Core {
             sessions_interrupted: 0,
             journal_shut_down: false,
         };
+        // DSK-TW-SY-2: a team workspace's waiting change is shared first, at most 10 s; not while
+        // the operating system ends the session (step 10.5), where the next start's cycle shares it.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-TW-SY-2
+        #[cfg(feature = "team-knowledge")]
+        if reason != QuitReason::OperatingSystemEnding {
+            if let Some(team) = &m.team_knowledge {
+                team.share_before_quit(QUIT_SHARE_BOUND).await;
+            }
+        }
         if let Some(bridge) = &m.bridge {
             bounded("command_bridge.close", STEP_BOUND, bridge.close()).await;
         }
@@ -488,6 +497,7 @@ impl Core {
                 .is_some();
             bounded("datastore.close", STEP_BOUND, journal.datastore().close()).await;
         }
+        #[cfg(not(feature = "team-knowledge"))]
         let _ = reason;
         summary
     }
@@ -570,6 +580,9 @@ impl Core {
 
 /// One step of step 10.3 within `bound`; an overrun is logged `DSK_SHUTDOWN_STEP_TIMEOUT` and
 /// `None` is returned.
+/// DSK-TW-SY-2: the longest the quit-time share of the team workspaces may take.
+pub const QUIT_SHARE_BOUND: Duration = Duration::from_secs(10);
+
 pub async fn bounded<T>(
     step: &'static str,
     bound: Duration,

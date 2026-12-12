@@ -28,6 +28,7 @@ error-push-origin-not-found = El documento original ya no existe en el lugar de 
 error-push-origin-unreachable = No se ha podido acceder al original. Comprueba tu conexión e inténtalo de nuevo.
 error-push-outcome-unknown = Es posible que tu cambio haya llegado, pero no se recibió respuesta. Comprueba el destino antes de volver a enviarlo.
 error-push-request-invalid = Faltan datos de ese cambio o son demasiado largos. Revísalos e inténtalo de nuevo.
+error-push-review-required = La carpeta compartida de tu equipo exige una revisión antes de que lleguen los cambios.
 error-push-sign-in-needed = Tu inicio de sesión en el original ha caducado. Vuelve a iniciar sesión e inténtalo una vez más.
 error-push-store-failed = No se han podido guardar tus cambios. Inténtalo de nuevo dentro de un momento.
 error-push-summary-invalid = El resumen debe tener de 1 a 120 caracteres, en una sola línea. Cámbialo e inténtalo de nuevo.

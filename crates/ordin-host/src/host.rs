@@ -291,6 +291,8 @@ pub(crate) const ATTACHED_LINE_MAX_CHARS: usize = 255;
 pub(crate) const ATTACHED_SOURCE_PATH_MAX_CHARS: usize = 120;
 /// OH-WK-1 / SVC-WK-1: `ordin_turn_changed`'s `doing` is 1–80 characters.
 pub(crate) const DOING_MAX_CHARS: usize = 80;
+/// OH-WK-3 / SVC-WK-3: `ordin_turn_changed`'s `now` is 1–160 characters.
+pub(crate) const NOW_MAX_CHARS: usize = 160;
 
 pub(crate) fn cut_chars(text: &str, max: usize) -> String {
     text.chars().take(max).collect()
@@ -1141,12 +1143,29 @@ impl OrdinHost {
         since: Timestamp,
         failure: Option<OrdinTurnFailure>,
     ) {
+        self.turn_event(workspace_id, state, doing, None, since, failure)
+            .await;
+    }
+
+    /// [`Self::turn_changed`] with Ordin's run's latest progress line as `now` (OH-WK-3).
+    async fn turn_event(
+        &self,
+        workspace_id: WorkspaceId,
+        state: OrdinTurnState,
+        doing: Option<String>,
+        now: Option<String>,
+        since: Timestamp,
+        failure: Option<OrdinTurnFailure>,
+    ) {
         let event = ordin_service_api::ServiceEvent::OrdinTurnChanged {
             workspace_id,
             state,
             doing: doing
                 .map(|d| cut_chars(d.trim(), DOING_MAX_CHARS))
                 .filter(|d| !d.is_empty()),
+            now: now
+                .map(|n| cut_chars(n.trim(), NOW_MAX_CHARS))
+                .filter(|n| !n.is_empty()),
             since,
             failure,
         };
@@ -1179,6 +1198,26 @@ impl OrdinHost {
         let doing = doing.map(|m| self.ports.localisation.message(&m));
         self.turn_changed(workspace_id, OrdinTurnState::Working, doing, since, None)
             .await;
+    }
+
+    /// OH-WK-3: a progress line of Ordin's run during a turn — `working` again with that line as
+    /// `now`, keeping the turn's first `since`. Outside a turn the line is not shown.
+    // spec: ordin-desktop/components/OrdinHost#OH-WK-3
+    pub(crate) async fn working_now(&self, workspace_id: WorkspaceId, line: String) {
+        let since = lock(&self.state)
+            .convs
+            .get(&workspace_id)
+            .and_then(|c| c.working_since);
+        let Some(since) = since else { return };
+        self.turn_event(
+            workspace_id,
+            OrdinTurnState::Working,
+            None,
+            Some(line),
+            since,
+            None,
+        )
+        .await;
     }
 
     /// OH-WK-1: `idle` when the turn the screens were told of has ended. OH-WK-2: `failure` is the
@@ -2016,6 +2055,10 @@ async fn read_run(
                 host.run_ended(workspace_id, run_id, end_reason_code(reason))
                     .await;
                 return;
+            }
+            // spec: ordin-desktop/components/OrdinHost#OH-WK-3
+            Ok(RunEvent::Progress { progress }) => {
+                host.working_now(workspace_id, progress.line).await;
             }
             Ok(_) => {}
             // Events were dropped, possibly the pause carrying Ordin's answer.

@@ -20,7 +20,9 @@ use support::*;
 // 498 with the five group commands (SVC-GR-1 to SVC-GR-5).
 // +3 −1 after ADR-136 (SVC-FBR-1, SVC-FBR-2).
 // +1 after team_knowledge.start_workspace (SVC-TW-ER-1).
-const ROWS: usize = if cfg!(feature = "minutes") { 519 } else { 499 };
+// +5 after the five team workspace sync commands (SVC-TW-SY-1).
+// +1 after dashboards.newest_report (SVC-TW-SY-5).
+const ROWS: usize = if cfg!(feature = "minutes") { 525 } else { 505 };
 
 const WS: &str = "0192a0f1-1111-7222-8333-444455556666";
 const OTHER: &str = "0192a0f1-2222-7333-8444-555566667777";
@@ -2219,4 +2221,153 @@ fn svc_cg_catalogue_lists_runs_steer() {
     assert!(ordin_service_api::PERSON_ONLY_COMMANDS.contains(&"runs.steer"));
     let told = serde_json::to_value(ordin_service_api::commands::runs::SteerOutcome::Told).unwrap();
     assert_eq!(told, json!("told"));
+}
+
+// ---- a team workspace stays in step by itself (SVC-TW-SY-1 to SVC-TW-SY-4, ADR-141) ----
+
+const TEAM_SYNC_COMMANDS: [&str; 5] = [
+    "team_knowledge.sync_now",
+    "team_knowledge.pause_sync",
+    "team_knowledge.resume_sync",
+    "team_knowledge.keep_in_step",
+    "team_knowledge.copy_folder",
+];
+
+// Scenario: Contract — the five commands are in the catalogue (SVC-TW-SY-1)
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-1
+#[test]
+fn contract_the_five_sync_commands_are_in_the_catalogue() {
+    assert_in_catalogue(&TEAM_SYNC_COMMANDS);
+    for name in TEAM_SYNC_COMMANDS {
+        let meta = command(name).expect("the row");
+        assert_eq!(meta.module, "team_knowledge", "{name}");
+        assert_eq!(meta.scope, Scope::Local, "{name}");
+        assert_eq!(meta.budget, Budget::Interactive, "{name}");
+        assert_eq!(meta.effect, Effect::Change, "{name}");
+    }
+}
+
+// Scenario: Security — copying a folder is the person's alone (SVC-TW-SY-3)
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-3
+#[test]
+fn security_copying_a_folder_is_the_persons_alone() {
+    assert_person_only(&[
+        "team_knowledge.resume_sync",
+        "team_knowledge.keep_in_step",
+        "team_knowledge.copy_folder",
+    ]);
+    // sync_now sends only under the standing approval; pause_sync sends nothing.
+    for name in ["team_knowledge.sync_now", "team_knowledge.pause_sync"] {
+        assert!(!PERSON_ONLY_COMMANDS.contains(&name), "{name}");
+    }
+}
+
+// Scenario: Edge — not offered over the Remote API (SVC-TW-SY-1)
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-1
+#[tokio::test]
+async fn edge_sync_now_is_not_offered_over_the_remote_api() {
+    let api = Mock::answering(json!({}));
+    let body = envelope("team_knowledge.sync_now", json!({"ws": WS}));
+    let (_, json) = handle_with(&api, &body, "team_knowledge.sync_now", paired(), 10).await;
+    assert_eq!(json["error"]["code"], "SVC_COMMAND_LOCAL_ONLY");
+    assert!(api.calls().is_empty());
+    for name in TEAM_SYNC_COMMANDS {
+        let input = json!({"ws": WS, "source_link_id": OTHER, "copy": true});
+        let refusal = accept_with(&envelope(name, input), name, paired()).expect_err("refused");
+        assert_eq!(refusal.code, "SVC_COMMAND_LOCAL_ONLY", "{name}");
+    }
+}
+
+// Scenario: Error — an unknown field (SVC-TW-SY-2)
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-1
+#[tokio::test]
+async fn error_an_unknown_field_in_copy_folder() {
+    let api = Mock::answering(json!({}));
+    let input = json!({"ws": WS, "source_link_id": OTHER, "copy": true, "force": true});
+    let (_, json) = handle_local(&api, "team_knowledge.copy_folder", input).await;
+    assert_eq!(json["error"]["code"], "SVC_INPUT_INVALID");
+    assert!(api.calls().is_empty());
+}
+
+// SVC-TW-SY-2: `copy_folders` defaults to empty and holds at most 100 ids.
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-2
+#[test]
+fn share_workspace_copy_folders_default_and_bound() {
+    let base = json!({"ws": WS, "choice": {"kind": "link", "source_link_id": OTHER},
+        "results": {"kind": "team_folder"}});
+    assert!(accept_local("team_knowledge.share_workspace", base.clone()).is_ok());
+    let mut hundred = base.clone();
+    hundred["copy_folders"] = json!(vec![OTHER; 100]);
+    assert!(accept_local("team_knowledge.share_workspace", hundred).is_ok());
+    let mut over = base;
+    over["copy_folders"] = json!(vec![OTHER; 101]);
+    let refusal = accept_local("team_knowledge.share_workspace", over).expect_err("refused");
+    assert_eq!(
+        (refusal.code, refusal.at.as_deref()),
+        ("SVC_INPUT_INVALID", Some("/input/copy_folders"))
+    );
+}
+
+// ---- a dashboard's newest report (SVC-TW-SY-5, W-SY-3, ADR-141 revision 0.99.2) ----
+
+const DASHBOARD: &str = "0192a0f1-3333-7444-8555-666677778888";
+
+// Scenario: Contract — the command is in the catalogue (SVC-TW-SY-5)
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-5
+#[test]
+fn contract_newest_report_is_in_the_catalogue() {
+    assert_in_catalogue(&["dashboards.newest_report"]);
+    let meta = command("dashboards.newest_report").expect("the row");
+    assert_eq!(meta.module, "dashboards");
+    assert_eq!(meta.scope, Scope::Any);
+    assert_eq!(meta.effect, Effect::Read);
+    assert_eq!(meta.budget, Budget::Interactive);
+    assert!(!PERSON_ONLY_COMMANDS.contains(&"dashboards.newest_report"));
+}
+
+// Scenario: Happy path — a got dashboard says who refreshed it (SVC-TW-SY-5)
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-3
+#[tokio::test]
+async fn happy_path_a_got_dashboard_says_who_refreshed_it() {
+    let answer = json!({"report": {"title": "Supplier spend", "as_of": "2026-12-12T14:05:00.000Z",
+        "parts": [], "refreshed_by": "asha-patel"}});
+    let api = Mock::answering(answer.clone());
+    let (_, json) = handle_local(
+        &api,
+        "dashboards.newest_report",
+        json!({"dashboard_id": DASHBOARD}),
+    )
+    .await;
+    assert_eq!(json["result"], answer);
+    let typed: ordin_service_api::commands::dashboards::DashboardNewestReport =
+        serde_json::from_value(answer).unwrap();
+    assert_eq!(
+        typed.report.unwrap().refreshed_by.as_deref(),
+        Some("asha-patel")
+    );
+}
+
+// Scenario: Happy path — a report made here has no refreshed_by (SVC-TW-SY-5)
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-3
+#[test]
+fn happy_path_a_report_made_here_has_no_refreshed_by() {
+    let here: ordin_service_api::commands::dashboards::DashboardNewestReport =
+        serde_json::from_value(json!({"report": {"title": "Supplier spend",
+            "as_of": "2026-12-12T14:05:00.000Z", "parts": [], "refreshed_by": null}}))
+        .unwrap();
+    assert!(here.report.unwrap().refreshed_by.is_none());
+    let none: ordin_service_api::commands::dashboards::DashboardNewestReport =
+        serde_json::from_value(json!({"report": null})).unwrap();
+    assert!(none.report.is_none());
+}
+
+// Scenario: Error — an unknown dashboard (SVC-TW-SY-5); and an unknown input field is invalid input.
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-5
+#[tokio::test]
+async fn error_an_unknown_field_in_newest_report() {
+    let api = Mock::answering(json!({}));
+    let input = json!({"dashboard_id": DASHBOARD, "workspace_id": WS});
+    let (_, json) = handle_local(&api, "dashboards.newest_report", input).await;
+    assert_eq!(json["error"]["code"], "SVC_INPUT_INVALID");
+    assert!(api.calls().is_empty());
 }

@@ -75,12 +75,40 @@ export function grantLine(grant: TeamPendingGrantView): string {
   return withNotes(line, [who.says]);
 }
 
+/** SM-TW-SY-8: the verb of a `replaced` entry's `change`, or `null` for a change with no verb of its own. */
+export function changeVerb(change: string | null | undefined): string | null {
+  switch (change) {
+    case 'page_changed':
+      return t('team-ws-change-page-changed');
+    case 'workflow_changed':
+      return t('team-ws-change-workflow-changed');
+    case 'workflow_removed':
+      return t('team-ws-change-workflow-removed');
+    case 'document_changed':
+      return t('team-ws-change-document-changed');
+    case 'document_removed':
+      return t('team-ws-change-document-removed');
+    // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-11
+    case 'dashboard_changed':
+      return t('team-ws-change-dashboard-changed');
+    case 'dashboard_removed':
+      return t('team-ws-change-dashboard-removed');
+    default:
+      return null;
+  }
+}
+
 /** One entry of Team activity as its line (SM-TW-8): `run` or `replaced`, each unconfirmed name followed by its own note. */
 export function activityLine(entry: TeamActivityView): string {
   if (entry.kind === 'replaced') {
     const by = named(entry.by, entry.by_confirmed);
     const other = named(entry.replaced_by, entry.replaced_by_confirmed);
-    return withNotes(t('team-ws-activity-replaced', { person: by.person, other: other.person, subject: entry.subject ?? '' }), [by.says, other.says]);
+    // SM-TW-SY-8: the `change` value selects its verb's message, passed as `change`.
+    // SPEC-GAP-43: `team-ws-activity-replaced` has no `$change` placeable in any catalogue, so the verb is
+    // offered to the message but not yet drawn; the spec does not say where the verb goes in the sentence.
+    // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-8
+    const verb = changeVerb(entry.change);
+    return withNotes(t('team-ws-activity-replaced', { person: by.person, other: other.person, subject: entry.subject ?? '', ...(verb === null ? {} : { change: verb }) }), [by.says, other.says]);
   }
   // `by` absent: this computer's entry, not yet shared ("You"); otherwise the login, confirmed or not.
   const who: Named = (entry.by === null || entry.by === undefined) && entry.mine ? { person: t('team-ws-activity-you'), says: null } : named(entry.by, entry.by_confirmed);
@@ -128,6 +156,13 @@ export const PLACE_STATE_MESSAGE: Readonly<Record<TeamPlaceState, string | null>
  * SM-TW-11: the sentence for a team-workspace problem of the **Not taken in** list, or `null` for any
  * other code (which keeps the Team knowledge amendment's rule). The problem's `path` is the file it names.
  */
+/** The last path segment without its extension: `workflows/Weekly report.json` → `Weekly report`. */
+function fileStem(path: string): string {
+  const base = path.split('/').pop() ?? path;
+  const dot = base.lastIndexOf('.');
+  return dot > 0 ? base.slice(0, dot) : base;
+}
+
 export function teamWorkspaceProblem(problem: Pick<TeamProblem, 'code' | 'path'>): string | null {
   switch (problem.code) {
     case 'TEAM_WS_RESULTS_NO_ACCESS':
@@ -144,6 +179,13 @@ export function teamWorkspaceProblem(problem: Pick<TeamProblem, 'code' | 'path'>
       return t('team-ws-problem-format-newer');
     case 'TEAM_WS_NAME_IN_USE':
       return t('team-ws-problem-name-in-use');
+    // SM-TW-SY-7: a document over 50 MB, and a colleague's workflow that could not be brought here
+    // (its name is the file stem; no other name reaches the problem).
+    // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-7
+    case 'TEAM_WS_DOCUMENT_TOO_LARGE':
+      return t('team-ws-problem-document-too-large', { file: problem.path });
+    case 'TEAM_WS_WORKFLOW_NOT_TAKEN':
+      return t('team-ws-problem-workflow-not-taken', { name: fileStem(problem.path) });
     default:
       return null;
   }

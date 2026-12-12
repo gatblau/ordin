@@ -2775,3 +2775,16 @@ Gaps: none.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-12 — A team workspace's sync on the wire (W-SY-1, W-SY-2) (TeamKnowledgeService.md TW-SY-1 to TW-SY-15; ServiceApi.md SVC-TW-SY-1 to SVC-TW-SY-4; ADR-141; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all recommendations, then run /breakdown"), after the Phase 6 audit of 2026-12-12 passed; ADR-141 approved 2026-12-12 ("approve, run /spec"). derivedFromHld: 0.99.1. Additive: no version bump.
+
+- **W-SY-1 Command inputs** (`deny_unknown_fields`): `team_knowledge.sync_now { ws }`, `team_knowledge.pause_sync { ws }`, `team_knowledge.resume_sync { ws }`, `team_knowledge.keep_in_step { ws }`, `team_knowledge.copy_folder { ws, source_link_id: SourceLinkId, copy: bool }`; `team_knowledge.share_workspace` gains `copy_folders: SourceLinkId[]` (0–100, default empty).
+- **W-SY-2 Result types.** `TeamSyncStatus { state: TeamSyncState, last_synced_at: Timestamp | null }`; `TeamSyncState` = `"in_step" | "syncing" | "waiting_for_network" | "paused" | "waiting_for_review" | "read_only" | "needs_approval" | "sign_in_needed"`; `TeamFolderOffer { source_link_id, display_name (1–200), files: u32, total_bytes: u64, too_large_files: string[] (0–20), too_large_count: u32, folder_too_large: bool }`. `TeamWorkspaceStatus` (WIRE-TW-3) gains `sync: TeamSyncStatus` and `folders_offered: TeamFolderOffer[]` (0–100); `TeamWorkspaceSharePreview` gains `local_folders: TeamFolderOffer[]` (0–100); `TeamBusy` gains `"syncing"`. A reader built before this amendment ignores none of these: the screens and the program are built together (W-ER-1's rule for additive fields).
+
+## Amendment 2026-12-12 — A dashboard's newest report on the wire (W-SY-3) (ServiceApi.md SVC-TW-SY-5; ADR-141 revision 0.99.2; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all three", closing SPEC-GAP-46 and SPEC-GAP-47 found by plan 42 Phase 10). **derivedFromHld:** 0.99.2. Source: ADR-141 as amended in revision 0.99.2 (decision 105): a colleague sees a dashboard's numbers with who refreshed them, and the later share wins with the earlier change listed. Additive; every other rule stays in force.
+
+- **W-SY-3 A dashboard's newest report.** `DashboardNewestReport { report: NewestReport | null }`; `NewestReport { title: string, as_of: Timestamp, parts: ReportSection[], refreshed_by: string | null }` (`title` and `parts` within `Report`'s limits; `refreshed_by` 1–39 characters, a login, present only for a team report). Additive: no version bump.

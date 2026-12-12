@@ -15,7 +15,9 @@ use ordin_types::error_registry::{lookup, owns_prefix};
 // 498 with the five group commands (SVC-GR-1 to SVC-GR-5).
 // +3 −1 after ADR-136 (SVC-FBR-1, SVC-FBR-2).
 // +1 after team_knowledge.start_workspace (SVC-TW-ER-1).
-const ROWS: usize = if cfg!(feature = "minutes") { 519 } else { 499 };
+// +5 after the five team workspace sync commands (SVC-TW-SY-1).
+// +1 after dashboards.newest_report (SVC-TW-SY-5).
+const ROWS: usize = if cfg!(feature = "minutes") { 525 } else { 505 };
 
 #[test]
 fn every_code_is_registered_under_this_crate() {
@@ -113,7 +115,9 @@ fn budgets_follow_the_notes() {
     // projects.check_language_helper and projects.install_language_helper (SVC-LH-1). One more
     // with runs.steer (SVC-CG-2). One more with projects.coding_task (SVC-CG-5). One more with
     // team_knowledge.start_workspace (SVC-TW-ER-1).
-    assert_eq!(others, if cfg!(feature = "minutes") { 499 } else { 481 });
+    // Five more with the team workspace sync commands (SVC-TW-SY-1).
+    // One more with dashboards.newest_report (SVC-TW-SY-5).
+    assert_eq!(others, if cfg!(feature = "minutes") { 505 } else { 487 });
 }
 
 #[test]
@@ -148,7 +152,8 @@ fn person_only_commands_are_catalogue_commands() {
     // with team_knowledge.start_workspace (SVC-TW-ER-1).
     assert_eq!(
         PERSON_ONLY_COMMANDS.len(),
-        if cfg!(feature = "minutes") { 56 } else { 49 }
+        // Three more with resume_sync, keep_in_step and copy_folder (SVC-TW-SY-3).
+        if cfg!(feature = "minutes") { 59 } else { 52 }
     );
     for name in PERSON_ONLY_COMMANDS {
         let meta = command(name).unwrap_or_else(|| panic!("{name} in the catalogue"));

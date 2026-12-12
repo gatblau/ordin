@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · added January 2026 (ADR-103, decision 83) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended January 2026 (ADR-118; Approved by the user January 2026) · amended January 2026 (a team workspace, ADR-121; Approved by the user January 2026) · amended January 2026 (user decision: Change… after sharing, results to SharePoint and Confluence, the GitHub login)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.1
 > **Crate:** `ordin-team-knowledge` · **Build phase:** 8 · **Programs:** D P
 > **Dependencies:** Memory Service, Knowledge Service, Push Service, Project Service, Workspace Service, Identity and Credentials, Journal; Organisation Profile through the program (amendment January 2026); Package Catalogue, Catalogue Service, Package Inspector and Session Supervisor through the program (amendment January 2026, ADR-121)
 
@@ -224,7 +224,7 @@ A page file is the Knowledge Service's page file (YAML header, `---`, body) with
 
 | Key / constant | Value | Source |
 |---|---|---|
-| Checks of a bound folder | when the workspace opens, at start, and every 15 minutes while ordin runs | ADR-103 item 5; A-52; the handover interval (2D-4) |
+| Checks of a bound folder | when the workspace opens, at start, and every 15 minutes while ordin runs | ADR-103 item 5; A-52; the handover interval (2D-4) *(Superseded for a team workspace by TW-SY-3, 2026-12-12, ADR-141)* |
 | Fetch timeout | 120 s per fetch; 3 attempts on a network error, 2 s then 8 s apart | *chosen here* |
 | Rebuilds when the branch moves during a send | at most 3 per share | *chosen here* |
 | Soft folder size | 20,000 fact files (SA-TEAM-07) | A-52; SA-TEAM-07 |
@@ -395,7 +395,7 @@ A fact file as written:
 ### A. Start and timers (`run`)
 
 1. For each `active` binding: `check` (§D) one after another, each bounded by the fetch timeout; a failure is recorded on the binding (`last_error_code`) and logged `team.check_failed { workspace_id, code }`.
-2. Every 15 minutes, and for each id from `workspaces.opened()`: `check` (§D) for a bound workspace. Checks of one workspace never overlap: a per-workspace `tokio::sync::Mutex` serialises `check`, `get`, `share`, `turn_off`.
+2. Every 15 minutes, and for each id from `workspaces.opened()`: `check` (§D) for a bound workspace. Checks of one workspace never overlap: a per-workspace `tokio::sync::Mutex` serialises `check`, `get`, `share`, `turn_off`. *(Superseded for a team workspace by TW-SY-3, 2026-12-12, ADR-141)*
 3. `workspaces.links_removed()`: when the pair names a bound link → `turn_off` (§C), journal reason `link_removed`. `workspaces.deleted()`: delete the binding's rows and its clone directory.
 4. `push.subscribe()`: the four team-share notices go to §G. `RecvError::Lagged` → logged `team.push_notices_lagged`; each share in state `approved` or `sending` is then settled by the next check (a branch holding every planned blob sets it `done`, as §G step 2) or, after a restart, by the Push Service's recovery notices (§G step 5).
 
@@ -436,8 +436,8 @@ A fact file as written:
    - no local item, no record → nothing; local bytes = remote bytes → nothing.
    No change at all → `TEAM_NOTHING_TO_SHARE` (the screen says "Nothing new to share").
 6. **Commit.** Starting from `T`'s tree, write each added or updated file as a blob, remove each deleted path, write the format file when absent, build the new trees bottom-up with `git2::TreeBuilder`, and create a commit whose only parent is `T`, author and committer per SA-TEAM-03, message "Team knowledge from [name]: [counts sentence]" plus a blank line and "Shared from ordin after approval". Nothing is written to any working tree.
-7. **Review.** `repos.branch_review_rules(host, repository, branch)`: `review_required` → `review_branch = Some(<review branch name>)`; an error → `review_branch = None` is not assumed: `TEAM_REMOTE_UNREACHABLE` (retryable) and nothing is proposed.
-8. **Card.** `CardText { question: "Share what you've learned with [repository]?" (cut to 120 characters, ends "?"), verb: "Share", where_line: header_line, affects: one AffectedItem::Record per non-zero count ("12 new facts", "2 changed pages: Supplier rates, Board pack" with at most 3 titles then "and N more", "1 page removed"), changes: "[counts sentence]. What you share stays in the repository's history, even after it is deleted." plus, when `held_for_check > 0`, " [n] facts wait for you to check them.", content: None }`. The card never contains the words branch, commit, push, pull, merge, rebase or conflict (a unit test checks every Fluent message used here).
+7. **Review.** `repos.branch_review_rules(host, repository, branch)`: `review_required` → `review_branch = Some(<review branch name>)`; an error → `review_branch = None` is not assumed: `TEAM_REMOTE_UNREACHABLE` (retryable) and nothing is proposed. *(Superseded for a team workspace by TW-SY-6, 2026-12-12, ADR-141)*
+8. **Card.** `CardText { question: "Share what you've learned with [repository]?" (cut to 120 characters, ends "?"), verb: "Share", where_line: header_line, affects: one AffectedItem::Record per non-zero count ("12 new facts", "2 changed pages: Supplier rates, Board pack" with at most 3 titles then "and N more", "1 page removed"), changes: "[counts sentence]. What you share stays in the repository's history, even after it is deleted." plus, when `held_for_check > 0`, " [n] facts wait for you to check them.", content: None }`. The card never contains the words branch, commit, push, pull, merge, rebase or conflict (a unit test checks every Fluent message used here). *(Superseded for a team workspace by TW-SY-5, 2026-12-12, ADR-141)*
 9. Store the share row (`proposed`, counts, `T`, the new commit, the planned paths with their new blob ids) and call `push.propose_team_share(TeamShareProposal { … })`; store the returned `approval_id`. A `PushError` → share `failed`, `TEAM_PUSH_FAILED` (retryable when the error is).
 10. Journal `team_knowledge.share_proposed { workspace_id, share_id, counts }`. Store the `ShareProposed` as the status's `last_share` (§H step 3).
 
@@ -1048,7 +1048,7 @@ An adoption file as written:
 
 1. **One clone per repository.** Every folder of every workspace whose (host, repository) is the same uses the bare clone at `<clones_dir>/repos/<repo key>.git` (§4). Remote `origin` = `https://<host>/<repository>.git`. A per-repository `tokio::sync::Mutex` serialises fetches, object writes and ref updates in that clone; lock order is always the workspace mutex (§A step 2) before the repository mutex.
 2. **One fetch per repository per cycle.** A check cycle groups the folders to check by repository and fetches each repository once, with one refspec `+refs/heads/<b>:refs/heads/<b>` per distinct branch any of its folders uses, in a single `Remote::fetch` call (fetch rules of §B step 4: 120 s, 3 attempts). Then each folder's tree is read at its branch's tip (§D step 3). A workspace opening checks that workspace's folders, again one fetch per repository involved.
-3. **Timer.** At start, draw `offset` uniformly from [0, 900) seconds from the operating system's random source; the first cycle runs at start + `offset`, then every 15 minutes. The start-up check of §A step 1 is replaced by this first cycle; a workspace opening still checks at once.
+3. **Timer.** At start, draw `offset` uniformly from [0, 900) seconds from the operating system's random source; the first cycle runs at start + `offset`, then every 15 minutes. The start-up check of §A step 1 is replaced by this first cycle; a workspace opening still checks at once. *(Superseded for a team workspace by TW-SY-3, 2026-12-12, ADR-141)*
 4. **Moving from per-workspace clones.** At start, for a workspace with a `<clones_dir>/<WorkspaceId>.git` directory: when the repository's clone under `repos/` has fetched successfully and the workspace has no share in state `proposed`, `approved` or `sending`, the old directory is removed; otherwise it is kept and tried again at the next start. A share proposed from an old clone keeps its `clone_path` until it has an outcome.
 5. A clone no folder uses any more is removed when the last folder using it is removed.
 6. **Sub-paths.** A folder may be any path of the repository (`owner/name › knowledge/payments`); the tree walk, blob reads and counts stay under that path, and the five item sub-folders are looked up beneath it. Nothing outside the bound path is read, apart from the description files of §M.
@@ -2290,8 +2290,8 @@ An activity file as written:
 #### TW-G. Results (additions to §E and §F)
 
 1. **Where they are.** The results folder (WorkspaceService.md WS-TW-1) on each computer. Agents of a team workspace write there (OrdinHost.md OH-TW-1); Ordin's saved files go there (WS-TW-2).
-2. **Shared after a run** (ADR-121 item 4: each push approved as today). With results kind `team_folder`, own access `ReadWrite`, and no share in state `proposed`, `approved`, `sending` or `waiting_review`: a share of scope `results` (§E with these changes): step 3's export is skipped; step 5 compares only `results/` paths with `workspaces.unsent_results(ws)` (each read with `read_result`; above `TEAM_RESULT_MAX_BYTES` → problem `TEAM_WS_RESULT_TOO_LARGE`, left out) and the activity files of TW-F step 3; nothing else is added, updated or deleted. Card: question "Share 1 result with [repository]?" or "Share [n] results with [repository]?" (or "Share what was done in [workspace] with [repository]?" when only activity changes), verb "Share", `affects` one `AffectedItem::Record` per result (its file name; at most 10, then "and [n] more") and the activity line; `changes` "Your team will see them in Team activity. What you share stays in the repository's history, even after it is deleted." When a share is open, nothing is proposed: the results and entries go in the next share. A scope `all` share (**Share Ordin's memory and knowledge pages with your team** (label *amended January 2026 (user decision; Approved by the user January 2026)*)) also carries every unsent result and entry.
-3. **SharePoint or Confluence results place.** *(Amended January 2026 (user decision): the destination is read from the results link.)* **Where it goes.** The results place's key → its `team_workspace_places` row → its `source_link_id` → the active link of `workspaces.source_links(ws)` with that id; then `workspaces.resolve_origin(link.kind, &link.origin_location)` (WorkspaceService.md WS-TW-6 step 3), once per run. `LinkLocation::Sharepoint { location }` with `location.item_id` set and `location.is_folder` true → `CopyDestination::SharepointFile { site: location.site_id, library: location.drive_id, folder: <item_id> }`; `LinkLocation::Confluence { location }` with `location.page_id` set → `CopyDestination::ConfluenceAttachment { space: location.space_key, parent_page_id: <page_id> }`. No such link here (the place is `no_access` or `waiting`), or a `WorkspaceError` from `resolve_origin` → problem `TEAM_WS_RESULTS_NO_ACCESS` at `ordin-team-workspace.json#results`, nothing is proposed and every result stays unsent; a location that no longer names a folder or a page → problem `TEAM_WS_RESULTS_NOT_SUITABLE` at the same path, likewise. A destination read clears that problem. Then, for each unsent result of the run: `push.publish_result(PublishCopyRequest { workspace_id, original: CopyOriginal::PlaceFile { place_id: <results folder>, path }, original_version: <the result's File Service version as text>, original_name: <file name>, page_file: None, destination: <SharePoint: CopyDestination::SharepointFile { site: <site_id>, library: <drive_id>, folder: <item_id> }; Confluence: CopyDestination::ConfluenceAttachment { space: <space_key>, parent_page_id: <page_id> }>, format: CopyFormat::ExactFile, followed_branch: None, keep_up_to_date: false, file_name: <file name> })` — the Push Service raises one card per result (PushService.md §E); a `PushError` → problem with its code at `results/<path>` (cleared when that result is proposed), the result stays unsent. Activity entries wait for the next share to the team folder.
+2. **Shared after a run** (ADR-121 item 4: each push approved as today). With results kind `team_folder`, own access `ReadWrite`, and no share in state `proposed`, `approved`, `sending` or `waiting_review`: a share of scope `results` (§E with these changes): step 3's export is skipped; step 5 compares only `results/` paths with `workspaces.unsent_results(ws)` (each read with `read_result`; above `TEAM_RESULT_MAX_BYTES` → problem `TEAM_WS_RESULT_TOO_LARGE`, left out) and the activity files of TW-F step 3; nothing else is added, updated or deleted. Card: question "Share 1 result with [repository]?" or "Share [n] results with [repository]?" (or "Share what was done in [workspace] with [repository]?" when only activity changes), verb "Share", `affects` one `AffectedItem::Record` per result (its file name; at most 10, then "and [n] more") and the activity line; `changes` "Your team will see them in Team activity. What you share stays in the repository's history, even after it is deleted." When a share is open, nothing is proposed: the results and entries go in the next share. A scope `all` share (**Share Ordin's memory and knowledge pages with your team** (label *amended January 2026 (user decision; Approved by the user January 2026)*)) also carries every unsent result and entry. *(Superseded for a team workspace by TW-SY-5, 2026-12-12, ADR-141)*
+3. **SharePoint or Confluence results place.** *(Amended January 2026 (user decision): the destination is read from the results link.)* **Where it goes.** The results place's key → its `team_workspace_places` row → its `source_link_id` → the active link of `workspaces.source_links(ws)` with that id; then `workspaces.resolve_origin(link.kind, &link.origin_location)` (WorkspaceService.md WS-TW-6 step 3), once per run. `LinkLocation::Sharepoint { location }` with `location.item_id` set and `location.is_folder` true → `CopyDestination::SharepointFile { site: location.site_id, library: location.drive_id, folder: <item_id> }`; `LinkLocation::Confluence { location }` with `location.page_id` set → `CopyDestination::ConfluenceAttachment { space: location.space_key, parent_page_id: <page_id> }`. No such link here (the place is `no_access` or `waiting`), or a `WorkspaceError` from `resolve_origin` → problem `TEAM_WS_RESULTS_NO_ACCESS` at `ordin-team-workspace.json#results`, nothing is proposed and every result stays unsent; a location that no longer names a folder or a page → problem `TEAM_WS_RESULTS_NOT_SUITABLE` at the same path, likewise. A destination read clears that problem. Then, for each unsent result of the run: `push.publish_result(PublishCopyRequest { workspace_id, original: CopyOriginal::PlaceFile { place_id: <results folder>, path }, original_version: <the result's File Service version as text>, original_name: <file name>, page_file: None, destination: <SharePoint: CopyDestination::SharepointFile { site: <site_id>, library: <drive_id>, folder: <item_id> }; Confluence: CopyDestination::ConfluenceAttachment { space: <space_key>, parent_page_id: <page_id> }>, format: CopyFormat::ExactFile, followed_branch: None, keep_up_to_date: false, file_name: <file name> })` — the Push Service raises one card per result (PushService.md §E); a `PushError` → problem with its code at `results/<path>` (cleared when that result is proposed), the result stays unsent. Activity entries wait for the next share to the team folder. *(Superseded for a team workspace by TW-SY-5, 2026-12-12, ADR-141)*
 4. After `TeamShareSent` for a share holding results → `workspaces.mark_results_sent(ws, [(path, sha256)])`. A result proposed as a copy (step 3) is marked sent when `publish_result` returns `Ok` (its card is raised); a card the person rejects leaves the copy unpublished and the result on this computer, from where **Publish a copy…** (PushService.md §E) can still send it, so no result is proposed twice by ordin.
 5. **At get** (team workspace, kind `team_folder`): each `results/<path>` new or changed against its record (at most 5,000 a get): the local result unchanged since the last sync, or absent → `workspaces.store_team_result(ws, path, bytes)` and the record; the local result changed or new and unsent → **both are kept** (SA-TEAM-TW-12): `mine_to` is the first of `<stem> (<login>)<ext>`, `<stem> (<login> 2)<ext>` … `<stem> (<login> 99)<ext>` — `<stem>` and `<ext>` split at the last full stop of the file name (no full stop: `<ext>` empty), `<login>` this person's (SA-TEAM-TW-02) — that is neither a result of the results folder nor a path under `results/` at the tip and that follows WorkspaceService.md WS-TW-9; `workspaces.keep_both_results(ws, path, bytes, mine_to)` stores the colleague's file at `path` (synced) and this person's version at `mine_to` (unsent, its run kept); this computer's `team_activity` rows not yet shared that list `path` list `mine_to` instead; problem `TEAM_WS_RESULT_KEPT` at `mine_to`, cleared after the next share sends it. No free name among the 99, or a `WorkspaceError` → nothing changes at `path`, problem `TEAM_WS_RESULT_NOT_TAKEN` at `path`, and the get goes on; the local file is not sent over the colleague's at the next share either, because §E step 5 updates a path only when the remote blob equals the record's. A path removed from the folder whose local file is unchanged → `workspaces.remove_team_result(ws, path)` (to ordin's Bin, WorkspaceService.md WS-TW-4); changed → kept, and shared again at the next share.
 6. Read-only access: results stay on this computer, `results_here_only = true`, and nothing is proposed.
@@ -2687,7 +2687,7 @@ None.
   3. Access `ReadOnly` → `TEAM_READ_ONLY`. The folder at the tip already holds `ordin-team-workspace.json` → `TEAM_WS_FOLDER_TAKEN`.
   4. `workspaces.create(name)`, with TW-C step 4's errors (`TEAM_WS_NAME_IN_USE`, `TEAM_WS_OPEN_FAILED`).
   5. Team Knowledge mode is turned on with `NewFolder { url, branch, path }` (§B steps 2–6, with TW-ER-1). A failure here deletes the new workspace again, as TW-C step 4.1 does, and returns its code.
-  6. Then `share_workspace(ws, Link { source_link_id: <the link step 5 added> }, results: TeamFolder)` runs as TW-A steps 1–8. The person approves the share on its card as for any share, so nothing reaches the repository until they press **Share**. Its outcome is the call's outcome.
+  6. Then `share_workspace(ws, Link { source_link_id: <the link step 5 added> }, results: TeamFolder)` runs as TW-A steps 1–8. The person approves the share on its card as for any share, so nothing reaches the repository until they press **Share**. Its outcome is the call's outcome. *(Superseded for a team workspace by TW-SY-5, 2026-12-12, ADR-141)*
   7. A rejected share leaves the new workspace as an ordinary workspace on this computer (TW-A step 8 removes the team rows). Journal `team_knowledge.workspace_started { workspace_id }`.
 - **TW-ER-4 The first commit.** In §E step 6, when the tip `T` is `None`, the commit has no parent: its tree is built from an empty tree. The format file is written as for any share. The share row stores `T = None`.
 - **TW-ER-6 No review check before the first share.** In §E step 7, when the tip `T` is `None` the branch does not exist yet, so it can have no review rule. `repos.branch_review_rules` is not called, and `review_branch` is `None`. The proposal goes to the Push Service as a direct push, which creates the branch (PushService.md PSH-ER-1). Every later share checks review rules as §E step 7 says.
@@ -2787,6 +2787,571 @@ Scenario: TW-BG opening a team workspace answers before the get
   When open_workspace is called
   Then it answers with busy "opening" right after the workspace is created
   And the places, agents and get run after the answer
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-12 — A team workspace carries everything and stays in step by itself (TW-SY-1 to TW-SY-15) (ADR-141; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all recommendations, then run /breakdown"), after the Phase 6 audit of 2026-12-12 passed; ADR-141 approved 2026-12-12 ("approve, run /spec"). OQ-SY-1 to OQ-SY-3 decided by the user 2026-12-12. **derivedFromHld:** 0.99.1. Source: ADR-141 items 1–6, which amend ADR-121 (what the team folder holds; results pushes), ADR-103 items 4 and 5 (one card per share; a get the person starts; a review branch where the branch requires review) and ADR-029 (every push approved) **for a team workspace only**. A workspace that shares its knowledge only (no `team_workspaces` row in state `team`; ScreensModule.md SM-TW-14) keeps §A to §H unchanged, and ADR-066 stands for every workspace that is not a team workspace. Counterparts: `PushService.md` PSH-SY-1 to PSH-SY-5, `WorkspaceService.md` WS-SY-1 to WS-SY-7, `ServiceApi.md` SVC-TW-SY-1 to SVC-TW-SY-4, `phase-2c-shared-types-wire.md` W-SY-1 and W-SY-2, `ScreensModule.md` SM-TW-SY-1 to SM-TW-SY-8, `cross-cutting/VisualDesign.md` VD-SY-1, `OrdinDesktop.md` DSK-TW-SY-1 to DSK-TW-SY-4, `CatalogueService.md` CAT-TA-1 to CAT-TA-5, `HomeAndSearch.md` HS-TW-SY-1, `cross-cutting/ErrorHandling.md` EH-SY-1. Superseded rows are marked in place above: §4 *Checks of a bound folder*, §A step 2, §E steps 7 and 8, the ADR-110 timer (step 3 of its *Internal Logic*), TW-G steps 2 and 3, TW-ER-3 step 6.
+>
+> Evidence read: §3 (the walk reads only the format file and the five item sub-folders; any other name is ignored), §A to §H, TW-A to TW-K, TW-ER-1 to TW-ER-6, TW-BG-1 to TW-BG-6 and the *Data Model* of the ADR-121 amendment (`team_workspaces`, `team_workspace_files` with `kind IN ('description','activity','result')`, `team_activity.change` without a `CHECK`); `crates/ordin-team-knowledge/src/sql/` (`sqlite_v1.sql` to `sqlite_v4.sql`: the module's latest migration step is 4); `crates/ordin-types/src/wire/events.rs` (`EventKind::PlaceChanged` = `place_changed`, `EventKind::KnowledgePagesChanged` = `knowledge_pages_changed`, `EventKind::WorkspaceChanged`); `crates/ordin-push/src/gitops.rs` (`push_refspec` reads each ref update's status message; `classify_message` knows non-fast-forward, 403 and time-out wording and returns `GitFailure::Other(<first line>)` otherwise); OrdinHost.md `workflows.list`, `workflows.export` (step 25: format-3 YAML, ≤ 256 KB), `workflows.import` (step 26, with `ordin_types::yaml::read_restricted` and `WFF_FORMAT_NEWER`), `workflows.save` (step 20, `base_version`, `change_note` 1–200 characters), `workflows.remove` (step 24, `confirmed`), `WorkflowSummary { workflow_id, name, state, latest_version, shared }`; CatalogueService.md (`read_part` → `PartDocument { view, body, file_text }`, `add_repository` from a `probe_id` of a whole repository, `PartFiles`); FileService.md (`store_fetched` writes only into a `working_copy` place); WorkspaceService.md WS-TW-1 to WS-TW-9; PushService.md §I1 to §I8, PS-TW-1, PSH-ER-1, §E1 to §E2; HomeAndSearch.md HS-TW-1 (`WaitingItem`, `OpenTarget::Workspace`).
+
+### Purpose (addition)
+
+A team workspace's folder holds the whole workspace: besides the description, facts, pages, results and activity, it holds every workflow of the workspace and the local document folders the person chose to copy; shared places and code repositories stay linked by address. ordin keeps the workspace in step with the team in the background, after one approval given once, with no **Share** or **Get** to press. A sync button and one status line on the Knowledge pane show where it stands.
+
+### Assumptions (*chosen here*; each listed in Phase 1 1A)
+
+- **SA-TEAM-SY-01 Which workspaces sync by themselves.** A workspace with a `team_workspaces` row in state `team`. A workspace in state `proposed` waits for its first share's outcome as TW-A says. A workspace that shares its knowledge only keeps §A to §H and its two word buttons.
+- **SA-TEAM-SY-02 The standing approval** is one approval card's id (`ApprovalId`), stored with the team workspace (`team_workspaces.sync_approval_id`) when its state is `Approved`. It is the card that ends **Share as a team workspace…** or **Start team workspace** (the first share's card, TW-SY-5 step 2) or **Open a team workspace…** (TW-SY-5 step 3). It covers every later share of that workspace, every push of its results to a SharePoint or Confluence results place, and nothing else. **Leave the team workspace** (TW-H) deletes it. **Pause syncing** does not delete it. A team workspace made before this amendment has none until the person approves the card of **Keep in step with the team…** (TW-SY-5 step 4).
+- **SA-TEAM-SY-03 Which item wins.** ADR-141 item 2 ("the later share wins") applies to every file of the folder that one person's change replaces whole: a workflow file, a copied document and a page. A fact keeps §F step 3's field-by-field merge, because a fact's text never changes in place (ADR-103 item 7). A result keeps SA-TEAM-TW-12 (both kept under distinct names), because ADR-121 item 9 is not amended by ADR-141 (*decided by the user 2026-12-12*, OQ-SY-2).
+- **SA-TEAM-SY-04 What counts as a change.** A `place_changed` event for a place of the workspace's results folder or of one of its team documents folders (WS-SY-1); a `knowledge_pages_changed` event for the workspace; an activity row inserted by TW-F step 1; and, at every 5-minute cycle, a non-empty `to_share` (§D step 5, which also covers facts kept, workflows saved and description settings changed, none of which emits an event this service reads). `workspace_changed` is not read, because this service appends it itself.
+- **SA-TEAM-SY-05 The quit share** is bounded at 10 s in total for all workspaces, so quitting stays within OrdinDesktop.md step 10's bounds.
+- **SA-TEAM-SY-06 Spread of the timers.** The first 5-minute cycle runs at an offset drawn uniformly from [0, 300) s from the operating system's random source, as the ADR-110 timer draws its offset from [0, 900) s, so many installations of one team do not fetch in the same second.
+- **SA-TEAM-SY-07 A copied local folder replaces its link** (*decided by the user 2026-12-12*, OQ-SY-3). When the person copies a local folder (TW-SY-9), the workspace's `LocalFolder` link is replaced by the team documents folder that holds the copy, with the same grants; the folder on disk is left as it was and is no longer linked.
+- **SA-TEAM-SY-08 Agent definitions** (ADR-141 item 1, *Agents*; *decided by the user 2026-12-12*, OQ-SY-1). The description keeps naming each agent by repository, identifier and version (ADR-121). Its files are also written under `agents/<format>/`, and the team folder's `agents/` is an agent source of the Catalogue Service on every computer of the team (CatalogueService.md CAT-TA-1 to CAT-TA-5; TW-SY-15).
+
+### Shared Context (additions)
+
+#### 1. The team folder, additions (format stays 2; description format stays 1)
+
+```
+<folder>/workflows/<key>.workflow.yaml     one workflow: the latest saved version as OrdinHost.md step 25 exports it (format 3), ≤ 262,144 bytes
+<folder>/documents/<key>.json              one copied folder's name (TeamDocumentsFolderFile), ≤ 4,096 bytes
+<folder>/documents/<key>/<path>            one file of that copied folder, ≤ TEAM_DOCUMENT_MAX_BYTES; <path> follows WorkspaceService.md WS-TW-9
+<folder>/agents/<format>/<path>            the files of each agent of the workspace and of its parts (CatalogueService.md CAT-TA-4), <format> "ordin" or "apm" (TW-SY-15)
+```
+
+`<key>` is a UUIDv7 in lower-case hyphenated form, minted by the computer that first shares the workflow or the folder. §3's walk does not read these names, and the description file is unchanged, so an installation without this amendment reads the folder with no problem: it ignores `workflows/` and `documents/` (ADR-141 *Consequences*).
+
+```rust
+/// <folder>/documents/<key>.json — the copied folder's name; written with the item-file rules of §3.
+#[derive(Serialize, Deserialize)] #[serde(deny_unknown_fields)]
+pub struct TeamDocumentsFolderFile {
+    pub format: u8,                 // 1; a reader of format 1 refuses n > 1 (problem TEAM_FILE_UNREADABLE)
+    pub key: String,                // equals the file stem
+    pub name: String,               // 1–120 characters: the local folder's display name when it was copied
+    pub changed_by: String,         // a login (LOGIN_PATTERN)
+    pub changed_at: Timestamp,
+}
+pub const TEAM_DOCUMENT_MAX_BYTES: u64 = 52_428_800;        // 50 MiB, as TEAM_RESULT_MAX_BYTES (ADR-141 item 1)
+pub const TEAM_DOCUMENTS_FOLDER_MAX_BYTES: u64 = 524_288_000; // 500 MiB per copied folder (ADR-141 item 1)
+pub const TEAM_WORKFLOW_FILE_MAX_BYTES: u64 = 262_144;        // OrdinHost.md step 25's 256 KB
+```
+
+`TEAM_CHANGES` (ADR-121 Shared Context 2) gains `"page_changed"`, `"workflow_changed"`, `"workflow_removed"`, `"document_changed"` and `"document_removed"`, for the `replaced` entries of TW-SY-7. An installation without this amendment refuses an activity file with one of these values as `TEAM_FILE_UNREADABLE` at its path and skips that one entry; everything else of the folder is read.
+
+#### 2. Calls into other modules (additions)
+
+```rust
+#[async_trait::async_trait]
+pub trait TeamWorkspaces: Send + Sync {
+    // … as above, and (WorkspaceService.md WS-SY-1 to WS-SY-6, new):
+    async fn survey_local_folder(&self, id: WorkspaceId, link: SourceLinkId) -> Result<LocalFolderSurvey, WorkspaceError>;
+    async fn copy_local_folder(&self, id: WorkspaceId, link: SourceLinkId, key: &str) -> Result<LocalFolderCopied, WorkspaceError>;
+    async fn make_team_documents_folder(&self, id: WorkspaceId, key: &str, name: &str) -> Result<Place, WorkspaceError>;
+    async fn team_documents_folders(&self, id: WorkspaceId) -> Result<Vec<TeamDocumentsFolder>, WorkspaceError>;
+    async fn unsent_documents(&self, id: WorkspaceId) -> Result<Vec<TeamDocumentFile>, WorkspaceError>;
+    async fn read_document(&self, id: WorkspaceId, key: &str, path: &str) -> Result<Vec<u8>, WorkspaceError>;
+    async fn store_team_document(&self, id: WorkspaceId, key: &str, path: &str, bytes: Vec<u8>) -> Result<Sha256Hex, WorkspaceError>;
+    async fn remove_team_document(&self, id: WorkspaceId, key: &str, path: &str) -> Result<(), WorkspaceError>;
+    async fn mark_documents_sent(&self, id: WorkspaceId, sent: Vec<(String /* key */, String /* path */, Sha256Hex)>) -> Result<(), WorkspaceError>;
+}
+// LocalFolderSurvey, LocalFolderCopied, TeamDocumentsFolder, TeamDocumentFile: WorkspaceService.md WS-SY-1 (copied there in full).
+
+/// The workflows of a workspace, through the program over the Ordin Host (OrdinDesktop.md DSK-TW-SY-1). New.
+#[async_trait::async_trait]
+pub trait TeamWorkflows: Send + Sync {
+    /// Saved workflows only (`latest_version` is `Some`).
+    async fn list(&self, ws: WorkspaceId) -> Result<Vec<TeamWorkflowHere>, TeamWorkflowError>;
+    /// The YAML of `version`, as OrdinHost.md step 25 writes it.
+    async fn export(&self, workflow: WorkflowId, version: u32) -> Result<String, TeamWorkflowError>;
+    /// A colleague's file taken in: a new workflow when `existing` is None, else a new version of it.
+    async fn take(&self, ws: WorkspaceId, existing: Option<WorkflowId>, yaml: String, change_note: String)
+        -> Result<(WorkflowId, u32), TeamWorkflowError>;
+    async fn remove(&self, workflow: WorkflowId) -> Result<(), TeamWorkflowError>;
+}
+pub struct TeamWorkflowHere { pub workflow_id: WorkflowId, pub name: String, pub latest_version: u32 }
+pub struct TeamWorkflowError { pub code: &'static str, pub retryable: bool }   // the Ordin Host's OH_* or WFF_* code
+
+#[async_trait::async_trait]
+pub trait TeamPush: Send + Sync {
+    // … as above, and (PushService.md PSH-SY-2, PSH-SY-3, new):
+    async fn propose_team_sync(&self, p: TeamSyncProposal) -> Result<ApprovalId, PushError>;
+    async fn publish_result_standing(&self, req: PublishCopyRequest, standing: ApprovalId) -> Result<PublishedCopyId, PushError>;
+}
+// TeamShareProposal gains `pub standing: Option<ApprovalId>` (PushService.md PSH-SY-1).
+
+#[async_trait::async_trait]
+pub trait TeamAgents: Send + Sync {
+    // … as above, and (CatalogueService.md CAT-TA-2 to CAT-TA-4, new; TW-SY-15):
+    /// `folder` names the binding's own folder: (host, repository, branch, folder) as in the binding row.
+    async fn add_team_source(&self, folder: &TeamAgentFolder) -> Result<(), TeamAgentError>;
+    async fn remove_team_source(&self, folder: &TeamAgentFolder) -> Result<(), TeamAgentError>;
+    async fn refresh_team_source(&self, folder: &TeamAgentFolder) -> Result<(), TeamAgentError>;
+    /// `NotInYourRepositories` answers of `find_agent` are asked again here (TW-SY-15 step 4).
+    async fn find_in_team_source(&self, folder: &TeamAgentFolder, id: &str, version: &str) -> Result<TeamAgentFind, TeamAgentError>;
+    async fn agent_files(&self, ws: WorkspaceId, agent: AgentInstanceId) -> Result<TeamAgentFiles, TeamAgentError>;
+}
+pub struct TeamAgentFolder { pub host: String, pub repository: String, pub branch: String, pub folder: String }
+pub struct TeamAgentFiles { pub format: String /* "ordin" | "apm" */, pub files: Vec<(String /* path */, Vec<u8>)> }
+// TeamSyncProposal { workspace_id, host, repository, card: CardText } (PushService.md PSH-SY-2).
+// PushNotice gains TeamSyncDecided { workspace_id: WorkspaceId, approval_id: ApprovalId, approved: bool } (PSH-SY-2).
+// TeamShareFailed.code may be PUSH_REVIEW_REQUIRED (PSH-SY-4).
+```
+
+`TeamKnowledgeDeps` gains `pub workflows: std::sync::Arc<dyn TeamWorkflows>`. The service's `EventSink` (`"team_workspace"`, TW-F step 1) also forwards `place_changed` and `knowledge_pages_changed` (SA-TEAM-SY-04).
+
+#### 3. Configuration (additions)
+
+| Key / constant | Value | Source |
+|---|---|---|
+| Get of a team workspace | at start, when the workspace opens, every 300 s while ordin runs (first cycle at an offset in [0, 300) s), and before every share | ADR-141 item 3; SA-TEAM-SY-06 |
+| Share of a team workspace | 120 s after the last change (each change restarts the wait), when ordin quits, and at **Sync with the team now** | ADR-141 items 3 and 5 |
+| Quit share bound | 10 s in total for every team workspace | SA-TEAM-SY-05 |
+| Copied document | each file ≤ 50 MiB; each copied folder ≤ 500 MiB in total | ADR-141 item 1 |
+| Workflow file | ≤ 262,144 bytes | OrdinHost.md step 25 |
+
+### Public Interface (additions)
+
+```rust
+impl TeamKnowledgeService {
+    /// Long command (§H): a get, then a share when there is something to share. Returns the status with `busy: syncing`.
+    pub async fn sync_now(&self, ws: WorkspaceId) -> Result<TeamKnowledgeStatus, TeamError>;
+    pub async fn pause_sync(&self, ws: WorkspaceId) -> Result<TeamKnowledgeStatus, TeamError>;
+    /// Clears the pause, then runs `sync_now`.
+    pub async fn resume_sync(&self, ws: WorkspaceId) -> Result<TeamKnowledgeStatus, TeamError>;
+    /// Raises the standing card for a team workspace that has none (TW-SY-5 step 4).
+    pub async fn keep_in_step(&self, ws: WorkspaceId) -> Result<TeamKnowledgeStatus, TeamError>;
+    /// The person's answer to the offer of one local folder (TW-SY-9).
+    pub async fn copy_folder(&self, ws: WorkspaceId, link: SourceLinkId, copy: bool) -> Result<TeamKnowledgeStatus, TeamError>;
+    /// Called by the program at quit (OrdinDesktop.md DSK-TW-SY-2); returns when done or at `deadline`.
+    pub async fn share_before_quit(&self, deadline: std::time::Duration);
+}
+
+#[derive(Debug, Clone, Serialize)] #[serde(rename_all = "snake_case")]
+pub struct TeamSyncStatus {
+    pub state: TeamSyncState,
+    /// When a get last ended with nothing left to share, or with its share sent; None before the first.
+    pub last_synced_at: Option<Timestamp>,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)] #[serde(rename_all = "snake_case")]
+pub enum TeamSyncState { InStep, Syncing, WaitingForNetwork, Paused, WaitingForReview, ReadOnly, NeedsApproval, SignInNeeded }
+
+#[derive(Debug, Clone, Serialize)] #[serde(rename_all = "snake_case")]
+pub struct TeamFolderOffer {
+    pub source_link_id: SourceLinkId,
+    pub display_name: String,
+    pub files: u32,                    // files that would be copied
+    pub total_bytes: u64,              // their size in all
+    pub too_large_files: Vec<String>,  // names of files over 50 MiB, at most 20, then none
+    pub too_large_count: u32,          // how many files are over 50 MiB
+    pub folder_too_large: bool,        // the files to copy exceed 500 MiB in all: the folder stays here
+}
+```
+
+`TeamWorkspaceStatus` gains `pub sync: TeamSyncStatus` and `pub folders_offered: Vec<TeamFolderOffer>` (local folders linked to the workspace that the person has not yet answered). `TeamWorkspaceSharePreview` gains `pub local_folders: Vec<TeamFolderOffer>`. `share_workspace` gains `copy_folders: Vec<SourceLinkId>` (empty by default; ServiceApi.md SVC-TW-SY-2). `TeamBusy` gains `Syncing`.
+
+**Called by** (additions): `sync_now`, `pause_sync`, `resume_sync`, `keep_in_step`, `copy_folder` — the program's Service API implementation, for the five commands of ServiceApi.md SVC-TW-SY-1; `share_before_quit` — the desktop program at quit (OrdinDesktop.md DSK-TW-SY-2). `status` — also the program's `JournalReader::waiting_items`, for the sign-in item of HomeAndSearch.md HS-TW-SY-1.
+
+### Service API commands (additions; the Service API catalogue adopts these rows)
+
+| Command | Input | Result | Method | Kind |
+|---|---|---|---|---|
+| `team_knowledge.sync_now` | `{ ws }` | `TeamKnowledgeStatus` (`busy: syncing`) | `sync_now` (**Sync with the team now**) | Change |
+| `team_knowledge.pause_sync` | `{ ws }` | `TeamKnowledgeStatus` | `pause_sync` (**Pause syncing**) | Change |
+| `team_knowledge.resume_sync` | `{ ws }` | `TeamKnowledgeStatus` (`busy: syncing`) | `resume_sync` (**Resume syncing**) | Change, person only |
+| `team_knowledge.keep_in_step` | `{ ws }` | `TeamKnowledgeStatus` | `keep_in_step` (**Keep in step with the team…**) | Change, person only |
+| `team_knowledge.copy_folder` | `{ ws, source_link_id, copy: bool }` | `TeamKnowledgeStatus` | `copy_folder` (**Copy to the team folder** / **Keep on this computer**) | Change, person only |
+
+### Internal Logic (additions and changes)
+
+- **TW-SY-1 What a share of a team workspace carries.** In a workspace of SA-TEAM-SY-01, every share is of scope `all` (the scopes `results` and `workspace` of TW-G step 2 and TW-A step 6 are no longer used for it, except the first share of TW-A). §E steps 3 to 5 also render and compare, besides facts, pages, the description (TW-B), activity (TW-F step 3) and results (TW-G):
+  1. **Workflows.** `workflows.list(ws)`; for each, its key from `team_workspace_workflows` (a workflow with no row gets a fresh key); `workflows.export(workflow_id, latest_version)` → `workflows/<key>.workflow.yaml`, compared through its `team_sync_files` record (kind `workflow`) as §E step 5 compares an item file. A file over `TEAM_WORKFLOW_FILE_MAX_BYTES`, or a `TeamWorkflowError`, → problem `TEAM_WS_WORKFLOW_NOT_TAKEN` at that path, left out of this share. A row whose workflow is no longer listed, with a record and the remote blob equal to the record's → *delete* (`workflow_removed` at the colleague's get).
+  2. **Copied documents.** For each `team_documents_folders(ws)` entry: `documents/<key>.json` (rendered from the folder's name, `changed_by` the login when it differs from the record's copy) and, from `unsent_documents(ws)`, each `documents/<key>/<path>` read with `read_document`. A file over `TEAM_DOCUMENT_MAX_BYTES`, or one that would bring the folder's sent total above `TEAM_DOCUMENTS_FOLDER_MAX_BYTES`, is left out with problem `TEAM_WS_DOCUMENT_TOO_LARGE` at its path and stays on this computer. A file removed here whose remote blob equals the record's → *delete*.
+  3. The card text of §E step 8 is not shown when the share carries `standing` (TW-SY-5); its `affects` lines still make up the commit message's counts sentence, which gains "[n] workflows" and "[n] documents" when non-zero.
+- **TW-SY-2 What a get of a team workspace takes in** (additions to §F, after TW-D and TW-G step 5, in this order):
+  1. **Copied folders.** Each `documents/<key>.json` new or changed against its record: parsed (Shared Context 1; failure → problem `TEAM_FILE_UNREADABLE` at its path, that folder skipped); `make_team_documents_folder(ws, key, name)`; the record written.
+  2. **Copied documents.** Each `documents/<key>/<path>` new or changed against its record (at most 5,000 files a get, the rest at the next): local file unchanged since the last sync, or absent → `store_team_document(ws, key, path, bytes)` and the record; changed here too → TW-SY-7. A path removed from the folder whose local file is unchanged → `remove_team_document(ws, key, path)` (to ordin's Bin); changed here → kept, sent again at the next share.
+  3. **Workflows.** Each `workflows/<key>.workflow.yaml` new or changed against its record: local workflow unchanged since the last sync, or absent → `workflows.take(ws, <the row's workflow_id or None>, yaml, "From your team: <login>")`, `<login>` read as TW-SY-7 step 2 reads it ("From your team" alone when none is read), then the row and the record. A `TeamWorkflowError` (a newer format, a file that fails the check) → problem `TEAM_WS_WORKFLOW_NOT_TAKEN` at its path, nothing changed here, tried again when the file changes. Changed here too → TW-SY-7. A file removed from the folder whose workflow is unchanged here → `workflows.remove(workflow_id)` and the row deleted; changed here → kept, sent again. A run in progress keeps the version it started with (ADR-066, unchanged).
+  4. Facts, pages, description, activity and results are taken in at once, as §F, TW-D, TW-F step 4 and TW-G step 5 say (ADR-141 item 3; ADR-103 item 5). Personal-data checks (§F step 4), the write gate, and the person's **Allow** of a colleague's added agent or access (TW-D step 3, TW-E) are unchanged.
+- **TW-SY-3 The schedule** (replaces §A step 2 and the ADR-110 timer for a team workspace). The service keeps, in memory, per team workspace: `dirty` (bool), `last_change_at` and one share timer.
+  1. **Gets.** At `run` (after §A step 1), for each team workspace: a get. On each id from `workspaces.opened()` that is a team workspace: a get. Every 300 s from the first cycle (SA-TEAM-SY-06): for each team workspace not paused, a get, then §D step 5's `to_share`; non-empty → mark a change (step 2). A get here is §F with TW-D, TW-F step 4, TW-G step 5 and TW-SY-2, run as a long command with `busy: getting` under the per-workspace mutex; a long command already running for the workspace → this one is skipped.
+  2. **Marking a change.** An event of SA-TEAM-SY-04 for a team workspace, or step 1's non-empty `to_share`, sets `dirty`, sets `last_change_at = now`, and (re)starts the share timer at 120 s.
+  3. **Shares.** When the timer fires, and `dirty` is set, and TW-SY-4 allows a share: a share (§E with TW-SY-1, its step 2 being the get before it) as a long command with `busy: sharing`, carrying `standing` (TW-SY-5). `TEAM_NOTHING_TO_SHARE` → `dirty` cleared, no `last_error`. A share proposed → `dirty` cleared when the share ends `done` or `waiting_review`; a failure → `dirty` kept, so the next cycle's step 1 shares again.
+  4. **Paused** (`team_workspaces.sync_paused = 1`): steps 1 to 3 do nothing for the workspace; events still mark `dirty`, so **Resume syncing** shares what changed meanwhile.
+  5. A workspace that is not a team workspace keeps §A step 2 (every 15 minutes, a `check`) unchanged.
+- **TW-SY-4 When a share is allowed.** All of: the workspace is in state `team`; access `ReadWrite`; `sync_paused = 0`; `sync_approval_id` is set; no share of the workspace in state `proposed`, `approved`, `sending` or `waiting_review`; no `TEAM_SIGN_IN_NEEDED` from the latest attempt (cleared by the next get that fetches). Otherwise the share waits, and the status says why (TW-SY-11).
+- **TW-SY-5 One approval, given once** *(card text amended by TW-SY-18, 2026-12-12)* (replaces the card of §E step 8, TW-G steps 2 and 3, and TW-ER-3 step 6's wording, for a team workspace).
+  1. **The card.** `CardText { question: "Keep [workspace] in step with your team in [repository]?" (cut to 120 characters, ends "?"), verb: "Keep in step", where_line: header_line, affects: one AffectedItem::Record per non-zero count of what the share carries now (as §E step 8), then "Knowledge, agents, workflows, copied documents and results, from now on", changes: "ordin will keep this workspace in step with your team in the background, sending its knowledge, agents, workflows, copied documents and results to the team folder. You can pause syncing from the workspace's ⋯ menu. What you share stays in the repository's history, even after it is deleted." plus, when `held_for_check > 0`, " [n] facts wait for you to check them.", content: None }`. No Git word (the unit test of §E step 8 covers these messages).
+  2. **Share as a team workspace… and Start team workspace.** The first share (TW-A step 6; TW-ER-3 step 6; TW-BG-2 *start*) is proposed with this card and `standing: None`. On `TeamShareSent` or `waiting_review` for it (TW-A step 7), `sync_approval_id` = that share's `approval_id` and `sync_approved_at = now`. Rejected → TW-A step 8, unchanged.
+  3. **Open a team workspace….** After the get of TW-C step 4.6 (TW-BG-2 *open*) ends, with access `ReadWrite`: `push.propose_team_sync(TeamSyncProposal { workspace_id, host, repository, card })` with this card, whose `affects` is the single line "Knowledge, agents, workflows, copied documents and results, from now on". `TeamSyncDecided { approved: true }` → `sync_approval_id = approval_id`; `approved: false` → the workspace stays `needs_approval` and gets continue (a get sends nothing). With access `ReadOnly` no card is raised.
+  4. **Keep in step with the team…** (`keep_in_step`): not a team workspace → `TEAM_WS_NOT_TEAM`; `sync_approval_id` already set → the status as it is; access `ReadOnly` → `TEAM_READ_ONLY`; a sync card already waiting → the status as it is. Otherwise step 3's proposal; returns the status (`sync.state = needs_approval`).
+  5. **Every later share** carries `standing: Some(sync_approval_id)`; the Push Service sends it at once (PushService.md PSH-SY-1). `PUSH_APPROVAL_MISSING` in answer (the approval was not found or not `Approved`) → `sync_approval_id` cleared, state `needs_approval`, nothing sent.
+  6. **Results to a SharePoint or Confluence results place** go through `push.publish_result_standing(<TW-G step 3's request>, sync_approval_id)` (PushService.md PSH-SY-3), with no card per result. Without a standing approval, TW-G step 3 applies unchanged.
+  7. Facts flagged for a personal-data check are never exported until checked (§E step 3, `held_for_check`); the standing approval does not change that.
+- **TW-SY-6 Straight to the branch** (replaces §E step 7 for a team workspace). `review_branch = None`, and `branch_review_rules` is not called. When the Push Service answers `TeamShareFailed { code: "PUSH_REVIEW_REQUIRED" }` (the host refused a direct push to a protected branch, PSH-SY-4), the same commit is proposed again at once with `review_branch = Some(<review branch name, §4>)` and the same `standing`; the share then ends `waiting_review` (§G step 2) and the status line says "Your team's repository asks for a review before changes arrive". No further share is proposed while it waits; gets continue, and §G step 2's check sets it `done` once the review is merged on the host. The next share tries the branch directly again.
+- **TW-SY-7 The later share wins** (ADR-141 item 2, SA-TEAM-SY-03). At a get, a workflow file, a copied document or a page that changed both here and in the folder since the last sync:
+  1. **Keep this computer's version.** It is sent by this person's next share, which is the later share. A page keeps the colleague's version as an earlier version (§F step 6, `both_changed`, unchanged). A copied document's and a workflow's colleague version is not applied; the record takes the remote blob, so the next share updates the path.
+  2. **List the earlier change.** One `team_activity` row: `mine = 1`, `kind = replaced`, `change` = `page_changed`, `workflow_changed` or `document_changed` (`workflow_removed`, `document_removed` when the colleague removed it and it changed here), `subject` = the page's title, the workflow's name or the document's file name (cut to 120 characters), `by` = the login in the ` (<login>)` suffix of the author name of the newest commit, within 2,000 from the fetched tip, that changed that path (the revwalk of TW-J step 2), `by_confirmed = 1` (the name comes from the history itself), `replaced_by` = this person's login at the share. No commit found, or an author name without that suffix → no row, logged `team.replaced_unattributed { workspace_id }`.
+  3. No question is asked (ADR-141 item 6).
+- **TW-SY-8 Sync with the team now** (`sync_now`). Not a team workspace → `TEAM_WS_NOT_TEAM`; paused → `TEAM_WS_SYNC_PAUSED`; a long command running for the workspace → the status as it is. Otherwise `busy: syncing`: a get, then, when TW-SY-4 allows it and `to_share` is not empty, a share as TW-SY-3 step 3, without waiting for the share timer. With read-only access it gets only. Journal `team_knowledge.synced_now { workspace_id }`.
+- **TW-SY-9 Local document folders, offered** (ADR-141 item 1, *Local document folders*).
+  1. **When the workspace is shared.** `workspace_share_preview` fills `local_folders` with one `TeamFolderOffer` per `LocalFolder` link of `ws` from `workspaces.survey_local_folder(ws, link)` (WS-SY-2). `share_workspace` takes `copy_folders`; each id must be one of those links (else `TEAM_LINK_NOT_SUITABLE`). Before the first share is rendered, each named folder whose offer has `folder_too_large = false` is copied (step 3); a folder with `folder_too_large = true` stays on this computer and is answered `declined` with reason `too_large`.
+  2. **A folder linked later.** At each status read of a team workspace, each `LocalFolder` link with no `team_workspace_documents` row is listed in `folders_offered` (its survey read at most once a minute per link and cached in memory). `copy_folder(ws, link, copy)`: not a team workspace → `TEAM_WS_NOT_TEAM`; the link not a `LocalFolder` link of `ws` → `TEAM_LINK_NOT_SUITABLE`; access `ReadOnly` → `TEAM_READ_ONLY`; `copy = false` → row `declined`; `copy = true` and the survey's `folder_too_large` → `TEAM_WS_FOLDER_TOO_LARGE`, row `declined`; otherwise step 3, then a change is marked (TW-SY-3 step 2).
+  3. **Copying.** Mint `key` (UUIDv7); `workspaces.copy_local_folder(ws, link, key)` (WS-SY-3: the files ≤ 50 MiB are copied into a new team documents folder, the grants follow, the link is removed, the folder on disk is unchanged); insert `team_workspace_documents { key, state: copied, name }`. `LocalFolderCopied.left_here` names the files not copied, which become problems `TEAM_WS_DOCUMENT_TOO_LARGE` at `documents/<key>/<path>`. Journal `team_knowledge.folder_copied { workspace_id, files, left_here }` (counts only).
+  4. A `LocalFolder` link never copied stays on this computer, as SA-TEAM-TW-06 says.
+- **TW-SY-10 Pause and resume.** `pause_sync`: not a team workspace → `TEAM_WS_NOT_TEAM`; sets `sync_paused = 1`, `sync_paused_at = now`; a share in state `proposed` is withdrawn (§C step 1's rule); a share in `approved` or `sending` finishes. `resume_sync`: not a team workspace → `TEAM_WS_NOT_TEAM`; sets `sync_paused = 0`, then runs `sync_now`. Journal `team_knowledge.sync_paused` / `team_knowledge.sync_resumed { workspace_id }`; append `workspace_changed`.
+- **TW-SY-11 The status of a team workspace's sync** (`TeamWorkspaceStatus.sync.state`), the first that holds, in this order: `busy` set → `syncing`; `sync_paused = 1` → `paused`; the latest attempt answered `TEAM_SIGN_IN_NEEDED` → `sign_in_needed`; access `ReadOnly` → `read_only`; a share in state `waiting_review` → `waiting_for_review`; the latest attempt answered `TEAM_REMOTE_UNREACHABLE` → `waiting_for_network`; `sync_approval_id` unset → `needs_approval`; otherwise `in_step`. `last_synced_at` is stored in `team_workspaces.last_synced_at`.
+- **TW-SY-12 What goes wrong is said once** (ADR-141 item 6).
+  1. **No network** (`TEAM_REMOTE_UNREACHABLE` from a fetch, or `PUSH_ORIGIN_UNREACHABLE` mapped to it, §G step 4): `waiting_for_network`; `dirty` kept; tried again at the next 300 s cycle; `last_error` is not set, so no error line is drawn.
+  2. **The sign-in has expired** (`TEAM_SIGN_IN_NEEDED`): `sign_in_needed`; one item in *Needs you* for the workspace (HomeAndSearch.md HS-TW-SY-1) until a get fetches again; `last_error` is not set. Each 300 s cycle tries the get again.
+  3. **Read but not write**: `read_only`; gets only; nothing is proposed and no card is raised. The status line says "You can read this workspace; your changes stay on this computer".
+  4. **The same item changed on both sides**: TW-SY-7, with no question.
+  5. **`TEAM_SHARE_RACE`, `TEAM_PUSH_FAILED`, `TEAM_SHARE_UNKNOWN`**: `last_error` as §H step 3; `dirty` kept; tried again at the next cycle.
+- **TW-SY-13 At quit** (`share_before_quit(deadline)`). For each team workspace with `dirty` set and a share allowed (TW-SY-4), one after another: cancel its share timer and run TW-SY-3 step 3 at once. The whole call returns at `deadline` (10 s, SA-TEAM-SY-05): a share whose push has not begun is dropped (its changes are found again by the first cycle after the next start); a push already begun is settled by the Push Service's recovery at the next start (PushService.md §I7).
+- **TW-SY-15 Agent definitions travel in `agents/`** (SA-TEAM-SY-08).
+  1. **Turning on and opening.** When a workspace becomes a team workspace (TW-A step 7, TW-C step 4.1, TW-ER-3), `agents.add_team_source(<the binding's folder>)` registers its own folder's `agents/` with the Catalogue Service (CAT-TA-2); TW-H and `workspaces.deleted()` call `agents.remove_team_source(<the binding's folder>)` (CAT-TA-3).
+  2. **At share** (TW-SY-1, as step 4 of its list): for each agent of `agents.agents_in_workspace(ws)` with an identity, `agents.agent_files(ws, agent_instance_id)` (CAT-TA-4) → each file written at `agents/<format>/<path>`, compared through its `team_sync_files` record (kind `agent`). A path already written by another agent with the same bytes is written once; with other bytes, the later agent in key order is left out with problem `TEAM_WS_AGENT_NOT_SHARED` at its path. A `TeamAgentError` (`CAT_PART_UNREADABLE`, `CAT_AGENT_TOO_LARGE`) → the same problem; the agent still travels by reference in the description. Files of an agent removed from the workspace are deleted when no remaining agent writes them. Agent files are never deleted on a get: a colleague's installation only reads them.
+  3. **At get**, after the fetch: `agents.refresh_team_source(<the binding's folder>)` (the Catalogue Service's `fetch_now` for that repository), before TW-D applies the description.
+  4. **Finding an agent** (changes TW-C step 3 and the program's `find_agent`, OrdinDesktop.md DSK-TW-SY-4): when the agent's own repository answers `NotInYourRepositories`, `agents.find_in_team_source(<the binding's folder>, id, version)` is asked; `Available` → (added from the team source as any `Available` agent). Adding stays the person's: the open's **Open** press, or **Allow** for a colleague's added agent (ADR-121 item 5, unchanged).
+
+- **TW-SY-14 Leaving and the Bin.** **Leave the team workspace** (TW-H) also deletes the workspace's `team_workspace_workflows`, `team_workspace_documents` and `team_sync_files` rows and clears `sync_approval_id` with the `team_workspaces` row; the team documents folders stay places of the workspace with every file (WorkspaceService.md WS-SY-6). `workspaces.deleted()` (§A step 3) deletes the same rows.
+
+### Data Model (additive migration)
+
+Module `team_knowledge`, migration step `(5, "team sync", include_str!("sql/sqlite_v5.sql"))` after step 4. SQLite only.
+
+```sql
+ALTER TABLE team_workspaces ADD COLUMN sync_approval_id TEXT CHECK (sync_approval_id IS NULL OR length(sync_approval_id) = 36);
+ALTER TABLE team_workspaces ADD COLUMN sync_approved_at TEXT;
+ALTER TABLE team_workspaces ADD COLUMN sync_paused INTEGER NOT NULL DEFAULT 0 CHECK (sync_paused IN (0,1));
+ALTER TABLE team_workspaces ADD COLUMN sync_paused_at TEXT;
+ALTER TABLE team_workspaces ADD COLUMN last_synced_at TEXT;
+
+CREATE TABLE team_workspace_workflows (
+    workspace_id  TEXT NOT NULL REFERENCES team_workspaces(workspace_id) ON DELETE CASCADE,
+    key           TEXT NOT NULL CHECK (length(key) = 36),
+    workflow_id   TEXT NOT NULL,
+    PRIMARY KEY (workspace_id, key)
+);
+CREATE UNIQUE INDEX team_workspace_workflows_id ON team_workspace_workflows (workflow_id);
+CREATE TABLE team_workspace_documents (
+    workspace_id    TEXT NOT NULL REFERENCES team_workspaces(workspace_id) ON DELETE CASCADE,
+    key             TEXT,                                            -- NULL while declined
+    source_link_id  TEXT,                                            -- the LocalFolder link offered; NULL for a folder got from the team
+    state           TEXT NOT NULL CHECK (state IN ('copied','declined')),
+    reason          TEXT CHECK (reason IS NULL OR reason IN ('person','too_large')),
+    name            TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
+    decided_at      TEXT NOT NULL,
+    CHECK ((state = 'copied') = (key IS NOT NULL))
+);
+CREATE UNIQUE INDEX team_workspace_documents_key ON team_workspace_documents (workspace_id, key) WHERE key IS NOT NULL;
+CREATE UNIQUE INDEX team_workspace_documents_link ON team_workspace_documents (source_link_id) WHERE source_link_id IS NOT NULL;
+CREATE TABLE team_sync_files (
+    workspace_id  TEXT NOT NULL REFERENCES team_workspaces(workspace_id) ON DELETE CASCADE,
+    path          TEXT NOT NULL CHECK (length(CAST(path AS BLOB)) BETWEEN 1 AND 1200),
+    kind          TEXT NOT NULL CHECK (kind IN ('workflow','document','documents_folder','agent')),
+    blob          TEXT NOT NULL CHECK (length(blob) = 40),
+    local_sha256  TEXT CHECK (local_sha256 IS NULL OR length(local_sha256) = 64),
+    synced_at     TEXT NOT NULL,
+    PRIMARY KEY (workspace_id, path)
+);
+```
+
+Rollback (sql-safety): additive only — five nullable or defaulted columns on `team_workspaces` (existing rows read `sync_paused = 0` and no standing approval, so they keep the card per share until **Keep in step with the team…** is approved) and three new tables; no `DROP`, no rebuild, no narrowing, no backfill; forward-only with the pre-migration backup (SA-XC-07). The new file kinds have a table of their own, so `team_workspace_files`' `CHECK` is not rebuilt. Migration test: a database at step 4 holding one team workspace, 3 activity rows and 2 result records keeps every row after step 5, and `PRAGMA foreign_key_check` returns nothing.
+
+### Error Table (rows added)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| **Sync with the team now** while syncing is paused | `Err(permanent)` | `TEAM_WS_SYNC_PAUSED` | `{"error":"Syncing is paused. Resume syncing to bring your team's changes.","code":"TEAM_WS_SYNC_PAUSED","action":null}` |
+| A local folder chosen for copying holds more than 500 MiB to copy | `Err(permanent)`; the folder stays here | `TEAM_WS_FOLDER_TOO_LARGE` | `{"error":"This folder is too large to copy for your team, so it stays on this computer.","code":"TEAM_WS_FOLDER_TOO_LARGE","action":null}` |
+| A copied document is over 50 MiB, or would take its folder over 500 MiB | problem at its path; the file stays here | `TEAM_WS_DOCUMENT_TOO_LARGE` | status `problems[]`: "[file] is too large to share; it stays on this computer." |
+| A colleague's workflow cannot be taken in (newer format, fails the check, too large), or this computer's cannot be exported | problem at its path; nothing changed here | `TEAM_WS_WORKFLOW_NOT_TAKEN` | status `problems[]`: "The workflow [name] couldn't be brought here; it's unchanged on this computer." |
+| No network during a background get or share | status `sync.state = waiting_for_network`; tried again in 300 s | `TEAM_REMOTE_UNREACHABLE` (existing) | status line "Waiting for the network" |
+| The sign-in to the host expired during a background get or share | `sync.state = sign_in_needed`; one *Needs you* item | `TEAM_SIGN_IN_NEEDED` (existing) | *Needs you*: HomeAndSearch.md HS-TW-SY-1 |
+| The host refuses a direct push to the branch | the same commit is proposed for review at once | `PUSH_REVIEW_REQUIRED` (PushService.md PSH-SY-4) → `waiting_for_review` | status line "Your team's repository asks for a review before changes arrive" |
+| The standing approval is missing or not approved when a share is sent | `sync.state = needs_approval`; nothing sent | `PUSH_APPROVAL_MISSING` (existing) | status line "Waiting for your approval in Needs you" once **Keep in step with the team…** is pressed |
+| An agent's files cannot be shared (unreadable, too large, a path written by another agent with other bytes) (TW-SY-15) | problem at its path; the agent travels by reference | `TEAM_WS_AGENT_NOT_SHARED` | status `problems[]`: "[agent]'s files couldn't be shared; colleagues need it in their own agent repositories." |
+| A changed item had no attributable earlier author (TW-SY-7 step 2) | `Ok`; no activity row | — (logged `team.replaced_unattributed`) | — |
+
+`TEAM_WS_NOT_TEAM`, `TEAM_READ_ONLY` and `TEAM_LINK_NOT_SUITABLE` keep their meanings for the new methods. No message uses a Git word.
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Team Knowledge Service — a team workspace stays in step by itself (ADR-141)
+
+  Background:
+    Given team workspace W "Q3 supplier review" in state team with read-write access to "acme/supplier-team" branch "main"
+    And W's standing approval is approved
+
+  Scenario: Happy path — a change is shared 2 minutes after the last change (TW-SY-3)
+    Given Asha saves the knowledge page "Supplier rates" in W at 10:00:00
+    And saves it again at 10:01:00
+    When the clock reaches 10:03:00
+    Then one share of W is sent without a card
+    And the branch "main" holds the page
+
+  Scenario: Happy path — a colleague's workflow is taken in at the 5-minute get (TW-SY-2)
+    Given Priya shared the workflow "Clause check" as workflows/0192b000-0000-7000-8000-000000000001.workflow.yaml
+    When the next 300-second cycle runs for W
+    Then W holds the workflow "Clause check" at version 1 with change note "From your team: priya-shah"
+
+  Scenario: Edge case — the later share wins and the earlier is listed (TW-SY-7)
+    Given the workflow "Clause check" changed on this computer and in the team folder since the last sync
+    When a get runs for W
+    Then W keeps this computer's version
+    And Team activity lists a replaced entry by "priya-shah" for "Clause check" replaced by "asha-patel"
+
+  Scenario: Edge case — the repository requires a review (TW-SY-6)
+    Given the host refuses direct pushes to "main" with "protected branch hook declined"
+    When a share of W is sent
+    Then the same commit is pushed to a review branch and a pull request is opened
+    And W's sync state is waiting_for_review
+
+  Scenario: Edge case — paused, then resumed (TW-SY-10)
+    Given W is paused
+    When the 300-second cycle runs
+    Then nothing is fetched or sent for W
+    When resume_sync is called for W
+    Then a get and a share run for W
+
+  Scenario: Edge case — a local folder over 500 MiB stays here (TW-SY-9)
+    Given W links the local folder "Scans" holding 620 MiB of files
+    When copy_folder is called for "Scans" with copy true
+    Then it fails with TEAM_WS_FOLDER_TOO_LARGE and "Scans" stays linked on this computer
+
+  Scenario: Happy path — a local folder is copied and a large file stays (TW-SY-9)
+    Given W links the local folder "Contracts" holding 3 files of 1 MiB and one file "video.mp4" of 80 MiB
+    When copy_folder is called for "Contracts" with copy true
+    Then W holds a team documents folder "Contracts" with the 3 files
+    And "video.mp4" is listed as too large and stays on this computer
+
+  Scenario: Error — no network (TW-SY-12)
+    Given the Git host cannot be reached
+    When the 300-second cycle runs for W
+    Then W's sync state is waiting_for_network and no error line is set
+    And the next cycle tries again
+
+  Scenario: Error — the sign-in has expired (TW-SY-12)
+    Given the Git host answers that the sign-in has expired
+    When the 300-second cycle runs for W
+    Then W's sync state is sign_in_needed and one Needs you item names W
+
+  Scenario: Error — read-only access gets only (TW-SY-12)
+    Given W's access is read-only
+    When Asha changes a page in W and 2 minutes pass
+    Then no share is proposed and W's sync state is read_only
+
+  Scenario: Happy path — opening asks once (TW-SY-5)
+    Given Priya opens the team workspace with read-write access
+    When the open's get ends
+    Then one card asks "Keep Q3 supplier review in step with your team in acme/supplier-team?"
+    And no further card is raised for later shares once it is approved
+
+  Scenario: Edge case — quitting shares what changed (TW-SY-13)
+    Given W has a change marked 30 seconds ago
+    When ordin quits
+    Then a share of W is sent before the program exits, within 10 seconds
+
+  Scenario: Happy path — an agent not in a colleague's repositories comes from the team folder (TW-SY-15)
+    Given Asha's W holds the agent "Supplier analyst" 1.2.0 from a repository Priya does not have
+    When Asha's share is sent and Priya opens W
+    Then the team folder holds agents/ordin/ with the agent's files
+    And Priya's preview lists "Supplier analyst" as in your library, added when she presses Open
+
+  Scenario: Error — an agent too large to share (TW-SY-15)
+    Given the agent "Big analyst" whose parts hold 25 MiB
+    When a share of W runs
+    Then problem TEAM_WS_AGENT_NOT_SHARED is recorded and the description still names the agent
+```
+
+### Performance, Security, Observability (additions)
+
+- A 300 s cycle fetches once per team workspace; at most one long command runs per workspace (§H). Each share builds one commit, so changes within 120 s of each other travel together (ADR-141 *Alternatives*: one commit per change rejected).
+- Nothing is sent without the standing approval, and a colleague's added agent or access still waits for **Allow** (ADR-121 item 5). Workflow and document files are data: shown, stored and run only as the Ordin Host and the File Service already treat imported workflows and fetched files; none is placed in an agent's instructions by this service.
+- Logs (no names, addresses or paths): `team.sync_cycle { workspace_id, got, shared }`, `team.sync_waiting { workspace_id, state }` once per change of state, `team.replaced_unattributed { workspace_id }`, `team.quit_share { workspaces, finished }`.
+
+### Gaps
+
+None. G-SY-1 (agent definitions in the team folder) is closed by TW-SY-15 and CatalogueService.md CAT-TA-1 to CAT-TA-5 (user decision 2026-12-12).
+
+### Open Questions
+
+None. Decided by the user 2026-12-12 ("yes to all recommendations"): OQ-SY-1 — the team folder's `agents/` is an agent source of the Catalogue Service (TW-SY-15); OQ-SY-2 — two results of one name are both kept (SA-TEAM-SY-03, ADR-121 item 9); OQ-SY-3 — a copied folder's link is replaced by the team copy, the folder on disk untouched (SA-TEAM-SY-07).
+
+## Amendment 2026-12-12 — A team workspace's dashboards travel with their newest numbers (TW-SY-16 to TW-SY-19) (ADR-141 revision 0.99.2; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("option 3, amend the design and spec"). **derivedFromHld:** 0.99.2. Source: ADR-141 as amended in revision 0.99.2 (decision 105): a team workspace's dashboards travel in the team folder with what makes them and their newest report, a colleague sees the numbers with their sources and who refreshed them, and the one sync card says the numbers are shared. Counterparts: `JournalAndArtefactStore.md` JA-TD-1 to JA-TD-3, `OrdinDesktop.md` DSK-TW-SY-5, `ScreensModule.md` SM-TW-SY-9, `cross-cutting/ErrorHandling.md` EH-SY-2. Every rule of the TW-SY amendment above stays in force except TW-SY-5 step 1's card text, which TW-SY-18 replaces.
+
+### Shared Context (additions)
+
+```
+<folder>/dashboards/<key>.json     one dashboard (TeamDashboardFile), ≤ TEAM_DASHBOARD_FILE_MAX_BYTES
+```
+
+`<key>` is a UUIDv7 as for `workflows/`. An installation without this amendment ignores `dashboards/`.
+
+```rust
+pub const TEAM_DASHBOARD_FILE_MAX_BYTES: u64 = 5_242_880;   // ADR-141 revision 0.99.2: 5 MB
+
+/// `dashboards/<key>.json`, fields in this order (Shared Context 1's rules for JSON files).
+pub struct TeamDashboardFile {
+    pub format: u32,                       // 1; a newer number → TEAM_WS_DASHBOARD_NOT_TAKEN at its path
+    pub name: String,                      // 1–80 characters, as JournalAndArtefactStore's dashboards.name
+    pub made_by: TeamDashboardSource,
+    pub inputs: Vec<ordin_types::domain::runs::InputUsed>,
+    pub report: Option<ordin_journal::TeamReport>,   // the newest report; None when none was made yet
+    pub changed_by: String,                // the GitHub login of the person whose share wrote this version
+}
+
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum TeamDashboardSource {
+    /// A workflow of the team folder, by its `workflows/<key>` key.
+    Workflow { workflow_key: String },
+    /// A task or the conversation: a refresh asks Ordin again with the name and the inputs (OrdinHost.md OH-KD-2, OH-R1-4).
+    Request,
+}
+
+#[async_trait::async_trait]
+pub trait TeamDashboards: Send + Sync {
+    async fn list(&self, ws: WorkspaceId) -> Result<Vec<TeamDashboardHere>, TeamDashboardError>;
+    /// Writes a dashboard got from the team: a new one when `dashboard` is `None`, else replaces its
+    /// name, source, inputs and team report (JournalAndArtefactStore.md JA-TD-2). Returns its id.
+    async fn keep(&self, ws: WorkspaceId, dashboard: Option<DashboardId>, file: TeamDashboardIn)
+        -> Result<DashboardId, TeamDashboardError>;
+    async fn remove(&self, dashboard: DashboardId) -> Result<(), TeamDashboardError>;
+}
+pub struct TeamDashboardHere {
+    pub dashboard_id: DashboardId,
+    pub name: String,
+    pub made_by: ordin_types::domain::runs::DashboardSource,
+    pub inputs: Vec<ordin_types::domain::runs::InputUsed>,
+    /// The newest of its refreshes' reports and its team report, by `as_of` (JA-TD-3).
+    pub newest: Option<ordin_journal::TeamReport>,
+}
+pub struct TeamDashboardIn {
+    pub name: String,
+    pub made_by: ordin_types::domain::runs::DashboardSource,
+    pub inputs: Vec<ordin_types::domain::runs::InputUsed>,
+    pub report: Option<ordin_journal::TeamReport>,
+}
+pub struct TeamDashboardError { pub code: &'static str, pub retryable: bool }   // the Journal's JRNL_* code
+```
+
+`TeamKnowledgeDeps` gains `pub dashboards: std::sync::Arc<dyn TeamDashboards>`, implemented by the desktop program (DSK-TW-SY-5). SA-TEAM-SY-04 also counts a `dashboard_changed` event for the workspace (JA-TD-1) as a change.
+
+### Internal Logic (additions)
+
+- **TW-SY-16 What a share carries, dashboards** (TW-SY-1 item 3 after item 2; it runs after item 1, so every workflow of the workspace has its key). `dashboards.list(ws)`; for each, its key from `team_workspace_dashboards` (none → a fresh key and a row). Rendered as `TeamDashboardFile { format: 1, name, made_by, inputs, report: newest, changed_by }`:
+  1. `made_by`: `DashboardSource::Workflow { workflow_id, .. }` → `Workflow { workflow_key }` from `team_workspace_workflows`; no row → problem `TEAM_WS_DASHBOARD_NOT_TAKEN` at its path, left out of this share. `Task` and `Conversation` → `Request`.
+  2. `report`: `newest`, unchanged when it is the team report got earlier (its `refreshed_by` is kept); a report of a refresh on this computer gets `refreshed_by` = the person's login (SA-TEAM-TW-02).
+  3. `changed_by`: the record's value when the rendered file without `changed_by` equals the record's; otherwise the person's login.
+  4. Compared through its `team_sync_files` record (kind `dashboard`) as §E step 5 compares an item file. A file over `TEAM_DASHBOARD_FILE_MAX_BYTES`, or a `TeamDashboardError`, → problem `TEAM_WS_DASHBOARD_NOT_TAKEN` at its path, left out, kept on this computer. A row whose dashboard is no longer listed, with a record and the remote blob equal to the record's → *delete*.
+  5. The commit message's counts sentence gains "[n] dashboards" when non-zero.
+- **TW-SY-17 What a get takes in, dashboards** (TW-SY-2, after item 3 so a dashboard's workflow is already here). Each `dashboards/<key>.json` new or changed against its record:
+  1. Parsed (Shared Context 1's rules); unreadable or `format` > 1 → problem `TEAM_WS_DASHBOARD_NOT_TAKEN` at its path, nothing changed here, tried again when the file changes.
+  2. `Workflow { workflow_key }` → `DashboardSource::Workflow { workflow_id, version }` from `team_workspace_workflows` and that workflow's latest version; no row → the same problem, tried again at the next get. `Request` → `DashboardSource::Conversation`.
+  3. The local dashboard unchanged since the last sync, or absent → `dashboards.keep(ws, <the row's dashboard_id or None>, TeamDashboardIn { .. })`, then the row and the record. Changed here too → TW-SY-7 (the later share wins; the earlier version is listed in Team activity as `replaced`).
+  4. A file removed from the folder whose dashboard is unchanged here → `dashboards.remove(dashboard_id)` and the row deleted; changed here → kept, sent again.
+- **TW-SY-18 The card names dashboards** (replaces TW-SY-5 step 1's text). `affects`' closing line is "Knowledge, agents, workflows, dashboards, copied documents and results, from now on"; `changes` is "ordin will keep this workspace in step with your team in the background, sending its knowledge, agents, workflows, dashboards, copied documents and results to the team folder. The numbers on its dashboards are shared with your team. You can pause syncing from the workspace's ⋯ menu. What you share stays in the repository's history, even after it is deleted." plus TW-SY-5's held-facts sentence. TW-SY-5 step 3's single `affects` line is the same closing line. A standing approval given before this amendment stays valid (PSH-SY-1 checks the action, not the text).
+- **TW-SY-19 Leaving.** TW-SY-14 also deletes the workspace's `team_workspace_dashboards` rows; the dashboards stay on this computer as the person's own.
+
+### Data Model (amends step 5 before it is built)
+
+Migration step 5 (TW-SY *Data Model*) is not yet released, so its SQL changes in place: `team_sync_files.kind`'s `CHECK` gains `'dashboard'`, and it adds:
+
+```sql
+CREATE TABLE team_workspace_dashboards (
+    workspace_id  TEXT NOT NULL REFERENCES team_workspaces(workspace_id) ON DELETE CASCADE,
+    key           TEXT NOT NULL CHECK (length(key) = 36),
+    dashboard_id  TEXT NOT NULL,
+    PRIMARY KEY (workspace_id, key)
+);
+CREATE UNIQUE INDEX team_workspace_dashboards_id ON team_workspace_dashboards (dashboard_id);
+```
+
+Rollback (sql-safety): one new table in an unreleased step; nothing dropped. Step 5's migration test also checks the new table exists.
+
+### Error Table (row added)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A colleague's dashboard cannot be taken in (newer format, unreadable, its workflow not here), or this computer's cannot be shared (over 5 MB, its workflow not in the team folder, a Journal failure) | problem at its path; nothing changed here | `TEAM_WS_DASHBOARD_NOT_TAKEN` | status `problems[]`: "The dashboard [name] couldn't be brought here; it's unchanged on this computer." |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Team Knowledge Service — dashboards in a team workspace (ADR-141 revision 0.99.2)
+
+  Scenario: Happy path — a colleague's dashboard arrives with its numbers (TW-SY-17)
+    Given A's team workspace holds the dashboard "Supplier spend" made by a workflow, refreshed by A as of 14:05
+    When A's workspace shares and B's workspace gets
+    Then B holds "Supplier spend" with the same report, as of 14:05, refreshed by A's login
+
+  Scenario: Happy path — a refresh by B reaches A (TW-SY-16)
+    Given B refreshes "Supplier spend" and the new report is as of 15:20
+    When B's workspace shares and A's workspace gets
+    Then A's "Supplier spend" shows the report as of 15:20, refreshed by B's login
+
+  Scenario: Error — a dashboard over 5 MB (TW-SY-16)
+    Given a dashboard whose file would be 6 MB
+    When the workspace shares
+    Then the dashboard is left out with TEAM_WS_DASHBOARD_NOT_TAKEN and stays on this computer
+
+  Scenario: Edge case — both refresh the same dashboard (TW-SY-17, TW-SY-7)
+    Given A and B both refreshed "Supplier spend" since the last sync
+    When B shares after A
+    Then both hold B's report and Team activity lists A's as replaced
+
+  Scenario: Happy path — the card says the numbers are shared (TW-SY-18)
+    When the standing card is raised
+    Then its changes say "The numbers on its dashboards are shared with your team."
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-12 — A dashboard's replaced entry (TW-SY-20) (ADR-141 revision 0.99.2; ScreensModule.md SM-TW-SY-11; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all three", closing SPEC-GAP-46 and SPEC-GAP-47 found by plan 42 Phase 10). **derivedFromHld:** 0.99.2. Source: ADR-141 as amended in revision 0.99.2 (decision 105): a colleague sees a dashboard's numbers with who refreshed them, and the later share wins with the earlier change listed. Additive; every other rule stays in force.
+
+### Shared Context (additions)
+
+`TEAM_CHANGES` also gains `"dashboard_changed"` and `"dashboard_removed"`. An installation without this amendment refuses an activity file with one of these values as `TEAM_FILE_UNREADABLE` at its path and skips that one entry, as the TW-SY amendment says for its values. `team_activity.change` has no `CHECK`, so no migration step is needed.
+
+### Internal Logic (additions)
+
+- **TW-SY-20 A dashboard in TW-SY-7.** TW-SY-7 applies to a dashboard as to a workflow: step 1 keeps this computer's version (the record takes the remote blob, so the next share updates the path); step 2 writes one `team_activity` row with `change` = `dashboard_changed` (`dashboard_removed` when the colleague removed it and it changed here), `subject` = the dashboard's name (cut to 120 characters), and `by`, `by_confirmed` and `replaced_by` as TW-SY-7 step 2 reads them; no attributable author → no row, logged `team.replaced_unattributed`.
+
+### Error Table (no new code)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A colleague's activity file carries `dashboard_changed` on an installation without this amendment | that entry skipped | `TEAM_FILE_UNREADABLE` | problem at its path |
+| The changed dashboard had no attributable earlier author | `Ok`; no activity row | — (logged `team.replaced_unattributed`) | — |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Team Knowledge Service — a dashboard's replaced entry (TW-SY-20)
+
+  Scenario: Edge case — both refresh the same dashboard, and the earlier is listed (TW-SY-20)
+    Given A and B both refreshed "Supplier spend" since the last sync, and A shared first
+    When B's workspace gets, then shares
+    Then both hold B's report
+    And B's Team activity holds one replaced entry with change dashboard_changed, subject "Supplier spend", by A's login
+
+  Scenario: Edge case — the colleague removed a dashboard changed here (TW-SY-20)
+    Given A removed "Supplier spend" and B refreshed it since the last sync
+    When B's workspace gets
+    Then B keeps "Supplier spend" and Team activity holds one replaced entry with change dashboard_removed
 ```
 
 ### Gaps

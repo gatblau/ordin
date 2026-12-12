@@ -9,7 +9,7 @@ use ordin_identity::{CredError, PersonProfile};
 use ordin_knowledge::{KnowledgeError, TeamPageFile, TeamPageImport, TeamPageImported};
 use ordin_memory_service::{MemoryError, TeamExportPage, TeamImportBatch, TeamImportOutcome};
 use ordin_projects::{BranchReviewRules, GitCredential, GithubError, RepoPermission};
-use ordin_push::{PublishCopyRequest, PushError, PushNotice, TeamShareProposal};
+use ordin_push::{PublishCopyRequest, PushError, PushNotice, TeamShareProposal, TeamSyncProposal};
 use ordin_types::domain::{
     FolderAccess, FolderGrant, Grantee, RunState, SourceLink, SourceLinkKind, WorkingCopyItem,
     Workspace,
@@ -18,11 +18,12 @@ use ordin_types::num::Sha256Hex;
 use ordin_types::time::Timestamp;
 use ordin_types::wire::workflow_file::AgentRepositoryRef;
 use ordin_types::{
-    AgentInstanceId, ApprovalId, KnowledgePageId, MemoryFactId, PlaceId, PublishedCopyId, RunId,
-    SourceLinkId, TeamGrantId, TeamShareId, WorkspaceId,
+    AgentInstanceId, ApprovalId, DashboardId, KnowledgePageId, MemoryFactId, PlaceId,
+    PublishedCopyId, RunId, SourceLinkId, TeamGrantId, TeamShareId, WorkflowId, WorkspaceId,
 };
 use ordin_workspaces::{
-    GrantDecision, LinkLocation, NewPendingGrant, OriginReach, PendingGrant, Place, TeamResultFile,
+    GrantDecision, LinkLocation, LocalFolderCopied, LocalFolderSurvey, NewPendingGrant,
+    OriginReach, PendingGrant, Place, TeamDocumentFile, TeamDocumentsFolder, TeamResultFile,
     WorkspaceError,
 };
 
@@ -82,6 +83,14 @@ pub trait TeamPush: Send + Sync {
     fn subscribe(&self) -> tokio::sync::broadcast::Receiver<PushNotice>;
     // spec: ordin-desktop/components/PushService#PS-TW-2
     async fn publish_result(&self, req: PublishCopyRequest) -> Result<PublishedCopyId, PushError>;
+    // spec: ordin-desktop/components/PushService#PSH-SY-2
+    async fn propose_team_sync(&self, p: TeamSyncProposal) -> Result<ApprovalId, PushError>;
+    // spec: ordin-desktop/components/PushService#PSH-SY-3
+    async fn publish_result_standing(
+        &self,
+        req: PublishCopyRequest,
+        standing: ApprovalId,
+    ) -> Result<PublishedCopyId, PushError>;
 }
 
 /// WorkspaceService (and WorkspaceService.md WS-TW-1 to WS-TW-7 for the team workspace).
@@ -176,6 +185,138 @@ pub trait TeamWorkspaces: Send + Sync {
         kind: SourceLinkKind,
         origin_location: &str,
     ) -> Result<LinkLocation, WorkspaceError>;
+    // WorkspaceService.md WS-SY-1 to WS-SY-6 (amendment 2026-12-12, ADR-141).
+    // spec: ordin-desktop/components/WorkspaceService#WS-SY-2
+    async fn survey_local_folder(
+        &self,
+        id: WorkspaceId,
+        link: SourceLinkId,
+    ) -> Result<LocalFolderSurvey, WorkspaceError>;
+    // spec: ordin-desktop/components/WorkspaceService#WS-SY-3
+    async fn copy_local_folder(
+        &self,
+        id: WorkspaceId,
+        link: SourceLinkId,
+        key: &str,
+    ) -> Result<LocalFolderCopied, WorkspaceError>;
+    // spec: ordin-desktop/components/WorkspaceService#WS-SY-1
+    async fn make_team_documents_folder(
+        &self,
+        id: WorkspaceId,
+        key: &str,
+        name: &str,
+    ) -> Result<Place, WorkspaceError>;
+    async fn team_documents_folders(
+        &self,
+        id: WorkspaceId,
+    ) -> Result<Vec<TeamDocumentsFolder>, WorkspaceError>;
+    // spec: ordin-desktop/components/WorkspaceService#WS-SY-4
+    async fn unsent_documents(
+        &self,
+        id: WorkspaceId,
+    ) -> Result<Vec<TeamDocumentFile>, WorkspaceError>;
+    async fn read_document(
+        &self,
+        id: WorkspaceId,
+        key: &str,
+        path: &str,
+    ) -> Result<Vec<u8>, WorkspaceError>;
+    // spec: ordin-desktop/components/WorkspaceService#WS-SY-5
+    async fn store_team_document(
+        &self,
+        id: WorkspaceId,
+        key: &str,
+        path: &str,
+        bytes: Vec<u8>,
+    ) -> Result<Sha256Hex, WorkspaceError>;
+    async fn remove_team_document(
+        &self,
+        id: WorkspaceId,
+        key: &str,
+        path: &str,
+    ) -> Result<(), WorkspaceError>;
+    async fn mark_documents_sent(
+        &self,
+        id: WorkspaceId,
+        sent: Vec<(String, String, Sha256Hex)>,
+    ) -> Result<(), WorkspaceError>;
+}
+
+/// The workflows of a workspace, through the program over the Ordin Host (OrdinDesktop.md
+/// DSK-TW-SY-1; the TW-SY amendment's Shared Context 2).
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-1
+#[async_trait::async_trait]
+pub trait TeamWorkflows: Send + Sync {
+    /// Saved workflows only (`latest_version` is `Some`).
+    async fn list(&self, ws: WorkspaceId) -> Result<Vec<TeamWorkflowHere>, TeamWorkflowError>;
+    /// The YAML of `version`, as OrdinHost.md step 25 writes it.
+    async fn export(&self, workflow: WorkflowId, version: u32)
+        -> Result<String, TeamWorkflowError>;
+    /// A colleague's file taken in: a new workflow when `existing` is None, else a new version of it.
+    async fn take(
+        &self,
+        ws: WorkspaceId,
+        existing: Option<WorkflowId>,
+        yaml: String,
+        change_note: String,
+    ) -> Result<(WorkflowId, u32), TeamWorkflowError>;
+    async fn remove(&self, workflow: WorkflowId) -> Result<(), TeamWorkflowError>;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TeamWorkflowHere {
+    pub workflow_id: WorkflowId,
+    pub name: String,
+    pub latest_version: u32,
+}
+
+/// The Ordin Host's `OH_*` or `WFF_*` code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TeamWorkflowError {
+    pub code: &'static str,
+    pub retryable: bool,
+}
+
+/// The dashboards of a workspace, through the program over the Journal (OrdinDesktop.md
+/// DSK-TW-SY-5; TW-SY-16 to TW-SY-19).
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-16
+#[async_trait::async_trait]
+pub trait TeamDashboards: Send + Sync {
+    async fn list(&self, ws: WorkspaceId) -> Result<Vec<TeamDashboardHere>, TeamDashboardError>;
+    /// Writes a dashboard got from the team: a new one when `dashboard` is `None`, else replaces its
+    /// name, source, inputs and team report (JournalAndArtefactStore.md JA-TD-2). Returns its id.
+    async fn keep(
+        &self,
+        ws: WorkspaceId,
+        dashboard: Option<DashboardId>,
+        file: TeamDashboardIn,
+    ) -> Result<DashboardId, TeamDashboardError>;
+    async fn remove(&self, dashboard: DashboardId) -> Result<(), TeamDashboardError>;
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TeamDashboardHere {
+    pub dashboard_id: DashboardId,
+    pub name: String,
+    pub made_by: ordin_types::domain::runs::DashboardSource,
+    pub inputs: Vec<ordin_types::common::InputUsed>,
+    /// The newest of its refreshes' reports and its team report, by `as_of` (JA-TD-3).
+    pub newest: Option<ordin_journal::TeamReport>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TeamDashboardIn {
+    pub name: String,
+    pub made_by: ordin_types::domain::runs::DashboardSource,
+    pub inputs: Vec<ordin_types::common::InputUsed>,
+    pub report: Option<ordin_journal::TeamReport>,
+}
+
+/// The Journal's `JRNL_*` code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TeamDashboardError {
+    pub code: &'static str,
+    pub retryable: bool,
 }
 
 /// ProjectService as GithubAccess (ProjectService.md, "Repository hosts in process"), and
@@ -225,6 +366,42 @@ pub trait TeamAgents: Send + Sync {
         ws: WorkspaceId,
         agent: AgentInstanceId,
     ) -> Result<(), TeamAgentError>;
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-15
+    // (CatalogueService.md CAT-TA-2 to CAT-TA-4.) `folder` names the binding's own folder:
+    // (host, repository, branch, folder) as in the binding row.
+    async fn add_team_source(&self, folder: &TeamAgentFolder) -> Result<(), TeamAgentError>;
+    async fn remove_team_source(&self, folder: &TeamAgentFolder) -> Result<(), TeamAgentError>;
+    async fn refresh_team_source(&self, folder: &TeamAgentFolder) -> Result<(), TeamAgentError>;
+    /// `NotInYourRepositories` answers of `find_agent` are asked again here (TW-SY-15 step 4).
+    async fn find_in_team_source(
+        &self,
+        folder: &TeamAgentFolder,
+        id: &str,
+        version: &str,
+    ) -> Result<TeamAgentFind, TeamAgentError>;
+    async fn agent_files(
+        &self,
+        ws: WorkspaceId,
+        agent: AgentInstanceId,
+    ) -> Result<TeamAgentFiles, TeamAgentError>;
+}
+
+/// One team workspace's folder of its team repository (TW-SY-15).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TeamAgentFolder {
+    pub host: String,
+    pub repository: String,
+    pub branch: String,
+    pub folder: String,
+}
+
+/// An agent's files for `agents/<format>/` (TW-SY-15; CatalogueService.md CAT-TA-4).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TeamAgentFiles {
+    /// `"ordin"` or `"apm"`.
+    pub format: String,
+    /// Path below `agents/<format>/` → bytes.
+    pub files: Vec<(String, Vec<u8>)>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -290,6 +467,10 @@ pub struct TeamKnowledgeDeps {
     pub repos: Arc<dyn TeamRepos>,
     pub agents: Arc<dyn TeamAgents>,
     pub runs: Arc<dyn TeamRuns>,
+    /// The TW-SY amendment (ADR-141): the workspace's workflows travel in the team folder.
+    pub workflows: Arc<dyn TeamWorkflows>,
+    /// TW-SY-16 (ADR-141 revision 0.99.2): the workspace's dashboards travel in the team folder.
+    pub dashboards: Arc<dyn TeamDashboards>,
     /// `<data root>/team-knowledge`
     pub clones_dir: PathBuf,
 }

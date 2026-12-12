@@ -20,16 +20,6 @@ pub const GIT_WORDS: &[&str] = &[
     "branch", "commit", "push", "pull", "merge", "rebase", "conflict",
 ];
 
-/// The lines of the share-as-a-team-workspace card (TW-A step 6).
-#[derive(Debug, Clone, Default)]
-pub(crate) struct WorkspaceLines {
-    pub places: Vec<String>,
-    pub stays: Vec<String>,
-    /// "Supplier analyst (can read and change Contracts)".
-    pub agents: Vec<String>,
-    pub results: String,
-}
-
 fn plural(n: u32, one: &str, many: &str) -> String {
     if n == 1 {
         format!("1 {one}")
@@ -119,6 +109,17 @@ fn sentence_of(plan: &Plan) -> String {
             "thing done in this workspace",
             "things done in this workspace",
         ));
+    }
+    // TW-SY-1 step 3.
+    if plan.workflows > 0 {
+        parts.push(plural(plan.workflows as u32, "workflow", "workflows"));
+    }
+    if plan.documents > 0 {
+        parts.push(plural(plan.documents as u32, "document", "documents"));
+    }
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-16
+    if plan.dashboards > 0 {
+        parts.push(plural(plan.dashboards as u32, "dashboard", "dashboards"));
     }
     let mut s = parts.join(", ");
     if s.is_empty() {
@@ -214,42 +215,55 @@ pub(crate) fn results_card(b: &Binding, plan: &Plan, workspace: &str) -> CardTex
     }
 }
 
-/// TW-A step 6: the first share of a team workspace.
-pub(crate) fn workspace_card(
-    b: &Binding,
-    plan: &Plan,
-    workspace: &str,
-    lines: &WorkspaceLines,
-) -> CardText {
-    let mut affects = vec![AffectedItem::Record {
-        label: format!("Places: {}", lines.places.join(", ")),
-    }];
-    if !lines.stays.is_empty() {
-        affects.push(AffectedItem::Record {
-            label: format!("Stays on this computer: {}", lines.stays.join(", ")),
-        });
+/// TW-SY-5 step 1: the one card a team workspace's background sync asks for. `plan` is what the
+/// share carries now (the first share); None for the card of an opened workspace (step 3).
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-5
+pub(crate) fn sync_card(workspace: &str, b: &Binding, plan: Option<&Plan>) -> CardText {
+    let mut affects = Vec::new();
+    if let Some(plan) = plan {
+        affects.extend(crate::sync::knowledge_affects(plan));
+        team_affects(plan, &mut affects);
+        if !plan.results.is_empty() {
+            affects.push(AffectedItem::Record {
+                label: plural(plan.results.len() as u32, "result", "results"),
+            });
+        }
+        if plan.workflows > 0 {
+            affects.push(AffectedItem::Record {
+                label: plural(plan.workflows as u32, "workflow", "workflows"),
+            });
+        }
+        if plan.documents > 0 {
+            affects.push(AffectedItem::Record {
+                label: plural(plan.documents as u32, "document", "documents"),
+            });
+        }
     }
-    for agent in &lines.agents {
-        affects.push(AffectedItem::Record {
-            label: format!("Agents: {agent}"),
-        });
-    }
-    affects.extend(crate::sync::knowledge_affects(plan));
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-18
     affects.push(AffectedItem::Record {
-        label: format!("Results will be saved in {}", lines.results),
+        label:
+            "Knowledge, agents, workflows, dashboards, copied documents and results, from now on"
+                .to_owned(),
     });
+    let mut changes = format!(
+        "ordin will keep this workspace in step with your team in the background, sending its \
+         knowledge, agents, workflows, dashboards, copied documents and results to the team folder. \
+         The numbers on its dashboards are shared with your team. You can pause syncing from the \
+         workspace's ⋯ menu. {HISTORY}"
+    );
+    let held = plan.map(|p| p.held_for_check).unwrap_or(0);
+    if held > 0 {
+        changes.push_str(&format!(" {held} facts wait for you to check them."));
+    }
     CardText {
         question: question(format!(
-            "Share {workspace} as a team workspace with {}?",
+            "Keep {workspace} in step with your team in {}?",
             b.repository
         )),
-        verb: "Share".to_owned(),
+        verb: "Keep in step".to_owned(),
         where_line: b.header_line(),
         affects,
-        changes: format!(
-            "Everyone who can open this folder can open this workspace with the same places and \
-             agents, see its results and see what each person did, but never your conversations. {HISTORY}"
-        ),
+        changes,
         content: None,
     }
 }

@@ -1608,6 +1608,11 @@ macro_rules! answer {
         let _ = $ctx;
         $api.dashboards_export($input).await
     }};
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-TW-SY-6
+    ($api:expr, $ctx:expr, $input:expr, dashboards_newest_report) => {{
+        let _ = $ctx;
+        $api.dashboards_newest_report($input).await
+    }};
     // spec: ordin-desktop/components/OrdinDesktop#DSK-DBX-2
     ($api:expr, $ctx:expr, $input:expr, dashboards_add_to_presentation) => {{
         let _ = $ctx;
@@ -1904,6 +1909,27 @@ macro_rules! answer {
     ($api:expr, $ctx:expr, $input:expr, team_knowledge_leave_workspace) => {{
         let _ = $ctx;
         $api.tk_leave_workspace($input).await
+    }};
+    // DSK-TW-SY-3 (ADR-141).
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_sync_now) => {{
+        let _ = $ctx;
+        $api.tk_sync_now($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_pause_sync) => {{
+        let _ = $ctx;
+        $api.tk_pause_sync($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_resume_sync) => {{
+        let _ = $ctx;
+        $api.tk_resume_sync($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_keep_in_step) => {{
+        let _ = $ctx;
+        $api.tk_keep_in_step($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_copy_folder) => {{
+        let _ = $ctx;
+        $api.tk_copy_folder($input).await
     }};
     // The `minutes.*` commands (DSK-MIN-1 to DSK-MIN-5), in `service_api/minutes.rs`.
     ($api:expr, $ctx:expr, $input:expr, minutes_status) => {{

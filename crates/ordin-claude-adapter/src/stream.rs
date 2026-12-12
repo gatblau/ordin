@@ -72,7 +72,11 @@ fn now_lines(line: &Value) -> Vec<String> {
         .filter_map(|block| match block.get("type")?.as_str()? {
             "tool_use" => {
                 let name = block.get("name")?.as_str()?;
-                let path = block.pointer("/input/file_path").and_then(Value::as_str);
+                // CLA-NOW-4: `read_document` names its file in `path`.
+                let path = block
+                    .pointer("/input/file_path")
+                    .or_else(|| block.pointer("/input/path"))
+                    .and_then(Value::as_str);
                 start_line(name, path)
             }
             "text" => text_line(block.get("text")?.as_str()?),

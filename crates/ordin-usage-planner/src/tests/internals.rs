@@ -1577,7 +1577,10 @@ async fn choose_is_unchanged_by_ordins_level() {
         .unwrap();
     assert_eq!(choose_level(&f, WorkKind::Talking), ModelLevel::Smaller);
     assert_eq!(
-        f.planner.choose_ordin(AdapterKind::ClaudeLocal).unwrap().level,
+        f.planner
+            .choose_ordin(AdapterKind::ClaudeLocal)
+            .unwrap()
+            .level,
         ModelLevel::MostCapable
     );
 }

@@ -36,5 +36,5 @@ pub use types::{
     ArtefactFilter, DiagnosticEntry, EntryFilter, EventSink, JournalEntry, JournalEntryId,
     JournalEvent, MinutesUpdate, NewArtefact, NewDashboard, NewExternalAction, NewJournalEntry,
     NewMinutes, PlannedStep, PruneFailure, PruneParticipant, PruneRequest, PruneSummary,
-    ReportSummary, RetentionSetting, RunIndexEntry, SubscriptionId, SupportBundle,
+    ReportSummary, RetentionSetting, RunIndexEntry, SubscriptionId, SupportBundle, TeamReport,
 };

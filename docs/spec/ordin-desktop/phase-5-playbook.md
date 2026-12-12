@@ -1655,3 +1655,28 @@ None.
 
   No build switch: the feature is part of the build that carries §7.17.
 - **PB-DR-3 Gate:** `cargo test -p ordin-package-inspector -p ordin-usage-planner -p ordin-crew-orchestrator -p ordin-host -p ordin-workspaces` and the desktop program's tests, the localisation tests, the coordinator evaluations of `ordin-agents` (existing and OH-DR-11's), and the scenarios of every amendment above, all run on the server. The existing crew acceptance tests pass with answering for the person off.
+
+## 7.20 A team workspace stays in step by itself (*added 2026-12-12, ADR-141; Approved by the user 2026-12-12, "yes to all recommendations, then run /breakdown"*)
+
+Source: HLD revision 0.99.1, ADR-141. The amendments are TeamKnowledgeService.md TW-SY-1 to TW-SY-15, CatalogueService.md CAT-TA-1 to CAT-TA-5, PushService.md PSH-SY-1 to PSH-SY-5, WorkspaceService.md WS-SY-1 to WS-SY-7, ServiceApi.md SVC-TW-SY-1 to SVC-TW-SY-4, 2C wire W-SY-1 and W-SY-2, ScreensModule.md SM-TW-SY-1 to SM-TW-SY-8, VisualDesign.md VD-SY-1, OrdinDesktop.md DSK-TW-SY-1 to DSK-TW-SY-4, HomeAndSearch.md HS-TW-SY-1, OrdinHost.md OH-TW-SY-1 and ErrorHandling.md EH-SY-1.
+
+- **PB-SY-1 Depends on §7.14** (PB-TW-1, the team workspace) and on the 2026-12-11 amendments TW-ER and TW-BG, which are built.
+- **PB-SY-2 The steps,** each with its own gate of §4, in dependency order:
+  1. ErrorHandling EH-SY-1 (the registry rows and their sentences) and 2C wire W-SY-1, W-SY-2.
+  2. Push Service PSH-SY-1 to PSH-SY-5, with its migration step 4.
+  3. Workspace Service WS-SY-1 to WS-SY-7, with its migration step 8.
+  4. Team Knowledge Service TW-SY-1 to TW-SY-15, with its migration step 5. G-SY-1 leaves `agents/` unwritten (SA-TEAM-SY-08).
+  5. Service API SVC-TW-SY-1 to SVC-TW-SY-4 and the generated files.
+  6. Home and Search HS-TW-SY-1 (the program's `waiting_items` reading, as PB-TW-1 builds HS-TW-1's).
+  7. Desktop program DSK-TW-SY-1 to DSK-TW-SY-3.
+  8. Screens SM-TW-SY-1 to SM-TW-SY-8 and VisualDesign VD-SY-1 (`i-sync` in `ordin-icons.svg` and `ICON_NAMES`), with the strings in the four catalogues.
+  9. Catalogue Service CAT-TA-1 to CAT-TA-5, then Team Knowledge Service TW-SY-15 and the desktop program's DSK-TW-SY-4 (agent definitions in `agents/`, ADR-141 item 1, *Agents*; OQ-SY-1 decided by the user 2026-12-12). `ordin-catalogue` joins PB-SY-3's `cargo test` list.
+
+  10. *(Added 2026-12-12, ADR-141 revision 0.99.2.)* Dashboards: ErrorHandling EH-SY-2; Journal JA-TD-1 to JA-TD-3 with its migration step 6; Team Knowledge Service TW-SY-16 to TW-SY-19 (step 5's SQL as amended); the desktop program's DSK-TW-SY-5; Screens SM-TW-SY-9. `ordin-journal` joins PB-SY-3's `cargo test` list, and journey 12 adds: A refreshes a dashboard; B holds it with A's numbers and "Refreshed by" line without pressing anything. *(Amended 2026-12-12.)* Step 10 also builds ServiceApi SVC-TW-SY-5 with wire W-SY-3, the desktop program's DSK-TW-SY-6, Screens SM-TW-SY-10 and SM-TW-SY-11, and the Team Knowledge Service's TW-SY-20.
+
+  No build switch: the feature is part of `team-knowledge` (DSK-TW-1).
+- **PB-SY-3 Gate:** `cargo test -p ordin-catalogue -p ordin-team-knowledge -p ordin-push -p ordin-workspaces -p ordin-service-api -p ordin-home-search` and the desktop program's tests, the UI unit tests, the localisation tests (four catalogues), the migration tests of the three new steps, `make doc-ref-check`, and journey 12 of PB-TW-2 extended: A and B on one test Git host; A shares with one local folder copied; B opens and approves the standing card; A edits a page and a workflow; within 120 s plus one 300 s cycle B holds both without pressing anything; both change the same workflow and the later share wins with one `replaced` entry in Team activity; a protected `main` makes the next share wait for review with the review line shown. Every test runs on the test server.
+
+### Gaps
+
+None. G-SY-1 is closed (CatalogueService.md CAT-TA-1 to CAT-TA-5).

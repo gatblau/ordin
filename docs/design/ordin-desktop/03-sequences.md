@@ -1921,6 +1921,7 @@ sequenceDiagram
 ```
 
 - **Trigger:** the person chooses **Share Ordin's memory and knowledge pages with your team** in a Team Knowledge workspace.
+- *Amended in revision 0.99.1 (ADR-141):* in a team workspace nobody presses **Share** or **Get**: the same steps run by themselves (a get at start, on opening, every 5 minutes and before every share; a share 2 minutes after the last change and at quit), with no card once the standing approval is given, or at once from **Sync with the team now**.
 - **Result:** every new, changed and removed fact and page since the last share is in the team folder as one commit, or in one review request; facts awaiting the person's check stay on the computer.
 - **Rules:**
   - The card names the repository and folder and gives counts; it uses no Git word, and says that what is shared stays in the repository's history.

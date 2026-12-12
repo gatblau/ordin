@@ -2720,3 +2720,30 @@ None.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-12 — Codes for a team workspace that stays in step (EH-SY-1) (ADR-141; Approved)
+
+> Approved by the user 2026-12-12 ("yes to all recommendations, then run /breakdown"). derivedFromHld: 0.99.1. **EH-SY-1** adds these rows to the *Error-code registry* (each with its en-GB sentence, EH-SEN-1).
+
+| Code | Owner | Surfaces | HTTP | Retry | When | Source |
+|---|---|---|---|---|---|---|
+| `TEAM_WS_SYNC_PAUSED` | Team Knowledge Service | Service API | 200 (`kind: error`) | no | **Sync with the team now** while syncing is paused (TeamKnowledgeService.md TW-SY-8) | ET |
+| `TEAM_WS_FOLDER_TOO_LARGE` | Team Knowledge Service | Service API | 200 (`kind: error`) | no | A local folder chosen for copying holds more than 500 MiB to copy (TW-SY-9) | ET |
+| `TEAM_WS_DOCUMENT_TOO_LARGE` | Team Knowledge Service | status problem | — | no | A copied document over 50 MiB, or one that would take its folder over 500 MiB (TW-SY-1) | ET |
+| `TEAM_WS_WORKFLOW_NOT_TAKEN` | Team Knowledge Service | status problem | — | no | A workflow file not taken in or not exported (TW-SY-1, TW-SY-2) | ET |
+| `PUSH_REVIEW_REQUIRED` | Push Service | internal | — | no | A direct team-share push refused because the branch is protected (PushService.md PSH-SY-4) | ET |
+| `WS_FOLDER_TOO_LARGE` | Workspace Service | internal | — | no | A local folder holds more than 500 MiB to copy (WorkspaceService.md WS-SY-3) | ET |
+| `WS_DOCUMENTS_FOLDER_NOT_FOUND` | Workspace Service | internal | — | no | No team documents folder with that key (WS-SY-4) | ET |
+| `TEAM_WS_AGENT_NOT_SHARED` | Team Knowledge Service | status problem | — | no | An agent's files cannot be written to the team folder (TeamKnowledgeService.md TW-SY-15) | ET |
+| `CAT_PART_UNREADABLE` | Catalogue Service | internal | — | no | A part's file cannot be read from its clone (CatalogueService.md CAT-TA-4) | ET |
+| `CAT_AGENT_TOO_LARGE` | Catalogue Service | internal | — | no | An agent's files exceed 500 files or 20 MiB (CAT-TA-4) | ET |
+
+## Amendment 2026-12-12 — A dashboard that cannot travel (EH-SY-2) (ADR-141 revision 0.99.2; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("option 3, amend the design and spec"). **derivedFromHld:** 0.99.2. Source: ADR-141 as amended in revision 0.99.2 (decision 105): a team workspace's dashboards travel in the team folder with what makes them and their newest report, a colleague sees the numbers with their sources and who refreshed them, and the one sync card says the numbers are shared. **EH-SY-2** adds this row to the *Error-code registry*, with its en-GB sentence (EH-SEN-1) in the four catalogues.
+
+| Code | Owner | Surfaces | HTTP | Retry | When | Source |
+|---|---|---|---|---|---|---|
+| `TEAM_WS_DASHBOARD_NOT_TAKEN` | ordin-team-knowledge | status `problems[]` | — | no | A dashboard could not be shared or brought here | TeamKnowledgeService.md TW-SY-16, TW-SY-17 |
+
+en-GB sentence: "The dashboard couldn't be brought here; it's unchanged on this computer."

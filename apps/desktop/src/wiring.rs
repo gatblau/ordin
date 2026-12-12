@@ -339,7 +339,7 @@ pub fn check_attribution(relay: &HookRelay) -> Result<(), StartError> {
 
 /// The MCP server names the desktop's providers claim, before the MCP Front has started (row 3.14,
 /// *chosen here*): the names of RulesConfig's list whose providers this build constructs, and the
-/// Project Service's four (`crates/ordin-projects/src/tools.rs`).
+/// Project Service's four (`crates/ordin-projects/src/tools.rs`), and the File Service's `documents`.
 fn ordin_servers() -> Vec<String> {
     #[allow(unused_mut)]
     let mut names = vec![
@@ -351,6 +351,7 @@ fn ordin_servers() -> Vec<String> {
         "gitlab",
         "checks",
         "knowledge",
+        "documents",
     ];
     #[cfg(feature = "sandbox")]
     names.push("sandbox");
@@ -1379,6 +1380,10 @@ impl ModuleRunner {
         let projects = earlier(&self.modules.projects, row)?;
         let service = ordin_team_knowledge::TeamKnowledgeService::new(
             ordin_team_knowledge::TeamKnowledgeDeps {
+                // spec: ordin-desktop/components/OrdinDesktop#DSK-TW-SY-5
+                dashboards: Arc::new(DesktopTeamDashboards {
+                    journal: journal.clone(),
+                }),
                 journal,
                 memory: Arc::new(DesktopTeamMemory {
                     memory: earlier(&self.modules.memory, row)?,
@@ -1407,9 +1412,14 @@ impl ModuleRunner {
                     packages,
                     inspector: earlier(&self.modules.inspector, row)?,
                 }),
+                // spec: ordin-desktop/components/OrdinDesktop#DSK-TW-SY-1
+                workflows: Arc::new(DesktopTeamWorkflows {
+                    host: earlier(&self.modules.ordin_host, row)?,
+                }),
                 clones_dir: self.data_root().join("team-knowledge"),
             },
         );
+        let _ = self.late.team_knowledge.set(service.clone());
         self.modules.team_knowledge = Some(service);
         Ok(())
     }

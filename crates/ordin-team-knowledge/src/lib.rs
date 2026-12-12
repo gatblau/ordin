@@ -19,6 +19,8 @@ mod service;
 mod sink;
 mod store;
 mod sync;
+mod team_agents;
+mod team_sync;
 mod team_ws;
 mod text;
 
@@ -29,8 +31,10 @@ pub use error::{
     TeamError, ALL_CODES, TEAM_WS_AGENT_NEEDS_IT, TEAM_WS_AGENT_PACK_MISSING, TEAM_WS_AGENT_UNSAFE,
 };
 pub use files::{
-    TeamAccessEntry, TeamActivityFile, TeamAgentEntry, TeamPlaceEntry, TeamResultsEntry,
-    TeamWorkspaceFile, LOGIN_PATTERN, TEAM_CHANGES, TEAM_RESULT_MAX_BYTES,
+    TeamAccessEntry, TeamActivityFile, TeamAgentEntry, TeamDashboardFile, TeamDashboardSource,
+    TeamDocumentsFolderFile, TeamPlaceEntry, TeamResultsEntry, TeamWorkspaceFile, LOGIN_PATTERN,
+    TEAM_CHANGES, TEAM_DASHBOARD_FILE_MAX_BYTES, TEAM_DOCUMENTS_FOLDER_MAX_BYTES,
+    TEAM_DOCUMENT_MAX_BYTES, TEAM_RESULT_MAX_BYTES, TEAM_WORKFLOW_FILE_MAX_BYTES,
 };
 pub use model::*;
 pub use ordin_memory_service::{
@@ -39,3 +43,4 @@ pub use ordin_memory_service::{
 };
 pub use ports::*;
 pub use service::{TeamKnowledgeService, CHECK_INTERVAL, MODULE};
+pub use team_sync::SyncTiming;

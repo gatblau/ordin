@@ -15,6 +15,7 @@
 
 mod code_settings;
 mod confluence;
+mod documents;
 mod error;
 mod filing;
 mod grants;
@@ -44,6 +45,10 @@ use std::time::Duration;
 use ordin_journal::ModuleMigrations;
 
 pub use code_settings::RepositoryCodeSetting;
+pub use documents::{
+    LocalFolderCopied, LocalFolderSurvey, TeamDocumentFile, TeamDocumentsFolder,
+    TEAM_DOCUMENTS_DIR_PREFIX, TEAM_DOCUMENTS_FOLDER_MAX_BYTES, TEAM_DOCUMENT_MAX_BYTES,
+};
 pub use error::{WorkspaceError, ALL_CODES};
 pub use groups::{GroupBinTicket, GroupEntry};
 
@@ -126,9 +131,12 @@ const SQLITE_MIGRATIONS: &[ordin_journal::MigrationStep] = &[
     // Amended 2026-12-06: whether workflows may commit in each linked repository.
     // spec: ordin-desktop/components/WorkspaceService#WS-CC-2
     (7, "code settings", include_str!("sql/sqlite_v7.sql")),
+    // Amended 2026-12-12, ADR-141: team documents folders and their files.
+    // spec: ordin-desktop/components/WorkspaceService#WS-SY-7
+    (8, "team documents", include_str!("sql/sqlite_v8.sql")),
 ];
 
-/// Registered by the program with the Journal's `MigrationRegistry` (R3): module `workspaces`, seven
+/// Registered by the program with the Journal's `MigrationRegistry` (R3): module `workspaces`, eight
 /// SQLite steps, no PostgreSQL step (this module does not run in the agent profile).
 // spec: ordin-desktop/components/WorkspaceService#SA-RECON-03
 pub fn migrations() -> ModuleMigrations {

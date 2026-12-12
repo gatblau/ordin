@@ -6659,6 +6659,22 @@
         }
       ]
     },
+    "DashboardNewestReport": {
+      "description": "What `dashboards.newest_report` answers: `report` is null when the dashboard has no report yet.",
+      "properties": {
+        "report": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NewestReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
     "DashboardRefreshStarted": {
       "description": "What a refresh started (OrdinHost.md).",
       "oneOf": [
@@ -6810,6 +6826,20 @@
       },
       "required": [
         "workspace_id"
+      ],
+      "type": "object"
+    },
+    "DashboardsNewestReportInput": {
+      "additionalProperties": false,
+      "description": "`dashboards.newest_report`: the dashboard's newest report by JA-TD-3.",
+      "properties": {
+        "dashboard_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dashboard_id"
       ],
       "type": "object"
     },
@@ -17425,6 +17455,35 @@
       ],
       "type": "object"
     },
+    "NewestReport": {
+      "description": "A dashboard's newest report; `refreshed_by` is the colleague's login, set only for a team report.",
+      "properties": {
+        "as_of": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/ReportSection"
+          },
+          "type": "array"
+        },
+        "refreshed_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "as_of",
+        "parts"
+      ],
+      "type": "object"
+    },
     "NotAdoptedFile": {
       "properties": {
         "reason": {
@@ -24237,11 +24296,20 @@
       "type": "object"
     },
     "RepositorySource": {
-      "enum": [
-        "profile",
-        "person"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "profile",
+            "person"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "team",
+          "description": "One folder's `agents/` of a team's repository (CatalogueService.md CAT-TA-1).",
+          "type": "string"
+        }
+      ]
     },
     "RepositorySummary": {
       "properties": {
@@ -26627,7 +26695,7 @@
           "type": "object"
         },
         {
-          "description": "Whether Ordin is working on a turn in a workspace, and what it is doing. Emitted by the Ordin\nHost (ServiceApi.md SVC-WK-1, OrdinHost.md OH-WK-1); `doing` 1–80 characters.",
+          "description": "Whether Ordin is working on a turn in a workspace, and what it is doing. Emitted by the Ordin\nHost (ServiceApi.md SVC-WK-1, OrdinHost.md OH-WK-1); `doing` 1–80 characters; `now` 1–160\ncharacters, the latest progress line of Ordin's run (SVC-WK-3).",
           "properties": {
             "doing": {
               "type": [
@@ -26649,6 +26717,13 @@
             "kind": {
               "const": "ordin_turn_changed",
               "type": "string"
+            },
+            "now": {
+              "description": "What Ordin's run is doing now, in the words a helper's run shows (SVC-WK-3).",
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "since": {
               "$ref": "#/$defs/Timestamp"
@@ -30213,6 +30288,11 @@
           "const": "opening",
           "description": "**Open a team workspace…** is running (amended January 2026, ADR-121).",
           "type": "string"
+        },
+        {
+          "const": "syncing",
+          "description": "A team workspace's background sync is running (ADR-141).",
+          "type": "string"
         }
       ]
     },
@@ -30306,6 +30386,55 @@
           "type": "object"
         }
       ]
+    },
+    "TeamFolderOffer": {
+      "description": "A local folder offered for copying into the team folder, with what would stay on this computer.",
+      "properties": {
+        "display_name": {
+          "description": "1–200 characters.",
+          "type": "string"
+        },
+        "files": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "folder_too_large": {
+          "description": "More than 500 MiB to copy: the folder stays on this computer.",
+          "type": "boolean"
+        },
+        "source_link_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "too_large_count": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "too_large_files": {
+          "description": "The first 20 files over 50 MiB, by path.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "total_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_link_id",
+        "display_name",
+        "files",
+        "total_bytes",
+        "too_large_files",
+        "too_large_count",
+        "folder_too_large"
+      ],
+      "type": "object"
     },
     "TeamFolderRole": {
       "enum": [
@@ -30677,6 +30806,30 @@
       ],
       "type": "object"
     },
+    "TeamKnowledgeCopyFolderInput": {
+      "additionalProperties": false,
+      "description": "`team_knowledge.copy_folder`: copy a linked local folder into the team folder, or keep it here.",
+      "properties": {
+        "copy": {
+          "description": "True: **Copy to the team folder**; false: **Keep on this computer**.",
+          "type": "boolean"
+        },
+        "source_link_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "ws": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ws",
+        "source_link_id",
+        "copy"
+      ],
+      "type": "object"
+    },
     "TeamKnowledgeDeclineGrantInput": {
       "additionalProperties": false,
       "properties": {
@@ -30732,6 +30885,19 @@
       ],
       "type": "object"
     },
+    "TeamKnowledgeKeepInStepInput": {
+      "additionalProperties": false,
+      "properties": {
+        "ws": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ws"
+      ],
+      "type": "object"
+    },
     "TeamKnowledgeLeaveWorkspaceInput": {
       "additionalProperties": false,
       "properties": {
@@ -30770,6 +30936,19 @@
       ],
       "type": "object"
     },
+    "TeamKnowledgePauseSyncInput": {
+      "additionalProperties": false,
+      "properties": {
+        "ws": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ws"
+      ],
+      "type": "object"
+    },
     "TeamKnowledgePendingGrantsInput": {
       "additionalProperties": false,
       "properties": {
@@ -30784,6 +30963,19 @@
       "type": "object"
     },
     "TeamKnowledgeResultsChoicesInput": {
+      "additionalProperties": false,
+      "properties": {
+        "ws": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ws"
+      ],
+      "type": "object"
+    },
+    "TeamKnowledgeResumeSyncInput": {
       "additionalProperties": false,
       "properties": {
         "ws": {
@@ -30868,6 +31060,15 @@
       "properties": {
         "choice": {
           "$ref": "#/$defs/TeamFolderChoice"
+        },
+        "copy_folders": {
+          "default": [],
+          "description": "Local folders to copy into the team folder; 0–100, empty when the key is absent.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
         },
         "results": {
           "$ref": "#/$defs/TeamResultsChoice"
@@ -31128,6 +31329,19 @@
       "required": [
         "ws",
         "folder_id"
+      ],
+      "type": "object"
+    },
+    "TeamKnowledgeSyncNowInput": {
+      "additionalProperties": false,
+      "properties": {
+        "ws": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ws"
       ],
       "type": "object"
     },
@@ -31448,6 +31662,42 @@
       ],
       "type": "string"
     },
+    "TeamSyncState": {
+      "description": "Where a team workspace's background sync stands (ADR-141).",
+      "enum": [
+        "in_step",
+        "syncing",
+        "waiting_for_network",
+        "paused",
+        "waiting_for_review",
+        "read_only",
+        "needs_approval",
+        "sign_in_needed"
+      ],
+      "type": "string"
+    },
+    "TeamSyncStatus": {
+      "description": "A team workspace's sync: its state and when it last finished in step.",
+      "properties": {
+        "last_synced_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/TeamSyncState"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "type": "object"
+    },
     "TeamWorkspaceOpenPreview": {
       "description": "What **Open a team workspace…** will add; the preview stores nothing.",
       "properties": {
@@ -31527,6 +31777,13 @@
           "$ref": "#/$defs/TeamCounts",
           "description": "What the first share would add."
         },
+        "local_folders": {
+          "description": "Local folders that can be copied into the team folder; 0–100.",
+          "items": {
+            "$ref": "#/$defs/TeamFolderOffer"
+          },
+          "type": "array"
+        },
         "places": {
           "description": "Shared, in the tree's order.",
           "items": {
@@ -31555,7 +31812,8 @@
         "stays_here",
         "agents",
         "knowledge",
-        "results_choices"
+        "results_choices",
+        "local_folders"
       ],
       "type": "object"
     },
@@ -31582,6 +31840,13 @@
           },
           "type": "array"
         },
+        "folders_offered": {
+          "description": "Local folders linked to the workspace the person has not yet answered; 0–100.",
+          "items": {
+            "$ref": "#/$defs/TeamFolderOffer"
+          },
+          "type": "array"
+        },
         "pending_grants": {
           "format": "uint32",
           "minimum": 0,
@@ -31605,6 +31870,10 @@
           "$ref": "#/$defs/TeamWorkspaceState",
           "description": "`proposed` (the first share's card waits) or `team`."
         },
+        "sync": {
+          "$ref": "#/$defs/TeamSyncStatus",
+          "description": "Where the background sync stands (ADR-141)."
+        },
         "unsent_results": {
           "format": "uint32",
           "minimum": 0,
@@ -31619,7 +31888,9 @@
         "results_here_only",
         "pending_grants",
         "unsent_results",
-        "activity_waiting"
+        "activity_waiting",
+        "sync",
+        "folders_offered"
       ],
       "type": "object"
     },
@@ -39247,6 +39518,19 @@
       "scope": "any"
     },
     {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/DashboardsNewestReportInput"
+      },
+      "ipc_name": "dashboards_newest_report",
+      "name": "dashboards.newest_report",
+      "rest_path": "/v1/dashboards/newest_report",
+      "result": {
+        "$ref": "#/$defs/DashboardNewestReport"
+      },
+      "scope": "any"
+    },
+    {
       "effect": "change",
       "input": {
         "$ref": "#/$defs/DashboardsRemoveInput"
@@ -42987,6 +43271,71 @@
       "rest_path": "/v1/team_knowledge/leave_workspace",
       "result": {
         "$ref": "#/$defs/Done"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamKnowledgeSyncNowInput"
+      },
+      "ipc_name": "team_knowledge_sync_now",
+      "name": "team_knowledge.sync_now",
+      "rest_path": "/v1/team_knowledge/sync_now",
+      "result": {
+        "$ref": "#/$defs/TeamKnowledgeStatus"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamKnowledgePauseSyncInput"
+      },
+      "ipc_name": "team_knowledge_pause_sync",
+      "name": "team_knowledge.pause_sync",
+      "rest_path": "/v1/team_knowledge/pause_sync",
+      "result": {
+        "$ref": "#/$defs/TeamKnowledgeStatus"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamKnowledgeResumeSyncInput"
+      },
+      "ipc_name": "team_knowledge_resume_sync",
+      "name": "team_knowledge.resume_sync",
+      "rest_path": "/v1/team_knowledge/resume_sync",
+      "result": {
+        "$ref": "#/$defs/TeamKnowledgeStatus"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamKnowledgeKeepInStepInput"
+      },
+      "ipc_name": "team_knowledge_keep_in_step",
+      "name": "team_knowledge.keep_in_step",
+      "rest_path": "/v1/team_knowledge/keep_in_step",
+      "result": {
+        "$ref": "#/$defs/TeamKnowledgeStatus"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamKnowledgeCopyFolderInput"
+      },
+      "ipc_name": "team_knowledge_copy_folder",
+      "name": "team_knowledge.copy_folder",
+      "rest_path": "/v1/team_knowledge/copy_folder",
+      "result": {
+        "$ref": "#/$defs/TeamKnowledgeStatus"
       },
       "scope": "local"
     },

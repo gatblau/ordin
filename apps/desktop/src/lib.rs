@@ -156,6 +156,22 @@ mod copilot_tests;
     ))
 ))]
 mod wiring_tests;
+// The team workspace's sync, over the same helpers as the wiring tests (plan 42 Phase 7).
+#[cfg(all(
+    test,
+    feature = "team-knowledge",
+    not(any(
+        feature = "dictation",
+        feature = "slack",
+        feature = "mail",
+        feature = "authoring",
+        feature = "handover",
+        feature = "telegram",
+        feature = "hosted-agents",
+        feature = "knowledge-agents"
+    ))
+))]
+mod team_sync_tests;
 // The assistant chosen at first start (DSK-CHO), over the same helpers as the wiring tests.
 #[cfg(all(
     test,

@@ -357,6 +357,10 @@
       {/if}
       {#if working !== undefined}
         <p class="working-line" role="status" aria-live="polite">{workingText}</p>
+        <!-- SM-WK-3: what Ordin's run is doing now, under the working line; not announced, as it changes often.
+        spec: ordin-desktop/components/ScreensModule#SM-WK-3
+        -->
+        {#if working.now !== undefined}<p class="working-now">{t('progress-doing', { line: working.now })}</p>{/if}
       {/if}
       </div>
       {#if newBelow}
@@ -490,6 +494,18 @@
     padding: 0 var(--space-md) var(--space-md);
     color: var(--color-text-secondary);
     font-size: 13px;
+  }
+  .working-line:has(+ .working-now) {
+    padding-bottom: var(--space-04);
+  }
+  .working-now {
+    margin: 0;
+    padding: 0 var(--space-md) var(--space-md);
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .jump-newest {
     align-self: center;

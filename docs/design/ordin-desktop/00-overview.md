@@ -2,8 +2,8 @@
 
 > **Mode:** draft
 > **Generated from:** inline context — the user's decisions of January 2026 (see *Decision record* below)
-> **Revision:** 0.64.0
-> **Last updated:** January 2026
+> **Revision:** 0.99.2
+> **Last updated:** 2026-12-12
 
 ## Summary
 
@@ -246,6 +246,8 @@ These are the user's decisions this draft is built on, quoted from the conversat
 101. Task forms for the shipped agents (January 2026): "having tasks in the treeview with typed forms in the centre pane helps non technical users to trigger agents own commands in a friendly way"; not having it in this build "defeats the purpose of having those agents"; the recommendations were taken ("apply recommendations"): the ordin format's commands describe their inputs, the tree opens a task's form in the centre, and both shipped agents carry such tasks (recorded in revision 0.68.0 in ADR-119).
 102. The memory as a diagram (January 2026): "can you also make ordin able to show the memory graph in a diagram? this could be a useful way to understand how memory works for non tech users" — **Show as diagram** on the Things list and on each thing, for reading, at most 40 things, beside the lists where facts change (recorded in revision 0.68.0 in ADR-120).
 103. The team workspace (January 2026): "the ability to share workspaces could become the centre of collaboration … their work on documentation and outputs can be all shared as part of the same workspace"; the recommendations were taken — a team workspace carried by the team's repository folder, results shared to a results place with each push approved — and, against the recommendation to build it with the team release, "this needs to go in now because is the high value selling feature" (recorded in revision 0.68.0 in ADR-121).
+104. The team workspace carries everything and syncs by itself (2026-12-12): "the workspace should contain agents, workflows, knowledge pages, documents and repos … having separate branches and merging … adds lots of friction on collaboration", then "sync should be seamless, push and get should happen naturally and behind the scenes … a sync icon button could be made available to force a sync" (ADR-141).
+105. Dashboards in a team workspace (2026-12-12): "they need to be included", then "option 3" — a dashboard travels in the team folder with what makes it and its newest numbers, and the one sync card says the numbers are shared with the team (ADR-141, amended in revision 0.99.2).
 
 ## Glossary
 
@@ -562,6 +564,8 @@ These are the user's decisions this draft is built on, quoted from the conversat
 | Slack draft and post record | A draft by an agent or Ordin for a linked Slack channel (channel, thread, text, drafted by), and the record of every Slack post — a draft, a handover notice or a direct message — with its approval card or Slack rule, its external-action key and Slack's message link once posted (ADR-102). *Added in revision 0.50.0 (decision 82).* | Handover notice in #design-reviews, posted under the person's rule, with its link |
 | Team Knowledge mode | A workspace's mode in which all its memory facts and knowledge pages are shared with a team through one folder of a GitHub or GitLab repository the workspace links, and the team's are taken in; turned on with **Share knowledge with a team…** and off with **Stop sharing with the team** (ADR-103). *Added in revision 0.51.0 (decision 83).* | "Team knowledge: acme/supplier-team › knowledge" in the workspace header |
 | Team knowledge folder | The repository folder a Team Knowledge workspace is bound to: a format file and one plain-text file per fact, entity, source, relationship and page. Several people's workspaces may bind the same folder; the folder, not a workspace, is the team (ADR-103). *Added in revision 0.51.0 (decision 83).* | `knowledge/` in acme/supplier-team, holding `facts/`, `entities/`, `sources/`, `relationships/` and `pages/` |
+| Standing approval | In a team workspace, the one approval card, given once when the workspace is shared, started or opened, that lets ordin keep it in step with the team in the background — sending its knowledge, agents, workflows, copied documents and results — without a card per share; **Pause syncing** stops it for a while and **Leave the team workspace** ends it (ADR-141). *Added in revision 0.99.1.* | "Keep Q3 supplier review in step with your team in acme/supplier-team?" |
+| Team documents folder | In a team workspace, a folder on each person's computer that holds the copy of a local document folder the person chose to copy into the team folder; it replaces that folder's link, and the folder on disk is left as it was (ADR-141). *Added in revision 0.99.1.* | "Contracts", copied with 3 files; "video.mp4" over 50 MB stays on this computer |
 | Share Ordin's memory and knowledge pages with your team | The action that sends every new, changed and removed fact and page of a Team Knowledge workspace to its folder, after one approval card with counts (ADR-103). *Added in revision 0.51.0 (decision 83).* | "12 new facts, 2 changed pages, 1 page removed" |
 | Get your team's memory and knowledge pages | The action that takes everything the team shared since the last get into the person's own memory and pages, used straight away (ADR-103). *Added in revision 0.51.0 (decision 83).* | "8 new facts and 1 page from Priya Shah and Sam Okafor · Get them" |
 | Held for check | A fact flagged as possibly holding personal data, which a Team Knowledge workspace does not share until the person has checked and kept it (ADR-103, D10). *Added in revision 0.51.0 (decision 83).* | "2 facts wait for you to check them" |

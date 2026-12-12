@@ -255,6 +255,14 @@
               {#if sharingOffered(backend) && share.known}
                 {#if share.shared}
                   <button type="button" role="menuitem" aria-expanded={share.showing} onclick={() => pickShare(share, 'showing')}><Icon name="crew" />{t('tree-shared')}</button>
+                  <!-- SM-TW-SY-3: Pause syncing or Resume syncing after Shared with your team; no confirmation. -->
+                  <!-- spec: ordin-desktop/components/ScreensModule#SM-TW-SY-3
+                  -->
+                  {#if share.syncs && share.paused && answers(backend, 'team_knowledge.resume_sync')}
+                    <button type="button" role="menuitem" onclick={() => { menuFor = null; void share.controller.resumeSync(); }}><Icon name="play" />{t('team-sync-resume')}</button>
+                  {:else if share.syncs && answers(backend, 'team_knowledge.pause_sync')}
+                    <button type="button" role="menuitem" onclick={() => { menuFor = null; void share.controller.pauseSync(); }}><Icon name="stop" />{t('team-sync-pause')}</button>
+                  {/if}
                   <button type="button" role="menuitem" onclick={() => pickShare(share, 'leaving')}><Icon name="remove" />{t('team-ws-leave')}</button>
                 {:else}
                   <button type="button" role="menuitem" onclick={() => pickShare(share, 'sharing')}><Icon name="publish" />{t('tree-share')}</button>

@@ -142,6 +142,7 @@ screen-unknown = Seite
 needs-you-team-grant = { $person } hat { $agent } hinzugefügt — erlauben?
 needs-you-team-grant-unconfirmed = Jemand hat { $agent } hinzugefügt — erlauben? (sagt, es war { $person })
 needs-you-team-grant-gone = Dies wurde bereits beantwortet.
+needs-you-team-sync-sign-in = Melden Sie sich erneut an, damit { $workspace } mit Ihrem Team Schritt hält
 
 conv-needs-you = Wartet auf Sie
 # Ein Zug, der ohne Antwort endete (ScreensModule.md SM-RF-1).

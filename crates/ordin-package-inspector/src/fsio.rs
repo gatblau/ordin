@@ -201,7 +201,10 @@ mod tests {
 
     #[test]
     fn directory_description_keeps_a_short_description_whole() {
-        assert_eq!(directory_description(" One. Two. Three. "), "One. Two. Three.");
+        assert_eq!(
+            directory_description(" One. Two. Three. "),
+            "One. Two. Three."
+        );
     }
 
     #[test]

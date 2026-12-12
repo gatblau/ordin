@@ -97,6 +97,25 @@ describe('The working line (SM-WK-1)', () => {
   });
 
   // spec: ordin-desktop/components/ScreensModule#SM-WK-1
+  // spec: ordin-desktop/components/ScreensModule#SM-WK-3
+  it('Happy path — what Ordin is doing now shows under the working line and goes with it', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    vi.setSystemTime(new Date(Date.parse(SINCE) + 3_000));
+    const { target, transport, seq } = await draw();
+    const now = () => target.querySelector('.working-now');
+    transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: WS, state: 'working', since: SINCE } as never));
+    await flush();
+    expect(now()).toBeNull();
+    transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: WS, state: 'working', now: 'Reading neuralx-miniso.pptx…', since: SINCE } as never));
+    await flush();
+    expect(text(line(target))).toBe('Ordin is working…');
+    expect(text(now())).toBe('Doing: Reading neuralx-miniso.pptx…');
+    expect(now()?.getAttribute('aria-live')).toBeNull();
+    transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: WS, state: 'idle', since: SINCE } as never));
+    await flush();
+    expect(now()).toBeNull();
+  });
+
   it('Edge case — another workspace working draws nothing here', async () => {
     const { target, transport, seq } = await draw();
     transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: uid('other'), state: 'working', since: SINCE } as never));

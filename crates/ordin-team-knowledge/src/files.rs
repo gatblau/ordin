@@ -40,6 +40,15 @@ pub const TEAM_CHANGES: &[&str] = &[
     "agent_removed",
     "access_changed",
     "results_place_changed",
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-7
+    "page_changed",
+    "workflow_changed",
+    "workflow_removed",
+    "document_changed",
+    "document_removed",
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-20
+    "dashboard_changed",
+    "dashboard_removed",
 ];
 /// At most 100 places and 50 agents in a description (Configuration additions).
 pub const MAX_PLACES: usize = 100;
@@ -111,9 +120,38 @@ impl ItemKind {
 pub enum PathKind {
     Format,
     Description,
-    Item { kind: ItemKind, stem: String },
-    Activity { stem: String },
-    Result { path: String },
+    Item {
+        kind: ItemKind,
+        stem: String,
+    },
+    Activity {
+        stem: String,
+    },
+    Result {
+        path: String,
+    },
+    /// `workflows/<key>.workflow.yaml` (TW-SY-1).
+    Workflow {
+        key: String,
+    },
+    /// `documents/<key>.json` (TW-SY-1).
+    DocumentsFolder {
+        key: String,
+    },
+    /// `documents/<key>/<path>` (TW-SY-1).
+    Document {
+        key: String,
+        path: String,
+    },
+    /// `dashboards/<key>.json` (TW-SY-16).
+    Dashboard {
+        key: String,
+    },
+    /// `agents/<format>/<path>`, `<format>` `ordin` or `apm` (TW-SY-15).
+    Agent {
+        format: String,
+        path: String,
+    },
 }
 
 /// §3: a file of any other name is ignored (`None`); the team workspace's names are recognised
@@ -129,6 +167,52 @@ pub fn classify(path: &str) -> Option<PathKind> {
         return Some(PathKind::Result {
             path: rest.to_owned(),
         });
+    }
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-1
+    if let Some(rest) = path.strip_prefix("documents/") {
+        if let Some((key, inner)) = rest.split_once('/') {
+            if key.len() == 36 && !inner.is_empty() {
+                return Some(PathKind::Document {
+                    key: key.to_owned(),
+                    path: inner.to_owned(),
+                });
+            }
+            return None;
+        }
+        return rest
+            .strip_suffix(".json")
+            .filter(|k| k.len() == 36)
+            .map(|key| PathKind::DocumentsFolder {
+                key: key.to_owned(),
+            });
+    }
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-15
+    if let Some(rest) = path.strip_prefix("agents/") {
+        let (format, inner) = rest.split_once('/')?;
+        if !matches!(format, "ordin" | "apm") || inner.is_empty() {
+            return None;
+        }
+        return Some(PathKind::Agent {
+            format: format.to_owned(),
+            path: inner.to_owned(),
+        });
+    }
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-16
+    if let Some(name) = path.strip_prefix("dashboards/") {
+        return name
+            .strip_suffix(".json")
+            .filter(|k| k.len() == 36 && !k.contains('/'))
+            .map(|key| PathKind::Dashboard {
+                key: key.to_owned(),
+            });
+    }
+    if let Some(name) = path.strip_prefix("workflows/") {
+        return name
+            .strip_suffix(".workflow.yaml")
+            .filter(|k| k.len() == 36 && !k.contains('/'))
+            .map(|key| PathKind::Workflow {
+                key: key.to_owned(),
+            });
     }
     let (folder, name) = path.split_once('/')?;
     if name.contains('/') {
@@ -873,4 +957,93 @@ pub fn both_kept_name(path: &str, login: &str, n: u32) -> String {
         Some(d) => format!("{d}/{name}"),
         None => name,
     }
+}
+
+// ---- the team folder's additions (TeamKnowledgeService.md amendment 2026-12-12, ADR-141) ----
+
+/// `<folder>/documents/<key>.json`: the copied folder's name (Shared Context 1 of the TW-SY amendment).
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-1
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamDocumentsFolderFile {
+    pub format: u8,
+    pub key: String,
+    pub name: String,
+    pub changed_by: String,
+    pub changed_at: Timestamp,
+}
+
+/// 50 MiB per copied document, as `TEAM_RESULT_MAX_BYTES` (ADR-141 item 1).
+pub const TEAM_DOCUMENT_MAX_BYTES: u64 = 52_428_800;
+/// 500 MiB per copied folder (ADR-141 item 1).
+pub const TEAM_DOCUMENTS_FOLDER_MAX_BYTES: u64 = 524_288_000;
+/// OrdinHost.md step 25's 256 KB.
+pub const TEAM_WORKFLOW_FILE_MAX_BYTES: u64 = 262_144;
+/// A documents folder file is at most 4,096 bytes.
+pub const DOCUMENTS_FOLDER_FILE_MAX_BYTES: u64 = 4_096;
+
+pub fn workflow_path(key: &str) -> String {
+    format!("workflows/{key}.workflow.yaml")
+}
+
+/// `dashboards/<key>.json` at most 5 MB (ADR-141 revision 0.99.2).
+pub const TEAM_DASHBOARD_FILE_MAX_BYTES: u64 = 5_242_880;
+
+/// `dashboards/<key>.json`, fields in this order (TW-SY-16; Shared Context 1's rules for JSON files).
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-16
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct TeamDashboardFile {
+    /// 1; a newer number → `TEAM_WS_DASHBOARD_NOT_TAKEN` at its path.
+    pub format: u32,
+    /// 1 to 80 characters, as the Journal's `dashboards.name`.
+    pub name: String,
+    pub made_by: TeamDashboardSource,
+    pub inputs: Vec<ordin_types::common::InputUsed>,
+    /// The newest report; `None` when none was made yet.
+    pub report: Option<ordin_journal::TeamReport>,
+    /// The GitHub login of the person whose share wrote this version.
+    pub changed_by: String,
+}
+
+/// What makes a dashboard in the team folder (TW-SY-16).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum TeamDashboardSource {
+    /// A workflow of the team folder, by its `workflows/<key>` key.
+    Workflow { workflow_key: String },
+    /// A task or the conversation: a refresh asks Ordin again with the name and the inputs.
+    Request,
+}
+
+pub fn dashboard_path(key: &str) -> String {
+    format!("dashboards/{key}.json")
+}
+
+/// TW-SY-17 step 1: parsed and checked; `Err` for an unreadable file or a `format` above 1.
+pub fn parse_dashboard(bytes: &[u8]) -> Result<TeamDashboardFile, ()> {
+    let f: TeamDashboardFile = serde_json::from_slice(bytes).map_err(|_| ())?;
+    let report_ok = f.report.as_ref().is_none_or(|r| {
+        text_ok(&r.title, 1, 200) && (1..=39).contains(&r.refreshed_by.chars().count())
+    });
+    if f.format != 1 || !text_ok(&f.name, 1, 80) || !login_ok(&f.changed_by) || !report_ok {
+        return Err(());
+    }
+    Ok(f)
+}
+
+pub fn documents_folder_path(key: &str) -> String {
+    format!("documents/{key}.json")
+}
+
+pub fn document_path(key: &str, path: &str) -> String {
+    format!("documents/{key}/{path}")
+}
+
+/// Parsed and checked; `Err` for any other shape (problem `TEAM_FILE_UNREADABLE`).
+pub fn parse_documents_folder(bytes: &[u8], key: &str) -> Result<TeamDocumentsFolderFile, ()> {
+    let f: TeamDocumentsFolderFile = serde_json::from_slice(bytes).map_err(|_| ())?;
+    if f.format != 1 || f.key != key || !text_ok(&f.name, 1, 120) || !login_ok(&f.changed_by) {
+        return Err(());
+    }
+    Ok(f)
 }

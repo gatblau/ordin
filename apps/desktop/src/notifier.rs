@@ -75,6 +75,8 @@ pub enum Words {
     CrewDone,
     /// `notification-question-title`; the body is the question itself.
     Question { question: String },
+    /// A *Needs you* row (HS-TW-3, HS-TW-SY-1): the row's title, body `notification-approval-body`.
+    NeedsYou { title: String },
 }
 
 /// One notice to show.
@@ -96,7 +98,15 @@ pub struct Notifier {
     decided: Mutex<HashSet<ApprovalId>>,
     /// The target of the last notice shown and when it was shown (step 7.5).
     pending: Mutex<Option<(serde_json::Value, Instant)>>,
+    /// The *Needs you* rows of [`NOTIFIED_ROW_KINDS`] seen at the last read, by their key.
+    rows: Mutex<HashSet<String>>,
 }
+
+/// The *Needs you* row kinds that raise one notice when they first appear: a colleague's added agent
+/// or access (HS-TW-3) and an expired team-workspace sign-in (HS-TW-SY-1).
+// spec: ordin-desktop/components/HomeAndSearch#HS-TW-3
+// spec: ordin-desktop/components/HomeAndSearch#HS-TW-SY-1
+pub const NOTIFIED_ROW_KINDS: [&str; 2] = ["team_grant", "team_sync_sign_in"];
 
 /// A notice opens its item when the window gains focus within this time of it being shown (step 7.5).
 pub const OPEN_WITHIN: Duration = Duration::from_secs(5 * 60);
@@ -107,7 +117,53 @@ impl Notifier {
             local,
             decided: Mutex::new(HashSet::new()),
             pending: Mutex::new(None),
+            rows: Mutex::new(HashSet::new()),
         }
+    }
+
+    /// HS-TW-3 / HS-TW-SY-1: one notice per row of [`NOTIFIED_ROW_KINDS`] in `items` (a read of the
+    /// local backend's *Needs you*) not present at the previous read. A row that left is forgotten, so
+    /// it raises a notice again if it comes back. It opens what the row opens.
+    // spec: ordin-desktop/components/HomeAndSearch#HS-TW-3
+    // spec: ordin-desktop/components/HomeAndSearch#HS-TW-SY-1
+    pub fn needs_you_rows(&self, items: &[ordin_home_search::WaitingItem]) -> Vec<Notice> {
+        let backend = self.local.to_string();
+        let mut now = HashSet::new();
+        let mut fresh = Vec::new();
+        for item in items
+            .iter()
+            .filter(|i| NOTIFIED_ROW_KINDS.contains(&i.kind.as_str()))
+        {
+            // SPEC-GAP-42: DSK-NTF-1's `NotificationTarget` lists no team grant or workspace target. The
+            // row's own `OpenTarget` is sent with `backend` added, so the screens open what the row opens.
+            let Ok(mut target) = serde_json::to_value(&item.opens) else {
+                continue;
+            };
+            if let Some(map) = target.as_object_mut() {
+                map.insert(
+                    "backend".to_owned(),
+                    serde_json::Value::String(backend.clone()),
+                );
+            }
+            let key = format!("{}:{target}", item.kind);
+            if now.insert(key.clone()) {
+                fresh.push((key, item.title.clone(), target));
+            }
+        }
+        let mut seen = self.rows.lock().unwrap_or_else(|e| e.into_inner());
+        let notices = fresh
+            .into_iter()
+            .filter(|(key, _, _)| !seen.contains(key))
+            .map(|(_, title, target)| Notice {
+                kind: NoticeKind::Approval,
+                words: Words::NeedsYou { title },
+                server: None,
+                approval: None,
+                target,
+            })
+            .collect();
+        *seen = now;
+        notices
     }
 
     /// The notice `env` raises, if any (step 7.1). `server_name` names a connected server's backend.
@@ -402,5 +458,55 @@ mod tests {
         n.shown(&notice);
         assert_eq!(n.take_on_focus(), Some(notice.target.clone()));
         assert_eq!(n.take_on_focus(), None);
+    }
+
+    fn row(
+        kind: &str,
+        title: &str,
+        opens: ordin_home_search::OpenTarget,
+    ) -> ordin_home_search::WaitingItem {
+        ordin_home_search::WaitingItem {
+            workspace_id: None,
+            kind: kind.to_owned(),
+            title: title.to_owned(),
+            since: Timestamp::now(),
+            opens,
+            run: None,
+        }
+    }
+
+    // spec: ordin-desktop/components/HomeAndSearch#HS-TW-SY-1
+    // spec: ordin-desktop/components/HomeAndSearch#HS-TW-3
+    #[test]
+    fn a_new_team_row_raises_one_notice_and_a_second_read_raises_none() {
+        let n = Notifier::new(backend(1));
+        let ws = WorkspaceId(uuid::Uuid::from_u128(7));
+        let sign_in = row(
+            "team_sync_sign_in",
+            "Sign in again so Supplier keeps in step with your team",
+            ordin_home_search::OpenTarget::Workspace { workspace_id: ws },
+        );
+        let approval = row(
+            "approval",
+            "An approval",
+            ordin_home_search::OpenTarget::Workspace { workspace_id: ws },
+        );
+        let first = n.needs_you_rows(&[sign_in.clone(), approval.clone()]);
+        assert_eq!(first.len(), 1, "only the team row raises a notice here");
+        let notice = &first[0];
+        assert_eq!(notice.kind, NoticeKind::Approval);
+        assert_eq!(
+            notice.words,
+            Words::NeedsYou {
+                title: sign_in.title.clone()
+            }
+        );
+        assert_eq!(notice.target["kind"], "workspace");
+        assert_eq!(notice.target["workspace_id"], ws.to_string());
+        assert_eq!(notice.target["backend"], backend(1).to_string());
+        assert!(n.needs_you_rows(&[sign_in.clone(), approval]).is_empty());
+        // The row leaves, then comes back: it is new again.
+        assert!(n.needs_you_rows(&[]).is_empty());
+        assert_eq!(n.needs_you_rows(&[sign_in]).len(), 1);
     }
 }

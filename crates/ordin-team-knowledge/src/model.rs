@@ -17,6 +17,8 @@ pub enum TeamBusy {
     Getting,
     Sharing,
     Opening,
+    /// **Sync with the team now** (TW-SY-8).
+    Syncing,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -138,6 +140,8 @@ pub struct TeamWorkspaceSharePreview {
     pub knowledge: TeamCounts,
     /// TeamFolder first, then each suitable link.
     pub results_choices: Vec<TeamResultsOption>,
+    /// One offer per `LocalFolder` link of the workspace (TW-SY-9 step 1).
+    pub local_folders: Vec<TeamFolderOffer>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -242,6 +246,52 @@ pub struct TeamWorkspaceStatus {
     pub unsent_results: u32,
     /// Entries of this computer not yet shared.
     pub activity_waiting: u32,
+    /// Where the background sync stands (TW-SY-11).
+    pub sync: TeamSyncStatus,
+    /// Local folders linked to the workspace that the person has not yet answered (TW-SY-9 step 2).
+    pub folders_offered: Vec<TeamFolderOffer>,
+}
+
+// ---- a team workspace stays in step by itself (amendment 2026-12-12, ADR-141) ----
+
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-11
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamSyncStatus {
+    pub state: TeamSyncState,
+    /// When a get last ended with nothing left to share, or with its share sent; None before the first.
+    pub last_synced_at: Option<Timestamp>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TeamSyncState {
+    InStep,
+    Syncing,
+    WaitingForNetwork,
+    Paused,
+    WaitingForReview,
+    ReadOnly,
+    NeedsApproval,
+    SignInNeeded,
+}
+
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-9
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamFolderOffer {
+    pub source_link_id: SourceLinkId,
+    pub display_name: String,
+    /// Files that would be copied.
+    pub files: u32,
+    /// Their size in all.
+    pub total_bytes: u64,
+    /// Names of files over 50 MiB, at most 20.
+    pub too_large_files: Vec<String>,
+    /// How many files are over 50 MiB.
+    pub too_large_count: u32,
+    /// The files to copy exceed 500 MiB in all: the folder stays here.
+    pub folder_too_large: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

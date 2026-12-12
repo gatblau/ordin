@@ -33,3 +33,7 @@ tracing = { workspace = true }
 # Lengths of the description's strings are counted after NFC normalisation (Shared Context 2).
 unicode-normalization = { workspace = true }
 uuid = { workspace = true }
+
+[dev-dependencies]
+# The sync schedule is tested under a paused clock (plan 42 Phase 5).
+tokio = { workspace = true, features = ["test-util"] }

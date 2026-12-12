@@ -1674,6 +1674,11 @@ export interface Dashboard {
 /** What a dashboard is saved as by `dashboards.export` (ScreensModule.md SM-DB-5; amended January 2026; user decision; Approved by the user January 2026). */
 export type DashboardExportFormat = ("pdf" | "pptx" | "xlsx" | "docx");
 
+/** What `dashboards.newest_report` answers: `report` is null when the dashboard has no report yet. */
+export interface DashboardNewestReport {
+  report?: (NewestReport | null);
+}
+
 /** What a refresh started (OrdinHost.md). */
 export type DashboardRefreshStarted = ({
   kind: "run";
@@ -1709,6 +1714,11 @@ export interface DashboardsExportInput {
 export interface DashboardsListInput {
   cursor?: (Cursor | null);
   workspace_id: string;
+}
+
+/** `dashboards.newest_report`: the dashboard's newest report by JA-TD-3. */
+export interface DashboardsNewestReportInput {
+  dashboard_id: string;
 }
 
 /** `dashboards.refresh`. */
@@ -4543,6 +4553,14 @@ export interface NewSlackRule {
   scope: SlackRuleScope;
 }
 
+/** A dashboard's newest report; `refreshed_by` is the colleague's login, set only for a team report. */
+export interface NewestReport {
+  as_of: Timestamp;
+  parts: ReportSection[];
+  refreshed_by?: string | null;
+  title: string;
+}
+
 export interface NotAdoptedFile {
   reason: NotAdoptedReason;
   relative_path: string;
@@ -6283,7 +6301,7 @@ export interface RepositoryProbe {
   suggested_name: string;
 }
 
-export type RepositorySource = "profile" | "person";
+export type RepositorySource = (("profile" | "person") | "team");
 
 export interface RepositorySummary {
   agent_count: number;
@@ -6859,6 +6877,8 @@ export type ServiceEvent = ({
   /** Why the turn ended without an answer; only with `state` `idle` (SVC-WK-2). */
   failure?: (OrdinTurnFailure | null);
   kind: "ordin_turn_changed";
+  /** What Ordin's run is doing now, in the words a helper's run shows (SVC-WK-3). */
+  now?: string | null;
   since: Timestamp;
   state: OrdinTurnState;
   workspace_id: string;
@@ -7810,7 +7830,7 @@ export interface TeamAvailable {
 }
 
 /** The long command now running for a workspace (§H). */
-export type TeamBusy = (("checking" | "getting" | "sharing") | "checking_recall" | "opening");
+export type TeamBusy = (("checking" | "getting" | "sharing") | "checking_recall" | "opening" | "syncing");
 
 export interface TeamCounts {
   changed_facts: number;
@@ -7831,6 +7851,20 @@ export type TeamFolderChoice = ({
   path: string;
   url: string;
 });
+
+/** A local folder offered for copying into the team folder, with what would stay on this computer. */
+export interface TeamFolderOffer {
+  /** 1–200 characters. */
+  display_name: string;
+  files: number;
+  /** More than 500 MiB to copy: the folder stays on this computer. */
+  folder_too_large: boolean;
+  source_link_id: string;
+  too_large_count: number;
+  /** The first 20 files over 50 MiB, by path. */
+  too_large_files: string[];
+  total_bytes: number;
+}
 
 export type TeamFolderRole = "own" | "read";
 
@@ -7926,6 +7960,14 @@ export interface TeamKnowledgeCheckRecallInput {
   ws: string;
 }
 
+/** `team_knowledge.copy_folder`: copy a linked local folder into the team folder, or keep it here. */
+export interface TeamKnowledgeCopyFolderInput {
+  /** True: **Copy to the team folder**; false: **Keep on this computer**. */
+  copy: boolean;
+  source_link_id: string;
+  ws: string;
+}
+
 export interface TeamKnowledgeDeclineGrantInput {
   grant_id: string;
   ws: string;
@@ -7941,6 +7983,10 @@ export interface TeamKnowledgeKeepAsIsInput {
   ws: string;
 }
 
+export interface TeamKnowledgeKeepInStepInput {
+  ws: string;
+}
+
 export interface TeamKnowledgeLeaveWorkspaceInput {
   ws: string;
 }
@@ -7953,11 +7999,19 @@ export interface TeamKnowledgeOpenWorkspaceInput {
   url: string;
 }
 
+export interface TeamKnowledgePauseSyncInput {
+  ws: string;
+}
+
 export interface TeamKnowledgePendingGrantsInput {
   ws: string;
 }
 
 export interface TeamKnowledgeResultsChoicesInput {
+  ws: string;
+}
+
+export interface TeamKnowledgeResumeSyncInput {
   ws: string;
 }
 
@@ -7983,6 +8037,8 @@ export interface TeamKnowledgeShareInput {
 
 export interface TeamKnowledgeShareWorkspaceInput {
   choice: TeamFolderChoice;
+  /** Local folders to copy into the team folder; 0–100, empty when the key is absent. */
+  copy_folders?: string[];
   results: TeamResultsChoice;
   ws: string;
 }
@@ -8039,6 +8095,10 @@ export interface TeamKnowledgeStatusInput {
 
 export interface TeamKnowledgeStopReadingInput {
   folder_id: string;
+  ws: string;
+}
+
+export interface TeamKnowledgeSyncNowInput {
   ws: string;
 }
 
@@ -8133,6 +8193,15 @@ export interface TeamResultsOption {
 
 export type TeamRunOutcome = "completed" | "failed" | "stopped";
 
+/** Where a team workspace's background sync stands (ADR-141). */
+export type TeamSyncState = "in_step" | "syncing" | "waiting_for_network" | "paused" | "waiting_for_review" | "read_only" | "needs_approval" | "sign_in_needed";
+
+/** A team workspace's sync: its state and when it last finished in step. */
+export interface TeamSyncStatus {
+  last_synced_at?: (Timestamp | null);
+  state: TeamSyncState;
+}
+
 /** What **Open a team workspace…** will add; the preview stores nothing. */
 export interface TeamWorkspaceOpenPreview {
   /** With `found`. */
@@ -8160,6 +8229,8 @@ export interface TeamWorkspaceSharePreview {
   folder_name: string;
   /** What the first share would add. */
   knowledge: TeamCounts;
+  /** Local folders that can be copied into the team folder; 0–100. */
+  local_folders: TeamFolderOffer[];
   /** Shared, in the tree's order. */
   places: TeamPlaceLine[];
   /** `TeamFolder` first, then each suitable link. */
@@ -8176,6 +8247,8 @@ export interface TeamWorkspaceStatus {
   activity_waiting: number;
   /** Agents of the description not added here (declined or not found). */
   agents_not_here: TeamAgentLine[];
+  /** Local folders linked to the workspace the person has not yet answered; 0–100. */
+  folders_offered: TeamFolderOffer[];
   pending_grants: number;
   places: TeamPlaceStatus[];
   /** The results place's name. */
@@ -8184,6 +8257,8 @@ export interface TeamWorkspaceStatus {
   results_here_only: boolean;
   /** `proposed` (the first share's card waits) or `team`. */
   state: TeamWorkspaceState;
+  /** Where the background sync stands (ADR-141). */
+  sync: TeamSyncStatus;
   unsent_results: number;
 }
 

@@ -788,12 +788,15 @@ pub(crate) async fn get_team_share(
     row.as_ref().map(team_from).transpose()
 }
 
+/// PSH-SY-5: the earliest share holding `approval`, the one that raised the card.
+// spec: ordin-desktop/components/PushService#PSH-SY-5
 pub(crate) async fn team_share_by_approval(
     pool: &SqlitePool,
     approval: ApprovalId,
 ) -> Result<Option<TeamShareRow>, PushError> {
     let row = dynamic(format!(
-        "SELECT {TEAM_COLUMNS} FROM team_share_submissions WHERE approval_id = ?1"
+        "SELECT {TEAM_COLUMNS} FROM team_share_submissions WHERE approval_id = ?1 \
+         ORDER BY created_at, share_id LIMIT 1"
     ))
     .bind(approval.to_string())
     .fetch_optional(pool)
@@ -855,6 +858,72 @@ pub(crate) async fn update_team_share(
     )
     .bind(u.moves.map(i64::from))
     .bind(u.result_code)
+    .bind(Timestamp::now().to_wire())
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+// ---- a team workspace's standing card (PushService.md amendment 2026-12-12, PSH-SY-2) ----
+
+/// The approval id of the workspace's card still waiting for a decision.
+pub(crate) async fn waiting_team_sync(
+    pool: &SqlitePool,
+    workspace: WorkspaceId,
+) -> Result<Option<ApprovalId>, PushError> {
+    let id: Option<String> = sqlx::query_scalar(
+        "SELECT approval_id FROM team_sync_proposals WHERE workspace_id = ?1 AND state = 'proposed' \
+         ORDER BY created_at LIMIT 1",
+    )
+    .bind(workspace.to_string())
+    .fetch_optional(pool)
+    .await?;
+    id.map(|v| ApprovalId::parse(&v).map_err(|_| corrupt("approval id")))
+        .transpose()
+}
+
+pub(crate) async fn insert_team_sync(
+    pool: &SqlitePool,
+    approval: ApprovalId,
+    workspace: WorkspaceId,
+) -> Result<(), PushError> {
+    sqlx::query(
+        "INSERT INTO team_sync_proposals (approval_id, workspace_id, state, created_at) \
+         VALUES (?1, ?2, 'proposed', ?3)",
+    )
+    .bind(approval.to_string())
+    .bind(workspace.to_string())
+    .bind(Timestamp::now().to_wire())
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// The workspace of a card still `proposed`; `None` for any other approval or state.
+pub(crate) async fn proposed_team_sync(
+    pool: &SqlitePool,
+    approval: ApprovalId,
+) -> Result<Option<WorkspaceId>, PushError> {
+    let id: Option<String> = sqlx::query_scalar(
+        "SELECT workspace_id FROM team_sync_proposals WHERE approval_id = ?1 AND state = 'proposed'",
+    )
+    .bind(approval.to_string())
+    .fetch_optional(pool)
+    .await?;
+    id.map(|v| WorkspaceId::parse(&v).map_err(|_| corrupt("workspace id")))
+        .transpose()
+}
+
+pub(crate) async fn decide_team_sync(
+    pool: &SqlitePool,
+    approval: ApprovalId,
+    state: &str,
+) -> Result<(), PushError> {
+    sqlx::query(
+        "UPDATE team_sync_proposals SET state = ?2, decided_at = ?3 WHERE approval_id = ?1 AND state = 'proposed'",
+    )
+    .bind(approval.to_string())
+    .bind(state)
     .bind(Timestamp::now().to_wire())
     .execute(pool)
     .await?;

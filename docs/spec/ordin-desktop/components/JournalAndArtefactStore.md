@@ -2046,3 +2046,52 @@ Feature: Reading a run's progress so far (JA-PG-1)
     When progress_of(R, 200) is called
     Then it fails with JournalError::Unavailable
 ```
+
+## Amendment 2026-12-12 — A dashboard got from the team (JA-TD-1 to JA-TD-3) (ADR-141 revision 0.99.2; TeamKnowledgeService.md TW-SY-16 to TW-SY-19; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("option 3, amend the design and spec"). **derivedFromHld:** 0.99.2. Source: ADR-141 as amended in revision 0.99.2 (decision 105): a team workspace's dashboards travel in the team folder with what makes them and their newest report, a colleague sees the numbers with their sources and who refreshed them, and the one sync card says the numbers are shared.
+
+- **JA-TD-1 The team report.** New, in `ordin_journal`:
+  `pub struct TeamReport { pub title: String, pub as_of: Timestamp, pub parts: Vec<ReportSection>, pub refreshed_by: String }` (`title` and `parts` within `Report`'s limits; `refreshed_by` 1–39 characters, a GitHub login). A report made on this computer converts to it with `refreshed_by` supplied by the caller. Every write of this amendment appends `dashboard_changed { workspace_id, dashboard_id }`.
+- **JA-TD-2 Keeping a dashboard got from the team.** `pub async fn keep_team_dashboard(&self, workspace_id, dashboard: Option<DashboardId>, name, made_by: DashboardSource, inputs: Vec<InputUsed>, report: Option<TeamReport>) -> Result<Dashboard, JournalError>`. `None` → a new `dashboards` row with `refresh_runs` empty and `kept_at = now`; `Some(id)` → its name, `made_by` and `inputs` replaced (not found → `JRNL_NOT_FOUND`). A name used by another dashboard of the workspace → the name with " (2)", " (3)" and so on appended, cut to 80 characters. `report`: `Some` → upserted into `team_dashboard_reports`; `None` → that row deleted. Also `pub async fn team_dashboard_report(&self, id: DashboardId) -> Result<Option<TeamReport>, JournalError>`. `remove_dashboard` also deletes the row (cascade).
+- **JA-TD-3 The newest report of a dashboard.** The report a dashboard shows and exports is the newer, by `as_of`, of the report of the last of its `refresh_runs` that has one and its team report. ScreensModule.md SM-DB-4 and OrdinDesktop.md DSK-DBX-1 read it this way (SM-TW-SY-9, DSK-TW-SY-5).
+
+### Data Model (additive migration)
+
+Module `journal`, step 6 after step 5, SQLite (`sqlite_v6.sql`) and PostgreSQL (`postgres_v6.sql`, the same columns with `uuid`, `timestamptz` and `jsonb`):
+
+```sql
+CREATE TABLE team_dashboard_reports (
+    dashboard_id  TEXT PRIMARY KEY REFERENCES dashboards(id) ON DELETE CASCADE,
+    title         TEXT NOT NULL,
+    as_of         TEXT NOT NULL,
+    parts         TEXT NOT NULL,          -- JSON, Vec<ReportSection>
+    refreshed_by  TEXT NOT NULL CHECK (length(refreshed_by) BETWEEN 1 AND 39),
+    got_at        TEXT NOT NULL
+);
+```
+
+Rollback (sql-safety): one new table; nothing dropped or rebuilt; forward-only with the pre-migration backup (SA-XC-07).
+
+### Error Table
+
+No new code: a missing dashboard is `JRNL_NOT_FOUND`, a store failure the existing store code.
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Journal — a dashboard got from the team
+
+  Scenario: Happy path — the team report is newer than this computer's (JA-TD-3)
+    Given dashboard D's last refresh here is as of 14:05 and its team report as of 15:20
+    Then D's newest report is the team report
+
+  Scenario: Edge case — a got name already used here (JA-TD-2)
+    Given the workspace holds a dashboard "Supplier spend" of its own
+    When keep_team_dashboard is called with None and "Supplier spend"
+    Then a new dashboard "Supplier spend (2)" is kept
+```
+
+### Gaps
+
+None.

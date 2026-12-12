@@ -843,6 +843,9 @@ impl WorkspaceService {
             "DELETE FROM team_results_folders WHERE workspace_id = ?1",
             "DELETE FROM team_result_files WHERE workspace_id = ?1",
             "DELETE FROM team_pending_grants WHERE workspace_id = ?1",
+            // WS-SY-6: the team documents rows go in the same transaction.
+            "DELETE FROM team_document_files WHERE workspace_id = ?1",
+            "DELETE FROM team_documents_folders WHERE workspace_id = ?1",
             // WS-GR-12: the workspace's groups go with it.
             "DELETE FROM document_groups WHERE workspace_id = ?1",
             "DELETE FROM workspace_places WHERE workspace_id = ?1",

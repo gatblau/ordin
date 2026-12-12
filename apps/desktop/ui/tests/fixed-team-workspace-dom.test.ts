@@ -44,6 +44,11 @@ const button = (label: string): HTMLButtonElement => {
   expect(found, `a button named ${label}`).toBeDefined();
   return found as HTMLButtonElement;
 };
+// SM-TK-4: Leave the team workspace is an item of the panel's ⋯ menu.
+const openTeamMenu = async (): Promise<void> => {
+  document.querySelector<HTMLButtonElement>('[data-testid="team-more"]')?.click();
+  await flush();
+};
 const press = async (label: string): Promise<void> => {
   button(label).click();
   await flush();
@@ -70,6 +75,7 @@ const sharePreview = {
   folder_name: 'acme/supplier-team › knowledge',
   places: [{ key: 'p1', display_name: 'Contracts', kind: 'sharepoint_location' }],
   stays_here: ['Notes'],
+  local_folders: [],
   agents: [{ key: 'a1', name: 'Supplier analyst', access: [{ place_name: 'Contracts', access: 'read_and_change' }] }],
   knowledge: { new_facts: 12, new_pages: 3, changed_facts: 0, changed_pages: 0, removed_facts: 0, removed_pages: 0 },
   results_choices: [
@@ -118,7 +124,7 @@ describe('Share as a team workspace… (SM-TW-2)', () => {
     expect(clean(document.activeElement?.textContent)).toBe('Cancel');
     expect(transport.sentOf('team_knowledge.share_workspace')).toHaveLength(0);
     await press('Share');
-    expect(transport.sentOf('team_knowledge.share_workspace')[0]?.input).toEqual({ ws: WS, choice: { kind: 'link', source_link_id: OWN_LINK }, results: { kind: 'team_folder' } });
+    expect(transport.sentOf('team_knowledge.share_workspace')[0]?.input).toEqual({ ws: WS, choice: { kind: 'link', source_link_id: OWN_LINK }, results: { kind: 'team_folder' }, copy_folders: [] });
     expect(closed()).toBe(1);
     // The panel then shows Preparing your share….
     void unmount(drawn as never);
@@ -598,6 +604,7 @@ describe('Leave the team workspace (SM-TW-10)', () => {
 
   it('Happy path — leaving asks, then leave_workspace is sent and the leaving is announced', async () => {
     const { transport } = await panel((t) => t.on('team_knowledge.leave_workspace', ok({})));
+    await openTeamMenu();
     await press('Leave the team workspace');
     expect(page()).toContain('Leave Q3 supplier review?');
     expect(page()).toContain('It stays on this computer as your own workspace');
@@ -610,6 +617,7 @@ describe('Leave the team workspace (SM-TW-10)', () => {
 
   it('Error — TEAM_SHARE_PENDING is drawn in the confirmation through ErrorLine', async () => {
     await panel((t) => t.on('team_knowledge.leave_workspace', err('TEAM_SHARE_PENDING', 'Your last share is still on its way. Try again when it has gone.')));
+    await openTeamMenu();
     await press('Leave the team workspace');
     await press('Leave');
     expect(page()).toContain('Your last share is still on its way.');

@@ -1171,6 +1171,8 @@ dashboard-refresh = Refresh
 dashboard-refresh-started = { $name } is being made again. It shows here when it's ready.
 dashboard-kept-on = Kept { $date }
 dashboard-as-of = As of { $time }
+# spec: ordin-desktop/components/ScreensModule#SM-TW-SY-9
+dashboard-refreshed-by = Refreshed by { $name }, as of { $time }
 dashboard-none-yet = No report has been made for this dashboard yet.
 dashboard-gone = This dashboard is no longer in this workspace.
 
@@ -1266,3 +1268,35 @@ workflow-history-summary = History · { $versions ->
     *[other] { $versions } versions
    }
 workflow-started = Started. Its progress is open.
+
+## A team workspace stays in step by itself (ScreensModule.md SM-TW-SY-1 to SM-TW-SY-8, ADR-141)
+team-sync-now = Sync with the team now
+team-sync-in-step = In step with your team, { $ago }
+team-sync-in-step-never = Not synced with your team yet
+team-sync-syncing = Syncing…
+team-sync-waiting-network = Waiting for the network
+team-sync-paused = Paused
+team-sync-review = Your team's repository asks for a review before changes arrive
+team-sync-read-only = You can read this workspace; your changes stay on this computer
+team-sync-needs-approval = This workspace isn't kept in step with your team yet.
+team-sync-keep-in-step = Keep in step with the team…
+team-sync-approval-waiting = Waiting for your approval in Needs you
+team-sync-sign-in = Sign in again to keep this workspace in step with your team
+team-sync-pause = Pause syncing
+team-sync-resume = Resume syncing
+team-ws-copy-folder = Copy { $folder } for your team
+team-ws-copy-folder-size = { $files } files, { $size }
+team-ws-copy-folder-too-large = { $folder } is larger than 500 MB, so it stays on this computer.
+team-ws-copy-folder-some-stay = { $count } files are larger than 50 MB and stay on this computer.
+team-ws-folder-offer = { $folder } is on this computer only. Copy it for your team?
+team-ws-folder-copy = Copy to the team folder
+team-ws-folder-keep = Keep on this computer
+team-ws-problem-document-too-large = { $file } is too large to share; it stays on this computer.
+team-ws-problem-workflow-not-taken = The workflow { $name } couldn't be brought here; it's unchanged on this computer.
+team-ws-change-page-changed = changed the page
+team-ws-change-workflow-changed = changed the workflow
+team-ws-change-workflow-removed = removed the workflow
+team-ws-change-document-changed = changed the document
+team-ws-change-document-removed = removed the document
+team-ws-change-dashboard-changed = changed the dashboard
+team-ws-change-dashboard-removed = removed the dashboard

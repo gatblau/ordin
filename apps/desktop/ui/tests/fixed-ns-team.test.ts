@@ -110,14 +110,16 @@ describe('Describe this folder… (step 4)', () => {
     ]);
   });
 
-  it('Describe this folder… is offered on an own folder with read-write access only', async () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-TK-5
+  it('Describe this folder… is not offered while no program answers team_knowledge.set_description', async () => {
     const { state } = await backendWith({ groups: ['team_knowledge', 'workspaces'] });
-    const rw = text(clean(html(TeamPanel, { backend: state, workspaceId: WS, initialStatus: status() })));
-    expect(rw).toContain(t('team-describe'));
-    const ro = text(clean(html(TeamPanel, { backend: state, workspaceId: WS, initialStatus: status({ binding: { folder: 'knowledge', access: 'read_only' } }) })));
-    expect(ro).not.toContain(t('team-describe'));
-    const none = text(clean(html(TeamPanel, { backend: state, workspaceId: WS, initialStatus: status({ binding: null }) })));
-    expect(none).not.toContain(t('team-describe'));
+    const named = `aria-label="${t('team-describe')}"`;
+    const rw = clean(html(TeamPanel, { backend: state, workspaceId: WS, initialStatus: status() }));
+    expect(rw).not.toContain(named);
+    const ro = clean(html(TeamPanel, { backend: state, workspaceId: WS, initialStatus: status({ binding: { folder: 'knowledge', access: 'read_only' } }) }));
+    expect(ro).not.toContain(named);
+    const none = clean(html(TeamPanel, { backend: state, workspaceId: WS, initialStatus: status({ binding: null }) }));
+    expect(none).not.toContain(named);
   });
 
   it('Error path — a refusal is kept by the controller for the dialog to draw', async () => {
@@ -137,7 +139,8 @@ describe('Check how well ordin finds this knowledge (step 7)', () => {
     expect(c.busy).toBe(true);
   });
 
-  it('the panel offers the check, and draws one line per folder with percent = recall_at_5_permille / 10, rounded', async () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-TK-5
+  it('the panel does not offer the check while no program answers it, and still draws a report it has: one line per folder with percent = recall_at_5_permille / 10, rounded', async () => {
     const { state } = await backendWith({ groups: ['team_knowledge', 'workspaces'] });
     const initialStatus = status({
       last_recall_check: {
@@ -148,8 +151,9 @@ describe('Check how well ordin finds this knowledge (step 7)', () => {
         ],
       },
     });
-    const out = text(clean(html(TeamPanel, { backend: state, workspaceId: WS, initialStatus })));
-    expect(out).toContain(t('team-check-recall'));
+    const markup = clean(html(TeamPanel, { backend: state, workspaceId: WS, initialStatus }));
+    const out = text(markup);
+    expect(markup).not.toContain(`aria-label="${t('team-check-recall')}"`);
     expect(out).toContain(t('team-recall-result', { folder: 'acme/supplier-team', percent: 83, checks: 12 }));
     expect(out).toContain(t('team-recall-result', { folder: 'acme/platform-team', percent: 50, checks: 4 }));
   });
@@ -160,11 +164,10 @@ describe('Check how well ordin finds this knowledge (step 7)', () => {
     expect(out).toContain(t('team-recall-no-checks'));
   });
 
-  it('while checking, the busy line shows and the check is disabled', async () => {
+  it('while checking, the busy line shows', async () => {
     const { state } = await backendWith({ groups: ['team_knowledge', 'workspaces'] });
     const markup = clean(html(TeamPanel, { backend: state, workspaceId: WS, initialStatus: status({ busy: 'checking_recall' }) }));
     expect(text(markup)).toContain(t('team-busy-checking-recall'));
-    expect(markup).toMatch(/<button[^>]*disabled[^>]*>\s*[^<]*(Check how well|team-check-recall)/);
   });
 });
 

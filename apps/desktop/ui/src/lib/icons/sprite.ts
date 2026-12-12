@@ -31,6 +31,9 @@ export const ICON_NAMES = [
   // The Code group's file types (SM-CT-2, Approved 2026-12-07): ordin's own drawings, a file with its type's mark.
   'lang-go', 'lang-rust', 'lang-ts', 'lang-js', 'lang-java', 'lang-py', 'lang-json', 'lang-yaml', 'lang-toml',
   'lang-sh', 'lang-sql', 'lang-html', 'lang-css', 'lang-svelte',
+  // VisualDesign.md VD-SY-1: two arrows turning in a circle (ADR-141 item 5).
+  // spec: ordin-desktop/cross-cutting/VisualDesign#VD-SY-1
+  'sync',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

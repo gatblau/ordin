@@ -163,6 +163,8 @@ pub enum CopilotEvent {
     },
     ToolStarted {
         tool: String,
+        /// The file the call names in its `path` argument, when it gives one (CPA-NOW-1).
+        path: Option<String>,
     },
     ToolFinished {
         tool: String,

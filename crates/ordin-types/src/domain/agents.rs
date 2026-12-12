@@ -200,6 +200,9 @@ pub enum AgentFormat {
 pub enum RepositorySource {
     Profile,
     Person,
+    /// One folder's `agents/` of a team's repository (CatalogueService.md CAT-TA-1).
+    // spec: ordin-desktop/components/CatalogueService#CAT-TA-1
+    Team,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

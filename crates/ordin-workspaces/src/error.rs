@@ -31,9 +31,11 @@ pub const ALL_CODES: &[&str] = &[
     "WS_COMMIT_NOT_CONFIRMED",
     "WS_CONFLUENCE_UNAVAILABLE",
     "WS_DATASTORE_UNAVAILABLE",
+    "WS_DOCUMENTS_FOLDER_NOT_FOUND",
     "WS_FILES_FAILED",
     "WS_FILE_NAME_INVALID",
     "WS_FILE_TOO_LARGE",
+    "WS_FOLDER_TOO_LARGE",
     "WS_GIT_REMOTE_INVALID",
     "WS_GRANT_NOT_FOUND",
     "WS_GRANT_PUBLISH_FAILED",
@@ -93,6 +95,14 @@ pub enum WorkspaceError {
     // spec: ordin-desktop/components/WorkspaceService#WS-CC-6
     #[error("WS_COMMIT_NOT_CONFIRMED")]
     CommitNotConfirmed,
+    /// WS-SY-3: a local folder holds more than 500 MiB to copy into the team folder.
+    // spec: ordin-desktop/components/WorkspaceService#WS-SY-3
+    #[error("WS_FOLDER_TOO_LARGE")]
+    FolderTooLarge,
+    /// WS-SY-4: no team documents folder with that key.
+    // spec: ordin-desktop/components/WorkspaceService#WS-SY-4
+    #[error("WS_DOCUMENTS_FOLDER_NOT_FOUND")]
+    DocumentsFolderNotFound,
     #[error("WS_PLACE_REFUSED")]
     PlaceRefused { cause: &'static str },
     #[error("WS_SOURCE_SIGN_IN_NEEDED")]
@@ -186,6 +196,8 @@ impl WorkspaceError {
             WorkspaceError::LinkStateInvalid => "WS_LINK_STATE_INVALID",
             WorkspaceError::NotARepository => "WS_NOT_A_REPOSITORY",
             WorkspaceError::CommitNotConfirmed => "WS_COMMIT_NOT_CONFIRMED",
+            WorkspaceError::FolderTooLarge => "WS_FOLDER_TOO_LARGE",
+            WorkspaceError::DocumentsFolderNotFound => "WS_DOCUMENTS_FOLDER_NOT_FOUND",
             WorkspaceError::PlaceRefused { .. } => "WS_PLACE_REFUSED",
             WorkspaceError::SourceSignInNeeded => "WS_SOURCE_SIGN_IN_NEEDED",
             WorkspaceError::SourceNotConfigured => "WS_SOURCE_NOT_CONFIGURED",

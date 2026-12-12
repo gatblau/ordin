@@ -356,3 +356,34 @@ pub fn history(
     }
     Ok(out)
 }
+
+/// The size of each blob, read from the object header without loading the bytes (TW-SY-1 step 2's
+/// folder total).
+pub fn blob_size(repo: &Repository, oid: Oid) -> Option<u64> {
+    let odb = repo.odb().ok()?;
+    odb.read_header(oid).ok().map(|(size, _)| size as u64)
+}
+
+/// The login in the ` (<login>)` suffix of the author of the newest commit, within `limit` from
+/// `tip`, that changed `path` below `folder` (TW-SY-7 step 2, the revwalk of TW-J step 2).
+pub fn author_login_of(
+    repo: &Repository,
+    tip: Oid,
+    folder: &str,
+    path: &str,
+    limit: usize,
+) -> Option<String> {
+    let commits = history(repo, tip, limit).ok()?;
+    for (oid, parents, author) in commits {
+        let here = blob_at(repo, oid, folder, path);
+        let before = parents
+            .first()
+            .and_then(|p| blob_at(repo, *p, folder, path));
+        if here != before {
+            let inner = author.strip_suffix(')')?;
+            let (_, login) = inner.rsplit_once(" (")?;
+            return Some(login.to_owned());
+        }
+    }
+    None
+}

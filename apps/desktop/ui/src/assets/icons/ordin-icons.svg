@@ -77,4 +77,5 @@
   <symbol id="i-lang-html" viewBox="0 0 16 16"><path d="M4 1.8h5.5L12.5 5v9.2H4z"/><path d="M9.5 1.8V5h3"/><path d="M6.3 8.3L4.9 10l1.4 1.7M9.7 8.3l1.4 1.7-1.4 1.7M8.6 8l-1.2 4"/></symbol>
   <symbol id="i-lang-css" viewBox="0 0 16 16"><path d="M4 1.8h5.5L12.5 5v9.2H4z"/><path d="M9.5 1.8V5h3"/><path d="M6.5 8h-1v4.5h1M8.5 9.5h.01M8.5 11.5h.01M9.8 8h1v4.5h-1"/></symbol>
   <symbol id="i-lang-svelte" viewBox="0 0 16 16"><path d="M4 1.8h5.5L12.5 5v9.2H4z"/><path d="M9.5 1.8V5h3"/><path d="M10 8.4c-.6-.6-2.8-.8-3.4.3-.6 1.2 3.6 1.2 3 2.6-.5 1.1-2.7.9-3.4.3"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 16 16"><path d="M2.83 6.12A5.5 5.5 0 0 1 13.42 7.04"/><path d="M11.73 5.63L13.42 7.04L14.52 5.13"/><path d="M13.17 9.88A5.5 5.5 0 0 1 2.58 8.96"/><path d="M4.27 10.37L2.58 8.96L1.48 10.87"/></symbol>
 </svg>

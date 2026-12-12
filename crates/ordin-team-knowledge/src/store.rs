@@ -282,6 +282,12 @@ pub(crate) async fn delete_binding(pool: &SqlitePool, ws: WorkspaceId) -> Result
 pub(crate) async fn delete_workspace(pool: &SqlitePool, ws: WorkspaceId) -> Result<(), TeamError> {
     let mut tx = pool.begin().await?;
     for (table, column) in [
+        // TW-SY-14.
+        ("team_workspace_workflows", "workspace_id"),
+        ("team_workspace_documents", "workspace_id"),
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-19
+        ("team_workspace_dashboards", "workspace_id"),
+        ("team_sync_files", "workspace_id"),
         ("team_activity", "workspace_id"),
         ("team_workspace_files", "workspace_id"),
         ("team_workspace_places", "workspace_id"),
@@ -666,4 +672,17 @@ pub(crate) async fn set_share_rebuilt(
     .execute(pool)
     .await?;
     Ok(())
+}
+
+/// The approval a share was stored with (TW-SY-6: a share under the standing approval).
+pub(crate) async fn share_approval(pool: &SqlitePool, id: TeamShareId) -> Option<String> {
+    sqlx::query_scalar::<_, Option<String>>(
+        "SELECT approval_id FROM team_knowledge_shares WHERE id = ?1",
+    )
+    .bind(id.to_string())
+    .fetch_optional(pool)
+    .await
+    .ok()
+    .flatten()
+    .flatten()
 }

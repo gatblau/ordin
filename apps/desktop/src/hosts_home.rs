@@ -41,6 +41,32 @@ use crate::hosts::Late;
 const MAX_PAGES: usize = 50;
 
 /// The workspaces not in the bin, or none when the Workspace Service is not built yet.
+/// HS-TW-SY-1: the *Needs you* row of a team workspace whose sign-in to the host expired; `None`
+/// in every other state, so the row leaves at the first read after the state changes.
+// spec: ordin-desktop/components/HomeAndSearch#HS-TW-SY-1
+#[cfg(feature = "team-knowledge")]
+pub(crate) fn team_sign_in_item(
+    workspace_id: WorkspaceId,
+    workspace_name: String,
+    status: &ordin_team_knowledge::TeamKnowledgeStatus,
+    localisation: &ordin_localisation::Localisation,
+) -> Option<WaitingItem> {
+    use ordin_localisation::{ArgValue, MessageArgs};
+    let team = status.team_workspace.as_ref()?;
+    if team.sync.state != ordin_team_knowledge::TeamSyncState::SignInNeeded {
+        return None;
+    }
+    let args = MessageArgs::new().with("workspace", ArgValue::Text(workspace_name));
+    Some(WaitingItem {
+        workspace_id: Some(workspace_id),
+        kind: "team_sync_sign_in".to_owned(),
+        title: localisation.message(ordin_localisation::id::NEEDS_YOU_TEAM_SYNC_SIGN_IN, &args),
+        since: status.last_checked_at.unwrap_or_else(Timestamp::now),
+        opens: OpenTarget::Workspace { workspace_id },
+        run: None,
+    })
+}
+
 async fn live_workspaces(late: &Late) -> Vec<WorkspaceId> {
     match late.workspaces.get() {
         Some(workspaces) => workspaces
@@ -488,6 +514,31 @@ impl JournalReader for DesktopJournalReader {
                         run: None,
                     });
                 }
+            }
+        }
+        // A team workspace whose sign-in to the host expired: one row per workspace, gone at the
+        // first read after the state changes (HS-TW-SY-1). A status that cannot be read is left out.
+        // spec: ordin-desktop/components/HomeAndSearch#HS-TW-SY-1
+        #[cfg(feature = "team-knowledge")]
+        if let (Some(team), Some(workspaces), Some(localisation)) = (
+            self.late.team_knowledge.get(),
+            self.late.workspaces.get(),
+            &self.localisation,
+        ) {
+            let live = workspaces
+                .list(WorkspaceListFilter::NotInBin)
+                .await
+                .unwrap_or_default();
+            for workspace in live {
+                let Ok(status) = team.status(workspace.id).await else {
+                    continue;
+                };
+                items.extend(team_sign_in_item(
+                    workspace.id,
+                    workspace.name,
+                    &status,
+                    localisation,
+                ));
             }
         }
         // Ordin's waiting blocks (SA-CLOSE-01).

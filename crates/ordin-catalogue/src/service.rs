@@ -28,7 +28,8 @@ pub struct CatalogueDeps {
 }
 
 /// Module `catalogue`: migration 1 is the Data Model, migration 2 the Jira place type (ADR-106),
-/// migration 3 the bundled catalogue's digest (CAT-BND-1).
+/// migration 3 the bundled catalogue's digest (CAT-BND-1), migration 4 the team agent sources
+/// (CAT-TA-7).
 /// `postgres` is empty (SA-RECON-06).
 // spec: ordin-desktop/components/CatalogueService#SA-RECON-05
 pub fn migrations() -> ModuleMigrations {
@@ -46,6 +47,8 @@ pub fn migrations() -> ModuleMigrations {
                 "bundled catalogue digest",
                 include_str!("sql/sqlite_v3.sql"),
             ),
+            // spec: ordin-desktop/components/CatalogueService#CAT-TA-7
+            (4, "team agent sources", include_str!("sql/sqlite_v4.sql")),
         ],
         postgres: &[],
     }
@@ -81,6 +84,9 @@ pub(crate) struct Inner {
     pub backoff: Mutex<HashMap<AgentRepositoryId, Backoff>>,
     /// Health lines an ingest found, waiting for the background report that stores them.
     pub pending_health: Mutex<HashMap<AgentRepositoryId, Vec<crate::types::HealthLine>>>,
+    /// The rows of one team source share one clone (CAT-TA-6): their fetches take this lock,
+    /// keyed by the clone's path, one at a time.
+    pub clone_locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
 }
 
 /// The Catalogue Service. Cloning is cheap; every clone is the same service, so one clone can be
@@ -107,6 +113,7 @@ impl CatalogueService {
                 probes: Mutex::new(HashMap::new()),
                 backoff: Mutex::new(HashMap::new()),
                 pending_health: Mutex::new(HashMap::new()),
+                clone_locks: Mutex::new(HashMap::new()),
             }),
         }
     }
@@ -137,6 +144,15 @@ impl CatalogueService {
         Arc::clone(locks.entry(id).or_default())
     }
 
+    pub(crate) fn clone_lock(&self, clone_path: &str) -> Arc<tokio::sync::Mutex<()>> {
+        let mut locks = self
+            .inner
+            .clone_locks
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        Arc::clone(locks.entry(clone_path.to_owned()).or_default())
+    }
+
     pub(crate) async fn repo(&self, id: AgentRepositoryId) -> Result<RepoRow, CatalogueError> {
         repo_by_id(self.pool()?, id)
             .await?
@@ -164,6 +180,24 @@ impl CatalogueService {
             path = path.join(segment);
         }
         path
+    }
+}
+
+impl CatalogueService {
+    /// A team source's own clone, apart from any person's or profile clone of the same repository
+    /// (CAT-TA-2, CAT-TA-6): one folder per (host, repository, branch, folder).
+    pub(crate) fn team_clone_path(&self, source: &crate::types::TeamAgentSource) -> PathBuf {
+        use sha2::Digest;
+        let key = format!(
+            "{}\n{}\n{}\n{}",
+            source.host.to_ascii_lowercase(),
+            source.repository.to_ascii_lowercase(),
+            source.branch,
+            source.folder
+        );
+        let digest = sha2::Sha256::digest(key.as_bytes());
+        let name: String = digest.iter().take(16).map(|b| format!("{b:02x}")).collect();
+        self.clones_root().join("team").join(name)
     }
 }
 

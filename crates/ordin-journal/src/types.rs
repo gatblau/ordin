@@ -3,7 +3,9 @@
 
 use ordin_types::common::InputUsed;
 use ordin_types::domain::places::ArtefactLocation;
-use ordin_types::domain::runs::{DashboardSource, ExternalActionKind, RunState, StepSource};
+use ordin_types::domain::runs::{
+    DashboardSource, ExternalActionKind, Report, ReportSection, RunState, StepSource,
+};
 use ordin_types::num::Sha256Hex;
 use ordin_types::time::Timestamp;
 use ordin_types::wire::minutes::{Minutes, MinutesSource};
@@ -166,6 +168,31 @@ pub struct NewDashboard {
     pub inputs: Vec<InputUsed>,
     /// The run whose report is kept; its report must exist.
     pub run_id: RunId,
+}
+
+/// A dashboard's report got from the team folder, or one made here as it travels there
+/// (JA-TD-1): `title` and `parts` within `Report`'s limits; `refreshed_by` is a GitHub login of 1 to
+/// 39 characters.
+// spec: ordin-desktop/components/JournalAndArtefactStore#JA-TD-1
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamReport {
+    pub title: String,
+    pub as_of: Timestamp,
+    pub parts: Vec<ReportSection>,
+    pub refreshed_by: String,
+}
+
+impl TeamReport {
+    /// A report made on this computer, with `refreshed_by` supplied by the caller (JA-TD-1).
+    pub fn from_report(report: Report, refreshed_by: String) -> TeamReport {
+        TeamReport {
+            title: report.title,
+            as_of: report.as_of,
+            parts: report.parts,
+            refreshed_by,
+        }
+    }
 }
 
 /// Minutes to keep; the Journal mints the id and sets revision 1 (JA-MIN-2).

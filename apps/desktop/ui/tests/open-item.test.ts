@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { AppContext } from '../src/lib/shell/context';
-import { openScreen } from '../src/lib/shell/open-item';
+import { openScreen, openTarget } from '../src/lib/shell/open-item';
 import { ScreenAreaState } from '../src/lib/shell/screen-area.svelte';
 import { SCREEN_IDS } from '../src/lib/shell/screens';
 import { ShellState } from '../src/lib/shell/shell-state.svelte';
@@ -47,5 +47,15 @@ describe('openScreen', () => {
     openScreen(a, LOCAL, WS, SCREEN_IDS.documents);
     expect(a.shell.openWorkspace).toBe(WS);
     expect(a.screens.front(ScreenAreaState.scope(LOCAL, WS))).toBe(SCREEN_IDS.documents);
+  });
+});
+
+describe('openTarget — a team workspace row of Needs you', () => {
+  // HS-TW-SY-1: the `team_sync_sign_in` row opens `OpenTarget::Workspace` — its workspace, no screen of its own.
+  // spec: ordin-desktop/components/HomeAndSearch#HS-TW-SY-1
+  it('Happy path — an expired team sign-in opens its workspace (HS-TW-SY-1)', () => {
+    const a = app();
+    expect(openTarget(a, LOCAL, null, { kind: 'workspace', workspace_id: WS })).toBeNull();
+    expect(a.shell.openWorkspace).toBe(WS);
   });
 });

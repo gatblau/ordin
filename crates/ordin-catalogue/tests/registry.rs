@@ -47,12 +47,12 @@ fn every_code_of_the_registry_this_crate_owns_is_listed() {
 }
 
 #[test]
-fn the_migrations_are_module_catalogue_with_three_sqlite_steps_and_no_postgres_step() {
+fn the_migrations_are_module_catalogue_with_four_sqlite_steps_and_no_postgres_step() {
     let migrations = ordin_catalogue::migrations();
     assert_eq!(migrations.module, "catalogue");
     assert_eq!(
         migrations.sqlite.iter().map(|s| s.0).collect::<Vec<_>>(),
-        [1, 2, 3]
+        [1, 2, 3, 4]
     );
     assert!(migrations.postgres.is_empty());
 }

@@ -79,10 +79,12 @@ export interface ConversationItem {
   /** A waiting item moved into this conversation from the one it replaced (SM-CC-7); drawn at the top. */
   carried?: boolean;
 }
-/** SM-WK-1: Ordin is working on a turn in a workspace, since `since`, doing `doing` when it said. */
+/** SM-WK-1: Ordin is working on a turn in a workspace, since `since`, doing `doing` when it said.
+ *  SM-WK-3: `now` is the latest progress line of Ordin's run. */
 export interface OrdinWorking {
   since: string;
   doing?: string;
+  now?: string;
 }
 export interface NeedsYouGroup {
   workspace_id: string | null;
@@ -368,7 +370,12 @@ export class BackendState implements HasGroups {
         // spec: ordin-desktop/components/ScreensModule#SM-RF-2
         if (e.state === 'idle' && e.failure != null) this.ordinTurnFailure.set(e.workspace_id, e.failure);
         else this.ordinTurnFailure.delete(e.workspace_id);
-        if (e.state === 'working') this.ordinWorking.set(e.workspace_id, { since: e.since, ...(e.doing != null ? { doing: e.doing } : {}) });
+        if (e.state === 'working') this.ordinWorking.set(e.workspace_id, {
+            since: e.since,
+            ...(e.doing != null ? { doing: e.doing } : {}),
+            // spec: ordin-desktop/components/ScreensModule#SM-WK-3
+            ...(e.now != null ? { now: e.now } : {}),
+          });
         else this.ordinWorking.delete(e.workspace_id);
         return true;
       case 'place_changed': // ScreensModule.md SM-FO-11

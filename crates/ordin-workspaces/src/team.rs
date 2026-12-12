@@ -829,7 +829,11 @@ impl WorkspaceService {
     }
 
     /// The size of a file of the results folder, read from the folder itself.
-    async fn result_size(&self, place: PlaceId, path: &str) -> Result<u64, WorkspaceError> {
+    pub(crate) async fn result_size(
+        &self,
+        place: PlaceId,
+        path: &str,
+    ) -> Result<u64, WorkspaceError> {
         let root = PathBuf::from(self.files.place(place).await.map_err(file_failed)?.path);
         let target = root.join(path);
         tokio::task::spawn_blocking(move || std::fs::metadata(target).map(|m| m.len()))
@@ -1170,6 +1174,19 @@ impl WorkspaceService {
         .execute(&mut *tx)
         .await?;
         sqlx::query("DELETE FROM team_result_files WHERE workspace_id = ?1")
+            .bind(&ws)
+            .execute(&mut *tx)
+            .await?;
+        // WS-SY-6: each team documents folder stays a place of the workspace, as an ordinary folder.
+        // spec: ordin-desktop/components/WorkspaceService#WS-SY-6
+        sqlx::query(
+            "UPDATE team_documents_folders SET ended_at = ?2 WHERE workspace_id = ?1 AND ended_at IS NULL",
+        )
+        .bind(&ws)
+        .bind(&now)
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query("DELETE FROM team_document_files WHERE workspace_id = ?1")
             .bind(&ws)
             .execute(&mut *tx)
             .await?;

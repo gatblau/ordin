@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (the SharePoint item types are named `SharePointItem`, `SharePointItemRef` and `SharePointVersion`, apart from the Confluence Adapter's `RemoteItem` family, so each has one name in the generated screen types) · amended 2026-01-10 (automatic Confluence publishing off where an agent that can run commands may change a linked folder, SA-WS-AUTO-01 to 03; approved by the user on 2026-01-10; G-AUTO-1 closed by ServiceApi.md SVC-AUTO-1 and ScreensModule.md SM-SF-7 and SM-SF-10, Approved by the user 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended January 2026 (a team workspace: the results folder, links from a description, waiting grants, WS-TW-1 to WS-TW-9, ADR-121; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (links filed in the own folder's folders, WS-LF-1 to WS-LF-9; Approved) · amended 2026-02-28 (the Documents tree as groups, WS-GR-1 to WS-GR-13, ADR-130; Approved) · amended 2026-12-06 (workflows may commit to their own branch, WS-CC-1 to WS-CC-6; Approved by the user 2026-12-06) · amended 2026-12-06 (one link by id, WS-LINK-1; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.1
 > **Crate:** `ordin-workspaces` · **Build phase:** 6 · **Programs:** D P
 > **Dependencies:** File Service, Confluence Adapter, SharePoint Adapter, Jira Adapter (amended January 2026, ADR-106), Rules Engine, Journal
 
@@ -2596,6 +2596,107 @@ Feature: On by default (WS-DR-1, WS-DR-2)
   Scenario: Turning it off is kept
     Given set_autonomy(workspace_id, false) was called
     Then principles(workspace_id) reads autonomy_on false
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-12 — Copied local folders of a team workspace (WS-SY-1 to WS-SY-7) (ADR-141; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all recommendations, then run /breakdown"), after the Phase 6 audit of 2026-12-12 passed; ADR-141 approved 2026-12-12 ("approve, run /spec"). **derivedFromHld:** 0.99.1. Source: ADR-141 item 1 (*Local document folders*: offered for copying into the team folder; files over 50 MB and folders over 500 MB stay on this computer). Counterpart: `TeamKnowledgeService.md` TW-SY-1, TW-SY-2, TW-SY-9, TW-SY-14 (its `TeamWorkspaces` additions). The pattern is the results folder's (WS-TW-1, WS-TW-3, WS-TW-4): a `working_copy` place under ordin's reserved folder, written from the team with `store_fetched`, watched for this person's changes. Every other rule stays in force.
+>
+> Evidence read: WS-TW-1 to WS-TW-9 and the migration step 4 tables (`team_results_folders`, `team_result_files`); `SourceLink { id, workspace_id, kind, origin_location, display_name, place_id, state, … }`, `SourceLinkKind::LocalFolder`, `remove_link`, `grants` → `FolderGrant { grantee, place_id, access, … }`, `set_grant`; FileService.md (`list_folder(place_id, folder, sort, cursor) → Page<FileEntry>`, a folder entry's path ending with `/`; `read_file`; `store_fetched` into a `working_copy` place only; `current_version`; `move_to_bin`; `add_place`; `watch`); `crates/ordin-workspaces/src/sql/` (`sqlite_v1.sql` to `sqlite_v7.sql`).
+
+```rust
+pub struct LocalFolderSurvey {
+    pub files: u32, pub total_bytes: u64,                       // files ≤ 50 MiB, which would be copied
+    pub too_large: Vec<(String /* path */, u64 /* bytes */)>,   // files over 50 MiB
+    pub folder_too_large: bool,                                 // total_bytes > 500 MiB
+    pub unshareable_paths: u32,                                 // files whose path breaks WS-TW-9 (never copied)
+}
+pub struct LocalFolderCopied { pub place: Place, pub copied: u32, pub left_here: Vec<String> }
+pub struct TeamDocumentsFolder { pub key: String, pub place_id: PlaceId, pub name: String }
+pub struct TeamDocumentFile { pub key: String, pub path: String, pub sha256: Sha256Hex, pub size_bytes: u64, pub removed: bool }
+pub const TEAM_DOCUMENT_MAX_BYTES: u64 = 52_428_800;           // 50 MiB
+pub const TEAM_DOCUMENTS_FOLDER_MAX_BYTES: u64 = 524_288_000;  // 500 MiB
+```
+
+`WorkspaceError` gains `#[error("WS_FOLDER_TOO_LARGE")] FolderTooLarge` and `#[error("WS_DOCUMENTS_FOLDER_NOT_FOUND")] DocumentsFolderNotFound`, both permanent.
+
+- **WS-SY-1 The team documents folder** (`make_team_documents_folder(id, key, name)`, `team_documents_folders(id)`). The workspace must be active (`WS_NOT_ACTIVE`); a `team_results_folders` row with `ended_at` NULL must exist, else `WS_NOT_TEAM`; `key` 36 characters, `name` 1–120 characters (`Invalid("SRC_NAME_INVALID")`). A `team_documents_folders` row for `(id, key)` with `ended_at` NULL → its place (idempotent; a changed `name` renames the place with `files.rename_place`). Otherwise create `<documents>/ordin/Linked copies/team-documents-<WorkspaceId>/<key>/`, `files.add_place(AddPlace { path, friendly_name: Some(name), kind: PlaceKind::WorkingCopy })`, insert `workspace_places` and the row, `files.watch([place])`. A `FileError` → `WS_FILES_FAILED`, nothing stored. Journal `team_documents_folder_made {workspace_id}`. `team_documents_folders(id)` → the rows with `ended_at` NULL, by `name`.
+- **WS-SY-2 The survey** (`survey_local_folder(id, link)`). The link must be a `LocalFolder` link of `id` in state `Active` with a `place_id` (else `WS_LINK_NOT_FOUND`). Walk the place with `files.list_folder(place, folder, FolderSort::NameAsc, cursor)` from `""`, page by page and into every entry whose path ends with `/`, at most 100,000 entries (more → `folder_too_large = true`). Each file whose path breaks WS-TW-9 counts in `unshareable_paths`; each file over `TEAM_DOCUMENT_MAX_BYTES` goes to `too_large`; the others count in `files` and `total_bytes`. `folder_too_large = total_bytes > TEAM_DOCUMENTS_FOLDER_MAX_BYTES`. Nothing is stored.
+- **WS-SY-3 Copying** (`copy_local_folder(id, link, key)`). The survey of WS-SY-2; `folder_too_large` → `WS_FOLDER_TOO_LARGE`, nothing changed. Then WS-SY-1 with the link's `display_name`; each surveyed file ≤ 50 MiB with a WS-TW-9 path: `files.read_file(link_place, path)` then `files.store_fetched(team_place, path, bytes, None, now)`, recorded in `team_document_files` with `sha256`, `synced_sha256` NULL and `sent_sha256` NULL (unsent). Then each grant of `grants(id)` on the link's place → `set_grant(id, grantee, team_place, Some(access))`; then `remove_link(link)` (its grants go with it). The folder on disk and its files are not changed. A failure before `remove_link` → the team place and its rows are removed again (`files.remove_place`), the link is unchanged, `WS_FILES_FAILED`. Returns `LocalFolderCopied { place, copied, left_here: <too_large paths, then unshareable paths> }`. Journal `local_folder_copied {workspace_id, files}`; append `workspace_changed`.
+- **WS-SY-4 Changes here** (as WS-TW-3 for the results folder). A `PlaceChange` on a team documents folder's place: `Created` or `Modified` → `files.current_version(place, path)`; its hash equal to the row's `synced_sha256` → nothing; else upsert `team_document_files { workspace_id, key, path, sha256, size_bytes, changed_at }`. `Removed` → the row is kept with `removed = 1`, so the next share deletes the file from the team folder; `Renamed { from }` → `from` marked removed and `path` upserted. `unsent_documents(id)` → rows whose `sha256` differs from `sent_sha256` or that are `removed = 1` with `sent_sha256` set, by `key` then `path` (a removed row carries `removed: true` and `size_bytes = 0`). `read_document(id, key, path)` → `files.read_file(place, path)?.bytes`. `mark_documents_sent(id, sent)` → `sent_sha256` per row; a removed row that is sent is deleted. Paths follow WS-TW-9 (`WS_RESULT_PATH_INVALID`); an unknown `key` → `WS_DOCUMENTS_FOLDER_NOT_FOUND`.
+- **WS-SY-5 Documents from the team.** `store_team_document(id, key, path, bytes)`: WS-TW-9 (`WS_RESULT_PATH_INVALID`); `bytes.len()` ≤ `TEAM_DOCUMENT_MAX_BYTES`, else `WS_FILE_TOO_LARGE`; `files.store_fetched(place, path, bytes, None, now)` → its hash written as `sha256`, `sent_sha256` and `synced_sha256`, so WS-SY-4 ignores the change it causes. `remove_team_document(id, key, path)` → `files.move_to_bin(place, path)` (restorable from ordin's Bin) and the row deleted. A `FileError` → `WS_FILES_FAILED`.
+- **WS-SY-6 The end of a team workspace.** `end_team` (WS-TW-7) also sets `ended_at` on every `team_documents_folders` row of the workspace and deletes its `team_document_files` rows; each team documents folder stays a place of the workspace with every file and grant, as an ordinary folder. `delete_from_bin` (WS-TW-8) also deletes both tables' rows in its transaction.
+- **WS-SY-7 Migration** — the next step after the latest in `SQLITE_MIGRATIONS` (`crates/ordin-workspaces/src/sql/` holds steps 1 to 7, so step 8 at the time of writing), `(8, "team documents", include_str!("sql/sqlite_v8.sql"))`:
+
+  ```sql
+  CREATE TABLE team_documents_folders (
+      workspace_id  TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+      key           TEXT NOT NULL CHECK (length(key) = 36),
+      place_id      TEXT NOT NULL,
+      name          TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
+      created_at    TEXT NOT NULL,
+      ended_at      TEXT,
+      PRIMARY KEY (workspace_id, key)
+  );
+  CREATE TABLE team_document_files (
+      workspace_id   TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+      key            TEXT NOT NULL,
+      path           TEXT NOT NULL CHECK (length(CAST(path AS BLOB)) BETWEEN 1 AND 1024),
+      sha256         TEXT NOT NULL CHECK (length(sha256) = 64),
+      size_bytes     INTEGER NOT NULL CHECK (size_bytes >= 0),
+      sent_sha256    TEXT,
+      synced_sha256  TEXT,
+      removed        INTEGER NOT NULL DEFAULT 0 CHECK (removed IN (0,1)),
+      changed_at     TEXT NOT NULL,
+      PRIMARY KEY (workspace_id, key, path),
+      FOREIGN KEY (workspace_id, key) REFERENCES team_documents_folders(workspace_id, key) ON DELETE CASCADE
+  );
+  ```
+
+  Additive (two new tables); forward-only with the pre-migration backup (SA-XC-07). WS-PR-2 (ADR-128) names its own step 5, which `sqlite_v5.sql` already holds for link filing (WS-LF-9); ADR-128's tables take the next free step when they are built, after this one.
+
+**Callers** (additions): every method above — the Team Knowledge Service, through the program's `TeamWorkspaces` implementation, one for one (OrdinDesktop.md DSK-TW-SY-1).
+
+### Error Table (rows added)
+
+| Condition | Code | Retryable |
+|---|---|---|
+| The folder holds more than 500 MiB to copy | `WS_FOLDER_TOO_LARGE` | no |
+| No team documents folder with that key | `WS_DOCUMENTS_FOLDER_NOT_FOUND` | no |
+| The workspace is not a team workspace | `WS_NOT_TEAM` (existing) | no |
+| A path breaks WS-TW-9 | `WS_RESULT_PATH_INVALID` (existing) | no |
+| A document from the team over 50 MiB | `WS_FILE_TOO_LARGE` (existing) | no |
+| The File Service failed | `WS_FILES_FAILED` (existing) | as the File Service says |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Workspace Service — copied local folders (ADR-141)
+
+  Scenario: Happy path — a local folder is copied and its grants follow (WS-SY-3)
+    Given team workspace W links the local folder "Contracts" with 2 files and the agent "Supplier analyst" holds read and change on it
+    When copy_local_folder is called for that link with a new key
+    Then a team documents folder "Contracts" holds the 2 files, both unsent
+    And "Supplier analyst" holds read and change on it
+    And the local folder link is removed and the folder on disk is unchanged
+
+  Scenario: Error — a folder over 500 MiB (WS-SY-3)
+    Given the local folder "Scans" holds 620 MiB of files of 10 MiB each
+    When copy_local_folder is called for it
+    Then it fails with WS_FOLDER_TOO_LARGE and the link is unchanged
+
+  Scenario: Edge case — a file from the team is not sent back (WS-SY-5)
+    When store_team_document stores "terms.md" in the folder with key K
+    Then unsent_documents does not list "terms.md"
+
+  Scenario: Edge case — a file removed here is sent as a removal (WS-SY-4)
+    Given "terms.md" was sent to the team
+    When the person deletes it from the team documents folder
+    Then unsent_documents lists "terms.md" as removed
 ```
 
 ### Gaps

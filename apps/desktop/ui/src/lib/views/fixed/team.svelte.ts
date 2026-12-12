@@ -5,7 +5,8 @@
 //
 // spec: ordin-desktop/components/ScreensModule#ADR-103
 // spec: ordin-desktop/components/ScreensModule#SM-NS-13
-import type { AdoptEdit, AdoptItem, AdoptResult, ServiceError, SourceLink, TeamFolderChoice, TeamKnowledgeStatus, TeamResultsChoice, TeamResultsChoices, TeamWorkspaceSharePreview } from '../../service-api/types.gen';
+import type { AdoptEdit, AdoptItem, AdoptResult, ServiceError, SourceLink, TeamFolderChoice, TeamFolderOffer, TeamKnowledgeStatus, TeamResultsChoice, TeamResultsChoices, TeamSyncStatus, TeamWorkspaceSharePreview } from '../../service-api/types.gen';
+import { formatLocale, formatNumber } from '../../format/intl';
 import { t } from '../../i18n/fluent';
 import { Announcer, type Handle } from './util';
 
@@ -84,6 +85,12 @@ export function teamErrorMessage(code: string): { id: string; action: ServiceErr
     // spec: ordin-desktop/components/ScreensModule#SM-TW-11
     case 'TEAM_WS_FOLDER_TAKEN':
       return { id: 'team-ws-error-folder-taken', action: null };
+    // SM-TW-SY-7: drawn by `ErrorLine` with their owner's sentence.
+    // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-7
+    case 'TEAM_WS_SYNC_PAUSED':
+      return { id: 'error-team-ws-sync-paused', action: null };
+    case 'TEAM_WS_FOLDER_TOO_LARGE':
+      return { id: 'error-team-ws-folder-too-large', action: null };
     default:
       return { id: 'error-svc-internal', action: 'try_again' };
   }
@@ -106,6 +113,62 @@ export function adoptEdit(kind: AdoptItem['kind'], was: AdoptText, now: AdoptTex
     if (now.body !== was.body) edit.body = now.body;
   }
   return Object.keys(edit).length === 0 ? null : edit;
+}
+
+/**
+ * SM-TW-SY-2: `last_synced_at` as relative time in the person's locale ("2 min ago"), counted in whole
+ * minutes (seconds below a minute), hours and days.
+ */
+export function syncAgo(at: string, now: number = Date.now()): string {
+  const seconds = Math.max(0, Math.round((now - Date.parse(at)) / 1000));
+  const format = new Intl.RelativeTimeFormat(formatLocale(), { numeric: 'always', style: 'short' });
+  if (seconds < 60) return format.format(-seconds, 'second');
+  if (seconds < 3600) return format.format(-Math.floor(seconds / 60), 'minute');
+  if (seconds < 86400) return format.format(-Math.floor(seconds / 3600), 'hour');
+  return format.format(-Math.floor(seconds / 86400), 'day');
+}
+
+/** One status line of SM-TW-SY-2: its message id and arguments. */
+export interface SyncLine {
+  id: string;
+  args: Record<string, string>;
+}
+
+/**
+ * SM-TW-SY-2: the one status line drawn from `team_workspace.sync`. `keepInStepSent` turns
+ * `team-sync-needs-approval` into `team-sync-approval-waiting` once **Keep in step with the team…** is sent.
+ */
+// spec: ordin-desktop/components/ScreensModule#SM-TW-SY-2
+export function syncLine(sync: TeamSyncStatus, keepInStepSent = false, now: number = Date.now()): SyncLine {
+  switch (sync.state) {
+    case 'in_step':
+      return sync.last_synced_at == null ? { id: 'team-sync-in-step-never', args: {} } : { id: 'team-sync-in-step', args: { ago: syncAgo(sync.last_synced_at, now) } };
+    case 'syncing':
+      return { id: 'team-sync-syncing', args: {} };
+    case 'waiting_for_network':
+      return { id: 'team-sync-waiting-network', args: {} };
+    case 'paused':
+      return { id: 'team-sync-paused', args: {} };
+    case 'waiting_for_review':
+      return { id: 'team-sync-review', args: {} };
+    case 'read_only':
+      return { id: 'team-sync-read-only', args: {} };
+    case 'needs_approval':
+      return { id: keepInStepSent ? 'team-sync-approval-waiting' : 'team-sync-needs-approval', args: {} };
+    case 'sign_in_needed':
+      return { id: 'team-sync-sign-in', args: {} };
+  }
+}
+
+/** SM-TW-SY-4 / SM-TW-SY-5: a folder's size in the person's locale (kB, MB or GB, one decimal at most). */
+export function folderSize(bytes: number): string {
+  const [value, unit] = bytes >= 1e9 ? [bytes / 1e9, 'gigabyte'] : bytes >= 1e6 ? [bytes / 1e6, 'megabyte'] : [bytes / 1e3, 'kilobyte'];
+  return formatNumber(value, { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: 1 });
+}
+
+/** SM-TW-SY-4 / SM-TW-SY-5: `team-ws-copy-folder-size` of one offered folder. */
+export function folderSizeLine(folder: TeamFolderOffer): string {
+  return t('team-ws-copy-folder-size', { files: folder.files, size: folderSize(folder.total_bytes) });
 }
 
 /** What a finished share or get carried, for `team-share-outcome` and `team-get-outcome`. */
@@ -275,9 +338,37 @@ export class TeamController {
     return out.result;
   }
 
-  /** **Share** of the share dialog: answers at once with `busy: sharing`; the card arrives in *Needs you*. */
-  shareWorkspace(choice: TeamFolderChoice, results: TeamResultsChoice): Promise<boolean> {
-    return this.#send(() => this.#handle.call('team_knowledge.share_workspace', { ws: this.workspaceId, choice, results }));
+  /**
+   * **Share** of the share dialog: answers at once with `busy: sharing`; the card arrives in *Needs you*.
+   * `copyFolders` holds the local folders the person checked (SM-TW-SY-4).
+   */
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-4
+  shareWorkspace(choice: TeamFolderChoice, results: TeamResultsChoice, copyFolders: string[] = []): Promise<boolean> {
+    return this.#send(() => this.#handle.call('team_knowledge.share_workspace', { ws: this.workspaceId, choice, results, copy_folders: copyFolders }));
+  }
+
+  /** SM-TW-SY-1 **Sync with the team now**. */
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-1
+  syncNow(): Promise<boolean> {
+    return this.#send(() => this.#handle.call('team_knowledge.sync_now', { ws: this.workspaceId }));
+  }
+  /** SM-TW-SY-3 **Pause syncing**; no confirmation, **Resume syncing** undoes it. */
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-3
+  pauseSync(): Promise<boolean> {
+    return this.#send(() => this.#handle.call('team_knowledge.pause_sync', { ws: this.workspaceId }));
+  }
+  /** SM-TW-SY-3 **Resume syncing**. */
+  resumeSync(): Promise<boolean> {
+    return this.#send(() => this.#handle.call('team_knowledge.resume_sync', { ws: this.workspaceId }));
+  }
+  /** SM-TW-SY-2 **Keep in step with the team…**: raises the standing card in *Needs you*. */
+  keepInStep(): Promise<boolean> {
+    return this.#send(() => this.#handle.call('team_knowledge.keep_in_step', { ws: this.workspaceId }));
+  }
+  /** SM-TW-SY-5 **Copy to the team folder** (`copy: true`) or **Keep on this computer** (`copy: false`). */
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-5
+  copyFolder(sourceLinkId: string, copy: boolean): Promise<boolean> {
+    return this.#send(() => this.#handle.call('team_knowledge.copy_folder', { ws: this.workspaceId, source_link_id: sourceLinkId, copy }));
   }
 
   /**

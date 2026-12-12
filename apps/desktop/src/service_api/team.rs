@@ -164,9 +164,10 @@ mod built {
         ) -> Result<api::TeamKnowledgeStatus, ServiceError> {
             let choice = self.restate(i.choice)?;
             let results = self.restate(i.results)?;
+            // spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-2
             let s = self
                 .team()?
-                .share_workspace(i.ws, choice, results)
+                .share_workspace(i.ws, choice, results, i.copy_folders)
                 .await
                 .map_err(|e| self.module_error(e))?;
             self.team_status(s)
@@ -311,6 +312,69 @@ mod built {
                 .map_err(|e| self.module_error(e))?;
             Ok(Done {})
         }
+
+        // ---- a team workspace stays in step by itself (ADR-141) ----
+
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-TW-SY-3
+        pub(crate) async fn tk_sync_now(
+            &self,
+            i: api::TeamKnowledgeSyncNowInput,
+        ) -> Result<api::TeamKnowledgeStatus, ServiceError> {
+            let s = self
+                .team()?
+                .sync_now(i.ws)
+                .await
+                .map_err(|e| self.module_error(e))?;
+            self.team_status(s)
+        }
+
+        pub(crate) async fn tk_pause_sync(
+            &self,
+            i: api::TeamKnowledgePauseSyncInput,
+        ) -> Result<api::TeamKnowledgeStatus, ServiceError> {
+            let s = self
+                .team()?
+                .pause_sync(i.ws)
+                .await
+                .map_err(|e| self.module_error(e))?;
+            self.team_status(s)
+        }
+
+        pub(crate) async fn tk_resume_sync(
+            &self,
+            i: api::TeamKnowledgeResumeSyncInput,
+        ) -> Result<api::TeamKnowledgeStatus, ServiceError> {
+            let s = self
+                .team()?
+                .resume_sync(i.ws)
+                .await
+                .map_err(|e| self.module_error(e))?;
+            self.team_status(s)
+        }
+
+        pub(crate) async fn tk_keep_in_step(
+            &self,
+            i: api::TeamKnowledgeKeepInStepInput,
+        ) -> Result<api::TeamKnowledgeStatus, ServiceError> {
+            let s = self
+                .team()?
+                .keep_in_step(i.ws)
+                .await
+                .map_err(|e| self.module_error(e))?;
+            self.team_status(s)
+        }
+
+        pub(crate) async fn tk_copy_folder(
+            &self,
+            i: api::TeamKnowledgeCopyFolderInput,
+        ) -> Result<api::TeamKnowledgeStatus, ServiceError> {
+            let s = self
+                .team()?
+                .copy_folder(i.ws, i.source_link_id, i.copy)
+                .await
+                .map_err(|e| self.module_error(e))?;
+            self.team_status(s)
+        }
     }
 }
 
@@ -351,5 +415,10 @@ mod absent {
         tk_results_choices: api::TeamKnowledgeResultsChoicesInput => api::TeamResultsChoices;
         tk_set_results_place: api::TeamKnowledgeSetResultsPlaceInput => api::TeamKnowledgeStatus;
         tk_leave_workspace: api::TeamKnowledgeLeaveWorkspaceInput => Done;
+        tk_sync_now: api::TeamKnowledgeSyncNowInput => api::TeamKnowledgeStatus;
+        tk_pause_sync: api::TeamKnowledgePauseSyncInput => api::TeamKnowledgeStatus;
+        tk_resume_sync: api::TeamKnowledgeResumeSyncInput => api::TeamKnowledgeStatus;
+        tk_keep_in_step: api::TeamKnowledgeKeepInStepInput => api::TeamKnowledgeStatus;
+        tk_copy_folder: api::TeamKnowledgeCopyFolderInput => api::TeamKnowledgeStatus;
     }
 }

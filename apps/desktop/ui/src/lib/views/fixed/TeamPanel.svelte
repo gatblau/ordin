@@ -6,6 +6,7 @@
   // spec: ordin-desktop/components/ScreensModule#SM-NS-13
   // spec: ordin-desktop/components/ScreensModule#SM-TK-1
   // spec: ordin-desktop/components/ScreensModule#SM-TK-2
+  // spec: ordin-desktop/components/ScreensModule#SM-TK-4
   //
   // A team workspace (SM-TW-2, SM-TW-4, SM-TW-5, SM-TW-6, SM-TW-10, SM-TW-11) adds its header, its lines,
   // the waiting access cards and **Leave the team workspace**. Knowledge-only sharing is no longer offered
@@ -13,6 +14,16 @@
   // points at the side tree's **Share** link (SM-TK-2), and a workspace that already shares its knowledge
   // keeps working and is offered **Share the whole workspace** (SM-TW-14), which opens the team-workspace
   // share dialog.
+  //
+  // A team workspace stays in step by itself (SM-TW-SY-1 to SM-TW-SY-7, ADR-141): in a team workspace
+  // (state `team`) the panel draws no Share or Get button; its tool row starts with **Sync with the team
+  // now**, with one status line beside it, and its ⋯ menu holds **Pause syncing** or **Resume syncing**
+  // before **Leave the team workspace**. A local folder linked later is offered once.
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-1
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-2
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-3
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-5
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-6
   import { onMount } from 'svelte';
 
   import { answers } from '../../backend/groups';
@@ -25,7 +36,7 @@
   import type { BackendState } from '../../store/backend-state.svelte';
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import ErrorLine from '../ErrorLine.svelte';
-  import { TeamController, splitFolderAddress, teamErrorMessage } from './team.svelte';
+  import { folderSizeLine, splitFolderAddress, syncLine, TeamController, teamErrorMessage } from './team.svelte';
   import TeamGrantCard from './TeamGrantCard.svelte';
   import { offersTeamWorkspace, PLACE_STATE_MESSAGE, TeamGrants, teamWorkspaceProblem } from './team-workspace.svelte';
   import TeamWorkspaceShareDialog from './TeamWorkspaceShareDialog.svelte';
@@ -62,8 +73,12 @@
   // SM-UP-1: nothing is drawn or sent when the backend does not answer the team knowledge group.
   const available = answers(backend, 'team_knowledge.status');
 
+  // SM-TW-SY-2: the relative time is drawn again every 60 s while the panel shows.
+  let now = $state(Date.now());
   onMount(() => {
     if (available) void c.load();
+    const timer = setInterval(() => (now = Date.now()), 60_000);
+    return () => clearInterval(timer);
   });
   $effect(() => {
     void revision;
@@ -95,6 +110,21 @@
   // spec: ordin-desktop/components/ScreensModule#SM-TW-4
   // spec: ordin-desktop/components/ScreensModule#SM-TW-5
   // spec: ordin-desktop/components/ScreensModule#SM-TW-10
+  // SM-TW-SY-1: a team workspace past its first card keeps in step by itself; no Share or Get is drawn.
+  const syncing = $derived(teamWs !== null && teamWs.state === 'team');
+  // SM-TW-SY-2: **Keep in step with the team…** was sent, so its card waits in Needs you.
+  let keepSent = $state(false);
+  const sync = $derived(syncing && teamWs !== null ? syncLine(teamWs.sync, keepSent, now) : null);
+  const paused = $derived(teamWs?.sync.state === 'paused');
+  // SM-TW-SY-5: refusals of Copy / Keep, under the folder's line.
+  let offerErrors = $state<Record<string, ServiceError | null>>({});
+  async function answerOffer(sourceLinkId: string, copy: boolean): Promise<void> {
+    const ok = await c.copyFolder(sourceLinkId, copy);
+    offerErrors[sourceLinkId] = ok ? null : c.error;
+  }
+  async function keepInStep(): Promise<void> {
+    if (await c.keepInStep()) keepSent = true;
+  }
   const offersShare = $derived(offersTeamWorkspace(backend, 'team_knowledge.share_workspace'));
   const workspaceName = $derived(backend.workspaces.find((w) => w.id === workspaceId)?.name ?? '');
   // SM-TK-2: a workspace with nothing shared (no own folder, no read folder, not a team workspace) shows
@@ -162,6 +192,29 @@
     describing = false;
   }
 
+  // SM-TK-4: the panel's tools and its ⋯ menu.
+  // SM-TK-5: a tool is drawn only when its command is answered. No program of this release answers these three
+  // (the desktop serves the own folder only), so they are not drawn; `answers` covers a whole group, not one command.
+  // spec: ordin-desktop/components/ScreensModule#SM-TK-5
+  const UNANSWERED: ReadonlySet<string> = new Set(['team_knowledge.set_description', 'team_knowledge.check_recall', 'team_knowledge.add_read_folder']);
+  const offers = (command: string): boolean => answers(backend, command) && !UNANSWERED.has(command);
+  const canDescribe = $derived(!!status?.binding && writable && offers('team_knowledge.set_description'));
+  const canCheck = $derived((!!status?.binding || (status?.folders.length ?? 0) > 0) && offers('team_knowledge.check_recall'));
+  const canRead = $derived((teamWs !== null || !!status?.binding) && offers('team_knowledge.add_read_folder'));
+  /** The ⋯ menu holds Leave or Stop sharing, so it is drawn whenever one of them applies. */
+  const canMenu = $derived(teamWs !== null || !!status?.binding);
+  // SM-TW-SY-1 / SM-TW-SY-3: drawn only when the backend answers the commands.
+  const canSync = $derived(syncing && offers('team_knowledge.sync_now'));
+  const canPause = $derived(syncing && offers(paused ? 'team_knowledge.resume_sync' : 'team_knowledge.pause_sync'));
+  let menuOpen = $state(false);
+  function pick(action: () => void): void {
+    menuOpen = false;
+    action();
+  }
+  function focusFirst(node: HTMLElement): void {
+    node.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  }
+
   async function openDialog(kind: 'read'): Promise<void> {
     dialog = kind;
     address = '';
@@ -211,7 +264,8 @@
       </p>
     {/if}
 
-    {#if busyId !== null}
+    <!-- SM-TW-SY-2: in a team workspace `syncing` covers the busy lines of step 3 (checking, getting, sharing). -->
+    {#if busyId !== null && !(syncing && (busyId === 'team-busy-checking' || busyId === 'team-busy-getting' || busyId === 'team-busy-sharing'))}
       <p role="status">{t(busyId)}</p>
     {/if}
     {#if c.outcome !== null && busyId === null}
@@ -228,6 +282,22 @@
       {/if}
     {/if}
     {#if teamWs !== null}
+      <!-- SM-TW-SY-5: a local folder linked later is offered once. -->
+      {#each teamWs.folders_offered as folder (folder.source_link_id)}
+        <div class="folder-offer">
+          {#if folder.folder_too_large}
+            <p>{t('team-ws-copy-folder-too-large', { folder: folder.display_name })}</p>
+          {:else}
+            <p>
+              {t('team-ws-folder-offer', { folder: folder.display_name })} {folderSizeLine(folder)}
+              {#if folder.too_large_count > 0}{t('team-ws-copy-folder-some-stay', { count: folder.too_large_count })}{/if}
+            </p>
+            <button type="button" onclick={() => void answerOffer(folder.source_link_id, true)}>{t('team-ws-folder-copy')}</button>
+          {/if}
+          <button type="button" onclick={() => void answerOffer(folder.source_link_id, false)}>{t('team-ws-folder-keep')}</button>
+          <ErrorLine error={offerErrors[folder.source_link_id] ?? null} />
+        </div>
+      {/each}
       <!-- SM-TW-5: the team panel's lines. -->
       {#each teamWs.places as place (place.key)}
         {@const line = PLACE_STATE_MESSAGE[place.state]}
@@ -253,13 +323,13 @@
         {/each}
       {/if}
     {/if}
-    {#if status.available && !status.busy}
+    {#if status.available && !status.busy && !syncing}
       <p>
         {t('team-available', { facts: status.available.counts.new_facts, pages: status.available.counts.new_pages, people: names })}
         <button type="button" disabled={c.busy} onclick={() => void c.get()}>{t('team-get')}</button>
       </p>
     {/if}
-    {#if ownFolder}
+    {#if ownFolder && !syncing}
       <p>
         <button type="button" disabled={c.busy || !!status.share_unavailable} aria-describedby={status.share_unavailable ? 'team-share-unavailable' : undefined} onclick={() => void c.share()}>
           <Icon name="publish" />
@@ -274,7 +344,7 @@
         <p class="secondary">{t('team-share-what')}</p>
       {/if}
     {/if}
-    {#if status.waiting_for_review}
+    {#if status.waiting_for_review && !syncing}
       <p>{t('team-waiting-review', { repository: status.binding?.repository ?? '' })}</p>
     {/if}
     {#if status.held_for_check > 0}
@@ -342,28 +412,96 @@
       </ul>
     {/if}
 
-    <p class="team-menu">
-      {#if status.binding && writable}
-        <button type="button" onclick={openDescribe}>{t('team-describe')}</button>
-      {/if}
-      {#if status.binding || status.folders.length > 0}
-        <button type="button" disabled={c.busy} onclick={() => void c.checkRecall()}>{t('team-check-recall')}</button>
-      {/if}
-      {#if teamWs !== null}
-        <!-- SM-TW-10: Leave the team workspace. -->
-        <button type="button" onclick={() => (confirming = 'leave')}><Icon name="stop" />{t('team-ws-leave')}</button>
-        <button type="button" onclick={() => void openDialog('read')}>{t('team-read-another')}</button>
-      {:else if status.binding}
-        <button type="button" onclick={() => (confirming = 'stop')}><Icon name="stop" />{t('team-stop')}</button>
-        <button type="button" onclick={() => void openDialog('read')}>{t('team-read-another')}</button>
-      {/if}
-    </p>
+    <!-- SM-TK-4 (amended 2026-12-12, user decision): the panel's own tools are icon buttons with their verb as
+         accessible name and tooltip (11 §3, UX-A87); the panel's ⋯ menu holds each in words, and **Leave the
+         team workspace** or **Stop sharing with the team** only there (11 §4). -->
+    {#if canSync || canDescribe || canCheck || canRead || canMenu}
+      <div class="team-tools">
+        {#if sync !== null}
+          <!-- SM-TW-SY-2: one status line, a polite live region (`role=status`).
+               SPEC-GAP-44: **Open the review** (waiting_for_review) and its address are not drawn: no string
+               names it and no command opens a free address in the system browser (SVC-WEB-1 opens named pages only). -->
+          <p class="sync-line" role="status">
+            {t(sync.id, sync.args)}
+            {#if teamWs?.sync.state === 'needs_approval' && !keepSent}
+              <button type="button" onclick={() => void keepInStep()}>{t('team-sync-keep-in-step')}</button>
+            {:else if teamWs?.sync.state === 'sign_in_needed'}
+              <button type="button" onclick={signIn}>{t('error-sign-in-again')}</button>
+            {/if}
+          </p>
+        {/if}
+        {#if canSync}
+          <!-- SM-TW-SY-1: the panel's one main action, an icon button (VD-SY-1). -->
+          <button type="button" class="tree-action" data-testid="team-sync-now" disabled={c.busy || paused} aria-label={t('team-sync-now')} title={t('team-sync-now')} onclick={() => void c.syncNow()}><Icon name="sync" /></button>
+        {/if}
+        {#if canDescribe}
+          <button type="button" class="tree-action" aria-label={t('team-describe')} title={t('team-describe')} aria-expanded={describing} onclick={() => (describing ? (describing = false) : openDescribe())}><Icon name="edit" /></button>
+        {/if}
+        {#if canCheck}
+          <button type="button" class="tree-action" disabled={c.busy} aria-label={t('team-check-recall')} title={t('team-check-recall')} onclick={() => void c.checkRecall()}><Icon name="search" /></button>
+        {/if}
+        {#if canRead}
+          <button type="button" class="tree-action" aria-label={t('team-read-another')} title={t('team-read-another')} aria-expanded={dialog !== null} onclick={() => (dialog !== null ? (dialog = null) : void openDialog('read'))}><Icon name="plus" /></button>
+        {/if}
+        {#if canMenu}
+          <button type="button" class="tree-action" data-testid="team-more" aria-haspopup="menu" aria-expanded={menuOpen} aria-label={t('more-actions-for', { name: t('team-panel-label') })} title={t('more-actions-tip')} onclick={() => (menuOpen = !menuOpen)}><Icon name="more" /></button>
+        {/if}
+        {#if menuOpen && canMenu}
+          <div
+            role="menu"
+            tabindex="-1"
+            class="tree-menu-list"
+            aria-label={t('tree-node-menu', { name: t('team-panel-label') })}
+            use:focusFirst
+            onkeydown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                menuOpen = false;
+              }
+            }}
+          >
+            {#if canSync}
+              <button type="button" role="menuitem" disabled={c.busy || paused} onclick={() => pick(() => void c.syncNow())}><Icon name="sync" />{t('team-sync-now')}</button>
+            {/if}
+            {#if canDescribe}
+              <button type="button" role="menuitem" onclick={() => pick(openDescribe)}><Icon name="edit" />{t('team-describe')}</button>
+            {/if}
+            {#if canCheck}
+              <button type="button" role="menuitem" disabled={c.busy} onclick={() => pick(() => void c.checkRecall())}><Icon name="search" />{t('team-check-recall')}</button>
+            {/if}
+            {#if canRead}
+              <button type="button" role="menuitem" onclick={() => pick(() => void openDialog('read'))}><Icon name="plus" />{t('team-read-another')}</button>
+            {/if}
+            {#if canPause}
+              <!-- SM-TW-SY-3: no confirmation; each undoes the other. -->
+              {#if paused}
+                <button type="button" role="menuitem" onclick={() => pick(() => void c.resumeSync())}><Icon name="play" />{t('team-sync-resume')}</button>
+              {:else}
+                <button type="button" role="menuitem" onclick={() => pick(() => void c.pauseSync())}><Icon name="stop" />{t('team-sync-pause')}</button>
+              {/if}
+            {/if}
+            {#if teamWs !== null}
+              <!-- SM-TW-10: Leave the team workspace. -->
+              <button type="button" role="menuitem" class="danger" onclick={() => pick(() => (confirming = 'leave'))}><Icon name="remove" />{t('team-ws-leave')}</button>
+            {:else}
+              <button type="button" role="menuitem" class="danger" onclick={() => pick(() => (confirming = 'stop'))}><Icon name="stop" />{t('team-stop')}</button>
+            {/if}
+          </div>
+        {/if}
+      </div>
+    {/if}
 
     {#if dialog !== null}
       <form
         class="team-dialog"
         role="group"
         aria-labelledby="team-dialog-title"
+        onkeydown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            dialog = null;
+          }
+        }}
         onsubmit={(e) => {
           e.preventDefault();
           void submitDialog();
@@ -393,6 +531,12 @@
         class="team-dialog"
         role="group"
         aria-labelledby="team-describe-title"
+        onkeydown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            describing = false;
+          }
+        }}
         onsubmit={(e) => {
           e.preventDefault();
           void saveDescriptions();
@@ -461,6 +605,22 @@
     border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
     padding-inline: var(--space-04);
+  }
+  .folder-offer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-04);
+  }
+  .team-tools {
+    position: relative;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--space-04);
+  }
+  .sync-line {
+    margin-inline-end: auto;
   }
   button.link {
     border: none;

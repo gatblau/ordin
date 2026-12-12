@@ -63,7 +63,12 @@ pub(super) async fn shared() -> (
     let (rig, analyst) = background().await;
     let status = rig
         .service
-        .share_workspace(rig.ws, rig.choice(), TeamResultsChoice::TeamFolder {})
+        .share_workspace(
+            rig.ws,
+            rig.choice(),
+            TeamResultsChoice::TeamFolder {},
+            vec![],
+        )
         .await
         .expect("share");
     assert_eq!(status.busy, Some(TeamBusy::Sharing));
@@ -73,13 +78,19 @@ pub(super) async fn shared() -> (
     (rig, analyst, p)
 }
 
+/// A team workspace made before the amendment of 2026-12-12: no standing approval, so a card per share
+/// (SA-TEAM-SY-02; the Data Model's rollback note).
+pub(super) async fn before_standing_approvals(rig: &Rig) {
+    rig.service.set_sync_approval(rig.ws, None).await.unwrap();
+}
+
 fn description(host: &Host) -> TeamWorkspaceFile {
     files::parse_description(&host.file(files::DESCRIPTION_FILE).expect("description"))
         .expect("readable")
 }
 
 /// Priya's computer opens the team workspace W shared from Asha's.
-async fn opened_by_priya(asha: &Rig) -> (Rig, ordin_types::WorkspaceId) {
+pub(super) async fn opened_by_priya(asha: &Rig) -> (Rig, ordin_types::WorkspaceId) {
     let priya = asha.colleague("priya-shah", "Priya Shah").await;
     priya
         .agents
@@ -114,18 +125,16 @@ async fn opened_by_priya(asha: &Rig) -> (Rig, ordin_types::WorkspaceId) {
 #[tokio::test]
 async fn happy_path_sharing_a_workspace_as_a_team_workspace() {
     let (rig, analyst, p) = shared().await;
+    // TW-SY-5 step 2 (amendment 2026-12-12): the first share asks for the standing approval.
     assert_eq!(
         p.card.question,
-        "Share Q3 supplier review as a team workspace with acme/supplier-team?"
+        "Keep Q3 supplier review in step with your team in acme/supplier-team?"
     );
+    assert_eq!(p.card.verb, "Keep in step");
     let l = labels(&p);
-    assert!(l.contains(&"Places: Contracts".to_owned()), "{l:?}");
-    assert!(
-        l.contains(&"Stays on this computer: Notes".to_owned()),
-        "{l:?}"
-    );
-    assert!(
-        l.contains(&"Agents: Supplier analyst (can read and change Contracts)".to_owned()),
+    assert_eq!(
+        l.last().map(String::as_str),
+        Some("Knowledge, agents, workflows, dashboards, copied documents and results, from now on"),
         "{l:?}"
     );
     let d = description(&rig.host);
@@ -282,6 +291,7 @@ async fn edge_a_place_this_person_cannot_open_is_left_out() {
 #[tokio::test]
 async fn happy_path_a_run_adds_one_activity_entry_with_no_conversation_text() {
     let (rig, analyst, _) = shared().await;
+    before_standing_approvals(&rig).await;
     let run = RunId::new();
     rig.workspaces.write_result(
         rig.ws,
@@ -703,7 +713,12 @@ async fn error_a_description_carrying_a_credential() {
 async fn happy_path_the_results_grant_is_made_before_the_description_is_rendered() {
     let (rig, analyst) = background().await;
     rig.service
-        .share_workspace(rig.ws, rig.choice(), TeamResultsChoice::TeamFolder {})
+        .share_workspace(
+            rig.ws,
+            rig.choice(),
+            TeamResultsChoice::TeamFolder {},
+            vec![],
+        )
         .await
         .unwrap();
     rig.wait_idle().await;
@@ -753,7 +768,12 @@ async fn happy_path_a_confluence_space_link_is_shared_and_opened() {
         "Procurement",
     );
     rig.service
-        .share_workspace(rig.ws, rig.choice(), TeamResultsChoice::TeamFolder {})
+        .share_workspace(
+            rig.ws,
+            rig.choice(),
+            TeamResultsChoice::TeamFolder {},
+            vec![],
+        )
         .await
         .unwrap();
     rig.wait_idle().await;
@@ -991,6 +1011,7 @@ async fn error_row_results_not_suitable() {
             TeamResultsChoice::Link {
                 source_link_id: notes.id,
             },
+            vec![],
         )
         .await
         .unwrap_err();
@@ -1028,7 +1049,12 @@ async fn error_row_the_allowed_access_cannot_be_given() {
     let (rig, _) = background().await;
     rig.workspaces.state.lock().unwrap().fail_set_grant = true;
     rig.service
-        .share_workspace(rig.ws, rig.choice(), TeamResultsChoice::TeamFolder {})
+        .share_workspace(
+            rig.ws,
+            rig.choice(),
+            TeamResultsChoice::TeamFolder {},
+            vec![],
+        )
         .await
         .unwrap();
     rig.wait_idle().await;
@@ -1069,6 +1095,7 @@ async fn error_row_an_agent_of_a_grant_cannot_be_added() {
 #[tokio::test]
 async fn error_row_a_result_larger_than_50_mib_stays_here() {
     let (rig, analyst, _) = shared().await;
+    before_standing_approvals(&rig).await;
     let run = RunId::new();
     rig.workspaces.write_result(
         rig.ws,
@@ -1200,7 +1227,12 @@ async fn error_row_this_person_cannot_open_the_results_place() {
 async fn share_what_weve_learned_refused_while_the_first_share_waits() {
     let (rig, _) = background().await;
     rig.service
-        .share_workspace(rig.ws, rig.choice(), TeamResultsChoice::TeamFolder {})
+        .share_workspace(
+            rig.ws,
+            rig.choice(),
+            TeamResultsChoice::TeamFolder {},
+            vec![],
+        )
         .await
         .unwrap();
     rig.wait_idle().await;
@@ -1214,10 +1246,10 @@ async fn share_what_weve_learned_refused_while_the_first_share_waits() {
 // ---- amended January 2026 (user decision): Change… after sharing, results to SharePoint and
 // Confluence, the GitHub login ----
 
-const RESULTS_SP: &str = "graph:drives/d1/items/f1";
+pub(super) const RESULTS_SP: &str = "graph:drives/d1/items/f1";
 const RESULTS_PAGE: &str = "confluence:page/4001";
 
-fn sharepoint_folder() -> ordin_workspaces::LinkLocation {
+pub(super) fn sharepoint_folder() -> ordin_workspaces::LinkLocation {
     ordin_workspaces::LinkLocation::Sharepoint {
         location: ordin_workspaces::SharePointLocation {
             site_id: "s1".into(),
@@ -1252,6 +1284,7 @@ async fn results_at(
     location: ordin_workspaces::LinkLocation,
 ) -> (Rig, ordin_types::AgentInstanceId) {
     let (rig, analyst, _) = shared().await;
+    before_standing_approvals(&rig).await;
     let link = rig
         .workspaces
         .link(rig.ws, kind, origin, "Supplier results");
@@ -1273,7 +1306,7 @@ async fn results_at(
     (rig, analyst)
 }
 
-async fn run_writing(rig: &Rig, analyst: ordin_types::AgentInstanceId, path: &str) {
+pub(super) async fn run_writing(rig: &Rig, analyst: ordin_types::AgentInstanceId, path: &str) {
     let run = RunId::new();
     rig.workspaces
         .write_result(rig.ws, path, b"# Comparison\n", Some(run));
@@ -1522,7 +1555,12 @@ async fn happy_path_a_persons_name_is_their_github_login() {
         .unwrap()
         .github_login = Some("asha-gh".into());
     rig.service
-        .share_workspace(rig.ws, rig.choice(), TeamResultsChoice::TeamFolder {})
+        .share_workspace(
+            rig.ws,
+            rig.choice(),
+            TeamResultsChoice::TeamFolder {},
+            vec![],
+        )
         .await
         .expect("share");
     rig.wait_idle().await;

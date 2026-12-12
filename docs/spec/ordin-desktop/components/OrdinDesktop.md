@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended January 2026 (ADR-072) · amended 2026-01-10 (as-built readings) · amended January 2026 (FU-087, FU-126: write attribution at start, `SessionSetup.paused`; Approved by the user 2026-01-10) · amended January 2026 (Phase 11 reconciliation, SPEC-GAP-3, 5, 7–24; Approved by the user 2026-01-10, OQ-REC-1 to 5 open) · amended January 2026 (bundled agents and the inputs of a local session, closing OQ-REC-5 and OQ-REC-2; Approved by the user 2026-01-10, OQ-REC-6 and OQ-REC-8 open) · amended January 2026 (follow-ups of 2026-01-10: attachments for every run, closing OQ-REC-7; SPEC-GAP-25, 26, 27; OQ-REC-9 resolved; Approved by the user 2026-01-10) · amended January 2026 (Phase 11 follow-ups: SPEC-GAP-28 to 35, FU-138 program side, DSK-REC-33 to DSK-REC-41; Approved by the user 2026-01-10) · amended January 2026 (OQ-REC-10 and OQ-REC-11 resolved, DSK-REC-39 amended, the sources of `workspaces.tree`, DSK-REC-42 to DSK-REC-44; Approved by the user 2026-01-10, OQ-REC-12 and OQ-REC-13 open) · amended January 2026 (OQ-REC-12 resolved, the tree's running items, DSK-REC-45; Approved by the user 2026-01-10, "proceed with recommendations", OQ-REC-13 open) · amended 2026-01-28 (the memory models download on first use, DSK-MD-1 to DSK-MD-12; Approved by the user 2026-01-28) · amended 2026-01-29 (the Knowledge Service's background task at start, DSK-KS-1; Approved by the user 2026-01-29) · amended January 2026 (a team workspace's wiring and team knowledge on by default, DSK-TW-1 to DSK-TW-3, ADR-121; Approved by the user January 2026) · amended January 2026 (the Package Catalogue's notices loop at start, DSK-PKG-1; user decision) · amended January 2026 (the support file holds the last 3 days of logs, DSK-LOG-5; the bundled catalogue is re-read when its contents change, DSK-REC-39a; `app.open_web_page`, DSK-WEB-1; user decision) · amended January 2026 (user decision: Claude Code found by the Setup Assistant's rule, DSK-CC-1; the page `claude_code_install`, DSK-WEB-1; no sentence sends the person to IT, DSK-IT-1) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-02-11 (missing memory models offered at start, the document agent's memory, DSK-MD-15, DSK-MD-16; user decision) · amended 2026-02-11 (default memory rules, DSK-MEM-2, DSK-MEM-3; user decision) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.1
 > **Crate:** `apps/desktop` (Tauri; package `ordin-desktop`, binary `ordin`) · **Build phase:** 12 · **Programs:** D
 > **Dependencies:** every module listed for D
 
@@ -3887,3 +3887,57 @@ Feature: The app's switch starts on (DSK-DR-1)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-12 — A team workspace stays in step by itself (DSK-TW-SY-1 to DSK-TW-SY-4) (TeamKnowledgeService.md TW-SY-1 to TW-SY-15; ADR-141; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all recommendations, then run /breakdown"), after the Phase 6 audit of 2026-12-12 passed; ADR-141 approved 2026-12-12 ("approve, run /spec"). **derivedFromHld:** 0.99.1. Amends DSK-TW-2, DSK-TW-3 and step 10.3; every other rule stays in force.
+>
+> Evidence read: DSK-TW-1 to DSK-TW-3 (row 3.41a, the hub-trait table); step 10 (*Quit*: 10.3 runs `Core::shutdown`, which closes the Command Bridge, stops sessions, shuts services down and cancels the core's shutdown token, which stops the Team Knowledge Service's `run`); OrdinHost.md `workflows.list`, `workflows.export`, `workflows.import`, `workflows.save`, `workflows.remove` (steps 20, 24, 25, 26); `ordin_types::yaml::read_restricted` (OrdinHost.md step 26.2).
+
+- **DSK-TW-SY-1 Delegations added** (row 3.41a):
+
+  | Trait (owner) | Methods → implementation | Row |
+  |---|---|---|
+  | `TeamWorkspaces` (Team Knowledge Service), additions | `survey_local_folder`, `copy_local_folder`, `make_team_documents_folder`, `team_documents_folders`, `unsent_documents`, `read_document`, `store_team_document`, `remove_team_document`, `mark_documents_sent` → the Workspace Service's methods of the same names (WorkspaceService.md WS-SY-1 to WS-SY-5), one for one | 3.41a |
+  | `TeamWorkflows` (Team Knowledge Service), new | `list` → the Ordin Host's `workflows.list(ws)`, every page, keeping entries whose `latest_version` is `Some`; `export(workflow, version)` → `workflows.export(workflow, version)`'s `yaml`; `take` first reads the file as OrdinHost.md step 26.2 does: `read_restricted::<serde_json::Value>(&yaml, 262_144)`, `format` > 3 → `WFF_FORMAT_NEWER`, format 3 → `serde_json::from_value::<WorkflowFile>` (a failure → `WFF_FILE_MALFORMED`); then `take(ws, None, …)` → `workflows.import(ws, "team.workflow.yaml", yaml)` for its `workflow_id`, then `workflows.save(workflow_id, None, file, note)`; `take(ws, Some(id), …)` → `workflows.save(id, Some(<latest_version>), file, note)`; formats 1 and 2 → `WFF_FORMAT_UNSUPPORTED` (a team folder holds only what OrdinHost.md step 25 writes, format 3); `remove(id)` → `workflows.remove(id, true)` | 3.41a |
+  | `TeamPush` (Team Knowledge Service), additions | `propose_team_sync` → `PushService::propose_team_sync`; `publish_result_standing` → `PushService::publish_copy_standing` (PushService.md PSH-SY-2, PSH-SY-3) | 3.41a |
+
+  `TeamKnowledgeDeps` gains `workflows` with this implementation.
+- **DSK-TW-SY-2 Quit shares first.** Step 10.3 gains one item before `command_bridge.close()`: `team_knowledge.share_before_quit(Duration::from_secs(10))`, awaited. It does not run for `QuitReason::OperatingSystemEnding` (step 10.5), where the system may stop ordin part-way; the changes are then shared by the first cycle after the next start. The smoke-test bound of Playbook §7.3 (quitting with nothing running ends within 3 s) holds when no team workspace has a change waiting; with one waiting, quitting takes at most 10 s more.
+- **DSK-TW-SY-4 The team folder's agents** (TeamKnowledgeService.md TW-SY-15; CatalogueService.md CAT-TA-1 to CAT-TA-5). `TeamAgents` additions (row 3.41a): `add_team_source(f)` → `CatalogueService::add_team_source(TeamAgentSource { host, repository, branch, folder })`; `remove_team_source(f)` → `CatalogueService::remove_team_source`; `refresh_team_source(f)` → `repository_by_ref(<its Address>)` then `fetch_now(Some(id))`; `find_in_team_source(f, id, version)` → `repository_by_ref(<its Address>)` (`None` → `NotInYourRepositories`) then `find_part(repo, PartKind::WorkspaceProfile, id, Some(version))`, else with `None` (`Ok` → `Available`, `Err` → `NotInYourRepositories`); `agent_files(ws, agent)` → `PackageCatalogue::agent_identity(agent)` then `repository_by_ref` and `find_part` for its part, then `CatalogueService::agent_files(part_id)`, its `AgentFormat` written `"ordin"` or `"apm"`. `add_agent` for an agent found in the team source uses that part id, as DSK-TW-2's `add_agent` does.
+- **DSK-TW-SY-3 Commands.** `DesktopServiceApi` (row 3.48) answers the five commands of ServiceApi.md SVC-TW-SY-1 over the module: `team_knowledge.sync_now` → `TeamKnowledgeService::sync_now`, `pause_sync`, `resume_sync`, `keep_in_step`, `copy_folder` likewise.
+
+```gherkin
+Feature: Desktop program — a team workspace stays in step (DSK-TW-SY)
+
+  Scenario: Happy path — a change waiting is shared on quit (DSK-TW-SY-2)
+    Given team workspace W has a change marked 20 seconds ago and its standing approval is approved
+    When the person quits ordin
+    Then share_before_quit runs before the Command Bridge closes
+    And the program exits within 10 seconds more than without the change
+
+  Scenario: Edge case — the operating system ends the session (DSK-TW-SY-2)
+    Given team workspace W has a change waiting
+    When the operating system ends the session
+    Then share_before_quit is not called
+
+  Scenario: Happy path — a colleague's workflow becomes a new workflow (DSK-TW-SY-1)
+    When TeamWorkflows::take is called with no existing workflow and a format 3 file "Clause check"
+    Then workflows.import and workflows.save run and the workflow is saved as version 1
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-12 — Dashboards for the team folder (DSK-TW-SY-5) (ADR-141 revision 0.99.2; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("option 3, amend the design and spec"). **derivedFromHld:** 0.99.2. Source: ADR-141 as amended in revision 0.99.2 (decision 105): a team workspace's dashboards travel in the team folder with what makes them and their newest report, a colleague sees the numbers with their sources and who refreshed them, and the one sync card says the numbers are shared.
+
+- **DSK-TW-SY-5 `TeamDashboards`.** The program implements TeamKnowledgeService.md's `TeamDashboards` over the Journal: `list` → `list_dashboards(ws)` with each dashboard's newest report as a `TeamReport` (JA-TD-3; a report made here gets `refreshed_by` empty, which the Team Knowledge Service fills with the person's login, TW-SY-16 step 2); `keep` → `keep_team_dashboard`; `remove` → `remove_dashboard`. A `JournalError` → `TeamDashboardError { code, retryable }`. `dashboards.export`'s `newest_dashboard_report` (DSK-DBX-1) reads the newest report by JA-TD-3.
+
+## Amendment 2026-12-12 — Answering a dashboard's newest report (DSK-TW-SY-6) (ServiceApi.md SVC-TW-SY-5; JournalAndArtefactStore.md JA-TD-3; ADR-141 revision 0.99.2; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all three", closing SPEC-GAP-46 and SPEC-GAP-47 found by plan 42 Phase 10). **derivedFromHld:** 0.99.2. Source: ADR-141 as amended in revision 0.99.2 (decision 105): a colleague sees a dashboard's numbers with who refreshed them, and the later share wins with the earlier change listed. Additive; every other rule stays in force.
+
+- **DSK-TW-SY-6 `dashboards.newest_report`.** The program answers it with the report DSK-TW-SY-5's `newest_dashboard_report` reads (JA-TD-3): a report of a refresh here → `NewestReport { .., refreshed_by: null }`; the team report → `refreshed_by` its login; neither → `{ report: null }`. The dashboard not found → `JRNL_NOT_FOUND`; any other `JournalError` → its code, as every Journal read is answered.

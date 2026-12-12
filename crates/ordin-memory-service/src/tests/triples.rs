@@ -832,6 +832,19 @@ async fn edge_a_proposed_key_that_would_start_with_a_digit() {
     rig.stop().await;
 }
 
+/// Keeps the worker from leasing any job, so a queued job's payload stays as `remember` wrote it.
+/// The queue clears a job's payload when the job completes, so without this a fast worker can
+/// empty it before the test reads it.
+async fn hold_the_queue(rig: &Rig) {
+    sqlx::query(
+        "CREATE TRIGGER held BEFORE UPDATE ON mem_work_job \
+         WHEN NEW.status = 'leased' BEGIN SELECT RAISE(IGNORE); END;",
+    )
+    .execute(rig.pool())
+    .await
+    .expect("hold the queue");
+}
+
 async fn payload_of(rig: &Rig, id: MemoryFactId) -> Value {
     let job = rig.row(id).await.job_id;
     let rows: Vec<(String,)> = sqlx::query_as("SELECT payload FROM mem_work_job WHERE id = $1")
@@ -847,6 +860,7 @@ async fn payload_of(rig: &Rig, id: MemoryFactId) -> Value {
 #[tokio::test]
 async fn happy_path_the_stated_confidence_reaches_the_component() {
     let rig = Rig::desktop().await;
+    hold_the_queue(&rig).await;
     let mut item = fact("Kestrel", account_manager(), thing_object("Tom Reid"));
     item["confidence_permille"] = json!(600);
     let id = rig
@@ -865,6 +879,7 @@ async fn happy_path_the_stated_confidence_reaches_the_component() {
 #[tokio::test]
 async fn happy_path_when_a_fact_became_true() {
     let rig = Rig::desktop().await;
+    hold_the_queue(&rig).await;
     let mut item = fact("Kestrel", account_manager(), thing_object("Tom Reid"));
     item["valid_from"] = json!("2025-04");
     let id = rig

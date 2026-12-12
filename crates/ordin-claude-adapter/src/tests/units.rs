@@ -750,6 +750,23 @@ fn a_call_that_starts_has_a_line_by_the_table() {
         ("Agent", None, Some("Asking a helper…")),
         ("TodoWrite", None, None),
         ("mcp__work__plan", None, None),
+        (
+            "mcp__documents__read_document",
+            Some("place:01a2:decks/neuralx-miniso.pptx"),
+            Some("Reading neuralx-miniso.pptx…"),
+        ),
+        ("mcp__documents__read_document", None, None),
+        (
+            "mcp__memory__recall",
+            None,
+            Some("Checking what it remembers…"),
+        ),
+        (
+            "mcp__sandbox__python_sandbox",
+            None,
+            Some("Running code in the sandbox…"),
+        ),
+        ("mcp__code__search", None, Some("Looking at the code…")),
         ("Other", None, None),
     ];
     for (tool, path, want) in cases {

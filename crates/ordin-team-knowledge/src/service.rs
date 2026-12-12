@@ -57,7 +57,15 @@ pub(crate) struct Seams {
     pub no_waits: bool,
     /// Holds a start's long command until the test notifies it.
     pub hold_start: Option<Arc<tokio::sync::Notify>>,
+    /// When set, a share timer that fires is recorded here instead of sharing (TW-SY-3 schedule tests).
+    pub record_due: Option<DueLog>,
+    /// Every fetch answers this code (the host unreachable, or the sign-in expired).
+    pub fail_fetch: Option<&'static str>,
 }
+
+/// The share timers that fired, for the schedule tests.
+#[cfg(test)]
+pub(crate) type DueLog = Arc<Mutex<Vec<(WorkspaceId, tokio::time::Instant)>>>;
 
 pub struct TeamKnowledgeService {
     pub(crate) deps: TeamKnowledgeDeps,
@@ -70,6 +78,19 @@ pub struct TeamKnowledgeService {
     pub(crate) starting: Mutex<HashMap<(String, String, String, String), WorkspaceId>>,
     pub(crate) runs_tx: mpsc::Sender<RunId>,
     runs_rx: tokio::sync::Mutex<Option<mpsc::Receiver<RunId>>>,
+    /// TW-SY-3: each team workspace's schedule.
+    pub(crate) slots: Mutex<HashMap<WorkspaceId, crate::team_sync::SyncSlot>>,
+    pub(crate) timing: Mutex<crate::team_sync::SyncTiming>,
+    /// TW-SY-9 step 2: a link's survey, read at most once a minute.
+    pub(crate) surveys: Mutex<
+        HashMap<
+            ordin_types::SourceLinkId,
+            (std::time::Instant, ordin_workspaces::LocalFolderSurvey),
+        >,
+    >,
+    /// SA-TEAM-SY-04: the events the sink forwards.
+    pub(crate) changes_tx: mpsc::Sender<crate::team_sync::SyncEvent>,
+    changes_rx: tokio::sync::Mutex<Option<mpsc::Receiver<crate::team_sync::SyncEvent>>>,
     #[cfg(test)]
     pub(crate) seams: Mutex<Seams>,
 }
@@ -175,6 +196,8 @@ impl TeamKnowledgeService {
                     include_str!("sql/sqlite_v3.sql"),
                 ),
                 (4, "team workspaces", include_str!("sql/sqlite_v4.sql")),
+                // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-14
+                (5, "team sync", include_str!("sql/sqlite_v5.sql")),
             ],
             postgres: &[],
         }
@@ -183,6 +206,7 @@ impl TeamKnowledgeService {
     pub fn new(deps: TeamKnowledgeDeps) -> Arc<Self> {
         let pool = deps.journal.datastore().sqlite().cloned();
         let (runs_tx, runs_rx) = mpsc::channel(RUN_QUEUE);
+        let (changes_tx, changes_rx) = mpsc::channel(RUN_QUEUE);
         Arc::new_cyclic(|me| TeamKnowledgeService {
             deps,
             pool,
@@ -193,6 +217,11 @@ impl TeamKnowledgeService {
             starting: Mutex::new(HashMap::new()),
             runs_tx,
             runs_rx: tokio::sync::Mutex::new(Some(runs_rx)),
+            slots: Mutex::new(HashMap::new()),
+            timing: Mutex::new(crate::team_sync::SyncTiming::default()),
+            surveys: Mutex::new(HashMap::new()),
+            changes_tx,
+            changes_rx: tokio::sync::Mutex::new(Some(changes_rx)),
             #[cfg(test)]
             seams: Mutex::new(Seams::default()),
         })
@@ -210,6 +239,7 @@ impl TeamKnowledgeService {
         lock(&self.busy).insert(ws, busy);
     }
 
+    /// The long command now running, if any.
     pub(crate) fn busy(&self, ws: WorkspaceId) -> Option<TeamBusy> {
         lock(&self.busy).get(&ws).copied()
     }
@@ -237,6 +267,7 @@ impl TeamKnowledgeService {
         let mut removed = self.deps.workspaces.links_removed();
         let mut notices = self.deps.push.subscribe();
         let mut runs = self.runs_rx.lock().await.take();
+        let mut changes = self.changes_rx.lock().await.take();
 
         // §A step 1.
         if let Ok(pool) = self.pool() {
@@ -249,6 +280,11 @@ impl TeamKnowledgeService {
                 }
             }
         }
+        // TW-SY-3 step 1: a get of each team workspace at start.
+        self.sync_start().await;
+        let timing = self.timing();
+        let cycle = tokio::time::sleep(crate::team_sync::first_offset(timing.cycle));
+        tokio::pin!(cycle);
         let mut timer = tokio::time::interval(CHECK_INTERVAL);
         timer.tick().await;
         loop {
@@ -258,14 +294,30 @@ impl TeamKnowledgeService {
                     if let Ok(pool) = self.pool() {
                         if let Ok(bindings) = store::bindings(pool).await {
                             for binding in bindings {
+                                // TW-SY-3 step 5: a team workspace keeps its own schedule.
+                                if matches!(self.synced_team(binding.workspace_id).await, Ok(Some(_))) {
+                                    continue;
+                                }
                                 self.check_logged(binding.workspace_id).await;
                             }
                         }
                     }
                 }
+                () = &mut cycle => {
+                    self.sync_cycle().await;
+                    cycle.as_mut().reset(tokio::time::Instant::now() + self.timing().cycle);
+                }
+                got = async { match changes.as_mut() { Some(c) => c.recv().await, None => std::future::pending().await } } => {
+                    match got {
+                        Some(event) => self.on_sync_event(event).await,
+                        None => changes = None,
+                    }
+                }
                 got = opened.recv() => match got {
                     Ok(ws) => {
-                        if self.pool().is_ok() {
+                        if matches!(self.synced_team(ws).await, Ok(Some(_))) {
+                            self.background_get(ws, false).await;
+                        } else if self.pool().is_ok() {
                             if let Ok(Some(_)) = store::binding(self.pool().expect("pool"), ws).await {
                                 self.check_logged(ws).await;
                             }
@@ -315,7 +367,15 @@ impl TeamKnowledgeService {
     }
 
     async fn workspace_deleted(&self, ws: WorkspaceId) {
+        self.forget_slot(ws);
         if let Ok(pool) = self.pool() {
+            // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-15
+            // Step 1: a team workspace's folder stops being an agent source.
+            if let (Ok(Some(b)), Ok(Some(_))) =
+                (store::binding(pool, ws).await, self.team_row(ws).await)
+            {
+                self.remove_agent_source(&b).await;
+            }
             let _ = store::delete_workspace(pool, ws).await;
         }
         let _ = std::fs::remove_dir_all(self.clone_path(ws));
@@ -404,6 +464,10 @@ impl TeamKnowledgeService {
         repository: &str,
         branch: &str,
     ) -> Result<Option<Oid>, TeamError> {
+        #[cfg(test)]
+        if let Some(code) = lock(&self.seams).fail_fetch {
+            return Err(TeamError::of(code));
+        }
         let url = self.remote_url(host, repository);
         let mut attempt = 0;
         loop {

@@ -18,7 +18,9 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // commands (SVC-LH-1); 515 with runs.steer (SVC-CG-2); 516 with projects.coding_task (SVC-CG-5).
     // 518 after ADR-136: three run commands added, keep_attempt removed (SVC-FBR-1, SVC-FBR-2).
     // 519 after team_knowledge.start_workspace (SVC-TW-ER-1).
-    assert_eq!(CATALOGUE.len(), 519);
+    // 524 with the five team workspace sync commands (SVC-TW-SY-1); 525 with dashboards.newest_report
+    // (SVC-TW-SY-5).
+    assert_eq!(CATALOGUE.len(), 525);
     let rows: Vec<_> = CATALOGUE.iter().filter(|m| m.module == "minutes").collect();
     assert_eq!(rows.len(), 20);
     for meta in &rows {
@@ -44,7 +46,9 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // projects.check_language_helper and projects.install_language_helper (SVC-LH-1); 495 with runs.steer (SVC-CG-2); 496 with projects.coding_task (SVC-CG-5).
     // 498 after ADR-136: three run commands added, keep_attempt removed (SVC-FBR-1, SVC-FBR-2).
     // 499 after team_knowledge.start_workspace (SVC-TW-ER-1).
-    assert_eq!(interactive, 499);
+    // 504 with the five team workspace sync commands (SVC-TW-SY-1); 505 with dashboards.newest_report
+    // (SVC-TW-SY-5).
+    assert_eq!(interactive, 505);
 }
 
 // spec: ordin-desktop/components/ServiceApi#SVC-MIN-3

@@ -142,6 +142,27 @@ impl CatalogueService {
 
         // §D1 and the read of the tree.
         let files = match from {
+            // spec: ordin-desktop/components/CatalogueService#CAT-TA-6
+            // A team row reads `<folder>/agents/<format>/` only, as the root of its tree; its
+            // clone is never checked out, since nothing publishes from it (CAT-TA-1).
+            TreeFrom::Commit(ref sha) if row.team_folder.is_some() => {
+                let clone = PathBuf::from(&row.clone_path);
+                let (sha, prefix) = (sha.clone(), row.tree_prefix());
+                let read = tokio::task::spawn_blocking(move || {
+                    git::read_commit_subtree(&clone, &sha, &prefix)
+                })
+                .await
+                .map_err(|e| CatalogueError::fetch_failed(e.to_string()))?;
+                match read {
+                    Ok(files) => files,
+                    Err(TreeFailure::TooLarge) => {
+                        return Ok(IngestEnd::Refused("CAT_REPOSITORY_TOO_LARGE".to_owned()))
+                    }
+                    Err(TreeFailure::Other(message)) => {
+                        return Err(CatalogueError::fetch_failed(message))
+                    }
+                }
+            }
             TreeFrom::Commit(ref sha) => {
                 let clone = PathBuf::from(&row.clone_path);
                 let (branch, sha) = (row.protected_branch.clone(), sha.clone());
@@ -182,6 +203,24 @@ impl CatalogueService {
                 files
             }
         };
+
+        // spec: ordin-desktop/components/CatalogueService#CAT-TA-6
+        // A team row whose format folder is absent is ingested as empty: no parts,
+        // `format_version` '', no error and not CAT_FORMAT_CHANGED.
+        if row.team_folder.is_some() && files.is_empty() {
+            self.write_commit(row, commit, git_backed, "", &[], &[])
+                .await?;
+            self.notify(CatalogueNotice::RepositoryUpdated {
+                agent_repository_id: row.id,
+                commit: commit.to_owned(),
+                newly_withdrawn: Vec::new(),
+            });
+            return Ok(IngestEnd::Ingested {
+                offered: 0,
+                not_offered: 0,
+                health: Vec::new(),
+            });
+        }
 
         // §D2: the withdrawn list.
         let list: Vec<FileEntry> = if row.is_bundled() {

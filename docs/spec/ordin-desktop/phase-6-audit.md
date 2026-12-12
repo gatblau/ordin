@@ -443,3 +443,66 @@ Scope: CrewOrchestrator.md CO-DR-1 to CO-DR-9, OrdinHost.md OH-DR-1 to OH-DR-12,
 ### Verdict
 
 **Passed.** Approved by the user 2026-12-11 ("approve, most capable, run /breakdown"). UP-OR-G1 closed: Ordin's level is most capable.
+
+## Audit 2026-12-12 — A team workspace stays in step by itself (TW-SY, PSH-SY, WS-SY, SVC-TW-SY, W-SY, SM-TW-SY, VD-SY, DSK-TW-SY, HS-TW-SY, OH-TW-SY, EH-SY)
+
+Scope: TeamKnowledgeService.md TW-SY-1 to TW-SY-14 (SA-TEAM-SY-01 to SA-TEAM-SY-08), PushService.md PSH-SY-1 to PSH-SY-4, WorkspaceService.md WS-SY-1 to WS-SY-7, ServiceApi.md SVC-TW-SY-1 to SVC-TW-SY-4, 2C wire W-SY-1 and W-SY-2, ScreensModule.md SM-TW-SY-1 to SM-TW-SY-8, VisualDesign.md VD-SY-1, OrdinDesktop.md DSK-TW-SY-1 to DSK-TW-SY-3, HomeAndSearch.md HS-TW-SY-1, OrdinHost.md OH-TW-SY-1, ErrorHandling.md EH-SY-1, Playbook §7.20; HLD revision 0.99.0 (ADR-141).
+
+| Check | Result |
+|---|---|
+| Every rule of ADR-141 has an assertion | Pass, except item 1 *Agents* (1 workflows TW-SY-1/2, documents TW-SY-9, WS-SY; places and repositories unchanged; agents → G-SY-1. 2 TW-SY-6, TW-SY-7, PSH-SY-4. 3 TW-SY-3, TW-SY-13, DSK-TW-SY-2. 4 TW-SY-5, PSH-SY-1 to 3, TW-SY-10, SM-TW-SY-3. 5 SM-TW-SY-1, SM-TW-SY-2, VD-SY-1. 6 TW-SY-12, HS-TW-SY-1) |
+| Every entity has a complete data model with types and constraints | Pass (TK step 5, Push step 4, Workspace step 8; `TeamDocumentsFolderFile`, `TeamSyncStatus`, `TeamFolderOffer`, `LocalFolderSurvey`, `TeamDocumentFile`) |
+| Every action has inputs, outputs, numbered steps and errors | Pass |
+| No banned phrases | Pass (one noun use of "process" reworded) |
+| ≥3 Gherkin scenarios (happy, edge, error) per touched component | Pass (TK 12, Push 5, Workspace 4, Service API 4, Screens 6, Desktop 3, Home and Search 2 plus HS-TW's, Ordin Host 3) |
+| Error table with ≥2 rows per touched component | Pass (Home and Search, Ordin Host, VisualDesign add no code: their failures are their callers' rows) |
+| Every new client-visible code is in the registry with its retryability | Pass (enumerated from the amendments: `TEAM_WS_SYNC_PAUSED`, `TEAM_WS_FOLDER_TOO_LARGE`, `TEAM_WS_DOCUMENT_TOO_LARGE`, `TEAM_WS_WORKFLOW_NOT_TAKEN`, `PUSH_REVIEW_REQUIRED`, `WS_FOLDER_TOO_LARGE`, `WS_DOCUMENTS_FOLDER_NOT_FOUND`, all in EH-SY-1; no code is emitted by source yet) |
+| Every cross-component interaction documented on both sides | Pass (TK↔Push TW-SY-5/PSH-SY-1 to 3; TK↔Workspace TW-SY-9/WS-SY; TK↔Ordin Host through the program DSK-TW-SY-1/OH-TW-SY-1; TK↔Home and Search TK *Called by*/HS-TW-SY-1; Screens↔Service API SM-TW-SY/SVC-TW-SY) |
+| Build order is a DAG | Pass (§7.20 PB-SY-2: registry and wire → Push → Workspace → Team Knowledge → Service API → Home and Search → program → screens) |
+| Configuration values listed with value and owner | Pass (TK *Configuration (additions)*; no environment variable) |
+| Each spec self-contained | Pass (types copied into each consuming spec's section) |
+| Assumptions register complete; open questions blocking only where they block | Pass (SA-TEAM-SY-01 to 08; OQ-SY-1 blocks G-SY-1 only; OQ-SY-2, OQ-SY-3 non-blocking with recommendations) |
+| Security for every entry point | Pass (three new commands person-only, SVC-TW-SY-3; all five local only; standing approval checked by the Push Service before each send, PSH-SY-1) |
+| Performance stated | Pass (300 s cycle, 120 s batching, 10 s quit bound, 5,000 files per get) |
+| Locale | Pass (en-GB; strings named for the four catalogues) |
+| Destructive schema changes surface rollback | Pass (all three steps additive; new file kinds get their own table instead of rebuilding `team_workspace_files`' `CHECK`) |
+| `derivedFromHld` present and equal to 0.99.0 | Pass for every touched component header and amendment; the cross-cutting headers keep 0.92.0 with 0.99.0 in the amendment line, as earlier amendments did |
+| No ADR-shaped paragraph in a spec | Pass |
+| Glossary terms in the HLD glossary | **Fail** — "standing approval" and "team documents folder" are used by the specs and absent from the HLD glossary (HLD-impact finding H-SY-1) |
+| HLD changelog line for revision 0.99.0 | Pass (`99-changelog.md`) |
+| Identifiers cited exist or are introduced here | Pass (read this session: the OrdinHost `workflows.*` rows and steps 20, 24–26, `WorkflowSummary`; FileService `list_folder`, `read_file`, `store_fetched`, `rename_place`, `remove_place`, `move_to_bin`, `current_version`, `FileVersionOrigin`; Push §I, `ApprovalRecord.proposal`; `gitops.rs` `push_refspec`, `classify_message`; `EventKind` wire names; `ICON_NAMES`; the four catalogue folders. New names declared in each Public Interface) |
+| Document paths resolve | Pass (`make doc-ref-check`: 5334 anchors, 1316 paths, 0 dangling) |
+| UX check: §4 menus and one main action; UX-A14 | Pass (Pause/Resume in the ⋯ menus; one icon main action; the folder offer has two words actions on one line) |
+| Gaps | One, **G-SY-1** (agent definitions in the team folder): blocks Playbook §7.20 step 9 only |
+
+### Verdict
+
+**Fail on two items, not promotable yet:** the glossary item (H-SY-1, an HLD edit for the user to approve) and G-SY-1 (OQ-SY-1, a user decision). Everything else passes; Playbook §7.20 steps 1 to 8 do not depend on either.
+
+## Re-run 2026-12-12 — A team workspace stays in step by itself, after the user's decisions (TW-SY, CAT-TA, PSH-SY, WS-SY, SVC-TW-SY, W-SY, SM-TW-SY, VD-SY, DSK-TW-SY, HS-TW-SY, OH-TW-SY, EH-SY)
+
+Scope: as the audit above, plus TeamKnowledgeService.md TW-SY-15, CatalogueService.md CAT-TA-1 to CAT-TA-5 and OrdinDesktop.md DSK-TW-SY-4; HLD revision 0.99.1 (ADR-141 amendment note, glossary, 02, 03, 04, 08, 11 §5.31a). Source: the user's decisions of 2026-12-12 ("yes to all recommendations"): OQ-SY-1 (the team folder's `agents/` is an agent source), OQ-SY-2 (both same-name results kept), OQ-SY-3 (a copied folder's link is replaced by the team copy).
+
+| Check (failed before) | Result |
+|---|---|
+| Glossary terms in the HLD glossary | Pass — "Standing approval" and "Team documents folder" added to `00-overview.md` (revision 0.99.1) |
+| Gaps | Pass — G-SY-1 closed by CAT-TA-1 to CAT-TA-5, TW-SY-15 and DSK-TW-SY-4; no gap in any amendment |
+| Every rule of ADR-141 has an assertion | Pass — item 1 *Agents* now TW-SY-15, CAT-TA-2, CAT-TA-4 |
+
+| Check (re-checked for the new rows) | Result |
+|---|---|
+| Data model, actions, errors | Pass (`TeamAgentFolder`, `TeamAgentFiles`, `TeamAgentSource`, `AgentFiles`; `team_sync_files.kind` gains `agent` in the same, still unapplied, step 5) |
+| Gherkin ≥3 per component | Pass (Catalogue 4; TK 14) |
+| New codes in the registry | Pass (`TEAM_WS_AGENT_NOT_SHARED`, `CAT_PART_UNREADABLE`, `CAT_AGENT_TOO_LARGE` added to EH-SY-1) |
+| Both sides documented | Pass (TK `TeamAgents` additions ↔ DSK-TW-SY-4 ↔ CAT-TA-5 *Callers*) |
+| Build order | Pass (§7.20 step 9: Catalogue, then TK TW-SY-15 and DSK-TW-SY-4) |
+| Open Questions | None (OQ-SY-1 to OQ-SY-3 decided) |
+| Identifiers cited exist or are introduced here | Pass (read: `Part { file_path, commit, uses }`, `PartFiles`, `AgentFormat { Ordin, Apm }`, `RepositorySource { Profile, Person }`, `fetch_now`, `find_part`, `repository_by_ref`, `PackageCatalogue::agent_identity`, `PartKind`'s `WorkspaceProfile`) |
+| Banned phrases | Pass |
+| `derivedFromHld` equals the HLD revision (0.99.1) | Pass in every touched header and amendment |
+| HLD changelog line for 0.99.1; README and overview show 0.99.1 | Pass |
+| Document paths resolve | Pass (`make doc-ref-check`: 5334 anchors, 1316 paths, 0 dangling) |
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-12 ("yes to all recommendations, then run /breakdown"): the ADR-141 amendments are promoted with HLD revision 0.99.1. Playbook §7.20 has no blocked step.

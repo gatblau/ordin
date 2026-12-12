@@ -16,7 +16,7 @@ use crate::error::PushError;
 use crate::gitops::{self, Creds, GitFailure, GitStep};
 use crate::model::{
     ApprovedPullRequest, CardText, PullRequestContent, PullRequestProposal, PushNotice,
-    SubmissionId, SubmissionOrigin, TeamShareProposal,
+    SubmissionId, SubmissionOrigin, TeamShareProposal, TeamSyncProposal,
 };
 use crate::service::{lock, PushService};
 use crate::store::{self, SubmissionRow, TeamShareRow, TeamUpdate};
@@ -532,11 +532,21 @@ impl PushService {
                 "commit not in the clone",
             ));
         }
+        if let Some(standing) = p.standing {
+            return self.team_share_standing(&p, standing).await;
+        }
         store::insert_team_share(pool, &p).await?;
+        // A first share that asks for the standing approval carries its action, so PSH-SY-1 accepts it.
+        // spec: ordin-desktop/components/PushService#PSH-SY-2
+        let action = if p.card.verb == text::TEAM_SYNC_VERB {
+            text::TEAM_SYNC_ACTION
+        } else {
+            text::TEAM_ACTION
+        };
         let mut request = request_from(
             p.workspace_id,
             &p.card,
-            text::TEAM_ACTION,
+            action,
             format!("{}/{}", p.host, p.repository),
         );
         request.content = None;
@@ -571,6 +581,125 @@ impl PushService {
                 Err(PushError::new("PUSH_APPROVAL_FAILED", error.code()))
             }
         }
+    }
+
+    /// PSH-SY-1 and PSH-SY-3: the standing approval is found, approved, and a team-sync approval.
+    pub(crate) async fn standing_approved(&self, standing: ApprovalId) -> bool {
+        self.deps
+            .approvals
+            .get(standing)
+            .await
+            .map(|r| {
+                r.state == ApprovalState::Approved && r.proposal.action == text::TEAM_SYNC_ACTION
+            })
+            .unwrap_or(false)
+    }
+
+    /// PSH-SY-1: stored as approved under the standing approval, no card, and sent at once (§I3).
+    // spec: ordin-desktop/components/PushService#PSH-SY-1
+    async fn team_share_standing(
+        &self,
+        p: &TeamShareProposal,
+        standing: ApprovalId,
+    ) -> Result<ApprovalId, PushError> {
+        if !self.standing_approved(standing).await {
+            return Err(PushError::new(
+                "PUSH_APPROVAL_MISSING",
+                "no approved team-sync card",
+            ));
+        }
+        let pool = self.pool()?;
+        store::insert_team_share(pool, p).await?;
+        // spec: ordin-desktop/components/PushService#PSH-SY-5
+        store::update_team_share(
+            pool,
+            p.share_id,
+            TeamUpdate {
+                state: "approved",
+                approval: Some(standing),
+                commit: None,
+                key: None,
+                pull_request: None,
+                refused_keys: None,
+                moves: None,
+                result_code: None,
+            },
+        )
+        .await?;
+        tracing::info!(
+            component = "push",
+            share_id = p.share_id.to_string().as_str(),
+            step = "standing",
+            "push.team_share"
+        );
+        self.team_send(p.share_id).await?;
+        Ok(standing)
+    }
+
+    /// PSH-SY-2: raises a team workspace's standing card, or returns the one still waiting.
+    // spec: ordin-desktop/components/PushService#PSH-SY-2
+    pub async fn propose_team_sync(&self, p: TeamSyncProposal) -> Result<ApprovalId, PushError> {
+        let pool = self.pool()?;
+        if !card_valid(&p.card)
+            || !(1..=255).contains(&p.host.len())
+            || !(1..=255).contains(&p.repository.len())
+        {
+            return Err(PushError::new("PUSH_REQUEST_INVALID", "team sync proposal"));
+        }
+        if let Some(waiting) = store::waiting_team_sync(pool, p.workspace_id).await? {
+            return Ok(waiting);
+        }
+        let mut request = request_from(
+            p.workspace_id,
+            &p.card,
+            text::TEAM_SYNC_ACTION,
+            format!("{}/{}", p.host, p.repository),
+        );
+        request.content = None;
+        request.show_details = false;
+        let card = self
+            .deps
+            .approvals
+            .request(request)
+            .await
+            .map_err(|error| PushError::new("PUSH_APPROVAL_FAILED", error.code()))?;
+        store::insert_team_sync(pool, card.approval_id, p.workspace_id).await?;
+        tracing::info!(
+            component = "push",
+            workspace_id = p.workspace_id.to_string().as_str(),
+            step = "proposed",
+            "push.team_sync"
+        );
+        Ok(card.approval_id)
+    }
+
+    /// PSH-SY-2 on its decision (§B): `approved`, or `rejected` for a rejection or an expiry.
+    pub(crate) async fn decide_team_sync(
+        &self,
+        workspace_id: ordin_types::WorkspaceId,
+        approval_id: ApprovalId,
+        state: &str,
+    ) -> Result<(), PushError> {
+        let approved = state == "approved";
+        store::decide_team_sync(
+            self.pool()?,
+            approval_id,
+            if approved { "approved" } else { "rejected" },
+        )
+        .await?;
+        tracing::info!(
+            component = "push",
+            workspace_id = workspace_id.to_string().as_str(),
+            step = "decided",
+            result = state,
+            "push.team_sync"
+        );
+        self.notify(PushNotice::TeamSyncDecided {
+            workspace_id,
+            approval_id,
+            approved,
+        });
+        Ok(())
     }
 
     pub(crate) async fn decide_team_share(
@@ -750,6 +879,39 @@ impl PushService {
             }
             Some(GitFailure::NonFastForward) => {
                 return self.team_failed(&row, "PUSH_BRANCH_MOVED").await
+            }
+            Some(GitFailure::Other(message))
+                if review.is_none() && message.to_lowercase().contains("protected branch") =>
+            {
+                // PSH-SY-4: nothing was sent; the refused key is remembered as for I.4, and the Team
+                // Knowledge Service proposes the same commit for review. No needs_you_changed.
+                // spec: ordin-desktop/components/PushService#PSH-SY-4
+                let mut refused = row.refused_keys.clone();
+                refused.push(key);
+                self.team_update(
+                    id,
+                    "failed",
+                    None,
+                    None,
+                    None,
+                    Some(&refused),
+                    None,
+                    Some("PUSH_REVIEW_REQUIRED"),
+                )
+                .await?;
+                tracing::info!(
+                    component = "push",
+                    share_id = id.to_string().as_str(),
+                    step = "failed",
+                    result = "PUSH_REVIEW_REQUIRED",
+                    moves = row.moves,
+                    "push.team_share"
+                );
+                self.notify(PushNotice::TeamShareFailed {
+                    share_id: id,
+                    code: "PUSH_REVIEW_REQUIRED",
+                });
+                return Ok(());
             }
             Some(GitFailure::Forbidden) if review.is_some() => {
                 return self.team_failed(&row, "PUSH_NO_REVIEW_RIGHT").await

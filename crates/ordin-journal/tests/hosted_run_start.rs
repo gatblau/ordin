@@ -31,7 +31,7 @@ const EARLIER_ROWS: &str = "INSERT INTO external_actions \
 
 async fn assert_step_5_renamed(store: &Datastore) {
     let versions: Vec<i64> = applied(store).await.into_iter().map(|(_, v)| v).collect();
-    assert_eq!(versions, [1, 2, 3, 4, 5]);
+    assert_eq!(versions, [1, 2, 3, 4, 5, 6]);
     assert_eq!(
         count(
             store,

@@ -18,8 +18,8 @@ use ordin_types::yaml::read_restricted;
 
 use crate::error::InspectError;
 use crate::fsio::{
-    cut_chars, directory_description, first_sentence, is_regular_file, primary_manifest, sha256_hex, strip_controls, walk,
-    EntryKind, MAX_FOLDER_BYTES,
+    cut_chars, directory_description, first_sentence, is_regular_file, primary_manifest,
+    sha256_hex, strip_controls, walk, EntryKind, MAX_FOLDER_BYTES,
 };
 use crate::model::{
     AuthoritySource, ConnectionEntry, InspectRequest, InstallFacts, ModelSource, NotCarried,

@@ -1181,3 +1181,11 @@ Feature: One question with no tools on the Copilot command line (CPA-ASK)
 ### Gaps
 
 None (SA-ASK-02 is a spike before the build, not a gap in what is asked for).
+
+## Amendment 2026-12-12 — What the run is doing now (CPA-NOW-1 to CPA-NOW-3) (user decision: "show what ordin is doing at every step"; Approved by the user)
+
+> Before this, a Copilot run gave a progress line only after a call finished ("Read files", "Used a tool"), so Ordin on Copilot never showed what it was doing. The Claude Local Adapter's CLA-NOW-1 to CLA-NOW-4 give that line; these rules give the same lines on Copilot. Every section above stays in force; the `ToolFinished` lines are unchanged.
+
+- **CPA-NOW-1 A line when a call starts.** `CopilotEvent::ToolStarted` gains `path: Option<String>`: the `path` member of the `tool.execution_start` event's optional `arguments` (an object, or its JSON text), absent when there is none. On `ToolStarted` the run emits a progress line by this table: `create`, `edit`, `write`, `str_replace_editor` → "Writing <file name>…"; `view`, `read` → "Reading <file name>…"; `glob`, `grep` → "Searching files…"; `bash` → "Running a command…"; `task` → "Asking a helper…"; an MCP tool, named `mcp__<server>__<tool>` or `<server>-<tool>`: `documents` `read_document` → "Reading <file name>…", any tool of `memory` → "Checking what it remembers…", of `sandbox` → "Running code in the sandbox…", of `code` → "Looking at the code…". Any other tool, or a "<file name>" line with no `path`, gives no line. The file name is the last component of `path`; its folder is never shown.
+- **CPA-NOW-2 A line as the agent writes.** On `AssistantText` the run emits the first line of the text that is not blank, with Markdown heading, quote, list and emphasis markers taken off, cut to 120 characters; nothing when no words are left.
+- **CPA-NOW-3 Limits.** Every CPA-NOW-1 and CPA-NOW-2 line is within `RunProgress.line`'s 1–160 characters (a cut line ends in "…") and carries the count of tool calls finished so far; a line identical to the run's previous progress line is not emitted again. Lines are never logged with their text. Ordin's run on Copilot shows these lines through OrdinHost.md OH-WK-3 with no other change.

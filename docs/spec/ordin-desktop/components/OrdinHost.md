@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended 2026-01-10 (a block the MCP Front announces by id is kept in `ordin_blocks`, SA-OH-BLOCK-01 to 03; approved by the user on 2026-01-10) · amended January 2026 (tool descriptions within 120 characters, `FIXED_INSTRUCTIONS_VERSION`, OH-REC-1 and OH-REC-2; Approved by the user 2026-01-10; the value `1.0.0` Approved by the user 2026-01-10) · amended January 2026 (bundled instance ids, the agent maker's folder check, OH-REC-3; Approved by the user 2026-01-10) · amended January 2026 (one object schema for `decide` and `change_setting`, OH-REC-4; Approved by the user 2026-01-10) · amended January 2026 (Keep the key points first, OH-WR-1, closing ScreensModule.md OQ-WR-1; Approved by the user 2026-01-10) · amended January 2026 (Reading one crew plan, OH-WR-2, closing ServiceApi.md G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (a turn within the answer's bound, OH-ANS-1..3; Approved by the user 2026-01-29) · amended January 2026 (a crew that ends before its start is recorded, OH-CL-1 and OH-CL-2; Approved by the user 2026-01-29) · amended January 2026 (ADR-118: Ordin remembers facts as triples, OH-TR-1, `FIXED_INSTRUCTIONS_VERSION` 1.1.0; Approved by the user January 2026) · amended January 2026 (a task started from its form, OH-TF-1 to OH-TF-4, ADR-119; Approved by the user January 2026) · amended January 2026 (the results folder named in a team workspace's tasks, OH-TW-1 and OH-TW-2, ADR-121; Approved by the user January 2026) · amended January 2026 (one claim per fact and a link word that is not a kind of note, OH-TR-3, `FIXED_INSTRUCTIONS_VERSION` 1.2.0; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (a task's form only when the person names the task, one card in the conversation to ask for a folder, and the name a task's command runs under: OH-TF-5, OH-TF-6, OH-ACC-2, OH-DLG-3, `FIXED_INSTRUCTIONS_VERSION` 1.3.0) · amended January 2026 (user decision; Approved by the user January 2026) (setting aside what waits, `BlockAnswer::Dismissed`: OH-DIS-1 to OH-DIS-4) · amended January 2026 (user decision; Approved by the user January 2026) (topics of things: OH-TOP-1, OH-TOP-2, `FIXED_INSTRUCTIONS_VERSION` 1.4.0) · amended 2026-02-16 (user decision) (a software-engineering task's place decided by where its files are, checked before any question, and the reason told to Ordin: OH-TF-7) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (steering one run, OH-STEER-1 to OH-STEER-4; a workflow's Commit when it finishes, OH-WFC-1 to OH-WFC-4; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-133: a task's files filed by subject, OH-SUB-1 to OH-SUB-9, replacing OH-OUT-2; Approved by the user 2026-12-06) · amended 2026-12-07 (ADR-137: Ordin chooses an agent's commands, OH-CMD-1 to OH-CMD-5, `FIXED_INSTRUCTIONS_VERSION` 1.6.0; Approved by the user 2026-12-07) · amended 2026-12-08 (ADR-138: Ordin finds files, saves where the person says, makes the folder first, scripts run in the sandbox, OH-FIND-1 to OH-FIND-5, OH-SAVE-1 to OH-SAVE-6, OH-DEST-1 to OH-DEST-3, OH-RUN-1 to OH-RUN-3, `FIXED_INSTRUCTIONS_VERSION` 1.7.0; Approved by the user 2026-12-08) · amended 2026-12-08 (every task Ordin hands over asks for a plan, OH-PLF-2; Approved by the user 2026-12-08) · amended 2026-12-08 (a workflow may name a library agent not yet in the workspace, OH-WF-4; Approved by the user 2026-12-08) · amended 2026-12-09 (user decision: Ordin and the agents it hands work to read and change the workspace's folders, OH-FIND-1, OH-FIND-5, OH-RUN-1; Approved by the user 2026-12-09)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.1
 > **Crate:** `ordin-host` · **Build phase:** 8 · **Programs:** D P
 > **Dependencies:** Runtime Adapter interface, Service API, MCP Front, Package Inspector, Package Catalogue, Crew Orchestrator, Session Supervisor, Usage Planner, Memory Service, Knowledge Service, Push Service, Project Service, Workspace Service, Journal, File Service, Checker, Localisation
 
@@ -4551,6 +4551,7 @@ None.
 ## Amendment February 2026 — The idle event names why the turn gave no answer (OH-WK-2) (amended February 2026; user decision; Approved by the user)
 
 - **OH-WK-2 The failure word.** When the crate emits `idle` (OH-WK-1) for a turn that ended without an answer, it sets `failure` (ServiceApi.md SVC-WK-2) to the same word it logs as `reason` on `ordin_host.turn_ended_without_answer`: `timeout`, `not_sent`, `lost`, `empty_reply`, or `run_ended` when the run of Ordin ended while it was working (the run's own end reason stays in the log line only). A turn that answered emits `idle` with no `failure`. The word is the only addition; the log line keeps its run id and `elapsed_ms`, which do not reach the screens.
+- **OH-WK-3 What Ordin's run is doing now.** *(Amended 2026-12-12, user decision: "show what ordin is doing at every step" — before this, the line named only Ordin's own tools, so most of its work, such as reading a document, showed nothing.)* The reader of Ordin's run (step 5) passes every `RunEvent::Progress` of that run on: while the workspace has a turn the screens were told of (`working_since` set), the crate emits `ordin_turn_changed` `working` with `now` = the progress line, trimmed and cut to 160 characters (`NOW_MAX_CHARS`, ServiceApi.md SVC-WK-3), no `doing`, and the turn's first `since`. A progress line outside a turn emits nothing. The line is the runtime adapter's own (ClaudeLocalAdapter.md CLA-NOW-1 to CLA-NOW-4, the same words a helper's run shows); the crate adds no wording. The latest event wins: a later OH-WK-1 `doing` replaces `now`, and a later `now` replaces `doing`.
 
 ```gherkin
 Feature: The idle event names why the turn gave no answer (OH-WK-2)
@@ -6295,3 +6296,29 @@ Feature: Ordin drives agents for the person (OH-DR-1 to OH-DR-12)
 
 - **OH-DR-G1** Closed 2026-12-11: Ordin's level is most capable (UsagePlanner.md UP-OR-G1).
 - **OH-DR-G2** New names introduced here and checked absent from `crates/ordin-host/src` on 2026-12-11: `decision_guidelines.yaml`, `decision_sources`, `State.answers`, `task_autonomous_choice`, `task_asked_person`, `ordin_host.task_autonomy`, `ordin_host.level_unavailable`, the `ordin-host-asked-*` and `ordin-host-level-unavailable` keys. None is in use.
+
+## Amendment 2026-12-12 — A team workspace's workflows travel with its team folder (OH-TW-SY-1) (TeamKnowledgeService.md TW-SY-1, TW-SY-2; OrdinDesktop.md DSK-TW-SY-1; ADR-141; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all recommendations, then run /breakdown"), after the Phase 6 audit of 2026-12-12 passed; ADR-141 approved 2026-12-12 ("approve, run /spec"). **derivedFromHld:** 0.99.1. Records the new caller on this side; no rule of the Ordin Host changes.
+
+- **OH-TW-SY-1 Callers** (addition). `workflows.list`, `workflows.export`, `workflows.import`, `workflows.save` and `workflows.remove` (steps 20, 24, 25 and 26) are also called by the desktop program's `TeamWorkflows` implementation for the Team Knowledge Service (OrdinDesktop.md DSK-TW-SY-1), in a team workspace only: a saved workflow's latest version is exported to the team folder, and a colleague's file is saved as a new workflow or a new version with the change note "From your team: <login>". Every check of steps 20 and 26 applies unchanged; the file grants nothing (ADR-064). ADR-066's rule that a repository's newer version waits for **Use the newer version** stands for every workspace that is not a team workspace; in a team workspace a colleague's version is used at once (ADR-141 item 3), and a run in progress keeps the version it started with (ADR-066, *Newer versions*, unchanged).
+
+```gherkin
+  Scenario: Happy path — a colleague's change becomes a new version (OH-TW-SY-1)
+    Given team workspace W holds the workflow "Clause check" at version 2
+    When the program saves a colleague's file for it with base_version 2 and change note "From your team: priya-shah"
+    Then "Clause check" is at version 3 with that change note
+
+  Scenario: Edge case — a run keeps its version (OH-TW-SY-1)
+    Given a run of "Clause check" version 2 is in progress
+    When version 3 arrives from the team
+    Then the run goes on with version 2
+
+  Scenario: Error — a newer format is refused (OH-TW-SY-1)
+    When the program is given a format 4 file
+    Then nothing is saved and WFF_FORMAT_NEWER is answered
+```
+
+### Gaps
+
+None.

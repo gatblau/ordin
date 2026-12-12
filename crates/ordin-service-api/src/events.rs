@@ -158,13 +158,18 @@ pub enum ServiceEvent {
         unanswered: Vec<UnansweredSource>,
     },
     /// Whether Ordin is working on a turn in a workspace, and what it is doing. Emitted by the Ordin
-    /// Host (ServiceApi.md SVC-WK-1, OrdinHost.md OH-WK-1); `doing` 1–80 characters.
+    /// Host (ServiceApi.md SVC-WK-1, OrdinHost.md OH-WK-1); `doing` 1–80 characters; `now` 1–160
+    /// characters, the latest progress line of Ordin's run (SVC-WK-3).
     // spec: ordin-desktop/components/ServiceApi#SVC-WK-1
     OrdinTurnChanged {
         workspace_id: WorkspaceId,
         state: OrdinTurnState,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         doing: Option<String>,
+        /// What Ordin's run is doing now, in the words a helper's run shows (SVC-WK-3).
+        // spec: ordin-desktop/components/ServiceApi#SVC-WK-3
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        now: Option<String>,
         since: Timestamp,
         /// Why the turn ended without an answer; only with `state` `idle` (SVC-WK-2).
         // spec: ordin-desktop/components/ServiceApi#SVC-WK-2
@@ -344,8 +349,10 @@ impl ServiceEvent {
             }
             // spec: ordin-desktop/components/ServiceApi#SVC-WK-1
             // spec: ordin-desktop/components/ServiceApi#SVC-WK-2
+            // spec: ordin-desktop/components/ServiceApi#SVC-WK-3
             ServiceEvent::OrdinTurnChanged {
                 doing,
+                now,
                 state,
                 failure,
                 ..
@@ -353,6 +360,10 @@ impl ServiceEvent {
                 doing
                     .as_ref()
                     .is_none_or(|d| (1..=80).contains(&d.chars().count()))
+                    && now
+                        .as_ref()
+                        .is_none_or(|n| (1..=160).contains(&n.chars().count()))
+                    && (now.is_none() || *state == OrdinTurnState::Working)
                     && (failure.is_none() || *state == OrdinTurnState::Idle)
             }
             // SVC-FO-7: at most 50 folders, or `["*"]`.

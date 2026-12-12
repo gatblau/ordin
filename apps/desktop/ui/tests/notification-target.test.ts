@@ -53,6 +53,15 @@ describe('DSK-NTF-1 — a notification opens its item', () => {
     expect(app.shell.openWorkspace).toBe(ws());
   });
 
+  // HS-TW-SY-1 / HS-TW-3: a team row's notice opens what the row opens (FU-008 of plan 42).
+  it('Happy path — an expired team sign-in opens its workspace, a colleague\'s grant its card', () => {
+    expect(openNotificationTarget(app, { kind: 'workspace', backend: LOCAL, workspace_id: ws() })).toBe(ws());
+    expect(app.shell.openWorkspace).toBe(ws());
+    const grant = sampleId(706);
+    expect(openNotificationTarget(app, { kind: 'team_grant', backend: LOCAL, workspace_id: ws(), grant_id: grant })).toBe(makeKey(SCREEN_IDS.teamActivity, grant));
+    expect(openNotificationTarget(app, { kind: 'workspace', backend: LOCAL })).toBeNull();
+  });
+
   it('Edge case — a payload of another kind, or with a part missing, opens nothing', () => {
     expect(openNotificationTarget(app, null)).toBeNull();
     expect(openNotificationTarget(app, { kind: 'handover', backend: LOCAL })).toBeNull();

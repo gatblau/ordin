@@ -18,12 +18,14 @@ mod lifecycle;
 mod partsource;
 mod repos;
 mod service;
+mod team;
 mod types;
 mod withdrawn;
 
 pub use error::{CatalogueError, ALL_CODES};
 pub use ordin_agent_model::BUNDLED_REPOSITORY_ID;
 pub use service::{migrations, CatalogueDeps, CatalogueService};
+pub use types::AgentFiles;
 pub use types::{
     AddRepositoryInput, AgentRepositoryRef, CatalogueConfig, CatalogueNotice, Coverage,
     DraftWorktree, DraftWorktreeInput, FetchOutcome, FetchResult, HandoverPlaceType, HealthLine,
@@ -31,5 +33,5 @@ pub use types::{
     MatchRequirementsInput, PartDocument, PartHistory, PartStateLabel, PartVersionLine, PartView,
     ProbeRepositoryInput, PullRequestStatus, RenameRepositoryInput, RepositoryLayout,
     RepositoryProbe, RepositorySummary, RepositorySyncOutcome, RepositorySyncReport,
-    RepositorySyncResult, RequirementMatch, ReviewerInfo, UsedBy,
+    RepositorySyncResult, RequirementMatch, ReviewerInfo, TeamAgentSource, UsedBy,
 };

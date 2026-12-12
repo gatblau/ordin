@@ -39,3 +39,147 @@ pub(crate) fn plain_line(tool: &str, origin: &ToolOrigin) -> Option<String> {
     }?;
     Some(line.to_owned())
 }
+
+/// CPA-NOW-2: the longest text line, in characters.
+const TEXT_LINE_MAX: usize = 120;
+
+/// The last component of a path, `/` or `\\` separated; `None` when nothing is left.
+fn file_name(path: &str) -> Option<&str> {
+    path.rsplit(['/', '\\']).find(|part| !part.is_empty())
+}
+
+/// The MCP server and tool of a name in either form the CLI uses: `mcp__<server>__<tool>` or
+/// `<server>-<tool>` (as `gate::classify` reads them).
+fn mcp_parts(tool: &str) -> Option<(&str, &str)> {
+    if let Some(rest) = tool.strip_prefix("mcp__") {
+        return rest.split_once("__");
+    }
+    tool.split_once('-')
+}
+
+/// CPA-NOW-1: the line for a call that starts, by the Claude Local Adapter's CLA-NOW-1 and
+/// CLA-NOW-4 table in the Copilot CLI's tool names; `None` where the table gives no line. Only the
+/// file's name is shown, never its folder.
+// spec: ordin-desktop/components/CopilotLocalAdapter#CPA-NOW-1
+pub(crate) fn start_line(tool: &str, path: Option<&str>) -> Option<String> {
+    let named = |verb: &str| {
+        path.and_then(file_name)
+            .map(|name| format!("{verb} {name}…"))
+    };
+    let line = match tool {
+        "create" | "edit" | "write" | "str_replace_editor" => named("Writing")?,
+        "view" | "read" => named("Reading")?,
+        "glob" | "grep" => "Searching files…".to_owned(),
+        "bash" => "Running a command…".to_owned(),
+        "task" => "Asking a helper…".to_owned(),
+        _ => match mcp_parts(tool)? {
+            ("documents", "read_document") => named("Reading")?,
+            ("memory", _) => "Checking what it remembers…".to_owned(),
+            ("sandbox", _) => "Running code in the sandbox…".to_owned(),
+            ("code", _) => "Looking at the code…".to_owned(),
+            _ => return None,
+        },
+    };
+    // CPA-NOW-3: within `RunProgress.line`'s 160 characters.
+    Some(cut(&line, 160))
+}
+
+/// CPA-NOW-2: the first line of the agent's text that is not blank, with its Markdown markers
+/// taken off, cut to 120 characters; `None` when nothing is left.
+// spec: ordin-desktop/components/CopilotLocalAdapter#CPA-NOW-2
+pub(crate) fn text_line(text: &str) -> Option<String> {
+    let first = text.lines().map(str::trim).find(|l| !l.is_empty())?;
+    let mut rest = first;
+    loop {
+        let before = rest;
+        rest = rest.trim_start_matches(['#', '>']).trim_start();
+        for marker in ["- ", "* ", "+ "] {
+            rest = rest.strip_prefix(marker).unwrap_or(rest);
+        }
+        let digits = rest.chars().take_while(char::is_ascii_digit).count();
+        if digits > 0 {
+            if let Some(after) = rest[digits..].strip_prefix(". ") {
+                rest = after;
+            }
+        }
+        rest = rest.trim_start();
+        if rest == before {
+            break;
+        }
+    }
+    let words = rest.trim_matches(['*', '_', '`', ' ']).trim();
+    (!words.is_empty()).then(|| cut(words, TEXT_LINE_MAX))
+}
+
+/// At most `max` characters; a cut line ends in "…" as its last character.
+fn cut(line: &str, max: usize) -> String {
+    if line.chars().count() <= max {
+        return line.to_owned();
+    }
+    let mut kept: String = line.chars().take(max - 1).collect();
+    kept.push('…');
+    kept
+}
+
+#[cfg(test)]
+mod now_tests {
+    use super::{start_line, text_line};
+
+    // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-NOW-1
+    #[test]
+    fn a_call_that_starts_has_a_line_by_the_table() {
+        let cases: &[(&str, Option<&str>, Option<&str>)] = &[
+            ("create", Some("/a/b/design.md"), Some("Writing design.md…")),
+            ("edit", Some("C:\\w\\x.md"), Some("Writing x.md…")),
+            ("edit", None, None),
+            ("view", Some("/a/notes.md"), Some("Reading notes.md…")),
+            ("view", Some("/"), None),
+            ("grep", None, Some("Searching files…")),
+            ("glob", None, Some("Searching files…")),
+            ("bash", None, Some("Running a command…")),
+            ("task", None, Some("Asking a helper…")),
+            (
+                "mcp__documents__read_document",
+                Some("place:01a2:d/deck.pptx"),
+                Some("Reading deck.pptx…"),
+            ),
+            (
+                "documents-read_document",
+                Some("/w/deck.pptx"),
+                Some("Reading deck.pptx…"),
+            ),
+            (
+                "mcp__memory__recall",
+                None,
+                Some("Checking what it remembers…"),
+            ),
+            (
+                "sandbox-python_sandbox",
+                None,
+                Some("Running code in the sandbox…"),
+            ),
+            ("mcp__code__search", None, Some("Looking at the code…")),
+            ("mcp__work__plan", None, None),
+            ("other", None, None),
+        ];
+        for (tool, path, want) in cases {
+            assert_eq!(start_line(tool, *path).as_deref(), *want, "{tool}");
+        }
+        let long = format!("/w/{}.md", "n".repeat(300));
+        assert_eq!(
+            start_line("create", Some(&long)).unwrap().chars().count(),
+            160
+        );
+    }
+
+    // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-NOW-2
+    #[test]
+    fn the_first_words_of_the_text_are_the_line() {
+        assert_eq!(
+            text_line("\n\n## 1. **Reading the deck**\nmore").as_deref(),
+            Some("Reading the deck")
+        );
+        assert_eq!(text_line("  \n ``` \n"), None);
+        assert_eq!(text_line(&"w".repeat(300)).unwrap().chars().count(), 120);
+    }
+}

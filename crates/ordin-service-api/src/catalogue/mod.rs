@@ -244,6 +244,10 @@ pub const PERSON_ONLY_COMMANDS: &[&str] = &[
     "team_knowledge.start_workspace",
     "team_knowledge.allow_grant",
     "team_knowledge.decline_grant",
+    // spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-3
+    "team_knowledge.resume_sync",
+    "team_knowledge.keep_in_step",
+    "team_knowledge.copy_folder",
     // spec: ordin-desktop/components/ServiceApi#SVC-LOG-1
     "diagnostics.clear_logs",
     // spec: ordin-desktop/components/ServiceApi#SVC-WEB-1

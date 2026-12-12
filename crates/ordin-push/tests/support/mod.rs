@@ -1752,6 +1752,7 @@ pub fn share_proposal(
         title: "Team knowledge from Asha Patel: 12 new facts".to_owned(),
         body: "Shared from ordin after approval".to_owned(),
         card: card_text("Share what you've learned with acme/supplier-team?"),
+        standing: None,
     }
 }
 

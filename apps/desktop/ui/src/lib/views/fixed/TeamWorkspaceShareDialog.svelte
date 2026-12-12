@@ -11,6 +11,10 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-TW-2
   // spec: ordin-desktop/components/ScreensModule#SM-TW-5
+  //
+  // SM-TW-SY-4: each of the preview's `local_folders` is one row under *Stays on this computer*, with an
+  // unchecked box; **Share** sends the checked ids as `copy_folders`.
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-4
   import { onMount } from 'svelte';
 
   import { formatList } from '../../format/intl';
@@ -18,7 +22,7 @@
   import type { TeamFolderChoice, TeamResultsChoice, TeamResultsChoices, TeamWorkspaceSharePreview } from '../../service-api/types.gen';
   import { focusableIn, trapIndex } from '../../shell/focus';
   import ErrorLine from '../ErrorLine.svelte';
-  import { splitFolderAddress, type TeamController } from './team.svelte';
+  import { folderSizeLine, splitFolderAddress, type TeamController } from './team.svelte';
   import { accessPhrase } from './team-workspace.svelte';
 
   interface Props {
@@ -47,6 +51,8 @@
   let resultsChoices = $state.raw<TeamResultsChoices | null>(null);
   let resultsAt = $state(0);
   let busy = $state(false);
+  /** SM-TW-SY-4: the local folders the person checked, by their link's id. */
+  let copying = $state<Record<string, boolean>>({});
 
   // The workspace already shares knowledge: its own folder is the folder, shown and not changeable; the
   // own binding's link names it (TeamKnowledgeService.md TW-A step 2: "a `Link` to the bound link").
@@ -87,6 +93,7 @@
     choice = next;
     preview = null;
     resultsAt = 0;
+    copying = {};
     preview = await c.sharePreview(next);
   }
 
@@ -111,7 +118,11 @@
   async function submit(): Promise<void> {
     if (busy || chosen === null || (!resultsOnly && choice === null)) return;
     busy = true;
-    const ok = resultsOnly || choice === null ? await c.setResultsPlace(chosen.choice) : await c.shareWorkspace(choice, chosen.choice);
+    const ok = resultsOnly || choice === null ? await c.setResultsPlace(chosen.choice) : await c.shareWorkspace(
+            choice,
+            chosen.choice,
+            (preview?.local_folders ?? []).filter((f) => !f.folder_too_large && copying[f.source_link_id] === true).map((f) => f.source_link_id),
+          );
     busy = false;
     if (ok) onclose();
   }
@@ -184,6 +195,27 @@
           {#if preview.stays_here.length > 0}
             <p>{t('team-ws-preview-stays', { names: formatList(preview.stays_here) })}</p>
           {/if}
+          <!-- SM-TW-SY-4: local folders that can be copied for the team, each unchecked. -->
+          {#each preview.local_folders as folder (folder.source_link_id)}
+            <div class="local-folder">
+              {#if folder.folder_too_large}
+                <p>{t('team-ws-copy-folder-too-large', { folder: folder.display_name })}</p>
+              {:else}
+                <label class="radio">
+                  <input type="checkbox" bind:checked={copying[folder.source_link_id]} />
+                  {t('team-ws-copy-folder', { folder: folder.display_name })} · {folderSizeLine(folder)}
+                </label>
+                {#if folder.too_large_count > 0}
+                  <details>
+                    <summary>{t('team-ws-copy-folder-some-stay', { count: folder.too_large_count })}</summary>
+                    <ul>
+                      {#each folder.too_large_files.slice(0, 20) as file (file)}<li>{file}</li>{/each}
+                    </ul>
+                  </details>
+                {/if}
+              {/if}
+            </div>
+          {/each}
           <h3>{t('team-ws-preview-agents')}</h3>
           <ul>
             {#each preview.agents as agent (agent.key)}

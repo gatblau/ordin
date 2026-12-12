@@ -1172,6 +1172,8 @@ dashboard-refresh = Aktualisieren
 dashboard-refresh-started = { $name } wird neu erstellt. Er wird hier angezeigt, wenn er fertig ist.
 dashboard-kept-on = Behalten am { $date }
 dashboard-as-of = Stand { $time }
+# spec: ordin-desktop/components/ScreensModule#SM-TW-SY-9
+dashboard-refreshed-by = Aktualisiert von { $name }, Stand { $time }
 dashboard-none-yet = Für dieses Dashboard wurde noch kein Bericht erstellt.
 dashboard-gone = Dieses Dashboard ist nicht mehr in diesem Arbeitsbereich.
 
@@ -1267,3 +1269,35 @@ workflow-history-summary = Verlauf · { $versions ->
     *[other] { $versions } Versionen
    }
 workflow-started = Gestartet. Sein Fortschritt wird angezeigt.
+
+## A team workspace stays in step by itself (ScreensModule.md SM-TW-SY-1 to SM-TW-SY-8, ADR-141)
+team-sync-now = Jetzt mit dem Team abgleichen
+team-sync-in-step = Auf dem Stand Ihres Teams, { $ago }
+team-sync-in-step-never = Noch nicht mit Ihrem Team abgeglichen
+team-sync-syncing = Wird abgeglichen…
+team-sync-waiting-network = Warten auf das Netzwerk
+team-sync-paused = Angehalten
+team-sync-review = Das Repository Ihres Teams verlangt eine Prüfung, bevor Änderungen ankommen
+team-sync-read-only = Sie können diesen Arbeitsbereich lesen; Ihre Änderungen bleiben auf diesem Computer
+team-sync-needs-approval = Dieser Arbeitsbereich wird noch nicht mit Ihrem Team abgeglichen.
+team-sync-keep-in-step = Mit dem Team abgleichen…
+team-sync-approval-waiting = Wartet unter „Benötigt Sie“ auf Ihre Genehmigung
+team-sync-sign-in = Melden Sie sich erneut an, damit dieser Arbeitsbereich mit Ihrem Team abgeglichen bleibt
+team-sync-pause = Abgleich anhalten
+team-sync-resume = Abgleich fortsetzen
+team-ws-copy-folder = { $folder } für Ihr Team kopieren
+team-ws-copy-folder-size = { $files } Dateien, { $size }
+team-ws-copy-folder-too-large = { $folder } ist größer als 500 MB und bleibt deshalb auf diesem Computer.
+team-ws-copy-folder-some-stay = { $count } Dateien sind größer als 50 MB und bleiben auf diesem Computer.
+team-ws-folder-offer = { $folder } liegt nur auf diesem Computer. Für Ihr Team kopieren?
+team-ws-folder-copy = In den Teamordner kopieren
+team-ws-folder-keep = Auf diesem Computer behalten
+team-ws-problem-document-too-large = { $file } ist zu groß zum Teilen; es bleibt auf diesem Computer.
+team-ws-problem-workflow-not-taken = Der Workflow { $name } konnte nicht hierher übernommen werden; er ist auf diesem Computer unverändert.
+team-ws-change-page-changed = hat die Seite geändert
+team-ws-change-workflow-changed = hat den Workflow geändert
+team-ws-change-workflow-removed = hat den Workflow entfernt
+team-ws-change-document-changed = hat das Dokument geändert
+team-ws-change-document-removed = hat das Dokument entfernt
+team-ws-change-dashboard-changed = hat das Dashboard geändert
+team-ws-change-dashboard-removed = hat das Dashboard entfernt

@@ -6,7 +6,7 @@ use ordin_types::CodedError;
 
 #[test]
 fn every_owned_code_is_registered_and_the_prefix_is_owned() {
-    assert_eq!(ALL_CODES.len(), 38);
+    assert_eq!(ALL_CODES.len(), 39);
     for code in ALL_CODES {
         let entry = lookup(code).unwrap_or_else(|| panic!("{code} is not in the registry"));
         assert_eq!(entry.owner_crate, "ordin-push", "{code}");

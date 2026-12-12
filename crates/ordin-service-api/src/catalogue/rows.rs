@@ -196,6 +196,7 @@ service_catalogue! {
     reports list reports_list => ::ordin_service_api::commands::reports::ReportsListInput => ::ordin_service_api::ordin_types::Page<::ordin_service_api::commands::reports::ReportSummary>, Any, Read, Interactive;
     dashboards list dashboards_list => ::ordin_service_api::commands::dashboards::DashboardsListInput => ::ordin_service_api::ordin_types::Page<::ordin_service_api::commands::dashboards::Dashboard>, Any, Read, Interactive;
     dashboards keep dashboards_keep => ::ordin_service_api::commands::dashboards::NewDashboard => ::ordin_service_api::commands::dashboards::Dashboard, Any, Change, Interactive;
+    dashboards newest_report dashboards_newest_report => ::ordin_service_api::commands::dashboards::DashboardsNewestReportInput => ::ordin_service_api::commands::dashboards::DashboardNewestReport, Any, Read, Interactive;
     dashboards remove dashboards_remove => ::ordin_service_api::commands::dashboards::DashboardsRemoveInput => ::ordin_service_api::Done, Any, Change, Interactive;
     dashboards export dashboards_export => ::ordin_service_api::commands::dashboards::DashboardsExportInput => ::ordin_service_api::commands::SavedCopy, Local, Change, WaitsForPerson;
     dashboards add_to_presentation dashboards_add_to_presentation => ::ordin_service_api::commands::dashboards::DashboardsAddToPresentationInput => ::ordin_service_api::commands::dashboards::PresentationUpdated, Local, Change, WaitsForPerson;
@@ -477,6 +478,13 @@ service_catalogue! {
     team_knowledge results_choices team_knowledge_results_choices => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeResultsChoicesInput => ::ordin_service_api::commands::team_knowledge::TeamResultsChoices, Local, Read, Interactive;
     team_knowledge set_results_place team_knowledge_set_results_place => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeSetResultsPlaceInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
     team_knowledge leave_workspace team_knowledge_leave_workspace => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeLeaveWorkspaceInput => ::ordin_service_api::Done, Local, Change, Interactive;
+    // A team workspace stays in step by itself (ADR-141): Local, never over the Remote API.
+    // spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-1
+    team_knowledge sync_now team_knowledge_sync_now => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeSyncNowInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
+    team_knowledge pause_sync team_knowledge_pause_sync => ::ordin_service_api::commands::team_knowledge::TeamKnowledgePauseSyncInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
+    team_knowledge resume_sync team_knowledge_resume_sync => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeResumeSyncInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
+    team_knowledge keep_in_step team_knowledge_keep_in_step => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeKeepInStepInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
+    team_knowledge copy_folder team_knowledge_copy_folder => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeCopyFolderInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
     knowledge list_read_pages knowledge_list_read_pages => ::ordin_service_api::commands::knowledge::KnowledgeListReadPagesInput => ::ordin_service_api::commands::knowledge::KnowledgeListReadPagesResult, Any, Read, Interactive;
     memory things memory_things => ::ordin_service_api::commands::memory::MemoryThingsInput => ::ordin_service_api::commands::memory::ThingPage, Any, Read, Interactive;
     memory thing memory_thing => ::ordin_service_api::commands::memory::MemoryThingInput => ::ordin_service_api::commands::memory::ThingDetail, Any, Read, Interactive;

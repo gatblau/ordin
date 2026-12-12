@@ -70,6 +70,12 @@ pub(crate) fn start_line(tool: &str, file_path: Option<&str>) -> Option<String> 
         "Glob" | "Grep" => "Searching files…".to_owned(),
         "Bash" => "Running a command…".to_owned(),
         "Task" | "Agent" => "Asking a helper…".to_owned(),
+        // CLA-NOW-4: ordin's own servers that do work the person would want to see.
+        // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-4
+        "mcp__documents__read_document" => named("Reading")?,
+        t if t.starts_with("mcp__memory__") => "Checking what it remembers…".to_owned(),
+        t if t.starts_with("mcp__sandbox__") => "Running code in the sandbox…".to_owned(),
+        t if t.starts_with("mcp__code__") => "Looking at the code…".to_owned(),
         _ => return None,
     };
     // CLA-NOW-3: within `RunProgress.line`'s 160 characters.

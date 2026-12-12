@@ -5,6 +5,7 @@
 //
 // spec: ordin-desktop/components/ScreensModule#SM-TW-13
 // spec: ordin-desktop/components/ScreensModule#SM-TW-12
+// spec: ordin-desktop/components/ScreensModule#SM-TW-SY-3
 import { answers } from '../backend/groups';
 import type { BackendState } from '../store/backend-state.svelte';
 import { TeamController } from '../views/fixed/team.svelte';
@@ -34,6 +35,14 @@ export class WorkspaceShare {
   }
   get shared(): boolean {
     return (this.controller.status?.team_workspace ?? null) !== null;
+  }
+  /** SM-TW-SY-3: a team workspace past its first card, which keeps in step by itself. */
+  get syncs(): boolean {
+    return this.controller.status?.team_workspace?.state === 'team';
+  }
+  /** SM-TW-SY-3: its syncing is paused. */
+  get paused(): boolean {
+    return this.controller.status?.team_workspace?.sync.state === 'paused';
   }
   get folder(): string {
     const status = this.controller.status;

@@ -873,7 +873,9 @@ async fn row_recall_naming_a_folder_this_workspace_does_not_read_or_folders_brea
     for folders in [
         Vec::new(),
         vec!["a".to_owned(), "a".to_owned()],
-        vec!["own".to_owned()],
+        // With no `MemoryFolders`, "own" alone is allowed (MEM-RCF-1); any other name is not.
+        // spec: ordin-desktop/components/MemoryService#MEM-RCF-1
+        vec!["platform-team".to_owned()],
     ] {
         let restricted = RecallInput {
             folders: Some(folders),

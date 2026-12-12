@@ -101,10 +101,12 @@ import type {
   CrewsStartResult,
   CrewsStopInput,
   Dashboard,
+  DashboardNewestReport,
   DashboardRefreshStarted,
   DashboardsAddToPresentationInput,
   DashboardsExportInput,
   DashboardsListInput,
+  DashboardsNewestReportInput,
   DashboardsRefreshInput,
   DashboardsRemoveInput,
   DecisionOutcome,
@@ -611,13 +613,17 @@ import type {
   TeamKnowledgeCandidateLinksInput,
   TeamKnowledgeCheckNowInput,
   TeamKnowledgeCheckRecallInput,
+  TeamKnowledgeCopyFolderInput,
   TeamKnowledgeDeclineGrantInput,
   TeamKnowledgeGetInput,
   TeamKnowledgeKeepAsIsInput,
+  TeamKnowledgeKeepInStepInput,
   TeamKnowledgeLeaveWorkspaceInput,
   TeamKnowledgeOpenWorkspaceInput,
+  TeamKnowledgePauseSyncInput,
   TeamKnowledgePendingGrantsInput,
   TeamKnowledgeResultsChoicesInput,
+  TeamKnowledgeResumeSyncInput,
   TeamKnowledgeSetDescriptionInput,
   TeamKnowledgeSetResultsPlaceInput,
   TeamKnowledgeShareInput,
@@ -626,6 +632,7 @@ import type {
   TeamKnowledgeStatus,
   TeamKnowledgeStatusInput,
   TeamKnowledgeStopReadingInput,
+  TeamKnowledgeSyncNowInput,
   TeamKnowledgeTurnOffInput,
   TeamKnowledgeTurnOnInput,
   TeamKnowledgeWorkspaceOpenPreviewInput,
@@ -866,6 +873,7 @@ export type Commands = {
   "dashboards.export": { input: DashboardsExportInput; result: SavedCopy; scope: "local"; effect: "change" };
   "dashboards.keep": { input: NewDashboard; result: Dashboard; scope: "any"; effect: "change" };
   "dashboards.list": { input: DashboardsListInput; result: Page_Dashboard; scope: "any"; effect: "read" };
+  "dashboards.newest_report": { input: DashboardsNewestReportInput; result: DashboardNewestReport; scope: "any"; effect: "read" };
   "dashboards.refresh": { input: DashboardsRefreshInput; result: DashboardRefreshStarted; scope: "any"; effect: "change" };
   "dashboards.remove": { input: DashboardsRemoveInput; result: Done; scope: "any"; effect: "change" };
   "diagnostics.clear_logs": { input: Done; result: LogsCleared; scope: "local"; effect: "change" };
@@ -1165,13 +1173,17 @@ export type Commands = {
   "team_knowledge.candidate_links": { input: TeamKnowledgeCandidateLinksInput; result: SourceLink[]; scope: "any"; effect: "read" };
   "team_knowledge.check_now": { input: TeamKnowledgeCheckNowInput; result: TeamKnowledgeStatus; scope: "any"; effect: "read" };
   "team_knowledge.check_recall": { input: TeamKnowledgeCheckRecallInput; result: TeamKnowledgeStatus; scope: "any"; effect: "read" };
+  "team_knowledge.copy_folder": { input: TeamKnowledgeCopyFolderInput; result: TeamKnowledgeStatus; scope: "local"; effect: "change" };
   "team_knowledge.decline_grant": { input: TeamKnowledgeDeclineGrantInput; result: TeamKnowledgeStatus; scope: "local"; effect: "change" };
   "team_knowledge.get": { input: TeamKnowledgeGetInput; result: TeamKnowledgeStatus; scope: "any"; effect: "change" };
   "team_knowledge.keep_as_is": { input: TeamKnowledgeKeepAsIsInput; result: Done; scope: "any"; effect: "change" };
+  "team_knowledge.keep_in_step": { input: TeamKnowledgeKeepInStepInput; result: TeamKnowledgeStatus; scope: "local"; effect: "change" };
   "team_knowledge.leave_workspace": { input: TeamKnowledgeLeaveWorkspaceInput; result: Done; scope: "local"; effect: "change" };
   "team_knowledge.open_workspace": { input: TeamKnowledgeOpenWorkspaceInput; result: TeamWorkspaceOpened; scope: "local"; effect: "change" };
+  "team_knowledge.pause_sync": { input: TeamKnowledgePauseSyncInput; result: TeamKnowledgeStatus; scope: "local"; effect: "change" };
   "team_knowledge.pending_grants": { input: TeamKnowledgePendingGrantsInput; result: TeamPendingGrantView[]; scope: "local"; effect: "read" };
   "team_knowledge.results_choices": { input: TeamKnowledgeResultsChoicesInput; result: TeamResultsChoices; scope: "local"; effect: "read" };
+  "team_knowledge.resume_sync": { input: TeamKnowledgeResumeSyncInput; result: TeamKnowledgeStatus; scope: "local"; effect: "change" };
   "team_knowledge.set_description": { input: TeamKnowledgeSetDescriptionInput; result: TeamKnowledgeStatus; scope: "any"; effect: "change" };
   "team_knowledge.set_results_place": { input: TeamKnowledgeSetResultsPlaceInput; result: TeamKnowledgeStatus; scope: "local"; effect: "change" };
   "team_knowledge.share": { input: TeamKnowledgeShareInput; result: TeamKnowledgeStatus; scope: "any"; effect: "change" };
@@ -1179,6 +1191,7 @@ export type Commands = {
   "team_knowledge.start_workspace": { input: TeamKnowledgeStartWorkspaceInput; result: TeamWorkspaceOpened; scope: "local"; effect: "change" };
   "team_knowledge.status": { input: TeamKnowledgeStatusInput; result: TeamKnowledgeStatus; scope: "any"; effect: "read" };
   "team_knowledge.stop_reading": { input: TeamKnowledgeStopReadingInput; result: TeamKnowledgeStatus; scope: "any"; effect: "change" };
+  "team_knowledge.sync_now": { input: TeamKnowledgeSyncNowInput; result: TeamKnowledgeStatus; scope: "local"; effect: "change" };
   "team_knowledge.turn_off": { input: TeamKnowledgeTurnOffInput; result: Done; scope: "any"; effect: "change" };
   "team_knowledge.turn_on": { input: TeamKnowledgeTurnOnInput; result: TeamKnowledgeStatus; scope: "any"; effect: "change" };
   "team_knowledge.workspace_open_preview": { input: TeamKnowledgeWorkspaceOpenPreviewInput; result: TeamWorkspaceOpenPreview; scope: "local"; effect: "read" };
@@ -1368,6 +1381,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "dashboards.export": "dashboards_export",
   "dashboards.keep": "dashboards_keep",
   "dashboards.list": "dashboards_list",
+  "dashboards.newest_report": "dashboards_newest_report",
   "dashboards.refresh": "dashboards_refresh",
   "dashboards.remove": "dashboards_remove",
   "diagnostics.clear_logs": "diagnostics_clear_logs",
@@ -1667,13 +1681,17 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "team_knowledge.candidate_links": "team_knowledge_candidate_links",
   "team_knowledge.check_now": "team_knowledge_check_now",
   "team_knowledge.check_recall": "team_knowledge_check_recall",
+  "team_knowledge.copy_folder": "team_knowledge_copy_folder",
   "team_knowledge.decline_grant": "team_knowledge_decline_grant",
   "team_knowledge.get": "team_knowledge_get",
   "team_knowledge.keep_as_is": "team_knowledge_keep_as_is",
+  "team_knowledge.keep_in_step": "team_knowledge_keep_in_step",
   "team_knowledge.leave_workspace": "team_knowledge_leave_workspace",
   "team_knowledge.open_workspace": "team_knowledge_open_workspace",
+  "team_knowledge.pause_sync": "team_knowledge_pause_sync",
   "team_knowledge.pending_grants": "team_knowledge_pending_grants",
   "team_knowledge.results_choices": "team_knowledge_results_choices",
+  "team_knowledge.resume_sync": "team_knowledge_resume_sync",
   "team_knowledge.set_description": "team_knowledge_set_description",
   "team_knowledge.set_results_place": "team_knowledge_set_results_place",
   "team_knowledge.share": "team_knowledge_share",
@@ -1681,6 +1699,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "team_knowledge.start_workspace": "team_knowledge_start_workspace",
   "team_knowledge.status": "team_knowledge_status",
   "team_knowledge.stop_reading": "team_knowledge_stop_reading",
+  "team_knowledge.sync_now": "team_knowledge_sync_now",
   "team_knowledge.turn_off": "team_knowledge_turn_off",
   "team_knowledge.turn_on": "team_knowledge_turn_on",
   "team_knowledge.workspace_open_preview": "team_knowledge_workspace_open_preview",

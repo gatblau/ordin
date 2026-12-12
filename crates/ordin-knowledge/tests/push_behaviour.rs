@@ -82,6 +82,7 @@ async fn a_knowledge_page_pushed_to_a_local_bare_repository_is_journalled_as_one
                 changes: "1 page. What you share stays in the repository's history.".into(),
                 content: None,
             },
+            standing: None,
         })
         .await
         .expect("propose the share");

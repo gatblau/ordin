@@ -87,6 +87,8 @@ impl PushService {
                     "copy requests, knowledge page files, pull request files",
                     include_str!("sql/sqlite_v3.sql"),
                 ),
+                // spec: ordin-desktop/components/PushService#PSH-SY-2
+                (4, "team sync proposals", include_str!("sql/sqlite_v4.sql")),
             ],
             postgres: &[],
         }
@@ -194,6 +196,9 @@ impl PushService {
             }
             if let Some(share) = crate::store::team_share_by_approval(pool, id).await? {
                 return self.decide_team_share(share, &decision.state).await;
+            }
+            if let Some(workspace) = crate::store::proposed_team_sync(pool, id).await? {
+                return self.decide_team_sync(workspace, id, &decision.state).await;
             }
             // 4: a decision for an id this component does not hold is ignored.
             Ok(())
