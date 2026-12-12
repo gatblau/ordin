@@ -1419,6 +1419,56 @@ async fn error_the_new_session_cannot_start() {
     assert!(!w.row(x).await.current, "X is still earlier");
 }
 
+// Scenario: Error case — Ordin's level is not allowed (OH-DR-9)
+// spec: ordin-desktop/components/OrdinHost#OH-DR-9
+#[tokio::test]
+async fn error_case_ordins_level_is_not_allowed() {
+    // A first message: no conversation run starts, and the refusal is permanent.
+    let f = fixture().await;
+    f.f.always("usage.choose_ordin", "USAGE_ORDIN_LEVEL_NOT_ALLOWED", false);
+    let e = f
+        .host
+        .send_message(f.ws, "Hello".to_owned(), vec![])
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "OH_SESSION_START_FAILED");
+    assert!(!e.retryable());
+    assert!(f.supervisor.starts.lock().unwrap().is_empty());
+    // A workspace with a current conversation shows the message in it.
+    let w = world().await;
+    let x = w.earlier(w.ws, "started_fresh", None, &["Hello"]).await;
+    w.open().await;
+    let a = w.current_id().await.unwrap();
+    let starts = w.f.supervisor.starts.lock().unwrap().len();
+    w.f.f
+        .always("usage.choose_ordin", "USAGE_ORDIN_LEVEL_NOT_ALLOWED", false);
+    let e = w
+        .host
+        .continue_conversation(w.ws, x, vec![])
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "OH_SESSION_START_FAILED");
+    assert_eq!(w.f.supervisor.starts.lock().unwrap().len(), starts);
+    assert!(
+        w.texts(a).await.iter().any(|t| t.starts_with(
+            "Ordin can't start: the model level it needs isn't available here."
+        )),
+        "{:?}",
+        w.texts(a).await
+    );
+}
+
+// Scenario: Happy path — the person's plan setting does not lower Ordin (OH-DR-9)
+// spec: ordin-desktop/components/OrdinHost#OH-DR-9
+#[tokio::test]
+async fn happy_path_the_persons_plan_setting_does_not_lower_ordin() {
+    let f = fixture().await;
+    f.open().await;
+    let starts = f.supervisor.starts.lock().unwrap();
+    let level = starts[0].model_override.as_ref().map(|m| m.level);
+    assert_eq!(level, Some(ordin_types::wire::run::ModelLevel::MostCapable));
+}
+
 // Scenario: Error — datastore lost at the switch
 #[tokio::test]
 async fn error_datastore_lost_at_the_switch() {
@@ -3448,6 +3498,55 @@ async fn happy_path_the_published_change_setting_schema() {
         any[2]["enum"].as_array().unwrap(),
         &enum_values::<VoiceLength>()
     );
+}
+
+// Scenario: Error case — a brief without the person's words (OH-DR-8)
+// spec: ordin-desktop/components/OrdinHost#OH-DR-8
+#[tokio::test]
+async fn error_case_a_brief_without_the_persons_words() {
+    use ordin_mcp_front::ToolProvider;
+    let w = world().await;
+    let provider = w.host.tool_provider();
+    let agent = ordin_types::AgentInstanceId::new().to_string();
+    for brief in [
+        "Compare the three quotes.",
+        "Compare the three quotes.\nThe person's words:   ",
+        "The person's words are below.\nCompare them.",
+    ] {
+        let problem = provider
+            .check_arguments(&ordin_key("delegate"), &json!({"agent": agent, "brief": brief}))
+            .unwrap_err();
+        assert_eq!(problem.at, "/brief", "{brief}");
+        assert_eq!(
+            problem.reason,
+            "Quote the person's own words in the brief, after \"The person's words:\"."
+        );
+    }
+    assert!(w.f.supervisor.starts.lock().unwrap().is_empty());
+}
+
+// Scenario: Happy path — a quoting brief of up to 8,000 characters is accepted (OH-DR-8, CO-DR-7)
+// spec: ordin-desktop/components/OrdinHost#OH-DR-8
+// spec: ordin-desktop/components/CrewOrchestrator#CO-DR-7
+#[tokio::test]
+async fn happy_path_a_quoting_brief_up_to_8000_characters_is_accepted() {
+    use ordin_mcp_front::ToolProvider;
+    let w = world().await;
+    let provider = w.host.tool_provider();
+    let agent = ordin_types::AgentInstanceId::new().to_string();
+    let head = "Compare the three quotes.\nThe person's words: which supplier is cheapest?\n";
+    let long = format!("{head}{}", "x".repeat(8_000 - head.chars().count()));
+    assert_eq!(long.chars().count(), 8_000);
+    for brief in [head.to_owned(), long.clone()] {
+        provider
+            .check_arguments(&ordin_key("delegate"), &json!({"agent": agent, "brief": brief}))
+            .unwrap_or_else(|p| panic!("{p:?}"));
+    }
+    let over = format!("{long}x");
+    let problem = provider
+        .check_arguments(&ordin_key("delegate"), &json!({"agent": agent, "brief": over}))
+        .unwrap_err();
+    assert_eq!(problem.at, "/brief");
 }
 
 // Scenario: Happy path — a correct call is accepted as before (OH-REC-4)

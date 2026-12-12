@@ -847,10 +847,28 @@ impl OrdinHost {
     ) -> Result<RunId, OhError> {
         // OH-FIND-1 (a): Ordin's session reads every folder of the workspace from its start.
         self.ordin_reads_workspace(workspace_id).await;
-        let model = self
+        // OH-DR-9: Ordin's own level, never lowered; no session starts on another level.
+        // spec: ordin-desktop/components/OrdinHost#OH-DR-9
+        let model = match self
             .ports
             .usage
-            .choose_talking(adapter_kind(self.config.harness));
+            .choose_ordin(adapter_kind(self.config.harness))
+        {
+            Ok(choice) => Some(choice),
+            Err(e) => {
+                tracing::warn!(
+                    component = COMPONENT,
+                    workspace_id = workspace_id.to_string().as_str(),
+                    code = e.code.as_str(),
+                    "ordin_host.level_unavailable"
+                );
+                self.show_level_unavailable(workspace_id).await;
+                return Err(OhError::SessionStartFailed {
+                    cause: e.code,
+                    retryable: false,
+                });
+            }
+        };
         self.ports
             .supervisor
             .start_conversation(ConversationStart {
@@ -872,6 +890,48 @@ impl OrdinHost {
                 cause: e.code.clone(),
                 retryable: e.retryable,
             })
+    }
+
+    /// OH-DR-9: the message saying Ordin can't start, in the workspace's current conversation.
+    // SPEC-GAP-40: OH-DR-9 says the conversation shows the message, but a workspace with no
+    // conversation yet has none to show it in, and opening one would need the session that cannot
+    // start. Then only the `OH_SESSION_START_FAILED` refusal reaches the person.
+    async fn show_level_unavailable(&self, workspace_id: WorkspaceId) {
+        let current = lock(&self.state).convs.get(&workspace_id).map(|c| c.id);
+        let conv = match current {
+            Some(conv) => Some(conv),
+            None => match self.pool.acquire().await {
+                Ok(mut c) => store::current_conversation(&mut c, workspace_id)
+                    .await
+                    .ok()
+                    .flatten()
+                    .map(|row| row.id),
+                Err(_) => None,
+            },
+        };
+        let Some(conv) = conv else {
+            return;
+        };
+        let text = self
+            .ports
+            .localisation
+            .message(&LocMessage::LevelUnavailable);
+        let block = Block::Message(MessageBlock {
+            text: cut_chars(&text, MESSAGE_MAX_CHARS),
+            attachments: vec![],
+            memory_used: vec![],
+        });
+        if let Err(e) = self
+            .show_block_in(conv, workspace_id, MessageAuthor::Ordin, block, false)
+            .await
+        {
+            tracing::warn!(
+                component = COMPONENT,
+                workspace_id = workspace_id.to_string().as_str(),
+                code = e.code().as_str(),
+                "ordin_host.level_unavailable_not_shown"
+            );
+        }
     }
 
     /// Step 3.1: the workspace, the plan and Ordin's package.

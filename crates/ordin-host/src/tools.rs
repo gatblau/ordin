@@ -342,6 +342,29 @@ pub(crate) fn change_setting_schema() -> Value {
     })
 }
 
+/// The line a brief must hold, followed by the person's own words (OH-DR-8).
+pub(crate) const PERSONS_WORDS: &str = "The person's words:";
+
+/// OH-DR-8: a brief holds a line starting "The person's words:" followed by 1 or more characters.
+// spec: ordin-desktop/components/OrdinHost#OH-DR-8
+// SPEC-GAP-41: OH-DR-8 names the refusal `OH_INPUT_INVALID` at `/brief`, but the tool's argument
+// check is answered by the MCP Front, whose code for every argument problem is
+// `MCP_ARGUMENTS_INVALID` (with `at` and the sentence as given here), as the brief's length already is.
+fn quotes_the_person(brief: &str) -> Result<(), ArgumentProblem> {
+    let quoted = brief.lines().any(|line| {
+        line.trim_start()
+            .strip_prefix(PERSONS_WORDS)
+            .is_some_and(|rest| !rest.trim().is_empty())
+    });
+    if quoted {
+        return Ok(());
+    }
+    Err(ArgumentProblem {
+        at: "/brief".into(),
+        reason: "Quote the person's own words in the brief, after \"The person's words:\".".into(),
+    })
+}
+
 /// The tool table: name, description, argument form, plain words and input schema.
 pub(crate) fn specs(desk: Option<Value>) -> Vec<ToolSpec> {
     // spec: ordin-desktop/components/OrdinHost#OH-REC-1
@@ -350,7 +373,8 @@ pub(crate) fn specs(desk: Option<Value>) -> Vec<ToolSpec> {
         // spec: ordin-desktop/components/OrdinHost#OH-TF-3
         // spec: ordin-desktop/components/OrdinHost#OH-TF-5
         // spec: ordin-desktop/components/OrdinHost#OH-SAVE-1
-        ("delegate", "Give work to one agent as a brief, or a step to a crew member. Pass save_in only when the person said where it goes.", "delegate(agent, brief, command?, arguments?, inputs?: {name: value}, artefacts?, code_in?, kind?, save_in?)", "Can ask your agents to do work.", schema::<DelegateArgs>()),
+        // spec: ordin-desktop/components/OrdinHost#OH-DR-8
+        ("delegate", "Give one agent a brief that stands alone and quotes the person's words. Pass save_in only when told where.", "delegate(agent, brief, command?, arguments?, inputs?: {name: value}, artefacts?, code_in?, kind?, save_in?)", "Can ask your agents to do work.", schema::<DelegateArgs>()),
         // spec: ordin-desktop/components/OrdinHost#OH-TALK-1
         ("task_progress", "See how a task you started is going: its latest steps. Without run_id, every task still running here.", "task_progress(run_id?, lines?: 1–20)", "Can tell you how a running task is going.", schema::<TaskProgressArgs>()),
         ("tell_task", "Pass the person's note to a running task; the agent reads it at its next step.", "tell_task(run_id, note: text 1–4,000)", "Can pass your notes to a task while it works.", schema::<TellTaskArgs>()),
@@ -504,7 +528,10 @@ impl ToolProvider for OrdinTools {
             "delegate" => {
                 let d: DelegateArgs = typed(a)?;
                 len("/agent", &d.agent, 1, 36)?;
+                // CO-DR-7: a crew step's brief has the same 1–8,000 characters.
+                // spec: ordin-desktop/components/CrewOrchestrator#CO-DR-7
                 len("/brief", &d.brief, 1, 8_000)?;
+                quotes_the_person(&d.brief)?;
                 if let Some(c) = &d.command {
                     len("/command", c, 1, 100)?;
                 }

@@ -276,6 +276,45 @@ async fn usage_journal_unavailable() {
     assert!(!planner.settings().reuse_answers.value);
 }
 
+// Scenario: Error case — the profile excludes Ordin's level (UP-OR-3)
+// spec: ordin-desktop/components/UsagePlanner#UP-OR-3
+#[tokio::test]
+async fn usage_ordin_level_not_allowed() {
+    let snapshot = profile(|usage| {
+        usage.levels_allowed.insert(
+            ordin_organisation_profile::WorkKind::Talking,
+            vec![ModelLevel::Smaller, ModelLevel::Standard],
+        );
+    });
+    let f = fixture_with(snapshot, vec![FakeHarness::claude()]).await;
+    let error = f
+        .planner
+        .choose_ordin(ordin_types::wire::run::AdapterKind::ClaudeLocal)
+        .unwrap_err();
+    assert!(matches!(error, UsageError::OrdinLevelNotAllowed));
+    assert_eq!(error.code(), "USAGE_ORDIN_LEVEL_NOT_ALLOWED");
+    assert!(!error.retryable());
+}
+
+// Scenario: Error case — no model for the level (UP-OR-3)
+// spec: ordin-desktop/components/UsagePlanner#UP-OR-3
+#[tokio::test]
+async fn usage_ordin_model_unknown() {
+    // The fake Copilot harness knows a model for Standard only.
+    let f = fixture_with(
+        ordin_organisation_profile::ProfileSnapshot::defaults(),
+        vec![FakeHarness::copilot()],
+    )
+    .await;
+    let error = f
+        .planner
+        .choose_ordin(ordin_types::wire::run::AdapterKind::CopilotLocal)
+        .unwrap_err();
+    assert!(matches!(error, UsageError::OrdinModelUnknown));
+    assert_eq!(error.code(), "USAGE_ORDIN_MODEL_UNKNOWN");
+    assert!(!error.retryable());
+}
+
 // X4: ErrorHandling.md Internal Logic 11.
 #[test]
 fn every_owned_code_is_registered_and_the_prefix_is_owned() {
@@ -308,6 +347,8 @@ fn every_returned_code_is_in_all_codes() {
         },
         UsageError::NotAnswerOnly,
         UsageError::RequestInvalid,
+        UsageError::OrdinLevelNotAllowed,
+        UsageError::OrdinModelUnknown,
         UsageError::Store(sqlx::Error::PoolClosed),
         UsageError::Journal(ordin_journal::JournalError::Unavailable),
     ];

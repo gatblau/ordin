@@ -176,9 +176,48 @@ pub(crate) fn first_sentence(description: &str) -> String {
     cut_chars(strip_controls_keep_lines(&text[..end]).trim(), 300)
 }
 
+/// PI-DIR-1: the whole description, trimmed, and when longer than 600 characters cut at the last
+/// sentence end (`.`, `!` or `?` followed by a space, a line end or the end) within the first 600;
+/// with no sentence end there, the first 600 characters.
+// spec: ordin-desktop/components/PackageInspector#PI-DIR-1
+pub(crate) fn directory_description(description: &str) -> String {
+    const MAX: usize = 600;
+    let text = strip_controls_keep_lines(description.trim());
+    let text = text.trim();
+    let chars: Vec<char> = text.chars().collect();
+    if chars.len() <= MAX {
+        return text.to_owned();
+    }
+    let end = (1..=MAX).rev().find(|&n| {
+        matches!(chars[n - 1], '.' | '!' | '?') && chars.get(n).is_none_or(|c| c.is_whitespace())
+    });
+    let cut: String = chars[..end.unwrap_or(MAX)].iter().collect();
+    cut.trim_end().to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn directory_description_keeps_a_short_description_whole() {
+        assert_eq!(directory_description(" One. Two. Three. "), "One. Two. Three.");
+    }
+
+    #[test]
+    fn directory_description_cuts_a_long_description_at_a_sentence_end() {
+        let sentence = "This sentence has exactly forty-nine characters. ";
+        let long = sentence.repeat(18);
+        let cut = directory_description(&long);
+        assert!(cut.chars().count() <= 600);
+        assert!(cut.ends_with('.'));
+        assert_eq!(cut.chars().count(), 12 * 49 - 1);
+    }
+
+    #[test]
+    fn directory_description_without_a_sentence_end_takes_600_characters() {
+        assert_eq!(directory_description(&"a".repeat(900)).chars().count(), 600);
+    }
 
     #[test]
     fn first_sentence_cuts_at_the_first_full_stop_followed_by_space_or_line_end() {

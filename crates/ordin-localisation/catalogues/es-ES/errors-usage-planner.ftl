@@ -9,4 +9,6 @@ error-usage-fixed-by-company = Tu configuración compartida fija eso por ti, as�
 error-usage-journal-unavailable = ordin no ha podido registrar tu uso en este momento. Inténtalo de nuevo en un momento.
 error-usage-level-unknown = ordin no reconoce ese nivel de uso. Elige uno de la lista.
 error-usage-not-answer-only = Solo se puede guardar para reutilizar el trabajo que acaba de dar una respuesta, no el que cambió cosas o fue aprobado.
+error-usage-ordin-level-not-allowed = ordin no puede empezar porque tu configuración compartida no permite el nivel de modelo que necesita.
+error-usage-ordin-model-unknown = ordin no puede empezar porque no se conoce ningún modelo para el nivel que necesita.
 error-usage-store-unavailable = ordin no ha podido acceder a sus ajustes de uso. Inténtalo de nuevo en un momento.

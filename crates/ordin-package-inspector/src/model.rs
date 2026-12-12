@@ -191,8 +191,26 @@ pub struct PackageModel {
     /// The Memory part's contract, when the agent has a Memory part (SA-CLOSE-05).
     #[serde(default)]
     pub memory: Option<MemoryContract>,
+    /// The agent directory's description: the manifest's whole description, at most 600
+    /// characters cut at a sentence end. Empty in models stored before PI-DIR-1, which fall
+    /// back to `description`.
+    // spec: ordin-desktop/components/PackageInspector#PI-DIR-1
+    #[serde(default)]
+    pub directory_description: String,
+    /// The manifest's use cases for the agent directory, at most 8 (PI-DIR-1).
+    #[serde(default)]
+    pub use_cases: Vec<DirectoryUseCase>,
     pub parts: Vec<PartLine>,
     pub inspected_at: Timestamp,
+}
+
+/// One use case of an agent directory entry: title at most 80 characters, summary at most 200.
+// spec: ordin-desktop/components/PackageInspector#PI-DIR-1
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct DirectoryUseCase {
+    pub title: String,
+    pub summary: String,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -252,7 +270,10 @@ pub struct MayDoChange {
 pub struct AgentDirectoryEntry {
     pub agent_instance_id: AgentInstanceId,
     pub display_name: String,
+    /// The manifest's whole description, at most 600 characters cut at a sentence end.
     pub description: String,
+    /// What the agent is for, at most 8, in manifest order.
+    pub use_cases: Vec<DirectoryUseCase>,
     pub plugin_name: Option<String>,
     /// Each with `session_name`, the name the session accepts.
     pub tasks: Vec<TaskEntry>,

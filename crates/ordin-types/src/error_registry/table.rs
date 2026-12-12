@@ -5,7 +5,7 @@
 use super::RegistryEntry;
 
 #[rustfmt::skip]
-pub(super) static REGISTRY: [RegistryEntry; 2223] = [
+pub(super) static REGISTRY: [RegistryEntry; 2225] = [
     RegistryEntry { code: "ADRAFT_BRANCH_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-branch-invalid" },
     RegistryEntry { code: "ADRAFT_LIST_TOO_LONG", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-list-too-long" },
     RegistryEntry { code: "ADRAFT_NAME_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-name-invalid" },
@@ -2120,6 +2120,8 @@ pub(super) static REGISTRY: [RegistryEntry; 2223] = [
     RegistryEntry { code: "USAGE_JOURNAL_UNAVAILABLE", owner_crate: "ordin-usage-planner", http_status: Some(200), retryable: true, sentence_id: "usage-journal-unavailable" },
     RegistryEntry { code: "USAGE_LEVEL_UNKNOWN", owner_crate: "ordin-usage-planner", http_status: Some(200), retryable: false, sentence_id: "usage-level-unknown" },
     RegistryEntry { code: "USAGE_NOT_ANSWER_ONLY", owner_crate: "ordin-usage-planner", http_status: Some(200), retryable: false, sentence_id: "usage-not-answer-only" },
+    RegistryEntry { code: "USAGE_ORDIN_LEVEL_NOT_ALLOWED", owner_crate: "ordin-usage-planner", http_status: None, retryable: false, sentence_id: "usage-ordin-level-not-allowed" },
+    RegistryEntry { code: "USAGE_ORDIN_MODEL_UNKNOWN", owner_crate: "ordin-usage-planner", http_status: None, retryable: false, sentence_id: "usage-ordin-model-unknown" },
     RegistryEntry { code: "USAGE_STORE_UNAVAILABLE", owner_crate: "ordin-usage-planner", http_status: Some(200), retryable: true, sentence_id: "usage-store-unavailable" },
     RegistryEntry { code: "VOCAB_CODE_INVALID", owner_crate: "ordin-catalogue", http_status: Some(200), retryable: false, sentence_id: "vocab-code-invalid" },
     RegistryEntry { code: "VOCAB_DESCRIPTION_TOO_LONG", owner_crate: "ordin-catalogue", http_status: Some(200), retryable: false, sentence_id: "vocab-description-too-long" },

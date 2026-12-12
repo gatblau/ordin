@@ -530,6 +530,7 @@ pub fn agent(name: &str) -> DirectoryAgent {
         agent_instance_id: AgentInstanceId::new(),
         display_name: name.to_owned(),
         description: format!("{name} does its work."),
+        use_cases: vec![],
         plugin_name: Some(name.to_lowercase().replace(' ', "-")),
         commands: vec![],
         skills: vec![],
@@ -573,8 +574,18 @@ impl FakeUsage {
 
 #[async_trait::async_trait]
 impl UsagePort for FakeUsage {
-    fn choose_talking(&self, _harness: ordin_types::wire::run::AdapterKind) -> Option<LevelChoice> {
-        None
+    fn choose_ordin(
+        &self,
+        _harness: ordin_types::wire::run::AdapterKind,
+    ) -> Result<LevelChoice, DepError> {
+        self.f.check("usage.choose_ordin")?;
+        Ok(LevelChoice {
+            level: ordin_types::wire::run::ModelLevel::MostCapable,
+            model: None,
+            thinking: ordin_types::wire::run::ThinkingLevel::Automatic,
+            effort: None,
+            stepped_up: false,
+        })
     }
     async fn may_start_ordin_work(&self) -> Result<(), DepError> {
         self.f.check("usage.may_start_ordin_work")
@@ -1633,6 +1644,9 @@ impl LocalisationPort for FakeLocalisation {
             LocMessage::OutputFolderUnsorted => return "Unsorted".to_owned(),
             LocMessage::TaskLost { agent } => {
                 return format!("Ordin lost track of {agent}'s task, so its end won't be shown here. Its files are still saved in the workspace's folder.");
+            }
+            LocMessage::LevelUnavailable => {
+                return "Ordin can't start: the model level it needs isn't available here. Check Settings › Usage, or ask whoever looks after your organisation profile.".to_owned();
             }
             _ => {}
         }

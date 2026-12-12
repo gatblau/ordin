@@ -28,6 +28,8 @@ ordin-turn-no-answer = No he recibido respuesta esta vez. Envía de nuevo tu men
 # OH-SIL-2: a delegated task Ordin can no longer follow.
 ordin-turn-no-answer-still-working = He perdido esta respuesta, pero el trabajo sigue en marcha: { $agents }. Te avisaré aquí cuando termine.
 ordin-task-lost = Ordin ha perdido el hilo de la tarea de { $agent }, así que aquí no se mostrará cómo termina. Sus archivos siguen guardados en la carpeta del espacio de trabajo.
+# OH-DR-9: Ordin's own model level is not available.
+ordin-host-level-unavailable = Ordin no puede empezar: el nivel de modelo que necesita no está disponible aquí. Revisa Ajustes › Uso o pregunta a quien se encarga de tu perfil de organización.
 # OH-SUB-5, KS-SUB-3: the folder of work whose subject could not be read.
 output-folder-unsorted = Sin clasificar
 # OH-MIN-11: the working line while Ordin uses a minutes tool.

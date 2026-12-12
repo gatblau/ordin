@@ -18,7 +18,7 @@ use ordin_types::yaml::read_restricted;
 
 use crate::error::InspectError;
 use crate::fsio::{
-    cut_chars, first_sentence, is_regular_file, primary_manifest, sha256_hex, strip_controls, walk,
+    cut_chars, directory_description, first_sentence, is_regular_file, primary_manifest, sha256_hex, strip_controls, walk,
     EntryKind, MAX_FOLDER_BYTES,
 };
 use crate::model::{
@@ -211,6 +211,10 @@ fn ordin_path(request: &InspectRequest, lock: &LockFile) -> Result<Built, Inspec
         ),
         None => (lock.composition.name.clone(), String::new()),
     };
+    let (directory_description, use_cases) = composition
+        .as_ref()
+        .map(|manifest| directory_facts(&manifest.metadata))
+        .unwrap_or_default();
     let commands = parts.commands.clone();
     let model = PackageModel {
         model_schema: MODEL_SCHEMA.to_owned(),
@@ -234,6 +238,8 @@ fn ordin_path(request: &InspectRequest, lock: &LockFile) -> Result<Built, Inspec
         plugin_name: install.plugin_name.clone(),
         needs_person_present: install.needs_person_present,
         memory: parts.memory,
+        directory_description,
+        use_cases,
         parts: parts.lines,
         inspected_at: Timestamp::now(),
     };
@@ -265,10 +271,12 @@ fn apm_path(plugins: &FormatPlugins, request: &InspectRequest) -> Result<Built, 
         .map_err(|_| InspectError::FormatUnrecognised)?;
     let package = outcome.package.ok_or(InspectError::FormatUnrecognised)?;
     let mut description = String::new();
+    let mut directory = (String::new(), Vec::new());
     let mut loaded = Vec::new();
     for part in &outcome.parts {
         if part.kind == PartKind::WorkspaceProfile {
             description = first_sentence(&part.manifest.metadata.description);
+            directory = directory_facts(&part.manifest.metadata);
             continue;
         }
         loaded.push(Loaded {
@@ -312,6 +320,8 @@ fn apm_path(plugins: &FormatPlugins, request: &InspectRequest) -> Result<Built, 
         plugin_name: None,
         needs_person_present: false,
         memory: None,
+        directory_description: directory.0,
+        use_cases: directory.1,
         parts: parts.lines,
         inspected_at: Timestamp::now(),
     };
@@ -322,6 +332,24 @@ fn apm_path(plugins: &FormatPlugins, request: &InspectRequest) -> Result<Built, 
         package_name: package.name,
         commands,
     })
+}
+
+/// PI-DIR-1: the directory's description and at most 8 use cases, in manifest order, title cut to
+/// 80 characters and summary to 200.
+// spec: ordin-desktop/components/PackageInspector#PI-DIR-1
+fn directory_facts(
+    metadata: &ordin_agent_model::Metadata,
+) -> (String, Vec<crate::model::DirectoryUseCase>) {
+    let use_cases = metadata
+        .use_cases
+        .iter()
+        .take(8)
+        .map(|u| crate::model::DirectoryUseCase {
+            title: cut_chars(strip_controls(u.title.trim()).trim(), 80),
+            summary: cut_chars(strip_controls(u.summary.trim()).trim(), 200),
+        })
+        .collect();
+    (directory_description(&metadata.description), use_cases)
 }
 
 /// Every mapping item becomes a `NotCarried`, its reason mapped one to one.

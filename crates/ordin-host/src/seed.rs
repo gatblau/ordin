@@ -122,6 +122,15 @@ pub(crate) fn directory_text(agents: &[DirectoryAgent], claude_code: bool) -> St
             "- {} (key {}): {}\n",
             a.display_name, a.agent_instance_id, a.description
         ));
+        // spec: ordin-desktop/components/PackageInspector#PI-DIR-2
+        if !a.use_cases.is_empty() {
+            let cases: Vec<String> = a
+                .use_cases
+                .iter()
+                .map(|u| format!("{} — {}", u.title, u.summary))
+                .collect();
+            out.push_str(&format!("  Use cases: {}\n", cases.join("; ")));
+        }
         // spec: ordin-desktop/components/OrdinHost#OH-DIR-2
         if a.commands.is_empty() {
             out.push_str("  Commands: none. Give it a brief; never pass a command.\n");

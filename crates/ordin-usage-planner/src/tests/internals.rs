@@ -1527,3 +1527,57 @@ async fn the_thinking_choice_gives_the_effort_when_the_person_named_none() {
         "another kind of work falls to the thinking choice"
     );
 }
+
+// Scenario Outline: The person's choices do not lower Ordin (UP-OR-2)
+// spec: ordin-desktop/components/UsagePlanner#UP-OR-2
+#[tokio::test]
+async fn the_persons_choices_do_not_lower_ordin() {
+    let cases = [
+        (UsageChoice::SaveMyPlan, "smaller"),
+        (UsageChoice::Balanced, "standard"),
+        (UsageChoice::BestResults, "automatic"),
+    ];
+    for (choice, talking) in cases {
+        let f = fixture().await;
+        f.planner
+            .update_settings(UsageSettingsChange {
+                choice: Some(choice),
+                ..change()
+            })
+            .await
+            .unwrap();
+        let mut levels = BTreeMap::new();
+        levels.insert("talking".to_owned(), talking.to_owned());
+        f.planner
+            .update_settings(UsageSettingsChange {
+                model_level_per_kind: Some(levels),
+                ..change()
+            })
+            .await
+            .unwrap();
+        let ordin = f.planner.choose_ordin(AdapterKind::ClaudeLocal).unwrap();
+        assert_eq!(ordin.level, crate::ORDIN_LEVEL, "{choice:?} {talking}");
+        assert_eq!(ordin.level, ModelLevel::MostCapable);
+        assert_eq!(ordin.model.as_deref(), Some("opus"));
+        assert!(!ordin.stepped_up);
+    }
+}
+
+// Scenario: Regression — choose is unchanged (UP-OR-1)
+// spec: ordin-desktop/components/UsagePlanner#UP-OR-1
+#[tokio::test]
+async fn choose_is_unchanged_by_ordins_level() {
+    let f = fixture().await;
+    f.planner
+        .update_settings(UsageSettingsChange {
+            choice: Some(UsageChoice::SaveMyPlan),
+            ..change()
+        })
+        .await
+        .unwrap();
+    assert_eq!(choose_level(&f, WorkKind::Talking), ModelLevel::Smaller);
+    assert_eq!(
+        f.planner.choose_ordin(AdapterKind::ClaudeLocal).unwrap().level,
+        ModelLevel::MostCapable
+    );
+}

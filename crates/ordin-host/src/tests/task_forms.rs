@@ -2003,6 +2003,37 @@ fn edge_the_directory_tells_ordin_to_fill_a_tasks_inputs() {
     assert!(!text.contains(crate::seed::NAMED_TASKS_LINE));
 }
 
+// Scenario: Happy path — description and use cases reach Ordin (PI-DIR-2)
+// spec: ordin-desktop/components/PackageInspector#PI-DIR-2
+#[test]
+fn seed_directory_prints_use_cases_and_is_byte_stable() {
+    let mut a = agent("Quote agent");
+    a.use_cases = vec![
+        ordin_package_inspector::DirectoryUseCase {
+            title: "Compare quotes".into(),
+            summary: "Puts supplier quotes side by side.".into(),
+        },
+        ordin_package_inspector::DirectoryUseCase {
+            title: "Chase suppliers".into(),
+            summary: "Writes the reminder emails.".into(),
+        },
+    ];
+    let text = crate::seed::directory_text(&[a.clone()], false);
+    assert!(
+        text.contains("  Use cases: Compare quotes — Puts supplier quotes side by side.; Chase suppliers — Writes the reminder emails.\n"),
+        "{text}"
+    );
+    assert_eq!(text, crate::seed::directory_text(&[a], false));
+}
+
+// Scenario: Edge case — no use cases (PI-DIR-2)
+// spec: ordin-desktop/components/PackageInspector#PI-DIR-2
+#[test]
+fn seed_directory_prints_no_use_cases_line_without_use_cases() {
+    let text = crate::seed::directory_text(&[agent("Plain agent")], false);
+    assert!(!text.contains("Use cases:"), "{text}");
+}
+
 // Scenario: Edge — the fixed instructions version (OH-TF-6)
 // spec: ordin-desktop/components/OrdinHost#OH-TF-6
 // Advanced to 1.4.0 by OH-TOP-2 (amended January 2026 (user decision; Approved by the user January 2026)).

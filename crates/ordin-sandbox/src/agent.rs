@@ -377,9 +377,7 @@ impl ModuleRoute {
             .await
         {
             Ok(result) if !result.is_error => {
-                let value = result
-                    .structured
-                    .unwrap_or_else(|| json!({"text": result.text}));
+                let value = script_value(result.text, result.structured);
                 let mut body = serde_json::to_vec(&value).unwrap_or_default();
                 let truncated = body.len() > MAX_RESPONSE_BYTES;
                 body.truncate(MAX_RESPONSE_BYTES);
@@ -637,5 +635,61 @@ mod tests {
             .await
             .is_err());
         assert!(p.call_tool_boxed(&[0; 16], "t", &json!({})).await.is_err());
+    }
+}
+
+/// What a script receives from a tool that answered: the structured object with its readable
+/// text as `"text"`, so a part like a document's `{ characters, from, next }` does not hide the
+/// words. The MCP Front has already put the structured JSON after the text (MCP-WIRE-TEXT); that
+/// copy is taken off again here.
+// spec: ordin-desktop/components/Sandbox#SBX-RESULT-TEXT
+fn script_value(text: String, structured: Option<serde_json::Value>) -> serde_json::Value {
+    let Some(mut value) = structured else {
+        return json!({ "text": text });
+    };
+    let compact = value.to_string();
+    if text == compact {
+        return value;
+    }
+    let words = text
+        .strip_suffix(&compact)
+        .and_then(|t| t.strip_suffix("\n\n"))
+        .map(str::to_owned)
+        .unwrap_or(text);
+    match value.as_object_mut() {
+        Some(map) if !map.contains_key("text") => {
+            map.insert("text".to_owned(), json!(words));
+            value
+        }
+        _ => json!({ "text": words, "structured": value }),
+    }
+}
+
+#[cfg(test)]
+mod script_value_tests {
+    use super::script_value;
+    use serde_json::json;
+
+    // spec: ordin-desktop/components/Sandbox#SBX-RESULT-TEXT
+    #[test]
+    fn a_script_gets_the_words_beside_the_structured_part() {
+        let part = json!({"characters": 5, "from": 0, "next": null});
+        let folded = format!("hello\n\n{part}");
+        assert_eq!(
+            script_value(folded, Some(part.clone())),
+            json!({"characters": 5, "from": 0, "next": null, "text": "hello"})
+        );
+        assert_eq!(script_value(part.to_string(), Some(part.clone())), part);
+        assert_eq!(script_value("hi".into(), None), json!({"text": "hi"}));
+        let list = json!([1, 2]);
+        assert_eq!(
+            script_value("two".into(), Some(list.clone())),
+            json!({"text": "two", "structured": list})
+        );
+        let has_text = json!({"text": "own"});
+        assert_eq!(
+            script_value("words".into(), Some(has_text.clone())),
+            json!({"text": "words", "structured": has_text})
+        );
     }
 }

@@ -20,7 +20,7 @@ pub use error::{InspectError, ALL_CODES};
 pub use inspector::PackageInspector;
 pub use may_do::{compare_may_do, may_do};
 pub use model::{
-    AgentDirectoryEntry, AuthoritySource, ConnectionEntry, Detail, InspectOutcome, InspectRequest,
+    AgentDirectoryEntry, AuthoritySource, ConnectionEntry, Detail, DirectoryUseCase, InspectOutcome, InspectRequest,
     InstallFacts, InstalledFileEntry, InstalledFileText, InstalledFilesInput, InstalledMadeOf,
     KindGroup, MadeOfInput, MayDo, MayDoChange, MayDoChangeKind, ModelSource, NotCarried,
     NotCarriedReason, PackageModel, PartLine, PartPage, PartPageInput, PartState,

@@ -499,7 +499,13 @@ fn entry_of(model: &PackageModel) -> AgentDirectoryEntry {
     AgentDirectoryEntry {
         agent_instance_id: model.agent_instance_id,
         display_name: model.display_name.clone(),
-        description: model.description.clone(),
+        // spec: ordin-desktop/components/PackageInspector#PI-DIR-1
+        description: if model.directory_description.is_empty() {
+            model.description.clone()
+        } else {
+            model.directory_description.clone()
+        },
+        use_cases: model.use_cases.clone(),
         plugin_name: model.plugin_name.clone(),
         tasks: model.tasks.clone(),
         skills,

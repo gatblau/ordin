@@ -9,4 +9,6 @@ error-usage-fixed-by-company = Vos paramètres partagés fixent cette valeur pou
 error-usage-journal-unavailable = ordin n'a pas pu enregistrer votre utilisation pour le moment. Réessayez dans un instant.
 error-usage-level-unknown = ordin ne reconnaît pas ce niveau d'utilisation. Choisissez-en un dans la liste.
 error-usage-not-answer-only = Seul un travail qui vient de donner une réponse peut être enregistré pour réutilisation, pas un travail qui a modifié des éléments ou été approuvé.
+error-usage-ordin-level-not-allowed = ordin ne peut pas démarrer, car vos paramètres partagés n'autorisent pas le niveau de modèle dont il a besoin.
+error-usage-ordin-model-unknown = ordin ne peut pas démarrer, car aucun modèle n'est connu pour le niveau dont il a besoin.
 error-usage-store-unavailable = ordin n'a pas pu accéder à ses paramètres d'utilisation. Réessayez dans un instant.

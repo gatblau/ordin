@@ -920,6 +920,8 @@ pub fn model_of(id: AgentInstanceId, may_do: &MayDo) -> PackageModel {
         plugin_name: None,
         needs_person_present: false,
         memory: None,
+        directory_description: String::new(),
+        use_cases: Vec::new(),
         parts: Vec::new(),
         inspected_at: Timestamp::now(),
     }

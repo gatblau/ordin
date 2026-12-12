@@ -293,6 +293,8 @@ pub struct DirectoryAgent {
     pub agent_instance_id: AgentInstanceId,
     pub display_name: String,
     pub description: String,
+    /// What the agent is for (PackageInspector.md PI-DIR-1), at most 8.
+    pub use_cases: Vec<ordin_package_inspector::DirectoryUseCase>,
     pub plugin_name: Option<String>,
     pub commands: Vec<DirectoryCommand>,
     pub skills: Vec<String>,
@@ -338,6 +340,7 @@ impl InspectorPort for RealInspector {
                 agent_instance_id: e.agent_instance_id,
                 display_name: e.display_name,
                 description: e.description,
+                use_cases: e.use_cases,
                 plugin_name: e.plugin_name,
                 commands: e
                     .tasks
@@ -388,7 +391,12 @@ impl InspectorPort for RealInspector {
 
 #[async_trait::async_trait]
 pub trait UsagePort: Send + Sync {
-    fn choose_talking(&self, harness: ordin_types::wire::run::AdapterKind) -> Option<LevelChoice>;
+    /// OH-DR-9: the level of Ordin's own conversation session (UsagePlanner.md UP-OR-1); an `Err`
+    /// carries the Usage Planner's code.
+    fn choose_ordin(
+        &self,
+        harness: ordin_types::wire::run::AdapterKind,
+    ) -> Result<LevelChoice, DepError>;
     async fn may_start_ordin_work(&self) -> Result<(), DepError>;
     fn should_summarise(
         &self,
@@ -409,8 +417,11 @@ pub struct RealUsage(pub Arc<ordin_usage_planner::UsagePlanner>);
 
 #[async_trait::async_trait]
 impl UsagePort for RealUsage {
-    fn choose_talking(&self, harness: ordin_types::wire::run::AdapterKind) -> Option<LevelChoice> {
-        Some(self.0.choose(WorkKind::Talking, harness))
+    fn choose_ordin(
+        &self,
+        harness: ordin_types::wire::run::AdapterKind,
+    ) -> Result<LevelChoice, DepError> {
+        self.0.choose_ordin(harness).map_err(|e| DepError::of(&e))
     }
     async fn may_start_ordin_work(&self) -> Result<(), DepError> {
         self.0
@@ -1729,6 +1740,8 @@ pub enum LocMessage {
     TaskLost {
         agent: String,
     },
+    /// OH-DR-9: Ordin's own model level is not available, so no session starts.
+    LevelUnavailable,
     /// OH-SUB-5: the name of the folder of a task with no subject, in the person's language.
     OutputFolderUnsorted,
     /// OH-MIN-11: the working line while Ordin uses a minutes tool.
@@ -1879,6 +1892,8 @@ impl LocalisationPort for RealLocalisation {
                 id::ORDIN_TASK_LOST,
                 MessageArgs::new().with("agent", ArgValue::Text(agent.clone())),
             ),
+            // spec: ordin-desktop/components/OrdinHost#OH-DR-9
+            LocMessage::LevelUnavailable => (id::ORDIN_HOST_LEVEL_UNAVAILABLE, MessageArgs::new()),
             // spec: ordin-desktop/components/OrdinHost#OH-SUB-5
             LocMessage::OutputFolderUnsorted => (id::OUTPUT_FOLDER_UNSORTED, MessageArgs::new()),
             // spec: ordin-desktop/components/OrdinHost#OH-MIN-11

@@ -385,13 +385,22 @@ pub fn composition() -> PartDef {
 }
 
 pub fn composition_named(name: &str) -> PartDef {
+    composition_with(
+        name,
+        "The software-engineering workspace that runs the capture, structure, plan, and apply loop. It has ten commands.",
+        "",
+    )
+}
+
+/// A composition with its own description and extra metadata lines (indented two spaces).
+pub fn composition_with(name: &str, description: &str, metadata_extra: &str) -> PartDef {
     let id = urn("workspaces", "software-engineer");
     let file = yaml(
         PartKind::WorkspaceProfile,
         &id,
         name,
-        "The software-engineering workspace that runs the capture, structure, plan, and apply loop. It has ten commands.",
-        "",
+        description,
+        metadata_extra,
     );
     PartDef {
         kind: PartKind::WorkspaceProfile,
@@ -433,6 +442,16 @@ pub fn install_named(
     parts: &[PartDef],
     policy: ResolvedToolPolicy,
 ) -> Installed {
+    install_composition(root, label, composition_named(name), parts, policy)
+}
+
+pub fn install_composition(
+    root: &Path,
+    label: &str,
+    composition: PartDef,
+    parts: &[PartDef],
+    policy: ResolvedToolPolicy,
+) -> Installed {
     let plan_hash = format!(
         "sha256:{}",
         content_digest(&PartFiles(
@@ -442,7 +461,6 @@ pub fn install_named(
         ))
         .0
     );
-    let composition = composition_named(name);
     let composition_ref = composition.part_ref();
     let mut sorted: Vec<PartRef> = parts.iter().map(PartDef::part_ref).collect();
     sorted.sort();

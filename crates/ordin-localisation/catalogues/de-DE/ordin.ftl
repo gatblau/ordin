@@ -28,6 +28,8 @@ ordin-turn-no-answer = Diesmal kam keine Antwort zurück. Bitte senden Sie Ihre 
 # OH-SIL-2: eine delegierte Aufgabe, die Ordin nicht mehr verfolgen kann.
 ordin-turn-no-answer-still-working = Diese Antwort ist mir verloren gegangen, aber die Arbeit läuft noch: { $agents }. Ich sage Ihnen hier Bescheid, sobald sie fertig ist.
 ordin-task-lost = Ordin hat die Aufgabe von { $agent } aus den Augen verloren, daher wird ihr Ende hier nicht angezeigt. Ihre Dateien sind weiterhin im Ordner des Arbeitsbereichs gespeichert.
+# OH-DR-9: Ordin's own model level is not available.
+ordin-host-level-unavailable = Ordin kann nicht starten: Die benötigte Modellstufe ist hier nicht verfügbar. Prüfen Sie Einstellungen › Nutzung oder fragen Sie die Person, die Ihr Organisationsprofil betreut.
 # OH-SUB-5, KS-SUB-3: der Ordner einer Arbeit, deren Thema nicht gelesen werden konnte.
 output-folder-unsorted = Nicht sortiert
 # OH-MIN-11: die Arbeitszeile, während Ordin ein Werkzeug für Protokolle verwendet.

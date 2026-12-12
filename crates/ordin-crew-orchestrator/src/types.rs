@@ -68,7 +68,9 @@ pub struct CoordinatorTurn {
 pub enum CrewToolCall {
     Delegate {
         member: AgentRef,
-        /// The brief in one line to a few sentences (at most 2,000 characters).
+        /// The brief, 1–8,000 characters, with a line quoting the person's words (CO-DR-7; the
+        /// Ordin Host's provider checks it, OrdinHost.md OH-DR-8).
+        // spec: ordin-desktop/components/CrewOrchestrator#CO-DR-7
         brief: String,
         /// Members whose latest results this step uses: each is a hand-off from that member.
         uses_results_of: Vec<AgentRef>,

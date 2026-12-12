@@ -2488,6 +2488,8 @@ Each prefix with the component specs that raise codes under it and the number of
 | `USAGE_JOURNAL_UNAVAILABLE` | Usage Planner | Service API | 200 (`kind: error`) | yes | Journal unavailable while recording | ET |
 | `USAGE_LEVEL_UNKNOWN` | Usage Planner | Service API | 200 (`kind: error`) | no | Unknown kind or level (B.2) | ET |
 | `USAGE_NOT_ANSWER_ONLY` | Usage Planner | Service API | 200 (`kind: error`) | no | Indexing a run that acted, changed or was approved (G.3) | ET |
+| `USAGE_ORDIN_LEVEL_NOT_ALLOWED` | Usage Planner | internal | — | no | The profile's allowed Talking levels exclude Ordin's level; carried as the cause of `OH_SESSION_START_FAILED` (UP-OR-3) | ET |
+| `USAGE_ORDIN_MODEL_UNKNOWN` | Usage Planner | internal | — | no | No model is known for Ordin's level on this harness; carried as the cause of `OH_SESSION_START_FAILED` (UP-OR-3) | ET |
 | `USAGE_STORE_UNAVAILABLE` | Usage Planner | Service API | 200 (`kind: error`) | yes | Store unavailable | ET |
 | `VOCAB_CODE_INVALID` | Catalogue Service *(also: Checker)* | Service API | 200 (`kind: error`) | no | code: 1–64 chars `[a-z0-9-]` (assumed); unique per (agent_repository_id, axis) | 2C |
 | `VOCAB_DESCRIPTION_TOO_LONG` | Catalogue Service | Service API | 200 (`kind: error`) | no | description: ≤ 1000 chars (assumed) | 2C |
