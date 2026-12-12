@@ -517,15 +517,16 @@ async fn pipeline(
         Ran::Joined(Ok(Err((failure, structured)))) => Ended::new(
             ToolCallResult {
                 is_error: true,
-                text: failure.message,
+                text: with_structured(failure.message, structured.as_ref()),
                 structured,
                 code: Some(failure.code),
             },
             Outcome::Failed,
         ),
         Ran::Joined(Ok(Ok(output))) => {
-            // 19. Output limit.
-            let text = limit_output(inner, grant.run_id, correlation_id, output.text);
+            // 19. Output limit, over the text with its structured part folded in.
+            let text = with_structured(output.text, output.structured.as_ref());
+            let text = limit_output(inner, grant.run_id, correlation_id, text);
             Ended::new(
                 ToolCallResult {
                     is_error: false,
@@ -564,6 +565,24 @@ fn decision_failed(run_id: RunId, tool: &str, code: &str) -> Ended {
         ),
         Outcome::Failed,
     )
+}
+
+/// Step 19: the text the model reads, with the structured part after it. The bridge sends no
+/// `structuredContent`, because a harness that shows the model only that part (Claude Code does)
+/// would hide the text. A text that already is the structured JSON is left as it is.
+// spec: ordin-desktop/components/McpFront#MCP-WIRE-TEXT
+fn with_structured(text: String, structured: Option<&serde_json::Value>) -> String {
+    let Some(value) = structured else {
+        return text;
+    };
+    let json = value.to_string();
+    if text == json {
+        text
+    } else if text.is_empty() {
+        json
+    } else {
+        format!("{text}\n\n{json}")
+    }
 }
 
 /// Step 19: trims long output with a reference to the rest, then caps the whole text.
@@ -795,6 +814,18 @@ pub(crate) async fn tools_changed_pass(front: &McpFront, server: &crate::names::
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_structured_part_follows_the_text_once() {
+        let v = serde_json::json!({"next": 3});
+        assert_eq!(
+            with_structured("words".into(), Some(&v)),
+            "words\n\n{\"next\":3}"
+        );
+        assert_eq!(with_structured(v.to_string(), Some(&v)), v.to_string());
+        assert_eq!(with_structured(String::new(), Some(&v)), v.to_string());
+        assert_eq!(with_structured("words".into(), None), "words");
+    }
 
     #[test]
     fn trim_prefers_a_line_break_near_the_cut() {

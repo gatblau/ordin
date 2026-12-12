@@ -1059,13 +1059,10 @@ async fn error_table_report_fails_the_block_check_entirely() {
     let answer = bridge.call(1, "report", table_block("T", 4)).await;
     assert!(is_error(&answer));
     assert_eq!(
-        text_of(&answer),
+        words_of(&answer),
         "Use one of report, table, chart or key_figures."
     );
-    assert_eq!(
-        answer["result"]["structuredContent"]["rejections"][0]["at"],
-        "/kind"
-    );
+    assert_eq!(structured_of(&answer)["rejections"][0]["at"], "/kind");
     assert_eq!(call_codes(session.run), ["BLOCK_REPORT_REFUSED"]);
     assert!(env.events("block_shown").await.is_empty());
 }
@@ -1204,7 +1201,7 @@ async fn error_table_plan_marks_a_second_step_now() {
             json!({"action": "mark", "position": 1, "mark": "done"}),
         )
         .await;
-    assert_eq!(text_of(&done), "Marked step 1 done.");
+    assert_eq!(words_of(&done), "Marked step 1 done.");
     let now = bridge
         .call(
             5,
@@ -1212,7 +1209,7 @@ async fn error_table_plan_marks_a_second_step_now() {
             json!({"action": "mark", "position": 2, "mark": "now"}),
         )
         .await;
-    assert_eq!(text_of(&now), "Marked step 2 now.");
+    assert_eq!(words_of(&now), "Marked step 2 now.");
 }
 
 #[tokio::test]

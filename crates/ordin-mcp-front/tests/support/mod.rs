@@ -1013,6 +1013,22 @@ pub fn text_of(answer: &Value) -> String {
         .to_owned()
 }
 
+/// The text before the structured part the MCP Front folds in (MCP-WIRE-TEXT).
+pub fn words_of(answer: &Value) -> String {
+    let text = text_of(answer);
+    match text.rsplit_once("\n\n") {
+        Some((words, json)) if serde_json::from_str::<Value>(json).is_ok() => words.to_owned(),
+        _ => text,
+    }
+}
+
+/// The structured part folded into the text after a blank line (MCP-WIRE-TEXT).
+pub fn structured_of(answer: &Value) -> Value {
+    let text = text_of(answer);
+    let json = text.rsplit_once("\n\n").map_or(text.as_str(), |(_, j)| j);
+    serde_json::from_str(json).unwrap_or(Value::Null)
+}
+
 pub fn is_error(answer: &Value) -> bool {
     answer["result"]["isError"].as_bool().unwrap_or(false)
 }

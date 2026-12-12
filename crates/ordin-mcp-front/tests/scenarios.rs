@@ -295,10 +295,10 @@ async fn happy_path_a_plan_is_stated_and_marked() {
         )
         .await;
     assert_eq!(
-        text_of(&answer),
+        words_of(&answer),
         "Plan noted: 3 steps. Mark each step now when you start it and done when it is finished (plan action mark), so the person can follow your progress."
     );
-    assert_eq!(answer["result"]["structuredContent"]["plan_version"], 1);
+    assert_eq!(structured_of(&answer)["plan_version"], 1);
     let steps = env.journal.current_plan(session.run).await.unwrap();
     assert_eq!(steps.len(), 3);
     assert!(steps
@@ -316,7 +316,7 @@ async fn happy_path_a_plan_is_stated_and_marked() {
         )
         .await;
     assert!(!is_error(&first), "{first}");
-    assert_eq!(text_of(&first), "Marked step 1 now.");
+    assert_eq!(words_of(&first), "Marked step 1 now.");
     assert!(!call_codes(session.run).contains(&"MCP_PLAN_ONE_NOW".to_owned()));
     let second = bridge
         .call(
@@ -405,10 +405,7 @@ async fn edge_a_report_with_one_failing_part_is_shown_without_it() {
     let answer = bridge.call(1, "report", report_block(3)).await;
     assert!(!is_error(&answer), "{answer}");
     assert_eq!(
-        answer["result"]["structuredContent"]["left_out"]
-            .as_array()
-            .unwrap()
-            .len(),
+        structured_of(&answer)["left_out"].as_array().unwrap().len(),
         1
     );
     assert!(text_of(&answer).starts_with("Shown: Quarter."));
@@ -449,18 +446,12 @@ async fn edge_a_report_too_large_for_one_event_is_announced_by_id() {
     let available = env.events("block_available").await;
     assert_eq!(available.len(), 1);
     assert_eq!(available[0]["workspace_id"], session.workspace.to_string());
-    assert_eq!(
-        available[0]["block_id"],
-        answer["result"]["structuredContent"]["block_id"]
-    );
+    assert_eq!(available[0]["block_id"], structured_of(&answer)["block_id"]);
     assert!(env.events("block_shown").await.is_empty());
     let calls = kept.calls();
     assert_eq!(calls.len(), 1, "kept once");
     assert_eq!(calls[0].0, session.workspace);
-    assert_eq!(
-        json!(calls[0].1),
-        answer["result"]["structuredContent"]["block_id"]
-    );
+    assert_eq!(json!(calls[0].1), structured_of(&answer)["block_id"]);
     assert_eq!(
         serde_json::to_value(&calls[0].2).unwrap(),
         serde_json::to_value(Block::Table(table)).unwrap(),

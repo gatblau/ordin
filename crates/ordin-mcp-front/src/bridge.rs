@@ -399,16 +399,15 @@ async fn serve_line(
     }
 }
 
-/// The MCP `tools/call` result of a `ToolCallResult`.
+/// The MCP `tools/call` result of a `ToolCallResult`: the text only. The structured part is
+/// already in the text (call.rs step 19); `structuredContent` is never sent, because a harness
+/// that shows the model only that part would hide the text.
+// spec: ordin-desktop/components/McpFront#MCP-WIRE-TEXT
 fn call_result_json(result: &ToolCallResult) -> Value {
-    let mut out = json!({
+    json!({
         "content": [{"type": "text", "text": result.text}],
         "isError": result.is_error,
-    });
-    if let (Some(structured), Some(map)) = (&result.structured, out.as_object_mut()) {
-        map.insert("structuredContent".to_owned(), structured.clone());
-    }
-    out
+    })
 }
 
 // ---- listener ----
@@ -708,7 +707,7 @@ mod tests {
     }
 
     #[test]
-    fn call_results_carry_structured_content_only_when_present() {
+    fn call_results_never_carry_structured_content() {
         let plain = call_result_json(&ToolCallResult {
             is_error: false,
             text: "hi".into(),
@@ -723,7 +722,8 @@ mod tests {
             structured: Some(json!({"a": 1})),
             code: Some("C".into()),
         });
-        assert_eq!(rich["structuredContent"]["a"], 1);
+        assert!(rich.get("structuredContent").is_none());
+        assert_eq!(rich["content"][0]["text"], "x");
         assert_eq!(rich["isError"], true);
     }
 }
