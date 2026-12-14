@@ -43,6 +43,58 @@ fn apply_header(row: &mut PageRow, h: &FileHeader, title: &str) {
     row.title_refused = None;
 }
 
+/// KS-TP-1: the header line that names a page's folder below `knowledge/`.
+const FILED_UNDER: &str = "filed_under: ";
+/// The line after which KS-TP-1 item 1 writes `filed_under`.
+const PAGE_MARK: &str = "ordin_knowledge_page: 1\n";
+
+/// KS-TP-1 item 1: the folder between `knowledge/` and the file name; `None` directly in it.
+fn folder_of_page(relative_path: &str) -> Option<String> {
+    let rest = relative_path.strip_prefix("knowledge/")?;
+    let (folder, _) = rest.rsplit_once('/')?;
+    (!folder.is_empty()).then(|| folder.to_owned())
+}
+
+/// KS-TP-1 item 1: `bytes` with `filed_under: "<folder>"` after the page mark; unchanged without it.
+// spec: ordin-desktop/components/KnowledgeService#KS-TP-1
+fn with_filed_under(bytes: Vec<u8>, folder: &str) -> Vec<u8> {
+    let Ok(text) = std::str::from_utf8(&bytes) else {
+        return bytes;
+    };
+    let Some(at) = text.find(PAGE_MARK) else {
+        return bytes;
+    };
+    let at = at + PAGE_MARK.len();
+    let quoted = serde_json::to_string(folder).unwrap_or_default();
+    format!("{}{FILED_UNDER}{quoted}\n{}", &text[..at], &text[at..]).into_bytes()
+}
+
+/// KS-TP-1 item 2: the folder a header's `filed_under` names, and the bytes without that line.
+/// Only the header (between the first two `---` lines) is searched.
+// spec: ordin-desktop/components/KnowledgeService#KS-TP-1
+fn take_filed_under(bytes: &[u8]) -> (Option<String>, Vec<u8>) {
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return (None, bytes.to_vec());
+    };
+    let header_end = text
+        .strip_prefix("---\n")
+        .and_then(|rest| rest.find("\n---").map(|i| i + 4))
+        .unwrap_or(0);
+    let mut start = 0;
+    while start < header_end {
+        let end = text[start..]
+            .find('\n')
+            .map_or(text.len(), |i| start + i + 1);
+        if let Some(value) = text[start..end].strip_prefix(FILED_UNDER) {
+            let folder = serde_json::from_str::<String>(value.trim_end()).ok();
+            let rest = format!("{}{}", &text[..start], &text[end..]);
+            return (folder, rest.into_bytes());
+        }
+        start = end;
+    }
+    (None, bytes.to_vec())
+}
+
 impl KnowledgeService {
     /// L: each non-removed page of the workspace as the file to share, ordered by id.
     pub async fn export_team_pages(
@@ -73,9 +125,13 @@ impl KnowledgeService {
                 row.shared_by = Some(String::new());
                 row.shared_at = Some(at);
             }
+            let bytes = match folder_of_page(&row.relative_path) {
+                Some(folder) => with_filed_under(render(&row), &folder),
+                None => render(&row),
+            };
             out.push(TeamPageFile {
                 page_id: row.id,
-                bytes: render(&row),
+                bytes,
                 last_changed: row.last_changed_at,
             });
         }
@@ -162,6 +218,9 @@ impl KnowledgeService {
     ) -> Result<TeamPageImported, KnowledgeError> {
         self.desktop_only()?;
         let workspace = self.workspace(workspace_id).await?;
+        // KS-TP-1 item 2: the folder line is the author's filing, never part of the page.
+        let (filed_under, bytes) = take_filed_under(&page.bytes);
+        let page = TeamPageImport { bytes, ..page };
         let refused = |e: KnowledgeError| {
             tracing::warn!(
                 component = "knowledge",
@@ -185,7 +244,10 @@ impl KnowledgeService {
             return Err(refused(KnowledgeError::TeamPageInvalid));
         }
         let result = match existing {
-            None => self.import_new(&workspace, &page, &h).await?,
+            None => {
+                self.import_new(&workspace, &page, &h, filed_under.as_deref())
+                    .await?
+            }
             Some(row) if row.state == KnowledgePageState::Removed => {
                 let ticket = row
                     .bin_ticket
@@ -203,7 +265,8 @@ impl KnowledgeService {
                         let mut conn = self.conn().await?;
                         store::delete_page_row(&mut conn, row.id).await?;
                         drop(conn);
-                        self.import_new(&workspace, &page, &h).await?
+                        self.import_new(&workspace, &page, &h, filed_under.as_deref())
+                            .await?
                     }
                     Err(e) => return Err(file_unavailable(&e)),
                 }
@@ -241,7 +304,13 @@ impl KnowledgeService {
         workspace: &ordin_types::domain::places::Workspace,
         page: &TeamPageImport,
         h: &FileHeader,
+        filed_under: Option<&str>,
     ) -> Result<TeamPageImported, KnowledgeError> {
+        // KS-TP-1 item 3: the author's folder when KS-FO-2 allows it, else `knowledge/` itself.
+        let folder = match crate::names::check_page_folder(filed_under) {
+            Ok(Some(f)) => format!("knowledge/{f}"),
+            _ => "knowledge".to_owned(),
+        };
         let mut conn = self.conn().await?;
         if store::count_live(&mut conn, workspace.id).await? >= MAX_PAGES_PER_WORKSPACE {
             return Err(KnowledgeError::PageLimit);
@@ -250,12 +319,7 @@ impl KnowledgeService {
         let title = self.team_free_title(workspace.id, h, None).await?;
         let mut conn = self.conn().await?;
         let path = self
-            .free_file_name(
-                &mut conn,
-                workspace.own_folder_place_id,
-                "knowledge",
-                &title,
-            )
+            .free_file_name(&mut conn, workspace.own_folder_place_id, &folder, &title)
             .await?;
         drop(conn);
         let now = Timestamp::now();

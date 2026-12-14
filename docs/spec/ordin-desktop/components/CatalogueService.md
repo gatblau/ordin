@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (the bundled agents, CAT-REC-1; Approved by the user 2026-01-10) · amended January 2026 (the 10-repository limit, CAT-LIM-1; Approved 2026-01-29) · amended January 2026 (the shipped agents' tasks have titles and inputs, CAT-TF-1 to CAT-TF-4 and CAT-TF-6, ADR-119; Approved by the user January 2026) · amended January 2026 (the software-engineering agent offers the plan index, CAT-TF-5; Approved by the user January 2026) · amended January 2026 (the bundled catalogue is read again when its contents change, §A step 1 and migration 3, CAT-BND-1; user decision) · amended January 2026 (no sentence sends the person to IT; user decision) · amended 2026-02-28 (a result is never left in the agent's own folder, CAT-RES-1; Approved by the user 2026-02-28)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.99.1
+> **derivedFromHld:** 0.99.6
 > **Crate:** `ordin-catalogue` · **Build phase:** 6 · **Programs:** D P A
 > **Dependencies:** Organisation Profile, Project Service, Format Plug-ins, Checker, Agent Model, Journal
 
@@ -644,7 +644,7 @@ In-process only, with their callers:
 |---|---|
 | `start`, `subscribe` | the program (start); Package Catalogue (`subscribe`, §C–§D of its spec); Authoring Service (`subscribe`, its §K5 review follow-up) |
 | `sync_profile_repositories` | Setup Assistant (AgentRepositories step) |
-| `match_requirements` | Authoring Service (dossier sections). Ordin Host does not call the Catalogue Service; its agent searches go through the Package Catalogue's `find_agents` |
+| `match_requirements` | Authoring Service (role description sections). Ordin Host does not call the Catalogue Service; its agent searches go through the Package Catalogue's `find_agents` |
 | `search` (in-process) | Package Catalogue (`find_agents`); Authoring Service (agent-maker tool `catalogue_search`) |
 | `facets`, `part_history` | Authoring Service (agent-maker tools `catalogue_facets`, `artefact_get`) |
 | `part`, `draft_source` | Package Catalogue; Authoring Service (`part`: Foundry and tool `artefact_get`; `draft_source`: every draft check, its §E) |
@@ -1720,3 +1720,15 @@ Feature: Catalogue Service — team agent sources in the data model (CAT-TA-6, C
 ### Gaps
 
 None. (SPEC-GAP-45, raised by plan 42 Phase 9, is closed by CAT-TA-6 and CAT-TA-7.)
+
+## Amendment 2026-12-13 — A folder's browser address names its repository (CAT-TA-8) (decision 112; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes, add the sync fixes to phase 20"). **derivedFromHld:** 0.99.6.
+
+- **CAT-TA-8** `repository_by_ref` with an `Address` whose path holds `/tree/` (GitHub `owner/name/tree/<branch>/<folder>`, GitLab `owner/name/-/tree/<branch>/<folder>`) reads the repository as the part before `/tree/` (a trailing `/-` dropped). No matching row → none, so a team source's caller adds it (CAT-TA-2). Before, such an address was refused `AREPO_NAME_INVALID` and the team's agents folder never became a source.
+
+```gherkin
+  Scenario: Edge case — a folder address (CAT-TA-8)
+    When repository_by_ref is called with "https://github.com/owner/team-space/tree/main/agents"
+    Then it answers none, not AREPO_NAME_INVALID
+```

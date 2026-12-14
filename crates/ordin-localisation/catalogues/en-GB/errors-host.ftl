@@ -30,6 +30,7 @@ error-oh-datastore-unavailable = ordin can't reach its saved information right n
 error-oh-decision-kind-mismatch = That choice doesn't fit the question that was asked. Try again.
 error-oh-dependency-failed = An agent wasn't ready to start work. Try again in a moment.
 error-oh-draft-running = A draft is already being written on this computer. Wait for it to finish.
+error-oh-estimate-unavailable = An estimate isn't available right now.
 error-oh-folder-not-linked = That folder isn't linked to this workspace. Link it first.
 error-oh-input-invalid = That file name or answer isn't allowed. Use a shorter name with no slashes, or an answer that fits the question.
 error-oh-input-missing = A required answer is missing, so this couldn't start. Fill it in and start again.

@@ -766,6 +766,12 @@ fn check_rules(found: &mut Found, refs: &mut Refs, block: &Block, rc: &RuleConte
                     found.add("BLOCK_CHOICES_INVALID", format!("/choices/{i}"));
                 }
             }
+            // spec: ordin-desktop/components/ServiceApi#SVC-AU-4
+            if let Some(n) = q.recommended {
+                if n == 0 || usize::from(n) > q.choices.len() {
+                    found.add("BLOCK_CHOICES_INVALID", "/recommended");
+                }
+            }
         }
         Block::Form(f) => check_form(found, refs, f, rc),
         Block::Documents(d) => {
@@ -883,6 +889,8 @@ fn check_rules(found: &mut Found, refs: &mut Refs, block: &Block, rc: &RuleConte
         Block::AgentLibrary(_) => {}
         // Made by the Ordin Host only; `parse_block` never yields it from a model's `show`.
         Block::Access(_) => {}
+        // Made by the Ordin Host only (SVC-AU-3); `parse_block` never yields it from a model's `show`.
+        Block::Choice(_) => {}
         Block::CrewPlan(c) => refs.entity(
             EntityRef::CrewCharter(c.crew_charter_id),
             "/crew_charter_id",

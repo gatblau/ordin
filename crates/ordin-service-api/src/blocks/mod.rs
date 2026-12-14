@@ -43,6 +43,10 @@ pub enum Block {
     /// OH-ACC-1 (amended January 2026): folder access offered to an agent, made by the Ordin Host
     /// only. Not in the check's kinds, so `show` refuses it (`BLOCK_KIND_UNKNOWN`).
     Access(AccessBlock),
+    /// SVC-AU-3: a choice Ordin made for a crew member, made by the Ordin Host only. Not in the
+    /// check's kinds, so `show` refuses it (`BLOCK_KIND_UNKNOWN`).
+    // spec: ordin-desktop/components/ServiceApi#SVC-AU-3
+    Choice(ChoiceBlock),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -64,6 +68,40 @@ pub struct QuestionBlock {
     pub question: String,
     pub choices: Vec<String>,
     pub allow_other: bool,
+    /// The 1-based position of the recommended choice, within `choices`; absent when `None`, so a
+    /// block stored before ADR-128 reads unchanged.
+    // spec: ordin-desktop/components/ServiceApi#SVC-AU-4
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recommended: Option<u8>,
+}
+
+/// A choice Ordin made for a crew member, following the workspace's principles (ADR-128). Made by
+/// the Ordin Host only (OH-AU-5); never a waiting block and never in *Needs you*.
+// spec: ordin-desktop/components/ServiceApi#SVC-AU-3
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct ChoiceBlock {
+    pub decision_id: DecisionId,
+    pub crew_run_id: CrewRunId,
+    /// 1–80 characters.
+    pub member_name: String,
+    /// 1–500 characters.
+    pub question: String,
+    /// The chosen label, 1–80 characters.
+    pub chosen: String,
+    /// The principle that decided, 1–300 characters, or `None`.
+    pub deciding_principle: Option<String>,
+    /// 1–300 characters.
+    pub reason: String,
+    /// The other labels, in order: 1–3, each 1–80 characters.
+    pub rejected: Vec<String>,
+    /// The 1-based place of each `rejected` label among the decision's options, in the same order,
+    /// so **Choose differently** can send `{ kind: "option", option }`; empty for a block stored
+    /// before SVC-AU-CH-1, which then sends the label as `{ kind: "other" }`.
+    // spec: ordin-desktop/components/ServiceApi#SVC-AU-CH-1
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rejected_options: Vec<u8>,
+    pub can_change: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]

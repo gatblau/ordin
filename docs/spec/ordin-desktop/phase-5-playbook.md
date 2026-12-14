@@ -1680,3 +1680,16 @@ Source: HLD revision 0.99.1, ADR-141. The amendments are TeamKnowledgeService.md
 ### Gaps
 
 None. G-SY-1 is closed (CatalogueService.md CAT-TA-1 to CAT-TA-5).
+
+## 7.21 The agent builder (*added 2026-12-14, ADR-142; Draft*)
+
+> derivedFromHld: 0.99.15. All steps build under the `authoring` switch except step 1. Specs: AuthoringService.md AB-1 to AB-24; OrdinHost.md OH-DC-1 to OH-DC-9; AgentModel.md AM-DC-1 to AM-DC-3; Checker.md CHK-DC-1, CHK-RN-1; ServiceApi.md SVC-AB-1 to SVC-AB-4; ScreensModule.md SM-AB-1 to SM-AB-6; ErrorHandling.md EH-AB-1.
+
+1. **Names (CHK-RN-1), every build.** Rename the role write-up reader, its types and module, the bundled OutputContract and every test and test-data use to the role-description names, in one change. Gate: `cargo test -p ordin-checker -p ordin-agent-model -p ordin-resolver`; the no-trace check of step 8, run early over `crates/` and `testdata/`, finds no earlier name.
+2. **The conversation key (AM-DC-1 to AM-DC-3) and the crew check (CHK-DC-1).** Gate: the crates' unit and acceptance tests.
+3. **Authoring Service, interview (AB-1 to AB-12)** in `crates/ordin-authoring`: types, the migration, the interview tools, rendering. Gate: `cargo test -p ordin-authoring`.
+4. **Authoring Service, builder runs (AB-13 to AB-22, AB-24):** run state machine, authority and loop rules, the two catalogues, round records, stops, waivers, the report. Gate: as step 3.
+5. **Ordin Host (OH-DC-1 to OH-DC-8):** `hand_to_agent`, held turns, return, `PersonTurnSource`, `add_reviewer_run`, the migration. Gate: `cargo test -p ordin-host`.
+6. **Service API and screens (SVC-AB-1 to SVC-AB-4, SM-AB-1 to SM-AB-6),** generated types regenerated, four catalogues. Gate: the Service API tests; `npm test` in `apps/desktop/ui`.
+7. **The two bundled agents (AB-23) and Ordin's instructions and evaluations (OH-DC-9)** in `ordin-agents`, written fresh from RFC 32's requirements; re-pin the bundled hash. Gate: the Checker passes both profiles; the coordinator evaluations, old and new, pass.
+8. **Acceptance runs:** RFC 32 acceptance criteria 1 to 22 as journey and integration tests, and the no-trace check of criterion 21 in `make check`, reading its term list from the file named by `ORDIN_TRACE_TERMS_FILE` (a path outside the repository; string; no default; optional), skipped with a notice when the variable is unset.

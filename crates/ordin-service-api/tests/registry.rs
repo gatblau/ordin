@@ -17,7 +17,11 @@ use ordin_types::error_registry::{lookup, owns_prefix};
 // +1 after team_knowledge.start_workspace (SVC-TW-ER-1).
 // +5 after the five team workspace sync commands (SVC-TW-SY-1).
 // +1 after dashboards.newest_report (SVC-TW-SY-5).
-const ROWS: usize = if cfg!(feature = "minutes") { 525 } else { 505 };
+// +3 after the principles commands (SVC-AU-1).
+// +1 after crews.choose_differently (SVC-AU-2).
+// +1 after team_knowledge.open_review (SVC-TW-SY-6), -1 when it was retired (SVC-TW-SY-7).
+// Two more with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9).
+const ROWS: usize = if cfg!(feature = "minutes") { 531 } else { 511 };
 
 #[test]
 fn every_code_is_registered_under_this_crate() {
@@ -117,7 +121,10 @@ fn budgets_follow_the_notes() {
     // team_knowledge.start_workspace (SVC-TW-ER-1).
     // Five more with the team workspace sync commands (SVC-TW-SY-1).
     // One more with dashboards.newest_report (SVC-TW-SY-5).
-    assert_eq!(others, if cfg!(feature = "minutes") { 505 } else { 487 });
+    // Three more with the principles commands (SVC-AU-1). One more with crews.choose_differently
+    // (SVC-AU-2). team_knowledge.open_review came (SVC-TW-SY-6) and went (SVC-TW-SY-7). Two more
+    // with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9).
+    assert_eq!(others, if cfg!(feature = "minutes") { 511 } else { 493 });
 }
 
 #[test]
@@ -153,7 +160,10 @@ fn person_only_commands_are_catalogue_commands() {
     assert_eq!(
         PERSON_ONLY_COMMANDS.len(),
         // Three more with resume_sync, keep_in_step and copy_folder (SVC-TW-SY-3).
-        if cfg!(feature = "minutes") { 59 } else { 52 }
+        // Two more with workspaces.set_principles and workspaces.set_autonomy (SVC-AU-PO-1).
+        // team_knowledge.open_review came (SVC-TW-SY-6) and went (SVC-TW-SY-7).
+        // One more with team_knowledge.share_minutes (SVC-TW-SY-9).
+        if cfg!(feature = "minutes") { 62 } else { 55 }
     );
     for name in PERSON_ONLY_COMMANDS {
         let meta = command(name).unwrap_or_else(|| panic!("{name} in the catalogue"));

@@ -9,14 +9,22 @@ use ordin_session_supervisor::StartRequest;
 use ordin_types::common::{AgentRef, InputUsed};
 use ordin_types::domain::runs::{ApprovalState, CrewRunState, RunOrigin, RunState};
 use ordin_types::wire::approval::{ApprovalAsker, RejectStyle};
-use ordin_types::{ArtefactId, RunId};
+use ordin_types::{ArtefactId, DecisionId, RunId};
 use ordin_usage_planner::{LevelChoice, WorkKind};
 use tokio::sync::broadcast::error::RecvError;
 
-use crate::driver::{crew_log, Crew, EndKind, Flow, PauseKind, RoundCtx, Stop};
+use crate::autonomy::{
+    parse_options, reason_name, usable, MAX_BOUNDARIES, MAX_OPTIONS_REPLY, MAX_PRINCIPLES,
+    OPTIONS_REQUEST,
+};
+use crate::driver::{crew_log, lock, Crew, EndKind, Flow, OpenDecision, PauseKind, RoundCtx, Stop};
 use crate::guard::{agent_key, cut, MAX_WALL_CLOCK_SECS};
+use crate::rules::{basis_kind, basis_line, decide_by_rules};
 use crate::store::StepRow;
-use crate::types::{CrewInputValue, StepOutcome};
+use crate::types::{
+    AskedPersonReason, ChoiceNote, CoordinatorError, CrewInputValue, DecisionBasis,
+    DecisionSources, MemberOption, RuleOutcome, StepOutcome,
+};
 
 /// The idle timeout of a member run: the supervisor's own default (SessionSupervisor.md,
 /// `SupervisorConfig.idle_timeout_secs`, 600).
@@ -25,6 +33,16 @@ const IDLE_TIMEOUT_SECS: u32 = 600;
 const MAX_SUMMARY: usize = 2_000;
 /// E.5: a member's question is cut to 500 characters before Ordin is asked (CO-PQ-1).
 const MAX_MEMBER_QUESTION: usize = 500;
+/// CO-DR-5: at most this many choices Ordin makes for the person in one step, across a redo.
+// spec: ordin-desktop/components/CrewOrchestrator#CO-DR-5
+pub const MAX_ANSWERS_PER_STEP: u8 = 5;
+/// CO-AU-2: a member question whose options were asked for, waiting for the member's reply.
+struct AwaitingOptions {
+    /// The original question, cut to 500 characters (CO-PQ-1).
+    question: String,
+    sources: DecisionSources,
+}
+
 /// How often a run that sends no event is looked at, to find out that it ended.
 const POLL: std::time::Duration = std::time::Duration::from_millis(250);
 
@@ -149,8 +167,23 @@ impl Crew {
         }
     }
 
-    /// E. Starts the member's run and follows it to its end.
+    /// E. Starts the member's run and follows it to its end. A run cancelled for **Choose
+    /// differently** (CO-AU-10) is not an attempt: the same step starts again with the person's
+    /// choice after a blank line.
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-AU-10
     pub(crate) async fn dispatch(&self, round: &RoundCtx, step: &Step) -> Flow<StepOutcome> {
+        let mut outcome = self.dispatch_once(round, step).await?;
+        let mut step = step.clone();
+        loop {
+            let redo = lock(&self.live.redo).remove(&outcome.run_id);
+            let Some(line) = redo else { break };
+            step.line = format!("{}\n\n{line}", step.line);
+            outcome = self.dispatch_once(round, &step).await?;
+        }
+        Ok(outcome)
+    }
+
+    async fn dispatch_once(&self, round: &RoundCtx, step: &Step) -> Flow<StepOutcome> {
         let permit = self
             .unless_cancelled(self.slots.clone().acquire_owned())
             .await?
@@ -306,6 +339,7 @@ impl Crew {
         let mut counted: u32 = 0;
         let mut receiver = events;
         let mut waiting_on_approval = false;
+        let mut awaiting: Option<AwaitingOptions> = None;
         let ended = loop {
             self.check_cancelled()?;
             let Some(rx) = receiver.as_mut() else {
@@ -345,8 +379,9 @@ impl Crew {
                 RunEvent::Paused { reason } => match reason {
                     // spec: ordin-desktop/components/CrewOrchestrator#CO-PQ-1
                     PauseReason::Person { question } => {
-                        let question = cut(&question, MAX_MEMBER_QUESTION);
-                        self.answer_member(run_id, member, &question).await?;
+                        awaiting = self
+                            .member_asked(run_id, member, label, &question, awaiting.take())
+                            .await?;
                     }
                     PauseReason::Approval { .. } if !waiting_on_approval => {
                         waiting_on_approval = true;
@@ -374,6 +409,8 @@ impl Crew {
         if waiting_on_approval {
             self.leave_pause(PauseKind::Approval).await?;
         }
+        // CO-AU-11: a choice made for this run can no longer be changed once the run has ended.
+        self.close_decisions(Some(run_id)).await;
         let (state, message, artefacts, stored_turns) = ended;
         // The supervisor broadcasts `Ended` without the final message; the message is kept as the
         // run's end reason. Events the stream did not show (a late subscription) are counted from
@@ -476,6 +513,301 @@ impl Crew {
             .unwrap_or_default())
     }
 
+    /// E.5, CO-AU-1 and CO-DR-1: a member paused with a question. When it answers an options
+    /// request, the reply is decided from the sources; otherwise answering for the person is
+    /// checked and either the options are asked for or Ordin answers as before. Returns what the
+    /// next pause of the run answers.
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-DR-1
+    async fn member_asked(
+        &self,
+        run_id: RunId,
+        member: AgentRef,
+        label: &str,
+        text: &str,
+        awaiting: Option<AwaitingOptions>,
+    ) -> Flow<Option<AwaitingOptions>> {
+        if let Some(waiting) = awaiting {
+            let reply = cut(text, MAX_OPTIONS_REPLY);
+            self.decide_from_sources(run_id, member, label, waiting, &reply)
+                .await?;
+            return Ok(None);
+        }
+        let question = cut(text, MAX_MEMBER_QUESTION);
+        match self.sources_now().await? {
+            // CO-DR-5: a sixth question in one step is not judged and no options are asked for.
+            // spec: ordin-desktop/components/CrewOrchestrator#CO-DR-5
+            Some(_) if self.answers_in(label) >= MAX_ANSWERS_PER_STEP => {
+                self.ask_with_options(
+                    run_id,
+                    member,
+                    &question,
+                    &[],
+                    AskedPersonReason::AnswerLimit,
+                )
+                .await?;
+                Ok(None)
+            }
+            Some(sources) => {
+                // spec: ordin-desktop/components/CrewOrchestrator#CO-AU-2
+                self.resume_member(run_id, OPTIONS_REQUEST.to_owned()).await;
+                Ok(Some(AwaitingOptions { question, sources }))
+            }
+            None => {
+                self.log_autonomy("off");
+                self.answer_member(run_id, member, &question).await?;
+                Ok(None)
+            }
+        }
+    }
+
+    /// CO-DR-1: what Ordin decides from when answering for the person is on. A failure to read
+    /// them is logged and the question takes today's path.
+    async fn sources_now(&self) -> Flow<Option<DecisionSources>> {
+        let view = self.view();
+        match self
+            .unless_cancelled(self.coordinator.decision_sources(&view))
+            .await?
+        {
+            Ok(sources) => Ok(sources),
+            Err(CoordinatorError::StoppedByPerson) => Err(Stop::Ended(EndKind::killed())),
+            Err(e) => {
+                let code = match e {
+                    CoordinatorError::Unusable(_) => "CREW_COORDINATOR_UNUSABLE",
+                    _ => "CREW_COORDINATOR_UNAVAILABLE",
+                };
+                crew_log!(
+                    warn,
+                    crew_run_id = self.id.to_string().as_str(),
+                    code = code,
+                    "crew_principles_unavailable"
+                );
+                Ok(None)
+            }
+        }
+    }
+
+    /// CO-DR-5: the choices Ordin made for the person in this step so far.
+    fn answers_in(&self, label: &str) -> u8 {
+        lock(&self.live.answers)
+            .get(&(self.id, label.to_owned()))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// CO-AU-3 to CO-AU-7 and CO-DR-2 to CO-DR-3: reads the member's options, has Ordin judge
+    /// them, and either chooses in fixed code or puts the question to the person.
+    async fn decide_from_sources(
+        &self,
+        run_id: RunId,
+        member: AgentRef,
+        label: &str,
+        waiting: AwaitingOptions,
+        reply: &str,
+    ) -> Flow<()> {
+        let AwaitingOptions {
+            question,
+            mut sources,
+        } = waiting;
+        let options = parse_options(reply);
+        if options.len() < 2 {
+            return self
+                .ask_with_options(
+                    run_id,
+                    member,
+                    &question,
+                    &[],
+                    AskedPersonReason::TooFewOptions,
+                )
+                .await;
+        }
+        // spec: ordin-desktop/components/CrewOrchestrator#CO-AU-12
+        sources.principles.truncate(MAX_PRINCIPLES);
+        sources.boundaries.truncate(MAX_BOUNDARIES);
+        // spec: ordin-desktop/components/CrewOrchestrator#CO-AU-5
+        self.enter_pause(PauseKind::Answer).await?;
+        let view = self.view();
+        let judged = self
+            .ask(false, || {
+                self.coordinator
+                    .judge_options(&view, &member, &question, &options, &sources)
+            })
+            .await;
+        self.leave_pause(PauseKind::Answer).await?;
+        let outcome = match judged {
+            Ok(judgement) => {
+                // spec: ordin-desktop/components/CrewOrchestrator#CO-AU-4
+                self.add_requests(judgement.turns);
+                // spec: ordin-desktop/components/CrewOrchestrator#CO-DR-2
+                if usable(&judgement, options.len(), &sources) {
+                    decide_by_rules(&judgement, &options, &sources)
+                } else {
+                    RuleOutcome::Ask(AskedPersonReason::JudgementUnusable)
+                }
+            }
+            Err(Stop::Unusable(_)) => RuleOutcome::Ask(AskedPersonReason::JudgementUnusable),
+            Err(other) => return Err(other),
+        };
+        match outcome {
+            RuleOutcome::Choose {
+                option,
+                basis,
+                reason,
+            } => {
+                self.choose(
+                    run_id, member, label, question, options, option, basis, reason,
+                )
+                .await
+            }
+            RuleOutcome::Ask(why) => {
+                self.ask_with_options(run_id, member, &question, &options, why)
+                    .await
+            }
+        }
+    }
+
+    /// CO-AU-6: the person answers the member's question, with its options as choices.
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-AU-6
+    async fn ask_with_options(
+        &self,
+        run_id: RunId,
+        member: AgentRef,
+        question: &str,
+        options: &[MemberOption],
+        why: AskedPersonReason,
+    ) -> Flow<()> {
+        let reason = reason_name(why);
+        // spec: ordin-desktop/components/CrewOrchestrator#CO-AU-8
+        self.journal(
+            "crew_asked_person",
+            "A member's question was put to the person.",
+            serde_json::json!({
+                "member": member,
+                "question": question,
+                "options": options,
+                "reason": reason,
+            }),
+        )
+        .await;
+        self.log_autonomy(&format!("asked_person:{reason}"));
+        self.enter_pause(PauseKind::Answer).await?;
+        let view = self.view();
+        let answered = self
+            .ask(false, || {
+                self.coordinator
+                    .ask_with_options(&view, &member, question, options, why)
+            })
+            .await;
+        self.leave_pause(PauseKind::Answer).await?;
+        self.answered(run_id, answered).await
+    }
+
+    /// CO-AU-7 and CO-DR-4: Ordin's choice resumes the member; the choice stays open to change,
+    /// is counted for the step (CO-DR-5), shown and journalled with its basis.
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-AU-7
+    #[allow(clippy::too_many_arguments)]
+    async fn choose(
+        &self,
+        run_id: RunId,
+        member: AgentRef,
+        step: &str,
+        question: String,
+        options: Vec<MemberOption>,
+        chosen: u8,
+        basis: DecisionBasis,
+        reason: String,
+    ) -> Flow<()> {
+        let decision_id = DecisionId::new();
+        // spec: ordin-desktop/components/CrewOrchestrator#CO-DR-5
+        let answer_number = {
+            let mut answers = lock(&self.live.answers);
+            let count = answers.entry((self.id, step.to_owned())).or_insert(0);
+            *count = count.saturating_add(1);
+            *count
+        };
+        let label = options
+            .get(usize::from(chosen).saturating_sub(1))
+            .map(|o| o.label.clone())
+            .unwrap_or_default();
+        self.resume_member(
+            run_id,
+            format!("Ordin chose for you, following this workspace's principles: {label}"),
+        )
+        .await;
+        lock(&self.live.decisions).insert(
+            decision_id,
+            OpenDecision {
+                run_id,
+                member,
+                question: question.clone(),
+                options: options.clone(),
+                chosen,
+            },
+        );
+        let deciding_principle = match &basis {
+            DecisionBasis::Principle { position, .. } => Some(*position),
+            _ => None,
+        };
+        let note = ChoiceNote {
+            decision_id,
+            member,
+            question: question.clone(),
+            options: options.clone(),
+            chosen,
+            deciding_principle,
+            basis: basis.clone(),
+            reason: reason.clone(),
+        };
+        let view = self.view();
+        if let Err(e) = self
+            .unless_cancelled(self.coordinator.show_choice(&view, &note))
+            .await?
+        {
+            let code = match e {
+                CoordinatorError::Unusable(_) => "CREW_COORDINATOR_UNUSABLE",
+                _ => "CREW_COORDINATOR_UNAVAILABLE",
+            };
+            crew_log!(
+                warn,
+                crew_run_id = self.id.to_string().as_str(),
+                code = code,
+                "crew_choice_not_shown"
+            );
+        }
+        // spec: ordin-desktop/components/CrewOrchestrator#CO-AU-8
+        // spec: ordin-desktop/components/CrewOrchestrator#CO-DR-4
+        self.journal(
+            "crew_autonomous_choice",
+            "Ordin made a decision using the workspace's principles.",
+            serde_json::json!({
+                "decision_id": decision_id,
+                "member": member,
+                "question": question,
+                "options": options,
+                "chosen": chosen,
+                "deciding_principle": deciding_principle,
+                "deciding_principle_text": basis_line(&basis),
+                "basis": basis,
+                "answer_number": answer_number,
+                "reason": reason,
+            }),
+        )
+        .await;
+        // spec: ordin-desktop/components/CrewOrchestrator#CO-DR-8
+        self.log_autonomy(&format!("chosen:{}", basis_kind(&basis)));
+        Ok(())
+    }
+
+    /// CO-AU-14: one line per member question while the principles are read; never their text.
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-AU-14
+    fn log_autonomy(&self, outcome: &str) {
+        crew_log!(
+            info,
+            crew_run_id = self.id.to_string().as_str(),
+            outcome = outcome,
+            "crew_autonomy"
+        );
+    }
+
     /// E.5: a member's question. Ordin answers (or puts it to the person); the answer resumes the run.
     async fn answer_member(&self, run_id: RunId, member: AgentRef, question: &str) -> Flow<()> {
         self.enter_pause(PauseKind::Answer).await?;
@@ -486,33 +818,46 @@ impl Crew {
             })
             .await;
         self.leave_pause(PauseKind::Answer).await?;
+        self.answered(run_id, answered).await
+    }
+
+    /// E.5 and CO-AU-6: an answer resumes the member; without a usable answer the member cannot go
+    /// on, so its run is cancelled and the step counts as a failed attempt.
+    async fn answered(
+        &self,
+        run_id: RunId,
+        answered: Flow<crate::types::MemberAnswer>,
+    ) -> Flow<()> {
         match answered {
             Ok(answer) => {
                 self.add_requests(answer.turns);
-                let decision = ResumeDecision::Answer { text: answer.text };
-                if let Err(e) = self
-                    .o
-                    .supervisor
-                    .resume_with_decision(run_id, decision)
-                    .await
-                {
-                    crew_log!(
-                        warn,
-                        crew_run_id = self.id.to_string().as_str(),
-                        run_id = run_id.to_string().as_str(),
-                        code = e.code(),
-                        "crew_answer_not_delivered"
-                    );
-                }
+                self.resume_member(run_id, answer.text).await;
                 Ok(())
             }
             Err(Stop::Unusable(_)) => {
-                // Without a usable answer the member cannot go on: its run is cancelled and the
-                // step counts as a failed attempt.
                 let _ = self.o.supervisor.cancel(run_id).await;
                 Ok(())
             }
             Err(other) => Err(other),
+        }
+    }
+
+    /// Resumes a paused member with `text`; a failure is logged and the run is followed as before.
+    async fn resume_member(&self, run_id: RunId, text: String) {
+        let decision = ResumeDecision::Answer { text };
+        if let Err(e) = self
+            .o
+            .supervisor
+            .resume_with_decision(run_id, decision)
+            .await
+        {
+            crew_log!(
+                warn,
+                crew_run_id = self.id.to_string().as_str(),
+                run_id = run_id.to_string().as_str(),
+                code = e.code(),
+                "crew_answer_not_delivered"
+            );
         }
     }
 

@@ -62,6 +62,9 @@ pub const ALL_CODES: &[&str] = &[
     "TEAM_WS_FOLDER_TOO_LARGE",
     "TEAM_WS_FORMAT_NEWER",
     "TEAM_WS_GRANT_NOT_FOUND",
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-31
+    "TEAM_WS_MINUTES_NOT_FOUND",
+    "TEAM_WS_MINUTES_NOT_TAKEN",
     "TEAM_WS_NAME_IN_USE",
     "TEAM_WS_NOT_A_TEAM_WORKSPACE",
     "TEAM_WS_NOT_TEAM",

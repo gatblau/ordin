@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended 2026-01-10 (as-built readings) · amended January 2026 (a member's question cut to 500 characters, CO-PQ-1; Approved by the user 2026-01-29) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (coding steps in workflows, CO-CODE-1 to CO-CODE-7; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.4
 > **Crate:** `ordin-crew-orchestrator` · **Build phase:** 4 · **Programs:** D P
 > **Dependencies:** Session Supervisor, Runtime Adapter interface, Rules Engine, Approval Service, Usage Planner, Organisation Profile, Journal
 
@@ -1120,3 +1120,46 @@ Feature: Ordin answers for the person from principles, then guidelines (CO-DR-1 
 ### Gaps
 
 None. The guideline list itself is fixed in OrdinHost.md OH-DR-2.
+
+## Amendment 2026-12-13 — Choose differently's other answers from the supervisor (CO-AU-15) (amends CO-AU-9, CO-AU-10; ADR-128; Approved)
+
+> **Status:** Approved by the user 2026-12-13 (plan 41 Phase 20 spec catch-up). **derivedFromHld:** 0.99.4. Source: ADR-128 (the person can change a choice Ordin made; the step is told or redone). Amends CO-AU-9 and CO-AU-10 only; every other rule stays in force.
+>
+> Evidence read: `crates/ordin-crew-orchestrator/src/change.rs` (`tell`'s answers and the cancel after a redo is recorded); SessionSupervisor.md (`RunNotFound`, `StartInvalid` for a text over the supervisor's limit, `RunEnded`).
+
+- **CO-AU-15 Every answer `tell` and `cancel` can give.** CO-AU-9 and CO-AU-10 are read with these additions:
+  1. `tell` answers `RunNotFound` → `CrewError::DecisionClosed`, as `RunEnded` does: the run is gone, so the step has finished.
+  2. `tell` refuses the message for any other reason, including `StartInvalid` for a text over the supervisor's limit → the step is redone as CO-AU-10 says. A redo needs no `Tell`, so the person's choice still reaches the member.
+  3. After the redo line is put into `Live.redo`, `supervisor.cancel(run_id)` can fail because the run ended in between. The entry is then removed, nothing is redone, the log line `crew_step_redo_not_started { crew_run_id, run_id, code }` is written at `warn`, and `choose_differently` returns `CrewError::DecisionClosed`.
+  4. Each redo writes `crew_step_redo { crew_run_id, run_id, code }` at `info`, where `code` is `tell`'s refusal.
+
+### Error Table (rows added)
+
+| Condition | Code | Retryable |
+|---|---|---|
+| `tell` answers `RunNotFound` | `CREW_DECISION_CLOSED` | No |
+| `tell` refuses an over-long text (`StartInvalid`) | none: the step is redone, `step_redone` | — |
+| The run ends before the redo's cancel | `CREW_DECISION_CLOSED` | No |
+
+```gherkin
+Feature: Choose differently's other answers from the supervisor (CO-AU-15)
+
+  Scenario: Error case — the run is gone (CO-AU-15)
+    Given tell answers RunNotFound
+    When the person chooses differently
+    Then the answer is CREW_DECISION_CLOSED and nothing is redone
+
+  Scenario: Edge case — the message is refused (CO-AU-15)
+    Given tell refuses the message as too long
+    When the person chooses differently
+    Then the answer is step_redone and the step starts again with the person's choice
+
+  Scenario: Error case — the run ends before the cancel (CO-AU-15)
+    Given tell answers RunNotRunning and cancel then fails because the run ended
+    When the person chooses differently
+    Then the answer is CREW_DECISION_CLOSED and no redo is recorded
+```
+
+### Gaps
+
+None.

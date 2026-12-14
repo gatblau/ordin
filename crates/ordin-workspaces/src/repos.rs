@@ -196,3 +196,74 @@ impl WorkspaceService {
         })
     }
 }
+
+/// WS-CC-7 item 1: `(host name, owner/name, branch)` of a repository folder's `origin`, any host; the
+/// branch `HEAD` names, else `main`. Never a path, a user part or a token.
+// spec: ordin-desktop/components/WorkspaceService#WS-CC-7
+pub(crate) fn team_address(root: &Path) -> Option<(String, String, String)> {
+    let git = git_dir(root)?;
+    let config = std::fs::read_to_string(refs_dir(&git).join("config"))
+        .or_else(|_| std::fs::read_to_string(git.join("config")))
+        .ok()?;
+    let url = origin_url(&config)?;
+    let (host, repository) = parse_remote(&url)?;
+    let branch = std::fs::read_to_string(git.join("HEAD"))
+        .ok()
+        .and_then(|h| h.trim().strip_prefix("ref: refs/heads/").map(str::to_owned))
+        .filter(|b| !b.is_empty() && b.len() <= 255)
+        .unwrap_or_else(|| "main".to_owned());
+    Some((host.to_lowercase(), repository, branch))
+}
+
+#[cfg(test)]
+mod team_address_tests {
+    use super::team_address;
+
+    fn repo(config: &str, head: &str) -> std::path::PathBuf {
+        let root = std::env::temp_dir().join(format!("ordin-ws-cc-7-{}", uuid::Uuid::now_v7()));
+        std::fs::create_dir_all(root.join(".git")).unwrap();
+        std::fs::write(root.join(".git/config"), config).unwrap();
+        std::fs::write(root.join(".git/HEAD"), head).unwrap();
+        root
+    }
+
+    // WS-CC-7 item 1: the address never carries a user part or a token.
+    #[test]
+    fn an_origin_with_a_token_gives_only_the_address() {
+        let root = repo(
+            "[remote \"origin\"]\n\turl = https://x:secret@GitHub.com/acme/portal.git\n",
+            "ref: refs/heads/develop\n",
+        );
+        let (host, repository, branch) = team_address(&root).expect("address");
+        assert_eq!(
+            (host.as_str(), repository.as_str(), branch.as_str()),
+            ("github.com", "acme/portal", "develop")
+        );
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    // WS-CC-7 item 1: a detached HEAD gives `main`; an ssh origin is read too.
+    #[test]
+    fn a_detached_head_gives_main() {
+        let root = repo(
+            "[remote \"origin\"]\n\turl = git@gitlab.example.com:team/api.git\n",
+            "0123abcd\n",
+        );
+        assert_eq!(
+            team_address(&root),
+            Some((
+                "gitlab.example.com".into(),
+                "team/api".into(),
+                "main".into()
+            ))
+        );
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn no_origin_gives_none() {
+        let root = repo("[core]\n\tbare = false\n", "ref: refs/heads/main\n");
+        assert_eq!(team_address(&root), None);
+        std::fs::remove_dir_all(root).ok();
+    }
+}

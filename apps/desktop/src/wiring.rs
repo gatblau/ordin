@@ -1384,6 +1384,10 @@ impl ModuleRunner {
                 dashboards: Arc::new(DesktopTeamDashboards {
                     journal: journal.clone(),
                 }),
+                // spec: ordin-desktop/components/OrdinDesktop#DSK-TW-SY-6
+                minutes: Arc::new(DesktopTeamMinutes {
+                    journal: journal.clone(),
+                }),
                 journal,
                 memory: Arc::new(DesktopTeamMemory {
                     memory: earlier(&self.modules.memory, row)?,
@@ -1561,6 +1565,14 @@ impl ModuleRunner {
             },
         )
         .map_err(failed(row))?;
+        // DSK-AU-2: the app's autonomy switch as saved, before the first crew can start.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-AU-2
+        host.set_autonomy_enabled(
+            crate::prefs::Preferences::new(self.inputs.paths.preferences.clone())
+                .read()
+                .autonomy
+                .enabled,
+        );
         journal.register_prune_participant(host.prune_participant());
         let _ = self.late.ordin_host.set(host.clone());
         self.modules.refs = Some(refs);

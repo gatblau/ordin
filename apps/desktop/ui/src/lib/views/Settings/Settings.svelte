@@ -12,6 +12,7 @@
   import About from './About.svelte';
   import AgentRepositories from './AgentRepositories.svelte';
   import AgentsSettings from './AgentsSettings.svelte';
+  import AutonomousDecisions from './AutonomousDecisions.svelte';
   import CodeSection from './CodeSection.svelte';
   import Dictation from './Dictation.svelte';
   import Display from './Display.svelte';
@@ -93,6 +94,7 @@
         <!-- Settings only, in three groups; the facts stay on the memory page (SM-NS-1.9, amended January
              2026; user decision; Approved by the user January 2026). -->
         <MemorySettings backend={local} prefs={app.prefs} />
+      {:else if current.id === 'autonomous-decisions'}<AutonomousDecisions backend={local} />
       {:else if current.id === 'diagnostics'}<Diagnostics backend={local} workspaceId={null} instance={null} />
       {:else if current.id === 'about'}<About backend={local} />
       {:else}

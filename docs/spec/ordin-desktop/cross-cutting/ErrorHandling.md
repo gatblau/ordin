@@ -467,7 +467,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `AUTHR_CHECKS_FAILING` | Authoring Service | Service API | 200 (`kind: error`) | no | Rehearse with failing checks | ET |
 | `AUTHR_CHECK_FAILED` | Authoring Service | Service API | 200 (`kind: error`) | no | Checker refuses the request (`CHK_INPUT_INVALID`, `CHK_TOO_MANY_FINDINGS`, `CHK_RUN_NOT_FOUND`, `CHK_CONTRACT_INVALID`, `CHK_SOURCE_ALREADY_BOUND`) | ET |
 | `AUTHR_CHECK_UNAVAILABLE` | Authoring Service | Service API | 200 (`kind: error`) | yes | Checker unavailable | ET |
-| `AUTHR_CONTRACT_EMPTY` | Authoring Service | Service API | 200 (`kind: error`) | no | Role-dossier contract has no requirement sections | ET |
+| `AUTHR_CONTRACT_EMPTY` | Authoring Service | Service API | 200 (`kind: error`) | no | Role-description contract has no requirement sections | ET |
 | `AUTHR_DRAFT_NOT_EDITABLE` | Authoring Service | Service API | 200 (`kind: error`) | no | Draft not editable in its state | ET |
 | `AUTHR_DRAFT_UNKNOWN` | Authoring Service | Service API | 200 (`kind: error`) | no | Unknown draft | ET |
 | `AUTHR_FIELDS_INVALID` | Authoring Service | Service API | 200 (`kind: error`) | no | Part fields refused by the Agent Model (`AM_DRAFT_FIELDS_INVALID`, not size) | ET |
@@ -663,7 +663,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `CHAT_RUN_FAILED` | Channel Gateway | MCP tool | — | no | Agent profile: run not queued, or run ended without a reply | ET |
 | `CHAT_SETTINGS_UNAVAILABLE` | Channel Gateway | MCP tool | — | no | Agent profile: settings store unavailable | ET |
 | `CHAT_UNKNOWN_COMMAND` | Channel Gateway | Service API | 200 (`kind: error`) | no | Agent profile: unknown chat command | ET |
-| `CHK_CONTRACT_INVALID` | Checker | Service API | 200 (`kind: error`) | no | `read_dossier` given a part that is not an OutputContract, has no sections, or has a section without a name | ET |
+| `CHK_CONTRACT_INVALID` | Checker | Service API | 200 (`kind: error`) | no | `read_role_description` given a part that is not an OutputContract, has no sections, or has a section without a name | ET |
 | `CHK_DATASTORE_FAILED` | Checker | Service API | 200 (`kind: error`) | yes / no (per row) | Datastore busy or locked | ET |
 | `CHK_INPUT_INVALID` | Checker | Service API | 200 (`kind: error`) | no | Request malformed (job index outside `draft.jobs`, empty `entry.reason` with no list, unknown axis) | ET |
 | `CHK_INSTANCE_UNKNOWN` | Checker | Service API | 200 (`kind: error`) | no | `executable_parts` for an instance with no install check stored | ET |
@@ -863,8 +863,10 @@ Each prefix with the component specs that raise codes under it and the number of
 | `CRED_URL_INVALID` | Identity And Credentials | Service API | 200 (`kind: error`) | no | Issuer or site not `https` / too long | ET |
 | `CREW_BUDGET_EXCEEDED` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | budget.requests_used: ≤ charter `request_budget` | 2C |
 | `CREW_CHARTER_INVALID` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | Charter breaks a 2C rule or the plan does not fit (B.2) | ET |
+| `CREW_CHOICE_INVALID` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | Choose differently with the same option, a position out of range, or text outside 1–500 characters (CrewOrchestrator.md CO-AU-13) | ET |
 | `CREW_COORDINATOR_UNAVAILABLE` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | Ordin unavailable twice (C.2) | ET |
 | `CREW_COORDINATOR_UNUSABLE` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | Ordin's answer unusable (D.2) | ET |
+| `CREW_DECISION_CLOSED` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | Choose differently on a closed or unknown decision (CrewOrchestrator.md CO-AU-13) | ET |
 | `CREW_ENDED` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | Kill of an ended crew run (I) | ET |
 | `CREW_END_REASON_TOO_LONG` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | end_reason: ≤ 500 chars (assumed) | 2C-only |
 | `CREW_GUARDRAIL_REFUSED` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | Delegate refused by a guardrail (F.2) | ET |
@@ -1577,6 +1579,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `OH_DECISION_KIND_MISMATCH` | Ordin Host | MCP tool | — | no | `decide` kind differs from the request | ET |
 | `OH_DEPENDENCY_FAILED` | Ordin Host | MCP tool | — | yes / no (per row) | Agent instance not ready before its session starts (`ensure_ready`, steps 3.1, 8.3) | ET |
 | `OH_DRAFT_RUNNING` | Ordin Host | Service API | 200 (`kind: error`) | no | `ordin.draft_language` while a draft runs on this installation (ADR-109) | ET |
+| `OH_ESTIMATE_UNAVAILABLE` | Ordin Host | MCP tool | — | no | `estimate_work` when the Usage Planner answers an error for either estimate (OrdinHost.md OH-TRI-3); added 2026-12-13 | ET |
 | `OH_FOLDER_NOT_LINKED` | Ordin Host | Service API | 200 (`kind: error`) | no | Share to a folder not linked | ET |
 | `OH_INPUT_INVALID` | Ordin Host | Service API, MCP tool | 200 (`kind: error`) | no | Import file name empty, over 255 characters or holding a path separator; answer kind not fitting the block; `delegate` with a command Ordin chose whose required input is missing or invalid (OrdinHost.md OH-CMD-1, ADR-137, which withdrew OH-TF-5's refusal of an unnamed task; amended 2026-12-07) | ET |
 | `OH_INPUT_MISSING` | Ordin Host | Service API | 200 (`kind: error`) | no | Immediate start without a required input | ET |
@@ -2555,6 +2558,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `WF_NOT_FOUND` | File Service *(also: Caller API)* | Caller API | 404 | no | Work folder: no file (operator) | ET |
 | `WF_STORE_UNAVAILABLE` | File Service *(also: Caller API)* | Caller API | 503 | yes | Work folder: store unreachable (operator) | ET |
 | `WF_TOO_LARGE` | File Service *(also: Caller API)* | Caller API | 413 | no | Work folder: above 10,485,760 bytes (operator) | ET |
+| `WS_AUTONOMY_NEEDS_PRINCIPLE` | Workspace Service | Service API | 200 (`kind: error`) | no | Turning a workspace's autonomy switch on with no principle (WorkspaceService.md WS-PR-5, WS-PR-7; added 2026-12-12; withdrawn by WS-DR-2 when plan 41 Phase 9 is built) | ET |
 | `WS_BIN_MISMATCH` | Workspace Service | Service API | 200 (`kind: error`) | no | moved_to_bin_at: present if and only if `state = in_bin` | 2C |
 | `WS_COMMIT_NOT_CONFIRMED` | Workspace Service | Service API | 200 (`kind: error`) | no | Turning workflow commits on without confirmation (WorkspaceService.md WS-CC-4; added 2026-12-06) | 2C |
 | `WS_CONFLUENCE_UNAVAILABLE` | Workspace Service | Service API | 200 (`kind: error`) | yes | Confluence asked for on the personal server, or its approval could not be requested | ET |
@@ -2583,6 +2587,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `WS_ORIGIN_INVALID` | Workspace Service | Service API | 200 (`kind: error`) | no | A team workspace description's place is not one of the canonical origin forms (ADR-121) | ET |
 | `WS_OWN_FOLDER_FAILED` | Workspace Service | Service API | 200 (`kind: error`) | yes | Own folder cannot be created | ET |
 | `WS_PLACE_REFUSED` | Workspace Service | Service API | 200 (`kind: error`) | no | Folder protected, unreadable, or a hidden place | ET |
+| `WS_PRINCIPLES_INVALID` | Workspace Service | Service API | 200 (`kind: error`) | no | A principle or boundary empty after trimming, over 300 characters, or a list over 20 (WorkspaceService.md WS-PR-4, WS-PR-7; added 2026-12-12) | ET |
 | `WS_RESULT_PATH_INVALID` | Workspace Service | internal | — | no | A result path breaks the result path rule (WorkspaceService.md WS-TW-9; ADR-121) | ET |
 | `WS_RESULT_PATH_TAKEN` | Workspace Service | internal | — | no | `keep_both_results` with a new name already used (ADR-121) | ET |
 | `WS_SOURCE_ACCESS_DENIED` | Workspace Service | Service API | 200 (`kind: error`) | no | No access at the origin | ET |
@@ -2747,3 +2752,31 @@ None.
 | `TEAM_WS_DASHBOARD_NOT_TAKEN` | ordin-team-knowledge | status `problems[]` | — | no | A dashboard could not be shared or brought here | TeamKnowledgeService.md TW-SY-16, TW-SY-17 |
 
 en-GB sentence: "The dashboard couldn't be brought here; it's unchanged on this computer."
+
+## Amendment 2026-12-14 — Minutes shared one meeting at a time (EH-SY-3) (decision 119, revision 0.99.13; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, add items 1 to 4 and minutes"). **derivedFromHld:** 0.99.13. Source: TeamKnowledgeService.md TW-SY-31, TW-SY-32.
+
+| Code | Owner | Surfaces | HTTP | Retry | When | Source |
+|---|---|---|---|---|---|---|
+| `TEAM_WS_MINUTES_NOT_TAKEN` | ordin-team-knowledge | status `problems[]` | — | no | Minutes could not be shared or brought here | TeamKnowledgeService.md TW-SY-31, TW-SY-32 |
+| `TEAM_WS_MINUTES_NOT_FOUND` | ordin-team-knowledge | command error | 200 | no | `team_knowledge.share_minutes` names minutes the workspace does not hold | TeamKnowledgeService.md TW-SY-31 |
+
+en-GB sentences: "Those minutes couldn't be shared or brought here; they're unchanged on this computer." · "Those minutes aren't in this workspace any more."
+
+## Amendment 2026-12-14 — Codes for the agent builder and the direct conversation (EH-AB-1) (ADR-142; Draft)
+
+> Draft, 2026-12-14. derivedFromHld: 0.99.15. **EH-AB-1** adds these rows to the *Error-code registry*, each with its en-GB sentence (EH-SEN-1).
+
+| Code | Owner | Retryable | Sentence |
+|---|---|---|---|
+| `AUTHR_DESCRIPTION_EXISTS` | Authoring Service | no | "A description with this title already exists in this workspace. Open it to carry on." |
+| `AUTHR_DESCRIPTION_NOT_FOUND` | Authoring Service | no | "That description can't be found." |
+| `AUTHR_NOT_CONFIRMED_BY_PERSON` | Authoring Service | no | "Only you can confirm this, so the agent builder will ask you." |
+| `AUTHR_DESCRIPTION_TOO_LARGE` | Authoring Service | no | "The description has reached its size limit. It is saved, and you can build from it or shorten it." |
+| `AUTHR_UNKNOWN_CRITERION` | Authoring Service | no | "The reviewer named a check that doesn't exist, so its verdict was not used." |
+| `AUTHR_RUN_NOT_SETTLED` | Authoring Service | no | "This run is still working. Try again when it stops." |
+| `AUTHR_TOOL_NOT_OFFERED` | Authoring Service | no | "That tool isn't available to this agent." |
+| `OH_AGENT_NOT_DIRECT` | Ordin Host | no | "That agent works through Ordin, so Ordin will pass it the request." |
+| `OH_CONVERSATION_HELD` | Ordin Host | no | "Another agent is already talking with you here." |
+| `OH_CONVERSATION_NOT_HELD` | Ordin Host | no | "You're already talking to Ordin." |

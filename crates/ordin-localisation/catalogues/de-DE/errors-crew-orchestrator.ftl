@@ -1,8 +1,10 @@
 # Fehlertexte des Crew-Orchestrators.
 error-crew-budget-exceeded = Diese Crew hat ihr Kontingent an KI-Aufrufen aufgebraucht.
 error-crew-charter-invalid = Der Auftrag der Crew ist ungültig oder ihr Plan passt nicht. Prüfen Sie den Auftrag und versuchen Sie es erneut.
+error-crew-choice-invalid = Diese Auswahl kann nicht verwendet werden. Wählen Sie eine andere Option oder schreiben Sie Ihre eigene mit 1 bis 500 Zeichen.
 error-crew-coordinator-unavailable = ordin konnte nicht erreicht werden, um die Crew zu koordinieren, auch nicht nach einem zweiten Versuch. Versuchen Sie es später erneut.
 error-crew-coordinator-unusable = Die Antwort von ordin an die Crew konnte nicht verwendet werden. Versuchen Sie es erneut.
+error-crew-decision-closed = Dieser Schritt ist abgeschlossen, daher kann die Entscheidung nicht mehr geändert werden.
 error-crew-ended = Diese Crew ist bereits abgeschlossen.
 error-crew-end-reason-too-long = Der Grund für das Beenden ist zu lang. Halten Sie ihn unter 500 Zeichen.
 error-crew-guardrail-refused = Eine Sicherheitsregel hat verhindert, dass die Crew diese Aufgabe weitergibt.

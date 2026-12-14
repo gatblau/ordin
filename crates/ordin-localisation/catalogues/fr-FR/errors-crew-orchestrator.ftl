@@ -1,8 +1,10 @@
 # Crew orchestrator error sentences.
 error-crew-budget-exceeded = Cette équipe a épuisé son quota d'appels d'IA.
 error-crew-charter-invalid = La charte de l'équipe n'est pas valide ou son plan ne correspond pas. Relisez la charte et réessayez.
+error-crew-choice-invalid = Ce choix ne peut pas être utilisé. Choisissez une autre option ou écrivez la vôtre en 1 à 500 caractères.
 error-crew-coordinator-unavailable = ordin n'a pas pu être joint pour coordonner l'équipe, même après une seconde tentative. Réessayez plus tard.
 error-crew-coordinator-unusable = La réponse d'ordin à l'équipe n'a pas pu être utilisée. Réessayez.
+error-crew-decision-closed = Cette étape est terminée ; la décision ne peut donc plus être modifiée.
 error-crew-ended = Cette équipe est déjà terminée.
 error-crew-end-reason-too-long = Le motif de fin est trop long. Limitez-le à 500 caractères.
 error-crew-guardrail-refused = Une règle de sécurité a empêché l'équipe de transmettre ce travail.

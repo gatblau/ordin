@@ -17,6 +17,8 @@ export const KNOWN_KINDS: readonly BlockKind[] = [
   'message', 'question', 'form', 'documents', 'preview', 'document', 'changes', 'plan_progress', 'table', 'chart',
   'key_figures', 'report', 'email_list', 'email', 'telegram_list', 'slack_list', 'result', 'agent_proposal',
   'agent_library', 'crew_plan', 'memory', 'knowledge', 'access',
+  // spec: ordin-desktop/components/ScreensModule#SM-AU-5
+  'choice',
 ];
 
 export function isKnownKind(kind: string): kind is BlockKind {
@@ -32,6 +34,8 @@ export function placementOf(block: Block): Placement {
     case 'question':
     // SM-FA-3: the tick boxes are in the conversation, in full.
     case 'access':
+    // SM-AU-5: a decision Ordin made is a note in the conversation, in full.
+    case 'choice':
       return 'full';
     case 'result':
       return block.of === 'offer' ? 'full' : 'card';

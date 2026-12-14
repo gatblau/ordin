@@ -223,6 +223,45 @@ pub(crate) fn workflow_commit_set(
     );
 }
 
+/// `workspaces.principles_saved` (WS-PR-7): counts only, never the texts.
+// spec: ordin-desktop/components/WorkspaceService#WS-PR-7
+pub(crate) fn principles_saved(workspace_id: WorkspaceId, principles: usize, boundaries: usize) {
+    tracing::info!(
+        component = COMPONENT,
+        workspace_id = workspace_id.to_string().as_str(),
+        principles,
+        boundaries,
+        "workspaces.principles_saved"
+    );
+}
+
+/// `workspaces.principles_taken_from_team` (WS-PR-8): counts only.
+// spec: ordin-desktop/components/WorkspaceService#WS-PR-8
+pub(crate) fn principles_taken_from_team(
+    workspace_id: WorkspaceId,
+    principles: usize,
+    boundaries: usize,
+) {
+    tracing::info!(
+        component = COMPONENT,
+        workspace_id = workspace_id.to_string().as_str(),
+        principles,
+        boundaries,
+        "workspaces.principles_taken_from_team"
+    );
+}
+
+/// `workspaces.autonomy_set` (WS-PR-7).
+// spec: ordin-desktop/components/WorkspaceService#WS-PR-7
+pub(crate) fn autonomy_set(workspace_id: WorkspaceId, on: bool) {
+    tracing::info!(
+        component = COMPONENT,
+        workspace_id = workspace_id.to_string().as_str(),
+        on,
+        "workspaces.autonomy_set"
+    );
+}
+
 #[cfg(test)]
 mod discard_log_tests {
     use super::*;

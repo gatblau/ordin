@@ -202,6 +202,8 @@ fn team_status(state: TeamSyncState, checked: Option<Timestamp>) -> TeamKnowledg
                 last_synced_at: None,
             },
             folders_offered: vec![],
+            documents_folders: vec![],
+            folders_copied: vec![],
         }),
     }
 }
@@ -243,7 +245,7 @@ async fn an_expired_sign_in_waits_once_in_needs_you_and_leaves_when_in_step() {
         TeamSyncState::Syncing,
         TeamSyncState::WaitingForNetwork,
         TeamSyncState::Paused,
-        TeamSyncState::WaitingForReview,
+        TeamSyncState::PushRefused,
         TeamSyncState::ReadOnly,
         TeamSyncState::NeedsApproval,
     ] {

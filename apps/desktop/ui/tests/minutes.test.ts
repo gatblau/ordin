@@ -17,7 +17,7 @@ import MinutesPage from '../src/lib/views/minutes/MinutesPage.svelte';
 import { canRecord, elapsed, inProgress, progressOf, stageLine } from '../src/lib/views/minutes/minutes-model';
 import RecordingIndicator from '../src/lib/views/minutes/RecordingIndicator.svelte';
 import { recording } from '../src/lib/views/minutes/recording.svelte';
-import { FakeTransport, ok, R1_GROUPS, settle } from './support/fake-backend';
+import { err, FakeTransport, ok, R1_GROUPS, settle } from './support/fake-backend';
 import { uid } from './support/ids';
 import { loadWindowCatalogue } from './support/ssr';
 
@@ -83,12 +83,12 @@ async function appOn(setup: (tr: FakeTransport) => void, groups = GROUPS): Promi
   return { app, transport };
 }
 
-async function draw(component: Component<never>, props: Record<string, unknown>, setup: (tr: FakeTransport) => void) {
+async function draw(component: Component<never>, props: Record<string, unknown>, setup: (tr: FakeTransport) => void, groups = GROUPS) {
   const { app, transport } = await appOn((tr) => {
     tr.on('minutes.list', ok({ items: [], next_cursor: null }));
     tr.on('minutes.jobs', ok([]));
     setup(tr);
-  });
+  }, groups);
   const target = document.createElement('div');
   document.body.appendChild(target);
   const part = mount(component, { target, props: { backend: app.local, ...props } as never, context: new Map<unknown, unknown>([[APP_KEY, app]]) });
@@ -475,5 +475,50 @@ describe('text for Ordin (SM-MIN-11)', () => {
     const ready = { ...job({ state: 'transcript_ready' }), purpose: 'transcript' } as never;
     expect(inProgress(ready)).toBe(false);
     expect(stageLine({ state: 'transcript_ready' } as never)).toEqual({ id: 'minutes-stage-transcript-ready' });
+  });
+});
+
+// spec: ordin-desktop/components/ScreensModule#SM-TW-SY-17
+describe('minutes shared one meeting at a time (SM-TW-SY-17)', () => {
+  const TEAM = [...GROUPS, 'team_knowledge'];
+  const box = (): HTMLInputElement | null => byTest('minutes-share-with-team') as HTMLInputElement | null;
+
+  it('Happy path — sharing one meeting', async () => {
+    const { transport } = await draw(MinutesPage as Component<never>, { workspaceId: WS, instance: MIN }, (tr) => {
+      tr.on('minutes.get', ok(minutes));
+      tr.on('team_knowledge.minutes_shared', ok({ minutes_ids: [] }));
+      tr.on('team_knowledge.share_minutes', ok({}));
+    }, TEAM);
+    expect(box()).not.toBeNull();
+    expect(box()?.checked).toBe(false);
+    expect(words(box()?.closest('label')?.textContent)).toBe('Share with the team');
+    expect(sentNamed(transport, 'team_knowledge.minutes_shared')[0]?.input).toEqual({ ws: WS });
+    await press(box());
+    expect(sentNamed(transport, 'team_knowledge.share_minutes')[0]?.input).toEqual({ ws: WS, minutes_id: MIN, shared: true });
+    expect(box()?.checked).toBe(true);
+  });
+
+  it('Edge case — a build with no team knowledge draws no box', async () => {
+    await draw(MinutesPage as Component<never>, { workspaceId: WS, instance: MIN }, (tr) => tr.on('minutes.get', ok(minutes)));
+    expect(box()).toBeNull();
+  });
+
+  it('Edge case — not a team workspace', async () => {
+    await draw(MinutesPage as Component<never>, { workspaceId: WS, instance: MIN }, (tr) => {
+      tr.on('minutes.get', ok(minutes));
+      tr.on('team_knowledge.minutes_shared', err('TEAM_WS_NOT_TEAM', "This workspace isn't a team workspace."));
+    }, TEAM);
+    expect(box()).toBeNull();
+  });
+
+  it('Error case — the change is refused', async () => {
+    await draw(MinutesPage as Component<never>, { workspaceId: WS, instance: MIN }, (tr) => {
+      tr.on('minutes.get', ok(minutes));
+      tr.on('team_knowledge.minutes_shared', ok({ minutes_ids: [] }));
+      tr.on('team_knowledge.share_minutes', err('TEAM_WS_MINUTES_NOT_FOUND', "Those minutes aren't in this workspace any more."));
+    }, TEAM);
+    await press(box());
+    expect(box()?.checked).toBe(false);
+    expect(document.body.textContent).toContain("Those minutes aren't in this workspace any more.");
   });
 });

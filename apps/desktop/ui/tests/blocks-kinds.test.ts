@@ -361,16 +361,24 @@ describe('one test per block kind (2C §7 JSON examples)', () => {
     expect(out).toMatch(/type="checkbox"/);
   });
 
+  // spec: ordin-desktop/components/ScreensModule#SM-AU-5
+  it('choice — the note with what Ordin chose and why (SM-AU-5; Choose differently in tests/choice-note.test.ts)', () => {
+    const out = draw({ kind: 'choice', can_change: false, chosen: 'Kestrel', crew_run_id: RUN, decision_id: '0192a1c2-3344-7556-8677-8899aabbccde', deciding_principle: null, member_name: 'Analyst', question: 'Which supplier first?', reason: 'Lowest rate.', rejected: ['Acme'] });
+    expect(text(out)).toContain('Ordin chose Kestrel for Analyst');
+    expect(text(out)).toContain('Not chosen: Acme');
+    expect(out).toMatch(/role="note"/);
+  });
+
   it('every kind of 2C §7 has a component test above, and the drawing side knows exactly those kinds', () => {
     expect([...KNOWN_KINDS].sort()).toEqual(
-      ['access', 'agent_library', 'agent_proposal', 'changes', 'chart', 'crew_plan', 'document', 'documents', 'email', 'email_list', 'form', 'key_figures', 'knowledge', 'memory', 'message', 'plan_progress', 'preview', 'question', 'report', 'result', 'slack_list', 'table', 'telegram_list'].sort(),
+      ['access', 'agent_library', 'agent_proposal', 'changes', 'chart', 'choice', 'crew_plan', 'document', 'documents', 'email', 'email_list', 'form', 'key_figures', 'knowledge', 'memory', 'message', 'plan_progress', 'preview', 'question', 'report', 'result', 'slack_list', 'table', 'telegram_list'].sort(),
     );
   });
 });
 
 describe('where each kind appears (step 6)', () => {
   const cases: Array<[Block['kind'] | 'result-offer', 'full' | 'card']> = [
-    ['message', 'full'], ['question', 'full'], ['result-offer', 'full'], ['access', 'full'],
+    ['message', 'full'], ['question', 'full'], ['result-offer', 'full'], ['access', 'full'], ['choice', 'full'],
     ['form', 'card'], ['documents', 'card'], ['table', 'card'], ['chart', 'card'], ['report', 'card'], ['plan_progress', 'card'], ['memory', 'card'], ['knowledge', 'card'], ['crew_plan', 'card'],
   ];
   it.each(cases)('%s is drawn %s in the conversation', (kind, where) => {

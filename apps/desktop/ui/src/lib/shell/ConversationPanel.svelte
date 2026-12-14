@@ -21,6 +21,7 @@
   import AgentRuns from './AgentRuns.svelte';
   import { workspacesWithCode } from './code-tree.svelte';
   import { getApp } from './context';
+  import { harnessNameId } from '../views/setup/first-start-model.svelte';
   import { ConversationPickerModel } from './conversation-picker.svelte';
   import MessageBox from './MessageBox.svelte';
   import NeedsYouTab from './NeedsYouTab.svelte';
@@ -204,16 +205,40 @@
   const working = $derived(active === null || activeState === undefined ? undefined : activeState.ordinWorking.get(active.workspaceId));
   let now = $state(Date.now());
   $effect(() => {
-    if (working === undefined) return;
+    // SM-WK-4: the seconds stop while Ordin's run waits.
+    if (working === undefined || working.waiting !== undefined) return;
     now = Date.now();
     const timer = setInterval(() => (now = Date.now()), 1000);
     return () => clearInterval(timer);
   });
   const seconds = $derived(working === undefined ? 0 : Math.max(0, Math.floor((now - Date.parse(working.since)) / 1000)));
+  // spec: ordin-desktop/components/ScreensModule#SM-WK-4
+  // What Ordin's run waits for replaces the working line, with no seconds, until it goes on.
+  const waitingText = $derived(
+    working?.waiting === 'sign_in'
+      ? t('ordin-waiting-sign-in', { harness: t(harnessNameId(working.harness ?? 'claude_code')) })
+      : working?.waiting === 'approval'
+        ? t('ordin-waiting-approval')
+        : working?.waiting === 'decision_elsewhere'
+          ? t('ordin-waiting-elsewhere')
+          : '',
+  );
+  let signInBusy = $state(false);
+  let signInError = $state<ServiceError | null>(null);
+  async function signInHarness(): Promise<void> {
+    if (activeState === undefined || working?.waiting !== 'sign_in' || signInBusy) return;
+    signInBusy = true;
+    signInError = null;
+    const out = await activeState.handle.call('setup.sign_in_harness', { harness: working.harness ?? 'claude_code' });
+    signInBusy = false;
+    if (out.kind === 'error') signInError = out.error;
+  }
   const workingText = $derived(
     working === undefined
       ? ''
-      : working.doing !== undefined
+      : working.waiting !== undefined
+        ? waitingText
+        : working.doing !== undefined
         ? t('ordin-working-doing', { doing: working.doing, seconds })
         : seconds >= 10
           ? t('ordin-working-for', { seconds })
@@ -360,7 +385,10 @@
         <!-- SM-WK-3: what Ordin's run is doing now, under the working line; not announced, as it changes often.
         spec: ordin-desktop/components/ScreensModule#SM-WK-3
         -->
-        {#if working.now !== undefined}<p class="working-now">{t('progress-doing', { line: working.now })}</p>{/if}
+        {#if working.waiting === 'sign_in'}
+          <p class="working-now"><button type="button" class="small" disabled={signInBusy} onclick={() => void signInHarness()}>{t('ordin-waiting-sign-in-action')}</button></p>
+          {#if signInError !== null}<ErrorLine error={signInError} />{/if}
+        {:else if working.waiting === undefined && working.now !== undefined}<p class="working-now">{t('progress-doing', { line: working.now })}</p>{/if}
       {/if}
       </div>
       {#if newBelow}

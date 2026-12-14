@@ -2,7 +2,7 @@
 //! (ServiceApi.md *Event catalogue*; Internal Logic 6–8).
 
 use ordin_types::domain::{
-    ApprovalState, BrandPackSource, CredentialKind, CrewRunState, RunState, RunStep,
+    ApprovalState, BrandPackSource, CredentialKind, CrewRunState, HarnessKind, RunState, RunStep,
     ServerConnectionState,
 };
 use ordin_types::prelude::*;
@@ -175,6 +175,13 @@ pub enum ServiceEvent {
         // spec: ordin-desktop/components/ServiceApi#SVC-WK-2
         #[serde(default, skip_serializing_if = "Option::is_none")]
         failure: Option<OrdinTurnFailure>,
+        /// What Ordin's run is waiting for; only with `state` `working` (SVC-WK-4).
+        // spec: ordin-desktop/components/ServiceApi#SVC-WK-4
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        waiting: Option<OrdinTurnWaiting>,
+        /// The harness to sign in to; only with `waiting` `sign_in` (SVC-WK-4).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        harness: Option<HarnessKind>,
     },
     /// The pages of a workspace changed: written, edited, removed or restored. Reload with
     /// `knowledge.list`. Emitted by the Knowledge Service (KnowledgeService.md KS-PC-1).
@@ -216,6 +223,20 @@ pub enum OrdinTurnFailure {
     EmptyReply,
     /// The run of Ordin ended while it was working.
     RunEnded,
+}
+
+/// What Ordin's run is waiting for while its turn is `working` (SVC-WK-4). A closed set: any other
+/// word fails decoding and is refused with `SVC_EVENT_INVALID`.
+// spec: ordin-desktop/components/ServiceApi#SVC-WK-4
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OrdinTurnWaiting {
+    /// The harness is signed out; the person signs in.
+    SignIn,
+    /// An action waits for the person's approval.
+    Approval,
+    /// The decision is made elsewhere, in Slack.
+    DecisionElsewhere,
 }
 
 impl OrdinTurnFailure {
@@ -355,6 +376,8 @@ impl ServiceEvent {
                 now,
                 state,
                 failure,
+                waiting,
+                harness,
                 ..
             } => {
                 doing
@@ -365,6 +388,8 @@ impl ServiceEvent {
                         .is_none_or(|n| (1..=160).contains(&n.chars().count()))
                     && (now.is_none() || *state == OrdinTurnState::Working)
                     && (failure.is_none() || *state == OrdinTurnState::Idle)
+                    && (waiting.is_none() || *state == OrdinTurnState::Working)
+                    && (harness.is_none() || *waiting == Some(OrdinTurnWaiting::SignIn))
             }
             // SVC-FO-7: at most 50 folders, or `["*"]`.
             ServiceEvent::PlaceChanged { folders, .. } => {

@@ -662,6 +662,23 @@ async fn repository_by_ref_with_a_malformed_address() {
     assert_eq!(error.code, "AREPO_NAME_INVALID");
 }
 
+// CAT-TA-8: a folder's browser address names its repository; an unknown one answers none.
+#[tokio::test(flavor = "multi_thread")]
+async fn repository_by_ref_with_a_folder_address() {
+    let env = Env::new(&[]).await;
+    for address in [
+        "https://github.com/owner/team-space/tree/main/agents",
+        "https://gitlab.example/owner/team-space/-/tree/main/agents",
+    ] {
+        let found = env
+            .service
+            .repository_by_ref(&AgentRepositoryRef::Address(address.into()))
+            .await
+            .expect("a folder address is not malformed");
+        assert!(found.is_none(), "{address}");
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn find_part_with_no_matching_head_part() {
     let owner = unique_owner();

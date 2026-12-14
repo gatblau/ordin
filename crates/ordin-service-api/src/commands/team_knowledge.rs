@@ -397,7 +397,8 @@ pub enum TeamSyncState {
     Syncing,
     WaitingForNetwork,
     Paused,
-    WaitingForReview,
+    /// The host refused the push to the branch (SVC-TW-SY-7).
+    PushRefused,
     ReadOnly,
     NeedsApproval,
     SignInNeeded,
@@ -453,6 +454,36 @@ pub struct TeamWorkspaceStatus {
     /// Local folders linked to the workspace the person has not yet answered; 0–100.
     // spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-2
     pub folders_offered: Vec<TeamFolderOffer>,
+    /// The live team documents folders of the workspace; 0–100.
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-4
+    #[serde(default)]
+    pub documents_folders: Vec<TeamDocumentsFolderView>,
+    /// Linked local folders copied into the team workspace in the last 14 days; 0–100.
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-4
+    #[serde(default)]
+    pub folders_copied: Vec<TeamFolderCopied>,
+}
+
+/// One live team documents folder (W-SY-4).
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-4
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamDocumentsFolderView {
+    pub key: String,
+    pub place_id: PlaceId,
+    pub name: String,
+}
+
+/// A linked local folder copied into the team workspace (W-SY-4).
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-4
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamFolderCopied {
+    pub key: String,
+    pub name: String,
+    pub copied_at: Timestamp,
+    /// Files left on this computer, system files not counted.
+    pub left_here: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -840,6 +871,32 @@ pub struct TeamKnowledgeCopyFolderInput {
     /// True: **Copy to the team folder**; false: **Keep on this computer**.
     pub copy: bool,
 }
+
+// `team_knowledge.minutes_shared` (SVC-TW-SY-9).
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-9
+ws_only!(TeamKnowledgeMinutesSharedInput);
+
+/// `team_knowledge.share_minutes`: share one meeting's minutes with the team, or stop (SVC-TW-SY-9).
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-9
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct TeamKnowledgeShareMinutesInput {
+    pub ws: WorkspaceId,
+    pub minutes_id: ordin_types::MinutesId,
+    pub shared: bool,
+}
+
+/// The minutes of a team workspace the person chose to share (SVC-TW-SY-9).
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct TeamMinutesShared {
+    pub minutes_ids: Vec<ordin_types::MinutesId>,
+}
+
+shape_only!(
+    TeamKnowledgeMinutesSharedInput,
+    TeamKnowledgeShareMinutesInput,
+);
 
 shape_only!(
     TeamKnowledgeSyncNowInput,

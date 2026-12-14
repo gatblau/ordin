@@ -23,8 +23,13 @@ pub(crate) const RECONCILE_SECS: u64 = 2;
 pub(crate) const RECALL_LIMIT_SECS: u32 = 10;
 /// Retention sweep period.
 pub(crate) const SWEEP_SECS: u64 = 60 * 60;
-/// Model idle unload.
-pub(crate) const MODEL_IDLE_SECS: u64 = 10 * 60;
+/// Model idle unload (plan 41 FU-039, MEM-MD-7: 5 minutes; was 10).
+pub(crate) const MODEL_IDLE_SECS: u64 = 5 * 60;
+/// Reranker idle unload (FU-040, MEM-MD-7 item 5): shorter than the embedder's, since only a
+/// reranked recall loads it, so the steady footprint is the embedder alone.
+pub(crate) const RERANK_IDLE_SECS: u64 = 2 * 60;
+/// The most threads one model runs on (MEM-MD-7).
+pub(crate) const MODEL_THREADS: usize = 2;
 
 /// How the program runs; a provider that must tell the single and scaled shapes apart reads this
 /// (reconciliation row 285).

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // A team workspace stays in step by itself (ScreensModule.md SM-TW-SY-1 to SM-TW-SY-8, VisualDesign.md VD-SY-1,
-// ADR-141): the sync button and its status line, Pause syncing and Resume syncing, the share dialog's local
+// ADR-141): the status line, Sync, Pause and Resume syncing in the workspace's ⋯ menu (SM-TW-SY-15), the share dialog's local
 // folders, a folder offered later, and the problems and activity words.
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -72,20 +72,18 @@ async function panel(ws: Record<string, unknown>, setup: (t: FakeTransport) => v
 describe('the status line (SM-TW-SY-2)', () => {
   it('each sync state reads its own line', () => {
     const line = (state: string, extra: Record<string, unknown> = {}) => {
-      const l = syncLine({ state, ...extra } as never, false, NOW);
+      const l = syncLine({ state, ...extra } as never, NOW);
       return t(l.id, l.args);
     };
-    expect(line('in_step', { last_synced_at: TWO_MIN_AGO })).toBe('In step with your team, 2 min ago');
+    expect(line('in_step', { last_synced_at: TWO_MIN_AGO })).toBe('Synced with your team 2 min ago');
     expect(line('in_step')).toBe('Not synced with your team yet');
     expect(line('syncing')).toBe('Syncing…');
     expect(line('waiting_for_network')).toBe('Waiting for the network');
     expect(line('paused')).toBe('Paused');
-    expect(line('waiting_for_review')).toBe("Your team's repository asks for a review before changes arrive");
+    expect(line('push_refused')).toBe("You can't add changes to this team's repository. Ask whoever manages it to let you make changes.");
     expect(line('read_only')).toBe('You can read this workspace; your changes stay on this computer');
-    expect(line('needs_approval')).toBe("This workspace isn't kept in step with your team yet.");
-    expect(line('sign_in_needed')).toBe('Sign in again to keep this workspace in step with your team');
-    const sent = syncLine({ state: 'needs_approval' } as never, true, NOW);
-    expect(t(sent.id)).toBe('Waiting for your approval in Needs you');
+    expect(line('needs_approval')).toBe('Team syncing is off.');
+    expect(line('sign_in_needed')).toBe('Sign in again to sync with your team');
   });
 
   it('the relative time counts minutes, hours and days', () => {
@@ -95,75 +93,39 @@ describe('the status line (SM-TW-SY-2)', () => {
   });
 });
 
-describe('the sync button (SM-TW-SY-1)', () => {
-  // Scenario: Happy path — the sync button replaces the word buttons (SM-TW-SY-1)
-  it('Happy path — a team workspace shows Sync with the team now and its line, and no Share or Get button', async () => {
-    await panel({ sync: { state: 'in_step', last_synced_at: new Date(Date.now() - 120_000).toISOString() } }, (t) => t.on('team_knowledge.status', ok(status({ team_workspace: teamWs({ sync: { state: 'in_step', last_synced_at: new Date(Date.now() - 120_000).toISOString() } }), available: { counts: { new_facts: 1, new_pages: 0 }, from: ['sam'] } }))));
-    const sync = document.querySelector<HTMLButtonElement>('[data-testid="team-sync-now"]');
-    expect(sync?.getAttribute('aria-label')).toBe('Sync with the team now');
-    expect(sync?.querySelector('use')?.getAttribute('href')).toBe('#i-sync');
-    expect(page()).toContain('In step with your team, 2 min ago');
-    expect(document.querySelector('.sync-line')?.getAttribute('role')).toBe('status');
+describe('the team panel keeps no sync controls (SM-TW-SY-1, SM-TW-SY-15)', () => {
+  // Scenario: Edge case — the pages keep no sync controls (SM-TW-SY-15)
+  it('Edge — a team workspace\'s panel draws no sync button, no status line and no Share or Get button', async () => {
+    await panel({ sync: { state: 'in_step', last_synced_at: new Date(Date.now() - 120_000).toISOString() } });
+    expect(document.querySelector('[data-testid="team-sync-now"]')).toBeNull();
+    expect(named('Sync with the team now')).toBeUndefined();
+    expect(page()).not.toContain('Synced with your team');
     expect(page()).not.toContain("Share Ordin's memory and knowledge pages with your team");
     expect(page()).not.toContain("Get your team's memory and knowledge pages");
   });
 
-  // Scenario: Happy path — pressing the sync button (SM-TW-SY-1)
-  it('Happy path — pressing it sends sync_now and the line reads Syncing…', async () => {
-    const { transport } = await panel({}, (t) => t.on('team_knowledge.sync_now', ok(status({ busy: 'syncing', team_workspace: teamWs({ sync: { state: 'syncing' } }) }))));
-    document.querySelector<HTMLButtonElement>('[data-testid="team-sync-now"]')?.click();
-    await flush();
-    expect(transport.sentOf('team_knowledge.sync_now')[0]?.input).toEqual({ ws: WS });
-    expect(page()).toContain('Syncing…');
-    expect(page()).not.toContain('Preparing your share…');
-  });
-
-  it('the ⋯ menu lists it first, in words with its icon', async () => {
+  it('the panel\'s ⋯ menu holds no Sync, Pause or Resume item', async () => {
     await panel({});
     document.querySelector<HTMLButtonElement>('[data-testid="team-more"]')?.click();
     await flush();
-    expect(menuItems()[0]).toBe('Sync with the team now');
-    expect(menuItems()).toEqual(['Sync with the team now', 'Pause syncing', 'Leave the team workspace']);
+    expect(menuItems()).toEqual(['Leave the team workspace']);
   });
 
-  it('Edge — a backend that does not answer the team knowledge group draws no sync button', async () => {
-    const b = await backendWith({ groups: TEAM_GROUPS.filter((g) => g !== 'team_knowledge') });
-    draw(TeamPanel, { backend: b.state, workspaceId: WS, initialStatus: status({ team_workspace: teamWs() }) });
-    await flush();
-    expect(document.querySelector('[data-testid="team-sync-now"]')).toBeNull();
-  });
-
-  it('a workspace whose first card waits keeps team-ws-proposed and draws no sync button (SM-TW-SY-6)', async () => {
+  it('a workspace whose first card waits keeps team-ws-proposed (SM-TW-SY-6)', async () => {
     await panel({ state: 'proposed' });
     expect(page()).toContain('Waiting for your approval to share');
-    expect(document.querySelector('[data-testid="team-sync-now"]')).toBeNull();
   });
 });
 
-describe('Pause syncing and Resume syncing (SM-TW-SY-3)', () => {
-  // Scenario: Edge case — paused (SM-TW-SY-2, SM-TW-SY-3)
-  it('Edge — paused: the menu holds Resume syncing and the sync button is disabled with the line Paused', async () => {
-    const { transport } = await panel({ sync: { state: 'paused' } }, (t) => t.on('team_knowledge.resume_sync', ok(status({ team_workspace: teamWs() }))));
-    expect(document.querySelector<HTMLButtonElement>('[data-testid="team-sync-now"]')?.disabled).toBe(true);
-    expect(page()).toContain('Paused');
-    document.querySelector<HTMLButtonElement>('[data-testid="team-more"]')?.click();
-    await flush();
-    expect(menuItems()).toContain('Resume syncing');
-    expect(menuItems()).not.toContain('Pause syncing');
-    expect(menuItems().indexOf('Resume syncing')).toBeLessThan(menuItems().indexOf('Leave the team workspace'));
-    await press('Resume syncing');
-    expect(transport.sentOf('team_knowledge.resume_sync')[0]?.input).toEqual({ ws: WS });
-    // No confirmation.
-    expect(document.querySelector('[role=dialog]')).toBeNull();
-  });
-
-  it('the workspace\'s ⋯ menu on its tree row holds Pause syncing after Shared with your team', async () => {
+describe('the workspace\'s ⋯ menu controls syncing (SM-TW-SY-3, SM-TW-SY-15)', () => {
+  async function menu(ws: Record<string, unknown>, setup: (t: FakeTransport) => FakeTransport = (t) => t) {
     const { app, transport } = await appWith((t) =>
-      t
-        .on('service.hello', ok(hello(LOCAL, TEAM_GROUPS)))
-        .on('workspaces.list', ok([{ id: WS, name: 'Q3 supplier review', created_at: '2026-01-20T09:30:02.114Z', own_folder_place_id: uid('p'), state: 'active' }]))
-        .on('team_knowledge.status', ok(status({ team_workspace: teamWs() })))
-        .on('team_knowledge.pause_sync', ok(status({ team_workspace: teamWs({ sync: { state: 'paused' } }) }))),
+      setup(
+        t
+          .on('service.hello', ok(hello(LOCAL, TEAM_GROUPS)))
+          .on('workspaces.list', ok([{ id: WS, name: 'Q3 supplier review', created_at: '2026-01-20T09:30:02.114Z', own_folder_place_id: uid('p'), state: 'active' }]))
+          .on('team_knowledge.status', ok(status({ team_workspace: teamWs(ws) }))),
+      ),
     );
     const { APP_KEY } = await import('../src/lib/shell/context');
     const target = draw(WorkspaceTree, { backends: [app.local] }, new Map<unknown, unknown>([[APP_KEY, app]]));
@@ -172,28 +134,104 @@ describe('Pause syncing and Resume syncing (SM-TW-SY-3)', () => {
     await flush();
     (target.querySelector('.tree-node .tree-action') as HTMLButtonElement).click();
     await flush();
+    return transport;
+  }
+  const item = (label: string): HTMLButtonElement => [...document.querySelectorAll<HTMLButtonElement>('[role=menuitem]')].find((b) => clean(b.textContent) === label) as HTMLButtonElement;
+
+  // Scenario: Happy path — sync from the workspace menu (SM-TW-SY-15)
+  it('Happy path — Sync with the team now follows Shared with your team and sends sync_now', async () => {
+    const transport = await menu({}, (t) => t.on('team_knowledge.sync_now', ok(status({ busy: 'syncing', team_workspace: teamWs({ sync: { state: 'syncing' } }) }))));
     const items = menuItems();
-    expect(items.indexOf('Pause syncing')).toBe(items.indexOf('Shared with your team') + 1);
-    ([...document.querySelectorAll<HTMLButtonElement>('[role=menuitem]')].find((b) => clean(b.textContent) === 'Pause syncing') as HTMLButtonElement).click();
+    expect(items.indexOf('Sync with the team now')).toBe(items.indexOf('Shared with your team') + 1);
+    expect(items.indexOf('Pause syncing')).toBe(items.indexOf('Sync with the team now') + 1);
+    expect(item('Sync with the team now').querySelector('use')?.getAttribute('href')).toBe('#i-sync');
+    item('Sync with the team now').click();
+    await flush();
+    expect(transport.sentOf('team_knowledge.sync_now')[0]?.input).toEqual({ ws: WS });
+  });
+
+  // Scenario: Edge case — syncing is paused (SM-TW-SY-15)
+  it('Edge — paused: Sync with the team now is disabled with the reason, and Resume syncing is offered', async () => {
+    const transport = await menu({ sync: { state: 'paused' } }, (t) => t.on('team_knowledge.resume_sync', ok(status({ team_workspace: teamWs() }))));
+    const sync = item('Sync with the team now');
+    expect(sync.disabled).toBe(true);
+    expect(clean(sync.title)).toBe('Paused');
+    expect(menuItems()).not.toContain('Pause syncing');
+    item('Resume syncing').click();
+    await flush();
+    expect(transport.sentOf('team_knowledge.resume_sync')[0]?.input).toEqual({ ws: WS });
+    expect(document.querySelector('[role=dialog]')).toBeNull();
+  });
+
+  it('Edge — each blocking state disables it with the status line\'s own words', async () => {
+    for (const [state, words] of [
+      ['syncing', 'Syncing…'],
+      ['sign_in_needed', 'Sign in again to sync with your team'],
+      ['push_refused', "You can't add changes to this team's repository. Ask whoever manages it to let you make changes."],
+      ['needs_approval', 'Team syncing is off.'],
+    ] as const) {
+      await menu({ sync: { state } });
+      const sync = item('Sync with the team now');
+      expect(sync.disabled, state).toBe(true);
+      expect(clean(sync.title), state).toBe(words);
+      if (drawn !== null) void unmount(drawn);
+      drawn = null;
+      document.body.innerHTML = '';
+    }
+  });
+
+  it('Pause syncing sends pause_sync with no confirmation', async () => {
+    const transport = await menu({}, (t) => t.on('team_knowledge.pause_sync', ok(status({ team_workspace: teamWs({ sync: { state: 'paused' } }) }))));
+    item('Pause syncing').click();
     await flush();
     expect(transport.sentOf('team_knowledge.pause_sync')[0]?.input).toEqual({ ws: WS });
   });
 });
 
-describe('the lines with an action (SM-TW-SY-2)', () => {
-  it('needs_approval offers Keep in step with the team…, and once sent the line says the approval waits', async () => {
-    const { transport } = await panel({ sync: { state: 'needs_approval' } }, (t) => t.on('team_knowledge.keep_in_step', ok(status({ team_workspace: teamWs({ sync: { state: 'needs_approval' } }) }))));
-    expect(page()).toContain("This workspace isn't kept in step with your team yet.");
-    await press('Keep in step with the team…');
+describe('the status line under the workspace row (SM-TW-SY-2, SM-TW-SY-13)', () => {
+  async function tree(sync: Record<string, unknown>, setup: (t: FakeTransport) => FakeTransport = (t) => t) {
+    const { app, transport } = await appWith((t) =>
+      setup(
+        t
+          .on('service.hello', ok(hello(LOCAL, TEAM_GROUPS)))
+          .on('workspaces.list', ok([{ id: WS, name: 'Q3 supplier review', created_at: '2026-01-20T09:30:02.114Z', own_folder_place_id: uid('p'), state: 'active' }]))
+          .on('team_knowledge.status', ok(status({ team_workspace: teamWs({ sync }) }))),
+      ),
+    );
+    const { APP_KEY } = await import('../src/lib/shell/context');
+    draw(WorkspaceTree, { backends: [app.local] }, new Map<unknown, unknown>([[APP_KEY, app]]));
+    await flush();
+    return transport;
+  }
+  const line = (): HTMLElement | null => document.querySelector('[data-testid="workspace-sync-line"]');
+
+  it('Happy path — one polite status line under the row', async () => {
+    await tree({ state: 'in_step', last_synced_at: new Date(Date.now() - 120_000).toISOString() });
+    expect(clean(line()?.textContent)).toBe('Synced with your team 2 min ago');
+    expect(line()?.getAttribute('role')).toBe('status');
+    expect(document.querySelectorAll('[data-testid="workspace-sync-line"]')).toHaveLength(1);
+  });
+
+  it('needs_approval offers Turn on syncing, which sends keep_in_step and no card', async () => {
+    const transport = await tree({ state: 'needs_approval' }, (t) => t.on('team_knowledge.keep_in_step', ok(status({ team_workspace: teamWs() }))));
+    expect(clean(line()?.textContent)).toContain('Team syncing is off.');
+    expect(page()).not.toContain('kept in step');
+    await press('Turn on syncing');
     expect(transport.sentOf('team_knowledge.keep_in_step')[0]?.input).toEqual({ ws: WS });
-    expect(page()).toContain('Waiting for your approval in Needs you');
-    expect(named('Keep in step with the team…')).toBeUndefined();
+    expect(named('Turn on syncing')).toBeUndefined();
   });
 
   it('sign_in_needed offers Sign in again', async () => {
-    await panel({ sync: { state: 'sign_in_needed' } });
-    expect(page()).toContain('Sign in again to keep this workspace in step with your team');
+    await tree({ state: 'sign_in_needed' });
+    expect(clean(line()?.textContent)).toContain('Sign in again to sync with your team');
     expect(named('Sign in again')).toBeDefined();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-14
+  it('push_refused says so plainly, with no review to open', async () => {
+    await tree({ state: 'push_refused' });
+    expect(clean(line()?.textContent)).toContain("You can't add changes to this team's repository.");
+    expect(named('Open the review')).toBeUndefined();
   });
 });
 

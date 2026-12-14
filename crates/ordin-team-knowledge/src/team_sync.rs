@@ -8,14 +8,12 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use git2::Oid;
-use ordin_push::TeamShareProposal;
 use ordin_types::domain::runs::DashboardSource;
 use ordin_types::domain::{SourceLink, SourceLinkKind, SourceLinkState, TeamAccess};
 use ordin_types::num::Sha256Hex;
 use ordin_types::time::Timestamp;
 use ordin_types::{
-    ApprovalId, DashboardId, PlaceId, SourceLinkId, TeamActivityId, TeamShareId, WorkflowId,
-    WorkspaceId,
+    ApprovalId, DashboardId, PlaceId, SourceLinkId, TeamActivityId, WorkflowId, WorkspaceId,
 };
 use ordin_workspaces::{LocalFolderSurvey, WorkspaceError};
 use sqlx::Row;
@@ -29,6 +27,20 @@ use crate::service::{lock, sha256_hex, TeamKnowledgeService, Tip};
 use crate::store::{self, Binding, ShareScope};
 use crate::sync::Plan;
 use crate::text;
+
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-31
+mod minutes;
+
+/// TW-SY-28: at most this many folders in each list.
+const FOLDERS_IN_SIGHT_MAX: usize = 100;
+/// TW-SY-28 item 2: a copy is said for 14 days.
+const COPIED_IN_SIGHT_MS: i64 = 14 * 24 * 60 * 60 * 1000;
+
+/// TW-SY-28 item 2: a file the system makes by itself, not counted as left behind.
+fn system_file(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    matches!(name, ".DS_Store" | "Thumbs.db" | "desktop.ini") || name.starts_with("._")
+}
 
 /// At most 5,000 copied documents taken in per get (TW-SY-2 step 2).
 const MAX_DOCUMENTS_PER_GET: usize = 5_000;
@@ -468,7 +480,31 @@ impl TeamKnowledgeService {
     /// TW-SY-3 step 1 at `run` and on open: a get of each team workspace.
     pub(crate) async fn sync_start(&self) {
         for ws in self.team_workspace_ids().await {
+            self.adopt_earlier_consent(ws).await;
             self.background_get(ws, false).await;
+        }
+    }
+
+    /// TW-SY-24: a team workspace started, shared or opened before syncing existed has no standing
+    /// approval; joining it was the consent, so with read-write access one is recorded at `run`.
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-24
+    async fn adopt_earlier_consent(&self, ws: WorkspaceId) {
+        if !matches!(self.synced_team(ws).await, Ok(Some(r)) if r.approval.is_none()) {
+            return;
+        }
+        let Ok(b) = self.bound(ws).await else {
+            return;
+        };
+        if b.access != TeamAccess::ReadWrite {
+            return;
+        }
+        match self.record_consent(ws, &b).await {
+            Ok(_) => {
+                tracing::info!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), "team.sync_consent_adopted")
+            }
+            Err(e) => {
+                tracing::warn!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), code = e.code, "team.sync_consent_failed")
+            }
         }
     }
 
@@ -514,7 +550,7 @@ impl TeamKnowledgeService {
                 } else if !self.is_dirty(ws) {
                     self.set_last_synced(ws).await?;
                 }
-                tracing::info!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), got = true, shared = false, "team.sync_cycle");
+                tracing::info!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), got = true, to_share, "team.sync_cycle");
                 Ok(())
             }
             Err(e) if quiet(e.code) => {
@@ -668,10 +704,11 @@ impl TeamKnowledgeService {
         let paused = row.as_ref().is_some_and(|r| r.paused);
         let approval = row.as_ref().and_then(|r| r.approval);
         let attempt = self.attempt(ws);
-        let waiting_review = matches!(
-            store::open_share(self.pool()?, ws).await?,
-            Some(s) if s.state == "waiting_review"
-        );
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-25
+        let push_refused = store::latest_share_result(self.pool()?, ws)
+            .await?
+            .as_deref()
+            == Some("PUSH_REVIEW_REQUIRED");
         let state = if self.busy(ws).is_some() {
             TeamSyncState::Syncing
         } else if paused {
@@ -680,12 +717,13 @@ impl TeamKnowledgeService {
             TeamSyncState::SignInNeeded
         } else if b.is_some_and(|b| b.access == TeamAccess::ReadOnly) {
             TeamSyncState::ReadOnly
-        } else if waiting_review {
-            TeamSyncState::WaitingForReview
+        } else if approval.is_none() {
+            // TW-SY-21: nothing is shared until the person approves, so the approval comes first.
+            TeamSyncState::NeedsApproval
+        } else if push_refused {
+            TeamSyncState::PushRefused
         } else if attempt == Some("TEAM_REMOTE_UNREACHABLE") {
             TeamSyncState::WaitingForNetwork
-        } else if approval.is_none() {
-            TeamSyncState::NeedsApproval
         } else {
             TeamSyncState::InStep
         };
@@ -697,7 +735,7 @@ impl TeamKnowledgeService {
             changed
         };
         if changed && state != TeamSyncState::InStep && state != TeamSyncState::Syncing {
-            tracing::info!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), state = ?state, "team.sync_waiting");
+            tracing::info!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), state = state.wire_name(), "team.sync_waiting");
         }
         Ok(TeamSyncStatus {
             state,
@@ -730,6 +768,75 @@ impl TeamKnowledgeService {
             }
         }
         Ok(out)
+    }
+
+    /// TW-SY-28: the live team documents folders, and the local folders copied here in the last
+    /// 14 days with the files they left on this computer (system files not counted).
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-28
+    pub(crate) async fn documents_in_sight(
+        &self,
+        ws: WorkspaceId,
+    ) -> Result<(Vec<TeamDocumentsFolderView>, Vec<TeamFolderCopied>), TeamError> {
+        let folders = match self.deps.workspaces.team_documents_folders(ws).await {
+            Ok(f) => f,
+            Err(e) => {
+                tracing::warn!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), code = e.code(), "team.documents_folders_unread");
+                return Ok((Vec::new(), Vec::new()));
+            }
+        };
+        let views: Vec<TeamDocumentsFolderView> = folders
+            .iter()
+            .take(FOLDERS_IN_SIGHT_MAX)
+            .map(|f| TeamDocumentsFolderView {
+                key: f.key.clone(),
+                place_id: f.place_id,
+                name: f.name.clone(),
+            })
+            .collect();
+        let since =
+            Timestamp::from_unix_millis(Timestamp::now().unix_millis() - COPIED_IN_SIGHT_MS)
+                .map(|t| t.to_wire())
+                .unwrap_or_default();
+        let rows = sqlx::query(
+            "SELECT key, name, decided_at FROM team_workspace_documents \
+             WHERE workspace_id = ?1 AND state = 'copied' AND decided_at >= ?2 \
+             ORDER BY decided_at DESC, key",
+        )
+        .bind(ws.to_string())
+        .bind(&since)
+        .fetch_all(self.pool()?)
+        .await?;
+        let mut copied = Vec::new();
+        for r in rows {
+            let Some(key) = r.try_get::<Option<String>, _>("key")? else {
+                continue;
+            };
+            if !folders.iter().any(|f| f.key == key) {
+                continue;
+            }
+            let Some(copied_at) = store::ts(Some(r.try_get("decided_at")?)) else {
+                continue;
+            };
+            let paths: Vec<String> = sqlx::query_scalar(
+                "SELECT path FROM team_knowledge_problems WHERE workspace_id = ?1 AND substr(path, 1, ?3) = ?2",
+            )
+            .bind(ws.to_string())
+            .bind(files::document_path(&key, ""))
+            .bind(files::document_path(&key, "").len() as i64)
+            .fetch_all(self.pool()?)
+            .await?;
+            let left_here = paths.iter().filter(|p| !system_file(p)).count() as u32;
+            copied.push(TeamFolderCopied {
+                key,
+                name: r.try_get("name")?,
+                copied_at,
+                left_here,
+            });
+            if copied.len() == FOLDERS_IN_SIGHT_MAX {
+                break;
+            }
+        }
+        Ok((views, copied))
     }
 
     /// A link's survey, read at most once a minute (TW-SY-9 step 2).
@@ -861,13 +968,15 @@ impl TeamKnowledgeService {
         if b.access == TeamAccess::ReadOnly {
             return Err(TeamError::permanent("TEAM_READ_ONLY"));
         }
-        // The Push Service answers the card still waiting, so a second press raises no second card.
-        self.propose_sync_card(ws, &b).await?;
+        // TW-SY-5 step 4: pressing the button is the consent; no card follows.
+        self.record_consent(ws, &b).await?;
         self.status(ws).await
     }
 
-    /// TW-SY-5 step 3: the standing card, whose `affects` is the single line.
-    pub(crate) async fn propose_sync_card(
+    /// TW-SY-5 step 3 (amended 2026-12-14, decision 113): the consent given where the workspace was
+    /// opened, or on the sync button, becomes the standing approval at once; no card is shown.
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-23
+    pub(crate) async fn record_consent(
         &self,
         ws: WorkspaceId,
         b: &Binding,
@@ -878,16 +987,23 @@ impl TeamKnowledgeService {
             .map(|w| w.name)
             .unwrap_or_default();
         let card = text::sync_card(&name, b, None);
-        self.deps
+        let approval = self
+            .deps
             .push
-            .propose_team_sync(ordin_push::TeamSyncProposal {
+            .record_team_sync_consent(ordin_push::TeamSyncProposal {
                 workspace_id: ws,
                 host: b.host.clone(),
                 repository: b.repository.clone(),
                 card,
             })
             .await
-            .map_err(|e| TeamError::per_cause("TEAM_PUSH_FAILED", e.retryable))
+            .map_err(|e| TeamError::per_cause("TEAM_PUSH_FAILED", e.retryable))?;
+        self.set_sync_approval(ws, Some(approval)).await?;
+        self.changed(ws).await;
+        if self.is_dirty(ws) {
+            self.mark_change(ws).await;
+        }
+        Ok(approval)
     }
 
     /// `TeamSyncDecided` (PSH-SY-2): approved → the standing approval; rejected → gets continue.
@@ -1179,6 +1295,9 @@ impl TeamKnowledgeService {
         // 4. Agent definitions (TW-SY-15), also before the documents' early return.
         self.plan_agents(ws, tip, &records, plan).await?;
 
+        // 5. Minutes the person chose to share (TW-SY-31), also before the documents' early return.
+        self.plan_minutes(ws, tip, login, plan).await?;
+
         // 2. Copied documents.
         let Ok(folders) = self.deps.workspaces.team_documents_folders(ws).await else {
             return Ok(());
@@ -1356,6 +1475,16 @@ impl TeamKnowledgeService {
                 (Some(PathKind::Dashboard { key }), None) => {
                     self.drop_sync_record(ws, &p.path).await?;
                     self.drop_dashboard_row(ws, &key).await?;
+                }
+                // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-31
+                (Some(PathKind::Minutes { key }), Some(blob)) => {
+                    let sha = self.minutes_sha_of(ws, &key).await;
+                    self.put_sync_record(ws, &p.path, "minutes", blob, sha.as_deref())
+                        .await?;
+                }
+                (Some(PathKind::Minutes { key }), None) => {
+                    self.drop_sync_record(ws, &p.path).await?;
+                    self.drop_minutes_row(ws, &key).await?;
                 }
                 // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-15
                 (Some(PathKind::Agent { .. }), Some(blob)) => {
@@ -1587,7 +1716,10 @@ impl TeamKnowledgeService {
         self.get_workflows(ws, b, tip, &records).await?;
 
         // 4. Dashboards (TW-SY-17), after the workflows.
-        self.get_dashboards(ws, b, tip, &records).await
+        self.get_dashboards(ws, b, tip, &records).await?;
+
+        // 5. Minutes (TW-SY-32).
+        self.get_minutes(ws, b, tip, &records).await
     }
 
     /// The digest of a workflow's latest version as this computer exports it now.
@@ -2127,68 +2259,6 @@ impl TeamKnowledgeService {
             self.drop_dashboard_row(ws, &key).await?;
             self.drop_sync_record(ws, p).await?;
         }
-        Ok(())
-    }
-
-    // ---- TW-SY-6 straight to the branch ----
-
-    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-6
-    /// The host refused a direct push: the same commit is proposed at once for review, with the same
-    /// standing approval. The caller holds the workspace's lock.
-    pub(crate) async fn propose_for_review(&self, share: &store::Share) -> Result<(), TeamError> {
-        let pool = self.pool()?.clone();
-        let ws = share.workspace_id;
-        store::set_share_state(&pool, share.id, "failed", Some("PUSH_REVIEW_REQUIRED")).await?;
-        let Some(standing) = self.synced_team(ws).await?.and_then(|r| r.approval) else {
-            return Ok(());
-        };
-        let b = self.bound(ws).await?;
-        let name = self.person_name().await;
-        let id = TeamShareId::new();
-        let again = store::Share {
-            id,
-            workspace_id: ws,
-            state: "proposed".to_owned(),
-            base_commit: share.base_commit.clone(),
-            commit_id: share.commit_id.clone(),
-            pull_request: None,
-            counts: share.counts,
-            planned: share.planned.clone(),
-            moves: 0,
-            scope: ShareScope::All,
-        };
-        store::insert_share(&pool, &again).await?;
-        let plan = Plan {
-            counts: share.counts,
-            ..Plan::default()
-        };
-        let (title, body) = text::request_text(&name, &plan);
-        let proposal = TeamShareProposal {
-            share_id: id,
-            workspace_id: ws,
-            clone_path: self.clone_path(ws),
-            commit: share.commit_id.clone(),
-            host: b.host.clone(),
-            repository: b.repository.clone(),
-            branch: b.branch.clone(),
-            review_branch: Some(text::review_branch(id)),
-            title,
-            body,
-            card: text::share_card(&b, &plan),
-            standing: Some(standing),
-        };
-        match self.deps.push.propose_team_share(proposal).await {
-            Ok(approval) => {
-                store::set_share_approval(&pool, id, approval).await?;
-                tracing::info!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), share_id = id.to_string().as_str(), "team.share_for_review");
-            }
-            Err(e) => {
-                store::set_share_state(&pool, id, "failed", Some("TEAM_PUSH_FAILED")).await?;
-                self.set_dirty(ws, true);
-                tracing::warn!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), code = e.code, "team.share_for_review_failed");
-            }
-        }
-        self.changed(ws).await;
         Ok(())
     }
 

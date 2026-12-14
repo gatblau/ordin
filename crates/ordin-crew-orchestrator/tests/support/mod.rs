@@ -12,9 +12,10 @@ use std::time::Duration;
 use futures::stream::{BoxStream, StreamExt};
 use ordin_approval::{ApprovalConfig, ApprovalService, PressOrigin};
 use ordin_crew_orchestrator::{
-    AgentAvailability, AnsweredBy, CheckVerdict, Coordinator, CoordinatorError, CoordinatorTurn,
-    CrewHost, CrewInput, CrewInputValue, CrewOrchestrator, CrewOutcome, CrewStart, CrewToolCall,
-    CrewView, MemberAnswer, PathDecision, PersonQuestion, StepOutcome, TakeOverReason,
+    AgentAvailability, AnsweredBy, AskedPersonReason, CheckVerdict, ChoiceNote, Coordinator,
+    CoordinatorError, CoordinatorTurn, CrewHost, CrewInput, CrewInputValue, CrewOrchestrator,
+    CrewOutcome, CrewStart, CrewToolCall, CrewView, DecisionSources, MemberAnswer, MemberOption,
+    OptionsJudgement, PathDecision, PersonQuestion, StepOutcome, TakeOverReason,
 };
 use ordin_journal::{
     ApplyMode, Datastore, DatastoreConfig, EntryFilter, Journal, JournalOptions, MigrationRegistry,
@@ -152,6 +153,63 @@ pub fn slow(ms: u64, message: &str) -> Plan {
     ]
 }
 
+/// CO-AU-2: pauses with a question, waits, pauses again with `reply` (its options, or anything
+/// else), waits, then completes.
+pub fn asks_then_replies(question: &str, reply: &str) -> Plan {
+    let pause = |text: &str| {
+        Act::Event(RunEvent::Paused {
+            reason: ordin_runtime_adapter::PauseReason::Person {
+                question: text.to_owned(),
+            },
+        })
+    };
+    vec![
+        started(),
+        pause(question),
+        Act::AwaitResume,
+        Act::Event(RunEvent::Resumed),
+        pause(reply),
+        Act::AwaitResume,
+        Act::Event(RunEvent::Resumed),
+        ended(RunEndReason::Completed, Some("Answered."), vec![]),
+    ]
+}
+
+/// CO-DR-5: asks `question` and answers the options request with `reply`, `times` times over, then
+/// asks `question` once more and completes after its answer.
+pub fn asks_repeatedly(question: &str, reply: &str, times: usize) -> Plan {
+    let pause = |text: &str| {
+        Act::Event(RunEvent::Paused {
+            reason: ordin_runtime_adapter::PauseReason::Person {
+                question: text.to_owned(),
+            },
+        })
+    };
+    let mut plan = vec![started()];
+    for _ in 0..times {
+        for text in [question, reply] {
+            plan.push(pause(text));
+            plan.push(Act::AwaitResume);
+            plan.push(Act::Event(RunEvent::Resumed));
+        }
+    }
+    plan.push(pause(question));
+    plan.push(Act::AwaitResume);
+    plan.push(Act::Event(RunEvent::Resumed));
+    plan.push(ended(RunEndReason::Completed, Some("Answered."), vec![]));
+    plan
+}
+
+/// CO-AU-9: as `asks_then_replies`, but the member keeps working for `ms` after Ordin's choice, so
+/// the person can change it while the run lasts.
+pub fn asks_then_works(question: &str, reply: &str, ms: u64) -> Plan {
+    let mut plan = asks_then_replies(question, reply);
+    let end = plan.pop().expect("the plan ends");
+    plan.push(Act::Sleep(ms));
+    plan.push(end);
+    plan
+}
+
 /// Pauses with a question, waits for the answer, then completes.
 pub fn asks(question: &str) -> Plan {
     vec![
@@ -184,6 +242,10 @@ pub struct FakeAdapter {
     pub starts: Mutex<Vec<StartRun>>,
     pub resumes: Mutex<Vec<(RunId, ResumeDecision)>>,
     pub cancels: Mutex<Vec<RunId>>,
+    /// CO-AU-9: every message told to a run.
+    pub tells: Mutex<Vec<(RunId, String)>>,
+    /// CO-AU-10: when set, `tell` is refused as a route that does not offer it.
+    pub tell_refused: std::sync::atomic::AtomicBool,
     running: Arc<AtomicUsize>,
     pub peak: Arc<AtomicUsize>,
     channels: Mutex<HashMap<RunId, Channel>>,
@@ -198,6 +260,8 @@ impl FakeAdapter {
             starts: Mutex::new(vec![]),
             resumes: Mutex::new(vec![]),
             cancels: Mutex::new(vec![]),
+            tells: Mutex::new(vec![]),
+            tell_refused: std::sync::atomic::AtomicBool::new(false),
             running: Arc::new(AtomicUsize::new(0)),
             peak: Arc::new(AtomicUsize::new(0)),
             channels: Mutex::new(HashMap::new()),
@@ -340,6 +404,25 @@ impl RuntimeAdapter for FakeAdapter {
         _run: &RunHandle,
     ) -> Result<RunSnapshot, AdapterError> {
         Err(AdapterError::UnknownRun)
+    }
+
+    async fn tell(
+        &self,
+        _ctx: &AdapterContext,
+        run: &RunHandle,
+        text: &str,
+    ) -> Result<(), AdapterError> {
+        check_verb(self, AdapterVerb::Tell)?;
+        if self.tell_refused.load(Ordering::SeqCst) {
+            return Err(AdapterError::VerbNotOffered {
+                verb: AdapterVerb::Tell,
+            });
+        }
+        self.tells
+            .lock()
+            .unwrap()
+            .push((run.run_id, text.to_owned()));
+        Ok(())
     }
 
     async fn cancel(&self, _ctx: &AdapterContext, run: &RunHandle) -> Result<(), AdapterError> {
@@ -655,6 +738,15 @@ pub struct TestCoordinator {
     pub stall_after: Mutex<Option<usize>>,
     /// When set, Ordin's answer to a member's question cannot be used.
     pub answer_unusable: AtomicBool,
+    /// CO-DR-1: what `decision_sources` returns; `None` means answering for the person is off.
+    pub sources: Mutex<Option<DecisionSources>>,
+    /// CO-AU: what `judge_options` returns next; `None` answers `Unusable`.
+    pub judgement: Mutex<Option<OptionsJudgement>>,
+    /// CO-AU: every `ask_with_options` call: the question, its options and the reason.
+    pub asked_with_options: Mutex<Vec<(String, Vec<MemberOption>, AskedPersonReason)>>,
+    /// CO-AU: every note `show_choice` was given, and every decision `close_choice` closed.
+    pub choices_shown: Mutex<Vec<ChoiceNote>>,
+    pub choices_closed: Mutex<Vec<ordin_types::DecisionId>>,
 }
 
 impl TestCoordinator {
@@ -676,6 +768,11 @@ impl TestCoordinator {
             release: Notify::new(),
             stall_after: Mutex::new(None),
             answer_unusable: AtomicBool::new(false),
+            sources: Mutex::new(None),
+            judgement: Mutex::new(None),
+            asked_with_options: Mutex::new(vec![]),
+            choices_shown: Mutex::new(vec![]),
+            choices_closed: Mutex::new(vec![]),
         })
     }
 
@@ -815,6 +912,71 @@ impl Coordinator for TestCoordinator {
         self.note("crew_ended", view);
         self.outcomes.lock().unwrap().push(outcome.clone());
         Ok(())
+    }
+
+    async fn decision_sources(
+        &self,
+        view: &CrewView,
+    ) -> Result<Option<DecisionSources>, CoordinatorError> {
+        self.note("decision_sources", view);
+        Ok(self.sources.lock().unwrap().clone())
+    }
+
+    async fn judge_options(
+        &self,
+        view: &CrewView,
+        _member: &AgentRef,
+        _question: &str,
+        _options: &[MemberOption],
+        _sources: &DecisionSources,
+    ) -> Result<OptionsJudgement, CoordinatorError> {
+        self.note("judge_options", view);
+        self.judgement
+            .lock()
+            .unwrap()
+            .clone()
+            .ok_or_else(|| CoordinatorError::Unusable("no judgement".into()))
+    }
+
+    async fn ask_with_options(
+        &self,
+        view: &CrewView,
+        _member: &AgentRef,
+        question: &str,
+        options: &[MemberOption],
+        why: AskedPersonReason,
+    ) -> Result<MemberAnswer, CoordinatorError> {
+        self.note("ask_with_options", view);
+        self.asked_with_options
+            .lock()
+            .unwrap()
+            .push((question.to_owned(), options.to_vec(), why));
+        let text = self
+            .person
+            .lock()
+            .unwrap()
+            .pop_front()
+            .unwrap_or_else(|| "Go ahead.".into());
+        Ok(MemberAnswer {
+            text,
+            answered_by: AnsweredBy::Person,
+            turns: 0,
+        })
+    }
+
+    async fn show_choice(
+        &self,
+        view: &CrewView,
+        note: &ChoiceNote,
+    ) -> Result<(), CoordinatorError> {
+        self.note("show_choice", view);
+        self.choices_shown.lock().unwrap().push(note.clone());
+        Ok(())
+    }
+
+    async fn close_choice(&self, view: &CrewView, decision_id: ordin_types::DecisionId) {
+        self.note("close_choice", view);
+        self.choices_closed.lock().unwrap().push(decision_id);
     }
 }
 

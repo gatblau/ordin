@@ -119,3 +119,13 @@ describe('A dashboard\'s replaced entry (SM-TW-SY-11)', () => {
     expect(line).toContain('Supplier spend');
   });
 });
+
+describe('A principles replaced entry (SM-AU-18)', () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-AU-18
+  it('Happy path — the principles change reads with its verb', () => {
+    expect(changeVerb('principles_changed')).toBe(rawT('team-ws-change-principles-changed'));
+    expect(stripIsolates(rawT('team-ws-change-principles-changed'))).toBe('changed the principles and boundaries');
+    const line = stripIsolates(activityLine(entry({ kind: 'replaced', by: 'sam', replaced_by: 'priya', replaced_by_confirmed: true, subject: 'principles and boundaries', change: 'principles_changed' })));
+    expect(line).toContain('principles and boundaries');
+  });
+});

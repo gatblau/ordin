@@ -49,3 +49,4 @@ error-ws-result-path-taken = Un fichier portant ce nom existe déjà dans le dos
 error-ws-state-invalid = Cet espace de travail ne peut pas être modifié de cette façon dans son état actuel.
 error-ws-working-copy-item-not-found = ordin ne retrouve pas ce fichier dans la copie de travail.
 error-ws-working-copy-transition-invalid = Ce fichier ne peut pas être modifié de cette façon dans son état actuel.
+error-ws-principles-invalid = Chaque principe et chaque limite doivent contenir du texte de 300 caractères au plus, avec 20 de chaque au maximum. Rien n'a été modifié.

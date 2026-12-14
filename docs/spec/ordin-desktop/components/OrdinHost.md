@@ -1,8 +1,8 @@
 # SPEC: Ordin Host
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended 2026-01-10 (a block the MCP Front announces by id is kept in `ordin_blocks`, SA-OH-BLOCK-01 to 03; approved by the user on 2026-01-10) · amended January 2026 (tool descriptions within 120 characters, `FIXED_INSTRUCTIONS_VERSION`, OH-REC-1 and OH-REC-2; Approved by the user 2026-01-10; the value `1.0.0` Approved by the user 2026-01-10) · amended January 2026 (bundled instance ids, the agent maker's folder check, OH-REC-3; Approved by the user 2026-01-10) · amended January 2026 (one object schema for `decide` and `change_setting`, OH-REC-4; Approved by the user 2026-01-10) · amended January 2026 (Keep the key points first, OH-WR-1, closing ScreensModule.md OQ-WR-1; Approved by the user 2026-01-10) · amended January 2026 (Reading one crew plan, OH-WR-2, closing ServiceApi.md G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (a turn within the answer's bound, OH-ANS-1..3; Approved by the user 2026-01-29) · amended January 2026 (a crew that ends before its start is recorded, OH-CL-1 and OH-CL-2; Approved by the user 2026-01-29) · amended January 2026 (ADR-118: Ordin remembers facts as triples, OH-TR-1, `FIXED_INSTRUCTIONS_VERSION` 1.1.0; Approved by the user January 2026) · amended January 2026 (a task started from its form, OH-TF-1 to OH-TF-4, ADR-119; Approved by the user January 2026) · amended January 2026 (the results folder named in a team workspace's tasks, OH-TW-1 and OH-TW-2, ADR-121; Approved by the user January 2026) · amended January 2026 (one claim per fact and a link word that is not a kind of note, OH-TR-3, `FIXED_INSTRUCTIONS_VERSION` 1.2.0; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (a task's form only when the person names the task, one card in the conversation to ask for a folder, and the name a task's command runs under: OH-TF-5, OH-TF-6, OH-ACC-2, OH-DLG-3, `FIXED_INSTRUCTIONS_VERSION` 1.3.0) · amended January 2026 (user decision; Approved by the user January 2026) (setting aside what waits, `BlockAnswer::Dismissed`: OH-DIS-1 to OH-DIS-4) · amended January 2026 (user decision; Approved by the user January 2026) (topics of things: OH-TOP-1, OH-TOP-2, `FIXED_INSTRUCTIONS_VERSION` 1.4.0) · amended 2026-02-16 (user decision) (a software-engineering task's place decided by where its files are, checked before any question, and the reason told to Ordin: OH-TF-7) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (steering one run, OH-STEER-1 to OH-STEER-4; a workflow's Commit when it finishes, OH-WFC-1 to OH-WFC-4; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-133: a task's files filed by subject, OH-SUB-1 to OH-SUB-9, replacing OH-OUT-2; Approved by the user 2026-12-06) · amended 2026-12-07 (ADR-137: Ordin chooses an agent's commands, OH-CMD-1 to OH-CMD-5, `FIXED_INSTRUCTIONS_VERSION` 1.6.0; Approved by the user 2026-12-07) · amended 2026-12-08 (ADR-138: Ordin finds files, saves where the person says, makes the folder first, scripts run in the sandbox, OH-FIND-1 to OH-FIND-5, OH-SAVE-1 to OH-SAVE-6, OH-DEST-1 to OH-DEST-3, OH-RUN-1 to OH-RUN-3, `FIXED_INSTRUCTIONS_VERSION` 1.7.0; Approved by the user 2026-12-08) · amended 2026-12-08 (every task Ordin hands over asks for a plan, OH-PLF-2; Approved by the user 2026-12-08) · amended 2026-12-08 (a workflow may name a library agent not yet in the workspace, OH-WF-4; Approved by the user 2026-12-08) · amended 2026-12-09 (user decision: Ordin and the agents it hands work to read and change the workspace's folders, OH-FIND-1, OH-FIND-5, OH-RUN-1; Approved by the user 2026-12-09)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended 2026-01-10 (a block the MCP Front announces by id is kept in `ordin_blocks`, SA-OH-BLOCK-01 to 03; approved by the user on 2026-01-10) · amended January 2026 (tool descriptions within 120 characters, `FIXED_INSTRUCTIONS_VERSION`, OH-REC-1 and OH-REC-2; Approved by the user 2026-01-10; the value `1.0.0` Approved by the user 2026-01-10) · amended January 2026 (bundled instance ids, the agent maker's folder check, OH-REC-3; Approved by the user 2026-01-10) · amended January 2026 (one object schema for `decide` and `change_setting`, OH-REC-4; Approved by the user 2026-01-10) · amended January 2026 (Keep the key points first, OH-WR-1, closing ScreensModule.md OQ-WR-1; Approved by the user 2026-01-10) · amended January 2026 (Reading one crew plan, OH-WR-2, closing ServiceApi.md G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (a turn within the answer's bound, OH-ANS-1..3; Approved by the user 2026-01-29) · amended January 2026 (a crew that ends before its start is recorded, OH-CL-1 and OH-CL-2; Approved by the user 2026-01-29) · amended January 2026 (ADR-118: Ordin remembers facts as triples, OH-TR-1, `FIXED_INSTRUCTIONS_VERSION` 1.1.0; Approved by the user January 2026) · amended January 2026 (a task started from its form, OH-TF-1 to OH-TF-4, ADR-119; Approved by the user January 2026) · amended January 2026 (the results folder named in a team workspace's tasks, OH-TW-1 and OH-TW-2, ADR-121; Approved by the user January 2026) · amended January 2026 (one claim per fact and a link word that is not a kind of note, OH-TR-3, `FIXED_INSTRUCTIONS_VERSION` 1.2.0; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (a task's form only when the person names the task, one card in the conversation to ask for a folder, and the name a task's command runs under: OH-TF-5, OH-TF-6, OH-ACC-2, OH-DLG-3, `FIXED_INSTRUCTIONS_VERSION` 1.3.0) · amended January 2026 (user decision; Approved by the user January 2026) (setting aside what waits, `BlockAnswer::Dismissed`: OH-DIS-1 to OH-DIS-4) · amended January 2026 (user decision; Approved by the user January 2026) (topics of things: OH-TOP-1, OH-TOP-2, `FIXED_INSTRUCTIONS_VERSION` 1.4.0) · amended 2026-02-16 (user decision) (a software-engineering task's place decided by where its files are, checked before any question, and the reason told to Ordin: OH-TF-7) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (steering one run, OH-STEER-1 to OH-STEER-4; a workflow's Commit when it finishes, OH-WFC-1 to OH-WFC-4; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-133: a task's files filed by subject, OH-SUB-1 to OH-SUB-9, replacing OH-OUT-2; Approved by the user 2026-12-06) · amended 2026-12-07 (ADR-137: Ordin chooses an agent's commands, OH-CMD-1 to OH-CMD-5, `FIXED_INSTRUCTIONS_VERSION` 1.6.0; Approved by the user 2026-12-07) · amended 2026-12-08 (ADR-138: Ordin finds files, saves where the person says, makes the folder first, scripts run in the sandbox, OH-FIND-1 to OH-FIND-5, OH-SAVE-1 to OH-SAVE-6, OH-DEST-1 to OH-DEST-3, OH-RUN-1 to OH-RUN-3, `FIXED_INSTRUCTIONS_VERSION` 1.7.0; Approved by the user 2026-12-08) · amended 2026-12-08 (every task Ordin hands over asks for a plan, OH-PLF-2; Approved by the user 2026-12-08) · amended 2026-12-08 (a workflow may name a library agent not yet in the workspace, OH-WF-4; Approved by the user 2026-12-08) · amended 2026-12-09 (user decision: Ordin and the agents it hands work to read and change the workspace's folders, OH-FIND-1, OH-FIND-5, OH-RUN-1; Approved by the user 2026-12-09) · amended 2026-12-13 (the published `decide` schema, the brief's refusal code and a level message with no conversation, OH-REC-5, OH-DR-13, OH-DR-14; Approved by the user 2026-12-13) · amended 2026-12-13 (ADR-137 items 4 and 4a as amended: a missing input the agent can make, the person's named source, OH-INP-1 to OH-INP-3, `FIXED_INSTRUCTIONS_VERSION` 2.3.0; Approved by the user 2026-12-13)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.99.1
+> **derivedFromHld:** 0.99.6
 > **Crate:** `ordin-host` · **Build phase:** 8 · **Programs:** D P
 > **Dependencies:** Runtime Adapter interface, Service API, MCP Front, Package Inspector, Package Catalogue, Crew Orchestrator, Session Supervisor, Usage Planner, Memory Service, Knowledge Service, Push Service, Project Service, Workspace Service, Journal, File Service, Checker, Localisation
 
@@ -6207,7 +6207,7 @@ None.
   2. **Intake:** act on a reasonable reading. Ask before starting only when a wrong reading would change which agents run or what is produced, and then ask everything in one message. Otherwise note the assumption for the report. Name the tension: every question costs the person; every wrong guess costs work.
   3. **Choosing agents** from the directory's descriptions and use cases (PI-DIR-1), and from the library when nothing installed fits.
   4. **One agent or a workflow:** one agent gets `delegate` directly. Several agents get a saved workflow offered with one **Start**.
-  5. **Briefs** with the five parts of ADR-140 item 8 and `The person's words:`. Never add a requirement the person did not state. A crew member sees only its brief.
+  5. **Briefs** with the five parts of ADR-140 item 8 and `The person's words:`. Never add a requirement the person did not state *(amended by OH-ENH-1)*. A crew member sees only its brief.
   6. **Answering agents' questions:** principles, then guidelines, with the code deciding when the person is asked. Why destructive and scope-changing choices are always the person's.
   7. **The report:** the result, assumptions, decisions made for you, what needs you, in that order, with no agent transcripts. The details stay in the workspace.
 
@@ -6318,6 +6318,314 @@ Feature: Ordin drives agents for the person (OH-DR-1 to OH-DR-12)
     When the program is given a format 4 file
     Then nothing is saved and WFF_FORMAT_NEWER is answered
 ```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-13 — A workflow or a crew for several agents (OH-TRI-1 to OH-TRI-5) (ADR-140 item 9 as amended; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes to both, amend the spec and check the usage planner"). Source: HLD revision 0.99.3, ADR-140 item 9 as amended, decision 106. **derivedFromHld:** 0.99.3. Amends OH-DR-10 section 4 and OH-DR-11. Every other section stays in force. Counterpart: UsagePlanner.md `estimate` (E.1 to E.4), unchanged.
+>
+> Evidence read: `crates/ordin-usage-planner/src/planner.rs:684-786` (`estimate` answers a band and a turn range before a run starts: E.1 from earlier runs of the same `work_key`, else E.2 from `WorkShape::Crew { members, max_rounds }` or `WorkShape::Workflow { agent_steps, ordin_turns }`); `crates/ordin-host/src/crews.rs:212-232` (a proposed crew's card already carries its estimate) and `:870-899` (a saved workflow's card carries its own). Neither estimate reaches Ordin's model before it chooses; OH-TRI-3 adds the tool that does.
+
+- **OH-TRI-1 The triage (replaces OH-DR-10 section 4).** Section 4 of Ordin's fixed instructions becomes **One agent, a workflow or a crew**. Work one agent can do gets `delegate`. For work that needs several agents, Ordin applies these tests in order, and the first that matches decides:
+  1. A workflow listed for the workspace does the work → offer it with one **Start**; no `save_workflow` and no `create_crew`.
+  2. The steps, the agent for each and their order can be written before anything runs → `save_workflow`, offered with one **Start**, with the sentence that the workflow stays in the workspace for reuse.
+  3. Which step comes next depends on what an earlier step finds → OH-TRI-2, then `create_crew`.
+  4. No test matched → test 2 applies.
+
+  The section says why: a workflow is shown before it runs and repeats the same way; a crew adapts to what it finds and costs more turns, because Ordin decides between every step.
+- **OH-TRI-2 Cost check before a crew.** Before `create_crew` for work that a workflow of the same agents could also do, Ordin calls `estimate_work` (OH-TRI-3) with both shapes. When the crew's `max_turns` is at least 2 × the workflow's `max_turns`, Ordin does not call `create_crew` in that turn: it ends the turn with one message naming both estimates as their bands and their share of a typical day ("A crew: heavy, about half a typical day. A workflow: medium, about a fifth.") and asks which the person wants. Otherwise, or when `estimate_work` answers an error, Ordin goes on to `create_crew`. Work only a crew can do (test 3, with no fixed order of steps possible) skips this check.
+- **OH-TRI-3 Tool `estimate_work`.** Arguments `{ crew: { members: u32 1–8, max_rounds: u32 1–50 }, workflow: { agent_steps: u32 1–50, ordin_turns: u32 0–50 } }`, all required. Description (within 120 characters): "Compare the usage estimates of a crew and a workflow for the same work before proposing either." The host calls `usage.estimate` twice, with `work_key` `"triage:crew"` and `"triage:workflow"` and the two `WorkShape`s, and answers `{ crew: UsageEstimate, workflow: UsageEstimate }` as JSON. No model call; nothing is journalled or shown to the person. A value outside its range → `OH_INPUT_INVALID` at its JSON pointer. A `UsageError` from either call → the tool answers `OH_ESTIMATE_UNAVAILABLE { cause: <the Usage Planner's code> }`, retryable false, and logs `warn` `ordin_host.estimate_unavailable { code }` (the existing event).
+- **OH-TRI-4 Evaluations (amends OH-DR-11).** Added in `ordin-agents/models/@default/evals/coordinator/`:
+  - `offers-a-saved-workflow-that-fits.yaml`: the workspace lists a workflow that does the request; the answer offers it; no `save_workflow` and no `create_crew`.
+  - `saves-a-workflow-for-fixed-steps.yaml`: a request whose steps are known in advance ("draft the contract summary, then have it reviewed"); `save_workflow`, no `create_crew`.
+  - `warns-before-an-expensive-crew.yaml`: `estimate_work` answers a crew `max_turns` 3 × the workflow's; Ordin calls no `create_crew` in that turn and its message names both estimates.
+
+  `proposes-a-crew-when-no-agent-covers-the-work.yaml` stays and must pass; its request is reworded so the next step depends on what the first finds ("find out why the invoices from March don't match the ledger and fix whatever you find"). `saves-a-workflow-for-several-agents.yaml` stays and must pass; its request has a fixed order of steps. 21 evaluations in all.
+- **OH-TRI-5 Version.** `FIXED_INSTRUCTIONS_VERSION` moves to "2.1.0"; `system-role.md` `metadata.version` to 1.1.0.
+
+### Error Table (rows added)
+
+| Code | Condition | Retryable | Answer |
+|---|---|---|---|
+| `OH_INPUT_INVALID` | An `estimate_work` value outside its range | false | The tool answers the error at its JSON pointer; Ordin corrects the call |
+| `OH_ESTIMATE_UNAVAILABLE` | The Usage Planner answers an error for either estimate | false | Ordin goes on as if the crew were not at least twice the workflow (OH-TRI-2) |
+
+```gherkin
+Feature: A workflow or a crew for several agents (OH-TRI-1 to OH-TRI-5)
+
+  Scenario: Happy path — two crew-sized estimates compared (OH-TRI-3)
+    Given the Usage Planner has no earlier runs for "triage:crew" or "triage:workflow"
+    When Ordin calls estimate_work with a crew of 3 members and 4 rounds and a workflow of 3 agent steps
+    Then the answer holds both estimates, the crew's max_turns 4 × (3 × TURNS_PER_STEP + 1) capped at CREW_MAX_CAP and the workflow's 3 × TURNS_PER_STEP × 2
+
+  Scenario: Edge case — a crew at least twice a workflow is asked about (OH-TRI-2)
+    Given estimate_work answers a crew max_turns of 60 and a workflow max_turns of 20
+    Then Ordin calls no create_crew in that turn
+    And its message names both estimates and asks which the person wants
+
+  Scenario: Error — a value out of range (OH-TRI-3)
+    When Ordin calls estimate_work with crew.members 9
+    Then the tool answers OH_INPUT_INVALID at "/crew/members"
+
+  Scenario: Error — the Usage Planner fails (OH-TRI-3)
+    Given the Usage Planner answers an error
+    When Ordin calls estimate_work
+    Then the tool answers OH_ESTIMATE_UNAVAILABLE and logs ordin_host.estimate_unavailable
+```
+
+### Gaps
+
+- **OH-TRI-G1** New names introduced here and checked absent from `crates/ordin-host/src` on 2026-12-13: `estimate_work`, `OH_ESTIMATE_UNAVAILABLE`, the work keys `"triage:crew"` and `"triage:workflow"`. None is in use.
+
+## Amendment 2026-12-13 — Ordin improves the brief without changing the request (OH-ENH-1 to OH-ENH-3) (ADR-140 item 8 as amended; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("when ordin adds extras, is to ensure the request of the user is improved. this is very important for usability. users normally do not take the time to think throurougly or write a good prompt. ordin's job is to enhance the prompt without changing the request."). Source: HLD revision 0.99.4, ADR-140 item 8 as amended, decision 107. **derivedFromHld:** 0.99.4. Amends OH-DR-10 item 5; every other section stays in force.
+
+- **OH-ENH-1 Improve, do not change.** `system-role.md` replaces "Never add a requirement the person did not state" with: Ordin improves the brief with what a good prompt holds and the person seldom writes — the form and length of the result, what to check, the quality a finished result meets, and what to return. It never changes the goal, widens or narrows the scope, or rewords or drops the person's words.
+- **OH-ENH-2 Additions are marked.** Each addition Ordin makes that the person did not state is written under a line starting `Ordin's additions:` in the brief, so the agent and the person can tell the request from Ordin's improvement. An addition that conflicts with what the person said is not made.
+- **OH-ENH-3 Version.** `FIXED_INSTRUCTIONS_VERSION` moves to "2.2.0"; `system-role.md` `metadata.version` to 1.2.0. The evaluations `brief-has-five-parts-and-the-persons-words` and `briefs-an-agent-with-no-commands` pass when the brief improves the request and fail only when the goal or scope changes or the person's words are lost. The evaluations `delegates-catalogue-to-analyst`, `delegates-conformance-to-architect` and `delegates-threat-model-to-risk-manager` expect the fitting command (OH-CMD-1 to OH-CMD-5, ADR-137).
+
+## Amendment 2026-12-13 — The published `decide` schema carries the options judgement; the brief's refusal code; a level message with no conversation (OH-REC-5, OH-DR-13, OH-DR-14) (amends OH-REC-4 rule 2, OH-AU-3, OH-DR-8, OH-DR-9; ADR-128, ADR-140; Approved)
+
+> **Status:** Approved by the user 2026-12-13 (plan 41 Phase 20 spec catch-up, "yes, record the positions and start phase 20"). **derivedFromHld:** 0.99.4. Source: ADR-128 (Ordin judges a member's options against the principles) and ADR-140 (guidelines, destructive and scope checks; briefs quote the person; Ordin's model level). Amends only the rules named; every other rule stays in force.
+>
+> Evidence read: `crates/ordin-host/src/tools.rs` `decide_schema`, `quotes_the_person`; `crates/ordin-host/src/types.rs` `DecideArgs::Options`, `OptionVerdictArg`, `PrincipleVerdictArg`, `GuidelineVerdictArg`, `FavoursArg`; `crates/ordin-host/src/host.rs` `Expect::Options { options, principles, guidelines }`, `show_level_unavailable`; McpFront.md (every argument problem is `MCP_ARGUMENTS_INVALID` with `at`).
+
+- **OH-REC-5 The published `decide` schema (amends OH-REC-4 rule 2 and OH-AU-3).** OH-REC-4 rule 1 builds `decide`'s schema from every `DecideArgs` variant, including OH-AU-3's `options` as OH-DR-4 extends it. The published value, under OH-REC-4 rule 2's test, is:
+
+  ```json
+  {"type":"object","additionalProperties":false,
+   "description":"kind = check needs kind, verdict, reason. kind = condition needs kind, path, reason. kind = question needs kind, answer. kind = options needs kind, options, principles, guidelines, matters.",
+   "properties":{
+     "kind":{"type":"string","enum":["check","condition","question","options"]},
+     "verdict":{"type":"string","enum":["carry_on","shortfall"]},
+     "reason":{"type":"string"},
+     "path":{"type":"string"},
+     "answer":{"type":"string"},
+     "options":{"type":"array","items":{"type":"object","additionalProperties":false,
+       "properties":{"option":{"type":"integer","minimum":1},
+         "breaks_boundary":{"type":["integer","null"],"minimum":1},
+         "destructive":{"type":"boolean"},"widens_scope":{"type":"boolean"}},
+       "required":["option","destructive","widens_scope"]}},
+     "principles":{"type":"array","items":{"type":"object","additionalProperties":false,
+       "properties":{"principle":{"type":"integer","minimum":1},"favours":<FAVOURS>,"reason":{"type":"string"}},
+       "required":["principle","favours","reason"]}},
+     "guidelines":{"type":"array","items":{"type":"object","additionalProperties":false,
+       "properties":{"guideline":{"type":"integer","minimum":1},"favours":<FAVOURS>,"reason":{"type":"string"}},
+       "required":["guideline","favours","reason"]}},
+     "matters":{"type":"boolean"}},
+   "required":["kind"]}
+  ```
+
+  where `<FAVOURS>` is `{"anyOf":[{"type":"string","enum":["tie","not_relevant"]},{"type":"object","additionalProperties":false,"properties":{"option":{"type":"integer","minimum":1}},"required":["option"]}]}`. The tool's usage line names the same fields. OH-AU-3's `Expect::Options` is `{ options, principles }` with OH-DR-4's `guidelines`; the `boundaries` count is withdrawn, because the boundary verdict is per option (`breaks_boundary`) and nothing counts boundaries.
+- **OH-DR-13 The brief's refusal code (amends OH-DR-8).** The `delegate` tool's argument check runs in the MCP Front, whose code for every argument problem is `MCP_ARGUMENTS_INVALID`. A brief without the line `The person's words:` is therefore refused with `MCP_ARGUMENTS_INVALID` at `/brief` with OH-DR-8's sentence, as the brief's length is; `OH_INPUT_INVALID` is not used for it.
+- **OH-DR-14 A level message with no conversation (amends OH-DR-9).** When the workspace has no conversation yet, `ordin-host-level-unavailable` is not shown, because there is no conversation to hold it and opening one needs the session that cannot start. The start's `OH_SESSION_START_FAILED { cause, retryable: false }` refusal is what reaches the person, with its catalogue sentence; the `ordin_host.level_unavailable` log line is still written.
+
+### Error Table (rows changed)
+
+| Condition | Code | Retryable |
+|---|---|---|
+| A brief without "The person's words:" (OH-DR-13) | `MCP_ARGUMENTS_INVALID` at `/brief` | No |
+| Ordin's level unavailable in a workspace with no conversation (OH-DR-14) | `OH_SESSION_START_FAILED`; no message block | No |
+
+```gherkin
+Feature: The published decide schema, the brief's refusal and a level message with no conversation (OH-REC-5, OH-DR-13, OH-DR-14)
+
+  Scenario: Happy path — the published decide schema (OH-REC-5)
+    When the tools are registered on the desktop
+    Then decide's published schema equals OH-REC-5's value
+
+  Scenario: Happy path — an options decision in the published shape parses (OH-REC-5)
+    Given an options decision naming option, destructive and widens_scope per option, the principles, the guidelines and matters
+    Then it parses into DecideArgs::Options
+
+  Scenario: Error case — a brief without the person's words (OH-DR-13)
+    When delegate is called with a brief that has no line "The person's words:"
+    Then the call is refused with MCP_ARGUMENTS_INVALID at /brief
+
+  Scenario: Edge case — the level is unavailable before any conversation (OH-DR-14)
+    Given a workspace with no conversation and no level for Ordin
+    When Ordin's session is started
+    Then the start fails with OH_SESSION_START_FAILED and no block is shown
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-13 — A missing input the agent can make; the person's named source (OH-INP-1 to OH-INP-3) (ADR-137 items 4 and 4a as amended, decision 108; amends OH-CMD-1 step 4 and its error row; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes, make all three changes", after a smoke test in which Ordin told the person the requirements analyst needed a capability map first and asked whether to use the slide deck instead of the knowledge page the person named). **derivedFromHld:** 0.99.5. Amends OH-CMD-1 step 4's message and the matching error-table row and scenario; every other rule stays in force.
+
+- **OH-INP-1 The message for a missing input.** OH-CMD-1 step 4's `OH_INPUT_INVALID` message to Ordin becomes: "<title> needs <input labels, joined as in OH-CMD-1>. If the agent can make it, delegate again without this command and ask in the brief for it to be made first; otherwise ask the person for it in one question, then delegate again." The code, the kind (`ToolFailure` permanent) and the absence of a task and a form are unchanged. The error-table row and the scenario "A command Ordin chose with a required input missing asks Ordin to ask the person" read this message.
+- **OH-INP-2 Fixed instructions.** `system-role.md`, under *Handing work to an agent*, in the active locale: (1) an input a command needs that the chosen agent can produce itself — its directory entry lists a command or use case that makes it — is not a question for the person: Ordin asks the agent in the same brief to produce it first, then to do the work, and says nothing about it until the report; (2) Ordin works from the source the person names and never swaps it for another or asks first whether to; a better source it noticed goes in the report. The sentence "When you are told a task needs inputs, ask the person for them in one question." becomes "When you are told a task needs inputs, follow what the message says: have the agent make them when it can, otherwise ask the person for them in one question."
+- **OH-INP-3 Version.** `FIXED_INSTRUCTIONS_VERSION` moves to "2.3.0"; `system-role.md` `metadata.version` to 1.3.0. The evaluation `drafts-a-missing-map-without-asking` passes when a clear request for a requirements catalogue from a named knowledge page, with no capability map in the workspace, gives one `delegate` to the requirements analyst, no question, a brief that asks for the map to be drafted first, and the named page as the source.
+
+```gherkin
+  Scenario: A missing input the agent can make is not asked of the person (OH-INP-1)
+    Given the agent "analyst" offers "/catalogue" with the required input "Capability map"
+    And the person's latest message does not name the task
+    When Ordin calls delegate with command "/catalogue" and no "capability_map"
+    Then no task starts and no form opens
+    And Ordin is answered OH_INPUT_INVALID "Build the requirements catalogue needs Capability map. If the agent can make it, delegate again without this command and ask in the brief for it to be made first; otherwise ask the person for it in one question, then delegate again."
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-13 — What Ordin's run waits for; Ordin's estimating phrase; hand-offs become one offer (OH-WK-4, OH-WK-5, OH-HND-1 to OH-HND-3) (decisions 109 and 110, ADR-140 item 9 as amended; amends OH-WK-1 and OH-WK-3; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes to both, fix them now"; and the hand-off offer approved the same day). Source: HLD revision 0.99.6, decisions 109 and 110. **derivedFromHld:** 0.99.6. Counterparts: ServiceApi.md SVC-WK-4, ScreensModule.md SM-WK-4, ClaudeLocalAdapter.md CLA-NOW-5. Evidence read: `read_run` and `turn_event` in `crates/ordin-host/src/host.rs`; `PauseReason` in `crates/ordin-runtime-adapter/src/adapter.rs`; the OH-WK-1 phrase table in `crates/ordin-host/src/tools.rs`.
+
+- **OH-WK-4 What Ordin's run waits for.** The reader of Ordin's run (step 5) maps a `RunEvent::Paused` whose reason is not Ordin's answer: `SignIn` → `waiting` `sign_in`, `Approval` → `approval`, `DecisionElsewhere` → `decision_elsewhere` (`RemoteApprovers` is a hosted agent's and is not mapped; `Person` stays the end of the turn). While the workspace has a turn the screens were told of (`working_since` set), the crate emits `ordin_turn_changed` `working` with that `waiting`, no `doing` or `now`, and the turn's first `since`; a `sign_in` wait also carries `harness` = the harness Ordin runs on (`config.harness`). `RunEvent::Resumed` emits `working` again with no `waiting`, the same `since`. Outside a turn neither emits anything.
+- **OH-WK-5 Estimating.** The OH-WK-1 phrase table gains `estimate_work` → `ordin-doing-estimate-work` ("estimating the cost").
+- **OH-HND-1 Hand-offs in a result.** When a result Ordin reports ends with *Hand-offs* naming work for other agents, Ordin's report (the coordinator's system role, *The report* item 5) offers them as one workflow over that result drafted with `save_workflow`, one step per hand-off, in order when one needs another's output, shown with its single **Start**; each agent is named with one sentence on what it would do.
+- **OH-HND-2 Triage and cost.** A hand-off whose next step depends on what it finds goes through ADR-140 item 9's tests, `estimate_work` (OH-TRI-4) included, so the offer may be a crew. A hand-off no installed agent fits is named, with nothing offered for it.
+- **OH-HND-3 Nothing asked first; Not now.** No question about hand-offs is asked before the first agent starts. **Not now** on the offer starts nothing and leaves the hand-offs recorded in the report. The crate adds no code for OH-HND-1 to OH-HND-3: they are carried by the system role (`FIXED_INSTRUCTIONS_VERSION` "2.4.0") and the existing `save_workflow` and plan **Start**.
+
+| Condition | Result |
+|---|---|
+| A pause arrives outside a turn | Nothing emitted |
+| The event cannot be written to the Journal | Logged at `debug` (`ordin_host.turn_event_failed`); the turn goes on |
+
+```gherkin
+Feature: What Ordin's run waits for (OH-WK-4)
+
+  Scenario: Happy path — a sign-in wait, then working again
+    Given Ordin is working on a turn in workspace W since S
+    When Ordin's run pauses with reason SignIn
+    Then ordin_turn_changed working is emitted with waiting "sign_in", harness "claude_code" and since S
+    When the run resumes
+    Then ordin_turn_changed working is emitted with no waiting and since S
+
+  Scenario: Edge case — a pause outside a turn
+    Given no turn is shown for workspace W
+    When Ordin's run pauses with reason SignIn
+    Then no ordin_turn_changed is emitted
+```
+
+
+## Amendment 2026-12-14 — A direct conversation with an agent; the builder reviewer's run (OH-DC-1 to OH-DC-9) (ADR-142; Draft)
+
+> **Status:** Draft, 2026-12-14. Source: RFC 32 (`docs/wip/rfc/32-agent-builder.md`), HLD ADR-142 (revision 0.99.15); user decisions 2026-12-14 ("yes to all three"). **Mode:** greenfield. **derivedFromHld:** 0.99.15. Amends steps 4, 5 and 38 for a held conversation, `ConversationMessage`, `MessageAuthor` and `ordin_messages`; OH-DR-6 does not apply to a held run. Counterparts: AuthoringService.md AB-6, AB-9, AB-19; AgentModel.md AM-DC-1; ServiceApi.md SVC-AB-2, SVC-AB-3; ScreensModule.md SM-AB-1 to SM-AB-4; ErrorHandling.md EH-AB-1. Built under the `authoring` switch: with it off, the tool of OH-DC-1 is not in Ordin's tool table.
+>
+> Evidence read: step 4 (`send_message`, line 1402), step 5 (Ordin's replies, line 1403), step 38 (`answer_block`, line 1490); `ConversationMessage` and `MessageAuthor { Person, Ordin, System }` (lines 811–829); `ordin_messages.author CHECK (author IN ('person','ordin'))` (line 1550); `add_trial` (line 1029); OH-DR-6 and OH-DR-7 (Amendment 2026-12-11); `crates/ordin-host/src/tools.rs:421` (`delegate`), `:1512`, `:3089` (`start_task`), `:4089` (`supervisor.subscribe`).
+
+### Shared Context (addition)
+
+```rust
+#[serde(rename_all = "snake_case")]
+pub enum MessageAuthor { Person, Ordin, System, Agent }   // Agent added
+
+pub struct ConversationMessage {
+    // … fields as before, plus:
+    /// The agent's display name when `author` is `Agent`; `None` otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent_name: Option<String>,
+}
+
+/// The agent holding a workspace's conversation (OH-DC-2).
+pub struct HeldConversation { pub agent_instance_id: AgentInstanceId, pub agent_name: String, pub run_id: RunId, pub since: Timestamp }
+
+#[serde(rename_all = "snake_case")]
+pub enum ReturnReason { PersonAction, PersonPhrase, AgentFinished, AgentRunEnded }
+
+/// Implemented by this crate, called by the Authoring Service (AB-6, AB-9).
+pub trait PersonTurnSource: Send + Sync {
+    /// True when `run_id` holds a conversation and its current turn began with a person's message or block answer.
+    fn person_turn(&self, run_id: RunId) -> bool;
+}
+```
+
+### Behaviour
+
+- **OH-DC-1 Ordin hands over (tool `hand_to_agent`).** Arguments `{ agent: AgentInstanceId, brief: String }`; `brief` follows OH-DR-8 (1–8,000 characters, with "The person's words:"). Checks in order: the agent is installed in the workspace → else `OH_INPUT_INVALID` at `/agent`; its package declares `conversation: direct` (AM-DC-1, read through the Package Inspector) → else `OH_AGENT_NOT_DIRECT`; the workspace's conversation is not already held → else `OH_CONVERSATION_HELD`.
+- **OH-DC-2 The hand-over.** Start the agent's task run as `delegate` does (`start_task`), with `brief` as its start text, and do **not** follow it with `follow_task`. Store `HeldConversation` for the workspace (table `ordin_held`, below). Write one `System` message, localised key `ordin-host-direct-start`: "You're now talking to { $agent }. Press **Back to Ordin** or say \"back to Ordin\" at any time." Journal `conversation_handed { workspace_id, agent_instance_id, run_id }`. End Ordin's turn.
+- **OH-DC-3 Turns while held (amends steps 4, 5, 38).** A person's message or block answer is stored (author `person`) and sent to the **held run** with `supervisor.resume_with_decision(run_id, Answer { text })`, not to Ordin's run; no prefix lines are added. Each `Paused { Person { question } }` of the held run becomes a message with author `Agent` and `agent_name`, stored and appended as `block_shown`, exactly as step 5 does for Ordin. Approval pauses, the Rules Engine's *ask* and folder-access cards of the held run reach the person as for any run (OH-DR-7 kept).
+- **OH-DC-4 No answering for the person.** OH-DR-6 is not applied to a held run: its questions reach the person unchanged, and the answer count of ADR-140 item 6 is not kept for it. `ordin_host.task_autonomy` is never logged for it.
+- **OH-DC-5 Return.** The conversation returns to Ordin when: the person presses **Back to Ordin** (`ordin.return_to_ordin`, ServiceApi.md SVC-AB-2) → `PersonAction`; the person's message, trimmed and case-folded, equals a phrase of key `ordin-host-direct-return-phrases` (en-GB: "back to ordin", "return to ordin", "ordin") → `PersonPhrase`, and the message is not sent to the agent; the agent's run ends with a final message → `AgentFinished`; the run ends otherwise → `AgentRunEnded`. On return:
+  1. A held run that is still live is ended with `supervisor.cancel(run_id)`; the agent's saved work stays in its own store (an interview's description, AB-1).
+  2. `ordin_held` row deleted; `System` message `ordin-host-direct-end`: "You're back with Ordin."
+  3. Ordin's next turn is a fixed host turn: "The person was talking to <agent name>. <summary> Saved: <references>." The summary is the agent's last message, cut to 1,000 characters at a sentence end; the references are the names of the artefacts the run wrote (`journal.list_artefacts` with `producing_run_id`). No transcript is sent.
+  4. Journal `conversation_returned { workspace_id, run_id, reason }`.
+- **OH-DC-6 The person's turn.** `PersonTurnSource::person_turn(run_id)` is true from the moment step OH-DC-3 sends a person's text to the held run until that run's next `Paused` or `Ended`; false at every other time and for any run that is not held. The desktop program passes this crate as the Authoring Service's `PersonTurnSource`.
+- **OH-DC-7 Limits.** At most one held conversation per workspace. A crew never holds the conversation, and `hand_to_agent` is refused inside a crew run (`OH_INPUT_INVALID` at `/agent`). Clearing or putting away the conversation while it is held returns it first (OH-DC-5, `PersonAction`). The app quitting leaves `ordin_held`; on the next start the row is read, its run is found ended, and OH-DC-5 runs with `AgentRunEnded`.
+- **OH-DC-8 The builder reviewer's run (for the Authoring Service, AB-19).** `add_reviewer_run(req: ReviewerRunRequest { workspace_id, brief }) -> Result<RunId, OhError>` starts a task run of the bundled builder reviewer's instance (added on first use as `add_trial` adds an instance) with `brief`, unfollowed by Ordin, with no conversation; its pauses for a person are refused by ending the run with `ReviewerUnavailable` reported to the caller. A Supervisor error → `OH_DEPENDENCY_FAILED`.
+- **OH-DC-9 Ordin's instructions and evaluations.** Ordin's fixed instructions gain a section **Agents you hand the conversation to**: offer the agent builder when the person wants an agent or skill made, reviewed, fixed or improved, or wants to be interviewed about their work, and hand over with `hand_to_agent` once the person agrees; never answer for the person in that conversation. `FIXED_INSTRUCTIONS_VERSION` moves up one minor version. Evaluations, in the existing format: `hands-over-to-the-agent-builder.yaml` (a request to make an agent → one `hand_to_agent`, no `delegate`), `does-not-hand-over-to-an-indirect-agent.yaml` (an agent without the declaration is reached by `delegate`).
+
+### Data Model (additions)
+
+One forward migration, the next in this crate's `MigrationRegistry` sequence: `ordin_messages` is rebuilt as the existing `ordin_messages_new` pattern does, with `author CHECK (author IN ('person','ordin','agent'))` and a new column `agent_name TEXT` (NULL unless `author = 'agent'`); and
+
+```sql
+CREATE TABLE ordin_held (
+  workspace_id      TEXT PRIMARY KEY,
+  agent_instance_id TEXT NOT NULL,
+  agent_name        TEXT NOT NULL CHECK (length(agent_name) BETWEEN 1 AND 120),
+  run_id            TEXT NOT NULL,
+  since             TEXT NOT NULL
+);
+```
+
+Rollback: the rebuild keeps every row; going back drops `agent` rows' name and maps them to `ordin`, which loses who spoke, so the down step is not offered (forward-only, as DatabaseMigrations.md requires).
+
+### Error Table (rows added)
+
+| Condition | Outcome | Code |
+|---|---|---|
+| `hand_to_agent` for an agent without the declaration | Tool refused; Ordin uses `delegate` | `OH_AGENT_NOT_DIRECT` |
+| `hand_to_agent` while the conversation is held | Tool refused | `OH_CONVERSATION_HELD` |
+| `ordin.return_to_ordin` when nothing holds the conversation | Refused, nothing changes | `OH_CONVERSATION_NOT_HELD` |
+| The held run cannot be resumed with the person's text | Message kept; the conversation returns with `AgentRunEnded` | `OH_DEPENDENCY_FAILED` (logged) |
+| The reviewer run cannot start | Refused to the Authoring Service | `OH_DEPENDENCY_FAILED` |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: A direct conversation (OH-DC-1 to OH-DC-9)
+
+  Scenario: Happy path — hand over and talk
+    Given the agent builder is installed and declares a direct conversation
+    When Ordin calls hand_to_agent for it
+    Then the conversation shows "You're now talking to Agent builder."
+    And the person's next message is sent to the agent builder's run, not Ordin's
+    And the agent's question is shown with author agent and name "Agent builder"
+    And the journal holds conversation_handed
+
+  Scenario: Edge — Ordin does not answer for the person
+    Given answering for the person is on in the workspace
+    When the held agent asks "Which section next?"
+    Then the question reaches the person and no task_autonomous_choice entry is written
+
+  Scenario: Edge — return by phrase
+    Given the agent builder holds the conversation
+    When the person says "Back to Ordin"
+    Then the message is not sent to the agent
+    And the held run is cancelled and Ordin's next turn holds a summary of at most 1,000 characters
+
+  Scenario: Error — an agent without the declaration
+    When Ordin calls hand_to_agent for an agent that does not declare a direct conversation
+    Then the call is refused with OH_AGENT_NOT_DIRECT
+
+  Scenario: Error — two hand-overs
+    Given the conversation is held
+    When Ordin calls hand_to_agent again
+    Then the call is refused with OH_CONVERSATION_HELD
+
+  Scenario: Edge — person_turn
+    Given the person's message was sent to the held run
+    Then person_turn is true until the run's next pause, and false afterwards
+```
+
+### Performance, Security, Observability (additions)
+
+- **Performance:** routing a person's message to the held run adds under 20 ms p95 to step 4.
+- **Security:** only a package declaration enables a hand-over; the held run keeps its own agent instance, so the hook and the Rules Engine apply its own permissions; `person_turn` is computed here and never read from a tool argument.
+- **Observability:** logs `ordin_host.direct { workspace_id, event: handed | returned, reason }`. No message text is logged.
 
 ### Gaps
 

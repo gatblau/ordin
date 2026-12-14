@@ -2424,6 +2424,16 @@
             },
             "question": {
               "type": "string"
+            },
+            "recommended": {
+              "description": "The 1-based position of the recommended choice, within `choices`; absent when `None`, so a\nblock stored before ADR-128 reads unchanged.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
             }
           },
           "required": [
@@ -3097,6 +3107,79 @@
             "agent_name",
             "text",
             "places"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "SVC-AU-3: a choice Ordin made for a crew member, made by the Ordin Host only. Not in the\ncheck's kinds, so `show` refuses it (`BLOCK_KIND_UNKNOWN`).",
+          "properties": {
+            "can_change": {
+              "type": "boolean"
+            },
+            "chosen": {
+              "description": "The chosen label, 1–80 characters.",
+              "type": "string"
+            },
+            "crew_run_id": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "deciding_principle": {
+              "description": "The principle that decided, 1–300 characters, or `None`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "decision_id": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "kind": {
+              "const": "choice",
+              "type": "string"
+            },
+            "member_name": {
+              "description": "1–80 characters.",
+              "type": "string"
+            },
+            "question": {
+              "description": "1–500 characters.",
+              "type": "string"
+            },
+            "reason": {
+              "description": "1–300 characters.",
+              "type": "string"
+            },
+            "rejected": {
+              "description": "The other labels, in order: 1–3, each 1–80 characters.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "rejected_options": {
+              "description": "The 1-based place of each `rejected` label among the decision's options, in the same order,\nso **Choose differently** can send `{ kind: \"option\", option }`; empty for a block stored\nbefore SVC-AU-CH-1, which then sends the label as `{ kind: \"other\" }`.",
+              "items": {
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "decision_id",
+            "crew_run_id",
+            "member_name",
+            "question",
+            "chosen",
+            "reason",
+            "rejected",
+            "can_change"
           ],
           "type": "object"
         }
@@ -3890,6 +3973,14 @@
       ],
       "type": "object"
     },
+    "ChangeDelivery": {
+      "description": "How a changed choice reached the member (W-AU-4, SVC-AU-2).",
+      "enum": [
+        "told",
+        "step_redone"
+      ],
+      "type": "string"
+    },
     "ChangePartInput": {
       "additionalProperties": false,
       "properties": {
@@ -3924,6 +4015,48 @@
         "before_and_after_images"
       ],
       "type": "string"
+    },
+    "ChangedChoice": {
+      "description": "The person's changed choice for a decision Ordin made (W-AU-4, SVC-AU-2): one of the offered\noptions, 1-based, or their own words (1–500 characters).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "option",
+              "type": "string"
+            },
+            "option": {
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "option"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "other",
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "ChangedMark": {
       "description": "A document changed elsewhere that the person has not opened since (ADR-079).",
@@ -6472,6 +6605,40 @@
       },
       "required": [
         "charter"
+      ],
+      "type": "object"
+    },
+    "CrewsChooseDifferentlyInput": {
+      "additionalProperties": false,
+      "description": "`crews.choose_differently` (SVC-AU-2): the person changes a choice Ordin made. Desktop backend\nonly. The orchestrator checks the choice (`CREW_CHOICE_INVALID`), so this input has no rules.",
+      "properties": {
+        "choice": {
+          "$ref": "#/$defs/ChangedChoice"
+        },
+        "crew_run_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "decision_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "crew_run_id",
+        "decision_id",
+        "choice"
+      ],
+      "type": "object"
+    },
+    "CrewsChooseDifferentlyResult": {
+      "properties": {
+        "delivered": {
+          "$ref": "#/$defs/ChangeDelivery"
+        }
+      },
+      "required": [
+        "delivered"
       ],
       "type": "object"
     },
@@ -18736,6 +18903,26 @@
       ],
       "type": "string"
     },
+    "OrdinTurnWaiting": {
+      "description": "What Ordin's run is waiting for while its turn is `working` (SVC-WK-4). A closed set: any other\nword fails decoding and is refused with `SVC_EVENT_INVALID`.",
+      "oneOf": [
+        {
+          "const": "sign_in",
+          "description": "The harness is signed out; the person signs in.",
+          "type": "string"
+        },
+        {
+          "const": "approval",
+          "description": "An action waits for the person's approval.",
+          "type": "string"
+        },
+        {
+          "const": "decision_elsewhere",
+          "description": "The decision is made elsewhere, in Slack.",
+          "type": "string"
+        }
+      ]
+    },
     "OrganisationProfileDocument": {
       "additionalProperties": false,
       "properties": {
@@ -26714,6 +26901,17 @@
               ],
               "description": "Why the turn ended without an answer; only with `state` `idle` (SVC-WK-2)."
             },
+            "harness": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/HarnessKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The harness to sign in to; only with `waiting` `sign_in` (SVC-WK-4)."
+            },
             "kind": {
               "const": "ordin_turn_changed",
               "type": "string"
@@ -26730,6 +26928,17 @@
             },
             "state": {
               "$ref": "#/$defs/OrdinTurnState"
+            },
+            "waiting": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/OrdinTurnWaiting"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "What Ordin's run is waiting for; only with `state` `working` (SVC-WK-4)."
             },
             "workspace_id": {
               "format": "uuid",
@@ -27081,6 +27290,11 @@
             "what_ordin_remembers",
             "diagnostics"
           ],
+          "type": "string"
+        },
+        {
+          "const": "autonomous_decisions",
+          "description": "Settings › Autonomous decisions, one key `autonomy.enabled` (SVC-AU-6).",
           "type": "string"
         },
         {
@@ -30339,6 +30553,27 @@
       ],
       "type": "object"
     },
+    "TeamDocumentsFolderView": {
+      "description": "One live team documents folder (W-SY-4).",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "place_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "place_id",
+        "name"
+      ],
+      "type": "object"
+    },
     "TeamFolderChoice": {
       "description": "**Share knowledge with a team…** / **Read another team's knowledge…**: an existing link or a new\n`GitRemote` link added in the same step (SA-TEAM-01).",
       "oneOf": [
@@ -30386,6 +30621,33 @@
           "type": "object"
         }
       ]
+    },
+    "TeamFolderCopied": {
+      "description": "A linked local folder copied into the team workspace (W-SY-4).",
+      "properties": {
+        "copied_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "key": {
+          "type": "string"
+        },
+        "left_here": {
+          "description": "Files left on this computer, system files not counted.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "copied_at",
+        "left_here"
+      ],
+      "type": "object"
     },
     "TeamFolderOffer": {
       "description": "A local folder offered for copying into the team folder, with what would stay on this computer.",
@@ -30911,6 +31173,19 @@
       ],
       "type": "object"
     },
+    "TeamKnowledgeMinutesSharedInput": {
+      "additionalProperties": false,
+      "properties": {
+        "ws": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ws"
+      ],
+      "type": "object"
+    },
     "TeamKnowledgeOpenWorkspaceInput": {
       "additionalProperties": false,
       "properties": {
@@ -31052,6 +31327,29 @@
       },
       "required": [
         "ws"
+      ],
+      "type": "object"
+    },
+    "TeamKnowledgeShareMinutesInput": {
+      "additionalProperties": false,
+      "description": "`team_knowledge.share_minutes`: share one meeting's minutes with the team, or stop (SVC-TW-SY-9).",
+      "properties": {
+        "minutes_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "shared": {
+          "type": "boolean"
+        },
+        "ws": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ws",
+        "minutes_id",
+        "shared"
       ],
       "type": "object"
     },
@@ -31412,6 +31710,23 @@
       ],
       "type": "object"
     },
+    "TeamMinutesShared": {
+      "additionalProperties": false,
+      "description": "The minutes of a team workspace the person chose to share (SVC-TW-SY-9).",
+      "properties": {
+        "minutes_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "minutes_ids"
+      ],
+      "type": "object"
+    },
     "TeamPendingGrantView": {
       "description": "A colleague's added agent or access that waits for **Allow**.",
       "properties": {
@@ -31664,17 +31979,25 @@
     },
     "TeamSyncState": {
       "description": "Where a team workspace's background sync stands (ADR-141).",
-      "enum": [
-        "in_step",
-        "syncing",
-        "waiting_for_network",
-        "paused",
-        "waiting_for_review",
-        "read_only",
-        "needs_approval",
-        "sign_in_needed"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "in_step",
+            "syncing",
+            "waiting_for_network",
+            "paused",
+            "read_only",
+            "needs_approval",
+            "sign_in_needed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "push_refused",
+          "description": "The host refused the push to the branch (SVC-TW-SY-7).",
+          "type": "string"
+        }
+      ]
     },
     "TeamSyncStatus": {
       "description": "A team workspace's sync: its state and when it last finished in step.",
@@ -31837,6 +32160,22 @@
           "description": "Agents of the description not added here (declined or not found).",
           "items": {
             "$ref": "#/$defs/TeamAgentLine"
+          },
+          "type": "array"
+        },
+        "documents_folders": {
+          "default": [],
+          "description": "The live team documents folders of the workspace; 0–100.",
+          "items": {
+            "$ref": "#/$defs/TeamDocumentsFolderView"
+          },
+          "type": "array"
+        },
+        "folders_copied": {
+          "default": [],
+          "description": "Linked local folders copied into the team workspace in the last 14 days; 0–100.",
+          "items": {
+            "$ref": "#/$defs/TeamFolderCopied"
           },
           "type": "array"
         },
@@ -36088,6 +36427,37 @@
       ],
       "type": "string"
     },
+    "WorkspacePrinciplesView": {
+      "description": "A workspace's principles, boundaries and autonomy switch (W-AU-4, SVC-AU-1).",
+      "properties": {
+        "autonomy_on": {
+          "type": "boolean"
+        },
+        "boundaries": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "principles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "principles",
+        "boundaries",
+        "autonomy_on"
+      ],
+      "type": "object"
+    },
     "WorkspaceRef": {
       "additionalProperties": false,
       "properties": {
@@ -36611,6 +36981,20 @@
       ],
       "type": "object"
     },
+    "WorkspacesPrinciplesInput": {
+      "additionalProperties": false,
+      "description": "`workspaces.principles` (SVC-AU-1).",
+      "properties": {
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id"
+      ],
+      "type": "object"
+    },
     "WorkspacesProposeConfluenceLinkInput": {
       "additionalProperties": false,
       "description": "`workspaces.propose_confluence_link`.",
@@ -36793,6 +37177,24 @@
       ],
       "type": "object"
     },
+    "WorkspacesSetAutonomyInput": {
+      "additionalProperties": false,
+      "description": "`workspaces.set_autonomy` (SVC-AU-1).",
+      "properties": {
+        "on": {
+          "type": "boolean"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "on"
+      ],
+      "type": "object"
+    },
     "WorkspacesSetEmailGrantInput": {
       "additionalProperties": false,
       "description": "`workspaces.set_email_grant`.",
@@ -36852,6 +37254,34 @@
         "workspace_id",
         "grantee",
         "place_id"
+      ],
+      "type": "object"
+    },
+    "WorkspacesSetPrinciplesInput": {
+      "additionalProperties": false,
+      "description": "`workspaces.set_principles` (SVC-AU-1).",
+      "properties": {
+        "boundaries": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "principles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "principles",
+        "boundaries"
       ],
       "type": "object"
     },
@@ -37749,6 +38179,45 @@
       "rest_path": "/v1/workspaces/set_workflow_commit",
       "result": {
         "$ref": "#/$defs/RepositoryCodeSetting"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/WorkspacesPrinciplesInput"
+      },
+      "ipc_name": "workspaces_principles",
+      "name": "workspaces.principles",
+      "rest_path": "/v1/workspaces/principles",
+      "result": {
+        "$ref": "#/$defs/WorkspacePrinciplesView"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/WorkspacesSetPrinciplesInput"
+      },
+      "ipc_name": "workspaces_set_principles",
+      "name": "workspaces.set_principles",
+      "rest_path": "/v1/workspaces/set_principles",
+      "result": {
+        "$ref": "#/$defs/WorkspacePrinciplesView"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/WorkspacesSetAutonomyInput"
+      },
+      "ipc_name": "workspaces_set_autonomy",
+      "name": "workspaces.set_autonomy",
+      "rest_path": "/v1/workspaces/set_autonomy",
+      "result": {
+        "$ref": "#/$defs/WorkspacePrinciplesView"
       },
       "scope": "local"
     },
@@ -39058,6 +39527,19 @@
         "$ref": "#/$defs/CrewsCharterResult"
       },
       "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/CrewsChooseDifferentlyInput"
+      },
+      "ipc_name": "crews_choose_differently",
+      "name": "crews.choose_differently",
+      "rest_path": "/v1/crews/choose_differently",
+      "result": {
+        "$ref": "#/$defs/CrewsChooseDifferentlyResult"
+      },
+      "scope": "local"
     },
     {
       "effect": "change",
@@ -43336,6 +43818,32 @@
       "rest_path": "/v1/team_knowledge/copy_folder",
       "result": {
         "$ref": "#/$defs/TeamKnowledgeStatus"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/TeamKnowledgeMinutesSharedInput"
+      },
+      "ipc_name": "team_knowledge_minutes_shared",
+      "name": "team_knowledge.minutes_shared",
+      "rest_path": "/v1/team_knowledge/minutes_shared",
+      "result": {
+        "$ref": "#/$defs/TeamMinutesShared"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamKnowledgeShareMinutesInput"
+      },
+      "ipc_name": "team_knowledge_share_minutes",
+      "name": "team_knowledge.share_minutes",
+      "rest_path": "/v1/team_knowledge/share_minutes",
+      "result": {
+        "$ref": "#/$defs/Done"
       },
       "scope": "local"
     },

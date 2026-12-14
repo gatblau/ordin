@@ -20,7 +20,12 @@ pub const DESCRIPTION_FILE: &str = "ordin-team-workspace.json";
 /// The folder format this build writes and reads (TK-TR-1, TK-TR-2).
 pub const FOLDER_FORMAT: u64 = 2;
 /// The description format this build writes and reads.
-pub const DESCRIPTION_FORMAT: u8 = 1;
+pub const DESCRIPTION_FORMAT: u8 = 2;
+/// The format of a description without `principles` (TW-SY-29 item 2).
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-29
+pub const DESCRIPTION_FORMAT_PLAIN: u8 = 1;
+/// At most 20 principles and 20 boundaries, each 1–300 characters (WorkspaceService.md WS-PR-4).
+pub const MAX_PRINCIPLES: usize = 20;
 /// Every item file (§3).
 pub const ITEM_MAX_BYTES: usize = 65_536;
 /// A page file: 1 MiB + 4 KiB of header (§3).
@@ -40,6 +45,8 @@ pub const TEAM_CHANGES: &[&str] = &[
     "agent_removed",
     "access_changed",
     "results_place_changed",
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-30
+    "principles_changed",
     // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-7
     "page_changed",
     "workflow_changed",
@@ -49,6 +56,9 @@ pub const TEAM_CHANGES: &[&str] = &[
     // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-20
     "dashboard_changed",
     "dashboard_removed",
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-32
+    "minutes_changed",
+    "minutes_removed",
 ];
 /// At most 100 places and 50 agents in a description (Configuration additions).
 pub const MAX_PLACES: usize = 100;
@@ -147,6 +157,10 @@ pub enum PathKind {
     Dashboard {
         key: String,
     },
+    /// `minutes/<key>.json` (TW-SY-31).
+    Minutes {
+        key: String,
+    },
     /// `agents/<format>/<path>`, `<format>` `ordin` or `apm` (TW-SY-15).
     Agent {
         format: String,
@@ -203,6 +217,15 @@ pub fn classify(path: &str) -> Option<PathKind> {
             .strip_suffix(".json")
             .filter(|k| k.len() == 36 && !k.contains('/'))
             .map(|key| PathKind::Dashboard {
+                key: key.to_owned(),
+            });
+    }
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-31
+    if let Some(name) = path.strip_prefix("minutes/") {
+        return name
+            .strip_suffix(".json")
+            .filter(|k| k.len() == 36 && !k.contains('/'))
+            .map(|key| PathKind::Minutes {
                 key: key.to_owned(),
             });
     }
@@ -624,6 +647,29 @@ pub struct TeamWorkspaceFile {
     pub places: Vec<TeamPlaceEntry>,
     pub agents: Vec<TeamAgentEntry>,
     pub results: TeamResultsEntry,
+    /// TW-SY-29: the workspace's principles and boundaries; absent in a format 1 description.
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-29
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub principles: Option<TeamPrinciplesEntry>,
+}
+
+/// TW-SY-29: the two lists in a person's order; the autonomy switch is never written here.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamPrinciplesEntry {
+    pub principles: Vec<String>,
+    pub boundaries: Vec<String>,
+    pub changed_by: String,
+    pub changed_at: Timestamp,
+}
+
+/// The format a description is written with (TW-SY-29 item 2).
+pub fn description_format(principles: Option<&TeamPrinciplesEntry>) -> u8 {
+    if principles.is_some() {
+        DESCRIPTION_FORMAT
+    } else {
+        DESCRIPTION_FORMAT_PLAIN
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -832,7 +878,7 @@ pub fn description_ok(f: &TeamWorkspaceFile) -> bool {
     let mut unique = place_keys.clone();
     unique.sort_unstable();
     unique.dedup();
-    if f.format != DESCRIPTION_FORMAT
+    if f.format != description_format(f.principles.as_ref())
         || !uuid_v7_text(&f.workspace_key)
         || !text_ok(&f.name, 1, 80)
         || !login_ok(&f.name_changed_by)
@@ -882,7 +928,17 @@ pub fn description_ok(f: &TeamWorkspaceFile) -> bool {
             }
             _ => false,
         };
-    places_ok && agents_ok && results_ok
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-29
+    let principles_ok = f.principles.as_ref().is_none_or(|p| {
+        login_ok(&p.changed_by)
+            && p.principles.len() <= MAX_PRINCIPLES
+            && p.boundaries.len() <= MAX_PRINCIPLES
+            && p.principles
+                .iter()
+                .chain(&p.boundaries)
+                .all(|t| text_ok(t, 1, 300))
+    });
+    places_ok && agents_ok && results_ok && principles_ok
 }
 
 /// An activity file read strictly (Shared Context 2): `TEAM_FILE_UNREADABLE` at its path otherwise.
@@ -1026,6 +1082,47 @@ pub fn parse_dashboard(bytes: &[u8]) -> Result<TeamDashboardFile, ()> {
         text_ok(&r.title, 1, 200) && (1..=39).contains(&r.refreshed_by.chars().count())
     });
     if f.format != 1 || !text_ok(&f.name, 1, 80) || !login_ok(&f.changed_by) || !report_ok {
+        return Err(());
+    }
+    Ok(f)
+}
+
+/// `minutes/<key>.json` at most 2 MiB (TW-SY-31 item 3).
+pub const TEAM_MINUTES_FILE_MAX_BYTES: u64 = 2_097_152;
+
+/// `minutes/<key>.json`, fields in this order (TW-SY-31 item 3). The recording never travels.
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-31
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct TeamMinutesFile {
+    /// 1; a newer number → `TEAM_WS_MINUTES_NOT_TAKEN` at its path.
+    pub format: u32,
+    /// 1 to 120 characters, as the Journal's `minutes.title`.
+    pub title: String,
+    pub source: ordin_types::wire::minutes::MinutesSource,
+    /// 1 to 255 characters.
+    pub source_name: String,
+    /// Markdown, 1 byte to 1 MiB.
+    pub body: String,
+    pub kept_at: Timestamp,
+    pub edited_at: Option<Timestamp>,
+    /// The GitHub login of the person whose share wrote this version.
+    pub changed_by: String,
+}
+
+pub fn minutes_path(key: &str) -> String {
+    format!("minutes/{key}.json")
+}
+
+/// TW-SY-32 step 1: parsed and checked; `Err` for an unreadable file or a `format` above 1.
+pub fn parse_minutes(bytes: &[u8]) -> Result<TeamMinutesFile, ()> {
+    let f: TeamMinutesFile = serde_json::from_slice(bytes).map_err(|_| ())?;
+    if f.format != 1
+        || !text_ok(&f.title, 1, 120)
+        || !text_ok(&f.source_name, 1, 255)
+        || f.body.is_empty()
+        || f.body.len() > 1_048_576
+        || !login_ok(&f.changed_by)
+    {
         return Err(());
     }
     Ok(f)

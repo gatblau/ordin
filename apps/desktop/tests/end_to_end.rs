@@ -48,7 +48,7 @@ use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
 
 /// The Claude Code version this job holds the program to (the harness job's).
-const PINNED: &str = "2.1.316";
+const PINNED: &str = "2.1.323";
 const FAKE_KEY: &str = "sk-ant-not-a-real-key";
 /// The ten model files (OrdinDesktop.md DSK-MD-1).
 const MODEL_FILES: [&str; 10] = ordin_desktop::memory_models::MODEL_FILES;
@@ -686,7 +686,7 @@ fn step(n: u32, name: &str, started: Instant) {
 // ---------------------------------------------------------------------------------------------
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "end-to-end job: needs Claude Code 2.1.316 and the memory models"]
+#[ignore = "end-to-end job: needs Claude Code 2.1.323 and the memory models"]
 async fn a_person_goes_through_the_r1_journeys_end_to_end() {
     let _ = tracing_subscriber::fmt()
         .with_writer(std::io::stderr)

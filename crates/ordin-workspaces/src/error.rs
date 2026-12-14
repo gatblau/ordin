@@ -60,6 +60,7 @@ pub const ALL_CODES: &[&str] = &[
     "WS_ORIGIN_INVALID",
     "WS_OWN_FOLDER_FAILED",
     "WS_PLACE_REFUSED",
+    "WS_PRINCIPLES_INVALID",
     "WS_RESULT_PATH_INVALID",
     "WS_RESULT_PATH_TAKEN",
     "WS_SOURCE_ACCESS_DENIED",
@@ -103,6 +104,10 @@ pub enum WorkspaceError {
     // spec: ordin-desktop/components/WorkspaceService#WS-SY-4
     #[error("WS_DOCUMENTS_FOLDER_NOT_FOUND")]
     DocumentsFolderNotFound,
+    /// WS-PR-4: a principle or boundary empty after trimming, over 300 characters, or a list over 20.
+    // spec: ordin-desktop/components/WorkspaceService#WS-PR-7
+    #[error("WS_PRINCIPLES_INVALID")]
+    PrinciplesInvalid,
     #[error("WS_PLACE_REFUSED")]
     PlaceRefused { cause: &'static str },
     #[error("WS_SOURCE_SIGN_IN_NEEDED")]
@@ -198,6 +203,7 @@ impl WorkspaceError {
             WorkspaceError::CommitNotConfirmed => "WS_COMMIT_NOT_CONFIRMED",
             WorkspaceError::FolderTooLarge => "WS_FOLDER_TOO_LARGE",
             WorkspaceError::DocumentsFolderNotFound => "WS_DOCUMENTS_FOLDER_NOT_FOUND",
+            WorkspaceError::PrinciplesInvalid => "WS_PRINCIPLES_INVALID",
             WorkspaceError::PlaceRefused { .. } => "WS_PLACE_REFUSED",
             WorkspaceError::SourceSignInNeeded => "WS_SOURCE_SIGN_IN_NEEDED",
             WorkspaceError::SourceNotConfigured => "WS_SOURCE_NOT_CONFIGURED",

@@ -169,7 +169,7 @@ None. The Agent Model reads no environment variable, organisation profile key or
 
 - **SA-CLOSE-01** (*chosen here*; closes the command-arguments gap) — A Command part's file may carry the front-matter key `argument-hint` (Claude Code's command front-matter key, a plain string such as `<suppliers> <quarter>`); `Manifest::argument_hint()` reads it so the Package Inspector can tell the Ordin Host what each command expects. Absent → `None`.
 - **SA-CLOSE-02** (*chosen here*) — A ToolBinding binding may carry `argumentPaths`, a list of JSON Pointers (RFC 6901) to the arguments a rule may test; two wildcard tokens are allowed: a whole token `[]` (every item of a list) and a final token `*` (every place below). This is ordin's addition to the agent format's binding shape; the earlier implementation ignores the key. Read into `ToolBindingSpec.argument_paths`.
-- **SA-CLOSE-03** (*chosen here*) — `OutputContract::read(manifest)` is the one typed reader of an OutputContract's `sections`; the Checker uses it for the dossier reader and the handover contract check.
+- **SA-CLOSE-03** (*chosen here*) — `OutputContract::read(manifest)` is the one typed reader of an OutputContract's `sections`; the Checker uses it for the role description reader and the handover contract check.
 - **SA-CLOSE-04** (*chosen here*, closing round K22) — `StagedPart` and `SourceOverride` are owned here (moved from the Resolver and Compiler, which re-exports them): the Authoring Service builds both for the Checker and has no edge to `ordin-resolver`.
 
 ## Public Interface
@@ -196,7 +196,7 @@ Every public item below, with the components that call it (Phase 3 reconciliatio
 | `DraftModel` trait, `FieldModel`, `GeneratedPart`, `ReusedPart` | Authoring Service (holds drafts and calls the model, R18) |
 | `Manifest::argument_hint` | Package Inspector (each task's `argument_hint`) |
 | `ToolBindingSpec.argument_paths` | Package Inspector (the Rules Engine's argument places, converted) |
-| `OutputContract`, `ContractSection` | Checker (`read_dossier`, `check_handover`) |
+| `OutputContract`, `ContractSection` | Checker (`read_role_description`, `check_handover`) |
 | `StagedPart`, `SourceOverride` | Authoring Service (builds them), Checker and Resolver and Compiler (consume them; the Resolver re-exports both) |
 | `testkit::ContractFixture`, `testkit::assert_part_source_contract` | Catalogue Service's test suite (every `PartSource` implementation passes it) |
 
@@ -950,7 +950,7 @@ pub trait DraftModel: Send + Sync {
     fn form(&self, kind: PartKind) -> serde_json::Value;
     /// A new part of `kind` (port of the earlier implementation's `init` command): version 1.0.0, status draft, empty body.
     fn scaffold(&self, kind: PartKind, name: &str, identifier: &str) -> Result<ModelPart, AmError>;
-    /// The agent draft as a Markdown write-up with the `role-dossier` section headings.
+    /// The agent draft as a Markdown write-up with the `role-description` section headings.
     fn render_write_up(&self, draft: &AgentDraft) -> String;
 }
 
@@ -1118,7 +1118,7 @@ selections:
     4. The SystemRole part: name `<draft.name> role`, description = `draft.purpose`, text = `render_write_up(draft)` without its `## evidence-index` section.
     5. The WorkspaceProfile part: name = `draft.name`, description = `draft.purpose`, version `1.0.0`, status `draft`, `systemRole` = the system role identifier, and, for every generated and reused part in input order (reused first), its identifier appended under the relation key for its kind: Rule → `defaultRules`, Skill → `skills`, Command → `commands`, Capability → `capabilities`, ContextResource → `contextResources`, ToolBinding → `toolBindings`, OutputContract → `outputContracts`, Memory → `memory` (a second Memory → `AM_DRAFT_KIND_NOT_COMPOSABLE`), ControlLoop → `controlLoop` (a second → the same error), PracticePack → `fixedPracticePacks` as a `Pack` entry, OperatingMode → `allowedOperatingModes`. Any other reused kind → `AM_DRAFT_KIND_NOT_COMPOSABLE`. Identifiers are de-duplicated, first occurrence kept.
     6. Return `[workspace, system role, generated parts in input order]`.
-18. **Draft model: write-up.** `render_write_up(draft)` emits Markdown with the `role-dossier` OutputContract's section names as level-2 headings, in the contract's order, writing only sections the draft has content for: `# <name>`; `## role-identity` = `purpose`; `## responsibilities` = one bullet per `jobs[].text`; `## outputs-artefacts` = one bullet per `tasks` entry; `## decisions-owned` = bullets "Will: …" per `will`, then "Won't: …" per `wont`; `## tools-systems` = one bullet per `needs` entry. Sections without a draft field (`triggers-inputs`, `collaborators-handoffs`, `cadence-rhythm`, `success-measures`, `failure-modes`, `vocabulary`, `evidence-index`) are not written, so the gap check reports them. Line endings LF; one trailing newline.
+18. **Draft model: write-up.** `render_write_up(draft)` emits Markdown with the `role-description` OutputContract's section names as level-2 headings, in the contract's order, writing only sections the draft has content for: `# <name>`; `## role-identity` = `purpose`; `## responsibilities` = one bullet per `jobs[].text`; `## outputs-artefacts` = one bullet per `tasks` entry; `## decisions-owned` = bullets "Will: …" per `will`, then "Won't: …" per `wont`; `## tools-systems` = one bullet per `needs` entry. Sections without a draft field (`triggers-inputs`, `collaborators-handoffs`, `cadence-rhythm`, `success-measures`, `failure-modes`, `vocabulary`, `evidence-index`) are not written, so the gap check reports them. Line endings LF; one trailing newline.
 
 ## Data Model
 
@@ -1240,7 +1240,7 @@ Feature: Agent Model
     Then it fails with AM_FIELD_SHAPE_INVALID naming "argumentPaths"
 
   Scenario: Happy path — OutputContract sections
-    Given the role-dossier OutputContract
+    Given the role-description OutputContract
     When OutputContract::read is called and sections are listed
     Then the first section is "role-identity" and each section carries required, evidence_threshold and derived
 
@@ -1567,3 +1567,26 @@ Unchanged in kind: two more readers over keys already parsed, and one linear sca
 ### Gaps
 
 None.
+
+## Amendment 2026-12-14 — An agent that holds the conversation directly (AM-DC-1 to AM-DC-3) (ADR-142; Draft)
+
+> **Status:** Draft, 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15). **Mode:** greenfield. **derivedFromHld:** 0.99.15. Extends step 15 (`form(kind)`, WorkspaceProfile `spec`) and the WorkspaceProfile's typed reader (step 7). Counterparts: OrdinHost.md OH-DC-1; Checker.md CHK-DC-1; AuthoringService.md AB-23.
+
+- **AM-DC-1 The key.** A WorkspaceProfile's `spec` may carry `conversation`, a string, one of `direct` or `mediated`; absent reads as `mediated`. `direct` declares that the agent holds the workspace's conversation in Ordin's place when Ordin hands it over, and that Ordin does not answer its questions (ADR-142 items 2 and 3). The typed reader exposes it as `WorkspaceProfileSpec.conversation: ConversationStyle` with `#[serde(rename_all = "snake_case")] pub enum ConversationStyle { Mediated, Direct }`, default `Mediated`.
+- **AM-DC-2 The form.** `form(WorkspaceProfile)` gains `conversation` with `enum: ["direct", "mediated"]`.
+- **AM-DC-3 Reading other values.** Any other value is a read error `AM_FIELD_SHAPE_INVALID` at `/spec/conversation` (the existing field-shape code); the part is not loaded.
+
+```gherkin
+Feature: The conversation key (AM-DC-1 to AM-DC-3)
+  Scenario: Happy path — direct
+    Given a WorkspaceProfile with "conversation: direct"
+    Then its spec reads ConversationStyle::Direct
+  Scenario: Edge — absent
+    Given a WorkspaceProfile with no conversation key
+    Then its spec reads ConversationStyle::Mediated
+  Scenario: Error — unknown value
+    Given "conversation: sometimes"
+    Then reading fails with AM_FIELD_SHAPE_INVALID at /spec/conversation
+```
+
+**Gaps:** None.

@@ -377,6 +377,7 @@ mod tests {
                             question: long,
                             choices: Vec::new(),
                             allow_other: true,
+                            recommended: None,
                         }),
                         author: None,
                     },

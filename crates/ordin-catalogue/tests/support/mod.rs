@@ -336,6 +336,9 @@ impl GithubAccess for StubGithub {
     async fn close(&self, _h: &str, _r: &str, _n: u64) -> Result<(), GithubError> {
         unused()
     }
+    async fn delete_branch(&self, _h: &str, _r: &str, _b: &str) -> Result<(), GithubError> {
+        unused()
+    }
     async fn reviewers(
         &self,
         _h: &str,

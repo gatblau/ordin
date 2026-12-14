@@ -311,7 +311,7 @@ sequenceDiagram
 - **Trigger:** an engineer asks an agent for a change in an open project.
 - **Result:** the accepted changes are in the working tree, and committed and pushed by the engineer. Rejected changes are reverted. Every edit, check and decision is in the journal.
 - **Error posture:**
-  - A check command fails: the output goes to the agent, whose loop decides whether to try again within its limits (AgentWright's run-until-check loop stops at its round or time limit, or on the same failure twice).
+  - A check command fails: the output goes to the agent, whose loop decides whether to try again within its limits (the run-until-check loop stops at its round or time limit, or on the same failure twice).
   - The working tree changed under the agent (the engineer edited the same file): the change review shows both, and the agent's change is not applied over the engineer's unless the engineer chooses **Use the agent's** for that part.
   - The push is refused (no permission, or the remote moved on): the engineer is told plainly and the commit stays local.
   - A GitHub operation kind with approval switched off runs without asking; it is still journalled, and the engineer sees it in the project's activity. Kinds the organisation profile marks as always approved cannot be switched off.
@@ -1222,7 +1222,7 @@ sequenceDiagram
         P->>SH: answer, in words or with a button
     end
     AM->>AU: role write-up (structured fields, never files)
-    AU->>CS: gap check on the write-up, read against the role-dossier contract
+    AU->>CS: gap check on the write-up, read against the role-description contract
     CS-->>AU: parts to reuse, gaps to draft
     OH->>AU: run the Foundry on the write-up (ordin's action)
     AU->>CK: generate the files from the fields, apply the wording rules, check
@@ -2410,3 +2410,17 @@ Trigger: the person chooses **Try it here** on a suggestion. Flow: Screens → S
 ### Sequence: Add a repository from GitHub (*added in revision 0.79.0, ADR-129*)
 
 Trigger: the person chooses **A code repository on GitHub** in *Add to this workspace*. Flow: Screens → Service API `projects.remote_branches` → Project Service lists the remote's branches (anonymous first, then the person's GitHub sign-in) → the person picks the branch and, optionally, another folder → `projects.start_clone` → Project Service downloads into a hidden partial folder, then renames it into place and records it → Screens poll `projects.clone_progress` → `workspaces.add_link` as a code repository → *Added*. Error posture: any failure or Stop removes the partial folder and links nothing; sign-in needed sends the person to Settings › Sign-ins. On removal: `projects.clone_removal_facts` → keep (default) or `projects.delete_downloaded_copy` to the bin, refused while another workspace links the folder.
+
+### Sequence: Interview the person and build an agent (*added in revision 0.99.15, ADR-142*)
+
+Trigger: the person asks Ordin to make an agent, or to interview them about their role. Flow:
+
+1. Ordin offers the agent builder and, on the person's yes, hands the conversation to it (Ordin Host). The conversation shows one sentence naming the agent builder and the return action. The journal records the hand-over.
+2. The agent builder asks one question per turn. Each answer goes through the authoring tools to the Authoring Service, which files it under its section, recomputes every section's state (missing, partial, complete) and names the next section to ask about. A section is complete only after the person confirms a read-back. Ordin does not answer any question.
+3. The person may pause at any turn. The description is saved in the workspace; a later conversation resumes it, and the Authoring Service recomputes the states from the saved description.
+4. When every required section is complete, the builder reviewer reads the description cold, in its own read-only session. The agent builder asks the person one plain question per finding, for at most two rounds.
+5. On the person's **Build it**, the Authoring Service opens a builder run. Each round: the agent builder drafts parts as structured fields; fixed code writes them and runs the deterministic checks; the builder reviewer judges every part and the whole agent. Failed parts are redrafted in the next round with the reviewer's feedback.
+6. The run ends when every part passes, or stops on the round cap, a criterion failing twice in a row, or a missing fact. The Authoring Service renders the run report.
+7. The person returns to Ordin, or the agent builder hands back when the run ends. Ordin receives a summary and references, and reports the result. Publishing follows ADR-084 unchanged.
+
+Failure branches: the person refuses an answer twice → the interview stops with the open questions listed and nothing is built; a description that contradicts itself about authority → the build stops with both statements quoted; the reviewer cannot start → the run stops and says so, and no part is accepted without a verdict.

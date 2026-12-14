@@ -385,6 +385,11 @@ impl DesktopServiceApi {
         // The value was checked against the same bounds, so a refusal here is not expected; it is
         // logged and the saved value is given again at the next start.
         // spec: ordin-desktop/components/OrdinDesktop#DSK-MEM-1
+        // DSK-AU-2: Ordin Host follows the app's switch from the next member question.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-AU-2
+        if let (Some(on), Some(host)) = (changed.autonomy, &self.modules.ordin_host) {
+            host.set_autonomy_enabled(on);
+        }
         if let (Some(m), Some(memory)) = (changed.memory, &self.modules.memory) {
             if let Err(e) = memory.set_settings(m.settings()) {
                 tracing::warn!(
@@ -1232,6 +1237,37 @@ macro_rules! answer {
             .map_err(|e| $api.module_error(e))?;
         Ok(ordin_service_api::Done {})
     }};
+    // `crews.choose_differently`: the Crew Orchestrator's `choose_differently` (SVC-AU-2, DSK-AU-3).
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-AU-3
+    ($api:expr, $ctx:expr, $input:expr, crews_choose_differently) => {{
+        let _ = $ctx;
+        let input = $input;
+        let orchestrator = $api.handle(&$api.modules.orchestrator)?;
+        let choice = match input.choice {
+            ordin_service_api::commands::crews::ChangedChoice::Option { option } => {
+                ordin_crew_orchestrator::ChangedChoice::Option { option }
+            }
+            ordin_service_api::commands::crews::ChangedChoice::Other { text } => {
+                ordin_crew_orchestrator::ChangedChoice::Other { text }
+            }
+        };
+        let delivered = orchestrator
+            .choose_differently(input.crew_run_id, input.decision_id, choice)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        Ok(
+            ordin_service_api::commands::crews::CrewsChooseDifferentlyResult {
+                delivered: match delivered {
+                    ordin_crew_orchestrator::ChangeDelivery::Told => {
+                        ordin_service_api::commands::crews::ChangeDelivery::Told
+                    }
+                    ordin_crew_orchestrator::ChangeDelivery::StepRedone => {
+                        ordin_service_api::commands::crews::ChangeDelivery::StepRedone
+                    }
+                },
+            },
+        )
+    }};
     // `crews.continue`: `continue_crew` with the coordinator from the Ordin Host's `coordinator()`.
     ($api:expr, $ctx:expr, $input:expr, crews_continue) => {{
         let _ = $ctx;
@@ -1930,6 +1966,14 @@ macro_rules! answer {
     ($api:expr, $ctx:expr, $input:expr, team_knowledge_copy_folder) => {{
         let _ = $ctx;
         $api.tk_copy_folder($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_minutes_shared) => {{
+        let _ = $ctx;
+        $api.tk_minutes_shared($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_share_minutes) => {{
+        let _ = $ctx;
+        $api.tk_share_minutes($input).await
     }};
     // The `minutes.*` commands (DSK-MIN-1 to DSK-MIN-5), in `service_api/minutes.rs`.
     ($api:expr, $ctx:expr, $input:expr, minutes_status) => {{

@@ -494,6 +494,14 @@ pub trait GithubAccess: Send + Sync {
     /// Returns whether it merged.
     async fn merge(&self, host: &str, repository: &str, number: u64) -> Result<bool, GithubError>;
     async fn close(&self, host: &str, repository: &str, number: u64) -> Result<(), GithubError>;
+    /// Deletes `branch` on the host; the caller decides which branch may go.
+    // spec: ordin-desktop/components/ProjectService#PRJ-DH-10
+    async fn delete_branch(
+        &self,
+        host: &str,
+        repository: &str,
+        branch: &str,
+    ) -> Result<(), GithubError>;
     async fn reviewers(
         &self,
         host: &str,

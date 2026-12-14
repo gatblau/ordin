@@ -93,6 +93,8 @@ uuid_id!(
     ArtefactId,
     CrewCharterId,
     CrewRunId,
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-AU-1
+    DecisionId,
     WorkflowId,
     ReportId,
     DashboardId,

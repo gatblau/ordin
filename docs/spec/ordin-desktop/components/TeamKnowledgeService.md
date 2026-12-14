@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · added January 2026 (ADR-103, decision 83) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended January 2026 (ADR-118; Approved by the user January 2026) · amended January 2026 (a team workspace, ADR-121; Approved by the user January 2026) · amended January 2026 (user decision: Change… after sharing, results to SharePoint and Confluence, the GitHub login)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.99.2
+> **derivedFromHld:** 0.99.14
 > **Crate:** `ordin-team-knowledge` · **Build phase:** 8 · **Programs:** D P
 > **Dependencies:** Memory Service, Knowledge Service, Push Service, Project Service, Workspace Service, Identity and Credentials, Journal; Organisation Profile through the program (amendment January 2026); Package Catalogue, Catalogue Service, Package Inspector and Session Supervisor through the program (amendment January 2026, ADR-121)
 
@@ -3357,3 +3357,325 @@ Feature: Team Knowledge Service — a dashboard's replaced entry (TW-SY-20)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-13 — A review closed without merging releases its share; approval comes first (TW-SY-21, TW-SY-22) (decision 112, revision 0.99.6; ScreensModule.md SM-TW-SY-12; ServiceApi.md SVC-TW-SY-6; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes, add the sync fixes to phase 20"). **derivedFromHld:** 0.99.6. Source: decision 112. A smoke test found a team workspace that never synced again: its first share's review request stayed open, the share stayed `waiting_review`, TW-SY-4 refused every later share, and the panel showed "waiting for review" without the approval the workspace also lacked. Additive; every other rule stays in force.
+
+### Ports (additions)
+
+`TeamRepos` gains `pull_request_state(host, repository, number) -> Result<PullRequestState, GithubError>` (`open`, `closed`, `merged`), read through GithubAccess `pull_request`.
+
+### Internal Logic (additions)
+
+- **TW-SY-21 A review request closed without merging.** In §G's settle step, a share in `waiting_review` whose branch does not yet hold every planned blob and which carries a `pull_request` is checked with `pull_request_state`. `closed` → the share becomes `rejected` (no result code), `team.share_closed_unmerged` is logged with `share_id`, the person is told as for a rejected share, and the workspace is marked changed, so what it carried is shared again at the next cycle. `open`, `merged`, or any error → nothing changes (a merged request settles once the branch holds the files). `review_address(ws)` returns the `pull_request.url` of the workspace's open share in `waiting_review`, or none. In TW-SY-11, `needs_approval` ranks above `waiting_for_review`: nothing is shared before the person approves.
+- **TW-SY-22 The cycle log.** `team.sync_cycle` carries `to_share` — whether the cycle found anything to share — in place of a fixed `shared = false`.
+
+### Error Table (no new code)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The review state cannot be read (network, sign-in, a host other than GitHub) | share unchanged; checked again next cycle | — | — |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Team Knowledge Service — a closed review releases its share (TW-SY-21)
+
+  Scenario: Edge case — the review request is closed without merging (TW-SY-21)
+    Given W's share waits for review on request 1 and the branch lacks its files
+    And request 1 is closed without merging
+    When W's next check runs
+    Then the share is rejected, W is marked changed, and TW-SY-4 allows a new share
+
+  Scenario: Edge case — approval missing while a review waits (TW-SY-21)
+    Given W has no standing approval and a share waits for review
+    Then W's sync state is needs_approval
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — Joining is the consent to sync (TW-SY-23, TW-SY-24) (decision 113, revision 0.99.7; PushService.md PSH-SY-6; ScreensModule.md SM-TW-SY-13; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("remove the separate sync approval"). **derivedFromHld:** 0.99.7. Source: decision 113, ADR-141 item 7. A smoke test found a team workspace, made a team workspace on 2026-12-11 before the `sync_approval_id` column existed, that asked again whether to keep it in step. Amends TW-SY-5 steps 3 and 4 and the rollback note of the TW-SY amendment ("no backfill"); every other rule stays in force.
+
+### Internal Logic (amended and added)
+
+- **TW-SY-23 Opening is the consent** (replaces TW-SY-5 steps 3 and 4).
+  1. **Open a team workspace….** After the get of TW-C step 4.6 ends, with access `ReadWrite`: `push.record_team_sync_consent(TeamSyncProposal { workspace_id, host, repository, card })` with TW-SY-5 step 3's card (PushService.md PSH-SY-6). On `Ok(approval_id)`: `sync_approval_id = approval_id`, `sync_approved_at = now`, `workspace_changed`, and a workspace with unsent changes is marked changed (TW-SY-3). A `PushError` → `TEAM_PUSH_FAILED` is logged as `team.sync_card_failed`; the workspace stays `needs_approval`. With access `ReadOnly` nothing is recorded.
+  2. **Turn on syncing** (`keep_in_step`): not a team workspace → `TEAM_WS_NOT_TEAM`; `sync_approval_id` already set → the status as it is; access `ReadOnly` → `TEAM_READ_ONLY`. Otherwise step 1's recording; returns the status (`sync.state` is no longer `needs_approval`).
+  3. Start and **Share as a team workspace…** are unchanged: the first share's card (TW-SY-5 step 2) is the consent.
+- **TW-SY-24 An earlier team workspace adopts its consent.** At `run` (TW-SY-3 step 1, before each workspace's get), for each `team_workspaces` row in state `team` with `sync_approval_id` NULL and access `ReadWrite`: TW-SY-23 step 1's recording. Success logs `team.sync_consent_adopted`; a failure logs `team.sync_consent_failed` with its code and is tried again at the next `run`. The SQL migration adds no backfill: the standing approval must be an Approved approval of action "Keep a team workspace in step" (PSH-SY-1), which only the Approval Service records.
+
+### Error Table (no new code)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The consent cannot be recorded (Approval Service refused) | workspace stays `needs_approval`; tried again at next `run` or on **Turn on syncing** | `TEAM_PUSH_FAILED` | the status |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Team Knowledge Service — joining is the consent (TW-SY-23, TW-SY-24)
+
+  Scenario: Happy path — opening records the standing approval
+    Given a team folder W with read-write access
+    When the person opens W as a team workspace
+    Then sync_approval_id is set and no card waits in Needs you
+
+  Scenario: Happy path — an earlier team workspace adopts its consent
+    Given W is in state team with sync_approval_id NULL and read-write access
+    When ordin starts
+    Then sync_approval_id is set and W's sync state is not needs_approval
+
+  Scenario: Edge case — read-only access
+    Given W is in state team with read-only access
+    When ordin starts
+    Then sync_approval_id stays NULL
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — Every change goes straight to the branch (TW-SY-25 to TW-SY-27) (decision 114, revision 0.99.8; ProjectService.md PRJ-DH-10; ScreensModule.md SM-TW-SY-14; ServiceApi.md SVC-TW-SY-7; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("I do not want PRs created by ordin, all changes should go into the main branch"). **derivedFromHld:** 0.99.8. Source: decision 114, ADR-141 item 8. A smoke test found a team repository holding an open review request and its branch, made by a share of 2026-12-12, that held back every later share. Replaces TW-SY-6's review fallback, TW-SY-21, and the `waiting_for_review` entry of TW-SY-11; every other rule stays in force.
+
+### Internal Logic (amended and added)
+
+- **TW-SY-25 No review branch** (replaces §E step 7 for every share, and TW-SY-6's fallback). `share_now` sets `review_branch = None` for every scope and never calls `branch_review_rules`. A non-fast-forward is rebuilt and sent again as §G step 5 says (PushService.md §I4–§I5). When the Push Service answers `TeamShareFailed { code: "PUSH_REVIEW_REQUIRED" }` (the host refused the push to a protected branch, PSH-SY-4), the share becomes `failed` with `result_code = "PUSH_REVIEW_REQUIRED"`, no other share is proposed, the workspace is marked changed so the next cycle tries the branch again, and `team.share_refused` is logged with `share_id`. No review request and no other branch is ever made. `PUSH_FORBIDDEN` keeps its mapping to `TEAM_READ_ONLY`.
+- **TW-SY-11 amended.** The entry "a share in state `waiting_review` → `waiting_for_review`" is replaced by "the workspace's latest share is `failed` with `result_code = "PUSH_REVIEW_REQUIRED"` → `push_refused`", at the same rank (after `needs_approval`, before `waiting_for_network`).
+- **TW-SY-26 A leftover review is released** (replaces TW-SY-21). In §G's settle step, a share in `waiting_review` is settled at once:
+  1. the branch holds every planned blob → `done` as §G step 2 says; otherwise → `rejected` (no result code), and the workspace is marked changed, so what it carried is shared to the branch at the next cycle;
+  2. then, when the share carries a `pull_request`, `close_pull_request(host, repository, number)` closes it (an error is logged as `team.review_cleanup_failed` with its code and is not retried), and the branch the request came from is deleted on the host when its name starts with `ordin/team-knowledge/` (a failure is logged the same way). A branch of any other name is left as it is.
+  3. `team.review_released` is logged with `share_id` and `settled` (`done` or `rejected`).
+  `review_address` is removed.
+- **TW-SY-27 The waiting log.** `team.sync_waiting` carries `state` as its wire name (`paused`, `sign_in_needed`, `read_only`, `needs_approval`, `push_refused`, `waiting_for_network`), never a debug rendering.
+
+### Error Table (no new code)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The host refuses a push to a protected branch | share `failed`; sync state `push_refused`; tried again at the next cycle | `PUSH_REVIEW_REQUIRED` (share result code) | the status |
+| A leftover review cannot be closed or its branch deleted | logged; the share is still released | none | — |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Team Knowledge Service — every change goes straight to the branch (TW-SY-25 to TW-SY-27)
+
+  Scenario: Happy path — a share is pushed to the branch
+    Given a team workspace W whose branch requires review
+    When W shares
+    Then the proposal carries no review branch
+
+  Scenario: Error — the host refuses the push
+    Given a team workspace W
+    When the Push Service answers PUSH_REVIEW_REQUIRED
+    Then the share is failed, no other share is proposed, and W's sync state is push_refused
+
+  Scenario: Edge case — a leftover review is released and cleaned up
+    Given a share of W in waiting_review with pull request 1 from ordin/team-knowledge/abc
+    When the next check runs and the branch does not hold its files
+    Then the share is rejected, pull request 1 is closed, the branch is deleted, and W is marked changed
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — A copied folder stays in sight (TW-SY-28) (decision 117, revision 0.99.11; ServiceApi.md SVC-TW-SY-8; ScreensModule.md SM-TW-SY-16; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, add both documents fixes"). **derivedFromHld:** 0.99.11. Source: decision 117, ADR-141 item 9. A smoke test found a linked local folder copied into a team workspace (TW-SY-9 step 3, WorkspaceService.md WS-SY-3) whose link was removed while its team copy had no place in the tree, so the documents looked lost. Additive; every other rule stays in force.
+
+- **TW-SY-28 The status names the team documents folders.** `TeamWorkspaceStatus` gains two lists, both read on every status:
+  1. `documents_folders: TeamDocumentsFolderView[]` (0–100): every live team documents folder of the workspace (WorkspaceService.md WS-SY-1 `team_documents_folders`), in its order (name, then key), each `{ key, place_id, name }`. A folder made here by a copy and one made by a get are both listed. When the Workspace Service answers an error, the list is empty and the error is logged as `team.documents_folders_unread` with its code; the status is still answered.
+  2. `folders_copied: TeamFolderCopied[]` (0–100): every row of `team_workspace_documents` with `state = 'copied'` whose `decided_at` is at most 14 days old and whose `key` is a live team documents folder, newest first, each `{ key, name, copied_at, left_here }`. `left_here` counts the problems of `team_knowledge_problems` whose path starts with `documents/{key}/` and whose last path segment is not a system file name: `.DS_Store`, `Thumbs.db`, `desktop.ini`, or a name starting with `._`.
+  Nothing is stored for either list, and no command is added.
+
+### Error Table (no new code)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The Workspace Service cannot list the team documents folders | the status, `documents_folders` and `folders_copied` empty | none (logged `team.documents_folders_unread`) | the status |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Team Knowledge Service — a copied folder stays in sight (TW-SY-28)
+
+  Scenario: Happy path — a copied folder is named in the status
+    Given a team workspace W whose linked local folder "neuralx-miniso" was copied into it today
+    When the status of W is read
+    Then documents_folders holds "neuralx-miniso" with its place
+    And folders_copied holds "neuralx-miniso" with left_here 0
+
+  Scenario: Edge case — only system files stayed behind
+    Given the copy of "neuralx-miniso" left ".DS_Store" and "notes/._a.md" on this computer
+    When the status of W is read
+    Then folders_copied holds "neuralx-miniso" with left_here 0
+
+  Scenario: Edge case — a copy older than 14 days
+    Given "neuralx-miniso" was copied into W 15 days ago
+    When the status of W is read
+    Then documents_folders holds "neuralx-miniso"
+    And folders_copied is empty
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — The principles and boundaries travel with the team workspace (TW-SY-29 to TW-SY-30) (decision 118, revision 0.99.12; WorkspaceService.md WS-PR-8; ScreensModule.md SM-AU-18; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, share the principles and keep the switch personal", then "boundaries must be shared too, same rules as principles"). **derivedFromHld:** 0.99.12. Source: decision 118, ADR-141 item 10. Additive to TW-A, TW-B and TW-D; every other rule stays in force.
+
+- **TW-SY-29 The description carries the principles and boundaries.** `ordin-team-workspace.json` gains one optional member, `principles`:
+  ```json
+  "principles": { "principles": ["…"], "boundaries": ["…"], "changed_by": "<login>", "changed_at": "<RFC 3339>" }
+  ```
+  1. Each list holds 0–20 texts in the order a person set, each 1–300 Unicode scalar values after NFC normalisation, with no control character; `changed_by` matches `LOGIN_PATTERN`. A `principles` member breaking any rule makes the description unreadable (`TEAM_WS_DESCRIPTION_UNREADABLE`), as for every other member.
+  2. A description that carries `principles` is written with `format: 2`; one without it keeps `format: 1`. This build reads both formats. A build from before this amendment reads a `format: 2` description as newer (`TEAM_WS_FORMAT_NEWER`) and asks its person to update, rather than dropping the lists.
+  3. The autonomy switch (WorkspaceService.md WS-PR-5) is never written to the description or to any other file of the team folder.
+  4. TW-B builds the local description's `principles` from WorkspaceService.md WS-PR-3 `principles(workspace_id)`: absent when both lists are empty and the synced description has no `principles`; otherwise both lists, with the synced stamps when the lists equal the synced ones, else this person's login and now. So a person's first share after this amendment writes their lists, and clearing both lists is shared as two empty lists.
+- **TW-SY-30 The lists are kept in step as one setting.** TW-D treats `principles` as one setting beside the name, places, agents and results, with the same three-way rule:
+  1. Taken from the team (R changed, L equal to S): this computer's lists are replaced with WorkspaceService.md WS-PR-8 `set_shared_principles`. The switch is not touched.
+  2. Both changed (R ≠ S and L ≠ S): the later share wins, as for every setting. L is kept and shared at this person's next share, and the colleague's change is recorded in Team activity as `replaced`, with `change: "principles_changed"`, `subject: "principles and boundaries"`, `by` the colleague and `replaced_by` this person.
+  3. First sync after this amendment (S has no `principles`, R has them): the team's lists win. They are taken as in step 1, and when this computer's lists were not empty and differ from R's, a `replaced` entry is recorded with `by` this person, `replaced_by` R's `changed_by`, and the same `change` and `subject`, so this person sees whose lists replaced theirs.
+  4. `principles_changed` is added to `TEAM_CHANGES`.
+  5. A refusal of `set_shared_principles` is logged `team.principles_not_taken { workspace_id, code }` and the synced description still takes R's setting, so the next get does not retry it forever.
+
+### Error Table (no new code)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A `principles` member breaks TW-SY-29 item 1 | the description is not read | `TEAM_WS_DESCRIPTION_UNREADABLE` | the problem, as today |
+| The Workspace Service refuses the team's lists | the get goes on | none (logged `team.principles_not_taken`) | — |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Team Knowledge Service — the principles and boundaries travel with the team workspace (TW-SY-29, TW-SY-30)
+
+  Scenario: Happy path — the lists round-trip through the description
+    Given a team workspace W with principles ["Customers first"] and boundaries ["No spend over 100"]
+    When W is shared
+    Then the description has format 2 and its principles hold both lists in order
+    And the description holds no autonomy switch
+
+  Scenario: Edge case — a description from before this amendment
+    Given a format 1 description with no principles member
+    When it is read
+    Then it is read with no principles
+    And this computer's lists are shared at the next share
+
+  Scenario: Happy path — a colleague's lists are taken
+    Given a colleague changed W's principles and this computer did not
+    When the team's changes are got
+    Then this computer's principles and boundaries equal the colleague's
+    And this computer's autonomy switch is unchanged
+
+  Scenario: Edge case — the first sync finds the team's lists
+    Given the synced description has no principles, the team's has ["A"] and this computer holds ["B"]
+    When the team's changes are got
+    Then this computer's principles are ["A"]
+    And Team activity says this person's "principles and boundaries" were replaced by the colleague
+
+  Scenario: Edge case — both changed
+    Given the colleague and this person both changed W's principles since the last sync
+    When the team's changes are got
+    Then this computer keeps its own lists
+    And Team activity records the colleague's change as replaced by this person
+```
+
+## Amendment 2026-12-14 — Minutes shared one meeting at a time (TW-SY-31 to TW-SY-32) (decision 119, revision 0.99.13; ServiceApi.md SVC-TW-SY-9; ScreensModule.md SM-TW-SY-17; KnowledgeService.md KS-TP-1; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, add items 1 to 4 and minutes"). **derivedFromHld:** 0.99.13. Source: decision 119, ADR-141 item 12. Additive to TW-SY-1 and TW-SY-16 to TW-SY-20; every other rule stays in force. Checked and unchanged by the same decision: linked places (TW-A step 4 already writes every shared link; the smoke-test workspace's three places were its own folder and its team copies), kept crews (a crew is kept as a workflow, OrdinHost.md "Reading taken for 1D item 10", and workflows travel by TW-SY-1), and a repository folder's *workflows may commit* (WorkspaceService.md, keyed by a `git_repository_folder` link, which TW-A step 4 keeps on this computer; sharing it needs a team name for the repository and waits for the person's decision, plan 41 FU-048).
+
+- **TW-SY-31 A meeting's minutes are shared only when the person chooses it.**
+  1. Table `team_shared_minutes (workspace_id, minutes_id, shared_at)`, primary key `minutes_id`, holds the minutes the person chose to share; none is shared by default. `team_workspace_minutes (workspace_id, key, minutes_id)` maps each shared meeting to its file key (a UUIDv7 made at its first share), as `team_workspace_dashboards` does. A minutes file's sync record has kind `minutes`; migration step 6 rebuilds `team_sync_files` to admit it, rows unchanged.
+  2. `set_minutes_shared(workspace_id, minutes_id, shared: bool)`: the workspace must be a team workspace in state `team` (else `TEAM_WS_NOT_TEAM`) and the minutes must be the workspace's (`TeamMinutes::list`, else `TEAM_WS_MINUTES_NOT_FOUND`). `true` inserts the row (idempotent); `false` deletes it. Either marks the workspace changed, so the next cycle shares it. `shared_minutes(workspace_id)` lists the shared ids.
+  3. The file is `minutes/<key>.json`, at most 2 MiB (`TEAM_MINUTES_FILE_MAX_BYTES = 2 097 152`), fields in this order: `format` (1), `title` (1–120 characters), `source` (`transcript_file`, `audio_file` or `recording`), `source_name` (1–255), `body` (Markdown, 1 byte to 1 MiB), `kept_at`, `edited_at` (or null), `changed_by` (a login). The recording itself never travels.
+  4. The share plan (TW-SY-1, after the dashboards): each shared minutes is written when its bytes differ from the folder's and its record; an unshared or removed minutes whose file is as last synced is deleted. Over 2 MiB or a refused read: left out, problem `TEAM_WS_MINUTES_NOT_TAKEN` at its path.
+- **TW-SY-32 A colleague's minutes are kept in step like a dashboard.**
+  1. Each `minutes/<key>.json` new or changed against its record is read; unreadable or `format` above 1 → problem `TEAM_WS_MINUTES_NOT_TAKEN`, tried again when it changes. Otherwise `TeamMinutes::keep(ws, existing, file)` writes it (a new minutes; or, for one already here, its body), the key's row is stored, and the minutes is marked shared on this computer too, so a later edit here travels back.
+  2. Changed here as well since the last sync (its digest — SHA-256 of the title, source, source name and body, each followed by a newline — differs from the record's): this computer's version is kept and shared at the next share, and the colleague's change is recorded in Team activity as `replaced` with `change: "minutes_changed"` and `subject` the minutes' title (TW-SY-20).
+  3. A file removed from the folder: unchanged here → the minutes is removed here (`TeamMinutes::remove`) and its rows deleted; changed here → kept, recorded `minutes_removed`, and shared again.
+  4. `minutes_changed` and `minutes_removed` are added to `TEAM_CHANGES`.
+- **Port.** `TeamMinutes` (implemented by the program over the Journal's `minutes` table, OrdinDesktop.md DSK-TW-SY-6): `list(ws) → [TeamMinutesHere { minutes_id, title, source, source_name, body, kept_at, edited_at }]`, `keep(ws, existing: Option<MinutesId>, TeamMinutesFile) → MinutesId`, `remove(minutes_id)`. Errors carry the Journal's code.
+
+### Error Table (added)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| `set_minutes_shared` on a workspace that is not a team workspace | `Err(permanent)` | `TEAM_WS_NOT_TEAM` | `{"error":"This workspace isn't a team workspace.","code":"TEAM_WS_NOT_TEAM","action":null}` |
+| `set_minutes_shared` names minutes the workspace does not hold | `Err(permanent)` | `TEAM_WS_MINUTES_NOT_FOUND` | `{"error":"Those minutes aren't in this workspace any more.","code":"TEAM_WS_MINUTES_NOT_FOUND","action":null}` |
+| A shared minutes over 2 MiB, or a colleague's file unreadable or newer | status `problems[]` | `TEAM_WS_MINUTES_NOT_TAKEN` | `{"error":"Those minutes couldn't be shared or brought here; they're unchanged on this computer.","code":"TEAM_WS_MINUTES_NOT_TAKEN","action":null}` |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Team Knowledge Service — minutes shared one meeting at a time (TW-SY-31, TW-SY-32)
+
+  Scenario: Happy path — minutes stay here until shared
+    Given a team workspace W with minutes M
+    When W is shared
+    Then the team folder holds no minutes file
+    When the person shares M with the team and W is shared
+    Then the team folder holds minutes/<key>.json with M's title and body
+
+  Scenario: Happy path — a colleague's shared minutes arrive
+    Given a colleague shared minutes N in W
+    When the team's changes are got
+    Then this computer holds minutes with N's title and body, marked shared
+
+  Scenario: Edge case — the person stops sharing
+    Given M is shared and its file is as last synced
+    When the person stops sharing M and W is shared
+    Then minutes/<key>.json is deleted from the team folder
+    And M stays on this computer
+
+  Scenario: Error case — minutes not in the workspace
+    When the person shares minutes that W does not hold
+    Then the answer is TEAM_WS_MINUTES_NOT_FOUND
+```
+
+
+## Amendment 2026-12-14 — Code repositories travel by their remote address (TW-SY-33) (decision 120, revision 0.99.14; WorkspaceService.md WS-CC-7; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, check and fix it"). **derivedFromHld:** 0.99.14. Source: decision 120, ADR-141 item 13. Additive to TW-A step 4 and TW-B. Finding that led to it: TW-A step 4 writes a link only when `place_kind_name` names its kind, and a code repository linked as a folder (`git_repository_folder`) has none, so a linked code repository never reached a colleague. Whether workflows may commit to a repository stays on each computer (WS-CC-1 to WS-CC-6): the person deferred sharing it (plan 41 FU-048).
+
+- **TW-SY-33 A linked code repository is shared by its remote address.**
+  1. When the description is rendered (TW-B step 1), each active `git_repository_folder` link whose folder has an `origin` remote on `https://<host>/<owner>/<name>` or `git@<host>:<owner>/<name>` (WorkspaceService.md WS-CC-7) is written as a place of kind `git_remote`, location `git:https://<host>/<owner>/<name>#<branch>:` — `<branch>` is the branch the folder's `HEAD` names, else `main` — and `display_name` the link's. Only this address travels: never the folder's path, a user part, a token or a query (the location passes `location_ok`).
+  2. The team's own repository (the binding's link) is never written. A repository already written as a `git_remote` link of the workspace, by the same `<host>/<owner>/<name>`, is written once, as that link's place; the folder adds nothing.
+  3. Its key is kept as every place's is (`team_workspace_places`, keyed by the folder link's id).
+  4. A colleague takes it as a `git_remote` link (TW-D step 3, unchanged): they clone it or sign in to it themselves. The Team activity line for a taken place is unchanged.
+  5. When a colleague removes the place, only its `team_workspace_places` row is deleted here: a repository folder link of this computer is never removed by a get.
+
+### Error Table (no new code)
+
+| Condition | Code | Retryable |
+|---|---|---|
+| A repository folder with no `origin`, or one on another kind of address | — (the folder is not written; `workspaces.repository_remote_unknown` is logged) | — |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Team Knowledge Service — code repositories travel by their remote address (TW-SY-33)
+
+  Scenario: Happy path — a linked code repository reaches a colleague
+    Given a team workspace W with a code repository folder whose origin is https://github.com/acme/portal.git on branch main
+    When W is shared
+    Then the description holds a place of kind git_remote at git:https://github.com/acme/portal#main:
+    And no place names the folder's path or a token
+    When a colleague gets W
+    Then the colleague's W has a git_remote link to that address
+
+  Scenario: Edge case — the team's own repository is not a place
+    Given W's team repository is linked as a folder too
+    When W is shared
+    Then no place names the team repository
+```

@@ -135,8 +135,8 @@ impl TeamPush for DesktopTeamPush {
         self.push.publish_copy(req).await
     }
     // spec: ordin-desktop/components/OrdinDesktop#DSK-TW-SY-1
-    async fn propose_team_sync(&self, p: TeamSyncProposal) -> Result<ApprovalId, PushError> {
-        self.push.propose_team_sync(p).await
+    async fn record_team_sync_consent(&self, p: TeamSyncProposal) -> Result<ApprovalId, PushError> {
+        self.push.record_team_sync_consent(p).await
     }
     async fn publish_result_standing(
         &self,
@@ -181,6 +181,30 @@ impl TeamWorkspaces for DesktopTeamWorkspaces {
     }
     async fn rename(&self, id: WorkspaceId, name: String) -> Result<Workspace, WorkspaceError> {
         self.workspaces.rename(id, name).await
+    }
+    async fn principles(
+        &self,
+        id: WorkspaceId,
+    ) -> Result<ordin_workspaces::WorkspacePrinciples, WorkspaceError> {
+        self.workspaces.principles(id).await
+    }
+    // spec: ordin-desktop/components/WorkspaceService#WS-CC-7
+    async fn team_repositories(
+        &self,
+        id: WorkspaceId,
+    ) -> Result<Vec<ordin_workspaces::TeamRepository>, WorkspaceError> {
+        self.workspaces.team_repositories(id).await
+    }
+    // spec: ordin-desktop/components/WorkspaceService#WS-PR-8
+    async fn set_shared_principles(
+        &self,
+        id: WorkspaceId,
+        principles: Vec<String>,
+        boundaries: Vec<String>,
+    ) -> Result<ordin_workspaces::WorkspacePrinciples, WorkspaceError> {
+        self.workspaces
+            .set_shared_principles(id, principles, boundaries)
+            .await
     }
     async fn move_to_bin(&self, id: WorkspaceId) -> Result<Workspace, WorkspaceError> {
         self.workspaces.move_to_bin(id).await
@@ -454,6 +478,103 @@ impl TeamDashboards for DesktopTeamDashboards {
     }
 }
 
+/// A team workspace's minutes over the Journal (OrdinDesktop.md DSK-TW-SY-6).
+pub struct DesktopTeamMinutes {
+    pub journal: Arc<ordin_journal::Journal>,
+}
+
+/// The Journal's code, unchanged (DSK-TW-SY-6).
+fn minutes_error(e: ordin_journal::JournalError) -> ordin_team_knowledge::TeamMinutesError {
+    ordin_team_knowledge::TeamMinutesError {
+        code: e.code(),
+        retryable: e.retryable(),
+    }
+}
+
+// spec: ordin-desktop/components/OrdinDesktop#DSK-TW-SY-6
+#[async_trait::async_trait]
+impl ordin_team_knowledge::TeamMinutes for DesktopTeamMinutes {
+    async fn list(
+        &self,
+        ws: WorkspaceId,
+    ) -> Result<Vec<ordin_team_knowledge::TeamMinutesHere>, ordin_team_knowledge::TeamMinutesError>
+    {
+        let mut out = Vec::new();
+        let mut cursor = None;
+        loop {
+            let page = self
+                .journal
+                .list_minutes(ws, cursor)
+                .await
+                .map_err(minutes_error)?;
+            for s in page.items {
+                if let Some(m) = self.journal.minutes(s.id).await.map_err(minutes_error)? {
+                    out.push(ordin_team_knowledge::TeamMinutesHere {
+                        minutes_id: m.id,
+                        title: m.title,
+                        source: m.source,
+                        source_name: m.source_name,
+                        body: m.body,
+                        kept_at: m.kept_at,
+                        edited_at: m.edited_at,
+                    });
+                }
+            }
+            match page.next_cursor {
+                Some(next) => cursor = Some(next),
+                None => return Ok(out),
+            }
+        }
+    }
+
+    async fn keep(
+        &self,
+        ws: WorkspaceId,
+        existing: Option<ordin_types::MinutesId>,
+        file: ordin_team_knowledge::TeamMinutesFile,
+    ) -> Result<ordin_types::MinutesId, ordin_team_knowledge::TeamMinutesError> {
+        if let Some(id) = existing {
+            let current = self
+                .journal
+                .minutes(id)
+                .await
+                .map_err(minutes_error)?
+                .ok_or(ordin_team_knowledge::TeamMinutesError {
+                    code: "JRNL_NOT_FOUND",
+                    retryable: false,
+                })?;
+            self.journal
+                .update_minutes_body(id, file.body, current.revision)
+                .await
+                .map_err(minutes_error)?;
+            return Ok(id);
+        }
+        self.journal
+            .keep_minutes(ordin_journal::NewMinutes {
+                workspace_id: ws,
+                title: file.title,
+                source: file.source,
+                source_name: file.source_name,
+                body: file.body,
+                recording: None,
+                run_id: None,
+            })
+            .await
+            .map(|m| m.id)
+            .map_err(minutes_error)
+    }
+
+    async fn remove(
+        &self,
+        minutes: ordin_types::MinutesId,
+    ) -> Result<(), ordin_team_knowledge::TeamMinutesError> {
+        self.journal
+            .remove_minutes(minutes)
+            .await
+            .map_err(minutes_error)
+    }
+}
+
 /// A team workspace's workflows over the Ordin Host's `workflows.*` (OrdinDesktop.md DSK-TW-SY-1;
 /// OrdinHost.md OH-TW-SY-1).
 pub struct DesktopTeamWorkflows {
@@ -613,6 +734,32 @@ impl TeamRepos for DesktopTeamRepos {
         branch: &str,
     ) -> Result<BranchReviewRules, GithubError> {
         GithubAccess::branch_review_rules(self.projects.as_ref(), host, repository, branch).await
+    }
+    async fn review_head(
+        &self,
+        host: &str,
+        repository: &str,
+        number: u64,
+    ) -> Result<String, GithubError> {
+        GithubAccess::pull_request(self.projects.as_ref(), host, repository, number)
+            .await
+            .map(|v| v.head)
+    }
+    async fn close_review(
+        &self,
+        host: &str,
+        repository: &str,
+        number: u64,
+    ) -> Result<(), GithubError> {
+        GithubAccess::close(self.projects.as_ref(), host, repository, number).await
+    }
+    async fn delete_branch(
+        &self,
+        host: &str,
+        repository: &str,
+        branch: &str,
+    ) -> Result<(), GithubError> {
+        GithubAccess::delete_branch(self.projects.as_ref(), host, repository, branch).await
     }
     async fn person(&self) -> Result<PersonProfile, CredError> {
         self.identity.person().await

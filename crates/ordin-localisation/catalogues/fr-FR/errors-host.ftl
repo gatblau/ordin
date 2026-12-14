@@ -30,6 +30,7 @@ error-oh-datastore-unavailable = ordin ne peut pas accéder à ses informations 
 error-oh-decision-kind-mismatch = Ce choix ne correspond pas à la question posée. Réessayez.
 error-oh-dependency-failed = Un agent n'était pas prêt à commencer le travail. Réessayez dans un instant.
 error-oh-draft-running = Un brouillon est déjà en cours de rédaction sur cet ordinateur. Attendez qu'il soit terminé.
+error-oh-estimate-unavailable = Aucune estimation n'est disponible pour le moment.
 error-oh-folder-not-linked = Ce dossier n'est pas lié à cet espace de travail. Liez-le d'abord.
 error-oh-input-invalid = Ce nom de fichier ou cette réponse n'est pas autorisé. Utilisez un nom plus court sans barres obliques, ou une réponse adaptée à la question.
 error-oh-input-missing = Une réponse obligatoire manque ; le démarrage n'a donc pas pu avoir lieu. Complétez-la, puis relancez.

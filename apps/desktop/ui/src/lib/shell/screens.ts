@@ -50,6 +50,8 @@ export const SCREEN_IDS = {
   crew: 'crew',
   // spec: ordin-desktop/components/ScreensModule#SM-TW-8
   teamActivity: 'team-activity',
+  // spec: ordin-desktop/components/ScreensModule#SM-AU-3
+  principles: 'principles',
 } as const;
 
 /** Title message ids of the fixed screens, used by the placeholder until a module registers the real one. */
@@ -74,6 +76,7 @@ export const FIXED_TITLES: Readonly<Record<string, string>> = {
   [SCREEN_IDS.run]: 'screen-run',
   [SCREEN_IDS.crew]: 'screen-crew',
   [SCREEN_IDS.teamActivity]: 'screen-team-activity',
+  [SCREEN_IDS.principles]: 'tree-principles',
 };
 
 const registry = new Map<string, ScreenDef>();

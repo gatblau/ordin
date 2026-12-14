@@ -3,6 +3,7 @@
 
 mod acceptance;
 mod acceptance_amendments;
+mod autonomy;
 mod error_table;
 mod facts_as_triples;
 mod memory_settings;
@@ -12,4 +13,6 @@ mod minutes;
 mod minutes_tools;
 mod smoke;
 mod support;
+mod task_autonomy;
 mod task_forms;
+mod triage;

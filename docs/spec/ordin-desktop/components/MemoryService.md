@@ -1,8 +1,8 @@
 # SPEC: Memory Service
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (rule Y; recall limits; as-built readings of Step 42) · amended 2026-01-28 (the memory models download on first use, MEM-MD-1 to MEM-MD-4; Approved by the user 2026-01-28) · amended January 2026 (ADR-118, ADR-120: facts as triples, the vocabulary, conflicts, passages and the diagram, MEM-TR-1 to MEM-TR-11, M-10; Approved by the user January 2026) · amended January 2026 (MEM-TR-9 an agent's link at most 0.85, MEM-TR-12 an agent ends only its own facts; Approved by the user January 2026) · amended January 2026 (MEM-TR-13, one claim per fact and a link word that is not a kind of note; user decision) · amended January 2026 (MEM-TR-13 (d), a kind-of-note word is refused when used by key too; user decision) · amended January 2026 (MEM-MD-4's sentence sends the person to no one; user decision)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (rule Y; recall limits; as-built readings of Step 42) · amended 2026-01-28 (the memory models download on first use, MEM-MD-1 to MEM-MD-4; Approved by the user 2026-01-28) · amended January 2026 (ADR-118, ADR-120: facts as triples, the vocabulary, conflicts, passages and the diagram, MEM-TR-1 to MEM-TR-11, M-10; Approved by the user January 2026) · amended January 2026 (MEM-TR-9 an agent's link at most 0.85, MEM-TR-12 an agent ends only its own facts; Approved by the user January 2026) · amended January 2026 (MEM-TR-13, one claim per fact and a link word that is not a kind of note; user decision) · amended January 2026 (MEM-TR-13 (d), a kind-of-note word is refused when used by key too; user decision) · amended January 2026 (MEM-MD-4's sentence sends the person to no one; user decision) · amended 2026-12-14 (MEM-MD-7, memory kept to a minimum; HLD decision 115; user decision)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.9
 > **Crate:** `ordin-memory-service` · **Build phase:** 5 · **Programs:** D P A
 > **Dependencies:** MCP Front, Journal
 
@@ -299,7 +299,7 @@ impl Service { pub async fn list_facts(&self, cx: CallContext<'_>, req: ListFact
 | `log_level` | from `ORDIN_LOG_LEVEL` |
 
 - Organisation profile, person settings: none read by this component.
-- Fixed constants (*chosen here*): `TENANT = "ordin"`; `IN_PROCESS_CLIENT = "ordin-in-process"`; memory scope key `ws:<WorkspaceId>` (desktop, personal server) and `scope:<ScopeId>` (agent profile); reconciler interval 2 s; retention sweep every 60 min; model idle unload after 10 min; statement 1–500 characters; `about` 1–200 characters; page section text 1–4,000 characters, at most 200 sections a page.
+- Fixed constants (*chosen here*): `TENANT = "ordin"`; `IN_PROCESS_CLIENT = "ordin-in-process"`; memory scope key `ws:<WorkspaceId>` (desktop, personal server) and `scope:<ScopeId>` (agent profile); reconciler interval 2 s; retention sweep every 60 min; model idle unload after 5 min (MEM-MD-7); statement 1–500 characters; `about` 1–200 characters; page section text 1–4,000 characters, at most 200 sections a page.
 
 ### 6. Bundled models (SA-MEM-01)
 
@@ -566,7 +566,7 @@ Ordin recall through the Ordin Host:
 
 1. Read the datastore from `journal.datastore()`: `Datastore::Sqlite(pool)` → `SqlPool::Sqlite`; `Datastore::Postgres(pool)` → `SqlPool::Postgres`. A program/datastore mismatch (`AgentScaled` with SQLite, or any other program with PostgreSQL) → `MEM_STARTUP_FAILED`, logged `memory.start_failed { reason: "datastore_mismatch" }`.
 2. Build `memory::config::Config` per *Shared Context* §5.
-3. Build the providers: `OnnxEmbedder` and `OnnxReranker` (this crate; implement `EmbeddingClient` and `RerankClient` over `fastembed`, loaded on first use, unloaded after 10 min without a call); `memory::providers::LocalPiiDetector` (`memory/src/providers/mod.rs:171`). A missing model file is checked now (file presence and SHA-256 against the build-time manifest) → `MEM_MODEL_UNAVAILABLE`, logged `memory.model_missing { file }`; the service still starts, with recall and remember answering `MEM_MODEL_UNAVAILABLE` until the next start. *(C-18: if the in-process provider cannot be used, `OnnxEmbedder`/`OnnxReranker` are replaced by the memory component's `HttpEmbeddingClient`/`HttpRerankClient` pointed at a loopback endpoint the core serves with a per-start random key — 2D-1e, SA-MEM-01; nothing else in this spec changes.)*
+3. Build the providers: `OnnxEmbedder` and `OnnxReranker` (this crate; implement `EmbeddingClient` and `RerankClient` over `fastembed`, loaded on first use, unloaded after 5 min without a call, MEM-MD-7); `memory::providers::LocalPiiDetector` (`memory/src/providers/mod.rs:171`). A missing model file is checked now (file presence and SHA-256 against the build-time manifest) → `MEM_MODEL_UNAVAILABLE`, logged `memory.model_missing { file }`; the service still starts, with recall and remember answering `MEM_MODEL_UNAVAILABLE` until the next start. *(C-18: if the in-process provider cannot be used, `OnnxEmbedder`/`OnnxReranker` are replaced by the memory component's `HttpEmbeddingClient`/`HttpRerankClient` pointed at a loopback endpoint the core serves with a per-start random key — 2D-1e, SA-MEM-01; nothing else in this spec changes.)*
 4. Build `SqlStorage::new(pool, 384)` and `InProcessAuthenticator` (§2); call `memory::embedded::build(config, deps)`.
 5. `storage.ensure_tenant_namespace("ordin")`, then `storage.ready()`: a stored embedding whose length ≠ 384 → `MEM_DIM_MISMATCH` (`memory.start_failed { reason: "dim_mismatch" }`) and the service refuses every call (re-embedding is the maintenance worker's `scan_reembed_candidates` path once the model version changes, not a start-time repair).
 6. Spawn, each under `shutdown`: `write_pipeline.run`, `maintenance.run_scheduler`, `maintenance.run_consumer`, the lease reaper (`reap_expired_leases` every `queue_reaper_secs` = 30 s), the reconciler (§6, every 2 s) and the retention sweep (§7, every 60 min). Each loop logs `memory.task_stopped { task }` on exit.
@@ -4397,3 +4397,39 @@ Feature: Recall by folder without Team Knowledge (MEM-RCF-1, MEM-RCF-2)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-14 — memory kept to a minimum (HLD decision 115)
+
+- **MEM-MD-7 How the models hold memory (user decision 2026-12-14).** Both models are built with these ONNX Runtime settings, the same on every platform:
+  1. Execution providers, in order: on macOS CoreML with static input shapes only (so no text-model node runs on it), then the CPU provider; elsewhere the CPU provider only. The CPU provider runs with its arena allocator off.
+  2. Intra-op threads: the smaller of the machine's available parallelism and `MODEL_THREADS = 2`.
+  3. Session settings: `session.intra_op.allow_spinning = 0`, `session.inter_op.allow_spinning = 0`, `session.disable_prepacking = 1`.
+  4. A model unused for `MODEL_IDLE_SECS = 300` (was 600) is dropped by the idle check, which runs every 60 s. A call holds its model's lock for the whole inference, so an unload waits for a running call; the next call after an unload loads the model again and succeeds.
+  5. *(FU-040, user decision 2026-12-14)* The two models load and unload separately. The embedder serves remember, page indexing and the query of a recall; the reranker loads only when a recall reaches step 5 with candidates (`memory/src/retrieval/mod.rs`), so embed-only work never loads it. The reranker is dropped after `RERANK_IDLE_SECS = 120` without a call, the embedder after `MODEL_IDLE_SECS`, each on its own; most of the time only the embedder is resident.
+  - Measured 2026-12-14 on Linux (glibc), real int8 models: the loaded pair adds 1,045 MB to the process (1,109 MB before these settings); three unload and reload cycles stay within 150 MB of the first load. §5's "≤ 400 MB with both models loaded" is not met by this pair: most of the footprint is the two multilingual tokenizers, which `fastembed` parses per model. Item 5 keeps the reranker out of the steady footprint (FU-040).
+  - Measured with item 5: the embedder alone adds 641 MB, both 1,019 MB. The 400 MB budget stays unmet with the embedder alone; sharing one tokenizer between the models is deferred (plan 41 FU-042).
+  - Tests (model job, `ORDIN_TEST_MODEL_DIR`): `the_reranker_loads_only_for_a_reranked_recall_and_unloads_on_its_own` (embedder only ≤ 700 MB over the process), `loaded_models_stay_under_the_ceiling_and_reloads_level_off` (ceiling 1,150 MB over the process before the first call; reloads within 150 MB) and `calls_during_unloads_all_succeed` (40 calls against 20 forced unloads, every call succeeds); unit `both_models_name_their_execution_provider` checks item 1 and the thread cap.
+
+```gherkin
+Feature: Memory kept to a minimum (MEM-MD-7)
+
+  Scenario: Happy path — an idle model is dropped
+    Given the embedding model was last used 5 minutes ago
+    When the idle check runs
+    Then the model is dropped and "memory.model_unloaded { model: embedding }" is logged
+
+  Scenario: Happy path — remembering never loads the reranker
+    Given no model is loaded
+    When a fact is remembered and embedded
+    Then the embedder is loaded and the reranker is not
+
+  Scenario: Happy path — the reranker unloads on its own
+    Given both models were loaded by a recall
+    When the reranker has had no call for 2 minutes and the embedder was used just now
+    Then the idle check drops the reranker and keeps the embedder
+
+  Scenario: Edge case — a call during an unload
+    Given a recall is embedding its query
+    When the idle check unloads the embedding model
+    Then the unload waits for the call, the call answers, and the next call loads the model again
+```

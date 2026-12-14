@@ -375,6 +375,31 @@ mod built {
                 .map_err(|e| self.module_error(e))?;
             self.team_status(s)
         }
+
+        // spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-9
+        pub(crate) async fn tk_minutes_shared(
+            &self,
+            i: api::TeamKnowledgeMinutesSharedInput,
+        ) -> Result<api::TeamMinutesShared, ServiceError> {
+            let minutes_ids = self
+                .team()?
+                .shared_minutes(i.ws)
+                .await
+                .map_err(|e| self.module_error(e))?;
+            Ok(api::TeamMinutesShared { minutes_ids })
+        }
+
+        // spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-9
+        pub(crate) async fn tk_share_minutes(
+            &self,
+            i: api::TeamKnowledgeShareMinutesInput,
+        ) -> Result<Done, ServiceError> {
+            self.team()?
+                .set_minutes_shared(i.ws, i.minutes_id, i.shared)
+                .await
+                .map_err(|e| self.module_error(e))?;
+            Ok(Done {})
+        }
     }
 }
 
@@ -420,5 +445,7 @@ mod absent {
         tk_resume_sync: api::TeamKnowledgeResumeSyncInput => api::TeamKnowledgeStatus;
         tk_keep_in_step: api::TeamKnowledgeKeepInStepInput => api::TeamKnowledgeStatus;
         tk_copy_folder: api::TeamKnowledgeCopyFolderInput => api::TeamKnowledgeStatus;
+        tk_minutes_shared: api::TeamKnowledgeMinutesSharedInput => api::TeamMinutesShared;
+        tk_share_minutes: api::TeamKnowledgeShareMinutesInput => Done;
     }
 }

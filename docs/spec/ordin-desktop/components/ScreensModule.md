@@ -1,8 +1,8 @@
 # SPEC: App Shell, Block Renderer (drawing side) · amended January 2026 (user decision; Approved by the user January 2026): one what-you-see editor wherever a person writes Markdown — the document editor, a knowledge page's body and an adopted page's body (SM-NS-4.6, the Edit of the ADR-104 amendment's item 3, SM-NS-13); an email draft keeps a plain text box
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (the dictation type is `DictationAvailability`) · amended January 2026 (ADR-115) · amended January 2026 (ADR-072) · amended January 2026 (FU-089, FU-127; approved by the user 2026-01-10) · amended January 2026 (FU-135, FU-136, FU-142; approved by the user 2026-01-10) · amended January 2026 (run-state message ids; Approved by the user 2026-01-10) · amended January 2026 (`confluencePublishing` wired to `workspaces.confluence_publishing`, SM-SF-10, closing G-SF-3; Approved by the user 2026-01-10) · amended January 2026 (screens wired to the commands of Phase 11, SM-WR-1 to SM-WR-10; Approved by the user 2026-01-10) · amended January 2026 (OQ-WR-1, OQ-WR-2 and OQ-WR-3 resolved, SM-WR-11 to SM-WR-14; Approved by the user 2026-01-10) · amended January 2026 (the crew plan's words and Start, SM-WR-15, closing SPEC-GAP-4 now that ServiceApi.md G-SCR-1 is closed; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (ADR-116; promoted to Approved by the user January 2026) · amended January 2026 (ADR-117, icons; promoted to Approved by the user January 2026) · amended 2026-01-28 (the memory models download on first use, SM-MD-1 to SM-MD-6; Approved by the user 2026-01-28) · amended 2026-01-29 (the labels of a crew run's states, SM-RS-6 and SM-RS-7; Approved 2026-01-29, user decision: complete the high and medium follow-ups) · amended 2026-01-29 (the second-install step's words, SM-FS-8; Approved 2026-01-29, user decision: complete the high and medium follow-ups) · amended January 2026 (a task's form opens from the tree, SM-AT-2 and SM-TF-1 to SM-TF-8, ADR-119; Approved by the user January 2026) · amended January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the memory diagram; Approved by the user January 2026) · amended January 2026 (a team workspace: share and open dialogs, the access card, Team activity, Leave, SM-TW-1 to SM-TW-12, ADR-121; Approved by the user January 2026) · amended January 2026 (the screen is called Memory and its Words tab Kinds of fact, SM-SF-25; user decision) · amended January 2026 (the support note names the logs, SM-NS-3; a kind of fact named by a kind of note, SM-SF-26; the walk-through's web pages and server address, G-SW-1 and G-SW-3 closed; user decision) · amended January 2026 (Install Claude Code and Check again on first start, SM-FS-9; no sentence sends the person to IT; user decision) · amended January 2026 (user decision; Approved by the user January 2026): one way into sharing, the **Share** link on the workspace's tree row (SM-TW-13); knowledge-only sharing is no longer offered on its own, a workspace with nothing shared shows one pointer line (SM-TK-2) and a workspace that shares its knowledge only is offered **Share the whole workspace** (SM-TW-14) · amended January 2026 (user decision; Approved by the user January 2026) (Skip, Dismiss and Not now on what waits, SM-DIS-1) · amended January 2026 (user decision; Approved by the user January 2026): actions in menus, content in panes — sharing moves into the workspace's ⋯ menu and the row keeps a team icon (SM-TW-1, SM-TW-13); a document's actions move into its ⋯ menu in the tree and the document page shows its name, location and preview (SM-NS-4, SM-RL-4, SM-ASK-1); a PDF is drawn with pdf.js (SM-PDF-1) · amended January 2026 (user decision; Approved by the user January 2026) (the Facts list at scale and topics of things: SM-SF-4, SM-SF-12, SM-SF-27) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-02-25 (Mermaid diagrams drawn in Markdown, SM-MM-1 to SM-MM-10; Approved by the user 2026-02-25) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (a code repository from GitHub, SM-CL-1 to SM-CL-9; Approved) · amended 2026-02-28 (Documents as one filing tree, SM-LF-1 to SM-LF-10, replacing SM-OF-1; Approved) · amended 2026-02-28 (the Documents tree as groups, SM-GR-1 to SM-GR-8, ADR-130; Approved) · amended 2026-02-28 (a group without a folder: no Move to…, dragging or Publish this folder automatically…; its Documents screen shows no files, SM-GR-4; user decision 2026-02-28) · amended 2026-12-06 (the Code group, coding runs and workflows that commit, SM-CG-1 to SM-CG-9; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-132, ADR-133: dragging on macOS, a refusal naming its task, the task's summary; SM-DND-1 to SM-DND-5, SM-LIVE-1 to SM-LIVE-3, SM-RS-10; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-134: Settings › Code shows each language helper's health and installs a missing one, SM-LHS-1 to SM-LHS-7; Approved by the user 2026-12-06) · amended 2026-12-08 (diagrams on a Confluence page drawn in the editor, SM-CE-DG-1 to SM-CE-DG-7; Approved by the user 2026-12-08)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (the dictation type is `DictationAvailability`) · amended January 2026 (ADR-115) · amended January 2026 (ADR-072) · amended January 2026 (FU-089, FU-127; approved by the user 2026-01-10) · amended January 2026 (FU-135, FU-136, FU-142; approved by the user 2026-01-10) · amended January 2026 (run-state message ids; Approved by the user 2026-01-10) · amended January 2026 (`confluencePublishing` wired to `workspaces.confluence_publishing`, SM-SF-10, closing G-SF-3; Approved by the user 2026-01-10) · amended January 2026 (screens wired to the commands of Phase 11, SM-WR-1 to SM-WR-10; Approved by the user 2026-01-10) · amended January 2026 (OQ-WR-1, OQ-WR-2 and OQ-WR-3 resolved, SM-WR-11 to SM-WR-14; Approved by the user 2026-01-10) · amended January 2026 (the crew plan's words and Start, SM-WR-15, closing SPEC-GAP-4 now that ServiceApi.md G-SCR-1 is closed; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (ADR-116; promoted to Approved by the user January 2026) · amended January 2026 (ADR-117, icons; promoted to Approved by the user January 2026) · amended 2026-01-28 (the memory models download on first use, SM-MD-1 to SM-MD-6; Approved by the user 2026-01-28) · amended 2026-01-29 (the labels of a crew run's states, SM-RS-6 and SM-RS-7; Approved 2026-01-29, user decision: complete the high and medium follow-ups) · amended 2026-01-29 (the second-install step's words, SM-FS-8; Approved 2026-01-29, user decision: complete the high and medium follow-ups) · amended January 2026 (a task's form opens from the tree, SM-AT-2 and SM-TF-1 to SM-TF-8, ADR-119; Approved by the user January 2026) · amended January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the memory diagram; Approved by the user January 2026) · amended January 2026 (a team workspace: share and open dialogs, the access card, Team activity, Leave, SM-TW-1 to SM-TW-12, ADR-121; Approved by the user January 2026) · amended January 2026 (the screen is called Memory and its Words tab Kinds of fact, SM-SF-25; user decision) · amended January 2026 (the support note names the logs, SM-NS-3; a kind of fact named by a kind of note, SM-SF-26; the walk-through's web pages and server address, G-SW-1 and G-SW-3 closed; user decision) · amended January 2026 (Install Claude Code and Check again on first start, SM-FS-9; no sentence sends the person to IT; user decision) · amended January 2026 (user decision; Approved by the user January 2026): one way into sharing, the **Share** link on the workspace's tree row (SM-TW-13); knowledge-only sharing is no longer offered on its own, a workspace with nothing shared shows one pointer line (SM-TK-2) and a workspace that shares its knowledge only is offered **Share the whole workspace** (SM-TW-14) · amended January 2026 (user decision; Approved by the user January 2026) (Skip, Dismiss and Not now on what waits, SM-DIS-1) · amended January 2026 (user decision; Approved by the user January 2026): actions in menus, content in panes — sharing moves into the workspace's ⋯ menu and the row keeps a team icon (SM-TW-1, SM-TW-13); a document's actions move into its ⋯ menu in the tree and the document page shows its name, location and preview (SM-NS-4, SM-RL-4, SM-ASK-1); a PDF is drawn with pdf.js (SM-PDF-1) · amended January 2026 (user decision; Approved by the user January 2026) (the Facts list at scale and topics of things: SM-SF-4, SM-SF-12, SM-SF-27) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-02-25 (Mermaid diagrams drawn in Markdown, SM-MM-1 to SM-MM-10; Approved by the user 2026-02-25) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (a code repository from GitHub, SM-CL-1 to SM-CL-9; Approved) · amended 2026-02-28 (Documents as one filing tree, SM-LF-1 to SM-LF-10, replacing SM-OF-1; Approved) · amended 2026-02-28 (the Documents tree as groups, SM-GR-1 to SM-GR-8, ADR-130; Approved) · amended 2026-02-28 (a group without a folder: no Move to…, dragging or Publish this folder automatically…; its Documents screen shows no files, SM-GR-4; user decision 2026-02-28) · amended 2026-12-06 (the Code group, coding runs and workflows that commit, SM-CG-1 to SM-CG-9; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-132, ADR-133: dragging on macOS, a refusal naming its task, the task's summary; SM-DND-1 to SM-DND-5, SM-LIVE-1 to SM-LIVE-3, SM-RS-10; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-134: Settings › Code shows each language helper's health and installs a missing one, SM-LHS-1 to SM-LHS-7; Approved by the user 2026-12-06) · amended 2026-12-08 (diagrams on a Confluence page drawn in the editor, SM-CE-DG-1 to SM-CE-DG-7; Approved by the user 2026-12-08) · amended 2026-12-13 (the autonomy screens follow ADR-140, SM-AU-11 to SM-AU-14; Approved by the user 2026-12-13) · amended 2026-12-14 (syncing is controlled from the workspace's ⋯ menu, SM-TW-SY-15, decision 116; Approved by the user 2026-12-14) · amended 2026-12-14 (the Principles screen of a team workspace says what is shared, SM-AU-18, decision 118; Approved by the user 2026-12-14)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.99.2
+> **derivedFromHld:** 0.99.13
 > **Crate:** `apps/desktop/ui/` (screens module, TypeScript; npm package `@ordin/screens`, private) · **Build phase:** 12 · **Programs:** D
 > **Dependencies:** Service API (generated TypeScript types)
 
@@ -10187,3 +10187,356 @@ Feature: Screens — a got dashboard's line and its replaced entry (SM-TW-SY-10,
 ### Gaps
 
 None.
+
+## Amendment 2026-12-13 — The autonomy screens follow ADR-140 (SM-AU-11 to SM-AU-14) (ADR-140; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes, amend the spec and carry on"). Source: HLD ADR-140 (on by default; a workspace with no principles is decided by Ordin's built-in guidelines) and its counterparts OrdinDesktop.md DSK-DR-1 and WorkspaceService.md WS-DR-1 and WS-DR-2; the standing rule that person-facing text names no company. **derivedFromHld:** 0.99.4. Amends SM-AU-1, SM-AU-3, SM-AU-10, the Error Table row for `WS_AUTONOMY_NEEDS_PRINCIPLE` and the scenario "Error case — the switch needs a principle". Every other rule of the 2026-02-26 amendment stays in force.
+
+- **SM-AU-11 The app's switch shows the stored setting (amends SM-AU-1).** The switch **Let Ordin decide agents' questions using a workspace's principles** shows the value `settings.get` returns for `autonomy.enabled`, which is `true` on a new install and after an upgrade (DSK-DR-1). The word "(off)" in SM-AU-1 is withdrawn. The line under the switch reads "Ordin never decides approvals, actions that reach people outside your email domain, or questions a workflow asks you."
+- **SM-AU-12 A workspace's switch is never disabled (amends SM-AU-3 item 1).** The switch **Let Ordin decide using these principles** is enabled whatever the *Principles* list holds. While the list is empty, the hint under it reads "With no principles, Ordin uses its built-in guidelines." (WS-DR-2). A save that empties *Principles* leaves the switch as it was; SM-AU-3's sentence "After a save that empties *Principles*, the switch shows off" is withdrawn.
+- **SM-AU-13 Error Table.** The row "The switch is turned on with no principle (`WS_AUTONOMY_NEEDS_PRINCIPLE`)" is withdrawn, because WS-DR-2 withdrew the code. `workspaces.set_autonomy` refused for any other reason shows the refusal's message under the switch and returns the switch to its stored value.
+- **SM-AU-14 Catalogue (amends SM-AU-10).** `screens-settings.ftl`: `settings-autonomy-never` "Ordin never decides approvals, actions that reach people outside your email domain, or questions a workflow asks you." `screens-fixed.ftl`: `principles-switch-needs` is replaced by `principles-switch-guidelines` "With no principles, Ordin uses its built-in guidelines." Every key is present in en-GB, de-DE, es-ES and fr-FR.
+
+### Error Table (rows changed)
+
+| Condition | Person sees | Log |
+|---|---|---|
+| `workspaces.set_autonomy` refused (any code) | The refusal's message under the switch; the switch returns to its stored value | — |
+
+### Gherkin Acceptance Criteria
+
+```gherkin
+Feature: The autonomy screens follow ADR-140 (SM-AU-11 to SM-AU-14)
+
+  Scenario: Happy path — the app's switch starts on (SM-AU-11)
+    Given a new install
+    When Settings › Autonomous decisions is opened
+    Then the switch is on
+
+  Scenario: Happy path — a workspace with no principles can be switched on (SM-AU-12)
+    Given the Principles list is empty
+    Then the switch is enabled with "With no principles, Ordin uses its built-in guidelines."
+    When the switch is turned on
+    Then "workspaces.set_autonomy" is sent with on true
+
+  Scenario: Error case — a refusal puts the switch back (SM-AU-13)
+    Given "workspaces.set_autonomy" is refused with "WS_DATASTORE_UNAVAILABLE"
+    When the switch is turned on
+    Then the switch shows its stored value and the refusal's message under it
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-13 — Choose differently sends the option's place (SM-AU-15) (amends SM-AU-6; ServiceApi.md SVC-AU-CH-1; ADR-128; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes, record the positions and start phase 20"). **derivedFromHld:** 0.99.4. Source: ADR-128. Amends SM-AU-6 only; every other rule stays in force.
+
+- **SM-AU-15** Picking a rejected option under **Choose differently** sends `crews.choose_differently` with `choice` `{ kind: "option", option }`, where `option` is that label's entry in the block's `rejected_options` (ServiceApi.md SVC-AU-CH-1). When the block has no `rejected_options` (stored before SVC-AU-CH-1), the label is sent as `{ kind: "other", text: <label> }`. **Something else…** sends `{ kind: "other", text }` as before.
+
+```gherkin
+Feature: Choose differently sends the option's place (SM-AU-15)
+
+  Scenario: Happy path — a picked option is sent by its place
+    Given a choice block with rejected ["Acme", "Northwind"] and rejected_options [1, 3]
+    When the person picks "Acme" under Choose differently
+    Then crews.choose_differently is sent with choice { kind: "option", option: 1 }
+
+  Scenario: Edge case — an older block sends the label
+    Given a choice block with rejected ["Acme", "Northwind"] and no rejected_options
+    When the person picks "Northwind"
+    Then crews.choose_differently is sent with choice { kind: "other", text: "Northwind" }
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-13 — The principles screen's close guard and a datastore refusal (SM-AU-16, SM-AU-17) (amends SM-AU-4 and the Error Table row for `WS_DATASTORE_UNAVAILABLE`; ADR-128; Approved)
+
+> **Status:** Approved by the user 2026-12-13 (plan 41 Phase 20 spec catch-up). **derivedFromHld:** 0.99.4. Source: ADR-128. Amends SM-AU-4 and one Error Table row of the 2026-02-26 amendment; every other rule stays in force.
+>
+> Evidence read: `apps/desktop/ui/src/lib/shell/screen-area.svelte.ts` (`guardClose`, `forceClose`, and `close` and `closeMany` asking the guard); `apps/desktop/ui/src/lib/views/principles/PrinciplesScreen.svelte`; the screens have no log of their own (no `screens.*` log line is written from the screens' code).
+
+- **SM-AU-16 The close guard (amends SM-AU-4).** `ScreenAreaState` keeps one guard per tab key. `guardClose(key, guard)` sets it, and `guardClose(key, null)` removes it. `close` and `closeMany` ask a tab's guard first: when it returns `false`, the tab stays open and the screen draws its own question (SM-AU-4's **Save**, **Discard** and **Cancel**). `forceClose(scope, key)` removes the guard and closes the tab, used after **Discard**, or after **Save** succeeds. The principles screen sets its guard while something differs from what is stored, and removes it when it closes.
+- **SM-AU-17 A datastore refusal (amends the Error Table row for `WS_DATASTORE_UNAVAILABLE`).** Saving refused with `WS_DATASTORE_UNAVAILABLE` shows the refusal's own catalogue sentence once, after both lists, because it concerns neither list, and **Save** stays enabled. The fixed text "Couldn't save. Try again." and the log line `screens.principles_not_saved` are withdrawn: the backend's sentence already says what happened, and the screens write no log of their own.
+
+### Error Table (rows changed)
+
+| Condition | Person sees | Log |
+|---|---|---|
+| Saving fails with `WS_DATASTORE_UNAVAILABLE` | The refusal's catalogue sentence after both lists; **Save** still enabled | — |
+
+```gherkin
+Feature: The principles screen's close guard and a datastore refusal (SM-AU-16, SM-AU-17)
+
+  Scenario: Happy path — closing with changes asks first (SM-AU-16)
+    Given the principles screen holds an unsaved principle
+    When its tab is closed
+    Then the tab stays open and "Save your changes to the principles?" is shown
+    When Discard is chosen
+    Then the tab closes
+
+  Scenario: Error case — the store is unavailable (SM-AU-17)
+    Given "workspaces.set_principles" is refused with "WS_DATASTORE_UNAVAILABLE"
+    When Save is pressed
+    Then the refusal's sentence is shown after both lists and Save stays enabled
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-13 — The working line says what Ordin waits for; the message box grows (SM-WK-4, SM-MB-1) (decisions 109 and 111; amends SM-WK-1 and SM-WK-3; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes to both, fix them now"; the growing message box approved the same day). Source: HLD revision 0.99.6, decisions 109 and 111. **derivedFromHld:** 0.99.6. Counterparts: ServiceApi.md SVC-WK-4, OrdinHost.md OH-WK-4. Evidence read: `apps/desktop/ui/src/lib/shell/ConversationPanel.svelte` (the working line), `apps/desktop/ui/src/lib/shell/MessageBox.svelte`.
+
+- **SM-WK-4 A wait replaces the working line.** The store keeps `waiting` and `harness` from `ordin_turn_changed` in `ordinWorking`. While `waiting` is set, the working line reads, with no seconds: `ordin-waiting-sign-in` ("Waiting for you to sign in to { $harness }", the harness's name from `harness-claude-code` or `harness-copilot`), `ordin-waiting-approval` ("Waiting for your approval in Needs you") or `ordin-waiting-elsewhere` ("Waiting for the decision in Slack"); it keeps `role="status"` and `aria-live="polite"`. Its seconds stop. Under it, in place of the SM-WK-3 line, a `sign_in` wait draws one button, `ordin-waiting-sign-in-action` ("Sign in"), which calls `setup.sign_in_harness { harness }`; a refusal shows under it as an error line (ErrorHandling.md). Approval and Slack waits draw no button: the card is in Needs you or in Slack. A `working` event with no `waiting` brings back the working line and its seconds by itself.
+- **SM-MB-1 The message box grows.** The conversation's message box starts at one line. As the person types or pastes, it grows one line at a time up to the smaller of 12 lines and 40% of the conversation pane's height; beyond that it scrolls inside. The conversation above gives up the room; the caret stays in view. After a message is sent and the box is emptied it goes back to one line. The keys stay as they are: Enter adds a line, Ctrl+Enter or ⌘+Enter sends, as does **Send**. The box keeps its label and its focus.
+
+```gherkin
+Feature: The working line says what Ordin waits for (SM-WK-4)
+
+  Scenario: Happy path — a sign-in wait
+    Given the working line shows "Ordin is working… 30 s"
+    When ordin_turn_changed working arrives with waiting "sign_in" and harness "claude_code"
+    Then the line reads "Waiting for you to sign in to Claude Code" with no seconds
+    And a "Sign in" button calls setup.sign_in_harness with harness "claude_code"
+    When ordin_turn_changed working arrives with no waiting
+    Then the line reads "Ordin is working… <seconds> s" and the button is gone
+
+  Scenario: Edge case — an approval wait
+    When ordin_turn_changed working arrives with waiting "approval"
+    Then the line reads "Waiting for your approval in Needs you" and no button is drawn
+
+Feature: The message box grows (SM-MB-1)
+
+  Scenario: Happy path — a long message
+    Given the conversation pane is 1000 px tall and a line is 20 px
+    When the person types 30 lines
+    Then the box is 12 lines tall and scrolls inside
+    When the message is sent
+    Then the box is one line tall again
+```
+
+
+## Amendment 2026-12-13 — Open the review (SM-TW-SY-12) (ServiceApi.md SVC-TW-SY-6; decision 112; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes, add the sync fixes to phase 20"). **derivedFromHld:** 0.99.6. Closes SPEC-GAP-44.
+
+- **SM-TW-SY-12** When `sync.state` is `waiting_for_review`, the status line of SM-TW-SY-2 ends with **Open the review** (`team-sync-open-review`; es "Abrir la revisión"), which sends `team_knowledge.open_review { ws }`; a refusal shows as the panel's error line. `needs_approval` keeps its **Keep in step with the team…** button, and it now shows even while a review waits (TW-SY-21).
+
+## Amendment 2026-12-14 — The sync status line under the workspace row (SM-TW-SY-13) (decision 113, revision 0.99.7; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("move the sync status line … to show once in the workspace area"). **derivedFromHld:** 0.99.7. Source: decision 113, ADR-141 item 7. Amends SM-TW-SY-2 (where the line is drawn, and its words) and SM-TW-SY-12 (where **Open the review** is); retires `team-sync-approval-waiting`.
+
+- **SM-TW-SY-13** The status line of SM-TW-SY-2 is drawn once, under the team workspace's row in the side tree (`WorkspaceShareMark`, part `panels`), as a polite live region (`role=status`), redrawn every 60 s. The Team panel of the Knowledge and Memory pages no longer draws it; its sync button and ⋯ menu stay. One action follows the line, per state: `needs_approval` → **Turn on syncing** (`team-sync-keep-in-step`, sends `team_knowledge.keep_in_step`, no card follows); `waiting_for_review` → **Open the review** (SM-TW-SY-12); `sign_in_needed` → **Sign in again** (Settings › Sign-ins). Words (en-GB; es-ES, fr-FR, de-DE likewise): `team-sync-in-step` "Synced with your team { $ago }", `team-sync-needs-approval` "Team syncing is off.", `team-sync-keep-in-step` "Turn on syncing", `team-sync-sign-in` "Sign in again to sync with your team". No line contains "kept in step" (UX guidelines §4: one main action, plain words).
+
+```gherkin
+Feature: The sync status line under the workspace row (SM-TW-SY-13)
+
+  Scenario: Happy path — one line
+    Given W is a team workspace synced 2 minutes ago
+    Then the side tree shows "Synced with your team 2 min ago" under W's row
+    And the Knowledge and Memory pages show no sync status line
+
+  Scenario: Edge case — syncing is off
+    Given W's sync state is needs_approval
+    When the person presses "Turn on syncing"
+    Then team_knowledge.keep_in_step is sent and no card waits in Needs you
+```
+
+## Amendment 2026-12-14 — No review, a refused push said plainly (SM-TW-SY-14) (decision 114, revision 0.99.8; TeamKnowledgeService.md TW-SY-25; ServiceApi.md SVC-TW-SY-7; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("I do not want PRs created by ordin, all changes should go into the main branch"). **derivedFromHld:** 0.99.8. Source: decision 114, ADR-141 item 8. Retires SM-TW-SY-12 and the `waiting_for_review` action of SM-TW-SY-13; retires `team-sync-review`, `team-sync-open-review` and `team-waiting-review`.
+
+- **SM-TW-SY-14** `sync.state` `push_refused` draws `team-sync-push-refused` on the status line of SM-TW-SY-13 with no action: en-GB "You can't add changes to this team's repository. Ask whoever manages it to let you make changes."; es-ES "No puedes añadir cambios al repositorio de este equipo. Pide a quien lo administra que te deje hacer cambios."; fr-FR "Vous ne pouvez pas ajouter de modifications au dépôt de cette équipe. Demandez à la personne qui le gère de vous autoriser à faire des modifications."; de-DE "Sie können dem Repository dieses Teams keine Änderungen hinzufügen. Bitten Sie die verantwortliche Person, Ihnen Änderungen zu erlauben.". Like every `team-sync-*` message it names no Git term (branch, push, pull request). **Open the review**, `team_knowledge.open_review`, and the Team panel's "Waiting for review" line are removed.
+
+```gherkin
+Feature: A refused push said plainly (SM-TW-SY-14)
+
+  Scenario: Error — the host refuses the push
+    Given W's sync state is push_refused
+    Then the side tree shows "You can't add changes to this team's repository. Ask whoever manages it to let you make changes." under W's row
+    And no Open the review button is shown
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — Syncing is controlled from the workspace's menu (SM-TW-SY-15) (decision 116, revision 0.99.10; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, move them to the workspace menu"). **derivedFromHld:** 0.99.10. Source: decision 116. Retires the Team panel's sync button and its ⋯ menu items of SM-TW-SY-1 and SM-TW-SY-3; the workspace-row items of SM-TW-SY-3 stay.
+
+- **SM-TW-SY-15** For a team workspace (`team_workspace` present, state `team`), the workspace's ⋯ menu on its tree row (SM-TW-13), and its right-click menu, hold after **Shared with your team**:
+  1. **Sync with the team now** (`team-sync-now`, icon `sync`), which sends `team_knowledge.sync_now { ws }`; drawn only when the backend answers `team_knowledge.sync_now`. It is disabled, with the status line's own words as its tooltip, while: `busy` is set or `sync.state` is `syncing` (`team-sync-syncing`); `sync.state` is `paused` (`team-sync-paused`); `sign_in_needed` (`team-sync-sign-in`); `push_refused` (`team-sync-push-refused`); `needs_approval` (`team-sync-needs-approval`). In every other state it is enabled.
+  2. **Pause syncing** or **Resume syncing**, as SM-TW-SY-3 states.
+  The Team panel of the Knowledge and Memory pages draws no sync button and no **Sync with the team now**, **Pause syncing** or **Resume syncing** item; it keeps its share and get outcomes (SM-TK-3), the folder offers (SM-TW-SY-5) and **Leave the team workspace**. No new message is added: every word above is already in `screens-fixed.ftl` in the four catalogues.
+
+```gherkin
+Feature: Syncing is controlled from the workspace's menu (SM-TW-SY-15)
+
+  Scenario: Happy path — sync from the workspace menu
+    Given W is a team workspace whose sync state is in_step
+    When the person opens W's ⋯ menu in the side tree and chooses "Sync with the team now"
+    Then team_knowledge.sync_now is sent for W
+
+  Scenario: Edge case — syncing is paused
+    Given W's sync state is paused
+    When the person opens W's ⋯ menu
+    Then "Sync with the team now" is disabled with the tooltip "Paused"
+    And "Resume syncing" is offered
+
+  Scenario: Edge case — the pages keep no sync controls
+    Given W is a team workspace
+    When the person opens W's Memory page
+    Then the Team panel shows no "Sync with the team now" button or menu item
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — A copied folder stays in sight (SM-TW-SY-16) (decision 117, revision 0.99.11; TeamKnowledgeService.md TW-SY-28; ServiceApi.md SVC-TW-SY-8; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, add both documents fixes"). **derivedFromHld:** 0.99.11. Source: decision 117, ADR-141 item 9. Closes the gap that SM-RL-1 and SM-LF-1 drew no row for a team documents folder (WorkspaceService.md WS-SY-1). UX check (`docs/design/ordin-desktop/11-ux-guidelines.md` §4, UX-A14): no new pane, dialog or main action; a team documents folder row looks and acts as a This computer folder's link row, with the folder icon. Evidence read: `apps/desktop/ui/src/lib/shell/DocumentsTreeGroup.svelte`.
+
+- **SM-TW-SY-16 The team documents folders in Documents.** In the Documents group of a workspace tree (`DocumentsTreeGroup.svelte`), when the backend answers `team_knowledge.status`, the group reads it on first drawing and again on `workspace_changed` for that workspace. While `team_workspace` is present:
+  1. **Rows.** When the Documents row is unfolded, one row per `documents_folders` entry is drawn after the links of the top level, in the order given, at the depth of a top-level link row, with icon `folder` and the entry's `name`. Its main action opens the Documents screen of its place (`makeKey(SCREEN_IDS.documents, place_id)`, titled with `name`) and unfolds or folds the place's folders and documents under it (SM-RL-3). Its ⋯ menu and right-click menu hold the root items of SM-FO-1 for its place (**Open**, **New folder…**, **Add files…**, Show in Finder), each drawn as SM-FO-1 states. A team documents folder row is not removable, cannot be moved and takes no dragged link; it takes dropped items as a This computer folder's root does (SM-MV-4).
+  2. **The line that says so.** For each `folders_copied` entry this computer has not put away, one line is drawn under the Documents row, folded or not, in a polite live region: `team-docs-folder-joined` with `name`, followed, when `left_here` is above 0, by `team-docs-folder-left-here` with `count`, and a **Dismiss** button (`team-docs-folder-dismiss`). **Dismiss** puts that line away on this computer: the key `{workspace_id}:{key}` is remembered in browser storage; when storage cannot be read or written, the line stays away until the window is reloaded. No command is sent.
+  3. While `team_workspace` is absent, or the status is answered with an error, neither rows nor lines are drawn and nothing else in the group changes.
+- Messages (four catalogues, `screens-fixed.ftl`):
+  - `team-docs-folder-joined` = `{ $name } is now part of the team workspace.`
+  - `team-docs-folder-left-here` = `{ $count -> [one] One file stayed on this computer. *[other] { $count } files stayed on this computer. }`
+  - `team-docs-folder-dismiss` = `Dismiss`
+
+### Error Table (no new code)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| `team_knowledge.status` answers an error | no team rows or lines; the rest of Documents unchanged | none | — |
+| Browser storage cannot be read or written | a dismissed line stays away until the window is reloaded | none | — |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: A copied folder stays in sight (SM-TW-SY-16)
+
+  Scenario: Happy path — the team copy is a row in Documents
+    Given W is a team workspace whose status lists the documents folder "neuralx-miniso"
+    When the person unfolds W's Documents
+    Then a row "neuralx-miniso" is drawn
+    And choosing it opens the Documents screen of its place
+
+  Scenario: Happy path — the copy is said in plain words
+    Given W's status lists "neuralx-miniso" as copied today with left_here 0
+    When W's tree is drawn
+    Then the line "neuralx-miniso is now part of the team workspace." is shown under Documents
+    And no count of files left behind is shown
+
+  Scenario: Edge case — files stayed on this computer
+    Given W's status lists "neuralx-miniso" as copied with left_here 3
+    When W's tree is drawn
+    Then the line ends with "3 files stayed on this computer."
+
+  Scenario: Edge case — the line is put away
+    Given the line for "neuralx-miniso" is shown
+    When the person presses "Dismiss"
+    Then the line is no longer shown for W
+    And no command is sent
+
+  Scenario: Edge case — not a team workspace
+    Given W's status has no team_workspace
+    When the person unfolds W's Documents
+    Then no team documents folder row and no line are drawn
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — The Principles screen says what the team shares (SM-AU-18) (decision 118, revision 0.99.12; TeamKnowledgeService.md TW-SY-29, TW-SY-30; WorkspaceService.md WS-PR-8; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, share the principles and keep the switch personal", then "boundaries must be shared too, same rules as principles"). **derivedFromHld:** 0.99.12. Source: decision 118, ADR-141 item 10. Additive to SM-AU-3; every other rule stays in force.
+
+- **SM-AU-18 A team workspace's Principles screen says what is shared.**
+  1. When the Principles screen opens on a local backend, it reads `team_knowledge.status { ws }` once. While the answer's `team_workspace` is present with `state: "team"`, one line is drawn under the switch, before *Principles*: "Your team shares these principles and boundaries. Whether Ordin decides for you stays your own choice." (`principles-team-shared`).
+  2. For any other workspace, for a server's backend, or when the status read fails, the line is absent and the screen is as SM-AU-3 says.
+  3. A list replaced from the team (TeamKnowledgeService.md TW-SY-30) reaches the open screen through the existing `workspace_changed` reload; unsaved rows are kept as SM-AU-4 says.
+  4. Team activity draws `change: "principles_changed"` with the verb `team-ws-change-principles-changed` "changed the principles and boundaries" (SM-TW-SY-8).
+  5. Catalogue: `screens-fixed.ftl` gains `principles-team-shared` and `team-ws-change-principles-changed`, both in en-GB, de-DE, es-ES and fr-FR. Neither names a company.
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Screens — the Principles screen of a team workspace (SM-AU-18)
+
+  Scenario: Happy path — a team workspace says the lists are shared
+    Given the workspace W is a team workspace that syncs
+    When the person opens Principles for W
+    Then the line "Your team shares these principles and boundaries. Whether Ordin decides for you stays your own choice." is shown under the switch
+
+  Scenario: Edge case — a workspace of one person
+    Given the workspace W is not a team workspace
+    When the person opens Principles for W
+    Then no line about the team is shown
+```
+
+## Amendment 2026-12-14 — Minutes shared one meeting at a time (SM-TW-SY-17) (decision 119, revision 0.99.13; TeamKnowledgeService.md TW-SY-31; ServiceApi.md SVC-TW-SY-9; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, add items 1 to 4 and minutes"). **derivedFromHld:** 0.99.13. Additive to SM-MIN-8.
+
+- **SM-TW-SY-17 Share with the team, per meeting.** On a minutes page (SM-MIN-8), after the line `minutes-kept-on`, the page calls `team_knowledge.minutes_shared { workspace_id }` with the minutes' workspace. When it answers (a team workspace), one checkbox is drawn: **Share with the team** (`minutes-share-with-team`), checked when the minutes' id is in `minutes_ids`, unchecked by default, with the hint `minutes-share-with-team-hint` ("Your team gets these minutes. The recording stays on this computer."). Changing it calls `team_knowledge.share_minutes { workspace_id, minutes_id, shared }`; while the call runs the box is disabled; on success the screen reader hears `minutes-shared-with-team` or `minutes-not-shared-with-team`; an error is shown with `ErrorLine` under the box and the box returns to its earlier state. Any error of `minutes_shared` (not a team workspace, or the build answers no such command) draws no box. The tree row and its menu are unchanged.
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Screens — minutes shared one meeting at a time (SM-TW-SY-17)
+
+  Scenario: Happy path — sharing one meeting
+    Given a minutes page of a team workspace whose minutes are not shared
+    Then "Share with the team" is shown unchecked
+    When the person checks it
+    Then team_knowledge.share_minutes is called with shared true
+
+  Scenario: Edge case — not a team workspace
+    Given a minutes page of a workspace that is not a team workspace
+    Then no "Share with the team" box is shown
+
+  Scenario: Error case — the change is refused
+    Given team_knowledge.share_minutes answers an error
+    When the person checks the box
+    Then the error is shown and the box is unchecked again
+```
+
+
+## Amendment 2026-12-14 — Talking to the agent builder; its descriptions and runs (SM-AB-1 to SM-AB-6) (ADR-142; Draft)
+
+> **Status:** Draft, 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15). **Mode:** greenfield. **derivedFromHld:** 0.99.15. Follows the UX guidelines (`docs/design/ordin-desktop/11-ux-guidelines.md` §4: one main action per screen). Counterparts: ServiceApi.md SVC-AB-1 to SVC-AB-4.
+
+- **SM-AB-1 Who is speaking.** In the conversation panel a message with author `agent` shows the agent's name above it, in place of "Ordin", and the agent's icon. Ordin's and the person's messages are unchanged.
+- **SM-AB-2 The held bar.** While `conversation_held_changed` names an agent, a bar above the message box reads "Talking to { $agent }" with one button, **Back to Ordin**, which calls `ordin.return_to_ordin`. The bar disappears when the event carries no name.
+- **SM-AB-3 The message box placeholder** reads "Answer { $agent }…" while held, else as today.
+- **SM-AB-4 Descriptions.** The workspace's Documents tree shows saved role and duty descriptions under its results folder as ordinary files; opening one shows its sections, each with a state mark (missing, partly filled, complete).
+- **SM-AB-5 A builder run.** A builder run opens as a task screen showing round *n of cap*, each part with its latest verdict, and — when stopped — the stop reason in plain words and the failing items. The one main action is **Read the report**; a failing criterion offers **Waive** in its ⋯ menu, which asks once "Waive this check? The agent will be accepted without it." before calling `authoring.waive`.
+- **SM-AB-6 Proposals.** An improve run's proposal lists its entries with a tick each; the main action **Apply the ticked changes** calls `authoring.accept_proposal`.
+
+All new strings are localised in the four catalogues (en-GB, de-DE, es-ES, fr-FR). Nothing here mentions a company.
+
+```gherkin
+Feature: SM-AB
+  Scenario: Happy path — the held bar
+    Given the agent builder holds the conversation
+    Then the bar reads "Talking to Agent builder" with a Back to Ordin button
+  Scenario: Edge — return
+    When the person presses Back to Ordin
+    Then ordin.return_to_ordin is called and the bar disappears
+  Scenario: Error — waive confirmation declined
+    Given a stopped run with a failing criterion
+    When the person chooses Waive and declines the question
+    Then authoring.waive is not called
+```
+
+**Gaps:** None.

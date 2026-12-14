@@ -72,7 +72,7 @@ This file is append-only. A decision is amended by a new entry, never by overwri
 - **Status.** Decided by the user, January 2026 ("use apm cli to install"). The audit and approval detail is proposed. *Superseded in revision 0.25.0 by ADR-082: agents come from catalogue repositories in the agent format, APM packages are imported, and `apm` leaves the bundle.*
 - **Decision.** The Package Catalogue drives a bundled, pinned `apm` binary for registering, browsing, searching, installing, updating, auditing, approving and denying. It installs each instance into its own workspace with `--target copilot`. It never edits package files.
 - **Context.**
-  - AgentWright publishes APM packages.
+  - Agent packages are published as APM packages.
   - The marketplace is company-internal.
   - APM 0.31.0 offers `marketplace`, `search`, `install --target`, `audit`, `approve`, `deny` and `policy`, which cover install-time review of executable content.
 - **Consequences.**
@@ -80,7 +80,7 @@ This file is append-only. A decision is amended by a new entry, never by overwri
   - The `apm` version is tested with each release.
   - Git credentials for the marketplace are the person's.
 - **Alternatives considered.**
-  - *An application-level package manifest and installer* (`agent-package/manifest.json`). Rejected: it duplicates APM and AgentWright's package, and the builder already targets Copilot.
+  - *An application-level package manifest and installer* (`agent-package/manifest.json`). Rejected: it duplicates APM and its package format.
   - *Calling the marketplace's git hosting directly.* Rejected: it bypasses APM's audit and policy.
 
 ### ADR-005: Every local tool request is decided by the Rules Engine before it runs
@@ -102,7 +102,7 @@ This file is append-only. A decision is amended by a new entry, never by overwri
 - **Status.** Decided by the user, January 2026 ("Coordinating agent for crews with clearly defined guardrails"; "mostly desktop based but could also integrate remote agents"). The structure is proposed. *Amended by ADR-027 (Ordin coordinates every crew; no coordinator package) and ADR-064 (workflows).*
 - **Decision.**
   - A crew is a charter run by the Crew Orchestrator.
-  - The coordinator is an AgentWright package with routing-only authority. Each round it is invoked once and acts only through the crew tools.
+  - The coordinator is an agent package with routing-only authority. Each round it is invoked once and acts only through the crew tools.
   - The orchestrator checks every crew-tool call against the charter's guardrails in fixed code, then dispatches it.
   - Every message between members passes through the orchestrator.
 - **Context.**
@@ -111,7 +111,7 @@ This file is append-only. A decision is amended by a new entry, never by overwri
   - Guardrails hold whatever the model says.
 - **Consequences.**
   - Coordinators are ordinary packages; no builder change is needed to start.
-  - The crew-tool contract becomes public towards AgentWright.
+  - The crew-tool contract becomes public towards agent packages.
   - Every hand-off is journalled and can be stopped.
   - Crews cost a coordinator turn per round.
 - **Alternatives considered.**
@@ -320,7 +320,7 @@ This file is append-only. A decision is amended by a new entry, never by overwri
 - **Consequences.**
   - The Rules Engine gains path rules over Craft tool arguments.
   - The Craft Toolkit must learn each app's command list to restrict it (C-07).
-  - Packages need not ship their own ArtCraft integration; AgentWright may later declare which Craft tools a skill needs (OQ-16).
+  - Packages need not ship their own ArtCraft integration; agent packages may later declare which Craft tools a skill needs (OQ-16).
 - **Alternatives considered.**
   - *Giving agents a shell to call the CLIs.* Rejected: a shell cannot be restricted to paths and commands reliably.
   - *Driving the apps' windows through the JSON control channel.* Deferred: useful for showing work live, but it acts in the person's window.
@@ -389,9 +389,9 @@ This file is append-only. A decision is amended by a new entry, never by overwri
   - An agent's edits to a project are recorded as a change set and reviewed entry by entry.
   - Agents never stage, commit, push, merge or rewrite history.
   - The engineer commits, using a message the agent may propose, and pushes with their own GitHub sign-in.
-  - Check commands an agent runs (build, tests, lint) pass through the Rules Engine; anything that would commit, push, deploy, publish or change a shared database is refused. This follows the AgentWright rule that check commands exclude those.
+  - Check commands an agent runs (build, tests, lint) pass through the Rules Engine; anything that would commit, push, deploy, publish or change a shared database is refused. This follows the rule that check commands exclude those.
 - **Context.**
-  - AgentWright agents carry check commands but leave out any that commit, push, deploy, publish or change a shared database (`features.md` §9).
+  - Agents carry check commands but leave out any that commit, push, deploy, publish or change a shared database.
   - Shared repositories need a person's decision.
 - **Consequences.**
   - Pushing needs write access with the engineer's GitHub sign-in, which the read-only marketplace access of ADR-014 does not give (OQ-20).
@@ -514,7 +514,7 @@ This file is append-only. A decision is amended by a new entry, never by overwri
 
 - **Status.** Decided by the user, January 2026 (choice "Ordin builds, can save"). The mechanism is proposed. **Amends ADR-006** (a crew's coordinator is no longer a package named in its charter) **and the guided crew builder** of 11 — UX guidelines §5.7. *Amended by ADR-038 and ADR-044: Ordin runs on the person's own plan with the harness they signed in to, Claude first; ADR-062 sets how that plan is spent.* *Amended in revision 0.36.0 (ADR-064): a kept crew becomes a workflow, which repeats its steps with no coordinator turn per round and can be changed on its own screen.*
 - **Decision.**
-  - **Ordin** is an agent package built with AgentWright, bundled with the application at a pinned version, and always present. The person does not install, update or remove it.
+  - **Ordin** is an agent package bundled with the application at a pinned version, and always present. The person does not install, update or remove it.
   - The primary interface is one conversation between the person and Ordin, per workspace (ADR-025). Every task can start there; forms and the other views are things Ordin shows inside or beside that conversation (ADR-028).
   - Ordin knows every installed agent instance: its commands, skills, arguments, lifecycle, authority and declared rules. The core gives it this as an **agent directory** built by the Package Inspector, so Ordin never reads package internals at run time and the person never has to learn them.
   - For each request Ordin either answers itself, delegates to one agent, or forms a crew. It is the coordinator of every crew. Its crew tools are those of ADR-006 (delegate, finish, escalate) plus the tools of ADR-028, ADR-030, ADR-032 and *create crew*. It has no file, shell, network or Craft tool of its own.
@@ -523,7 +523,7 @@ This file is append-only. A decision is amended by a new entry, never by overwri
   - Ordin runs on the person's Copilot subscription like any local session (G6), and its requests count towards the crew's request budget.
 - **Context.** The person should not need to know which agent does what, how its commands work or how a crew is put together. A per-crew coordinator package and a crew builder both asked the person to make technical choices that G10 rules out.
 - **Consequences.**
-  - Ordin is a new package for AgentWright to build and for the company to maintain; its quality bounds the whole experience (R-24).
+  - Ordin is a new package for the company to build and maintain; its quality bounds the whole experience (R-24).
   - Ordin sees every request, so it is the main target for prompt injection through documents and replies. Its lack of action tools and the fixed-code guardrails are the mitigation (07 — Cross-cutting, threat model).
   - Charters still exist as files, so a saved crew is repeatable and exportable as before.
 - **Alternatives considered.**
@@ -544,7 +544,7 @@ This file is append-only. A decision is amended by a new entry, never by overwri
 - **Context.** The person should not have to learn the interface; the interface should fit the task. Free-form screens written by a model could carry injected controls and would look different every time.
 - **Consequences.**
   - Settles the shorter-menu question of revision 0.6.0: the fixed views of 11 — UX guidelines §4 become blocks, except engineering mode and Settings.
-  - A new public contract towards AgentWright: the block catalogue Ordin is built against.
+  - A new public contract towards agent packages: the block catalogue Ordin is built against.
   - A need the catalogue does not cover cannot be shown until the catalogue grows; Ordin falls back to a message.
 - **Alternatives considered.**
   - *Ordin writes its own screens.* Rejected by the user: injected controls and inconsistent screens.
@@ -1486,7 +1486,7 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
   - **The chart drawing** is done by the application's own code, with an open-source charting library under a licence compatible with Apache-2.0 (ADR-061), chosen in `/spec` after C-40.
 - **Context.** Agents produce numbers — rates compared, spend by supplier, tickets by week — that people need to see at a glance, not as a paragraph or a file to open. The catalogue had no table or chart. The Model Context Protocol's official MCP Apps extension (stable since 2026-01-10) lets a server send its own HTML page, drawn in a sealed frame; Google's A2UI (v0.9, 1.0 not final) describes interfaces as JSON from a catalogue of known parts. Read on January 2026: thoughtworks.com/radar/platforms/mcp-apps, a2ui.org/introduction/what-is-a2ui, a2ui.org/concepts/catalogs.
 - **Consequences.**
-  - A new public contract towards AgentWright: agent packages can report data with one tool, on both harnesses (11 — UX guidelines §11.2).
+  - A new public contract towards agent packages: agent packages can report data with one tool, on both harnesses (11 — UX guidelines §11.2).
   - Reports look the same every time, and no report can carry a button or a control (ADR-028).
   - A need beyond the six chart kinds cannot be drawn; the agent sends a Table instead, or the catalogue grows.
   - 02 — Block Renderer, MCP Front; 04 — Report entity, data lifecycle; 08 — Block catalogue, MCP Front; 10 — A-34, R-53, OQ-34, C-40; 11 — §5.15, new §5.21, §11.2, checklist item 26, UX-A41.
@@ -2129,22 +2129,22 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
     | Checker | `authoringcheck` (1,942), `compositioncheck` (341), `artefactbuild` (329) | Port |
     | Resolver and Compiler | `resolver` (1,674), `compiler` (1,598), `lockfile` (67) | Port |
     | Installers | `converters` (3,642: `claudecode`, `vscode`, `agentsmd`), `verify` (378) | Port; the `cursor` converter is not ported |
-    | Authoring Service | `forge` (3,276), `foundry` (1,979), `assay` (919), `generate` (494), `assist` (421), `buildplan` (293), `dossier` (195) | Port; the model client is replaced (below) |
+    | Authoring Service | `forge` (3,276), `foundry` (1,979), `assay` (919), `generate` (494), `assist` (421), `buildplan` (293), `role description` (195) | Port; the model client is replaced (below) |
     | Authoring tools | `mcp` (2,318) | Port |
     | Format Plug-ins | ordin format: the Agent Model's own read and write. APM format: the `apm` converter is the starting point for *write*; *read* has no earlier source, because the earlier implementation never imported APM packages. | APM *read* is new code |
 
   - **Offline verify.** The Installers keep the earlier implementation's offline check of an installed agent folder against its lock file (its `verify` command). When it runs, and what the person sees when a folder no longer matches, is left to `/spec`.
-  - **From request to requirements.** The earlier implementation's gap check (`Plan`) takes a role write-up read against the `role-dossier` output contract, not free text. ordin keeps that:
+  - **From request to requirements.** The earlier implementation's gap check (`Plan`) takes a role write-up read against the `role-description` output contract, not free text. ordin keeps that:
     1. Ordin rewords the person's request into a short list of requirements and shows them ("To do this, an agent needs to: …"). This is content an agent suggests (ADR-085); the person can change the list.
     2. The Catalogue Service matches each requirement against the library in fixed code and returns, per requirement, *covered*, *partly covered* or *not covered* (the earlier implementation's met, partial and gap), each naming the parts that matched.
-    3. When the agent maker hands over its role write-up, the dossier reader reads it against the `role-dossier` contract and the gap check runs again on the write-up. The draft screen's *parts reused from the library* come from this second run.
+    3. When the agent maker hands over its role write-up, the role description reader reads it against the `role-description` contract and the gap check runs again on the write-up. The draft screen's *parts reused from the library* come from this second run.
   - **Ranking on SQLite.** The earlier implementation's met, partial and gap boundaries (`planMetRank` 0.30 and `planPartialRank` 0.02 in `buildplan.go`) are PostgreSQL `ts_rank` scores. ordin's index is SQLite (05 — Tech stack), whose ranking is on another scale, so the boundaries are set again for it. The use phase of R-69 adds a second parity test: over the frozen earlier implementation's build-plan fixtures, ordin gives each requirement the same classification as the frozen earlier implementation (C-63).
   - **How drafting reaches a model.** The earlier implementation's generation seam and the Assayer's scored and narrative checks call a model through OpenRouter. In ordin both run as a session on the person's own harness (ADR-038, ADR-044), with no separate model account. The seam keeps the earlier rule that source material reaches the model only as data, never inside the prompt template. What the model returns is content for a draft; the Checker decides on it (ADR-085).
   - **Not ported, and what takes their place.**
     - The earlier implementation's seed step wrote the five controlled-vocabulary parts into an empty repository so the authoring checks pass. **Starting files** (decision 61, settling OQ-49): the agent repository always exists on GitHub before ordin is pointed at it; ordin never creates one. When it lacks what the target format needs, ordin's fixed code generates every starting file (for the ordin format, the vocabulary parts from the bundled catalogue; for the APM format, what the APM plug-in's *write* needs), and they travel with the first publish, under the same approval card and review. The checks then run against the starting files plus the draft, never against an empty tree.
     - The composer's pack choices: a WorkspaceProfile can require the installer to pick packs (`requiredPracticePacks`) or offer optional ones (`selectablePracticePacks`), with no default in the format. Who picks is open (OQ-50); the organisation profile does not (decision 61).
     - The earlier implementation's `pin` command settled a conflict the Resolver reports when two parts contribute the same item. **Conflicts** (decision 61, settling OQ-51): no agent with conflicting parts is published. The Checker runs the Resolver's conflict detection on every draft, over each pair of parts that can be installed together, including every pack the agent allows. A conflict is a failing check in *Checked by ordin*, naming the two parts in plain words, with **Ask the agent maker to fix this**; **Try it here** and **Publish…** stay unavailable until it passes. Nothing is pinned, and ordin has no pin. An agent read from a repository that still has a conflict fails the Checker and is not offered (ADR-082).
-- **Context.** ADR-081 listed what is ported and what is not. The working paper mapped each component to its earlier packages, but the map stayed in the paper, and the HLD no longer said where the dossier reader, the generation seam or the ingest steps went. A review of January 2026 found that the gap check needs a write-up the sequence did not produce, that its boundaries belong to PostgreSQL, and that three features of the earlier implementation had no replacement.
+- **Context.** ADR-081 listed what is ported and what is not. The working paper mapped each component to its earlier packages, but the map stayed in the paper, and the HLD no longer said where the role description reader, the generation seam or the ingest steps went. A review of January 2026 found that the gap check needs a write-up the sequence did not produce, that its boundaries belong to PostgreSQL, and that three features of the earlier implementation had no replacement.
 - **Consequences.**
   - 02 — each agent catalogue component lists what it carries; 03 — *Make an agent* starts with the requirements; 05 — the agent catalogue row names the SQLite index; 10 — OQ-49 to OQ-51, R-76, C-63.
   - The port's size (R-69) includes rewriting the ingest steps and writing APM *read* from nothing.
@@ -2319,7 +2319,7 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
     - **The handover note**, as above.
     - **Checked by ordin**, in fixed code:
       - each result is in a place the receiver can read: a document still only on this computer fails, with **Put it in [handover place]…**;
-      - when the stage names an `OutputContract`, the result holds every required section: the headings of a Markdown, Word or Confluence document are matched against the contract's sections, as the dossier reader matches a dossier; a missing section fails, named in plain words, with **Ask Ordin to add it**;
+      - when the stage names an `OutputContract`, the result holds every required section: the headings of a Markdown, Word or Confluence document are matched against the contract's sections, as the role description reader matches a role description; a missing section fails, named in plain words, with **Ask Ordin to add it**;
       - the receiver is a person, not a group, and has an address ordin can reach.
 
       **Hand over…** waits until every check passes. Nothing can be waived (ADR-090). A handover outside any lifecycle has no contract check.
@@ -2352,7 +2352,7 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
     | Component | Carries from the earlier implementation | Kind of work |
     |---|---|---|
     | Agent Model | `JourneySpec`, `HandoffOverlaySpec`, `Seam`, `PublishTarget` and `HandoffGate` (`artefact.go`, `workflow.go`) | Port, with the ordin-format `stages` list added |
-    | Checker | `crossCheckJourneySeams`; the section matching of `dossier` | Port |
+    | Checker | `crossCheckJourneySeams`; the section matching of the role description reader | Port |
     | Handover Service | Nothing: the earlier implementation never runs a handover | New code |
 - **Context.** People in a lifecycle such as software delivery pass work to each other: a product manager's brief goes to an architect, whose design goes to an engineer. Each of them may use ordin, each on their own installation. The earlier implementation describes these crossings but leaves the pass itself to a line of prose in a skill (`/spec <topic>`), so the receiver learns of it by being told. Without a handover in ordin, the person copies links into an email, and nothing checks that the work holds what the next stage needs.
 - **Consequences.**
@@ -2526,7 +2526,7 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
 - **Decision.**
   - **1. One build.** Every hosted-agent capability is provided by the ordin server in the agent profile (ADR-097). 02 maps each hosted-agent component and cross-cutting concern to the ordin module that provides it, and leaves none unmapped. One Cargo workspace (ADR-096) builds the desktop and the ordin server, and one container image of the ordin server runs the personal profile, the agent profile on one machine, and the agent profile scaled on Kubernetes.
   - **2. Public forms.** *Superseded by ADR-135 as to compatibility: these forms are ordin's own, kept for no earlier deployment.* The agent profile's public forms are:
-    - **Package declaration.** `ordin-declaration.yaml` keeps its file name, its format and its format and contract version ranges. ordin owns the format from now; builder RFC 35 is unchanged.
+    - **Package declaration.** `ordin-declaration.yaml` keeps its file name, its format and its format and contract version ranges. ordin owns the format from now.
     - **Agent configuration file.** The agent profile reads ordin's agent configuration file: one YAML file, no secret, validated against a schema, with every key 08 — Interfaces lists. ADR-097's keys (who may talk to it, approvers, connections marked external) are added as optional keys. Where they are absent, the defaults apply.
     - **Caller interface.** The paths, bodies, error form and page form fixed in /spec: start a run on a new thread or an existing one, resume a paused run, read a run's state and result. Two further routes: an event stream for one run (Server-Sent Events, with the resume rule of ADR-096 item 3), and cancelling a run.
     - **Tools the agent sees.** The runtime contract's tools (notes, events, facts of the run), the reply-action tool, the channel-document tool and the knowledge tools, with the names, argument forms and result texts fixed in /spec, served on the MCP Front. How those names appear to the model through MCP is C-76.
@@ -3282,7 +3282,7 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
 - **Context.** A person had to leave Ordin to clone a repository with other tools before linking it (user request and decisions, 2026-02-28).
 - **Consequences.** One additive table in the Project Service. Copies live where the person can open them with their own tools. A copy another workspace still links is never deleted. Language servers still ask once per place before running a downloaded repository's code.
 - **Alternatives.** A remote link with no local copy (rejected: tasks, the editor and the terminal need files on disk). Copies in Ordin's hidden data folder (rejected: hard to use outside Ordin). Asking for a folder every time (rejected: an extra step; the default can be changed per add). Deleting a copy permanently (rejected: unpushed work would be lost; the bin keeps it recoverable).
-- **Status.** Approved by the user 2026-02-28 ("approve all, go with your recommendations").
+- **Status.** Approved by the user 2026-02-28 ("approve all, go with your recommendations"). *Amended in revision 0.99.12 (ADR-141 item 10): a team workspace's principles and boundaries travel in its description and are kept in step with the team; the switch stays on this computer only.*
 
 ### ADR-130: The Documents tree is a collection of groups; the disk follows it for the person's own files only
 
@@ -3431,7 +3431,8 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
   1. **Ordin chooses when the person does not.** When the person asks for work in their own words, Ordin picks the command, or the sequence of commands, of the chosen agent that best fits the work, and fills the command's inputs from the request, the attachments and the workspace. The person never needs to know a command's name.
   2. **An agent's process is followed from its start.** When an agent's directory entry describes a lifecycle, Ordin starts at the step that lifecycle names as the entry for this kind of work, and runs the later steps one at a time, each after the previous one's result. When a step ends with a draft to approve or a question that is the person's, Ordin tells the person and waits; it never approves on the person's behalf.
   3. **The person's choice is followed, unless it does not fit.** When the person names a command or task, Ordin uses it. When it does not fit — the agent does not offer it, it skips a step the agent's lifecycle needs first, or it does a different job from the one asked for — Ordin starts nothing, says why in one sentence, recommends the command that fits, and asks the person to choose. The person's answer is followed.
-  4. **Forms only when the person named the task.** A task's form still opens only for a task the person named or started from the tree (the January 2026 decision). For a command Ordin chose, a required input Ordin cannot fill is asked for in the conversation, as one question; a folder the agent cannot read is asked for with the existing folder card.
+  4. **Forms only when the person named the task.** A task's form still opens only for a task the person named or started from the tree (the January 2026 decision). For a command Ordin chose, a required input Ordin cannot fill is asked for in the conversation, as one question — unless the chosen agent can produce that input itself, in which case Ordin asks the agent in the same brief to produce it first and asks the person nothing (amended in revision 0.99.5, decision 108); a folder the agent cannot read is asked for with the existing folder card.
+  4a. **The person's sources are used as named** (revision 0.99.5, decision 108). Ordin works from the source the person names; it never swaps it for another or asks first whether to. A better source it notices goes in the report.
   5. **Ordin says what it chose.** Each delegation is announced in one sentence that names the step in everyday words and why it comes first, for example "I'll have the engineering agent first decide how much process this change needs."
 - **Context.** The January 2026 fix for a form that opened unasked (a question about CV.pdf) tied two things together: showing the person a form, and Ordin choosing a command. It stopped both, so the host refused any command with inputs unless the person had typed its name, and Ordin's instructions told it to give a plain brief otherwise. Ordin's purpose is to make the best use of each agent's commands on the person's behalf; that rule made it the person's job.
 - **Consequences.**
@@ -3482,7 +3483,7 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
   5. **The same path for one agent's task.** A question from a task Ordin delegated to one agent goes through the same path as a crew member's question, not straight to the person.
   6. **At most five answers per task or step.** Ordin answers at most 5 questions for one task or one crew step. The next question goes to the person, with a note that the limit was reached.
   7. **Every answer is recorded with its basis:** the question, the options, the answer and the principle or guideline (by id and text), or "the agent's recommendation; the choice does not change the result". The record is the journal, read through the existing journal commands. The conversation shows one short note per choice, as ADR-128 does.
-  8. **Briefs stand alone and quote the person.** Every brief Ordin gives an agent holds: the goal and what it serves, the context from the workspace, the constraints (the principles and boundaries that apply), what a finished result looks like, what to return, and the person's own words, quoted under a fixed label. Ordin adds no requirement the person did not state. A crew member's brief may be up to 8,000 characters.
+  8. **Briefs stand alone and quote the person.** Every brief Ordin gives an agent holds: the goal and what it serves, the context from the workspace, the constraints (the principles and boundaries that apply), what a finished result looks like, what to return, and the person's own words, quoted under a fixed label. Ordin adds no requirement the person did not state. *Amended in revision 0.99.4 (decision 107): Ordin improves the brief without changing the request. It adds the detail, structure and quality criteria a good prompt has and the person seldom writes, such as the form of the result, what to check and what to return, and marks those additions as its own. It never changes the goal or the scope, and it never drops or rewords the person's words.* A crew member's brief may be up to 8,000 characters.
   9. **Several agents: a workflow with one Start.** Work that needs more than one agent is saved as a workflow in the workspace and offered as a plan with one **Start** press. Work one agent can do goes straight to that agent with no workflow.
   10. **The person reads four things at the end:** the result, the assumptions Ordin made, the decisions it made for them, and what needs them. Transcripts and the decision record stay in the workspace, shown on request.
   11. **Ordin runs on one fixed model level: most capable.** Ordin's session does not follow the person's usage choice, per-kind levels or the plan table. When the organisation's allowed levels exclude it, or the harness has no model for it, Ordin does not start, and the person sees why. Nothing falls back to a smaller model.
@@ -3494,6 +3495,15 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
   - Ordin may cost more on *Save my plan*, because its level no longer drops.
   - Ordin's fixed instructions are rewritten, and `FIXED_INSTRUCTIONS_VERSION` moves up a major version.
 - **Alternatives.** Let the model decide whether to ask (rejected again, as in ADR-128). Start a crew without **Start** (rejected: work and usage would begin before the person has seen the plan). Let the person edit guidelines in Settings (deferred: needs a store and a screen; the person's own rules are their workspace principles). Keep ADR-128's switches off (rejected: the load stays with the person).
+- *Amended in revision 0.99.3 (user decision 2026-12-13, "yes to both, amend the spec and check the usage planner"; decision 106):* item 9 becomes **Several agents: Ordin triages between a workflow and a crew.** Ordin applies four tests in order, and the first that matches decides:
+  1. A workflow already saved in the workspace does the work → Ordin offers that workflow with one **Start**.
+  2. The steps, their agents and their order can be written down before anything runs → Ordin writes a new workflow, offers it with one **Start**, and offers to keep it in the workspace for reuse.
+  3. The next step depends on what an earlier step finds (investigating a fault, researching a question) → Ordin proposes a crew it coordinates as it goes, with one **Start**.
+  4. Before proposing a crew for work a workflow could also do, Ordin asks the Usage Planner for both estimates. When the crew's highest estimate is at least twice the workflow's, Ordin states both estimates in plain words and lets the person choose; otherwise it proposes the crew.
+
+  Work one agent can do still goes straight to that agent. *Why:* a workflow is predictable, shown before it runs and repeatable; a crew adapts to what it finds but costs more turns, because Ordin thinks between every step. Neither is right for every request. The Usage Planner already estimates both shapes before a run starts (E.1 earlier runs, E.2 members and rounds or steps), so the comparison needs no new estimate, only a way for Ordin to ask for it.
+
+- *Amended in revision 0.99.6 (user decision 2026-12-13; decision 110):* item 9 gains **hand-offs become one offer**. When an agent's result lists hand-offs to other agents, Ordin's report ends with one workflow over that result — one step per hand-off — offered with a single **Start**, naming each agent and what it would do; a hand-off whose next step depends on what it finds goes through the same triage, the cost check included. **Not now** leaves the hand-offs recorded. Nothing about them is asked before the first agent starts. *Why:* agents already record hand-offs, but a list the person must act on hands the coordination back to them.
 
 ### ADR-141: A team workspace carries everything and stays in step with the team by itself
 
@@ -3508,6 +3518,31 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
   - A colleague sees the same numbers at once, with **Where these numbers come from** and "Refreshed by [name]". **Refresh** runs the same work again on the colleague's own computer with their own sign-ins, and the new numbers reach the team at the next share. When two people refresh, the later share wins, as in item 2.
   - Item 4's card names dashboards among what is sent, and says that the numbers on them are shared with the team. The person agrees to that once, with the rest of syncing, and no other card is asked.
   - A dashboard file over 5 MB is not shared; it stays on this computer, and the problem is said once, as for a workflow.
+- *Amended in revision 0.99.7 (user decision 2026-12-14, "remove the separate sync approval"; decision 113):* items 4 and 5 change as follows (item 7).
+  - **7. Joining is the consent.** Starting, sharing or opening a team workspace with read-write access is the person's consent to keep it in step. For **Start** and **Share as a team workspace…**, the consent is given on the first share's card, as item 4 says. For **Open a team workspace…**, the press of **Open** is the consent: ordin records the standing approval at once, and no second card is raised.
+  - A team workspace joined before syncing existed has no standing approval. At the next start of ordin, it adopts the consent its joining gave, with read-write access only.
+  - **Turn on syncing** is offered only where syncing is off without a standing approval (it was declined, or the approval was not found). Its press is the consent, and no card follows.
+  - The one sync status line is drawn under the workspace's row in the side tree, once, in plain words ("Synced with your team 2 min ago", "Team syncing is off."). The Knowledge and Memory pages no longer show it. The sync button and the pause and resume items stay where item 5 puts them.
+  - *Why:* asking a second time for what the person already agreed to by joining reads as a fault, and a workspace-wide line on two content pages confuses what it is about.
+- *Amended in revision 0.99.8 (user decision 2026-12-14, "I do not want PRs created by ordin, all changes should go into the main branch"; decision 114):* item 5's review branch is withdrawn (item 8).
+  - **8. Straight to the branch, always.** Every share of a team workspace is pushed to its one branch. ordin never opens a review request and never makes another branch for it. When the host refuses the push (a protected branch), nothing else is tried: the status line says the person can't add changes to the team's repository, and the next cycle tries again.
+  - A review request and its branch left by an earlier share are released at the next check: what they carried is shared to the branch, the request is closed, and its branch is deleted when its name is one ordin gives (`ordin/team-knowledge/…`).
+  - *Why:* a review request nobody merges stops every later share, and leaves branches the team did not ask for; syncing is meant to need no one's attention.
+- *Amended in revision 0.99.11 (user decision 2026-12-14, "yes, add both documents fixes"; decision 117):* item 9 is added.
+  - **9. A copied folder stays in sight.** A linked local folder copied into the team workspace loses its link (item 1), so the team copy is drawn in its place: the workspace's Documents lists each team documents folder by name, opened and browsed as a linked folder is. When a folder of this computer becomes part of the team workspace, a line under Documents says so — "neuralx-miniso is now part of the team workspace." — and counts the files that stayed on this computer when any of them is not a system file (`.DS_Store`, `Thumbs.db`, `desktop.ini`, `._…`). The person can put the line away.
+  - *Why:* the link went without a word and the copy had no place in the tree, so the documents looked lost although nothing was.
+- *Amended in revision 0.99.12 (user decision 2026-12-14, "yes, share the principles and keep the switch personal", then "boundaries must be shared too, same rules as principles"; decision 118):* item 10 is added, and ADR-128's "kept on this computer" no longer holds for a team workspace's principles and boundaries.
+  - **10. The principles and boundaries travel with the team workspace.** A team workspace's principles and boundaries, each list in the order a person set, travel in the workspace description with who changed them last and when, and are kept in step like the workspace's name: the later share wins, and the change it replaced is listed in Team activity, so its author sees whose change replaced theirs. At the first sync after this change, a description without them takes this computer's lists; when the description already has them, the team's lists win and replace this computer's, listed in Team activity in the same way.
+  - The autonomy switch stays personal: it is never written to the team folder, and syncing never turns it on or off.
+  - *Why:* one team workspace whose members follow different principles would see Ordin decide the same question differently for each person, while whether Ordin answers for someone is that person's own choice.
+- *Amended in revision 0.99.13 (user decision 2026-12-14, "yes, add items 1 to 4 and minutes"; decision 119):* items 11 and 12 are added.
+  - **11. A shared page keeps its place.** A knowledge page travels with the folder it is filed under below `knowledge/` (its category and sub-category). A colleague's new page is filed under the same folder on every computer that takes it, so the team finds it where its author put it; a page already on a computer keeps its own folder there.
+  - **12. Minutes are shared one meeting at a time.** A meeting's minutes stay on the computer that kept them until the person chooses **Share with the team** for that meeting; the choice is off for every meeting by default and can be turned off again, which takes the minutes out of the team folder. Shared minutes travel like a dashboard: the later change wins, and the change it replaced is listed in Team activity.
+  - Checked and left as they are: linked places already travel (the three places of the smoke-test workspace were its own folder and its team copies, which travel as results and documents); a crew is kept as a workflow (04-domain.md:215), and workflows already travel. Whether workflows may commit to a repository is not shared in this revision: the setting belongs to a repository folder, which never leaves the computer it is on (item 1), so it has nothing the team shares to attach to. Sharing it needs the repository named by its remote address, which waits for the person's decision.
+  - *Why:* a page filed by one person turned up unfiled for everyone else, and minutes are useful to the team but some meetings are private.
+- *Amended in revision 0.99.14 (user decision 2026-12-14, "yes, check and fix it"; decision 120):* item 13 is added.
+  - **13. Code repositories travel by their remote address.** A code repository linked to a team workspace as a folder travels as its remote address (`git:https://<host>/<owner>/<name>#<branch>:`), never as the folder's path or with sign-in details; a colleague gets it as a link and clones it or signs in to it themselves. The team's own repository is not listed. Whether workflows may commit to a repository stays on each computer: the person deferred sharing it.
+  - *Why:* a linked code repository never reached the team because a folder has no address the team can use.
 - **Decision.**
   - **1. The team folder holds the whole workspace.** Besides the workspace description, memory facts, knowledge pages and activity (ADR-103, ADR-121), it holds:
     - **Agents:** the definition of every agent allowed in the workspace, so a colleague gets the same agent even when it is not in their own agent repositories. A colleague's added agent is still never granted on another computer until that person allows it (ADR-121 item 5).
@@ -3547,3 +3582,27 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
   - *Sync on every single change.* Rejected: one commit per keystroke-sized change floods the history; 2 minutes after the last change batches them.
   - *A dashboard travels without its numbers* (revision 0.99.2). Rejected by the user: each colleague would start with an empty dashboard and refresh it first.
   - *A dashboard travels with its numbers and no word on the card* (revision 0.99.2). Rejected: numbers read from places a colleague cannot open would reach them unannounced; the one card says it.
+
+### ADR-142: Ordin's agent builder interviews the person directly and ends its rounds on an independent reviewer's verdict
+
+- **Status.** Draft, 2026-12-14. Decided by the user 2026-12-14 ("yes to all three") on RFC 32 (`docs/wip/rfc/32-agent-builder.md`) questions 1, 2 and 4. **Amends ADR-027** (one conversation, Ordin mediating at all times) for agents that declare a direct conversation; **amends ADR-083** (the agent maker) by making the agent builder its model-facing half; **amends ADR-085** (a model's score decides nothing) for one decision only, the end of a builder round; **amends ADR-140 item 5** (a delegated agent's question goes to Ordin first) for agents that declare a direct conversation.
+- **Decision.**
+  1. **The agent builder is Ordin's agent maker.** One bundled agent interviews the person about a whole role or a single duty and writes a role description or a duty description from the answers. From a description it builds an agent or a standalone skill; it also reviews, fixes, imports and improves agents and skills, and adds a skill to an agent. The Authoring Service keeps every fixed-code duty of ADR-083 to ADR-085: drafts, files, the Checker, rehearsals and pull requests.
+  2. **A direct conversation.** An agent whose package declares a direct conversation may hold the workspace's conversation. Ordin hands the conversation to it with one sentence, the agent's turns appear in the same conversation under its own name, and the person returns to Ordin at any turn with one visible action or by asking for Ordin. Ordin stays responsible for the run: every tool call still passes the ordin hook and the Rules Engine, and the journal records the hand-over, every turn and the return. When the conversation returns, Ordin receives a summary of at most 1,000 characters and references to what was saved, never the transcript.
+  3. **No answering for the person in a direct conversation.** ADR-140's answer path is not used for an agent that holds the conversation directly: its questions go to the person unchanged. Approvals, the Rules Engine's *ask* and folder-access cards work as before.
+  4. **An independent reviewer ends the rounds.** A second bundled agent, the builder's reviewer, runs in its own session with read-only tools and never sees the builder's reasoning. Its verdict on each part decides one thing: whether that part is redrafted or the round loop stops. The verdict never decides publishing: the Checker's fixed checks and the package's evaluations remain the only publish gate (ADR-085 kept for publishing).
+  5. **Bounded rounds.** A build, fix, improve or add-skill run has a round cap of 3 by default and at most 5. It stops and asks the person when the cap is reached, when the same criterion fails twice in a row on the same part, or when a failure can be fixed only with a fact the evidence lacks. Only failed parts are redrafted. Only the person may waive a criterion.
+  6. **Fixed code owns the bar.** The interview's section states, the description's layout, the deterministic check catalogue, run state, round records and the run report's layout are fixed code in the Authoring Service. The judged criteria are a catalogue the reviewer reads. The builder edits no file itself: it returns structured fields through the authoring tools, and fixed code writes them (ADR-085, ADR-088).
+  7. **The interview never answers for the person.** The builder never fills an answer the person has not given. A second refusal stops the interview with the open questions listed.
+  8. **One switch.** The builder, its reviewer and the direct conversation are built under the existing `authoring` switch.
+- **Context.** RFC 32: people who need a new agent write long role descriptions by hand or go without, and thin descriptions produce weak or invented agents. ADR-083 decided on an agent maker but `ordin-authoring` holds no code. A good interview is many turns between the person and one agent; ADR-027's mediation and ADR-140's answering would put Ordin between every question and its answer, and ADR-140 would answer some of them, which defeats an interview. A loop that ends only on fixed checks cannot judge the quality of prose parts; a writer that judges its own work passes its own defects.
+- **Consequences.**
+  - The conversation can show a speaker other than Ordin; the screens label every turn and show the return action while an agent holds the conversation.
+  - The agent format gains a declaration of a direct conversation; the Checker refuses it on a crew member's package.
+  - A builder run costs one builder turn and one reviewer turn per part per round, bounded by the round cap; the Usage Planner counts both.
+  - The term *role description* replaces the earlier term for the written description of a role in specs and code, and the bundled OutputContract is renamed with it.
+- **Alternatives.**
+  - *A second chat window beside Ordin.* Rejected: two conversations per workspace, against ADR-027's one conversation.
+  - *Ordin relays every builder question.* Rejected by the user: Ordin would answer some under ADR-140, and the interview would lose its author.
+  - *The reviewer's verdict is an opinion only (ADR-085 unchanged).* Rejected by the user: the loop could not end without the person judging every round.
+  - *Two makers, the builder beside the agent maker.* Rejected by the user: two ways to make an agent with two quality bars.

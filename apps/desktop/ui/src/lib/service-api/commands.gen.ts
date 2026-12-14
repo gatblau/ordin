@@ -93,6 +93,8 @@ import type {
   CredentialView,
   CrewsCharterInput,
   CrewsCharterResult,
+  CrewsChooseDifferentlyInput,
+  CrewsChooseDifferentlyResult,
   CrewsContinueInput,
   CrewsDiscardPlanInput,
   CrewsGetInput,
@@ -619,6 +621,7 @@ import type {
   TeamKnowledgeKeepAsIsInput,
   TeamKnowledgeKeepInStepInput,
   TeamKnowledgeLeaveWorkspaceInput,
+  TeamKnowledgeMinutesSharedInput,
   TeamKnowledgeOpenWorkspaceInput,
   TeamKnowledgePauseSyncInput,
   TeamKnowledgePendingGrantsInput,
@@ -627,6 +630,7 @@ import type {
   TeamKnowledgeSetDescriptionInput,
   TeamKnowledgeSetResultsPlaceInput,
   TeamKnowledgeShareInput,
+  TeamKnowledgeShareMinutesInput,
   TeamKnowledgeShareWorkspaceInput,
   TeamKnowledgeStartWorkspaceInput,
   TeamKnowledgeStatus,
@@ -637,6 +641,7 @@ import type {
   TeamKnowledgeTurnOnInput,
   TeamKnowledgeWorkspaceOpenPreviewInput,
   TeamKnowledgeWorkspaceSharePreviewInput,
+  TeamMinutesShared,
   TeamPendingGrantView,
   TeamResultsChoices,
   TeamWorkspaceOpenPreview,
@@ -718,6 +723,7 @@ import type {
   WorkflowsUseNewerResult,
   WorkingCopyItem,
   Workspace,
+  WorkspacePrinciplesView,
   WorkspaceRef,
   WorkspaceStage,
   WorkspaceTree,
@@ -746,6 +752,7 @@ import type {
   WorkspacesMoveToBinInput,
   WorkspacesOpenInput,
   WorkspacesPauseConfluenceLinkInput,
+  WorkspacesPrinciplesInput,
   WorkspacesProposeConfluenceLinkInput,
   WorkspacesReadItemInput,
   WorkspacesRemoveConfluenceLinkInput,
@@ -757,8 +764,10 @@ import type {
   WorkspacesRestoreGroupInput,
   WorkspacesRestoreInput,
   WorkspacesResumeConfluenceLinkInput,
+  WorkspacesSetAutonomyInput,
   WorkspacesSetEmailGrantInput,
   WorkspacesSetGrantInput,
+  WorkspacesSetPrinciplesInput,
   WorkspacesSetSlackGrantInput,
   WorkspacesSetTelegramGrantInput,
   WorkspacesSetWorkflowCommitInput,
@@ -864,6 +873,7 @@ export type Commands = {
   "craft.open": { input: CraftOpenInput; result: OpenOutcome; scope: "local"; effect: "change" };
   "craft.open_with_system_default": { input: CraftOpenWithSystemDefaultInput; result: OpenOutcome; scope: "local"; effect: "change" };
   "crews.charter": { input: CrewsCharterInput; result: CrewsCharterResult; scope: "any"; effect: "read" };
+  "crews.choose_differently": { input: CrewsChooseDifferentlyInput; result: CrewsChooseDifferentlyResult; scope: "local"; effect: "change" };
   "crews.continue": { input: CrewsContinueInput; result: Done; scope: "any"; effect: "change" };
   "crews.discard_plan": { input: CrewsDiscardPlanInput; result: Done; scope: "any"; effect: "change" };
   "crews.get": { input: CrewsGetInput; result: CrewsGetResult; scope: "any"; effect: "read" };
@@ -1179,6 +1189,7 @@ export type Commands = {
   "team_knowledge.keep_as_is": { input: TeamKnowledgeKeepAsIsInput; result: Done; scope: "any"; effect: "change" };
   "team_knowledge.keep_in_step": { input: TeamKnowledgeKeepInStepInput; result: TeamKnowledgeStatus; scope: "local"; effect: "change" };
   "team_knowledge.leave_workspace": { input: TeamKnowledgeLeaveWorkspaceInput; result: Done; scope: "local"; effect: "change" };
+  "team_knowledge.minutes_shared": { input: TeamKnowledgeMinutesSharedInput; result: TeamMinutesShared; scope: "local"; effect: "read" };
   "team_knowledge.open_workspace": { input: TeamKnowledgeOpenWorkspaceInput; result: TeamWorkspaceOpened; scope: "local"; effect: "change" };
   "team_knowledge.pause_sync": { input: TeamKnowledgePauseSyncInput; result: TeamKnowledgeStatus; scope: "local"; effect: "change" };
   "team_knowledge.pending_grants": { input: TeamKnowledgePendingGrantsInput; result: TeamPendingGrantView[]; scope: "local"; effect: "read" };
@@ -1187,6 +1198,7 @@ export type Commands = {
   "team_knowledge.set_description": { input: TeamKnowledgeSetDescriptionInput; result: TeamKnowledgeStatus; scope: "any"; effect: "change" };
   "team_knowledge.set_results_place": { input: TeamKnowledgeSetResultsPlaceInput; result: TeamKnowledgeStatus; scope: "local"; effect: "change" };
   "team_knowledge.share": { input: TeamKnowledgeShareInput; result: TeamKnowledgeStatus; scope: "any"; effect: "change" };
+  "team_knowledge.share_minutes": { input: TeamKnowledgeShareMinutesInput; result: Done; scope: "local"; effect: "change" };
   "team_knowledge.share_workspace": { input: TeamKnowledgeShareWorkspaceInput; result: TeamKnowledgeStatus; scope: "local"; effect: "change" };
   "team_knowledge.start_workspace": { input: TeamKnowledgeStartWorkspaceInput; result: TeamWorkspaceOpened; scope: "local"; effect: "change" };
   "team_knowledge.status": { input: TeamKnowledgeStatusInput; result: TeamKnowledgeStatus; scope: "any"; effect: "read" };
@@ -1255,6 +1267,7 @@ export type Commands = {
   "workspaces.move_to_bin": { input: WorkspacesMoveToBinInput; result: Workspace; scope: "any"; effect: "change" };
   "workspaces.open": { input: WorkspacesOpenInput; result: OpenReport; scope: "any"; effect: "change" };
   "workspaces.pause_confluence_link": { input: WorkspacesPauseConfluenceLinkInput; result: ConfluenceLink; scope: "any"; effect: "change" };
+  "workspaces.principles": { input: WorkspacesPrinciplesInput; result: WorkspacePrinciplesView; scope: "local"; effect: "read" };
   "workspaces.propose_confluence_link": { input: WorkspacesProposeConfluenceLinkInput; result: ConfluenceLink; scope: "any"; effect: "change" };
   "workspaces.read_item": { input: WorkspacesReadItemInput; result: WorkingCopyItem; scope: "any"; effect: "change" };
   "workspaces.remove_confluence_link": { input: WorkspacesRemoveConfluenceLinkInput; result: Done; scope: "any"; effect: "change" };
@@ -1266,8 +1279,10 @@ export type Commands = {
   "workspaces.restore_from_bin": { input: WorkspacesRestoreFromBinInput; result: Workspace; scope: "any"; effect: "change" };
   "workspaces.restore_group": { input: WorkspacesRestoreGroupInput; result: GroupEntry; scope: "local"; effect: "change" };
   "workspaces.resume_confluence_link": { input: WorkspacesResumeConfluenceLinkInput; result: ConfluenceLink; scope: "any"; effect: "change" };
+  "workspaces.set_autonomy": { input: WorkspacesSetAutonomyInput; result: WorkspacePrinciplesView; scope: "local"; effect: "change" };
   "workspaces.set_email_grant": { input: WorkspacesSetEmailGrantInput; result: (EmailGrant | null); scope: "any"; effect: "change" };
   "workspaces.set_grant": { input: WorkspacesSetGrantInput; result: (FolderGrant | null); scope: "any"; effect: "change" };
+  "workspaces.set_principles": { input: WorkspacesSetPrinciplesInput; result: WorkspacePrinciplesView; scope: "local"; effect: "change" };
   "workspaces.set_slack_grant": { input: WorkspacesSetSlackGrantInput; result: (SlackGrant | null); scope: "any"; effect: "change" };
   "workspaces.set_telegram_grant": { input: WorkspacesSetTelegramGrantInput; result: (TelegramGrant | null); scope: "any"; effect: "change" };
   "workspaces.set_workflow_commit": { input: WorkspacesSetWorkflowCommitInput; result: RepositoryCodeSetting; scope: "local"; effect: "change" };
@@ -1372,6 +1387,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "craft.open": "craft_open",
   "craft.open_with_system_default": "craft_open_with_system_default",
   "crews.charter": "crews_charter",
+  "crews.choose_differently": "crews_choose_differently",
   "crews.continue": "crews_continue",
   "crews.discard_plan": "crews_discard_plan",
   "crews.get": "crews_get",
@@ -1687,6 +1703,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "team_knowledge.keep_as_is": "team_knowledge_keep_as_is",
   "team_knowledge.keep_in_step": "team_knowledge_keep_in_step",
   "team_knowledge.leave_workspace": "team_knowledge_leave_workspace",
+  "team_knowledge.minutes_shared": "team_knowledge_minutes_shared",
   "team_knowledge.open_workspace": "team_knowledge_open_workspace",
   "team_knowledge.pause_sync": "team_knowledge_pause_sync",
   "team_knowledge.pending_grants": "team_knowledge_pending_grants",
@@ -1695,6 +1712,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "team_knowledge.set_description": "team_knowledge_set_description",
   "team_knowledge.set_results_place": "team_knowledge_set_results_place",
   "team_knowledge.share": "team_knowledge_share",
+  "team_knowledge.share_minutes": "team_knowledge_share_minutes",
   "team_knowledge.share_workspace": "team_knowledge_share_workspace",
   "team_knowledge.start_workspace": "team_knowledge_start_workspace",
   "team_knowledge.status": "team_knowledge_status",
@@ -1763,6 +1781,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "workspaces.move_to_bin": "workspaces_move_to_bin",
   "workspaces.open": "workspaces_open",
   "workspaces.pause_confluence_link": "workspaces_pause_confluence_link",
+  "workspaces.principles": "workspaces_principles",
   "workspaces.propose_confluence_link": "workspaces_propose_confluence_link",
   "workspaces.read_item": "workspaces_read_item",
   "workspaces.remove_confluence_link": "workspaces_remove_confluence_link",
@@ -1774,8 +1793,10 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "workspaces.restore_from_bin": "workspaces_restore_from_bin",
   "workspaces.restore_group": "workspaces_restore_group",
   "workspaces.resume_confluence_link": "workspaces_resume_confluence_link",
+  "workspaces.set_autonomy": "workspaces_set_autonomy",
   "workspaces.set_email_grant": "workspaces_set_email_grant",
   "workspaces.set_grant": "workspaces_set_grant",
+  "workspaces.set_principles": "workspaces_set_principles",
   "workspaces.set_slack_grant": "workspaces_set_slack_grant",
   "workspaces.set_telegram_grant": "workspaces_set_telegram_grant",
   "workspaces.set_workflow_commit": "workspaces_set_workflow_commit",

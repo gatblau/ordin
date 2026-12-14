@@ -23,6 +23,8 @@ ordin-doing-remember = merkt sich etwas
 ordin-doing-write-page = schreibt eine Seite
 ordin-doing-show = bereitet die Anzeige vor
 ordin-doing-find-files = sucht nach Dateien
+# OH-WK-5: Ordin compares the cost of a crew and a workflow.
+ordin-doing-estimate-work = schätzt die Kosten
 # OH-SIL-1: ein Zug von Ordin, der ohne Antwort endete.
 ordin-turn-no-answer = Diesmal kam keine Antwort zurück. Bitte senden Sie Ihre Nachricht erneut. Wenn das weiterhin passiert, wählen Sie unter Einstellungen › Diagnose die Option Protokolle für den Support speichern….
 # OH-SIL-2: eine delegierte Aufgabe, die Ordin nicht mehr verfolgen kann.
@@ -30,6 +32,17 @@ ordin-turn-no-answer-still-working = Diese Antwort ist mir verloren gegangen, ab
 ordin-task-lost = Ordin hat die Aufgabe von { $agent } aus den Augen verloren, daher wird ihr Ende hier nicht angezeigt. Ihre Dateien sind weiterhin im Ordner des Arbeitsbereichs gespeichert.
 # OH-DR-9: Ordin's own model level is not available.
 ordin-host-level-unavailable = Ordin kann nicht starten: Die benötigte Modellstufe ist hier nicht verfügbar. Prüfen Sie Einstellungen › Nutzung oder fragen Sie die Person, die Ihr Organisationsprofil betreut.
+# OH-AU-4, OH-DR-5: why Ordin did not decide a member's question.
+ordin-host-asked-too-few-options = Ordin hat nicht entschieden: Der Agent hat keine klaren Optionen genannt.
+ordin-host-asked-no-option-within-boundaries = Ordin hat nicht entschieden: Jede Option verletzt eine der Grenzen dieses Arbeitsbereichs.
+ordin-host-asked-tie = Ordin hat nicht entschieden: Die Grundsätze entscheiden nicht zwischen diesen Optionen.
+ordin-host-asked-principles-conflict = Ordin hat nicht entschieden: Die Grundsätze sprechen für unterschiedliche Optionen.
+ordin-host-asked-judgement-unusable = Ordin hat nicht entschieden: Es konnte die Optionen nicht beurteilen.
+ordin-host-asked-guidelines-conflict = Ordin hat nicht entschieden: Seine Leitlinien sprechen für unterschiedliche Optionen.
+ordin-host-asked-destructive = Ordin hat nicht entschieden: Eine Option lässt sich nicht rückgängig machen, daher entscheiden Sie.
+ordin-host-asked-scope-change = Ordin hat nicht entschieden: Die Option ändert, worum Sie gebeten haben.
+ordin-host-asked-not-covered-and-matters = Ordin hat nicht entschieden: Nichts, woran es sich hält, deckt dies ab, und es ändert das Ergebnis.
+ordin-host-asked-answer-limit = Ordin hat für diesen Schritt fünf Fragen beantwortet, daher fragt es Sie.
 # OH-SUB-5, KS-SUB-3: der Ordner einer Arbeit, deren Thema nicht gelesen werden konnte.
 output-folder-unsorted = Nicht sortiert
 # OH-MIN-11: die Arbeitszeile, während Ordin ein Werkzeug für Protokolle verwendet.

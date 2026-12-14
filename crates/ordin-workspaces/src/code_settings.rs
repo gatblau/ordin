@@ -28,7 +28,61 @@ pub struct RepositoryCodeSetting {
     pub changed_at: Option<Timestamp>,
 }
 
+/// WS-CC-7 item 1: one linked repository folder named by its remote address, for the team.
+// spec: ordin-desktop/components/WorkspaceService#WS-CC-7
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TeamRepository {
+    pub source_link_id: ordin_types::SourceLinkId,
+    pub place_id: PlaceId,
+    pub host_name: String,
+    /// `owner/name`, without `.git`.
+    pub repository: String,
+    pub branch: String,
+    pub display_name: String,
+}
+
 impl WorkspaceService {
+    /// WS-CC-7 item 1.
+    // spec: ordin-desktop/components/WorkspaceService#WS-CC-7
+    pub async fn team_repositories(
+        &self,
+        workspace_id: WorkspaceId,
+    ) -> Result<Vec<TeamRepository>, WorkspaceError> {
+        self.workspace(workspace_id).await?;
+        let mut out = Vec::new();
+        for link in self.links_of(workspace_id).await? {
+            if link.kind != SourceLinkKind::GitRepositoryFolder
+                || link.state != ordin_types::domain::places::SourceLinkState::Active
+            {
+                continue;
+            }
+            let Some(place_id) = link.place_id else {
+                continue;
+            };
+            let Ok(place) = self.files.place(place_id).await else {
+                continue;
+            };
+            let root = std::path::PathBuf::from(&place.path);
+            let found = tokio::task::spawn_blocking(move || crate::repos::team_address(&root))
+                .await
+                .ok()
+                .flatten();
+            let Some((host_name, repository, branch)) = found else {
+                log::repository_remote_unknown(link.id);
+                continue;
+            };
+            out.push(TeamRepository {
+                source_link_id: link.id,
+                place_id,
+                host_name,
+                repository,
+                branch,
+                display_name: link.display_name.clone(),
+            });
+        }
+        Ok(out)
+    }
+
     /// One entry per `git_repository_folder` link with a place, in the links' order, from the table
     /// or off.
     // spec: ordin-desktop/components/WorkspaceService#WS-CC-3

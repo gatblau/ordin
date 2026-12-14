@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use tokio::process::Command;
 
-/// `claude --version` prints `2.1.316 (Claude Code)`.
+/// `claude --version` prints `2.1.323 (Claude Code)`.
 const VERSION_SUFFIX: &str = " (Claude Code)";
 
 /// The child's environment, as `child_environment` built it.

@@ -749,7 +749,28 @@ fn a_call_that_starts_has_a_line_by_the_table() {
         ("Task", None, Some("Asking a helper…")),
         ("Agent", None, Some("Asking a helper…")),
         ("TodoWrite", None, None),
-        ("mcp__work__plan", None, None),
+        // CLA-NOW-5: Ordin's own reading, searching and planning.
+        ("mcp__work__plan", None, Some("Planning the work…")),
+        (
+            "mcp__knowledge__knowledge_read_page",
+            None,
+            Some("Reading a knowledge page…"),
+        ),
+        (
+            "mcp__knowledge__knowledge_search_pages",
+            None,
+            Some("Searching the knowledge pages…"),
+        ),
+        (
+            "mcp__knowledge__knowledge_list",
+            None,
+            Some("Looking at the knowledge pages…"),
+        ),
+        (
+            "mcp__documents__list_documents",
+            None,
+            Some("Looking at the documents…"),
+        ),
         (
             "mcp__documents__read_document",
             Some("place:01a2:decks/neuralx-miniso.pptx"),

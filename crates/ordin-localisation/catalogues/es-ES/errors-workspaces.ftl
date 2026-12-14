@@ -49,3 +49,4 @@ error-ws-result-path-taken = Ya hay un archivo con ese nombre en la carpeta de r
 error-ws-state-invalid = Ese espacio de trabajo no se puede cambiar de esa forma en su estado actual.
 error-ws-working-copy-item-not-found = ordin no encuentra ese archivo en la copia de trabajo.
 error-ws-working-copy-transition-invalid = Ese archivo no se puede cambiar de esa forma en su estado actual.
+error-ws-principles-invalid = Cada principio y cada límite necesitan texto de 300 caracteres como máximo, y puede haber 20 de cada uno como máximo. No se ha cambiado nada.

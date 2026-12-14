@@ -6,6 +6,7 @@
 // spec: ordin-desktop/components/ScreensModule#SM-TW-13
 // spec: ordin-desktop/components/ScreensModule#SM-TW-12
 // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-3
+// spec: ordin-desktop/components/ScreensModule#SM-TW-SY-15
 import { answers } from '../backend/groups';
 import type { BackendState } from '../store/backend-state.svelte';
 import { TeamController } from '../views/fixed/team.svelte';
@@ -43,6 +44,27 @@ export class WorkspaceShare {
   /** SM-TW-SY-3: its syncing is paused. */
   get paused(): boolean {
     return this.controller.status?.team_workspace?.sync.state === 'paused';
+  }
+  /**
+   * SM-TW-SY-15: why **Sync with the team now** is disabled, as the message id of the status line's own
+   * words; `null` while it can be sent.
+   */
+  get syncNowBlockedBy(): string | null {
+    if (this.controller.busy) return 'team-sync-syncing';
+    switch (this.controller.status?.team_workspace?.sync.state) {
+      case 'syncing':
+        return 'team-sync-syncing';
+      case 'paused':
+        return 'team-sync-paused';
+      case 'sign_in_needed':
+        return 'team-sync-sign-in';
+      case 'push_refused':
+        return 'team-sync-push-refused';
+      case 'needs_approval':
+        return 'team-sync-needs-approval';
+      default:
+        return null;
+    }
   }
   get folder(): string {
     const status = this.controller.status;

@@ -198,6 +198,8 @@ impl TeamKnowledgeService {
                 (4, "team workspaces", include_str!("sql/sqlite_v4.sql")),
                 // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-14
                 (5, "team sync", include_str!("sql/sqlite_v5.sql")),
+                // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-31
+                (6, "team minutes", include_str!("sql/sqlite_v6.sql")),
             ],
             postgres: &[],
         }

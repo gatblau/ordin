@@ -71,6 +71,11 @@ export class ScreenAreaState {
   #saved = new Map<string, Tab[]>();
   #prefs: ViewPrefs | undefined;
   #showsRunningWork: (scope: string, key: string) => boolean;
+  /**
+   * A screen that holds unsaved changes asks before its tab closes (SM-AU-4): its guard returns `false` and
+   * draws its own question, and the tab stays open. `forceClose` closes it after the person chose.
+   */
+  #guards = new Map<string, () => boolean>();
 
   constructor(prefs?: ViewPrefs, showsRunningWork: (scope: string, key: string) => boolean = () => false) {
     this.#prefs = prefs;
@@ -140,7 +145,7 @@ export class ScreenAreaState {
    * nearest tab left open after it, else before it; with none left the area is empty. Nothing is deleted.
    */
   closeMany(scope: string, keys: readonly string[]): void {
-    const gone = new Set(keys);
+    const gone = new Set(keys.filter((key) => this.#mayClose(key)));
     const tabs = this.tabs(scope);
     const next = tabs.filter((t) => !gone.has(t.key));
     if (next.length === tabs.length) return;
@@ -155,8 +160,30 @@ export class ScreenAreaState {
     this.#prefs?.setTabs(scope, next.map((t) => t.key));
   }
 
+  /** Sets (or, with `null`, removes) the guard asked before `key`'s tab closes. */
+  // spec: ordin-desktop/components/ScreensModule#SM-AU-16
+  guardClose(key: string, guard: (() => boolean) | null): void {
+    if (guard === null) this.#guards.delete(key);
+    else this.#guards.set(key, guard);
+  }
+
+  #mayClose(key: string): boolean {
+    const guard = this.#guards.get(key);
+    return guard === undefined || guard();
+  }
+
+  /** Closes a tab without asking its guard (the person already chose to discard or saved). */
+  forceClose(scope: string, key: string): void {
+    this.#guards.delete(key);
+    this.close(scope, key);
+  }
+
   /** Closes a tab; the front moves to its neighbour. Nothing is deleted. */
   close(scope: string, key: string): void {
+    if (!this.#mayClose(key)) {
+      this.show(scope, key);
+      return;
+    }
     const tabs = this.tabs(scope);
     const at = tabs.findIndex((t) => t.key === key);
     if (at < 0) return;

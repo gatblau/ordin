@@ -72,5 +72,8 @@ export function blockTitle(block: Block): string {
       return t('tree-knowledge');
     case 'access':
       return firstLine(block.text);
+    // spec: ordin-desktop/components/ServiceApi#SVC-AU-3
+    case 'choice':
+      return firstLine(block.question);
   }
 }

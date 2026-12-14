@@ -1210,6 +1210,12 @@ impl CatalogueService {
                     .host_str()
                     .ok_or_else(|| CatalogueError::name_invalid("no host"))?;
                 let path = url.path().trim_matches('/');
+                // spec: ordin-desktop/components/CatalogueService#CAT-TA-8
+                // A browser address of a folder (`owner/name/tree/<branch>/<folder>`) names the
+                // repository `owner/name`.
+                let path = path
+                    .split_once("/tree/")
+                    .map_or(path, |(repo, _)| repo.trim_end_matches("/-"));
                 let path = path.strip_suffix(".git").unwrap_or(path);
                 if !valid_repository(path) {
                     return Err(CatalogueError::name_invalid("not owner/name"));

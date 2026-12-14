@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended 2026-01-10 (SA-RECON-06 the person's own input, SA-RECON-08 the adopted run's limit; approved by the user on 2026-01-10) · amended January 2026 (`--model` from `StartRun.model` when `SessionSetup.model` is `None`, CLA-REC-1; Approved by the user 2026-01-10) · amended January 2026 (the start request's attachments passed to `session_setup`, CLA-REC-2; Approved by the user 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended January 2026 (Ordin's conversation stays open between turns, CLA-CONV-1..6; Approved by the user 2026-01-29) · amended January 2026 (an answer of up to 16,384 characters, CLA-ANS-1; Approved by the user 2026-01-29) · amended January 2026 (the folder of `claude_path` on the child's `PATH`, CLA-PATH-1; user decision) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.6
 > **Crate:** `ordin-claude-adapter` · **Build phase:** 5 · **Programs:** D P A
 > **Dependencies:** Runtime Adapter interface, MCP Front, Hook Relay, Rules Engine
 
@@ -410,7 +410,7 @@ The adapter calls only `begin_run`. `BeforeToolCall` decisions arrive through th
 
 - Flags, from `claude --help` of Claude Code 2.1.316 (re-read January 2026; first read on 2.1.304, January 2026; every flag below keeps the meaning given here): `-p`, `--input-format stream-json`, `--output-format stream-json`, `--verbose`, `--restricted` (removes Bash, PowerShell, the other code-running tools and WebFetch unless `--tools` names them; ignores user, project and local settings files; `--settings` still applies; confines file tools to the working directories; refuses `bypassPermissions`), `--strict-mcp-config`, `--mcp-config`, `--settings`, `--permission-prompts none` (anything that would prompt is denied), `--session-id <uuid>`, `--resume <session id>`, `--tools`, `--disallowedTools`, `--model`, `--effort` (`low`, `medium`, `high`, `xhigh`, `max`), `--fallback-model`, `--plugin-dir`, `--append-system-prompt[-file]` (the `-file` form is named only in the help text of `--bare`; it was run on 2.1.316 and honoured), `--bare` (never used). Built-in tool names visible there: `Bash`, `Edit`, `Read`, `WebFetch`, `PowerShell`; `Write` from 10 C-26. Run on 2.1.316: `--tools TodoWrite` gives no tool; the init event and `--tools` name `Task`, and the hook payload and the model request name the same tool `Agent`.
 - `claude auth status --json` fields `loggedIn` (bool), `authMethod`, `apiProvider`, `projectsDirectory` (observed January 2026 on 2.1.304 and January 2026 on 2.1.316, which exits 1 with the same JSON when signed out; 09 ADR-044); `claude auth login` completes with no terminal (10 C-25).
-- `claude --version` prints `2.1.316 (Claude Code)`.
+- `claude --version` prints `2.1.323 (Claude Code)` (the harness job's pinned version since December 2026; earlier observations on this page were made on 2.1.316).
 - Streamed-JSON stdin: one line per person's turn, `{"type":"user","message":{"role":"user","content":"<text>"}}`; stdout events `system`/`init` per turn, `assistant`, `user` (tool result), `rate_limit_event`, one `result` per turn; `--resume <session id>` continues in a new process (08:81; 10 C-19).
 - Under `--restricted` nothing is read from the agent folder; the Claude Code Installer writes `instructions.md` (passed with `--append-system-prompt-file`) and `plugin/` (passed with `--plugin-dir`); commands are then named `<agent>:<command>` (02:513, 02:457; 10 C-61; R-94).
 - `--tools` with an empty value, run on 2.1.316 under `--restricted --strict-mcp-config`: the init event's `tools` is `[]` and the model request carries no tool; a call of `Read` is answered `Error: No such tool available: Read. Read is disabled for this session, in subagents as well as here.` Without the flag the session has the default set, so the empty value is kept on the command line and the flag is never dropped (`crates/ordin-claude-adapter/tests/harness.rs`). The empty value removes built-in tools only; MCP tools stay and are held by the hook.
@@ -1387,3 +1387,10 @@ Feature: An unreadable sign-in check (CLA-AUTH-1, CLA-AUTH-2)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-13 — Lines for Ordin's reading, searching and planning (CLA-NOW-5) (decision 109; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes to both, fix them now"). Source: HLD revision 0.99.6, decision 109. **derivedFromHld:** 0.99.6.
+
+- **CLA-NOW-5 More start lines.** CLA-NOW-1's table gains: `mcp__knowledge__knowledge_read_page` → "Reading a knowledge page…"; `mcp__knowledge__knowledge_search_pages` → "Searching the knowledge pages…"; any other tool of the `knowledge` server → "Looking at the knowledge pages…"; a tool of the `documents` server other than `read_document` → "Looking at the documents…"; `mcp__work__plan` → "Planning the work…" (before this it gave no line). The lines show in every run, helpers' and Ordin's (OrdinHost.md OH-WK-3). A call the Rules Engine then denies still shows its start line (plan 41 FU-030, deferred).
+

@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (the SharePoint item types are named `SharePointItem`, `SharePointItemRef` and `SharePointVersion`, apart from the Confluence Adapter's `RemoteItem` family, so each has one name in the generated screen types) · amended 2026-01-10 (an approved item is sent only at the version the person approved: §C2, *Error Table*, *Acceptance Criteria*) · amended 2026-01-10 (no automatic update of a linked folder's copies, SA-PUSH-LINKED-01; no **Try again** and no **Update copies** for them, SA-PUSH-LINKED-02 and 03, `PUSH_COPY_LINKED`; approved by the user on 2026-01-10) · amended January 2026 (a team workspace's results and description travel by the existing team-share and published-copy paths, PS-TW-1 and PS-TW-2, ADR-121; Approved by the user January 2026)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.99.1
+> **derivedFromHld:** 0.99.7
 > **Crate:** `ordin-push` · **Build phase:** 6 · **Programs:** D P
 > **Dependencies:** Approval Service, SharePoint Adapter, Confluence Adapter, Project Service, Craft Toolkit, File Service, Journal
 
@@ -1183,3 +1183,9 @@ Feature: Push Service — a team workspace's standing approval (ADR-141)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-14 — The consent recorded at once (PSH-SY-6) (decision 113, revision 0.99.7; TeamKnowledgeService.md TW-SY-23; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("remove the separate sync approval"). **derivedFromHld:** 0.99.7. Source: decision 113, ADR-141 item 7. Additive; PSH-SY-2 stays for any caller that still raises a card.
+
+- **PSH-SY-6 `record_team_sync_consent(p: TeamSyncProposal) -> Result<ApprovalId, PushError>`.** For a consent the person gave on ordin's own screens (opening a team workspace, **Turn on syncing**). Steps: (1) a waiting team-sync card of the workspace is withdrawn; (2) the proposal is checked as PSH-SY-2's (`PUSH_REQUEST_INVALID`); (3) the Approval Service is asked for a card of action "Keep a team workspace in step", as PSH-SY-2; (4) the `team_sync_proposals` row is inserted, `proposed`; (5) the card is approved at once with `ApprovalService::decide(approve, PressOrigin::LocalScreen)`; §B then marks the row `approved` and notifies `TeamSyncDecided { approved: true }`. Logs `push.team_sync` with `step = consented`. A refusal from the Approval Service → `PUSH_APPROVAL_FAILED` with its code.

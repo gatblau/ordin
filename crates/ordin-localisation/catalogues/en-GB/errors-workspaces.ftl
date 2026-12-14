@@ -49,3 +49,4 @@ error-ws-result-path-taken = A file with that name is already in the team result
 error-ws-state-invalid = That workspace can't be changed that way in its current state.
 error-ws-working-copy-item-not-found = ordin can't find that file in the working copy.
 error-ws-working-copy-transition-invalid = That file can't be changed that way in its current state.
+error-ws-principles-invalid = Each principle and boundary needs some words, at most 300 characters, and there can be at most 20 of each. Nothing was changed.

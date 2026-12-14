@@ -22,7 +22,11 @@ use support::*;
 // +1 after team_knowledge.start_workspace (SVC-TW-ER-1).
 // +5 after the five team workspace sync commands (SVC-TW-SY-1).
 // +1 after dashboards.newest_report (SVC-TW-SY-5).
-const ROWS: usize = if cfg!(feature = "minutes") { 525 } else { 505 };
+// +3 after workspaces.principles, set_principles and set_autonomy (SVC-AU-1).
+// +1 after crews.choose_differently (SVC-AU-2).
+// +1 after team_knowledge.open_review (SVC-TW-SY-6), -1 when it was retired (SVC-TW-SY-7).
+// Two more with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9).
+const ROWS: usize = if cfg!(feature = "minutes") { 531 } else { 511 };
 
 const WS: &str = "0192a0f1-1111-7222-8333-444455556666";
 const OTHER: &str = "0192a0f1-2222-7333-8444-555566667777";
@@ -941,6 +945,46 @@ fn happy_path_ordin_turn_changed_is_checked_and_decoded() {
             )
             .unwrap_err()
             .code,
+            "SVC_EVENT_INVALID"
+        );
+    }
+}
+
+// Scenario: Happy path — a working event says what Ordin's run waits for (SVC-WK-4)
+// spec: ordin-desktop/components/ServiceApi#SVC-WK-4
+#[test]
+fn happy_path_a_working_event_says_what_it_waits_for() {
+    let w = "0192a1c5-0000-7000-8000-000000000001";
+    let at = "2026-12-13T12:00:00.000Z";
+    let event = ServiceEvent::from_journal(
+        "ordin_turn_changed",
+        json!({ "workspace_id": w, "state": "working", "since": at, "waiting": "sign_in", "harness": "claude_code" }),
+    )
+    .expect("decoded");
+    let ServiceEvent::OrdinTurnChanged { waiting, .. } = &event else {
+        panic!("ordin_turn_changed");
+    };
+    assert_eq!(*waiting, Some(ordin_service_api::OrdinTurnWaiting::SignIn));
+    assert_eq!(event.to_journal_data()["harness"], json!("claude_code"));
+    for word in ["approval", "decision_elsewhere"] {
+        let event = ServiceEvent::from_journal(
+            "ordin_turn_changed",
+            json!({ "workspace_id": w, "state": "working", "since": at, "waiting": word }),
+        )
+        .expect("decoded");
+        assert_eq!(event.to_journal_data()["waiting"], json!(word));
+    }
+    // Refused: a wait on an idle turn, a harness without a sign-in wait, an unknown word.
+    for data in [
+        json!({ "workspace_id": w, "state": "idle", "since": at, "waiting": "approval" }),
+        json!({ "workspace_id": w, "state": "working", "since": at, "waiting": "approval", "harness": "claude_code" }),
+        json!({ "workspace_id": w, "state": "working", "since": at, "harness": "claude_code" }),
+        json!({ "workspace_id": w, "state": "working", "since": at, "waiting": "coffee" }),
+    ] {
+        assert_eq!(
+            ServiceEvent::from_journal("ordin_turn_changed", data)
+                .unwrap_err()
+                .code,
             "SVC_EVENT_INVALID"
         );
     }
@@ -2370,4 +2414,56 @@ async fn error_an_unknown_field_in_newest_report() {
     let (_, json) = handle_local(&api, "dashboards.newest_report", input).await;
     assert_eq!(json["error"]["code"], "SVC_INPUT_INVALID");
     assert!(api.calls().is_empty());
+}
+
+// Scenario: Error case — 21 principles (SVC-AU-1)
+// spec: ordin-desktop/components/ServiceApi#SVC-AU-1
+#[test]
+fn error_case_21_principles() {
+    let too_many: Vec<String> = (0..21).map(|i| format!("Principle {i}")).collect();
+    let refusal = refused(
+        "workspaces.set_principles",
+        json!({"workspace_id": WS, "principles": too_many, "boundaries": []}),
+    );
+    assert_eq!(refusal.code, "SVC_INPUT_INVALID");
+    assert_eq!(refusal.at.as_deref(), Some("/input/principles"));
+    // A text over 300 characters, or empty after trimming, is refused at its place.
+    let refusal = refused(
+        "workspaces.set_principles",
+        json!({"workspace_id": WS, "principles": ["ok"], "boundaries": ["   "]}),
+    );
+    assert_eq!(refusal.at.as_deref(), Some("/input/boundaries/0"));
+    let refusal = refused(
+        "workspaces.set_principles",
+        json!({"workspace_id": WS, "principles": ["x".repeat(301)], "boundaries": []}),
+    );
+    assert_eq!(refusal.at.as_deref(), Some("/input/principles/0"));
+    // Twenty of each, 300 characters each, are accepted.
+    let twenty: Vec<String> = (0..20).map(|_| "y".repeat(300)).collect();
+    assert!(accept_local(
+        "workspaces.set_principles",
+        json!({"workspace_id": WS, "principles": twenty, "boundaries": twenty}),
+    )
+    .is_ok());
+    assert_in_catalogue(&[
+        "workspaces.principles",
+        "workspaces.set_principles",
+        "workspaces.set_autonomy",
+    ]);
+}
+
+// ---- principles and the autonomy switch are the person's alone (SVC-AU-PO-1) ----
+
+// Scenario: Security — an agent cannot change the principles or the switch
+// spec: ordin-desktop/components/ServiceApi#SVC-AU-PO-1
+#[test]
+fn security_an_agent_cannot_change_the_principles_or_the_switch() {
+    assert_person_only(&["workspaces.set_principles", "workspaces.set_autonomy"]);
+}
+
+// Scenario: Edge — reading the principles stays open
+// spec: ordin-desktop/components/ServiceApi#SVC-AU-PO-1
+#[test]
+fn edge_reading_the_principles_stays_open() {
+    assert!(!PERSON_ONLY_COMMANDS.contains(&"workspaces.principles"));
 }

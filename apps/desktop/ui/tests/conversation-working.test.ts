@@ -116,6 +116,45 @@ describe('The working line (SM-WK-1)', () => {
     expect(now()).toBeNull();
   });
 
+  // spec: ordin-desktop/components/ScreensModule#SM-WK-4
+  it('Happy path — a sign-in wait replaces the working line, stops the seconds and offers Sign in', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    vi.setSystemTime(new Date(Date.parse(SINCE) + 30_000));
+    const { target, transport, seq } = await draw();
+    transport.on('setup.sign_in_harness', ok({ harness: 'claude_code', id: 'h1', last_checked_at: SINCE, location: '/usr/local/bin/claude', signed_in: true, state: 'ready', tested: true, version: '2.1.323' } as never));
+    transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: WS, state: 'working', now: 'Reading a knowledge page…', since: SINCE } as never));
+    await flush();
+    expect(text(line(target))).toBe('Ordin is working… 30 s');
+    transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: WS, state: 'working', waiting: 'sign_in', harness: 'claude_code', since: SINCE } as never));
+    await flush();
+    expect(text(line(target))).toBe('Waiting for you to sign in to Claude Code');
+    vi.advanceTimersByTime(5_000);
+    await flush();
+    expect(text(line(target))).toBe('Waiting for you to sign in to Claude Code');
+    const signIn = [...target.querySelectorAll('button')].find((b) => text(b) === 'Sign in') as HTMLButtonElement;
+    expect(signIn).toBeDefined();
+    signIn.click();
+    await flush();
+    expect(transport.sentOf('setup.sign_in_harness').map((e) => e.input)).toEqual([{ harness: 'claude_code' }]);
+    // Going on: the working line comes back by itself, with its seconds.
+    transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: WS, state: 'working', since: SINCE } as never));
+    await flush();
+    expect(text(line(target))).toMatch(/^Ordin is working… \d+ s$/);
+    expect([...target.querySelectorAll('button')].some((b) => text(b) === 'Sign in')).toBe(false);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-WK-4
+  it('Edge case — an approval wait and a Slack decision say so, with no button', async () => {
+    const { target, transport, seq } = await draw();
+    transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: WS, state: 'working', waiting: 'approval', since: SINCE } as never));
+    await flush();
+    expect(text(line(target))).toBe('Waiting for your approval in Needs you');
+    transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: WS, state: 'working', waiting: 'decision_elsewhere', since: SINCE } as never));
+    await flush();
+    expect(text(line(target))).toBe('Waiting for the decision in Slack');
+    expect([...target.querySelectorAll('button')].some((b) => text(b) === 'Sign in')).toBe(false);
+  });
+
   it('Edge case — another workspace working draws nothing here', async () => {
     const { target, transport, seq } = await draw();
     transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: uid('other'), state: 'working', since: SINCE } as never));

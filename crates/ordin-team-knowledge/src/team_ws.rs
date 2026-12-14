@@ -22,7 +22,7 @@ use sqlx::Row;
 use crate::error::TeamError;
 use crate::files::{
     self, PathKind, TeamAccessEntry, TeamActivityFile, TeamAgentEntry, TeamPlaceEntry,
-    TeamResultsEntry, TeamWorkspaceFile,
+    TeamPrinciplesEntry, TeamResultsEntry, TeamWorkspaceFile,
 };
 use crate::git;
 use crate::model::*;
@@ -56,6 +56,16 @@ enum Setting {
     Place(String),
     Agent(String),
     Results,
+    /// TW-SY-30: the principles and boundaries, as one setting.
+    Principles,
+}
+
+/// TW-SY-30 item 2: the `subject` of a replaced principles change.
+const PRINCIPLES_SUBJECT: &str = "principles and boundaries";
+
+/// TW-SY-33 item 2: a repository's identity, `<host>/<owner>/<name>` in lower case.
+fn repo_id(host: &str, repository: &str) -> String {
+    format!("{}/{}", host.to_lowercase(), repository.to_lowercase())
 }
 
 fn uuid7() -> String {
@@ -348,6 +358,9 @@ impl TeamKnowledgeService {
             "team_workspace_documents",
             // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-19
             "team_workspace_dashboards",
+            // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-31
+            "team_workspace_minutes",
+            "team_shared_minutes",
             "team_sync_files",
             "team_activity",
             "team_workspace_files",
@@ -467,6 +480,77 @@ impl TeamKnowledgeService {
             }
             places.push(entry);
         }
+        // TW-SY-33: each linked repository folder travels by its remote address, once, never the
+        // team's own repository.
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-33
+        let own = links
+            .iter()
+            .find(|l| l.id == b.source_link_id)
+            .and_then(|l| parse_origin(&l.origin_location))
+            .map(|(h, r, _, _)| repo_id(&h, &r));
+        let mut seen: BTreeSet<String> = places
+            .iter()
+            .filter(|p| p.kind == "git_remote")
+            .filter_map(|p| parse_origin(&p.location))
+            .map(|(h, r, _, _)| repo_id(&h, &r))
+            .collect();
+        seen.extend(own);
+        let repositories = self
+            .deps
+            .workspaces
+            .team_repositories(ws)
+            .await
+            .unwrap_or_default();
+        for repo in repositories {
+            if !seen.insert(repo_id(&repo.host_name, &repo.repository)) {
+                continue;
+            }
+            let location = format!(
+                "git:https://{}/{}#{}:",
+                repo.host_name, repo.repository, repo.branch
+            );
+            if !files::location_ok("git_remote", &location) {
+                continue;
+            }
+            let key = match place_rows
+                .iter()
+                .find(|(_, l, _)| *l == Some(repo.source_link_id))
+            {
+                Some((k, _, _)) => k.clone(),
+                None => {
+                    let k = uuid7();
+                    if persist {
+                        self.put_place_row(ws, &k, Some(repo.source_link_id), "linked")
+                            .await?;
+                    }
+                    k
+                }
+            };
+            place_by_id.insert(repo.place_id, key.clone());
+            let mut entry = TeamPlaceEntry {
+                key: key.clone(),
+                kind: "git_remote".to_owned(),
+                location,
+                display_name: repo.display_name.chars().take(120).collect(),
+                changed_by: login.to_owned(),
+                changed_at: now,
+            };
+            if let Some(s) = synced.and_then(|s| s.places.iter().find(|p| p.key == key)) {
+                if (
+                    s.kind.as_str(),
+                    s.location.as_str(),
+                    s.display_name.as_str(),
+                ) == (
+                    entry.kind.as_str(),
+                    entry.location.as_str(),
+                    entry.display_name.as_str(),
+                ) {
+                    entry.changed_by = s.changed_by.clone();
+                    entry.changed_at = s.changed_at;
+                }
+            }
+            places.push(entry);
+        }
         // Places a colleague removed whose copy holds unsent changes stay in the description.
         places.sort_by(|a, b| a.key.cmp(&b.key));
 
@@ -564,8 +648,35 @@ impl TeamKnowledgeService {
             Some(s) if s.name == name => (s.name_changed_by.clone(), s.name_changed_at),
             _ => (login.to_owned(), now),
         };
+        // TW-SY-29 item 4: the lists, never the switch.
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-29
+        let lists = self
+            .deps
+            .workspaces
+            .principles(ws)
+            .await
+            .map_err(|e| ws_error(&e, "TEAM_WORKSPACE_NOT_FOUND"))?;
+        let synced_lists = synced.and_then(|s| s.principles.as_ref());
+        let principles = if lists.principles.is_empty()
+            && lists.boundaries.is_empty()
+            && synced_lists.is_none()
+        {
+            None
+        } else {
+            Some(match synced_lists {
+                Some(s) if s.principles == lists.principles && s.boundaries == lists.boundaries => {
+                    s.clone()
+                }
+                _ => TeamPrinciplesEntry {
+                    principles: lists.principles,
+                    boundaries: lists.boundaries,
+                    changed_by: login.to_owned(),
+                    changed_at: now,
+                },
+            })
+        };
         Ok(TeamWorkspaceFile {
-            format: files::DESCRIPTION_FORMAT,
+            format: files::description_format(principles.as_ref()),
             workspace_key: row.workspace_key.clone(),
             name,
             name_changed_by,
@@ -573,6 +684,7 @@ impl TeamKnowledgeService {
             places,
             agents,
             results,
+            principles,
         })
     }
 
@@ -1670,10 +1782,10 @@ impl TeamKnowledgeService {
         self.add_agent_source(ws).await;
         self.open_steps(ws, file, confirmed).await?;
         self.get_now(ws).await?;
-        // TW-SY-5 step 3: with read-write access, one card asks to keep the workspace in step.
+        // TW-SY-23: with read-write access, opening the workspace is the consent to sync it.
         let b = self.bound(ws).await?;
         if b.access == TeamAccess::ReadWrite {
-            if let Err(e) = self.propose_sync_card(ws, &b).await {
+            if let Err(e) = self.record_consent(ws, &b).await {
                 tracing::warn!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), code = e.code, "team.sync_card_failed");
             }
         }
@@ -2216,6 +2328,42 @@ impl TeamKnowledgeService {
             if r_full == s_full {
                 continue;
             }
+            // TW-SY-30 item 3: the first sync after the lists travel — the team's lists win, and
+            // this computer's differing lists are listed as replaced by their author.
+            // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-30
+            if id == Setting::Principles && s.is_none() && r.is_some() {
+                let mine = local
+                    .principles
+                    .as_ref()
+                    .is_some_and(|p| !(p.principles.is_empty() && p.boundaries.is_empty()));
+                if mine && l != r {
+                    let by_team = remote
+                        .principles
+                        .as_ref()
+                        .map(|p| p.changed_by.clone())
+                        .unwrap_or_default();
+                    if files::login_ok(&by_team) && files::login_ok(&login) {
+                        sqlx::query(
+                            "INSERT INTO team_activity (id, workspace_id, mine, kind, by_login, by_confirmed, at, task, agent, outcome, results, change, subject, replaced_by, replaced_by_confirmed, run_id, blob, shared_at) \
+                             VALUES (?1, ?2, 1, 'replaced', ?3, 1, ?4, NULL, NULL, NULL, '[]', 'principles_changed', ?5, ?6, ?7, NULL, NULL, NULL)",
+                        )
+                        .bind(TeamActivityId::new().to_string())
+                        .bind(ws.to_string())
+                        .bind(&login)
+                        .bind(store::now())
+                        .bind(PRINCIPLES_SUBJECT)
+                        .bind(&by_team)
+                        .bind(i64::from(confirmations.get(&id).copied().unwrap_or(false)))
+                        .execute(&pool)
+                        .await?;
+                    }
+                }
+                self.apply_setting(ws, b, &id, &synced, &remote, false, &mut waiting_grants)
+                    .await?;
+                set_setting(&mut next, &remote, &id);
+                taken += 1;
+                continue;
+            }
             if l == s {
                 // Take R.
                 self.apply_setting(
@@ -2324,6 +2472,22 @@ impl TeamKnowledgeService {
                     }
                     (Some(_), None) => {
                         if let Some((_, Some(link), _)) = row {
+                            // TW-SY-33: a repository folder of this computer is never removed by a
+                            // colleague; only the team's place for it goes.
+                            let folder = self
+                                .deps
+                                .workspaces
+                                .source_links(ws)
+                                .await
+                                .unwrap_or_default()
+                                .iter()
+                                .any(|l| {
+                                    l.id == *link && l.kind == SourceLinkKind::GitRepositoryFolder
+                                });
+                            if folder {
+                                sqlx::query("DELETE FROM team_workspace_places WHERE workspace_id = ?1 AND key = ?2").bind(ws.to_string()).bind(key).execute(&pool).await?;
+                                return Ok(());
+                            }
                             let items = self
                                 .deps
                                 .workspaces
@@ -2481,6 +2645,23 @@ impl TeamKnowledgeService {
                     .await?;
                 } else {
                     store::clear_problem(&pool, ws, "ordin-team-workspace.json#results").await?;
+                }
+            }
+            // TW-SY-30 item 1: the team's lists replace this computer's; the switch is untouched.
+            // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-30
+            Setting::Principles => {
+                let (principles, boundaries) = remote
+                    .principles
+                    .as_ref()
+                    .map(|p| (p.principles.clone(), p.boundaries.clone()))
+                    .unwrap_or_default();
+                if let Err(e) = self
+                    .deps
+                    .workspaces
+                    .set_shared_principles(ws, principles, boundaries)
+                    .await
+                {
+                    tracing::warn!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), code = e.code(), "team.principles_not_taken");
                 }
             }
         }
@@ -3544,6 +3725,7 @@ impl TeamKnowledgeService {
             .bind(ws.to_string())
             .fetch_one(self.pool()?)
             .await?;
+        let (documents_folders, folders_copied) = self.documents_in_sight(ws).await?;
         Ok(Some(TeamWorkspaceStatus {
             state: if row.state == "team" {
                 TeamWorkspaceState::Team
@@ -3559,6 +3741,8 @@ impl TeamKnowledgeService {
             activity_waiting: waiting as u32,
             sync: self.sync_status(ws, b).await?,
             folders_offered: self.folders_offered(ws).await?,
+            documents_folders,
+            folders_copied,
         }))
     }
 }
@@ -3602,6 +3786,9 @@ fn settings_of(f: &TeamWorkspaceFile) -> Vec<(Setting, String, Timestamp)> {
         f.results.changed_by.clone(),
         f.results.changed_at,
     ));
+    if let Some(p) = &f.principles {
+        out.push((Setting::Principles, p.changed_by.clone(), p.changed_at));
+    }
     out
 }
 
@@ -3623,6 +3810,10 @@ fn setting_value(f: &TeamWorkspaceFile, s: &Setting) -> Option<serde_json::Value
             .map(|p| serde_json::json!([p.kind, p.location, p.display_name])),
         Setting::Agent(k) => f.agents.iter().find(|a| &a.key == k).map(agent_value),
         Setting::Results => Some(serde_json::json!([f.results.kind, f.results.place])),
+        Setting::Principles => f
+            .principles
+            .as_ref()
+            .map(|p| serde_json::json!([p.principles, p.boundaries])),
     }
 }
 
@@ -3659,6 +3850,10 @@ fn set_setting(into: &mut TeamWorkspaceFile, from: &TeamWorkspaceFile, s: &Setti
             into.agents.sort_by(|a, b| a.key.cmp(&b.key));
         }
         Setting::Results => into.results = from.results.clone(),
+        Setting::Principles => {
+            into.principles = from.principles.clone();
+            into.format = files::description_format(into.principles.as_ref());
+        }
     }
 }
 
@@ -3678,6 +3873,10 @@ fn setting_who(r: &TeamWorkspaceFile, s_file: &TeamWorkspaceFile, s: &Setting) -
                 .find(|a| &a.key == k)
                 .map(|a| (a.changed_by.clone(), a.name.clone())),
             Setting::Results => Some((f.results.changed_by.clone(), "results".to_owned())),
+            Setting::Principles => f
+                .principles
+                .as_ref()
+                .map(|p| (p.changed_by.clone(), PRINCIPLES_SUBJECT.to_owned())),
         }
     };
     pick(r).or_else(|| pick(s_file)).unwrap_or_default()
@@ -3692,6 +3891,8 @@ fn change_name(
     match s {
         Setting::Name => "renamed",
         Setting::Results => "results_place_changed",
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-30
+        Setting::Principles => "principles_changed",
         Setting::Place(k) => match (
             synced.places.iter().any(|p| &p.key == k),
             remote.places.iter().any(|p| &p.key == k),

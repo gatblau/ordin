@@ -67,6 +67,12 @@ service_catalogue! {
     workspaces restore_group workspaces_restore_group => ::ordin_service_api::commands::workspaces::WorkspacesRestoreGroupInput => ::ordin_service_api::commands::workspaces::GroupEntry, Local, Change, Interactive;
     workspaces code_settings workspaces_code_settings => ::ordin_service_api::commands::workspaces::WorkspacesCodeSettingsInput => Vec<::ordin_service_api::commands::workspaces::RepositoryCodeSetting>, Local, Read, Interactive;
     workspaces set_workflow_commit workspaces_set_workflow_commit => ::ordin_service_api::commands::workspaces::WorkspacesSetWorkflowCommitInput => ::ordin_service_api::commands::workspaces::RepositoryCodeSetting, Local, Change, Interactive;
+    // spec: ordin-desktop/components/ServiceApi#SVC-AU-1
+    workspaces principles workspaces_principles => ::ordin_service_api::commands::workspaces::WorkspacesPrinciplesInput => ::ordin_service_api::commands::workspaces::WorkspacePrinciplesView, Local, Read, Interactive;
+    // spec: ordin-desktop/components/ServiceApi#SVC-AU-1
+    workspaces set_principles workspaces_set_principles => ::ordin_service_api::commands::workspaces::WorkspacesSetPrinciplesInput => ::ordin_service_api::commands::workspaces::WorkspacePrinciplesView, Local, Change, Interactive;
+    // spec: ordin-desktop/components/ServiceApi#SVC-AU-1
+    workspaces set_autonomy workspaces_set_autonomy => ::ordin_service_api::commands::workspaces::WorkspacesSetAutonomyInput => ::ordin_service_api::commands::workspaces::WorkspacePrinciplesView, Local, Change, Interactive;
     workspaces link_progress workspaces_link_progress => ::ordin_service_api::commands::workspaces::WorkspacesLinkProgressInput => ::ordin_service_api::commands::workspaces::LinkProgress, Any, Read, Interactive;
     workspaces set_grant workspaces_set_grant => ::ordin_service_api::commands::workspaces::WorkspacesSetGrantInput => Option<::ordin_service_api::commands::workspaces::FolderGrant>, Any, Change, Interactive;
     workspaces grants workspaces_grants => ::ordin_service_api::commands::workspaces::WorkspacesGrantsInput => Vec<::ordin_service_api::commands::workspaces::FolderGrant>, Any, Read, Interactive;
@@ -161,6 +167,7 @@ service_catalogue! {
     crews continue crews_continue => ::ordin_service_api::commands::crews::CrewsContinueInput => ::ordin_service_api::Done, Any, Change, Interactive;
     crews start crews_start => ::ordin_service_api::commands::crews::CrewsStartInput => ::ordin_service_api::commands::crews::CrewsStartResult, Any, Change, Interactive;
     crews charter crews_charter => ::ordin_service_api::commands::crews::CrewsCharterInput => ::ordin_service_api::commands::crews::CrewsCharterResult, Any, Read, Interactive;
+    crews choose_differently crews_choose_differently => ::ordin_service_api::commands::crews::CrewsChooseDifferentlyInput => ::ordin_service_api::commands::crews::CrewsChooseDifferentlyResult, Local, Change, Interactive;
     crews discard_plan crews_discard_plan => ::ordin_service_api::commands::crews::CrewsDiscardPlanInput => ::ordin_service_api::Done, Any, Change, Interactive;
     dashboards refresh dashboards_refresh => ::ordin_service_api::commands::dashboards::DashboardsRefreshInput => ::ordin_service_api::commands::dashboards::DashboardRefreshStarted, Any, Change, Interactive;
     workflows list workflows_list => ::ordin_service_api::commands::workflows::WorkflowsListInput => ::ordin_service_api::ordin_types::Page<::ordin_service_api::commands::workflows::WorkflowSummary>, Any, Read, Interactive;
@@ -485,6 +492,9 @@ service_catalogue! {
     team_knowledge resume_sync team_knowledge_resume_sync => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeResumeSyncInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
     team_knowledge keep_in_step team_knowledge_keep_in_step => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeKeepInStepInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
     team_knowledge copy_folder team_knowledge_copy_folder => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeCopyFolderInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
+    // spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-9
+    team_knowledge minutes_shared team_knowledge_minutes_shared => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeMinutesSharedInput => ::ordin_service_api::commands::team_knowledge::TeamMinutesShared, Local, Read, Interactive;
+    team_knowledge share_minutes team_knowledge_share_minutes => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeShareMinutesInput => ::ordin_service_api::Done, Local, Change, Interactive;
     knowledge list_read_pages knowledge_list_read_pages => ::ordin_service_api::commands::knowledge::KnowledgeListReadPagesInput => ::ordin_service_api::commands::knowledge::KnowledgeListReadPagesResult, Any, Read, Interactive;
     memory things memory_things => ::ordin_service_api::commands::memory::MemoryThingsInput => ::ordin_service_api::commands::memory::ThingPage, Any, Read, Interactive;
     memory thing memory_thing => ::ordin_service_api::commands::memory::MemoryThingInput => ::ordin_service_api::commands::memory::ThingDetail, Any, Read, Interactive;

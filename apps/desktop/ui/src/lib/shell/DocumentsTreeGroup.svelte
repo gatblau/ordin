@@ -31,6 +31,11 @@
   // SM-GR-2: the Documents row's **New folder…** makes a group (`workspaces.create_group`); a This computer
   // folder's root row keeps `files.create_folder`.
   // spec: ordin-desktop/components/ScreensModule#SM-GR-2
+  //
+  // SM-TW-SY-16: a team workspace's documents folders are rows after the top-level links, opened and
+  // browsed as a This computer folder's link is; a line under Documents says when a linked local folder
+  // became part of the team workspace, until the person dismisses it.
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-16
   import { askOrdin, isWaitingForServer, menuOf, type MenuText } from '../blocks/ask';
   import { answers } from '../backend/groups';
   import { t } from '../i18n/fluent';
@@ -54,6 +59,9 @@
   import { SvelteMap } from 'svelte/reactivity';
   import { endLinkDrag, fileLink, filedLinks, linkDrag, linkDragOver, linksIn, startLinkDrag } from './filing.svelte';
   import FolderPicker from './FolderPicker.svelte';
+  import { joinedLine, TeamDocuments } from './team-documents.svelte';
+  import { offersTeamWorkspace } from '../views/fixed/team-workspace.svelte';
+  import type { TeamDocumentsFolderView } from '../service-api/types.gen';
 
   interface Props {
     backend: BackendState;
@@ -258,6 +266,21 @@
     if (open && listsLinks) void model.load();
   });
 
+  // SM-TW-SY-16: read on first drawing and on workspace_changed.
+  // svelte-ignore state_referenced_locally
+  const teamDocs = offersTeamWorkspace(backend, 'team_knowledge.status') ? new TeamDocuments(backend.handle, workspaceId) : null;
+  $effect(() => {
+    void revision;
+    if (teamDocs !== null) void teamDocs.load();
+  });
+  /** The team documents folders opened in the tree, by key. */
+  let teamOpen = $state<string[]>([]);
+  function openTeamFolder(folder: TeamDocumentsFolderView): void {
+    menuFor = null;
+    if (app !== null) openScreen(app, backend.id, workspaceId, makeKey(SCREEN_IDS.documents, folder.place_id), { title: folder.name });
+    teamOpen = teamOpen.includes(folder.key) ? teamOpen.filter((k) => k !== folder.key) : [...teamOpen, folder.key];
+  }
+
   function openDocuments(): void {
     open = !open;
     if (app !== null) openScreen(app, backend.id, workspaceId, SCREEN_IDS.documents);
@@ -336,6 +359,13 @@
     {/if}
   </div>
   <ErrorLine error={linkDropError} />
+  {#if teamDocs !== null && teamDocs.lines.length > 0}
+    <div class="team-docs-lines" role="status" aria-live="polite">
+      {#each teamDocs.lines as line (line.key)}
+        <p class="team-docs-line"><span>{joinedLine(line)}</span><button type="button" onclick={() => teamDocs.dismiss(line.key)}>{t('team-docs-folder-dismiss')}</button></p>
+      {/each}
+    </div>
+  {/if}
   {#if ownFolder !== null}{@render dropLines(ownFolder.id)}<FolderLine actions={folders} placeId={ownFolder.id} folder="" />{/if}
   {#if open && listsLinks}
     <ErrorLine error={model.error} onretry={() => void model.load()} />
@@ -359,8 +389,36 @@
         {#each docLinks as link (link.id)}{@render linkRow(link, 0)}{/each}
       </div>
     {/if}
+    {#if teamDocs !== null && teamDocs.folders.length > 0}
+      <div role="group" class="tree-group">
+        {#each teamDocs.folders as folder (folder.key)}{@render teamFolderRow(folder)}{/each}
+      </div>
+    {/if}
   {/if}
 </div>
+
+{#snippet teamFolderRow(folder: TeamDocumentsFolderView)}
+  {@const target = { placeId: folder.place_id, folder: '', name: folder.name }}
+  {@const menuKeyOf = `team:${folder.key}`}
+  <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" aria-expanded={teamOpen.includes(folder.key)}>
+    <div class="tree-line">
+      <button type="button" class="tree-row leaf tree-link" class:drop-target={dropOn === folder.place_id} ondragover={(e) => rowDragOver(e, target)} ondragleave={() => (dropOn = null)} ondrop={(e) => void rowDrop(e, target)} onclick={() => openTeamFolder(folder)} oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); menuFor = menuKeyOf; }}><span class="icon-tile"><Icon name="folder" /></span><span class="tree-link-name">{folder.name}</span></button>
+      <span class="tree-actions" class:shown={menuFor === menuKeyOf}>
+        <button type="button" class="tree-action" aria-haspopup="menu" aria-expanded={menuFor === menuKeyOf} aria-label={t('more-actions-for', { name: folder.name })} title={t('more-actions-tip')} onclick={() => (menuFor = menuFor === menuKeyOf ? null : menuKeyOf)}><Icon name="more" /></button>
+      </span>
+      {#if menuFor === menuKeyOf}
+        <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: folder.name })} onkeydown={menuKey} use:focusFirst>
+          {@render rootItems(rootOf(folder.place_id, folder.name))}
+        </div>
+      {/if}
+    </div>
+    {@render dropLines(folder.place_id)}
+    <FolderLine actions={folders} placeId={folder.place_id} folder="" />
+    {#if teamOpen.includes(folder.key)}
+      <TreeFolder {backend} {workspaceId} placeId={folder.place_id} depth={1} movable />
+    {/if}
+  </div>
+{/snippet}
 
 {#snippet linksHere(folder: string, depth: number)}
   {#each linksAt(folder) as link (link.id)}{@render linkRow(link, depth)}{/each}
@@ -497,6 +555,17 @@
   .drop-target {
     outline: 2px solid var(--color-focus, currentColor);
     outline-offset: -2px;
+  }
+  .team-docs-lines {
+    padding-inline-start: calc(2px + 28px + 23px);
+    margin: 0;
+  }
+  .team-docs-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-06);
+    align-items: baseline;
+    margin: 0;
   }
   .tree-link-name {
     flex: 1;

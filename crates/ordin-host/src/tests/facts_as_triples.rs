@@ -462,8 +462,9 @@ async fn happy_path_the_tool_texts_stay_within_the_mcp_fronts_limits() {
 // spec: ordin-desktop/components/OrdinHost#OH-TR-3
 #[test]
 fn edge_the_fixed_instructions_version() {
-    // Advanced to 1.3.0 by OH-TF-6, then to 1.4.0 by OH-TOP-2 (topics of things).
-    assert_eq!(crate::FIXED_INSTRUCTIONS_VERSION, "1.8.0");
+    // Advanced to 1.3.0 by OH-TF-6, then to 1.4.0 by OH-TOP-2 (topics of things), and later to
+    // 2.0.0 by OH-DR-10.
+    assert_eq!(crate::FIXED_INSTRUCTIONS_VERSION, "2.4.0");
 }
 
 // Scenario: Happy path — the remember schema states the one-claim rule (OH-TR-3)

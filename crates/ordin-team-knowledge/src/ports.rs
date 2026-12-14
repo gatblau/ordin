@@ -24,7 +24,7 @@ use ordin_types::{
 use ordin_workspaces::{
     GrantDecision, LinkLocation, LocalFolderCopied, LocalFolderSurvey, NewPendingGrant,
     OriginReach, PendingGrant, Place, TeamDocumentFile, TeamDocumentsFolder, TeamResultFile,
-    WorkspaceError,
+    WorkspaceError, WorkspacePrinciples,
 };
 
 /// MemoryService (MemoryService.md, amendment January 2026 — Team knowledge).
@@ -83,8 +83,8 @@ pub trait TeamPush: Send + Sync {
     fn subscribe(&self) -> tokio::sync::broadcast::Receiver<PushNotice>;
     // spec: ordin-desktop/components/PushService#PS-TW-2
     async fn publish_result(&self, req: PublishCopyRequest) -> Result<PublishedCopyId, PushError>;
-    // spec: ordin-desktop/components/PushService#PSH-SY-2
-    async fn propose_team_sync(&self, p: TeamSyncProposal) -> Result<ApprovalId, PushError>;
+    // spec: ordin-desktop/components/PushService#PSH-SY-6
+    async fn record_team_sync_consent(&self, p: TeamSyncProposal) -> Result<ApprovalId, PushError>;
     // spec: ordin-desktop/components/PushService#PSH-SY-3
     async fn publish_result_standing(
         &self,
@@ -111,6 +111,22 @@ pub trait TeamWorkspaces: Send + Sync {
     // The team workspace additions (existing methods of the Workspace Service).
     async fn create(&self, name: String) -> Result<Workspace, WorkspaceError>;
     async fn rename(&self, id: WorkspaceId, name: String) -> Result<Workspace, WorkspaceError>;
+    /// WorkspaceService.md WS-PR-3: the lists and the switch (the switch is never shared).
+    // spec: ordin-desktop/components/WorkspaceService#WS-PR-8
+    async fn principles(&self, id: WorkspaceId) -> Result<WorkspacePrinciples, WorkspaceError>;
+    /// WorkspaceService.md WS-PR-8: the team's lists replace this computer's; the switch is untouched.
+    async fn set_shared_principles(
+        &self,
+        id: WorkspaceId,
+        principles: Vec<String>,
+        boundaries: Vec<String>,
+    ) -> Result<WorkspacePrinciples, WorkspaceError>;
+    /// WorkspaceService.md WS-CC-7: the linked repository folders named by their remote address.
+    // spec: ordin-desktop/components/WorkspaceService#WS-CC-7
+    async fn team_repositories(
+        &self,
+        id: WorkspaceId,
+    ) -> Result<Vec<ordin_workspaces::TeamRepository>, WorkspaceError>;
     async fn move_to_bin(&self, id: WorkspaceId) -> Result<Workspace, WorkspaceError>;
     async fn delete_from_bin(&self, id: WorkspaceId) -> Result<(), WorkspaceError>;
     async fn remove_link(&self, link: SourceLinkId) -> Result<(), WorkspaceError>;
@@ -319,6 +335,42 @@ pub struct TeamDashboardError {
     pub retryable: bool,
 }
 
+/// The minutes of a workspace, through the program over the Journal (OrdinDesktop.md
+/// DSK-TW-SY-6; TW-SY-31, TW-SY-32).
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-31
+#[async_trait::async_trait]
+pub trait TeamMinutes: Send + Sync {
+    async fn list(&self, ws: WorkspaceId) -> Result<Vec<TeamMinutesHere>, TeamMinutesError>;
+    /// Writes minutes got from the team: new ones when `existing` is `None`, else the body of the
+    /// existing ones. Returns their id.
+    async fn keep(
+        &self,
+        ws: WorkspaceId,
+        existing: Option<ordin_types::MinutesId>,
+        file: crate::files::TeamMinutesFile,
+    ) -> Result<ordin_types::MinutesId, TeamMinutesError>;
+    async fn remove(&self, minutes: ordin_types::MinutesId) -> Result<(), TeamMinutesError>;
+}
+
+/// One meeting's minutes on this computer.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TeamMinutesHere {
+    pub minutes_id: ordin_types::MinutesId,
+    pub title: String,
+    pub source: ordin_types::wire::minutes::MinutesSource,
+    pub source_name: String,
+    pub body: String,
+    pub kept_at: Timestamp,
+    pub edited_at: Option<Timestamp>,
+}
+
+/// The Journal's code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TeamMinutesError {
+    pub code: &'static str,
+    pub retryable: bool,
+}
+
 /// ProjectService as GithubAccess (ProjectService.md, "Repository hosts in process"), and
 /// IdentityAndCredentials.
 #[async_trait::async_trait]
@@ -336,6 +388,28 @@ pub trait TeamRepos: Send + Sync {
         repository: &str,
         branch: &str,
     ) -> Result<BranchReviewRules, GithubError>;
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-26
+    /// The branch a leftover review request came from.
+    async fn review_head(
+        &self,
+        host: &str,
+        repository: &str,
+        number: u64,
+    ) -> Result<String, GithubError>;
+    /// Closes a leftover review request without merging it.
+    async fn close_review(
+        &self,
+        host: &str,
+        repository: &str,
+        number: u64,
+    ) -> Result<(), GithubError>;
+    /// Deletes a branch ordin made (ProjectService.md PRJ-DH-10).
+    async fn delete_branch(
+        &self,
+        host: &str,
+        repository: &str,
+        branch: &str,
+    ) -> Result<(), GithubError>;
     async fn person(&self) -> Result<PersonProfile, CredError>;
 }
 
@@ -471,6 +545,8 @@ pub struct TeamKnowledgeDeps {
     pub workflows: Arc<dyn TeamWorkflows>,
     /// TW-SY-16 (ADR-141 revision 0.99.2): the workspace's dashboards travel in the team folder.
     pub dashboards: Arc<dyn TeamDashboards>,
+    /// TW-SY-31: the minutes a person chose to share travel in the team folder.
+    pub minutes: Arc<dyn TeamMinutes>,
     /// `<data root>/team-knowledge`
     pub clones_dir: PathBuf,
 }

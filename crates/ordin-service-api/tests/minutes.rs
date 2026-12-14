@@ -19,8 +19,10 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // 518 after ADR-136: three run commands added, keep_attempt removed (SVC-FBR-1, SVC-FBR-2).
     // 519 after team_knowledge.start_workspace (SVC-TW-ER-1).
     // 524 with the five team workspace sync commands (SVC-TW-SY-1); 525 with dashboards.newest_report
-    // (SVC-TW-SY-5).
-    assert_eq!(CATALOGUE.len(), 525);
+    // (SVC-TW-SY-5); 528 with the three principles commands (SVC-AU-1); 529 with crews.choose_differently (SVC-AU-2);
+    // 530 with team_knowledge.open_review (SVC-TW-SY-6); 529 once it is retired (SVC-TW-SY-7);
+    // 531 with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9).
+    assert_eq!(CATALOGUE.len(), 531);
     let rows: Vec<_> = CATALOGUE.iter().filter(|m| m.module == "minutes").collect();
     assert_eq!(rows.len(), 20);
     for meta in &rows {
@@ -47,8 +49,11 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // 498 after ADR-136: three run commands added, keep_attempt removed (SVC-FBR-1, SVC-FBR-2).
     // 499 after team_knowledge.start_workspace (SVC-TW-ER-1).
     // 504 with the five team workspace sync commands (SVC-TW-SY-1); 505 with dashboards.newest_report
-    // (SVC-TW-SY-5).
-    assert_eq!(interactive, 505);
+    // (SVC-TW-SY-5); 508 with the three principles commands (SVC-AU-1); 509 with
+    // crews.choose_differently (SVC-AU-2); 510 with team_knowledge.open_review (SVC-TW-SY-6);
+    // 509 once it is retired (SVC-TW-SY-7); 511 with team_knowledge.minutes_shared and share_minutes
+    // (SVC-TW-SY-9).
+    assert_eq!(interactive, 511);
 }
 
 // spec: ordin-desktop/components/ServiceApi#SVC-MIN-3

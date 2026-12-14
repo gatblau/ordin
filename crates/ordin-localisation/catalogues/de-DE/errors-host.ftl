@@ -30,6 +30,7 @@ error-oh-datastore-unavailable = ordin kann seine gespeicherten Informationen ge
 error-oh-decision-kind-mismatch = Diese Auswahl passt nicht zur gestellten Frage. Versuchen Sie es erneut.
 error-oh-dependency-failed = Ein Agent war nicht bereit, mit der Arbeit zu beginnen. Versuchen Sie es in einem Moment erneut.
 error-oh-draft-running = Auf diesem Computer wird bereits ein Entwurf geschrieben. Warten Sie, bis er fertig ist.
+error-oh-estimate-unavailable = Eine Schätzung ist gerade nicht verfügbar.
 error-oh-folder-not-linked = Dieser Ordner ist nicht mit diesem Arbeitsbereich verknüpft. Verknüpfen Sie ihn zuerst.
 error-oh-input-invalid = Dieser Dateiname oder diese Antwort ist nicht erlaubt. Verwenden Sie einen kürzeren Namen ohne Schrägstriche oder eine Antwort, die zur Frage passt.
 error-oh-input-missing = Eine erforderliche Antwort fehlt, daher konnte dies nicht starten. Füllen Sie sie aus und starten Sie erneut.

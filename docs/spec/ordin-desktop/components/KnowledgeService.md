@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112; promoted to Approved by the user January 2026) · amended January 2026 (`KnowledgeMemory` carries the workspace and read folder, KNOW-REC-1; Approved by the user January 2026) · amended January 2026 (ADR-118; Approved by the user January 2026) · amended January 2026 (activity lines in a team folder's log, KS-TW-1, ADR-121; withdrawn, Approved by the user January 2026) · amended 2026-12-06 (ADR-133: a new page with no folder filed by subject, KS-SUB-1 to KS-SUB-4; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.13
 > **Crate:** `ordin-knowledge` · **Build phase:** 7 · **Programs:** D P A
 > **Dependencies:** MCP Front, File Service, Workspace Service, Memory Service, Rules Engine, Push Service, Journal
 
@@ -3751,3 +3751,36 @@ SELECT COUNT(*) FROM knowledge_items WHERE scope_id IS ?1
 
 - **KS-135-G1** No built-in `question_type` keyword list exists in the code. Keywords and patterns come only from each source's `ranking.favour-links-and-steps` in the agent configuration (`crates/ordin-knowledge/src/model.rs:425-460`); a source that declares none never boosts. Closed by the user 2026-12-07: ordin ships no default question types; question types and their keyword lists are set by configuration only.
 - **KS-135-G2** `KNOW_UNKNOWN_KIND` is produced only by `kind_from_text` (`crates/ordin-knowledge/src/agent.rs:852-857`), which is marked dead code outside tests: no operator command in this crate calls it yet. The string-input path that step 6 describes is therefore not wired.
+
+## Amendment 2026-12-14 — A shared page keeps its folder (KS-TP-1) (decision 119, revision 0.99.13; TeamKnowledgeService.md TW-SY-31; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, add items 1 to 4 and minutes"). **derivedFromHld:** 0.99.13. Source: decision 119, ADR-141 item 11. Additive to M (team pages, `export_team_pages` and `import_team_page`); every other rule stays in force.
+
+- **KS-TP-1 A shared page carries the folder it is filed under.**
+  1. `export_team_pages` adds one header line, `filed_under: "<folder>"`, directly after `ordin_knowledge_page: 1`, when the page's file sits in a folder below `knowledge/` (its category and sub-category, KS-SUB-1); the folder is the path between `knowledge/` and the file name, written as a JSON string. A page directly in `knowledge/` gets no line. The page's own file on this computer is unchanged.
+  2. `import_team_page` removes that line from the bytes before every other step, so the bytes compared, written and kept are the page as its author's computer holds it. A folder that breaks KS-FO-2 (more than 4 segments, or a segment FileService.md FS-FO-2 refuses) is ignored.
+  3. A new page (M-3) is filed under that folder below `knowledge/`, made when missing; with no line, or one ignored by item 2, it is filed directly in `knowledge/` as before. A page already on this computer keeps its own folder.
+  4. A build from before this amendment keeps the line as an extra header entry; nothing is lost.
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Knowledge Service — a shared page keeps its folder (KS-TP-1)
+
+  Scenario: Happy path — the folder travels with the page
+    Given a page filed under knowledge/Sales/Proposals
+    When the workspace's team pages are exported
+    Then the page's bytes carry filed_under: "Sales/Proposals"
+    When a colleague's computer takes the page as new
+    Then it is filed under knowledge/Sales/Proposals there
+
+  Scenario: Edge case — a page directly in knowledge/
+    Given a page directly in knowledge/
+    When the workspace's team pages are exported
+    Then the page's bytes carry no filed_under line
+
+  Scenario: Edge case — an unusable folder
+    Given a colleague's page whose filed_under has 6 segments
+    When it is taken as new
+    Then it is filed directly in knowledge/
+```

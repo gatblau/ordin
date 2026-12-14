@@ -33,7 +33,12 @@ use crate::error::OhError;
 // spec: ordin-desktop/components/OrdinHost#OH-ST-3
 // spec: ordin-desktop/components/OrdinHost#OH-CMD-3
 // spec: ordin-desktop/components/OrdinHost#OH-TALK-6
-pub const FIXED_INSTRUCTIONS_VERSION: &str = "1.8.0";
+// spec: ordin-desktop/components/OrdinHost#OH-DR-10
+// spec: ordin-desktop/components/OrdinHost#OH-TRI-5
+// spec: ordin-desktop/components/OrdinHost#OH-ENH-3
+// spec: ordin-desktop/components/OrdinHost#OH-INP-3
+// spec: ordin-desktop/components/OrdinHost#OH-HND-3
+pub const FIXED_INSTRUCTIONS_VERSION: &str = "2.4.0";
 
 #[derive(Debug, Clone)]
 pub struct OrdinHostConfig {
@@ -446,6 +451,11 @@ pub struct EscalateArgs {
     /// 0–500.
     #[serde(default)]
     pub recommendation: Option<String>,
+    /// OH-AU-8: none, or 2–4 distinct choices of 1–200 characters each; with choices, a
+    /// `recommendation` must be one of them.
+    // spec: ordin-desktop/components/OrdinHost#OH-AU-8
+    #[serde(default)]
+    pub choices: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
@@ -460,6 +470,58 @@ pub enum DecideArgs {
     Condition { path: String, reason: String },
     /// 1–4,000.
     Question { answer: String },
+    /// OH-AU-3, OH-DR-4: one verdict per option, one per principle and one per guideline, in the
+    /// order asked, and whether the choice changes the result in a way the person would notice.
+    // spec: ordin-desktop/components/OrdinHost#OH-AU-3
+    // spec: ordin-desktop/components/OrdinHost#OH-DR-4
+    Options {
+        options: Vec<OptionVerdictArg>,
+        principles: Vec<PrincipleVerdictArg>,
+        guidelines: Vec<GuidelineVerdictArg>,
+        matters: bool,
+    },
+}
+
+/// OH-AU-3: which boundary an option breaks, if any (1-based positions).
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OptionVerdictArg {
+    pub option: u8,
+    #[serde(default)]
+    pub breaks_boundary: Option<u8>,
+    /// OH-DR-4: deletes, overwrites or sends something that cannot be taken back.
+    // spec: ordin-desktop/components/OrdinHost#OH-DR-4
+    pub destructive: bool,
+    /// OH-DR-4: does more than, or other than, what the person asked for.
+    pub widens_scope: bool,
+}
+
+/// OH-AU-3: which option a principle favours; `reason` 1–300.
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PrincipleVerdictArg {
+    pub principle: u8,
+    pub favours: FavoursArg,
+    pub reason: String,
+}
+
+/// OH-DR-4: which option a guideline favours; `reason` 1–300.
+// spec: ordin-desktop/components/OrdinHost#OH-DR-4
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GuidelineVerdictArg {
+    pub guideline: u8,
+    pub favours: FavoursArg,
+    pub reason: String,
+}
+
+/// OH-AU-3: `{ "option": k }`, `"tie"` or `"not_relevant"`.
+#[derive(Debug, Clone, Copy, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FavoursArg {
+    Option(u8),
+    Tie,
+    NotRelevant,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, schemars::JsonSchema)]
@@ -467,6 +529,33 @@ pub enum DecideArgs {
 pub enum CheckVerdictArg {
     CarryOn,
     Shortfall,
+}
+
+/// OH-TRI-3: the two shapes `estimate_work` compares; ranges are checked by the call.
+// spec: ordin-desktop/components/OrdinHost#OH-TRI-3
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EstimateWorkArgs {
+    pub crew: EstimateCrewShape,
+    pub workflow: EstimateWorkflowShape,
+}
+
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EstimateCrewShape {
+    /// 1–8.
+    pub members: u32,
+    /// 1–50.
+    pub max_rounds: u32,
+}
+
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EstimateWorkflowShape {
+    /// 1–50.
+    pub agent_steps: u32,
+    /// 0–50.
+    pub ordin_turns: u32,
 }
 
 #[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]

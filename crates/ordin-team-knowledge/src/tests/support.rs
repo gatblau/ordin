@@ -497,7 +497,7 @@ impl TeamPush for FakePush {
         lock(&self.published).push(req);
         Ok(PublishedCopyId::new())
     }
-    async fn propose_team_sync(&self, p: TeamSyncProposal) -> Result<ApprovalId, PushError> {
+    async fn record_team_sync_consent(&self, p: TeamSyncProposal) -> Result<ApprovalId, PushError> {
         lock(&self.sync_cards).push(p);
         Ok(ApprovalId::new())
     }
@@ -545,6 +545,10 @@ pub struct WsState {
     pub doc_folders: BTreeMap<(WorkspaceId, String), (PlaceId, String)>,
     /// Team documents: (workspace, key, path) → the file's row.
     pub documents: BTreeMap<(WorkspaceId, String, String), DocRow>,
+    /// WS-PR-3: (principles, boundaries, switch) per workspace; absent reads as empty lists and on.
+    pub principles: HashMap<WorkspaceId, (Vec<String>, Vec<String>, bool)>,
+    /// WS-CC-7: the linked repository folders by their remote address.
+    pub repositories: HashMap<WorkspaceId, Vec<ordin_workspaces::TeamRepository>>,
 }
 
 /// One row of the fake's `team_document_files`.
@@ -778,6 +782,46 @@ impl TeamWorkspaces for FakeWorkspaces {
         }
         let id = self.workspace(&name);
         self.get(id).await
+    }
+    async fn principles(
+        &self,
+        id: WorkspaceId,
+    ) -> Result<ordin_workspaces::WorkspacePrinciples, WorkspaceError> {
+        let (principles, boundaries, autonomy_on) = lock(&self.state)
+            .principles
+            .get(&id)
+            .cloned()
+            .unwrap_or((Vec::new(), Vec::new(), true));
+        Ok(ordin_workspaces::WorkspacePrinciples {
+            workspace_id: id,
+            principles,
+            boundaries,
+            autonomy_on,
+            changed_at: None,
+        })
+    }
+    async fn team_repositories(
+        &self,
+        id: WorkspaceId,
+    ) -> Result<Vec<ordin_workspaces::TeamRepository>, WorkspaceError> {
+        Ok(lock(&self.state)
+            .repositories
+            .get(&id)
+            .cloned()
+            .unwrap_or_default())
+    }
+    async fn set_shared_principles(
+        &self,
+        id: WorkspaceId,
+        principles: Vec<String>,
+        boundaries: Vec<String>,
+    ) -> Result<ordin_workspaces::WorkspacePrinciples, WorkspaceError> {
+        {
+            let mut st = lock(&self.state);
+            let on = st.principles.get(&id).map(|p| p.2).unwrap_or(true);
+            st.principles.insert(id, (principles, boundaries, on));
+        }
+        self.principles(id).await
     }
     async fn rename(&self, id: WorkspaceId, name: String) -> Result<Workspace, WorkspaceError> {
         let taken = lock(&self.state)
@@ -1434,6 +1478,10 @@ pub struct FakeRepos {
     pub permission: Mutex<Result<RepoPermission, GithubError>>,
     pub review_required: Mutex<bool>,
     pub person: Mutex<Option<PersonProfile>>,
+    /// The head branch `review_head` answers.
+    pub review_head: Mutex<String>,
+    /// `close_review` and `delete_branch` calls, as `close:<n>` and `delete:<branch>`.
+    pub cleanup: Mutex<Vec<String>>,
 }
 
 impl Default for FakeRepos {
@@ -1441,6 +1489,8 @@ impl Default for FakeRepos {
         FakeRepos {
             permission: Mutex::new(Ok(RepoPermission::Write)),
             review_required: Mutex::new(false),
+            review_head: Mutex::new("ordin/team-knowledge/abcdef12".into()),
+            cleanup: Mutex::new(Vec::new()),
             person: Mutex::new(Some(PersonProfile {
                 name: "Asha Patel".into(),
                 email: Some("asha@example.org".into()),
@@ -1476,6 +1526,17 @@ impl TeamRepos for FakeRepos {
             code_owner_review_required: false,
             required_approvals: 0,
         })
+    }
+    async fn review_head(&self, _h: &str, _r: &str, _n: u64) -> Result<String, GithubError> {
+        Ok(lock(&self.review_head).clone())
+    }
+    async fn close_review(&self, _h: &str, _r: &str, n: u64) -> Result<(), GithubError> {
+        lock(&self.cleanup).push(format!("close:{n}"));
+        Ok(())
+    }
+    async fn delete_branch(&self, _h: &str, _r: &str, b: &str) -> Result<(), GithubError> {
+        lock(&self.cleanup).push(format!("delete:{b}"));
+        Ok(())
     }
     async fn person(&self) -> Result<PersonProfile, CredError> {
         lock(&self.person).clone().ok_or(CredError::Permanent {
@@ -1768,6 +1829,98 @@ impl crate::TeamDashboards for FakeDashboards {
     }
 }
 
+// ---------------------------------------------------------------- minutes (TW-SY-31)
+
+/// The program's `TeamMinutes` over a real Journal (OrdinDesktop.md DSK-TW-SY-6).
+pub struct FakeMinutes {
+    pub journal: Arc<Journal>,
+}
+
+fn minutes_error(e: ordin_journal::JournalError) -> crate::TeamMinutesError {
+    use ordin_types::CodedError;
+    crate::TeamMinutesError {
+        code: e.code(),
+        retryable: e.retryable(),
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::TeamMinutes for FakeMinutes {
+    async fn list(
+        &self,
+        ws: WorkspaceId,
+    ) -> Result<Vec<crate::TeamMinutesHere>, crate::TeamMinutesError> {
+        let mut out = Vec::new();
+        let mut cursor = None;
+        loop {
+            let page = self
+                .journal
+                .list_minutes(ws, cursor)
+                .await
+                .map_err(minutes_error)?;
+            for s in page.items {
+                if let Some(m) = self.journal.minutes(s.id).await.map_err(minutes_error)? {
+                    out.push(crate::TeamMinutesHere {
+                        minutes_id: m.id,
+                        title: m.title,
+                        source: m.source,
+                        source_name: m.source_name,
+                        body: m.body,
+                        kept_at: m.kept_at,
+                        edited_at: m.edited_at,
+                    });
+                }
+            }
+            match page.next_cursor {
+                Some(next) => cursor = Some(next),
+                None => return Ok(out),
+            }
+        }
+    }
+    async fn keep(
+        &self,
+        ws: WorkspaceId,
+        existing: Option<ordin_types::MinutesId>,
+        file: crate::TeamMinutesFile,
+    ) -> Result<ordin_types::MinutesId, crate::TeamMinutesError> {
+        if let Some(id) = existing {
+            let current = self
+                .journal
+                .minutes(id)
+                .await
+                .map_err(minutes_error)?
+                .ok_or(crate::TeamMinutesError {
+                    code: "JRNL_NOT_FOUND",
+                    retryable: false,
+                })?;
+            self.journal
+                .update_minutes_body(id, file.body, current.revision)
+                .await
+                .map_err(minutes_error)?;
+            return Ok(id);
+        }
+        self.journal
+            .keep_minutes(ordin_journal::NewMinutes {
+                workspace_id: ws,
+                title: file.title,
+                source: file.source,
+                source_name: file.source_name,
+                body: file.body,
+                recording: None,
+                run_id: None,
+            })
+            .await
+            .map(|m| m.id)
+            .map_err(minutes_error)
+    }
+    async fn remove(&self, minutes: ordin_types::MinutesId) -> Result<(), crate::TeamMinutesError> {
+        self.journal
+            .remove_minutes(minutes)
+            .await
+            .map_err(minutes_error)
+    }
+}
+
 // ---------------------------------------------------------------- the rig
 
 pub struct Rig {
@@ -1832,6 +1985,9 @@ impl Rig {
         let runs = Arc::new(FakeRuns::default());
         let workflows = Arc::new(FakeWorkflows::default());
         let dashboards = Arc::new(FakeDashboards::over(journal.clone()));
+        let minutes = Arc::new(FakeMinutes {
+            journal: journal.clone(),
+        });
         let service = TeamKnowledgeService::new(TeamKnowledgeDeps {
             journal: journal.clone(),
             memory: memory.clone(),
@@ -1843,6 +1999,7 @@ impl Rig {
             runs: runs.clone(),
             workflows: workflows.clone(),
             dashboards: dashboards.clone(),
+            minutes: minutes.clone(),
             clones_dir: dir.path().join("data/team-knowledge"),
         });
         {
@@ -1895,6 +2052,9 @@ impl Rig {
         let runs = Arc::new(FakeRuns::default());
         let workflows = Arc::new(FakeWorkflows::default());
         let dashboards = Arc::new(FakeDashboards::over(journal.clone()));
+        let minutes = Arc::new(FakeMinutes {
+            journal: journal.clone(),
+        });
         let service = TeamKnowledgeService::new(TeamKnowledgeDeps {
             journal: journal.clone(),
             memory: memory.clone(),
@@ -1906,6 +2066,7 @@ impl Rig {
             runs: runs.clone(),
             workflows: workflows.clone(),
             dashboards: dashboards.clone(),
+            minutes: minutes.clone(),
             clones_dir: dir.path().join("data/team-knowledge"),
         });
         {

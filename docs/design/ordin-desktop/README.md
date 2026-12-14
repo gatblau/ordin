@@ -2,7 +2,7 @@
 
 > **Mode:** draft
 > **Generated from:** inline context — the user's decisions of January 2026
-> **Revision:** 0.99.2
+> **Revision:** 0.99.15
 > **Last updated:** 2026-12-12
 > **Status:** Draft
 
@@ -12,7 +12,7 @@ This design covers ordin, a Rust and Tauri desktop application for business user
 
 Its main purpose is to let people who are not technical use agents: the application performs every technical step itself, configured by a signed organisation profile that IT publishes (ADR-012, ADR-013). It:
 
-- installs AgentWright agent packages from the company's internal APM marketplace through the `apm` CLI; *from revision 0.25.0, adds agents from the company's catalogue repositories, makes new ones with the person and publishes them for review on GitHub (ADR-081 to ADR-085);*
+- installs agent packages from the company's internal APM marketplace through the `apm` CLI; *from revision 0.25.0, adds agents from the company's catalogue repositories, makes new ones with the person and publishes them for review on GitHub (ADR-081 to ADR-085);*
 - runs them as local sessions on a vendor harness the person has signed in to in its own way: their installed Claude Code first, then Copilot (ADR-038, ADR-044);
 - lets a coordinator agent direct crews of local and remote agents, within guardrails enforced in fixed code;
 - organises work in workspaces, each gathering its folders, linked Confluence locations, agents, crews, conversations and history, and publishes local documents to Confluence through linked folders;
@@ -22,7 +22,7 @@ Its main purpose is to let people who are not technical use agents: the applicat
 
 The clickable prototype [`user-interface.html`](./user-interface.html) is part of this design: it shows every pattern of 11 — UX guidelines on screen, and 12 — UI prototype says how `/spec` reads it and lists where it and the text still disagree.
 
-It is written for the people who will review it and run `/spec` on it. The neighbouring design is the builder's (`ff-dossier-to-agent-builder/docs/design/builder-v2/`). This design depends on it and does not change it. The next move is `/spec ordin-desktop`. The confirmation spike on driving the person's installed Claude Code with the ordin hook (C-19, C-25, C-26) ran on January 2026: the Claude halves passed, with sessions started with `--restricted` in place of `--safe-mode` (revision 0.28.0). C-61 ran on January 2026: a restricted session reads nothing from the agent folder, so the Claude Code Installer's output reaches the session through `--append-system-prompt-file` and `--plugin-dir` (revision 0.48.0). `/spec ordin-desktop` Phases 1 and 2 are written (`docs/spec/ordin-desktop/`); revision 0.48.0 carries their approved edits, ADR-100 and ADR-101. `/spec ordin-desktop` Phase 3 (72 component specs) is written; revision 0.49.0 carries its approved edits (decision 80): dependency edges, module-owned interfaces only a program implements (ADR-100 amendment), the libraries the specs name, and the interface names they fix. `/spec ordin-desktop` Phases 4 to 6 are written (14 cross-cutting specs, the Generation Playbook, the self-audit); revision 0.49.1 carries their approved edits (decision 81): the glossary terms the specs use, the cross-cutting policies they fix, and the build commands.
+It is written for the people who will review it and run `/spec` on it. The next move is `/spec ordin-desktop`. The confirmation spike on driving the person's installed Claude Code with the ordin hook (C-19, C-25, C-26) ran on January 2026: the Claude halves passed, with sessions started with `--restricted` in place of `--safe-mode` (revision 0.28.0). C-61 ran on January 2026: a restricted session reads nothing from the agent folder, so the Claude Code Installer's output reaches the session through `--append-system-prompt-file` and `--plugin-dir` (revision 0.48.0). `/spec ordin-desktop` Phases 1 and 2 are written (`docs/spec/ordin-desktop/`); revision 0.48.0 carries their approved edits, ADR-100 and ADR-101. `/spec ordin-desktop` Phase 3 (72 component specs) is written; revision 0.49.0 carries its approved edits (decision 80): dependency edges, module-owned interfaces only a program implements (ADR-100 amendment), the libraries the specs name, and the interface names they fix. `/spec ordin-desktop` Phases 4 to 6 are written (14 cross-cutting specs, the Generation Playbook, the self-audit); revision 0.49.1 carries their approved edits (decision 81): the glossary terms the specs use, the cross-cutting policies they fix, and the build commands.
 
 ## Contents
 

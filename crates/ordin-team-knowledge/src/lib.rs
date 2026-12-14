@@ -32,9 +32,10 @@ pub use error::{
 };
 pub use files::{
     TeamAccessEntry, TeamActivityFile, TeamAgentEntry, TeamDashboardFile, TeamDashboardSource,
-    TeamDocumentsFolderFile, TeamPlaceEntry, TeamResultsEntry, TeamWorkspaceFile, LOGIN_PATTERN,
-    TEAM_CHANGES, TEAM_DASHBOARD_FILE_MAX_BYTES, TEAM_DOCUMENTS_FOLDER_MAX_BYTES,
-    TEAM_DOCUMENT_MAX_BYTES, TEAM_RESULT_MAX_BYTES, TEAM_WORKFLOW_FILE_MAX_BYTES,
+    TeamDocumentsFolderFile, TeamMinutesFile, TeamPlaceEntry, TeamResultsEntry, TeamWorkspaceFile,
+    LOGIN_PATTERN, TEAM_CHANGES, TEAM_DASHBOARD_FILE_MAX_BYTES, TEAM_DOCUMENTS_FOLDER_MAX_BYTES,
+    TEAM_DOCUMENT_MAX_BYTES, TEAM_MINUTES_FILE_MAX_BYTES, TEAM_RESULT_MAX_BYTES,
+    TEAM_WORKFLOW_FILE_MAX_BYTES,
 };
 pub use model::*;
 pub use ordin_memory_service::{

@@ -56,6 +56,8 @@ pub(crate) struct Plan {
     pub dashboards: usize,
     /// TW-SY-15: agent files written or deleted.
     pub agents: usize,
+    /// TW-SY-31: minutes files written or deleted.
+    pub minutes: usize,
 }
 
 impl Plan {
@@ -70,7 +72,8 @@ impl Plan {
                 && self.documents == 0
                 && self.document_folders == 0
                 && self.dashboards == 0
-                && self.agents == 0)
+                && self.agents == 0
+                && self.minutes == 0)
     }
 }
 
@@ -954,19 +957,10 @@ impl TeamKnowledgeService {
         } else {
             None
         };
-        let review_required = match tip.commit {
-            Some(_) if standing.is_none() => {
-                self.deps
-                    .repos
-                    .branch_review_rules(&b.host, &b.repository, &b.branch)
-                    .await
-                    .map_err(|_| TeamError::of("TEAM_REMOTE_UNREACHABLE"))?
-                    .review_required
-            }
-            _ => false,
-        };
+        // TW-SY-25: every share goes straight to the branch; no review branch is ever made.
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-25
         let share_id = TeamShareId::new();
-        let review_branch = review_required.then(|| text::review_branch(share_id));
+        let review_branch: Option<String> = None;
         // Step 8: the card.
         let workspace_name = self
             .active_workspace(ws)
@@ -1182,11 +1176,21 @@ impl TeamKnowledgeService {
                 .await
             }
             PushNotice::TeamShareMoved { .. } => self.share_moved(&share).await,
-            // TW-SY-6: the host asks for review; the same commit goes to a review branch at once.
+            // TW-SY-25: the host refused a push to a protected branch. Nothing else is tried; the
+            // next cycle tries the branch again.
+            // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-25
             PushNotice::TeamShareFailed {
                 code: "PUSH_REVIEW_REQUIRED",
                 ..
-            } if self.is_standing_share(&share).await => self.propose_for_review(&share).await,
+            } => {
+                let r =
+                    store::set_share_state(&pool, share_id, "failed", Some("PUSH_REVIEW_REQUIRED"))
+                        .await;
+                tracing::info!(target: "ordin::team_knowledge", share_id = share_id.to_string().as_str(), "team.share_refused");
+                self.set_dirty(ws, true);
+                self.changed(ws).await;
+                r
+            }
             PushNotice::TeamShareFailed { code, .. } => {
                 let mapped = match code {
                     "PUSH_SIGN_IN_NEEDED" => "TEAM_SIGN_IN_NEEDED",
@@ -1382,17 +1386,59 @@ impl TeamKnowledgeService {
                 .flatten()
                 .unwrap_or(false)
             };
+            if share.state == "waiting_review" {
+                self.release_review(ws, b, &share, holds).await?;
+                continue;
+            }
             let settle = match share.state.as_str() {
-                "waiting_review" => holds,
                 "approved" | "sending" => contains,
                 "failed" => contains && share_unknown(&pool, share.id).await,
                 _ => false,
             };
             if settle {
-                let _ = b;
                 self.share_sent(&share).await?;
             }
         }
+        Ok(())
+    }
+}
+
+impl TeamKnowledgeService {
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-26
+    /// A leftover review is settled at once: `done` when the branch already holds its files (a
+    /// merged request), otherwise `rejected` and shared again at the next cycle. Then its request is
+    /// closed and its branch deleted when ordin named it; a cleanup failure is logged only.
+    async fn release_review(
+        &self,
+        ws: WorkspaceId,
+        b: &Binding,
+        share: &store::Share,
+        holds: bool,
+    ) -> Result<(), TeamError> {
+        let pool = self.pool()?.clone();
+        let settled = if holds {
+            self.share_sent(share).await?;
+            "done"
+        } else {
+            store::set_share_state(&pool, share.id, "rejected", None).await?;
+            self.set_dirty(ws, true);
+            self.changed(ws).await;
+            "rejected"
+        };
+        if let Some(pr) = share.pull_request.as_ref() {
+            let repos = &self.deps.repos;
+            let head = repos.review_head(&b.host, &b.repository, pr.number).await;
+            if let Err(e) = repos.close_review(&b.host, &b.repository, pr.number).await {
+                tracing::info!(target: "ordin::team_knowledge", share_id = share.id.to_string().as_str(), code = e.code(), "team.review_cleanup_failed");
+            }
+            let branch = head.unwrap_or_else(|_| text::review_branch(share.id));
+            if branch.starts_with("ordin/team-knowledge/") {
+                if let Err(e) = repos.delete_branch(&b.host, &b.repository, &branch).await {
+                    tracing::info!(target: "ordin::team_knowledge", share_id = share.id.to_string().as_str(), code = e.code(), "team.review_cleanup_failed");
+                }
+            }
+        }
+        tracing::info!(target: "ordin::team_knowledge", share_id = share.id.to_string().as_str(), settled, "team.review_released");
         Ok(())
     }
 }

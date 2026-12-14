@@ -195,7 +195,7 @@ impl ordin_organisation_profile::Clock for SystemTime {
     }
 }
 
-async fn real_localisation() -> Arc<ordin_localisation::Localisation> {
+pub(crate) async fn real_localisation() -> Arc<ordin_localisation::Localisation> {
     let profile = ordin_organisation_profile::OrganisationProfileService::start(
         ordin_organisation_profile::ProfileMode::NotUsed,
         ordin_organisation_profile::ProfileOptions {
@@ -1421,6 +1421,7 @@ async fn error_the_new_session_cannot_start() {
 
 // Scenario: Error case — Ordin's level is not allowed (OH-DR-9)
 // spec: ordin-desktop/components/OrdinHost#OH-DR-9
+// spec: ordin-desktop/components/OrdinHost#OH-DR-14
 #[tokio::test]
 async fn error_case_ordins_level_is_not_allowed() {
     // A first message: no conversation run starts, and the refusal is permanent.
@@ -3449,24 +3450,65 @@ async fn happy_path_the_ordin_hosts_provider_registers_on_the_desktop() {
 }
 
 // Scenario: Happy path — the published decide schema (OH-REC-4)
+// spec: ordin-desktop/components/OrdinHost#OH-REC-5
 #[tokio::test]
 async fn happy_path_the_published_decide_schema() {
     let w = world().await;
     let schema = published_schema(&w, "decide");
+    let favours = json!({"anyOf":[
+        {"type":"string","enum":["tie","not_relevant"]},
+        {"type":"object","additionalProperties":false,
+         "properties":{"option":{"type":"integer","minimum":1}},"required":["option"]}]});
     let expected = json!({"type":"object","additionalProperties":false,
-      "description":"kind = check needs kind, verdict, reason. kind = condition needs kind, path, reason. kind = question needs kind, answer.",
+      "description":"kind = check needs kind, verdict, reason. kind = condition needs kind, path, reason. kind = question needs kind, answer. kind = options needs kind, options, principles, guidelines, matters.",
       "properties":{
-        "kind":{"type":"string","enum":["check","condition","question"]},
+        "kind":{"type":"string","enum":["check","condition","question","options"]},
         "verdict":{"type":"string","enum":["carry_on","shortfall"]},
         "reason":{"type":"string"},
         "path":{"type":"string"},
-        "answer":{"type":"string"}},
+        "answer":{"type":"string"},
+        "options":{"type":"array","items":{"type":"object","additionalProperties":false,
+          "properties":{
+            "option":{"type":"integer","minimum":1},
+            "breaks_boundary":{"type":["integer","null"],"minimum":1},
+            "destructive":{"type":"boolean"},
+            "widens_scope":{"type":"boolean"}},
+          "required":["option","destructive","widens_scope"]}},
+        "principles":{"type":"array","items":{"type":"object","additionalProperties":false,
+          "properties":{"principle":{"type":"integer","minimum":1},"favours":favours.clone(),"reason":{"type":"string"}},
+          "required":["principle","favours","reason"]}},
+        "guidelines":{"type":"array","items":{"type":"object","additionalProperties":false,
+          "properties":{"guideline":{"type":"integer","minimum":1},"favours":favours,"reason":{"type":"string"}},
+          "required":["guideline","favours","reason"]}},
+        "matters":{"type":"boolean"}},
       "required":["kind"]});
     assert_eq!(schema, expected);
     assert_eq!(
         schema["properties"]["verdict"]["enum"].as_array().unwrap(),
         &enum_values::<crate::types::CheckVerdictArg>()
     );
+}
+
+// OH-REC-5: an options decision written with only the published fields parses, so the schema
+// names every field `DecideArgs::Options` requires (OH-DR-4).
+// spec: ordin-desktop/components/OrdinHost#OH-REC-5
+#[test]
+fn happy_path_an_options_decision_in_the_published_shape_parses() {
+    let args = json!({
+        "kind": "options",
+        "options": [
+            {"option": 1, "destructive": false, "widens_scope": false},
+            {"option": 2, "breaks_boundary": null, "destructive": true, "widens_scope": false}
+        ],
+        "principles": [{"principle": 1, "favours": {"option": 1}, "reason": "Cheaper."}],
+        "guidelines": [{"guideline": 1, "favours": "tie", "reason": "Both are reversible."}],
+        "matters": true
+    });
+    let parsed: crate::types::DecideArgs = serde_json::from_value(args).unwrap();
+    assert!(matches!(
+        parsed,
+        crate::types::DecideArgs::Options { matters: true, .. }
+    ));
 }
 
 // OH-REC-4 rule 2: the published change_setting schema, field for field.
@@ -3504,6 +3546,7 @@ async fn happy_path_the_published_change_setting_schema() {
 
 // Scenario: Error case — a brief without the person's words (OH-DR-8)
 // spec: ordin-desktop/components/OrdinHost#OH-DR-8
+// spec: ordin-desktop/components/OrdinHost#OH-DR-13
 #[tokio::test]
 async fn error_case_a_brief_without_the_persons_words() {
     use ordin_mcp_front::ToolProvider;
@@ -4054,6 +4097,94 @@ async fn happy_the_working_state() {
         Some("idle"),
         "{events:?}"
     );
+}
+
+// Scenario: Happy path — Ordin's run waits for a sign-in, then goes on (OH-WK-4)
+// spec: ordin-desktop/components/OrdinHost#OH-WK-4
+#[tokio::test]
+async fn happy_the_working_line_says_what_ordins_run_waits_for() {
+    let w = world().await;
+    w.open().await;
+    w.settle().await;
+    let before = w.f.journal.events.lock().unwrap().len();
+    let supervisor = w.f.supervisor.clone();
+    w.f.supervisor.respond(Arc::new(move |run_id, _| {
+        let supervisor = supervisor.clone();
+        Box::pin(async move {
+            let tx = supervisor.runs.lock().unwrap().get(&run_id).cloned();
+            if let Some(tx) = tx {
+                for reason in [
+                    ordin_runtime_adapter::PauseReason::SignIn,
+                    ordin_runtime_adapter::PauseReason::Approval {
+                        approval_id: ordin_types::ApprovalId::new(),
+                    },
+                ] {
+                    let _ = tx.send(RunEvent::Paused { reason });
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                    let _ = tx.send(RunEvent::Resumed);
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            }
+            Some("Done.".to_owned())
+        })
+    }));
+    say(&w, "Build the catalogue").await;
+    let turns: Vec<serde_json::Value> = w.f.journal.events.lock().unwrap()[before..]
+        .iter()
+        .filter(|(kind, data)| kind == "ordin_turn_changed" && data["workspace_id"] == json!(w.ws))
+        .map(|(_, data)| data.clone())
+        .collect();
+    let waits: Vec<(Option<&str>, Option<&str>)> = turns
+        .iter()
+        .filter(|d| d["state"] == "working")
+        .map(|d| (d["waiting"].as_str(), d["harness"].as_str()))
+        .collect();
+    assert!(
+        waits.contains(&(Some("sign_in"), Some("claude_code"))),
+        "{turns:?}"
+    );
+    assert!(waits.contains(&(Some("approval"), None)), "{turns:?}");
+    let sign_in = waits
+        .iter()
+        .position(|w| w.0 == Some("sign_in"))
+        .expect("the sign-in wait");
+    assert_eq!(waits[sign_in + 1], (None, None), "working again: {turns:?}");
+    let since: Vec<&str> = turns
+        .iter()
+        .filter(|d| d["state"] == "working")
+        .filter_map(|d| d["since"].as_str())
+        .collect();
+    assert!(since.windows(2).all(|p| p[0] == p[1]), "the same since");
+    assert_eq!(
+        turns.last().map(|d| d["state"].clone()),
+        Some(json!("idle"))
+    );
+}
+
+// OH-WK-4: a pause outside a turn emits nothing.
+// spec: ordin-desktop/components/OrdinHost#OH-WK-4
+#[tokio::test]
+async fn edge_a_wait_outside_a_turn_is_not_shown() {
+    let w = world().await;
+    w.open().await;
+    w.settle().await;
+    let before = turn_events(&w).len();
+    let runs: Vec<_> =
+        w.f.supervisor
+            .runs
+            .lock()
+            .unwrap()
+            .values()
+            .cloned()
+            .collect();
+    for tx in runs {
+        let _ = tx.send(RunEvent::Paused {
+            reason: ordin_runtime_adapter::PauseReason::SignIn,
+        });
+        let _ = tx.send(RunEvent::Resumed);
+    }
+    w.settle().await;
+    assert_eq!(turn_events(&w).len(), before);
 }
 
 // OH-WK-1: handing work to an agent names it; the phrase comes from the en-GB catalogue.

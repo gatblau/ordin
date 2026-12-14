@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use ordin_journal::{ApplyMode, Datastore, DatastoreConfig, MigrationRegistry, MIGRATIONS};
 use ordin_push::{PushError, PushNotice};
-use ordin_types::domain::{PullRequestRef, TeamAccess};
+use ordin_types::domain::TeamAccess;
 use ordin_types::{KnowledgePageId, WorkspaceId};
 use sqlx::Row;
 
@@ -14,6 +14,7 @@ use super::team::{opened_by_priya, shared};
 use crate::files;
 use crate::model::*;
 use crate::service::{lock, TeamKnowledgeService};
+use crate::store;
 use crate::team_sync::{first_offset, SyncEvent, SyncTiming};
 
 const MIB: u64 = 1_048_576;
@@ -284,9 +285,10 @@ async fn edge_case_the_later_share_wins_and_the_earlier_is_listed() {
     );
 }
 
-// Scenario: Edge case — the repository requires a review (TW-SY-6); Error Table row PUSH_REVIEW_REQUIRED.
+// Scenario: Error — the host refuses the push (TW-SY-25); Error Table row PUSH_REVIEW_REQUIRED.
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-25
 #[tokio::test]
-async fn edge_case_the_repository_requires_a_review() {
+async fn error_the_host_refuses_the_push() {
     let rig = team().await;
     add_page(&rig, "Supplier rates", "Rates.");
     sync_share(&rig).await.unwrap();
@@ -298,30 +300,17 @@ async fn edge_case_the_repository_requires_a_review() {
             code: "PUSH_REVIEW_REQUIRED",
         })
         .await;
-    let again = rig.push.last();
-    assert_ne!(again.share_id, first.share_id);
-    assert_eq!(again.commit, first.commit, "the same commit");
-    assert!(again.review_branch.is_some(), "pushed to a review branch");
-    assert_eq!(again.standing, first.standing, "under the same approval");
-    rig.service
-        .on_notice(PushNotice::TeamShareSent {
-            share_id: again.share_id,
-            commit: again.commit.clone(),
-            pull_request: Some(PullRequestRef {
-                number: 7,
-                url: "https://github.com/acme/supplier-team/pull/7".into(),
-                state: ordin_types::domain::PullRequestState::Open,
-            }),
-        })
-        .await;
     assert_eq!(
-        sync_state(&rig, rig.ws).await,
-        TeamSyncState::WaitingForReview
+        rig.push.last().share_id,
+        first.share_id,
+        "no other share is proposed"
     );
+    assert_eq!(sync_state(&rig, rig.ws).await, TeamSyncState::PushRefused);
     assert!(
-        !rig.service.share_allowed(rig.ws).await,
-        "no further share while it waits"
+        rig.service.share_allowed(rig.ws).await,
+        "the next cycle tries again"
     );
+    assert_eq!(TeamSyncState::PushRefused.wire_name(), "push_refused");
 }
 
 // Scenario: Edge case — paused, then resumed (TW-SY-10); Error Table row TEAM_WS_SYNC_PAUSED.
@@ -436,6 +425,65 @@ async fn happy_path_a_local_folder_is_copied_and_a_large_file_stays() {
     assert!(unsent.is_empty(), "marked sent");
 }
 
+// Scenario: Happy path — a copied folder is named in the status, and
+// Edge case — only system files stayed behind (TW-SY-28).
+#[tokio::test]
+async fn a_copied_folder_is_named_in_the_status_and_system_files_are_not_counted() {
+    let rig = team().await;
+    let contracts = rig.workspaces.local_folder(
+        rig.ws,
+        "Contracts",
+        &[("a.md", MIB), ("video.mp4", 80 * MIB)],
+    );
+    rig.service
+        .copy_folder(rig.ws, contracts.id, true)
+        .await
+        .unwrap();
+    let key = rig.workspaces.doc_keys(rig.ws)[0].0.clone();
+    let pool = rig.service.pool().unwrap().clone();
+    for p in [".DS_Store", "notes/._a.md", "Thumbs.db", "desktop.ini"] {
+        store::put_problem(
+            &pool,
+            rig.ws,
+            &files::document_path(&key, p),
+            "TEAM_WS_DOCUMENT_TOO_LARGE",
+            "",
+        )
+        .await
+        .unwrap();
+    }
+    let team = rig.status().await.team_workspace.unwrap();
+    assert_eq!(team.documents_folders.len(), 1);
+    assert_eq!(team.documents_folders[0].key, key);
+    assert_eq!(team.documents_folders[0].name, "Contracts");
+    assert_eq!(team.folders_copied.len(), 1);
+    assert_eq!(team.folders_copied[0].name, "Contracts");
+    // Only the large video counts; the four system files do not.
+    assert_eq!(team.folders_copied[0].left_here, 1);
+}
+
+// Scenario: Edge case — a copy older than 14 days (TW-SY-28).
+#[tokio::test]
+async fn a_copy_older_than_14_days_is_listed_but_not_said() {
+    let rig = team().await;
+    let contracts = rig
+        .workspaces
+        .local_folder(rig.ws, "Contracts", &[("a.md", MIB)]);
+    rig.service
+        .copy_folder(rig.ws, contracts.id, true)
+        .await
+        .unwrap();
+    let pool = rig.service.pool().unwrap().clone();
+    sqlx::query("UPDATE team_workspace_documents SET decided_at = '2000-01-01T00:00:00.000Z' WHERE workspace_id = ?1")
+        .bind(rig.ws.to_string())
+        .execute(&pool)
+        .await
+        .unwrap();
+    let team = rig.status().await.team_workspace.unwrap();
+    assert_eq!(team.documents_folders.len(), 1);
+    assert!(team.folders_copied.is_empty());
+}
+
 // TW-SY-2 steps 1 and 2: a colleague gets the copied folder and its files.
 #[tokio::test]
 async fn happy_path_a_colleague_gets_the_copied_documents() {
@@ -513,30 +561,29 @@ async fn error_read_only_access_gets_only() {
     assert!(!rig.service.share_allowed(rig.ws).await);
 }
 
-// Scenario: Happy path — opening asks once (TW-SY-5)
+// Scenario: Happy path — opening records the standing approval (TW-SY-23)
 #[tokio::test]
-async fn happy_path_opening_asks_once() {
+async fn happy_path_opening_is_the_consent() {
     let asha = team().await;
     let (priya, pws) = opened_by_priya(&asha).await;
     let cards = priya.push.sync_cards.lock().unwrap().clone();
-    assert_eq!(cards.len(), 1, "one card");
+    assert_eq!(cards.len(), 1, "one consent recorded");
     assert_eq!(
         cards[0].card.question,
         "Keep Supplier review in step with your team in acme/supplier-team?"
     );
     assert_eq!(cards[0].card.verb, "Keep in step");
-    assert_eq!(sync_state(&priya, pws).await, TeamSyncState::NeedsApproval);
-    let approval = ordin_types::ApprovalId::new();
-    priya
+    // No card waits: the workspace syncs at once.
+    assert_ne!(sync_state(&priya, pws).await, TeamSyncState::NeedsApproval);
+    let approval = priya
         .service
-        .on_notice(PushNotice::TeamSyncDecided {
-            workspace_id: pws,
-            approval_id: approval,
-            approved: true,
-        })
-        .await;
-    assert_eq!(sync_state(&priya, pws).await, TeamSyncState::InStep);
-    // keep_in_step raises no further card once approved.
+        .synced_team(pws)
+        .await
+        .unwrap()
+        .unwrap()
+        .approval
+        .expect("standing approval");
+    // keep_in_step records nothing more once approved.
     priya.service.keep_in_step(pws).await.unwrap();
     assert_eq!(priya.push.sync_cards.lock().unwrap().len(), 1);
     add_page(&priya, "Notes", "x");
@@ -550,6 +597,28 @@ async fn happy_path_opening_asks_once() {
         Some(approval),
         "no further card"
     );
+}
+
+// Scenario: Happy path — an earlier team workspace adopts its consent (TW-SY-24)
+#[tokio::test]
+async fn happy_path_an_earlier_team_workspace_adopts_its_consent() {
+    let asha = team().await;
+    let (priya, pws) = opened_by_priya(&asha).await;
+    priya.service.set_sync_approval(pws, None).await.unwrap();
+    assert_eq!(sync_state(&priya, pws).await, TeamSyncState::NeedsApproval);
+    priya.service.sync_start().await;
+    assert_ne!(sync_state(&priya, pws).await, TeamSyncState::NeedsApproval);
+    assert_eq!(priya.push.sync_cards.lock().unwrap().len(), 2);
+}
+
+// Scenario: Edge case — Turn on syncing records the consent (TW-SY-23 step 2)
+#[tokio::test]
+async fn edge_case_turn_on_syncing_records_the_consent() {
+    let asha = team().await;
+    let (priya, pws) = opened_by_priya(&asha).await;
+    priya.service.set_sync_approval(pws, None).await.unwrap();
+    priya.service.keep_in_step(pws).await.unwrap();
+    assert_ne!(sync_state(&priya, pws).await, TeamSyncState::NeedsApproval);
 }
 
 // Scenario: Edge case — quitting shares what changed (TW-SY-13)

@@ -242,7 +242,6 @@ team-get-outcome = Se han recibido { $facts ->
    *[other] { $pages } páginas
  } de tu equipo.
 team-nothing-to-share = No hay nada nuevo que compartir.
-team-waiting-review = Esperando revisión en { $repository }
 team-held-for-check = { $count ->
     [one] { $count } hecho espera a que lo revises
    *[other] { $count } hechos esperan a que los revises
@@ -1271,17 +1270,22 @@ workflow-started = Iniciado. Su progreso está abierto.
 
 ## A team workspace stays in step by itself (ScreensModule.md SM-TW-SY-1 to SM-TW-SY-8, ADR-141)
 team-sync-now = Sincronizar ahora con el equipo
-team-sync-in-step = Al día con tu equipo, { $ago }
+team-sync-in-step = Sincronizado con tu equipo { $ago }
 team-sync-in-step-never = Aún sin sincronizar con tu equipo
 team-sync-syncing = Sincronizando…
 team-sync-waiting-network = Esperando a la red
 team-sync-paused = En pausa
-team-sync-review = El repositorio de tu equipo pide una revisión antes de que lleguen los cambios
+team-sync-push-refused = No puedes añadir cambios al repositorio de este equipo. Pide a quien lo administra que te deje hacer cambios.
+team-docs-folder-joined = { $name } ahora forma parte del espacio de trabajo del equipo.
+team-docs-folder-left-here = { $count ->
+        [one] Un archivo se quedó en este ordenador.
+       *[other] { $count } archivos se quedaron en este ordenador.
+    }
+team-docs-folder-dismiss = Descartar
 team-sync-read-only = Puedes leer este espacio de trabajo; tus cambios se quedan en este ordenador
-team-sync-needs-approval = Este espacio de trabajo aún no se mantiene al día con tu equipo.
-team-sync-keep-in-step = Mantener al día con el equipo…
-team-sync-approval-waiting = Esperando tu aprobación en Necesita tu atención
-team-sync-sign-in = Inicia sesión de nuevo para que este espacio de trabajo siga al día con tu equipo
+team-sync-needs-approval = La sincronización con el equipo está desactivada.
+team-sync-keep-in-step = Activar la sincronización
+team-sync-sign-in = Inicia sesión de nuevo para sincronizar con tu equipo
 team-sync-pause = Pausar la sincronización
 team-sync-resume = Reanudar la sincronización
 team-ws-copy-folder = Copiar { $folder } para tu equipo
@@ -1300,3 +1304,26 @@ team-ws-change-document-changed = cambió el documento
 team-ws-change-document-removed = quitó el documento
 team-ws-change-dashboard-changed = cambió el panel
 team-ws-change-dashboard-removed = eliminó el panel
+team-ws-change-minutes-changed = cambió el acta
+team-ws-change-minutes-removed = eliminó el acta
+team-ws-change-principles-changed = cambió los principios y los límites
+
+# SM-AU-2, SM-AU-3, SM-AU-4, SM-AU-12, SM-AU-14 (amendments 2026-02-26 and 2026-12-13; Approved by the user).
+tree-principles = Principios…
+principles-title = Principios — { $workspace }
+principles-switch = Dejar que Ordin decida con estos principios
+principles-switch-guidelines = Sin principios, Ordin usa sus pautas integradas.
+principles-team-shared = Tu equipo comparte estos principios y límites. Que Ordin decida por ti sigue siendo tu elección.
+principles-list = Principios
+principles-list-hint = Lo que Ordin debe priorizar, lo más importante primero.
+boundaries-list = Límites
+boundaries-list-hint = Lo que Ordin nunca debe elegir.
+principles-add = Añadir un principio
+boundaries-add = Añadir un límite
+principles-move-up = Subir
+principles-move-down = Bajar
+principles-remove = Quitar
+principles-save = Guardar
+principles-leave = ¿Guardar los cambios en los principios?
+principles-discard = Descartar
+principles-cancel = Cancelar

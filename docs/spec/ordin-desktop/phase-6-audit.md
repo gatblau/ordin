@@ -506,3 +506,39 @@ Scope: as the audit above, plus TeamKnowledgeService.md TW-SY-15, CatalogueServi
 ### Verdict
 
 **Passed.** Approved by the user 2026-12-12 ("yes to all recommendations, then run /breakdown"): the ADR-141 amendments are promoted with HLD revision 0.99.1. Playbook §7.20 has no blocked step.
+
+## Re-run 2026-12-14 — The agent builder and the direct conversation (AB, OH-DC, AM-DC, CHK-DC, CHK-RN, SVC-AB, SM-AB, EH-AB, SA-AB, §7.21)
+
+Scope: AuthoringService.md AB-1 to AB-24; OrdinHost.md OH-DC-1 to OH-DC-9; AgentModel.md AM-DC-1 to AM-DC-3; Checker.md CHK-DC-1, CHK-RN-1; ServiceApi.md SVC-AB-1 to SVC-AB-4; ScreensModule.md SM-AB-1 to SM-AB-6; ErrorHandling.md EH-AB-1; phase-1-analysis.md SA-AB-1 to SA-AB-8; Playbook §7.21; HLD revision 0.99.15 (ADR-142, glossary, sequence). Source: RFC 32 and the user's decisions of 2026-12-14. Also covered: the removal of every mention of a previous product from the design and the specs.
+
+| Check | Result |
+|---|---|
+| Every entity has a complete data model | Pass (`descriptions`, `description_items`, `description_confirmations`, `builder_runs`, `builder_verdicts`, `builder_waivers`, `ordin_held`, `ordin_messages` rebuilt) |
+| Every action has inputs, outputs, steps and errors | Pass (AB-1 to AB-24, OH-DC-1 to OH-DC-8) |
+| No banned phrases | Pass (searched in the added text) |
+| ≥3 Gherkin scenarios per component touched | Pass (Authoring 13, Ordin Host 6, Agent Model 3, Checker 3, Service API 3, Screens 3) |
+| Error table ≥2 rows | Pass (Authoring 10 rows, Ordin Host 5; the Agent Model, Checker, Service API and Screens amendments add one refusal each to components whose tables already hold ≥2 rows) |
+| Every emitted code is in the registry, enumerated from the specs (no source yet) | Pass: the 7 `AUTHR_*` and 3 `OH_*` codes the amendments emit are all in EH-AB-1 with retryability; `AM_FIELD_SHAPE_INVALID` and `OH_INPUT_INVALID`, `OH_DEPENDENCY_FAILED` are existing codes |
+| Both sides of every interaction | Pass (`add_reviewer_run` OH-DC-8 ↔ AB-19; `PersonTurnSource` OH-DC-6 ↔ AB-6, AB-9; `conversation: direct` AM-DC-1 ↔ OH-DC-1, CHK-DC-1, AB-23; commands AB ↔ SVC-AB-1, SVC-AB-2 ↔ SM-AB-2, SM-AB-5, SM-AB-6) |
+| Build order is a DAG | Pass (the trait `PersonTurnSource` is owned by the Ordin Host, which the Authoring Service already depends on; §7.21 orders names → model → authoring → host → API and screens → agents → acceptance) |
+| Every config value and variable listed | Pass (`authoring.builder.round_cap`, `authoring.description.max_lines`, `authoring.description.max_references` with types and defaults in AB Shared Context; `ORDIN_TRACE_TERMS_FILE`, a build-check variable, in §7.21 step 8 with type, default and owner) |
+| Each spec self-contained | Pass |
+| Assumptions complete; open questions blocking only | Pass (SA-AB-1 to SA-AB-8; no open question) |
+| Example I/O for non-trivial logic | Pass (AB Example; OH-DC by its Gherkin with concrete text) |
+| Shared types | Pass (all new types are owned by one component and copied into the Service API's generated views; none is a 2C type) |
+| Security per entry point | Pass (tools offered per agent instance; `ordin.return_to_ordin` person-only; `person_turn` computed by the host) |
+| Performance targets | Pass (AB 200 ms p95 and 5 s p95; OH-DC 20 ms p95) |
+| Locale en-GB | Pass |
+| Destructive schema changes have rollback notes | Pass (`ordin_messages` rebuild is forward-only, stated) |
+| `derivedFromHld` on every amendment | Pass (0.99.15) |
+| No ADR-shaped paragraph in a spec | Pass (the decision is ADR-142) |
+| Glossary terms in the HLD glossary | Pass (five terms added to 00-overview at 0.99.15; "Role description" renamed there) |
+| `derivedFromHld` equals the HLD revision | Pass (0.99.15) |
+| Changelog line for 0.99.15; README and overview at 0.99.15 | Pass |
+| Gaps | Pass (None in every amendment) |
+| No mention of a previous product, its owner or its marketplace in `docs/` | Pass (search returns nothing) |
+| Document paths resolve | Pass (`make doc-ref-check`: 5966 anchors, 1336 paths, 0 dangling) |
+
+### Verdict
+
+**Passed, awaiting the user's approval** to promote every amendment above and ADR-142 from Draft to Approved. Code and test data still use the earlier reader's names until Playbook §7.21 step 1 runs.

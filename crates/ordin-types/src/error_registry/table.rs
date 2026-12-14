@@ -5,7 +5,7 @@
 use super::RegistryEntry;
 
 #[rustfmt::skip]
-pub(super) static REGISTRY: [RegistryEntry; 2236] = [
+pub(super) static REGISTRY: [RegistryEntry; 2242] = [
     RegistryEntry { code: "ADRAFT_BRANCH_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-branch-invalid" },
     RegistryEntry { code: "ADRAFT_LIST_TOO_LONG", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-list-too-long" },
     RegistryEntry { code: "ADRAFT_NAME_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-name-invalid" },
@@ -501,8 +501,10 @@ pub(super) static REGISTRY: [RegistryEntry; 2236] = [
     RegistryEntry { code: "CRED_URL_INVALID", owner_crate: "ordin-identity", http_status: Some(200), retryable: false, sentence_id: "cred-url-invalid" },
     RegistryEntry { code: "CREW_BUDGET_EXCEEDED", owner_crate: "ordin-crew-orchestrator", http_status: Some(200), retryable: false, sentence_id: "crew-budget-exceeded" },
     RegistryEntry { code: "CREW_CHARTER_INVALID", owner_crate: "ordin-crew-orchestrator", http_status: Some(200), retryable: false, sentence_id: "crew-charter-invalid" },
+    RegistryEntry { code: "CREW_CHOICE_INVALID", owner_crate: "ordin-crew-orchestrator", http_status: Some(200), retryable: false, sentence_id: "crew-choice-invalid" },
     RegistryEntry { code: "CREW_COORDINATOR_UNAVAILABLE", owner_crate: "ordin-crew-orchestrator", http_status: Some(200), retryable: false, sentence_id: "crew-coordinator-unavailable" },
     RegistryEntry { code: "CREW_COORDINATOR_UNUSABLE", owner_crate: "ordin-crew-orchestrator", http_status: Some(200), retryable: false, sentence_id: "crew-coordinator-unusable" },
+    RegistryEntry { code: "CREW_DECISION_CLOSED", owner_crate: "ordin-crew-orchestrator", http_status: Some(200), retryable: false, sentence_id: "crew-decision-closed" },
     RegistryEntry { code: "CREW_ENDED", owner_crate: "ordin-crew-orchestrator", http_status: Some(200), retryable: false, sentence_id: "crew-ended" },
     RegistryEntry { code: "CREW_END_REASON_TOO_LONG", owner_crate: "ordin-crew-orchestrator", http_status: Some(200), retryable: false, sentence_id: "crew-end-reason-too-long" },
     RegistryEntry { code: "CREW_GUARDRAIL_REFUSED", owner_crate: "ordin-crew-orchestrator", http_status: Some(200), retryable: false, sentence_id: "crew-guardrail-refused" },
@@ -1212,6 +1214,7 @@ pub(super) static REGISTRY: [RegistryEntry; 2236] = [
     RegistryEntry { code: "OH_DECISION_KIND_MISMATCH", owner_crate: "ordin-host", http_status: None, retryable: false, sentence_id: "oh-decision-kind-mismatch" },
     RegistryEntry { code: "OH_DEPENDENCY_FAILED", owner_crate: "ordin-host", http_status: None, retryable: false, sentence_id: "oh-dependency-failed" },
     RegistryEntry { code: "OH_DRAFT_RUNNING", owner_crate: "ordin-host", http_status: Some(200), retryable: false, sentence_id: "oh-draft-running" },
+    RegistryEntry { code: "OH_ESTIMATE_UNAVAILABLE", owner_crate: "ordin-host", http_status: None, retryable: false, sentence_id: "oh-estimate-unavailable" },
     RegistryEntry { code: "OH_FOLDER_NOT_LINKED", owner_crate: "ordin-host", http_status: Some(200), retryable: false, sentence_id: "oh-folder-not-linked" },
     RegistryEntry { code: "OH_INPUT_INVALID", owner_crate: "ordin-host", http_status: Some(200), retryable: false, sentence_id: "oh-input-invalid" },
     RegistryEntry { code: "OH_INPUT_MISSING", owner_crate: "ordin-host", http_status: Some(200), retryable: false, sentence_id: "oh-input-missing" },
@@ -1965,6 +1968,8 @@ pub(super) static REGISTRY: [RegistryEntry; 2236] = [
     RegistryEntry { code: "TEAM_WS_FOLDER_TOO_LARGE", owner_crate: "ordin-team-knowledge", http_status: Some(200), retryable: false, sentence_id: "team-ws-folder-too-large" },
     RegistryEntry { code: "TEAM_WS_FORMAT_NEWER", owner_crate: "ordin-team-knowledge", http_status: Some(200), retryable: false, sentence_id: "team-ws-format-newer" },
     RegistryEntry { code: "TEAM_WS_GRANT_NOT_FOUND", owner_crate: "ordin-team-knowledge", http_status: Some(200), retryable: false, sentence_id: "team-ws-grant-not-found" },
+    RegistryEntry { code: "TEAM_WS_MINUTES_NOT_FOUND", owner_crate: "ordin-team-knowledge", http_status: Some(200), retryable: false, sentence_id: "team-ws-minutes-not-found" },
+    RegistryEntry { code: "TEAM_WS_MINUTES_NOT_TAKEN", owner_crate: "ordin-team-knowledge", http_status: None, retryable: false, sentence_id: "team-ws-minutes-not-taken" },
     RegistryEntry { code: "TEAM_WS_NAME_IN_USE", owner_crate: "ordin-team-knowledge", http_status: Some(200), retryable: false, sentence_id: "team-ws-name-in-use" },
     RegistryEntry { code: "TEAM_WS_NOT_A_TEAM_WORKSPACE", owner_crate: "ordin-team-knowledge", http_status: Some(200), retryable: false, sentence_id: "team-ws-not-a-team-workspace" },
     RegistryEntry { code: "TEAM_WS_NOT_TEAM", owner_crate: "ordin-team-knowledge", http_status: Some(200), retryable: false, sentence_id: "team-ws-not-team" },
@@ -2229,6 +2234,7 @@ pub(super) static REGISTRY: [RegistryEntry; 2236] = [
     RegistryEntry { code: "WS_ORIGIN_INVALID", owner_crate: "ordin-workspaces", http_status: Some(200), retryable: false, sentence_id: "ws-origin-invalid" },
     RegistryEntry { code: "WS_OWN_FOLDER_FAILED", owner_crate: "ordin-workspaces", http_status: Some(200), retryable: true, sentence_id: "ws-own-folder-failed" },
     RegistryEntry { code: "WS_PLACE_REFUSED", owner_crate: "ordin-workspaces", http_status: Some(200), retryable: false, sentence_id: "ws-place-refused" },
+    RegistryEntry { code: "WS_PRINCIPLES_INVALID", owner_crate: "ordin-workspaces", http_status: Some(200), retryable: false, sentence_id: "ws-principles-invalid" },
     RegistryEntry { code: "WS_RESULT_PATH_INVALID", owner_crate: "ordin-workspaces", http_status: None, retryable: false, sentence_id: "ws-result-path-invalid" },
     RegistryEntry { code: "WS_RESULT_PATH_TAKEN", owner_crate: "ordin-workspaces", http_status: None, retryable: false, sentence_id: "ws-result-path-taken" },
     RegistryEntry { code: "WS_SOURCE_ACCESS_DENIED", owner_crate: "ordin-workspaces", http_status: Some(200), retryable: false, sentence_id: "ws-source-access-denied" },

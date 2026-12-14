@@ -1284,6 +1284,7 @@ async fn a_person_s_longest_message_reaches_claude_code_whole() {
 // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-1
 // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-2
 // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-3
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-5
 async fn a_call_that_starts_and_the_agent_s_text_each_show_a_line() {
     let h = Harness::new();
     h.fake.script(
@@ -1317,7 +1318,9 @@ next_turn"#
             ("Drafting the overview".to_owned(), Some(0)),
             ("Writing design.md…".to_owned(), Some(0)),
             ("Reading notes.md…".to_owned(), Some(0)),
+            // CLA-NOW-5: planning shows a line.
+            ("Planning the work…".to_owned(), Some(0)),
         ],
-        "no repeat, no line for an MCP tool or a thinking block"
+        "no repeat, and no line for a thinking block"
     );
 }

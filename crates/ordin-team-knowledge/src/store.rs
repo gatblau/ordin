@@ -287,6 +287,9 @@ pub(crate) async fn delete_workspace(pool: &SqlitePool, ws: WorkspaceId) -> Resu
         ("team_workspace_documents", "workspace_id"),
         // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-19
         ("team_workspace_dashboards", "workspace_id"),
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-31
+        ("team_workspace_minutes", "workspace_id"),
+        ("team_shared_minutes", "workspace_id"),
         ("team_sync_files", "workspace_id"),
         ("team_activity", "workspace_id"),
         ("team_workspace_files", "workspace_id"),
@@ -586,6 +589,22 @@ pub(crate) async fn open_share(
     .fetch_optional(pool)
     .await?;
     row.as_ref().map(share_of).transpose()
+}
+
+/// The result code of the workspace's latest share that ended `done` or `failed`; `None` when it
+/// was sent, or there is none.
+pub(crate) async fn latest_share_result(
+    pool: &SqlitePool,
+    ws: WorkspaceId,
+) -> Result<Option<String>, TeamError> {
+    let code = sqlx::query_scalar::<_, Option<String>>(
+        "SELECT result_code FROM team_knowledge_shares WHERE workspace_id = ?1 AND \
+         state IN ('done','failed') ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind(ws.to_string())
+    .fetch_optional(pool)
+    .await?;
+    Ok(code.flatten())
 }
 
 pub(crate) async fn shares_in(pool: &SqlitePool, states: &[&str]) -> Result<Vec<Share>, TeamError> {

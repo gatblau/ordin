@@ -38,7 +38,7 @@ Key fields are named without types; `/spec` fixes types and shapes.
   - **Relationships:** offers many package versions.
   - **Lifecycle:** registered by the Setup Assistant from the organisation profile → refreshed in the background → replaced when the profile names a different one. The person never registers or removes it.
 
-- **Package version.** One version of an AgentWright package, as the marketplace lists it. *From revision 0.25.0 an agent version is a WorkspaceProfile at a commit of an agent repository; an imported APM package becomes an agent draft (ADR-082).*
+- **Package version.** One version of an agent package, as the marketplace lists it. *From revision 0.25.0 an agent version is a WorkspaceProfile at a commit of an agent repository; an imported APM package becomes an agent draft (ADR-082).*
   - **Fields:** package name, version, description, kind (agent package or standalone skill package).
   - **Relationships:** installed as zero or more agent instances.
   - **Lifecycle:** read-only to the application.

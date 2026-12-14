@@ -722,3 +722,8 @@ settings-agents-effort-max = Maximal
 # SM-FE-1.2 (amendement 2026-02-12 ; approuvé par l'utilisateur).
 settings-memory-group-forget = Oublier
 settings-memory-forget-all = Oublier tout dans chaque espace de travail…
+
+# SM-AU-1, SM-AU-11, SM-AU-14 (amendments 2026-02-26 and 2026-12-13; Approved by the user).
+settings-autonomy = Décisions autonomes
+settings-autonomy-switch = Laisser Ordin trancher les questions des agents selon les principes d'un espace de travail
+settings-autonomy-never = Ordin ne décide jamais des approbations, des actions qui atteignent des personnes hors de votre domaine de messagerie, ni des questions qu'un workflow vous pose.

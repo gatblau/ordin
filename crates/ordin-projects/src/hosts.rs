@@ -824,6 +824,33 @@ impl GithubAccess for ProjectService {
         .map(|_| ())
     }
 
+    // spec: ordin-desktop/components/ProjectService#PRJ-DH-10
+    async fn delete_branch(
+        &self,
+        host: &str,
+        repository: &str,
+        branch: &str,
+    ) -> Result<(), GithubError> {
+        self.github_only(host)?;
+        let reply = self
+            .api(
+                HostKind::Github,
+                "github.com",
+                ApiCall::with(
+                    "delete_branch",
+                    "DELETE",
+                    format!("repos/{repository}/git/refs/heads/{branch}"),
+                    Vec::new(),
+                ),
+            )
+            .await?;
+        match reply.status {
+            422 => Err(GithubError::NotFound),
+            _ if reply.success() => Ok(()),
+            _ => Err(failure_of(&reply)),
+        }
+    }
+
     async fn reviewers(
         &self,
         host: &str,

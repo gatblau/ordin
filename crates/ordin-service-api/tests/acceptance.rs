@@ -25,7 +25,11 @@ use support::*;
 // +1 after team_knowledge.start_workspace (SVC-TW-ER-1).
 // +5 after the five team workspace sync commands (SVC-TW-SY-1).
 // +1 after dashboards.newest_report (SVC-TW-SY-5).
-const ROWS: usize = if cfg!(feature = "minutes") { 525 } else { 505 };
+// +3 after workspaces.principles, set_principles and set_autonomy (SVC-AU-1).
+// +1 after crews.choose_differently (SVC-AU-2).
+// +1 after team_knowledge.open_review (SVC-TW-SY-6), -1 when it was retired (SVC-TW-SY-7).
+// Two more with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9).
+const ROWS: usize = if cfg!(feature = "minutes") { 531 } else { 511 };
 
 fn approval_press() -> Value {
     json!({"card_ref": "q8Zt3VxN0pLk2mRb7sYw1A", "decision": "approve"})
@@ -657,4 +661,149 @@ async fn error_on_a_servers_backend_the_clone_commands_are_refused() {
         assert_eq!(json["error"]["code"], "SVC_COMMAND_LOCAL_ONLY", "{name}");
         assert!(api.calls().is_empty(), "{name}");
     }
+}
+
+// Scenario: Happy path — an older question block reads (SVC-AU-4)
+// spec: ordin-desktop/components/ServiceApi#SVC-AU-4
+#[test]
+fn happy_path_an_older_question_block_reads() {
+    let raw = json!({"kind":"question","question":"Which?","choices":[],"allow_other":true});
+    let block: Block = serde_json::from_value(raw.clone()).unwrap();
+    let Block::Question(q) = &block else {
+        panic!("a question block");
+    };
+    assert_eq!(q.recommended, None);
+    assert_eq!(serde_json::to_value(&block).unwrap(), raw);
+}
+
+// SVC-AU-4: a question block's `recommended` outside its choices is refused by the block check.
+// spec: ordin-desktop/components/ServiceApi#SVC-AU-4
+#[tokio::test]
+async fn error_path_a_recommended_choice_outside_the_choices() {
+    let question = |recommended: u8| {
+        json!({"kind":"question","question":"Which tone?","choices":["Formal","Casual"],
+            "allow_other":false,"recommended":recommended})
+    };
+    for bad in [0, 3] {
+        let rejections = check_block(&question(bad), &ctx(), &Resolver::default())
+            .await
+            .unwrap_err();
+        assert_eq!(rejections[0].code, "BLOCK_CHOICES_INVALID", "{bad}");
+        assert_eq!(rejections[0].at, "/recommended", "{bad}");
+    }
+    let block = check_block(&question(2), &ctx(), &Resolver::default())
+        .await
+        .unwrap();
+    let Block::Question(q) = block else {
+        panic!("a question block");
+    };
+    assert_eq!(q.recommended, Some(2));
+}
+
+fn choice_block() -> ChoiceBlock {
+    ChoiceBlock {
+        decision_id: DecisionId::new(),
+        crew_run_id: CrewRunId::new(),
+        member_name: "Writer".into(),
+        question: "Which tone should the letter take?".into(),
+        chosen: "Formal".into(),
+        deciding_principle: Some("Write to suppliers formally.".into()),
+        reason: "The letter goes to a supplier.".into(),
+        rejected: vec!["Casual".into(), "Friendly".into()],
+        rejected_options: vec![2, 3],
+        can_change: true,
+    }
+}
+
+// Scenario: Happy path — a choice block round-trips (SVC-AU-3)
+// spec: ordin-desktop/components/ServiceApi#SVC-AU-3
+#[test]
+fn happy_path_a_choice_block_round_trips() {
+    let block = Block::Choice(choice_block());
+    let json = serde_json::to_value(&block).unwrap();
+    assert_eq!(json["kind"], "choice");
+    let back: Block = serde_json::from_value(json).unwrap();
+    let (Block::Choice(a), Block::Choice(b)) = (&block, &back) else {
+        panic!("a choice block");
+    };
+    assert_eq!(a, b);
+}
+
+// Scenario: Edge case — a choice block stored before the places reads (SVC-AU-CH-1)
+// spec: ordin-desktop/components/ServiceApi#SVC-AU-CH-1
+#[test]
+fn edge_case_an_older_choice_block_reads_with_no_places() {
+    let mut json = serde_json::to_value(Block::Choice(choice_block())).unwrap();
+    json.as_object_mut().unwrap().remove("rejected_options");
+    let back: Block = serde_json::from_value(json).unwrap();
+    let Block::Choice(c) = back else {
+        panic!("a choice block");
+    };
+    assert!(c.rejected_options.is_empty());
+    assert_eq!(c.rejected, ["Casual", "Friendly"]);
+}
+
+// SVC-AU-3: a choice block is made by the Ordin Host only, so a model's `show` of one is refused.
+// spec: ordin-desktop/components/ServiceApi#SVC-AU-3
+#[tokio::test]
+async fn error_path_a_model_cannot_show_a_choice_block() {
+    let raw = serde_json::to_value(Block::Choice(choice_block())).unwrap();
+    let rejections = check_block(&raw, &ctx(), &Resolver::default())
+        .await
+        .unwrap_err();
+    assert_eq!(rejections[0].code, "BLOCK_KIND_UNKNOWN");
+}
+
+// W-AU-1, W-AU-4: a round trip of each new value through JSON gives the same value.
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-AU-1
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-AU-4
+#[test]
+fn happy_path_the_autonomy_wire_values_round_trip() {
+    use ordin_service_api::commands::crews::{ChangeDelivery, ChangedChoice};
+    use ordin_service_api::commands::workspaces::WorkspacePrinciplesView;
+
+    let id = DecisionId::new();
+    let text = serde_json::to_value(id).unwrap();
+    assert_eq!(serde_json::from_value::<DecisionId>(text).unwrap(), id);
+
+    for (value, json) in [
+        (
+            ChangedChoice::Option { option: 2 },
+            json!({"kind":"option","option":2}),
+        ),
+        (
+            ChangedChoice::Other {
+                text: "Use a casual tone".into(),
+            },
+            json!({"kind":"other","text":"Use a casual tone"}),
+        ),
+    ] {
+        assert_eq!(serde_json::to_value(&value).unwrap(), json);
+        assert_eq!(
+            serde_json::from_value::<ChangedChoice>(json).unwrap(),
+            value
+        );
+    }
+    for (value, word) in [
+        (ChangeDelivery::Told, "told"),
+        (ChangeDelivery::StepRedone, "step_redone"),
+    ] {
+        assert_eq!(serde_json::to_value(value).unwrap(), json!(word));
+        assert_eq!(
+            serde_json::from_value::<ChangeDelivery>(json!(word)).unwrap(),
+            value
+        );
+    }
+
+    let view = WorkspacePrinciplesView {
+        workspace_id: WorkspaceId::new(),
+        principles: vec!["Write to suppliers formally.".into()],
+        boundaries: vec![],
+        autonomy_on: true,
+    };
+    let json = serde_json::to_value(&view).unwrap();
+    assert_eq!(
+        serde_json::from_value::<WorkspacePrinciplesView>(json).unwrap(),
+        view
+    );
 }

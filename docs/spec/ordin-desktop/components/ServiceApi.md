@@ -1,8 +1,8 @@
 # SPEC: Service API
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (`knowledge.publish_to_confluence` takes the Knowledge Service's shape; renamed result types `DictationAvailability`, `ProjectCheckResult`, `ProjectFetchOutcome`, `SharePointItem`, `SavedAttachment`; the catalogue unit test counts 400) · amended January 2026 (ADR-115) · amended 2026-01-10 (as-built readings) · amended January 2026 (`workspaces.confluence_publishing`, SVC-AUTO-1; Approved by the user 2026-01-10) · amended January 2026 (commands the screens wait on, SVC-SCR-1 to SVC-SCR-6; Approved by the user 2026-01-10) · amended January 2026 (OQ-SCR-1 and OQ-SCR-2 resolved: `crews.charter`, SVC-SCR-7, waiting on G-SCR-1; the sources of `workspaces.tree`, SVC-SCR-8; Approved by the user 2026-01-10) · amended January 2026 (`crews.charter` enters the catalogue, SVC-SCR-9, closing G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended 2026-01-28 (the memory models download on first use, SVC-MD-1 to SVC-MD-3; Approved by the user 2026-01-28) · amended January 2026 (starting an agent's task from its form, SVC-TF-1 and SVC-TF-2, ADR-119; Approved by the user January 2026) · amended January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the memory diagram; Approved by the user January 2026) · amended January 2026 (a team workspace: ten `team_knowledge.*` commands, SVC-TW-1 to SVC-TW-4, ADR-121; Approved by the user January 2026) · amended January 2026 (`app.open_web_page`, SVC-WEB-1; `ServerView.address`, SVC-SRV-1; user decision) · amended January 2026 (the page `claude_code_install`, SVC-WEB-1; no sentence sends the person to IT; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (`BlockAnswer` takes a dismissal, SVC-DIS-1) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (clone commands, SVC-CL-1 to SVC-CL-7; Approved) · amended 2026-02-28 (filing a link in a folder, SVC-LF-1 to SVC-LF-6; Approved) · amended 2026-02-28 (the Documents tree as groups, SVC-GR-1 to SVC-GR-7, ADR-130; Approved) · amended 2026-12-06 (catalogue entries for the coding screens, SVC-CG-1 to SVC-CG-4; Approved by the user 2026-12-06) · amended 2026-12-06 (`projects.coding_task`, SVC-CG-5; Approved by the user 2026-12-06) · amended 2026-12-06 (a language helper's check and install, SVC-LH-1 to SVC-LH-2; Approved by the user 2026-12-06)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (`knowledge.publish_to_confluence` takes the Knowledge Service's shape; renamed result types `DictationAvailability`, `ProjectCheckResult`, `ProjectFetchOutcome`, `SharePointItem`, `SavedAttachment`; the catalogue unit test counts 400) · amended January 2026 (ADR-115) · amended 2026-01-10 (as-built readings) · amended January 2026 (`workspaces.confluence_publishing`, SVC-AUTO-1; Approved by the user 2026-01-10) · amended January 2026 (commands the screens wait on, SVC-SCR-1 to SVC-SCR-6; Approved by the user 2026-01-10) · amended January 2026 (OQ-SCR-1 and OQ-SCR-2 resolved: `crews.charter`, SVC-SCR-7, waiting on G-SCR-1; the sources of `workspaces.tree`, SVC-SCR-8; Approved by the user 2026-01-10) · amended January 2026 (`crews.charter` enters the catalogue, SVC-SCR-9, closing G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended 2026-01-28 (the memory models download on first use, SVC-MD-1 to SVC-MD-3; Approved by the user 2026-01-28) · amended January 2026 (starting an agent's task from its form, SVC-TF-1 and SVC-TF-2, ADR-119; Approved by the user January 2026) · amended January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the memory diagram; Approved by the user January 2026) · amended January 2026 (a team workspace: ten `team_knowledge.*` commands, SVC-TW-1 to SVC-TW-4, ADR-121; Approved by the user January 2026) · amended January 2026 (`app.open_web_page`, SVC-WEB-1; `ServerView.address`, SVC-SRV-1; user decision) · amended January 2026 (the page `claude_code_install`, SVC-WEB-1; no sentence sends the person to IT; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (`BlockAnswer` takes a dismissal, SVC-DIS-1) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (clone commands, SVC-CL-1 to SVC-CL-7; Approved) · amended 2026-02-28 (filing a link in a folder, SVC-LF-1 to SVC-LF-6; Approved) · amended 2026-02-28 (the Documents tree as groups, SVC-GR-1 to SVC-GR-7, ADR-130; Approved) · amended 2026-12-06 (catalogue entries for the coding screens, SVC-CG-1 to SVC-CG-4; Approved by the user 2026-12-06) · amended 2026-12-06 (`projects.coding_task`, SVC-CG-5; Approved by the user 2026-12-06) · amended 2026-12-06 (a language helper's check and install, SVC-LH-1 to SVC-LH-2; Approved by the user 2026-12-06) · amended 2026-12-13 (a choice block names the places of the options not chosen, SVC-AU-CH-1; Approved by the user 2026-12-13)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.99.2
+> **derivedFromHld:** 0.99.13
 > **Crate:** `ordin-service-api` · **Build phase:** 1 · **Programs:** D P A
 > **Dependencies:** Shared types
 
@@ -4398,3 +4398,147 @@ Feature: Service API — a dashboard's newest report (SVC-TW-SY-5)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-12 — Principles and the autonomy switch are the person's alone (SVC-AU-PO-1) (amends SVC-AU-1; ADR-128; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes, make them person-only"). **derivedFromHld:** 0.99.2. Source: ADR-128 (a workspace's principles are the person's own instructions for the choices Ordin makes on their behalf). Amends SVC-AU-1 only; every other rule stays in force.
+>
+> Evidence read: SVC-AU-1 above (`workspaces.set_principles`, `workspaces.set_autonomy`; neither marked person-only); `PERSON_ONLY_COMMANDS` in `crates/ordin-service-api/src/catalogue/mod.rs` and its Architecture Test (no `ToolProvider` tool, workflow step kind or block action names an entry); SVC-TW-SY-3 (the pattern followed).
+
+- **SVC-AU-PO-1** `PERSON_ONLY_COMMANDS` gains `"workspaces.set_principles"` and `"workspaces.set_autonomy"`. The principles steer the choices Ordin makes for the person, so no run, crew member, workflow step or Ordin may rewrite them or turn the switch on. The Architecture Test's existing assertion covers them: no `ToolProvider` tool, workflow step kind or block action names either command or calls `WorkspaceService::set_principles` or `set_autonomy`. `workspaces.principles` reads only and is not added. The person-only count rises by two.
+
+### Error Table (rows added)
+
+| Condition | Code | Retryable |
+|---|---|---|
+| `workspaces.set_principles` or `workspaces.set_autonomy` sent by a caller that is not the person | refused as every `PERSON_ONLY_COMMANDS` entry is: no agent-reachable path names it | No |
+
+```gherkin
+Feature: Principles and the autonomy switch are the person's alone (SVC-AU-PO-1)
+
+  Scenario: Security — an agent cannot change the principles or the switch
+    When the Architecture Test reads every tool, workflow step kind and block action
+    Then none names "workspaces.set_principles" or "workspaces.set_autonomy"
+    And PERSON_ONLY_COMMANDS holds both
+
+  Scenario: Edge — reading the principles stays open
+    Then "workspaces.principles" is not in PERSON_ONLY_COMMANDS
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-13 — A choice block names the places of the options not chosen (SVC-AU-CH-1) (amends SVC-AU-3; ADR-128; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes, record the positions and start phase 20"). **derivedFromHld:** 0.99.4. Source: ADR-128 (the person can change a choice Ordin made, and the crew checks the new choice is a different option). Amends SVC-AU-3 only; every other rule stays in force. Counterpart: ScreensModule.md SM-AU-15.
+>
+> Evidence read: SVC-AU-2 (`ChangedChoice::Option { option: u8 }`, 1-based); SVC-AU-3 above (`rejected` holds labels only); `crates/ordin-crew-orchestrator/src/change.rs` (an `option` of 0, beyond the options or equal to the chosen one is `CREW_CHOICE_INVALID`); `crates/ordin-host/src/coordinator.rs` `show_choice` (builds `rejected` from the decision's options, leaving out the chosen one).
+
+- **SVC-AU-CH-1** `ChoiceBlock` gains `#[serde(default, skip_serializing_if = "Vec::is_empty")] rejected_options: Vec<u8>`: the 1-based place of each `rejected` label among the decision's options, in the same order and of the same length as `rejected`. The Ordin Host fills it when it builds the block (OrdinHost.md OH-AU-5). A block stored before this amendment reads with the list empty. The TypeScript types (`types.gen.ts`, `schema.gen.json`) are regenerated.
+
+### Error Table (rows added)
+
+None. A place the crew refuses is answered by `crews.choose_differently` as SVC-AU-2 says (`CREW_CHOICE_INVALID`).
+
+```gherkin
+Feature: A choice block names the places of the options not chosen (SVC-AU-CH-1)
+
+  Scenario: Happy path — the places follow the labels
+    Given a decision with the options Formal, Casual and Warm, and Formal chosen
+    When the Ordin Host shows the choice
+    Then the block's rejected is ["Casual", "Warm"] and rejected_options is [2, 3]
+
+  Scenario: Edge case — a block stored before the places reads
+    Given a stored choice block with no rejected_options
+    Then it parses with rejected_options empty
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-13 — `waiting` on `ordin_turn_changed` (SVC-WK-4) (decision 109; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes to both, fix them now"). Source: HLD revision 0.99.6, decision 109. **derivedFromHld:** 0.99.6. Counterparts: OrdinHost.md OH-WK-4, ScreensModule.md SM-WK-4.
+
+- **SVC-WK-4 `waiting` and `harness`.** `ordin_turn_changed` gains `waiting?: "sign_in" | "approval" | "decision_elsewhere"`, present only with `state` `working`, and `harness?: HarnessKind`, present only with `waiting` `sign_in`. Any other word, `waiting` with `idle`, or `harness` without a `sign_in` wait is refused with `SVC_EVENT_INVALID`. Older readers ignore both fields. The generated `types.gen.ts` and `schema.gen.json` carry them.
+
+```gherkin
+Feature: What Ordin's run waits for reaches the screens (SVC-WK-4)
+
+  Scenario: Happy path — a sign-in wait is checked and decoded
+    When ordin_turn_changed working arrives with waiting "sign_in" and harness "claude_code"
+    Then it decodes with waiting SignIn and harness claude_code
+
+  Scenario: Error case — a wait on an idle turn
+    When ordin_turn_changed idle arrives with waiting "approval"
+    Then it is refused with SVC_EVENT_INVALID
+```
+
+
+## Amendment 2026-12-13 — Opening a team share's review (SVC-TW-SY-6) (TeamKnowledgeService.md TW-SY-21; decision 112; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes, add the sync fixes to phase 20"). **derivedFromHld:** 0.99.6.
+
+- **SVC-TW-SY-6 `team_knowledge.open_review`.** One row (510 rows; 530 with the minutes build): input `TeamKnowledgeOpenReviewInput { ws }`, result `Done`, scope `Local`, effect `Change`, budget `Interactive`. The desktop program reads `review_address(ws)` and opens it in the person's browser; the address comes from the share record, never from the caller. `PERSON_ONLY_COMMANDS` gains it (55 names; 62 with minutes). Errors: no review waiting, or an address not starting `https://` → `DSK_LINK_REFUSED`, nothing opened; the browser does not open → `CRED_BROWSER_FAILED` (retryable).
+
+## Amendment 2026-12-14 — `open_review` retired; `push_refused` (SVC-TW-SY-7) (TeamKnowledgeService.md TW-SY-25, TW-SY-26; decision 114, revision 0.99.8; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("I do not want PRs created by ordin, all changes should go into the main branch"). **derivedFromHld:** 0.99.8.
+
+- **SVC-TW-SY-7** `team_knowledge.open_review` (SVC-TW-SY-6) is removed: 509 rows (529 with the minutes build); `PERSON_ONLY_COMMANDS` loses it (54 names; 61 with minutes). In `TeamSyncState`, `waiting_for_review` is replaced by `push_refused` (TeamKnowledgeService.md TW-SY-11 as amended by TW-SY-25). `TeamKnowledgeStatus.waiting_for_review` stays in the wire shape and is `null` once TW-SY-26 has released every leftover review.
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — The team documents folders in the status (SVC-TW-SY-8) (TeamKnowledgeService.md TW-SY-28; decision 117, revision 0.99.11; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, add both documents fixes"). **derivedFromHld:** 0.99.11.
+
+- **SVC-TW-SY-8** `team_knowledge.status` answers `TeamWorkspaceStatus.documents_folders` and `TeamWorkspaceStatus.folders_copied` (TeamKnowledgeService.md TW-SY-28; wire shapes phase-2c-shared-types-wire.md W-SY-4). No row is added or removed: 509 rows (529 with the minutes build).
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — Minutes shared one meeting at a time (SVC-TW-SY-9) (TeamKnowledgeService.md TW-SY-31; decision 119, revision 0.99.13; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, add items 1 to 4 and minutes"). **derivedFromHld:** 0.99.13.
+
+- **SVC-TW-SY-9** Two rows are added, in every build: 511 rows (531 with the minutes build).
+  | Command | Scope | Effect | Caller | Input | Result |
+  |---|---|---|---|---|---|
+  | `team_knowledge.minutes_shared` | local | read | person or agent | `{ workspace_id }` | `{ minutes_ids: [MinutesId] }` |
+  | `team_knowledge.share_minutes` | local | write | person only | `{ workspace_id, minutes_id, shared: bool }` | `{}` |
+  Both answer `TEAM_WS_NOT_TEAM` for a workspace that is not a team workspace; `share_minutes` answers `TEAM_WS_MINUTES_NOT_FOUND` for minutes the workspace does not hold (TeamKnowledgeService.md TW-SY-31 item 2). An agent's call of `share_minutes` is refused as every person-only command is. Person-only rows: 55 (62 with the minutes build).
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — The agent builder's commands and the return to Ordin (SVC-AB-1 to SVC-AB-4) (ADR-142; Draft)
+
+> **Status:** Draft, 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15). **Mode:** greenfield. **derivedFromHld:** 0.99.15. Counterparts: AuthoringService.md (Public Interface additions), OrdinHost.md OH-DC-3, OH-DC-5.
+
+- **SVC-AB-1** Six `authoring.*` rows, as AuthoringService.md lists them: `authoring.descriptions`, `authoring.description` (Read); `authoring.builder_runs`, `authoring.builder_run` (Read); `authoring.waive`, `authoring.accept_proposal` (Change). Present only in a build with `authoring` on, like the other `authoring.*` rows.
+- **SVC-AB-2** One `ordin.*` row: `ordin.return_to_ordin { workspace_id: WorkspaceId } -> Done`, Change, person-only (a call from an agent session is refused as `runs.steer` is). Present only with `authoring` on. Errors pass through: `OH_CONVERSATION_NOT_HELD` permanent.
+- **SVC-AB-3** The wire type of a conversation message gains `agent_name: Option<String>`, and `MessageAuthor` gains `agent`; the generated TypeScript types follow. The event `conversation_held_changed { workspace_id, agent_name: Option<String> }` is added to the event stream, raised on hand-over and return.
+- **SVC-AB-4** The builder's views (`DescriptionSummary`, `DescriptionView`, `BuilderRunSummary`, `BuilderRunView`) are generated from AuthoringService.md's types; `DescriptionView` carries every section's key, state and items, and `BuilderRunView` carries status, stop reason, round, round cap, verdicts of the latest round, waivers and the rendered report.
+
+```gherkin
+Feature: SVC-AB
+  Scenario: Happy path — return to Ordin
+    Given the agent builder holds the conversation
+    When the screens call ordin.return_to_ordin
+    Then Done is returned and conversation_held_changed carries no agent name
+  Scenario: Error — nothing held
+    When ordin.return_to_ordin is called with nothing held
+    Then OH_CONVERSATION_NOT_HELD is returned as permanent
+  Scenario: Edge — switch off
+    Given a build with authoring off
+    Then the catalogue lists no authoring.builder_run and no ordin.return_to_ordin
+```
+
+**Gaps:** None.

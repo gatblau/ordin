@@ -194,7 +194,7 @@ pub enum RepairAction { TryAgain, SignInAgain }
 - **SA-RECON-05** — Every provider's names win (ruling R6): this spec calls the Checker's inherent methods and `CheckError` (no `CheckerError`, `check_part_change` or `check_expectations`), the Format Plug-ins' concrete `FormatPlugins` struct (no `detect_any`, `read_source`, `starting_files()`), the Agent Model's `DraftModel` with `AmError`, and the Ordin Host's `AuthoringHost` with `OhError` (no `HostError`).
 - **SA-RECON-06** — The Authoring Service implements the MCP Front's `ToolProvider` as the MCP Front defines it (ruling R2): provider id `authoring`, one server `authoring`, `offer` grants the 17 tools only to registered agent-maker runs. The program registers `tool_provider()`; this service does not register itself.
 - **SA-RECON-07** — Migrations follow the Journal's tuple form (ruling R3): `pub fn migrations() -> ordin_journal::ModuleMigrations` with module `authoring`; journal records go through `Journal::append_entry` with `component = "authoring"`.
-- **SA-RECON-08** — Agent-maker requirements go to `catalogue.match_requirements` in batches of at most 50 (reconciliation row 562); the results are concatenated in order, so a dossier with more than 50 requirement sections is classified in full.
+- **SA-RECON-08** — Agent-maker requirements go to `catalogue.match_requirements` in batches of at most 50 (reconciliation row 562); the results are concatenated in order, so a role description with more than 50 requirement sections is classified in full.
 - **SA-RECON-09** — The rehearsal checks only expectations that carry an `ExpectationRule` (2C `RehearsalExpectation.rule`, decision 80: C-32); an expectation without one is judged by the reviewer model and recorded as an opinion that never blocks publishing.
 
 ### Closing-round assumptions
@@ -220,7 +220,7 @@ pub trait DraftModel: Send + Sync {
     fn fields_of(&self, part: &ModelPart) -> serde_json::Value;
     fn form(&self, kind: PartKind) -> serde_json::Value;            // JSON Schema of the kind's fields
     fn scaffold(&self, kind: PartKind, name: &str, identifier: &str) -> Result<ModelPart, AmError>;
-    fn render_write_up(&self, draft: &AgentDraft) -> String;         // Markdown, role-dossier headings
+    fn render_write_up(&self, draft: &AgentDraft) -> String;         // Markdown, role-description headings
 }
 pub struct FieldModel;                                              // the one implementation; the program passes it
 // Also used: ModelPart { kind, manifest, manifest_path, files: PartFiles, content_digest }, PartFiles,
@@ -308,7 +308,7 @@ impl Checker {
     pub fn check_rehearsal(&self, rules: &[ExpectationRule], evidence: &RunEvidence) -> Vec<ordin_checker::ExpectationOutcome>;
     pub fn apply_wording_rules(&self, fields: &[(String, String)], language: &str)
         -> (Vec<(String, String)>, Vec<WordingChange>, Vec<Finding>);
-    pub fn read_dossier(&self, write_up: &str, contract: &ModelPart) -> Result<DossierReading, CheckError>;
+    pub fn read_role_description(&self, write_up: &str, contract: &ModelPart) -> Result<RoleDescriptionReading, CheckError>;
     pub async fn report(&self, id: CheckRunId) -> Result<CheckReport, CheckError>;
 }
 pub struct CheckRunId(pub uuid::Uuid);                               // `check_results_ref` = its string
@@ -340,8 +340,8 @@ pub struct RunEvidence { pub run_id: RunId, pub final_message: String, pub tools
 // The Checker's outcome struct (named `ExpectationOutcome` in ordin-checker; written qualified here
 // because 2C's `ExpectationOutcome` is the Met/NotMet enum above):
 pub struct /* ordin_checker:: */ ExpectationOutcome { pub rule: ExpectationRule, pub met: bool, pub evidence: String }
-pub struct DossierReading { pub sections: Vec<DossierSection>, pub missing_sections: Vec<String>, pub unmatched_headings: Vec<String> }
-pub struct DossierSection { pub name: String, pub text: String, pub evidence_count: u32, pub required: bool,
+pub struct RoleDescriptionReading { pub sections: Vec<RoleDescriptionSection>, pub missing_sections: Vec<String>, pub unmatched_headings: Vec<String> }
+pub struct RoleDescriptionSection { pub name: String, pub text: String, pub evidence_count: u32, pub required: bool,
     pub low_confidence: bool, pub derived: bool }
 pub enum CheckError { SourceUnavailable { retryable: bool }, ResolverFailed { code: String, retryable: bool },
     InputInvalid { field: &'static str }, TooManyFindings, RunNotFound { id: CheckRunId }, DatastoreFailed { retryable: bool },
@@ -657,7 +657,7 @@ Result `AgentDraftView` (fields not shown are empty lists or absent):
 
 Side effects: the draft worktree is opened on that branch, the agent-maker run is registered for the draft, and `authoring.draft_created` is logged with `draft_id`, `origin = made` and `repository_id`.
 
-2. **Gap check** (tool `build_plan_create` on server `authoring`, called by that agent-maker run, §B). The write-up's two required dossier rows go to `catalogue.match_requirements`; the tool returns `ToolOutput { text: "2 requirements: 1 covered, 1 not covered", structured: Some(<the RequirementMatch list>) }`, with each `PartView` shown here by its identifier only:
+2. **Gap check** (tool `build_plan_create` on server `authoring`, called by that agent-maker run, §B). The write-up's two required role description rows go to `catalogue.match_requirements`; the tool returns `ToolOutput { text: "2 requirements: 1 covered, 1 not covered", structured: Some(<the RequirementMatch list>) }`, with each `PartView` shown here by its identifier only:
 
 ```json
 [ { "requirement": "Reads PDF invoices", "coverage": "covered",
@@ -685,7 +685,7 @@ Result `DraftRef` `{ "kind": "agent", "id": "0192f0a2-1d4e-7f00-8a11-22b3c4d5e6f
 3. `host.start_agent_maker(WholeAgent)`; record the run as this draft's agent-maker run (the tool provider serves only registered runs, §H1).
 4. Log `authoring.draft_created` {draft_id, origin, repository_id}.
 
-**B. Gap check on the write-up (ADR-088 step 3; port of `buildplan.Plan`).** On `build_plan_create`, and when the person approves *Make this agent*: `model.render_write_up(draft)`; the `role-dossier` OutputContract is resolved through the Catalogue Service's `PartSource` implementation: `resolve(&SourceScope { home: RepositoryRef::Bundled, profile: vec![], include_bundled: true }, PartKind::OutputContract, "role-dossier", None)`; `Found(sourced)` → `files(&sourced)` → `ModelPart { kind, manifest: sourced.manifest, manifest_path: part_file_path(kind, id)?, files, content_digest: content_digest(&files) }`, refusing a digest different from the catalogue row's (`AM_SOURCE_CORRUPT` → `AUTHR_CHECK_UNAVAILABLE`); `NotFound`/`Ambiguous` → `AUTHR_CONTRACT_EMPTY`. `checker.read_dossier(write_up, contract)` → `DossierReading`; `CHK_CONTRACT_INVALID` → `AUTHR_CONTRACT_EMPTY` (`ErrNoRequirements` in the earlier implementation). Each `DossierSection` with `required = true` and `derived = false` is one row, its text the requirement; `missing_sections` are rows with empty text, reported as not covered. The rows go to `catalogue.match_requirements(MatchRequirementsInput { requirements })` in batches of at most 50, results concatenated in order (SA-RECON-08); each `RequirementMatch.coverage` is `Covered`, `PartlyCovered` or `NotCovered` with `matched` parts. Covered and partly covered rows' first matched part becomes a `reused_parts` entry; not-covered rows become the gaps the Foundry drafts.
+**B. Gap check on the write-up (ADR-088 step 3; port of `buildplan.Plan`).** On `build_plan_create`, and when the person approves *Make this agent*: `model.render_write_up(draft)`; the `role-description` OutputContract is resolved through the Catalogue Service's `PartSource` implementation: `resolve(&SourceScope { home: RepositoryRef::Bundled, profile: vec![], include_bundled: true }, PartKind::OutputContract, "role-description", None)`; `Found(sourced)` → `files(&sourced)` → `ModelPart { kind, manifest: sourced.manifest, manifest_path: part_file_path(kind, id)?, files, content_digest: content_digest(&files) }`, refusing a digest different from the catalogue row's (`AM_SOURCE_CORRUPT` → `AUTHR_CHECK_UNAVAILABLE`); `NotFound`/`Ambiguous` → `AUTHR_CONTRACT_EMPTY`. `checker.read_role_description(write_up, contract)` → `RoleDescriptionReading`; `CHK_CONTRACT_INVALID` → `AUTHR_CONTRACT_EMPTY` (`ErrNoRequirements` in the earlier implementation). Each `RoleDescriptionSection` with `required = true` and `derived = false` is one row, its text the requirement; `missing_sections` are rows with empty text, reported as not covered. The rows go to `catalogue.match_requirements(MatchRequirementsInput { requirements })` in batches of at most 50, results concatenated in order (SA-RECON-08); each `RequirementMatch.coverage` is `Covered`, `PartlyCovered` or `NotCovered` with `matched` parts. Covered and partly covered rows' first matched part becomes a `reused_parts` entry; not-covered rows become the gaps the Foundry drafts.
 
 **C. Foundry (`make_this_agent`).** The person's approval of *Make this agent* is the trigger (02:462).
 1. Run §B. For each gap row: `host.generate(template "foundry-part", data = {row, write_up})` → suggested fields for a new part of the kind the row names; record each generated field `model` (ADR-090 §7).
@@ -841,7 +841,7 @@ Retention: rehearsals with the journal's retention (A-08, 04 Data Lifecycle); dr
 | New part identifier taken | `Err(permanent)` | `AUTHR_IDENTIFIER_TAKEN` | `{"error":"A part with this name already exists here.","code":"AUTHR_IDENTIFIER_TAKEN","action":null}` |
 | Correction question unanswered | `Err(permanent)` | `PDRAFT_ANSWER_MISSING` | `{"error":"Say whether this changes what the part does.","code":"PDRAFT_ANSWER_MISSING","action":null}` |
 | Status term retired | `Err(permanent)` | `VOCAB_STATUS_TERM_FIXED` | `{"error":"This word can't be retired; ordin gives it meaning.","code":"VOCAB_STATUS_TERM_FIXED","action":null}` |
-| Role-dossier contract has no requirement sections | `Err(permanent)` | `AUTHR_CONTRACT_EMPTY` | Diagnostics; draft shows a failed check |
+| Role-description contract has no requirement sections | `Err(permanent)` | `AUTHR_CONTRACT_EMPTY` | Diagnostics; draft shows a failed check |
 | Foundry or generation failed | `Err(retryable)` | `AUTHR_FOUNDRY_FAILED` | `{"error":"The draft couldn't be made. Your answers are kept.","code":"AUTHR_FOUNDRY_FAILED","action":"try_again"}` |
 | Rehearsal run failed | `Err(retryable)` | `AUTHR_REHEARSAL_FAILED` | `{"error":"The rehearsal couldn't run. Your answers are kept.","code":"AUTHR_REHEARSAL_FAILED","action":"try_again"}` |
 | Rehearse with failing checks | `Err(permanent)` | `AUTHR_CHECKS_FAILING` | in-process / screens |
@@ -1118,3 +1118,239 @@ None.
 
 None.
 
+
+## Amendment 2026-12-14 — The agent builder: interviews, builder runs and the independent reviewer (AB-1 to AB-24) (ADR-142; Draft)
+
+> **Status:** Draft, 2026-12-14. Source: RFC 32 (`docs/wip/rfc/32-agent-builder.md`), HLD ADR-142 (revision 0.99.15); user decisions 2026-12-14 ("yes to all three"). **Mode:** greenfield. **derivedFromHld:** 0.99.15. Requirements cited as `AB-R-<n>` are those of RFC 32. Amends §B (gap check), §H (authoring tools) and the Service API command table; adds the interview, the description store, builder runs and the reviewer's tools. Counterparts: OrdinHost.md OH-DC-1 to OH-DC-9 (the direct conversation), AgentModel.md AM-DC-1 to AM-DC-3 (the declaration), Checker.md CHK-DC-1 and CHK-RN-1, ServiceApi.md SVC-AB-1 to SVC-AB-4, ScreensModule.md SM-AB-1 to SM-AB-6, ErrorHandling.md EH-AB-1.
+>
+> Evidence read: this spec's Purpose, Approach, §B (`build_plan_create`, line 688), §H (the 17 authoring tools, lines 612–634, served only to the agent maker's session, line 719), the Service API command table (lines 566–590); `crates/ordin-authoring/src/lib.rs` (1 byte: no code); `apps/desktop/Cargo.toml:27` (`authoring = ["dep:ordin-authoring"]`, off by default, line 20); `apps/desktop/src/bundled.rs:35-40` (`BundledAgent::AgentMaker` under `cfg!(feature = "authoring")`); `crates/ordin-checker/src/checker.rs:570` (the role write-up reader, renamed by CHK-RN-1).
+
+### Purpose (addition)
+
+The Authoring Service also holds the **agent builder's** work: interviews and the role and duty descriptions they produce (AB-R-1 to AB-R-21), and **builder runs** — build, build skill, review, fix, import, improve and add skill — with their rounds, the builder reviewer's verdicts, waivers and run reports (AB-R-22 to AB-R-58). Fixed code here decides every section state, every deterministic check, every round transition and every stop; the agent builder and the builder reviewer only supply structured content and verdicts through the authoring tools (ADR-142 items 4 and 6).
+
+### Approach (addition)
+
+Two state machines, one per interview and one per builder run, both persisted in the Journal's datastore so that any session can resume them (AB-R-9, AB-R-41). The agent builder and the builder reviewer are two bundled WorkspaceProfiles (§AB-23) reached through the existing MCP server `authoring`, each offered only its own tools. *Rejected:* keep interview state in the agent's context — it is lost between sessions and cannot be recomputed (AB-R-9); *rejected:* let the agent builder write files — ADR-085.
+
+### Shared Context (addition)
+
+```rust
+// UUIDv7 newtypes, owned here (chosen here)
+pub struct DescriptionId(pub uuid::Uuid);
+pub struct BuilderRunId(pub uuid::Uuid);
+pub struct EvidenceRef(pub String);            // "<section-key>.<n>", n from 1, stable once issued
+
+#[serde(rename_all = "snake_case")]
+pub enum DescriptionKind { Role, Duty }
+
+#[serde(rename_all = "snake_case")]
+pub enum SectionState { Missing, Partial, Complete }
+
+#[serde(rename_all = "snake_case")]
+pub enum BuilderOperation { Build, BuildSkill, Review, Fix, Import, Improve, AddSkill }
+
+#[serde(rename_all = "snake_case")]
+pub enum RunStatus { Drafting, Reviewing, Passed, Stopped, Abandoned }
+
+#[serde(rename_all = "snake_case")]
+pub enum StopReason { RoundCap, RepeatedFailure, MissingFact, ReviewerUnavailable, PersonRefused, IncompleteDescription, AuthorityConflict }
+
+#[serde(rename_all = "snake_case")]
+pub enum Authority { RoutesOnly, DocumentsOnly, ChangesSystems }
+
+#[serde(rename_all = "snake_case")]
+pub enum LoopStrategy { SinglePass, StepUntilDone, IterateUntilMet, WorkThroughPlan }
+
+pub struct Section { pub key: SectionKey, pub state: SectionState, pub items: Vec<DescriptionItem>, pub confirmed_at: Option<Timestamp> }
+pub struct DescriptionItem { pub evidence: EvidenceRef, pub text: String /* 1–2,000 chars */, pub source: ItemSource, pub superseded_by: Option<EvidenceRef> }
+#[serde(rename_all = "snake_case")]
+pub enum ItemSource { Person, SharedDocument { name: String }, ExplicitNone }
+
+pub struct PartVerdict { pub part: String, pub criterion: String, pub pass: bool, pub feedback: String /* 0–1,000 chars */ }
+pub struct Waiver { pub part: String, pub criterion: String, pub by_person_at: Timestamp }
+```
+
+**`SectionKey`** (fixed, in this order; AB-R-16, AB-R-20): `identity`, `responsibilities`, `triggers_and_inputs`, `outputs`, `decisions`, `tools_and_systems`, `hand_offs`, `rhythm`, `success_measures`, `common_failures`, `vocabulary`, `voice`. A duty description uses `identity`, `responsibilities`, `triggers_and_inputs`, `outputs`, `decisions`, `tools_and_systems`, `hand_offs`, `common_failures`, `voice`. Optional sections (AB-R-12): `check_commands`, `done_check`, `references`, `templates`.
+
+**Configuration** (Settings Store, *chosen here*): `authoring.builder.round_cap` (integer 1–5, default 3; AB-R-35); `authoring.description.max_lines` (default 1,000; AB-R-15); `authoring.description.max_references` (default 20; AB-R-15). No environment variable.
+
+### Behaviour — the interview
+
+- **AB-1 Start or resume (AB-R-1, AB-R-9).** `interview_start { kind, title, resume: Option<DescriptionId> }`. Without `resume`: a new description in state `interviewing`, every required section `Missing`. With `resume`: the saved description is read, every section's state is **recomputed** from its items and confirmations (AB-2), and nothing is overwritten. A title already used by a description in the same workspace → `AUTHR_DESCRIPTION_EXISTS` with the existing id.
+- **AB-2 Section state (AB-R-3, AB-R-4).** Fixed code: no items → `Missing`; items but no confirmation after the latest item → `Partial`; a confirmation newer than every item → `Complete`. `hand_offs` and `voice` count as filled by one `ExplicitNone` item (AB-R-11).
+- **AB-3 Next section (AB-R-3).** `interview_state` returns `next: Option<SectionKey>`: the first `Missing` required section in `SectionKey` order, else the first `Partial`, else the first unasked optional section once all required are `Complete` (AB-R-12), else `None`.
+- **AB-4 Record an answer (AB-R-5, AB-R-6).** `interview_record { description, section, text, source }` appends one item with the next `EvidenceRef` of **that** section, whichever section was asked: the builder files an out-of-order answer where it belongs. Text containing a secret (AB-5) is replaced first.
+- **AB-5 Secrets (AB-R-8).** Before storing, fixed patterns replace secrets with `[secret removed]`: private-key blocks (`-----BEGIN … PRIVATE KEY-----` to its end line), tokens starting `ghp_`, `gho_`, `github_pat_`, `glpat-`, `xoxb-`, `xoxp-` or `sk-` followed by 20 or more letters, digits, `_` or `-`, `AKIA` followed by 16 capital letters or digits, and any value after `password`, `token`, `secret` or `api key` followed by `:` or `=`. The original text is never written or logged.
+- **AB-6 Read-back (AB-R-4).** `interview_confirm { description, section }` is accepted only from a turn in which the person's message follows the builder's read-back of that section (the Ordin Host passes `person_turn: true`, OH-DC-6); otherwise `AUTHR_NOT_CONFIRMED_BY_PERSON`.
+- **AB-7 Reopening (AB-R-13).** Recording an item in a `Complete` section sets it `Partial`; an item that replaces an earlier one sets the earlier item's `superseded_by`, never deletes it.
+- **AB-8 Shared documents (AB-R-6, AB-R-7).** `interview_add_document { description, name, text }` stores the document as items with `ItemSource::SharedDocument`, filed by the builder's section suggestions; the service records `instructions_found: true` when the text contains a line addressed to the assistant (an imperative line starting "ignore", "you must", "as the assistant", or "system:", *chosen here*), and `interview_state` reports it so that the builder tells the person. Nothing in the document changes a tool permission.
+- **AB-9 Refusal (AB-R-10).** `interview_refused { description, section }`. The first refusal on a section is counted; the second stops the interview: state `stopped`, `StopReason::PersonRefused`, and `interview_state` returns the open sections. No item is invented: the service refuses an item with `ItemSource::Person` unless the Ordin Host marked the turn as the person's (`person_turn: true`), `AUTHR_NOT_CONFIRMED_BY_PERSON`.
+- **AB-10 Limits (AB-R-15).** An item that would take the rendered description over `max_lines`, or a 21st reference, → `AUTHR_DESCRIPTION_TOO_LARGE`; the description stays valid and resumable.
+- **AB-11 Cold review (AB-R-14).** When every required section is `Complete`, `interview_state` returns `ready_for_cold_review: true`. `cold_review_start` starts a builder reviewer run (AB-19) over the description alone. Its findings are returned as at most one question each. After two cold-review rounds, findings left are stored as `open_findings`, carried into a build as open, never as evidence.
+- **AB-12 Rendering.** The description is rendered by fixed code as Markdown with one `##` heading per section (the `role-description` OutputContract's headings, CHK-RN-1) and every item prefixed by its `EvidenceRef`. It is saved in the workspace's results folder as `<title>.role-description.md` or `<title>.duty-description.md`, the only file an interview writes (AB-R-50).
+
+### Behaviour — builder runs
+
+- **AB-13 Start (AB-R-21, AB-R-22 to AB-R-30).** `builder_run_start { operation, description: Option<DescriptionId>, source: Option<AgentRef>, feedback: Option<String> }`. `Build` and `BuildSkill` need a description whose required sections are all `Complete`; otherwise the run stops at once with `IncompleteDescription` and the list of incomplete sections. `Review`, `Fix`, `Import`, `Improve` need `source`; `AddSkill` needs `source` and a duty description.
+- **AB-14 Authority and loop (AB-R-24, AB-R-25).** Fixed rules over the description's `decisions` and `tools_and_systems` items: any item stating a change to a system → `ChangesSystems`; else any item stating a document is written → `DocumentsOnly`; else `RoutesOnly`. Items that state both "recommends only" and a change → `StopReason::AuthorityConflict` with both items' `EvidenceRef` and text. The loop strategy follows in order: a recurring duty with a done check → `IterateUntilMet`; responsibilities that list ordered steps → `WorkThroughPlan`; a duty with a check command → `StepUntilDone`; else `SinglePass`. The agent builder receives the result and cannot change it.
+- **AB-15 Part plan.** Fixed code lists the parts the run will draft, as existing `PartKind`s: SystemRole, ControlLoop, OperatingMode (one per mode the strategy needs), Rule (the standard set of AB-R-63 plus the role's own), Skill, Command, ContextResource, ToolBinding, OutputContract, Evaluation. Every rule and escalation is assigned exactly one owning part (AB-R-40).
+- **AB-16 A round (AB-R-33, AB-R-38, AB-R-39).**
+  1. Round 1: the agent builder drafts every part in the plan through `builder_submit_parts`. Later rounds: only parts with a failing verdict, and for a part redrafted twice or more, the service passes its earlier feedback with the request.
+  2. Fixed code writes the parts through the format plug-in (ADR-085) and runs the Checker plus the deterministic catalogue (AB-21). A failing check is recorded as a failing verdict with criterion `check:<id>`.
+  3. The builder reviewer judges every part changed this round and, every round, the whole agent (AB-19).
+  4. The round record is written once, after step 3 completes (AB-R-39).
+- **AB-17 Stops (AB-R-34 to AB-R-37, AB-R-42).** After each round, in order: every part passes, or fails only waived criteria → `Passed`. The round number equals `round_cap` → `Stopped(RoundCap)`. A criterion failed on the same part in this round and the round before, after a redraft → `Stopped(RepeatedFailure)`. The reviewer's feedback for a failure carries `needs_fact: true` → `Stopped(MissingFact)`. A stop records which reason fired and every failing check and criterion.
+- **AB-18 Waivers (AB-R-44).** `authoring.waive { run, part, criterion }` is a Service API command only; no authoring tool can waive. A waiver is recorded with its time and listed in the report.
+- **AB-19 The builder reviewer (AB-R-43, AB-R-45).** The service starts the reviewer as its own run through the Ordin Host (`add_reviewer_run`, OH-DC-8), under the reviewer's own agent instance, with the tools `review_get_drafts` and `review_submit_verdicts` only. It receives the parts, the evidence items they cite, the check results and the criteria catalogue; never the builder's conversation. A verdict that names a criterion not in the catalogue is refused, `AUTHR_UNKNOWN_CRITERION`. A reviewer that does not start, or returns no verdict within 10 minutes → `Stopped(ReviewerUnavailable)`; no part is passed without a verdict.
+- **AB-20 Fix, import and improve (AB-R-27 to AB-R-29, AB-R-46).** Fix and Improve write to a new draft; the source is unchanged unless the person chose **Edit in place** and confirmed (AB-R-50). Fixed code compares every statement of the source with the result and lists each one missing as *removed*, with the reviewer's reason; a removed statement without a reason fails check `preserve:reason`. Import reads the layouts the format plug-ins read; text it cannot assign to a part is kept word for word in a ContextResource named `unclassified`. Improve writes a proposal: one entry per change, naming its feedback item and its part; only entries the person accepts (`authoring.accept_proposal`) are applied; entries the builder cannot act on carry a reason.
+- **AB-21 Catalogues (AB-R-55 to AB-R-57).** Two catalogues ship with the crate as YAML (`include_str!`): `checks.yaml`, deterministic checks, each `{ id, part_kind | "agent" | "report" | "description", pattern_or_rule, sentence }`; `criteria.yaml`, judged criteria, each `{ id, part_kind | "agent", question }`. Both are written fresh for ordin. Every element of every part carries the `EvidenceRef`s it traces to or a `gap:` marker; an element with neither fails check `trace:element` (AB-R-56). Report wording is checked by fixed patterns only.
+- **AB-22 Run report (AB-R-58).** Rendered by fixed code from structured findings, with exactly these headings in order: *Result*, *Parts*, *Verdicts*, *Waivers*, *Removed content*, *Unmatched input*, *Open gaps*, *Where it is*. Each finding reads: what is wrong, why it matters, one recommendation; any reference last (AB-R-53).
+- **AB-23 The two bundled agents.** `ordin-agents/models/@default/workspaces/agent-builder/` and `…/builder-reviewer/`, each a WorkspaceProfile with full `metadata` (`id`, `name`, `version`, `owner`, `description`, `category`, `audience.roles`, `useCases`). The agent builder declares `conversation: direct` (AM-DC-1); the builder reviewer does not, and its `toolPermissions` allow only `review_get_drafts` and `review_submit_verdicts`. Both texts are written fresh from RFC 32's requirements.
+- **AB-24 Resume (AB-R-41).** A run is resumed by its recorded status and round, never by the presence of a report or part file.
+
+### Public Interface (additions)
+
+Authoring tools (server `authoring`), offered to the agent builder's session only: `interview_start`, `interview_state`, `interview_record`, `interview_confirm`, `interview_add_document`, `interview_refused`, `cold_review_start`, `description_get`, `builder_run_start`, `builder_submit_parts`, `builder_run_state`. Offered to the builder reviewer's session only: `review_get_drafts`, `review_submit_verdicts`. Arguments `deny_unknown_fields`; results structured JSON.
+
+Service API commands (programs D, P; ServiceApi.md SVC-AB-1):
+
+| Command | Input | Result | Class |
+|---|---|---|---|
+| `authoring.descriptions` | `WorkspaceId` | `Vec<DescriptionSummary>` | Read |
+| `authoring.description` | `DescriptionId` | `DescriptionView` | Read |
+| `authoring.builder_runs` | `WorkspaceId` | `Vec<BuilderRunSummary>` | Read |
+| `authoring.builder_run` | `BuilderRunId` | `BuilderRunView` | Read |
+| `authoring.waive` | `WaiveInput { run, part, criterion }` | `BuilderRunView` | Change |
+| `authoring.accept_proposal` | `AcceptProposalInput { run, entries: Vec<u16> }` | `BuilderRunView` | Change |
+
+#### Example
+
+`interview_record { description: "0193…", section: "voice", text: "To the board: short and formal. To my team: plain and friendly.", source: "person" }` → `{ "evidence": "voice.1", "state": { "voice": "partial", … }, "next": "voice" }`. After the read-back and the person's "yes, that's right": `interview_confirm { section: "voice" }` → `{ "voice": "complete" }`, `next: "rhythm"`.
+
+### Data Model (additions)
+
+Journal datastore, one forward migration, the next in this crate's `MigrationRegistry` sequence:
+
+```sql
+CREATE TABLE descriptions (
+  id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('role','duty')),
+  title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 120), status TEXT NOT NULL CHECK (status IN ('interviewing','complete','stopped')),
+  refusals TEXT NOT NULL DEFAULT '{}', open_findings TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+  UNIQUE (workspace_id, title));
+CREATE TABLE description_items (
+  description_id TEXT NOT NULL REFERENCES descriptions(id) ON DELETE CASCADE, evidence TEXT NOT NULL, section TEXT NOT NULL,
+  text TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 2000), source TEXT NOT NULL, superseded_by TEXT, created_at TEXT NOT NULL,
+  PRIMARY KEY (description_id, evidence));
+CREATE TABLE description_confirmations (
+  description_id TEXT NOT NULL REFERENCES descriptions(id) ON DELETE CASCADE, section TEXT NOT NULL, confirmed_at TEXT NOT NULL);
+CREATE TABLE builder_runs (
+  id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, operation TEXT NOT NULL, description_id TEXT REFERENCES descriptions(id),
+  source_ref TEXT, status TEXT NOT NULL, stop_reason TEXT, round INTEGER NOT NULL DEFAULT 0 CHECK (round BETWEEN 0 AND 5),
+  round_cap INTEGER NOT NULL CHECK (round_cap BETWEEN 1 AND 5), authority TEXT, strategy TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE builder_verdicts (
+  run_id TEXT NOT NULL REFERENCES builder_runs(id) ON DELETE CASCADE, round INTEGER NOT NULL, part TEXT NOT NULL, criterion TEXT NOT NULL,
+  pass INTEGER NOT NULL, feedback TEXT NOT NULL DEFAULT '', needs_fact INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (run_id, round, part, criterion));
+CREATE TABLE builder_waivers (
+  run_id TEXT NOT NULL REFERENCES builder_runs(id) ON DELETE CASCADE, part TEXT NOT NULL, criterion TEXT NOT NULL, waived_at TEXT NOT NULL,
+  PRIMARY KEY (run_id, part, criterion));
+CREATE INDEX builder_runs_workspace ON builder_runs(workspace_id, updated_at);
+```
+
+New tables only; no rollback concern beyond dropping them, which loses only builder records.
+
+### Error Table (rows added)
+
+| Condition | Status | Code | Response |
+|---|---|---|---|
+| A description with the same title exists in the workspace | 409 | `AUTHR_DESCRIPTION_EXISTS` | `{ "code", "existing": DescriptionId }` |
+| A description id that does not exist | 404 | `AUTHR_DESCRIPTION_NOT_FOUND` | `{ "code" }` |
+| A confirmation or a person item not from the person's turn | 409 | `AUTHR_NOT_CONFIRMED_BY_PERSON` | `{ "code", "section" }` |
+| The description would exceed its line or reference limit | 413 | `AUTHR_DESCRIPTION_TOO_LARGE` | `{ "code", "limit" }` |
+| A build from a description with incomplete sections | — | run `Stopped(IncompleteDescription)` | sections listed |
+| A description that contradicts itself about authority | — | run `Stopped(AuthorityConflict)` | both items quoted |
+| A verdict naming an unknown criterion | 422 | `AUTHR_UNKNOWN_CRITERION` | `{ "code", "criterion" }` |
+| A waiver or proposal acceptance for a run that is not stopped or passed | 409 | `AUTHR_RUN_NOT_SETTLED` | `{ "code", "status" }` |
+| The reviewer does not start or gives no verdict in 10 minutes | — | run `Stopped(ReviewerUnavailable)` | logged `authoring.reviewer_unavailable` |
+| A builder tool called from any other session | — | not offered; a call is refused | `AUTHR_TOOL_NOT_OFFERED` |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: The agent builder (AB-1 to AB-24)
+
+  Scenario: Happy path — an answer, a read-back, a complete section (AB-2, AB-4, AB-6)
+    Given a role interview with every section missing
+    When the builder records "To the board: short and formal" under voice
+    And the person confirms the read-back
+    Then voice is complete and next names identity
+
+  Scenario: Edge — an answer filed under another section (AB-4)
+    Given the builder asked about rhythm
+    When it records the person's answer under tools_and_systems
+    Then the item is tools_and_systems.1 and rhythm stays missing
+
+  Scenario: Edge — resume recomputes the states (AB-1)
+    Given a saved description with 5 complete sections and one partial
+    When a new session starts the interview with resume
+    Then the same states are returned and the saved file is unchanged
+
+  Scenario: Error — two refusals stop the interview (AB-9)
+    Given the person refused the decisions section once
+    When the builder reports a second refusal on it
+    Then the interview is stopped with PersonRefused and the open sections listed
+    And no item was added
+
+  Scenario: Error — a secret is never stored (AB-5)
+    When the builder records "our token: ghp_abcdefghijklmnopqrstuvwxyz0123456789"
+    Then the stored item reads "our token: [secret removed]"
+
+  Scenario: Error — build from an incomplete description (AB-13)
+    Given a description whose common_failures and vocabulary are missing
+    When a build run starts
+    Then the run is Stopped with IncompleteDescription naming both sections and no part is written
+
+  Scenario: Error — authority conflict (AB-14)
+    Given decisions.2 says "only recommends" and tools_and_systems.3 says "merges the release branch"
+    When a build run starts
+    Then the run is Stopped with AuthorityConflict quoting both items
+
+  Scenario: Edge — only failed parts are redrafted (AB-16)
+    Given round 1 failed the guardrail rule and passed every other part
+    When round 2 runs
+    Then only the guardrail rule is redrafted and re-reviewed
+    And the whole-agent review ran in rounds 1 and 2
+
+  Scenario: Error — the same criterion fails twice (AB-17)
+    Given the system role failed criterion C-7 in round 1
+    When it fails C-7 again in round 2 after a redraft
+    Then the run is Stopped with RepeatedFailure naming the system role and C-7
+
+  Scenario: Error — round cap (AB-17)
+    Given round_cap is 3 and a part fails a different criterion each round
+    Then the run is Stopped with RoundCap after round 3
+
+  Scenario: Error — the reviewer cannot write (AB-19)
+    When the builder reviewer's session calls a write tool
+    Then the Rules Engine denies it
+
+  Scenario: Error — the builder cannot waive (AB-18)
+    When the agent builder's session asks for a waiver through any tool
+    Then no tool offers it and the verdict stands
+
+  Scenario: Happy path — a fix keeps the source (AB-20)
+    Given an agent with three planted defects
+    When a fix run passes
+    Then each defect is repaired, every source statement is present or listed as removed with a reason
+    And the source folder is unchanged
+```
+
+### Performance, Security, Observability (additions)
+
+- **Performance:** every interview tool returns in under 200 ms p95 for a description of 1,000 lines; a round's fixed-code step (write, Checker, catalogue) under 5 s p95 for 40 parts.
+- **Security:** builder tools are offered only to the agent builder's agent instance and reviewer tools only to the reviewer's (MCP Front offer rule); `person_turn` comes only from the Ordin Host (OH-DC-6); secrets removed before storage (AB-5); shared documents are data (AB-8).
+- **Observability:** logs `authoring.interview { description_id, event }`, `authoring.builder_round { run_id, round, failed_parts }`, `authoring.builder_stop { run_id, reason }`, `authoring.reviewer_unavailable { run_id }`. No answer, item or part text is logged.
+
+### Gaps
+
+None.

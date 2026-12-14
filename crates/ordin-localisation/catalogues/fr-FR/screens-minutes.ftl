@@ -45,6 +45,10 @@ minutes-stop = Arrêter
 minutes-ready = Le compte rendu de { $title } est prêt.
 
 minutes-kept-on = Établi à partir de { $source } le { $date }
+minutes-share-with-team = Partager avec l'équipe
+minutes-share-with-team-hint = Votre équipe reçoit ce compte rendu. L'enregistrement reste sur cet ordinateur.
+minutes-shared-with-team = Partagé avec votre équipe.
+minutes-not-shared-with-team = N'est plus partagé avec votre équipe.
 minutes-save = Enregistrer
 minutes-saved = Compte rendu enregistré.
 minutes-reopen = Rouvrir

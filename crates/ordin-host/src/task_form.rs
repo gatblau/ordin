@@ -1009,10 +1009,11 @@ impl OrdinHost {
                         .filter(|i| problems.iter().any(|p| p.name == i.name))
                         .map(|i| i.label.clone())
                         .collect();
+                    // spec: ordin-desktop/components/OrdinHost#OH-INP-1
                     Ok(Delegated8::Failed(crate::tools::fail(
                         "OH_INPUT_INVALID",
                         &format!(
-                            "{} needs {}. Ask the person for it in one question, then delegate again.",
+                            "{} needs {}. If the agent can make it, delegate again without this command and ask in the brief for it to be made first; otherwise ask the person for it in one question, then delegate again.",
                             task_title(command),
                             crate::tools::folder_names_of(&labels)
                         ),

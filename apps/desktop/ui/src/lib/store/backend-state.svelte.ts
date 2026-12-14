@@ -8,6 +8,8 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import type { BackendHandle, BackendId, DiagnosticSink, EventEnvelope, ServiceEvent } from '../backend/backend';
 import type { HasGroups } from '../backend/groups';
 import type {
+  HarnessKind,
+  OrdinTurnWaiting,
   ApprovalCard,
   ApprovalState,
   Block,
@@ -85,6 +87,9 @@ export interface OrdinWorking {
   since: string;
   doing?: string;
   now?: string;
+  /** SM-WK-4: what Ordin's run waits for; the harness to sign in to with `sign_in`. */
+  waiting?: OrdinTurnWaiting;
+  harness?: HarnessKind;
 }
 export interface NeedsYouGroup {
   workspace_id: string | null;
@@ -339,6 +344,10 @@ export class BackendState implements HasGroups {
       case 'block_shown':
         // SM-WK-1: Ordin's reply ends the working line.
         if (e.author == null || e.author === 'ordin') this.ordinWorking.delete(e.workspace_id);
+        // SM-AU-8: a block id already drawn is drawn again in place, keeping its place in the conversation
+        // and whether it waits; the scroll position does not move.
+        // spec: ordin-desktop/components/ScreensModule#SM-AU-8
+        if (this.#replaceItem(e.workspace_id, e.block_id, e.block)) return true;
         this.#addItem({
           block_id: e.block_id,
           workspace_id: e.workspace_id,
@@ -375,6 +384,9 @@ export class BackendState implements HasGroups {
             ...(e.doing != null ? { doing: e.doing } : {}),
             // spec: ordin-desktop/components/ScreensModule#SM-WK-3
             ...(e.now != null ? { now: e.now } : {}),
+            // spec: ordin-desktop/components/ScreensModule#SM-WK-4
+            ...(e.waiting != null ? { waiting: e.waiting } : {}),
+            ...(e.harness != null ? { harness: e.harness } : {}),
           });
         else this.ordinWorking.delete(e.workspace_id);
         return true;
@@ -460,6 +472,17 @@ export class BackendState implements HasGroups {
   }
   #patchCrew(id: string, change: (crew: CrewView) => CrewView): void {
     this.crews.set(id, change(this.crews.get(id) ?? { round: 0, state: 'starting', startUp: [] }));
+  }
+
+  /** Replaces the block of an item already drawn; `false` when no item has that id. */
+  #replaceItem(workspaceId: string, blockId: string, block: Block): boolean {
+    const list = this.conversation.get(workspaceId) ?? [];
+    const at = list.findIndex((i) => i.block_id === blockId);
+    if (at < 0) return false;
+    const next = [...list];
+    next[at] = { ...(list[at] as ConversationItem), block };
+    this.conversation.set(workspaceId, next);
+    return true;
   }
 
   #addItem(base: Omit<ConversationItem, 'waiting'> & Partial<Pick<ConversationItem, 'waiting'>>): void {

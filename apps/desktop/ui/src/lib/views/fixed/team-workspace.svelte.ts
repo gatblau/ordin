@@ -93,6 +93,14 @@ export function changeVerb(change: string | null | undefined): string | null {
       return t('team-ws-change-dashboard-changed');
     case 'dashboard_removed':
       return t('team-ws-change-dashboard-removed');
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-32
+    case 'minutes_changed':
+      return t('team-ws-change-minutes-changed');
+    case 'minutes_removed':
+      return t('team-ws-change-minutes-removed');
+    // spec: ordin-desktop/components/ScreensModule#SM-AU-18
+    case 'principles_changed':
+      return t('team-ws-change-principles-changed');
     default:
       return null;
   }

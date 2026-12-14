@@ -1110,7 +1110,7 @@ Feature: A sub-agent call cannot choose its own model (CPA-SUB-1)
 - **CPA-TELL-2 The send.** The port gains `tell(session_id, text)`, which calls `session.send` with `{"sessionId": <id>, "prompt": <text>, "mode": "immediate"}`; a failure maps through `send_error` as `send` does. `send` itself is unchanged and still sends no `mode`.
 - **CPA-TELL-3 In the run task.** While the run is not paused: call the port's `tell`, add one to the run's count of told messages (`told`, new, `u32`), log `copilot.run.told { run_id, chars }`, ack `Ok(())`. While paused → ack `Err(Failure::invalid("CPA_RUN_PAUSED", "RA_RUN_PAUSED"))`. A failed send acks the mapped error and leaves the run as it was.
 - **CPA-TELL-4 The run's end waits for the told turns.** On `CopilotEvent::TurnEnded`, while `told` is greater than zero and C-114 found that a late message starts a turn of its own, `told` drops by one and the run waits for the next `TurnEnded`; when C-114 found the message always read inside the current turn, `told` is cleared and `turn_ended` runs as before. Every other ending (error, sign-out, allowance, server exit, `Stop`, limits) ends the run as before.
-- **CPA-TELL-5 Once C-114 passes.** `unsupported_verbs` returns `&[]` again. If C-114 fails, a changed decision on a Copilot member redoes the step (CrewOrchestrator.md CO-AU-10).
+- **CPA-TELL-5 Once C-114 passes.** `unsupported_verbs` returns `&[]` again. If C-114 fails, a changed decision on a Copilot member redoes the step (CrewOrchestrator.md CO-AU-10). C-114 was recorded as failed on 2026-12-13 (not run: no Copilot licence available, user decision), so CPA-TELL-1 to CPA-TELL-4 are not built and `Tell` stays in `unsupported_verbs` until the trial passes.
 
 ### Error Table (rows added)
 

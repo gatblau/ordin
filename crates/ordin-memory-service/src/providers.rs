@@ -15,7 +15,7 @@ use memory::types::ports::{EmbeddingClient, ProviderError, RerankClient};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use crate::config::{ModelManifest, MODEL_IDLE_SECS};
+use crate::config::{ModelManifest, MODEL_IDLE_SECS, MODEL_THREADS, RERANK_IDLE_SECS};
 
 /// The bundled files, relative to `MemoryServiceConfig::models_dir`.
 pub(crate) const EMBEDDING_MODEL: &str = "embedding/model.onnx";
@@ -110,6 +110,47 @@ fn onnx_environment() -> Result<ort::environment::Environment, ProviderError> {
     Ok(ENVIRONMENT.get_or_init(|| built).clone())
 }
 
+/// Plan 41 FU-037: the execution providers both models are given. Left empty, ONNX Runtime picks one
+/// itself, and on macOS that is CoreML, which compiles and keeps a model for every input length:
+/// the single-fact embeds after a start grew the app past 30 GB in minutes. Registered here, CoreML may take only
+/// nodes whose inputs have fixed shapes, which a text model has none of, so everything runs on the CPU.
+// spec: ordin-desktop/components/MemoryService#MEM-MD-7
+fn execution_providers() -> Vec<ort::ep::ExecutionProviderDispatch> {
+    // Plan 41 FU-039 (MEM-MD-7): the CPU provider runs without its arena, which keeps the largest
+    // buffer every call ever asked for and gives none of it back until the model is dropped.
+    let cpu = ort::ep::CPU::default().with_arena_allocator(false).build();
+    #[cfg(target_os = "macos")]
+    {
+        vec![
+            ort::ep::CoreML::default()
+                .with_static_input_shapes(true)
+                .build(),
+            cpu,
+        ]
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        vec![cpu]
+    }
+}
+
+/// Plan 41 FU-039 (MEM-MD-7): the threads one model runs on. One text at a time needs few, and every
+/// thread keeps its own scratch memory; left unset, ONNX Runtime starts one per core.
+fn model_threads() -> usize {
+    std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1)
+        .min(MODEL_THREADS)
+}
+
+/// ONNX Runtime session settings (MEM-MD-7): idle threads sleep instead of spinning on a core, and
+/// the weights are not copied a second time into a prepacked form.
+const SESSION_SETTINGS: [(&str, &str); 3] = [
+    ("session.intra_op.allow_spinning", "0"),
+    ("session.inter_op.allow_spinning", "0"),
+    ("session.disable_prepacking", "1"),
+];
+
 struct Slot<T> {
     model: Option<T>,
     last_used: Instant,
@@ -178,7 +219,12 @@ fn load_embedding(dir: &Path, manifest: &ModelManifest) -> Result<TextEmbedding,
         UserDefinedEmbeddingModel::new(onnx, tokenizer).with_pooling(Pooling::Mean),
         InitOptionsUserDefined::new()
             .with_environment(onnx_environment()?)
-            .with_max_length(MAX_LENGTH),
+            .with_execution_providers(execution_providers())
+            .with_max_length(MAX_LENGTH)
+            .with_intra_threads(model_threads())
+            .with_session_config(SESSION_SETTINGS[0].0, SESSION_SETTINGS[0].1)
+            .with_session_config(SESSION_SETTINGS[1].0, SESSION_SETTINGS[1].1)
+            .with_session_config(SESSION_SETTINGS[2].0, SESSION_SETTINGS[2].1),
     )
     .map_err(load_failed)?;
     tracing::info!(
@@ -198,7 +244,12 @@ fn load_reranker(dir: &Path, manifest: &ModelManifest) -> Result<TextRerank, Pro
         UserDefinedRerankingModel::new(onnx, tokenizer),
         RerankInitOptionsUserDefined::new()
             .with_environment(onnx_environment()?)
-            .with_max_length(MAX_LENGTH),
+            .with_execution_providers(execution_providers())
+            .with_max_length(MAX_LENGTH)
+            .with_intra_threads(model_threads())
+            .with_session_config(SESSION_SETTINGS[0].0, SESSION_SETTINGS[0].1)
+            .with_session_config(SESSION_SETTINGS[1].0, SESSION_SETTINGS[1].1)
+            .with_session_config(SESSION_SETTINGS[2].0, SESSION_SETTINGS[2].1),
     )
     .map_err(load_failed)?;
     tracing::info!(
@@ -257,19 +308,59 @@ impl Models {
         })
     }
 
-    /// Drops a model unused for 10 minutes (`force`: at shutdown).
+    /// Drops the embedder unused for `MODEL_IDLE_SECS` and the reranker unused for
+    /// `RERANK_IDLE_SECS`, each on its own (`force`: both, at shutdown). MEM-MD-7 item 5.
+    // spec: ordin-desktop/components/MemoryService#MEM-MD-7
     pub(crate) fn unload(&self, force: bool) {
-        let idle = Duration::from_secs(MODEL_IDLE_SECS);
         if let Ok(mut slot) = self.embedding.lock() {
+            let idle = Duration::from_secs(MODEL_IDLE_SECS);
             if slot.model.is_some() && (force || slot.last_used.elapsed() >= idle) {
                 slot.model = None;
                 tracing::info!(target: "ordin::memory", model = "embedding", "memory.model_unloaded");
             }
         }
         if let Ok(mut slot) = self.reranker.lock() {
+            let idle = Duration::from_secs(RERANK_IDLE_SECS);
             if slot.model.is_some() && (force || slot.last_used.elapsed() >= idle) {
                 slot.model = None;
                 tracing::info!(target: "ordin::memory", model = "reranker", "memory.model_unloaded");
+            }
+        }
+    }
+
+    /// Which models are loaded now: (embedder, reranker).
+    #[cfg(test)]
+    pub(crate) fn loaded(&self) -> (bool, bool) {
+        let e = self
+            .embedding
+            .lock()
+            .map(|s| s.model.is_some())
+            .unwrap_or(false);
+        let r = self
+            .reranker
+            .lock()
+            .map(|s| s.model.is_some())
+            .unwrap_or(false);
+        (e, r)
+    }
+
+    /// Ages a model's last use, so a test can reach the idle limit without waiting.
+    #[cfg(test)]
+    pub(crate) fn age(&self, embedder_secs: u64, reranker_secs: u64) {
+        if let Ok(mut slot) = self.embedding.lock() {
+            if let Some(earlier) = slot
+                .last_used
+                .checked_sub(Duration::from_secs(embedder_secs))
+            {
+                slot.last_used = earlier;
+            }
+        }
+        if let Ok(mut slot) = self.reranker.lock() {
+            if let Some(earlier) = slot
+                .last_used
+                .checked_sub(Duration::from_secs(reranker_secs))
+            {
+                slot.last_used = earlier;
             }
         }
     }
@@ -437,6 +528,250 @@ mod tests {
         // A file the manifest does not list is no file of the bundle.
         assert!(read_checked(&dir, &ModelManifest::default(), RERANK_MODEL).is_err());
         std::fs::remove_dir_all(&dir).expect("clean up");
+    }
+
+    /// Plan 41 FU-037: the providers are always named, so ONNX Runtime never picks one by itself.
+    #[test]
+    fn both_models_name_their_execution_provider() {
+        let providers = execution_providers();
+        let names: Vec<_> = providers.iter().map(|p| p.name()).collect();
+        let expected: &[&str] = if cfg!(target_os = "macos") {
+            &["CoreMLExecutionProvider", "CPUExecutionProvider"]
+        } else {
+            &["CPUExecutionProvider"]
+        };
+        assert_eq!(names, expected);
+        assert!((1..=MODEL_THREADS).contains(&model_threads()));
+    }
+
+    /// The process's resident memory in MB, from `/proc/self/status` (Linux, where the model job runs).
+    #[cfg(target_os = "linux")]
+    fn resident_mb() -> u64 {
+        let status = std::fs::read_to_string("/proc/self/status").expect("the status");
+        let line = status
+            .lines()
+            .find(|l| l.starts_with("VmRSS:"))
+            .expect("VmRSS");
+        let kb: u64 = line
+            .split_whitespace()
+            .nth(1)
+            .and_then(|n| n.parse().ok())
+            .expect("a number");
+        kb / 1024
+    }
+
+    /// Plan 41 FU-037: every input length is a new tensor shape. On macOS the CoreML provider ONNX
+    /// Runtime picked by itself compiled and kept a model for each, and the app passed 30 GB within
+    /// minutes. Over many lengths, memory must level off (the model job, on Linux).
+    #[cfg(target_os = "linux")]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "model job: needs the model files"]
+    async fn embedding_many_lengths_levels_off_instead_of_growing() {
+        let dir = PathBuf::from(
+            std::env::var("ORDIN_TEST_MODEL_DIR").expect("ORDIN_TEST_MODEL_DIR names the models"),
+        );
+        let mut manifest = ModelManifest::default();
+        for file in bundled_files() {
+            manifest.files.push(crate::config::ModelFileDigest {
+                sha256: crate::service::file_sha256(&dir.join(&file)).expect("a model file"),
+                path: file,
+            });
+        }
+        let models = Arc::new(Models::new(dir, manifest));
+        let embedder = models.embedder();
+        let reranker = models.reranker();
+        let text = |n: usize| {
+            (0..n)
+                .map(|i| format!("word{i}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        for n in 1..=20 {
+            embedder.embed(&[text(n)]).await.expect("an embedding");
+            reranker.rerank("q", &[text(n)]).await.expect("a score");
+        }
+        let warm = resident_mb();
+        for n in 21..=250 {
+            embedder.embed(&[text(n)]).await.expect("an embedding");
+            reranker.rerank("q", &[text(n)]).await.expect("a score");
+        }
+        let after = resident_mb();
+        eprintln!("resident: warm {warm} MB, after {after} MB");
+        assert!(
+            after < warm + 400,
+            "memory grew from {warm} MB to {after} MB over 230 new input lengths"
+        );
+    }
+
+    /// Plan 41 FU-039 (MEM-MD-7): what the loaded models hold, and that unload and reload cycles
+    /// level off instead of adding a model's worth each time (the model job, on Linux). The ceiling
+    /// is the measured footprint with the limits of MEM-MD-7 (1,045 MB, 2026-12-14) plus a margin;
+    /// it is not §5's 400 MB budget, which this pair of models does not meet (FU-040).
+    #[cfg(target_os = "linux")]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "model job: needs the model files"]
+    async fn loaded_models_stay_under_the_ceiling_and_reloads_level_off() {
+        let dir = PathBuf::from(
+            std::env::var("ORDIN_TEST_MODEL_DIR").expect("ORDIN_TEST_MODEL_DIR names the models"),
+        );
+        let mut manifest = ModelManifest::default();
+        for file in bundled_files() {
+            manifest.files.push(crate::config::ModelFileDigest {
+                sha256: crate::service::file_sha256(&dir.join(&file)).expect("a model file"),
+                path: file,
+            });
+        }
+        let models = Arc::new(Models::new(dir, manifest));
+        let embedder = models.embedder();
+        let reranker = models.reranker();
+        let before = resident_mb();
+        let text = |n: usize| {
+            (0..n)
+                .map(|i| format!("word{i}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let use_both = || async {
+            for n in [1, 8, 32, 128, 400] {
+                embedder.embed(&[text(n)]).await.expect("an embedding");
+                reranker
+                    .rerank("q", &[text(n), text(n / 2 + 1)])
+                    .await
+                    .expect("a score");
+            }
+        };
+        use_both().await;
+        let loaded = resident_mb();
+        models.unload(true);
+        let unloaded = resident_mb();
+        let mut reloaded = 0;
+        for _ in 0..3 {
+            use_both().await;
+            reloaded = resident_mb();
+            models.unload(true);
+        }
+        eprintln!(
+            "resident: before {before} MB, loaded {loaded} MB, unloaded {unloaded} MB, after three reloads {reloaded} MB"
+        );
+        assert!(
+            loaded <= before + 1_150,
+            "the loaded models added {} MB",
+            loaded - before
+        );
+        assert!(
+            reloaded <= loaded + 150,
+            "three unload and reload cycles grew memory from {loaded} MB to {reloaded} MB"
+        );
+    }
+
+    /// Plan 41 FU-039 (MEM-MD-7): a call while the idle check unloads either finishes on the loaded
+    /// model or loads it again; it never fails (the model job).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    #[ignore = "model job: needs the model files"]
+    async fn calls_during_unloads_all_succeed() {
+        let dir = PathBuf::from(
+            std::env::var("ORDIN_TEST_MODEL_DIR").expect("ORDIN_TEST_MODEL_DIR names the models"),
+        );
+        let mut manifest = ModelManifest::default();
+        for file in bundled_files() {
+            manifest.files.push(crate::config::ModelFileDigest {
+                sha256: crate::service::file_sha256(&dir.join(&file)).expect("a model file"),
+                path: file,
+            });
+        }
+        let models = Arc::new(Models::new(dir, manifest));
+        let unloader = {
+            let models = models.clone();
+            tokio::spawn(async move {
+                for _ in 0..20 {
+                    let models = models.clone();
+                    tokio::task::spawn_blocking(move || models.unload(true))
+                        .await
+                        .expect("the unload");
+                    tokio::time::sleep(Duration::from_millis(15)).await;
+                }
+            })
+        };
+        let mut calls = Vec::new();
+        for i in 0..40 {
+            let embedder = models.embedder();
+            let reranker = models.reranker();
+            calls.push(tokio::spawn(async move {
+                embedder
+                    .embed(&[format!("fact {i}")])
+                    .await
+                    .expect("an embedding");
+                reranker
+                    .rerank("q", &[format!("fact {i}")])
+                    .await
+                    .expect("a score");
+            }));
+        }
+        for call in calls {
+            call.await.expect("a call");
+        }
+        unloader.await.expect("the unloader");
+    }
+
+    /// FU-040 (MEM-MD-7 item 5): embed-only work never loads the reranker; a reranked recall loads
+    /// it; each unloads on its own idle limit; the embedder alone is the steady footprint (the model job).
+    #[cfg(target_os = "linux")]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "model job: needs the model files"]
+    async fn the_reranker_loads_only_for_a_reranked_recall_and_unloads_on_its_own() {
+        let dir = PathBuf::from(
+            std::env::var("ORDIN_TEST_MODEL_DIR").expect("ORDIN_TEST_MODEL_DIR names the models"),
+        );
+        let mut manifest = ModelManifest::default();
+        for file in bundled_files() {
+            manifest.files.push(crate::config::ModelFileDigest {
+                sha256: crate::service::file_sha256(&dir.join(&file)).expect("a model file"),
+                path: file,
+            });
+        }
+        let models = Arc::new(Models::new(dir, manifest));
+        let embedder = models.embedder();
+        let reranker = models.reranker();
+        let before = resident_mb();
+        for i in 0..20 {
+            embedder
+                .embed(&[format!("fact {i}")])
+                .await
+                .expect("an embedding");
+        }
+        assert_eq!(
+            models.loaded(),
+            (true, false),
+            "embedding loaded the reranker"
+        );
+        let embedder_only = resident_mb();
+        reranker
+            .rerank("q", &["fact".to_owned()])
+            .await
+            .expect("a score");
+        assert_eq!(models.loaded(), (true, true));
+        let both = resident_mb();
+        models.age(0, RERANK_IDLE_SECS);
+        models.unload(false);
+        assert_eq!(
+            models.loaded(),
+            (true, false),
+            "the reranker did not unload on its own"
+        );
+        models.age(MODEL_IDLE_SECS, 0);
+        models.unload(false);
+        assert_eq!(models.loaded(), (false, false));
+        eprintln!("resident: before {before} MB, embedder only {embedder_only} MB, both {both} MB");
+        assert!(
+            embedder_only <= before + 700,
+            "the embedder alone added {} MB",
+            embedder_only - before
+        );
+    }
+
+    #[test]
+    fn the_reranker_unloads_sooner_than_the_embedder() {
+        const { assert!(RERANK_IDLE_SECS < MODEL_IDLE_SECS) };
     }
 
     #[tokio::test]

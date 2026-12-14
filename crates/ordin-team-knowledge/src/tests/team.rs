@@ -661,7 +661,8 @@ async fn error_a_newer_description_format() {
     let (rig, _, _) = shared().await;
     let mut value: serde_json::Value =
         serde_json::from_slice(&rig.host.file(files::DESCRIPTION_FILE).unwrap()).unwrap();
-    value["format"] = serde_json::json!(2);
+    // TW-SY-29: format 2 carries the principles, so a newer format is 3.
+    value["format"] = serde_json::json!(3);
     rig.host.commit(
         &[(files::DESCRIPTION_FILE, Some(&files::render(&value)))],
         "Priya",

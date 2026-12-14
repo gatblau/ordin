@@ -5,7 +5,7 @@ use ordin_types::domain::{FolderAccess, PullRequestRef, SourceLinkKind, TeamKnow
 use ordin_types::time::Timestamp;
 use ordin_types::wire::approval::ContentRef;
 use ordin_types::{
-    ApprovalId, SourceLinkId, TeamActivityId, TeamGrantId, TeamShareId, WorkspaceId,
+    ApprovalId, PlaceId, SourceLinkId, TeamActivityId, TeamGrantId, TeamShareId, WorkspaceId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -250,6 +250,32 @@ pub struct TeamWorkspaceStatus {
     pub sync: TeamSyncStatus,
     /// Local folders linked to the workspace that the person has not yet answered (TW-SY-9 step 2).
     pub folders_offered: Vec<TeamFolderOffer>,
+    /// The live team documents folders of the workspace (TW-SY-28 item 1).
+    pub documents_folders: Vec<TeamDocumentsFolderView>,
+    /// The linked local folders copied here in the last 14 days (TW-SY-28 item 2).
+    pub folders_copied: Vec<TeamFolderCopied>,
+}
+
+/// TW-SY-28 item 1: one live team documents folder.
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-28
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamDocumentsFolderView {
+    pub key: String,
+    pub place_id: PlaceId,
+    pub name: String,
+}
+
+/// TW-SY-28 item 2: a linked local folder copied into the team workspace.
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-28
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamFolderCopied {
+    pub key: String,
+    pub name: String,
+    pub copied_at: Timestamp,
+    /// Files left on this computer, system files not counted.
+    pub left_here: u32,
 }
 
 // ---- a team workspace stays in step by itself (amendment 2026-12-12, ADR-141) ----
@@ -270,10 +296,28 @@ pub enum TeamSyncState {
     Syncing,
     WaitingForNetwork,
     Paused,
-    WaitingForReview,
+    /// The host refused the push to the branch (TW-SY-25).
+    PushRefused,
     ReadOnly,
     NeedsApproval,
     SignInNeeded,
+}
+
+impl TeamSyncState {
+    /// The wire name, for the log (TW-SY-27).
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-27
+    pub fn wire_name(self) -> &'static str {
+        match self {
+            TeamSyncState::InStep => "in_step",
+            TeamSyncState::Syncing => "syncing",
+            TeamSyncState::WaitingForNetwork => "waiting_for_network",
+            TeamSyncState::Paused => "paused",
+            TeamSyncState::PushRefused => "push_refused",
+            TeamSyncState::ReadOnly => "read_only",
+            TeamSyncState::NeedsApproval => "needs_approval",
+            TeamSyncState::SignInNeeded => "sign_in_needed",
+        }
+    }
 }
 
 // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-9

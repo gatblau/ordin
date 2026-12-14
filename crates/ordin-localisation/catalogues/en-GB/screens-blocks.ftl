@@ -228,3 +228,17 @@ run-undone = { $count ->
 }
 run-undone-skipped = { $skipped } left as they were:
 run-undone-skipped-file = { $file }: { $reason }
+
+# SM-AU-5 to SM-AU-7, SM-AU-10 (amendment 2026-02-26; Approved by the user 2026-02-26).
+choice-note-label = Decision Ordin made
+choice-chosen = Ordin chose { $chosen } for { $member }
+choice-question = Question: { $question }
+choice-because = Because: { $principle }
+choice-not-chosen = Not chosen: { $options }
+choice-change = Choose differently
+choice-other = Something else…
+choice-send = Send
+choice-told = Sent to { $member }: { $choice }
+choice-redone = { $member } is doing this step again with your choice
+choice-closed = This step has finished, so the decision can't be changed.
+question-recommended = Recommended

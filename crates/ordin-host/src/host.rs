@@ -91,15 +91,37 @@ impl Turn {
 pub(crate) enum Expect {
     Round,
     Check,
-    Condition { paths: Vec<String> },
+    Condition {
+        paths: Vec<String>,
+    },
     Question,
+    /// OH-AU-3: one verdict per option and per principle. The spec also names the number of
+    /// boundaries here; nothing in the host reads it, since the boundaries a verdict names are the
+    /// Crew Orchestrator's check (CO-AU-5).
+    // spec: ordin-desktop/components/OrdinHost#OH-AU-3
+    Options {
+        options: usize,
+        principles: usize,
+        /// OH-DR-4: one verdict per guideline.
+        // spec: ordin-desktop/components/OrdinHost#OH-DR-4
+        guidelines: usize,
+    },
+}
+
+/// OH-AU-8: Ordin's escalation of a member's question, with the choices it offered.
+// spec: ordin-desktop/components/OrdinHost#OH-AU-8
+#[derive(Debug, Clone)]
+pub(crate) struct Escalated {
+    pub question: String,
+    pub recommendation: Option<String>,
+    pub choices: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct PendingCalls {
     pub calls: Vec<ordin_crew_orchestrator::CrewToolCall>,
     pub decision: Option<crate::types::DecideArgs>,
-    pub escalated: Option<(String, Option<String>)>,
+    pub escalated: Option<Escalated>,
 }
 
 #[derive(Debug, Clone)]
@@ -203,6 +225,8 @@ pub(crate) struct State {
     /// the conversation it opens.
     pub seed_repos: HashMap<WorkspaceId, Vec<String>>,
     pub kept: HashMap<BlockId, (WorkspaceId, Kept)>,
+    /// OH-AU-5: each choice note still offering **Choose differently**, by decision.
+    pub choices: HashMap<ordin_types::DecisionId, BlockId>,
     /// OH-SUB-6: a task filed to `Unsorted/`, asked about once more when it ends.
     pub unsorted: HashMap<RunId, crate::subject::Unsorted>,
     /// OH-SAVE-4, OH-DEST-3: what a run's end puts back, with its workspace and agent.
@@ -232,6 +256,10 @@ pub(crate) struct State {
     /// OH-SIL-5: the delegated runs `follow_task` is following, by workspace, in the order they
     /// started, with their agents.
     pub following: HashMap<WorkspaceId, Vec<(RunId, ordin_types::AgentInstanceId)>>,
+    /// OH-DR-6: the choices Ordin made for each followed delegated run; dropped when following
+    /// stops.
+    // spec: ordin-desktop/components/OrdinHost#OH-DR-6
+    pub answers: HashMap<RunId, u8>,
     /// OH-MIN-1: the minutes runs in progress, by run.
     #[cfg(feature = "minutes")]
     pub minutes_runs: HashMap<RunId, crate::minutes::MinutesRun>,
@@ -251,9 +279,54 @@ pub struct OrdinHost {
     pub(crate) background: CancellationToken,
     /// OH-CLS-1: when this host was built, before the program's recovery at start.
     pub(crate) started_at: Timestamp,
+    /// OH-AU-1: the app's autonomy switch, set by the desktop program at start and after every
+    /// change. `true` at construction on the desktop, `false` on a server (OH-DR-1).
+    // spec: ordin-desktop/components/OrdinHost#OH-AU-1
+    // spec: ordin-desktop/components/OrdinHost#OH-DR-1
+    pub(crate) autonomy_enabled: std::sync::atomic::AtomicBool,
 }
 
 impl OrdinHost {
+    /// OH-AU-1: the app's autonomy switch. The desktop program calls it at start and after every
+    /// change of `autonomy.enabled`; the server program never does, so autonomy stays off there.
+    // spec: ordin-desktop/components/OrdinHost#OH-AU-1
+    pub fn set_autonomy_enabled(&self, on: bool) {
+        self.autonomy_enabled
+            .store(on, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// OH-AU-1: whether the app's autonomy switch is on.
+    // spec: ordin-desktop/components/OrdinHost#OH-AU-1
+    pub fn autonomy_enabled(&self) -> bool {
+        self.autonomy_enabled
+            .load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// OH-DR-3: what Ordin decides from for a workspace. No model call. The app's switch off, or
+    /// the workspace's off → `None`; otherwise its principles and boundaries with Ordin's
+    /// guidelines, whether or not it has principles. A failure to read them → `Unavailable`.
+    // spec: ordin-desktop/components/OrdinHost#OH-DR-3
+    pub(crate) async fn decision_sources(
+        &self,
+        workspace_id: WorkspaceId,
+    ) -> Result<
+        Option<ordin_crew_orchestrator::DecisionSources>,
+        ordin_crew_orchestrator::CoordinatorError,
+    > {
+        if !self.autonomy_enabled() {
+            return Ok(None);
+        }
+        match self.ports.workspaces.principles(workspace_id).await {
+            Ok(p) if p.autonomy_on => Ok(Some(ordin_crew_orchestrator::DecisionSources {
+                principles: p.principles,
+                boundaries: p.boundaries,
+                guidelines: crate::decision_guidelines::guidelines().to_vec(),
+            })),
+            Ok(_) => Ok(None),
+            Err(_) => Err(ordin_crew_orchestrator::CoordinatorError::Unavailable),
+        }
+    }
+
     /// OH-CL-1: the lock that orders a crew's start (step 17) before its end (step 16.2).
     // spec: ordin-desktop/components/OrdinHost#OH-CL-1
     pub(crate) fn crew_start_lock(&self, workspace_id: WorkspaceId) -> Arc<tokio::sync::Mutex<()>> {
@@ -389,6 +462,8 @@ impl OrdinHost {
         ports: Ports,
         pool: SqlitePool,
     ) -> Arc<Self> {
+        // OH-DR-1: on at construction on the desktop, off on a server.
+        let autonomy_on = config.profile == crate::types::ProgramProfile::Desktop;
         Arc::new_cyclic(|me| OrdinHost {
             me: me.clone(),
             config,
@@ -401,6 +476,7 @@ impl OrdinHost {
             minutes_port: RwLock::new(None),
             background: CancellationToken::new(),
             started_at: Timestamp::now(),
+            autonomy_enabled: std::sync::atomic::AtomicBool::new(autonomy_on),
         })
     }
 
@@ -463,6 +539,10 @@ impl OrdinHost {
     /// Starts background tasks (repository re-check, agent-directory change listener, share outcomes).
     pub async fn start(self: &Arc<Self>, shutdown: CancellationToken) -> Result<(), OhError> {
         let mut c = self.pool.acquire().await?;
+        // OH-AU-7: no decision survives a restart, so no stored choice note offers a change. No
+        // event: no screen is drawing yet.
+        // spec: ordin-desktop/components/OrdinHost#OH-AU-7
+        store::close_open_choices(&mut c).await?;
         let waiting = store::waiting_blocks(&mut c, None, i64::MAX).await?;
         drop(c);
         for row in &waiting {
@@ -616,6 +696,23 @@ impl OrdinHost {
         store::insert_message(&mut tx, conv, author, None, &text, Some(block_id), now).await?;
         tx.commit().await?;
         self.mirror_waiting(&row);
+        self.emit_block_shown(workspace_id, block_id, block, author)
+            .await;
+        if waiting {
+            self.needs_you_changed(workspace_id).await;
+        }
+        Ok(block_id)
+    }
+
+    /// `block_shown` for a block just stored or rewritten; a block too large for an event is
+    /// announced as `block_available` instead.
+    pub(crate) async fn emit_block_shown(
+        &self,
+        workspace_id: WorkspaceId,
+        block_id: BlockId,
+        block: Block,
+        author: MessageAuthor,
+    ) {
         let shown = ordin_service_api::ServiceEvent::BlockShown {
             workspace_id,
             block_id,
@@ -635,10 +732,6 @@ impl OrdinHost {
         } else {
             self.emit(EventKind::BlockShown, data).await;
         }
-        if waiting {
-            self.needs_you_changed(workspace_id).await;
-        }
-        Ok(block_id)
     }
 
     /// A fixed message block (no model turn).
@@ -672,6 +765,7 @@ impl OrdinHost {
             question: question.to_owned(),
             choices,
             allow_other: false,
+            recommended: None,
         });
         let id = self
             .show_block(workspace_id, MessageAuthor::Ordin, block, true)
@@ -895,9 +989,9 @@ impl OrdinHost {
     }
 
     /// OH-DR-9: the message saying Ordin can't start, in the workspace's current conversation.
-    // SPEC-GAP-40: OH-DR-9 says the conversation shows the message, but a workspace with no
-    // conversation yet has none to show it in, and opening one would need the session that cannot
-    // start. Then only the `OH_SESSION_START_FAILED` refusal reaches the person.
+    // With no conversation yet there is nowhere to show it, and only the `OH_SESSION_START_FAILED`
+    // refusal reaches the person (OH-DR-14).
+    // spec: ordin-desktop/components/OrdinHost#OH-DR-14
     async fn show_level_unavailable(&self, workspace_id: WorkspaceId) {
         let current = lock(&self.state).convs.get(&workspace_id).map(|c| c.id);
         let conv = match current {
@@ -1143,20 +1237,25 @@ impl OrdinHost {
         since: Timestamp,
         failure: Option<OrdinTurnFailure>,
     ) {
-        self.turn_event(workspace_id, state, doing, None, since, failure)
+        self.turn_event(workspace_id, state, (doing, None), since, failure, None)
             .await;
     }
 
-    /// [`Self::turn_changed`] with Ordin's run's latest progress line as `now` (OH-WK-3).
+    /// [`Self::turn_changed`] with Ordin's run's latest progress line as `now` (OH-WK-3); `lines` is
+    /// `(doing, now)`.
     async fn turn_event(
         &self,
         workspace_id: WorkspaceId,
         state: OrdinTurnState,
-        doing: Option<String>,
-        now: Option<String>,
+        lines: (Option<String>, Option<String>),
         since: Timestamp,
         failure: Option<OrdinTurnFailure>,
+        waiting: Option<ordin_service_api::OrdinTurnWaiting>,
     ) {
+        // spec: ordin-desktop/components/OrdinHost#OH-WK-4
+        let harness = (waiting == Some(ordin_service_api::OrdinTurnWaiting::SignIn))
+            .then_some(self.config.harness);
+        let (doing, now) = lines;
         let event = ordin_service_api::ServiceEvent::OrdinTurnChanged {
             workspace_id,
             state,
@@ -1168,6 +1267,8 @@ impl OrdinHost {
                 .filter(|n| !n.is_empty()),
             since,
             failure,
+            waiting,
+            harness,
         };
         if let Err(e) = self
             .ports
@@ -1212,10 +1313,35 @@ impl OrdinHost {
         self.turn_event(
             workspace_id,
             OrdinTurnState::Working,
-            None,
-            Some(line),
+            (None, Some(line)),
             since,
             None,
+            None,
+        )
+        .await;
+    }
+
+    /// OH-WK-4: Ordin's run paused for something other than its answer (`Some`), or went on again
+    /// (`None`) — `working` again with what it waits for, keeping the turn's first `since`. Outside a
+    /// turn nothing is emitted.
+    // spec: ordin-desktop/components/OrdinHost#OH-WK-4
+    pub(crate) async fn working_waiting(
+        &self,
+        workspace_id: WorkspaceId,
+        waiting: Option<ordin_service_api::OrdinTurnWaiting>,
+    ) {
+        let since = lock(&self.state)
+            .convs
+            .get(&workspace_id)
+            .and_then(|c| c.working_since);
+        let Some(since) = since else { return };
+        self.turn_event(
+            workspace_id,
+            OrdinTurnState::Working,
+            (None, None),
+            since,
+            None,
+            waiting,
         )
         .await;
     }
@@ -1329,6 +1455,8 @@ impl OrdinHost {
     /// OH-SIL-5: the following of the delegated run `run_id` has ended.
     pub(crate) fn stop_following(&self, workspace_id: WorkspaceId, run_id: RunId) {
         let mut state = lock(&self.state);
+        // spec: ordin-desktop/components/OrdinHost#OH-DR-6
+        state.answers.remove(&run_id);
         if let Some(runs) = state.following.get_mut(&workspace_id) {
             runs.retain(|(r, _)| *r != run_id);
             if runs.is_empty() {
@@ -2050,6 +2178,23 @@ async fn read_run(
             Ok(RunEvent::Paused {
                 reason: PauseReason::Person { question },
             }) => host.turn_ended(workspace_id, run_id, question).await,
+            // spec: ordin-desktop/components/OrdinHost#OH-WK-4
+            Ok(RunEvent::Paused { reason }) => {
+                let waiting = match reason {
+                    PauseReason::SignIn => Some(ordin_service_api::OrdinTurnWaiting::SignIn),
+                    PauseReason::Approval { .. } => {
+                        Some(ordin_service_api::OrdinTurnWaiting::Approval)
+                    }
+                    PauseReason::DecisionElsewhere { .. } => {
+                        Some(ordin_service_api::OrdinTurnWaiting::DecisionElsewhere)
+                    }
+                    PauseReason::Person { .. } | PauseReason::RemoteApprovers => None,
+                };
+                if waiting.is_some() {
+                    host.working_waiting(workspace_id, waiting).await;
+                }
+            }
+            Ok(RunEvent::Resumed) => host.working_waiting(workspace_id, None).await,
             Ok(RunEvent::Ended { end }) => {
                 let RunEnd { reason, .. } = end;
                 host.run_ended(workspace_id, run_id, end_reason_code(reason))

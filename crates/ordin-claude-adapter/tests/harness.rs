@@ -42,7 +42,7 @@ use wiremock::matchers::method;
 use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
 
 /// The Claude Code version this job holds the adapter to.
-const PINNED: &str = "2.1.316";
+const PINNED: &str = "2.1.323";
 const FAKE_KEY: &str = "sk-ant-not-a-real-key";
 const FINAL_TEXT: &str = "All done.";
 
@@ -368,7 +368,7 @@ async fn assert_no_tool_runs(dir: &Path, stack: &Stack, server: &MockServer) {
 /// `--tools ""` is no built-in tool at the pinned version, never the default set: a Rules Engine
 /// subset with no overlap must not widen the session. The desktop's command line.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "harness job: needs Claude Code 2.1.316"]
+#[ignore = "harness job: needs Claude Code 2.1.323"]
 async fn an_empty_tools_value_leaves_a_desktop_session_no_built_in_tool() {
     let dir = TempDir::new();
     let file = dir.0.join("agent").join("private.md");
@@ -381,7 +381,7 @@ async fn an_empty_tools_value_leaves_a_desktop_session_no_built_in_tool() {
 
 /// The same with the agent profile's command line, where `--disallowedTools` follows the empty value.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "harness job: needs Claude Code 2.1.316"]
+#[ignore = "harness job: needs Claude Code 2.1.323"]
 async fn an_empty_tools_value_leaves_an_agent_session_no_built_in_tool() {
     let dir = TempDir::new();
     let file = dir.0.join("agent").join("private.md");
@@ -431,7 +431,7 @@ async fn hook_failure_fixture(dir: &Path) -> MockServer {
 /// `"onFailure": "block"` at the pinned version: a hook program that is not there leaves no tool
 /// running without a decision. Without the setting 2.1.316 runs the tool.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "harness job: needs Claude Code 2.1.316"]
+#[ignore = "harness job: needs Claude Code 2.1.323"]
 async fn a_missing_hook_program_blocks_the_tool() {
     let dir = TempDir::new();
     let server = hook_failure_fixture(&dir.0).await;
@@ -441,7 +441,7 @@ async fn a_missing_hook_program_blocks_the_tool() {
 
 /// The same for a hook program that starts and exits non-zero with no decision.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "harness job: needs Claude Code 2.1.316"]
+#[ignore = "harness job: needs Claude Code 2.1.323"]
 async fn a_hook_program_that_exits_non_zero_blocks_the_tool() {
     let dir = TempDir::new();
     let server = hook_failure_fixture(&dir.0).await;
@@ -453,7 +453,7 @@ async fn a_hook_program_that_exits_non_zero_blocks_the_tool() {
 /// Conformance — init event tool list at the pinned version (run against the real CLI in the
 /// harness test job).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "harness job: needs Claude Code 2.1.316"]
+#[ignore = "harness job: needs Claude Code 2.1.323"]
 async fn conformance_init_event_tool_list_at_the_pinned_version() {
     let dir = TempDir::new();
     let server = stand_in(vec![]).await;
@@ -544,7 +544,7 @@ async fn conformance_init_event_tool_list_at_the_pinned_version() {
 /// The child's environment, seen from the model server: the key, the gateway and a declared setting
 /// reach it, and a reserved name never starts a session.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "harness job: needs Claude Code 2.1.316"]
+#[ignore = "harness job: needs Claude Code 2.1.323"]
 async fn the_child_environment_reaches_the_model_stand_in() {
     let dir = TempDir::new();
     let server = stand_in(vec![]).await;
@@ -618,7 +618,7 @@ async fn the_child_environment_reaches_the_model_stand_in() {
 /// makes one allowed and one denied tool call. Both reach the Rules Engine through the hook, and
 /// the denied one never runs. The hook sits on a path with a space, as it does on macOS.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "harness job: needs Claude Code 2.1.316"]
+#[ignore = "harness job: needs Claude Code 2.1.323"]
 async fn behavioural_check_an_allowed_and_a_denied_call_reach_the_rules_engine() {
     let dir = TempDir::new();
     let inside = dir.0.join("agent").join("notes.md");
@@ -666,11 +666,15 @@ async fn behavioural_check_an_allowed_and_a_denied_call_reach_the_rules_engine()
     assert!(!bodies
         .iter()
         .any(|body| body.contains("denied-content-5678")));
-    let progress = events
+    // Progress lines name a call before the hook decides on it, so count finished calls instead.
+    let done = events
         .iter()
-        .filter(|event| matches!(event, RunEvent::Progress { .. }))
-        .count();
-    assert_eq!(progress, 1, "one tool call ran: {events:?}");
+        .filter_map(|event| match event {
+            RunEvent::Progress { progress } => progress.count.as_ref().map(|count| count.done),
+            _ => None,
+        })
+        .max();
+    assert_eq!(done, Some(1), "one tool call ran: {events:?}");
     let lines = stream_lines(&dir.0);
     let denied = lines
         .iter()
@@ -690,7 +694,7 @@ async fn behavioural_check_an_allowed_and_a_denied_call_reach_the_rules_engine()
 /// FU-075, run on the real CLI: a package server started from `mcp.json` holds what it declared and
 /// not the session's secret or key.
 #[tokio::test]
-#[ignore = "harness job: needs Claude Code 2.1.316"]
+#[ignore = "harness job: needs Claude Code 2.1.323"]
 async fn a_package_server_receives_only_what_it_declares() {
     let dir = TempDir::new();
     let seen = dir.0.join("server-env");
@@ -847,7 +851,7 @@ async fn sent_for(input: StartInput) -> (String, Vec<String>) {
 
 /// FU-076, run on the real CLI: `/` as free text is text; `Command` is how a command runs.
 #[tokio::test]
-#[ignore = "harness job: needs Claude Code 2.1.316"]
+#[ignore = "harness job: needs Claude Code 2.1.323"]
 async fn free_text_starting_with_a_slash_runs_no_command() {
     let (sent, _) = sent_for(StartInput::FreeText {
         text: "/analyst:hello".to_owned(),
@@ -866,7 +870,7 @@ async fn free_text_starting_with_a_slash_runs_no_command() {
 /// What makes `hooks` in front matter a refusal at install (Installers.md SA-RECON-06), observed on
 /// 2.1.316 under `--restricted`: a skill's run as shell commands, a command's do not.
 #[tokio::test]
-#[ignore = "harness job: needs Claude Code 2.1.316"]
+#[ignore = "harness job: needs Claude Code 2.1.323"]
 async fn a_skill_s_front_matter_hooks_run_as_shell_commands() {
     let (sent, ran) = sent_for(StartInput::Command {
         name: "sk".to_owned(),

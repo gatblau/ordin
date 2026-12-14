@@ -76,6 +76,13 @@ pub(crate) fn start_line(tool: &str, file_path: Option<&str>) -> Option<String> 
         t if t.starts_with("mcp__memory__") => "Checking what it remembers…".to_owned(),
         t if t.starts_with("mcp__sandbox__") => "Running code in the sandbox…".to_owned(),
         t if t.starts_with("mcp__code__") => "Looking at the code…".to_owned(),
+        // CLA-NOW-5: Ordin's own reading, searching and planning.
+        // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-5
+        "mcp__knowledge__knowledge_read_page" => "Reading a knowledge page…".to_owned(),
+        "mcp__knowledge__knowledge_search_pages" => "Searching the knowledge pages…".to_owned(),
+        t if t.starts_with("mcp__knowledge__") => "Looking at the knowledge pages…".to_owned(),
+        t if t.starts_with("mcp__documents__") => "Looking at the documents…".to_owned(),
+        "mcp__work__plan" => "Planning the work…".to_owned(),
         _ => return None,
     };
     // CLA-NOW-3: within `RunProgress.line`'s 160 characters.

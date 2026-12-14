@@ -1735,7 +1735,7 @@ async fn error_a_chosen_command_missing_an_input_asks_ordin_to_ask_the_person() 
     assert_eq!(e.code, "OH_INPUT_INVALID");
     assert_eq!(
         e.message,
-        "Summarise a document needs Document to summarise. Ask the person for it in one question, then delegate again."
+        "Summarise a document needs Document to summarise. If the agent can make it, delegate again without this command and ask in the brief for it to be made first; otherwise ask the person for it in one question, then delegate again."
     );
     assert!(waiting_of(&w.f, "form").is_empty());
     assert!(w.tasks().is_empty());
@@ -2039,12 +2039,13 @@ fn seed_directory_prints_no_use_cases_line_without_use_cases() {
 // Advanced to 1.4.0 by OH-TOP-2 (amended January 2026 (user decision; Approved by the user January 2026)).
 // spec: ordin-desktop/components/OrdinHost#OH-TOP-2
 // Advanced to 1.6.0 by OH-CMD-3, then to 1.7.0 by ADR-138 (find_files and save_in), then to
-// 1.8.0 by OH-TALK-6 (task_progress and tell_task).
+// 1.8.0 by OH-TALK-6 (task_progress and tell_task), then to 2.0.0 by OH-DR-10 (the rewrite).
 // spec: ordin-desktop/components/OrdinHost#OH-CMD-3
 // spec: ordin-desktop/components/OrdinHost#OH-TALK-6
+// spec: ordin-desktop/components/OrdinHost#OH-DR-10
 #[test]
-fn edge_the_fixed_instructions_version_is_1_8_0() {
-    assert_eq!(crate::FIXED_INSTRUCTIONS_VERSION, "1.8.0");
+fn edge_the_fixed_instructions_version_is_2_0_0() {
+    assert_eq!(crate::FIXED_INSTRUCTIONS_VERSION, "2.4.0");
 }
 
 // Scenario: Happy path — Dismiss on a task's form starts nothing and Ordin is told (OH-DIS-2)

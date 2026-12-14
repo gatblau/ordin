@@ -558,6 +558,12 @@ pub trait WorkspacesPort: Send + Sync {
     /// OH-OUT-4 (X-7 `get`): the workspace's own folder, `own_folder_place_id`.
     // spec: ordin-desktop/components/OrdinHost#OH-OUT-4
     async fn own_folder(&self, id: WorkspaceId) -> Result<PlaceId, DepError>;
+    /// OH-AU-2 (WorkspaceService.md WS-PR-3): the workspace's principles, boundaries and switch.
+    // spec: ordin-desktop/components/OrdinHost#OH-AU-2
+    async fn principles(
+        &self,
+        id: WorkspaceId,
+    ) -> Result<ordin_workspaces::WorkspacePrinciples, DepError>;
 }
 
 /// OH-WC-1: whether a link's changed items are named to Ordin — the links whose changes the Push
@@ -730,6 +736,13 @@ impl WorkspacesPort for RealWorkspaces {
             .await
             .map(|w| w.own_folder_place_id)
             .map_err(|e| DepError::of(&e))
+    }
+    // spec: ordin-desktop/components/OrdinHost#OH-AU-2
+    async fn principles(
+        &self,
+        id: WorkspaceId,
+    ) -> Result<ordin_workspaces::WorkspacePrinciples, DepError> {
+        self.0.principles(id).await.map_err(|e| DepError::of(&e))
     }
 }
 
@@ -1729,6 +1742,8 @@ pub enum LocMessage {
     DoingWritePage,
     DoingShow,
     DoingFindFiles,
+    /// OH-WK-5: Ordin compares the cost of a crew and a workflow.
+    DoingEstimateWork,
     /// OH-SIL-1: a turn of Ordin's that ended without an answer.
     TurnNoAnswer,
     /// OH-SIL-5: a turn without an answer while delegated tasks are still running; `agents` is
@@ -1742,6 +1757,10 @@ pub enum LocMessage {
     },
     /// OH-DR-9: Ordin's own model level is not available, so no session starts.
     LevelUnavailable,
+    /// OH-AU-4, OH-DR-5: the sentence after a member's question, for why Ordin did not decide.
+    AskedPerson {
+        reason: ordin_crew_orchestrator::AskedPersonReason,
+    },
     /// OH-SUB-5: the name of the folder of a task with no subject, in the person's language.
     OutputFolderUnsorted,
     /// OH-MIN-11: the working line while Ordin uses a minutes tool.
@@ -1881,6 +1900,8 @@ impl LocalisationPort for RealLocalisation {
             LocMessage::DoingShow => (id::ORDIN_DOING_SHOW, MessageArgs::new()),
             // spec: ordin-desktop/components/OrdinHost#OH-FIND-2
             LocMessage::DoingFindFiles => (id::ORDIN_DOING_FIND_FILES, MessageArgs::new()),
+            // spec: ordin-desktop/components/OrdinHost#OH-WK-5
+            LocMessage::DoingEstimateWork => (id::ORDIN_DOING_ESTIMATE_WORK, MessageArgs::new()),
             // spec: ordin-desktop/components/OrdinHost#OH-SIL-4
             LocMessage::TurnNoAnswer => (id::ORDIN_TURN_NO_ANSWER, MessageArgs::new()),
             // spec: ordin-desktop/components/OrdinHost#OH-SIL-5
@@ -1894,6 +1915,23 @@ impl LocalisationPort for RealLocalisation {
             ),
             // spec: ordin-desktop/components/OrdinHost#OH-DR-9
             LocMessage::LevelUnavailable => (id::ORDIN_HOST_LEVEL_UNAVAILABLE, MessageArgs::new()),
+            // spec: ordin-desktop/components/OrdinHost#OH-DR-5
+            LocMessage::AskedPerson { reason } => {
+                use ordin_crew_orchestrator::AskedPersonReason as R;
+                let id = match reason {
+                    R::TooFewOptions => id::ORDIN_HOST_ASKED_TOO_FEW_OPTIONS,
+                    R::NoOptionWithinBoundaries => id::ORDIN_HOST_ASKED_NO_OPTION_WITHIN_BOUNDARIES,
+                    R::Tie => id::ORDIN_HOST_ASKED_TIE,
+                    R::PrinciplesConflict => id::ORDIN_HOST_ASKED_PRINCIPLES_CONFLICT,
+                    R::JudgementUnusable => id::ORDIN_HOST_ASKED_JUDGEMENT_UNUSABLE,
+                    R::GuidelinesConflict => id::ORDIN_HOST_ASKED_GUIDELINES_CONFLICT,
+                    R::Destructive => id::ORDIN_HOST_ASKED_DESTRUCTIVE,
+                    R::ScopeChange => id::ORDIN_HOST_ASKED_SCOPE_CHANGE,
+                    R::NotCoveredAndMatters => id::ORDIN_HOST_ASKED_NOT_COVERED_AND_MATTERS,
+                    R::AnswerLimit => id::ORDIN_HOST_ASKED_ANSWER_LIMIT,
+                };
+                (id, MessageArgs::new())
+            }
             // spec: ordin-desktop/components/OrdinHost#OH-SUB-5
             LocMessage::OutputFolderUnsorted => (id::OUTPUT_FOLDER_UNSORTED, MessageArgs::new()),
             // spec: ordin-desktop/components/OrdinHost#OH-MIN-11

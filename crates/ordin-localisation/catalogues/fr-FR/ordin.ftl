@@ -23,6 +23,8 @@ ordin-doing-remember = en train de mémoriser
 ordin-doing-write-page = en train de rédiger une page
 ordin-doing-show = en train de préparer ce qu'il faut montrer
 ordin-doing-find-files = en train de chercher des fichiers
+# OH-WK-5: Ordin compares the cost of a crew and a workflow.
+ordin-doing-estimate-work = en train d'estimer le coût
 # OH-SIL-1: a turn of Ordin's that ended without an answer.
 ordin-turn-no-answer = Je n'ai pas reçu de réponse cette fois. Veuillez renvoyer votre message. Si le problème se reproduit, choisissez Enregistrer les journaux pour le support… dans Paramètres › Diagnostic.
 # OH-SIL-2: a delegated task Ordin can no longer follow.
@@ -30,6 +32,17 @@ ordin-turn-no-answer-still-working = J'ai perdu cette réponse, mais le travail 
 ordin-task-lost = Ordin a perdu la trace de la tâche de { $agent }, donc sa fin ne sera pas affichée ici. Ses fichiers restent enregistrés dans le dossier de l'espace de travail.
 # OH-DR-9: Ordin's own model level is not available.
 ordin-host-level-unavailable = Ordin ne peut pas démarrer : le niveau de modèle dont il a besoin n'est pas disponible ici. Vérifiez Paramètres › Utilisation, ou demandez à la personne qui gère votre profil d'organisation.
+# OH-AU-4, OH-DR-5: why Ordin did not decide a member's question.
+ordin-host-asked-too-few-options = Ordin n'a pas décidé : l'agent n'a pas donné d'options claires.
+ordin-host-asked-no-option-within-boundaries = Ordin n'a pas décidé : chaque option enfreint l'une des limites de cet espace de travail.
+ordin-host-asked-tie = Ordin n'a pas décidé : les principes ne départagent pas ces options.
+ordin-host-asked-principles-conflict = Ordin n'a pas décidé : les principes désignent des options différentes.
+ordin-host-asked-judgement-unusable = Ordin n'a pas décidé : il n'a pas pu évaluer les options.
+ordin-host-asked-guidelines-conflict = Ordin n'a pas décidé : ses lignes directrices désignent des options différentes.
+ordin-host-asked-destructive = Ordin n'a pas décidé : une option ne peut pas être annulée, c'est donc à vous de choisir.
+ordin-host-asked-scope-change = Ordin n'a pas décidé : l'option change ce que vous avez demandé.
+ordin-host-asked-not-covered-and-matters = Ordin n'a pas décidé : rien de ce qu'il suit ne couvre ce cas, et cela change le résultat.
+ordin-host-asked-answer-limit = Ordin a répondu à cinq questions pour cette étape, il vous pose donc la question.
 # OH-SUB-5, KS-SUB-3: the folder of work whose subject could not be read.
 output-folder-unsorted = Non classé
 # OH-MIN-11: the working line while Ordin uses a minutes tool.

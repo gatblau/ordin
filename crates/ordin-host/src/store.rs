@@ -487,6 +487,46 @@ pub(crate) async fn set_block_waiting(
     Ok(())
 }
 
+/// OH-AU-6: rewrites one stored block's body, keeping its id, so a block drawn again replaces it.
+// spec: ordin-desktop/components/OrdinHost#OH-AU-6
+pub(crate) async fn set_block_body(
+    c: &mut Conn,
+    block_id: BlockId,
+    block: &Block,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE ordin_blocks SET body = ? WHERE block_id = ?")
+        .bind(to_json(block)?)
+        .bind(block_id.to_string())
+        .execute(&mut *c)
+        .await?;
+    Ok(())
+}
+
+/// OH-AU-7: every stored choice note that still offers a change is rewritten without it. Returns
+/// how many were closed.
+// spec: ordin-desktop/components/OrdinHost#OH-AU-7
+pub(crate) async fn close_open_choices(c: &mut Conn) -> Result<usize, sqlx::Error> {
+    let rows =
+        sqlx::query("SELECT block_id, body FROM ordin_blocks WHERE body LIKE ? AND body LIKE ?")
+            .bind("%\"kind\":\"choice\"%")
+            .bind("%\"can_change\":true%")
+            .fetch_all(&mut *c)
+            .await?;
+    let mut closed = 0;
+    for row in rows {
+        let block_id: BlockId = id(&row.try_get::<String, _>("block_id")?)?;
+        let mut block: Block = from_json(&row.try_get::<String, _>("body")?)?;
+        if let Block::Choice(choice) = &mut block {
+            if choice.can_change {
+                choice.can_change = false;
+                set_block_body(c, block_id, &block).await?;
+                closed += 1;
+            }
+        }
+    }
+    Ok(closed)
+}
+
 /// Waiting blocks, oldest first; one workspace's or every workspace's.
 pub(crate) async fn waiting_blocks(
     c: &mut Conn,

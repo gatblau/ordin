@@ -602,6 +602,8 @@ export type Block = ({
   choices: string[];
   kind: "question";
   question: string;
+  /** The 1-based position of the recommended choice, within `choices`; absent when `None`, so a block stored before ADR-128 reads unchanged. */
+  recommended?: number | null;
 } | {
   command?: string | null;
   fields: FormField[];
@@ -723,6 +725,25 @@ export type Block = ({
   places: AccessPlace[];
   /** Ordin's sentence above the tick boxes. */
   text: string;
+} | {
+  can_change: boolean;
+  /** The chosen label, 1–80 characters. */
+  chosen: string;
+  crew_run_id: string;
+  /** The principle that decided, 1–300 characters, or `None`. */
+  deciding_principle?: string | null;
+  decision_id: string;
+  kind: "choice";
+  /** 1–80 characters. */
+  member_name: string;
+  /** 1–500 characters. */
+  question: string;
+  /** 1–300 characters. */
+  reason: string;
+  /** The other labels, in order: 1–3, each 1–80 characters. */
+  rejected: string[];
+  /** The 1-based place of each `rejected` label among the decision's options, in the same order, so **Choose differently** can send `{ kind: "option", option }`; empty for a block stored before SVC-AU-CH-1, which then sends the label as `{ kind: "other" }`. */
+  rejected_options?: number[];
 });
 
 /** The person's answer to a question, form or offer block. */
@@ -946,6 +967,9 @@ export interface ChangeChoiceInput {
   choice: PackChoice;
 }
 
+/** How a changed choice reached the member (W-AU-4, SVC-AU-2). */
+export type ChangeDelivery = "told" | "step_redone";
+
 export interface ChangePartInput {
   part: string;
 }
@@ -956,6 +980,15 @@ export interface ChangeSetting {
 }
 
 export type ChangeView = "text_differences" | "before_and_after_pages" | "before_and_after_images";
+
+/** The person's changed choice for a decision Ordin made (W-AU-4, SVC-AU-2): one of the offered options, 1-based, or their own words (1–500 characters). */
+export type ChangedChoice = ({
+  kind: "option";
+  option: number;
+} | {
+  kind: "other";
+  text: string;
+});
 
 /** A document changed elsewhere that the person has not opened since (ADR-079). */
 export interface ChangedMark {
@@ -1618,6 +1651,17 @@ export interface CrewsCharterInput {
 
 export interface CrewsCharterResult {
   charter: CrewCharter;
+}
+
+/** `crews.choose_differently` (SVC-AU-2): the person changes a choice Ordin made. Desktop backend only. The orchestrator checks the choice (`CREW_CHOICE_INVALID`), so this input has no rules. */
+export interface CrewsChooseDifferentlyInput {
+  choice: ChangedChoice;
+  crew_run_id: string;
+  decision_id: string;
+}
+
+export interface CrewsChooseDifferentlyResult {
+  delivered: ChangeDelivery;
 }
 
 /** `crews.continue`: the program obtains the coordinator from the Ordin Host and calls `continue_crew`. */
@@ -4876,6 +4920,9 @@ export type OrdinTurnFailure = ("timeout" | "not_sent" | "lost" | "empty_reply" 
 /** The state `ordin_turn_changed` carries (SVC-WK-1). */
 export type OrdinTurnState = "working" | "idle";
 
+/** What Ordin's run is waiting for while its turn is `working` (SVC-WK-4). A closed set: any other word fails decoding and is refused with `SVC_EVENT_INVALID`. */
+export type OrdinTurnWaiting = ("sign_in" | "approval" | "decision_elsewhere");
+
 export interface OrganisationProfileDocument {
   agent_catalogue?: AgentCatalogueSection;
   brand?: (BrandSection | null);
@@ -6876,11 +6923,15 @@ export type ServiceEvent = ({
   doing?: string | null;
   /** Why the turn ended without an answer; only with `state` `idle` (SVC-WK-2). */
   failure?: (OrdinTurnFailure | null);
+  /** The harness to sign in to; only with `waiting` `sign_in` (SVC-WK-4). */
+  harness?: (HarnessKind | null);
   kind: "ordin_turn_changed";
   /** What Ordin's run is doing now, in the words a helper's run shows (SVC-WK-3). */
   now?: string | null;
   since: Timestamp;
   state: OrdinTurnState;
+  /** What Ordin's run is waiting for; only with `state` `working` (SVC-WK-4). */
+  waiting?: (OrdinTurnWaiting | null);
   workspace_id: string;
 } | {
   kind: "knowledge_pages_changed";
@@ -6987,7 +7038,7 @@ export interface Setting_VoiceTone {
   value: VoiceTone;
 }
 
-export type SettingsSection = (("sign_ins" | "agent_repositories" | "email" | "telegram" | "servers" | "dictation" | "how_ordin_talks" | "using_your_plan" | "notifications" | "history" | "display" | "code" | "what_ordin_remembers" | "diagnostics") | "about");
+export type SettingsSection = (("sign_ins" | "agent_repositories" | "email" | "telegram" | "servers" | "dictation" | "how_ordin_talks" | "using_your_plan" | "notifications" | "history" | "display" | "code" | "what_ordin_remembers" | "diagnostics") | "autonomous_decisions" | "about");
 
 export interface SettingsSectionRef {
   section: SettingsSection;
@@ -7841,6 +7892,13 @@ export interface TeamCounts {
   removed_pages: number;
 }
 
+/** One live team documents folder (W-SY-4). */
+export interface TeamDocumentsFolderView {
+  key: string;
+  name: string;
+  place_id: string;
+}
+
 /** **Share knowledge with a team…** / **Read another team's knowledge…**: an existing link or a new `GitRemote` link added in the same step (SA-TEAM-01). */
 export type TeamFolderChoice = ({
   kind: "link";
@@ -7851,6 +7909,15 @@ export type TeamFolderChoice = ({
   path: string;
   url: string;
 });
+
+/** A linked local folder copied into the team workspace (W-SY-4). */
+export interface TeamFolderCopied {
+  copied_at: Timestamp;
+  key: string;
+  /** Files left on this computer, system files not counted. */
+  left_here: number;
+  name: string;
+}
 
 /** A local folder offered for copying into the team folder, with what would stay on this computer. */
 export interface TeamFolderOffer {
@@ -7991,6 +8058,10 @@ export interface TeamKnowledgeLeaveWorkspaceInput {
   ws: string;
 }
 
+export interface TeamKnowledgeMinutesSharedInput {
+  ws: string;
+}
+
 export interface TeamKnowledgeOpenWorkspaceInput {
   branch: string;
   /** The new workspace's name. */
@@ -8032,6 +8103,13 @@ export interface TeamKnowledgeSetResultsPlaceInput {
 }
 
 export interface TeamKnowledgeShareInput {
+  ws: string;
+}
+
+/** `team_knowledge.share_minutes`: share one meeting's minutes with the team, or stop (SVC-TW-SY-9). */
+export interface TeamKnowledgeShareMinutesInput {
+  minutes_id: string;
+  shared: boolean;
   ws: string;
 }
 
@@ -8122,6 +8200,11 @@ export interface TeamKnowledgeWorkspaceSharePreviewInput {
   ws: string;
 }
 
+/** The minutes of a team workspace the person chose to share (SVC-TW-SY-9). */
+export interface TeamMinutesShared {
+  minutes_ids: string[];
+}
+
 /** A colleague's added agent or access that waits for **Allow**. */
 export interface TeamPendingGrantView {
   /** Only the access asked for; places this person cannot open are left out. */
@@ -8194,7 +8277,7 @@ export interface TeamResultsOption {
 export type TeamRunOutcome = "completed" | "failed" | "stopped";
 
 /** Where a team workspace's background sync stands (ADR-141). */
-export type TeamSyncState = "in_step" | "syncing" | "waiting_for_network" | "paused" | "waiting_for_review" | "read_only" | "needs_approval" | "sign_in_needed";
+export type TeamSyncState = (("in_step" | "syncing" | "waiting_for_network" | "paused" | "read_only" | "needs_approval" | "sign_in_needed") | "push_refused");
 
 /** A team workspace's sync: its state and when it last finished in step. */
 export interface TeamSyncStatus {
@@ -8247,6 +8330,10 @@ export interface TeamWorkspaceStatus {
   activity_waiting: number;
   /** Agents of the description not added here (declined or not found). */
   agents_not_here: TeamAgentLine[];
+  /** The live team documents folders of the workspace; 0–100. */
+  documents_folders?: TeamDocumentsFolderView[];
+  /** Linked local folders copied into the team workspace in the last 14 days; 0–100. */
+  folders_copied?: TeamFolderCopied[];
   /** Local folders linked to the workspace the person has not yet answered; 0–100. */
   folders_offered: TeamFolderOffer[];
   pending_grants: number;
@@ -9320,6 +9407,14 @@ export interface Workspace {
 
 export type WorkspaceListFilter = "active" | "archived" | "in_bin" | "not_in_bin";
 
+/** A workspace's principles, boundaries and autonomy switch (W-AU-4, SVC-AU-1). */
+export interface WorkspacePrinciplesView {
+  autonomy_on: boolean;
+  boundaries: string[];
+  principles: string[];
+  workspace_id: string;
+}
+
 export interface WorkspaceRef {
   workspace_id: string;
 }
@@ -9485,6 +9580,11 @@ export interface WorkspacesPauseConfluenceLinkInput {
   confluence_link_id: string;
 }
 
+/** `workspaces.principles` (SVC-AU-1). */
+export interface WorkspacesPrinciplesInput {
+  workspace_id: string;
+}
+
 /** `workspaces.propose_confluence_link`. */
 export interface WorkspacesProposeConfluenceLinkInput {
   folder: string;
@@ -9547,6 +9647,12 @@ export interface WorkspacesResumeConfluenceLinkInput {
   confluence_link_id: string;
 }
 
+/** `workspaces.set_autonomy` (SVC-AU-1). */
+export interface WorkspacesSetAutonomyInput {
+  on: boolean;
+  workspace_id: string;
+}
+
 /** `workspaces.set_email_grant`. */
 export interface WorkspacesSetEmailGrantInput {
   access?: (EmailAccess | null);
@@ -9559,6 +9665,13 @@ export interface WorkspacesSetGrantInput {
   access?: (FolderAccess | null);
   grantee: Grantee;
   place_id: string;
+  workspace_id: string;
+}
+
+/** `workspaces.set_principles` (SVC-AU-1). */
+export interface WorkspacesSetPrinciplesInput {
+  boundaries: string[];
+  principles: string[];
   workspace_id: string;
 }
 

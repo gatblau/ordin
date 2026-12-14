@@ -724,3 +724,8 @@ settings-agents-effort-max = Highest
 # SM-FE-1.2 (amendment 2026-02-12; Approved by the user).
 settings-memory-group-forget = Forget
 settings-memory-forget-all = Forget everything in every workspace…
+
+# SM-AU-1, SM-AU-11, SM-AU-14 (amendments 2026-02-26 and 2026-12-13; Approved by the user).
+settings-autonomy = Autonomous decisions
+settings-autonomy-switch = Let Ordin decide agents' questions using a workspace's principles
+settings-autonomy-never = Ordin never decides approvals, actions that reach people outside your email domain, or questions a workflow asks you.

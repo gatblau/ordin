@@ -888,3 +888,82 @@ impl CommandInput for WorkspacesSetWorkflowCommitInput {
         Ok(())
     }
 }
+
+/// A workspace's principles, boundaries and autonomy switch (W-AU-4, SVC-AU-1).
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-AU-4
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct WorkspacePrinciplesView {
+    pub workspace_id: WorkspaceId,
+    pub principles: Vec<String>,
+    pub boundaries: Vec<String>,
+    pub autonomy_on: bool,
+}
+
+/// `workspaces.principles` (SVC-AU-1).
+// spec: ordin-desktop/components/ServiceApi#SVC-AU-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WorkspacesPrinciplesInput {
+    pub workspace_id: WorkspaceId,
+}
+
+impl CommandInput for WorkspacesPrinciplesInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
+}
+
+/// At most 20 principles and 20 boundaries, each 1–300 characters after trimming (SVC-AU-1).
+const PRINCIPLES_MAX: usize = 20;
+const PRINCIPLE_MAX_CHARS: usize = 300;
+
+/// `SVC_INPUT_INVALID` at `/<field>` for a list over 20, at `/<field>/<i>` for a text empty after
+/// trimming or over 300 characters; otherwise the texts trimmed.
+// spec: ordin-desktop/components/ServiceApi#SVC-AU-1
+fn check_principle_list(list: &mut [String], field: &str) -> Result<(), InputRejection> {
+    if list.len() > PRINCIPLES_MAX {
+        return Err(rules::reject(&format!("/{field}")));
+    }
+    for (i, text) in list.iter_mut().enumerate() {
+        let trimmed = text.trim();
+        let chars = trimmed.chars().count();
+        if chars == 0 || chars > PRINCIPLE_MAX_CHARS {
+            return Err(rules::reject(&format!("/{field}/{i}")));
+        }
+        *text = trimmed.to_owned();
+    }
+    Ok(())
+}
+
+/// `workspaces.set_principles` (SVC-AU-1).
+// spec: ordin-desktop/components/ServiceApi#SVC-AU-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WorkspacesSetPrinciplesInput {
+    pub workspace_id: WorkspaceId,
+    pub principles: Vec<String>,
+    pub boundaries: Vec<String>,
+}
+
+impl CommandInput for WorkspacesSetPrinciplesInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        check_principle_list(&mut self.principles, "principles")?;
+        check_principle_list(&mut self.boundaries, "boundaries")
+    }
+}
+
+/// `workspaces.set_autonomy` (SVC-AU-1).
+// spec: ordin-desktop/components/ServiceApi#SVC-AU-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WorkspacesSetAutonomyInput {
+    pub workspace_id: WorkspaceId,
+    pub on: bool,
+}
+
+impl CommandInput for WorkspacesSetAutonomyInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
+}

@@ -213,12 +213,16 @@ describe('icons — the whole window', () => {
       // spec: ordin-desktop/components/ScreensModule#SM-CP-3
       'src/lib/views/engineering/CommitPane.svelte',
       'src/lib/views/engineering/FileDiff.svelte',
-      // The team panel's tool row in the tree-row icon style: Sync with the team now, Describe this
-      // folder…, Check how well ordin finds this knowledge, Read another team's knowledge… and ⋯ (SM-TK-4,
-      // UX-A87; Approved by the user 2026-12-12; SM-TW-SY-1).
+      // The team panel's tool row in the tree-row icon style: Describe this folder…, Check how well ordin
+      // finds this knowledge, Read another team's knowledge… and ⋯ (SM-TK-4, UX-A87; Approved by the user
+      // 2026-12-12); its sync button moved to the workspace's ⋯ menu (SM-TW-SY-15).
       // spec: ordin-desktop/components/ScreensModule#SM-TK-4
-      // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-1
+      // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-15
       'src/lib/views/fixed/TeamPanel.svelte',
+      // The principles screen's row controls: Move up, Move down and Remove, icon buttons with their verbs as
+      // accessible name and tooltip (SM-AU-3, UX-A14 as amended in 0.72.0; Approved by the user 2026-02-26).
+      // spec: ordin-desktop/components/ScreensModule#SM-AU-3
+      'src/lib/views/principles/PrinciplesScreen.svelte',
     ]);
     const offenders: string[] = [];
     let seen = 0;

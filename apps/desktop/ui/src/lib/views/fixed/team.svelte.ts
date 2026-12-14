@@ -135,11 +135,11 @@ export interface SyncLine {
 }
 
 /**
- * SM-TW-SY-2: the one status line drawn from `team_workspace.sync`. `keepInStepSent` turns
- * `team-sync-needs-approval` into `team-sync-approval-waiting` once **Keep in step with the team…** is sent.
+ * SM-TW-SY-2 (amended 2026-12-14, SM-TW-SY-13): the one status line drawn from `team_workspace.sync`,
+ * shown under the workspace's row in the side tree.
  */
 // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-2
-export function syncLine(sync: TeamSyncStatus, keepInStepSent = false, now: number = Date.now()): SyncLine {
+export function syncLine(sync: TeamSyncStatus, now: number = Date.now()): SyncLine {
   switch (sync.state) {
     case 'in_step':
       return sync.last_synced_at == null ? { id: 'team-sync-in-step-never', args: {} } : { id: 'team-sync-in-step', args: { ago: syncAgo(sync.last_synced_at, now) } };
@@ -149,12 +149,13 @@ export function syncLine(sync: TeamSyncStatus, keepInStepSent = false, now: numb
       return { id: 'team-sync-waiting-network', args: {} };
     case 'paused':
       return { id: 'team-sync-paused', args: {} };
-    case 'waiting_for_review':
-      return { id: 'team-sync-review', args: {} };
+    // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-14
+    case 'push_refused':
+      return { id: 'team-sync-push-refused', args: {} };
     case 'read_only':
       return { id: 'team-sync-read-only', args: {} };
     case 'needs_approval':
-      return { id: keepInStepSent ? 'team-sync-approval-waiting' : 'team-sync-needs-approval', args: {} };
+      return { id: 'team-sync-needs-approval', args: {} };
     case 'sign_in_needed':
       return { id: 'team-sync-sign-in', args: {} };
   }

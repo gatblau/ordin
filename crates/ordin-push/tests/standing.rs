@@ -624,3 +624,39 @@ async fn migration_step_4_on_a_step_3_database() {
     .await;
     assert!(refused.is_err(), "the approval id is 36 characters");
 }
+
+// PSH-SY-6: a consent given on ordin's own screens is recorded and approved at once, with no card waiting.
+#[tokio::test]
+async fn happy_path_a_consent_is_recorded_at_once() {
+    let stack = Stack::new().await;
+    let id = stack
+        .service
+        .record_team_sync_consent(sync_proposal(&stack))
+        .await
+        .expect("record_team_sync_consent");
+    let decided = stack
+        .notice(|n| match n {
+            PushNotice::TeamSyncDecided {
+                approval_id,
+                approved,
+                ..
+            } => Some((*approval_id, *approved)),
+            _ => None,
+        })
+        .await;
+    assert_eq!(decided, (id, true));
+    assert_eq!(
+        stack
+            .scalar("SELECT COUNT(*) FROM approvals WHERE state = 'approved'")
+            .await,
+        1,
+        "approved at once"
+    );
+    assert_eq!(
+        stack
+            .scalar("SELECT COUNT(*) FROM approvals WHERE state = 'pending'")
+            .await,
+        0,
+        "no card waits"
+    );
+}

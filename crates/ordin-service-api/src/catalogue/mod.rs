@@ -248,6 +248,11 @@ pub const PERSON_ONLY_COMMANDS: &[&str] = &[
     "team_knowledge.resume_sync",
     "team_knowledge.keep_in_step",
     "team_knowledge.copy_folder",
+    // spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-9
+    "team_knowledge.share_minutes",
+    // spec: ordin-desktop/components/ServiceApi#SVC-AU-PO-1
+    "workspaces.set_principles",
+    "workspaces.set_autonomy",
     // spec: ordin-desktop/components/ServiceApi#SVC-LOG-1
     "diagnostics.clear_logs",
     // spec: ordin-desktop/components/ServiceApi#SVC-WEB-1

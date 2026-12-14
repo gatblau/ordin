@@ -243,6 +243,45 @@ macro_rules! delegate {
             .map_err(|e| $api.module_error(e))?;
         $api.restate(out)
     }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_principles) => {{
+        // workspaces.principles: ordin-workspaces `principles` (SVC-AU-1, DSK-AU-3)
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-AU-3
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.workspaces)?;
+        let out = m
+            .principles($input.workspace_id)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_set_principles) => {{
+        // workspaces.set_principles: ordin-workspaces `set_principles` (SVC-AU-1, DSK-AU-3)
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-AU-3
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.workspaces)?;
+        let input = $input;
+        let out = m
+            .set_principles(input.workspace_id, input.principles, input.boundaries)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_set_autonomy) => {{
+        // workspaces.set_autonomy: ordin-workspaces `set_autonomy` (SVC-AU-1); turning a workspace's
+        // switch on while the app's `autonomy.enabled` is off is refused (DSK-AU-3).
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-AU-3
+        let _ = $ctx;
+        let input = $input;
+        if input.on && !$api.handle(&$api.modules.preferences)?.read().autonomy.enabled {
+            return Err($api.refuse(INPUT_INVALID, None));
+        }
+        let m = $api.handle(&$api.modules.workspaces)?;
+        let out = m
+            .set_autonomy(input.workspace_id, input.on)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
     ($api:expr, $ctx:expr, $input:expr, workspaces_rename_group) => {{
         // workspaces.rename_group: ordin-workspaces `rename_group` (SVC-GR-3)
         let _ = $ctx;

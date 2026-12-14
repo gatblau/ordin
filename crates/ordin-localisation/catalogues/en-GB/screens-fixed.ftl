@@ -242,7 +242,6 @@ team-get-outcome = Got { $facts ->
    *[other] { $pages } pages
  } from your team.
 team-nothing-to-share = Nothing new to share.
-team-waiting-review = Waiting for review in { $repository }
 team-held-for-check = { $count ->
     [one] { $count } fact waits for you to check it
    *[other] { $count } facts wait for you to check them
@@ -1271,17 +1270,22 @@ workflow-started = Started. Its progress is open.
 
 ## A team workspace stays in step by itself (ScreensModule.md SM-TW-SY-1 to SM-TW-SY-8, ADR-141)
 team-sync-now = Sync with the team now
-team-sync-in-step = In step with your team, { $ago }
+team-sync-in-step = Synced with your team { $ago }
 team-sync-in-step-never = Not synced with your team yet
 team-sync-syncing = Syncing…
 team-sync-waiting-network = Waiting for the network
 team-sync-paused = Paused
-team-sync-review = Your team's repository asks for a review before changes arrive
+team-sync-push-refused = You can't add changes to this team's repository. Ask whoever manages it to let you make changes.
+team-docs-folder-joined = { $name } is now part of the team workspace.
+team-docs-folder-left-here = { $count ->
+        [one] One file stayed on this computer.
+       *[other] { $count } files stayed on this computer.
+    }
+team-docs-folder-dismiss = Dismiss
 team-sync-read-only = You can read this workspace; your changes stay on this computer
-team-sync-needs-approval = This workspace isn't kept in step with your team yet.
-team-sync-keep-in-step = Keep in step with the team…
-team-sync-approval-waiting = Waiting for your approval in Needs you
-team-sync-sign-in = Sign in again to keep this workspace in step with your team
+team-sync-needs-approval = Team syncing is off.
+team-sync-keep-in-step = Turn on syncing
+team-sync-sign-in = Sign in again to sync with your team
 team-sync-pause = Pause syncing
 team-sync-resume = Resume syncing
 team-ws-copy-folder = Copy { $folder } for your team
@@ -1300,3 +1304,26 @@ team-ws-change-document-changed = changed the document
 team-ws-change-document-removed = removed the document
 team-ws-change-dashboard-changed = changed the dashboard
 team-ws-change-dashboard-removed = removed the dashboard
+team-ws-change-minutes-changed = changed the minutes
+team-ws-change-minutes-removed = removed the minutes
+team-ws-change-principles-changed = changed the principles and boundaries
+
+# SM-AU-2, SM-AU-3, SM-AU-4, SM-AU-12, SM-AU-14 (amendments 2026-02-26 and 2026-12-13; Approved by the user).
+tree-principles = Principles…
+principles-title = Principles — { $workspace }
+principles-switch = Let Ordin decide using these principles
+principles-switch-guidelines = With no principles, Ordin uses its built-in guidelines.
+principles-team-shared = Your team shares these principles and boundaries. Whether Ordin decides for you stays your own choice.
+principles-list = Principles
+principles-list-hint = What Ordin should favour, most important first.
+boundaries-list = Boundaries
+boundaries-list-hint = What Ordin must never choose.
+principles-add = Add a principle
+boundaries-add = Add a boundary
+principles-move-up = Move up
+principles-move-down = Move down
+principles-remove = Remove
+principles-save = Save
+principles-leave = Save your changes to the principles?
+principles-discard = Discard
+principles-cancel = Cancel

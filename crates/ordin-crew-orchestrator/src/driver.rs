@@ -17,7 +17,7 @@ use ordin_types::domain::runs::{
 use ordin_types::time::Timestamp;
 use ordin_types::wire::events::EventKind;
 use ordin_types::wire::startup::{StartUpReportItem, StartUpSubject};
-use ordin_types::{CrewRunId, RunId, StartupReportId};
+use ordin_types::{CrewRunId, DecisionId, RunId, StartupReportId};
 use tokio::sync::{watch, Semaphore};
 use tokio_util::sync::CancellationToken;
 
@@ -28,8 +28,8 @@ use crate::guard::{
 use crate::orchestrator::Inner;
 use crate::store::{self, enum_text};
 use crate::types::{
-    Coordinator, CoordinatorError, CrewInput, CrewMode, CrewOutcome, CrewView, StepOutcome,
-    TakeOverReason,
+    Coordinator, CoordinatorError, CrewInput, CrewMode, CrewOutcome, CrewView, MemberOption,
+    StepOutcome, TakeOverReason,
 };
 
 /// Registers the target `ordin_crew_orchestrator` on every event (CrewOrchestrator.md
@@ -75,6 +75,28 @@ pub(crate) struct Live {
     /// True once the driver has finished.
     pub(crate) done: watch::Sender<bool>,
     pub(crate) killed: AtomicBool,
+    /// CO-AU-11: the choices Ordin made that the person can still change.
+    pub(crate) decisions: Mutex<HashMap<DecisionId, OpenDecision>>,
+    /// CO-DR-5: the choices Ordin made for the person, per crew and step label, across a redo.
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-DR-5
+    pub(crate) answers: Mutex<HashMap<(CrewRunId, String), u8>>,
+    /// CO-AU-10: a run cancelled so its step starts again, with the line the person's choice adds.
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-AU-10
+    pub(crate) redo: Mutex<HashMap<RunId, String>>,
+}
+
+/// CO-AU-11: a choice Ordin made, open until the member's run ends, the choice is changed, or the
+/// crew ends. `member`, `question`, `options` and `chosen` are read by `choose_differently`
+/// (CO-AU-9).
+// spec: ordin-desktop/components/CrewOrchestrator#CO-AU-11
+#[derive(Debug, Clone)]
+pub(crate) struct OpenDecision {
+    pub(crate) run_id: RunId,
+    pub(crate) member: AgentRef,
+    pub(crate) question: String,
+    pub(crate) options: Vec<MemberOption>,
+    /// 1-based position of the chosen option.
+    pub(crate) chosen: u8,
 }
 
 impl Live {
@@ -86,6 +108,9 @@ impl Live {
             pending_take_over: Mutex::new(None),
             done,
             killed: AtomicBool::new(false),
+            decisions: Mutex::new(HashMap::new()),
+            answers: Mutex::new(HashMap::new()),
+            redo: Mutex::new(HashMap::new()),
         })
     }
 }
@@ -707,6 +732,33 @@ impl Crew {
         }
     }
 
+    /// CO-AU-11: closes the open decisions of `run` (every open decision when `None`), so the
+    /// person can no longer change them.
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-AU-11
+    pub(crate) async fn close_decisions(&self, run: Option<RunId>) {
+        let closed: Vec<DecisionId> = {
+            let mut open = lock(&self.live.decisions);
+            let ids: Vec<DecisionId> = open
+                .iter()
+                .filter(|(_, d)| run.is_none_or(|r| d.run_id == r))
+                .map(|(id, _)| *id)
+                .collect();
+            for id in &ids {
+                open.remove(id);
+            }
+            ids
+        };
+        if closed.is_empty() {
+            return;
+        }
+        // The crew's own token may already be cancelled; the withdrawal is still made.
+        let mut view = self.view();
+        view.cancel = CancellationToken::new();
+        for id in closed {
+            self.coordinator.close_choice(&view, id).await;
+        }
+    }
+
     /// G. Ends the crew in the way `kind` says.
     pub(crate) async fn finish(&self, kind: EndKind) {
         let kind = self.commit_coding(kind).await;
@@ -717,6 +769,7 @@ impl Crew {
             // A run that has already ended answers `SUP_RUN_ENDED`; nothing more to do for it.
             let _ = self.o.supervisor.cancel(run).await;
         }
+        self.close_decisions(None).await;
         if let Err(e) = self.o.approvals.expire_for_crew_run(self.id).await {
             crew_log!(
                 warn,
@@ -893,6 +946,7 @@ impl Crew {
             }
         }
         lock(&self.o.live).remove(&self.id);
+        lock(&self.o.crews).remove(&self.id);
         // `send_replace` stores the value even when nobody is subscribed yet (a `kill` may arrive late).
         self.live.done.send_replace(true);
     }

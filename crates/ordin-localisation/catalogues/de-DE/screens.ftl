@@ -163,6 +163,11 @@ ordin-working = Ordin arbeitet…
 ordin-working-for = Ordin arbeitet… { $seconds } s
 # $doing ist eine der Phrasen ordin-doing-* (OrdinHost.md OH-WK-1).
 ordin-working-doing = Ordin { $doing }… { $seconds } s
+# SM-WK-4: what Ordin's run waits for, in place of the working line.
+ordin-waiting-sign-in = Wartet darauf, dass Sie sich bei { $harness } anmelden
+ordin-waiting-sign-in-action = Anmelden
+ordin-waiting-approval = Wartet auf Ihre Freigabe unter „Wartet auf Sie“
+ordin-waiting-elsewhere = Wartet auf die Entscheidung in Slack
 # Erscheint, wenn neue Einträge eintreffen, während die Person nach oben gescrollt hat, um zu lesen (SM-SCR-1).
 conv-jump-newest = Neue Nachrichten ↓
 conv-tab-close = Tab schließen · das Gespräch bleibt erhalten

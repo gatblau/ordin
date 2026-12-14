@@ -220,3 +220,84 @@ async fn recovery_writes_the_count() {
         .count();
     assert_eq!(after, before + 1);
 }
+
+// spec: ordin-desktop/components/CrewOrchestrator#CO-AU-14
+// spec: ordin-desktop/components/CrewOrchestrator#CO-DR-8
+#[tokio::test]
+async fn an_autonomous_choice_logs_its_outcome_and_no_principle_or_option_text() {
+    use ordin_crew_orchestrator::{
+        DecisionSources, Favours, Guideline, GuidelineVerdict, OptionVerdict, OptionsJudgement,
+        PrincipleVerdict,
+    };
+    install();
+    let h = Harness::new().await;
+    let w = agent();
+    let c = h.charter(&[("writer", w)]);
+    h.local.behave(|_, _| {
+        asks_then_replies(
+            "Secret question about Kestrel?",
+            r#"{"options":[{"label":"Formal-Kestrel","recommended":true,"justification":"Secret reason"},{"label":"Casual-Kestrel","recommended":false,"justification":"Other reason"}]}"#,
+        )
+    });
+    let coord = TestCoordinator::scripted(vec![vec![delegate(w, "Write")], vec![finish()]]);
+    *coord.sources.lock().unwrap() = Some(DecisionSources {
+        principles: vec!["Principle-Kestrel".into()],
+        boundaries: vec!["Boundary-Kestrel".into()],
+        guidelines: vec![Guideline {
+            id: "ODG-01".into(),
+            text: "Guideline-Kestrel".into(),
+        }],
+    });
+    *coord.judgement.lock().unwrap() = Some(OptionsJudgement {
+        options: vec![
+            OptionVerdict {
+                option: 1,
+                breaks_boundary: None,
+                destructive: false,
+                widens_scope: false,
+            },
+            OptionVerdict {
+                option: 2,
+                breaks_boundary: None,
+                destructive: false,
+                widens_scope: false,
+            },
+        ],
+        principles: vec![PrincipleVerdict {
+            principle: 1,
+            favours: Favours::Option(1),
+            reason: "Reason-Kestrel".into(),
+        }],
+        guidelines: vec![GuidelineVerdict {
+            guideline: 1,
+            favours: Favours::NotRelevant,
+            reason: "Reason-Kestrel".into(),
+        }],
+        matters: true,
+        turns: 1,
+    });
+    let id = h.start(c, coord).await;
+    h.wait_ended(id).await;
+    let mine: Vec<Line> = lines()
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|l| {
+            l.fields.get("crew_run_id").map(String::as_str) == Some(id.to_string().as_str())
+        })
+        .cloned()
+        .collect();
+    let autonomy: Vec<&Line> = mine
+        .iter()
+        .filter(|l| l.message == "crew_autonomy")
+        .collect();
+    assert_eq!(autonomy.len(), 1);
+    assert_eq!(autonomy[0].fields["outcome"], "chosen:principle");
+    for line in &mine {
+        let all = format!("{} {:?}", line.message, line.fields);
+        assert!(
+            !all.contains("Kestrel"),
+            "no principle, option or question text: {all}"
+        );
+    }
+}

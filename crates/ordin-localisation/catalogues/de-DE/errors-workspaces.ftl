@@ -49,3 +49,4 @@ error-ws-result-path-taken = Im Ergebnisordner des Teams liegt bereits eine Date
 error-ws-state-invalid = Dieser Arbeitsbereich kann in seinem aktuellen Zustand nicht auf diese Weise geändert werden.
 error-ws-working-copy-item-not-found = ordin findet diese Datei in der Arbeitskopie nicht.
 error-ws-working-copy-transition-invalid = Diese Datei kann in ihrem aktuellen Zustand nicht auf diese Weise geändert werden.
+error-ws-principles-invalid = Jeder Grundsatz und jede Grenze braucht Text mit höchstens 300 Zeichen, und es sind höchstens je 20 möglich. Es wurde nichts geändert.

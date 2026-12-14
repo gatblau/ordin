@@ -666,6 +666,8 @@ pub struct FakeWorkspaces {
     pub grants: Mutex<Vec<ordin_types::domain::places::FolderGrant>>,
     /// OH-OUT-4: what `own_folder` answers; None answers `WS_NOT_FOUND`.
     pub own_folder: Mutex<Option<PlaceId>>,
+    /// OH-AU-2: what `principles` answers; None reads as no principle and the switch off.
+    pub principles: Mutex<Option<ordin_workspaces::WorkspacePrinciples>>,
 }
 
 #[async_trait::async_trait]
@@ -737,6 +739,21 @@ impl WorkspacesPort for FakeWorkspaces {
             .lock()
             .unwrap()
             .ok_or_else(|| DepError::new("WS_NOT_FOUND", false))
+    }
+    async fn principles(
+        &self,
+        id: WorkspaceId,
+    ) -> Result<ordin_workspaces::WorkspacePrinciples, DepError> {
+        self.f.check("workspaces.principles")?;
+        Ok(self.principles.lock().unwrap().clone().unwrap_or(
+            ordin_workspaces::WorkspacePrinciples {
+                workspace_id: id,
+                principles: Vec::new(),
+                boundaries: Vec::new(),
+                autonomy_on: false,
+                changed_at: None,
+            },
+        ))
     }
 }
 
@@ -1648,6 +1665,9 @@ impl LocalisationPort for FakeLocalisation {
             LocMessage::LevelUnavailable => {
                 return "Ordin can't start: the model level it needs isn't available here. Check Settings › Usage, or ask whoever looks after your organisation profile.".to_owned();
             }
+            LocMessage::AskedPerson { reason } => {
+                return crate::testkit::asked_person_sentence(*reason).to_owned();
+            }
             _ => {}
         }
         format!("{message:?}")
@@ -1759,6 +1779,7 @@ impl Fakes {
             results_folder: Mutex::new(None),
             grants: Mutex::new(vec![]),
             own_folder: Mutex::new(None),
+            principles: Mutex::new(None),
         });
         let journal = Arc::new(FakeJournal {
             f: f.clone(),
@@ -1939,5 +1960,26 @@ pub fn policy() -> OrdinHostPolicy {
         crew_defaults: limits(10, 30, 3),
         crew_maxima: limits(20, 60, 4),
         repository_profile_keys: vec!["company".to_owned()],
+    }
+}
+
+/// OH-AU-4, OH-DR-5: the en-GB sentences, as the fake localisation answers them.
+pub fn asked_person_sentence(reason: ordin_crew_orchestrator::AskedPersonReason) -> &'static str {
+    use ordin_crew_orchestrator::AskedPersonReason as R;
+    match reason {
+        R::TooFewOptions => "Ordin did not decide: the agent did not give clear options.",
+        R::NoOptionWithinBoundaries => {
+            "Ordin did not decide: every option breaks one of this workspace's boundaries."
+        }
+        R::Tie => "Ordin did not decide: the principles do not choose between these options.",
+        R::PrinciplesConflict => "Ordin did not decide: the principles point to different options.",
+        R::JudgementUnusable => "Ordin did not decide: it could not judge the options.",
+        R::GuidelinesConflict => "Ordin did not decide: its guidelines point to different options.",
+        R::Destructive => "Ordin did not decide: an option can't be undone, so this is yours.",
+        R::ScopeChange => "Ordin did not decide: the option changes what you asked for.",
+        R::NotCoveredAndMatters => {
+            "Ordin did not decide: nothing it follows covers this, and it changes the result."
+        }
+        R::AnswerLimit => "Ordin has answered five questions for this step, so it's asking you.",
     }
 }

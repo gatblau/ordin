@@ -7,9 +7,11 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-MIN-8
   // spec: ordin-desktop/components/ScreensModule#SM-MIN-14
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-17
   import { onMount } from 'svelte';
 
   import type { ServiceError } from '../../backend/backend';
+  import { answers } from '../../backend/groups';
   import MarkdownEditor from '../../editor/MarkdownEditor.svelte';
   import { formatDate } from '../../format/intl';
   import { t } from '../../i18n/fluent';
@@ -37,6 +39,32 @@
   let conflict = $state(false);
   let transcript = $state.raw<Transcript | null>(null);
   let busy = $state(false);
+  /** SM-TW-SY-17: `null` when the workspace is not a team workspace (no box is drawn). */
+  let sharedWithTeam = $state<boolean | null>(null);
+  let sharing = $state(false);
+  let shareError = $state<ServiceError | null>(null);
+
+  async function loadShared(m: Minutes): Promise<void> {
+    if (!answers(backend, 'team_knowledge.minutes_shared')) return;
+    const out = await backend.handle.call('team_knowledge.minutes_shared', { ws: m.workspace_id });
+    sharedWithTeam = out.kind === 'error' ? null : out.result.minutes_ids.includes(m.id);
+  }
+
+  async function setShared(shared: boolean): Promise<void> {
+    if (minutes === null || sharing) return;
+    const before = sharedWithTeam;
+    sharing = true;
+    sharedWithTeam = shared;
+    const out = await backend.handle.call('team_knowledge.share_minutes', { ws: minutes.workspace_id, minutes_id: minutes.id, shared });
+    sharing = false;
+    if (out.kind === 'error') {
+      shareError = out.error;
+      sharedWithTeam = before;
+      return;
+    }
+    shareError = null;
+    app?.shell.announce(t(shared ? 'minutes-shared-with-team' : 'minutes-not-shared-with-team'));
+  }
 
   async function load(): Promise<void> {
     const out = await backend.handle.call('minutes.get', { minutes_id: minutesId });
@@ -49,6 +77,7 @@
     minutes = out.result;
     body = out.result.body;
     saved = out.result.body;
+    void loadShared(out.result);
   }
 
   onMount(() => void load());
@@ -95,6 +124,16 @@
       </span>
     </div>
     <p class="secondary" data-testid="minutes-kept-on">{t('minutes-kept-on', { source: minutes.source_name, date: formatDate(minutes.kept_at) })}</p>
+    {#if sharedWithTeam !== null}
+      <div class="share">
+        <label>
+          <input type="checkbox" data-testid="minutes-share-with-team" checked={sharedWithTeam} disabled={sharing} aria-describedby="minutes-share-hint" onchange={(e) => void setShared(e.currentTarget.checked)} />
+          {t('minutes-share-with-team')}
+        </label>
+        <p id="minutes-share-hint" class="secondary hint">{t('minutes-share-with-team-hint')}</p>
+        <ErrorLine error={shareError} />
+      </div>
+    {/if}
     <ErrorLine error={actionError} />
     {#if conflict}<button type="button" data-testid="minutes-reopen" onclick={() => void load()}>{t('minutes-reopen')}</button>{/if}
     <MarkdownEditor bind:value={body} label={minutes.title} />
@@ -135,6 +174,14 @@
   .icon-btn[aria-pressed='true'] {
     background: var(--color-accent-soft);
     color: var(--color-accent-ink);
+  }
+  .share label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-04);
+  }
+  .hint {
+    margin: 0;
   }
   .transcript {
     list-style: none;

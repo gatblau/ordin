@@ -673,6 +673,60 @@ impl PushService {
         Ok(card.approval_id)
     }
 
+    /// PSH-SY-6: the person's consent, given where a team workspace is started, opened or set to
+    /// sync, becomes the standing approval at once: the card is recorded and approved from this
+    /// computer's screens, so no second card is shown.
+    // spec: ordin-desktop/components/PushService#PSH-SY-6
+    pub async fn record_team_sync_consent(
+        &self,
+        p: TeamSyncProposal,
+    ) -> Result<ApprovalId, PushError> {
+        let pool = self.pool()?;
+        if let Some(waiting) = store::waiting_team_sync(pool, p.workspace_id).await? {
+            let _ = self.deps.approvals.withdraw(waiting).await;
+        }
+        if !card_valid(&p.card)
+            || !(1..=255).contains(&p.host.len())
+            || !(1..=255).contains(&p.repository.len())
+        {
+            return Err(PushError::new("PUSH_REQUEST_INVALID", "team sync proposal"));
+        }
+        let mut request = request_from(
+            p.workspace_id,
+            &p.card,
+            text::TEAM_SYNC_ACTION,
+            format!("{}/{}", p.host, p.repository),
+        );
+        request.content = None;
+        request.show_details = false;
+        let card = self
+            .deps
+            .approvals
+            .request(request)
+            .await
+            .map_err(|error| PushError::new("PUSH_APPROVAL_FAILED", error.code()))?;
+        let id = card.approval_id;
+        store::insert_team_sync(pool, id, p.workspace_id).await?;
+        tracing::info!(
+            component = "push",
+            workspace_id = p.workspace_id.to_string().as_str(),
+            step = "consented",
+            "push.team_sync"
+        );
+        self.deps
+            .approvals
+            .decide(
+                ordin_types::wire::approval::ApprovalPress {
+                    card_ref: card.buttons.approve,
+                    decision: ordin_types::wire::approval::PressDecision::Approve,
+                },
+                ordin_approval::PressOrigin::LocalScreen,
+            )
+            .await
+            .map_err(|error| PushError::new("PUSH_APPROVAL_FAILED", error.code()))?;
+        Ok(id)
+    }
+
     /// PSH-SY-2 on its decision (§B): `approved`, or `rejected` for a rejection or an expiry.
     pub(crate) async fn decide_team_sync(
         &self,

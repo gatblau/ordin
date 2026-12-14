@@ -300,17 +300,62 @@ pub(crate) fn schema<T: schemars::JsonSchema>() -> Value {
 /// SA-RECON-10 merges the `work` tools' variants. The arguments are still parsed into the enum by
 /// `check_arguments`; only the published description differs from the generated one.
 // spec: ordin-desktop/components/OrdinHost#OH-REC-4
+// spec: ordin-desktop/components/OrdinHost#OH-AU-3
+// spec: ordin-desktop/components/OrdinHost#OH-DR-4
+// spec: ordin-desktop/components/OrdinHost#OH-REC-5
 pub(crate) fn decide_schema() -> Value {
     json!({
         "type": "object",
         "additionalProperties": false,
-        "description": "kind = check needs kind, verdict, reason. kind = condition needs kind, path, reason. kind = question needs kind, answer.",
+        "description": "kind = check needs kind, verdict, reason. kind = condition needs kind, path, reason. kind = question needs kind, answer. kind = options needs kind, options, principles, guidelines, matters.",
         "properties": {
-            "kind": {"type": "string", "enum": ["check", "condition", "question"]},
+            "kind": {"type": "string", "enum": ["check", "condition", "question", "options"]},
             "verdict": {"type": "string", "enum": ["carry_on", "shortfall"]},
             "reason": {"type": "string"},
             "path": {"type": "string"},
-            "answer": {"type": "string"}
+            "answer": {"type": "string"},
+            "options": {"type": "array", "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "option": {"type": "integer", "minimum": 1},
+                    "breaks_boundary": {"type": ["integer", "null"], "minimum": 1},
+                    "destructive": {"type": "boolean"},
+                    "widens_scope": {"type": "boolean"}
+                },
+                "required": ["option", "destructive", "widens_scope"]
+            }},
+            "principles": {"type": "array", "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "principle": {"type": "integer", "minimum": 1},
+                    "favours": {"anyOf": [
+                        {"type": "string", "enum": ["tie", "not_relevant"]},
+                        {"type": "object", "additionalProperties": false,
+                         "properties": {"option": {"type": "integer", "minimum": 1}},
+                         "required": ["option"]}
+                    ]},
+                    "reason": {"type": "string"}
+                },
+                "required": ["principle", "favours", "reason"]
+            }},
+            "guidelines": {"type": "array", "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "guideline": {"type": "integer", "minimum": 1},
+                    "favours": {"anyOf": [
+                        {"type": "string", "enum": ["tie", "not_relevant"]},
+                        {"type": "object", "additionalProperties": false,
+                         "properties": {"option": {"type": "integer", "minimum": 1}},
+                         "required": ["option"]}
+                    ]},
+                    "reason": {"type": "string"}
+                },
+                "required": ["guideline", "favours", "reason"]
+            }},
+            "matters": {"type": "boolean"}
         },
         "required": ["kind"]
     })
@@ -347,9 +392,8 @@ pub(crate) const PERSONS_WORDS: &str = "The person's words:";
 
 /// OH-DR-8: a brief holds a line starting "The person's words:" followed by 1 or more characters.
 // spec: ordin-desktop/components/OrdinHost#OH-DR-8
-// SPEC-GAP-41: OH-DR-8 names the refusal `OH_INPUT_INVALID` at `/brief`, but the tool's argument
-// check is answered by the MCP Front, whose code for every argument problem is
-// `MCP_ARGUMENTS_INVALID` (with `at` and the sentence as given here), as the brief's length already is.
+// The MCP Front answers this refusal as `MCP_ARGUMENTS_INVALID` at `/brief` (OH-DR-13).
+// spec: ordin-desktop/components/OrdinHost#OH-DR-13
 fn quotes_the_person(brief: &str) -> Result<(), ArgumentProblem> {
     let quoted = brief.lines().any(|line| {
         line.trim_start()
@@ -379,9 +423,11 @@ pub(crate) fn specs(desk: Option<Value>) -> Vec<ToolSpec> {
         ("task_progress", "See how a task you started is going: its latest steps. Without run_id, every task still running here.", "task_progress(run_id?, lines?: 1–20)", "Can tell you how a running task is going.", schema::<TaskProgressArgs>()),
         ("tell_task", "Pass the person's note to a running task; the agent reads it at its next step.", "tell_task(run_id, note: text 1–4,000)", "Can pass your notes to a task while it works.", schema::<TellTaskArgs>()),
         ("finish", "End the crew run with a summary.", "finish(summary: text)", "Can end a crew's work.", schema::<FinishArgs>()),
-        ("escalate", "Ask the person one question when the crew cannot carry on.", "escalate(question: text, recommendation?: text)", "Can ask you a question for the crew.", schema::<EscalateArgs>()),
-        ("decide", "Answer the crew's request for a check, a condition or a member's question.", "decide(kind: \"check\", verdict: \"carry_on\"|\"shortfall\", reason) | decide(kind: \"condition\", path, reason) | decide(kind: \"question\", answer)", "Checks results while a crew works.", decide_schema()),
+        ("escalate", "Ask the person one question when the crew cannot carry on.", "escalate(question: text, recommendation?: text, choices?: [2–4 texts])", "Can ask you a question for the crew.", schema::<EscalateArgs>()),
+        ("decide", "Answer the crew's request for a check, a condition or a member's question.", "decide(kind: \"check\", verdict: \"carry_on\"|\"shortfall\", reason) | decide(kind: \"condition\", path, reason) | decide(kind: \"question\", answer) | decide(kind: \"options\", options, principles, guidelines, matters)", "Checks results while a crew works.", decide_schema()),
         ("create_crew", "Propose a crew: purpose, agents with roles, and limits.", "create_crew(purpose, members: [{agent, role}] 1–8, limits?: {rounds, wall_clock_minutes, members_at_once, request_budget}, inputs?: [labels])", "Can propose a crew of agents.", schema::<CreateCrewArgs>()),
+        // spec: ordin-desktop/components/OrdinHost#OH-TRI-3
+        ("estimate_work", "Compare the usage estimates of a crew and a workflow for the same work before proposing either.", "estimate_work(crew: {members: 1–8, max_rounds: 1–50}, workflow: {agent_steps: 1–50, ordin_turns: 0–50})", "Compares what a crew and a workflow would use before suggesting one.", schema::<EstimateWorkArgs>()),
         ("keep_crew", "Draft a workflow from the crew run that just finished.", "keep_crew(crew_run_id, name)", "Can save a crew's steps as a workflow.", schema::<KeepCrewArgs>()),
         // spec: ordin-desktop/components/OrdinHost#OH-WF-4
         ("save_workflow", "Save a workflow. Name agents by workspace key, or library agents as find_agent shows them (<repository id>/<identifier>)", "save_workflow(name, purpose, inputs, agents: [{key, agent, role}], steps: [format 3 steps], limits?, crew_run_id?)", "Can draft workflows for you to save.", schema::<SaveWorkflowArgs>()),
@@ -593,6 +639,20 @@ impl ToolProvider for OrdinTools {
                     len("/reason", &reason, 1, 500)
                 }
                 DecideArgs::Question { answer } => len("/answer", &answer, 1, 4_000),
+                DecideArgs::Options {
+                    principles,
+                    guidelines,
+                    ..
+                } => {
+                    for (i, p) in principles.iter().enumerate() {
+                        len(&format!("/principles/{i}/reason"), &p.reason, 1, 300)?;
+                    }
+                    // spec: ordin-desktop/components/OrdinHost#OH-DR-4
+                    for (i, g) in guidelines.iter().enumerate() {
+                        len(&format!("/guidelines/{i}/reason"), &g.reason, 1, 300)?;
+                    }
+                    Ok(())
+                }
             },
             "create_crew" => {
                 let c: CreateCrewArgs = typed(a)?;
@@ -785,6 +845,8 @@ impl ToolProvider for OrdinTools {
                 Ok(())
             }
             "propose_workflow_run" => typed::<ProposeWorkflowRunArgs>(a).map(|_| ()),
+            // OH-TRI-3: the shape only; a value out of range answers OH_INPUT_INVALID from the call.
+            "estimate_work" => typed::<EstimateWorkArgs>(a).map(|_| ()),
             "change_setting" => typed::<ChangeSettingArgs>(a).map(|_| ()),
             // OH-MIN-2: the shape only; a value outside its rules answers OH_MINUTES_INVALID from
             // the call, so the agent can call again.
@@ -988,6 +1050,8 @@ impl OrdinHost {
                 "remember" => Some(LocMessage::DoingRemember),
                 "write_page" => Some(LocMessage::DoingWritePage),
                 "show" => Some(LocMessage::DoingShow),
+                // spec: ordin-desktop/components/OrdinHost#OH-WK-5
+                "estimate_work" => Some(LocMessage::DoingEstimateWork),
                 // spec: ordin-desktop/components/OrdinHost#OH-MIN-11
                 #[cfg(feature = "minutes")]
                 "transcribe_recording" => Some(LocMessage::DoingTranscribeRecording),
@@ -1172,6 +1236,7 @@ impl OrdinHost {
                 ))
             }
             "propose_workflow_run" => self.propose_workflow_run(ws, typed(&a).map_err(bad)?).await,
+            "estimate_work" => self.estimate_work(typed(&a).map_err(bad)?).await,
             "change_setting" => self.change_setting(ws, typed(&a).map_err(bad)?).await,
             _ => Err(fail(
                 "MCP_ARGUMENTS_INVALID",
@@ -1179,6 +1244,74 @@ impl OrdinHost {
                 false,
             )),
         }
+    }
+
+    /// OH-TRI-3: both estimates for Ordin's triage; no model call, nothing journalled or shown.
+    // spec: ordin-desktop/components/OrdinHost#OH-TRI-3
+    async fn estimate_work(&self, a: EstimateWorkArgs) -> Result<ToolOutput, ToolFailure> {
+        let ranges: [(&str, u32, u32, u32); 4] = [
+            ("/crew/members", a.crew.members, 1, 8),
+            ("/crew/max_rounds", a.crew.max_rounds, 1, 50),
+            ("/workflow/agent_steps", a.workflow.agent_steps, 1, 50),
+            ("/workflow/ordin_turns", a.workflow.ordin_turns, 0, 50),
+        ];
+        for (at, value, lo, hi) in ranges {
+            if !(lo..=hi).contains(&value) {
+                return Err(fail(
+                    "OH_INPUT_INVALID",
+                    &format!("{at} must be {lo} to {hi}."),
+                    false,
+                ));
+            }
+        }
+        let shapes = [
+            (
+                "triage:crew",
+                WorkShape::Crew {
+                    members: a.crew.members,
+                    max_rounds: a.crew.max_rounds,
+                },
+            ),
+            (
+                "triage:workflow",
+                WorkShape::Workflow {
+                    agent_steps: a.workflow.agent_steps,
+                    ordin_turns: a.workflow.ordin_turns,
+                },
+            ),
+        ];
+        let mut answers = Vec::with_capacity(2);
+        for (work_key, shape) in shapes {
+            match self
+                .ports
+                .usage
+                .estimate(EstimateRequest {
+                    work_key: work_key.to_owned(),
+                    shape,
+                })
+                .await
+            {
+                Ok(e) => answers.push(e),
+                Err(e) => {
+                    tracing::warn!(
+                        component = COMPONENT,
+                        code = e.code.as_str(),
+                        "ordin_host.estimate_unavailable"
+                    );
+                    return Err(fail(
+                        "OH_ESTIMATE_UNAVAILABLE",
+                        &format!("No estimate is available ({}).", e.code),
+                        false,
+                    ));
+                }
+            }
+        }
+        let workflow = answers.pop();
+        let crew = answers.pop();
+        Ok(out(
+            "Both estimates are in the structured answer.",
+            Some(json!({ "crew": crew, "workflow": workflow })),
+        ))
     }
 
     // ---------------------------------------------------------------- step 9 (crew tools)
@@ -1209,6 +1342,7 @@ impl OrdinHost {
     }
 
     fn escalate(&self, ws: WorkspaceId, e: EscalateArgs) -> Result<ToolOutput, ToolFailure> {
+        escalation_choices(&e)?;
         let mut state = lock(&self.state);
         let pending = state
             .convs
@@ -1226,8 +1360,13 @@ impl OrdinHost {
                     });
                 Ok(out("Escalated to the person.", None))
             }
-            Expect::Question => {
-                pending.got.escalated = Some((e.question, e.recommendation));
+            // OH-AU-3: an escalation while options are judged leaves the judgement unusable.
+            Expect::Question | Expect::Options { .. } => {
+                pending.got.escalated = Some(crate::host::Escalated {
+                    question: e.question,
+                    recommendation: e.recommendation,
+                    choices: e.choices,
+                });
                 Ok(out("Escalated to the person.", None))
             }
             _ => Err(fail(
@@ -1248,6 +1387,32 @@ impl OrdinHost {
         let fits = match (&pending.expect, &d) {
             (Expect::Check, DecideArgs::Check { .. })
             | (Expect::Question, DecideArgs::Question { .. }) => true,
+            // OH-AU-3, OH-DR-4: one verdict per option, per principle and per guideline.
+            // spec: ordin-desktop/components/OrdinHost#OH-AU-3
+            // spec: ordin-desktop/components/OrdinHost#OH-DR-4
+            (
+                Expect::Options {
+                    options: n,
+                    principles: m,
+                    guidelines: g,
+                },
+                DecideArgs::Options {
+                    options,
+                    principles,
+                    guidelines,
+                    ..
+                },
+            ) => {
+                options_fit(*n, *m, options, principles)?;
+                if guidelines.len() != *g {
+                    return Err(fail(
+                        "OH_INPUT_INVALID",
+                        &format!("/guidelines: give one verdict for each of the {g} guidelines"),
+                        false,
+                    ));
+                }
+                true
+            }
             (Expect::Condition { paths }, DecideArgs::Condition { path, .. }) => {
                 if !paths.contains(path) {
                     return Err(fail(
@@ -3938,6 +4103,8 @@ impl OrdinHost {
         self.start_following(ws, run_id, agent);
         tokio::spawn(async move {
             let mut approvals = 0u32;
+            // OH-DR-6 step 2: the question whose options the run's next pause carries.
+            let mut awaiting: Option<crate::task_autonomy::TaskAwaiting> = None;
             loop {
                 let event = match events.recv().await {
                     Ok(e) => e,
@@ -3960,6 +4127,16 @@ impl OrdinHost {
                     RunEvent::Paused {
                         reason: PauseReason::Approval { .. },
                     } => approvals += 1,
+                    // OH-DR-6: only a question for the person; OH-DR-7's cards never pause a run
+                    // this way.
+                    // spec: ordin-desktop/components/OrdinHost#OH-DR-6
+                    RunEvent::Paused {
+                        reason: PauseReason::Person { question },
+                    } => {
+                        awaiting = host
+                            .task_paused(ws, run_id, agent, question, awaiting.take())
+                            .await;
+                    }
                     RunEvent::Ended { end } => {
                         host.stop_following(ws, run_id);
                         if eligible && end.reason == RunEndReason::Completed {
@@ -4535,7 +4712,68 @@ fn expected(e: &Expect) -> &'static str {
         Expect::Check => "decide(kind: check)",
         Expect::Condition { .. } => "decide(kind: condition)",
         Expect::Question => "decide(kind: question)",
+        Expect::Options { .. } => "decide(kind: options)",
     }
+}
+
+/// OH-AU-8: an escalation's choices are none, or 2–4 distinct texts of 1–200 characters; with
+/// choices, a recommendation must be one of them.
+// spec: ordin-desktop/components/OrdinHost#OH-AU-8
+fn escalation_choices(e: &EscalateArgs) -> Result<(), ToolFailure> {
+    let refuse =
+        |at: &str, why: &str| Err(fail("OH_INPUT_INVALID", &format!("{at}: {why}"), false));
+    if e.choices.is_empty() {
+        return Ok(());
+    }
+    if !(2..=4).contains(&e.choices.len()) {
+        return refuse("/choices", "give no choices, or 2 to 4");
+    }
+    for (i, c) in e.choices.iter().enumerate() {
+        let n = c.chars().count();
+        if !(1..=200).contains(&n) {
+            return refuse(
+                &format!("/choices/{i}"),
+                "each choice is 1 to 200 characters",
+            );
+        }
+        if e.choices[..i].contains(c) {
+            return refuse(&format!("/choices/{i}"), "the choices must differ");
+        }
+    }
+    if let Some(r) = &e.recommendation {
+        if !e.choices.contains(r) {
+            return refuse(
+                "/recommendation",
+                "the recommendation must be one of the choices",
+            );
+        }
+    }
+    Ok(())
+}
+
+/// OH-AU-3: an `options` decision gives one verdict per option and one per principle. Whether the
+/// positions and the boundaries they name make sense is the Crew Orchestrator's check (CO-AU-5).
+fn options_fit(
+    n: usize,
+    m: usize,
+    options: &[crate::types::OptionVerdictArg],
+    principles: &[crate::types::PrincipleVerdictArg],
+) -> Result<(), ToolFailure> {
+    if options.len() != n {
+        return Err(fail(
+            "OH_INPUT_INVALID",
+            &format!("/options: give one verdict for each of the {n} options"),
+            false,
+        ));
+    }
+    if principles.len() != m {
+        return Err(fail(
+            "OH_INPUT_INVALID",
+            &format!("/principles: give one verdict for each of the {m} principles"),
+            false,
+        ));
+    }
+    Ok(())
 }
 
 fn local(t: &Timestamp) -> String {

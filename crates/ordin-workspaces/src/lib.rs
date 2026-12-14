@@ -26,6 +26,7 @@ mod links;
 mod log;
 mod mail;
 mod origin;
+mod principles;
 mod remote;
 mod repos;
 mod saved;
@@ -44,7 +45,7 @@ use std::time::Duration;
 
 use ordin_journal::ModuleMigrations;
 
-pub use code_settings::RepositoryCodeSetting;
+pub use code_settings::{RepositoryCodeSetting, TeamRepository};
 pub use documents::{
     LocalFolderCopied, LocalFolderSurvey, TeamDocumentFile, TeamDocumentsFolder,
     TEAM_DOCUMENTS_DIR_PREFIX, TEAM_DOCUMENTS_FOLDER_MAX_BYTES, TEAM_DOCUMENT_MAX_BYTES,
@@ -87,7 +88,7 @@ pub use team::{
 pub use types::{
     BinImpact, ConfluencePublishing, InboxOrigin, LinkLocation, LinkProgress, LinkedRepository,
     NewEmailLink, OpenReport, OriginChanged, OriginVersion, PlaceFileRef, WorkingCopyEntry,
-    WorkspaceDeps, WorkspaceListFilter, WorkspaceSummary,
+    WorkspaceDeps, WorkspaceListFilter, WorkspacePrinciples, WorkspaceSummary,
 };
 
 /// The module name under which the program registers this crate's migrations.
@@ -134,9 +135,12 @@ const SQLITE_MIGRATIONS: &[ordin_journal::MigrationStep] = &[
     // Amended 2026-12-12, ADR-141: team documents folders and their files.
     // spec: ordin-desktop/components/WorkspaceService#WS-SY-7
     (8, "team documents", include_str!("sql/sqlite_v8.sql")),
+    // Amended 2026-12-12 (was step 5), ADR-128: a workspace's principles and autonomy switch.
+    // spec: ordin-desktop/components/WorkspaceService#WS-PR-2
+    (9, "principles", include_str!("sql/sqlite_v9.sql")),
 ];
 
-/// Registered by the program with the Journal's `MigrationRegistry` (R3): module `workspaces`, eight
+/// Registered by the program with the Journal's `MigrationRegistry` (R3): module `workspaces`, nine
 /// SQLite steps, no PostgreSQL step (this module does not run in the agent profile).
 // spec: ordin-desktop/components/WorkspaceService#SA-RECON-03
 pub fn migrations() -> ModuleMigrations {

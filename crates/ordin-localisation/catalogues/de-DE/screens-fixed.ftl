@@ -243,7 +243,6 @@ team-get-outcome = { $facts ->
    *[other] { $pages } Seiten
  } von Ihrem Team erhalten.
 team-nothing-to-share = Nichts Neues zum Teilen.
-team-waiting-review = Wartet auf Prüfung in { $repository }
 team-held-for-check = { $count ->
     [one] { $count } Fakt wartet darauf, dass Sie ihn prüfen
    *[other] { $count } Fakten warten darauf, dass Sie sie prüfen
@@ -1272,17 +1271,22 @@ workflow-started = Gestartet. Sein Fortschritt wird angezeigt.
 
 ## A team workspace stays in step by itself (ScreensModule.md SM-TW-SY-1 to SM-TW-SY-8, ADR-141)
 team-sync-now = Jetzt mit dem Team abgleichen
-team-sync-in-step = Auf dem Stand Ihres Teams, { $ago }
+team-sync-in-step = Mit Ihrem Team abgeglichen { $ago }
 team-sync-in-step-never = Noch nicht mit Ihrem Team abgeglichen
 team-sync-syncing = Wird abgeglichen…
 team-sync-waiting-network = Warten auf das Netzwerk
 team-sync-paused = Angehalten
-team-sync-review = Das Repository Ihres Teams verlangt eine Prüfung, bevor Änderungen ankommen
+team-sync-push-refused = Sie können dem Repository dieses Teams keine Änderungen hinzufügen. Bitten Sie die verantwortliche Person, Ihnen Änderungen zu erlauben.
+team-docs-folder-joined = { $name } gehört jetzt zum Arbeitsbereich des Teams.
+team-docs-folder-left-here = { $count ->
+        [one] Eine Datei ist auf diesem Computer geblieben.
+       *[other] { $count } Dateien sind auf diesem Computer geblieben.
+    }
+team-docs-folder-dismiss = Ausblenden
 team-sync-read-only = Sie können diesen Arbeitsbereich lesen; Ihre Änderungen bleiben auf diesem Computer
-team-sync-needs-approval = Dieser Arbeitsbereich wird noch nicht mit Ihrem Team abgeglichen.
-team-sync-keep-in-step = Mit dem Team abgleichen…
-team-sync-approval-waiting = Wartet unter „Benötigt Sie“ auf Ihre Genehmigung
-team-sync-sign-in = Melden Sie sich erneut an, damit dieser Arbeitsbereich mit Ihrem Team abgeglichen bleibt
+team-sync-needs-approval = Der Abgleich mit dem Team ist aus.
+team-sync-keep-in-step = Abgleich einschalten
+team-sync-sign-in = Melden Sie sich erneut an, um mit Ihrem Team abzugleichen
 team-sync-pause = Abgleich anhalten
 team-sync-resume = Abgleich fortsetzen
 team-ws-copy-folder = { $folder } für Ihr Team kopieren
@@ -1301,3 +1305,26 @@ team-ws-change-document-changed = hat das Dokument geändert
 team-ws-change-document-removed = hat das Dokument entfernt
 team-ws-change-dashboard-changed = hat das Dashboard geändert
 team-ws-change-dashboard-removed = hat das Dashboard entfernt
+team-ws-change-minutes-changed = hat das Protokoll geändert
+team-ws-change-minutes-removed = hat das Protokoll entfernt
+team-ws-change-principles-changed = hat die Grundsätze und Grenzen geändert
+
+# SM-AU-2, SM-AU-3, SM-AU-4, SM-AU-12, SM-AU-14 (amendments 2026-02-26 and 2026-12-13; Approved by the user).
+tree-principles = Grundsätze…
+principles-title = Grundsätze — { $workspace }
+principles-switch = Ordin anhand dieser Grundsätze entscheiden lassen
+principles-switch-guidelines = Ohne Grundsätze nutzt Ordin seine eingebauten Richtlinien.
+principles-team-shared = Ihr Team teilt diese Grundsätze und Grenzen. Ob Ordin für Sie entscheidet, bleibt Ihre eigene Wahl.
+principles-list = Grundsätze
+principles-list-hint = Was Ordin bevorzugen soll, das Wichtigste zuerst.
+boundaries-list = Grenzen
+boundaries-list-hint = Was Ordin nie wählen darf.
+principles-add = Grundsatz hinzufügen
+boundaries-add = Grenze hinzufügen
+principles-move-up = Nach oben
+principles-move-down = Nach unten
+principles-remove = Entfernen
+principles-save = Speichern
+principles-leave = Änderungen an den Grundsätzen speichern?
+principles-discard = Verwerfen
+principles-cancel = Abbrechen

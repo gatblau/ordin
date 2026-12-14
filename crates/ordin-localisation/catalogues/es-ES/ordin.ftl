@@ -23,6 +23,8 @@ ordin-doing-remember = recordando
 ordin-doing-write-page = escribiendo una página
 ordin-doing-show = preparando lo que se va a mostrar
 ordin-doing-find-files = buscando archivos
+# OH-WK-5: Ordin compares the cost of a crew and a workflow.
+ordin-doing-estimate-work = calculando el coste
 # OH-SIL-1: a turn of Ordin's that ended without an answer.
 ordin-turn-no-answer = No he recibido respuesta esta vez. Envía de nuevo tu mensaje. Si sigue pasando, elige Guardar registros para soporte… en Ajustes › Diagnósticos.
 # OH-SIL-2: a delegated task Ordin can no longer follow.
@@ -30,6 +32,17 @@ ordin-turn-no-answer-still-working = He perdido esta respuesta, pero el trabajo 
 ordin-task-lost = Ordin ha perdido el hilo de la tarea de { $agent }, así que aquí no se mostrará cómo termina. Sus archivos siguen guardados en la carpeta del espacio de trabajo.
 # OH-DR-9: Ordin's own model level is not available.
 ordin-host-level-unavailable = Ordin no puede empezar: el nivel de modelo que necesita no está disponible aquí. Revisa Ajustes › Uso o pregunta a quien se encarga de tu perfil de organización.
+# OH-AU-4, OH-DR-5: why Ordin did not decide a member's question.
+ordin-host-asked-too-few-options = Ordin no ha decidido: el agente no ha dado opciones claras.
+ordin-host-asked-no-option-within-boundaries = Ordin no ha decidido: cada opción incumple uno de los límites de este espacio de trabajo.
+ordin-host-asked-tie = Ordin no ha decidido: los principios no eligen entre estas opciones.
+ordin-host-asked-principles-conflict = Ordin no ha decidido: los principios apuntan a opciones distintas.
+ordin-host-asked-judgement-unusable = Ordin no ha decidido: no ha podido valorar las opciones.
+ordin-host-asked-guidelines-conflict = Ordin no ha decidido: sus pautas apuntan a opciones distintas.
+ordin-host-asked-destructive = Ordin no ha decidido: una opción no se puede deshacer, así que decides tú.
+ordin-host-asked-scope-change = Ordin no ha decidido: la opción cambia lo que pediste.
+ordin-host-asked-not-covered-and-matters = Ordin no ha decidido: nada de lo que sigue cubre esto, y cambia el resultado.
+ordin-host-asked-answer-limit = Ordin ha respondido cinco preguntas en este paso, así que te pregunta a ti.
 # OH-SUB-5, KS-SUB-3: the folder of work whose subject could not be read.
 output-folder-unsorted = Sin clasificar
 # OH-MIN-11: the working line while Ordin uses a minutes tool.

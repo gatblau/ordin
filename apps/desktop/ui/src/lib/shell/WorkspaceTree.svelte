@@ -16,6 +16,7 @@
   import type { BackendState } from '../store/backend-state.svelte';
   import { ADD_TO_WORKSPACE_SCREEN } from '../views/add/add-model.svelte';
   import { lifecycleOf } from '../views/workspaces/lifecycle.svelte';
+  import { autonomySwitchOf } from '../views/principles/autonomy-switch.svelte';
   import RenameWorkspace from '../views/workspaces/RenameWorkspace.svelte';
   import { getApp } from './context';
   import AgentsTreeGroup from './AgentsTreeGroup.svelte';
@@ -106,8 +107,24 @@
   const lifecycle = (backend: BackendState) => lifecycleOf(backend, app.shell);
   const hasMenu = (backend: BackendState): boolean => {
     const offered = lifecycle(backend).offered;
-    return answers(backend, 'workspaces.add_link') || answers(backend, 'workflows.import') || offered.rename || offered.archive || offered.remove || sharingOffered(backend);
+    return answers(backend, 'workspaces.add_link') || answers(backend, 'workflows.import') || offered.rename || offered.archive || offered.remove || sharingOffered(backend) || principlesOffered(backend);
   };
+
+  // SM-AU-2: **Principles…** after **Rename…**, in the ⋯ and right-click menus of a local backend's workspace,
+  // only while the app's switch is on. The switch is read when the tree is drawn and follows every change
+  // made in Settings › Autonomous decisions.
+  // spec: ordin-desktop/components/ScreensModule#SM-AU-2
+  const PRINCIPLES_COMMANDS = ['settings.get', 'workspaces.principles', 'workspaces.set_principles', 'workspaces.set_autonomy'] as const;
+  const principlesOffered = (backend: BackendState): boolean =>
+    backend.kind === 'local' && answersAll(backend, PRINCIPLES_COMMANDS) && autonomySwitchOf(backend.handle).enabled;
+  $effect(() => {
+    for (const backend of backends) if (backend.kind === 'local' && answersAll(backend, PRINCIPLES_COMMANDS)) void autonomySwitchOf(backend.handle).load();
+  });
+
+  function openPrinciples(backend: BackendState, workspaceId: string, name: string): void {
+    menuFor = null;
+    openScreen(app, backend.id, workspaceId, `${SCREEN_IDS.principles}:${workspaceId}`, { title: t('principles-title', { workspace: name }) });
+  }
 
   // SM-WF-4: **Import workflow…** in the workspace's menu, so a workspace with no workflow (no Workflows row)
   // can import one. A refusal is drawn under the workspace's row.
@@ -258,6 +275,13 @@
                   <!-- SM-TW-SY-3: Pause syncing or Resume syncing after Shared with your team; no confirmation. -->
                   <!-- spec: ordin-desktop/components/ScreensModule#SM-TW-SY-3
                   -->
+                  <!-- SM-TW-SY-15: Sync with the team now, disabled with the status line's words as its reason. -->
+                  <!-- spec: ordin-desktop/components/ScreensModule#SM-TW-SY-15
+                  -->
+                  {#if share.syncs && answers(backend, 'team_knowledge.sync_now')}
+                    {@const blockedBy = share.syncNowBlockedBy}
+                    <button type="button" role="menuitem" data-testid="ws-sync-now" disabled={blockedBy !== null} title={blockedBy !== null ? t(blockedBy) : undefined} onclick={() => { menuFor = null; void share.controller.syncNow(); }}><Icon name="sync" />{t('team-sync-now')}</button>
+                  {/if}
                   {#if share.syncs && share.paused && answers(backend, 'team_knowledge.resume_sync')}
                     <button type="button" role="menuitem" onclick={() => { menuFor = null; void share.controller.resumeSync(); }}><Icon name="play" />{t('team-sync-resume')}</button>
                   {:else if share.syncs && answers(backend, 'team_knowledge.pause_sync')}
@@ -273,6 +297,7 @@
               -->
               {#if workspacesWithCode.has(workspace.id) && answersAll(backend, ['workspaces.code_settings', 'workspaces.set_workflow_commit'])}<button type="button" role="menuitem" onclick={() => { menuFor = null; openCodeSettings(backend, workspace.id); }}><Icon name="info" />{t('code-settings')}</button>{/if}
               {#if offered.rename}<button type="button" role="menuitem" onclick={() => { menuFor = null; lifecycle(backend).startRename(workspace.id); }}><Icon name="edit" />{t('ws-rename')}</button>{/if}
+              {#if principlesOffered(backend)}<button type="button" role="menuitem" onclick={() => openPrinciples(backend, workspace.id, workspace.name)}><Icon name="info" />{t('tree-principles')}</button>{/if}
               {#if offered.archive}<button type="button" role="menuitem" onclick={() => { menuFor = null; void lifecycle(backend).archive(workspace); }}><Icon name="fold" />{t('ws-archive')}</button>{/if}
               {#if offered.remove}<button type="button" role="menuitem" onclick={() => { menuFor = null; void lifecycle(backend).askBin(workspace, 'rail'); }}><Icon name="bin" />{t('ws-remove')}</button>{/if}
             </div>

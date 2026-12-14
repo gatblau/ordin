@@ -563,6 +563,15 @@ impl GithubAccess for StubGithub {
         Err(GithubError::HostNotSupported)
     }
 
+    async fn delete_branch(
+        &self,
+        _host: &str,
+        _repository: &str,
+        _branch: &str,
+    ) -> Result<(), GithubError> {
+        Err(GithubError::HostNotSupported)
+    }
+
     async fn reviewers(
         &self,
         host: &str,

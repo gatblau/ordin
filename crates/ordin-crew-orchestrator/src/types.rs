@@ -11,8 +11,8 @@ use ordin_types::domain::runs::WorkflowStep;
 use ordin_types::domain::runs::{CrewCharter, CrewMember, CrewRunState, RunState};
 use ordin_types::wire::startup::StartUpReportItem;
 use ordin_types::{
-    AgentInstanceId, ArtefactId, CodingTaskId, CrewRunId, PlaceId, ProjectId, RemoteAgentId, RunId,
-    TriggerId, WorkflowId, WorkspaceId,
+    AgentInstanceId, ArtefactId, CodingTaskId, CrewRunId, DecisionId, PlaceId, ProjectId,
+    RemoteAgentId, RunId, TriggerId, WorkflowId, WorkspaceId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -115,6 +115,190 @@ pub struct MemberAnswer {
 pub enum AnsweredBy {
     Ordin,
     Person,
+}
+
+/// What Ordin decides from: the workspace's principles and boundaries, in the person's order
+/// (WorkspaceService.md WS-PR-1), and Ordin's decision guidelines (OrdinHost.md OH-DR-2). Replaces
+/// CO-AU's `Principles`.
+// spec: ordin-desktop/components/CrewOrchestrator#CO-DR-1
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct DecisionSources {
+    /// 0–20, the person's order.
+    pub principles: Vec<String>,
+    /// 0–20.
+    pub boundaries: Vec<String>,
+    /// 1–30, Ordin's decision guidelines in list order.
+    pub guidelines: Vec<Guideline>,
+}
+
+/// One of Ordin's decision guidelines (OrdinHost.md OH-DR-2).
+// spec: ordin-desktop/components/CrewOrchestrator#CO-DR-1
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct Guideline {
+    /// "ODG-01".
+    pub id: String,
+    /// 1–300 characters.
+    pub text: String,
+}
+
+/// One option a member gave for its question (CO-AU-3).
+// spec: ordin-desktop/components/CrewOrchestrator#CO-AU-3
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct MemberOption {
+    /// 1–80 characters.
+    pub label: String,
+    /// The member's own recommendation.
+    pub recommended: bool,
+    /// 1–500 characters.
+    pub justification: String,
+}
+
+/// Ordin's reading of the options against the principles and boundaries (CO-AU-5). Positions are
+/// 1-based, matching the order given to Ordin.
+// spec: ordin-desktop/components/CrewOrchestrator#CO-AU-5
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct OptionsJudgement {
+    /// One per option, in order.
+    pub options: Vec<OptionVerdict>,
+    /// One per principle, in order.
+    pub principles: Vec<PrincipleVerdict>,
+    /// One per guideline, in order (CO-DR-2).
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-DR-2
+    pub guidelines: Vec<GuidelineVerdict>,
+    /// The choice changes the result in a way the person would notice (CO-DR-2).
+    pub matters: bool,
+    pub turns: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct OptionVerdict {
+    pub option: u8,
+    pub breaks_boundary: Option<u8>,
+    /// Deletes, overwrites or sends something that cannot be taken back (CO-DR-2).
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-DR-2
+    pub destructive: bool,
+    /// Does more than, or other than, what the person asked for (CO-DR-2).
+    pub widens_scope: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct PrincipleVerdict {
+    pub principle: u8,
+    pub favours: Favours,
+    /// 1–300 characters.
+    pub reason: String,
+}
+
+/// Which option a guideline favours (CO-DR-2).
+// spec: ordin-desktop/components/CrewOrchestrator#CO-DR-2
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct GuidelineVerdict {
+    pub guideline: u8,
+    pub favours: Favours,
+    /// 1–300 characters.
+    pub reason: String,
+}
+
+/// The basis of a choice Ordin made (CO-DR-4).
+// spec: ordin-desktop/components/CrewOrchestrator#CO-DR-4
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum DecisionBasis {
+    Principle { position: u8, text: String },
+    Guideline { id: String, text: String },
+    OnlyWithinBoundaries,
+    AgentRecommendation,
+}
+
+/// The outcome of the fixed rules (CO-DR-6).
+// spec: ordin-desktop/components/CrewOrchestrator#CO-DR-6
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RuleOutcome {
+    Choose {
+        /// 1-based position of the chosen option.
+        option: u8,
+        basis: DecisionBasis,
+        reason: String,
+    },
+    Ask(AskedPersonReason),
+}
+
+/// Which option a principle favours. Tagged `kind`; `Option`'s position sits beside the tag as
+/// `option`, since an internally tagged enum cannot hold a bare number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "option", rename_all = "snake_case")]
+pub enum Favours {
+    Option(u8),
+    Tie,
+    NotRelevant,
+}
+
+/// Why a question went to the person while autonomy was on (CO-AU-6).
+// spec: ordin-desktop/components/CrewOrchestrator#CO-AU-6
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum AskedPersonReason {
+    TooFewOptions,
+    NoOptionWithinBoundaries,
+    Tie,
+    PrinciplesConflict,
+    JudgementUnusable,
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-DR-3
+    GuidelinesConflict,
+    Destructive,
+    ScopeChange,
+    NotCoveredAndMatters,
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-DR-5
+    AnswerLimit,
+}
+
+/// What the conversation shows for a choice Ordin made (OrdinHost.md OH-AU-5).
+// spec: ordin-desktop/components/CrewOrchestrator#CO-AU-7
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ChoiceNote {
+    pub decision_id: DecisionId,
+    pub member: AgentRef,
+    pub question: String,
+    pub options: Vec<MemberOption>,
+    /// 1-based position of the chosen option.
+    pub chosen: u8,
+    /// 1-based position of the deciding principle, when one decided.
+    pub deciding_principle: Option<u8>,
+    /// What decided the choice (CO-DR-4).
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-DR-4
+    pub basis: DecisionBasis,
+    pub reason: String,
+}
+
+/// The person's different choice (CO-AU-9).
+// spec: ordin-desktop/components/CrewOrchestrator#CO-AU-9
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ChangedChoice {
+    Option {
+        option: u8,
+    },
+    /// 1–500 characters.
+    Other {
+        text: String,
+    },
+}
+
+/// How a changed choice reached the member (CO-AU-9, CO-AU-10).
+// spec: ordin-desktop/components/CrewOrchestrator#CO-AU-10
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ChangeDelivery {
+    Told,
+    StepRedone,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -244,6 +428,47 @@ pub trait Coordinator: Send + Sync + 'static {
         view: &CrewView,
         outcome: &CrewOutcome,
     ) -> Result<(), CoordinatorError>;
+
+    /// What Ordin decides from when answering for the person is on: the app's switch on and the
+    /// workspace's switch on. `Some` even with no principles, since the guidelines are never
+    /// empty; `None` means off. No model call.
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-DR-1
+    async fn decision_sources(
+        &self,
+        view: &CrewView,
+    ) -> Result<Option<DecisionSources>, CoordinatorError>;
+
+    /// One Ordin turn: judge each option against the boundaries, each principle and each guideline
+    /// (CO-AU-5, CO-DR-2).
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-DR-2
+    async fn judge_options(
+        &self,
+        view: &CrewView,
+        member: &AgentRef,
+        question: &str,
+        options: &[MemberOption],
+        sources: &DecisionSources,
+    ) -> Result<OptionsJudgement, CoordinatorError>;
+
+    /// Put the question to the person with the options as choices (CO-AU-6). Returns the person's
+    /// answer.
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-AU-6
+    async fn ask_with_options(
+        &self,
+        view: &CrewView,
+        member: &AgentRef,
+        question: &str,
+        options: &[MemberOption],
+        why: AskedPersonReason,
+    ) -> Result<MemberAnswer, CoordinatorError>;
+
+    /// Show the choice Ordin made (CO-AU-7); `close_choice` withdraws **Choose differently**
+    /// (CO-AU-11).
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-AU-7
+    async fn show_choice(&self, view: &CrewView, note: &ChoiceNote)
+        -> Result<(), CoordinatorError>;
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-AU-11
+    async fn close_choice(&self, view: &CrewView, decision_id: DecisionId);
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

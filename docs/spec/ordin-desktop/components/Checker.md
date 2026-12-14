@@ -23,7 +23,7 @@
 
 ## Purpose
 
-The Checker is ordin's fixed code that decides whether a part or an agent is fit to be offered, tried, published or kept installed — "Checked by ordin" (02:448–452, ADR-082, ADR-085). It runs the earlier implementation's checks on every part read and every draft — vocabulary first, then each part, then cross-checks between parts — and adds ordin's own: the organisation's trust policy over tool bindings and hooks (owning the resulting **executable-part decisions**, 02:449 revision 0.48.0), name collisions, coverage of each job by a task, the wording rules ("ordin tidied N things"), the format loss report, conflicts between parts that can be installed together (ADR-088), the fixed-packs rule (ADR-089), the publish gate met by the rehearsal (ADR-090 §4), and each rehearsal expectation against the run's evidence. Before any part draft, withdrawal or vocabulary change is published it checks the whole repository with the change, all or nothing, and rebuilds and checks every agent that uses the changed part (ADR-091 item 10). It runs on demand for **Check it** against an installed agent's lock file (ADR-094 item 3). It also gives the Package Catalogue an install verdict before an agent is added or updated, the Handover Service its three handover checks (ADR-092 item 2, ADR-095), the Authoring Service the dossier reader, and the Release Builder a check of a package that names the file and entry of each finding. Like the Resolver and Compiler, it is built without a part source and the program binds the Catalogue Service later (reconciliation ruling R18). No check can be waived (ADR-090 *Loose ends*). Every finding names its fix where fixed code knows one (ADR-094 item 4).
+The Checker is ordin's fixed code that decides whether a part or an agent is fit to be offered, tried, published or kept installed — "Checked by ordin" (02:448–452, ADR-082, ADR-085). It runs the earlier implementation's checks on every part read and every draft — vocabulary first, then each part, then cross-checks between parts — and adds ordin's own: the organisation's trust policy over tool bindings and hooks (owning the resulting **executable-part decisions**, 02:449 revision 0.48.0), name collisions, coverage of each job by a task, the wording rules ("ordin tidied N things"), the format loss report, conflicts between parts that can be installed together (ADR-088), the fixed-packs rule (ADR-089), the publish gate met by the rehearsal (ADR-090 §4), and each rehearsal expectation against the run's evidence. Before any part draft, withdrawal or vocabulary change is published it checks the whole repository with the change, all or nothing, and rebuilds and checks every agent that uses the changed part (ADR-091 item 10). It runs on demand for **Check it** against an installed agent's lock file (ADR-094 item 3). It also gives the Package Catalogue an install verdict before an agent is added or updated, the Handover Service its three handover checks (ADR-092 item 2, ADR-095), the Authoring Service the role description reader, and the Release Builder a check of a package that names the file and entry of each finding. Like the Resolver and Compiler, it is built without a part source and the program binds the Catalogue Service later (reconciliation ruling R18). No check can be waived (ADR-090 *Loose ends*). Every finding names its fix where fixed code knows one (ADR-094 item 4).
 
 ## Approach
 
@@ -144,9 +144,9 @@ pub async fn compile_instructions(source: &dyn PartSource, request: &ResolveRequ
 
 `OrganisationProfileService::current() -> Arc<ProfileSnapshot>` and `subscribe() -> watch::Receiver<Arc<ProfileSnapshot>>` (B2 contract §3). This component reads `snapshot.document.agent_catalogue.trust_policy: serde_json::Value` (`AgentCatalogueSection`; 2D-2: "object: tool bindings and hooks the company trusts"; default empty — every executable part needs IT approval). The Organisation Profile carries the value as untyped JSON; its type, `TrustPolicy`, is owned by this component and defined in the Public Interface (reconciliation row 624).
 
-### OutputContract sections (dossier reader, handover contract check)
+### OutputContract sections (role description reader, handover contract check)
 
-An OutputContract part's body holds `sections`, a list of `{ name, meaning, required, evidenceThreshold, derived }` (verified against the `role-dossier` OutputContract of the reference catalogue). The Checker reads it through the Agent Model's typed reader `OutputContract::read(manifest)?.sections()` (step 38).
+An OutputContract part's body holds `sections`, a list of `{ name, meaning, required, evidenceThreshold, derived }` (verified against the `role-description` OutputContract of the reference catalogue). The Checker reads it through the Agent Model's typed reader `OutputContract::read(manifest)?.sections()` (step 38).
 
 ### Journal (`ordin-journal`)
 
@@ -465,18 +465,18 @@ pub struct HandoverFinding {
     pub missing_sections: Vec<String>,
 }
 
-/// `read_dossier` output (port of the earlier implementation's dossier `Reader::Parse`).
+/// `read_role_description` output (port of the earlier implementation's role description `Reader::Parse`).
 #[derive(Debug, Clone, Serialize)]
-pub struct DossierReading {
+pub struct RoleDescriptionReading {
     /// Contract sections found, in the contract's order.
-    pub sections: Vec<DossierSection>,
+    pub sections: Vec<RoleDescriptionSection>,
     /// Contract section names no heading matched.
     pub missing_sections: Vec<String>,
     /// Normalised headings matching no contract section, first-seen order.
     pub unmatched_headings: Vec<String>,
 }
 #[derive(Debug, Clone, Serialize)]
-pub struct DossierSection { pub name: String, pub text: String, pub evidence_count: u32,
+pub struct RoleDescriptionSection { pub name: String, pub text: String, pub evidence_count: u32,
     pub required: bool, pub low_confidence: bool, pub derived: bool }
 
 /// `check_parts` output for the Release Builder: one entry per finding, located by file.
@@ -514,8 +514,8 @@ impl Checker {
     pub async fn check_for_install(&self, request: &InstallCheck) -> Result<InstallCheckReport, CheckError>;
     /// The three handover checks (ADR-092 item 2, ADR-095); not recorded.
     pub async fn check_handover(&self, input: &HandoverCheckInput) -> Result<HandoverCheckReport, CheckError>;
-    /// Pure: the earlier implementation's dossier reader over an OutputContract's sections.
-    pub fn read_dossier(&self, write_up: &str, contract: &ModelPart) -> Result<DossierReading, CheckError>;
+    /// Pure: the earlier implementation's role description reader over an OutputContract's sections.
+    pub fn read_role_description(&self, write_up: &str, contract: &ModelPart) -> Result<RoleDescriptionReading, CheckError>;
 
     /// Pure: stage one of one part (no I/O, no record).
     pub fn check_part(&self, part: &ModelPart, vocabulary: &VocabularySet) -> Vec<Finding>;
@@ -589,7 +589,7 @@ Consumers hold `Arc<Checker>` and call the inherent methods; the Checker declare
 | `executable_parts` | Package Catalogue, right before `decide_executable_parts` (add, accepted update, fixed version) |
 | `check_installed`, `check_library_item`, `report` | Service API, through the **Check it** commands below (ruling R1, reconciliation row 625) |
 | `report` | Authoring Service (later reads of a draft's check run, its §E3) |
-| `check_rehearsal`, `apply_wording_rules`, `read_dossier` | Authoring Service |
+| `check_rehearsal`, `apply_wording_rules`, `read_role_description` | Authoring Service |
 | `check_handover` | Handover Service |
 | `reevaluate_trust` | Ordin Desktop and Ordin Server programs, on each new verified profile from `OrganisationProfileService::subscribe()`; the Package Catalogue disables the returned `lost` instances |
 | `executable_part_decisions` | no caller today; kept for the agent page's trust view (reconciliation row 625) |
@@ -646,7 +646,7 @@ The program fills the arguments the screens do not send: for `checker.check_inst
 
 ### A. Running a check (every async operation)
 
-0. **Source** (R18): `install_part_source` stores the source in a `OnceLock`; a second call → `CHK_SOURCE_ALREADY_BOUND`. Every operation that reads parts uses the request's `source` when it is `Some` (passing it on as `ResolveRequest.source` to every Resolver call), else the bound source; with neither → `CHK_SOURCE_NOT_BOUND` (permanent), logged `checker.source_not_bound` at `error`, nothing recorded. `check_rehearsal`, `apply_wording_rules` and `read_dossier` read no part and never fail this way.
+0. **Source** (R18): `install_part_source` stores the source in a `OnceLock`; a second call → `CHK_SOURCE_ALREADY_BOUND`. Every operation that reads parts uses the request's `source` when it is `Some` (passing it on as `ResolveRequest.source` to every Resolver call), else the bound source; with neither → `CHK_SOURCE_NOT_BOUND` (permanent), logged `checker.source_not_bound` at `error`, nothing recorded. `check_rehearsal`, `apply_wording_rules` and `read_role_description` read no part and never fail this way.
 1. Allocate `CheckRunId` (UUIDv7) and `started_at`. Gather the context (section B); a `PartSourceError::Unavailable` → `CHK_SOURCE_UNAVAILABLE` (retryable as given); a `ResolveError` that is not a finding (`RES_SOURCE_UNAVAILABLE`, `RES_STORE_WRITE_FAILED`) → `CHK_RESOLVER_FAILED { code, retryable }`. Resolve errors that are findings (conflict, unsettled pack, withdrawn part, cycle, unresolved reference) become findings (section D).
 2. Run the checks of the operation in the order listed in its section; collect every finding (no early stop). More than `MAX_FINDINGS_PER_RUN` → keep the first 500, add one finding `findings_truncated` (failure) and continue (*assumed here*; `CHK_TOO_MANY_FINDINGS` is returned only when the subject itself is malformed beyond reading).
 3. `passed = no Failure`. Insert the run and its findings in one transaction (section *Data Model*); a datastore error → `CHK_DATASTORE_FAILED` (the report is not returned, because an unrecorded result cannot be referenced by `check_results_ref`). Append journal record of kind `check_run_completed`, component `checker`, `{check_run_id, subject, passed, failures, warnings, tidied}`; a journal error is logged at `error` and the report is still returned (the run row is the record). The Journal's kind grammar (`^[a-z][a-z0-9_]{0,63}$`) refuses a dot, so a record kind carries no `checker.` prefix; the component names the writer.
@@ -709,13 +709,13 @@ The program fills the arguments the screens do not send: for `checker.check_inst
 32. **`reevaluate_trust`**: run on every new verified profile (the program subscribes to `OrganisationProfileService::subscribe()` and calls this). For each instance in `executable_part_subjects`, recompute step 31's decision; instances where any part moved `trusted → needs_it_approval` go to `lost` (the Package Catalogue disables them until IT approves, 04:52), the reverse to `gained`; rows updated; one journal record of kind `trust_reevaluated` with the two lists.
 33. **`check_rehearsal`** (pure): `ResultContains` — case-insensitive substring of `final_message`; `ResultHasSection` — a Markdown heading line (`#` to `######`) whose text equals `heading` ignoring case and surrounding spaces; `ToolUsed`/`ToolNotUsed` — membership in `tools_used`; `ApprovalAsked` — `approvals_asked > 0`; `NoExternalAction` — `external_actions == 0`; `ArtefactProduced` — an artefact name ending with `name_suffix`. `evidence` is one plain line ("tool Bash used 3 times"), never message content beyond 120 characters. A model-judged expectation is not an `ExpectationRule` and is never checked here (ADR-085: opinions).
 
-### H. Install, handover, dossier and package checks
+### H. Install, handover, role description and package checks
 
 34. **`check_for_install`**: subject `InstallCandidate { root_id: plan.root.id, plan_hash }`. For each `PartRef` in `plan.resolved`, resolve it through the selected source (`resolve(scope, kind, id, Some(version))`; `NotFound` → finding `installed_part_gone`) and run section C; run step 17 with the executable parts derived as step 31 from `plan.tool_policy` and the parts. `verdict` = `Failed` when any finding is a Failure other than `trust_needs_it_approval`; else `NeedsItApproval { parts }` listing the untrusted executable parts when any; else `Clean`. Record the run (step 3). No `executable_part_decisions` row is written (O137: decisions are stored by `decide_executable_parts` once the folder exists). With `agent_instance_id = Some(id)`, in the same transaction as the run, upsert `install_candidate_parts (agent_instance_id = id, plan_hash, parts = JSON of every derived executable part in derivation order, check_run_id, recorded_at = now)` (SA-CLOSE-03).
 34a. **`executable_parts(id)`**: select the `install_candidate_parts` row of `id`; none → `CHK_INSTANCE_UNKNOWN` (permanent); a value that does not parse → `CHK_DATASTORE_FAILED { retryable: false }`; else the stored list. Reads no part and needs no bound source.
 35. **`check_handover`** (ADR-092 item 2, ADR-095; codes as HandoverService.md:145): `results_readable` — one finding per result, failing when `local_only` or `readable_by_receiver == Some(false)`, `item` = the link; `contract_sections` — with a contract, resolve it as kind OutputContract (`NotFound` or `Ambiguous` → one failing finding with `item` = the identifier); read its sections (step 38); for each result with `headings`, normalise each heading as step 37 and list the required, non-derived sections absent in `missing_sections`; a result with `headings = None` fails with `item` = the link; with no contract, no `contract_sections` finding; `receiver_reachable` — one finding, passing when `receiver.reachable`. `passed` = every finding passed. Not recorded (the Handover Service keeps the passed codes on its handover record). `PartSourceError::Unavailable` → `CHK_SOURCE_UNAVAILABLE`.
-36. **`read_dossier`** (port of the earlier implementation's dossier `Reader::Parse`): `contract.kind` not OutputContract → `CHK_CONTRACT_INVALID { reason: "not_output_contract" }`; read the sections (step 38); none → `CHK_CONTRACT_INVALID { reason: "no_sections" }`.
-37. Walk `write_up` line by line: a line matching `^#{1,6}[ \t]*(.*)$` is a heading; normalise its text (lower-case, trim, each run of `[^a-z0-9]+` → `-`, trim `-`); a name that is a contract section starts (or continues) that section's block; any other name is added once to `unmatched_headings` and stops the current block. Other lines append to the current block's text; a line matching `^[ \t]*([-*]|[0-9]+\.)` adds one to its `evidence_count`. Text before the first heading is dropped. Walking the contract's sections in order: a section with no block → `missing_sections`; otherwise a `DossierSection` with `evidence_count` raised to 1 when it is 0 and the text is not blank, `low_confidence = required && evidence_count < evidenceThreshold`. The text is data: no link is followed and nothing is executed.
+36. **`read_role_description`** (port of the earlier implementation's role description `Reader::Parse`): `contract.kind` not OutputContract → `CHK_CONTRACT_INVALID { reason: "not_output_contract" }`; read the sections (step 38); none → `CHK_CONTRACT_INVALID { reason: "no_sections" }`.
+37. Walk `write_up` line by line: a line matching `^#{1,6}[ \t]*(.*)$` is a heading; normalise its text (lower-case, trim, each run of `[^a-z0-9]+` → `-`, trim `-`); a name that is a contract section starts (or continues) that section's block; any other name is added once to `unmatched_headings` and stops the current block. Other lines append to the current block's text; a line matching `^[ \t]*([-*]|[0-9]+\.)` adds one to its `evidence_count`. Text before the first heading is dropped. Walking the contract's sections in order: a section with no block → `missing_sections`; otherwise a `RoleDescriptionSection` with `evidence_count` raised to 1 when it is 0 and the text is not blank, `low_confidence = required && evidence_count < evidenceThreshold`. The text is data: no link is followed and nothing is executed.
 38. **Contract sections**: `OutputContract::read(&contract.manifest)` (Agent Model; `name` required, `meaning` default empty, `required` default false, `evidenceThreshold` default 0, `derived` default false); `AM_FIELD_SHAPE_INVALID` → `CHK_CONTRACT_INVALID { reason: "section_malformed" }`; then `.sections()`.
 39. **`check_parts`** (Release Builder): `ordin_resolver::compile_instructions(source, request)` gives the plan's lock file (a `ResolveError` becomes one stopping finding with `file = ""`, `entry` = its code, and the check returns at once; `RES_SOURCE_UNAVAILABLE` → `CHK_SOURCE_UNAVAILABLE`); resolve each lock artefact through `source` (`resolve(scope, kind, id, Some(version))`); run section C on every resolved part and section D steps 9–12 over them, with the vocabulary from `source.vocabulary(scope)`. Each finding → `PackageFinding { stop: severity == Failure, file: <the part's Markdown or YAML file holding its manifest, from `source.files(part)`>, entry: part_identifier or code, message: detail }`, in the order produced. No datastore, journal or profile access.
 
@@ -860,7 +860,7 @@ Findings are results, not errors: a failing check returns `Ok(CheckReport { pass
 | A part-reading call before `install_part_source` and without a per-request source | `Err(permanent)` | `CHK_SOURCE_NOT_BOUND` | `CheckError::SourceNotBound` |
 | `install_part_source` called a second time | `Err(permanent)` | `CHK_SOURCE_ALREADY_BOUND` | `CheckError::SourceAlreadyBound` |
 | `executable_parts` for an instance with no install check stored | `Err(permanent)` | `CHK_INSTANCE_UNKNOWN` | `CheckError::InstanceUnknown { id }` |
-| `read_dossier` given a part that is not an OutputContract, has no sections, or has a section without a name | `Err(permanent)` | `CHK_CONTRACT_INVALID` | `CheckError::ContractInvalid { reason }` (`not_output_contract`, `no_sections`, `section_malformed`) |
+| `read_role_description` given a part that is not an OutputContract, has no sections, or has a section without a name | `Err(permanent)` | `CHK_CONTRACT_INVALID` | `CheckError::ContractInvalid { reason }` (`not_output_contract`, `no_sections`, `section_malformed`) |
 
 Finding codes the Checker emits (results, Severity in brackets): the earlier implementation's verbatim — `apiversion_unknown`, `kind_unknown`, `metadata_required`, `descriptive_metadata_missing`, `vocabulary_unknown_term`, `pack_toolchain_invalid`, `id_grammar_invalid`, `loading_invalid`, `requiredpacks_invalid`, `assay_policy_invalid`, `memory_content_class_invalid`, `memory_retains_empty`, `memory_class_conflict`, `memory_retention_invalid`, `memory_store_unresolved`, `memory_cardinality`, `sync_control_loop_missing_strategy`, `sync_control_loop_retired_field`, `sync_unknown_loop_strategy`, `sync_unknown_runtime_capability`, `sync_invalid_loop_trigger`, `sync_control_loop_mode_escape`, `sync_journey_seam_unmatched`, `sync_applies_to_unbound`, `sync_applies_to_malformed`, `sync_applies_to_unsatisfiable`, `sync_pack_not_applicable`, `sync_overlay_not_applicable`, `sync_publish_gate_missing`, `sync_crew_empty`, `sync_crew_member_unresolved`, `sync_crew_loop_override_invalid`, `reference_unresolved`, `sync_unknown_supersedes_target`, `sync_duplicate_guideline_target_kind`, `sync_duplicate_vocabulary_axis`, `sync_unknown_vocabulary_term` [failure]; ordin's — `reference_ambiguous`, `lifecycle_*`, `agent_rebuild_failed`, `parts_conflict`, `fixed_packs_unsatisfied`, `job_not_covered`, `name_collision`, `trust_needs_it_approval`, `tool_not_allowed`, `format_loss`, `borrowed_apm_unsupported`, `borrowed_unreachable`, `no_place_in_agent`, `publish_gate_not_met`, `task_name_not_verb`, `text_too_long`, `date_ambiguous`, `vocabulary_term_retired`, `withdrawn_list_not_append`, `withdrawn_entry_duplicate`, `withdrawn_target_missing`, `withdrawn_digest_mismatch`, `withdrawn_reason_invalid`, `withdrawn_replacement_invalid`, `vocabulary_code_invalid`, `vocabulary_status_term_fixed`, `vocabulary_term_cited`, `installed_part_gone`, `installed_part_withdrawn`, `findings_truncated` [failure]; `deprecated_part_reused`, `bare_command_name`, `agent_stops_on_withdrawal`, `vocabulary_term_cited_elsewhere`, `repository_checked` [warning].
 
@@ -977,7 +977,7 @@ Feature: Checker
 
   Scenario: Error — a contract section without a name
     Given an OutputContract whose second section has no name
-    When read_dossier is called
+    When read_role_description is called
     Then it fails with CHK_CONTRACT_INVALID reason "section_malformed"
 
   Scenario: Error — a handover result left on this computer
@@ -992,9 +992,9 @@ Feature: Checker
     When check_handover is called
     Then contract_sections fails with missing_sections ["risks"]
 
-  Scenario: Happy path — reading a role dossier
-    Given the role-dossier contract and a write-up with the headings "Role identity" and "Triggers & inputs" and one list item under each
-    When read_dossier is called
+  Scenario: Happy path — reading a role description
+    Given the role-description contract and a write-up with the headings "Role identity" and "Triggers & inputs" and one list item under each
+    When read_role_description is called
     Then sections hold "role-identity" and "triggers-inputs", each with evidence_count 1
     And missing_sections holds the other required sections
 
@@ -1368,3 +1368,25 @@ Feature: Checker — a task's title and inputs (ADR-119)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-14 — The conversation key is checked; the role description's names (CHK-DC-1, CHK-RN-1) (ADR-142; Draft)
+
+> **Status:** Draft, 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15); the user's decision 2026-12-14 that every mention of a previous product is removed. **Mode:** greenfield. **derivedFromHld:** 0.99.15. Counterparts: AgentModel.md AM-DC-1; AuthoringService.md AB-12.
+
+- **CHK-DC-1** A WorkspaceProfile with `conversation: direct` that is named as a member of a CrewProfile fails with finding `sync_crew_member_direct` (severity `failure`, a crew cross-check beside `sync_crew_member_unresolved`), sentence: "This agent talks to the person directly, so it can't be a crew member. Remove it from the crew or remove its direct conversation." A crew never holds the conversation (OrdinHost.md OH-DC-7).
+- **CHK-RN-1 Names.** The reader of a role write-up against an OutputContract's sections is named `read_role_description`, returning `RoleDescriptionReading` with `RoleDescriptionSection` items; its module is `role_description`; the bundled OutputContract is `urn:ordin:default:output-contracts:role-description` (name "Role description", file `role-description.yaml`). These replace every earlier name in code, tests and test data, with no alias. Behaviour is unchanged.
+
+```gherkin
+Feature: CHK-DC-1 and CHK-RN-1
+  Scenario: Happy path — a direct agent alone
+    Given an agent with conversation direct and no crew naming it
+    Then no sync_crew_member_direct finding is reported
+  Scenario: Error — a direct agent in a crew
+    Given a CrewProfile naming an agent with conversation direct
+    Then a failure sync_crew_member_direct is reported with its sentence
+  Scenario: Edge — the renamed reader
+    When read_role_description reads "# Purpose\n…" against the role-description contract
+    Then it returns the same sections the earlier reader returned
+```
+
+**Gaps:** None.

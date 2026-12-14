@@ -23,6 +23,8 @@ ordin-doing-remember = remembering
 ordin-doing-write-page = writing a page
 ordin-doing-show = preparing what to show
 ordin-doing-find-files = looking for files
+# OH-WK-5: Ordin compares the cost of a crew and a workflow.
+ordin-doing-estimate-work = estimating the cost
 # OH-SIL-1: a turn of Ordin's that ended without an answer.
 ordin-turn-no-answer = I didn't get an answer back this time. Please send your message again. If it keeps happening, choose Save logs for support… in Settings › Diagnostics.
 # OH-SIL-2: a delegated task Ordin can no longer follow.
@@ -30,6 +32,17 @@ ordin-turn-no-answer-still-working = I lost track of this reply, but work is sti
 ordin-task-lost = Ordin lost track of { $agent }'s task, so its end won't be shown here. Its files are still saved in the workspace's folder.
 # OH-DR-9: Ordin's own model level is not available.
 ordin-host-level-unavailable = Ordin can't start: the model level it needs isn't available here. Check Settings › Usage, or ask whoever looks after your organisation profile.
+# OH-AU-4, OH-DR-5: why Ordin did not decide a member's question.
+ordin-host-asked-too-few-options = Ordin did not decide: the agent did not give clear options.
+ordin-host-asked-no-option-within-boundaries = Ordin did not decide: every option breaks one of this workspace's boundaries.
+ordin-host-asked-tie = Ordin did not decide: the principles do not choose between these options.
+ordin-host-asked-principles-conflict = Ordin did not decide: the principles point to different options.
+ordin-host-asked-judgement-unusable = Ordin did not decide: it could not judge the options.
+ordin-host-asked-guidelines-conflict = Ordin did not decide: its guidelines point to different options.
+ordin-host-asked-destructive = Ordin did not decide: an option can't be undone, so this is yours.
+ordin-host-asked-scope-change = Ordin did not decide: the option changes what you asked for.
+ordin-host-asked-not-covered-and-matters = Ordin did not decide: nothing it follows covers this, and it changes the result.
+ordin-host-asked-answer-limit = Ordin has answered five questions for this step, so it's asking you.
 # OH-SUB-5, KS-SUB-3: the folder of work whose subject could not be read.
 output-folder-unsorted = Unsorted
 # OH-MIN-11: the working line while Ordin uses a minutes tool.

@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (the SharePoint item types are named `SharePointItem`, `SharePointItemRef` and `SharePointVersion`, apart from the Confluence Adapter's `RemoteItem` family, so each has one name in the generated screen types) · amended 2026-01-10 (automatic Confluence publishing off where an agent that can run commands may change a linked folder, SA-WS-AUTO-01 to 03; approved by the user on 2026-01-10; G-AUTO-1 closed by ServiceApi.md SVC-AUTO-1 and ScreensModule.md SM-SF-7 and SM-SF-10, Approved by the user 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended January 2026 (a team workspace: the results folder, links from a description, waiting grants, WS-TW-1 to WS-TW-9, ADR-121; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (links filed in the own folder's folders, WS-LF-1 to WS-LF-9; Approved) · amended 2026-02-28 (the Documents tree as groups, WS-GR-1 to WS-GR-13, ADR-130; Approved) · amended 2026-12-06 (workflows may commit to their own branch, WS-CC-1 to WS-CC-6; Approved by the user 2026-12-06) · amended 2026-12-06 (one link by id, WS-LINK-1; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.99.1
+> **derivedFromHld:** 0.99.14
 > **Crate:** `ordin-workspaces` · **Build phase:** 6 · **Programs:** D P
 > **Dependencies:** File Service, Confluence Adapter, SharePoint Adapter, Jira Adapter (amended January 2026, ADR-106), Rules Engine, Journal
 
@@ -2093,10 +2093,10 @@ None.
       pub changed_at: Option<Timestamp>, // None until first saved
   }
   ```
-- **WS-PR-2 Migration step 5,** `(5, "principles", include_str!("sql/sqlite_v5.sql"))`, added to `SQLITE_MIGRATIONS`. It only adds tables, so it is not destructive and runs in every build; steps 1 to 4 are not edited. Rollback: forward-only as every step (SA-XC-07); the SQLite backup taken before migrating restores the earlier version.
+- **WS-PR-2 Migration step 9** (amended 2026-12-12, user decision "yes, amend the spec to step 9"; was step 5, which link filing took first, WS-LF-9, followed by steps 6 to 8; WS-SY-7), `(9, "principles", include_str!("sql/sqlite_v9.sql"))`, added to `SQLITE_MIGRATIONS` after step 8. It only adds tables, so it is not destructive and runs in every build; steps 1 to 8 are not edited. Rollback: forward-only as every step (SA-XC-07); the SQLite backup taken before migrating restores the earlier version.
 
   ```sql
-  -- step (5, "principles")
+  -- step (9, "principles")
   CREATE TABLE workspace_principles (
       workspace_id  TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
       kind          TEXT NOT NULL CHECK (kind IN ('principle', 'boundary')),
@@ -2137,7 +2137,8 @@ Feature: A workspace's principles and boundaries (WS-PR-1 to WS-PR-7)
     Then principles returns the same two lists in the same order
 
   Scenario: Edge case — an upgraded workspace (WS-PR-2)
-    Given a store migrated from step 4 holding one workspace
+    Given a store migrated to step 8 holding one workspace
+    When it is migrated to step 9
     Then principles returns empty lists and autonomy_on false
 
   Scenario: Error case — the switch needs a principle (WS-PR-5)
@@ -2657,7 +2658,7 @@ pub const TEAM_DOCUMENTS_FOLDER_MAX_BYTES: u64 = 524_288_000;  // 500 MiB
   );
   ```
 
-  Additive (two new tables); forward-only with the pre-migration backup (SA-XC-07). WS-PR-2 (ADR-128) names its own step 5, which `sqlite_v5.sql` already holds for link filing (WS-LF-9); ADR-128's tables take the next free step when they are built, after this one.
+  Additive (two new tables); forward-only with the pre-migration backup (SA-XC-07). WS-PR-2 (ADR-128) named step 5, which `sqlite_v5.sql` already holds for link filing (WS-LF-9); ADR-128's tables take the next free step, step 9 (WS-PR-2 as amended 2026-12-12).
 
 **Callers** (additions): every method above — the Team Knowledge Service, through the program's `TeamWorkspaces` implementation, one for one (OrdinDesktop.md DSK-TW-SY-1).
 
@@ -2702,3 +2703,27 @@ Feature: Workspace Service — copied local folders (ADR-141)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-14 — A team workspace's principles and boundaries are shared; the switch stays here (WS-PR-8) (decision 118, revision 0.99.12; TeamKnowledgeService.md TW-SY-29, TW-SY-30; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, share the principles and keep the switch personal", then "boundaries must be shared too, same rules as principles"). **derivedFromHld:** 0.99.12. Source: decision 118, ADR-141 item 10. Amends WS-PR-6; every other rule stays in force.
+
+- **WS-PR-8 Shared lists, personal switch (amends WS-PR-6).**
+  1. In a team workspace, the principles and boundaries are written to the team folder by the Team Knowledge Service (TeamKnowledgeService.md TW-SY-29) and may be replaced from it (TW-SY-30). WS-PR-6's "never shared" no longer holds for the two lists. In a workspace that is not a team workspace, nothing changes.
+  2. The switch (`workspace_autonomy`) is kept only in this computer's store and is never shared, published or sent to a team's server, as WS-PR-6 says; no sync reads or writes it.
+  3. `set_shared_principles(workspace_id, principles: Vec<String>, boundaries: Vec<String>) -> Result<WorkspacePrinciples, WorkspaceError>` replaces both lists exactly as WS-PR-4 does (same checks, same `WS_PRINCIPLES_INVALID`, `Active` only, the screens told), logs `workspaces.principles_taken_from_team { workspace_id, principles, boundaries }` (counts only) instead of `workspaces.principles_saved`, and never touches `workspace_autonomy`. It is offered to the Team Knowledge Service through its `TeamWorkspaces` port and to no command, so neither an agent nor a screen can call it.
+  4. `workspaces.set_principles` stays a person-only command (WS-PR-4); an agent still cannot change the lists or the switch.
+
+### Error Table (no new code)
+
+| Condition | Code | Retryable |
+|---|---|---|
+| The team's lists break WS-PR-4's checks | `WS_PRINCIPLES_INVALID` | No |
+
+
+## Amendment 2026-12-14 — Linked repositories named by their remote address for the team (WS-CC-7) (decision 120, revision 0.99.14; TeamKnowledgeService.md TW-SY-33; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, check and fix it"). **derivedFromHld:** 0.99.14. Source: decision 120, ADR-141 item 13. Additive to WS-CC-1 to WS-CC-6; every other rule stays in force.
+
+- **WS-CC-7 A repository's team address.**
+  1. `team_repositories(workspace_id) → [TeamRepository { source_link_id, place_id, host_name, repository, branch, display_name }]`: one entry per active `git_repository_folder` link whose folder's `origin` parses as Internal Logic 10.2 states (any host name, not only GitHub and GitLab), in the links' order. `repository` is `owner/name` without `.git`; `branch` is the branch `HEAD` names, else `main`; it never returns a path, a user part or a token.
