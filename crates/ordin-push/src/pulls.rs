@@ -934,12 +934,12 @@ impl PushService {
             Some(GitFailure::NonFastForward) => {
                 return self.team_failed(&row, "PUSH_BRANCH_MOVED").await
             }
-            Some(GitFailure::Other(message))
-                if review.is_none() && message.to_lowercase().contains("protected branch") =>
-            {
-                // PSH-SY-4: nothing was sent; the refused key is remembered as for I.4, and the Team
-                // Knowledge Service proposes the same commit for review. No needs_you_changed.
+            Some(GitFailure::Other(_)) if review.is_none() => {
+                // PSH-SY-7: any refusal of a direct team share, whatever the host's wording. Nothing
+                // was sent; the refused key is remembered as for I.4, and the Team Knowledge Service
+                // shows the push as refused. No needs_you_changed.
                 // spec: ordin-desktop/components/PushService#PSH-SY-4
+                // spec: ordin-desktop/components/PushService#PSH-SY-7
                 let mut refused = row.refused_keys.clone();
                 refused.push(key);
                 self.team_update(

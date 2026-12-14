@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (the SharePoint item types are named `SharePointItem`, `SharePointItemRef` and `SharePointVersion`, apart from the Confluence Adapter's `RemoteItem` family, so each has one name in the generated screen types) · amended 2026-01-10 (an approved item is sent only at the version the person approved: §C2, *Error Table*, *Acceptance Criteria*) · amended 2026-01-10 (no automatic update of a linked folder's copies, SA-PUSH-LINKED-01; no **Try again** and no **Update copies** for them, SA-PUSH-LINKED-02 and 03, `PUSH_COPY_LINKED`; approved by the user on 2026-01-10) · amended January 2026 (a team workspace's results and description travel by the existing team-share and published-copy paths, PS-TW-1 and PS-TW-2, ADR-121; Approved by the user January 2026)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.99.7
+> **derivedFromHld:** 0.99.8
 > **Crate:** `ordin-push` · **Build phase:** 6 · **Programs:** D P
 > **Dependencies:** Approval Service, SharePoint Adapter, Confluence Adapter, Project Service, Craft Toolkit, File Service, Journal
 
@@ -1189,3 +1189,26 @@ None.
 > **Status:** Approved by the user 2026-12-14 ("remove the separate sync approval"). **derivedFromHld:** 0.99.7. Source: decision 113, ADR-141 item 7. Additive; PSH-SY-2 stays for any caller that still raises a card.
 
 - **PSH-SY-6 `record_team_sync_consent(p: TeamSyncProposal) -> Result<ApprovalId, PushError>`.** For a consent the person gave on ordin's own screens (opening a team workspace, **Turn on syncing**). Steps: (1) a waiting team-sync card of the workspace is withdrawn; (2) the proposal is checked as PSH-SY-2's (`PUSH_REQUEST_INVALID`); (3) the Approval Service is asked for a card of action "Keep a team workspace in step", as PSH-SY-2; (4) the `team_sync_proposals` row is inserted, `proposed`; (5) the card is approved at once with `ApprovalService::decide(approve, PressOrigin::LocalScreen)`; §B then marks the row `approved` and notifies `TeamSyncDecided { approved: true }`. Logs `push.team_sync` with `step = consented`. A refusal from the Approval Service → `PUSH_APPROVAL_FAILED` with its code.
+
+## Amendment 2026-12-14 — Any refusal of a direct team share (PSH-SY-7) (decision 114, revision 0.99.8; TeamKnowledgeService.md TW-SY-25; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, option A": plan 42 Phase 1's check of the hosts' refusal wording is closed as no longer needed). **derivedFromHld:** 0.99.8. Source: decision 114, ADR-141 item 8: every share goes to the branch, and a refused push shows a plain state instead of a review. Replaces PSH-SY-4's text condition; every other rule of PSH-SY-4 stays in force.
+
+- **PSH-SY-7 Any refusal of a direct team share** (replaces PSH-SY-4's condition). In the team-share send only, when the push has no review branch, a failure classified as `GitFailure::Other` (the host's ref-update status message, or any other error Git reports that is not a non-fast-forward, a sign-in refusal, a permission refusal, an unreachable host or a timeout) → state `failed`, `result_code = "PUSH_REVIEW_REQUIRED"`, notice `TeamShareFailed { share_id, code: "PUSH_REVIEW_REQUIRED" }`, with the refused key remembered and no `needs_you_changed` event, exactly as PSH-SY-4 says. The wording of the message is no longer read: GitHub's and GitLab's refusal text for a protected branch was never verified, and the Team Knowledge Service treats the code as "the push was refused" (TW-SY-25), not as "a review is required". The code keeps its name, because it is stored in `team_share_submissions.result_code` and read by TW-SY-11.
+
+### Error Table (row amended)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A direct team-share push refused by the host for any reason other than a moved branch, a sign-in or permission refusal, an unreachable host or a timeout | notice `TeamShareFailed` | `PUSH_REVIEW_REQUIRED` | — (internal; the Team Knowledge Service shows `push_refused` and tries again at the next cycle, TW-SY-25) |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Push Service — any refusal of a direct team share (PSH-SY-7)
+
+  Scenario: Error — the host refuses with its own wording
+    Given the remote answers a direct push with "pre-receive hook declined"
+    When a team share is sent directly
+    Then TeamShareFailed is reported with PUSH_REVIEW_REQUIRED and no needs_you_changed event is appended
+```

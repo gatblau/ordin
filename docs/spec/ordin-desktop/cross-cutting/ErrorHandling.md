@@ -2736,7 +2736,7 @@ None.
 | `TEAM_WS_FOLDER_TOO_LARGE` | Team Knowledge Service | Service API | 200 (`kind: error`) | no | A local folder chosen for copying holds more than 500 MiB to copy (TW-SY-9) | ET |
 | `TEAM_WS_DOCUMENT_TOO_LARGE` | Team Knowledge Service | status problem | — | no | A copied document over 50 MiB, or one that would take its folder over 500 MiB (TW-SY-1) | ET |
 | `TEAM_WS_WORKFLOW_NOT_TAKEN` | Team Knowledge Service | status problem | — | no | A workflow file not taken in or not exported (TW-SY-1, TW-SY-2) | ET |
-| `PUSH_REVIEW_REQUIRED` | Push Service | internal | — | no | A direct team-share push refused because the branch is protected (PushService.md PSH-SY-4) | ET |
+| `PUSH_REVIEW_REQUIRED` | Push Service | internal | — | no | A direct team-share push refused by the host (PushService.md PSH-SY-4, condition amended by PSH-SY-7) | ET |
 | `WS_FOLDER_TOO_LARGE` | Workspace Service | internal | — | no | A local folder holds more than 500 MiB to copy (WorkspaceService.md WS-SY-3) | ET |
 | `WS_DOCUMENTS_FOLDER_NOT_FOUND` | Workspace Service | internal | — | no | No team documents folder with that key (WS-SY-4) | ET |
 | `TEAM_WS_AGENT_NOT_SHARED` | Team Knowledge Service | status problem | — | no | An agent's files cannot be written to the team folder (TeamKnowledgeService.md TW-SY-15) | ET |

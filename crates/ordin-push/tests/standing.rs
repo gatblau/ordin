@@ -338,6 +338,7 @@ fn pkt(line: &str) -> String {
 /// refused with GitHub's report for a protected branch.
 struct ProtectedHost {
     main: git2::Oid,
+    refusal: &'static str,
 }
 
 impl Respond for ProtectedHost {
@@ -358,7 +359,7 @@ impl Respond for ProtectedHost {
         let body = format!(
             "{}{}0000",
             pkt("unpack ok\n"),
-            pkt("ng refs/heads/main protected branch hook declined\n"),
+            pkt(&format!("ng refs/heads/main {}\n", self.refusal)),
         );
         ResponseTemplate::new(200)
             .insert_header("Content-Type", "application/x-git-receive-pack-result")
@@ -371,6 +372,17 @@ impl Respond for ProtectedHost {
 // spec: ordin-desktop/components/PushService#PSH-SY-4
 #[tokio::test]
 async fn error_a_protected_branch() {
+    refused_direct_share("protected branch hook declined").await;
+}
+
+// Scenario: Error — the host refuses with its own wording (PSH-SY-7)
+// spec: ordin-desktop/components/PushService#PSH-SY-7
+#[tokio::test]
+async fn error_the_host_refuses_with_its_own_wording() {
+    refused_direct_share("pre-receive hook declined").await;
+}
+
+async fn refused_direct_share(refusal: &'static str) {
     let stack = Stack::new().await;
     let standing = approved_standing(&stack).await;
     let t = team(&stack);
@@ -380,6 +392,7 @@ async fn error_a_protected_branch() {
     Mock::given(path_regex(r"^/acme/supplier-team\.git/"))
         .respond_with(ProtectedHost {
             main: main_of(&t.clone),
+            refusal,
         })
         .mount(&host)
         .await;
