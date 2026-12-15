@@ -1508,9 +1508,8 @@ impl ModuleRunner {
             journal,
             runs.clone(),
         ));
-        let reviewer = BundledAgent::BuilderReviewer.instance_id();
-        host.set_builder_reviewer(reviewer);
-        provider.register_reviewer_instance(reviewer);
+        // DSK-SA-1: the authoring row gives the host no reviewer instance.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-SA-1
         follow_builders(provider.clone(), packages, workspaces);
         self.modules.authoring = Some(AuthoringModules {
             interviews,

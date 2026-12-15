@@ -184,9 +184,7 @@ impl DesktopRefResolver {
     /// Whether the instance is one of the bundled agents (PackageCatalogue.md PKG-REC-1).
     fn is_bundled(id: ordin_types::AgentInstanceId) -> bool {
         use ordin_package_catalogue::BundledAgent;
-        id == BundledAgent::Ordin.instance_id()
-            || id == BundledAgent::AgentMaker.instance_id()
-            || id == BundledAgent::BuilderReviewer.instance_id()
+        id == BundledAgent::Ordin.instance_id() || id == BundledAgent::AgentMaker.instance_id()
     }
 
     /// Whether the artefact `id` belongs to `workspace_id` (DSK-REC-16).

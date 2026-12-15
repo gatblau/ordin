@@ -153,16 +153,14 @@ async fn the_held_conversation_reads_none_when_ordin_holds_it() {
 // `edge_switch_off`.
 // spec: ordin-desktop/components/AuthoringService#AB-23a
 #[tokio::test]
-async fn criterion_22_with_authoring_on_the_reviewer_is_bundled_and_the_hand_over_answered() {
+async fn criterion_22_with_authoring_on_the_hand_over_is_answered() {
     use crate::bundled::bundled_agents;
     use ordin_package_catalogue::BundledAgent;
-    assert!(bundled_agents().contains(&BundledAgent::BuilderReviewer));
+    // DSK-SA-1: the builder reviewer is no longer bundled; it comes with the agent builder.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-SA-1
     assert_eq!(
-        bundled_agents()
-            .iter()
-            .filter(|a| **a == BundledAgent::BuilderReviewer)
-            .count(),
-        1
+        bundled_agents(),
+        vec![BundledAgent::Ordin, BundledAgent::AgentMaker]
     );
     let dir = TempDir::new("authoring-switch");
     let runner = wire_all(&dir).await;
