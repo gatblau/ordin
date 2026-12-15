@@ -325,6 +325,7 @@ pub trait InspectorPort: Send + Sync {
     /// OH-DC-1: whether the agent's package declares `conversation: direct` (AM-DC-1), read from
     /// its parsed package model.
     // spec: ordin-desktop/components/OrdinHost#OH-DC-1
+    #[cfg_attr(not(feature = "authoring"), allow(dead_code))]
     async fn conversation_direct(&self, id: AgentInstanceId) -> Result<bool, DepError>;
 }
 
