@@ -177,7 +177,7 @@ memory-model-test:
 # computer; no CI job builds, signs or publishes. Each takes VERSION=<version>. release-build and
 # release-publish need TAURI_SIGNING_PRIVATE_KEY (a file path) and TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 # (see release/README.md).
-.PHONY: release publish release-check release-build release-build-windows release-build-windows-remote release-publish release-full release-test release-key-keychain memory-models gate-record
+.PHONY: release publish release-check release-build release-build-windows release-build-windows-remote release-publish release-full release-test release-key-keychain memory-models gate-record release-checks
 ## Asks once for the update key's password, checks it, then release-build and release-publish. PUBLISH=0 stops after the build.
 release:
 	scripts/release/release.sh
@@ -186,6 +186,11 @@ release:
 ## Builds nothing. Needs VERSION=<version>; RELEASE_CHANNEL=test is the default.
 publish:
 	BUILD=0 scripts/release/release.sh
+
+## Every check a release needs, in one command from the Mac: the gate on the test server and the Windows
+## journeys at the same time, then both records shared with origin and the test server. See scripts/release/checks.sh.
+release-checks:
+	scripts/release/checks.sh
 
 ## Step 1: the gate. Builds nothing, so it needs no key. By default it checks the record that `make check`
 ## passed on this commit (gate-record); RELEASE_GATE=local runs `make check` here instead.

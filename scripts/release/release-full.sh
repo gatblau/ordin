@@ -29,7 +29,8 @@ if [ -z "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD+x}" ]; then
     printf '\n' >&2
   fi
 fi
-export TAURI_SIGNING_PRIVATE_KEY_PASSWORD RELEASE_CHANNEL VERSION
+TAURI_SIGNING_PRIVATE_KEY="${TAURI_SIGNING_PRIVATE_KEY:-$HOME/ordin-update.key}"
+export TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD RELEASE_CHANNEL VERSION
 
 # Installers from an earlier build must not ride along with this one.
 if [ -d "$OUT" ]; then
