@@ -29,7 +29,10 @@ use support::*;
 // +1 after crews.choose_differently (SVC-AU-2).
 // +1 after team_knowledge.open_review (SVC-TW-SY-6), -1 when it was retired (SVC-TW-SY-7).
 // Two more with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9).
-const ROWS: usize = if cfg!(feature = "minutes") { 531 } else { 511 };
+// Eight more with `authoring` (the six builder rows, ordin.return_to_ordin and ordin.held_conversation,
+// SVC-AB-1, SVC-AB-2, SVC-AB-5).
+const ROWS: usize = (if cfg!(feature = "minutes") { 531 } else { 511 })
+    + if cfg!(feature = "authoring") { 8 } else { 0 };
 
 fn approval_press() -> Value {
     json!({"card_ref": "q8Zt3VxN0pLk2mRb7sYw1A", "decision": "approve"})

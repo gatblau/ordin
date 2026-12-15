@@ -197,6 +197,15 @@ pub enum ServiceEvent {
         place_id: PlaceId,
         folders: Vec<String>,
     },
+    /// Who holds a workspace's conversation: the agent's name (1–120 characters) when Ordin has
+    /// handed it to an agent, none when it came back to Ordin. Emitted by the Ordin Host on hand-over
+    /// and return (OrdinHost.md OH-DC-2, OH-DC-5); an older client ignores the kind.
+    // spec: ordin-desktop/components/ServiceApi#SVC-AB-3
+    ConversationHeldChanged {
+        workspace_id: WorkspaceId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agent_name: Option<String>,
+    },
 }
 
 /// The state `ordin_turn_changed` carries (SVC-WK-1).
@@ -302,6 +311,7 @@ impl ServiceEvent {
             ServiceEvent::OrdinTurnChanged { .. } => EventKind::OrdinTurnChanged,
             ServiceEvent::KnowledgePagesChanged { .. } => EventKind::KnowledgePagesChanged,
             ServiceEvent::PlaceChanged { .. } => EventKind::PlaceChanged,
+            ServiceEvent::ConversationHeldChanged { .. } => EventKind::ConversationHeldChanged,
         }
     }
 
@@ -396,6 +406,10 @@ impl ServiceEvent {
                 (1..=50).contains(&folders.len())
                     && (folders.len() == 1 || !folders.iter().any(|f| f == "*"))
             }
+            // SVC-AB-3: the agent's name as the Ordin Host stores it, 1–120 characters.
+            ServiceEvent::ConversationHeldChanged { agent_name, .. } => agent_name
+                .as_ref()
+                .is_none_or(|n| (1..=120).contains(&n.chars().count())),
             _ => true,
         };
         if ok {

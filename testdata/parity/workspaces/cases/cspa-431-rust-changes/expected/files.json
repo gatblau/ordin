@@ -8,8 +8,8 @@
   "urn:ordin:default:memories:project@1.0.0": [
     "project.yaml"
   ],
-  "urn:ordin:default:output-contracts:role-dossier@1.0.0": [
-    "role-dossier.yaml"
+  "urn:ordin:default:output-contracts:role-description@1.0.0": [
+    "role-description.yaml"
   ],
   "urn:ordin:default:overlays:language:es@1.0.0": [
     "es.md"

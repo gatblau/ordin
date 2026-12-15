@@ -236,6 +236,8 @@ pub(crate) async fn conversations_of(
 pub(crate) struct MessageRow {
     pub seq: u32,
     pub author: MessageAuthor,
+    /// OH-DC-3: the agent's display name when `author` is `Agent`.
+    pub agent_name: Option<String>,
     pub kind: Option<String>,
     pub text: String,
     pub block_id: Option<BlockId>,
@@ -251,11 +253,27 @@ pub(crate) async fn insert_message(
     block_id: Option<BlockId>,
     at: Timestamp,
 ) -> Result<u32, sqlx::Error> {
+    insert_message_by(c, conversation_id, author, None, kind, text, block_id, at).await
+}
+
+/// [`insert_message`] with the agent's display name of a message by `Agent` (OH-DC-3).
+// spec: ordin-desktop/components/OrdinHost#OH-DC-3
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn insert_message_by(
+    c: &mut Conn,
+    conversation_id: ConversationId,
+    author: MessageAuthor,
+    agent_name: Option<&str>,
+    kind: Option<&str>,
+    text: &str,
+    block_id: Option<BlockId>,
+    at: Timestamp,
+) -> Result<u32, sqlx::Error> {
     // One statement: the next `seq` is read and written atomically, so two writers of the same
     // conversation (a reply and the person's message) never take the same number.
     let next: i64 = sqlx::query_scalar(
-        "INSERT INTO ordin_messages (conversation_id, seq, author, kind, text, block_id, at) \
-         SELECT ?1, coalesce(max(seq), 0) + 1, ?2, ?3, ?4, ?5, ?6 FROM ordin_messages WHERE conversation_id = ?1 \
+        "INSERT INTO ordin_messages (conversation_id, seq, author, kind, text, block_id, at, agent_name) \
+         SELECT ?1, coalesce(max(seq), 0) + 1, ?2, ?3, ?4, ?5, ?6, ?7 FROM ordin_messages WHERE conversation_id = ?1 \
          RETURNING seq",
     )
     .bind(conversation_id.to_string())
@@ -264,6 +282,7 @@ pub(crate) async fn insert_message(
     .bind(text)
     .bind(block_id.map(|b| b.to_string()))
     .bind(at.to_wire())
+    .bind(agent_name)
     .fetch_one(&mut *c)
     .await?;
     Ok(u32::try_from(next).unwrap_or(u32::MAX))
@@ -274,6 +293,7 @@ fn message_from(row: &sqlx::sqlite::SqliteRow) -> Result<MessageRow, sqlx::Error
     Ok(MessageRow {
         seq: u32::try_from(row.try_get::<i64, _>("seq")?).unwrap_or(0),
         author: from_word(&row.try_get::<String, _>("author")?)?,
+        agent_name: row.try_get("agent_name")?,
         kind: row.try_get("kind")?,
         text: row.try_get("text")?,
         block_id: block.as_deref().map(id).transpose()?,
@@ -286,7 +306,7 @@ pub(crate) async fn messages(
     conversation_id: ConversationId,
 ) -> Result<Vec<MessageRow>, sqlx::Error> {
     sqlx::query(
-        "SELECT seq, author, kind, text, block_id, at FROM ordin_messages WHERE conversation_id = ? ORDER BY seq",
+        "SELECT seq, author, agent_name, kind, text, block_id, at FROM ordin_messages WHERE conversation_id = ? ORDER BY seq",
     )
     .bind(conversation_id.to_string())
     .fetch_all(&mut *c)
@@ -301,7 +321,7 @@ pub(crate) async fn message_of_block(
     c: &mut Conn,
     block_id: BlockId,
 ) -> Result<Option<MessageRow>, sqlx::Error> {
-    sqlx::query("SELECT seq, author, kind, text, block_id, at FROM ordin_messages WHERE block_id = ? ORDER BY seq LIMIT 1")
+    sqlx::query("SELECT seq, author, agent_name, kind, text, block_id, at FROM ordin_messages WHERE block_id = ? ORDER BY seq LIMIT 1")
         .bind(block_id.to_string())
         .fetch_optional(&mut *c)
         .await?
@@ -1061,5 +1081,87 @@ pub(crate) async fn prune(
 pub(crate) fn message_kind_word(kind: MessageKind) -> &'static str {
     match kind {
         MessageKind::SlackTurn => "slack_turn",
+        MessageKind::DirectStart => "direct_start",
+        MessageKind::DirectEnd => "direct_end",
     }
+}
+
+// ---------------------------------------------------------------- held conversations (OH-DC-2)
+
+// spec: ordin-desktop/components/OrdinHost#OH-DC-2
+pub(crate) async fn put_held(
+    c: &mut Conn,
+    workspace_id: WorkspaceId,
+    held: &crate::types::HeldConversation,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO ordin_held (workspace_id, agent_instance_id, agent_name, run_id, since) \
+         VALUES (?, ?, ?, ?, ?)",
+    )
+    .bind(workspace_id.to_string())
+    .bind(held.agent_instance_id.to_string())
+    .bind(&held.agent_name)
+    .bind(held.run_id.to_string())
+    .bind(held.since.to_wire())
+    .execute(&mut *c)
+    .await?;
+    Ok(())
+}
+
+// spec: ordin-desktop/components/OrdinHost#OH-DC-5
+pub(crate) async fn delete_held(
+    c: &mut Conn,
+    workspace_id: WorkspaceId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM ordin_held WHERE workspace_id = ?")
+        .bind(workspace_id.to_string())
+        .execute(&mut *c)
+        .await?;
+    Ok(())
+}
+
+/// OH-DC-7: every held conversation, read at start.
+// spec: ordin-desktop/components/OrdinHost#OH-DC-7
+pub(crate) async fn held_all(
+    c: &mut Conn,
+) -> Result<Vec<(WorkspaceId, crate::types::HeldConversation)>, sqlx::Error> {
+    sqlx::query(
+        "SELECT workspace_id, agent_instance_id, agent_name, run_id, since FROM ordin_held \
+         ORDER BY since",
+    )
+    .fetch_all(&mut *c)
+    .await?
+    .iter()
+    .map(|row| {
+        Ok((
+            id(&row.try_get::<String, _>("workspace_id")?)?,
+            crate::types::HeldConversation {
+                agent_instance_id: id(&row.try_get::<String, _>("agent_instance_id")?)?,
+                agent_name: row.try_get("agent_name")?,
+                run_id: id(&row.try_get::<String, _>("run_id")?)?,
+                since: ts(&row.try_get::<String, _>("since")?)?,
+            },
+        ))
+    })
+    .collect()
+}
+
+/// OH-DC-5 step 3: the held agent's last message in the workspace since the hand-over.
+// spec: ordin-desktop/components/OrdinHost#OH-DC-5
+pub(crate) async fn last_agent_message(
+    c: &mut Conn,
+    workspace_id: WorkspaceId,
+    agent_name: &str,
+    since: Timestamp,
+) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT m.text FROM ordin_messages m JOIN ordin_conversations c ON c.id = m.conversation_id \
+         WHERE c.workspace_id = ? AND m.author = 'agent' AND m.agent_name = ? AND m.at >= ? \
+         ORDER BY m.at DESC, m.seq DESC LIMIT 1",
+    )
+    .bind(workspace_id.to_string())
+    .bind(agent_name)
+    .bind(since.to_wire())
+    .fetch_optional(&mut *c)
+    .await
 }

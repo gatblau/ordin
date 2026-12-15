@@ -10512,9 +10512,9 @@ Feature: Screens — minutes shared one meeting at a time (SM-TW-SY-17)
 ```
 
 
-## Amendment 2026-12-14 — Talking to the agent builder; its descriptions and runs (SM-AB-1 to SM-AB-6) (ADR-142; Draft)
+## Amendment 2026-12-14 — Talking to the agent builder; its descriptions and runs (SM-AB-1 to SM-AB-6) (ADR-142; Approved)
 
-> **Status:** Draft, 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15). **Mode:** greenfield. **derivedFromHld:** 0.99.15. Follows the UX guidelines (`docs/design/ordin-desktop/11-ux-guidelines.md` §4: one main action per screen). Counterparts: ServiceApi.md SVC-AB-1 to SVC-AB-4.
+> **Status:** Draft, 2026-12-14; Approved by the user 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15). **Mode:** greenfield. **derivedFromHld:** 0.99.15. Follows the UX guidelines (`docs/design/ordin-desktop/11-ux-guidelines.md` §4: one main action per screen). Counterparts: ServiceApi.md SVC-AB-1 to SVC-AB-4.
 
 - **SM-AB-1 Who is speaking.** In the conversation panel a message with author `agent` shows the agent's name above it, in place of "Ordin", and the agent's icon. Ordin's and the person's messages are unchanged.
 - **SM-AB-2 The held bar.** While `conversation_held_changed` names an agent, a bar above the message box reads "Talking to { $agent }" with one button, **Back to Ordin**, which calls `ordin.return_to_ordin`. The bar disappears when the event carries no name.
@@ -10540,3 +10540,29 @@ Feature: SM-AB
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-15 — The held bar after a reload; where a builder run is opened (SM-AB-7, SM-AB-8) (ADR-142; Approved)
+
+> **Status:** Approved, 2026-12-15. **Mode:** code-evidence. **derivedFromHld:** 0.99.15. Follows the UX guidelines (`docs/design/ordin-desktop/11-ux-guidelines.md` §4: UX-A14, every node has its own actions; UX-A15, choosing opens a screen). Counterparts: ServiceApi.md SVC-AB-1, SVC-AB-5.
+
+- **SM-AB-7 The held bar after a reload (amends SM-AB-2).** Each time a workspace's conversation is read (`ordin.read_conversation`, step 5 of SM-CC-4), the screens also call `ordin.held_conversation` for the workspace: an `agent_name` draws the held bar and the placeholder of SM-AB-3 at once; none removes them. A backend that does not answer the command leaves the bar as the events set it.
+- **SM-AB-8 Where a builder run is opened (completes SM-AB-5).** A builder run is a task of the agent builder. In the workspace tree, under the node of an installed agent whose identifier is `urn:ordin:default:workspaces:agent-builder`, after its task forms, one row per builder run of the workspace (`authoring.builder_runs`, read when the node opens and whenever the workspace changes), drawn with the task icon as "<operation> · <status>" (`builder-run-row`; the operation in plain words, `builder-operation-<operation>`, and the status, `builder-run-status-<status>`). Choosing a row opens the run's screen `builder-run:<run id>` (SM-AB-5) and brings it to the front; it writes nothing to the conversation. No other agent's node reads builder runs.
+
+All new strings are localised in the four catalogues (en-GB, de-DE, es-ES, fr-FR). A skill is called an "ability" in person-facing text, as everywhere in the screens.
+
+```gherkin
+Feature: SM-AB-7, SM-AB-8
+  Scenario: Happy path — the bar after a reload
+    Given the agent builder holds the conversation
+    When the conversation is drawn again after the window reloads
+    Then the bar reads "Talking to Agent builder" before any event arrives
+  Scenario: Happy path — a run from the tree
+    Given the workspace has a stopped build run
+    When the person opens the agent builder's node and chooses "Build an agent · Stopped"
+    Then the run's screen opens in front
+  Scenario: Edge — another agent
+    When the person opens another agent's node
+    Then no builder run is read or drawn
+```
+
+**Gaps:** SM-AB-4's state marks on a saved description are not drawn: a saved description is a Markdown file in the Documents tree, and no command maps that file back to its description's sections. Open until a command does.

@@ -450,6 +450,16 @@ pub(crate) fn specs(desk: Option<Value>) -> Vec<ToolSpec> {
         ("keep_dashboard", "Keep a report as a dashboard the person can refresh: the one titled report, else the most recent.", "keep_dashboard(name: text, report?: \"<report title>\")", "Can keep a report as a dashboard when you ask.", schema::<KeepDashboardArgs>()),
         ("change_setting", "Change one of the person's settings when they ask for it in words.", "change_setting(setting: \"tone\"|\"register\"|\"length\"|\"name_to_use\"|\"interface_language\", value | locale + name)", "Can change how it talks to you and your language when you ask.", change_setting_schema()),
     ];
+    // OH-DC-1: only under the `authoring` switch.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-1
+    #[cfg(feature = "authoring")]
+    list.push((
+        "hand_to_agent",
+        "Hand the conversation to an agent that talks with the person directly, once the person agrees.",
+        "hand_to_agent(agent, brief)",
+        "Can hand the conversation to an agent that talks with you directly.",
+        schema::<HandToAgentArgs>(),
+    ));
     // spec: ordin-desktop/components/OrdinHost#OH-MIN-2
     #[cfg(feature = "minutes")]
     list.push((
@@ -844,6 +854,14 @@ impl ToolProvider for OrdinTools {
                 }
                 Ok(())
             }
+            // OH-DC-1: `brief` follows OH-DR-8.
+            // spec: ordin-desktop/components/OrdinHost#OH-DC-1
+            #[cfg(feature = "authoring")]
+            "hand_to_agent" => {
+                let h: HandToAgentArgs = typed(a)?;
+                len("/brief", &h.brief, 1, 8_000)?;
+                quotes_the_person(&h.brief)
+            }
             "propose_workflow_run" => typed::<ProposeWorkflowRunArgs>(a).map(|_| ()),
             // OH-TRI-3: the shape only; a value out of range answers OH_INPUT_INVALID from the call.
             "estimate_work" => typed::<EstimateWorkArgs>(a).map(|_| ()),
@@ -967,6 +985,11 @@ pub(crate) enum Stage {
     Repository,
     /// OH-ACC-2: the folders, `(place, link name)`, the agent needs to read; **Allow** grants them.
     Folders(Vec<(ordin_types::PlaceId, String)>),
+    /// OH-DC-2: the task run of an agent that takes the conversation; started as `delegate` starts
+    /// one, and not followed by `follow_task`. Never kept with a question.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-2
+    #[cfg_attr(not(feature = "authoring"), allow(dead_code))]
+    Direct,
 }
 
 /// OH-TF-7: the stage a kept delegation failed at, for the log.
@@ -977,6 +1000,7 @@ fn stage_name(stage: &Stage) -> &'static str {
         Stage::Estimate => "estimate",
         Stage::Repository => "repository",
         Stage::Folders(_) => "folders",
+        Stage::Direct => "direct",
     }
 }
 
@@ -1076,6 +1100,9 @@ impl OrdinHost {
         }
         match tool {
             "delegate" => self.delegate(ws, typed(&a).map_err(bad)?).await,
+            // spec: ordin-desktop/components/OrdinHost#OH-DC-1
+            #[cfg(feature = "authoring")]
+            "hand_to_agent" => self.hand_to_agent(ws, typed(&a).map_err(bad)?).await,
             "finish" => {
                 let f: FinishArgs = typed(&a).map_err(bad)?;
                 self.crew_call(
@@ -3395,6 +3422,14 @@ impl OrdinHost {
             }
             self.log_task_started(ws, d.agent, run_id, form);
         }
+        // OH-DC-2: the held run is followed by `follow_held`, never by `follow_task`.
+        // spec: ordin-desktop/components/OrdinHost#OH-DC-2
+        if matches!(d.stage, Stage::Direct) {
+            return Delegated8::Started {
+                run_id,
+                name: d.name,
+            };
+        }
         let eligible =
             d.args.artefacts.is_empty() && d.args.code_in.is_none() && d.args.form.is_none();
         // spec: ordin-desktop/components/OrdinHost#OH-MENU-2
@@ -4244,7 +4279,7 @@ impl OrdinHost {
             }
             Stage::Reuse if text == "Ask again" => Some(self.start_task(d.clone()).await),
             Stage::Estimate if text == "Start" => Some(self.start_task(d.clone()).await),
-            Stage::Reuse | Stage::Estimate => None,
+            Stage::Reuse | Stage::Estimate | Stage::Direct => None,
             // OH-TF-1 step 7 (c): the start continues from (c) with the repository chosen.
             Stage::Repository => {
                 let mut d = d.clone();

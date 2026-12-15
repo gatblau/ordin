@@ -150,6 +150,53 @@ conv-turn-failed = Ordin konnte diesmal keine Antwort erhalten. Versuchen Sie es
 conv-header-conversation = Gespräch
 conv-resize = Gespräch in der Größe ändern
 conv-send = Senden
+# SM-AB-1: über der Nachricht eines Agenten, dessen Name nicht bekannt ist.
+conv-agent-speaker = Agent
+# SM-AB-2: die Leiste über dem Nachrichtenfeld, solange ein Agent das Gespräch führt.
+conv-talking-to = Sie sprechen mit { $agent }
+conv-back-to-ordin = Zurück zu { $coordinator }
+# SM-AB-3: das Nachrichtenfeld, solange ein Agent das Gespräch führt.
+conv-answer-agent = { $agent } antworten…
+# SM-AB-5: ein Agentenbau.
+builder-run-title = Ein Agent wird gebaut
+builder-run-round = Runde { $round } von { $cap }
+builder-run-status-drafting = Im Entwurf
+builder-run-status-reviewing = Wird geprüft
+builder-run-status-passed = Bestanden
+builder-run-status-stopped = Angehalten
+builder-run-status-abandoned = Abgebrochen
+builder-stop-round-cap = Alle Runden sind verbraucht, und einige Prüfungen schlagen noch fehl.
+builder-stop-repeated-failure = Dieselbe Prüfung ist zweimal hintereinander fehlgeschlagen.
+builder-stop-missing-fact = Es fehlt eine Angabe, die nur Sie machen können.
+builder-stop-reviewer-unavailable = Der Prüfer hat nicht rechtzeitig geantwortet.
+builder-stop-person-refused = Sie haben sich entschieden, nicht weiterzumachen.
+builder-stop-incomplete-description = Die Beschreibung ist noch nicht fertig.
+builder-stop-authority-conflict = Die Beschreibung sagt zwei verschiedene Dinge darüber, was der Agent darf.
+builder-run-verdicts = Prüfungen
+builder-verdict-pass = Bestanden
+builder-verdict-fail = Fehlgeschlagen
+builder-run-failing = Schlagen noch fehl
+builder-run-waived = Erlassen
+builder-waive = Erlassen
+builder-waive-title = Diese Prüfung erlassen?
+builder-waive-body = Der Agent wird ohne sie angenommen.
+builder-run-read-report = Bericht lesen
+builder-run-report = Bericht
+# SM-AB-6: der Vorschlag einer Verbesserung.
+builder-proposals = Vorgeschlagene Änderungen
+builder-proposal-applied = Übernommen
+builder-proposal-cannot = Nicht möglich: { $reason }
+builder-apply-ticked = Angehakte Änderungen übernehmen
+# SM-AB-5: the agent builder's runs under its node in the tree, each opening its run screen.
+builder-runs = Läufe des Agentenbauers
+builder-run-row = { $operation } · { $status }
+builder-operation-build = Agent bauen
+builder-operation-build-skill = Fähigkeit bauen
+builder-operation-review = Agent prüfen
+builder-operation-fix = Agent reparieren
+builder-operation-import = Agent übernehmen
+builder-operation-improve = Agent verbessern
+builder-operation-add-skill = Fähigkeit hinzufügen
 # SM-CV-1: wird vor der eigenen Nachricht der Person im Gespräch vorgelesen (Bildschirmleser).
 conv-you-said = Sie haben geschrieben
 conv-summarise = Zusammenfassen

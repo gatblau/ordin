@@ -1,0 +1,598 @@
+{
+  "$defs": {
+    "AcceptProposalInput": {
+      "additionalProperties": false,
+      "description": "`authoring.accept_proposal`: the entries of an improve run's proposal the person ticked (AB-20).",
+      "properties": {
+        "entries": {
+          "items": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "run": {
+          "$ref": "#/$defs/BuilderRunId"
+        }
+      },
+      "required": [
+        "run",
+        "entries"
+      ],
+      "type": "object"
+    },
+    "AuthoringWorkspace": {
+      "description": "`authoring.descriptions` and `authoring.builder_runs`: the workspace whose list is read.",
+      "format": "uuid",
+      "type": "string"
+    },
+    "BuilderOperation": {
+      "enum": [
+        "build",
+        "build_skill",
+        "review",
+        "fix",
+        "import",
+        "improve",
+        "add_skill"
+      ],
+      "type": "string"
+    },
+    "BuilderRunId": {
+      "description": "A builder run's identifier, owned by the Authoring Service.",
+      "format": "uuid",
+      "type": "string"
+    },
+    "BuilderRunStatus": {
+      "enum": [
+        "drafting",
+        "reviewing",
+        "passed",
+        "stopped",
+        "abandoned"
+      ],
+      "type": "string"
+    },
+    "BuilderRunSummary": {
+      "description": "One row of `authoring.builder_runs`, newest first.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/BuilderRunId"
+        },
+        "operation": {
+          "$ref": "#/$defs/BuilderOperation"
+        },
+        "round": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/BuilderRunStatus"
+        },
+        "stop_reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BuilderStopReason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updated_at": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "id",
+        "operation",
+        "status",
+        "round",
+        "updated_at"
+      ],
+      "type": "object"
+    },
+    "BuilderRunView": {
+      "description": "`authoring.builder_run`, `authoring.waive`, `authoring.accept_proposal`: status, stop reason,\nround, round cap, the latest round's verdicts, the open failures, the waivers, the proposal and\nthe rendered report (SVC-AB-4).",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/BuilderRunId"
+        },
+        "open_failures": {
+          "description": "The failing verdicts no waiver covers.",
+          "items": {
+            "$ref": "#/$defs/PartVerdict"
+          },
+          "type": "array"
+        },
+        "operation": {
+          "$ref": "#/$defs/BuilderOperation"
+        },
+        "proposals": {
+          "items": {
+            "$ref": "#/$defs/ProposalEntry"
+          },
+          "type": "array"
+        },
+        "report": {
+          "description": "The run report, Markdown (AuthoringService.md AB-22).",
+          "type": "string"
+        },
+        "round": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "round_cap": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/BuilderRunStatus"
+        },
+        "stop_reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BuilderStopReason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "verdicts": {
+          "description": "The verdicts of the latest round.",
+          "items": {
+            "$ref": "#/$defs/PartVerdict"
+          },
+          "type": "array"
+        },
+        "waivers": {
+          "items": {
+            "$ref": "#/$defs/Waiver"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "operation",
+        "status",
+        "round",
+        "round_cap",
+        "verdicts",
+        "open_failures",
+        "waivers",
+        "proposals",
+        "report"
+      ],
+      "type": "object"
+    },
+    "BuilderStopReason": {
+      "description": "Why a builder run, or an interview, stopped (AuthoringService.md AB-17).",
+      "enum": [
+        "round_cap",
+        "repeated_failure",
+        "missing_fact",
+        "reviewer_unavailable",
+        "person_refused",
+        "incomplete_description",
+        "authority_conflict"
+      ],
+      "type": "string"
+    },
+    "DescriptionId": {
+      "description": "A description's identifier, owned by the Authoring Service.",
+      "format": "uuid",
+      "type": "string"
+    },
+    "DescriptionItemView": {
+      "description": "One item of a section: its evidence reference (`\"<section>.<n>\"`) and text.",
+      "properties": {
+        "evidence": {
+          "type": "string"
+        },
+        "superseded_by": {
+          "description": "The reference of the item that replaced this one; absent while it stands.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence",
+        "text"
+      ],
+      "type": "object"
+    },
+    "DescriptionKind": {
+      "enum": [
+        "role",
+        "duty"
+      ],
+      "type": "string"
+    },
+    "DescriptionSectionView": {
+      "description": "One section of a description: its key, state and items (SVC-AB-4).",
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/DescriptionItemView"
+          },
+          "type": "array"
+        },
+        "key": {
+          "description": "The section's snake_case key, for example `voice`.",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/SectionState"
+        }
+      },
+      "required": [
+        "key",
+        "state",
+        "items"
+      ],
+      "type": "object"
+    },
+    "DescriptionStatus": {
+      "enum": [
+        "interviewing",
+        "complete",
+        "stopped"
+      ],
+      "type": "string"
+    },
+    "DescriptionSummary": {
+      "description": "One row of `authoring.descriptions`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/DescriptionId"
+        },
+        "kind": {
+          "$ref": "#/$defs/DescriptionKind"
+        },
+        "status": {
+          "$ref": "#/$defs/DescriptionStatus"
+        },
+        "title": {
+          "type": "string"
+        },
+        "updated_at": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "status",
+        "updated_at"
+      ],
+      "type": "object"
+    },
+    "DescriptionView": {
+      "description": "`authoring.description`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/DescriptionId"
+        },
+        "kind": {
+          "$ref": "#/$defs/DescriptionKind"
+        },
+        "sections": {
+          "items": {
+            "$ref": "#/$defs/DescriptionSectionView"
+          },
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/DescriptionStatus"
+        },
+        "stop_reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BuilderStopReason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "status",
+        "sections"
+      ],
+      "type": "object"
+    },
+    "HeldConversationView": {
+      "description": "`ordin.held_conversation`: the agent holding the conversation, absent when Ordin holds it\n(SVC-AB-5); the same name `conversation_held_changed` carries.",
+      "properties": {
+        "agent_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "OrdinHeldConversationInput": {
+      "additionalProperties": false,
+      "description": "`ordin.held_conversation`: the workspace whose held conversation is read (SVC-AB-5).",
+      "properties": {
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id"
+      ],
+      "type": "object"
+    },
+    "OrdinReturnToOrdinInput": {
+      "additionalProperties": false,
+      "description": "`ordin.return_to_ordin`: **Back to Ordin** (SVC-AB-2).",
+      "properties": {
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id"
+      ],
+      "type": "object"
+    },
+    "PartVerdict": {
+      "description": "The reviewer's judgement of one part (or `agent`, or `description`) on one criterion.",
+      "properties": {
+        "criterion": {
+          "type": "string"
+        },
+        "feedback": {
+          "type": "string"
+        },
+        "part": {
+          "type": "string"
+        },
+        "pass": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "part",
+        "criterion",
+        "pass",
+        "feedback"
+      ],
+      "type": "object"
+    },
+    "ProposalEntry": {
+      "description": "One entry of an improve run's proposal (AuthoringService.md AB-20).",
+      "properties": {
+        "accepted_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "entry": {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "feedback": {
+          "type": "string"
+        },
+        "part": {
+          "description": "The part the change alters; absent for an entry the builder cannot act on.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "description": "Why the builder cannot act on the entry.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "entry",
+        "feedback"
+      ],
+      "type": "object"
+    },
+    "SectionState": {
+      "description": "The state mark of a description's section (ScreensModule.md SM-AB-4).",
+      "enum": [
+        "missing",
+        "partial",
+        "complete"
+      ],
+      "type": "string"
+    },
+    "WaiveInput": {
+      "additionalProperties": false,
+      "description": "`authoring.waive`: the person accepts one failing criterion of a settled run (AB-18).",
+      "properties": {
+        "criterion": {
+          "type": "string"
+        },
+        "part": {
+          "type": "string"
+        },
+        "run": {
+          "$ref": "#/$defs/BuilderRunId"
+        }
+      },
+      "required": [
+        "run",
+        "part",
+        "criterion"
+      ],
+      "type": "object"
+    },
+    "Waiver": {
+      "description": "A failing criterion the person accepted (AuthoringService.md AB-18).",
+      "properties": {
+        "by_person_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "criterion": {
+          "type": "string"
+        },
+        "part": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "part",
+        "criterion",
+        "by_person_at"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "x-ordin-commands": [
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/AuthoringWorkspace"
+      },
+      "ipc_name": "authoring_descriptions",
+      "name": "authoring.descriptions",
+      "rest_path": "/v1/authoring/descriptions",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/DescriptionSummary"
+        },
+        "type": "array"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/DescriptionId"
+      },
+      "ipc_name": "authoring_description",
+      "name": "authoring.description",
+      "rest_path": "/v1/authoring/description",
+      "result": {
+        "$ref": "#/$defs/DescriptionView"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/AuthoringWorkspace"
+      },
+      "ipc_name": "authoring_builder_runs",
+      "name": "authoring.builder_runs",
+      "rest_path": "/v1/authoring/builder_runs",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/BuilderRunSummary"
+        },
+        "type": "array"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/BuilderRunId"
+      },
+      "ipc_name": "authoring_builder_run",
+      "name": "authoring.builder_run",
+      "rest_path": "/v1/authoring/builder_run",
+      "result": {
+        "$ref": "#/$defs/BuilderRunView"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/WaiveInput"
+      },
+      "ipc_name": "authoring_waive",
+      "name": "authoring.waive",
+      "rest_path": "/v1/authoring/waive",
+      "result": {
+        "$ref": "#/$defs/BuilderRunView"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/AcceptProposalInput"
+      },
+      "ipc_name": "authoring_accept_proposal",
+      "name": "authoring.accept_proposal",
+      "rest_path": "/v1/authoring/accept_proposal",
+      "result": {
+        "$ref": "#/$defs/BuilderRunView"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/OrdinReturnToOrdinInput"
+      },
+      "ipc_name": "ordin_return_to_ordin",
+      "name": "ordin.return_to_ordin",
+      "rest_path": "/v1/ordin/return_to_ordin",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/OrdinHeldConversationInput"
+      },
+      "ipc_name": "ordin_held_conversation",
+      "name": "ordin.held_conversation",
+      "rest_path": "/v1/ordin/held_conversation",
+      "result": {
+        "$ref": "#/$defs/HeldConversationView"
+      },
+      "scope": "any"
+    }
+  ]
+}

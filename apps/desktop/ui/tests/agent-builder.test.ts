@@ -1,0 +1,163 @@
+// @vitest-environment happy-dom
+// Talking to the agent builder (SM-AB-1 to SM-AB-3) and a builder run's screen (SM-AB-5, SM-AB-6).
+import { flushSync, mount, unmount } from 'svelte';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+import { stripIsolates, t as rawT } from '../src/lib/i18n/fluent';
+import ConversationPanel from '../src/lib/shell/ConversationPanel.svelte';
+import { APP_KEY } from '../src/lib/shell/context';
+import { BuilderRunModel, mainAction, stopMessage } from '../src/lib/views/authoring/builder-run.svelte';
+import { event, LOCAL, ok, R1_GROUPS, settle } from './support/fake-backend';
+import { uid } from './support/ids';
+import { appWith, loadWindowCatalogue } from './support/ssr';
+import { backendWith } from './fixed-support';
+
+beforeAll(loadWindowCatalogue);
+const t = (id: string, args?: Record<string, string | number>) => stripIsolates(rawT(id, args));
+
+let drawn: ReturnType<typeof mount> | null = null;
+afterEach(() => {
+  if (drawn !== null) void unmount(drawn);
+  drawn = null;
+  document.body.innerHTML = '';
+});
+
+const WS = uid('ws');
+const RUN = uid('run-1');
+const text = (el: Element | null): string => (el?.textContent ?? '').replace(/[⁨⁩]/g, '').trim();
+
+async function flush(): Promise<void> {
+  for (let i = 0; i < 4; i++) {
+    await settle();
+    flushSync();
+  }
+}
+
+async function draw(held: string | null = null) {
+  const { app, transport } = await appWith((tr) =>
+    tr
+      .on('ordin.list_conversations', ok({ items: [], next_cursor: null }))
+      .on('ordin.return_to_ordin', ok({}))
+      .on('ordin.held_conversation', ok(held === null ? {} : { agent_name: held })),
+  );
+  app.shell.openWorkspaceTab(LOCAL, WS);
+  const target = document.createElement('div');
+  document.body.appendChild(target);
+  drawn = mount(ConversationPanel as never, { target, props: {} as never, context: new Map<unknown, unknown>([[APP_KEY, app]]) });
+  await settle(30);
+  let n = 0;
+  return { target, transport, seq: () => ++n };
+}
+
+describe('Talking to an agent (SM-AB-1 to SM-AB-3)', () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-2
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-3
+  it('the held bar comes with the agent, Back to Ordin returns, and the bar goes on the next event', async () => {
+    const { target, transport, seq } = await draw();
+    expect(target.querySelector('.held-bar')).toBeNull();
+    transport.emit(event(LOCAL, seq(), { kind: 'conversation_held_changed', workspace_id: WS, agent_name: 'Agent builder' } as never));
+    await flush();
+    expect(text(target.querySelector('.held-bar span'))).toBe('Talking to Agent builder');
+    expect(target.querySelector('textarea')?.getAttribute('placeholder')?.replace(/[⁨⁩]/g, '')).toBe('Answer Agent builder…');
+    (target.querySelector('.held-bar button') as HTMLButtonElement).click();
+    await flush();
+    expect(transport.sentOf('ordin.return_to_ordin')[0]?.input).toEqual({ workspace_id: WS });
+    transport.emit(event(LOCAL, seq(), { kind: 'conversation_held_changed', workspace_id: WS } as never));
+    await flush();
+    expect(target.querySelector('.held-bar')).toBeNull();
+    expect(target.querySelector('textarea')?.getAttribute('placeholder')).toBeNull();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-7
+  // spec: ordin-desktop/components/ServiceApi#SVC-AB-5
+  it('the held bar shows after a reload, read from ordin.held_conversation, before any event', async () => {
+    const { target, transport } = await draw('Agent builder');
+    await flush();
+    expect(transport.sentOf('ordin.held_conversation')[0]?.input).toEqual({ workspace_id: WS });
+    expect(text(target.querySelector('.held-bar span'))).toBe('Talking to Agent builder');
+  });
+
+  it('nothing held after a reload draws no bar', async () => {
+    const { target, transport } = await draw();
+    await flush();
+    expect(transport.sentOf('ordin.held_conversation')).toHaveLength(1);
+    expect(target.querySelector('.held-bar')).toBeNull();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-1
+  it("an agent's message shows the agent's name above it", async () => {
+    const { target, transport, seq } = await draw();
+    transport.emit(event(LOCAL, seq(), { kind: 'conversation_held_changed', workspace_id: WS, agent_name: 'Agent builder' } as never));
+    transport.emit(
+      event(LOCAL, seq(), { kind: 'block_shown', workspace_id: WS, block_id: uid('b-1'), block: { kind: 'message', text: 'What is the role called?', attachments: [] }, author: 'agent' } as never),
+    );
+    await flush();
+    expect(text(target.querySelector('.speaker'))).toBe('Agent builder');
+  });
+});
+
+const view = (over: Record<string, unknown> = {}) =>
+  ({
+    id: RUN,
+    operation: 'build',
+    status: 'stopped',
+    stop_reason: 'round_cap',
+    round: 3,
+    round_cap: 3,
+    verdicts: [
+      { part: 'agent', criterion: 'voice', pass: false, feedback: 'Too formal.' },
+      { part: 'agent', criterion: 'scope', pass: true, feedback: '' },
+    ],
+    open_failures: [{ part: 'agent', criterion: 'voice', pass: false, feedback: 'Too formal.' }],
+    waivers: [],
+    proposals: [],
+    report: '# Run report',
+    ...over,
+  }) as never;
+
+describe('A builder run (SM-AB-5, SM-AB-6)', () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-5
+  it('reads the run, and waives a failing check only after the confirmation', async () => {
+    const { handle, transport } = await backendWith({
+      groups: [...R1_GROUPS, 'authoring'],
+      setup: (tr) => tr.on('authoring.builder_run', ok(view())).on('authoring.waive', ok(view({ status: 'passed', stop_reason: null }))),
+    });
+    const c = new BuilderRunModel(handle, RUN);
+    await c.load();
+    expect(transport.sentOf('authoring.builder_run')[0]?.input).toBe(RUN);
+    expect(t('builder-run-round', { round: 3, cap: 3 })).toBe('Round 3 of 3');
+    expect(t(stopMessage('round_cap'))).toBe('Every round is used and some checks still fail.');
+    expect(mainAction(c.view!)).toBe('report');
+    await c.waive();
+    expect(transport.sentOf('authoring.waive')).toHaveLength(0);
+    c.askWaive({ part: 'agent', criterion: 'voice', pass: false, feedback: 'Too formal.' });
+    await c.waive();
+    expect(transport.sentOf('authoring.waive')[0]?.input).toEqual({ run: RUN, part: 'agent', criterion: 'voice' });
+    expect(c.view!.status).toBe('passed');
+    expect(c.asking).toBeNull();
+    expect(t('builder-waive-title')).toBe('Waive this check?');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-6
+  it('applies only the ticked entries of a proposal', async () => {
+    const proposals = [
+      { entry: 1, feedback: 'Shorter answers', part: 'voice' },
+      { entry: 2, feedback: 'Add a check', part: 'rules' },
+      { entry: 3, feedback: 'Use the old system', reason: 'It is gone' },
+    ];
+    const { handle, transport } = await backendWith({
+      groups: [...R1_GROUPS, 'authoring'],
+      setup: (tr) => tr.on('authoring.builder_run', ok(view({ operation: 'improve', status: 'passed', stop_reason: null, proposals }))).on('authoring.accept_proposal', ok(view())),
+    });
+    const c = new BuilderRunModel(handle, RUN);
+    await c.load();
+    expect(mainAction(c.view!)).toBe('apply');
+    c.toggle(2);
+    c.toggle(1);
+    c.toggle(2);
+    c.toggle(2);
+    await c.applyTicked();
+    expect(transport.sentOf('authoring.accept_proposal')[0]?.input).toEqual({ run: RUN, entries: [1, 2] });
+    expect(c.ticked.size).toBe(0);
+  });
+});

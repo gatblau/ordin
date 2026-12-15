@@ -5953,6 +5953,7 @@ dependencies = [
 name = "ordin-authoring"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "git2",
  "ordin-agent-model",
  "ordin-catalogue",
@@ -5961,8 +5962,20 @@ dependencies = [
  "ordin-host",
  "ordin-journal",
  "ordin-mcp-front",
+ "ordin-organisation-profile",
  "ordin-push",
+ "ordin-resolver",
  "ordin-types",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "thiserror 1.0.69",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
  "zip",
 ]
 
@@ -7474,6 +7487,7 @@ dependencies = [
  "tokio-util",
  "tracing",
  "url",
+ "uuid",
 ]
 
 [[package]]

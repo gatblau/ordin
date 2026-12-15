@@ -350,6 +350,7 @@ mod tests {
         );
     }
 
+    // spec: ordin-desktop/components/AgentModel#AM-FC-1
     #[test]
     fn placement() {
         let cases = [
@@ -387,6 +388,17 @@ mod tests {
                 PartKind::SystemRole,
                 "urn:ordin:a:workspaces:w:system-role",
                 "models/@a/workspaces/w/system-role.md",
+            ),
+            // AM-FC-1: a working mode is a Markdown file, a tool binding a YAML file.
+            (
+                PartKind::OperatingMode,
+                "urn:ordin:a:rules:modes:observe",
+                "models/@a/rules/modes/observe.md",
+            ),
+            (
+                PartKind::ToolBinding,
+                "urn:ordin:a:tool-bindings:jira",
+                "models/@a/tool-bindings/jira.yaml",
             ),
         ];
         for (kind, id, path) in cases {

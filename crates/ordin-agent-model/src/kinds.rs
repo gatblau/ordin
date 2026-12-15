@@ -128,15 +128,17 @@ const fn row(
 // constituent.
 // Each overlay has its directory (`overlays/brand`); `kind_dir` is None for SystemRole only.
 // *Internal Logic* 1 fills the array in the table's order, which `all_kinds()` keeps.
+// OperatingMode is a Markdown file and ToolBinding a YAML file (amendment 2026-12-15).
+// spec: ordin-desktop/components/AgentModel#AM-FC-1
 #[rustfmt::skip]
 static TABLE: [KindInfo; 25] = [
     row(PartKind::SystemRole, &["system-role"], None, Constituent, AlwaysOn, false, false, Some(MarkdownFile), true, "part-kind-role"),
     row(PartKind::Rule, &["rule"], Some("rules"), Constituent, AlwaysOn, false, true, Some(MarkdownFile), true, "part-kind-rule"),
-    row(PartKind::OperatingMode, &["operating-mode"], Some("rules"), Constituent, ModeSwitch, false, false, None, true, "part-kind-working-mode"),
+    row(PartKind::OperatingMode, &["operating-mode"], Some("rules"), Constituent, ModeSwitch, false, false, Some(MarkdownFile), true, "part-kind-working-mode"),
     row(PartKind::Skill, &["skill"], Some("skills"), Constituent, OnDemand, false, true, Some(SkillDirectory), true, "part-kind-ability"),
     row(PartKind::Command, &["command"], Some("commands"), Constituent, RegisteredInvocation, false, false, Some(MarkdownFile), true, "part-kind-task"),
     row(PartKind::ContextResource, &["context-resource"], Some("context-resources"), Constituent, OnDemand, false, false, Some(MarkdownFile), true, "part-kind-reference-material"),
-    row(PartKind::ToolBinding, &["tool-binding"], Some("tool-bindings"), Constituent, Structural, false, false, None, true, "part-kind-tool"),
+    row(PartKind::ToolBinding, &["tool-binding"], Some("tool-bindings"), Constituent, Structural, false, false, Some(YamlFile), true, "part-kind-tool"),
     row(PartKind::AgentIdentity, &["agent-identity"], Some("agent-identities"), Constituent, Structural, false, false, None, false, "part-kind-not-offered"),
     row(PartKind::Capability, &["capability"], Some("capabilities"), Constituent, Structural, false, false, Some(YamlFile), true, "part-kind-group-of-abilities"),
     row(PartKind::WorkspaceProfile, &["workspace-profile"], Some("workspaces"), Root, Structural, false, false, Some(YamlInDirectory { file_name: "workspace-profile.yaml" }), true, "part-kind-agent"),

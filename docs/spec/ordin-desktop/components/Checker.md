@@ -1369,9 +1369,9 @@ Feature: Checker — a task's title and inputs (ADR-119)
 
 None.
 
-## Amendment 2026-12-14 — The conversation key is checked; the role description's names (CHK-DC-1, CHK-RN-1) (ADR-142; Draft)
+## Amendment 2026-12-14 — The conversation key is checked; the role description's names (CHK-DC-1, CHK-RN-1) (ADR-142; Approved)
 
-> **Status:** Draft, 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15); the user's decision 2026-12-14 that every mention of a previous product is removed. **Mode:** greenfield. **derivedFromHld:** 0.99.15. Counterparts: AgentModel.md AM-DC-1; AuthoringService.md AB-12.
+> **Status:** Draft, 2026-12-14; Approved by the user 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15); the user's decision 2026-12-14 that every mention of a previous product is removed. **Mode:** greenfield. **derivedFromHld:** 0.99.15. Counterparts: AgentModel.md AM-DC-1; AuthoringService.md AB-12.
 
 - **CHK-DC-1** A WorkspaceProfile with `conversation: direct` that is named as a member of a CrewProfile fails with finding `sync_crew_member_direct` (severity `failure`, a crew cross-check beside `sync_crew_member_unresolved`), sentence: "This agent talks to the person directly, so it can't be a crew member. Remove it from the crew or remove its direct conversation." A crew never holds the conversation (OrdinHost.md OH-DC-7).
 - **CHK-RN-1 Names.** The reader of a role write-up against an OutputContract's sections is named `read_role_description`, returning `RoleDescriptionReading` with `RoleDescriptionSection` items; its module is `role_description`; the bundled OutputContract is `urn:ordin:default:output-contracts:role-description` (name "Role description", file `role-description.yaml`). These replace every earlier name in code, tests and test data, with no alias. Behaviour is unchanged.

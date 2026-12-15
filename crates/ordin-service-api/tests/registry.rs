@@ -21,7 +21,10 @@ use ordin_types::error_registry::{lookup, owns_prefix};
 // +1 after crews.choose_differently (SVC-AU-2).
 // +1 after team_knowledge.open_review (SVC-TW-SY-6), -1 when it was retired (SVC-TW-SY-7).
 // Two more with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9).
-const ROWS: usize = if cfg!(feature = "minutes") { 531 } else { 511 };
+// Eight more with `authoring` (the six builder rows, ordin.return_to_ordin and ordin.held_conversation,
+// SVC-AB-1, SVC-AB-2, SVC-AB-5).
+const ROWS: usize = (if cfg!(feature = "minutes") { 531 } else { 511 })
+    + if cfg!(feature = "authoring") { 8 } else { 0 };
 
 #[test]
 fn every_code_is_registered_under_this_crate() {
@@ -124,7 +127,12 @@ fn budgets_follow_the_notes() {
     // Three more with the principles commands (SVC-AU-1). One more with crews.choose_differently
     // (SVC-AU-2). team_knowledge.open_review came (SVC-TW-SY-6) and went (SVC-TW-SY-7). Two more
     // with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9).
-    assert_eq!(others, if cfg!(feature = "minutes") { 511 } else { 493 });
+    // Eight more with the agent builder's rows (SVC-AB-1, SVC-AB-2, SVC-AB-5).
+    assert_eq!(
+        others,
+        (if cfg!(feature = "minutes") { 511 } else { 493 })
+            + if cfg!(feature = "authoring") { 8 } else { 0 }
+    );
 }
 
 #[test]
@@ -163,7 +171,10 @@ fn person_only_commands_are_catalogue_commands() {
         // Two more with workspaces.set_principles and workspaces.set_autonomy (SVC-AU-PO-1).
         // team_knowledge.open_review came (SVC-TW-SY-6) and went (SVC-TW-SY-7).
         // One more with team_knowledge.share_minutes (SVC-TW-SY-9).
-        if cfg!(feature = "minutes") { 62 } else { 55 }
+        // Three more with ordin.return_to_ordin, authoring.waive and authoring.accept_proposal
+        // (SVC-AB-2, AB-18, AB-20).
+        (if cfg!(feature = "minutes") { 62 } else { 55 })
+            + if cfg!(feature = "authoring") { 3 } else { 0 }
     );
     for name in PERSON_ONLY_COMMANDS {
         let meta = command(name).unwrap_or_else(|| panic!("{name} in the catalogue"));
@@ -175,8 +186,9 @@ fn person_only_commands_are_catalogue_commands() {
 fn schema_lists_every_command_and_event() {
     let schema = json_schemas();
     assert_eq!(schema["x-ordin-commands"].as_array().unwrap().len(), ROWS);
-    // 22, and `ordin_turn_changed` (SVC-WK-1); 25 with `place_changed` (SVC-FO-7).
-    assert_eq!(schema["x-ordin-events"].as_array().unwrap().len(), 25);
+    // 22, and `ordin_turn_changed` (SVC-WK-1); 25 with `place_changed` (SVC-FO-7); 26 with
+    // `conversation_held_changed` (SVC-AB-3).
+    assert_eq!(schema["x-ordin-events"].as_array().unwrap().len(), 26);
     for name in [
         "Block",
         "ServiceEvent",

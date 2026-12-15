@@ -1119,9 +1119,9 @@ None.
 None.
 
 
-## Amendment 2026-12-14 — The agent builder: interviews, builder runs and the independent reviewer (AB-1 to AB-24) (ADR-142; Draft)
+## Amendment 2026-12-14 — The agent builder: interviews, builder runs and the independent reviewer (AB-1 to AB-24) (ADR-142; Approved)
 
-> **Status:** Draft, 2026-12-14. Source: RFC 32 (`docs/wip/rfc/32-agent-builder.md`), HLD ADR-142 (revision 0.99.15); user decisions 2026-12-14 ("yes to all three"). **Mode:** greenfield. **derivedFromHld:** 0.99.15. Requirements cited as `AB-R-<n>` are those of RFC 32. Amends §B (gap check), §H (authoring tools) and the Service API command table; adds the interview, the description store, builder runs and the reviewer's tools. Counterparts: OrdinHost.md OH-DC-1 to OH-DC-9 (the direct conversation), AgentModel.md AM-DC-1 to AM-DC-3 (the declaration), Checker.md CHK-DC-1 and CHK-RN-1, ServiceApi.md SVC-AB-1 to SVC-AB-4, ScreensModule.md SM-AB-1 to SM-AB-6, ErrorHandling.md EH-AB-1.
+> **Status:** Draft, 2026-12-14; Approved by the user 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15); user decisions 2026-12-14 ("yes to all three"). **Mode:** greenfield. **derivedFromHld:** 0.99.15. Requirements cited as `AB-R-<n>` are those of RFC 32. Amends §B (gap check), §H (authoring tools) and the Service API command table; adds the interview, the description store, builder runs and the reviewer's tools. Counterparts: OrdinHost.md OH-DC-1 to OH-DC-9 (the direct conversation), AgentModel.md AM-DC-1 to AM-DC-3 (the declaration), Checker.md CHK-DC-1 and CHK-RN-1, ServiceApi.md SVC-AB-1 to SVC-AB-4, ScreensModule.md SM-AB-1 to SM-AB-6, ErrorHandling.md EH-AB-1.
 >
 > Evidence read: this spec's Purpose, Approach, §B (`build_plan_create`, line 688), §H (the 17 authoring tools, lines 612–634, served only to the agent maker's session, line 719), the Service API command table (lines 566–590); `crates/ordin-authoring/src/lib.rs` (1 byte: no code); `apps/desktop/Cargo.toml:27` (`authoring = ["dep:ordin-authoring"]`, off by default, line 20); `apps/desktop/src/bundled.rs:35-40` (`BundledAgent::AgentMaker` under `cfg!(feature = "authoring")`); `crates/ordin-checker/src/checker.rs:570` (the role write-up reader, renamed by CHK-RN-1).
 
@@ -1350,6 +1350,91 @@ Feature: The agent builder (AB-1 to AB-24)
 - **Performance:** every interview tool returns in under 200 ms p95 for a description of 1,000 lines; a round's fixed-code step (write, Checker, catalogue) under 5 s p95 for 40 parts.
 - **Security:** builder tools are offered only to the agent builder's agent instance and reviewer tools only to the reviewer's (MCP Front offer rule); `person_turn` comes only from the Ordin Host (OH-DC-6); secrets removed before storage (AB-5); shared documents are data (AB-8).
 - **Observability:** logs `authoring.interview { description_id, event }`, `authoring.builder_round { run_id, round, failed_parts }`, `authoring.builder_stop { run_id, reason }`, `authoring.reviewer_unavailable { run_id }`. No answer, item or part text is logged.
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-15 — The agent builder as built: package output, ports and the gaps closed (AB-8a to AB-23a) (ADR-142; Approved)
+
+> **Status:** Approved, 2026-12-15. The package output (AB-15a, AB-15b) follows the user's decision of 2026-12-15 that the builder writes the built agent's profile, working-mode files and tool-binding file. **Mode:** code-evidence (the amendment describes what `crates/ordin-authoring` and `apps/desktop` now do). **derivedFromHld:** 0.99.15. Amends AB-8, AB-12, AB-13, AB-15, AB-16, AB-19, AB-20, AB-23 and the Data Model of the amendment of 2026-12-14. Counterparts: AgentModel.md AM-FC-1 and AM-FC-2 (the file conventions and profile relation keys used here), OrdinHost.md OH-DC-13 (the reviewer's instance).
+>
+> Evidence read: `crates/ordin-authoring/src/types.rs` (`SectionKey::heading`), `crates/ordin-authoring/src/render.rs` (`file_name`), `crates/ordin-authoring/src/interview.rs` (`state`, `add_document`), `crates/ordin-authoring/src/tools.rs` (`register_builder_instance`, `register_reviewer_instance`), `crates/ordin-authoring/src/runs.rs` (`start`, `submit_parts`, `PartChecks`, `StartingVocabulary`), `crates/ordin-authoring/src/profile.rs`, `crates/ordin-authoring/src/sql/sqlite_v1.sql`; `apps/desktop/src/hosts_authoring.rs` (`DesktopResultsFolders`, `DesktopPartChecks`, `DesktopStartingVocabulary`, `follow_builders`), `apps/desktop/src/wiring.rs` (row 3.44).
+
+### Behaviour (additions and changes)
+
+- **AB-8a `instructions_found` is computed, not stored.** `interview_state` sets `instructions_found: true` when any current item whose source is `SharedDocument` contains a line addressed to the assistant (AB-8's fixed patterns). No column holds it; a resumed interview reports the same value because the excerpts are stored.
+- **AB-8b Filing a shared document.** `interview_add_document { description, name, text, filed: Vec<FiledExcerpt> }`, `FiledExcerpt { section: SectionKey, text: String }`: the builder's section suggestions arrive as `filed`, one excerpt per suggestion. Each excerpt has AB-5's secrets removed and is stored as one or more items of its section (an excerpt over 2,000 characters is split into items of at most 2,000), with `ItemSource::SharedDocument { name }`. `text` is read only for AB-8a; with `filed` empty nothing is stored and only `instructions_found` is reported. `name` is 1–120 characters after trimming, else `AUTHR_FIELDS_INVALID`; an excerpt naming a section the description's kind does not have → `AUTHR_FIELDS_INVALID`.
+- **AB-12a Section headings.** Each `##` heading of a rendered description is its `SectionKey` with every `_` replaced by a space and the first letter in capitals (`triggers_and_inputs` → "Triggers and inputs"). The headings are the same in every interface language.
+- **AB-12b The file name.** In `<title>.role-description.md` and `<title>.duty-description.md`, each `/`, `\`, `:` and control character of the title is written as `-`; every other character is kept.
+- **AB-12c The results folder.** A team workspace's description is saved in its results folder (the Workspace Service's `results_folder`). Any other workspace has no results folder; its description is saved in the workspace's own folder (`own_folder_place_id`). The program reads each workspace's folder at start and again each time the workspace is opened; a workspace whose folder cannot be read refuses the save with `AUTHR_STORE_FAILED`.
+- **AB-13a The source of a run.** `source` is the path of the agent's folder on this computer, read through the format plug-ins (FormatPlugins.md). An empty or blank `source` for `Review`, `Fix`, `Import`, `Improve` or `AddSkill` → `AUTHR_FIELDS_INVALID` at `source`.
+- **AB-15a The package a build writes.** A run whose plan holds a SystemRole and no WorkspaceProfile (a `Build`, or a `Fix` or `Import` of a source that has no profile; never `BuildSkill`, `AddSkill` or `Review`; `Improve` writes only accepted entries, AB-20) writes, every round, through the ordin format plug-in:
+  1. every submitted part at the Agent Model's placement (`part_file_path`), a working mode as a Markdown file and a tool binding as a YAML file (AgentModel.md AM-FC-1) — this item for every run that writes parts;
+  2. a **WorkspaceProfile** composed by fixed code, never drafted by the builder, at `models/@<publisher>/workspaces/<slug>/workspace-profile.yaml`. Its identifier is the workspace the system role sits in (`urn:ordin:<publisher>:workspaces:<slug>:system-role` → `urn:ordin:<publisher>:workspaces:<slug>`), else one minted from its name under the system role's publisher (`local` without one). `metadata`: `name` = the description's title (without a description, the system role's `name`; "Agent" when that is empty), `description` = the first current `identity` item (without a description, the system role's `description`), at most 2,000 characters, `version` `1.0.0`, `status` `draft`, `category` and `audience` copied from the system role's `metadata`, where the builder drafts them. Body: `systemRole`, then the latest part of every planned name, in plan order, under the relation key the Agent Model gives its kind (AgentModel.md AM-FC-2: Rule → `defaultRules`, ControlLoop → `controlLoop`, OperatingMode → `allowedOperatingModes`, Skill → `skills`, Command → `commands`, ContextResource → `contextResources`, ToolBinding → `toolBindings`, OutputContract → `outputContracts`); an Evaluation is not listed. `defaultMode` is the first working mode in plan order. `toolPermissions` is AB-15b's;
+  3. the bundled catalogue's Vocabulary parts for the profile's `category` and `audience.roles` (`urn:ordin:default:vocabulary:category`, `urn:ordin:default:vocabulary:audience-role`), as the target's starting files when the folder lacks them (ADR-088), through the port `StartingVocabulary { async fn parts(&self) -> Result<Vec<ModelPart>, AuthoringError> }`, implemented by the program over the Catalogue Service's bundled catalogue.
+  
+  Before a part is written, fixed code sets `metadata.owner` to the publisher of its identifier when the builder left it out or empty (`local` when the identifier has none); and a ControlLoop's `strategy` is always the `loop-strategy` term of the run's strategy (AB-14: `SinglePass` → `reactive`, `StepUntilDone` → `tool-iterative`, `IterateUntilMet` → `goal-evaluated`, `WorkThroughPlan` → `plan-then-execute`), with `trigger` `human-pulled` when the builder gave none. The profile goes to the Checker with the round's parts (AB-16 step 2). A built package passes the Checker's `check_for_install` with no failure when its parts pass the round.
+- **AB-15b A built agent's tool permissions.** The profile's `toolPermissions` is `{ inheritedFrom: capabilities, workspaceOverrides: { prohibited: … } }`, `prohibited` being `git.push`, `git.tag` and `git.merge` for every built agent, and also `git.commit` unless the run's authority is `ChangesSystems` (AB-14): a built agent proposes shared changes and never makes them.
+- **AB-16a The Checker over a round.** Step 2 runs the Checker through the port `PartChecks { async fn check(&self, folder: &Path, parts: &[ModelPart]) -> Result<Vec<CheckFailure>, AuthoringError> }`, `CheckFailure { part: String, check: String }`, implemented by the program as the Checker's `check_part` on every written part with the vocabulary of the round's own Vocabulary parts; a finding of severity failure is one `CheckFailure`. The service names each failure's part as the plan does: the submitted part whose `metadata.id` the finding names, and the system role's plan name for a finding on the profile.
+- **AB-16b Where a run's detail is kept.** Four tables beside the six of the Data Model hold what a run needs to resume (AB-24): the run's folder, reviewer run and plan, stop and round detail (`builder_run_detail`); every part the builder submits, per round (`builder_parts`); the statements a fix or improvement removed and their reasons (`builder_removed`); an improve run's proposal entries (`builder_proposals`). See *Data Model (additions)* below.
+- **AB-19a Which instances the tools are offered to.** The `authoring` tool provider keeps two sets of agent instances: the agent builder's and the builder reviewer's. The program adds the bundled builder reviewer's instance once at start (`register_reviewer_instance`, and OrdinHost.md OH-DC-13). It adds every installed agent whose identifier is `urn:ordin:default:workspaces:agent-builder` (`register_builder_instance`) at start and again each time a workspace is opened; an agent builder added between two openings is offered its tools from the next opening. An instance in both sets is offered neither set.
+- **AB-20a Each change names its feedback item.** In an `Improve` run every part the builder submits carries `feedback`, the text of the feedback item it answers; a part without it → `AUTHR_FIELDS_INVALID` at `feedback`. The proposal holds one entry per changed part, in part order, with that part's feedback item, then one entry per declined item with its reason. A part changed again in a later round keeps the item it named last.
+- **AB-23a The agent builder is added, not bundled.** OrdinHost.md OH-DC-1 hands the conversation only to an agent installed in the workspace, so the agent builder is added to a workspace from the agent library like any agent, and each workspace has its own instance (AB-19a). Only the builder reviewer is bundled, in a build with `authoring` on. The builder reviewer's limit to its two tools is kept by the tool provider's offer (AB-19a) and its review-only control loop, since a WorkspaceProfile's `toolPermissions` can only prohibit commands.
+
+### Data Model (additions)
+
+In the same single forward migration as the six tables of 2026-12-14 (nothing had shipped):
+
+```sql
+CREATE TABLE builder_run_detail (
+  run_id TEXT PRIMARY KEY REFERENCES builder_runs(id) ON DELETE CASCADE, folder TEXT NOT NULL,
+  reviewer_run_id TEXT, detail TEXT NOT NULL DEFAULT '{}');
+CREATE TABLE builder_parts (
+  run_id TEXT NOT NULL REFERENCES builder_runs(id) ON DELETE CASCADE, round INTEGER NOT NULL, part TEXT NOT NULL,
+  kind TEXT NOT NULL, fields TEXT NOT NULL, elements TEXT NOT NULL DEFAULT '[]', PRIMARY KEY (run_id, round, part));
+CREATE TABLE builder_removed (
+  run_id TEXT NOT NULL REFERENCES builder_runs(id) ON DELETE CASCADE, statement TEXT NOT NULL, part TEXT NOT NULL,
+  reason TEXT, PRIMARY KEY (run_id, statement));
+CREATE TABLE builder_proposals (
+  run_id TEXT NOT NULL REFERENCES builder_runs(id) ON DELETE CASCADE, entry INTEGER NOT NULL, feedback TEXT NOT NULL,
+  part TEXT, reason TEXT, accepted_at TEXT, PRIMARY KEY (run_id, entry));
+```
+
+`detail` is JSON: the part plan, the stop detail, the cold-review flag, the improve feedback, the source statements of a fix, the `unclassified` text and unmatched paths of an import, the round's failing checks, the parts changed this round and the parts the builder declined. New tables only; dropping them loses only builder records.
+
+### Error Table (rows added)
+
+| Condition | Status | Code | Response |
+|---|---|---|---|
+| A run needing a source started with none, a shared document with an empty name or an excerpt for a section the kind lacks, or an improvement's part naming no feedback item | 422 | `AUTHR_FIELDS_INVALID` | `{ "code", "field" }` |
+| The workspace's folder for a description cannot be read | 500 | `AUTHR_STORE_FAILED` | `{ "code" }` |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: The agent builder as built (AB-8a to AB-23a)
+
+  Scenario: Happy path — a built agent is a package (AB-15a)
+    Given a build run whose round passes
+    Then the folder holds the system role, each working mode under rules/, the tool binding under tool-bindings/ and the WorkspaceProfile listing them
+    And the Checker's check_for_install on that profile finds no failure
+
+  Scenario: Edge — a skill build writes no profile (AB-15a)
+    When a BuildSkill run's round is submitted
+    Then the folder holds the skill and nothing else
+
+  Scenario: Edge — the builder cannot change the loop strategy (AB-15a)
+    Given the run's strategy is SinglePass
+    When the builder submits a control loop with strategy "goal-evaluated"
+    Then the written control loop's strategy is "reactive"
+
+  Scenario: Edge — a title with a slash (AB-12b)
+    Given a role description titled "Sales/Ops lead"
+    Then it is saved as "Sales-Ops lead.role-description.md"
+```
+
+- **AB-12d Fixed limits.** `authoring.builder.round_cap`, `authoring.description.max_lines` and `authoring.description.max_references` are fixed at 3, 1,000 and 20 (user decision, 2026-12-15). The person cannot change them; the program builds `AuthoringLimits` from its defaults.
 
 ### Gaps
 

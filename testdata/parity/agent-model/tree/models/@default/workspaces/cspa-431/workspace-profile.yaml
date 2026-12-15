@@ -28,7 +28,7 @@ governanceMetadata:
 identity: urn:ordin:default:agent-identities:ordin-bot
 memory: urn:ordin:default:memories:project
 outputContracts:
-  - urn:ordin:default:output-contracts:role-dossier
+  - urn:ordin:default:output-contracts:role-description
 requiredControlLoop:
   ids:
     - urn:ordin:default:rules:control-loops:cspa

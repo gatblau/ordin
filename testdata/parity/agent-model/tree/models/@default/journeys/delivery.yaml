@@ -18,7 +18,7 @@ stages:
         when: approved
       - stage: design
         when: changes asked for
-    produces: urn:ordin:default:output-contracts:role-dossier
+    produces: urn:ordin:default:output-contracts:role-description
     role: designer
     sendsBackTo: []
     slackChannel:

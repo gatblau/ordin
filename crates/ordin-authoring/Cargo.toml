@@ -17,3 +17,24 @@ ordin-push = { workspace = true }
 ordin-journal = { workspace = true }
 git2 = { workspace = true }
 zip = { workspace = true }
+# The secret patterns of AB-5.
+regex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# The module's own tables in the Journal's SQLite datastore (desktop and personal server).
+sqlx = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+# The `authoring` tool provider (§H) and the call digest it journals.
+async-trait = { workspace = true }
+sha2 = { workspace = true }
+
+[dev-dependencies]
+tokio-util = { workspace = true }
+# A real Checker over a built package (AB-15): the resolver, the profile service and the in-memory
+# source of the Agent Model's test kit.
+ordin-agent-model = { workspace = true, features = ["testkit"] }
+ordin-resolver = { workspace = true }
+ordin-organisation-profile = { workspace = true }

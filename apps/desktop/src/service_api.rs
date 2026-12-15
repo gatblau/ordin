@@ -168,6 +168,9 @@ pub struct ApiModules {
     /// Row 3.41a, behind `minutes` (DSK-MIN-1).
     #[cfg(feature = "minutes")]
     pub minutes: Option<Arc<ordin_minutes::MinutesService>>,
+    /// Row 3.44, behind `authoring` (plan 44 FU-007).
+    #[cfg(feature = "authoring")]
+    pub authoring: Option<crate::hosts_authoring::AuthoringModules>,
 }
 
 pub struct DesktopServiceApi {
@@ -1132,6 +1135,13 @@ mod ssh_keys;
 #[path = "service_api/minutes.rs"]
 mod minutes;
 
+#[path = "service_api/builder.rs"]
+mod builder;
+
+#[cfg(all(test, feature = "authoring"))]
+#[path = "service_api/builder_tests.rs"]
+mod builder_tests;
+
 #[cfg(all(test, feature = "minutes"))]
 #[path = "service_api/minutes_tests.rs"]
 mod minutes_tests;
@@ -2055,6 +2065,40 @@ macro_rules! answer {
     ($api:expr, $ctx:expr, $input:expr, minutes_export) => {{
         let _ = $ctx;
         $api.min_export($input).await
+    }};
+    // The agent builder's rows and the return to Ordin (SVC-AB-1, SVC-AB-2), in
+    // `service_api/builder.rs`.
+    ($api:expr, $ctx:expr, $input:expr, authoring_descriptions) => {{
+        let _ = $ctx;
+        $api.ab_descriptions($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, authoring_description) => {{
+        let _ = $ctx;
+        $api.ab_description($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, authoring_builder_runs) => {{
+        let _ = $ctx;
+        $api.ab_builder_runs($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, authoring_builder_run) => {{
+        let _ = $ctx;
+        $api.ab_builder_run($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, authoring_waive) => {{
+        let _ = $ctx;
+        $api.ab_waive($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, authoring_accept_proposal) => {{
+        let _ = $ctx;
+        $api.ab_accept_proposal($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, ordin_return_to_ordin) => {{
+        let _ = $ctx;
+        $api.ab_return_to_ordin($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, ordin_held_conversation) => {{
+        let _ = $ctx;
+        $api.ab_held_conversation($input)
     }};
     ($api:expr, $ctx:expr, $input:expr, $other:ident) => {{
         delegate!($api, $ctx, $input, $other)

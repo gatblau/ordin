@@ -21,7 +21,6 @@ use sqlx::SqlitePool;
 use crate::changes;
 use crate::context::{gather, pick_source, resolve_request, scope_of, Item};
 use crate::cross::{cross_checks, ingest_rules};
-use crate::dossier;
 use crate::draft;
 use crate::error::{from_source, resolver_failure, CheckError};
 use crate::finding::{self, display_name, finding, msg, part_failure, passes};
@@ -30,6 +29,7 @@ use crate::model::*;
 use crate::overlay::WithdrawalInForce;
 use crate::rehearsal;
 use crate::repo::{self, conflict_finding, rebuild_agent, rebuild_failed, Lookup};
+use crate::role_description;
 use crate::stage_one::{self, retired_terms, PartView};
 use crate::store::{self, CandidateRow, RunRow, StoredDecision};
 use crate::trust::{self, executable_parts, trust_findings, Declaring};
@@ -519,7 +519,7 @@ impl Checker {
             match resolution {
                 Resolution::Found(sourced) => {
                     let part = Item::from_sourced(sourced).model_part();
-                    match dossier::sections(&part) {
+                    match role_description::sections(&part) {
                         Err(_) => findings.push(failing(&contract.identifier)),
                         Ok(sections) => {
                             for result in &input.results {
@@ -527,12 +527,16 @@ impl Checker {
                                     findings.push(failing(&result.link));
                                     continue;
                                 };
-                                let present: BTreeSet<String> =
-                                    headings.iter().map(|h| dossier::normalise(h)).collect();
+                                let present: BTreeSet<String> = headings
+                                    .iter()
+                                    .map(|h| role_description::normalise(h))
+                                    .collect();
                                 let missing: Vec<String> = sections
                                     .iter()
                                     .filter(|s| s.required && !s.derived)
-                                    .filter(|s| !present.contains(&dossier::normalise(&s.name)))
+                                    .filter(|s| {
+                                        !present.contains(&role_description::normalise(&s.name))
+                                    })
                                     .map(|s| s.name.clone())
                                     .collect();
                                 findings.push(HandoverFinding {
@@ -566,13 +570,13 @@ impl Checker {
         Ok(HandoverCheckReport { passed, findings })
     }
 
-    /// Pure: the dossier reader over an OutputContract's sections.
-    pub fn read_dossier(
+    /// Pure: the role-description reader over an OutputContract's sections.
+    pub fn read_role_description(
         &self,
         write_up: &str,
         contract: &ModelPart,
-    ) -> Result<DossierReading, CheckError> {
-        dossier::read(write_up, contract)
+    ) -> Result<RoleDescriptionReading, CheckError> {
+        role_description::read(write_up, contract)
     }
 
     /// Pure: stage one of one part (no I/O, no record).

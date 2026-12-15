@@ -43,14 +43,16 @@ ci:
 	cd $(SCREENS) && npm audit --omit=dev
 	cargo fmt --check
 	$(MAKE) doc-ref-check
+	$(MAKE) no-trace-check
 	$(MAKE) release-test
 	$(MAKE) desktop-build-inputs
 	cargo clippy --workspace -- -D warnings
 	# The same with the minutes switch on: whisper.cpp needs CMake and Clang (plan 07 Phase 9, FU-007).
 	cargo clippy --workspace --features ordin-desktop/minutes -- -D warnings
 	cargo run -p ordin-service-api --bin ordin-service-api-gen -- check $(SCREENS)
-	# The minutes build writes the same three files plus minutes.gen.ts and minutes.schema.gen.json (plan 07 FU-015).
-	cargo run -p ordin-service-api --features minutes --bin ordin-service-api-gen -- check $(SCREENS)
+	# The minutes build writes the same three files plus minutes.gen.ts and minutes.schema.gen.json (plan 07 FU-015);
+	# with authoring, authoring.gen.ts and authoring.schema.gen.json too (ServiceApi.md SVC-AB-1).
+	cargo run -p ordin-service-api --features minutes,authoring --bin ordin-service-api-gen -- check $(SCREENS)
 	cd $(SCREENS) && npx svelte-check
 	$(MAKE) ui-contract-check
 
@@ -62,8 +64,8 @@ UI_REQUESTS := $(CURDIR)/target/ui-requests
 ui-contract-check:
 	rm -rf $(UI_REQUESTS)
 	cd $(SCREENS) && ORDIN_UI_REQUESTS_DIR=$(UI_REQUESTS) npx vitest run
-	# With the minutes rows: the screens send them to a backend that answers the group (plan 07 FU-015).
-	cargo run -q -p ordin-service-api --features minutes --bin ordin-service-api-check-requests -- $(UI_REQUESTS) $(SCREENS)/tests/support/refused-on-purpose.txt
+	# With the minutes and agent builder rows: the screens send them to a backend that answers them (plan 07 FU-015).
+	cargo run -q -p ordin-service-api --features minutes,authoring --bin ordin-service-api-check-requests -- $(UI_REQUESTS) $(SCREENS)/tests/support/refused-on-purpose.txt
 
 .PHONY: first-start-check
 ## Start the real core on an empty data root with the agents the release bundles
@@ -126,6 +128,13 @@ desktop-build-inputs-windows:
 ## Check that every spec anchor in source and every source path in the specs and designs resolves.
 doc-ref-check:
 	scripts/check-doc-refs.sh
+
+.PHONY: no-trace-check
+## Check that no term from the private list named by ORDIN_TRACE_TERMS_FILE appears in this repository
+## or in ordin-agents (plan 44 Phase 8). Skipped with a notice when the variable is unset.
+no-trace-check:
+	scripts/test-check-no-trace.sh
+	scripts/check-no-trace.sh
 
 .PHONY: doc-date-check
 ## Check that no document in docs/ or README.md is dated later than the commit that holds it, in every commit.

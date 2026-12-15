@@ -6,9 +6,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ordin_agent_model::{
-    content_digest, is_task_input_name, kind_info, mint_identifier, render_manifest_yaml,
-    render_part, AmError, Audience, Manifest, Metadata, ModelPart, PartFiles, PartKind,
-    RenderedFile, Urn, YamlValue, API_VERSION, IMPORTED_TERM,
+    content_digest, is_task_input_name, kind_info, mint_identifier, render_part, AmError, Audience,
+    Manifest, Metadata, ModelPart, PartFiles, PartKind, RenderedFile, YamlValue, API_VERSION,
+    IMPORTED_TERM,
 };
 use ordin_types::yaml::YamlNode;
 
@@ -93,56 +93,15 @@ impl Refs {
     }
 }
 
-/// Renders the file of a part. The kinds with no file convention in the Agent Model that an import
-/// still creates get the format's own placement: an OperatingMode is a Markdown rule under
-/// `rules/modes/`, a ToolBinding a YAML file under `tool-bindings/`.
-// OperatingMode and ToolBinding have no `FileConvention` in the Agent Model, so `render_part`
-// refuses them with AM_NO_FILE_CONVENTION, yet the import steps must create them. The placement
-// used here follows the directories the kind table gives (`rules/modes/...`,
-// `tool-bindings/...`): an OperatingMode as a Markdown file so a chat mode's text is its body, a
-// ToolBinding as YAML.
+/// Renders the file of a part. An OperatingMode is a Markdown rule under `rules/…` and a
+/// ToolBinding a YAML file under `tool-bindings/…`, both by the Agent Model's own file conventions
+/// (AgentModel.md amendment 2026-12-15, AM-FC-1).
 pub(crate) fn render_file(
     kind: PartKind,
     manifest: &Manifest,
     body: Option<&str>,
 ) -> Result<RenderedFile, AmError> {
-    match render_part(kind, manifest, body) {
-        Err(AmError::NoFileConvention { .. }) => fallback_file(kind, manifest, body),
-        other => other,
-    }
-}
-
-fn fallback_file(
-    kind: PartKind,
-    manifest: &Manifest,
-    body: Option<&str>,
-) -> Result<RenderedFile, AmError> {
-    let id = &manifest.metadata.id;
-    let urn = Urn::parse(id).ok_or_else(|| AmError::IdInvalid { id: id.clone() })?;
-    let mut path = format!("models/@{}/{}", urn.publisher, urn.kind_dir);
-    for category in &urn.categories {
-        path.push('/');
-        path.push_str(category);
-    }
-    let yaml = render_manifest_yaml(manifest);
-    let body = body.unwrap_or("");
-    match kind {
-        PartKind::OperatingMode => {
-            let mut text = format!("---\n{yaml}---\n{body}");
-            if !body.is_empty() && !body.ends_with('\n') {
-                text.push('\n');
-            }
-            Ok(RenderedFile {
-                path: format!("{path}/{}.md", urn.slug),
-                content: text.into_bytes(),
-            })
-        }
-        PartKind::ToolBinding => Ok(RenderedFile {
-            path: format!("{path}/{}.yaml", urn.slug),
-            content: yaml.into_bytes(),
-        }),
-        _ => Err(AmError::NoFileConvention { kind }),
-    }
+    render_part(kind, manifest, body)
 }
 
 fn part_invalid(identifier: &str, error: &AmError) -> FormatError {

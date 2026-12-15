@@ -28,6 +28,8 @@ pub use model::{
 };
 /// The Agent Model's task input types, carried by `TaskEntry.inputs` (PKI-TF-1), for the crates the
 /// allowed graph keeps from the Agent Model.
+/// The WorkspaceProfile's `conversation` (AM-DC-1), carried by `PackageModel.conversation`.
+pub use ordin_agent_model::ConversationStyle;
 pub use ordin_agent_model::{
     is_task_date, is_task_number, is_task_whole_number, TaskInput, TaskInputKind, DOCUMENTS_MIN,
     LONG_TEXT_MAX, SHORT_TEXT_MAX,

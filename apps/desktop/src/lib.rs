@@ -11,6 +11,8 @@ pub mod error;
 pub mod flight;
 pub mod groups;
 pub mod hosts;
+#[cfg(feature = "authoring")]
+pub mod hosts_authoring;
 #[cfg(feature = "copilot")]
 pub mod hosts_copilot;
 pub mod hosts_home;
@@ -42,8 +44,9 @@ pub mod updater;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub mod window;
 // The real construction covers the rows no build switch names, and row 3.41a of `team-knowledge`,
-// which is on by default (DSK-TW-1), and the rows of `minutes` (3.16a, 3.16b, 3.41a; DSK-MIN-1), which
-// is on by default too (DSK-MIN-6); a build with another switch has rows the runner does not construct yet.
+// which is on by default (DSK-TW-1), the rows of `minutes` (3.16a, 3.16b, 3.41a; DSK-MIN-1), which
+// is on by default too (DSK-MIN-6), and row 3.44 of `authoring` (plan 44 FU-007); a build with another
+// switch has rows the runner does not construct yet.
 #[cfg(all(
     test,
     not(any(
@@ -52,7 +55,6 @@ pub mod window;
         feature = "copilot",
         feature = "slack",
         feature = "mail",
-        feature = "authoring",
         feature = "handover",
         feature = "telegram",
         feature = "hosted-agents",
@@ -68,7 +70,6 @@ mod clone_tests;
         feature = "copilot",
         feature = "slack",
         feature = "mail",
-        feature = "authoring",
         feature = "handover",
         feature = "telegram",
         feature = "hosted-agents",
@@ -84,7 +85,6 @@ mod hosts_tests;
         feature = "copilot",
         feature = "slack",
         feature = "mail",
-        feature = "authoring",
         feature = "handover",
         feature = "telegram",
         feature = "hosted-agents",
@@ -100,7 +100,6 @@ mod lifecycle_tests;
         feature = "copilot",
         feature = "slack",
         feature = "mail",
-        feature = "authoring",
         feature = "handover",
         feature = "telegram",
         feature = "hosted-agents",
@@ -117,7 +116,6 @@ mod service_api_rows_tests;
         feature = "copilot",
         feature = "slack",
         feature = "mail",
-        feature = "authoring",
         feature = "handover",
         feature = "telegram",
         feature = "hosted-agents",
@@ -134,7 +132,6 @@ mod sandbox_tests;
         feature = "dictation",
         feature = "slack",
         feature = "mail",
-        feature = "authoring",
         feature = "handover",
         feature = "telegram",
         feature = "hosted-agents",
@@ -148,7 +145,6 @@ mod copilot_tests;
         feature = "dictation",
         feature = "slack",
         feature = "mail",
-        feature = "authoring",
         feature = "handover",
         feature = "telegram",
         feature = "hosted-agents",
@@ -164,7 +160,6 @@ mod wiring_tests;
         feature = "dictation",
         feature = "slack",
         feature = "mail",
-        feature = "authoring",
         feature = "handover",
         feature = "telegram",
         feature = "hosted-agents",
@@ -179,7 +174,6 @@ mod team_sync_tests;
         feature = "dictation",
         feature = "slack",
         feature = "mail",
-        feature = "authoring",
         feature = "handover",
         feature = "telegram",
         feature = "hosted-agents",

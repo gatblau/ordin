@@ -393,11 +393,11 @@ pub struct HandoverFinding {
     pub missing_sections: Vec<String>,
 }
 
-/// `read_dossier` output.
+/// `read_role_description` output.
 #[derive(Debug, Clone, Serialize)]
-pub struct DossierReading {
+pub struct RoleDescriptionReading {
     /// Contract sections found, in the contract's order.
-    pub sections: Vec<DossierSection>,
+    pub sections: Vec<RoleDescriptionSection>,
     /// Contract section names no heading matched.
     pub missing_sections: Vec<String>,
     /// Normalised headings matching no contract section, first-seen order.
@@ -405,7 +405,7 @@ pub struct DossierReading {
 }
 
 #[derive(Debug, Clone, Serialize)]
-pub struct DossierSection {
+pub struct RoleDescriptionSection {
     pub name: String,
     pub text: String,
     pub evidence_count: u32,

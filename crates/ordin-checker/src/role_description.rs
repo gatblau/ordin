@@ -1,4 +1,4 @@
-//! Steps 36–38: the dossier reader over an OutputContract's sections. The write-up is data: no link is followed and nothing is executed.
+//! Steps 36–38: the role-description reader over an OutputContract's sections. The write-up is data: no link is followed and nothing is executed.
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -7,7 +7,7 @@ use ordin_agent_model::{ContractSection, ModelPart, OutputContract, PartKind};
 use regex::Regex;
 
 use crate::error::CheckError;
-use crate::model::{DossierReading, DossierSection};
+use crate::model::{RoleDescriptionReading, RoleDescriptionSection};
 
 static HEADING: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^#{1,6}[ \t]*(.*)$").ok());
 static ITEM: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^[ \t]*([-*]|[0-9]+\.)").ok());
@@ -46,7 +46,10 @@ struct Block {
 }
 
 /// Steps 36–37.
-pub(crate) fn read(write_up: &str, contract: &ModelPart) -> Result<DossierReading, CheckError> {
+pub(crate) fn read(
+    write_up: &str,
+    contract: &ModelPart,
+) -> Result<RoleDescriptionReading, CheckError> {
     if contract.kind != PartKind::OutputContract {
         return Err(CheckError::ContractInvalid {
             reason: "not_output_contract",
@@ -97,7 +100,7 @@ pub(crate) fn read(write_up: &str, contract: &ModelPart) -> Result<DossierReadin
             block.evidence += 1;
         }
     }
-    let mut reading = DossierReading {
+    let mut reading = RoleDescriptionReading {
         sections: Vec::new(),
         missing_sections: Vec::new(),
         unmatched_headings: unmatched,
@@ -112,7 +115,7 @@ pub(crate) fn read(write_up: &str, contract: &ModelPart) -> Result<DossierReadin
                 } else {
                     block.evidence
                 };
-                reading.sections.push(DossierSection {
+                reading.sections.push(RoleDescriptionSection {
                     name: section.name.clone(),
                     low_confidence: section.required && evidence_count < section.evidence_threshold,
                     text,

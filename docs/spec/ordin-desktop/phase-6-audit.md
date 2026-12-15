@@ -541,4 +541,4 @@ Scope: AuthoringService.md AB-1 to AB-24; OrdinHost.md OH-DC-1 to OH-DC-9; Agent
 
 ### Verdict
 
-**Passed, awaiting the user's approval** to promote every amendment above and ADR-142 from Draft to Approved. Code and test data still use the earlier reader's names until Playbook §7.21 step 1 runs.
+**Passed; approved by the user 2026-12-14**, promoting every amendment above and ADR-142 from Draft to Approved. Code and test data still use the earlier reader's names until Playbook §7.21 step 1 runs.

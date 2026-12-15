@@ -312,6 +312,9 @@ pub enum AgentNotice {
 pub enum BundledAgent {
     Ordin,
     AgentMaker,
+    /// The builder reviewer, judging the agent builder's drafts in a run of its own (AuthoringService.md
+    /// AB-19, OrdinHost.md OH-DC-8); added only in a build with the `authoring` switch.
+    BuilderReviewer,
 }
 
 impl BundledAgent {
@@ -324,6 +327,9 @@ impl BundledAgent {
             BundledAgent::AgentMaker => {
                 ordin_types::AgentInstanceId(uuid::uuid!("01900000-0000-7000-8000-000000000102"))
             }
+            BundledAgent::BuilderReviewer => {
+                ordin_types::AgentInstanceId(uuid::uuid!("01900000-0000-7000-8000-000000000103"))
+            }
         }
     }
 
@@ -333,6 +339,7 @@ impl BundledAgent {
             // Ordin's own WorkspaceProfile identifier, supplied by the user (OrdinDesktop.md OQ-REC-6).
             BundledAgent::Ordin => Some("urn:ordin:default:workspaces:coordinator"),
             BundledAgent::AgentMaker => Some("urn:ordin:default:workspaces:advisor"),
+            BundledAgent::BuilderReviewer => Some("urn:ordin:default:workspaces:builder-reviewer"),
         }
     }
 
@@ -341,6 +348,7 @@ impl BundledAgent {
         match self {
             BundledAgent::Ordin => "ordin",
             BundledAgent::AgentMaker => "agent_maker",
+            BundledAgent::BuilderReviewer => "builder_reviewer",
         }
     }
 }
@@ -351,12 +359,18 @@ impl BundledAgent {
 // spec: ordin-desktop/components/PackageCatalogue#PKG-OWN-1
 pub fn is_own_agent(repository: ordin_types::AgentRepositoryId, identifier: &str) -> bool {
     repository == ordin_resolver::model::BUNDLED_REPOSITORY_ID
-        && [BundledAgent::Ordin, BundledAgent::AgentMaker]
-            .iter()
-            .any(|a| a.identifier() == Some(identifier))
+        && [
+            BundledAgent::Ordin,
+            BundledAgent::AgentMaker,
+            BundledAgent::BuilderReviewer,
+        ]
+        .iter()
+        .any(|a| a.identifier() == Some(identifier))
 }
 
 /// Whether the instance is one of the two bundled instances (PKG-REC-1: no column marks it).
 pub(crate) fn is_bundled(id: ordin_types::AgentInstanceId) -> bool {
-    id == BundledAgent::Ordin.instance_id() || id == BundledAgent::AgentMaker.instance_id()
+    id == BundledAgent::Ordin.instance_id()
+        || id == BundledAgent::AgentMaker.instance_id()
+        || id == BundledAgent::BuilderReviewer.instance_id()
 }

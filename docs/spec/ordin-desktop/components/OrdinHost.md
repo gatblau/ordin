@@ -6509,9 +6509,9 @@ Feature: What Ordin's run waits for (OH-WK-4)
 ```
 
 
-## Amendment 2026-12-14 — A direct conversation with an agent; the builder reviewer's run (OH-DC-1 to OH-DC-9) (ADR-142; Draft)
+## Amendment 2026-12-14 — A direct conversation with an agent; the builder reviewer's run (OH-DC-1 to OH-DC-9) (ADR-142; Approved)
 
-> **Status:** Draft, 2026-12-14. Source: RFC 32 (`docs/wip/rfc/32-agent-builder.md`), HLD ADR-142 (revision 0.99.15); user decisions 2026-12-14 ("yes to all three"). **Mode:** greenfield. **derivedFromHld:** 0.99.15. Amends steps 4, 5 and 38 for a held conversation, `ConversationMessage`, `MessageAuthor` and `ordin_messages`; OH-DR-6 does not apply to a held run. Counterparts: AuthoringService.md AB-6, AB-9, AB-19; AgentModel.md AM-DC-1; ServiceApi.md SVC-AB-2, SVC-AB-3; ScreensModule.md SM-AB-1 to SM-AB-4; ErrorHandling.md EH-AB-1. Built under the `authoring` switch: with it off, the tool of OH-DC-1 is not in Ordin's tool table.
+> **Status:** Draft, 2026-12-14; Approved by the user 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15); user decisions 2026-12-14 ("yes to all three"). **Mode:** greenfield. **derivedFromHld:** 0.99.15. Amends steps 4, 5 and 38 for a held conversation, `ConversationMessage`, `MessageAuthor` and `ordin_messages`; OH-DR-6 does not apply to a held run. Counterparts: AuthoringService.md AB-6, AB-9, AB-19; AgentModel.md AM-DC-1; ServiceApi.md SVC-AB-2, SVC-AB-3; ScreensModule.md SM-AB-1 to SM-AB-4; ErrorHandling.md EH-AB-1. Built under the `authoring` switch: with it off, the tool of OH-DC-1 is not in Ordin's tool table.
 >
 > Evidence read: step 4 (`send_message`, line 1402), step 5 (Ordin's replies, line 1403), step 38 (`answer_block`, line 1490); `ConversationMessage` and `MessageAuthor { Person, Ordin, System }` (lines 811–829); `ordin_messages.author CHECK (author IN ('person','ordin'))` (line 1550); `add_trial` (line 1029); OH-DR-6 and OH-DR-7 (Amendment 2026-12-11); `crates/ordin-host/src/tools.rs:421` (`delegate`), `:1512`, `:3089` (`start_task`), `:4089` (`supervisor.subscribe`).
 
@@ -6626,6 +6626,36 @@ Feature: A direct conversation (OH-DC-1 to OH-DC-9)
 - **Performance:** routing a person's message to the held run adds under 20 ms p95 to step 4.
 - **Security:** only a package declaration enables a hand-over; the held run keeps its own agent instance, so the hook and the Rules Engine apply its own permissions; `person_turn` is computed here and never read from a tool argument.
 - **Observability:** logs `ordin_host.direct { workspace_id, event: handed | returned, reason }`. No message text is logged.
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-15 — The direct conversation as built (OH-DC-10 to OH-DC-13) (ADR-142; Approved)
+
+> **Status:** Approved, 2026-12-15. **Mode:** code-evidence (describes what `crates/ordin-host` now does). **derivedFromHld:** 0.99.15. Amends OH-DC-5, OH-DC-8 and the Data Model of the amendment of 2026-12-14. Counterparts: ServiceApi.md SVC-AB-5, ScreensModule.md SM-AB-2, AuthoringService.md AB-19a, ErrorHandling.md EH-AB-2.
+>
+> Evidence read: `crates/ordin-host/src/direct.rs` (`return_turn_text`, `add_reviewer_run`, `set_builder_reviewer`, `held_conversation`), `crates/ordin-host/src/sql/sqlite_v5.sql`.
+
+- **OH-DC-10 Reading who holds the conversation.** `OrdinHost::held_conversation(workspace_id) -> Option<HeldConversation>` returns the agent holding the workspace's conversation now, or `None` when Ordin holds it. It reads the host's state only; it never changes it. The Service API's `ordin.held_conversation` (SVC-AB-5) is its only caller.
+- **OH-DC-11 The messages a held conversation writes (amends the Data Model).** Migration 5 rebuilds `ordin_messages` with `author CHECK (author IN ('person','ordin','system','agent'))`: `system`, added by migration 2 and already held by rows, is kept. A `system` row's `kind` also allows `direct_start` (OH-DC-2's message) and `direct_end` (OH-DC-5's return message). `ordin_blocks` is rebuilt the same way, every row kept, so that its `author` allows `agent` for the held agent's questions (OH-DC-3).
+- **OH-DC-12 "Saved:" when nothing was saved (amends OH-DC-5).** Ordin's return turn always ends with "Saved: <names>."; when the held run wrote nothing it reads "Saved: nothing.".
+- **OH-DC-13 The builder reviewer's instance (amends OH-DC-8).** The program gives the bundled builder reviewer's agent instance once at start with `set_builder_reviewer(agent_instance_id)`; `add_reviewer_run` uses it and adds no instance. Until it is given, `add_reviewer_run` answers `OH_DEPENDENCY_FAILED` and logs `ordin_host.reviewer_not_registered`.
+
+```gherkin
+Feature: The direct conversation as built (OH-DC-10 to OH-DC-13)
+  Scenario: Happy path — who holds the conversation is read
+    Given the agent builder holds the conversation
+    Then held_conversation returns "Agent builder"
+    And after Back to Ordin it returns nothing
+  Scenario: Edge — the held run saved nothing
+    When the conversation returns and the held run wrote no file
+    Then Ordin's turn ends with "Saved: nothing."
+  Scenario: Error — no reviewer instance given
+    Given set_builder_reviewer was not called
+    When add_reviewer_run is called
+    Then it answers OH_DEPENDENCY_FAILED
+```
 
 ### Gaps
 

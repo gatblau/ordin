@@ -41,7 +41,7 @@ pub use ordin_types::time::Timestamp;
 pub use ordin_types::{AgentRepositoryId, PartId};
 
 pub use archive::{canonical_archive, content_digest, parse_prefixed_digest, prefixed_digest};
-pub use draft::{DraftModel, FieldModel, GeneratedPart, ReusedPart};
+pub use draft::{profile_relation, DraftModel, FieldModel, GeneratedPart, ReusedPart};
 pub use error::{AmError, PartSourceError, ALL_CODES};
 pub use ident::{is_part_identifier, mint_identifier, slug_from_id, strip_kind_dir_prefix, Urn};
 pub use kinds::{
@@ -58,10 +58,10 @@ pub use plan::{
     Selections,
 };
 pub use readers::{
-    AppliesTo, ContractSection, ControlLoopSpec, FixedPackEntry, JourneyBody, JourneySlackChannel,
-    JourneyStage, MemoryContract, OutputContract, OverlayOffer, PackToolchain, RequiredLoopRule,
-    RequiredPackRule, SelectablePack, SendsBackEntry, StageNextEntry, ToolBindingSpec,
-    VocabularyBody, VocabularyTermBody,
+    AppliesTo, ContractSection, ControlLoopSpec, ConversationStyle, FixedPackEntry, JourneyBody,
+    JourneySlackChannel, JourneyStage, MemoryContract, OutputContract, OverlayOffer, PackToolchain,
+    RequiredLoopRule, RequiredPackRule, SelectablePack, SendsBackEntry, StageNextEntry,
+    ToolBindingSpec, VocabularyBody, VocabularyTermBody, WorkspaceProfileSpec,
 };
 pub use render::{part_file_path, render_manifest_yaml, render_part, RenderedFile};
 pub use source::{

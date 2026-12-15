@@ -485,6 +485,8 @@ pub struct FakeInspector {
     pub f: Arc<Fails>,
     pub agents: Mutex<Vec<DirectoryAgent>>,
     pub memory: Mutex<HashMap<AgentInstanceId, DeclaredMemory>>,
+    /// OH-DC-1: the agents whose packages declare `conversation: direct`.
+    pub direct: Mutex<Vec<AgentInstanceId>>,
     pub changes: Mutex<Option<futures::channel::mpsc::UnboundedReceiver<WorkspaceId>>>,
     pub changes_tx: futures::channel::mpsc::UnboundedSender<WorkspaceId>,
 }
@@ -496,6 +498,7 @@ impl FakeInspector {
             f,
             agents: Mutex::new(vec![]),
             memory: Mutex::new(HashMap::new()),
+            direct: Mutex::new(vec![]),
             changes: Mutex::new(Some(rx)),
             changes_tx: tx,
         }
@@ -521,6 +524,10 @@ impl InspectorPort for FakeInspector {
     ) -> Result<Option<DeclaredMemory>, DepError> {
         self.f.check("inspector.memory_contract")?;
         Ok(self.memory.lock().unwrap().get(&id).cloned())
+    }
+    async fn conversation_direct(&self, id: AgentInstanceId) -> Result<bool, DepError> {
+        self.f.check("inspector.conversation_direct")?;
+        Ok(self.direct.lock().unwrap().contains(&id))
     }
 }
 
@@ -1659,6 +1666,13 @@ impl LocalisationPort for FakeLocalisation {
                 return format!("I lost track of this reply, but work is still going: {agents}. I'll tell you here when it finishes.");
             }
             LocMessage::OutputFolderUnsorted => return "Unsorted".to_owned(),
+            LocMessage::DirectStart { agent } => {
+                return format!("You're now talking to {agent}. Press **Back to Ordin** or say \"back to Ordin\" at any time.");
+            }
+            LocMessage::DirectEnd => return "You're back with Ordin.".to_owned(),
+            LocMessage::DirectReturnPhrases => {
+                return "back to ordin|return to ordin|ordin".to_owned();
+            }
             LocMessage::TaskLost { agent } => {
                 return format!("Ordin lost track of {agent}'s task, so its end won't be shown here. Its files are still saved in the workspace's folder.");
             }

@@ -1419,6 +1419,8 @@ export interface ConversationBlock {
 export type ConversationEnd = "summarised" | "started_fresh" | "after_break" | "context_limit" | "put_away";
 
 export interface ConversationMessage {
+  /** The agent's display name when `author` is `Agent`; `None` otherwise (OrdinHost.md OH-DC-3). */
+  agent_name?: string | null;
   at: Timestamp;
   author: MessageAuthor;
   block_id?: string | null;
@@ -4455,10 +4457,10 @@ export interface MergeTermReceipt {
   rewritten: number;
 }
 
-export type MessageAuthor = "person" | "ordin" | "system";
+export type MessageAuthor = (("person" | "ordin" | "system") | "agent");
 
 /** The kind of a `System` message (step 46.5). */
-export type MessageKind = "slack_turn";
+export type MessageKind = ("slack_turn" | "direct_start" | "direct_end");
 
 export type MessageOnly = "needs_review" | "in_english" | "edited" | "needs_changing";
 
@@ -6940,6 +6942,10 @@ export type ServiceEvent = ({
   folders: string[];
   kind: "place_changed";
   place_id: string;
+} | {
+  agent_name?: string | null;
+  kind: "conversation_held_changed";
+  workspace_id: string;
 });
 
 export interface ServiceHello {

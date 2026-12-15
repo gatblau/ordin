@@ -78,6 +78,8 @@ export interface ConversationItem {
   conversation_id?: string;
   /** Who the item is from; absent means Ordin. The person's own message is drawn as theirs (SM-CV-1). */
   from?: MessageAuthor;
+  /** SM-AB-1: the name of the agent that wrote an item `from` `agent`. */
+  agentName?: string;
   /** A waiting item moved into this conversation from the one it replaced (SM-CC-7); drawn at the top. */
   carried?: boolean;
 }
@@ -147,6 +149,8 @@ export class BackendState implements HasGroups {
   conversation = new SvelteMap<string, ConversationItem[]>();
   /** SM-WK-1: per workspace, whether Ordin is working (`ordin_turn_changed`); never stored. */
   ordinWorking = new SvelteMap<string, OrdinWorking>();
+  /** SM-AB-2: per workspace, the agent Ordin handed the conversation to (`conversation_held_changed`). */
+  heldBy = new SvelteMap<string, string>();
   /** SM-RF-2: per workspace, the `failure` word of the last `idle` (SVC-WK-2); read when a turn fails. */
   ordinTurnFailure = new Map<string, string>();
   /** SM-RF-3: per workspace, the shown blocks still being fetched; never stored. */
@@ -355,7 +359,14 @@ export class BackendState implements HasGroups {
           seq: env.seq,
           at: env.at,
           ...(e.author != null ? { from: e.author } : {}),
+          // SM-AB-1: an agent's message names the agent holding the conversation.
+          ...(e.author === 'agent' ? { agentName: this.heldBy.get(e.workspace_id) ?? '' } : {}),
         });
+        return true;
+      // spec: ordin-desktop/components/ScreensModule#SM-AB-2
+      case 'conversation_held_changed':
+        if (e.agent_name != null) this.heldBy.set(e.workspace_id, e.agent_name);
+        else this.heldBy.delete(e.workspace_id);
         return true;
       case 'block_available':
         void this.#fetchBlock(e.workspace_id, e.block_id, env.seq, env.at);
@@ -497,10 +508,26 @@ export class BackendState implements HasGroups {
   }
 
   /**
+   * SM-AB-7: who holds the workspace's conversation now (`ordin.held_conversation`, SVC-AB-5), read when
+   * the conversation is drawn, so the held bar shows after a reload and not only after the next
+   * `conversation_held_changed`. A backend that does not answer the command leaves the bar as it is.
+   *
+   * spec: ordin-desktop/components/ScreensModule#SM-AB-7
+   * spec: ordin-desktop/components/ServiceApi#SVC-AB-5
+   */
+  async readHeld(workspaceId: string): Promise<void> {
+    const out = await this.handle.call('ordin.held_conversation', { workspace_id: workspaceId });
+    if (out.kind !== 'ok') return;
+    if (out.result.agent_name != null) this.heldBy.set(workspaceId, out.result.agent_name);
+    else this.heldBy.delete(workspaceId);
+  }
+
+  /**
    * SM-CC-4: after Continue, the workspace's conversation reads `ordin.read_conversation` of the live
    * conversation and draws its blocks; entries with `carried: true` come first (SM-CC-7).
    */
   async reloadConversation(workspaceId: string): Promise<void> {
+    void this.readHeld(workspaceId);
     const list = await this.handle.call('ordin.list_conversations', { workspace_id: workspaceId });
     if (list.kind !== 'ok') return;
     const live = list.result.items.find((c) => c.state === 'current');
@@ -524,6 +551,7 @@ export class BackendState implements HasGroups {
         waiting: out.result.waiting,
         conversation_id: out.result.conversation_id,
         from: out.result.from,
+        ...(m.agent_name != null ? { agentName: m.agent_name } : {}),
         ...(m.carried === true ? { carried: true } : {}),
       });
     }

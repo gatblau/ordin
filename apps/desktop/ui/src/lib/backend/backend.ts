@@ -4,15 +4,20 @@
 // spec: ordin-desktop/components/ScreensModule#SA-UI-01
 import { API_VERSION, IPC_NAMES as BASE_IPC_NAMES, type Commands as BaseCommands } from '../service-api/commands.gen';
 import { MINUTES_IPC_NAMES, type MinutesCommands } from '../service-api/minutes.gen';
+import { AUTHORING_IPC_NAMES, type AuthoringCommands } from '../service-api/authoring.gen';
 import type { ServiceError, ServiceEvent, ServiceApiVersion } from '../service-api/types.gen';
 
 // The rows of every build and the `minutes` rows a build with that switch adds (ServiceApi.md SVC-MIN-3).
 // The screens are written against both; a backend without the switch does not name the `minutes` group in
 // `service.hello`, so nothing that sends a `minutes.*` command is drawn for it (SM-UP-1).
 //
+// The agent builder's rows and `ordin.return_to_ordin` come the same way with the `authoring` switch
+// (SVC-AB-1, SVC-AB-2).
+//
 // spec: ordin-desktop/components/ServiceApi#SVC-MIN-3
-export type Commands = BaseCommands & MinutesCommands;
-export const IPC_NAMES: Record<keyof Commands, string> = { ...BASE_IPC_NAMES, ...MINUTES_IPC_NAMES };
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-1
+export type Commands = BaseCommands & MinutesCommands & AuthoringCommands;
+export const IPC_NAMES: Record<keyof Commands, string> = { ...BASE_IPC_NAMES, ...MINUTES_IPC_NAMES, ...AUTHORING_IPC_NAMES };
 
 export type BackendId = string;
 export type CommandName = keyof Commands;

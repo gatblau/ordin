@@ -1,0 +1,106 @@
+//! The agent builder's rows and the return to Ordin (ServiceApi.md SVC-AB-1 to SVC-AB-4), one test per
+//! Gherkin scenario the Service API can show on its own. The return itself (Done, and
+//! `conversation_held_changed` with no agent name) is the Ordin Host's and the program's: the host's
+//! `back_to_ordin_returns_the_conversation` and the desktop's `service_api/builder_tests.rs`.
+
+use ordin_service_api::*;
+use serde_json::json;
+
+const WS: &str = "0192a0f1-1111-7222-8333-444455556666";
+
+// Scenario: Edge — switch off
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-1
+#[cfg(not(feature = "authoring"))]
+#[test]
+fn edge_switch_off() {
+    assert!(command("authoring.builder_run").is_none());
+    assert!(command("ordin.return_to_ordin").is_none());
+    assert!(command("ordin.held_conversation").is_none());
+    let schema = serde_json::to_string(&json_schemas()).unwrap();
+    assert!(!schema.contains("\"authoring.builder_run\""));
+    assert!(!schema.contains("\"ordin.return_to_ordin\""));
+    assert!(!schema.contains("BuilderRunView"));
+    assert!(!PERSON_ONLY_COMMANDS.contains(&"ordin.return_to_ordin"));
+}
+
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-1
+#[cfg(feature = "authoring")]
+#[test]
+fn contract_the_six_builder_rows_and_the_return() {
+    for (name, effect) in [
+        ("authoring.descriptions", Effect::Read),
+        ("authoring.description", Effect::Read),
+        ("authoring.builder_runs", Effect::Read),
+        ("authoring.builder_run", Effect::Read),
+        ("authoring.waive", Effect::Change),
+        ("authoring.accept_proposal", Effect::Change),
+        ("ordin.return_to_ordin", Effect::Change),
+        ("ordin.held_conversation", Effect::Read),
+    ] {
+        assert_eq!(command(name).expect(name).effect, effect, "{name}");
+    }
+    let schema = serde_json::to_string(&json_schemas()).unwrap();
+    assert!(schema.contains("BuilderRunView"));
+    assert!(schema.contains("DescriptionView"));
+}
+
+// SVC-AB-2: person-only, refused from an agent session as `runs.steer` is.
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-2
+#[cfg(feature = "authoring")]
+#[test]
+fn contract_only_the_person_returns_the_conversation() {
+    for name in [
+        "ordin.return_to_ordin",
+        "runs.steer",
+        "authoring.waive",
+        "authoring.accept_proposal",
+    ] {
+        assert!(PERSON_ONLY_COMMANDS.contains(&name), "{name}");
+    }
+}
+
+// SVC-AB-3: the event names the agent on hand-over and none on return; an empty name is refused.
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-3
+#[test]
+fn conversation_held_changed_carries_the_agent_or_none() {
+    let handed = ServiceEvent::from_journal(
+        "conversation_held_changed",
+        json!({"workspace_id": WS, "agent_name": "Agent builder"}),
+    )
+    .unwrap();
+    assert_eq!(handed.kind().as_str(), "conversation_held_changed");
+    let back = ServiceEvent::from_journal("conversation_held_changed", json!({"workspace_id": WS}))
+        .unwrap();
+    assert_eq!(back.to_journal_data(), json!({"workspace_id": WS}));
+    let err = ServiceEvent::from_journal(
+        "conversation_held_changed",
+        json!({"workspace_id": WS, "agent_name": ""}),
+    )
+    .unwrap_err();
+    assert_eq!(err.code, "SVC_EVENT_INVALID");
+}
+
+// SVC-AB-5: who holds the conversation, read; no agent name when Ordin holds it; unknown fields refused.
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-5
+#[cfg(feature = "authoring")]
+#[test]
+fn contract_the_held_conversation_is_read() {
+    use ordin_service_api::commands::builder::{HeldConversationView, OrdinHeldConversationInput};
+    assert!(!PERSON_ONLY_COMMANDS.contains(&"ordin.held_conversation"));
+    let input: OrdinHeldConversationInput =
+        serde_json::from_value(json!({ "workspace_id": WS })).unwrap();
+    assert_eq!(input.workspace_id.to_string(), WS);
+    assert!(serde_json::from_value::<OrdinHeldConversationInput>(
+        json!({ "workspace_id": WS, "agent": "x" })
+    )
+    .is_err());
+    let held = HeldConversationView {
+        agent_name: Some("Agent builder".to_owned()),
+    };
+    assert_eq!(
+        serde_json::to_value(&held).unwrap(),
+        json!({ "agent_name": "Agent builder" })
+    );
+    let not_held = HeldConversationView { agent_name: None };
+    assert_eq!(serde_json::to_value(&not_held).unwrap(), json!({}));
+}

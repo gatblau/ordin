@@ -401,7 +401,7 @@ fn error_an_argument_path_that_is_not_a_json_pointer() {
 // Scenario: Happy path — OutputContract sections
 #[test]
 fn happy_path_outputcontract_sections() {
-    let relative = "models/@default/output-contracts/role-dossier.yaml";
+    let relative = "models/@default/output-contracts/role-description.yaml";
     let manifest = parse(
         relative,
         std::str::from_utf8(&fixture_file(relative)).unwrap(),
@@ -885,4 +885,70 @@ fn edge_the_command_draft_form_offers_title_and_inputs() {
     assert_eq!(spec["title"]["maxLength"], 60);
     assert_eq!(spec["inputs"]["maxItems"], 8);
     assert_eq!(spec["inputs"]["minItems"], 1);
+}
+
+// Feature: The conversation key (AM-DC-1 to AM-DC-3)
+// spec: ordin-desktop/components/AgentModel#AM-DC-1
+#[test]
+fn happy_path_a_direct_conversation_is_read() {
+    let spec = workspace("conversation: direct\n")
+        .workspace_profile()
+        .unwrap();
+    assert_eq!(spec.conversation, ConversationStyle::Direct);
+    let spec = workspace("conversation: mediated\n")
+        .workspace_profile()
+        .unwrap();
+    assert_eq!(spec.conversation, ConversationStyle::Mediated);
+}
+
+#[test]
+fn edge_an_absent_conversation_reads_as_mediated() {
+    let spec = workspace("defaultMode: x\n").workspace_profile().unwrap();
+    assert_eq!(spec.conversation, ConversationStyle::Mediated);
+    assert_eq!(
+        WorkspaceProfileSpec::default().conversation,
+        ConversationStyle::Mediated
+    );
+    // Every committed parity profile, none of which carries the key, still reads as mediated.
+    let relative = "models/@default/workspaces/cspa-431/workspace-profile.yaml";
+    let manifest = parse(
+        relative,
+        std::str::from_utf8(&fixture_file(relative)).unwrap(),
+    );
+    assert_eq!(
+        manifest.workspace_profile().unwrap().conversation,
+        ConversationStyle::Mediated
+    );
+}
+
+// spec: ordin-desktop/components/AgentModel#AM-DC-3
+#[test]
+fn error_an_unknown_conversation_value_is_refused() {
+    for body in [
+        "conversation: sometimes\n",
+        "conversation: loud\n",
+        "conversation: [direct]\n",
+    ] {
+        let error = workspace(body).workspace_profile().unwrap_err();
+        assert_eq!(error.code(), "AM_FIELD_SHAPE_INVALID", "{body}");
+    }
+    let text = "apiVersion: ai.enterprise/v1\nkind: workspace-profile\nmetadata:\n  id: urn:ordin:default:workspaces:w\nconversation: loud\n";
+    let reading = read_tree(
+        &files(&[(
+            "models/@default/workspaces/w/workspace-profile.yaml",
+            text.as_bytes(),
+        )]),
+        &VocabularySet::default(),
+    );
+    assert!(reading.parts.is_empty());
+    assert_eq!(reading.refused.len(), 1);
+    assert_eq!(reading.refused[0].1.code(), "AM_FIELD_SHAPE_INVALID");
+}
+
+// spec: ordin-desktop/components/AgentModel#AM-DC-2
+#[test]
+fn edge_the_workspace_form_offers_the_conversation_key() {
+    let form = FieldModel.form(PartKind::WorkspaceProfile);
+    let key = &form["properties"]["spec"]["properties"]["conversation"];
+    assert_eq!(key["enum"], serde_json::json!(["direct", "mediated"]));
 }

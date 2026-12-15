@@ -418,10 +418,22 @@ fn every_tree_part_round_trips() {
     let (_, reading) = read_two_passes(&files);
     let model = FieldModel;
     for part in &reading.parts {
-        if kind_info(part.kind).file_convention.is_none() {
+        let Some(convention) = kind_info(part.kind).file_convention else {
+            continue;
+        };
+        let path = &part.manifest_path;
+        // A part authored in another shape than its kind's convention (a working mode written as
+        // YAML) is read, and rendered only at the convention's placement: no round trip in place.
+        let markdown_path = path.ends_with(".md") || path.ends_with(".markdown");
+        let markdown_convention = matches!(
+            convention,
+            FileConvention::MarkdownFile
+                | FileConvention::SkillDirectory
+                | FileConvention::ControlLoopFile
+        );
+        if markdown_convention != markdown_path {
             continue;
         }
-        let path = &part.manifest_path;
         // Render and read back: the same manifest (lossless model).
         // A legacy identifier has no placement: it is read, never rendered.
         if Urn::parse(&part.manifest.metadata.id).is_none() {

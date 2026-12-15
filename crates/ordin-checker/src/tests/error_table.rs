@@ -307,10 +307,10 @@ async fn executable_parts_with_no_install_check() {
     assert!(!error.retryable());
 }
 
-// Row: `read_dossier` given a part that is not an OutputContract, has no sections, or has a section
+// Row: `read_role_description` given a part that is not an OutputContract, has no sections, or has a section
 // without a name.
 #[tokio::test]
-async fn read_dossier_given_an_unusable_contract() {
+async fn read_role_description_given_an_unusable_contract() {
     let f = Fixture::unbound().await;
     let cases = [
         (
@@ -324,7 +324,10 @@ async fn read_dossier_given_an_unusable_contract() {
         ),
     ];
     for (part, reason) in cases {
-        let error = f.checker.read_dossier("# Purpose\n", &part).unwrap_err();
+        let error = f
+            .checker
+            .read_role_description("# Purpose\n", &part)
+            .unwrap_err();
         assert!(
             matches!(error, CheckError::ContractInvalid { reason: got } if got == reason),
             "{reason}: got {error:?}"

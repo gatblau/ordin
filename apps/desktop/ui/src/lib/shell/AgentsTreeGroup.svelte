@@ -15,6 +15,13 @@
   // spec: ordin-desktop/components/ScreensModule#SM-AG-6
   // spec: ordin-desktop/components/ScreensModule#SM-AT-1
   // spec: ordin-desktop/components/ScreensModule#SM-AT-2
+  //
+  // The agent builder's runs are its tasks (SM-AB-8, UX-A14): under the agent builder's node, after its
+  // task forms, one row per builder run of the workspace, drawn as "<operation> · <status>"; choosing one
+  // opens the run's screen (UX-A15). Read with `authoring.builder_runs` when the node opens and whenever the
+  // workspace changes.
+  //
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-8
   import { answers } from '../backend/groups';
   import type { ServiceError } from '../backend/backend';
   import { t } from '../i18n/fluent';
@@ -27,6 +34,8 @@
   import { INSTALLED_FILES_SCREEN } from '../views/parts/register';
   import { TASK_FORM_SCREEN } from '../views/tasks/ids';
   import type { TaskForm } from '../service-api/types.gen';
+  import type { BuilderRunSummary } from '../service-api/authoring.gen';
+  import { AGENT_BUILDER_IDENTIFIER, BUILDER_RUN_SCREEN, operationMessage, statusMessage } from '../views/authoring/builder-run.svelte';
   import { openScreen } from './open-item';
   import { ScreenAreaState } from './screen-area.svelte';
   import { makeKey, SCREEN_IDS } from './screens';
@@ -51,6 +60,23 @@
   const canRemove = $derived(answers(backend, 'agents.remove'));
   const canMadeOf = $derived(answers(backend, 'agents.installed_files'));
   const canStart = $derived(answers(backend, 'runs.start_task'));
+  const canRuns = $derived(answers(backend, 'authoring.builder_runs'));
+  let builderRuns = $state.raw<BuilderRunSummary[]>([]);
+
+  const isBuilder = (agent: InstalledAgent): boolean => agent.agent_identifier === AGENT_BUILDER_IDENTIFIER;
+
+  async function loadRuns(): Promise<void> {
+    if (!canRuns) return;
+    const out = await backend.handle.call('authoring.builder_runs', workspaceId);
+    builderRuns = out.kind === 'ok' ? out.result : [];
+  }
+
+  function openRun(run: BuilderRunSummary): void {
+    if (app !== null) openScreen(app, backend.id, workspaceId, makeKey(BUILDER_RUN_SCREEN, run.id), { title: t('builder-run-title'), inFront: true });
+  }
+
+  /** The rows under an agent's node: its task forms and, for the agent builder, its runs. */
+  const childCount = (agent: InstalledAgent): number => (agent.task_forms ?? []).length + (isBuilder(agent) ? builderRuns.length : 0);
 
   async function load(): Promise<void> {
     const out = await backend.handle.call('agents.list', { workspace_id: workspaceId });
@@ -65,6 +91,11 @@
   $effect(() => {
     void revision;
     if (open) void load();
+  });
+
+  $effect(() => {
+    void revision;
+    if (agents.some((a) => isBuilder(a) && tasksOpen.includes(a.instance.id))) void loadRuns();
   });
 
   function openAgents(): void {
@@ -141,7 +172,7 @@
       {#each agents as agent (agent.instance.id)}
         {@const id = agent.instance.id}
         {@const name = agent.instance.display_name}
-        <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" aria-expanded={(agent.task_forms ?? []).length > 0 ? tasksOpen.includes(id) : undefined}>
+        <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" aria-expanded={childCount(agent) > 0 ? tasksOpen.includes(id) : undefined}>
           <div class="tree-line">
             <button type="button" class="tree-row leaf tree-agent" onclick={() => toggleTasks(agent)} oncontextmenu={(e) => { if (!(canMadeOf || canRemove)) return; e.preventDefault(); menuFor = id; }}><span class="icon-tile" data-tint="agent"><Icon name="agent" /></span><span class="tree-agent-name">{name}</span></button>
             {#if canMadeOf || canRemove}
@@ -167,6 +198,13 @@
                   {/if}
                 </div>
               {/each}
+              {#if isBuilder(agent)}
+                {#each builderRuns as run (run.id)}
+                  <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf">
+                    <button type="button" class="tree-row leaf tree-task" data-testid="builder-run-row" onclick={() => openRun(run)}><span class="icon-tile"><Icon name="task" /></span><span class="tree-agent-name">{t('builder-run-row', { operation: t(operationMessage(run.operation)), status: t(statusMessage(run.status)) })}</span></button>
+                  </div>
+                {/each}
+              {/if}
             </div>
           {/if}
         </div>

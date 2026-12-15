@@ -477,6 +477,8 @@ impl OrdinHost {
                     MessageAuthor::Person => "Person",
                     MessageAuthor::Ordin => "Ordin",
                     MessageAuthor::System => continue,
+                    // spec: ordin-desktop/components/OrdinHost#OH-DC-3
+                    MessageAuthor::Agent => m.agent_name.as_deref().unwrap_or("Agent"),
                 };
                 let line = format!("[{}] {who}: {}\n", local_time(&m.at), m.text);
                 let n = line.chars().count();

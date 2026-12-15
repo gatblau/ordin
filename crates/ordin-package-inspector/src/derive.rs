@@ -4,9 +4,9 @@
 use std::path::Path;
 
 use ordin_agent_model::{
-    canonical_json, content_digest, kind_info, slug_from_id, BundleManifest, LockFile, Manifest,
-    MemoryContract, PartKind, PartRef, PartStatus, ResolvedToolPolicy, VocabularySet,
-    BUNDLE_MANIFEST_NAME, LOCK_FILE_NAME,
+    canonical_json, content_digest, kind_info, slug_from_id, BundleManifest, ConversationStyle,
+    LockFile, Manifest, MemoryContract, PartKind, PartRef, PartStatus, ResolvedToolPolicy,
+    VocabularySet, BUNDLE_MANIFEST_NAME, LOCK_FILE_NAME,
 };
 use ordin_format_plugins::{
     FormatId, FormatPlugins, MappingItem, ReadRequest, SourceTree, UnmappedReason,
@@ -215,6 +215,13 @@ fn ordin_path(request: &InspectRequest, lock: &LockFile) -> Result<Built, Inspec
         .as_ref()
         .map(|manifest| directory_facts(&manifest.metadata))
         .unwrap_or_default();
+    // AM-DC-3: a value that does not read leaves the agent mediated.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-1
+    let conversation = composition
+        .as_ref()
+        .and_then(|manifest| manifest.workspace_profile().ok())
+        .map(|spec| spec.conversation)
+        .unwrap_or_default();
     let commands = parts.commands.clone();
     let model = PackageModel {
         model_schema: MODEL_SCHEMA.to_owned(),
@@ -240,6 +247,7 @@ fn ordin_path(request: &InspectRequest, lock: &LockFile) -> Result<Built, Inspec
         memory: parts.memory,
         directory_description,
         use_cases,
+        conversation,
         parts: parts.lines,
         inspected_at: Timestamp::now(),
     };
@@ -272,11 +280,18 @@ fn apm_path(plugins: &FormatPlugins, request: &InspectRequest) -> Result<Built, 
     let package = outcome.package.ok_or(InspectError::FormatUnrecognised)?;
     let mut description = String::new();
     let mut directory = (String::new(), Vec::new());
+    let mut conversation = ConversationStyle::Mediated;
     let mut loaded = Vec::new();
     for part in &outcome.parts {
         if part.kind == PartKind::WorkspaceProfile {
             description = first_sentence(&part.manifest.metadata.description);
             directory = directory_facts(&part.manifest.metadata);
+            // spec: ordin-desktop/components/OrdinHost#OH-DC-1
+            conversation = part
+                .manifest
+                .workspace_profile()
+                .map(|spec| spec.conversation)
+                .unwrap_or_default();
             continue;
         }
         loaded.push(Loaded {
@@ -322,6 +337,7 @@ fn apm_path(plugins: &FormatPlugins, request: &InspectRequest) -> Result<Built, 
         memory: None,
         directory_description: directory.0,
         use_cases: directory.1,
+        conversation,
         parts: parts.lines,
         inspected_at: Timestamp::now(),
     };

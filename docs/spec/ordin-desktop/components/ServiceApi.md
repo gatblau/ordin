@@ -4518,9 +4518,9 @@ None.
 
 None.
 
-## Amendment 2026-12-14 — The agent builder's commands and the return to Ordin (SVC-AB-1 to SVC-AB-4) (ADR-142; Draft)
+## Amendment 2026-12-14 — The agent builder's commands and the return to Ordin (SVC-AB-1 to SVC-AB-4) (ADR-142; Approved)
 
-> **Status:** Draft, 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15). **Mode:** greenfield. **derivedFromHld:** 0.99.15. Counterparts: AuthoringService.md (Public Interface additions), OrdinHost.md OH-DC-3, OH-DC-5.
+> **Status:** Draft, 2026-12-14; Approved by the user 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15). **Mode:** greenfield. **derivedFromHld:** 0.99.15. Counterparts: AuthoringService.md (Public Interface additions), OrdinHost.md OH-DC-3, OH-DC-5.
 
 - **SVC-AB-1** Six `authoring.*` rows, as AuthoringService.md lists them: `authoring.descriptions`, `authoring.description` (Read); `authoring.builder_runs`, `authoring.builder_run` (Read); `authoring.waive`, `authoring.accept_proposal` (Change). Present only in a build with `authoring` on, like the other `authoring.*` rows.
 - **SVC-AB-2** One `ordin.*` row: `ordin.return_to_ordin { workspace_id: WorkspaceId } -> Done`, Change, person-only (a call from an agent session is refused as `runs.steer` is). Present only with `authoring` on. Errors pass through: `OH_CONVERSATION_NOT_HELD` permanent.
@@ -4539,6 +4539,28 @@ Feature: SVC-AB
   Scenario: Edge — switch off
     Given a build with authoring off
     Then the catalogue lists no authoring.builder_run and no ordin.return_to_ordin
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-15 — Reading who holds the conversation (SVC-AB-5) (ADR-142; Approved)
+
+> **Status:** Approved, 2026-12-15. **Mode:** code-evidence. **derivedFromHld:** 0.99.15. Counterparts: OrdinHost.md OH-DC-10, ScreensModule.md SM-AB-2.
+
+- **SVC-AB-5** One `ordin.*` row: `ordin.held_conversation { workspace_id: WorkspaceId } -> HeldConversationView { agent_name: Option<String> }`, Read, any caller. `agent_name` is the name `conversation_held_changed` carries for the agent holding the conversation, absent when Ordin holds it (OrdinHost.md OH-DC-10). Input `deny_unknown_fields`; no error of its own. Present only with `authoring` on, like the other rows of SVC-AB-1 and SVC-AB-2, and generated into `authoring.gen.ts`.
+
+```gherkin
+Feature: SVC-AB-5
+  Scenario: Happy path — held
+    Given the agent builder holds the workspace's conversation
+    When ordin.held_conversation is called for the workspace
+    Then agent_name is "Agent builder"
+  Scenario: Edge — not held
+    When ordin.held_conversation is called for a workspace Ordin holds
+    Then the view has no agent_name
+  Scenario: Edge — switch off
+    Given a build with authoring off
+    Then the catalogue lists no ordin.held_conversation
 ```
 
 **Gaps:** None.

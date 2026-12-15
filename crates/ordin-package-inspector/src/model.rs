@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use ordin_agent_model::{MemoryContract, PartKind, PartRef};
+use ordin_agent_model::{ConversationStyle, MemoryContract, PartKind, PartRef};
 use ordin_types::domain::agents::Authority;
 use ordin_types::time::Timestamp;
 use ordin_types::AgentInstanceId;
@@ -200,6 +200,12 @@ pub struct PackageModel {
     /// The manifest's use cases for the agent directory, at most 8 (PI-DIR-1).
     #[serde(default)]
     pub use_cases: Vec<DirectoryUseCase>,
+    /// The WorkspaceProfile's `conversation` (AM-DC-1): `Direct` when the agent holds the
+    /// workspace's conversation when Ordin hands it over (OrdinHost.md OH-DC-1). Absent in models
+    /// stored before it, and left out when `Mediated`, which reads the same.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-1
+    #[serde(default, skip_serializing_if = "is_mediated")]
+    pub conversation: ConversationStyle,
     pub parts: Vec<PartLine>,
     pub inspected_at: Timestamp,
 }
@@ -380,4 +386,8 @@ pub struct RuleSetReloadFailure {
 /// The kinds a person can see as "Skill" or "Capability" in the directory.
 pub(crate) fn is_ability(kind: PartKind) -> bool {
     matches!(kind, PartKind::Skill | PartKind::Capability)
+}
+
+fn is_mediated(style: &ConversationStyle) -> bool {
+    *style == ConversationStyle::Mediated
 }

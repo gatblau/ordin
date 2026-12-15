@@ -167,6 +167,9 @@ describe('icons — the whole window', () => {
       // spec: ordin-desktop/components/ScreensModule#SM-MIN-14
       'src/lib/views/minutes/MinutesMenu.svelte',
       'src/lib/views/minutes/MinutesPage.svelte',
+      // A failing criterion's ⋯ on a builder run's screen, holding Waive (SM-AB-5).
+      // spec: ordin-desktop/components/ScreensModule#SM-AB-5
+      'src/lib/views/authoring/BuilderRun.svelte',
       // A fact line's secondary actions (SM-SF-13, amended January 2026; user decision; Approved by the user
       // January 2026): Details, Correct, History, Keep it, Remember everywhere, Forget and Open the page as
       // small icon buttons in the editor toolbar's style, each named and with a tooltip.

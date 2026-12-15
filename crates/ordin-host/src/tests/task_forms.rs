@@ -2045,7 +2045,7 @@ fn seed_directory_prints_no_use_cases_line_without_use_cases() {
 // spec: ordin-desktop/components/OrdinHost#OH-DR-10
 #[test]
 fn edge_the_fixed_instructions_version_is_2_0_0() {
-    assert_eq!(crate::FIXED_INSTRUCTIONS_VERSION, "2.4.0");
+    assert_eq!(crate::FIXED_INSTRUCTIONS_VERSION, "2.5.0");
 }
 
 // Scenario: Happy path — Dismiss on a task's form starts nothing and Ordin is told (OH-DIS-2)

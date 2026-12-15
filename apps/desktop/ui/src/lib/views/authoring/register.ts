@@ -6,6 +6,8 @@
 // spec: ordin-desktop/components/ScreensModule#SM-UP-1
 import { registerScreen, SCREEN_IDS } from '../../shell/screens';
 import AgentDraft from './AgentDraft.svelte';
+import BuilderRun from './BuilderRun.svelte';
+import { BUILDER_RUN_SCREEN } from './builder-run.svelte';
 import DocumentPage from './DocumentPage.svelte';
 import PartDraft from './PartDraft.svelte';
 import RepositoryParts from './RepositoryParts.svelte';
@@ -21,3 +23,5 @@ registerScreen({ id: 'agent-draft', titleId: 'tree-agents', component: AgentDraf
 registerScreen({ id: 'repository-parts', titleId: 'repo-tab-parts', component: RepositoryParts, commands: ['catalogue.list_repositories', 'catalogue.search'] });
 registerScreen({ id: 'part-draft', titleId: 'repo-tab-parts', component: PartDraft, commands: ['authoring.part_draft'] });
 registerScreen({ id: 'withdraw-part', titleId: 'repo-withdraw', component: WithdrawPart, commands: ['catalogue.part', 'catalogue.used_by', 'catalogue.search', 'authoring.withdraw'] });
+// spec: ordin-desktop/components/ScreensModule#SM-AB-5
+registerScreen({ id: BUILDER_RUN_SCREEN, titleId: 'builder-run-title', component: BuilderRun, commands: ['authoring.builder_run'] });

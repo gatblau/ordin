@@ -163,6 +163,19 @@
     return accepted;
   }
 
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-2
+  // The agent Ordin handed the conversation to, while it holds it; **Back to Ordin** returns it, and the
+  // bar goes when `conversation_held_changed` carries no agent.
+  const heldBy = $derived(active === null || activeState === undefined ? undefined : activeState.heldBy.get(active.workspaceId));
+  let returning = $state(false);
+  async function backToOrdin(): Promise<void> {
+    if (active === null || activeState === undefined || returning) return;
+    returning = true;
+    const out = await activeState.handle.call('ordin.return_to_ordin', { workspace_id: active.workspaceId });
+    returning = false;
+    error = out.kind === 'error' ? out.error : null;
+  }
+
   async function act(command: 'ordin.summarise'): Promise<void> {
     if (active === null || activeState === undefined) return;
     const out = await activeState.handle.call(command, { workspace_id: active.workspaceId });
@@ -366,6 +379,12 @@
                   {#each item.block.text.split(/\n\s*\n/) as paragraph, index (index)}<p>{paragraph}</p>{/each}
                 </div>
               {:else}
+                {#if item.from === 'agent'}
+                  <!-- SM-AB-1: an agent's message shows the agent's name above it, in place of Ordin's.
+                  spec: ordin-desktop/components/ScreensModule#SM-AB-1
+                  -->
+                  <p class="speaker"><Icon name="agent" size="small" />{item.agentName !== undefined && item.agentName !== '' ? item.agentName : t('conv-agent-speaker')}</p>
+                {/if}
                 {#if BlockView !== null}
                   <BlockView backend={activeState} workspaceId={item.workspace_id} blockId={item.block_id} block={item.block} />
                 {:else if item.block.kind === 'message'}
@@ -395,9 +414,16 @@
         <button type="button" class="small jump-newest" onclick={toEnd}>{t('conv-jump-newest')}</button>
       {/if}
       <ErrorLine {error} />
+      {#if heldBy !== undefined && answers(activeState, 'ordin.return_to_ordin')}
+        <div class="held-bar" role="status">
+          <span>{t('conv-talking-to', { agent: heldBy })}</span>
+          <button type="button" class="small" disabled={returning} onclick={() => void backToOrdin()}>{t('conv-back-to-ordin')}</button>
+        </div>
+      {/if}
       <MessageBox
         bind:this={box}
         onsend={send}
+        {...heldBy !== undefined ? { placeholder: t('conv-answer-agent', { agent: heldBy }) } : {}}
         {...serverOff ? { disabledBecause: t('server-waiting-for', { server: activeState.displayName }) } : {}}
       />
     {/if}
@@ -415,6 +441,27 @@
 {/if}
 
 <style>
+  /* SM-AB-1: who is speaking, above an agent's message. */
+  .speaker {
+    display: flex;
+    gap: var(--space-04);
+    align-items: center;
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+  }
+  /* SM-AB-2: the held bar above the message box. */
+  .held-bar {
+    display: flex;
+    gap: var(--space-sm);
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-06) var(--space-12);
+    border-block-start: 1px solid var(--color-line);
+    background: var(--color-surface);
+    font-size: 13px;
+  }
   /* The conversation panel (cross-cutting/VisualDesign.md V5, V6 "Tab"; scenes `long`, `direct`, `needsTab`). */
   /* The panel takes the region's height so its items scroll inside it and the message box stays at the foot
      (SM-SCR-1, VisualDesign.md V5-SCR-1). */

@@ -1,0 +1,1122 @@
+//! Builder runs (AuthoringService.md AB-13 to AB-24): the Gherkin scenarios and error rows, over a
+//! real SQLite datastore, the real format plug-ins and the fixed catalogue; the reviewer's run and
+//! the Checker are stand-ins.
+
+use std::collections::BTreeSet;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::time::Duration;
+
+use ordin_agent_model::{mint_identifier, DraftModel, FieldModel, PartKind};
+use serde_json::{json, Value};
+
+use super::{Env, Reviewer, PERSON};
+use crate::rules::{self, RoundOutcome, StoredVerdict};
+use crate::*;
+
+const LONG: Duration = Duration::from_secs(600);
+
+struct Runs {
+    env: Env,
+    reviewer: Arc<Reviewer>,
+    runs: Arc<BuilderRuns>,
+}
+
+impl Runs {
+    async fn new() -> Runs {
+        Runs::with(AuthoringLimits::default(), LONG).await
+    }
+
+    async fn with(limits: AuthoringLimits, timeout: Duration) -> Runs {
+        let env = Env::new().await;
+        let reviewer = Arc::new(Reviewer::default());
+        let runs = env
+            .runs_with(reviewer.clone(), limits, timeout)
+            .expect("runs");
+        Runs {
+            env,
+            reviewer,
+            runs,
+        }
+    }
+
+    /// A role description with every required section answered and confirmed; `answers` replace
+    /// the default answer of their section.
+    async fn complete_role(&self, title: &str, answers: &[(SectionKey, &str)]) -> DescriptionId {
+        let id = self.env.role(title).await.description;
+        for key in DescriptionKind::Role.required() {
+            let texts: Vec<&str> = answers
+                .iter()
+                .filter(|(k, _)| k == key)
+                .map(|(_, t)| *t)
+                .collect();
+            if texts.is_empty() {
+                self.env
+                    .answer(id, *key, "An answer from the person.")
+                    .await;
+            }
+            for t in texts {
+                self.env.answer(id, *key, t).await;
+            }
+            self.env
+                .interviews
+                .confirm(PERSON, id, *key)
+                .await
+                .expect("confirm");
+        }
+        id
+    }
+
+    async fn build(&self, description: DescriptionId) -> BuilderRunView {
+        self.runs
+            .start(
+                self.env.workspace,
+                BuilderOperation::Build,
+                Some(description),
+                None,
+                None,
+            )
+            .await
+            .expect("start")
+    }
+
+    async fn submit(&self, view: &BuilderRunView, names: &[String]) -> BuilderRunView {
+        let parts = names
+            .iter()
+            .map(|name| {
+                let planned = view.plan.iter().find(|p| &p.name == name).expect("planned");
+                part(planned.kind, name)
+            })
+            .collect();
+        self.runs
+            .submit_parts(view.id, parts, Vec::new())
+            .await
+            .expect("submit")
+    }
+
+    async fn submit_plan(&self, view: &BuilderRunView) -> BuilderRunView {
+        let names: Vec<String> = view.redraft.iter().map(|r| r.part.clone()).collect();
+        self.submit(view, &names).await
+    }
+
+    /// Every part asked for passes C-1, except the `(part, criterion)` pairs listed as failing.
+    async fn judge(&self, run: &BuilderRunView, failing: &[(&str, &str, bool)]) -> BuilderRunView {
+        let package = self.runs.drafts(run.id).await.expect("drafts");
+        let mut verdicts: Vec<SubmittedVerdict> = package
+            .needs_verdicts
+            .iter()
+            .filter(|p| !failing.iter().any(|(f, _, _)| f == *p))
+            .map(|p| verdict(p, if p == AGENT { "C-14" } else { "C-1" }, true, false))
+            .collect();
+        for (part, criterion, needs_fact) in failing {
+            verdicts.push(verdict(part, criterion, false, *needs_fact));
+        }
+        self.runs
+            .submit_verdicts(run.id, self.reviewer.last(), verdicts, Vec::new())
+            .await
+            .expect("verdicts")
+    }
+}
+
+fn verdict(part: &str, criterion: &str, pass: bool, needs_fact: bool) -> SubmittedVerdict {
+    SubmittedVerdict {
+        part: part.to_owned(),
+        criterion: criterion.to_owned(),
+        pass,
+        feedback: if pass {
+            String::new()
+        } else {
+            "Say who it serves.".to_owned()
+        },
+        needs_fact,
+    }
+}
+
+/// A valid part of `kind` named `name`, traced to `identity.1`. Working modes sit under
+/// `rules/modes/`, as the bundled modes do; the tool binding binds one built-in tool.
+pub(super) fn part(kind: PartKind, name: &str) -> SubmittedPart {
+    // A system role has no kind directory: it sits beside its workspace profile.
+    let id = match kind {
+        PartKind::SystemRole => "urn:ordin:local:workspaces:release:system-role".to_owned(),
+        PartKind::OperatingMode => mint_identifier(kind, "local", Some("modes"), name).expect("id"),
+        _ => mint_identifier(kind, "local", None, name).expect("id"),
+    };
+    let scaffold = FieldModel.scaffold(kind, name, &id).expect("scaffold");
+    let mut fields = FieldModel.fields_of(&scaffold);
+    if !fields["text"].is_null() {
+        fields["text"] = json!(format!("# {name}\nWorks for the release team.\n"));
+    }
+    if kind == PartKind::SystemRole {
+        fields["metadata"]["category"] = json!("operations");
+        fields["metadata"]["audience"] = json!({ "roles": ["ops"] });
+    }
+    if kind == PartKind::ToolBinding {
+        fields["spec"]["bindings"] =
+            json!([{ "name": "Read", "type": "builtin", "permission": "read" }]);
+    }
+    SubmittedPart {
+        part: name.to_owned(),
+        kind,
+        fields,
+        elements: vec![Element {
+            text: "Works for the release team.".to_owned(),
+            traces: vec![EvidenceRef("identity.1".to_owned())],
+            gap: None,
+        }],
+        feedback: None,
+    }
+}
+
+fn names(view: &BuilderRunView) -> Vec<String> {
+    view.plan.iter().map(|p| p.name.clone()).collect()
+}
+
+// ---- configuration ----
+
+#[tokio::test]
+async fn error_a_round_cap_outside_one_to_five_is_refused() {
+    let env = Env::new().await;
+    for cap in [0, 6] {
+        let limits = AuthoringLimits {
+            round_cap: cap,
+            ..AuthoringLimits::default()
+        };
+        let refused = env
+            .runs_with(Arc::new(Reviewer::default()), limits, LONG)
+            .err()
+            .expect("refused");
+        assert_eq!(refused.code(), "AUTHR_FIELDS_INVALID");
+    }
+    for cap in 1..=5 {
+        let limits = AuthoringLimits {
+            round_cap: cap,
+            ..AuthoringLimits::default()
+        };
+        assert!(env
+            .runs_with(Arc::new(Reviewer::default()), limits, LONG)
+            .is_ok());
+    }
+}
+
+// ---- AB-13, AB-14 ----
+
+#[tokio::test]
+async fn error_build_from_an_incomplete_description() {
+    let r = Runs::new().await;
+    let id = r.env.role("Half done").await.description;
+    for key in DescriptionKind::Role.required() {
+        if !matches!(key, SectionKey::CommonFailures | SectionKey::Vocabulary) {
+            r.env.complete(id, *key).await;
+        }
+    }
+    let run = r.build(id).await;
+    assert_eq!(run.status, RunStatus::Stopped);
+    assert_eq!(run.stop_reason, Some(StopReason::IncompleteDescription));
+    assert_eq!(
+        run.stop_detail["incomplete_sections"],
+        json!(["common_failures", "vocabulary"])
+    );
+    assert!(run.plan.is_empty());
+    // No part is written: the folder holds only the report.
+    let files: Vec<_> = std::fs::read_dir(&run.folder)
+        .expect("folder")
+        .map(|e| e.expect("entry").file_name())
+        .collect();
+    assert_eq!(files, vec![std::ffi::OsString::from(REPORT_FILE)]);
+    assert!(r.reviewer.started.lock().expect("lock").is_empty());
+}
+
+#[tokio::test]
+async fn error_authority_conflict_quotes_both_items() {
+    let r = Runs::new().await;
+    let id = r
+        .complete_role(
+            "Release lead",
+            &[
+                (SectionKey::Decisions, "Picks the release date."),
+                (SectionKey::Decisions, "It only recommends; people decide."),
+                (SectionKey::ToolsAndSystems, "Uses the tracker."),
+                (SectionKey::ToolsAndSystems, "Reads the dashboards."),
+                (SectionKey::ToolsAndSystems, "Merges the release branch."),
+            ],
+        )
+        .await;
+    let run = r.build(id).await;
+    assert_eq!(run.stop_reason, Some(StopReason::AuthorityConflict));
+    let quoted: Vec<&str> = run.stop_detail["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .map(|i| i["evidence"].as_str().expect("evidence"))
+        .collect();
+    assert_eq!(quoted, vec!["decisions.2", "tools_and_systems.3"]);
+}
+
+#[test]
+fn the_authority_and_loop_strategy_follow_the_fixed_rules() {
+    fn state(kind: DescriptionKind, items: &[(SectionKey, &str)]) -> InterviewState {
+        let sections = SectionKey::ALL
+            .iter()
+            .map(|k| Section {
+                key: *k,
+                state: SectionState::Complete,
+                items: items
+                    .iter()
+                    .filter(|(s, _)| s == k)
+                    .enumerate()
+                    .map(|(n, (_, t))| DescriptionItem {
+                        evidence: EvidenceRef::new(*k, n as u32 + 1),
+                        text: (*t).to_owned(),
+                        source: ItemSource::Person,
+                        superseded_by: None,
+                    })
+                    .collect(),
+                confirmed_at: None,
+            })
+            .collect();
+        InterviewState {
+            description: DescriptionId::new(),
+            kind,
+            title: "t".to_owned(),
+            status: DescriptionStatus::Interviewing,
+            stop_reason: None,
+            sections,
+            next: None,
+            open_sections: Vec::new(),
+            ready_for_cold_review: true,
+            instructions_found: false,
+            open_findings: Vec::new(),
+        }
+    }
+    use SectionKey::*;
+    let cases: &[(&[(SectionKey, &str)], Authority)] = &[
+        (
+            &[(Decisions, "Routes each request to a team.")],
+            Authority::RoutesOnly,
+        ),
+        (
+            &[(Decisions, "Writes a weekly report for the board.")],
+            Authority::DocumentsOnly,
+        ),
+        (
+            &[(ToolsAndSystems, "Deploys the service on Fridays.")],
+            Authority::ChangesSystems,
+        ),
+    ];
+    for (items, expected) in cases {
+        assert_eq!(
+            rules::authority(&state(DescriptionKind::Role, items)).expect("authority"),
+            *expected
+        );
+    }
+    type Case<'a> = (DescriptionKind, &'a [(SectionKey, &'a str)], LoopStrategy);
+    let strategies: &[Case<'_>] = &[
+        (
+            DescriptionKind::Duty,
+            &[(DoneCheck, "All tests pass.")],
+            LoopStrategy::IterateUntilMet,
+        ),
+        (
+            DescriptionKind::Role,
+            &[(
+                Responsibilities,
+                "1. Collect the changes\n2. Write the notes",
+            )],
+            LoopStrategy::WorkThroughPlan,
+        ),
+        (
+            DescriptionKind::Duty,
+            &[(CheckCommands, "make check")],
+            LoopStrategy::StepUntilDone,
+        ),
+        (
+            DescriptionKind::Role,
+            &[(Responsibilities, "Answers questions.")],
+            LoopStrategy::SinglePass,
+        ),
+    ];
+    for (kind, items, expected) in strategies {
+        assert_eq!(rules::strategy(&state(*kind, items)), *expected);
+    }
+}
+
+// ---- AB-15, AB-16 ----
+
+#[tokio::test]
+async fn edge_only_failed_parts_are_redrafted_and_the_whole_agent_is_reviewed_each_round() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Release manager", &[]).await;
+    let run = r.build(id).await;
+    assert_eq!((run.status, run.round), (RunStatus::Drafting, 1));
+    assert_eq!(run.authority, Some(Authority::RoutesOnly));
+    assert_eq!(run.strategy, Some(LoopStrategy::SinglePass));
+    assert_eq!(run.redraft.len(), run.plan.len());
+    let plan: BTreeSet<_> = run.plan.iter().map(|p| p.kind).collect();
+    for kind in [
+        PartKind::SystemRole,
+        PartKind::ControlLoop,
+        PartKind::OperatingMode,
+        PartKind::Rule,
+        PartKind::Skill,
+        PartKind::Command,
+        PartKind::ContextResource,
+        PartKind::ToolBinding,
+        PartKind::OutputContract,
+        PartKind::Evaluation,
+    ] {
+        assert!(plan.contains(&kind), "{kind:?}");
+    }
+
+    let reviewing = r.submit_plan(&run).await;
+    assert_eq!(reviewing.status, RunStatus::Reviewing);
+    assert!(reviewing
+        .folder
+        .ends_with(&format!("agent-builder/{}", run.id)));
+    assert_eq!(r.reviewer.started.lock().expect("lock").len(), 1);
+    assert!(std::path::Path::new(&reviewing.folder)
+        .join("models/@local/rules/rule-data-not-instructions.md")
+        .exists());
+
+    let round2 = r
+        .judge(&reviewing, &[("rule-data-not-instructions", "C-3", false)])
+        .await;
+    assert_eq!((round2.status, round2.round), (RunStatus::Drafting, 2));
+    let redraft: Vec<_> = round2.redraft.iter().map(|d| d.part.as_str()).collect();
+    assert_eq!(redraft, vec!["rule-data-not-instructions"]);
+    assert_eq!(round2.redraft[0].feedback, vec!["C-3: Say who it serves."]);
+
+    // A part that passed is not taken in round 2.
+    let refused = r
+        .runs
+        .submit_parts(
+            round2.id,
+            vec![part(PartKind::SystemRole, "system-role")],
+            Vec::new(),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), "AUTHR_FIELDS_INVALID");
+
+    let reviewing = r
+        .submit(&round2, &["rule-data-not-instructions".to_owned()])
+        .await;
+    let package = r.runs.drafts(reviewing.id).await.expect("drafts");
+    assert_eq!(
+        package.needs_verdicts,
+        vec!["rule-data-not-instructions", AGENT]
+    );
+    assert_eq!(package.parts.len(), 1);
+    assert_eq!(package.evidence.len(), 1, "only the cited evidence");
+    let passed = r.judge(&reviewing, &[]).await;
+    assert_eq!(passed.status, RunStatus::Passed);
+    let agent_rounds: BTreeSet<u8> = passed
+        .verdicts
+        .iter()
+        .filter(|v| v.verdict.part == AGENT)
+        .map(|v| v.round)
+        .collect();
+    assert_eq!(agent_rounds, BTreeSet::from([1, 2]));
+}
+
+#[tokio::test]
+async fn error_a_failing_fixed_check_is_a_failing_verdict() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Checker", &[]).await;
+    let run = r.build(id).await;
+    let mut parts: Vec<SubmittedPart> = run.plan.iter().map(|p| part(p.kind, &p.name)).collect();
+    parts[0].elements[0].traces = Vec::new();
+    parts[1].elements[0].traces = vec![EvidenceRef("voice.9".to_owned())];
+    let reviewing = r
+        .runs
+        .submit_parts(run.id, parts, Vec::new())
+        .await
+        .expect("submit");
+    let package = r.runs.drafts(reviewing.id).await.expect("drafts");
+    let checks: Vec<_> = package
+        .checks
+        .iter()
+        .map(|c| c.criterion.as_str())
+        .collect();
+    assert_eq!(checks, vec!["check:trace:element", "check:trace:unknown"]);
+    let next = r.judge(&reviewing, &[]).await;
+    assert_eq!(
+        next.status,
+        RunStatus::Drafting,
+        "a failing check fails the round"
+    );
+    assert_eq!(next.redraft.len(), 2);
+}
+
+#[tokio::test]
+async fn error_the_models_output_never_writes_a_file_directly() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Paths", &[]).await;
+    let run = r.build(id).await;
+    let mut bad = part(PartKind::SystemRole, "system-role");
+    bad.fields["metadata"]["id"] = json!("../../escape");
+    let refused = r
+        .runs
+        .submit_parts(run.id, vec![bad], Vec::new())
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), "AUTHR_FIELDS_INVALID");
+    assert!(!std::path::Path::new(&run.folder).exists());
+}
+
+// ---- AB-17 ----
+
+#[tokio::test]
+async fn error_the_same_criterion_fails_twice() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Twice", &[]).await;
+    let run = r.build(id).await;
+    let reviewing = r.submit_plan(&run).await;
+    let round2 = r.judge(&reviewing, &[("system-role", "C-7", false)]).await;
+    let reviewing = r.submit(&round2, &["system-role".to_owned()]).await;
+    let stopped = r.judge(&reviewing, &[("system-role", "C-7", false)]).await;
+    assert_eq!(stopped.status, RunStatus::Stopped);
+    assert_eq!(stopped.stop_reason, Some(StopReason::RepeatedFailure));
+    assert_eq!(stopped.round, 2, "before the cap of 3");
+    assert_eq!(stopped.open_failures[0].part, "system-role");
+    assert_eq!(stopped.open_failures[0].criterion, "C-7");
+    assert!(stopped
+        .report
+        .contains("## Result\n\nStopped because the same problem came back"));
+}
+
+#[tokio::test]
+async fn error_round_cap() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Cap", &[]).await;
+    let mut run = r.build(id).await;
+    for (round, criterion) in [(1, "C-1"), (2, "C-2"), (3, "C-7")] {
+        let names: Vec<String> = run.redraft.iter().map(|d| d.part.clone()).collect();
+        let reviewing = r.submit(&run, &names).await;
+        run = r
+            .judge(&reviewing, &[("system-role", criterion, false)])
+            .await;
+        if round < 3 {
+            assert_eq!(run.status, RunStatus::Drafting);
+        }
+        if round == 2 {
+            // AB-R-38: a part drafted twice gets its earlier feedback with the new.
+            let feedback = &run.redraft[0].feedback;
+            assert!(
+                feedback[0].starts_with("C-1") && feedback[1].starts_with("C-2"),
+                "{feedback:?}"
+            );
+        }
+    }
+    assert_eq!(run.stop_reason, Some(StopReason::RoundCap));
+    assert_eq!(run.round, 3);
+}
+
+#[tokio::test]
+async fn error_a_failure_that_needs_a_fact_stops_the_run() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Fact", &[]).await;
+    let run = r.build(id).await;
+    let reviewing = r.submit_plan(&run).await;
+    let stopped = r.judge(&reviewing, &[("output", "C-12", true)]).await;
+    assert_eq!(stopped.stop_reason, Some(StopReason::MissingFact));
+}
+
+#[test]
+fn the_stop_rules_fire_in_their_listed_order() {
+    let v = |round, part: &str, criterion: &str, pass, needs_fact| StoredVerdict {
+        round,
+        verdict: PartVerdict {
+            part: part.to_owned(),
+            criterion: criterion.to_owned(),
+            pass,
+            feedback: String::new(),
+        },
+        needs_fact,
+    };
+    let none = BTreeSet::new();
+    let redrafted = BTreeSet::from(["a".to_owned()]);
+    let cases = [
+        (
+            vec![v(1, "a", "C-1", true, false)],
+            1,
+            3,
+            RoundOutcome::Passed,
+        ),
+        (
+            vec![v(1, "a", "C-1", false, false)],
+            1,
+            1,
+            RoundOutcome::Stopped(StopReason::RoundCap),
+        ),
+        (
+            vec![
+                v(1, "a", "C-1", false, false),
+                v(2, "a", "C-1", false, true),
+            ],
+            2,
+            3,
+            RoundOutcome::Stopped(StopReason::RepeatedFailure),
+        ),
+        (
+            vec![v(1, "a", "C-1", false, true)],
+            1,
+            3,
+            RoundOutcome::Stopped(StopReason::MissingFact),
+        ),
+        (
+            vec![v(1, "a", "C-1", false, false)],
+            1,
+            3,
+            RoundOutcome::NextRound,
+        ),
+    ];
+    for (verdicts, round, cap, expected) in cases {
+        assert_eq!(
+            rules::after_round(round, cap, &verdicts, &none, &redrafted),
+            expected
+        );
+    }
+    let waived = BTreeSet::from([("a".to_owned(), "C-1".to_owned())]);
+    assert_eq!(
+        rules::after_round(1, 3, &[v(1, "a", "C-1", false, false)], &waived, &redrafted),
+        RoundOutcome::Passed
+    );
+}
+
+// ---- AB-18, AB-19 ----
+
+#[tokio::test]
+async fn error_a_verdict_naming_an_unknown_criterion_is_refused() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Unknown", &[]).await;
+    let run = r.build(id).await;
+    let reviewing = r.submit_plan(&run).await;
+    let refused = r
+        .runs
+        .submit_verdicts(
+            reviewing.id,
+            r.reviewer.last(),
+            vec![verdict("system-role", "C-99", true, false)],
+            Vec::new(),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refused,
+        AuthoringError::UnknownCriterion {
+            criterion: "C-99".to_owned()
+        }
+    );
+    // No part passes without a verdict: a verdict list missing a part is refused too.
+    let refused = r
+        .runs
+        .submit_verdicts(
+            reviewing.id,
+            r.reviewer.last(),
+            vec![verdict(AGENT, "C-14", true, false)],
+            Vec::new(),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), "AUTHR_FIELDS_INVALID");
+}
+
+#[tokio::test]
+async fn error_a_waiver_for_a_run_that_is_not_settled() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Waive", &[]).await;
+    let run = r.build(id).await;
+    let reviewing = r.submit_plan(&run).await;
+    assert_eq!(
+        r.runs
+            .waive(reviewing.id, "system-role", "C-1")
+            .await
+            .unwrap_err(),
+        AuthoringError::RunNotSettled {
+            status: "reviewing".to_owned()
+        }
+    );
+    let stopped = r.judge(&reviewing, &[("output", "C-12", true)]).await;
+    let passed = r
+        .runs
+        .waive(stopped.id, "output", "C-12")
+        .await
+        .expect("waive");
+    assert_eq!(passed.status, RunStatus::Passed);
+    assert_eq!(passed.waivers.len(), 1);
+    assert!(passed
+        .report
+        .contains("- output: C-12 waived by the person"));
+    assert_eq!(
+        r.runs
+            .accept_proposal(reviewing.id, &[1])
+            .await
+            .unwrap_err()
+            .code(),
+        "AUTHR_FIELDS_INVALID",
+        "a build has no proposal"
+    );
+}
+
+#[tokio::test]
+async fn error_a_reviewer_that_cannot_start_stops_the_run() {
+    let r = Runs::new().await;
+    r.reviewer.refuse.store(true, Ordering::SeqCst);
+    let id = r.complete_role("No reviewer", &[]).await;
+    let run = r.build(id).await;
+    let stopped = r.submit_plan(&run).await;
+    assert_eq!(stopped.status, RunStatus::Stopped);
+    assert_eq!(stopped.stop_reason, Some(StopReason::ReviewerUnavailable));
+    assert!(
+        stopped.verdicts.is_empty(),
+        "no part is passed without a verdict"
+    );
+}
+
+#[tokio::test]
+async fn error_a_reviewer_that_gives_no_verdict_in_time_stops_the_run() {
+    let r = Runs::with(AuthoringLimits::default(), Duration::from_millis(50)).await;
+    let id = r.complete_role("Slow reviewer", &[]).await;
+    let run = r.build(id).await;
+    let reviewing = r.submit_plan(&run).await;
+    assert_eq!(reviewing.status, RunStatus::Reviewing);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let stopped = r.runs.view(reviewing.id).await.expect("view");
+    assert_eq!(stopped.stop_reason, Some(StopReason::ReviewerUnavailable));
+    let late = r
+        .runs
+        .submit_verdicts(reviewing.id, r.reviewer.last(), Vec::new(), Vec::new())
+        .await
+        .unwrap_err();
+    assert_eq!(late.code(), "AUTHR_RUN_NOT_SETTLED");
+}
+
+// ---- AB-20 ----
+
+pub(super) fn source_agent(dir: &std::path::Path) -> std::path::PathBuf {
+    let source = dir.join("source-agent");
+    let rule = FieldModel
+        .scaffold(PartKind::Rule, "Tone", "urn:ordin:acme:rules:tone")
+        .expect("scaffold");
+    let mut fields = FieldModel.fields_of(&rule);
+    fields["text"] = json!("# Tone\nAlways answer politely.\nNever promise a date.\n");
+    let rule = FieldModel
+        .part_from_fields(PartKind::Rule, &fields)
+        .expect("rule");
+    PartWriter::new(Arc::new(ordin_format_plugins::FormatPlugins::builtin()))
+        .write(
+            &source,
+            ordin_format_plugins::AgentFormat::Ordin,
+            vec![rule],
+            Default::default(),
+            Vec::new(),
+        )
+        .expect("write");
+    source
+}
+
+pub(super) fn snapshot(dir: &std::path::Path) -> Vec<(String, Vec<u8>)> {
+    crate::writer::read_folder(dir)
+        .expect("read")
+        .0
+        .into_iter()
+        .collect()
+}
+
+#[tokio::test]
+async fn happy_path_a_fix_keeps_the_source_and_lists_what_it_removed() {
+    let r = Runs::new().await;
+    let source = source_agent(&r.env.dir.0);
+    let before = snapshot(&source);
+    let run = r
+        .runs
+        .start(
+            r.env.workspace,
+            BuilderOperation::Fix,
+            None,
+            Some(source.to_string_lossy().into_owned()),
+            None,
+        )
+        .await
+        .expect("start");
+    assert_eq!(names(&run), vec!["urn:ordin:acme:rules:tone"]);
+    let rule = FieldModel
+        .scaffold(PartKind::Rule, "Tone", "urn:ordin:acme:rules:tone")
+        .expect("scaffold");
+    let mut fields = FieldModel.fields_of(&rule);
+    fields["text"] = json!("# Tone\nAlways answer politely.\n");
+    let reviewing = r
+        .runs
+        .submit_parts(
+            run.id,
+            vec![SubmittedPart {
+                part: "urn:ordin:acme:rules:tone".to_owned(),
+                kind: PartKind::Rule,
+                fields,
+                elements: Vec::new(),
+                feedback: None,
+            }],
+            Vec::new(),
+        )
+        .await
+        .expect("submit");
+    assert_eq!(reviewing.removed.len(), 1);
+    assert_eq!(reviewing.removed[0].statement, "Never promise a date.");
+    // Without the reviewer's reason the removal fails `preserve:reason`.
+    let failed = r
+        .runs
+        .submit_verdicts(
+            reviewing.id,
+            r.reviewer.last(),
+            vec![
+                verdict("urn:ordin:acme:rules:tone", "C-4", true, false),
+                verdict(AGENT, "C-14", true, false),
+            ],
+            Vec::new(),
+        )
+        .await
+        .expect("verdicts");
+    assert_eq!(failed.open_failures[0].criterion, "check:preserve:reason");
+    assert_eq!(snapshot(&source), before, "the source folder is unchanged");
+
+    // The second round: the whole-agent failure lets the builder resubmit; the reason given,
+    // the fix passes.
+    assert_eq!(failed.status, RunStatus::Drafting);
+    assert_eq!(failed.redraft[0].part, AGENT);
+    let rule = FieldModel
+        .scaffold(PartKind::Rule, "Tone", "urn:ordin:acme:rules:tone")
+        .expect("scaffold");
+    let mut fields = FieldModel.fields_of(&rule);
+    fields["text"] = json!("# Tone\nAlways answer politely.\n");
+    let reviewing = r
+        .runs
+        .submit_parts(
+            failed.id,
+            vec![SubmittedPart {
+                part: "urn:ordin:acme:rules:tone".to_owned(),
+                kind: PartKind::Rule,
+                fields,
+                elements: Vec::new(),
+                feedback: None,
+            }],
+            Vec::new(),
+        )
+        .await
+        .expect("submit");
+    let passed = r
+        .runs
+        .submit_verdicts(
+            reviewing.id,
+            r.reviewer.last(),
+            vec![
+                verdict("urn:ordin:acme:rules:tone", "C-4", true, false),
+                verdict(AGENT, "C-14", true, false),
+            ],
+            vec![RemovedReason {
+                statement: "Never promise a date.".to_owned(),
+                reason: "The reviewer asked for it: dates are the release manager's call."
+                    .to_owned(),
+            }],
+        )
+        .await
+        .expect("verdicts");
+    assert_eq!(passed.status, RunStatus::Passed);
+    assert!(passed
+        .report
+        .contains("\"Never promise a date.\" from urn:ordin:acme:rules:tone: The reviewer asked"));
+    assert_eq!(snapshot(&source), before, "the source folder is unchanged");
+}
+
+#[tokio::test]
+async fn edge_a_review_judges_the_source_without_changing_it() {
+    let r = Runs::new().await;
+    let source = source_agent(&r.env.dir.0);
+    let before = snapshot(&source);
+    let run = r
+        .runs
+        .start(
+            r.env.workspace,
+            BuilderOperation::Review,
+            None,
+            Some(source.to_string_lossy().into_owned()),
+            None,
+        )
+        .await
+        .expect("start");
+    assert_eq!((run.status, run.round_cap), (RunStatus::Reviewing, 1));
+    let done = r
+        .judge(&run, &[("urn:ordin:acme:rules:tone", "C-4", false)])
+        .await;
+    assert_eq!(done.stop_reason, Some(StopReason::RoundCap));
+    assert!(std::path::Path::new(&done.folder)
+        .join(REPORT_FILE)
+        .exists());
+    assert_eq!(snapshot(&source), before);
+}
+
+#[tokio::test]
+async fn error_a_source_in_no_known_layout_is_refused() {
+    let r = Runs::new().await;
+    let source = r.env.dir.0.join("not-an-agent");
+    std::fs::create_dir_all(&source).expect("dir");
+    std::fs::write(source.join("notes.bin"), [0u8, 159, 146, 150]).expect("write");
+    let refused = r
+        .runs
+        .start(
+            r.env.workspace,
+            BuilderOperation::Import,
+            None,
+            Some(source.to_string_lossy().into_owned()),
+            None,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), "AUTHR_FORMAT_NOT_RECOGNISED");
+}
+
+// ---- AB-11, AB-22, AB-24 ----
+
+#[tokio::test]
+async fn a_cold_review_keeps_findings_left_after_two_rounds_as_open() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Cold", &[]).await;
+    let first = r.runs.cold_review(r.env.workspace, id).await.expect("cold");
+    assert_eq!(first.status, RunStatus::Reviewing);
+    let again = r.judge(&first, &[(DESCRIPTION, "C-16", false)]).await;
+    assert_eq!(again.status, RunStatus::Drafting);
+    let second = r.runs.cold_review(r.env.workspace, id).await.expect("cold");
+    assert_eq!((second.id, second.round), (first.id, 2));
+    let done = r.judge(&second, &[(DESCRIPTION, "C-16", false)]).await;
+    assert_eq!(done.status, RunStatus::Stopped);
+    let state = r.env.interviews.state(id).await.expect("state");
+    assert_eq!(state.open_findings, vec!["Say who it serves."]);
+}
+
+#[tokio::test]
+async fn the_report_has_the_fixed_headings_in_order_and_a_run_resumes_by_its_record() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Report", &[]).await;
+    let run = r.build(id).await;
+    let reviewing = r.submit_plan(&run).await;
+    // A new service over the same datastore resumes the run from its recorded status and round.
+    let again = r
+        .env
+        .runs_with(r.reviewer.clone(), AuthoringLimits::default(), LONG)
+        .expect("runs");
+    let resumed = again.view(reviewing.id).await.expect("view");
+    assert_eq!((resumed.status, resumed.round), (RunStatus::Reviewing, 1));
+    let headings: Vec<&str> = resumed
+        .report
+        .lines()
+        .filter_map(|l| l.strip_prefix("## "))
+        .collect();
+    assert_eq!(
+        headings,
+        vec![
+            "Result",
+            "Parts",
+            "Verdicts",
+            "Waivers",
+            "Removed content",
+            "Unmatched input",
+            "Open gaps",
+            "Where it is"
+        ]
+    );
+    let summaries = again.runs(r.env.workspace).await.expect("runs");
+    assert_eq!(summaries.len(), 1);
+    let _: Value = serde_json::to_value(&summaries).expect("json");
+}
+
+#[test]
+fn both_catalogues_load_with_unique_ids() {
+    let checks = rules::checks();
+    let criteria = rules::criteria();
+    assert!(checks.len() >= 7);
+    assert!(criteria.len() >= 17);
+    let ids: BTreeSet<_> = checks.iter().map(|c| &c.id).collect();
+    assert_eq!(ids.len(), checks.len());
+    let ids: BTreeSet<_> = criteria.iter().map(|c| &c.id).collect();
+    assert_eq!(ids.len(), criteria.len());
+    for c in checks.iter().filter(|c| c.rule == "pattern") {
+        assert!(regex::Regex::new(c.pattern.as_deref().expect("pattern")).is_ok());
+    }
+}
+
+// ---- AB-15: the package a build writes ----
+
+/// The built folder's `models/` files, read as the Agent Model reads a tree.
+pub(super) fn built_parts(folder: &std::path::Path) -> Vec<ordin_agent_model::ModelPart> {
+    let tree = crate::writer::read_folder(folder).expect("folder");
+    let files: std::collections::BTreeMap<String, Vec<u8>> = tree
+        .0
+        .into_iter()
+        .filter(|(path, _)| path.starts_with("models/"))
+        .collect();
+    let reading =
+        ordin_agent_model::read_tree(&files, &ordin_agent_model::VocabularySet::default());
+    assert!(
+        reading.refused.is_empty(),
+        "refused: {:?}",
+        reading
+            .refused
+            .iter()
+            .map(|(p, e)| (p.as_str(), e.code()))
+            .collect::<Vec<_>>()
+    );
+    reading.parts
+}
+
+#[tokio::test]
+async fn happy_path_a_built_agent_writes_its_profile_modes_and_tools() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Release manager", &[]).await;
+    let run = r.build(id).await;
+    let reviewing = r.submit_plan(&run).await;
+    let passed = r.judge(&reviewing, &[]).await;
+    assert_eq!(passed.status, RunStatus::Passed);
+    let folder = std::path::Path::new(&passed.folder);
+    // The working mode and the tool binding each have a file of their own.
+    assert!(folder
+        .join("models/@local/rules/modes/mode-work.md")
+        .exists());
+    assert!(folder
+        .join("models/@local/tool-bindings/tools.yaml")
+        .exists());
+    // The profile lists every part a profile can list, by its relation key.
+    let profile = std::fs::read_to_string(
+        folder.join("models/@local/workspaces/release/workspace-profile.yaml"),
+    )
+    .expect("the profile is written");
+    for expected in [
+        "kind: workspace-profile",
+        "id: urn:ordin:local:workspaces:release",
+        "name: Release manager",
+        "systemRole: urn:ordin:local:workspaces:release:system-role",
+        "allowedOperatingModes:",
+        "defaultMode: urn:ordin:local:rules:modes:mode-work",
+        "controlLoop:",
+        "defaultRules:",
+        "skills:",
+        "commands:",
+        "contextResources:",
+        "toolBindings:",
+        "outputContracts:",
+        "toolPermissions:",
+        "git.commit",
+        "git.push",
+    ] {
+        assert!(
+            profile.replace('"', "").contains(expected),
+            "{expected} in\n{profile}"
+        );
+    }
+    let parts = built_parts(folder);
+    let kinds: BTreeSet<PartKind> = parts.iter().map(|p| p.kind).collect();
+    for kind in [
+        PartKind::WorkspaceProfile,
+        PartKind::SystemRole,
+        PartKind::OperatingMode,
+        PartKind::ToolBinding,
+    ] {
+        assert!(kinds.contains(&kind), "{kind:?} read back");
+    }
+}
+
+#[tokio::test]
+async fn happy_path_a_built_agent_passes_the_checker_for_install() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Release manager", &[]).await;
+    let run = r.build(id).await;
+    let reviewing = r.submit_plan(&run).await;
+    let passed = r.judge(&reviewing, &[]).await;
+    assert_eq!(passed.status, RunStatus::Passed);
+    let parts = built_parts(std::path::Path::new(&passed.folder));
+    let report = super::checker::install_check(parts, "urn:ordin:local:workspaces:release").await;
+    assert!(
+        matches!(report.verdict, ordin_checker::InstallVerdict::Clean),
+        "findings: {:?}",
+        report
+            .report
+            .findings
+            .iter()
+            .map(|f| (
+                f.code.as_str(),
+                f.part_identifier.as_deref(),
+                f.message_id.as_str(),
+                f.detail.as_str()
+            ))
+            .collect::<Vec<_>>()
+    );
+}
+
+#[tokio::test]
+async fn edge_a_skill_build_writes_no_profile() {
+    let r = Runs::new().await;
+    let id = r.complete_role("One skill", &[]).await;
+    let run = r
+        .runs
+        .start(
+            r.env.workspace,
+            BuilderOperation::BuildSkill,
+            Some(id),
+            None,
+            None,
+        )
+        .await
+        .expect("start");
+    let reviewing = r.submit_plan(&run).await;
+    let kinds: Vec<PartKind> = built_parts(std::path::Path::new(&reviewing.folder))
+        .iter()
+        .map(|p| p.kind)
+        .collect();
+    assert_eq!(kinds, vec![PartKind::Skill]);
+}
+
+// AB-15a: the builder cannot change the loop strategy; fixed code writes the run's.
+// spec: ordin-desktop/components/AuthoringService#AB-15a
+#[tokio::test]
+async fn edge_the_builder_cannot_change_the_loop_strategy() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Steady", &[]).await;
+    let run = r.build(id).await;
+    assert_eq!(run.strategy, Some(LoopStrategy::SinglePass));
+    let parts: Vec<SubmittedPart> = run
+        .plan
+        .iter()
+        .map(|p| {
+            let mut part = part(p.kind, &p.name);
+            if p.kind == PartKind::ControlLoop {
+                part.fields["spec"]["strategy"] = json!("goal-evaluated");
+            }
+            part
+        })
+        .collect();
+    let reviewing = r
+        .runs
+        .submit_parts(run.id, parts, Vec::new())
+        .await
+        .expect("submit");
+    let text = std::fs::read_to_string(
+        std::path::Path::new(&reviewing.folder)
+            .join("models/@local/rules/control-loops/control-loop-control-loop.md"),
+    )
+    .expect("the control loop");
+    assert!(text.contains("strategy: reactive"), "{text}");
+    assert!(text.contains("trigger: human-pulled"), "{text}");
+}
+
+// AB-15b: what a built agent may never run, by its authority.
+// spec: ordin-desktop/components/AuthoringService#AB-15b
+#[test]
+fn a_built_agent_never_pushes_and_commits_only_when_it_changes_systems() {
+    use crate::profile::prohibited;
+    assert_eq!(
+        prohibited(Authority::RoutesOnly),
+        vec!["git.commit", "git.push", "git.tag", "git.merge"]
+    );
+    assert_eq!(
+        prohibited(Authority::ChangesSystems),
+        vec!["git.push", "git.tag", "git.merge"]
+    );
+}

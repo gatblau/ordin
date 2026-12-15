@@ -58,3 +58,7 @@ minutes-heading-actions = Maßnahmen
 minutes-heading-open-questions = Offene Fragen
 minutes-owner-unassigned = nicht zugewiesen
 minutes-none-recorded = Keine erfasst.
+# OH-DC-2, OH-DC-5: a direct conversation with an agent; the return phrases are separated by "|".
+ordin-host-direct-start = Sie sprechen jetzt mit { $agent }. Drücken Sie jederzeit **Zurück zu Ordin** oder sagen Sie „zurück zu Ordin“.
+ordin-host-direct-end = Sie sind wieder bei Ordin.
+ordin-host-direct-return-phrases = zurück zu ordin|zurück zum ordin|ordin

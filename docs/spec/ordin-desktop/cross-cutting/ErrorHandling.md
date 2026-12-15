@@ -2764,9 +2764,9 @@ en-GB sentence: "The dashboard couldn't be brought here; it's unchanged on this 
 
 en-GB sentences: "Those minutes couldn't be shared or brought here; they're unchanged on this computer." · "Those minutes aren't in this workspace any more."
 
-## Amendment 2026-12-14 — Codes for the agent builder and the direct conversation (EH-AB-1) (ADR-142; Draft)
+## Amendment 2026-12-14 — Codes for the agent builder and the direct conversation (EH-AB-1) (ADR-142; Approved)
 
-> Draft, 2026-12-14. derivedFromHld: 0.99.15. **EH-AB-1** adds these rows to the *Error-code registry*, each with its en-GB sentence (EH-SEN-1).
+> Draft, 2026-12-14; Approved by the user 2026-12-14. derivedFromHld: 0.99.15. **EH-AB-1** adds these rows to the *Error-code registry*, each with its en-GB sentence (EH-SEN-1).
 
 | Code | Owner | Retryable | Sentence |
 |---|---|---|---|
@@ -2780,3 +2780,11 @@ en-GB sentences: "Those minutes couldn't be shared or brought here; they're unch
 | `OH_AGENT_NOT_DIRECT` | Ordin Host | no | "That agent works through Ordin, so Ordin will pass it the request." |
 | `OH_CONVERSATION_HELD` | Ordin Host | no | "Another agent is already talking with you here." |
 | `OH_CONVERSATION_NOT_HELD` | Ordin Host | no | "You're already talking to Ordin." |
+
+## Amendment 2026-12-15 — The sentence of `OH_AGENT_NOT_DIRECT` (EH-AB-2) (ADR-142; Approved)
+
+> Approved, 2026-12-15. derivedFromHld: 0.99.15. **EH-AB-2** replaces one sentence of EH-AB-1. EH-SEN-2's list of words no `en-GB` `error-` message may use includes "request", which the sentence of EH-AB-1 used.
+
+| Code | Owner | Retryable | Sentence |
+|---|---|---|---|
+| `OH_AGENT_NOT_DIRECT` | Ordin Host | no | "That agent works through Ordin, so Ordin will pass your words to it." |

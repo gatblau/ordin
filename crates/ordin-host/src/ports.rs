@@ -322,6 +322,10 @@ pub trait InspectorPort: Send + Sync {
         &self,
         id: AgentInstanceId,
     ) -> Result<Option<DeclaredMemory>, DepError>;
+    /// OH-DC-1: whether the agent's package declares `conversation: direct` (AM-DC-1), read from
+    /// its parsed package model.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-1
+    async fn conversation_direct(&self, id: AgentInstanceId) -> Result<bool, DepError>;
 }
 
 pub struct RealInspector(pub Arc<ordin_package_inspector::PackageInspector>);
@@ -384,6 +388,14 @@ impl InspectorPort for RealInspector {
             unbounded: c.unbounded,
             store_location: c.store_location,
         }))
+    }
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-1
+    async fn conversation_direct(&self, id: AgentInstanceId) -> Result<bool, DepError> {
+        self.0
+            .model(id)
+            .await
+            .map(|m| m.conversation == ordin_package_inspector::ConversationStyle::Direct)
+            .map_err(|e| DepError::of(&e))
     }
 }
 
@@ -1763,6 +1775,16 @@ pub enum LocMessage {
     },
     /// OH-SUB-5: the name of the folder of a task with no subject, in the person's language.
     OutputFolderUnsorted,
+    /// OH-DC-2: the `System` message of a hand-over.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-2
+    DirectStart {
+        agent: String,
+    },
+    /// OH-DC-5: the `System` message of a return.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-5
+    DirectEnd,
+    /// OH-DC-5: the phrases that return the conversation, separated by `|`.
+    DirectReturnPhrases,
     /// OH-MIN-11: the working line while Ordin uses a minutes tool.
     #[cfg(feature = "minutes")]
     DoingTranscribeRecording,
@@ -1934,6 +1956,16 @@ impl LocalisationPort for RealLocalisation {
             }
             // spec: ordin-desktop/components/OrdinHost#OH-SUB-5
             LocMessage::OutputFolderUnsorted => (id::OUTPUT_FOLDER_UNSORTED, MessageArgs::new()),
+            // spec: ordin-desktop/components/OrdinHost#OH-DC-2
+            LocMessage::DirectStart { agent } => (
+                id::ORDIN_HOST_DIRECT_START,
+                MessageArgs::new().with("agent", ArgValue::Text(agent.clone())),
+            ),
+            // spec: ordin-desktop/components/OrdinHost#OH-DC-5
+            LocMessage::DirectEnd => (id::ORDIN_HOST_DIRECT_END, MessageArgs::new()),
+            LocMessage::DirectReturnPhrases => {
+                (id::ORDIN_HOST_DIRECT_RETURN_PHRASES, MessageArgs::new())
+            }
             // spec: ordin-desktop/components/OrdinHost#OH-MIN-11
             #[cfg(feature = "minutes")]
             LocMessage::DoingTranscribeRecording => {

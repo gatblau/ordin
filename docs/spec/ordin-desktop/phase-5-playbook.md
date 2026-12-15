@@ -1681,7 +1681,7 @@ Source: HLD revision 0.99.1, ADR-141. The amendments are TeamKnowledgeService.md
 
 None. G-SY-1 is closed (CatalogueService.md CAT-TA-1 to CAT-TA-5).
 
-## 7.21 The agent builder (*added 2026-12-14, ADR-142; Draft*)
+## 7.21 The agent builder (*added 2026-12-14, ADR-142; Approved by the user 2026-12-14*)
 
 > derivedFromHld: 0.99.15. All steps build under the `authoring` switch except step 1. Specs: AuthoringService.md AB-1 to AB-24; OrdinHost.md OH-DC-1 to OH-DC-9; AgentModel.md AM-DC-1 to AM-DC-3; Checker.md CHK-DC-1, CHK-RN-1; ServiceApi.md SVC-AB-1 to SVC-AB-4; ScreensModule.md SM-AB-1 to SM-AB-6; ErrorHandling.md EH-AB-1.
 

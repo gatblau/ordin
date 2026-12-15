@@ -66,6 +66,24 @@ pub struct ControlLoopSpec {
     pub modes: Vec<String>,
 }
 
+/// How a WorkspaceProfile's agent holds the workspace's conversation (AM-DC-1); absent reads as
+/// `Mediated`.
+// spec: ordin-desktop/components/AgentModel#AM-DC-1
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConversationStyle {
+    #[default]
+    Mediated,
+    Direct,
+}
+
+/// The typed keys of a WorkspaceProfile's `spec` that no other reader returns.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct WorkspaceProfileSpec {
+    pub conversation: ConversationStyle,
+}
+
 /// One entry of a ToolBinding's `bindings:`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -566,6 +584,22 @@ impl Manifest {
             None => Ok(&[]),
             Some(value) => as_seq(value, key),
         }
+    }
+
+    /// The WorkspaceProfile keys of AM-DC-1; `conversation` other than `direct` or `mediated` is
+    /// `AM_FIELD_SHAPE_INVALID` (AM-DC-3).
+    // spec: ordin-desktop/components/AgentModel#AM-DC-3
+    pub fn workspace_profile(&self) -> Result<WorkspaceProfileSpec, AmError> {
+        const KEY: &str = "conversation";
+        let conversation = match get(&self.body, KEY) {
+            None => ConversationStyle::Mediated,
+            Some(value) => match value.as_str() {
+                Some("direct") => ConversationStyle::Direct,
+                Some("mediated") => ConversationStyle::Mediated,
+                _ => return Err(shape(KEY, "direct or mediated")),
+            },
+        };
+        Ok(WorkspaceProfileSpec { conversation })
     }
 
     pub fn required_practice_packs(&self) -> Result<Vec<RequiredPackRule>, AmError> {

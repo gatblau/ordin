@@ -29,13 +29,17 @@ pub enum BundledOutcome {
     Cancelled,
 }
 
-/// The bundled agents of this build, in order: Ordin's agent, then the agent maker only when the
-/// program is built with the `authoring` switch, which brings it.
+/// The bundled agents of this build, in order: Ordin's agent, then the agent maker and the builder
+/// reviewer only when the program is built with the `authoring` switch, which brings them. The
+/// reviewer's run is started by the Ordin Host for the Authoring Service (OrdinHost.md OH-DC-8); the
+/// agent builder itself is installed in a workspace like any agent, since Ordin hands the
+/// conversation only to an agent of the workspace (OH-DC-1).
 // spec: ordin-desktop/components/OrdinDesktop#DSK-REC-24a
 pub fn bundled_agents() -> Vec<BundledAgent> {
     let mut agents = vec![BundledAgent::Ordin];
     if cfg!(feature = "authoring") {
         agents.push(BundledAgent::AgentMaker);
+        agents.push(BundledAgent::BuilderReviewer);
     }
     agents
 }
@@ -277,16 +281,35 @@ mod tests {
 
     /// Both agents, as a build with the `authoring` switch adds them.
     const BOTH: [BundledAgent; 2] = [BundledAgent::Ordin, BundledAgent::AgentMaker];
+    /// Every agent of a build with the `authoring` switch: both, then the builder reviewer.
+    const WITH_REVIEWER: [BundledAgent; 3] = [
+        BundledAgent::Ordin,
+        BundledAgent::AgentMaker,
+        BundledAgent::BuilderReviewer,
+    ];
 
     // DSK-REC-24a: the agent maker is added only in a build with the authoring switch.
     // spec: ordin-desktop/components/OrdinDesktop#DSK-REC-24a
     #[test]
     fn the_agent_maker_comes_only_with_the_authoring_switch() {
         if cfg!(feature = "authoring") {
-            assert_eq!(bundled_agents(), BOTH.to_vec());
+            assert_eq!(bundled_agents(), WITH_REVIEWER.to_vec());
         } else {
             assert_eq!(bundled_agents(), vec![BundledAgent::Ordin]);
         }
+    }
+
+    // Criterion 22 (build switch): with `authoring` off neither the builder reviewer nor the agent
+    // builder is bundled; with it on only the builder reviewer is (AuthoringService.md AB-23a), the
+    // agent builder being added from the agent library like any agent.
+    // spec: ordin-desktop/components/AuthoringService#AB-23a
+    #[test]
+    fn criterion_22_the_builder_reviewer_comes_only_with_the_authoring_switch() {
+        let reviewer = bundled_agents().contains(&BundledAgent::BuilderReviewer);
+        assert_eq!(reviewer, cfg!(feature = "authoring"));
+        assert!(bundled_agents()
+            .iter()
+            .all(|a| a.identifier() != Some("urn:ordin:default:workspaces:agent-builder")));
     }
 
     fn error(code: &'static str, retryable: bool) -> PackageError {
@@ -344,7 +367,9 @@ mod tests {
                 async move {
                     match agent {
                         BundledAgent::Ordin => Err(error("PKG_BUNDLED_AGENT_MISSING", false)),
-                        BundledAgent::AgentMaker => Err(error("PKG_LIBRARY_UNAVAILABLE", true)),
+                        BundledAgent::AgentMaker | BundledAgent::BuilderReviewer => {
+                            Err(error("PKG_LIBRARY_UNAVAILABLE", true))
+                        }
                     }
                 }
             },

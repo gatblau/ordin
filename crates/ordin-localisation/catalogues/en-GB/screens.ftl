@@ -151,6 +151,53 @@ conv-turn-failed = Ordin couldn't get an answer this time. Try again; if it happ
 conv-header-conversation = Conversation
 conv-resize = Resize the conversation
 conv-send = Send
+# SM-AB-1: above an agent's message when its name is not known.
+conv-agent-speaker = Agent
+# SM-AB-2: the bar above the message box while an agent holds the conversation.
+conv-talking-to = Talking to { $agent }
+conv-back-to-ordin = Back to { $coordinator }
+# SM-AB-3: the message box while an agent holds the conversation.
+conv-answer-agent = Answer { $agent }…
+# SM-AB-5: a builder run.
+builder-run-title = Building an agent
+builder-run-round = Round { $round } of { $cap }
+builder-run-status-drafting = Drafting
+builder-run-status-reviewing = Being checked
+builder-run-status-passed = Passed
+builder-run-status-stopped = Stopped
+builder-run-status-abandoned = Abandoned
+builder-stop-round-cap = Every round is used and some checks still fail.
+builder-stop-repeated-failure = The same check failed twice in a row.
+builder-stop-missing-fact = It needs a fact only you can give.
+builder-stop-reviewer-unavailable = The reviewer didn't answer in time.
+builder-stop-person-refused = You chose not to go on.
+builder-stop-incomplete-description = The description isn't finished yet.
+builder-stop-authority-conflict = The description says two different things about what the agent may do.
+builder-run-verdicts = Checks
+builder-verdict-pass = Passes
+builder-verdict-fail = Fails
+builder-run-failing = Still failing
+builder-run-waived = Waived
+builder-waive = Waive
+builder-waive-title = Waive this check?
+builder-waive-body = The agent will be accepted without it.
+builder-run-read-report = Read the report
+builder-run-report = Report
+# SM-AB-6: an improve run's proposal.
+builder-proposals = Proposed changes
+builder-proposal-applied = Applied
+builder-proposal-cannot = Can't be done: { $reason }
+builder-apply-ticked = Apply the ticked changes
+# SM-AB-5: the agent builder's runs under its node in the tree, each opening its run screen.
+builder-runs = Builder runs
+builder-run-row = { $operation } · { $status }
+builder-operation-build = Build an agent
+builder-operation-build-skill = Build an ability
+builder-operation-review = Review an agent
+builder-operation-fix = Fix an agent
+builder-operation-import = Bring in an agent
+builder-operation-improve = Improve an agent
+builder-operation-add-skill = Add an ability
 # SM-CV-1: read before the person's own message in the conversation (screen readers).
 conv-you-said = You said
 conv-summarise = Summarise

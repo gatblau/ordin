@@ -972,10 +972,13 @@ pub fn contract(slug: &str, sections: &str) -> ModelPart {
 async fn error_a_contract_section_without_a_name() {
     let f = Fixture::unbound().await;
     let bad = contract(
-        "role-dossier",
+        "role-description",
         "  - name: purpose\n    required: true\n  - meaning: What it does.\n",
     );
-    let error = f.checker.read_dossier("# Purpose\n", &bad).unwrap_err();
+    let error = f
+        .checker
+        .read_role_description("# Purpose\n", &bad)
+        .unwrap_err();
     assert!(matches!(
         error,
         CheckError::ContractInvalid {
@@ -1067,14 +1070,17 @@ async fn edge_handover_result_missing_a_contract_section() {
 }
 
 #[tokio::test]
-async fn happy_path_reading_a_role_dossier() {
+async fn happy_path_reading_a_role_description() {
     let f = Fixture::unbound().await;
-    let dossier = contract(
-        "role-dossier",
+    let description = contract(
+        "role-description",
         "  - name: role-identity\n    required: true\n  - name: triggers-inputs\n    required: true\n  - name: boundaries\n    required: true\n  - name: escalation\n    required: true\n",
     );
     let write_up = "Intro text is dropped.\n# Role identity\n- Reviews supplier contracts\n## Triggers & inputs\n* A contract arrives\n";
-    let reading = f.checker.read_dossier(write_up, &dossier).unwrap();
+    let reading = f
+        .checker
+        .read_role_description(write_up, &description)
+        .unwrap();
     let names: Vec<(&str, u32)> = reading
         .sections
         .iter()
@@ -1702,4 +1708,63 @@ fn happy_path_the_bundled_document_agents_memory_part_passes() {
         "{}",
         profile.manifest.metadata.id
     );
+}
+
+/// A crew naming `member`, staged as the change.
+fn crew_naming(member: &str) -> ModelPart {
+    part(
+        "models/@acme/crews/review-crew/crew-profile.yaml",
+        &yaml(
+            "crew-profile",
+            "urn:ordin:acme:crews:review-crew",
+            "review-crew",
+            "",
+            &format!("members:\n  - urn:ordin:acme:workspaces:{member}\n"),
+        ),
+    )
+}
+
+/// The findings of a part-draft check whose change is `changed` over `home`.
+async fn crew_findings(home: Vec<ModelPart>, changed: ModelPart) -> Vec<Finding> {
+    let f = Fixture::with(source_of(home, Vec::new())).await;
+    f.checker
+        .check_part_draft(
+            &repository_check(vec![staged(changed)]),
+            PartDraftId::new(),
+            &BTreeMap::new(),
+        )
+        .await
+        .unwrap()
+        .findings
+}
+
+// spec: ordin-desktop/components/Checker#CHK-DC-1
+#[tokio::test]
+async fn error_a_direct_agent_in_a_crew() {
+    let mut home = base();
+    home.push(workspace(
+        "builder",
+        &format!("{}conversation: direct\n", minimal_body()),
+    ));
+    let findings = crew_findings(home, crew_naming("builder")).await;
+    let direct = named(&findings, "sync_crew_member_direct");
+    assert_eq!(direct.len(), 1, "findings: {findings:?}");
+    assert_eq!(direct[0].severity, Severity::Failure);
+    assert!(!has(&findings, "sync_crew_member_unresolved"));
+}
+
+#[tokio::test]
+async fn happy_path_a_mediated_agent_in_a_crew_and_a_direct_agent_alone() {
+    let mut home = base();
+    home.push(workspace("helper", &minimal_body()));
+    let findings = crew_findings(home, crew_naming("helper")).await;
+    assert!(!has(&findings, "sync_crew_member_direct"), "{findings:?}");
+    let mut home = base();
+    home.push(workspace("helper", &minimal_body()));
+    let alone = workspace(
+        "builder",
+        &format!("{}conversation: direct\n", minimal_body()),
+    );
+    let findings = crew_findings(home, alone).await;
+    assert!(!has(&findings, "sync_crew_member_direct"), "{findings:?}");
 }

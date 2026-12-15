@@ -147,6 +147,53 @@ conv-turn-failed = Ordin n'a pas pu obtenir de réponse cette fois-ci. Réessaye
 conv-header-conversation = Conversation
 conv-resize = Redimensionner la conversation
 conv-send = Envoyer
+# SM-AB-1 : au-dessus du message d'un agent dont le nom n'est pas connu.
+conv-agent-speaker = Agent
+# SM-AB-2 : la barre au-dessus de la zone de message quand un agent tient la conversation.
+conv-talking-to = Vous parlez avec { $agent }
+conv-back-to-ordin = Revenir à { $coordinator }
+# SM-AB-3 : la zone de message quand un agent tient la conversation.
+conv-answer-agent = Répondre à { $agent }…
+# SM-AB-5 : une construction d'agent.
+builder-run-title = Construction d'un agent
+builder-run-round = Tour { $round } sur { $cap }
+builder-run-status-drafting = En rédaction
+builder-run-status-reviewing = En vérification
+builder-run-status-passed = Réussi
+builder-run-status-stopped = Arrêté
+builder-run-status-abandoned = Abandonné
+builder-stop-round-cap = Tous les tours sont utilisés et des vérifications échouent encore.
+builder-stop-repeated-failure = La même vérification a échoué deux fois de suite.
+builder-stop-missing-fact = Il manque une information que vous seul pouvez donner.
+builder-stop-reviewer-unavailable = Le relecteur n'a pas répondu à temps.
+builder-stop-person-refused = Vous avez choisi de ne pas continuer.
+builder-stop-incomplete-description = La description n'est pas encore terminée.
+builder-stop-authority-conflict = La description dit deux choses différentes sur ce que l'agent peut faire.
+builder-run-verdicts = Vérifications
+builder-verdict-pass = Réussie
+builder-verdict-fail = Échouée
+builder-run-failing = Échouent encore
+builder-run-waived = Dispensée
+builder-waive = Dispenser
+builder-waive-title = Dispenser de cette vérification ?
+builder-waive-body = L'agent sera accepté sans elle.
+builder-run-read-report = Lire le rapport
+builder-run-report = Rapport
+# SM-AB-6 : la proposition d'une amélioration.
+builder-proposals = Modifications proposées
+builder-proposal-applied = Appliquée
+builder-proposal-cannot = Impossible : { $reason }
+builder-apply-ticked = Appliquer les modifications cochées
+# SM-AB-5: the agent builder's runs under its node in the tree, each opening its run screen.
+builder-runs = Constructions d'agents
+builder-run-row = { $operation } · { $status }
+builder-operation-build = Construire un agent
+builder-operation-build-skill = Construire une capacité
+builder-operation-review = Relire un agent
+builder-operation-fix = Réparer un agent
+builder-operation-import = Importer un agent
+builder-operation-improve = Améliorer un agent
+builder-operation-add-skill = Ajouter une capacité
 # SM-CV-1 : lu avant le message de la personne dans la conversation (lecteurs d'écran).
 conv-you-said = Vous avez dit
 conv-summarise = Résumer

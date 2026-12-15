@@ -883,9 +883,9 @@ Source: the user's decisions of January 2026 on meeting minutes from transcripts
 
 None.
 
-## Amendment 2026-12-14 — The agent builder (SA-AB-1 to SA-AB-8) (ADR-142; Draft)
+## Amendment 2026-12-14 — The agent builder (SA-AB-1 to SA-AB-8) (ADR-142; Approved)
 
-> Draft, 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15). **derivedFromHld:** 0.99.15.
+> Draft, 2026-12-14; Approved by the user 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15). **derivedFromHld:** 0.99.15.
 
 ### Assumptions
 

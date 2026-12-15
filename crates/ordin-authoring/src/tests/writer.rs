@@ -1,0 +1,85 @@
+//! §W: parts reach disk only through the format plug-in and this writer.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use ordin_agent_model::{DraftModel, FieldModel, PartKind};
+use ordin_format_plugins::{AgentFormat, FormatPlugins};
+
+use super::TempDir;
+use crate::writer::{format_error, read_folder, safe_relative, write_files};
+use crate::*;
+
+#[test]
+fn a_rule_is_written_through_the_ordin_plugin_and_read_back() {
+    let dir = TempDir::new();
+    let part = FieldModel
+        .scaffold(PartKind::Rule, "Tone", "urn:ordin:a:rules:tone")
+        .expect("scaffold");
+    let writer = PartWriter::new(Arc::new(FormatPlugins::builtin()));
+    let written = writer
+        .write(
+            &dir.0,
+            AgentFormat::Ordin,
+            vec![part],
+            BTreeMap::new(),
+            Vec::new(),
+        )
+        .expect("write");
+    assert!(written.paths.iter().any(|p| p == "models/@a/rules/tone.md"));
+    let tree = read_folder(&dir.0).expect("read");
+    assert!(tree.0.contains_key("models/@a/rules/tone.md"));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(dir.0.join("models/@a/rules/tone.md"))
+            .expect("meta")
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+}
+
+#[test]
+fn error_a_path_outside_the_folder_is_never_written() {
+    for bad in [
+        "",
+        "/etc/x",
+        "../x",
+        "a/../b",
+        "a//b",
+        "a\\b",
+        ".git/config",
+        "./a",
+    ] {
+        assert!(!safe_relative(bad), "{bad:?}");
+    }
+    assert!(safe_relative("models/@a/rules/tone.md"));
+    let dir = TempDir::new();
+    let files = BTreeMap::from([("../escape.md".to_owned(), b"x".to_vec())]);
+    assert_eq!(
+        write_files(&dir.0, &files).unwrap_err().code(),
+        "AUTHR_STORE_FAILED"
+    );
+    assert!(!dir.0.parent().expect("parent").join("escape.md").exists());
+}
+
+#[test]
+fn error_an_import_only_format_is_not_writable() {
+    // The Claude Code and Copilot plug-ins read only (ADR-094); `AgentFormat` names only the two
+    // writable formats, so the refusal is checked on the plug-in directly.
+    let formats = FormatPlugins::builtin();
+    let refused = formats
+        .get(ordin_format_plugins::FormatId::ClaudeCode)
+        .write(&ordin_format_plugins::WriteRequest {
+            parts: Vec::new(),
+            borrowed: Vec::new(),
+            bodies: BTreeMap::new(),
+            package: None,
+            existing: ordin_format_plugins::SourceTree(BTreeMap::new()),
+            starting_vocabulary: Vec::new(),
+        })
+        .expect_err("read only");
+    assert_eq!(refused.code(), "FMT_WRITE_UNSUPPORTED");
+    assert_eq!(format_error(refused).code(), "AUTHR_FORMAT_NOT_WRITABLE");
+}

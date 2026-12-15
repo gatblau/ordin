@@ -38,7 +38,7 @@ use crate::error::OhError;
 // spec: ordin-desktop/components/OrdinHost#OH-ENH-3
 // spec: ordin-desktop/components/OrdinHost#OH-INP-3
 // spec: ordin-desktop/components/OrdinHost#OH-HND-3
-pub const FIXED_INSTRUCTIONS_VERSION: &str = "2.4.0";
+pub const FIXED_INSTRUCTIONS_VERSION: &str = "2.5.0";
 
 #[derive(Debug, Clone)]
 pub struct OrdinHostConfig {
@@ -321,6 +321,44 @@ pub trait AuthoringHost: Send + Sync {
         req: RehearsalRunRequest,
     ) -> Result<ordin_checker::RunEvidence, OhError>;
     async fn add_trial(&self, req: TrialRequest) -> Result<AgentInstanceId, OhError>;
+}
+
+/// Implemented by this crate, called by the Authoring Service (AB-6, AB-9).
+// spec: ordin-desktop/components/OrdinHost#OH-DC-6
+pub trait PersonTurnSource: Send + Sync {
+    /// True when `run_id` holds a conversation and its current turn began with a person's message
+    /// or block answer.
+    fn person_turn(&self, run_id: RunId) -> bool;
+}
+
+/// The agent holding a workspace's conversation (OH-DC-2).
+// spec: ordin-desktop/components/OrdinHost#OH-DC-2
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeldConversation {
+    pub agent_instance_id: AgentInstanceId,
+    pub agent_name: String,
+    pub run_id: RunId,
+    pub since: Timestamp,
+}
+
+/// Why a held conversation came back to Ordin (OH-DC-5).
+// spec: ordin-desktop/components/OrdinHost#OH-DC-5
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReturnReason {
+    PersonAction,
+    PersonPhrase,
+    AgentFinished,
+    AgentRunEnded,
+}
+
+/// The builder reviewer's run the Authoring Service asks for (OH-DC-8, AB-19).
+// spec: ordin-desktop/components/OrdinHost#OH-DC-8
+#[derive(Debug, Clone)]
+pub struct ReviewerRunRequest {
+    pub workspace_id: WorkspaceId,
+    /// 1–8,000 characters.
+    pub brief: String,
 }
 
 /// Handover Service (types `NoteSection`, `HandoverNote`, `StageChoice` from 2C domain).
@@ -786,6 +824,17 @@ pub struct FindFilesArgs {
     /// 1–50, default 20.
     #[serde(default)]
     pub limit: Option<u32>,
+}
+
+/// `hand_to_agent` (OH-DC-1): the agent instance that takes the conversation, and its brief.
+// spec: ordin-desktop/components/OrdinHost#OH-DC-1
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HandToAgentArgs {
+    /// A key from the agent directory.
+    pub agent: AgentInstanceId,
+    /// 1–8,000 characters, with "The person's words:" (OH-DR-8).
+    pub brief: String,
 }
 
 #[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]

@@ -14,6 +14,7 @@ pub const ALL_CODES: &[&str] = &[
     "CHRT_PURPOSE_INVALID",
     "CHRT_ROLE_INVALID",
     "OH_AGENT_MISSING",
+    "OH_AGENT_NOT_DIRECT",
     "OH_AGENT_UNKNOWN",
     "OH_ATTACHMENTS_INVALID",
     "OH_BLOCK_ANSWERED",
@@ -21,8 +22,10 @@ pub const ALL_CODES: &[&str] = &[
     "OH_CHARTER_UNKNOWN",
     "OH_CHECK_FAILED",
     "OH_COMMAND_UNKNOWN",
+    "OH_CONVERSATION_HELD",
     "OH_CONVERSATION_NOT_CONTINUABLE",
     "OH_CONVERSATION_NOT_DELETABLE",
+    "OH_CONVERSATION_NOT_HELD",
     "OH_CONVERSATION_UNKNOWN",
     "OH_COORDINATOR_NO_MOVE",
     "OH_COORDINATOR_SESSION_LOST",
@@ -232,6 +235,18 @@ pub enum OhError {
     /// OH-TF-1 step 2: a task whose title or inputs do not read.
     #[error("task form unreadable")]
     TaskUnreadable,
+    /// OH-DC-1: `hand_to_agent` for an agent whose package does not declare `conversation: direct`.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-1
+    #[error("agent not direct")]
+    AgentNotDirect,
+    /// OH-DC-1: `hand_to_agent` while an agent already holds the conversation.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-1
+    #[error("conversation held")]
+    ConversationHeld,
+    /// OH-DC-5: **Back to Ordin** when nothing holds the conversation; nothing changes.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-5
+    #[error("conversation not held")]
+    ConversationNotHeld,
 }
 
 impl OhError {
@@ -283,6 +298,9 @@ impl OhError {
             OhError::AgentUnknown => "OH_AGENT_UNKNOWN",
             OhError::CommandUnknown => "OH_COMMAND_UNKNOWN",
             OhError::TaskUnreadable => "OH_TASK_UNREADABLE",
+            OhError::AgentNotDirect => "OH_AGENT_NOT_DIRECT",
+            OhError::ConversationHeld => "OH_CONVERSATION_HELD",
+            OhError::ConversationNotHeld => "OH_CONVERSATION_NOT_HELD",
         };
         code.to_owned()
     }
@@ -368,6 +386,13 @@ impl OhError {
             OhError::TaskUnreadable => {
                 "This task can't be started from here. Ask Ordin in the conversation instead."
             }
+            // spec: ordin-desktop/components/OrdinHost#OH-DC-1
+            OhError::AgentNotDirect => {
+                "That agent works through Ordin, so Ordin will pass your words to it."
+            }
+            OhError::ConversationHeld => "Another agent is already talking with you here.",
+            // spec: ordin-desktop/components/OrdinHost#OH-DC-5
+            OhError::ConversationNotHeld => "You're already talking to Ordin.",
             _ => "",
         }
     }

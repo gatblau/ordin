@@ -5,8 +5,8 @@ use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 use ordin_agent_model::{
-    compare_versions, is_part_identifier, overlay_order, FixedPackEntry, PartKind, VocabularyAxis,
-    VocabularySet,
+    compare_versions, is_part_identifier, overlay_order, ConversationStyle, FixedPackEntry,
+    PartKind, VocabularyAxis, VocabularySet,
 };
 
 use crate::body::strings;
@@ -267,7 +267,8 @@ fn publish_gate(
 
 /// Crew references and crew (CrewProfile parts are read and checked, never offered).
 // `sync_crew_empty` (a crew with no `members`), `sync_crew_member_unresolved` (a member that is not an
-// agent of the repository) and `sync_crew_loop_override_invalid` (a crew `controlLoop` that is not a
+// agent of the repository), `sync_crew_member_direct` (a member that holds the conversation directly,
+// CHK-DC-1) and `sync_crew_loop_override_invalid` (a crew `controlLoop` that is not a
 // control loop of the repository).
 fn crews(union: &[Item], out: &mut Vec<Finding>) {
     for crew in union.iter().filter(|i| i.kind == PartKind::CrewProfile) {
@@ -281,13 +282,30 @@ fn crews(union: &[Item], out: &mut Vec<Finding>) {
             ));
         }
         for member in members {
-            if find(union, PartKind::WorkspaceProfile, &member).is_none() {
-                out.push(fail(
+            match find(union, PartKind::WorkspaceProfile, &member) {
+                None => out.push(fail(
                     crew,
                     "sync_crew_member_unresolved",
                     "members",
                     format!("crew member {member} is not an agent here"),
-                ));
+                )),
+                // spec: ordin-desktop/components/Checker#CHK-DC-1
+                Some(agent)
+                    if agent
+                        .manifest
+                        .workspace_profile()
+                        .is_ok_and(|p| p.conversation == ConversationStyle::Direct) =>
+                {
+                    out.push(fail(
+                        crew,
+                        "sync_crew_member_direct",
+                        "members",
+                        "This agent talks to the person directly, so it can't be a crew member. \
+                         Remove it from the crew or remove its direct conversation."
+                            .to_owned(),
+                    ))
+                }
+                Some(_) => {}
             }
         }
         for loop_id in strings(&crew.manifest, "controlLoop") {

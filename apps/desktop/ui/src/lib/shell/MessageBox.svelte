@@ -24,8 +24,10 @@
     onsend: (text: string) => Promise<boolean>;
     /** Why sending is off (a server that is not connected): the sentence shown, and Send disabled. */
     disabledBecause?: string;
+    /** SM-AB-3: "Answer <agent>…" while an agent holds the conversation; none otherwise. */
+    placeholder?: string;
   }
-  let { onsend, disabledBecause }: Props = $props();
+  let { onsend, disabledBecause, placeholder }: Props = $props();
 
   let text = $state('');
   let busy = $state(false);
@@ -85,6 +87,7 @@
     bind:this={box}
     bind:value={text}
     maxlength="16384"
+    {placeholder}
     rows="1"
     onkeydown={(e) => {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {

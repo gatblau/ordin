@@ -263,6 +263,15 @@ pub(crate) struct State {
     /// OH-MIN-1: the minutes runs in progress, by run.
     #[cfg(feature = "minutes")]
     pub minutes_runs: HashMap<RunId, crate::minutes::MinutesRun>,
+    /// OH-DC-2: the agent holding each workspace's conversation; the mirror of `ordin_held`.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-2
+    pub held: HashMap<WorkspaceId, crate::types::HeldConversation>,
+    /// OH-DC-6: the held runs whose current turn began with the person's message or block answer.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-6
+    pub person_turns: std::collections::HashSet<RunId>,
+    /// OH-DC-8: the builder reviewer's agent instance, given by the program.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-8
+    pub reviewer: Option<ordin_types::AgentInstanceId>,
 }
 
 pub struct OrdinHost {
@@ -388,7 +397,7 @@ impl OrdinHost {
 
     /// `ModuleMigrations { module: "ordin_host", sqlite: [(1, "ordin_host_init", …), (2, "ordin_host_continue", …),
     /// (3, "ordin_host_menu_reads", …) (OH-MENU-1, OH-MENU-2), (4, "ordin_host_knowledge_reads", …)
-    /// (OH-AK-6)],
+    /// (OH-AK-6), (5, "ordin_host_direct_conversation", …) (OH-DC-2, OH-DC-3)],
     /// postgres: [] }`, registered by the program with the Journal's `MigrationRegistry` (X-14).
     // spec: ordin-desktop/components/OrdinHost#SA-RECON-07
     pub fn migrations() -> ordin_journal::ModuleMigrations {
@@ -406,6 +415,12 @@ impl OrdinHost {
                     4,
                     "ordin_host_knowledge_reads",
                     include_str!("sql/sqlite_v4.sql"),
+                ),
+                // spec: ordin-desktop/components/OrdinHost#OH-DC-2
+                (
+                    5,
+                    "ordin_host_direct_conversation",
+                    include_str!("sql/sqlite_v5.sql"),
                 ),
             ],
             postgres: &[],
@@ -549,6 +564,8 @@ impl OrdinHost {
             self.mirror_waiting(row);
         }
         self.voice_settings().await?;
+        // spec: ordin-desktop/components/OrdinHost#OH-DC-7
+        self.restore_held().await?;
         let me = Arc::downgrade(self);
         let stop = shutdown.clone();
         let mut changes = self.ports.inspector.changes();
@@ -675,6 +692,21 @@ impl OrdinHost {
         block: Block,
         waiting: bool,
     ) -> Result<BlockId, OhError> {
+        self.show_block_as(conv, workspace_id, author, None, block, waiting)
+            .await
+    }
+
+    /// [`Self::show_block_in`] with the agent's display name of a block by `Agent` (OH-DC-3).
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-3
+    pub(crate) async fn show_block_as(
+        &self,
+        conv: ConversationId,
+        workspace_id: WorkspaceId,
+        author: MessageAuthor,
+        agent_name: Option<&str>,
+        block: Block,
+        waiting: bool,
+    ) -> Result<BlockId, OhError> {
         let block_id = BlockId::new();
         let now = Timestamp::now();
         let (_, title) = block_title(&block);
@@ -693,7 +725,17 @@ impl OrdinHost {
         };
         let mut tx = self.pool.begin().await?;
         store::insert_block(&mut tx, &row).await?;
-        store::insert_message(&mut tx, conv, author, None, &text, Some(block_id), now).await?;
+        store::insert_message_by(
+            &mut tx,
+            conv,
+            author,
+            agent_name,
+            None,
+            &text,
+            Some(block_id),
+            now,
+        )
+        .await?;
         tx.commit().await?;
         self.mirror_waiting(&row);
         self.emit_block_shown(workspace_id, block_id, block, author)
@@ -1863,7 +1905,18 @@ impl OrdinHost {
                 "ordin_host.quiet_reply_not_shown"
             );
         }
-        if !seed && !quiet && !text.trim().is_empty() {
+        // OH-DC-2: the turn that handed the conversation over has ended; while an agent holds the
+        // conversation, nothing Ordin says is shown in it.
+        // spec: ordin-desktop/components/OrdinHost#OH-DC-2
+        let held = lock(&self.state).held.contains_key(&workspace_id);
+        if held && !text.trim().is_empty() {
+            tracing::debug!(
+                component = COMPONENT,
+                workspace_id = workspace_id.to_string().as_str(),
+                "ordin_host.reply_while_held_not_shown"
+            );
+        }
+        if !seed && !quiet && !held && !text.trim().is_empty() {
             let dropped = recalls.len().saturating_sub(20);
             let memory_used: Vec<MemoryRecallId> = recalls.into_iter().take(20).collect();
             if !memory_used.is_empty() {

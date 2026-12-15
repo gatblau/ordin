@@ -216,6 +216,9 @@ pub struct Modules {
     pub obs: Option<Arc<ordin_obs::ObsRecorder>>,
     #[cfg(feature = "minutes")]
     pub minutes: Option<Arc<ordin_minutes::MinutesService>>,
+    /// Row 3.44, behind `authoring` (plan 44 FU-007).
+    #[cfg(feature = "authoring")]
+    pub authoring: Option<crate::hosts_authoring::AuthoringModules>,
     pub ordin_host: Option<Arc<OrdinHost>>,
     /// The one `RefResolver`: `OrdinHostDeps.refs` (row 3.41) and `bind_ref_resolver`.
     pub refs: Option<Arc<DesktopRefResolver>>,
@@ -1454,6 +1457,69 @@ impl ModuleRunner {
         Ok(())
     }
 
+    /// Row 3.44 (plan 44 FU-007): the Authoring Service's interviews and builder runs over the
+    /// Journal's SQLite datastore, and its `authoring` tool provider, registered with the MCP Front
+    /// before `start` (step `RegisterProvider(Authoring)`). The bundled builder reviewer's fixed
+    /// instance is given to the Ordin Host (OH-DC-8) and the provider; the installed agent builders
+    /// are found by their identifier.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-8
+    #[cfg(feature = "authoring")]
+    fn authoring_row(&mut self) -> Result<(), StartError> {
+        use crate::hosts_authoring::*;
+        let row = Row::Authoring;
+        let refused = || StartError::ModuleFailed {
+            module: row.module(),
+            code: START_FAILED.to_owned(),
+        };
+        let journal = self.journal(row)?;
+        let pool = self.datastore(row)?.sqlite().cloned().ok_or_else(refused)?;
+        let host = earlier(&self.modules.ordin_host, row)?;
+        let workspaces = earlier(&self.modules.workspaces, row)?;
+        let packages = earlier(&self.modules.packages, row)?;
+        let folders = DesktopResultsFolders::new();
+        folders.follow(workspaces.clone(), earlier(&self.modules.files, row)?);
+        // spec: ordin-desktop/components/AuthoringService#AB-12d
+        let limits = ordin_authoring::AuthoringLimits::default();
+        let interviews = Arc::new(ordin_authoring::Interviews::new(
+            pool.clone(),
+            limits,
+            folders.clone(),
+        ));
+        let runs = ordin_authoring::BuilderRuns::new(ordin_authoring::BuilderRunsDeps {
+            pool,
+            interviews: interviews.clone(),
+            folders,
+            model: Arc::new(ordin_agent_model::FieldModel),
+            formats: Arc::new(ordin_format_plugins::FormatPlugins::builtin()),
+            checks: Arc::new(DesktopPartChecks {
+                checker: earlier(&self.modules.checker, row)?,
+            }),
+            reviewer: Arc::new(DesktopReviewerRuns { host: host.clone() }),
+            vocabulary: Arc::new(DesktopStartingVocabulary {
+                catalogue: earlier(&self.modules.catalogue, row)?,
+            }),
+            limits,
+            reviewer_timeout: ordin_authoring::AuthoringLimits::REVIEWER_TIMEOUT,
+        })
+        .map_err(|_| refused())?;
+        let provider = Arc::new(ordin_authoring::AuthoringToolProvider::new(
+            interviews.clone(),
+            host.clone(),
+            journal,
+            runs.clone(),
+        ));
+        let reviewer = BundledAgent::BuilderReviewer.instance_id();
+        host.set_builder_reviewer(reviewer);
+        provider.register_reviewer_instance(reviewer);
+        follow_builders(provider.clone(), packages, workspaces);
+        self.modules.authoring = Some(AuthoringModules {
+            interviews,
+            runs,
+            provider,
+        });
+        Ok(())
+    }
+
     /// Row 3.41a (DSK-MIN-1): the Minutes Service over `<data root>/minutes`, Ordin writing the
     /// minutes through `MinutesWriterOverHost`. `run` is spawned at step 4.
     #[cfg(feature = "minutes")]
@@ -1720,6 +1786,13 @@ impl ModuleRunner {
                 Row::OrdinHost,
                 earlier(&self.modules.ordin_host, Row::OrdinHost)?.tool_provider(),
             ),
+            // spec: ordin-desktop/components/AuthoringService#SA-RECON-06
+            #[cfg(feature = "authoring")]
+            Provider::Authoring => (
+                Row::Authoring,
+                earlier(&self.modules.authoring, Row::Authoring)?.provider
+                    as Arc<dyn ordin_mcp_front::ToolProvider>,
+            ),
             #[allow(unreachable_patterns)]
             _ => {
                 return Err(StartError::ModuleFailed {
@@ -1847,6 +1920,8 @@ impl ModuleRunner {
                 team_knowledge: self.modules.team_knowledge.clone(),
                 #[cfg(feature = "minutes")]
                 minutes: self.modules.minutes.clone(),
+                #[cfg(feature = "authoring")]
+                authoring: self.modules.authoring.clone(),
             },
             sentences.clone(),
         );
@@ -1941,6 +2016,8 @@ impl StepRunner for ModuleRunner {
                 Row::ObsRecorder => self.obs_row(),
                 #[cfg(feature = "minutes")]
                 Row::Minutes => self.minutes_row(),
+                #[cfg(feature = "authoring")]
+                Row::Authoring => self.authoring_row(),
                 Row::HomeSearch => self.home_row().await,
                 Row::Setup => self.setup_row(),
                 Row::ServiceApi => self.service_api_row(),

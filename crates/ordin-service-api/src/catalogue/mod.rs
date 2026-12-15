@@ -301,6 +301,14 @@ pub const PERSON_ONLY_COMMANDS: &[&str] = &[
     "minutes.delete_recording",
     #[cfg(feature = "minutes")]
     "minutes.remove_model",
+    // spec: ordin-desktop/components/ServiceApi#SVC-AB-2
+    #[cfg(feature = "authoring")]
+    "ordin.return_to_ordin",
+    // AuthoringService.md AB-18: only the person waives, and only the person accepts a proposal.
+    #[cfg(feature = "authoring")]
+    "authoring.waive",
+    #[cfg(feature = "authoring")]
+    "authoring.accept_proposal",
 ];
 
 /// The command groups (`CommandMeta.module` names) every build of a program answers (ADR-114, *Command

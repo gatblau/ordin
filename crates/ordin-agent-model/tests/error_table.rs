@@ -207,11 +207,11 @@ fn field_shape_invalid() {
 // Row: render or placement asked for a kind with no file convention.
 #[test]
 fn no_file_convention() {
-    let error = render_part(PartKind::ToolBinding, &manifest(""), None).unwrap_err();
+    let error = render_part(PartKind::CrewProfile, &manifest(""), None).unwrap_err();
     assert_eq!(
         error,
         AmError::NoFileConvention {
-            kind: PartKind::ToolBinding
+            kind: PartKind::CrewProfile
         }
     );
     assert_coded(&error, "AM_NO_FILE_CONVENTION", false);

@@ -27,13 +27,14 @@ pub enum EventKind {
     BrandChanged,
     SetupProgress,
     SignInChanged,
-    LanguageChanged,        // amended January 2026, ADR-109
-    KnowledgeAgentsChanged, // amended January 2026, ADR-113
-    MoreFound,              // amended January 2026, ADR-113
-    MemoryModelsChanged,    // amended 2026-01-28, ServiceApi.md SVC-MD-2
-    OrdinTurnChanged,       // amended January 2026, ServiceApi.md SVC-WK-1
-    KnowledgePagesChanged,  // amended 2026-02-12, ServiceApi.md SVC-PC-1
-    PlaceChanged,           // amended 2026-02-28, ServiceApi.md SVC-FO-7 (2C W-FO-3)
+    LanguageChanged,         // amended January 2026, ADR-109
+    KnowledgeAgentsChanged,  // amended January 2026, ADR-113
+    MoreFound,               // amended January 2026, ADR-113
+    MemoryModelsChanged,     // amended 2026-01-28, ServiceApi.md SVC-MD-2
+    OrdinTurnChanged,        // amended January 2026, ServiceApi.md SVC-WK-1
+    KnowledgePagesChanged,   // amended 2026-02-12, ServiceApi.md SVC-PC-1
+    PlaceChanged,            // amended 2026-02-28, ServiceApi.md SVC-FO-7 (2C W-FO-3)
+    ConversationHeldChanged, // amended 2026-12-14, ServiceApi.md SVC-AB-3
 }
 
 impl EventKind {
@@ -65,6 +66,7 @@ impl EventKind {
             EventKind::OrdinTurnChanged => "ordin_turn_changed",
             EventKind::KnowledgePagesChanged => "knowledge_pages_changed",
             EventKind::PlaceChanged => "place_changed",
+            EventKind::ConversationHeldChanged => "conversation_held_changed",
         }
     }
 
@@ -96,6 +98,7 @@ impl EventKind {
             "ordin_turn_changed" => Some(EventKind::OrdinTurnChanged),
             "knowledge_pages_changed" => Some(EventKind::KnowledgePagesChanged),
             "place_changed" => Some(EventKind::PlaceChanged),
+            "conversation_held_changed" => Some(EventKind::ConversationHeldChanged),
             _ => None,
         }
     }

@@ -9,6 +9,10 @@ publish.workspace = true
 # The twenty `minutes` rows and their types (ServiceApi.md SVC-MIN-3); turned on by the desktop's
 # `minutes` switch. Without it the catalogue, `schema.gen.json` and `types.gen.ts` hold none of them.
 minutes = []
+# The agent builder's six `authoring.*` rows and `ordin.return_to_ordin` with their types (ServiceApi.md
+# SVC-AB-1, SVC-AB-2); turned on by the desktop's `authoring` switch. Without it the catalogue,
+# `schema.gen.json` and `types.gen.ts` hold none of them.
+authoring = []
 
 [dependencies]
 ordin-types = { workspace = true, features = ["schema"] }
@@ -19,6 +23,8 @@ schemars = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 serde_path_to_error = { workspace = true }
+# The agent builder's description and run identifiers (`commands::builder`).
+uuid = { workspace = true, features = ["serde"] }
 thiserror = { workspace = true }
 # `tokio::time::timeout_at` around each command (Internal Logic 3) and the 2 s bound per reference (10.4).
 tokio = { workspace = true }

@@ -13,6 +13,9 @@ testkit = []
 # Ordin writes meeting minutes (OrdinHost.md OH-MIN-1 to OH-MIN-3), turned on by the desktop
 # program's build switch `minutes`.
 minutes = []
+# Ordin hands the conversation to an agent that talks with the person directly (OrdinHost.md
+# OH-DC-1), turned on by the desktop program's build switch `authoring`.
+authoring = []
 
 [dependencies]
 ordin-types = { workspace = true, features = ["schema"] }

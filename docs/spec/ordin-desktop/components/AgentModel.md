@@ -1568,9 +1568,9 @@ Unchanged in kind: two more readers over keys already parsed, and one linear sca
 
 None.
 
-## Amendment 2026-12-14 — An agent that holds the conversation directly (AM-DC-1 to AM-DC-3) (ADR-142; Draft)
+## Amendment 2026-12-14 — An agent that holds the conversation directly (AM-DC-1 to AM-DC-3) (ADR-142; Approved)
 
-> **Status:** Draft, 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15). **Mode:** greenfield. **derivedFromHld:** 0.99.15. Extends step 15 (`form(kind)`, WorkspaceProfile `spec`) and the WorkspaceProfile's typed reader (step 7). Counterparts: OrdinHost.md OH-DC-1; Checker.md CHK-DC-1; AuthoringService.md AB-23.
+> **Status:** Draft, 2026-12-14; Approved by the user 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15). **Mode:** greenfield. **derivedFromHld:** 0.99.15. Extends step 15 (`form(kind)`, WorkspaceProfile `spec`) and the WorkspaceProfile's typed reader (step 7). Counterparts: OrdinHost.md OH-DC-1; Checker.md CHK-DC-1; AuthoringService.md AB-23.
 
 - **AM-DC-1 The key.** A WorkspaceProfile's `spec` may carry `conversation`, a string, one of `direct` or `mediated`; absent reads as `mediated`. `direct` declares that the agent holds the workspace's conversation in Ordin's place when Ordin hands it over, and that Ordin does not answer its questions (ADR-142 items 2 and 3). The typed reader exposes it as `WorkspaceProfileSpec.conversation: ConversationStyle` with `#[serde(rename_all = "snake_case")] pub enum ConversationStyle { Mediated, Direct }`, default `Mediated`.
 - **AM-DC-2 The form.** `form(WorkspaceProfile)` gains `conversation` with `enum: ["direct", "mediated"]`.
@@ -1587,6 +1587,29 @@ Feature: The conversation key (AM-DC-1 to AM-DC-3)
   Scenario: Error — unknown value
     Given "conversation: sometimes"
     Then reading fails with AM_FIELD_SHAPE_INVALID at /spec/conversation
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-15 — Files for working modes and tool bindings; the profile's relation keys (AM-FC-1, AM-FC-2) (ADR-142; Approved)
+
+> **Status:** Approved, 2026-12-15. **Mode:** code-evidence. **derivedFromHld:** 0.99.15. Amends the kind table (*Public Interface*), *Internal Logic* 8 and 15, and the reading of step 17.3. Follows the user's decision of 2026-12-15 that the agent builder writes a built agent's working-mode files and tool-binding file (AuthoringService.md AB-15a). Counterparts: FormatPlugins.md (import placement), AuthoringService.md AB-15a.
+>
+> Evidence read: `crates/ordin-agent-model/src/kinds.rs` (`TABLE`), `crates/ordin-agent-model/src/render.rs` (`part_file_path`, `render_part`), `crates/ordin-agent-model/src/draft.rs` (`composition_key`); the bundled catalogue's working modes (`ordin-agents/models/@default/rules/modes/observe-mode.md` and its siblings, front matter then body); `crates/ordin-format-plugins/src/import.rs` (the import's own placement of the two kinds, now the Agent Model's).
+
+- **AM-FC-1 Two kinds gain a file convention.** In the kind table, OperatingMode's file convention is **MarkdownFile** and ToolBinding's is **YamlFile** (both were —). So `part_file_path` places a working mode at `models/@<publisher>/rules/<categories>/<slug>.md` (`urn:ordin:p:rules:modes:observe` → `models/@p/rules/modes/observe.md`) and a tool binding at `models/@<publisher>/tool-bindings/<categories>/<slug>.yaml`; `render_part` writes a working mode as front matter then body and a tool binding as its manifest alone; `form` gives both kinds a writable schema (a working mode with `text`); step 17.3 composes both. A working mode authored as a YAML file is still read, and is written at its Markdown placement. `AM_NO_FILE_CONVENTION` stays for the kinds that still have none (AgentIdentity, CrewProfile, BrandOverlay, JurisdictionOverlay).
+- **AM-FC-2 The profile's relation keys are public.** `pub fn profile_relation(kind: PartKind) -> Option<(&'static str, bool)>` returns the key a WorkspaceProfile lists a part of `kind` under and whether that key holds one value — step 17.5's table: Rule → (`defaultRules`, false), Skill → (`skills`, false), Command → (`commands`, false), Capability → (`capabilities`, false), ContextResource → (`contextResources`, false), ToolBinding → (`toolBindings`, false), OutputContract → (`outputContracts`, false), Memory → (`memory`, true), ControlLoop → (`controlLoop`, true), PracticePack → (`fixedPracticePacks`, false), OperatingMode → (`allowedOperatingModes`, false); `None` for every other kind. Called by the Authoring Service (AB-15a).
+
+```gherkin
+Feature: AM-FC-1, AM-FC-2
+  Scenario: Happy path — a working mode is placed and rendered
+    Given an OperatingMode "urn:ordin:p:rules:modes:observe" with body "Read first."
+    Then part_file_path gives "models/@p/rules/modes/observe.md"
+    And render_part gives front matter then "Read first."
+  Scenario: Error — a kind with no file convention
+    Then render_part for a CrewProfile fails with AM_NO_FILE_CONVENTION
+  Scenario: Edge — relation keys
+    Then profile_relation(ControlLoop) is ("controlLoop", true) and profile_relation(Evaluation) is None
 ```
 
 **Gaps:** None.

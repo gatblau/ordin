@@ -149,6 +149,10 @@ pub struct ConversationMessage {
     /// A waiting item moved into this conversation from the one it replaced (step 49; ADR-108).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub carried: bool,
+    /// The agent's display name when `author` is `Agent`; `None` otherwise (OrdinHost.md OH-DC-3).
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-3
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -157,6 +161,9 @@ pub enum MessageAuthor {
     Person,
     Ordin,
     System,
+    /// An agent holding the conversation in Ordin's place (OrdinHost.md OH-DC-3).
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-3
+    Agent,
 }
 
 /// The kind of a `System` message (step 46.5).
@@ -164,6 +171,12 @@ pub enum MessageAuthor {
 #[serde(rename_all = "snake_case")]
 pub enum MessageKind {
     SlackTurn,
+    /// OrdinHost.md OH-DC-2: the conversation was handed to an agent.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-2
+    DirectStart,
+    /// OrdinHost.md OH-DC-5: the conversation came back to Ordin.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-5
+    DirectEnd,
 }
 
 // ---- inputs and results, in catalogue order ----
@@ -659,6 +672,7 @@ mod tests {
             at: Timestamp::now(),
             kind: None,
             carried: false,
+            agent_name: None,
         };
         let json = serde_json::to_value(&message).unwrap();
         assert!(json.get("carried").is_none() && json.get("kind").is_none());

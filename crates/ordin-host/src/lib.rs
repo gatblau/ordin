@@ -19,6 +19,7 @@ mod conversation;
 mod coordinator;
 mod crews;
 mod decision_guidelines;
+mod direct;
 mod error;
 mod host;
 mod ids;

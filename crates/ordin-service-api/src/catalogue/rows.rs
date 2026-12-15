@@ -536,31 +536,61 @@ service_catalogue! {
     };
 }
 
+/// Appends the `minutes` rows to `$extra` when the crate is built with that switch (SVC-MIN-1).
 #[cfg(not(feature = "minutes"))]
-catalogue_rows! { $; }
+macro_rules! with_minutes {
+    ($d:tt; $($extra:tt)*) => {
+        catalogue_rows! { $d; $($extra)* }
+    };
+}
 
 // spec: ordin-desktop/components/ServiceApi#SVC-MIN-1
 #[cfg(feature = "minutes")]
-catalogue_rows! {
+macro_rules! with_minutes {
+    ($d:tt; $($extra:tt)*) => {
+        catalogue_rows! {
+            $d;
+            $($extra)*
+            minutes status minutes_status => ::ordin_service_api::commands::minutes::MinutesWorkspaceInput => ::ordin_service_api::commands::minutes::MinutesStatus, Local, Read, Interactive;
+            minutes list minutes_list => ::ordin_service_api::commands::minutes::MinutesListInput => ::ordin_service_api::ordin_types::Page<::ordin_service_api::commands::minutes::MinutesSummary>, Local, Read, Interactive;
+            minutes get minutes_get => ::ordin_service_api::commands::minutes::MinutesIdInput => ::ordin_service_api::commands::minutes::Minutes, Local, Read, Interactive;
+            minutes transcript minutes_transcript => ::ordin_service_api::commands::minutes::MinutesIdInput => ::ordin_service_api::commands::minutes::Transcript, Local, Read, Interactive;
+            minutes save_edit minutes_save_edit => ::ordin_service_api::commands::minutes::MinutesSaveEditInput => ::ordin_service_api::commands::minutes::Minutes, Local, Change, Interactive;
+            minutes remove minutes_remove => ::ordin_service_api::commands::minutes::MinutesIdInput => ::ordin_service_api::Done, Local, Change, Interactive;
+            minutes import minutes_import => ::ordin_service_api::commands::minutes::MinutesWorkspaceInput => ::ordin_service_api::commands::minutes::MinutesJob, Local, Change, WaitsForPerson;
+            minutes jobs minutes_jobs => ::ordin_service_api::commands::minutes::MinutesWorkspaceInput => Vec<::ordin_service_api::commands::minutes::MinutesJob>, Local, Read, Interactive;
+            minutes cancel_job minutes_cancel_job => ::ordin_service_api::commands::minutes::MinutesJobInput => ::ordin_service_api::commands::minutes::MinutesJob, Local, Change, Interactive;
+            minutes retry minutes_retry => ::ordin_service_api::commands::minutes::MinutesJobInput => ::ordin_service_api::commands::minutes::MinutesJob, Local, Change, Interactive;
+            minutes give_model_consent minutes_give_model_consent => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
+            minutes remove_model minutes_remove_model => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
+            minutes accept_notice minutes_accept_notice => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
+            minutes change_settings minutes_change_settings => ::ordin_service_api::commands::minutes::MinutesSettingsChange => ::ordin_service_api::commands::minutes::MinutesStatus, Local, Change, Interactive;
+            minutes record minutes_record => ::ordin_service_api::commands::minutes::MinutesWorkspaceInput => ::ordin_service_api::commands::minutes::RecordingView, Local, Change, Interactive;
+            minutes stop minutes_stop => ::ordin_service_api::commands::minutes::MinutesStopInput => ::ordin_service_api::commands::minutes::MinutesJob, Local, Change, Interactive;
+            minutes open_obs minutes_open_obs => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
+            minutes save_obs_password minutes_save_obs_password => ::ordin_service_api::commands::minutes::ObsPasswordInput => ::ordin_service_api::Done, Local, Change, Interactive;
+            minutes delete_recording minutes_delete_recording => ::ordin_service_api::commands::minutes::MinutesIdInput => ::ordin_service_api::commands::minutes::Minutes, Local, Change, Interactive;
+            minutes export minutes_export => ::ordin_service_api::commands::minutes::MinutesExportInput => ::ordin_service_api::commands::SavedCopy, Local, Change, WaitsForPerson;
+        }
+    };
+}
+
+#[cfg(not(feature = "authoring"))]
+with_minutes! { $; }
+
+// The agent builder's rows and the return to Ordin (SVC-AB-1, SVC-AB-2), only with `authoring`.
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-1
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-2
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-5
+#[cfg(feature = "authoring")]
+with_minutes! {
     $;
-    minutes status minutes_status => ::ordin_service_api::commands::minutes::MinutesWorkspaceInput => ::ordin_service_api::commands::minutes::MinutesStatus, Local, Read, Interactive;
-    minutes list minutes_list => ::ordin_service_api::commands::minutes::MinutesListInput => ::ordin_service_api::ordin_types::Page<::ordin_service_api::commands::minutes::MinutesSummary>, Local, Read, Interactive;
-    minutes get minutes_get => ::ordin_service_api::commands::minutes::MinutesIdInput => ::ordin_service_api::commands::minutes::Minutes, Local, Read, Interactive;
-    minutes transcript minutes_transcript => ::ordin_service_api::commands::minutes::MinutesIdInput => ::ordin_service_api::commands::minutes::Transcript, Local, Read, Interactive;
-    minutes save_edit minutes_save_edit => ::ordin_service_api::commands::minutes::MinutesSaveEditInput => ::ordin_service_api::commands::minutes::Minutes, Local, Change, Interactive;
-    minutes remove minutes_remove => ::ordin_service_api::commands::minutes::MinutesIdInput => ::ordin_service_api::Done, Local, Change, Interactive;
-    minutes import minutes_import => ::ordin_service_api::commands::minutes::MinutesWorkspaceInput => ::ordin_service_api::commands::minutes::MinutesJob, Local, Change, WaitsForPerson;
-    minutes jobs minutes_jobs => ::ordin_service_api::commands::minutes::MinutesWorkspaceInput => Vec<::ordin_service_api::commands::minutes::MinutesJob>, Local, Read, Interactive;
-    minutes cancel_job minutes_cancel_job => ::ordin_service_api::commands::minutes::MinutesJobInput => ::ordin_service_api::commands::minutes::MinutesJob, Local, Change, Interactive;
-    minutes retry minutes_retry => ::ordin_service_api::commands::minutes::MinutesJobInput => ::ordin_service_api::commands::minutes::MinutesJob, Local, Change, Interactive;
-    minutes give_model_consent minutes_give_model_consent => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
-    minutes remove_model minutes_remove_model => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
-    minutes accept_notice minutes_accept_notice => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
-    minutes change_settings minutes_change_settings => ::ordin_service_api::commands::minutes::MinutesSettingsChange => ::ordin_service_api::commands::minutes::MinutesStatus, Local, Change, Interactive;
-    minutes record minutes_record => ::ordin_service_api::commands::minutes::MinutesWorkspaceInput => ::ordin_service_api::commands::minutes::RecordingView, Local, Change, Interactive;
-    minutes stop minutes_stop => ::ordin_service_api::commands::minutes::MinutesStopInput => ::ordin_service_api::commands::minutes::MinutesJob, Local, Change, Interactive;
-    minutes open_obs minutes_open_obs => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
-    minutes save_obs_password minutes_save_obs_password => ::ordin_service_api::commands::minutes::ObsPasswordInput => ::ordin_service_api::Done, Local, Change, Interactive;
-    minutes delete_recording minutes_delete_recording => ::ordin_service_api::commands::minutes::MinutesIdInput => ::ordin_service_api::commands::minutes::Minutes, Local, Change, Interactive;
-    minutes export minutes_export => ::ordin_service_api::commands::minutes::MinutesExportInput => ::ordin_service_api::commands::SavedCopy, Local, Change, WaitsForPerson;
+    authoring descriptions authoring_descriptions => ::ordin_service_api::commands::builder::AuthoringWorkspace => Vec<::ordin_service_api::commands::builder::DescriptionSummary>, Any, Read, Interactive;
+    authoring description authoring_description => ::ordin_service_api::commands::builder::DescriptionId => ::ordin_service_api::commands::builder::DescriptionView, Any, Read, Interactive;
+    authoring builder_runs authoring_builder_runs => ::ordin_service_api::commands::builder::AuthoringWorkspace => Vec<::ordin_service_api::commands::builder::BuilderRunSummary>, Any, Read, Interactive;
+    authoring builder_run authoring_builder_run => ::ordin_service_api::commands::builder::BuilderRunId => ::ordin_service_api::commands::builder::BuilderRunView, Any, Read, Interactive;
+    authoring waive authoring_waive => ::ordin_service_api::commands::builder::WaiveInput => ::ordin_service_api::commands::builder::BuilderRunView, Any, Change, Interactive;
+    authoring accept_proposal authoring_accept_proposal => ::ordin_service_api::commands::builder::AcceptProposalInput => ::ordin_service_api::commands::builder::BuilderRunView, Any, Change, Interactive;
+    ordin return_to_ordin ordin_return_to_ordin => ::ordin_service_api::commands::builder::OrdinReturnToOrdinInput => ::ordin_service_api::Done, Any, Change, Interactive;
+    ordin held_conversation ordin_held_conversation => ::ordin_service_api::commands::builder::OrdinHeldConversationInput => ::ordin_service_api::commands::builder::HeldConversationView, Any, Read, Interactive;
 }

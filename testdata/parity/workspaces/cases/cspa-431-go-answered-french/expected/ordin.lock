@@ -1,12 +1,12 @@
 lockfileSchema: ordin.lock/v1
-planHash: sha256:647b4e3fe549690aa930f816e4744bbba598663f0f6db41fac6e60ae106c8a29
+planHash: sha256:c0c40ed7b4d17a2bbde614a974aa5922575220740f38c2d538fed006d3c72762
 targetHarness: claude_code
 composition:
   kind: WorkspaceProfile
   id: urn:ordin:default:workspaces:cspa-431
   name: cspa-431
   version: 1.0.0
-  contentHash: sha256:e32362b04721b2386758cc8a133ed9035f859fdb131bef3c0e775e0582b92334
+  contentHash: sha256:57ea9e043588915158de2434340ed543cedf4d35b65988799d1b9d049be29af1
   repository: bundled
   commit: "0000000000000000000000000000000000000000"
 artefacts:
@@ -77,7 +77,7 @@ artefacts:
     id: urn:ordin:default:workspaces:cspa-431
     name: cspa-431
     version: 1.0.0
-    contentHash: sha256:e32362b04721b2386758cc8a133ed9035f859fdb131bef3c0e775e0582b92334
+    contentHash: sha256:57ea9e043588915158de2434340ed543cedf4d35b65988799d1b9d049be29af1
     repository: bundled
     commit: "0000000000000000000000000000000000000000"
   - kind: PracticePack
@@ -116,10 +116,10 @@ artefacts:
     repository: bundled
     commit: "0000000000000000000000000000000000000000"
   - kind: OutputContract
-    id: urn:ordin:default:output-contracts:role-dossier
-    name: role-dossier
+    id: urn:ordin:default:output-contracts:role-description
+    name: role-description
     version: 1.0.0
-    contentHash: sha256:5c753fdb555d5e86971bca33283b01f97e40ad9864dbaab8930e3d4bdf5fa63e
+    contentHash: sha256:39709aa0628b60d9411c35f2de24b3d69dae101713db72eb4cd4e73bcb5e4057
     repository: bundled
     commit: "0000000000000000000000000000000000000000"
   - kind: Memory

@@ -104,3 +104,51 @@ describe('Agents in the tree (SM-AT-1)', () => {
     expect(transport.sentOf('agents.list').length).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe("The agent builder's runs in the tree (SM-AB-8)", () => {
+  const BUILDER = uid('builder');
+  const RUN = uid('run');
+  const builder = {
+    instance: { id: BUILDER, display_name: 'Agent builder' },
+    agent_identifier: 'urn:ordin:default:workspaces:agent-builder',
+    tasks: [],
+    task_forms: [],
+    uses: [],
+    workspaces: [WS],
+  };
+  const run = { id: RUN, operation: 'build', round: 2, status: 'stopped', stop_reason: 'round_cap', updated_at: '2026-12-15T10:00:00Z' };
+
+  async function drawBuilder(agents: unknown[]) {
+    const { app, transport } = await appWith((t) =>
+      t.on('service.hello', ok(hello(LOCAL, [...R1_GROUPS, 'runs', 'authoring']))).on('agents.list', ok(agents)).on('authoring.builder_runs', ok([run])),
+    );
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    drawn = mount(AgentsTreeGroup as never, { target, props: { backend: app.local, workspaceId: WS, initiallyOpen: true } as never, context: new Map<unknown, unknown>([[APP_KEY, app]]) });
+    await flush();
+    return { app, target, transport };
+  }
+
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-8
+  it("Happy path — the agent builder's node lists its runs, and a run opens its screen", async () => {
+    const { app, target, transport } = await drawBuilder([builder]);
+    expect(target.querySelector('[data-testid="builder-run-row"]')).toBeNull();
+    button(target, 'Agent builder').click();
+    await flush();
+    expect(transport.sentOf('authoring.builder_runs')[0]?.input).toBe(WS);
+    const row = target.querySelector('[data-testid="builder-run-row"]') as HTMLElement;
+    expect(text(row)).toBe('Build an agent · Stopped');
+    row.click();
+    await flush();
+    const scope = ScreenAreaState.scope(LOCAL, WS);
+    expect(app.screens.front(scope)).toBe(`builder-run:${RUN}`);
+  });
+
+  it('Edge — any other agent lists no builder runs and reads none', async () => {
+    const { target, transport } = await drawBuilder([installed]);
+    button(target, 'Supplier analyst').click();
+    await flush();
+    expect(target.querySelector('[data-testid="builder-run-row"]')).toBeNull();
+    expect(transport.sentOf('authoring.builder_runs')).toHaveLength(0);
+  });
+});

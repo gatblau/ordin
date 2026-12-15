@@ -5659,6 +5659,13 @@
     },
     "ConversationMessage": {
       "properties": {
+        "agent_name": {
+          "description": "The agent's display name when `author` is `Agent`; `None` otherwise (OrdinHost.md OH-DC-3).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "at": {
           "$ref": "#/$defs/Timestamp"
         },
@@ -17118,19 +17125,42 @@
       "type": "object"
     },
     "MessageAuthor": {
-      "enum": [
-        "person",
-        "ordin",
-        "system"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "person",
+            "ordin",
+            "system"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "agent",
+          "description": "An agent holding the conversation in Ordin's place (OrdinHost.md OH-DC-3).",
+          "type": "string"
+        }
+      ]
     },
     "MessageKind": {
       "description": "The kind of a `System` message (step 46.5).",
-      "enum": [
-        "slack_turn"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "slack_turn"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "direct_start",
+          "description": "OrdinHost.md OH-DC-2: the conversation was handed to an agent.",
+          "type": "string"
+        },
+        {
+          "const": "direct_end",
+          "description": "OrdinHost.md OH-DC-5: the conversation came back to Ordin.",
+          "type": "string"
+        }
+      ]
     },
     "MessageOnly": {
       "enum": [
@@ -26993,6 +27023,30 @@
             "kind",
             "place_id",
             "folders"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Who holds a workspace's conversation: the agent's name (1–120 characters) when Ordin has\nhanded it to an agent, none when it came back to Ordin. Emitted by the Ordin Host on hand-over\nand return (OrdinHost.md OH-DC-2, OH-DC-5); an older client ignores the kind.",
+          "properties": {
+            "agent_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "conversation_held_changed",
+              "type": "string"
+            },
+            "workspace_id": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "workspace_id"
           ],
           "type": "object"
         }
@@ -44466,6 +44520,12 @@
         "$ref": "#/$defs/ServiceEvent"
       },
       "kind": "place_changed"
+    },
+    {
+      "data": {
+        "$ref": "#/$defs/ServiceEvent"
+      },
+      "kind": "conversation_held_changed"
     }
   ]
 }

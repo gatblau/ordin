@@ -24,6 +24,8 @@ pub mod approval;
 pub mod artefacts;
 pub mod authoring;
 pub mod brand;
+#[cfg(feature = "authoring")]
+pub mod builder;
 pub mod catalogue;
 pub mod checker;
 pub mod confluence;
