@@ -6,7 +6,8 @@
 #   - the Status legend lists the eight glyphs, ↗ among them;
 #   - each roll-up row has seven cells: plan link, title, scope, done, phase strip, open FUs, committed;
 #   - the title is the plan file's H1, without its number prefix;
-#   - the phase strip holds one legend glyph per phase heading of the plan (↗ always names a plan:
+#   - the phase strip holds one legend glyph per distinct phase of the plan (a "Phase N result"
+#     heading, or a phase listed again in the trail, is not another phase) (↗ always names a plan:
 #     ↗41, or ↗? when the destination is unverified);
 #   - Done is <count of ✅>/<phase count>;
 #   - Committed is ✅ <hash>, partial (<hash>), ⬜ working tree, or —;
@@ -83,7 +84,10 @@ for line in lines:
     h1 = re.sub(r"^(Plan )?\d+\s*[—-]\s*", "", h1)
     if title != h1:
         finding(num, "title", f"'{title}' is not the plan's H1 '{h1}'")
-    phases = len(re.findall(r"^#{3,4} Phase \S+", body, re.M))
+    # One phase per distinct id: a "Phase N result" heading and a phase listed again in the trail
+    # are the same phase, not another one.
+    ids = re.findall(r"^#{3,4} Phase ([0-9]+[A-Za-z]?)\b(?! result)", body, re.M)
+    phases = len(dict.fromkeys(i.upper() for i in ids))
     tokens, rest = strip_tokens(strip)
     if tokens is None:
         finding(num, "glyph", f"'{rest[:12]}' is not a legend glyph (↗ needs a plan number)")
