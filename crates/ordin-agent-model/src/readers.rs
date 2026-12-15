@@ -77,11 +77,41 @@ pub enum ConversationStyle {
     Direct,
 }
 
-/// The typed keys of a WorkspaceProfile's `spec` that no other reader returns.
+/// One `subAgents` item of a WorkspaceProfile (AM-SA-1): the sub-agent's WorkspaceProfile
+/// identifier and the name the parent uses for it (authored as `as`).
+// spec: ordin-desktop/components/AgentModel#AM-SA-1
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct SubAgentRef {
+    pub id: String,
+    pub name: String,
+}
+
+/// Whether an agent is offered on its own or only as another agent's sub-agent (AM-SA-2); absent
+/// reads as `Standalone`.
+// spec: ordin-desktop/components/AgentModel#AM-SA-2
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentUsage {
+    #[default]
+    Standalone,
+    SubAgentOnly,
+}
+
+/// The most `subAgents` items a WorkspaceProfile may carry (AM-SA-1).
+pub const MAX_SUB_AGENTS: usize = 8;
+
+/// The typed keys of a WorkspaceProfile's `spec` that no other reader returns.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct WorkspaceProfileSpec {
     pub conversation: ConversationStyle,
+    // spec: ordin-desktop/components/AgentModel#AM-SA-1
+    #[serde(default)]
+    pub sub_agents: Vec<SubAgentRef>,
+    // spec: ordin-desktop/components/AgentModel#AM-SA-2
+    #[serde(default)]
+    pub usage: AgentUsage,
 }
 
 /// One entry of a ToolBinding's `bindings:`.
@@ -207,6 +237,14 @@ pub struct SendsBackEntry {
 }
 
 // ---- small readers over `YamlValue` ----
+
+/// A sub-agent name: 1–40 characters of `[a-z0-9-]` (AM-SA-1).
+pub fn is_sub_agent_name(name: &str) -> bool {
+    (1..=40).contains(&name.len())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
 
 fn shape(key: &str, expected: &'static str) -> AmError {
     AmError::FieldShapeInvalid {
@@ -599,7 +637,75 @@ impl Manifest {
                 _ => return Err(shape(KEY, "direct or mediated")),
             },
         };
-        Ok(WorkspaceProfileSpec { conversation })
+        let sub_agents = self.sub_agents()?;
+        let usage = self.agent_usage()?;
+        Ok(WorkspaceProfileSpec {
+            conversation,
+            sub_agents,
+            usage,
+        })
+    }
+
+    /// `metadata.usage`: `standalone` or `sub-agent-only`; absent reads as `Standalone`, any other
+    /// value is `AM_FIELD_SHAPE_INVALID` at `/metadata/usage` (AM-SA-2, AM-SA-3).
+    // spec: ordin-desktop/components/AgentModel#AM-SA-3
+    fn agent_usage(&self) -> Result<AgentUsage, AmError> {
+        const POINTER: &str = "/metadata/usage";
+        match get(&self.metadata.extra, "usage") {
+            None => Ok(AgentUsage::Standalone),
+            Some(value) => match value.as_str() {
+                Some("standalone") => Ok(AgentUsage::Standalone),
+                Some("sub-agent-only") => Ok(AgentUsage::SubAgentOnly),
+                _ => Err(shape(POINTER, "standalone or sub-agent-only")),
+            },
+        }
+    }
+
+    /// `subAgents`: 0–8 items `{ id, as }`, `as` of 1–40 characters of `[a-z0-9-]` and unique in
+    /// the list, no item naming the profile itself (AM-SA-1, AM-SA-3).
+    // spec: ordin-desktop/components/AgentModel#AM-SA-3
+    fn sub_agents(&self) -> Result<Vec<SubAgentRef>, AmError> {
+        const KEY: &str = "subAgents";
+        let items = match get(&self.body, KEY) {
+            None => return Ok(Vec::new()),
+            Some(value) => value
+                .as_seq()
+                .ok_or_else(|| shape("/spec/subAgents", "list"))?,
+        };
+        if items.len() > MAX_SUB_AGENTS {
+            return Err(shape("/spec/subAgents", "at most 8 items"));
+        }
+        let mut read: Vec<SubAgentRef> = Vec::with_capacity(items.len());
+        for (i, item) in items.iter().enumerate() {
+            let map = item
+                .as_map()
+                .ok_or_else(|| shape(&format!("/spec/subAgents/{i}"), "map with id and as"))?;
+            let id = get(map, "id")
+                .and_then(YamlValue::as_str)
+                .filter(|id| !id.is_empty())
+                .ok_or_else(|| shape(&format!("/spec/subAgents/{i}/id"), "identifier"))?;
+            if id == self.metadata.id {
+                return Err(shape(
+                    &format!("/spec/subAgents/{i}/id"),
+                    "another agent's identifier",
+                ));
+            }
+            let name = get(map, "as")
+                .and_then(YamlValue::as_str)
+                .filter(|name| is_sub_agent_name(name))
+                .ok_or_else(|| shape(&format!("/spec/subAgents/{i}/as"), "1-40 of [a-z0-9-]"))?;
+            if read.iter().any(|earlier| earlier.name == name) {
+                return Err(shape(
+                    &format!("/spec/subAgents/{i}/as"),
+                    "a name unique in the list",
+                ));
+            }
+            read.push(SubAgentRef {
+                id: id.to_owned(),
+                name: name.to_owned(),
+            });
+        }
+        Ok(read)
     }
 
     pub fn required_practice_packs(&self) -> Result<Vec<RequiredPackRule>, AmError> {

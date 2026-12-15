@@ -337,6 +337,22 @@ fn spec_properties(kind: PartKind) -> Vec<(&'static str, Value)> {
                 "conversation",
                 json!({ "type": "string", "enum": ["direct", "mediated"] }),
             ),
+            // spec: ordin-desktop/components/AgentModel#AM-SA-4
+            (
+                "subAgents",
+                json!({
+                    "type": "array",
+                    "maxItems": crate::readers::MAX_SUB_AGENTS,
+                    "items": {
+                        "type": "object",
+                        "required": ["id", "as"],
+                        "properties": {
+                            "id": string_schema(),
+                            "as": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+                        },
+                    },
+                }),
+            ),
         ],
         PartKind::ControlLoop => vec![
             ("strategy", string_schema()),
@@ -453,6 +469,12 @@ fn form_schema(kind: PartKind) -> Value {
         },
         "additionalProperties": true,
     });
+    let mut metadata = metadata;
+    // spec: ordin-desktop/components/AgentModel#AM-SA-4
+    if kind == PartKind::WorkspaceProfile {
+        metadata["properties"]["usage"] =
+            json!({ "type": "string", "enum": ["standalone", "sub-agent-only"] });
+    }
     let spec_props: JsonMap<String, Value> = spec_properties(kind)
         .into_iter()
         .map(|(k, v)| (k.to_owned(), v))

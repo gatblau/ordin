@@ -58,10 +58,11 @@ pub use plan::{
     Selections,
 };
 pub use readers::{
-    AppliesTo, ContractSection, ControlLoopSpec, ConversationStyle, FixedPackEntry, JourneyBody,
-    JourneySlackChannel, JourneyStage, MemoryContract, OutputContract, OverlayOffer, PackToolchain,
-    RequiredLoopRule, RequiredPackRule, SelectablePack, SendsBackEntry, StageNextEntry,
-    ToolBindingSpec, VocabularyBody, VocabularyTermBody, WorkspaceProfileSpec,
+    is_sub_agent_name, AgentUsage, AppliesTo, ContractSection, ControlLoopSpec, ConversationStyle,
+    FixedPackEntry, JourneyBody, JourneySlackChannel, JourneyStage, MemoryContract, OutputContract,
+    OverlayOffer, PackToolchain, RequiredLoopRule, RequiredPackRule, SelectablePack,
+    SendsBackEntry, StageNextEntry, SubAgentRef, ToolBindingSpec, VocabularyBody,
+    VocabularyTermBody, WorkspaceProfileSpec, MAX_SUB_AGENTS,
 };
 pub use render::{part_file_path, render_manifest_yaml, render_part, RenderedFile};
 pub use source::{
