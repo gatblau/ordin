@@ -60,6 +60,16 @@ struct Candidate {
     lifecycle: Option<(String, LifecycleDraft)>,
 }
 
+/// True for a WorkspaceProfile whose `metadata.usage` is `sub-agent-only` (AM-SA-2).
+// spec: ordin-desktop/components/CatalogueService#CAT-SA-1
+fn is_sub_agent_only(model: &ModelPart) -> bool {
+    model.kind == PartKind::WorkspaceProfile
+        && model
+            .manifest
+            .workspace_profile()
+            .is_ok_and(|p| p.usage == ordin_agent_model::AgentUsage::SubAgentOnly)
+}
+
 impl Candidate {
     fn identifier(&self) -> &str {
         &self.model.manifest.metadata.id
@@ -750,11 +760,11 @@ impl CatalogueService {
             .await?;
             sqlx::query(
                 "INSERT INTO part_index (part_id, at_head, offered, not_offered_reason, summary, area, \
-                 audience, publisher, files) VALUES (?1,1,?2,?3,?4,?5,?6,?7,?8) \
+                 audience, publisher, files, sub_agent_only) VALUES (?1,1,?2,?3,?4,?5,?6,?7,?8,?9) \
                  ON CONFLICT(part_id) DO UPDATE SET at_head = 1, offered = excluded.offered, \
                  not_offered_reason = excluded.not_offered_reason, summary = excluded.summary, \
                  area = excluded.area, audience = excluded.audience, publisher = excluded.publisher, \
-                 files = excluded.files",
+                 files = excluded.files, sub_agent_only = excluded.sub_agent_only",
             )
             .bind(c.id.to_string())
             .bind(c.offered as i64)
@@ -764,6 +774,8 @@ impl CatalogueService {
             .bind(json(&c.audience))
             .bind(&c.publisher)
             .bind(json(&c.files))
+            // spec: ordin-desktop/components/CatalogueService#CAT-SA-1
+            .bind(is_sub_agent_only(&c.model) as i64)
             .execute(&mut *tx)
             .await?;
             if c.offered {

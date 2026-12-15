@@ -233,6 +233,10 @@ impl CatalogueService {
             binds.push(Bind::Text(BUNDLED_REPOSITORY_ID.to_string()));
             binds.push(Bind::Text(BUNDLED_COORDINATOR_IDENTIFIER.to_owned()));
         }
+        if hide_coordinator {
+            // spec: ordin-desktop/components/CatalogueService#CAT-SA-1
+            sql.push_str(" AND i.sub_agent_only = 0");
+        }
         sql.push(')');
         if let Some(Key(rank, name, id)) = after {
             sql.push_str(" WHERE (rank, name, id) > (?, ?, ?)");

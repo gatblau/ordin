@@ -49,6 +49,12 @@ pub fn migrations() -> ModuleMigrations {
             ),
             // spec: ordin-desktop/components/CatalogueService#CAT-TA-7
             (4, "team agent sources", include_str!("sql/sqlite_v4.sql")),
+            // spec: ordin-desktop/components/CatalogueService#CAT-SA-1
+            (
+                5,
+                "sub-agent-only agents",
+                include_str!("sql/sqlite_v5.sql"),
+            ),
         ],
         postgres: &[],
     }

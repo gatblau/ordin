@@ -321,6 +321,117 @@ fn crews(union: &[Item], out: &mut Vec<Finding>) {
     }
 }
 
+/// The resolved sub-agent identifiers a WorkspaceProfile names; empty when its keys do not read.
+fn sub_agent_ids(union: &[Item], id: &str) -> Vec<String> {
+    find(union, PartKind::WorkspaceProfile, id)
+        .and_then(|agent| agent.manifest.workspace_profile().ok())
+        .map(|profile| profile.sub_agents.into_iter().map(|s| s.id).collect())
+        .unwrap_or_default()
+}
+
+/// The most levels below an agent its sub-agents may go (CHK-SA-1).
+const SUB_AGENT_MAX_DEPTH: usize = 3;
+
+/// Walks the sub-agents below `path`'s last agent, recording the deepest level reached (up to one
+/// past the limit) and the first path that returns to `path[0]`.
+fn walk_sub_agents(
+    union: &[Item],
+    path: &mut Vec<String>,
+    deepest: &mut usize,
+    cycle: &mut Option<Vec<String>>,
+) {
+    let level = path.len() - 1;
+    *deepest = (*deepest).max(level);
+    if level > SUB_AGENT_MAX_DEPTH || cycle.is_some() {
+        return;
+    }
+    let Some(last) = path.last().cloned() else {
+        return;
+    };
+    for next in sub_agent_ids(union, &last) {
+        if next == path[0] {
+            if cycle.is_none() {
+                *cycle = Some(path.clone());
+            }
+            continue;
+        }
+        if path.contains(&next) || find(union, PartKind::WorkspaceProfile, &next).is_none() {
+            continue;
+        }
+        path.push(next);
+        walk_sub_agents(union, path, deepest, cycle);
+        path.pop();
+    }
+}
+
+/// Sub-agents: each one an agent of the same repository, none holding the conversation directly,
+/// no loop, at most three levels deep (CHK-SA-1).
+// spec: ordin-desktop/components/Checker#CHK-SA-1
+fn sub_agents(union: &[Item], out: &mut Vec<Finding>) {
+    for agent in union
+        .iter()
+        .filter(|i| i.kind == PartKind::WorkspaceProfile)
+    {
+        let Ok(profile) = agent.manifest.workspace_profile() else {
+            continue;
+        };
+        if profile.sub_agents.is_empty() {
+            continue;
+        }
+        for sub in &profile.sub_agents {
+            match find(union, PartKind::WorkspaceProfile, &sub.id) {
+                None => out.push(fail(
+                    agent,
+                    "sync_sub_agent_unresolved",
+                    "subAgents",
+                    format!(
+                        "This agent names a sub-agent that is not in this library: {}.",
+                        sub.id
+                    ),
+                )),
+                Some(found)
+                    if found
+                        .manifest
+                        .workspace_profile()
+                        .is_ok_and(|p| p.conversation == ConversationStyle::Direct) =>
+                {
+                    out.push(fail(
+                        agent,
+                        "sync_sub_agent_direct",
+                        "subAgents",
+                        "A sub-agent can't hold the conversation; only the agent the person talks \
+                         to can."
+                            .to_owned(),
+                    ))
+                }
+                Some(_) => {}
+            }
+        }
+        let mut path = vec![agent.id().to_owned()];
+        let mut deepest = 0;
+        let mut cycle = None;
+        walk_sub_agents(union, &mut path, &mut deepest, &mut cycle);
+        if let Some(ids) = cycle {
+            out.push(fail(
+                agent,
+                "sync_sub_agent_loop",
+                "subAgents",
+                format!(
+                    "These agents name each other as sub-agents: {}.",
+                    ids.join(", ")
+                ),
+            ));
+        } else if deepest > SUB_AGENT_MAX_DEPTH {
+            out.push(fail(
+                agent,
+                "sync_sub_agent_too_deep",
+                "subAgents",
+                "Sub-agents go more than three levels below this agent.".to_owned(),
+            ));
+        }
+    }
+}
+
 /// Memory: one memory per agent.
 fn memory(union: &[Item], out: &mut Vec<Finding>) {
     for workspace in union
@@ -351,6 +462,7 @@ pub(crate) fn cross_checks(
     overlay_offer_checks(union, &mut out);
     publish_gate(union, repository_evaluations, &mut out);
     crews(union, &mut out);
+    sub_agents(union, &mut out);
     memory(union, &mut out);
     out
 }

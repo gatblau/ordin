@@ -1768,3 +1768,83 @@ async fn happy_path_a_mediated_agent_in_a_crew_and_a_direct_agent_alone() {
     let findings = crew_findings(home, alone).await;
     assert!(!has(&findings, "sync_crew_member_direct"), "{findings:?}");
 }
+
+// Feature: CHK-SA-1
+/// An agent body naming `subs` (slugs in the acme library) as sub-agents.
+fn naming(subs: &[&str]) -> String {
+    let items: String = subs
+        .iter()
+        .map(|s| format!("  - id: urn:ordin:acme:workspaces:{s}\n    as: {s}\n"))
+        .collect();
+    format!("{}subAgents:\n{items}", minimal_body())
+}
+
+// spec: ordin-desktop/components/Checker#CHK-SA-1
+#[tokio::test]
+async fn happy_path_the_builder_and_its_reviewer() {
+    let mut home = base();
+    home.push(workspace("reviewer", &minimal_body()));
+    let findings = crew_findings(home, workspace("builder", &naming(&["reviewer"]))).await;
+    for code in [
+        "sync_sub_agent_unresolved",
+        "sync_sub_agent_loop",
+        "sync_sub_agent_too_deep",
+        "sync_sub_agent_direct",
+    ] {
+        assert!(!has(&findings, code), "{code}: {findings:?}");
+    }
+}
+
+// spec: ordin-desktop/components/Checker#CHK-SA-1
+#[tokio::test]
+async fn error_a_missing_sub_agent() {
+    let findings = crew_findings(base(), workspace("builder", &naming(&["missing"]))).await;
+    let missing = named(&findings, "sync_sub_agent_unresolved");
+    assert_eq!(missing.len(), 1, "findings: {findings:?}");
+    assert_eq!(missing[0].severity, Severity::Failure);
+}
+
+// spec: ordin-desktop/components/Checker#CHK-SA-1
+#[tokio::test]
+async fn error_a_sub_agent_loop() {
+    let mut home = base();
+    home.push(workspace("b", &naming(&["a"])));
+    let findings = crew_findings(home, workspace("a", &naming(&["b"]))).await;
+    let looped = named(&findings, "sync_sub_agent_loop");
+    assert!(!looped.is_empty(), "findings: {findings:?}");
+    assert_eq!(looped[0].severity, Severity::Failure);
+}
+
+// spec: ordin-desktop/components/Checker#CHK-SA-1
+#[tokio::test]
+async fn error_sub_agents_too_deep() {
+    let mut home = base();
+    home.push(workspace("l1", &naming(&["l2"])));
+    home.push(workspace("l2", &naming(&["l3"])));
+    home.push(workspace("l3", &naming(&["l4"])));
+    home.push(workspace("l4", &minimal_body()));
+    let findings = crew_findings(home, workspace("top", &naming(&["l1"]))).await;
+    assert!(has(&findings, "sync_sub_agent_too_deep"), "{findings:?}");
+    let mut home = base();
+    home.push(workspace("l1", &naming(&["l2"])));
+    home.push(workspace("l2", &naming(&["l3"])));
+    home.push(workspace("l3", &minimal_body()));
+    let findings = crew_findings(home, workspace("top", &naming(&["l1"]))).await;
+    assert!(!has(&findings, "sync_sub_agent_too_deep"), "{findings:?}");
+}
+
+// spec: ordin-desktop/components/Checker#CHK-SA-1
+#[tokio::test]
+async fn error_a_direct_sub_agent() {
+    let mut home = base();
+    home.push(workspace(
+        "talker",
+        &format!("{}conversation: direct\n", minimal_body()),
+    ));
+    let findings = crew_findings(home, workspace("builder", &naming(&["talker"]))).await;
+    assert_eq!(
+        named(&findings, "sync_sub_agent_direct").len(),
+        1,
+        "{findings:?}"
+    );
+}
