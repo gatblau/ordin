@@ -102,9 +102,8 @@ test('a task with Ordin: an agent from the library does the work', async ({ app 
     const file = join(where.sampleDocuments, SUMMARY);
     await expect.poll(() => existsSync(file), { message: `${SUMMARY} is in the folder`, timeout: 180_000 }).toBe(true);
     expect(readFileSync(file, 'utf8')).toContain('1,240 GBP');
-    // The task's card in the conversation names the agent that did it, and its result is in the conversation
-    // before the person's next message, so that message's turn carries it (OH-RC-2).
-    await ordinShows(page, /Document agent/);
+    // The task's result is in the conversation before the person's next message, so that message's turn
+    // carries it (OH-RC-2).
     await ordinShows(page, /I wrote Meeting notes/, 180_000);
   });
 

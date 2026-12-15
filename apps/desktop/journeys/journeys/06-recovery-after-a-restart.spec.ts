@@ -16,6 +16,8 @@ const answer = (delay: number): Rule => ({ who: 'agent', when: 'Check the suppli
 
 test('recovery after a restart: an interrupted task is reported and tried again', async ({ app }) => {
   // After a restart the window is a new page: each step reads app.page afresh.
+  // The restart below stops ordin as a power cut would, so the next start says it did not close normally.
+  app.expectLog('previous_exit_unclean');
   script([ask, answer(600_000)]);
 
   await app.step('the person gives the agent a long task', async () => {

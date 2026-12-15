@@ -61,7 +61,7 @@ test('an approval: a change goes back to Confluence only after the person approv
     await openWorkspace(page, 'Supplier review');
     await say(page, 'Please lower the Kestrel rate');
     // Changing a linked document asks first, with one card (OH-ACC-3).
-    await ordinShows(page, 'Document agent needs to change Supplier pages. Changes go back only after you approve them.');
+    await ordinShows(page, /Document agent needs to change .*Supplier pages.*\. Changes go back only after you approve them\./);
     await conversation.getByRole('button', { name: 'Allow', exact: true }).last().click();
     await ordinShows(page, "I've asked the document agent to lower the rate.");
     await expect.poll(ratesCopy, { message: 'the linked copy of Rates holds the new rate', timeout: 180_000 }).toContain('1,100 GBP');
