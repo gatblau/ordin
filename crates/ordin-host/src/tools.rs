@@ -2656,7 +2656,19 @@ impl OrdinHost {
             let conv = state.convs.get(&d.workspace_id)?;
             conv.attached_places.clone()
         };
-        self.ask_for_places(d, attached).await
+        // OH-ACC-3 (amended 2026-12-15): work that changes a linked document, with nothing attached,
+        // asks about the workspace's places; only the working copies the agent cannot change are asked
+        // for, since OH-FIND-5 already granted every other place. A failed read asks nothing more.
+        // spec: ordin-desktop/components/OrdinHost#OH-ACC-3
+        let places = if attached.is_empty() && d.args.changes_documents {
+            match self.ports.workspaces.agent_folders(d.workspace_id, d.agent).await {
+                Ok(folders) => folders.iter().map(|f| f.place_id).collect(),
+                Err(_) => attached,
+            }
+        } else {
+            attached
+        };
+        self.ask_for_places(d, places).await
     }
 
     /// OH-ACC-2's card for `places` (OH-CMD-1: also the folders of the documents of a task Ordin

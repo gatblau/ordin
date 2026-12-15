@@ -1,9 +1,9 @@
 // Asking about a document on a fresh installation (plan 05 Phases 2 to 6B): the person has just installed
 // ordin, links a folder holding a PDF, opens the PDF and presses Ask Ordin about this. Ordin is told which
 // folder and file (OH-ATT-1), hands the work to the document agent that came installed (DSK-DOC-1), the
-// person allows it to read the folder with one card (OH-ACC-2), the task starts, and the agent gives its
-// summary in its answer: Allow lets it read the person's folder, not change it, and a result is never left in the
-// agent's own folder (CatalogueService.md CAT-RES-1). Then the person removes the agent,
+// task starts without asking for a folder, since the agent may use the workspace's folders (OH-FIND-5),
+// and the agent gives its summary in its answer; a result is never left in the agent's own folder
+// (CatalogueService.md CAT-RES-1). Then the person removes the agent,
 // and it stays removed after a restart (PKG-DOC-3). Runs after journey 09 and makes its own data root, so
 // nothing the earlier journeys made is needed or changed.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -40,14 +40,15 @@ test('asking about a document on a fresh installation', async ({ app }) => {
         // The rule matches only when Ordin's turn carries the location line: without it, Ordin gets the default reply.
         when: LOCATION_LINE,
         steps: [
-          { tool: 'delegate', input: { agent: '{{key:Document agent}}', brief: 'Summarise Quarterly plan.pdf in the folder Sample documents for the team.' } },
-          { text: "I'll have the **document agent** read Quarterly plan.pdf." },
+          {
+            tool: 'delegate',
+            input: {
+              agent: '{{key:Document agent}}',
+              brief: "Summarise Quarterly plan.pdf in the folder Sample documents for the team.\nThe person's words: Ask Ordin about this",
+            },
+          },
+          { text: "I've given the quarterly plan to the **document agent**.\n\n- It reads the PDF.\n- It answers here with the summary." },
         ],
-      },
-      {
-        // After Allow the task starts by itself, and Ordin is told so (OH-ACC-2 item 3).
-        when: 'Started:',
-        steps: [{ text: "I've given the quarterly plan to the **document agent**.\n\n- It reads the PDF.\n- It answers here with the summary." }],
       },
       {
         // The stand-in model cannot read a PDF, so the agent answers without reading it: this journey proves
@@ -56,7 +57,7 @@ test('asking about a document on a fresh installation', async ({ app }) => {
         when: 'Summarise Quarterly plan.pdf',
         steps: [
           {
-            text: `${SUMMARY_TEXT}\n\nLet me change a folder of this workspace and I will save the summary there as a file.`,
+            text: SUMMARY_TEXT,
           },
         ],
       },
@@ -87,19 +88,18 @@ test('asking about a document on a fresh installation', async ({ app }) => {
     await tree.getByRole('button', { name: /^Quarterly plan\.pdf/ }).first().click();
     await tree.getByRole('button', { name: words('More actions for Quarterly plan.pdf') }).first().click();
     await tree.getByRole('menuitem', { name: /^Ask .* about this/ }).click();
-    // A folder the agent cannot read is asked for with one card, Allow or Not now (OH-ACC-2).
-    await ordinShows(page, 'Document agent needs to read Sample documents to answer.');
   });
 
-  await app.step('they press Allow; the task starts, Ordin answers formatted, and the summary is in the conversation', async () => {
-    await conversation.getByRole('button', { name: 'Allow', exact: true }).last().click();
+  await app.step('the task starts without a folder question; Ordin answers formatted, and the summary is in the conversation', async () => {
     await ordinShows(page, "I've given the quarterly plan to the document agent.");
+    // No card asked for the folder: the agent may already use it (OH-FIND-5).
+    await expect(conversation.getByRole('button', { name: 'Allow', exact: true })).toHaveCount(0);
     const answer = conversation.locator('li', { hasText: "I've given the quarterly plan" }).last();
     await expect(answer.locator('strong', { hasText: 'document agent' })).toBeVisible();
     await expect(answer.locator('li')).toHaveCount(2);
     await expect(answer).not.toContainText('**');
     // The task's result shows the summary (OH-RC-1); no file is left in the agent's own folder, the person's
-    // folder is left as it was, since Allow lets the agent read it only, and the folder policy refused nothing.
+    // folder is left as it was, since the agent answered in the conversation, and the folder policy refused nothing.
     // spec: ordin-desktop/components/CatalogueService#CAT-RES-1
     await ordinShows(page, SUMMARY_TEXT, 180_000);
     const agentsDir = join(where.dataRoot, 'agents');

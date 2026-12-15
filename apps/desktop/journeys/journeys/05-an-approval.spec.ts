@@ -1,6 +1,7 @@
 // An approval (§5.5, §5.6 Documents and changes): the document agent changes the linked copy of a
 // Confluence page; Ordin proposes sending the change back; the person reads the card and approves it; the
-// page in Confluence changes. Needs journeys 02 and 04 (the workspace, the agent and its access).
+// page in Confluence changes. The page's linked copy is changed only once the person allows it with one
+// card (OH-ACC-3). Needs journeys 02 and 04 (the workspace and the agent).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { where } from '../support/ordin';
@@ -22,9 +23,21 @@ test('an approval: a change goes back to Confluence only after the person approv
     {
       when: 'lower the Kestrel rate',
       steps: [
-        { tool: 'delegate', input: { agent: '{{key:Document agent}}', brief: 'Lower the Kestrel rate in the Rates page to 1,100 GBP per container.' } },
-        { text: "I've asked the document agent to lower the rate." },
+        {
+          tool: 'delegate',
+          input: {
+            agent: '{{key:Document agent}}',
+            brief: "Lower the Kestrel rate in the Rates page to 1,100 GBP per container.\nThe person's words: Please lower the Kestrel rate",
+            changes_documents: true,
+          },
+        },
+        { text: 'The document agent needs your say-so to change the Rates page.' },
       ],
+    },
+    {
+      // After Allow the task starts by itself, and Ordin is told so (OH-ACC-2 item 3).
+      when: 'Started:',
+      steps: [{ text: "I've asked the document agent to lower the rate." }],
     },
     {
       who: 'agent',
@@ -47,6 +60,9 @@ test('an approval: a change goes back to Confluence only after the person approv
   await app.step('the person asks Ordin to lower the rate; the agent changes the copy', async () => {
     await openWorkspace(page, 'Supplier review');
     await say(page, 'Please lower the Kestrel rate');
+    // Changing a linked document asks first, with one card (OH-ACC-3).
+    await ordinShows(page, 'Document agent needs to change Supplier pages. Changes go back only after you approve them.');
+    await conversation.getByRole('button', { name: 'Allow', exact: true }).last().click();
     await ordinShows(page, "I've asked the document agent to lower the rate.");
     await expect.poll(ratesCopy, { message: 'the linked copy of Rates holds the new rate', timeout: 180_000 }).toContain('1,100 GBP');
     expect(confluencePage('Rates')?.v, 'nothing has gone to Confluence yet').toBe(before?.v);

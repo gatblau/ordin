@@ -6660,3 +6660,38 @@ Feature: The direct conversation as built (OH-DC-10 to OH-DC-13)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-15 — The change question with nothing attached (amends OH-ACC-3; Approved)
+
+> **Status:** user decision 2026-12-15 ("yes, show the card and fix it"). Source: the Windows journeys at 0.2.1-test.6. Since OH-FIND-5 an agent holds only read on a linked document's working copy, and OH-ACC-2's card was asked only for the places of files the person attached, so an agent asked to change a linked page the person had not attached had its write refused and nothing asked. Evidence read: `crates/ordin-host/src/tools.rs` `ask_for_folders`, `ask_for_places`, `change_needed`.
+
+- **OH-ACC-3 (amended 2026-12-15).** When `changes_documents` is true and the person's latest message attached nothing, the places asked about are every active link of the workspace (`workspaces.agent_folders`) instead of the attached ones. Of those, only the working copies on which the agent does not hold read and change are asked for, with OH-ACC-3's change question; every other place is already granted by OH-FIND-5 and is not asked about. When nothing is left, no card is shown and the task starts. A failed `agent_folders` read asks nothing, as OH-ACC-2's error row says. Everything else in OH-ACC-2 and OH-ACC-3 stays in force.
+
+| Condition | Outcome |
+|---|---|
+| `changes_documents`, nothing attached, a working copy the agent may only read | the change question for those working copies; **Allow** grants read and change; the task starts |
+| `changes_documents`, nothing attached, no such working copy | no card; the task starts |
+| `changes_documents` false, nothing attached | no card; the task starts (OH-FIND-5) |
+
+```gherkin
+Feature: The change question with nothing attached (OH-ACC-3, amended 2026-12-15)
+
+  Scenario: Happy path — changing a linked document with nothing attached still asks for read and change
+    Given a workspace linked to a Confluence page whose working copy the Document agent may only read
+    And the person's latest message attached nothing
+    When Ordin delegates to the Document agent with changes_documents true
+    Then the conversation shows "Document agent needs to change <link>. Changes go back only after you approve them."
+    And no task starts until the person answers
+    When the person presses Allow
+    Then the agent holds read and change on that working copy
+    And the task starts
+
+  Scenario: Edge — work that changes no linked document, with nothing attached, asks nothing
+    Given the same workspace
+    When Ordin delegates with changes_documents false
+    Then no card is shown and the task starts
+```
+
+### Gaps
+
+None.

@@ -1,9 +1,9 @@
 // Starting a task (§5.3, §5.2, §5.4): the person asks Ordin for work; the document agent is already in the
-// workspace (it comes installed, DSK-DOC-1), Ordin hands it the work, the person lets it use the folders,
-// and the agent's work lands in the folder. Also what the person sees while it happens: the working line,
-// the conversation moving to the newest item, Ordin's Markdown drawn formatted, no Close on a plain
-// message, a window that never scrolls, and Settings at the foot of the rail; at the end the task's own
-// screen shows the agent's final message formatted. Needs journey 02's workspace.
+// workspace (it comes installed, DSK-DOC-1), Ordin hands it the work, the agent uses the workspace's
+// folders without being asked (OH-FIND-5), and its work lands in the folder. Also what the person sees
+// while it happens: the working line, the conversation moving to the newest item, Ordin's Markdown drawn
+// formatted, no Close on a plain message, a window that never scrolls, and Settings at the foot of the
+// rail; at the end the task's own screen shows the agent's final message formatted. Needs journey 02's workspace.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '../support/test';
@@ -20,16 +20,15 @@ test('a task with Ordin: an agent from the library does the work', async ({ app 
     {
       when: 'summarise the meeting notes',
       steps: [
-        { tool: 'delegate', input: { agent: '{{key:Document agent}}', brief: 'Summarise Meeting notes.md in the folder Sample documents for the team.' } },
+        {
+          tool: 'delegate',
+          input: {
+            agent: '{{key:Document agent}}',
+            brief: "Summarise Meeting notes.md in the folder Sample documents for the team.\nThe person's words: Please summarise the meeting notes for the team",
+          },
+        },
         // Held back so the working line is on screen for the check below.
-        { text: "The **document agent** can't use your folders yet.\n\n- Tick the ones it may use.\n- Then ask me to go ahead.", delay: 4000 },
-      ],
-    },
-    {
-      when: 'Go ahead',
-      steps: [
-        { tool: 'delegate', input: { agent: '{{key:Document agent}}', brief: 'Summarise Meeting notes.md in the folder Sample documents for the team.' } },
-        { text: "I've given the meeting notes to the **document agent**." },
+        { text: "I've given the meeting notes to the **document agent**.\n\n- It reads Meeting notes.md.\n- It writes the summary into Sample documents.", delay: 4000 },
       ],
     },
     {
@@ -87,7 +86,7 @@ test('a task with Ordin: an agent from the library does the work', async ({ app 
   await app.step('the person asks Ordin; Ordin is working…, then the answer is in view, formatted, with no Close', async () => {
     await say(page, 'Please summarise the meeting notes for the team');
     await expect(working).toBeVisible();
-    const reply = "can't use your folders yet.";
+    const reply = "I've given the meeting notes to the";
     await ordinShows(page, reply);
     await expect(working).toBeHidden();
     const message = conversation.locator('li', { hasText: reply }).last();
@@ -99,21 +98,7 @@ test('a task with Ordin: an agent from the library does the work', async ({ app 
     await expect(message.getByRole('button', { name: 'Close' })).toHaveCount(0);
   });
 
-  await app.step('Ordin asks which folders the agent may use', async () => {
-    await ordinShows(page, "Document agent can't use this workspace's folders yet. Tick the ones it may use, then ask me to go ahead.");
-  });
-
-  await app.step('they let it read and change the folder, the Confluence pages and the SharePoint folder', async () => {
-    for (const place of ['Sample documents', 'Supplier pages', 'Supplier contracts']) {
-      const box = conversation.getByRole('checkbox', { name: words(`can read and change ${place}`) }).last();
-      await box.check();
-      await expect(box).toBeChecked();
-    }
-  });
-
-  await app.step('they say go ahead again; the agent writes the summary into the folder', async () => {
-    await say(page, 'Go ahead');
-    await ordinShows(page, "I've given the meeting notes to the document agent.");
+  await app.step('without being asked for a folder, the agent writes the summary into the folder', async () => {
     const file = join(where.sampleDocuments, SUMMARY);
     await expect.poll(() => existsSync(file), { message: `${SUMMARY} is in the folder`, timeout: 180_000 }).toBe(true);
     expect(readFileSync(file, 'utf8')).toContain('1,240 GBP');

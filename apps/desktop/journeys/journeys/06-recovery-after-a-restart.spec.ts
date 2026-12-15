@@ -8,7 +8,7 @@ import { openWorkspace, ordinShows, regions, say } from '../support/ui';
 const ask: Rule = {
   when: 'check the supplier notes slowly',
   steps: [
-    { tool: 'delegate', input: { agent: '{{key:Document agent}}', brief: 'Check the supplier notes carefully, taking your time.' } },
+    { tool: 'delegate', input: { agent: '{{key:Document agent}}', brief: "Check the supplier notes carefully, taking your time.\nThe person's words: Please check the supplier notes slowly" } },
     { text: "I've asked the document agent to check the supplier notes." },
   ],
 };

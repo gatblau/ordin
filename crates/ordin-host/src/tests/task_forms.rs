@@ -2156,6 +2156,53 @@ async fn happy_path_changing_a_linked_document_asks_for_read_and_change() {
     assert_eq!(w.tasks().len(), 1, "the task starts");
 }
 
+// Scenario: Happy path — changing a linked document with nothing attached still asks for read and change (OH-ACC-3, amended 2026-12-15)
+// spec: ordin-desktop/components/OrdinHost#OH-ACC-3
+#[tokio::test]
+async fn happy_path_changing_a_linked_document_with_nothing_attached_asks() {
+    let w = documents_world().await;
+    w.f.files
+        .places
+        .lock()
+        .unwrap()
+        .insert(w.docs, "/wc/docs".to_owned());
+    w.f.tool("delegate", change_brief(&w)).await.unwrap();
+    let (block_id, q) = question_of(&w).await;
+    assert_eq!(
+        q.question,
+        "Document agent needs to change Docs. Changes go back only after you approve them."
+    );
+    assert!(w.tasks().is_empty(), "nothing starts before the answer");
+    answer(&w, block_id, "Allow").await;
+    assert!(
+        w.grants().contains(&(
+            w.agent.agent_instance_id,
+            w.docs,
+            Some(FolderAccess::ReadAndChange)
+        )),
+        "{:?}",
+        w.grants()
+    );
+    assert_eq!(w.tasks().len(), 1, "the task starts");
+}
+
+// Scenario: Edge — work that changes no linked document, with nothing attached, asks nothing (OH-ACC-3)
+// spec: ordin-desktop/components/OrdinHost#OH-ACC-3
+#[tokio::test]
+async fn edge_no_change_to_a_linked_document_with_nothing_attached_asks_nothing() {
+    let w = documents_world().await;
+    w.f.files
+        .places
+        .lock()
+        .unwrap()
+        .insert(w.docs, "/wc/docs".to_owned());
+    let mut brief = change_brief(&w);
+    brief["changes_documents"] = json!(false);
+    w.f.tool("delegate", brief).await.unwrap();
+    assert!(waiting_of(&w.f, "question").is_empty(), "nothing is asked");
+    assert_eq!(w.tasks().len(), 1, "the task starts");
+}
+
 // Scenario: Edge — a place that is not a linked document's working copy is only ever asked for reading (OH-ACC-3)
 // spec: ordin-desktop/components/OrdinHost#OH-ACC-3
 #[tokio::test]

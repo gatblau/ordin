@@ -12,7 +12,9 @@ import { createWorkspace, regions, workspaceRow } from '../support/ui';
 test('keeping or setting aside data a different version left', async ({ app }) => {
   // The program saying why it asked (DSK-DATA-1: start_failed, its reference, the journal's refusal),
   // and the journal recording the step the person accepted (DSK-DATA-2).
-  app.expectLog('start_failed', 'start_failed_reference', 'journal.migrate.refused', 'journal.migrate.accepted');
+  app.expectLog('start_failed', 'start_failed_reference', 'journal.migrate.refused', 'journal.migrate.accepted',
+    // A start this journey refuses ends the program before it closes normally, so the next start says so.
+    'previous_exit_unclean');
 
   await app.step('the person has a workspace', async () => {
     await createWorkspace(app.page, 'Kept workspace');
