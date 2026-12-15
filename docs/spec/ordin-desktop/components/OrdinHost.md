@@ -6729,3 +6729,8 @@ Feature: An agent delegates to its sub-agents (OH-SA-1 to OH-SA-5)
 ```
 
 **Gaps:** None.
+
+### Correction 2026-12-15 to OH-SA-3 and OH-SA-4 (SessionSupervisor.md SUP-SA-1 to SUP-SA-5; Approved)
+
+- **OH-SA-3 (corrected).** The host submits the sub-agent's task with `Task.delegated_by` set to the delegating run (SUP-SA-1). The host does not deliver the report itself: the Supervisor gives it to the parent when the parent resumes (SUP-SA-3). Ordin's conversation is not told.
+- **OH-SA-4 (corrected).** A parent's waiting is the Supervisor's `Paused(SubAgents)` (SUP-SA-2); a child stopped because its parent ended is `Cancelled` with reason `parent_ended` (SUP-SA-4). The name `Stopped(ParentEnded)` is withdrawn. The log `ordin_host.sub_agent_stopped_parent_ended` is withdrawn in favour of the Supervisor's `sup_run_cancelled`.

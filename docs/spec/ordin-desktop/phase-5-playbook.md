@@ -1705,6 +1705,7 @@ None. G-SY-1 is closed (CatalogueService.md CAT-TA-1 to CAT-TA-5).
   3. PackageCatalogue.md PKG-SA-1 to PKG-SA-6 with the migration (`ordin-package-catalogue`).
   4. OrdinHost.md OH-SA-1 to OH-SA-5 (`ordin-host`).
   5. AuthoringService.md AB-SA-1 to AB-SA-4 (`ordin-authoring`, `ordin-agents`), with `RELEASE_BUNDLED_AGENTS_COMMIT` moved to the new agents commit.
+  4a. SessionSupervisor.md SUP-SA-1 to SUP-SA-5 (`ordin-types`, `ordin-session-supervisor`), before the host's OH-SA-3 and OH-SA-4.
   6. OrdinDesktop.md DSK-SA-1, DSK-SA-2 and PB-SA-1 (`apps/desktop`, `scripts/`); the agent's card shows "Comes with: <names>" from `InstalledAgent.sub_agents`.
 
 **Gaps:** None.

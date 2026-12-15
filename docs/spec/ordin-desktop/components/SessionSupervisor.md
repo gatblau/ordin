@@ -1328,3 +1328,35 @@ Feature: The one question goes to a harness that can answer it (SUP-ASK-6)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-15 — A parent run waits for its sub-agents (SUP-SA-1 to SUP-SA-5) (ADR-143; Approved)
+
+> **Status:** Approved by the user 2026-12-15 ("a parent should not finish before the subagent … the subagent could be seen as a subprocess of the parent"). **Mode:** greenfield. **derivedFromHld:** 0.99.16. Amends `submit_task`, the run's end (section E) and resume (section F) in `crates/ordin-session-supervisor/src/supervisor.rs`; `Task` and `RunPauseReason` in `crates/ordin-types/src/domain/runs.rs`. Counterparts: OrdinHost.md OH-SA-3, OH-SA-4 (as amended below).
+
+- **SUP-SA-1 The link.** `Task` gains `delegated_by: Option<RunId>` (`#[serde(skip_serializing_if = "Option::is_none")]`, absent on every earlier task). The Supervisor stores it with the run and answers `children(run_id) -> Vec<RunId>` for runs not yet in a final state.
+- **SUP-SA-2 Waiting is a pause.** `RunPauseReason` gains `SubAgents`. When a run's session ends its turn while `children(run_id)` is not empty, the run does not complete: it becomes `Paused` with reason `SubAgents`, and its session is kept as for any pause. The person sees the existing paused label with the sentence "Waiting for <n> of its own agents to finish."
+- **SUP-SA-3 Resuming with the reports.** When the last child reaches a final state, the Supervisor resumes the parent's session, by the same path as `resume_with_decision`, with one turn holding each child's end report (the text Ordin receives for a delegated run), oldest first. The parent then continues and may delegate again; it completes only when its turn ends with no live child.
+- **SUP-SA-4 The parent's limits.** The time spent paused for `SubAgents` counts against the parent's own time limit. When the parent reaches a limit, is cancelled, fails or is interrupted, every live child (and theirs, deepest first) is cancelled: state `Cancelled`, with the journal event `sup_run_cancelled { run_id, reason: "parent_ended" }`. A child never outlives its parent.
+- **SUP-SA-5 After a restart.** A parent `Paused(SubAgents)` at shutdown is recovered as paused; its children are recovered as every run is (OH restart recovery). If after recovery it has no live child, it is resumed at once with the reports of the children that ended.
+
+```gherkin
+Feature: A parent waits for its sub-agents (SUP-SA-1 to SUP-SA-5)
+  Scenario: Happy path — the parent waits, then continues
+    Given the builder's run delegated to its reviewer
+    When the builder's turn ends while the reviewer is running
+    Then the builder's run is Paused with reason SubAgents
+    And when the reviewer's run completes the builder's session receives its report and continues
+  Scenario: Edge — no children, normal end
+    Given a run with no live child
+    When its turn ends
+    Then it completes as before
+  Scenario: Error — the parent reaches its time limit
+    Given the builder is paused for SubAgents and reaches its time limit
+    Then the reviewer's run is Cancelled with reason parent_ended
+    And the builder's run is StoppedAtLimit
+  Scenario: Edge — restart while waiting
+    Given the builder is paused for SubAgents and Ordin restarts
+    Then the builder is still paused and resumes when the reviewer ends
+```
+
+**Gaps:** None.
