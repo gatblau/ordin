@@ -118,8 +118,12 @@ test('asking about a document on a fresh installation', async ({ app }) => {
     // An agent's ⋯ menu in the tree holds Remove…, which asks first (SM-AG-6).
     await expect(agentRow(page)).toBeVisible();
     // The ⋯ button shows while the row is pointed at.
-    await agentRow(page).hover();
-    await tree.getByRole('button', { name: words('More actions for Document agent') }).first().click();
+    // The rows can still move as the tree settles, so point and press again until the menu opens.
+    await expect(async () => {
+      await agentRow(page).hover();
+      await tree.getByRole('button', { name: words('More actions for Document agent') }).first().click({ timeout: 2_000 });
+      await expect(tree.getByRole('menuitem', { name: words('Remove Document agent…') })).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
     await tree.getByRole('menuitem', { name: words('Remove Document agent…') }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(agentRow(page)).toHaveCount(0);
