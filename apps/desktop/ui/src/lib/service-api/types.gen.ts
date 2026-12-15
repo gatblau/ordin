@@ -2094,6 +2094,26 @@ export interface EmailSection {
   system: MailSystem;
 }
 
+/** What became of one embed (KnowledgeService.md KS-OB-1). */
+export type EmbedState = "shown" | "missing" | "section_missing" | "repeated" | "too_deep" | "too_many";
+
+/** One embed of a body, with the embedded content when shown (KS-OB-1). */
+export interface EmbedView {
+  /** `shown` only: the embedded body, or the named section of it, without its header. */
+  body_markdown?: string | null;
+  /** `shown` only: the embeds of `body_markdown`, one level deeper. */
+  embeds: EmbedView[];
+  /** Index of this embed's link in the containing body's `links_out`. */
+  link_index: number;
+  /** `shown` only: the links of `body_markdown`, in body order. */
+  links_out: PageLinkView[];
+  section?: string | null;
+  state: EmbedState;
+  target?: (PageRef | null);
+  /** True when `body_markdown` was cut at 64 KiB. */
+  truncated: boolean;
+}
+
 export interface EngineeringSection {
   /** `engineering.coding_tasks` (OrganisationProfile.md, amended January 2026). Without it the restatement of the document failed and `profile.get_document` answered `SVC_INTERNAL`. */
   coding_tasks?: CodingTasksPolicy;
@@ -2987,6 +3007,12 @@ export type HarnessName = "claude_code" | "copilot";
 /** Whether a harness can run agents on this computer (Settings › Agents and models; amended January 2026; user decision; Approved by the user January 2026). */
 export type HarnessReadiness = ("ready" | "needs_set_up" | "not_found" | "not_in_this_version");
 
+/** One ATX heading of a page's body (KS-OB-6). */
+export interface HeadingView {
+  level: number;
+  text: string;
+}
+
 export type HealthLine = ({
   kind: "unused_part";
   part_id: string;
@@ -3584,6 +3610,17 @@ export interface KnowledgeLeaveItInput {
   page_id: string;
 }
 
+/** `knowledge.link_targets` (SVC-KOB-1): `query` 0–200 characters, `limit` 1–20. */
+export interface KnowledgeLinkTargetsInput {
+  limit?: number | null;
+  query: string;
+  workspace_id: string;
+}
+
+export interface KnowledgeLinkTargetsResult {
+  targets: LinkTarget[];
+}
+
 /** `knowledge.list`: `filter` is read as words (owner §S). */
 export interface KnowledgeListInput {
   filter?: string | null;
@@ -3611,6 +3648,15 @@ export interface KnowledgePage {
   title: string;
   workspace_id: string;
   written_by: KnowledgeAuthor;
+}
+
+/** `knowledge.page_headings` (SVC-KOB-1). */
+export interface KnowledgePageHeadingsInput {
+  page_id: string;
+}
+
+export interface KnowledgePageHeadingsResult {
+  headings: HeadingView[];
 }
 
 export type KnowledgePageState = "current" | "may_be_out_of_date" | "removed";
@@ -3937,6 +3983,16 @@ export interface LinkSummary {
   kept_from: Timestamp;
   link: TelegramLink;
   new_messages: number;
+}
+
+/** A page a link being written could point at (KS-OB-5). */
+export interface LinkTarget {
+  page_id: string;
+  /** The name that matched, as written: the title or one of the page's other names. */
+  shown: string;
+  /** The link target written for this page (SA-KLINK-05). */
+  stem: string;
+  title: string;
 }
 
 export interface LinkView {
@@ -4986,6 +5042,8 @@ export interface PageLabel {
 }
 
 export interface PageLinkView {
+  /** ADR-143: true when the link was written as an embed (`![[…]]`). Additive (SVC-KOB-1). */
+  embed?: boolean;
   /** The target as written in the page, without `#section` and `|shown`. */
   name: string;
   section?: string | null;
@@ -5052,6 +5110,8 @@ export interface PageView {
   /** A `place` source names a place that is not on this computer. */
   cites_other_computer: boolean;
   description?: string | null;
+  /** The embeds of the body, in body order. */
+  embeds?: EmbedView[];
   /** Set for a read page: the folder's name. */
   folder?: string | null;
   folder_description?: string | null;

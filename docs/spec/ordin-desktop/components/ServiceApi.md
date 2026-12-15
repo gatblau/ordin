@@ -4542,3 +4542,30 @@ Feature: SVC-AB
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-14 — Link targets and a page's headings (SVC-KOB-1) (KnowledgeService.md KS-OB-1 to KS-OB-6; ADR-143; decision 122, revision 0.99.16; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("approve, run /breakdown"). **Mode:** greenfield. **derivedFromHld:** 0.99.16. Counterparts: KnowledgeService.md KS-OB-5, KS-OB-6 (owner); ScreensModule.md SM-KN-OB-4 to SM-KN-OB-6 (consumer).
+
+- **SVC-KOB-1** Two rows are added to the **Knowledge** group in every build, so the catalogue count rises by two. Neither command needs a build switch.
+  | Command | Input | Result | Scope | Effect | Note |
+  |---|---|---|---|---|---|
+  | `knowledge.link_targets` | `{ workspace_id, query: String (0–200 chars), limit?: u32 (1–20) }` | `{ targets: Vec<LinkTarget> }` | Any | Read | added 2026-12-14 (ADR-143) |
+  | `knowledge.page_headings` | `{ page_id }` | `{ headings: Vec<HeadingView> }` | Any | Read | added 2026-12-14 (ADR-143) |
+
+  Both keep the `Interactive` budget. The schema refuses a `query` over 200 characters or a `limit` outside 1–20 with `SVC_INPUT_INVALID` before the owner is called. The owner's errors (`KNOW_WORKSPACE_NOT_FOUND`, `KNOW_PAGE_NOT_FOUND`, `KNOW_PAGE_REMOVED`) pass through unchanged. Both commands are reads that a person or an agent may call; neither changes state. `knowledge.get`'s result `PageView` gains `embeds: Vec<EmbedView>` and `PageLinkView` gains `embed: bool`. These are additive fields: a client from before this amendment ignores them. The new types `LinkTarget`, `HeadingView`, `EmbedView` and `EmbedState` are the owner's and are generated into the TypeScript types.
+
+```gherkin
+Feature: SVC-KOB-1
+  Scenario: Happy path — both commands are listed
+    When the catalogue is read
+    Then it contains "knowledge.link_targets" and "knowledge.page_headings" with scope Any and effect Read
+  Scenario: Error — a query over 200 characters
+    When knowledge.link_targets is sent with a query of 201 characters
+    Then SVC_INPUT_INVALID is returned and the Knowledge Service is not called
+  Scenario: Edge — an older client
+    When knowledge.get is answered to a client generated before this amendment
+    Then the client reads the page and ignores embeds and embed
+```
+
+**Gaps:** None.

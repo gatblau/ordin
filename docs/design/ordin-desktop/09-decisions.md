@@ -2724,7 +2724,7 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
   - *Renaming every existing page file on upgrade.* Rejected: it moves files the person did not touch.
   - *Merging pages that look alike.* Rejected: a merge writes text neither page held; the person decides.
   - *Inline `#tags` in page text.* Rejected: `#` in text is too often a heading, a number or a colour to read as a tag reliably.
-  - *A graph view, embeds shown in place, block references, plug-ins.* Out of scope (K7).
+  - *A graph view, embeds shown in place, block references, plug-ins.* Out of scope (K7). *Amended in revision 0.99.16 (ADR-143): embeds of pages are shown in place; the rest stays out of scope.*
 
 ### ADR-105: Repeating work on a timetable is started by a standard scheduler outside ordin; ordin is the runtime
 
@@ -3606,3 +3606,22 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
   - *Ordin relays every builder question.* Rejected by the user: Ordin would answer some under ADR-140, and the interview would lose its author.
   - *The reviewer's verdict is an opinion only (ADR-085 unchanged).* Rejected by the user: the loop could not end without the person judging every round.
   - *Two makers, the builder beside the agent maker.* Rejected by the user: two ways to make an agent with two quality bars.
+
+### ADR-143: Knowledge pages show embedded pages in place, offer links while typing, and prove their round trip with another Markdown app
+
+- **Status.** Approved by the user 2026-12-14 ("approve, run /breakdown"). Decided by the user 2026-12-14 (decision 122) on RFC 33, which takes items 5, 1 and 2 of a comparison with a Markdown note app, with the RFC's four assumptions standing. **Amends ADR-104** (alternative K7: "embeds shown in place" leaves the out-of-scope list; a graph view, block references and plug-ins stay out).
+- **Decision.**
+  1. **Embedded pages are shown in place.** A page that embeds another page of the same workspace (`![[Page]]`, `![[Page#Heading]]`) shows that page, or that section of it, where the embed stands, marked as coming from the other page with a way to open it. Embeds inside embeds are followed to a fixed depth; a page already on the path is never shown again. The Knowledge Service puts the content together with the page, so the depth and loop rules live in one place. Showing an embed only reads; it never writes a file. Agents are not given embedded content: they follow links.
+  2. **Images and other files embedded in a page stay as written.** Showing them needs file previews in the page and is left for a later decision.
+  3. **Links are offered while typing.** In a knowledge page's editor, typing `[[` offers the workspace's pages by title and other names, then a page's headings after `#`, computed by fixed code with no model. A choice writes the same link text that ordin writes when it rewrites a link on rename (ADR-104 item 4).
+  4. **The round trip is proven.** A vault written by hand for this project, with the header keys, link forms and settings folder a Markdown note app produces, is committed with tests proving that reading, renaming and saving leave every byte ordin does not own unchanged.
+- **Context.** ADR-104 made the knowledge folder safe to edit in another Markdown app and named one as the reference, but no test proved it. Embeds were parsed and stored, then drawn as plain links, and links had to be typed by hand. In a comparison the person chose to work alongside such an app rather than copy it: prove the shared folder first, then add the two writing habits that make agents' and people's pages better linked.
+- **Consequences.**
+  - The page view carries embedded content, bounded by depth, count and size limits stated in KnowledgeService.md KS-OB-1.
+  - The Service API gains two read commands, for link targets and a page's headings.
+  - The editor's link list follows the ARIA combobox pattern and is not drawn on a server that does not answer the new command.
+  - Touches: 02 — Knowledge Service; 11 — §5.10, UX-A110; specs KnowledgeService.md KS-OB-1 to KS-OB-9, ServiceApi.md SVC-KOB-1, ScreensModule.md SM-KN-OB-1 to SM-KN-OB-7.
+- **Alternatives considered.**
+  - *The screen fetches each embedded page itself.* Rejected: the depth and loop rules would live in the screen, and a page with many embeds would cost one request each.
+  - *Matching the other app's editor and graph in full.* Rejected by the user: ordin works alongside such an app rather than replacing it.
+  - *Image embeds now.* Deferred (RFC 33 assumption 2): they depend on file previews inside a page.

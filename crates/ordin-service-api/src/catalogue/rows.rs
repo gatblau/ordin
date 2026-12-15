@@ -495,6 +495,9 @@ service_catalogue! {
     // spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-9
     team_knowledge minutes_shared team_knowledge_minutes_shared => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeMinutesSharedInput => ::ordin_service_api::commands::team_knowledge::TeamMinutesShared, Local, Read, Interactive;
     team_knowledge share_minutes team_knowledge_share_minutes => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeShareMinutesInput => ::ordin_service_api::Done, Local, Change, Interactive;
+    // spec: ordin-desktop/components/ServiceApi#SVC-KOB-1
+    knowledge link_targets knowledge_link_targets => ::ordin_service_api::commands::knowledge::KnowledgeLinkTargetsInput => ::ordin_service_api::commands::knowledge::KnowledgeLinkTargetsResult, Any, Read, Interactive;
+    knowledge page_headings knowledge_page_headings => ::ordin_service_api::commands::knowledge::KnowledgePageHeadingsInput => ::ordin_service_api::commands::knowledge::KnowledgePageHeadingsResult, Any, Read, Interactive;
     knowledge list_read_pages knowledge_list_read_pages => ::ordin_service_api::commands::knowledge::KnowledgeListReadPagesInput => ::ordin_service_api::commands::knowledge::KnowledgeListReadPagesResult, Any, Read, Interactive;
     memory things memory_things => ::ordin_service_api::commands::memory::MemoryThingsInput => ::ordin_service_api::commands::memory::ThingPage, Any, Read, Interactive;
     memory thing memory_thing => ::ordin_service_api::commands::memory::MemoryThingInput => ::ordin_service_api::commands::memory::ThingDetail, Any, Read, Interactive;

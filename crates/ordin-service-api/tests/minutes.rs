@@ -21,8 +21,9 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // 524 with the five team workspace sync commands (SVC-TW-SY-1); 525 with dashboards.newest_report
     // (SVC-TW-SY-5); 528 with the three principles commands (SVC-AU-1); 529 with crews.choose_differently (SVC-AU-2);
     // 530 with team_knowledge.open_review (SVC-TW-SY-6); 529 once it is retired (SVC-TW-SY-7);
-    // 531 with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9).
-    assert_eq!(CATALOGUE.len(), 531);
+    // 531 with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9); 533 with
+    // knowledge.link_targets and knowledge.page_headings (SVC-KOB-1).
+    assert_eq!(CATALOGUE.len(), 533);
     let rows: Vec<_> = CATALOGUE.iter().filter(|m| m.module == "minutes").collect();
     assert_eq!(rows.len(), 20);
     for meta in &rows {
@@ -52,8 +53,8 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // (SVC-TW-SY-5); 508 with the three principles commands (SVC-AU-1); 509 with
     // crews.choose_differently (SVC-AU-2); 510 with team_knowledge.open_review (SVC-TW-SY-6);
     // 509 once it is retired (SVC-TW-SY-7); 511 with team_knowledge.minutes_shared and share_minutes
-    // (SVC-TW-SY-9).
-    assert_eq!(interactive, 511);
+    // (SVC-TW-SY-9); 513 with knowledge.link_targets and knowledge.page_headings (SVC-KOB-1).
+    assert_eq!(interactive, 513);
 }
 
 // spec: ordin-desktop/components/ServiceApi#SVC-MIN-3

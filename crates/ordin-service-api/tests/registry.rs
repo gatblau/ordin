@@ -21,7 +21,7 @@ use ordin_types::error_registry::{lookup, owns_prefix};
 // +1 after crews.choose_differently (SVC-AU-2).
 // +1 after team_knowledge.open_review (SVC-TW-SY-6), -1 when it was retired (SVC-TW-SY-7).
 // Two more with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9).
-const ROWS: usize = if cfg!(feature = "minutes") { 531 } else { 511 };
+const ROWS: usize = if cfg!(feature = "minutes") { 533 } else { 513 };
 
 #[test]
 fn every_code_is_registered_under_this_crate() {
@@ -123,8 +123,9 @@ fn budgets_follow_the_notes() {
     // One more with dashboards.newest_report (SVC-TW-SY-5).
     // Three more with the principles commands (SVC-AU-1). One more with crews.choose_differently
     // (SVC-AU-2). team_knowledge.open_review came (SVC-TW-SY-6) and went (SVC-TW-SY-7). Two more
-    // with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9).
-    assert_eq!(others, if cfg!(feature = "minutes") { 511 } else { 493 });
+    // with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9). Two more with
+    // knowledge.link_targets and knowledge.page_headings (SVC-KOB-1).
+    assert_eq!(others, if cfg!(feature = "minutes") { 513 } else { 495 });
 }
 
 #[test]

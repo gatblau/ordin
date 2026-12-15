@@ -2,7 +2,7 @@
 
 > **Mode:** draft
 > **Generated from:** inline context — the user's decisions of January 2026 (see *Decision record* below)
-> **Revision:** 0.99.15
+> **Revision:** 0.99.16
 > **Last updated:** 2026-12-14
 
 ## Summary
@@ -264,6 +264,7 @@ These are the user's decisions this draft is built on, quoted from the conversat
 119. Shared pages keep their place, and minutes are shared per meeting (2026-12-14): after an audit of what a team workspace keeps on one computer, "yes, add items 1 to 4 and minutes" — a shared knowledge page travels with its category folder and a colleague's new page is filed there; a meeting's minutes are shared only when the person chooses **Share with the team** for that meeting (off by default). Linked places and kept crews already travel; whether workflows may commit stays per computer until the person decides how a repository is named for the team (ADR-141 items 11 and 12, revision 0.99.13).
 120. Code repositories travel by their remote address (2026-12-14): after finding that a code repository linked as a folder never reached the team, "yes, check and fix it" — each such repository travels as its remote address, never its folder path or sign-in details, and a colleague gets it as a link; whether workflows may commit to it stays on each computer, deferred by the person (ADR-141 item 13, revision 0.99.14).
 121. Ordin's own agent builder (2026-12-14): on RFC 32, "yes to all three" — the agent builder is Ordin's agent maker; an agent that declares a direct conversation holds the workspace's conversation, and Ordin does not answer its questions; an independent reviewer's verdict ends a builder round while fixed checks alone gate publishing; and every mention of a previous product is removed (ADR-142, revision 0.99.15).
+122. Knowledge pages alongside a Markdown note app (2026-12-14): on RFC 33, items 5, 1 and 2 — a committed vault proves that reading, renaming and saving leave every byte ordin does not own unchanged; embedded pages are shown in place; the page editor offers pages and headings while a link is typed; image embeds stay as written for now (ADR-143, revision 0.99.16).
 
 ## Glossary
 

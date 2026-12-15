@@ -542,3 +542,38 @@ Scope: AuthoringService.md AB-1 to AB-24; OrdinHost.md OH-DC-1 to OH-DC-9; Agent
 ### Verdict
 
 **Passed, awaiting the user's approval** to promote every amendment above and ADR-142 from Draft to Approved. Code and test data still use the earlier reader's names until Playbook §7.21 step 1 runs.
+
+## Re-run 2026-12-14 — Knowledge pages alongside a Markdown note app (KS-OB, SVC-KOB, SM-KN-OB, §7.22)
+
+Scope: KnowledgeService.md KS-OB-1 to KS-OB-9; ServiceApi.md SVC-KOB-1; ScreensModule.md SM-KN-OB-1 to SM-KN-OB-7; phase-5-playbook.md §7.22; HLD ADR-143, UX-A110, revision 0.99.16.
+
+| Check | Result |
+|---|---|
+| Every entity has a complete data model | Pass (`EmbedView`, `EmbedState`, `LinkTarget`, `HeadingView` with every field; no table added, KS-OB-9) |
+| Every action has inputs, outputs, steps and errors | Pass (KS-OB-1 seven numbered steps; KS-OB-5 seven; KS-OB-6; SM-KN-OB-4 to SM-KN-OB-6) |
+| No banned phrases | Pass (searched in the added text) |
+| ≥3 Gherkin scenarios per component touched | Pass (Knowledge 10, Service API 3, Screens 9) |
+| Error table ≥2 rows | Pass (Knowledge 4 rows; Screens 2; the Service API amendment adds no code to a table that already holds ≥2 rows) |
+| Every emitted code is in the registry, enumerated from the specs (no source yet) | Pass: the amendments emit `KNOW_WORKSPACE_NOT_FOUND`, `KNOW_PAGE_NOT_FOUND`, `KNOW_PAGE_REMOVED` and `SVC_INPUT_INVALID`, each found once in ErrorHandling.md's registry; no new code |
+| Both sides of every interaction | Pass (`link_targets`, `page_headings` KS-OB-5, KS-OB-6 ↔ SVC-KOB-1 ↔ SM-KN-OB-4 to SM-KN-OB-6; `PageView.embeds` KS-OB-1 ↔ SVC-KOB-1 ↔ SM-KN-OB-1, SM-KN-OB-2) |
+| Build order is a DAG | Pass (§7.22: vault → service → API → screens → acceptance) |
+| Every config value and variable listed | Pass (six constants with values in KS-OB Shared Context; no environment variable) |
+| Each spec self-contained | Pass |
+| Assumptions complete; open questions blocking only | Pass (RFC 33's four assumptions are settled in ADR-143 items 1–3 and the KS-OB constants; no open question) |
+| Example I/O for non-trivial logic | Pass (KS-OB Example) |
+| Shared types | Pass (new types owned by the Knowledge Service and generated into the Service API's views; none is a 2C type) |
+| Security per entry point | Pass (both commands are reads scoped to one workspace; removed pages and other workspaces excluded, KS-OB-4, KS-OB-5 step 3; agents get no embeds) |
+| Performance targets | Pass (`link_targets` p95 ≤ 50 ms over 500 pages; `knowledge.get` with embeds p95 ≤ 150 ms) |
+| Locale en-GB | Pass |
+| Destructive schema changes have rollback notes | Not applicable (no schema change) |
+| `derivedFromHld` on every amendment | Pass (0.99.16) |
+| No ADR-shaped paragraph in a spec | Pass (the decision is ADR-143) |
+| Glossary terms in the HLD glossary | Pass (no new term; on screen "From [page]", UX-A110) |
+| `derivedFromHld` equals the HLD revision | Pass (0.99.16) |
+| Changelog line for 0.99.16; README and overview at 0.99.16 | Pass |
+| Gaps | Pass (None in every amendment) |
+| Document paths resolve | Pass for this change: `testdata/conformance/knowledge-obsidian-vault` allowlisted until §7.22 step 1. `make doc-ref-check` reports 2 dangling paths from before this change, both `docs/wip/rfc/32-agent-builder.md` (AuthoringService.md, OrdinHost.md), present only in a checkout holding the uncommitted `docs/wip/` |
+
+### Verdict
+
+**Passed; approved by the user 2026-12-14** ("approve, run /breakdown"): promoted KS-OB-1 to KS-OB-9, SVC-KOB-1, SM-KN-OB-1 to SM-KN-OB-7, §7.22, ADR-143 and UX-A110 from Draft to Approved.

@@ -1,10 +1,11 @@
 // ADR-104 step 1: wiki links in a page body drawn as links. `[[target|shown]]` shows `shown`,
 // `[[target#section]]` shows `target › section`, `[[target]]` shows `target`, and `![[target]]` is drawn as
-// a link (no embedding). The i-th link of the body matches the i-th entry of `links_out`.
+// a link (no embedding; ADR-143 replaces this: an embed whose `EmbedView` is shown is drawn in place, SM-KN-OB-1).
+// The i-th link of the body matches the i-th entry of `links_out`.
 //
 // spec: ordin-desktop/components/ScreensModule#ADR-104
 import { parseMarkdown, type Inline, type MdBlock, type TableAlign } from '../../blocks/markdown';
-import type { PageLinkView } from '../../service-api/types.gen';
+import type { EmbedView, PageLinkView } from '../../service-api/types.gen';
 
 export type BodySegment = { kind: 'text'; text: string } | { kind: 'link'; shown: string; link: PageLinkView | null };
 
@@ -45,7 +46,7 @@ export const tagFilter = (tag: string): string => `tag:${tag}`;
 export type PageInline =
   | { kind: 'text' | 'strong' | 'emphasis' | 'code'; text: string }
   | { kind: 'words'; text: string }
-  | { kind: 'page_link'; shown: string; link: PageLinkView | null };
+  | { kind: 'page_link'; shown: string; link: PageLinkView | null; embed?: EmbedView | null };
 
 export type PageBlock =
   | { kind: 'heading'; level: 1 | 2 | 3 | 4 | 5 | 6; inlines: PageInline[] }
@@ -55,6 +56,7 @@ export type PageBlock =
   | { kind: 'code'; text: string }
   | { kind: 'diagram'; text: string }
   | { kind: 'rule' }
+  | { kind: 'embed'; embed: EmbedView }
   | { kind: 'table'; align: TableAlign[]; header: PageInline[][]; rows: PageInline[][][] };
 
 const stripMd = (name: string): string => (name.length >= 3 && name.slice(-3).toLowerCase() === '.md' ? name.slice(0, -3) : name);
@@ -116,15 +118,22 @@ export function keptMarkdownLink(dest: string, pageRelativePath: string): boolea
  * diagram (SM-MM-2).
  */
 // spec: ordin-desktop/components/ScreensModule#SM-KN-1
-export function pageBlocks(body: string, linksOut: readonly PageLinkView[], pageRelativePath: string): PageBlock[] {
+export function pageBlocks(body: string, linksOut: readonly PageLinkView[], pageRelativePath: string, embeds: readonly EmbedView[] = []): PageBlock[] {
   let index = 0;
   const next = (): PageLinkView | null => linksOut[index++] ?? null;
+  // SM-KN-OB-1: each embed is paired with its link by `link_index`.
+  const byIndex = new Map(embeds.map((e) => [e.link_index, e]));
+  const pageLink = (shown: string): PageInline => {
+    const at = index;
+    const link = next();
+    return link?.embed === true ? { kind: 'page_link', shown, link, embed: byIndex.get(at) ?? null } : { kind: 'page_link', shown, link };
+  };
   const inlines = (list: Inline[]): PageInline[] => {
     const out: PageInline[] = [];
     for (const part of list) {
       if (part.kind === 'code') out.push(part);
       else if (part.kind === 'link') {
-        if (keptMarkdownLink(part.target, pageRelativePath)) out.push({ kind: 'page_link', shown: part.text, link: next() });
+        if (keptMarkdownLink(part.target, pageRelativePath)) out.push(pageLink(part.text));
         else out.push({ kind: 'words', text: part.text });
       } else {
         let last = 0;
@@ -133,7 +142,7 @@ export function pageBlocks(body: string, linksOut: readonly PageLinkView[], page
           if (!keptWiki(inner)) continue;
           const at = m.index ?? 0;
           if (at > last) out.push({ kind: part.kind, text: part.text.slice(last, at) });
-          out.push({ kind: 'page_link', shown: linkShown(inner), link: next() });
+          out.push(pageLink(linkShown(inner)));
           last = at + m[0].length;
         }
         if (last < part.text.length) out.push({ kind: part.kind, text: part.text.slice(last) });
@@ -142,12 +151,12 @@ export function pageBlocks(body: string, linksOut: readonly PageLinkView[], page
     return out;
   };
   // spec: ordin-desktop/components/ScreensModule#SM-MM-2
-  return parseMarkdown(body, { diagrams: true }).map((block: MdBlock): PageBlock => {
+  return parseMarkdown(body, { diagrams: true }).flatMap((block: MdBlock): PageBlock | PageBlock[] => {
     switch (block.kind) {
       case 'heading':
         return { kind: 'heading', level: block.level, inlines: inlines(block.inlines) };
       case 'paragraph':
-        return { kind: 'paragraph', inlines: inlines(block.inlines) };
+        return splitAtEmbeds(inlines(block.inlines));
       case 'quote':
         return { kind: 'quote', inlines: inlines(block.inlines) };
       case 'list':
@@ -164,3 +173,36 @@ export function pageBlocks(body: string, linksOut: readonly PageLinkView[], page
     }
   });
 }
+
+/** Whether a piece is an embed drawn in place (SM-KN-OB-1): its paired `EmbedView` has state `shown`. */
+export const shownEmbed = (part: PageInline): EmbedView | null => (part.kind === 'page_link' && part.embed?.state === 'shown' ? part.embed : null);
+
+/**
+ * SM-KN-OB-1: an embed drawn in place ends the paragraph before it and starts a new one after it. Blank
+ * text left on either side of the block is dropped.
+ */
+// spec: ordin-desktop/components/ScreensModule#SM-KN-OB-1
+function splitAtEmbeds(list: PageInline[]): PageBlock[] {
+  const out: PageBlock[] = [];
+  let run: PageInline[] = [];
+  const flush = (): void => {
+    if (run.some((p) => p.kind !== 'text' || p.text.trim() !== '')) out.push({ kind: 'paragraph', inlines: run });
+    run = [];
+  };
+  for (const part of list) {
+    const embed = shownEmbed(part);
+    if (embed === null) run.push(part);
+    else {
+      flush();
+      out.push({ kind: 'embed', embed });
+    }
+  }
+  flush();
+  return out.length === 0 ? [{ kind: 'paragraph', inlines: list }] : out;
+}
+
+/** The head line's page name (SM-KN-OB-1): the target's title, and `› section` when one is named. */
+export const embedName = (embed: EmbedView, fallback: string): string => {
+  const page = embed.target?.title ?? fallback;
+  return embed.section ? `${page} › ${embed.section}` : page;
+};

@@ -96,6 +96,8 @@ pub struct PageView {
     pub links_out: Vec<PageLinkView>,
     pub links_in: Vec<PageRef>,
     pub links_truncated: u32,
+    /// ADR-143 (KS-OB-1): one entry per embed link of the body, in body order.
+    pub embeds: Vec<EmbedView>,
     pub suggestions: Vec<SuggestionView>,
     // ADR-110
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -252,6 +254,77 @@ pub struct PageLinkView {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub section: Option<String>,
+    /// ADR-143: true when the link was written as an embed (`![[…]]`, form `embed`).
+    pub embed: bool,
+}
+
+// spec: KS-OB constants (ADR-143).
+/// Embeds inside embeds are followed to this depth; an embed in the viewed body is depth 1.
+pub const MAX_EMBED_DEPTH: u32 = 3;
+/// Embeds returned with content in one `PageView`, across every depth.
+pub const MAX_EMBEDS_PER_VIEW: u32 = 50;
+/// UTF-8 bytes of one embed's `body_markdown`.
+pub const MAX_EMBED_BYTES: usize = 65_536;
+/// Rows `link_targets` returns.
+pub const MAX_LINK_TARGETS: u32 = 20;
+/// Characters of a `link_targets` query.
+pub const MAX_LINK_QUERY_CHARS: usize = 200;
+/// Rows `page_headings` returns.
+pub const MAX_HEADINGS: usize = 200;
+
+/// KS-OB-1: what became of one embed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EmbedState {
+    Shown,
+    Missing,
+    SectionMissing,
+    Repeated,
+    TooDeep,
+    TooMany,
+}
+
+/// KS-OB-1: one embed of a body, with the embedded content when shown.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct EmbedView {
+    /// Index of this embed's link in the containing body's `links_out`.
+    pub link_index: u32,
+    pub state: EmbedState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<PageRef>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
+    /// `Shown` only: the embedded body, or the named section of it, without its header.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body_markdown: Option<String>,
+    /// `Shown` only: the links of `body_markdown`, in body order.
+    pub links_out: Vec<PageLinkView>,
+    /// `Shown` only: the embeds of `body_markdown`, one level deeper.
+    pub embeds: Vec<EmbedView>,
+    /// True when `body_markdown` was cut at `MAX_EMBED_BYTES`.
+    pub truncated: bool,
+}
+
+/// KS-OB-5: a page a link being written could point at.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct LinkTarget {
+    pub page_id: KnowledgePageId,
+    pub title: String,
+    /// The name that matched, as written: the title, or one of the page's other names.
+    pub shown: String,
+    /// The link target SA-KLINK-05 writes for this page (`<folder>/<stem>` when another page
+    /// shares the stem).
+    pub stem: String,
+}
+
+/// KS-OB-6: one ATX heading of a page's body.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct HeadingView {
+    pub level: u8,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

@@ -26,7 +26,7 @@ use support::*;
 // +1 after crews.choose_differently (SVC-AU-2).
 // +1 after team_knowledge.open_review (SVC-TW-SY-6), -1 when it was retired (SVC-TW-SY-7).
 // Two more with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9).
-const ROWS: usize = if cfg!(feature = "minutes") { 531 } else { 511 };
+const ROWS: usize = if cfg!(feature = "minutes") { 533 } else { 513 };
 
 const WS: &str = "0192a0f1-1111-7222-8333-444455556666";
 const OTHER: &str = "0192a0f1-2222-7333-8444-555566667777";
@@ -2466,4 +2466,75 @@ fn security_an_agent_cannot_change_the_principles_or_the_switch() {
 #[test]
 fn edge_reading_the_principles_stays_open() {
     assert!(!PERSON_ONLY_COMMANDS.contains(&"workspaces.principles"));
+}
+
+// ---- ADR-143: link targets and a page's headings (SVC-KOB-1) ----
+
+// Scenario: Happy path — both commands are listed
+// spec: ordin-desktop/components/ServiceApi#SVC-KOB-1
+#[test]
+fn happy_path_link_targets_and_page_headings_are_listed() {
+    assert_in_catalogue(&["knowledge.link_targets", "knowledge.page_headings"]);
+    for name in ["knowledge.link_targets", "knowledge.page_headings"] {
+        let meta = command(name).expect("in the catalogue");
+        assert_eq!(meta.module, "knowledge", "{name}");
+        assert_eq!(meta.scope, Scope::Any, "{name}");
+        assert_eq!(meta.effect, Effect::Read, "{name}");
+        assert_eq!(meta.budget, Budget::Interactive, "{name}");
+        assert!(!PERSON_ONLY_COMMANDS.contains(&name), "{name}");
+    }
+    assert!(accept_local(
+        "knowledge.link_targets",
+        json!({ "workspace_id": WS, "query": "", "limit": 20 })
+    )
+    .is_ok());
+    assert!(accept_local("knowledge.page_headings", json!({ "page_id": OTHER })).is_ok());
+}
+
+// Scenario: Error — a query over 200 characters
+// spec: ordin-desktop/components/ServiceApi#SVC-KOB-1
+#[test]
+fn error_a_link_query_over_200_characters_is_refused_before_the_owner() {
+    // `accept_local` is the schema step that runs before dispatch: a refusal here means the
+    // Knowledge Service is never called.
+    let long = "é".repeat(201);
+    let at_limit = "é".repeat(200);
+    assert_eq!(
+        refused(
+            "knowledge.link_targets",
+            json!({ "workspace_id": WS, "query": long })
+        )
+        .code,
+        "SVC_INPUT_INVALID"
+    );
+    assert!(accept_local(
+        "knowledge.link_targets",
+        json!({ "workspace_id": WS, "query": at_limit })
+    )
+    .is_ok());
+    for limit in [0, 21] {
+        assert_eq!(
+            refused(
+                "knowledge.link_targets",
+                json!({ "workspace_id": WS, "query": "sup", "limit": limit })
+            )
+            .code,
+            "SVC_INPUT_INVALID",
+            "limit {limit}"
+        );
+    }
+}
+
+// Scenario: Edge — an older client
+// spec: ordin-desktop/components/ServiceApi#SVC-KOB-1
+#[test]
+fn edge_embeds_are_additive_fields_of_the_page_view() {
+    use ordin_service_api::commands::knowledge::{PageLinkView, PageView};
+    // An answer without the new fields still reads, and the new fields are not required.
+    let link: PageLinkView = serde_json::from_value(json!({ "name": "Supplier rates" })).unwrap();
+    assert!(!link.embed);
+    let schema = serde_json::to_value(schemars::schema_for!(PageView)).unwrap();
+    let required = schema["required"].as_array().cloned().unwrap_or_default();
+    assert!(!required.contains(&json!("embeds")), "embeds is optional");
+    assert!(schema["properties"]["embeds"].is_object());
 }

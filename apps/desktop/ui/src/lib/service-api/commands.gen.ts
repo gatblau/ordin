@@ -250,9 +250,13 @@ import type {
   KnowledgeGetInput,
   KnowledgeKeepPageInput,
   KnowledgeLeaveItInput,
+  KnowledgeLinkTargetsInput,
+  KnowledgeLinkTargetsResult,
   KnowledgeListInput,
   KnowledgeListReadPagesInput,
   KnowledgeListReadPagesResult,
+  KnowledgePageHeadingsInput,
+  KnowledgePageHeadingsResult,
   KnowledgePublishToConfluenceInput,
   KnowledgePublishToConfluenceResult,
   KnowledgeReadAgentPageInput,
@@ -970,8 +974,10 @@ export type Commands = {
   "knowledge.get": { input: KnowledgeGetInput; result: PageView; scope: "any"; effect: "read" };
   "knowledge.keep_page": { input: KnowledgeKeepPageInput; result: Done; scope: "any"; effect: "change" };
   "knowledge.leave_it": { input: KnowledgeLeaveItInput; result: Done; scope: "any"; effect: "change" };
+  "knowledge.link_targets": { input: KnowledgeLinkTargetsInput; result: KnowledgeLinkTargetsResult; scope: "any"; effect: "read" };
   "knowledge.list": { input: KnowledgeListInput; result: PageListing; scope: "any"; effect: "read" };
   "knowledge.list_read_pages": { input: KnowledgeListReadPagesInput; result: KnowledgeListReadPagesResult; scope: "any"; effect: "read" };
+  "knowledge.page_headings": { input: KnowledgePageHeadingsInput; result: KnowledgePageHeadingsResult; scope: "any"; effect: "read" };
   "knowledge.publish_to_confluence": { input: KnowledgePublishToConfluenceInput; result: KnowledgePublishToConfluenceResult; scope: "any"; effect: "change" };
   "knowledge.read_agent_page": { input: KnowledgeReadAgentPageInput; result: KnowledgeReadAgentPageResult; scope: "any"; effect: "read" };
   "knowledge.remove": { input: KnowledgeRemoveInput; result: Done; scope: "any"; effect: "change" };
@@ -1484,8 +1490,10 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "knowledge.get": "knowledge_get",
   "knowledge.keep_page": "knowledge_keep_page",
   "knowledge.leave_it": "knowledge_leave_it",
+  "knowledge.link_targets": "knowledge_link_targets",
   "knowledge.list": "knowledge_list",
   "knowledge.list_read_pages": "knowledge_list_read_pages",
+  "knowledge.page_headings": "knowledge_page_headings",
   "knowledge.publish_to_confluence": "knowledge_publish_to_confluence",
   "knowledge.read_agent_page": "knowledge_read_agent_page",
   "knowledge.remove": "knowledge_remove",
