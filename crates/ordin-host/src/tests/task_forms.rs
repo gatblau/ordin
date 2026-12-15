@@ -2166,6 +2166,8 @@ async fn happy_path_changing_a_linked_document_with_nothing_attached_asks() {
         .lock()
         .unwrap()
         .insert(w.docs, "/wc/docs".to_owned());
+    w.f.open().await;
+    w.f.say("Please update the rates table.", vec![]).await;
     w.f.tool("delegate", change_brief(&w)).await.unwrap();
     let (block_id, q) = question_of(&w).await;
     assert_eq!(
@@ -2198,6 +2200,8 @@ async fn edge_no_change_to_a_linked_document_with_nothing_attached_asks_nothing(
         .insert(w.docs, "/wc/docs".to_owned());
     let mut brief = change_brief(&w);
     brief["changes_documents"] = json!(false);
+    w.f.open().await;
+    w.f.say("Please update the rates table.", vec![]).await;
     w.f.tool("delegate", brief).await.unwrap();
     assert!(waiting_of(&w.f, "question").is_empty(), "nothing is asked");
     assert_eq!(w.tasks().len(), 1, "the task starts");
