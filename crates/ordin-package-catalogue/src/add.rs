@@ -42,6 +42,8 @@ pub(crate) struct NewInstance {
     pub request: ResolveRequest,
     pub plan: ResolutionPlan,
     pub check_run_id: String,
+    /// For a sub-agent: the instance that named it and the name it was given (PKG-SA-2).
+    pub parent: Option<(AgentInstanceId, String)>,
 }
 
 /// What a successful install and inspection produced.
@@ -68,6 +70,8 @@ struct Prepared {
     scope: SourceScope,
     request: ResolveRequest,
     inputs: PlanInputs,
+    /// The sub-agents adding the agent adds with it (PKG-SA-2).
+    sub_agents: Vec<crate::sub_agents::SubAgentPlan>,
 }
 
 fn catalogue_failure(error: &CatalogueError) -> PackageError {
@@ -93,6 +97,21 @@ impl PackageCatalogue {
         if !view.offered || view.state_label == PartStateLabel::Withdrawn {
             return Err(PackageError::agent_not_offered("the agent is not offered"));
         }
+        let scope = self
+            .inner
+            .ports
+            .catalogue
+            .source_scope(home_of(Some(view.part.agent_repository_id)))
+            .await
+            .map_err(|e| catalogue_failure(&e))?;
+        // PKG-SA-1: after the offered check, an agent that comes only with another is refused.
+        // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-1
+        let profile = self
+            .profile_of(&scope, &view.part.identifier, Some(&view.part.version))
+            .await?
+            .map(|(_, spec)| spec)
+            .unwrap_or_default();
+        Self::refuse_sub_agent_only(&profile)?;
         // PKG-OWN-1: Ordin and the agent maker are ordin's own; neither is added to a workspace.
         if crate::types::is_own_agent(view.part.agent_repository_id, &view.part.identifier) {
             return Err(PackageError::agent_not_offered("ordin's own agent"));
@@ -110,13 +129,15 @@ impl PackageCatalogue {
             }
         }
         let choices = stored_choices(&input.choices)?;
-        let scope = self
-            .inner
-            .ports
-            .catalogue
-            .source_scope(home_of(Some(view.part.agent_repository_id)))
-            .await
-            .map_err(|e| catalogue_failure(&e))?;
+        // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-2
+        let sub_agents = self
+            .resolve_sub_agents(
+                &scope,
+                view.part.agent_repository_id,
+                &view.part.identifier,
+                &profile,
+            )
+            .await?;
         let inputs = PlanInputs {
             languages: input.workspace_languages.clone(),
             locale: input.interface_locale.clone(),
@@ -134,6 +155,7 @@ impl PackageCatalogue {
             scope,
             request,
             inputs,
+            sub_agents,
         })
     }
 
@@ -146,6 +168,7 @@ impl PackageCatalogue {
             uses: Vec::new(),
             asks: Vec::new(),
             available,
+            sub_agents: Self::preview_sub_agents(&prepared.sub_agents),
         };
         let plan = match self.inner.ports.resolver.resolve(&prepared.request).await {
             Ok(plan) => plan,
@@ -256,6 +279,25 @@ impl PackageCatalogue {
             }
             InstallVerdict::Clean => {}
         }
+        // PKG-SA-2: every sub-agent is resolved and checked before anything is installed.
+        // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-2
+        let checked = match self
+            .check_sub_agents(
+                &prepared.scope,
+                &prepared.inputs,
+                prepared
+                    .sub_agents
+                    .into_iter()
+                    .map(|plan| (plan, AgentInstanceId::new()))
+                    .collect(),
+            )
+            .await
+        {
+            Ok(checked) => checked,
+            Err(crate::sub_agents::SubAgentRefusal::Outcome(outcome)) => return Ok(*outcome),
+            Err(crate::sub_agents::SubAgentRefusal::Error(error)) => return Err(error),
+        };
+        let inputs = prepared.inputs.clone();
         let part = &prepared.view.part;
         let spec = NewInstance {
             id,
@@ -270,8 +312,25 @@ impl PackageCatalogue {
             request: prepared.request,
             plan,
             check_run_id,
+            parent: None,
         };
         let agent = self.install_new(spec).await?;
+        let with_sub_agents = !checked.is_empty();
+        if with_sub_agents {
+            // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-2
+            if let Err(error) = self
+                .install_sub_agents(id, Some(input.workspace_id), &inputs, checked)
+                .await
+            {
+                let _ = self.remove_instance(id).await;
+                return Err(error);
+            }
+        }
+        let agent = if with_sub_agents {
+            self.get(id).await?
+        } else {
+            agent
+        };
         tracing::info!(
             component = "package_catalogue",
             agent_instance_id = id.to_string().as_str(),
@@ -333,6 +392,8 @@ impl PackageCatalogue {
             harness: spec.inputs.harness,
             workspace_languages: spec.inputs.languages.clone(),
             interface_locale: spec.inputs.locale.clone(),
+            parent_instance_id: spec.parent.as_ref().map(|(id, _)| *id),
+            sub_agent_name: spec.parent.as_ref().map(|(_, name)| name.clone()),
         };
         crate::catalogue::validate_instance(&row)?;
         {
@@ -608,6 +669,7 @@ impl PackageCatalogue {
             request,
             plan,
             check_run_id,
+            parent: None,
         };
         self.install_new(spec).await
     }

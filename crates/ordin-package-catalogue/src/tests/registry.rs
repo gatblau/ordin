@@ -48,6 +48,8 @@ fn every_code_of_the_error_table_is_listed_and_the_list_is_sorted() {
         "PKG_BUNDLED_AGENT_FIXED",
         "PKG_BUNDLED_AGENT_MISSING",
         "PKG_BUNDLED_AGENT_REFUSED",
+        "PKG_SUB_AGENT_UNAVAILABLE",
+        "PKG_SUB_AGENT_OWNED",
     ] {
         assert!(ALL_CODES.contains(&code), "{code}");
     }
@@ -58,12 +60,13 @@ fn every_code_of_the_error_table_is_listed_and_the_list_is_sorted() {
 }
 
 #[test]
-fn the_migrations_are_module_package_catalogue_with_two_sqlite_steps_and_no_postgres_step() {
+fn the_migrations_are_module_package_catalogue_with_three_sqlite_steps_and_no_postgres_step() {
     let migrations = crate::migrations();
     assert_eq!(migrations.module, "package_catalogue");
-    // Step 2 is PKG-DOC-2's `starter_agent_offers`.
-    assert_eq!(migrations.sqlite.len(), 2);
+    // Step 2 is PKG-DOC-2's `starter_agent_offers`; step 3 is PKG-SA-2's sub-agent columns.
+    assert_eq!(migrations.sqlite.len(), 3);
     assert_eq!(migrations.sqlite[0].0, 1);
     assert_eq!(migrations.sqlite[1].0, 2);
+    assert_eq!(migrations.sqlite[2].0, 3);
     assert!(migrations.postgres.is_empty());
 }

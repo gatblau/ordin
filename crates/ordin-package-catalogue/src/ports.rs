@@ -27,7 +27,7 @@ use ordin_package_inspector::{
     InspectError, InspectOutcome, InspectRequest, PackageInspector, PackageModel,
 };
 use ordin_resolver::model::{
-    PartKind, PartSource, PartSourceError, RepositoryRef, ResolutionPlan, SourceScope,
+    PartKind, PartSource, PartSourceError, RepositoryRef, Resolution, ResolutionPlan, SourceScope,
     WithdrawnListEntry,
 };
 use ordin_resolver::{Bundle, PruneReport, ResolveError, ResolveRequest, ResolverAndCompiler};
@@ -68,6 +68,14 @@ pub(crate) trait CataloguePort: Send + Sync {
         &self,
         scope: &SourceScope,
     ) -> Result<Vec<WithdrawnListEntry>, PartSourceError>;
+    /// `PartSource::resolve` of the Catalogue Service for a WorkspaceProfile: the agent's file, for
+    /// its `subAgents` and `usage` (PKG-SA-1, PKG-SA-2).
+    async fn resolve_profile(
+        &self,
+        scope: &SourceScope,
+        identifier: &str,
+        version: Option<&str>,
+    ) -> Result<Resolution, PartSourceError>;
 }
 
 #[async_trait]
@@ -120,6 +128,14 @@ impl CataloguePort for CatalogueService {
         scope: &SourceScope,
     ) -> Result<Vec<WithdrawnListEntry>, PartSourceError> {
         PartSource::withdrawn(self, scope).await
+    }
+    async fn resolve_profile(
+        &self,
+        scope: &SourceScope,
+        identifier: &str,
+        version: Option<&str>,
+    ) -> Result<Resolution, PartSourceError> {
+        PartSource::resolve(self, scope, PartKind::WorkspaceProfile, identifier, version).await
     }
 }
 

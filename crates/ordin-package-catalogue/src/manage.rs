@@ -63,7 +63,16 @@ impl PackageCatalogue {
         let lock = self.lock_for(input.agent_instance_id);
         let _held = lock.lock().await;
         let id = input.agent_instance_id;
-        self.live_row(id).await?;
+        let row = self.live_row(id).await?;
+        // PKG-SA-3: a sub-agent goes only with the agent that named it.
+        // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-3
+        if let Some(parent) = row.parent_instance_id {
+            let parent_name = match self.live_row(parent).await {
+                Ok(parent) => parent.display_name,
+                Err(_) => "another agent".to_owned(),
+            };
+            return Err(PackageError::sub_agent_owned(&parent_name));
+        }
         if let Some(workspace) = input.workspace_id {
             let current = {
                 let mut conn = self.conn().await?;
@@ -80,8 +89,32 @@ impl PackageCatalogue {
                     .set_workspaces(id, remaining)
                     .await
                     .map_err(|e| PackageError::install_failed(e.to_string()))?;
-                let mut conn = self.conn().await?;
-                store::remove_membership(&mut conn, id, workspace).await?;
+                // PKG-SA-2: the sub-agents follow their parent out of the workspace.
+                // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-2
+                let below = self.descendants_deepest_first(id).await?;
+                for sub in &below {
+                    let theirs: Vec<_> = {
+                        let mut conn = self.conn().await?;
+                        store::workspaces_of(&mut conn, sub.id).await?
+                    }
+                    .into_iter()
+                    .filter(|w| *w != workspace)
+                    .collect();
+                    if !theirs.is_empty() {
+                        self.inner
+                            .ports
+                            .inspector
+                            .set_workspaces(sub.id, theirs)
+                            .await
+                            .map_err(|e| PackageError::install_failed(e.to_string()))?;
+                    }
+                }
+                let mut tx = self.pool()?.begin().await?;
+                for sub in &below {
+                    store::remove_membership(&mut tx, sub.id, workspace).await?;
+                }
+                store::remove_membership(&mut tx, id, workspace).await?;
+                tx.commit().await?;
                 return Ok(());
             }
         }
@@ -95,7 +128,18 @@ impl PackageCatalogue {
         self.remove_instance_locked(id).await
     }
 
+    /// The full removal of §E with the instance's sub-agents, deepest first (PKG-SA-3).
+    // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-3
     async fn remove_instance_locked(&self, id: AgentInstanceId) -> Result<(), PackageError> {
+        for sub in self.descendants_deepest_first(id).await? {
+            let lock = self.lock_for(sub.id);
+            let _held = lock.lock().await;
+            self.remove_one_locked(sub.id).await?;
+        }
+        self.remove_one_locked(id).await
+    }
+
+    async fn remove_one_locked(&self, id: AgentInstanceId) -> Result<(), PackageError> {
         let mut row = self.live_row(id).await?;
         let ports = &self.inner.ports;
         match ports.installers.uninstall(id).await {

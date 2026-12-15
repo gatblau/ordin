@@ -432,6 +432,17 @@ impl PackageCatalogue {
             .resolver
             .open_bundle(plan_hash)
             .map_err(|e| PackageError::install_failed(e.to_string()))?;
+        // PKG-SA-4: the parent's sub-agents at the new version are resolved and checked before
+        // anything changes; a failure leaves the parent and every sub-agent as they were.
+        // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-4
+        let sub_agents = if row.parent_instance_id.is_none() {
+            Some(
+                self.prepare_sub_agent_update(&row, &bundle.plan.root.version)
+                    .await?,
+            )
+        } else {
+            None
+        };
         let before = row.clone();
         if mode != Apply::Resumed {
             row.status = AgentInstanceStatus::Updating;
@@ -489,6 +500,9 @@ impl PackageCatalogue {
             self.save(&mut tx, &row).await?;
             store::delete_pending(&mut tx, id).await?;
             tx.commit().await?;
+        }
+        if let Some(sub_agents) = sub_agents {
+            self.apply_sub_agent_update(&row, sub_agents).await?;
         }
         let workspace = self.first_workspace(id).await;
         match mode {

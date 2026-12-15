@@ -5,7 +5,7 @@
 use super::RegistryEntry;
 
 #[rustfmt::skip]
-pub(super) static REGISTRY: [RegistryEntry; 2252] = [
+pub(super) static REGISTRY: [RegistryEntry; 2254] = [
     RegistryEntry { code: "ADRAFT_BRANCH_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-branch-invalid" },
     RegistryEntry { code: "ADRAFT_LIST_TOO_LONG", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-list-too-long" },
     RegistryEntry { code: "ADRAFT_NAME_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-name-invalid" },
@@ -1306,6 +1306,8 @@ pub(super) static REGISTRY: [RegistryEntry; 2252] = [
     RegistryEntry { code: "PKG_NO_UPDATE", owner_crate: "ordin-package-catalogue", http_status: Some(200), retryable: false, sentence_id: "pkg-no-update" },
     RegistryEntry { code: "PKG_PACK_MISSING", owner_crate: "ordin-package-catalogue", http_status: None, retryable: false, sentence_id: "pkg-pack-missing" },
     RegistryEntry { code: "PKG_STORE_FAILED", owner_crate: "ordin-package-catalogue", http_status: Some(200), retryable: false, sentence_id: "pkg-store-failed" },
+    RegistryEntry { code: "PKG_SUB_AGENT_OWNED", owner_crate: "ordin-package-catalogue", http_status: Some(200), retryable: false, sentence_id: "pkg-sub-agent-owned" },
+    RegistryEntry { code: "PKG_SUB_AGENT_UNAVAILABLE", owner_crate: "ordin-package-catalogue", http_status: Some(200), retryable: false, sentence_id: "pkg-sub-agent-unavailable" },
     RegistryEntry { code: "PKG_TRIAL_NEEDS_TRUST", owner_crate: "ordin-package-catalogue", http_status: Some(200), retryable: false, sentence_id: "pkg-trial-needs-trust" },
     RegistryEntry { code: "PKG_TRIAL_NOT_NAMEABLE", owner_crate: "ordin-package-catalogue", http_status: Some(200), retryable: false, sentence_id: "pkg-trial-not-nameable" },
     RegistryEntry { code: "PKG_TRIAL_NO_SCOPE", owner_crate: "ordin-package-catalogue", http_status: Some(200), retryable: false, sentence_id: "pkg-trial-no-scope" },

@@ -1661,6 +1661,8 @@ Each prefix with the component specs that raise codes under it and the number of
 | `PKG_NO_UPDATE` | Package Catalogue | Service API | 200 (`kind: error`) | no | No update waiting | ET |
 | `PKG_PACK_MISSING` | Package Catalogue | internal | — | no | Workspace cannot settle a required pack | ET |
 | `PKG_STORE_FAILED` | Package Catalogue *(also: Ordin Host)* | Service API | 200 (`kind: error`) | yes / no (per row) | Stored `pending_choices` value unreadable (§N.2) | ET |
+| `PKG_SUB_AGENT_OWNED` | Package Catalogue | Service API | 200 (`kind: error`) | no | `remove` names a sub-agent on its own (amendment 2026-12-15, PackageCatalogue.md PKG-SA-3) | ET |
+| `PKG_SUB_AGENT_UNAVAILABLE` | Package Catalogue | Service API | 200 (`kind: error`) | no | A sub-agent is missing from the parent's library, the sub-agents loop, or they go more than three levels deep (amendment 2026-12-15, PackageCatalogue.md PKG-SA-2, PKG-SA-4) | ET |
 | `PKG_TRIAL_NEEDS_TRUST` | Package Catalogue | Service API | 200 (`kind: error`) | no | Trial not allowed by the organisation's trust rules (*amended January 2026 (user decision; Approved by the user January 2026)*) | ET |
 | `PKG_TRIAL_NOT_NAMEABLE` | Package Catalogue | Service API | 200 (`kind: error`) | no | Identity asked for a trial of an own draft | ET |
 | `PKG_TRIAL_NO_SCOPE` | Package Catalogue | Service API | 200 (`kind: error`) | no | `source_scope` asked for a trial of an own draft | ET |

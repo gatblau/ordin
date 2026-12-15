@@ -14,8 +14,8 @@ use crate::error::PackageError;
 use crate::request::{home_of, RepoIndex};
 use crate::store::{self, InstanceRow};
 use crate::types::{
-    AgentFound, AgentMatch, AgentRepositoryRef, InstalledAgent, PendingChoice, PendingChoiceOption,
-    PendingUpdate, TaskForm, WorkspaceAgent,
+    AgentFound, AgentMatch, AgentRepositoryRef, InstalledAgent, InstalledSubAgent, PendingChoice,
+    PendingChoiceOption, PendingUpdate, TaskForm, WorkspaceAgent,
 };
 
 /// The stored form of a `MayDoChange` (`agent_pending_updates.may_do_changes`).
@@ -88,8 +88,13 @@ impl PackageCatalogue {
         };
         let repos = self.repo_index().await.unwrap_or_default();
         let mut out = Vec::with_capacity(rows.len());
+        // PKG-SA-5: a sub-agent is listed under its parent, never on its own.
         // spec: ordin-desktop/components/PackageCatalogue#PKG-REC-3
-        for row in rows.into_iter().filter(|r| !crate::types::is_bundled(r.id)) {
+        // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-5
+        for row in rows
+            .into_iter()
+            .filter(|r| !crate::types::is_bundled(r.id) && r.parent_instance_id.is_none())
+        {
             out.push(self.installed_agent(row, Some(&repos)).await?);
         }
         Ok(out)
@@ -100,13 +105,23 @@ impl PackageCatalogue {
         row: InstanceRow,
         repos: Option<&RepoIndex>,
     ) -> Result<InstalledAgent, PackageError> {
-        let (workspaces, pending) = {
+        let (workspaces, pending, children) = {
             let mut conn = self.conn().await?;
             (
                 store::workspaces_of(&mut conn, row.id).await?,
                 store::pending_of(&mut conn, row.id).await?,
+                store::children_of(&mut conn, row.id).await?,
             )
         };
+        // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-5
+        let sub_agents = children
+            .into_iter()
+            .map(|child| InstalledSubAgent {
+                name: child.sub_agent_name.unwrap_or_default(),
+                display_name: child.display_name,
+                agent_instance_id: child.id,
+            })
+            .collect();
         let update = match pending {
             Some(p) => Some(PendingUpdate {
                 to_commit: p.to_commit,
@@ -169,6 +184,7 @@ impl PackageCatalogue {
             uses,
             update,
             task_forms,
+            sub_agents,
         })
     }
 
@@ -323,7 +339,10 @@ impl PackageCatalogue {
         Ok(page
             .items
             .into_iter()
-            // PKG-OWN-1: ordin's own agents are never offered.
+            // PKG-OWN-1: ordin's own agents are never offered. PKG-SA-1: the library's `search`
+            // leaves out every sub-agent-only agent before paging (CatalogueService.md CAT-SA-1),
+            // so none is among the ten taken here.
+            // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-1
             .filter(|entry| {
                 !crate::types::is_own_agent(
                     entry.part.part.agent_repository_id,

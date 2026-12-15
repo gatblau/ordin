@@ -58,6 +58,28 @@ pub struct AddPreview {
     pub uses: Vec<UsesItem>,
     pub asks: Vec<PendingPackChoice>,
     pub available: Availability,
+    /// The sub-agents adding the agent would add with it (PKG-SA-2).
+    // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-2
+    pub sub_agents: Vec<PreviewSubAgent>,
+}
+
+/// One sub-agent an add would add (PKG-SA-2): its `as` and its display name.
+// spec: ordin-desktop/components/PackageCatalogue#PKG-SA-2
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct PreviewSubAgent {
+    pub name: String,
+    pub display_name: String,
+}
+
+/// One direct sub-agent of an installed agent (PKG-SA-5).
+// spec: ordin-desktop/components/PackageCatalogue#PKG-SA-5
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct InstalledSubAgent {
+    pub name: String,
+    pub display_name: String,
+    pub agent_instance_id: AgentInstanceId,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -103,6 +125,10 @@ pub struct InstalledAgent {
     /// One per entry of `PackageModel.tasks`, in the same order (PKG-TF-1).
     // spec: ordin-desktop/components/PackageCatalogue#PKG-TF-1
     pub task_forms: Vec<TaskForm>,
+    /// The direct sub-agents (PKG-SA-5); empty for an agent with none, and for a sub-agent read
+    /// with no sub-agents of its own.
+    // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-5
+    pub sub_agents: Vec<InstalledSubAgent>,
 }
 
 /// A task's form (ADR-119 items 2 and 3).
@@ -309,12 +335,10 @@ pub enum AgentNotice {
 /// One of the agents bundled with the application (ADR-027, ADR-083).
 // spec: ordin-desktop/components/PackageCatalogue#PKG-REC-1
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+// spec: ordin-desktop/components/PackageCatalogue#PKG-SA-6
 pub enum BundledAgent {
     Ordin,
     AgentMaker,
-    /// The builder reviewer, judging the agent builder's drafts in a run of its own (AuthoringService.md
-    /// AB-19, OrdinHost.md OH-DC-8); added only in a build with the `authoring` switch.
-    BuilderReviewer,
 }
 
 impl BundledAgent {
@@ -327,9 +351,6 @@ impl BundledAgent {
             BundledAgent::AgentMaker => {
                 ordin_types::AgentInstanceId(uuid::uuid!("01900000-0000-7000-8000-000000000102"))
             }
-            BundledAgent::BuilderReviewer => {
-                ordin_types::AgentInstanceId(uuid::uuid!("01900000-0000-7000-8000-000000000103"))
-            }
         }
     }
 
@@ -339,7 +360,6 @@ impl BundledAgent {
             // Ordin's own WorkspaceProfile identifier, supplied by the user (OrdinDesktop.md OQ-REC-6).
             BundledAgent::Ordin => Some("urn:ordin:default:workspaces:coordinator"),
             BundledAgent::AgentMaker => Some("urn:ordin:default:workspaces:advisor"),
-            BundledAgent::BuilderReviewer => Some("urn:ordin:default:workspaces:builder-reviewer"),
         }
     }
 
@@ -348,7 +368,6 @@ impl BundledAgent {
         match self {
             BundledAgent::Ordin => "ordin",
             BundledAgent::AgentMaker => "agent_maker",
-            BundledAgent::BuilderReviewer => "builder_reviewer",
         }
     }
 }
@@ -359,18 +378,12 @@ impl BundledAgent {
 // spec: ordin-desktop/components/PackageCatalogue#PKG-OWN-1
 pub fn is_own_agent(repository: ordin_types::AgentRepositoryId, identifier: &str) -> bool {
     repository == ordin_resolver::model::BUNDLED_REPOSITORY_ID
-        && [
-            BundledAgent::Ordin,
-            BundledAgent::AgentMaker,
-            BundledAgent::BuilderReviewer,
-        ]
-        .iter()
-        .any(|a| a.identifier() == Some(identifier))
+        && [BundledAgent::Ordin, BundledAgent::AgentMaker]
+            .iter()
+            .any(|a| a.identifier() == Some(identifier))
 }
 
 /// Whether the instance is one of the two bundled instances (PKG-REC-1: no column marks it).
 pub(crate) fn is_bundled(id: ordin_types::AgentInstanceId) -> bool {
-    id == BundledAgent::Ordin.instance_id()
-        || id == BundledAgent::AgentMaker.instance_id()
-        || id == BundledAgent::BuilderReviewer.instance_id()
+    id == BundledAgent::Ordin.instance_id() || id == BundledAgent::AgentMaker.instance_id()
 }
