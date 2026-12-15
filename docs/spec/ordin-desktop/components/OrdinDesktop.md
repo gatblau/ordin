@@ -3947,3 +3947,12 @@ None.
 > **Status:** Approved by the user 2026-12-14 ("yes, add items 1 to 4 and minutes"). **derivedFromHld:** 0.99.13.
 
 - **DSK-TW-SY-6 `TeamMinutes`.** The program implements TeamKnowledgeService.md's `TeamMinutes` over the Journal, in every build: `list` → every page of `list_minutes(ws)` with each minutes' title, source, source name, body, kept and edited times; `keep(ws, None, file)` → `keep_minutes` with the file's title, source, source name and body (no recording, no run); `keep(ws, Some(id), file)` → `update_minutes_body` with the file's body at the stored revision; `remove` → `remove_minutes`. A `JournalError` → `TeamMinutesError { code, retryable }`.
+
+## Amendment 2026-12-15 — The reviewer is not bundled; the builder in builds for the test feed (DSK-SA-1, DSK-SA-2) (ADR-143; Approved)
+
+> **Status:** Approved by the user 2026-12-15 ("apply recommendations"). **derivedFromHld:** 0.99.16. Amends DSK-REC-24a. Counterparts: PackageCatalogue.md PKG-SA-6; phase-5-playbook.md PB-SA-1.
+
+- **DSK-SA-1** `bundled_agents()` is `[Ordin]`, plus `AgentMaker` with the `authoring` switch; `BuilderReviewer` is no longer in it. The authoring row gives the host no reviewer instance.
+- **DSK-SA-2** A build for the test feed has the `authoring` switch on; a build for the real feed has it off (phase-5-playbook.md PB-SA-1).
+
+**Gaps:** None.

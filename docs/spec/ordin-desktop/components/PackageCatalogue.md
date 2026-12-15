@@ -1170,3 +1170,44 @@ None.
 > **Status:** Approved by the user 2026-12-07 ("proceed with recommendations"). Source: user smoke test 2026-12-07: the agent library could not tell which agents were already in the workspace. Evidence read: `crates/ordin-package-catalogue/src/store.rs` (column `agent_instances.agent_identifier`, used by `same_agent_in_workspace` for `PKG_ALREADY_ADDED`).
 
 - **PKG-AI-1** `InstalledAgent` carries `agent_identifier`, read from `agent_instances.agent_identifier`. It is the identifier `agents.add` compares to refuse with `PKG_ALREADY_ADDED`, so the screens can tell the same agent apart without a refused call.
+
+## Amendment 2026-12-15 — Sub-agents come and go with their parent (PKG-SA-1 to PKG-SA-6) (ADR-143; Approved)
+
+> **Status:** Approved by the user 2026-12-15 ("apply recommendations"). **Mode:** greenfield. **derivedFromHld:** 0.99.16. Amends §A1 (`preview_add`, `add`), `remove` (`src/manage.rs`), `accept_update` (`src/update.rs`), `list` and `find_agents` (`src/views.rs`), and PKG-OWN-1. Counterparts: AgentModel.md AM-SA-1, AM-SA-2; CatalogueService.md CAT-SA-1; OrdinHost.md OH-SA-1; OrdinDesktop.md DSK-SA-1.
+
+- **PKG-SA-1 Never offered alone.** `preview_add` and `add` refuse a WorkspaceProfile whose `usage` is `SubAgentOnly` with `PKG_AGENT_NOT_OFFERED` ("This agent comes only with another agent."), after the offered check; `find_agents` leaves it out before taking its ten.
+- **PKG-SA-2 Added with the parent, all or nothing.** `add` resolves the parent's `subAgents` recursively in the parent's own agent repository, at the commit it adds the parent from. In one datastore transaction it adds the parent and every sub-agent as instances, each sub-agent row carrying `parent_instance_id` (the instance that named it) and `sub_agent_name` (its `as`). A sub-agent not found, a loop, or a depth over 3 → `PKG_SUB_AGENT_UNAVAILABLE` (permanent, sentence "This agent needs <name>, which its library doesn't have."), and nothing is added. `preview_add` reports the sub-agents it would add as `AddPreview.sub_agents: Vec<{ name, display_name }>`. A sub-agent instance is in the same workspaces as its parent, and follows its parent into or out of a workspace.
+- **PKG-SA-3 Removed with the parent.** `remove` of a parent removes its sub-agents, deepest first, in the same transaction. `remove` of a sub-agent alone → `PKG_SUB_AGENT_OWNED` ("This agent comes with <parent>; remove that instead.").
+- **PKG-SA-4 Updated with the parent.** `accept_update` of a parent re-resolves its `subAgents` at the new commit, in one transaction: sub-agents still named are updated to that commit, ones no longer named are removed, new ones are added. A failure leaves the parent and every sub-agent as they were, with the PKG-SA-2 code. A sub-agent is never offered an update of its own.
+- **PKG-SA-5 Listed under the parent.** `list` returns only instances with no `parent_instance_id`; each `InstalledAgent` gains `sub_agents: Vec<{ name, display_name, agent_instance_id }>` (direct children only).
+- **PKG-SA-6 Ordin's own agents (amends PKG-OWN-1).** `BundledAgent::BuilderReviewer` is removed: the builder reviewer is an ordinary part of the bundled catalogue, marked `sub-agent-only`. Ordin and the agent maker stay ordin's own.
+- **Data model.** Migration on `agent_instances`: `parent_instance_id TEXT NULL REFERENCES agent_instances(id)`, `sub_agent_name TEXT NULL`; both set or both null; index on `parent_instance_id`. The existing row with id `01900000-0000-7000-8000-000000000103` (the former bundled reviewer), when present, is deleted by the migration together with its workspace links.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| A sub-agent-only agent added alone | `PKG_AGENT_NOT_OFFERED` | no |
+| A sub-agent missing, a loop, or depth > 3 | `PKG_SUB_AGENT_UNAVAILABLE` | no |
+| A sub-agent removed on its own | `PKG_SUB_AGENT_OWNED` | no |
+
+```gherkin
+Feature: Sub-agents with their parent (PKG-SA-1 to PKG-SA-6)
+  Scenario: Happy path — adding the builder adds its reviewer
+    When the person adds the agent builder to a workspace
+    Then the builder and the builder reviewer are installed, the reviewer with parent the builder and name "reviewer"
+    And list shows the builder only, with sub_agents [reviewer]
+  Scenario: Error — the reviewer alone
+    When the person adds the builder reviewer
+    Then add fails with PKG_AGENT_NOT_OFFERED
+  Scenario: Error — a missing sub-agent
+    Given a parent naming a sub-agent its library lacks
+    When the person adds the parent
+    Then add fails with PKG_SUB_AGENT_UNAVAILABLE and nothing is installed
+  Scenario: Happy path — removing the parent
+    When the person removes the agent builder
+    Then the builder reviewer is removed too
+  Scenario: Error — removing a sub-agent
+    When remove is called for the builder reviewer's instance
+    Then it fails with PKG_SUB_AGENT_OWNED
+```
+
+**Gaps:** None.

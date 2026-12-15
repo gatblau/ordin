@@ -3606,3 +3606,17 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
   - *Ordin relays every builder question.* Rejected by the user: Ordin would answer some under ADR-140, and the interview would lose its author.
   - *The reviewer's verdict is an opinion only (ADR-085 unchanged).* Rejected by the user: the loop could not end without the person judging every round.
   - *Two makers, the builder beside the agent maker.* Rejected by the user: two ways to make an agent with two quality bars.
+
+### ADR-143: An agent declares its sub-agents; they come and go with it, and it hands them work with Ordin's own delegate tool
+
+- **Status.** Approved by the user 2026-12-15 ("apply recommendations"). **Amends ADR-142 items 4 and 8** (the reviewer is no longer a bundled agent of its own, and the builder ships in builds for the test feed) and **ADR-140** (the `delegate` tool is no longer Ordin's alone).
+- **Decision.**
+  1. **Declared in the agent's own file.** A WorkspaceProfile lists its sub-agents, each with the name the parent knows it by. A sub-agent's own file may say it is for use as a sub-agent only. Nothing about sub-agents is fixed in code for one agent.
+  2. **A sub-agent-only agent is never offered alone.** The agent library does not list it and adding it is refused; the parent's card says what it comes with.
+  3. **It comes and goes with its parent.** Adding the parent adds every sub-agent, recursively, all or nothing; removing the parent removes them; updating the parent brings them to what its new file names. A sub-agent comes from the parent's own agent repository. A loop, or a chain deeper than three levels, is refused.
+  4. **One hierarchy, one tool.** Ordin → an agent → its sub-agents. Any agent with sub-agents is offered the same `delegate` tool Ordin uses, and may name only its own sub-agents. Briefs, change cards, recovery after a restart and logs work at every level as they do for Ordin. A sub-agent's run reports back to the run that delegated it, and that run does not end while a sub-agent it started is still working.
+  5. **An independent review stays independent.** The builder now asks for a review with `delegate`, but the reviewer still reads the drafts only through its own tool and its verdicts go to the build's record, never back through the builder.
+  6. **The builder in test builds, with tasks.** The `authoring` switch is on in builds for the test feed and off for the real feed. The agent builder declares a task for each of its operations: build an agent, build a skill, review, fix, import, improve.
+- **Context.** The builder reviewer was a bundled agent installed at every start and listed in the agent library, so a person could see it, and could add the builder while the reviewer was missing. The user wants the hierarchy driven from agent metadata so that any agent may have sub-agents of its own (decision of 2026-12-15).
+- **Consequences.** `add_reviewer_run`, `set_builder_reviewer` and the fixed reviewer instance are removed; an installed agent may have a parent; the agents list shows only top-level agents.
+- **Alternatives.** *The reviewer added by a rule fixed in code for the builder.* Rejected by the user: not generic. *A separate tool for an agent to reach its sub-agents.* Rejected by the user: Ordin's `delegate` already does this. *Hiding an agent because another names it.* Rejected: it would silently hide an agent people add on its own.

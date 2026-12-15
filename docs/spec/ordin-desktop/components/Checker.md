@@ -1390,3 +1390,24 @@ Feature: CHK-DC-1 and CHK-RN-1
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-15 — Sub-agents are checked (CHK-SA-1) (ADR-143; Approved)
+
+> **Status:** Approved by the user 2026-12-15 ("apply recommendations"). **derivedFromHld:** 0.99.16. Counterparts: AgentModel.md AM-SA-1, AM-SA-2; PackageCatalogue.md PKG-SA-2.
+
+- **CHK-SA-1** For each WorkspaceProfile with `subAgents`, the Checker resolves every `id` in the same agent repository. Findings (severity `failure`, crew cross-checks beside `sync_crew_member_unresolved`): `sync_sub_agent_unresolved` ("This agent names a sub-agent that is not in this library: <id>."), `sync_sub_agent_loop` ("These agents name each other as sub-agents: <ids>."), `sync_sub_agent_too_deep` ("Sub-agents go more than three levels below this agent."). A sub-agent with `conversation: direct` gives `sync_sub_agent_direct` ("A sub-agent can't hold the conversation; only the agent the person talks to can.").
+
+```gherkin
+Feature: CHK-SA-1
+  Scenario: Happy path — the builder and its reviewer
+    Given the agent builder names builder-reviewer, which is in the same library
+    Then the Checker gives no sub-agent finding
+  Scenario: Error — a missing sub-agent
+    Given a profile naming "urn:p:workspaces:missing"
+    Then the Checker gives sync_sub_agent_unresolved
+  Scenario: Error — a loop
+    Given A names B and B names A
+    Then the Checker gives sync_sub_agent_loop
+```
+
+**Gaps:** None.

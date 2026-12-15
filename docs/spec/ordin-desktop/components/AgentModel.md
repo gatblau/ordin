@@ -1613,3 +1613,30 @@ Feature: AM-FC-1, AM-FC-2
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-15 — Sub-agents declared in the agent's file (AM-SA-1 to AM-SA-4) (ADR-143; Approved)
+
+> **Status:** Approved by the user 2026-12-15 ("apply recommendations"). **Mode:** greenfield. **derivedFromHld:** 0.99.16. Extends the WorkspaceProfile's typed reader (`crates/ordin-agent-model/src/readers.rs`, beside `ConversationStyle`) and `form(WorkspaceProfile)`. Counterparts: PackageCatalogue.md PKG-SA-1 to PKG-SA-6; CatalogueService.md CAT-SA-1; OrdinHost.md OH-SA-1 to OH-SA-5; Checker.md CHK-SA-1; AuthoringService.md AB-SA-1 to AB-SA-4.
+
+- **AM-SA-1 `subAgents`.** A WorkspaceProfile's `spec` may carry `subAgents`, a list of 0–8 items `{ id, as }`: `id` is a WorkspaceProfile identifier (`urn:…:workspaces:…`), `as` is the name the parent uses for it, 1–40 characters of `[a-z0-9-]`, unique in the list. Absent reads as empty. Typed: `WorkspaceProfileSpec.sub_agents: Vec<SubAgentRef>`, `pub struct SubAgentRef { pub id: String, pub name: String }` (`as` read into `name`).
+- **AM-SA-2 `usage`.** A WorkspaceProfile's `metadata` may carry `usage`, one of `standalone` or `sub-agent-only`; absent reads as `standalone`. Typed: `WorkspaceProfileSpec.usage: AgentUsage`, `#[serde(rename_all = "kebab-case")] pub enum AgentUsage { Standalone, SubAgentOnly }`, default `Standalone`.
+- **AM-SA-3 Reading errors.** A `subAgents` item without `id` or `as`, an `as` outside its shape, a repeated `as`, more than 8 items, an item whose `id` equals the profile's own `metadata.id`, or another `usage` value → `AM_FIELD_SHAPE_INVALID` at the offending pointer (`/spec/subAgents/<i>/as`, `/metadata/usage`); the part is not loaded.
+- **AM-SA-4 The form.** `form(WorkspaceProfile)` gains `subAgents` (array of objects `id`, `as`, `maxItems: 8`) and `metadata.usage` (`enum: ["standalone", "sub-agent-only"]`).
+
+```gherkin
+Feature: Sub-agents in the agent's file (AM-SA-1 to AM-SA-4)
+  Scenario: Happy path — a parent and its sub-agent
+    Given a WorkspaceProfile with subAgents [{ id: "urn:ordin:default:workspaces:builder-reviewer", as: "reviewer" }]
+    Then its spec reads one SubAgentRef named "reviewer"
+  Scenario: Edge — absent keys
+    Given a WorkspaceProfile with neither key
+    Then sub_agents is empty and usage is Standalone
+  Scenario: Error — a repeated name
+    Given two subAgents items with as "reviewer"
+    Then reading fails with AM_FIELD_SHAPE_INVALID at /spec/subAgents/1/as
+  Scenario: Error — itself as a sub-agent
+    Given a subAgents item whose id is the profile's own id
+    Then reading fails with AM_FIELD_SHAPE_INVALID at /spec/subAgents/0/id
+```
+
+**Gaps:** None.

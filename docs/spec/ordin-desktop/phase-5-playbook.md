@@ -1693,3 +1693,18 @@ None. G-SY-1 is closed (CatalogueService.md CAT-TA-1 to CAT-TA-5).
 6. **Service API and screens (SVC-AB-1 to SVC-AB-4, SM-AB-1 to SM-AB-6),** generated types regenerated, four catalogues. Gate: the Service API tests; `npm test` in `apps/desktop/ui`.
 7. **The two bundled agents (AB-23) and Ordin's instructions and evaluations (OH-DC-9)** in `ordin-agents`, written fresh from RFC 32's requirements; re-pin the bundled hash. Gate: the Checker passes both profiles; the coordinator evaluations, old and new, pass.
 8. **Acceptance runs:** RFC 32 acceptance criteria 1 to 22 as journey and integration tests, and the no-trace check of criterion 21 in `make check`, reading its term list from the file named by `ORDIN_TRACE_TERMS_FILE` (a path outside the repository; string; no default; optional), skipped with a notice when the variable is unset.
+
+## Amendment 2026-12-15 — Sub-agents, and the builder in builds for the test feed (PB-SA-1, PB-SA-2) (ADR-143; Approved)
+
+> **Status:** Approved by the user 2026-12-15 ("apply recommendations"). **derivedFromHld:** 0.99.16. Amends PB-REL-6 and PB-REL-28.
+
+- **PB-SA-1 The switch by feed.** `scripts/release/build.sh` and `scripts/release/build-windows-remote.sh` add `--features authoring` when `RELEASE_CHANNEL=test`, and never when it is `real`. `scripts/journeys-windows.sh` builds with `authoring` by default (`AUTHORING=0` leaves it out), so the journeys record covers what the test feed ships.
+- **PB-SA-2 Steps, in order.** Each step's gate is its crates' build, tests and clippy; the full gate and the Windows journeys run once, after step 6.
+  1. AgentModel.md AM-SA-1 to AM-SA-4 (`ordin-agent-model`).
+  2. Checker.md CHK-SA-1 (`ordin-checker`); CatalogueService.md CAT-SA-1 (`ordin-catalogue`).
+  3. PackageCatalogue.md PKG-SA-1 to PKG-SA-6 with the migration (`ordin-package-catalogue`).
+  4. OrdinHost.md OH-SA-1 to OH-SA-5 (`ordin-host`).
+  5. AuthoringService.md AB-SA-1 to AB-SA-4 (`ordin-authoring`, `ordin-agents`), with `RELEASE_BUNDLED_AGENTS_COMMIT` moved to the new agents commit.
+  6. OrdinDesktop.md DSK-SA-1, DSK-SA-2 and PB-SA-1 (`apps/desktop`, `scripts/`); the agent's card shows "Comes with: <names>" from `InstalledAgent.sub_agents`.
+
+**Gaps:** None.

@@ -6695,3 +6695,37 @@ Feature: The change question with nothing attached (OH-ACC-3, amended 2026-12-15
 ### Gaps
 
 None.
+
+## Amendment 2026-12-15 — An agent hands work to its sub-agents with the `delegate` tool (OH-SA-1 to OH-SA-5) (ADR-143; Approved)
+
+> **Status:** Approved by the user 2026-12-15 ("apply recommendations"). **Mode:** greenfield. **derivedFromHld:** 0.99.16. Amends the `ToolProvider::offer` of server `ordin` (`crates/ordin-host/src/tools.rs`), the `delegate` tool's checks, OH-DR-8, and replaces OH-DC-8 and OH-DC-13. Counterparts: PackageCatalogue.md PKG-SA-2, PKG-SA-5; AuthoringService.md AB-SA-1 to AB-SA-3; AgentModel.md AM-SA-1.
+
+- **OH-SA-1 Who is offered `delegate`.** Besides Ordin's current run, a run of an agent instance that has at least one sub-agent (PKG-SA-5, read through the Workspace port) is offered `delegate` and no other tool of server `ordin`. A run of an instance with no sub-agents is offered nothing, as before.
+- **OH-SA-2 Whom it may name.** For a parent agent's run, `DelegateArgs.agent` is a `sub_agent_name` of that instance's direct sub-agents; any other value → `MCP_ARGUMENTS_INVALID` at `/agent` (the agent directory is not offered to it). Every other check of `delegate` applies unchanged: the brief's limits and "The person's words:" line (OH-DR-8, OH-DR-13), `command` and `arguments` against the sub-agent's task form, folder and change questions (OH-ACC-3 and its amendment of 2026-12-15) asked of the person, and recovery after a restart.
+- **OH-SA-3 The report goes to the parent.** The sub-agent's run is a task run in the parent's workspace with the delegating run recorded as `delegated_by`. When it ends, the host gives its end report (the text Ordin receives for a delegated run) to the delegating run as the next turn; Ordin's conversation is not told. A run of the sub-agent that pauses for the person shows its question in the workspace's conversation under the sub-agent's name.
+- **OH-SA-4 A parent waits.** A run that ends while a sub-agent run it delegated is still running is held as `Running` and ends after the last of them ends, then receives their reports. The hold counts against the parent run's own time limit; when that limit is reached, the sub-agent runs are stopped and recorded `Stopped(ParentEnded)`, and the parent ends as its limit says.
+- **OH-SA-5 The reviewer's own path is removed (replaces OH-DC-8, OH-DC-13).** `add_reviewer_run`, `set_builder_reviewer`, `ReviewerRunRequest` and the logs `ordin_host.reviewer_not_registered`, `ordin_host.reviewer_run_not_followed` and `ordin_host.reviewer_asked_person` are removed. The builder asks its sub-agent `reviewer` through `delegate` (AuthoringService.md AB-SA-2).
+- **Logs.** `ordin_host.sub_agent_delegated { run_id, parent_run_id, sub_agent_name }`; `ordin_host.parent_waiting { run_id, waiting_for }`; `ordin_host.sub_agent_stopped_parent_ended { run_id }`. No brief text is logged.
+
+```gherkin
+Feature: An agent delegates to its sub-agents (OH-SA-1 to OH-SA-5)
+  Scenario: Happy path — the builder asks its reviewer
+    Given the agent builder with sub-agent "reviewer"
+    When the builder calls delegate with agent "reviewer" and a brief quoting the person
+    Then a task run of the builder reviewer starts with delegated_by the builder's run
+    And when it ends the builder's run receives its report and Ordin's conversation does not
+  Scenario: Error — naming an agent that is not its sub-agent
+    When the builder calls delegate with agent "document-agent"
+    Then the call fails with MCP_ARGUMENTS_INVALID at /agent
+  Scenario: Edge — no sub-agents, no tool
+    Given the document agent, which has no sub-agents
+    Then its run is offered no tool of server ordin
+  Scenario: Edge — the parent waits
+    Given the builder's run ends while the reviewer's run is still running
+    Then the builder's run stays Running until the reviewer's run ends
+  Scenario: Error — the parent's limit is reached
+    Given the builder's run reaches its time limit while waiting
+    Then the reviewer's run is stopped with ParentEnded
+```
+
+**Gaps:** None.

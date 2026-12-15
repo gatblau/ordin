@@ -1732,3 +1732,19 @@ None. (SPEC-GAP-45, raised by plan 42 Phase 9, is closed by CAT-TA-6 and CAT-TA-
     When repository_by_ref is called with "https://github.com/owner/team-space/tree/main/agents"
     Then it answers none, not AREPO_NAME_INVALID
 ```
+
+## Amendment 2026-12-15 — A sub-agent-only agent is not in the agent library (CAT-SA-1) (ADR-143; Approved)
+
+> **Status:** Approved by the user 2026-12-15 ("apply recommendations"). **derivedFromHld:** 0.99.16. Amends `search` (`crates/ordin-catalogue/src/library.rs`). Counterparts: AgentModel.md AM-SA-2; PackageCatalogue.md PKG-SA-1.
+
+- **CAT-SA-1** `search` leaves out every WorkspaceProfile whose `usage` is `SubAgentOnly`, before paging, whatever the query. `part` still returns it, so a parent's card can name it.
+
+```gherkin
+Feature: CAT-SA-1
+  Scenario: Edge — the reviewer is not listed
+    Given the library holds the agent builder and the builder reviewer (usage sub-agent-only)
+    When the person searches the library with no query
+    Then the agent builder is listed and the builder reviewer is not
+```
+
+**Gaps:** None.

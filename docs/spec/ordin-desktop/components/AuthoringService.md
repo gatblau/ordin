@@ -1439,3 +1439,29 @@ Feature: The agent builder as built (AB-8a to AB-23a)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-15 — The reviewer is the builder's sub-agent; the builder's tasks (AB-SA-1 to AB-SA-4) (ADR-143; Approved)
+
+> **Status:** Approved by the user 2026-12-15 ("apply recommendations"). **Mode:** greenfield. **derivedFromHld:** 0.99.16. Amends AB-11, AB-19, AB-23 and AB-23a. Counterparts: OrdinHost.md OH-SA-2, OH-SA-5; PackageCatalogue.md PKG-SA-2; AgentModel.md AM-SA-1, AM-SA-2.
+
+- **AB-SA-1 The files (amends AB-23).** `ordin-agents/models/@default/workspaces/agent-builder/workspace-profile.yaml` declares `subAgents: [{ id: "urn:ordin:default:workspaces:builder-reviewer", as: reviewer }]`. `…/builder-reviewer/workspace-profile.yaml` declares `metadata.usage: sub-agent-only`. Its tools stay `review_get_drafts` and `review_submit_verdicts` only.
+- **AB-SA-2 Asking for a review (amends AB-11 and AB-19).** When a round's parts are submitted (or a cold review starts), `builder_run_state` returns `next: "review"` with the review's id. The builder calls `delegate` with `agent: "reviewer"` and a brief that names that review's id. The reviewer still reads the parts, evidence, check results and criteria only through `review_get_drafts`, and its verdicts go only through `review_submit_verdicts` to the run's record; the builder never receives a verdict except through `builder_run_state`. The reviewer's tools are offered to an instance that is the sub-agent named `reviewer` of an installed agent builder (the provider's `register_reviewer_instance` with the fixed id is removed). No verdict within 10 minutes of the review being ready → `Stopped(ReviewerUnavailable)`, as before.
+- **AB-SA-3 The builder alone (amends AB-23a).** The builder reviewer is no longer bundled at start (OrdinDesktop.md DSK-SA-1). An agent builder installed without its reviewer cannot occur (PKG-SA-2).
+- **AB-SA-4 The builder's tasks.** The agent builder's profile lists six commands in `ordin-agents/models/@default/commands/agent-builder/`: `build-an-agent` (input: the role or duty, long-text; an optional description document), `build-a-skill` (the duty, long-text; optional document), `review-an-agent` (the agent's folder, documents), `fix-an-agent` (the agent's folder; what is wrong, long-text, optional), `import-an-agent` (the agent's or skills' folder, documents), `improve-an-agent` (the agent's folder; the feedback, long-text). Each invokes the skill `urn:ordin:default:skills:agent-builder:build` (or `…:interview` for the two build tasks when no confirmed description exists) with `role: drive-procedure`. A task run follows the same interview and round rules as the direct conversation.
+
+```gherkin
+Feature: The reviewer as the builder's sub-agent (AB-SA-1 to AB-SA-4)
+  Scenario: Happy path — a round reviewed through delegate
+    Given a builder run whose parts were submitted
+    When the builder delegates to "reviewer" with the review's id
+    Then the reviewer's verdicts reach the run's record through review_submit_verdicts
+    And the builder reads them only through builder_run_state
+  Scenario: Error — no verdict in time
+    Given the reviewer gives no verdict within 10 minutes
+    Then the run stops with ReviewerUnavailable
+  Scenario: Happy path — a task
+    When the person starts "Fix an agent" on the agent builder with an agent's folder
+    Then a builder run with operation fix starts from that folder
+```
+
+**Gaps:** None.
