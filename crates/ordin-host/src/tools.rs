@@ -2661,7 +2661,12 @@ impl OrdinHost {
         // for, since OH-FIND-5 already granted every other place. A failed read asks nothing more.
         // spec: ordin-desktop/components/OrdinHost#OH-ACC-3
         let places = if attached.is_empty() && d.args.changes_documents {
-            match self.ports.workspaces.agent_folders(d.workspace_id, d.agent).await {
+            match self
+                .ports
+                .workspaces
+                .agent_folders(d.workspace_id, d.agent)
+                .await
+            {
                 Ok(folders) => folders.iter().map(|f| f.place_id).collect(),
                 Err(_) => attached,
             }
