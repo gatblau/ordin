@@ -3208,7 +3208,10 @@ impl TeamKnowledgeService {
         };
         let mut filled = 0usize;
         for r in rows {
-            let (Ok(id), Ok(run)) = (r.try_get::<String, _>("id"), r.try_get::<String, _>("run_id")) else {
+            let (Ok(id), Ok(run)) = (
+                r.try_get::<String, _>("id"),
+                r.try_get::<String, _>("run_id"),
+            ) else {
                 continue;
             };
             let Ok(run_id) = RunId::parse(&run) else {

@@ -1691,11 +1691,10 @@ async fn an_untitled_entry_takes_the_runs_title_once_at_start() {
     let before = rig.service.activity(rig.ws, None).await.unwrap();
     assert_eq!(before.items.iter().filter(|e| e.task.is_none()).count(), 1);
 
-    rig.runs
-        .runs
-        .lock()
-        .unwrap()
-        .insert(untitled, run_facts(rig.ws, analyst, "Summarise the March minutes"));
+    rig.runs.runs.lock().unwrap().insert(
+        untitled,
+        run_facts(rig.ws, analyst, "Summarise the March minutes"),
+    );
     rig.runs
         .runs
         .lock()
