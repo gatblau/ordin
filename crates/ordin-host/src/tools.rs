@@ -2710,7 +2710,13 @@ impl OrdinHost {
         // OH-ACC-3: a change to a linked document also asks when the agent may only read its working copy.
         // spec: ordin-desktop/components/OrdinHost#OH-ACC-3
         let changing = if d.args.changes_documents {
-            self.change_needed(ws, d.agent, &needed).await
+            // A Jira issue is read, never changed (OH-ACC-1), so it is never asked for change.
+            let changeable: Vec<ordin_types::PlaceId> = needed
+                .iter()
+                .copied()
+                .filter(|p| !folders.iter().any(|f| f.place_id == *p && f.read_only))
+                .collect();
+            self.change_needed(ws, d.agent, &changeable).await
         } else {
             Vec::new()
         };

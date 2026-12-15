@@ -2188,6 +2188,35 @@ async fn happy_path_changing_a_linked_document_with_nothing_attached_asks() {
     assert_eq!(w.tasks().len(), 1, "the task starts");
 }
 
+// Scenario: Edge — a Jira issue is never asked for change, so Allow grants the others (OH-ACC-3, amended 2026-12-15)
+// spec: ordin-desktop/components/OrdinHost#OH-ACC-3
+#[tokio::test]
+async fn edge_a_jira_issue_is_never_asked_for_change() {
+    let w = documents_world().await;
+    let issue = PlaceId::new();
+    w.f.workspaces.folders.lock().unwrap().push(AgentFolder {
+        place_id: issue,
+        name: "PROC-12".into(),
+        read_only: true,
+        granted: true,
+    });
+    {
+        let mut places = w.f.files.places.lock().unwrap();
+        places.insert(w.docs, "/wc/docs".to_owned());
+        places.insert(issue, "/wc/proc-12".to_owned());
+    }
+    w.f.open().await;
+    w.f.say("Please update the rates table.", vec![]).await;
+    w.f.tool("delegate", change_brief(&w)).await.unwrap();
+    let (block_id, q) = question_of(&w).await;
+    assert_eq!(
+        q.question,
+        "Document agent needs to change Docs. Changes go back only after you approve them."
+    );
+    answer(&w, block_id, "Allow").await;
+    assert_eq!(w.tasks().len(), 1, "the task starts");
+}
+
 // Scenario: Edge — work that changes no linked document, with nothing attached, asks nothing (OH-ACC-3)
 // spec: ordin-desktop/components/OrdinHost#OH-ACC-3
 #[tokio::test]
