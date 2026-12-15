@@ -3192,6 +3192,50 @@ impl TeamKnowledgeService {
     // ---- TW-F ----
 
     /// TW-F step 1: one entry per ended task run of a team workspace, then TW-G step 2.
+    /// TW-F, amended 2026-12-15 (user decision): once at `run`, this computer's `run` entries with no
+    /// title take the title `ended_task` now gives (SA-TEAM-TW-04, the task's summary when it has no
+    /// command title). An entry already shared changes on this computer only; any failure leaves it.
+    // spec: ordin-desktop/components/TeamKnowledgeService#SA-TEAM-TW-04
+    pub(crate) async fn fill_untitled_activity(&self) {
+        let Ok(pool) = self.pool().cloned() else {
+            return;
+        };
+        let Ok(rows) = sqlx::query("SELECT id, run_id FROM team_activity WHERE mine = 1 AND kind = 'run' AND task IS NULL AND run_id IS NOT NULL")
+            .fetch_all(&pool)
+            .await
+        else {
+            return;
+        };
+        let mut filled = 0usize;
+        for r in rows {
+            let (Ok(id), Ok(run)) = (r.try_get::<String, _>("id"), r.try_get::<String, _>("run_id")) else {
+                continue;
+            };
+            let Ok(run_id) = RunId::parse(&run) else {
+                continue;
+            };
+            let Ok(Some(facts)) = self.deps.runs.ended_task(run_id).await else {
+                continue;
+            };
+            let Some(title) = facts.task_title else {
+                continue;
+            };
+            let title: String = title.chars().take(200).collect();
+            if sqlx::query("UPDATE team_activity SET task = ?2 WHERE id = ?1 AND task IS NULL")
+                .bind(&id)
+                .bind(&title)
+                .execute(&pool)
+                .await
+                .is_ok_and(|done| done.rows_affected() == 1)
+            {
+                filled += 1;
+            }
+        }
+        if filled > 0 {
+            tracing::info!(target: "ordin::team_knowledge", count = filled, "team.activity_titled");
+        }
+    }
+
     pub(crate) async fn record_run(&self, run_id: RunId) {
         let mut facts = self.deps.runs.ended_task(run_id).await;
         if matches!(&facts, Err(e) if e.retryable) {

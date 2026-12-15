@@ -282,6 +282,8 @@ impl TeamKnowledgeService {
                 }
             }
         }
+        // TW-F, amended 2026-12-15: entries recorded before runs were named by what was asked.
+        self.fill_untitled_activity().await;
         // TW-SY-3 step 1: a get of each team workspace at start.
         self.sync_start().await;
         let timing = self.timing();

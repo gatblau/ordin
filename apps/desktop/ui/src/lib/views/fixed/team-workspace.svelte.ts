@@ -106,7 +106,10 @@ export function changeVerb(change: string | null | undefined): string | null {
   }
 }
 
-/** One entry of Team activity as its line (SM-TW-8): `run` or `replaced`, each unconfirmed name followed by its own note. */
+/**
+ * One entry of Team activity as its line (SM-TW-8): `run` or `replaced`, each unconfirmed name followed by its own note.
+ * Amended 2026-12-15 (user decision): a `run` line is what was asked; who ran it with which agent is `activityBy`.
+ */
 export function activityLine(entry: TeamActivityView): string {
   if (entry.kind === 'replaced') {
     const by = named(entry.by, entry.by_confirmed);
@@ -118,11 +121,16 @@ export function activityLine(entry: TeamActivityView): string {
     const verb = changeVerb(entry.change);
     return withNotes(t('team-ws-activity-replaced', { person: by.person, other: other.person, subject: entry.subject ?? '', ...(verb === null ? {} : { change: verb }) }), [by.says, other.says]);
   }
+  return entry.task ?? t('team-ws-activity-untitled');
+}
+
+/** A `run` entry's muted second part (SM-TW-8): `team-ws-activity-by`, or `null` for a `replaced` entry. */
+export function activityBy(entry: TeamActivityView): string | null {
+  if (entry.kind !== 'run') return null;
   // `by` absent: this computer's entry, not yet shared ("You"); otherwise the login, confirmed or not.
   const who: Named = (entry.by === null || entry.by === undefined) && entry.mine ? { person: t('team-ws-activity-you'), says: null } : named(entry.by, entry.by_confirmed);
-  const task = entry.task ?? t('team-ws-activity-untitled');
   // SPEC-GAP-21: SM-TW-8 draws `agent` in every `run` line but TeamActivityView.agent is optional; an absent agent is drawn as empty text.
-  return withNotes(t('team-ws-activity-run', { person: who.person, task, agent: entry.agent ?? '' }), [who.says]);
+  return withNotes(t('team-ws-activity-by', { person: who.person, agent: entry.agent ?? '' }), [who.says]);
 }
 
 /** An entry of this computer not yet shared carries `team-ws-activity-not-shared`. */
@@ -130,8 +138,9 @@ export function notSharedYet(entry: TeamActivityView): boolean {
   return entry.mine && (entry.by === null || entry.by === undefined);
 }
 
-export const OUTCOME_MESSAGE: Readonly<Record<TeamRunOutcome, string>> = {
-  completed: 'team-ws-outcome-completed',
+/** SM-TW-8, amended 2026-12-15: only a run that did not finish carries a tag. */
+export const OUTCOME_MESSAGE: Readonly<Record<TeamRunOutcome, string | null>> = {
+  completed: null,
   failed: 'team-ws-outcome-failed',
   stopped: 'team-ws-outcome-stopped',
 };

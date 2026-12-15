@@ -9,11 +9,13 @@ import TeamActivityTreeRow from '../src/lib/shell/TeamActivityTreeRow.svelte';
 import { teamErrorMessage, TeamController } from '../src/lib/views/fixed/team.svelte';
 import {
   accessPhrase,
+  activityBy,
   activityLine,
   grantLine,
   nameAllowed,
   notSharedYet,
   offersTeamWorkspace,
+  OUTCOME_MESSAGE,
   TeamActivityList,
   TeamGrants,
   teamWorkspaceProblem,
@@ -56,17 +58,29 @@ describe('the access card\'s sentence (SM-TW-6)', () => {
 });
 
 describe('Team activity lines (SM-TW-8)', () => {
-  it('Edge — an entry with no title: "sam ran a task with Supplier analyst"', () => {
-    expect(plain(activityLine(entry({ task: null })))).toBe('sam ran a task with Supplier analyst');
+  it('Edge — an entry with no title leads with "A task"', () => {
+    expect(plain(activityLine(entry({ task: null })))).toBe('A task');
+  });
+
+  it('a run leads with what was asked; who and which agent follow apart', () => {
+    expect(plain(activityLine(entry()))).toBe('Compare documents');
+    expect(plain(activityBy(entry()) ?? '')).toBe('sam · Supplier analyst');
+    expect(activityBy(entry({ kind: 'replaced', by: 'sam', replaced_by: 'priya', subject: 'Contracts' }))).toBeNull();
+  });
+
+  it('only a run that did not finish carries a tag', () => {
+    expect(OUTCOME_MESSAGE.completed).toBeNull();
+    expect(OUTCOME_MESSAGE.failed).toBe('team-ws-outcome-failed');
+    expect(OUTCOME_MESSAGE.stopped).toBe('team-ws-outcome-stopped');
   });
 
   it('Security — a name the history does not record says so', () => {
-    expect(plain(activityLine(entry({ by: 'priya', by_confirmed: false })))).toBe('Someone ran Compare documents with Supplier analyst (says it was priya)');
+    expect(plain(activityBy(entry({ by: 'priya', by_confirmed: false })) ?? '')).toBe('Someone · Supplier analyst (says it was priya)');
   });
 
   it('this computer\'s entry not yet shared reads "You" and carries Not shared yet', () => {
     const mine = entry({ by: null, mine: true });
-    expect(plain(activityLine(mine))).toBe('You ran Compare documents with Supplier analyst');
+    expect(plain(activityBy(mine) ?? '')).toBe('You · Supplier analyst');
     expect(notSharedYet(mine)).toBe(true);
     expect(notSharedYet(entry())).toBe(false);
   });

@@ -1671,3 +1671,52 @@ async fn a_second_press_while_opening_finds_the_same_workspace() {
     assert!(status.binding.is_some(), "Team Knowledge is on after idle");
     assert_eq!(status.last_error, None);
 }
+
+// SA-TEAM-TW-04, amended 2026-12-15: an entry recorded with no title takes the title the run now gives,
+// once at start; an entry that has a title is left as it is.
+#[tokio::test]
+async fn an_untitled_entry_takes_the_runs_title_once_at_start() {
+    let (rig, analyst, _) = shared().await;
+    let (untitled, titled) = (RunId::new(), RunId::new());
+    let mut facts = run_facts(rig.ws, analyst, "unused");
+    facts.task_title = None;
+    rig.runs.runs.lock().unwrap().insert(untitled, facts);
+    rig.runs
+        .runs
+        .lock()
+        .unwrap()
+        .insert(titled, run_facts(rig.ws, analyst, "Compare documents"));
+    rig.service.record_run(untitled).await;
+    rig.service.record_run(titled).await;
+    let before = rig.service.activity(rig.ws, None).await.unwrap();
+    assert_eq!(before.items.iter().filter(|e| e.task.is_none()).count(), 1);
+
+    rig.runs
+        .runs
+        .lock()
+        .unwrap()
+        .insert(untitled, run_facts(rig.ws, analyst, "Summarise the March minutes"));
+    rig.runs
+        .runs
+        .lock()
+        .unwrap()
+        .insert(titled, run_facts(rig.ws, analyst, "Something else"));
+    rig.service.fill_untitled_activity().await;
+    let mut tasks: Vec<_> = rig
+        .service
+        .activity(rig.ws, None)
+        .await
+        .unwrap()
+        .items
+        .into_iter()
+        .map(|e| e.task)
+        .collect();
+    tasks.sort();
+    assert_eq!(
+        tasks,
+        vec![
+            Some("Compare documents".to_owned()),
+            Some("Summarise the March minutes".to_owned())
+        ]
+    );
+}

@@ -1073,7 +1073,9 @@ impl TeamRuns for DesktopTeamRuns {
                         .and_then(|t| t.title)
                 }),
             None => None,
-        };
+        }
+        // SA-TEAM-TW-04, amended 2026-12-15: a task with no command title is named by what was asked.
+        .or_else(|| task.summary.clone().filter(|s| !s.trim().is_empty()));
         Ok(Some(TeamRunFacts {
             workspace_id: view.workspace_id,
             agent_instance_id,

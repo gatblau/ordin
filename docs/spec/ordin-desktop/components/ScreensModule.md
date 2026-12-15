@@ -5644,6 +5644,7 @@ None.
 - **SM-TW-8 The Team activity screen.** Registered as `team-activity` (`SCREEN_IDS.teamActivity`, title id `screen-team-activity`, commands `team_knowledge.activity` and `team_knowledge.pending_grants`). Top to bottom: the access cards (SM-TW-6); then the entries of `team_knowledge.activity { ws }`, newest first, each one line with its time in the person's locale:
   - `run` → `team-ws-activity-run` (`person` = `by`, or `team-ws-activity-you` when `mine` and `by` is absent, or `team-ws-someone` with `team-ws-says-it-was` at the end of the line when `by_confirmed` is false; `task`, or `team-ws-activity-untitled` when `task` is null; `agent`), then the outcome as a tag (`team-ws-outcome-completed`, `team-ws-outcome-failed`, `team-ws-outcome-stopped`, told by text, never colour alone), then each result's `name` as a link that opens its `file` as any document of the workspace opens (the `document` screen); a result with `file` absent is plain text with `team-ws-result-not-here` as its tooltip and accessible description;
   - `replaced` → `team-ws-activity-replaced` with `person` = `by`, `other` = `replaced_by` and `subject`; an unconfirmed `by` or `replaced_by` is drawn as `team-ws-someone`, each followed by its own `team-ws-says-it-was`;
+  *Amended 2026-12-15 (user decision): a `run` entry leads with what was asked. The line is `task` (or `team-ws-activity-untitled` when `task` is null), then in muted text `team-ws-activity-by` with `person` and `agent` (the same `person` rule as above, its `team-ws-says-it-was` note after it), then its time. The outcome tag is drawn for `failed` and `stopped` only; a `completed` run carries no tag, so `team-ws-outcome-completed` is removed. Results are drawn as above. `team-ws-activity-run` is removed. `replaced` entries are unchanged.*
   Activity lists task runs and replaced changes only (ADR-121 items 5 and 6); a setting someone changed is not an entry.
   - an entry of this computer not yet shared (`mine`, `by` absent) carries `team-ws-activity-not-shared`.
   At most 50 entries are drawn; **Show earlier** (`team-ws-activity-more`) sends the next page with `cursor`. None → `team-ws-activity-empty`. The screen reads both commands again on `workspace_changed` for the workspace. A workspace that stops being a team workspace closes the screen.
@@ -5722,10 +5723,9 @@ In `crates/ordin-localisation/catalogues/en-GB/screens-fixed.ftl`:
 | `team-ws-grant-decline` | Don't allow |
 | `team-ws-grant-allowed` | Allowed. { $agent } can use what your team gave it. |
 | `team-ws-grant-declined` | Not allowed. Nothing changed on this computer. |
-| `team-ws-activity-run` | { $person } ran { $task } with { $agent } |
+| `team-ws-activity-by` | { $person } · { $agent } (*added 2026-12-15, user decision; replaces `team-ws-activity-run`, SM-TW-8*) |
 | `team-ws-activity-you` | You |
-| `team-ws-activity-untitled` | a task |
-| `team-ws-outcome-completed` | Done |
+| `team-ws-activity-untitled` | A task (*amended 2026-12-15, user decision: it now starts the line*) |
 | `team-ws-outcome-failed` | Didn't finish |
 | `team-ws-outcome-stopped` | Stopped |
 | `team-ws-result-not-here` | Not on this computer yet. Get your team's memory and knowledge pages to bring it here. (*amended January 2026 (user decision; Approved by the user January 2026)*, SM-TK-1) |

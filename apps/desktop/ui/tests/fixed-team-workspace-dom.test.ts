@@ -461,8 +461,11 @@ describe('the access card (SM-TW-6) and Team activity (SM-TW-8)', () => {
     const html = target.innerHTML;
     expect(html.indexOf('grant-card')).toBeLessThan(html.indexOf('entries'));
     const lines = [...target.querySelectorAll('.entry .line')].map((l) => clean(l.textContent));
-    expect(lines).toEqual(['sam ran Compare documents with Supplier analyst', 'priya ran Summarise rates with Supplier analyst']);
-    expect(page()).toContain('Done');
+    expect(lines).toEqual(['Compare documents', 'Summarise rates']);
+    const by = [...target.querySelectorAll('.entry .secondary:not(time)')].map((l) => clean(l.textContent));
+    expect(by).toEqual(['sam · Supplier analyst', 'priya · Supplier analyst']);
+    // A finished run carries no tag; one that did not finish says so.
+    expect(page()).not.toContain('Done');
     expect(page()).toContain("Didn't finish");
     // A result not on this computer is plain text with its tooltip.
     const notHere = target.querySelector('.muted-link') as HTMLElement;
@@ -477,7 +480,8 @@ describe('the access card (SM-TW-6) and Team activity (SM-TW-8)', () => {
     expect(page()).toContain('Nothing done here yet. Tasks your team runs in this workspace appear here.');
     document.body.innerHTML = '';
     await screen({ entries: [entry({ by: null, mine: true })] });
-    expect(page()).toContain('You ran Compare documents with Supplier analyst');
+    expect(page()).toContain('Compare documents');
+    expect(page()).toContain('You · Supplier analyst');
     expect(page()).toContain('Not shared yet');
   });
 
