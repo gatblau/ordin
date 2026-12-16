@@ -175,6 +175,8 @@ pub(crate) struct Conv {
     pub finished_tasks: Vec<(String, String)>,
     /// OH-UR-1 step 3: the undo lines for Ordin's next turn, oldest first.
     pub undone_lines: Vec<String>,
+    /// OH-RST-2: the conversation so far, sent with the first turn after a restart.
+    pub restart_history: Option<seed::ContinuedHistory>,
     pub voice_changed: bool,
     /// A voice change Ordin made itself in the running turn sends no prefix (step 52.2).
     pub voice_changed_by_ordin: bool,
@@ -960,9 +962,11 @@ impl OrdinHost {
         // before the restart can be tried again. The summary it began with is kept in the
         // history's opening, and a conversation that continues another quotes that one too.
         // spec: ordin-desktop/components/OrdinHost#OH-RST-1
+        // OH-RST-2: the history goes with the run's first turn, not the seed: Ordin's own seed
+        // leaves it too little room, and a restart was found to quote no message at all.
+        // spec: ordin-desktop/components/OrdinHost#OH-RST-2
         let (history, _) = self.continued_history(row.id).await?;
-        carry.continued =
-            Some(history.with_opening(seed::RESTART_OPENING, carry.summary.take().as_deref()));
+        let history = history.with_opening(seed::RESTART_OPENING, carry.summary.take().as_deref());
         let (seed, _) = self.build_seed(workspace_id, &carry).await?;
         let run_id = self.start_ordin_run(workspace_id, seed, None).await?;
         let events =
@@ -979,6 +983,9 @@ impl OrdinHost {
         updated.run_id = run_id;
         // A run started after a restart has no stated locale: the next turn names it once.
         self.register(&updated, events, true, None);
+        if let Some(conv) = lock(&self.state).convs.get_mut(&workspace_id) {
+            conv.restart_history = Some(history);
+        }
         Ok(run_id)
     }
 
@@ -1195,6 +1202,7 @@ impl OrdinHost {
             repos_named: seed_repos,
             finished_tasks: Vec::new(),
             undone_lines: Vec::new(),
+            restart_history: None,
             voice_changed: false,
             voice_changed_by_ordin: false,
             pending: None,
@@ -1589,6 +1597,10 @@ impl OrdinHost {
                 c.stated_locale = Some(active);
             }
         }
+        let restart_history = lock(&self.state)
+            .convs
+            .get_mut(&workspace_id)
+            .and_then(|c| c.restart_history.take());
         let lines: Vec<String> = directory_line
             .into_iter()
             .chain(changed_line)
@@ -1601,11 +1613,21 @@ impl OrdinHost {
                     .map(|line| cut_chars(line, PREFIX_LINE_MAX_CHARS)),
             )
             .collect();
-        let composed = if lines.is_empty() {
+        let mut composed = if lines.is_empty() {
             text.to_owned()
         } else {
             format!("{}\n{text}", lines.join("\n"))
         };
+        // OH-RST-2: the history first, in the room the turn leaves, so the person's text is kept.
+        // spec: ordin-desktop/components/OrdinHost#OH-RST-2
+        if let Some(history) = restart_history {
+            let room = ordin_runtime_adapter::MAX_ANSWER_CHARS
+                .saturating_sub(composed.chars().count() + 2);
+            let block = history.text_within(room);
+            if !block.is_empty() {
+                composed = format!("{block}\n{composed}");
+            }
+        }
         // OH-ANS-3: a turn over the answer's bound is cut, never refused; a person's turn fits.
         // spec: ordin-desktop/components/OrdinHost#OH-ANS-3
         cut_chars(&composed, ordin_runtime_adapter::MAX_ANSWER_CHARS)

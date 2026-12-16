@@ -3278,17 +3278,60 @@ async fn after_a_restart_ordin_sees_the_conversation_so_far() {
         .send_message(f.ws, "try again".to_owned(), vec![])
         .await
         .unwrap();
+    // OH-RST-2: the history goes with the new run's first turn.
+    // spec: ordin-desktop/components/OrdinHost#OH-RST-2
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     let seed = f.supervisor.seeds().last().cloned().unwrap_or_default();
-    let at = seed
-        .find("## This conversation so far")
-        .unwrap_or_else(|| panic!("no history in the seed: {seed}"));
-    let history = &seed[at..];
+    assert!(!seed.contains("## This conversation so far"), "{seed}");
+    let turn = f
+        .supervisor
+        .turn_texts()
+        .into_iter()
+        .find(|t| t.contains("## This conversation so far"))
+        .unwrap_or_else(|| panic!("no history in a turn: {:?}", f.supervisor.turn_texts()));
+    assert!(turn.contains("try again"), "the person's text is kept: {turn}");
+    let at = turn.find("## This conversation so far").unwrap();
+    let history = &turn[at..];
     assert!(
         history.contains("Person: Add notes.pdf to memory"),
         "{history}"
     );
     assert!(history.contains("MEM_NOT_READY"), "{history}");
     assert!(history.contains("try something again"));
+}
+
+// OH-RST-2: found on macOS 2026-12-16 — Ordin's seed left about 2,300 characters for the history,
+// the newest message (1,987) did not fit with the heading, and no message was quoted at all.
+// spec: ordin-desktop/components/OrdinHost#OH-RST-2
+#[tokio::test]
+async fn after_a_restart_a_long_newest_message_is_still_quoted() {
+    let (f, _, _) = background().await;
+    let run = f.open().await;
+    let long: &'static str = Box::leak(
+        format!("The Deep Research agent is not built. {}", "Detail. ".repeat(260)).into_boxed_str(),
+    );
+    f.supervisor.respond(reply_with(long));
+    f.host
+        .send_message(f.ws, "Build it".to_owned(), vec![])
+        .await
+        .unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    f.supervisor.end(run);
+    f.supervisor.forgotten.lock().unwrap().push(run);
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    f.host
+        .send_message(f.ws, "where were we".to_owned(), vec![])
+        .await
+        .unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    let turn = f
+        .supervisor
+        .turn_texts()
+        .into_iter()
+        .find(|t| t.contains("## This conversation so far"))
+        .expect("history in a turn");
+    assert!(turn.contains("The Deep Research agent is not built"), "{turn}");
+    assert!(turn.contains("Person: Build it"), "{turn}");
 }
 
 // OH-BRK-1: found on Windows — after a break the summary ran inside `ordin.send_message`, and a slow

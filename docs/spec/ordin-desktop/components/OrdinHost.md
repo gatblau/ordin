@@ -6752,3 +6752,21 @@ Feature: An agent delegates to its sub-agents (OH-SA-1 to OH-SA-5)
     When the person answers
     Then the answer goes to the same run
 ```
+
+## Amendment 2026-12-16 — After a restart the conversation so far goes with the first turn (OH-RST-2) (user decision 2026-12-16; Approved 2026-12-16)
+
+> *Found on macOS, 2026-12-16:* after a restart Ordin's seed was 14,070 characters before the history, so the 16,384-character seed limit left about 2,300 for it; the newest message (the agent builder's report, 1,987 characters) did not fit with the heading, every line was dropped, and the summary written after the break said no message had come through. Amends OH-RST-1.
+
+- **OH-RST-2.** A run started for a conversation after a restart (step 5) has no history in its seed. The history of OH-RST-1 (opening `RESTART_OPENING`, the summary it began with, its messages oldest first) is kept with the conversation and goes, once, at the head of the run's first turn, whatever that turn is (a person's message, a summary turn, a quiet turn). It takes the room the turn leaves under `MAX_ANSWER_CHARS` after the turn's own text and prefix lines, so the person's text is never cut for it. Oldest messages are dropped first; when not even the newest fits, its last characters are quoted after `[…]`.
+
+```gherkin
+Feature: The conversation so far after a restart (OH-RST-2)
+  Scenario: Happy path — a long newest message is quoted
+    Given a conversation whose newest message is 2,000 characters long
+    And the program restarts
+    When the person sends "where were we"
+    Then the new run's seed has no history
+    And its first turn starts with "## This conversation so far", quotes that message and ends with "where were we"
+```
+
+**Gaps:** None.

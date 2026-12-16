@@ -543,6 +543,29 @@ impl ContinuedHistory {
         cut_chars(&history, HISTORY_MAX_CHARS)
     }
 
+    /// OH-RST-2: the history within `max` characters, its oldest messages dropped first; when not
+    /// even the newest fits, the newest's last characters. Empty when `max` cannot hold the opening.
+    // spec: ordin-desktop/components/OrdinHost#OH-RST-2
+    pub(crate) fn text_within(&self, max: usize) -> String {
+        let opening = self.opening.chars().count();
+        if max <= opening + 40 {
+            return String::new();
+        }
+        let mut lines: &[String] = &self.lines;
+        let size = |lines: &[String]| opening + lines.iter().map(|l| l.chars().count()).sum::<usize>();
+        while lines.len() > 1 && size(lines) > max {
+            lines = &lines[1..];
+        }
+        if size(lines) <= max {
+            return self.text_of(lines);
+        }
+        let newest = lines.last().map(String::as_str).unwrap_or("");
+        let chars: Vec<char> = newest.chars().collect();
+        let room = max - opening - 4;
+        let tail: String = chars[chars.len().saturating_sub(room)..].iter().collect();
+        format!("{}[…]{tail}", self.opening)
+    }
+
     /// The whole history as built, at most 32,000 characters (step 48.5).
     pub(crate) fn text(&self) -> String {
         self.text_of(&self.lines)
