@@ -352,15 +352,6 @@ pub enum ReturnReason {
     AgentRunEnded,
 }
 
-/// The builder reviewer's run the Authoring Service asks for (OH-DC-8, AB-19).
-// spec: ordin-desktop/components/OrdinHost#OH-DC-8
-#[derive(Debug, Clone)]
-pub struct ReviewerRunRequest {
-    pub workspace_id: WorkspaceId,
-    /// 1–8,000 characters.
-    pub brief: String,
-}
-
 /// Handover Service (types `NoteSection`, `HandoverNote`, `StageChoice` from 2C domain).
 #[async_trait::async_trait]
 pub trait HandoverHost: Send + Sync {
@@ -420,6 +411,12 @@ pub enum ChangeSettingArgs {
         name: String,
     },
 }
+
+/// `wait_for_sub_agents` takes no arguments (OH-SA-6).
+// spec: ordin-desktop/components/OrdinHost#OH-SA-6
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WaitForSubAgentsArgs {}
 
 #[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]

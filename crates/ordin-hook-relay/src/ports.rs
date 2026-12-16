@@ -89,6 +89,12 @@ pub(crate) trait SupervisorPort: Send + Sync {
         run_id: RunId,
         decision: ResumeDecision,
     ) -> Result<(), SupervisorError>;
+    /// SessionSupervisor.md SUP-SA-3: whether the run's turn may end, which is whether it has no
+    /// live sub-agent run.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-3
+    async fn end_allowed(&self, _run_id: RunId) -> bool {
+        true
+    }
 }
 
 #[async_trait::async_trait]
@@ -102,6 +108,9 @@ impl SupervisorPort for SessionSupervisor {
         decision: ResumeDecision,
     ) -> Result<(), SupervisorError> {
         SessionSupervisor::resume_with_decision(self, run_id, decision).await
+    }
+    async fn end_allowed(&self, run_id: RunId) -> bool {
+        SessionSupervisor::end_allowed(self, run_id).await
     }
 }
 

@@ -13,7 +13,7 @@ use ordin_types::{AgentInstanceId, RunId, WorkspaceId};
 use serde_json::{json, Value};
 
 use super::support::*;
-use crate::types::{PersonTurnSource, ReviewerRunRequest};
+use crate::types::PersonTurnSource;
 use crate::OrdinHost;
 
 const BRIEF: &str = "Interview the person about the agent they want.\nThe person's words: Make me an agent that drafts supplier letters.";
@@ -366,70 +366,7 @@ async fn row_held_run_cannot_be_resumed() {
     assert!(!log_lines("ordin_host.held_run_not_resumed").is_empty());
 }
 
-// Row: the reviewer run cannot start → OH_DEPENDENCY_FAILED to the Authoring Service.
-// spec: ordin-desktop/components/OrdinHost#OH-DC-8
-#[tokio::test]
-async fn row_reviewer_run_cannot_start() {
-    let f = fixture().await;
-    let req = || ReviewerRunRequest {
-        workspace_id: f.ws,
-        brief: "Judge every part changed this round.".to_owned(),
-    };
-    // No reviewer instance given by the program.
-    let refused = f.host.add_reviewer_run(req()).await.expect_err("refused");
-    assert_eq!(refused.code(), "OH_DEPENDENCY_FAILED");
-    f.host.set_builder_reviewer(AgentInstanceId::new());
-    f.f.once("supervisor.submit_task", "SUP_STORE_FAILED", true);
-    let refused = f.host.add_reviewer_run(req()).await.expect_err("refused");
-    assert_eq!(refused.code(), "OH_DEPENDENCY_FAILED");
-    assert!(f.supervisor.task_runs.lock().unwrap().is_empty());
-}
-
 // ---------------------------------------------------------------- behaviour
-
-// OH-DC-8: the reviewer's run is a task of its own instance, with no conversation; a pause for the
-// person ends it.
-// spec: ordin-desktop/components/OrdinHost#OH-DC-8
-#[tokio::test]
-async fn reviewer_run_starts_unfollowed_and_ends_when_it_asks_the_person() {
-    let f = fixture().await;
-    let reviewer = AgentInstanceId::new();
-    f.host.set_builder_reviewer(reviewer);
-    let run_id = f
-        .host
-        .add_reviewer_run(ReviewerRunRequest {
-            workspace_id: f.ws,
-            brief: "Judge every part changed this round.".to_owned(),
-        })
-        .await
-        .expect("the reviewer run starts");
-    let (task, _, by_person, _) = f.supervisor.tasks.lock().unwrap()[0].clone();
-    assert!(matches!(
-        task.target,
-        ordin_types::domain::runs::TaskTarget::AgentInstance { agent_instance_id }
-            if agent_instance_id == reviewer
-    ));
-    assert_eq!(
-        task.free_text.as_deref(),
-        Some("Judge every part changed this round.")
-    );
-    assert!(!by_person);
-    // No conversation was opened for it.
-    assert!(f.host.current_run(f.ws).is_none());
-    f.supervisor.pause(run_id, "Which part first?");
-    let supervisor = f.supervisor.clone();
-    assert!(eventually(|| supervisor.cancelled.lock().unwrap().contains(&run_id)).await);
-    assert!(f.host.current_run(f.ws).is_none());
-    let empty = f
-        .host
-        .add_reviewer_run(ReviewerRunRequest {
-            workspace_id: f.ws,
-            brief: String::new(),
-        })
-        .await
-        .expect_err("an empty brief");
-    assert_eq!(empty.code(), "OH_INPUT_INVALID");
-}
 
 // OH-DC-5: **Back to Ordin** returns with `PersonAction`, cancelling the held run.
 // spec: ordin-desktop/components/OrdinHost#OH-DC-5

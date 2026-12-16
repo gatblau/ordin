@@ -269,9 +269,15 @@ pub(crate) struct State {
     /// OH-DC-6: the held runs whose current turn began with the person's message or block answer.
     // spec: ordin-desktop/components/OrdinHost#OH-DC-6
     pub person_turns: std::collections::HashSet<RunId>,
-    /// OH-DC-8: the builder reviewer's agent instance, given by the program.
-    // spec: ordin-desktop/components/OrdinHost#OH-DC-8
-    pub reviewer: Option<ordin_types::AgentInstanceId>,
+    /// OH-SA-2: the name each sub-agent instance has in its parent's file, noted when a parent
+    /// delegates to it.
+    // spec: ordin-desktop/components/OrdinHost#OH-SA-2
+    pub sub_agent_names: HashMap<ordin_types::AgentInstanceId, String>,
+    /// OH-SA-6: the sub-agent runs each parent run delegated, oldest first.
+    // spec: ordin-desktop/components/OrdinHost#OH-SA-6
+    pub sub_agent_runs: HashMap<RunId, Vec<RunId>>,
+    /// OH-SA-6: each ended sub-agent run's report, until its parent's `wait_for_sub_agents` takes it.
+    pub sub_agent_ends: HashMap<RunId, crate::sub_agents::SubAgentEnd>,
 }
 
 pub struct OrdinHost {

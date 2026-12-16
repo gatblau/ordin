@@ -826,3 +826,29 @@ async fn a_relay_says_whether_it_attributes_writes() {
     assert!(rig.relay.attributes_writes());
     assert!(!crate::AgentWrites::attributes_writes(&crate::NoPlaces));
 }
+
+// Feature: The parent waits inside its turn (SessionSupervisor.md SUP-SA-3, corrected 2026-12-16)
+// Scenario: Edge — the parent tries to finish first
+// spec: ordin-desktop/components/SessionSupervisor#SUP-SA-3
+#[tokio::test]
+async fn a_parent_cannot_end_while_a_sub_agent_works() {
+    let rig = Rig::new().await;
+    let opened = rig.open(HarnessKind::ClaudeCode);
+    rig.supervisor
+        .end_refused
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let replies = rig.call(&opened, stop()).await;
+    assert_eq!(
+        deny_reason(&replies[0]),
+        crate::decide::SUB_AGENTS_STILL_WORKING
+    );
+    rig.supervisor
+        .end_refused
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    let replies = rig.call(&opened, stop()).await;
+    assert!(
+        matches!(replies[0], HookReply::Ack { .. }),
+        "{:?}",
+        replies[0]
+    );
+}

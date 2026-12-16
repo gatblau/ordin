@@ -6647,3 +6647,176 @@ async fn find_files_refuses_bad_arguments_and_reports_a_failed_search() {
     assert_eq!(e.message, "The search did not run. Try again.");
     assert!(e.retryable);
 }
+
+// Feature: An agent delegates to its sub-agents (OH-SA-1 to OH-SA-6)
+
+/// The builder, with its sub-agent `reviewer`, and a run of the builder's.
+async fn builder_with_reviewer() -> (Fixture, DirectoryAgent, DirectoryAgent, RunId) {
+    let (f, builder, reviewer) = background().await;
+    f.catalogue.sub_agents.lock().unwrap().insert(
+        builder.agent_instance_id,
+        vec![ordin_package_catalogue::InstalledSubAgent {
+            name: "reviewer".to_owned(),
+            display_name: reviewer.display_name.clone(),
+            agent_instance_id: reviewer.agent_instance_id,
+        }],
+    );
+    f.open().await;
+    (f, builder, reviewer, RunId::new())
+}
+
+fn parent_ctx(
+    f: &Fixture,
+    builder: &DirectoryAgent,
+    run: RunId,
+) -> ordin_mcp_front::ToolCallContext {
+    let mut ctx = f.ctx_for(run);
+    ctx.caller = ordin_mcp_front::ToolCaller::Agent;
+    ctx.agent_instance_id = builder.agent_instance_id;
+    ctx
+}
+
+fn grant(f: &Fixture, agent: &DirectoryAgent, run: RunId) -> ordin_mcp_front::SessionGrant {
+    serde_json::from_value(json!({
+        "run_id": run,
+        "workspace_id": f.ws,
+        "agent_instance_id": agent.agent_instance_id,
+        "harness": "claude_code",
+        "profile": "desktop",
+        "caller": { "kind": "agent" },
+    }))
+    .expect("a grant")
+}
+
+// Scenario: Happy path — the builder asks its reviewer
+// spec: ordin-desktop/components/OrdinHost#OH-SA-1
+// spec: ordin-desktop/components/OrdinHost#OH-SA-3
+// spec: ordin-desktop/components/OrdinHost#OH-SA-6
+#[tokio::test]
+async fn happy_path_the_builder_asks_its_reviewer() {
+    use ordin_mcp_front::ToolProvider;
+    let (f, builder, reviewer, run) = builder_with_reviewer().await;
+    let tools = crate::tools::OrdinTools(std::sync::Arc::downgrade(&f.host))
+        .offer(&grant(&f, &builder, run))
+        .await
+        .expect("offered");
+    let names: Vec<&str> = tools.iter().map(|k| k.tool.as_str()).collect();
+    assert_eq!(names, ["delegate", "wait_for_sub_agents"]);
+    let ctx = parent_ctx(&f, &builder, run);
+    let turns_before = f.supervisor.turns.lock().unwrap().len();
+    f.host
+        .tool(
+            &ctx,
+            "delegate",
+            json!({ "agent": "reviewer", "brief": "Review round 1.\nThe person's words: \"build me a contract checker\"" }),
+        )
+        .await
+        .expect("delegated");
+    let (task, ..) = f.supervisor.tasks.lock().unwrap()[0].clone();
+    assert_eq!(task.delegated_by, Some(run));
+    assert!(matches!(
+        task.target,
+        ordin_types::domain::runs::TaskTarget::AgentInstance { agent_instance_id }
+            if agent_instance_id == reviewer.agent_instance_id
+    ));
+    let child = f.supervisor.task_runs.lock().unwrap()[0];
+    f.supervisor
+        .children
+        .lock()
+        .unwrap()
+        .insert(run, vec![child]);
+    let host = f.host.clone();
+    let wait_ctx = ctx.clone();
+    let waiting =
+        tokio::spawn(async move { host.tool(&wait_ctx, "wait_for_sub_agents", json!({})).await });
+    let supervisor = f.supervisor.clone();
+    assert!(eventually(|| supervisor.waiting.lock().unwrap().contains(&(run, 1))).await);
+    f.supervisor.children.lock().unwrap().insert(run, vec![]);
+    f.supervisor.end_with(
+        child,
+        ordin_runtime_adapter::RunEnd {
+            reason: ordin_runtime_adapter::RunEndReason::Completed,
+            final_message: Some("Two parts fail the criteria.".to_owned()),
+            artefacts: vec![],
+        },
+    );
+    let answer = waiting.await.expect("joined").expect("the reports");
+    let reports = &answer.structured.expect("structured")["reports"];
+    assert_eq!(reports[0]["sub_agent"], "reviewer");
+    assert_eq!(reports[0]["state"], "completed");
+    assert!(reports[0]["report"]
+        .as_str()
+        .unwrap()
+        .starts_with("Two parts fail the criteria."));
+    assert_eq!(f.supervisor.waiting.lock().unwrap().last(), Some(&(run, 0)));
+    // Ordin's conversation is not told.
+    assert_eq!(f.supervisor.turns.lock().unwrap().len(), turns_before);
+}
+
+// Scenario: Error — naming an agent that is not its sub-agent
+// spec: ordin-desktop/components/OrdinHost#OH-SA-2
+#[tokio::test]
+async fn error_naming_an_agent_that_is_not_its_sub_agent() {
+    let (f, builder, _, run) = builder_with_reviewer().await;
+    let failure = f
+        .host
+        .tool(
+            &parent_ctx(&f, &builder, run),
+            "delegate",
+            json!({ "agent": "document-agent", "brief": "Do it.\nThe person's words: \"do it\"" }),
+        )
+        .await
+        .expect_err("refused");
+    assert_eq!(failure.code, "MCP_ARGUMENTS_INVALID");
+    assert!(failure.message.contains("/agent"), "{}", failure.message);
+    assert!(f.supervisor.tasks.lock().unwrap().is_empty());
+}
+
+// Scenario: Edge — no sub-agents, no tool
+// spec: ordin-desktop/components/OrdinHost#OH-SA-1
+#[tokio::test]
+async fn edge_no_sub_agents_no_tool() {
+    use ordin_mcp_front::ToolProvider;
+    let (f, _, reviewer, run) = builder_with_reviewer().await;
+    let tools = crate::tools::OrdinTools(std::sync::Arc::downgrade(&f.host))
+        .offer(&grant(&f, &reviewer, run))
+        .await
+        .expect("offered");
+    assert!(tools.is_empty());
+    let failure = f
+        .host
+        .tool(
+            &parent_ctx(&f, &reviewer, run),
+            "wait_for_sub_agents",
+            json!({}),
+        )
+        .await
+        .expect_err("not offered");
+    assert_eq!(failure.code, "OH_NOT_ORDIN_SESSION");
+}
+
+// OH-SA-6: no live child — the call returns at once with no reports; Ordin is never offered it.
+// spec: ordin-desktop/components/OrdinHost#OH-SA-6
+#[tokio::test]
+async fn edge_waiting_with_no_live_child_returns_at_once() {
+    let (f, builder, _, run) = builder_with_reviewer().await;
+    let answer = f
+        .host
+        .tool(
+            &parent_ctx(&f, &builder, run),
+            "wait_for_sub_agents",
+            json!({}),
+        )
+        .await
+        .expect("answered");
+    assert_eq!(answer.structured.expect("structured")["reports"], json!([]));
+    assert!(f.supervisor.waiting.lock().unwrap().is_empty());
+    use ordin_mcp_front::ToolProvider;
+    let key = |tool: &str| ordin_mcp_front::ToolKey {
+        server: ordin_mcp_front::ServerName::new("ordin").expect("a name"),
+        tool: tool.to_owned(),
+    };
+    let tools = crate::tools::OrdinTools(std::sync::Arc::downgrade(&f.host));
+    assert!(tools.exempt_from_deadline(&key("wait_for_sub_agents")));
+    assert!(!tools.exempt_from_deadline(&key("delegate")));
+}

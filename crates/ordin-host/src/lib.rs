@@ -38,6 +38,7 @@ mod ports;
 mod seed;
 mod send_back;
 mod store;
+mod sub_agents;
 mod subject;
 mod task_autonomy;
 mod task_form;

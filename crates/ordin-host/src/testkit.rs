@@ -160,6 +160,10 @@ pub struct FakeSupervisor {
     pub answers: Mutex<std::collections::VecDeque<Result<String, String>>>,
     /// OH-STEER-2: each message told to a running run, in order.
     pub told: Mutex<Vec<(RunId, String)>>,
+    /// SUP-SA-1: the live children `children` answers, by parent run.
+    pub children: Mutex<HashMap<RunId, Vec<RunId>>>,
+    /// SUP-SA-2: each `set_waiting` (n) and `clear_waiting` (0), in order.
+    pub waiting: Mutex<Vec<(RunId, u32)>>,
 }
 
 impl FakeSupervisor {
@@ -181,6 +185,8 @@ impl FakeSupervisor {
             asked: Mutex::new(vec![]),
             answers: Mutex::new(std::collections::VecDeque::new()),
             told: Mutex::new(vec![]),
+            children: Mutex::new(HashMap::new()),
+            waiting: Mutex::new(vec![]),
         }
     }
 
@@ -254,6 +260,21 @@ impl FakeSupervisor {
 
 #[async_trait::async_trait]
 impl SupervisorPort for FakeSupervisor {
+    async fn children(&self, run_id: RunId) -> Result<Vec<RunId>, DepError> {
+        Ok(self
+            .children
+            .lock()
+            .unwrap()
+            .get(&run_id)
+            .cloned()
+            .unwrap_or_default())
+    }
+    fn set_waiting(&self, run_id: RunId, n: u32) {
+        self.waiting.lock().unwrap().push((run_id, n));
+    }
+    fn clear_waiting(&self, run_id: RunId) {
+        self.waiting.lock().unwrap().push((run_id, 0));
+    }
     async fn start_conversation(&self, req: ConversationStart) -> Result<RunId, DepError> {
         self.f.check("supervisor.start_conversation")?;
         let run_id = RunId::new();
@@ -924,10 +945,25 @@ pub struct FakeCatalogue {
     pub library: Mutex<HashMap<(AgentRepositoryId, String), LibraryIdentity>>,
     pub send_email: Mutex<Vec<AgentInstanceId>>,
     pub trials: Mutex<Vec<TrialInput>>,
+    /// OH-SA-1: each instance's direct sub-agents; absent instances have none.
+    pub sub_agents:
+        Mutex<HashMap<AgentInstanceId, Vec<ordin_package_catalogue::InstalledSubAgent>>>,
 }
 
 #[async_trait::async_trait]
 impl CataloguePort for FakeCatalogue {
+    async fn sub_agents(
+        &self,
+        id: AgentInstanceId,
+    ) -> Result<Vec<ordin_package_catalogue::InstalledSubAgent>, DepError> {
+        Ok(self
+            .sub_agents
+            .lock()
+            .unwrap()
+            .get(&id)
+            .cloned()
+            .unwrap_or_default())
+    }
     async fn ensure_ready(&self, _id: AgentInstanceId) -> Result<(), DepError> {
         self.f.check("catalogue.ensure_ready")
     }
@@ -1822,6 +1858,7 @@ impl Fakes {
             library: Mutex::new(HashMap::new()),
             send_email: Mutex::new(vec![]),
             trials: Mutex::new(vec![]),
+            sub_agents: Mutex::new(HashMap::new()),
         });
         let memory = Arc::new(FakeMemory {
             f: f.clone(),

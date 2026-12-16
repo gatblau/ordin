@@ -107,6 +107,17 @@ pub trait SupervisorPort: Send + Sync {
     ) -> Result<ordin_runtime_adapter::AskAnswer, DepError> {
         Err(DepError::new("RA_VERB_NOT_OFFERED", false))
     }
+    /// SUP-SA-1: the runs of tasks `run_id` delegated that are not yet in a final state. A
+    /// stand-in with no Supervisor knows none.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-1
+    async fn children(&self, _run_id: RunId) -> Result<Vec<RunId>, DepError> {
+        Ok(Vec::new())
+    }
+    /// SUP-SA-2: the run waits for `n` sub-agents in an open `wait_for_sub_agents` call.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-2
+    fn set_waiting(&self, _run_id: RunId, _n: u32) {}
+    /// SUP-SA-2: the run's `wait_for_sub_agents` call returned.
+    fn clear_waiting(&self, _run_id: RunId) {}
 }
 
 pub struct RealSupervisor(pub Arc<ordin_session_supervisor::SessionSupervisor>);
@@ -180,6 +191,15 @@ impl SupervisorPort for RealSupervisor {
             .tell(run_id, text)
             .await
             .map_err(|e| DepError::of(&e))
+    }
+    async fn children(&self, run_id: RunId) -> Result<Vec<RunId>, DepError> {
+        self.0.children(run_id).await.map_err(|e| DepError::of(&e))
+    }
+    fn set_waiting(&self, run_id: RunId, n: u32) {
+        self.0.set_waiting(run_id, n);
+    }
+    fn clear_waiting(&self, run_id: RunId) {
+        self.0.clear_waiting(run_id);
     }
 }
 
@@ -979,12 +999,31 @@ pub trait CataloguePort: Send + Sync {
     ) -> Result<(AgentRepositoryRef, String, String, String), DepError>;
     async fn can_send_email(&self, id: AgentInstanceId) -> bool;
     async fn add_trial(&self, input: TrialInput) -> Result<AgentInstanceId, DepError>;
+    /// OH-SA-1 (PackageCatalogue.md PKG-SA-5): the instance's direct sub-agents; empty for an
+    /// instance with none.
+    // spec: ordin-desktop/components/OrdinHost#OH-SA-1
+    async fn sub_agents(
+        &self,
+        _id: AgentInstanceId,
+    ) -> Result<Vec<ordin_package_catalogue::InstalledSubAgent>, DepError> {
+        Ok(Vec::new())
+    }
 }
 
 pub struct RealCatalogue(pub Arc<ordin_package_catalogue::PackageCatalogue>);
 
 #[async_trait::async_trait]
 impl CataloguePort for RealCatalogue {
+    async fn sub_agents(
+        &self,
+        id: AgentInstanceId,
+    ) -> Result<Vec<ordin_package_catalogue::InstalledSubAgent>, DepError> {
+        self.0
+            .get(id)
+            .await
+            .map(|agent| agent.sub_agents)
+            .map_err(|e| DepError::of(&e))
+    }
     async fn ensure_ready(&self, id: AgentInstanceId) -> Result<(), DepError> {
         self.0
             .ensure_ready(id)

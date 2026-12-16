@@ -162,6 +162,13 @@ pub trait ToolProvider: Send + Sync + 'static {
     /// Which of its tools this session is offered. Must answer within 2 s.
     async fn offer(&self, grant: &SessionGrant) -> Result<Vec<ToolKey>, ToolFailure>;
 
+    /// A tool whose call is exempt from the per-call deadline (`call_timeout`): it waits as long
+    /// as the work it waits for (OrdinHost.md OH-SA-6). None is, unless the provider says so.
+    // spec: ordin-desktop/components/OrdinHost#OH-SA-6
+    fn exempt_from_deadline(&self, _key: &ToolKey) -> bool {
+        false
+    }
+
     /// Fixed-code argument check, no model call (ADR-062). Must not block.
     fn check_arguments(
         &self,

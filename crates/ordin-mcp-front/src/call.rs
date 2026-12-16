@@ -420,7 +420,14 @@ async fn pipeline(
         inner.rules.record_outcome(tool_request_id, false).await;
         return with_control(cancelled_end(&shutdown));
     }
-    let deadline = tokio::time::Instant::now() + inner.config.call_timeout;
+    // OH-SA-6: a call exempt from the deadline is bounded by its run and its cancellation only.
+    // spec: ordin-desktop/components/OrdinHost#OH-SA-6
+    let timeout = if slot.provider.exempt_from_deadline(key) {
+        Duration::from_secs(365 * 24 * 3600)
+    } else {
+        inner.config.call_timeout
+    };
+    let deadline = tokio::time::Instant::now() + timeout;
     let child = call_cancel.child_token();
     let progress = ProgressSink::new();
     let forwarder_done = CancellationToken::new();

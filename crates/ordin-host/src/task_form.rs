@@ -70,6 +70,8 @@ pub(crate) struct FormStart {
     pub inputs: u32,
     /// OH-SAVE-7: where the person said the result goes, carried from `delegate` to the start.
     pub save_in: Option<crate::tools::SaveIn>,
+    /// SUP-SA-1, OH-SA-3: the run that delegated this task to its sub-agent; None for any other.
+    pub delegated_by: Option<ordin_types::RunId>,
 }
 
 /// The values of one task checked against its inputs (step 3).
@@ -442,6 +444,7 @@ impl OrdinHost {
             grant: true,
             inputs,
             save_in,
+            delegated_by: None,
         };
         match self.launch_task(ws, &agent, &command, start).await? {
             Delegated8::Started { run_id, .. } => Ok(StartTaskOutcome::Started { run_id }),
@@ -576,7 +579,7 @@ impl OrdinHost {
                 artefacts: Vec::new(),
                 code_in: None,
                 run_again_of: None,
-                delegated_by: None,
+                delegated_by: start.delegated_by,
                 save_in: start.save_in.take(),
                 form: Some(Box::new(start)),
                 changes_documents: false,
@@ -901,6 +904,7 @@ impl OrdinHost {
         given: &BTreeMap<String, TaskInputText>,
         named: bool,
         save_in: Option<crate::tools::SaveIn>,
+        delegated_by: Option<ordin_types::RunId>,
     ) -> Result<Delegated8, OhError> {
         let inputs = effective_inputs(command);
         let folders = self
@@ -978,6 +982,7 @@ impl OrdinHost {
                     by_person: false,
                     grant: false,
                     save_in,
+                    delegated_by,
                 };
                 return self.launch_task(ws, agent, command, start).await;
             }
@@ -1001,6 +1006,7 @@ impl OrdinHost {
                         by_person: false,
                         grant: false,
                         save_in,
+                        delegated_by,
                     };
                     self.launch_task(ws, agent, command, start).await
                 }

@@ -19,7 +19,7 @@ use ordin_service_api::blocks::{
 };
 
 /// OH-RC-1: the longest `produced` summary, the block check's bound.
-const PRODUCED_SUMMARY_MAX_CHARS: usize = 2_000;
+pub(crate) const PRODUCED_SUMMARY_MAX_CHARS: usize = 2_000;
 /// OH-RF-1: the most files read for a completed task.
 const WRITTEN_FILES_MAX: u32 = 50;
 /// OH-RF-2, OH-RF-3: the most files the card and Ordin's note list.
@@ -176,11 +176,11 @@ pub(crate) fn triple_inputs_schema(_: &mut schemars::SchemaGenerator) -> schemar
 }
 
 /// OH-DLG-2: what is known of a delegated run that did not complete.
-struct TaskFailure {
+pub(crate) struct TaskFailure {
     /// The run went from `queued` to its end without reaching `running`.
-    never_ran: bool,
+    pub never_ran: bool,
     /// The run's `end_reason`, without a closing full stop; None when it has none.
-    reason: Option<String>,
+    pub reason: Option<String>,
 }
 
 /// OH-TALK-2: a run's state as its wire word (`running`, `completed`, …).
@@ -394,7 +394,7 @@ pub(crate) const PERSONS_WORDS: &str = "The person's words:";
 // spec: ordin-desktop/components/OrdinHost#OH-DR-8
 // The MCP Front answers this refusal as `MCP_ARGUMENTS_INVALID` at `/brief` (OH-DR-13).
 // spec: ordin-desktop/components/OrdinHost#OH-DR-13
-fn quotes_the_person(brief: &str) -> Result<(), ArgumentProblem> {
+pub(crate) fn quotes_the_person(brief: &str) -> Result<(), ArgumentProblem> {
     let quoted = brief.lines().any(|line| {
         line.trim_start()
             .strip_prefix(PERSONS_WORDS)
@@ -420,6 +420,8 @@ pub(crate) fn specs(desk: Option<Value>) -> Vec<ToolSpec> {
         // spec: ordin-desktop/components/OrdinHost#OH-DR-8
         ("delegate", "Give one agent a brief that stands alone and quotes the person's words. Pass save_in only when told where.", "delegate(agent, brief, command?, arguments?, inputs?: {name: value}, artefacts?, code_in?, kind?, save_in?)", "Can ask your agents to do work.", schema::<DelegateArgs>()),
         // spec: ordin-desktop/components/OrdinHost#OH-TALK-1
+        // spec: ordin-desktop/components/OrdinHost#OH-SA-6
+        ("wait_for_sub_agents", "Wait until every one of your own agents you gave work to has finished, and read their reports.", "wait_for_sub_agents()", "Waits for its own agents to finish.", schema::<WaitForSubAgentsArgs>()),
         ("task_progress", "See how a task you started is going: its latest steps. Without run_id, every task still running here.", "task_progress(run_id?, lines?: 1–20)", "Can tell you how a running task is going.", schema::<TaskProgressArgs>()),
         ("tell_task", "Pass the person's note to a running task; the agent reads it at its next step.", "tell_task(run_id, note: text 1–4,000)", "Can pass your notes to a task while it works.", schema::<TellTaskArgs>()),
         ("finish", "End the crew run with a summary.", "finish(summary: text)", "Can end a crew's work.", schema::<FinishArgs>()),
@@ -552,9 +554,22 @@ impl ToolProvider for OrdinTools {
                 tool: "keep_minutes".to_owned(),
             }]);
         }
-        if grant.caller != ToolCaller::Ordin
-            || host.current_run(grant.workspace_id) != Some(grant.run_id)
-        {
+        // OH-SA-1, OH-SA-6: a run of an agent instance with at least one sub-agent is offered
+        // `delegate` and `wait_for_sub_agents` and no other tool of this server.
+        // spec: ordin-desktop/components/OrdinHost#OH-SA-1
+        if grant.caller != ToolCaller::Ordin {
+            if host.has_sub_agents(grant.agent_instance_id).await {
+                return Ok(crate::sub_agents::PARENT_TOOLS
+                    .iter()
+                    .map(|tool| ToolKey {
+                        server: server.clone(),
+                        tool: (*tool).to_owned(),
+                    })
+                    .collect());
+            }
+            return Ok(vec![]);
+        }
+        if host.current_run(grant.workspace_id) != Some(grant.run_id) {
             return Ok(vec![]);
         }
         let desk = host.trigger_desk().map(|d| d.proposal_schema());
@@ -567,12 +582,20 @@ impl ToolProvider for OrdinTools {
         Ok(specs(desk)
             .into_iter()
             .filter(|s| s.name != "keep_minutes")
+            // spec: ordin-desktop/components/OrdinHost#OH-SA-6
+            .filter(|s| s.name != "wait_for_sub_agents")
             .filter(|s| minutes_offered || !is_minutes_tool(&s.name))
             .map(|s| ToolKey {
                 server: server.clone(),
                 tool: s.name,
             })
             .collect())
+    }
+
+    /// OH-SA-6: `wait_for_sub_agents` waits as long as the sub-agents work.
+    // spec: ordin-desktop/components/OrdinHost#OH-SA-6
+    fn exempt_from_deadline(&self, key: &ToolKey) -> bool {
+        key.tool == "wait_for_sub_agents"
     }
 
     fn check_arguments(&self, key: &ToolKey, a: &Value) -> Result<(), ArgumentProblem> {
@@ -828,6 +851,8 @@ impl ToolProvider for OrdinTools {
             "find_files" => typed::<FindFilesArgs>(a).map(|_| ()),
             // OH-TALK-2, OH-TALK-3: the ranges are checked by the tool, which answers `OH_INPUT_INVALID`.
             "task_progress" => typed::<TaskProgressArgs>(a).map(|_| ()),
+            // spec: ordin-desktop/components/OrdinHost#OH-SA-6
+            "wait_for_sub_agents" => typed::<WaitForSubAgentsArgs>(a).map(|_| ()),
             "tell_task" => typed::<TellTaskArgs>(a).map(|_| ()),
             "propose_agent" => {
                 let p: ProposeAgentArgs = typed(a)?;
@@ -943,6 +968,10 @@ pub(crate) struct Delegated {
     /// OH-TA-1: the task this one tries again, from **Try again** on its run; such a delegation is
     /// never answered from an earlier run (step 8.3 (a)), and the person started it.
     pub run_again_of: Option<TaskId>,
+    /// OH-SA-3, SUP-SA-1: the parent agent's run that delegated this task to its sub-agent; None
+    /// for a task Ordin or the person started.
+    // spec: ordin-desktop/components/OrdinHost#OH-SA-3
+    pub delegated_by: Option<RunId>,
     /// OH-TF-1: a task started from its form (or with its named inputs, OH-TF-3): its arguments,
     /// documents and what its start does; never answered from an earlier run.
     pub form: Option<Box<crate::task_form::FormStart>>,
@@ -1059,8 +1088,16 @@ impl OrdinHost {
             })?;
             return self.keep_minutes_tool(ctx.run_id, args).await;
         }
-        if ctx.caller != ToolCaller::Ordin || self.current_run(ctx.workspace_id) != Some(ctx.run_id)
-        {
+        // OH-SA-2, OH-SA-6: a parent agent's run calls its two tools; any other non-Ordin call is
+        // refused as before.
+        // spec: ordin-desktop/components/OrdinHost#OH-SA-2
+        if ctx.caller != ToolCaller::Ordin {
+            if let Some(result) = self.parent_tool(ctx, tool, &a).await {
+                return result;
+            }
+            return Err(not_ordin());
+        }
+        if self.current_run(ctx.workspace_id) != Some(ctx.run_id) {
             return Err(not_ordin());
         }
         let ws = ctx.workspace_id;
@@ -1099,7 +1136,7 @@ impl OrdinHost {
             return self.minutes_tool(ws, tool, a).await;
         }
         match tool {
-            "delegate" => self.delegate(ws, typed(&a).map_err(bad)?).await,
+            "delegate" => self.delegate(ws, typed(&a).map_err(bad)?, None).await,
             // spec: ordin-desktop/components/OrdinHost#OH-DC-1
             #[cfg(feature = "authoring")]
             "hand_to_agent" => self.hand_to_agent(ws, typed(&a).map_err(bad)?).await,
@@ -1536,7 +1573,12 @@ impl OrdinHost {
             .cloned()
     }
 
-    async fn delegate(&self, ws: WorkspaceId, d: DelegateArgs) -> Result<ToolOutput, ToolFailure> {
+    pub(crate) async fn delegate(
+        &self,
+        ws: WorkspaceId,
+        d: DelegateArgs,
+        parent: Option<RunId>,
+    ) -> Result<ToolOutput, ToolFailure> {
         // OH-OUT-3: a kind outside the eight is refused before anything starts.
         // spec: ordin-desktop/components/OrdinHost#OH-OUT-3
         if d.kind
@@ -1567,13 +1609,15 @@ impl OrdinHost {
             .await?
             .ok_or_else(unknown)?;
         // spec: ordin-desktop/components/OrdinHost#OH-WK-1
-        self.working_on(
-            ws,
-            Some(LocMessage::DoingDelegate {
-                agent: agent.display_name.clone(),
-            }),
-        )
-        .await;
+        if parent.is_none() {
+            self.working_on(
+                ws,
+                Some(LocMessage::DoingDelegate {
+                    agent: agent.display_name.clone(),
+                }),
+            )
+            .await;
+        }
         let member = AgentRef::AgentInstance {
             agent_instance_id: agent.agent_instance_id,
         };
@@ -1585,7 +1629,8 @@ impl OrdinHost {
                 .and_then(|c| c.pending.as_ref())
                 .is_some_and(|p| matches!(p.expect, Expect::Round))
         };
-        if in_round {
+        // OH-SA-2: a parent agent's delegation is never a crew step.
+        if in_round && parent.is_none() {
             return self.crew_call(
                 ws,
                 ordin_crew_orchestrator::CrewToolCall::Delegate {
@@ -1620,11 +1665,21 @@ impl OrdinHost {
                     }
                     let given = d.inputs.clone().unwrap_or_default();
                     return match self
-                        .delegate_with_inputs(ws, &agent, &task, &given, named, save_in.clone())
+                        .delegate_with_inputs(
+                            ws,
+                            &agent,
+                            &task,
+                            &given,
+                            named,
+                            save_in.clone(),
+                            parent,
+                        )
                         .await
                     {
                         Ok(Delegated8::Started { run_id, name }) => {
-                            self.show_progress_card(ws, run_id).await;
+                            if parent.is_none() {
+                                self.show_progress_card(ws, run_id).await;
+                            }
                             Ok(out(
                                 format!("Started: {name} is working on it."),
                                 Some(json!({ "run_id": run_id })),
@@ -1676,6 +1731,7 @@ impl OrdinHost {
                 artefacts: d.artefacts,
                 code_in: d.code_in,
                 run_again_of: None,
+                delegated_by: parent,
                 form: None,
                 changes_documents: d.changes_documents,
                 title,
@@ -1692,7 +1748,9 @@ impl OrdinHost {
         }
         match self.proceed(delegation, true).await {
             Delegated8::Started { run_id, name } => {
-                self.show_progress_card(ws, run_id).await;
+                if parent.is_none() {
+                    self.show_progress_card(ws, run_id).await;
+                }
                 Ok(out(
                     format!("Started: {name} is working on it."),
                     Some(json!({ "run_id": run_id })),
@@ -1801,6 +1859,7 @@ impl OrdinHost {
                 artefacts: task.attached_artefacts.clone(),
                 code_in: None,
                 run_again_of: Some(task.id),
+                delegated_by: None,
                 form: None,
                 changes_documents: false,
                 title: None,
@@ -3397,7 +3456,8 @@ impl OrdinHost {
             arguments,
             attached_artefacts: attached,
             run_again_of: d.args.run_again_of,
-            delegated_by: None,
+            // spec: ordin-desktop/components/OrdinHost#OH-SA-3
+            delegated_by: d.args.delegated_by,
             requested_at: Timestamp::now(),
             // spec: ordin-desktop/components/OrdinHost#OH-SUB-9
             summary: filed.summary.take(),
@@ -3449,6 +3509,16 @@ impl OrdinHost {
         // OH-DC-2: the held run is followed by `follow_held`, never by `follow_task`.
         // spec: ordin-desktop/components/OrdinHost#OH-DC-2
         if matches!(d.stage, Stage::Direct) {
+            return Delegated8::Started {
+                run_id,
+                name: d.name,
+            };
+        }
+        // OH-SA-3: a sub-agent's run reports to the parent through `wait_for_sub_agents`; Ordin's
+        // conversation is not told.
+        // spec: ordin-desktop/components/OrdinHost#OH-SA-3
+        if let Some(parent) = d.args.delegated_by {
+            self.follow_sub_agent(ws, run_id, d.agent, parent, d.name.clone());
             return Delegated8::Started {
                 run_id,
                 name: d.name,
@@ -3891,7 +3961,7 @@ impl OrdinHost {
     /// failed or took over `WRITTEN_FILES_TIMEOUT`.
     // spec: ordin-desktop/components/OrdinHost#OH-RF-1
     // spec: ordin-desktop/components/OrdinHost#OH-RF-4
-    async fn written_files(
+    pub(crate) async fn written_files(
         &self,
         run_id: RunId,
         since: Timestamp,
@@ -3917,7 +3987,7 @@ impl OrdinHost {
     /// OH-RF-3: "Files it wrote:" and one absolute path per file, at most `WRITTEN_FILES_SHOWN`, or
     /// the sentence saying it wrote none; cut at the last whole line within `FINISHED_TASK_MAX_CHARS`.
     // spec: ordin-desktop/components/OrdinHost#OH-RF-3
-    async fn written_files_text(
+    pub(crate) async fn written_files_text(
         &self,
         written: Option<&[(ordin_types::PlaceId, String)]>,
     ) -> String {
@@ -4074,7 +4144,7 @@ impl OrdinHost {
     /// `supervisor.run_task` (X-1). When the call fails or the run is unknown, the run is taken to have
     /// started and to have no reason, which keeps OH-RC-1's sentence.
     // spec: ordin-desktop/components/OrdinHost#OH-DLG-2
-    async fn task_failure(&self, run_id: RunId) -> TaskFailure {
+    pub(crate) async fn task_failure(&self, run_id: RunId) -> TaskFailure {
         let run = match self.ports.supervisor.run_task(run_id).await {
             Ok(Some((run, _, _))) => Some(run),
             _ => None,

@@ -27,6 +27,10 @@ use crate::types::HookSessionEvent;
 use crate::writes::target_of;
 
 const REASON_TIMEOUT: &str = "ordin could not decide in time";
+/// SUP-SA-3: the reason a parent's end is refused while a sub-agent still works.
+// spec: ordin-desktop/components/SessionSupervisor#SUP-SA-3
+pub(crate) const SUB_AGENTS_STILL_WORKING: &str =
+    "one of your own agents is still working; call wait_for_sub_agents to wait for its result";
 const REASON_PENDING: &str = "waiting for the person's approval";
 const REASON_REJECTED: &str = "The person rejected this action.";
 const REASON_RUN_ENDED: &str = "The run ended before the person decided.";
@@ -656,6 +660,14 @@ impl HookRelay {
                 code = ordin_types::CodedError::code(&error),
                 "hook_journal_failed"
             );
+        }
+        // SUP-SA-3: a parent cannot end its turn while one of its sub-agents still works; the
+        // harness is told to wait for it (Claude Code takes another turn, Copilot is sent this as
+        // its next prompt).
+        // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-3
+        if !self.ports.supervisor.end_allowed(run_id).await {
+            self.log_stop(run_id, "continue");
+            return Answer::deny(call_id, SUB_AGENTS_STILL_WORKING, None);
         }
         let ended = tokio::time::timeout(
             self.timings.decision,
