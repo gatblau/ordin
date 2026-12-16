@@ -562,6 +562,31 @@ async fn happy_path_an_update_that_changes_nothing_the_agent_may_do() {
     assert_eq!(std::fs::read(f.model_file(id)).expect("model"), before);
 }
 
+// PI-WR-2: a version that starts reading web pages is a read the person is asked about.
+// spec: ordin-desktop/components/PackageInspector#PI-WR-2
+#[tokio::test]
+async fn edge_an_update_that_starts_reading_web_pages_is_a_change() {
+    let f = Fixture::new().await;
+    let installed = install(&f.dir.0, "installed", &[search_binding()], no_policy());
+    let id = AgentInstanceId::new();
+    let outcome = f
+        .inspector
+        .inspect(&installed.request(id))
+        .await
+        .expect("inspect");
+    let candidate = install(&f.dir.0, "candidate", &[search_binding()], no_policy());
+    let mut model = f
+        .inspector
+        .inspect_candidate(&candidate.request(id))
+        .await
+        .expect("candidate");
+    model.web_reading = true;
+    let changes = compare_may_do(&outcome.may_do, &may_do(&model));
+    assert_eq!(changes.len(), 1, "{changes:?}");
+    assert_eq!(changes[0].kind, MayDoChangeKind::ReadAdded);
+    assert_eq!(changes[0].name, WEB_PAGES);
+}
+
 // Scenario: Edge - an update that adds a connection
 #[test]
 fn edge_an_update_that_adds_a_connection() {

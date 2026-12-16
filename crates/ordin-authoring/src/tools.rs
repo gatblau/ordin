@@ -676,7 +676,7 @@ fn run_specs() -> Vec<ToolSpec> {
         ),
         tool(
             "builder_submit_parts",
-            "Submit this round's parts; fixed code writes and checks them. Each part's `fields` follow the form for its kind in `forms` of builder_run_state. A refused call keeps nothing, leaves the round unchanged and says which part failed and why.",
+            "Submit this round's parts; fields follow `forms` in the run state. A refusal names the part and keeps nothing.",
             schema(
                 json!({ "run": id, "parts": { "type": "array", "minItems": 1, "items": part },
                         "declined": declined }),

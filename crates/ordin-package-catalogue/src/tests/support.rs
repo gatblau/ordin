@@ -968,6 +968,7 @@ pub fn model_of(id: AgentInstanceId, may_do: &MayDo) -> PackageModel {
         directory_description: String::new(),
         use_cases: Vec::new(),
         conversation: Default::default(),
+        web_reading: false,
         parts: Vec::new(),
         inspected_at: Timestamp::now(),
     }

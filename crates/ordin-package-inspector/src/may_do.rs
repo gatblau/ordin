@@ -5,18 +5,24 @@ use std::collections::BTreeSet;
 use crate::model::{MayDo, MayDoChange, MayDoChangeKind, PackageModel};
 
 const READ_ONLY: &str = "read-only";
+/// PI-WR-2: an agent that declares `webReading` may read web pages, a read the person is asked about.
+// spec: ordin-desktop/components/PackageInspector#PI-WR-2
+pub const WEB_PAGES: &str = "web pages";
 
 /// Pure: the may-do summary of a model.
 pub fn may_do(model: &PackageModel) -> MayDo {
     let names = |read_only: bool| -> Vec<String> {
-        model
+        let mut names = model
             .tools
             .iter()
             .filter(|tool| (tool.permission == READ_ONLY) == read_only)
             .map(|tool| tool.name.clone())
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect()
+            .collect::<BTreeSet<_>>();
+        // spec: ordin-desktop/components/PackageInspector#PI-WR-2
+        if read_only && model.web_reading {
+            names.insert(WEB_PAGES.to_owned());
+        }
+        names.into_iter().collect()
     };
     MayDo {
         tools: names(false),

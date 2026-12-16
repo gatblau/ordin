@@ -18,7 +18,7 @@ mod views;
 
 pub use error::{InspectError, ALL_CODES};
 pub use inspector::PackageInspector;
-pub use may_do::{compare_may_do, may_do};
+pub use may_do::{compare_may_do, may_do, WEB_PAGES};
 pub use model::{
     AgentDirectoryEntry, AuthoritySource, ConnectionEntry, Detail, DirectoryUseCase,
     InspectOutcome, InspectRequest, InstallFacts, InstalledFileEntry, InstalledFileText,

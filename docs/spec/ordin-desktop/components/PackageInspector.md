@@ -909,3 +909,17 @@ None.
 - **PI-WR-1.** `PackageModel` gains `web_reading: bool`, `#[serde(default)]`, read from the WorkspaceProfile's `webReading` (AgentModel.md AM-WR-1) on both paths that read `conversation`. A profile that does not read leaves it `false`; models stored before this amendment read `false`.
 
 **Gaps:** None.
+
+## Amendment 2026-12-16 — Web reading is a change the person is asked about (PI-WR-2) (ADR-144; user decision 2026-12-16; Approved 2026-12-16)
+
+- **PI-WR-2.** `may_do(model)` lists `WEB_PAGES` (`"web pages"`) among `reads` when `model.web_reading` is true. An update that starts reading web pages therefore differs by one `ReadAdded` change named `web pages`, so the Package Catalogue asks the person (§C2) and the agent's page shows **Update** (ScreensModule.md SM-AG-2), instead of applying it between runs unseen.
+
+```gherkin
+Feature: Web reading in the may-do summary (PI-WR-2)
+  Scenario: Edge — an update starts reading web pages
+    Given an installed agent whose model has web_reading false
+    When a candidate's model has web_reading true and nothing else differs
+    Then compare_may_do gives one ReadAdded change named "web pages"
+```
+
+**Gaps:** None.
