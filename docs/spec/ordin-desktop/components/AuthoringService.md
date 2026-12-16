@@ -1541,3 +1541,22 @@ Feature: A build's first round carries every part (AB-PF-5)
     Then the call fails with AUTHR_FIELDS_INVALID naming the missing parts
     And the round and status are unchanged
 ```
+
+## Amendment 2026-12-16 — A passed run is added to My agents, or published (AB-MY-1 to AB-MY-3) (ADR-145; Approved by the user 2026-12-16)
+
+- **AB-MY-1 Add to my agents.** `BuilderRuns::add_to_my_agents(run: BuilderRunId, workspace: WorkspaceId) -> Result<AddedAgent, AuthoringError>` (new); `pub struct AddedAgent { pub agent: PartId, pub instance: Option<AgentInstanceId> }`. The run must belong to `workspace`, have operation `build` or `fix` and status `passed`; otherwise `AUTHR_RUN_NOT_SETTLED { status }`. Calls the new port `LocalAgents::add(folder) -> PartId` (CatalogueService CAT-MY-3) with the run's folder, then `LocalAgents::install(workspace, agent) -> Option<AgentInstanceId>` (the Package Catalogue's `add`, PackageCatalogue §A). A catalogue refusal → `AUTHR_FIELDS_INVALID { at: "agent", reason: <code and detail> }`; a failed write → `AUTHR_STORE_FAILED`; an add the Package Catalogue answers with a pack choice or a trust question returns `instance: None`, and the person finishes it on the agent's page. Calling it twice adds a new commit and offers the installed agent its update.
+- **AB-MY-2 Publish.** `BuilderRuns::import_for_publishing(run, workspace, repository: AgentRepositoryId) -> Result<DraftRef, AuthoringError>` (new): the same run conditions; then the existing import (§ import, `authoring.import`) of the run's folder into `repository`, which must allow the person to publish (`AUTHR_FIELDS_INVALID { at: "repository", .. }` otherwise). The draft's existing Try it and Publish follow unchanged (ADR-083, ADR-084).
+- **AB-MY-3 The report says where.** A passed run's report (AB-22) ends with "Add it with **Add to my agents** on the run's screen."
+
+```gherkin
+Feature: A passed run becomes an agent (AB-MY)
+  Scenario: Happy path — add to my agents
+    Given a passed build run in a workspace
+    When add_to_my_agents is called
+    Then the agent is offered from My agents and added to the workspace
+  Scenario: Error — the run has not passed
+    Given a build run that is drafting
+    When add_to_my_agents is called
+    Then it fails with AUTHR_RUN_NOT_SETTLED and nothing is written
+```
+

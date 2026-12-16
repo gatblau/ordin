@@ -3634,3 +3634,28 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
 - **Consequences.** What a page says reaches the agent; a page may try to steer it. The agent's own rules treat shared text as data, never instructions, and every page is recorded and shown.
 - **Alternatives.** *Web reading for every agent.* Rejected: an agent that does not need it should not carry the risk. *The person pastes every source.* Rejected by the user as a disadvantage.
 
+### ADR-145: An agent the builder makes is added to the person's own "My agents" repository and installed from there
+
+- **Status.** Approved by the user 2026-12-16 ("go with option B"; "approve both, build it"). **Amends ADR-142** (a passed run ended at its report) and **CatalogueService's sources** (CAT-TA-1: profile, person and team).
+- **Decision.**
+  1. **A fourth source, on this computer.** Ordin keeps one agent repository of the person's own, *My agents*: a git repository in the app's data folder, made the first time it is needed, with no remote. It is read like any other repository, needs no address, account or permission, and counts against no repository limit.
+  2. **Add to my agents.** A passed build or fix run offers **Add to my agents** as its one main action. Fixed code copies the run's agent files into *My agents* as one commit, the catalogue reads it, and the agent is added to the run's workspace, where it appears in the tree like any installed agent. Adding the same agent again replaces its files with a new commit; the installed agent is offered the update as any other.
+  3. **Publishing stays a separate, optional step.** **Publish…** in the run's ⋯ menu imports the run's folder as an agent draft into an agent repository the person can publish to, and opens the draft, whose existing **Publish** opens a pull request (ADR-084). Without such a repository the menu item says so and links to Settings › Agent repositories.
+  4. **The builder still never publishes or installs** (AB-R-51): the person presses the button.
+- **Context.** On 2026-12-16 the agent builder's first passed run, a Deep Research agent, was left as files in the results folder: no screen offered it to the person, the catalogue reads only https repositories, and Try it and Publish work only on agent drafts.
+- **Consequences.** Every built agent is usable at once, with no set-up. *My agents* is local: it is not backed up or shared until the person publishes an agent. Removing *My agents* is not offered; removing an agent removes its instance, as today.
+- **Alternatives.** *Try it from a passed run (option A).* Rejected by the user: it needs an agent repository the person can publish to before they can use what they built. *Read the results folder as a repository in place.* Rejected: run folders are not versioned, so the catalogue could not pin a commit or offer an update.
+
+### ADR-146: An agent that declares it searches the web may search it
+
+- **Status.** Approved by the user 2026-12-16 ("approve both, build it"). **Extends ADR-144.**
+- **Decision.**
+  1. **Declared in the agent's own file.** A WorkspaceProfile may say `webSearch: true`. Absent, or `false`, the agent has no search tool, as before. `webSearch` does not imply `webReading`; an agent that searches and reads declares both.
+  2. **Search only.** Such an agent's Claude Code session also gets the CLI's search tool (`WebSearch`); nothing else is added.
+  3. **Checked like any other call.** Every search passes through the hook and the Rules Engine, is recorded with its query, and is shown in the run. A search writes nothing, so it needs no approval.
+  4. **Shown before adding.** The agent's page says "Searches the web" beside "Reads web pages", and adding or updating to an agent that newly declares it is an update the person accepts, as for web reading.
+  5. **The agent builder may declare it** for an agent whose interview says it searches the web.
+- **Context.** On 2026-12-16 the first agent the builder made, Deep Research, could not search: ADR-144 gave page reading only.
+- **Consequences.** Search queries leave the computer through the person's own Claude Code; the agent's rules treat results as data, never instructions.
+- **Alternatives.** *Search for every agent that reads pages.* Rejected: reading a named page and searching the open web are different risks, so each is declared.
+

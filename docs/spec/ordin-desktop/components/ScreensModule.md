@@ -10611,3 +10611,11 @@ Feature: SM-AG-9, SM-AG-10
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-16 — A passed run's main action is Add to my agents (SM-AB-11 to SM-AB-13) (ADR-145; Approved by the user 2026-12-16)
+
+- **SM-AB-11 Add to my agents.** On a builder run's screen (SM-AB-5) whose operation is `build` or `fix` and status `passed`, the one main action is **Add to my agents** (`builder-add-to-my-agents`); **Read the report** moves to the ⋯ menu. While it runs, a quiet status line (`builder-adding`). On success the line reads "<agent> is in My agents and in this workspace." (`builder-added`) with **Open** (opens the agent's page); with `instance: None`, "<agent> is in My agents. Finish adding it on its page." (`builder-added-finish`) with **Open**. A refusal draws its sentence under the button. Pressing it again after a later fix run offers the update as for any agent.
+- **SM-AB-12 Publish….** The run's ⋯ menu has **Publish…** (`builder-publish`): it lists the agent repositories the person can publish to; choosing one calls `authoring.import_run` and opens the draft (`agent-draft:<id>`), whose **Publish** is unchanged. With none, the menu item opens a sentence "To publish, add an agent repository you can publish to." (`builder-publish-none`) with **Open Settings** (Settings › Agent repositories).
+- **SM-AB-13 Open folder.** The run's ⋯ menu has **Show in folder** (`builder-show-folder`), which reveals the run's folder (`files.show_in_folder`).
+- One main action per screen and menus for the rest (UX guidelines §4).
+

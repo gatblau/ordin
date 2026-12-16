@@ -1748,3 +1748,34 @@ Feature: CAT-SA-1
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-16 — The person's own "My agents" repository (CAT-MY-1 to CAT-MY-4) (ADR-145; Approved by the user 2026-12-16)
+
+> *Found on macOS, 2026-12-16:* a passed builder run could not become an agent: the catalogue reads only https repositories.
+
+- **CAT-MY-1 A fourth source.** `RepositorySource` gains `Local`. There is at most one `Local` repository: display name *My agents* (`catalogue-my-agents`), `host` = `local`, `repository` = `my-agents`, `protected_branch` = `main`, `format` = `Ordin`, `person_can_publish = false`, `person_can_curate = false`, `clone_path` = `<app data>/agent-repositories/local/my-agents`. It is counted against no repository limit (CAT-LIM), is listed in Settings › Agent repositories without **Remove**, and its `AgentRepositoryRef` is `Address("local:my-agents")`.
+- **CAT-MY-2 `my_agents() -> Result<AgentRepository, CatalogueError>`** (new). Idempotent: makes the folder (`0700`), `git init -b main` and an empty first commit when absent, inserts the row in state `Cloned`, and returns it. Fetching a `Local` repository reads its own `HEAD`; it never contacts a remote.
+- **CAT-MY-3 `add_local_agent(folder: &Path) -> Result<PartId, CatalogueError>`** (new). `folder` holds a `models/` tree in the Ordin format with exactly one WorkspaceProfile. Calls `my_agents()`, copies every file under `folder/models/` into the clone at the same relative path (replacing files of the same path, leaving others), commits them as "Add <profile name>" (author *Ordin*, the person's git identity not used), ingests the repository, and returns the WorkspaceProfile's `PartId`. Paths are validated as repository-relative (no `..`, no `.git`). No WorkspaceProfile, or more than one → `CAT_LOCAL_AGENT_INVALID` (new, permanent); more than 500 files or 20 MiB → `CAT_AGENT_TOO_LARGE`; a git or file failure → `CAT_LOCAL_WRITE_FAILED` (new, retryable). The profile is read from the commit just made; a part the format plug-in refuses → `CAT_LOCAL_AGENT_INVALID` naming its path in the detail.
+- **CAT-MY-4 Callers.** `my_agents`, `add_local_agent` — the desktop program's implementation of the Authoring Service's `LocalAgents` port (AB-MY-1). No Service API command calls them directly.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| The folder holds no WorkspaceProfile, or more than one, or a part the format refuses | `CAT_LOCAL_AGENT_INVALID` | no |
+| Writing or committing in *My agents* fails | `CAT_LOCAL_WRITE_FAILED` | yes |
+| More than 500 files or 20 MiB | `CAT_AGENT_TOO_LARGE` | no |
+
+```gherkin
+Feature: Catalogue Service — My agents (CAT-MY)
+  Scenario: Happy path — a built agent is added
+    Given no My agents repository
+    When add_local_agent is called with a folder holding one WorkspaceProfile
+    Then My agents is made with one commit adding the files
+    And the profile is offered in the library from "My agents"
+  Scenario: Edge — the same agent again
+    When add_local_agent is called again with changed files
+    Then a second commit replaces them and the profile's commit changes
+  Scenario: Error — no profile
+    When the folder holds no WorkspaceProfile
+    Then the call fails with CAT_LOCAL_AGENT_INVALID and nothing is committed
+```
+

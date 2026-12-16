@@ -4590,3 +4590,10 @@ Feature: SVC-AB-6, SVC-AB-7
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-16 — Adding or publishing a passed run (SVC-AB-8, SVC-AB-9) (ADR-145; Approved by the user 2026-12-16)
+
+- **SVC-AB-8** `authoring.add_to_my_agents { workspace_id: WorkspaceId, run_id: BuilderRunId } -> AddedAgent { agent: PartId, instance: Option<AgentInstanceId> }`, Change, `Local`, budget *interactive* (it returns once the agent is added), person-only (the builder never installs, AB-R-51). Errors as AuthoringService AB-MY-1.
+- **SVC-AB-9** `authoring.import_run { workspace_id, run_id, agent_repository_id } -> DraftRef`, Change, `Local`, budget *interactive*, person-only. Errors as AB-MY-2.
+- Both present only with `authoring` on, input `deny_unknown_fields`, generated into `authoring.gen.ts`.
+
