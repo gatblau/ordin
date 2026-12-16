@@ -28,9 +28,16 @@ pub const AGENT_BUILDER_IDENTIFIER: &str = "urn:ordin:default:workspaces:agent-b
 
 /// The bundled catalogue's Vocabulary parts a built profile cites: its categories and its audience
 /// roles (AuthoringService.md AB-15a).
-pub const STARTING_VOCABULARY: [&str; 2] = [
+// Every bundled axis, so the builder's checks read a control loop's strategy and a memory's
+// content classes too (AB-PF-4); the write starts only from the axes a part cites.
+// spec: ordin-desktop/components/AuthoringService#AB-PF-4
+pub const STARTING_VOCABULARY: [&str; 6] = [
     "urn:ordin:default:vocabulary:category",
     "urn:ordin:default:vocabulary:audience-role",
+    "urn:ordin:default:vocabulary:loop-strategy",
+    "urn:ordin:default:vocabulary:memory-content-class",
+    "urn:ordin:default:vocabulary:pack-class",
+    "urn:ordin:default:vocabulary:rule-subvariant",
 ];
 
 /// `StartingVocabulary` over the Catalogue Service's bundled catalogue: each part is rendered back to

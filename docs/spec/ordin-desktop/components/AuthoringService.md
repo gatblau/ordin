@@ -1514,7 +1514,7 @@ Feature: Format refusals are named (AB-PF-3)
 
 > *Found on macOS, 2026-12-16:* a build run stopped on three fixed checks the builder could not correct: the loop strategy `reactive`, which the workspace's vocabulary holds, was reported unknown; `task_body_invalid` gave no rule; the profile's missing category was reported under the system role with no reason. Amends AB-16a.
 
-- **AB-PF-4 Checks with context.** The Checker in a build round reads the round's parts together with the workspace's vocabulary parts, the same ones the write starts from; findings on those vocabulary parts are dropped. Each failing check's verdict carries the Checker's `detail` as its feedback. The `task_body_invalid` detail says an input is written `${input:<name>}` in the body.
+- **AB-PF-4 Checks with context.** The Checker in a build round reads the round's parts together with every bundled vocabulary part (category, audience-role, loop-strategy, memory-content-class, pack-class, rule-subvariant), the same set the write starts from; findings on those vocabulary parts are dropped. Each failing check's verdict carries the Checker's `detail` as its feedback. The `task_body_invalid` detail says an input is written `${input:<name>}` in the body.
 
 ```gherkin
 Feature: The builder's checks read the workspace's vocabulary (AB-PF-4)
