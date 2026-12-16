@@ -140,8 +140,8 @@ pub(crate) async fn insert_task(store: &Datastore, task: &Task) -> Result<(), sq
     db::execute(
         store,
         "INSERT INTO tasks (id, workspace_id, target, command, free_text, arguments, \
-         attached_artefacts, run_again_of, requested_at, summary) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+         attached_artefacts, run_again_of, requested_at, summary, delegated_by) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
         &[
             Arg::Text(task.id.to_string()),
             Arg::Text(task.workspace_id.to_string()),
@@ -153,6 +153,7 @@ pub(crate) async fn insert_task(store: &Datastore, task: &Task) -> Result<(), sq
             Arg::OptText(task.run_again_of.map(|t| t.to_string())),
             Arg::Text(task.requested_at.to_wire()),
             Arg::OptText(task.summary.clone()),
+            Arg::OptText(task.delegated_by.map(|r| r.to_string())),
         ],
     )
     .await?;
@@ -167,7 +168,7 @@ pub(crate) async fn task(store: &Datastore, id: TaskId) -> Result<Option<Task>, 
     let Some(row) = db::fetch_optional(
         store,
         "SELECT id, workspace_id, target, command, free_text, arguments, attached_artefacts, \
-         run_again_of, requested_at, summary FROM tasks WHERE id = $1",
+         run_again_of, requested_at, summary, delegated_by FROM tasks WHERE id = $1",
         &[Arg::Text(id.to_string())],
     )
     .await?
@@ -191,9 +192,33 @@ pub(crate) async fn task(store: &Datastore, id: TaskId) -> Result<Option<Task>, 
             .map(|t| TaskId::parse(&t))
             .transpose()
             .map_err(decode)?,
+        delegated_by: row
+            .opt_text(10)?
+            .map(|t| RunId::parse(&t))
+            .transpose()
+            .map_err(decode)?,
         requested_at: timestamp(&row.text(8)?)?,
         summary: row.opt_text(9)?,
     }))
+}
+
+/// SUP-SA-1: the runs of tasks `parent` delegated that are not in a final state, oldest first.
+/// SQLite only: the agent profile has no `tasks` table, so it has no children.
+// spec: ordin-desktop/components/SessionSupervisor#SUP-SA-1
+pub(crate) async fn children(store: &Datastore, parent: RunId) -> Result<Vec<RunId>, sqlx::Error> {
+    if engine_of(store) == Engine::Postgres {
+        return Ok(Vec::new());
+    }
+    let rows = db::fetch_all(
+        store,
+        "SELECT r.id FROM runs r JOIN tasks t ON t.id = r.task_id WHERE t.delegated_by = $1 \
+         AND r.state IN ('queued', 'running', 'paused') ORDER BY r.queued_at, r.id",
+        &[Arg::Text(parent.to_string())],
+    )
+    .await?;
+    rows.iter()
+        .map(|row| RunId::parse(&row.text(0)?).map_err(|e| sqlx::Error::Decode(Box::new(e))))
+        .collect()
 }
 
 fn origin_columns(origin: &RunOrigin) -> (Option<String>, Option<String>, Option<i64>) {

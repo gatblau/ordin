@@ -53,6 +53,11 @@ pub struct RunView {
     // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-9
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub coding_task_id: Option<ordin_types::CodingTaskId>,
+    /// SUP-SA-2: the sub-agents the run waits for in an open `wait_for_sub_agents` call; 0 when
+    /// it is not waiting.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-2
+    #[serde(default)]
+    pub waiting_for_sub_agents: u32,
 }
 
 /// ADR-107. Local to this crate; the program maps the Rules Engine's `CheckPoint` and

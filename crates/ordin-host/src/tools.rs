@@ -3397,6 +3397,7 @@ impl OrdinHost {
             arguments,
             attached_artefacts: attached,
             run_again_of: d.args.run_again_of,
+            delegated_by: None,
             requested_at: Timestamp::now(),
             // spec: ordin-desktop/components/OrdinHost#OH-SUB-9
             summary: filed.summary.take(),

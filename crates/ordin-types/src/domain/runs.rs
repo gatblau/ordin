@@ -23,6 +23,11 @@ pub struct Task {
     pub attached_artefacts: Vec<ArtefactId>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub run_again_of: Option<TaskId>,
+    /// The run that delegated this task to a sub-agent (SessionSupervisor.md SUP-SA-1); absent on
+    /// every earlier task.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-1
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delegated_by: Option<RunId>,
     pub requested_at: Timestamp,
     /// What was asked, in one line of at most 80 characters in the person's language (SUP-ASK-4).
     /// Absent on every task stored before it, so earlier tasks read as before.

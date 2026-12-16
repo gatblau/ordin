@@ -49,6 +49,8 @@ const STARTUP_KEPT: usize = 1_000;
 /// Longest conversation seed (2C `StartInput` limit).
 const MAX_SEED: usize = 16_384;
 /// Extra wait past the stop deadline for a run task to record its end.
+/// SUP-SA-3: the ends refused while a sub-agent runs before its sub-agents are cancelled.
+const END_REFUSALS_ALLOWED: u32 = 3;
 const RECORD_MARGIN: Duration = Duration::from_secs(5);
 
 /// A supervised run as `on_wake` reads it: id, adapter, handle, token.
@@ -76,6 +78,8 @@ pub(crate) enum Control {
     Snapshot(Option<RunEnd>),
     /// J.2: the run is still going after a sleep of this long.
     Woke(Duration),
+    /// SUP-SA-2: the run began or stopped waiting for its sub-agents; the timers are read again.
+    WaitingChanged,
 }
 
 /// How a run task begins.
@@ -142,6 +146,12 @@ pub(crate) struct Live {
     /// holds its local slot.
     // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-1
     pub coding: bool,
+    /// SUP-SA-2: the sub-agents the run waits for in an open `wait_for_sub_agents` call; 0 when
+    /// not waiting. The idle timer does not run while it is above 0.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-2
+    pub waiting: u32,
+    /// SUP-SA-3: how many of the run's ends were refused because a sub-agent still ran.
+    pub end_refusals: u32,
 }
 
 #[derive(Default)]
@@ -234,6 +244,8 @@ impl SessionSupervisor {
                 (2, "task summary", include_str!("sql/sqlite_v2.sql")),
                 // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-6
                 (3, "run coding task", include_str!("sql/sqlite_v3.sql")),
+                // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-1
+                (4, "task delegated by", include_str!("sql/sqlite_v4.sql")),
             ],
             postgres: &[
                 (1, "session supervisor", include_str!("sql/postgres_v1.sql")),
@@ -686,6 +698,8 @@ impl SessionSupervisor {
             pending: None,
             conversation: matches!(launch.row.run.origin, RunOrigin::Conversation { .. }),
             coding: launch.coding_task_id.is_some(),
+            waiting: 0,
+            end_refusals: 0,
         };
         state.live.insert(run_id, live);
         // B.5: a local run waits in the FIFO while every local session is taken, or, for a coding
@@ -942,6 +956,10 @@ impl SessionSupervisor {
         self.ended_log(&row, None);
         self.host.run_ended(row.run.id).await;
         self.forget(row.run.id);
+        // SUP-SA-4, SUP-SA-5: a child never outlives its parent, after a restart too.
+        if state != RunState::Completed {
+            self.cancel_children(row.run.id).await;
+        }
         Ok(())
     }
 
@@ -961,6 +979,94 @@ impl SessionSupervisor {
             code,
             "sup_run_ended"
         );
+    }
+
+    // ---- Sub-agents (SUP-SA-1 to SUP-SA-5)
+
+    /// SUP-SA-1: the runs of tasks `run_id` delegated that are not yet in a final state.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-1
+    pub async fn children(&self, run_id: RunId) -> Result<Vec<RunId>, SupervisorError> {
+        Ok(store::children(&self.datastore, run_id).await?)
+    }
+
+    /// SUP-SA-2: the run waits for `n` sub-agents in an open `wait_for_sub_agents` call; its idle
+    /// timer stops until `clear_waiting`.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-2
+    pub fn set_waiting(&self, run_id: RunId, n: u32) {
+        self.mark_waiting(run_id, n);
+    }
+
+    /// SUP-SA-2: the run's `wait_for_sub_agents` call has returned.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-2
+    pub fn clear_waiting(&self, run_id: RunId) {
+        self.mark_waiting(run_id, 0);
+    }
+
+    fn mark_waiting(&self, run_id: RunId, n: u32) {
+        let changed = {
+            let mut state = self.lock();
+            match state.live.get_mut(&run_id) {
+                Some(live) if live.waiting != n => {
+                    live.waiting = n;
+                    true
+                }
+                _ => false,
+            }
+        };
+        if changed {
+            self.send(run_id, Control::WaitingChanged);
+        }
+    }
+
+    /// SUP-SA-3: whether the run's turn may end, which is whether it has no live sub-agent. Each
+    /// refusal is counted; after 3 refused ends the live sub-agents are cancelled with reason
+    /// `parent_ended` and the end is allowed.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-3
+    pub async fn end_allowed(&self, run_id: RunId) -> bool {
+        let live = match self.children(run_id).await {
+            Ok(children) => children,
+            // A child that cannot be read cannot hold the parent: the end goes ahead.
+            Err(_) => return true,
+        };
+        if live.is_empty() {
+            return true;
+        }
+        let refused = {
+            let mut state = self.lock();
+            match state.live.get_mut(&run_id) {
+                Some(entry) => {
+                    entry.end_refusals += 1;
+                    entry.end_refusals
+                }
+                None => END_REFUSALS_ALLOWED + 1,
+            }
+        };
+        if refused > END_REFUSALS_ALLOWED {
+            self.cancel_children(run_id).await;
+            return true;
+        }
+        false
+    }
+
+    /// SUP-SA-4: every live sub-agent run of `run_id`, and theirs, deepest first, is cancelled
+    /// with the journal entry `sup_run_cancelled { run_id, reason: "parent_ended" }`.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-4
+    pub(crate) fn cancel_children(
+        &self,
+        run_id: RunId,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + '_>> {
+        Box::pin(async move {
+            let Ok(children) = self.children(run_id).await else {
+                return;
+            };
+            for child in children {
+                self.cancel_children(child).await;
+                crate::run::journal_parent_ended(self, child).await;
+                // A child that ended meanwhile, or is no longer known, needs nothing more; the
+                // journal entry above records the cancellation either way.
+                let _ = self.cancel(child).await;
+            }
+        })
     }
 
     // ---- F. Resume
@@ -1146,12 +1252,14 @@ impl SessionSupervisor {
             RunOrigin::Task { task_id } => store::task(&self.datastore, *task_id).await?,
             _ => None,
         };
+        let waiting_for_sub_agents = self.lock().live.get(&run_id).map_or(0, |l| l.waiting);
         Ok(RunView {
             run: row.run,
             startup,
             workspace_id: row.workspace_id,
             task,
             coding_task_id: row.coding_task_id,
+            waiting_for_sub_agents,
         })
     }
 
@@ -1545,6 +1653,8 @@ impl SessionSupervisor {
                 pending: None,
                 conversation: matches!(launch.row.run.origin, RunOrigin::Conversation { .. }),
                 coding: launch.coding_task_id.is_some(),
+                waiting: 0,
+                end_refusals: 0,
             },
         );
         self.spawn_locked(&mut state, launch);
@@ -1576,6 +1686,8 @@ impl SessionSupervisor {
                 conversation: matches!(row.run.origin, RunOrigin::Conversation { .. }),
                 // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-8
                 coding: row.coding_task_id.is_some(),
+                waiting: 0,
+                end_refusals: 0,
             },
         );
     }

@@ -576,6 +576,7 @@ impl OrdinHost {
                 artefacts: Vec::new(),
                 code_in: None,
                 run_again_of: None,
+                delegated_by: None,
                 save_in: start.save_in.take(),
                 form: Some(Box::new(start)),
                 changes_documents: false,

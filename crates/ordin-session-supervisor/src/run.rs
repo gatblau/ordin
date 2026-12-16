@@ -128,6 +128,26 @@ pub(crate) async fn journal_code(sup: &SessionSupervisor, run_id: RunId, code: &
     }
 }
 
+/// SUP-SA-4: a sub-agent run cancelled because the run that delegated it ended.
+// spec: ordin-desktop/components/SessionSupervisor#SUP-SA-4
+pub(crate) async fn journal_parent_ended(sup: &SessionSupervisor, run_id: RunId) {
+    let kept = sup
+        .journal
+        .append_entry(NewJournalEntry {
+            kind: "sup_run_cancelled".into(),
+            component: SessionSupervisor::MODULE.into(),
+            run_id: Some(run_id),
+            crew_run_id: None,
+            workspace_id: None,
+            summary: "A run was cancelled because the run that gave it its work ended.".into(),
+            data: serde_json::json!({ "run_id": run_id, "reason": "parent_ended" }),
+        })
+        .await;
+    if let Err(e) = kept {
+        journal_failed(run_id, "sup_run_cancelled", &e);
+    }
+}
+
 /// C.3 `Ended`: the full final message and artefacts, as entry `run_result`.
 pub(crate) async fn journal_result(sup: &SessionSupervisor, run_id: RunId, end: &RunEnd) {
     let mut data = serde_json::json!({
@@ -458,7 +478,7 @@ impl RunTask {
             Some(Control::LeaseLost) => Some(self.lease_lost_ending()),
             Some(Control::DutyLock(control)) => Some(control_ending(control)),
             None => Some(Ending::plain(RunState::Interrupted, None)),
-            Some(Control::Snapshot(_) | Control::Woke(_)) => None,
+            Some(Control::Snapshot(_) | Control::Woke(_) | Control::WaitingChanged) => None,
         }
     }
 
@@ -498,7 +518,18 @@ impl RunTask {
         }
         loop {
             let wall_at = self.running_since.map(|since| since + self.l.remaining);
-            let idle_at = self.running_since.map(|_| self.last_event + idle);
+            // SUP-SA-2: no idle stop while the run waits for its sub-agents.
+            // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-2
+            let waiting = self
+                .sup
+                .lock()
+                .live
+                .get(&self.run_id())
+                .is_some_and(|l| l.waiting > 0);
+            let idle_at = self
+                .running_since
+                .filter(|_| !waiting)
+                .map(|_| self.last_event + idle);
             let far = Instant::now() + Duration::from_secs(365 * 24 * 3600);
             tokio::select! {
                 biased;
@@ -561,6 +592,10 @@ impl RunTask {
             Some(Control::Snapshot(Some(end))) => Some(Outcome::End(Ending::from_end(end))),
             Some(Control::Snapshot(None)) => {
                 Some(Outcome::End(Ending::plain(RunState::Interrupted, None)))
+            }
+            Some(Control::WaitingChanged) => {
+                self.last_event = Instant::now();
+                None
             }
             Some(Control::Woke(slept)) => {
                 // J.2: time asleep does not count.
@@ -1169,6 +1204,12 @@ impl RunTask {
             agent::end_record(self, &ending).await;
         }
         self.sup.forget(run_id);
+        // SUP-SA-4: a parent that reached a limit, was cancelled, failed or was interrupted takes
+        // its live sub-agents with it.
+        // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-4
+        if ending.state != RunState::Completed {
+            self.sup.cancel_children(run_id).await;
+        }
     }
 }
 

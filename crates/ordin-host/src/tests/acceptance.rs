@@ -3538,6 +3538,7 @@ fn stopped_task(
         }],
         attached_artefacts: vec![],
         run_again_of: None,
+        delegated_by: None,
         requested_at: Timestamp::now(),
         summary: None,
     };

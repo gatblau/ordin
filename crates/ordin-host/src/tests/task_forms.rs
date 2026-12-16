@@ -3518,6 +3518,7 @@ async fn try_again_saves_in_the_folder_the_earlier_task_was_told() {
         arguments: vec![],
         attached_artefacts: vec![],
         run_again_of: None,
+        delegated_by: None,
         requested_at: ordin_types::time::Timestamp::now(),
         summary: None,
     };
