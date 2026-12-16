@@ -207,6 +207,8 @@ pub(crate) struct Extra {
     pub queue: Option<QueueRun>,
     /// Agent profile: the record's run id, kept for the `runs` row (H.1).
     pub run_id: Option<RunId>,
+    /// `Task.conversation` of the task the run is for (SUP-DC-1).
+    pub conversation: bool,
 }
 
 pub(crate) fn adapter_ctx(correlation: &str, parent: &CancellationToken) -> AdapterContext {
@@ -520,7 +522,7 @@ impl SessionSupervisor {
             "task:{target_key}:{}",
             task.command.as_deref().unwrap_or("free_text")
         );
-        self.start_run(StartRequest {
+        let req = StartRequest {
             origin: RunOrigin::Task { task_id: task.id },
             workspace_id: task.workspace_id,
             target,
@@ -535,8 +537,16 @@ impl SessionSupervisor {
             model_override: None,
             coding_task_id,
             only_servers: None,
-        })
-        .await
+        };
+        // spec: ordin-desktop/components/SessionSupervisor#SUP-DC-1
+        let extra = Extra {
+            conversation: task.conversation,
+            ..Extra::default()
+        };
+        let (row, launch) = self.prepare(req, extra).await?;
+        let run_id = row.run.id;
+        self.admit(launch);
+        Ok(run_id)
     }
 
     // ---- B. Runs
@@ -668,7 +678,7 @@ impl SessionSupervisor {
             coding_task_id: req.coding_task_id,
             only_servers: req.only_servers,
             started_by_person,
-            conversation: false,
+            conversation: extra.conversation,
             scope_id: extra.scope_id,
             caller,
             choice,

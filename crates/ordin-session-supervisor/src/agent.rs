@@ -301,6 +301,7 @@ async fn start_taken(
         scope_id: Some(scope_id),
         queue: Some(q),
         run_id: Some(run_id),
+        conversation: false,
     };
     match sup.prepare(req, extra).await {
         Ok((_, launch)) => {
