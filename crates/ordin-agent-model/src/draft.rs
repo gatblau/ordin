@@ -337,6 +337,8 @@ fn spec_properties(kind: PartKind) -> Vec<(&'static str, Value)> {
                 "conversation",
                 json!({ "type": "string", "enum": ["direct", "mediated"] }),
             ),
+            // spec: ordin-desktop/components/AgentModel#AM-WR-2
+            ("webReading", json!({ "type": "boolean" })),
             // spec: ordin-desktop/components/AgentModel#AM-SA-4
             (
                 "subAgents",

@@ -3956,3 +3956,24 @@ None.
 - **DSK-SA-2** A build for the test feed has the `authoring` switch on; a build for the real feed has it off (phase-5-playbook.md PB-SA-1).
 
 **Gaps:** None.
+
+## Amendment 2026-12-16 — Web reading for an agent that declares it (DSK-WR-1) (ADR-144; Approved 2026-12-16)
+
+- **DSK-WR-1 `SessionSetup.web_reading`.** After `shell_allowed` (DSK-REC-27), the program sets `setup.web_reading` to the agent's `PackageModel.web_reading` (PackageInspector.md PI-WR-1), read with `inspector.model(agent_instance_id)`. A failed read is `false`, logged `web_reading_unread` at `warn` with `run_id` and `code`; the session still starts, without web reading.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The model read for `web_reading` fails | `Ok`; `web_reading = false` | logged `web_reading_unread` | the session runs without web reading |
+
+```gherkin
+Feature: Web reading at session start (DSK-WR-1)
+  Scenario: Happy path — the agent builder
+    Given an installed agent whose model has web_reading true
+    When its session is set up
+    Then SessionSetup.web_reading is true
+  Scenario: Edge — an agent that does not declare it
+    Given an installed agent whose model has web_reading false
+    Then SessionSetup.web_reading is false
+```
+
+**Gaps:** None.

@@ -420,6 +420,36 @@ impl DesktopSessionSetup {
         }
     }
 
+    /// `SessionSetup.web_reading`: the agent's model declares it (PackageInspector.md PI-WR-1). A
+    /// failed read is `false`, logged; the session still starts, without web reading.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-WR-1
+    async fn web_reading(&self, run_id: RunId, agent_instance_id: AgentInstanceId) -> bool {
+        let read = async {
+            let inspector = self
+                .late
+                .inspector
+                .get()
+                .ok_or_else(|| START_FAILED.to_owned())?;
+            inspector
+                .model(agent_instance_id)
+                .await
+                .map(|model| model.web_reading)
+                .map_err(|e| e.code().to_owned())
+        };
+        match read.await {
+            Ok(declared) => declared,
+            Err(code) => {
+                tracing::warn!(
+                    component = "desktop",
+                    run_id = run_id.to_string().as_str(),
+                    code = code.as_str(),
+                    "web_reading_unread"
+                );
+                false
+            }
+        }
+    }
+
     /// `apply_grants` at session start and on resume; `session_access` when a resumed session's
     /// setup is rebuilt and its grants are still held.
     async fn grants(
@@ -526,6 +556,7 @@ impl SessionSetupSource for DesktopSessionSetup {
         setup.shell_allowed = self
             .shell_allowed(run_id, agent_instance_id, workspace_id)
             .await;
+        setup.web_reading = self.web_reading(run_id, agent_instance_id).await;
         Ok(setup)
     }
 }
@@ -786,6 +817,7 @@ pub fn assemble(parts: SetupParts) -> SessionSetup {
         extra_dirs: parts.extra_dirs,
         // Set by the `SessionSetupSource` (DSK-REC-27).
         shell_allowed: false,
+        web_reading: false,
         // R1: no package-declared server can be started from what a package declares (DSK-REC-28).
         // spec: ordin-desktop/components/OrdinDesktop#DSK-REC-28
         package_servers: Vec::new(),

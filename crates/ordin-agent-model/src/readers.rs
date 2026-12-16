@@ -112,6 +112,10 @@ pub struct WorkspaceProfileSpec {
     // spec: ordin-desktop/components/AgentModel#AM-SA-2
     #[serde(default)]
     pub usage: AgentUsage,
+    /// `webReading`: the agent may read web pages (ADR-144); absent reads as `false`.
+    // spec: ordin-desktop/components/AgentModel#AM-WR-1
+    #[serde(default)]
+    pub web_reading: bool,
 }
 
 /// One entry of a ToolBinding's `bindings:`.
@@ -639,10 +643,18 @@ impl Manifest {
         };
         let sub_agents = self.sub_agents()?;
         let usage = self.agent_usage()?;
+        // spec: ordin-desktop/components/AgentModel#AM-WR-3
+        const WEB: &str = "webReading";
+        let web_reading = match get(&self.body, WEB) {
+            None => false,
+            Some(YamlValue::Bool(declared)) => *declared,
+            Some(_) => return Err(shape(WEB, "a boolean")),
+        };
         Ok(WorkspaceProfileSpec {
             conversation,
             sub_agents,
             usage,
+            web_reading,
         })
     }
 

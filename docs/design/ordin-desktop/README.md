@@ -2,7 +2,7 @@
 
 > **Mode:** draft
 > **Generated from:** inline context — the user's decisions of January 2026
-> **Revision:** 0.99.16
+> **Revision:** 0.99.17
 > **Last updated:** 2026-12-12
 > **Status:** Draft
 

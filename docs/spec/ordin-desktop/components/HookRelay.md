@@ -449,3 +449,8 @@ None.
 
 None.
 
+## Amendment 2026-12-16 — Reading a web page writes nothing (HR-WR-1) (ADR-144; Approved 2026-12-16)
+
+- **HR-WR-1.** The built-in tools that write nothing (SA-RECON-05) gain `WebFetch`: the call opens no write claim with the File Service.
+
+**Gaps:** None.

@@ -1398,3 +1398,19 @@ None.
 ## Amendment 2026-12-16 — An agent's conversation run stays open between turns (CLA-DC-1) (ADR-142; user decision 2026-12-16; Approved 2026-12-16)
 
 - **CLA-DC-1 (amends CLA-CONV-1 to CLA-CONV-6).** A run is a conversation when `caller` is `Ordin`, or when `StartRun.conversation` is true (RuntimeAdapterInterface.md RA-DC-1), and in either case it is not a single call. CLA-CONV-1 to CLA-CONV-6 apply to both alike. *(Found on macOS, 2026-12-16: the agent builder held the conversation, asked its first question, and its turn ended; the adapter ended the run as Completed because only Ordin's own run was a conversation, so the conversation returned to Ordin, which asked the same question again.)*
+
+## Amendment 2026-12-16 — Web reading for an agent that declares it (CLA-WR-1) (ADR-144; Approved 2026-12-16)
+
+- **CLA-WR-1 (amends the built-in tool list and C-79's reading).** `SessionSetup` gains `web_reading: bool` (default `false`). When it is true and the session is not the agent profile, `WebFetch` is added to `--tools` after `Bash`; a Rules Engine tool subset still narrows the list. `--restricted` removes `WebFetch` unless `--tools` names it, so every other session stays without it. `WebSearch` and every other web tool stay off.
+
+```gherkin
+Feature: WebFetch on the tool list (CLA-WR-1)
+  Scenario: Happy path — declared
+    Given a session set up with web_reading true
+    Then --tools names WebFetch
+  Scenario: Edge — not declared
+    Given a session set up with web_reading false
+    Then --tools does not name WebFetch
+```
+
+**Gaps:** None.

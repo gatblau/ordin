@@ -903,3 +903,9 @@ Feature: The agent directory carries what each agent is for (PI-DIR-1, PI-DIR-2)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-16 — The model says whether the agent reads web pages (PI-WR-1) (ADR-144; Approved 2026-12-16)
+
+- **PI-WR-1.** `PackageModel` gains `web_reading: bool`, `#[serde(default)]`, read from the WorkspaceProfile's `webReading` (AgentModel.md AM-WR-1) on both paths that read `conversation`. A profile that does not read leaves it `false`; models stored before this amendment read `false`.
+
+**Gaps:** None.

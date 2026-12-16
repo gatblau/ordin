@@ -1640,3 +1640,26 @@ Feature: Sub-agents in the agent's file (AM-SA-1 to AM-SA-4)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-16 — An agent that reads web pages (AM-WR-1 to AM-WR-3) (ADR-144; Approved 2026-12-16)
+
+> **Status:** Approved by the user 2026-12-16. **derivedFromHld:** 0.99.17. Extends the WorkspaceProfile's typed reader (AM-DC-1). Counterparts: PackageInspector.md PI-WR-1; OrdinDesktop.md DSK-WR-1; ClaudeLocalAdapter.md CLA-WR-1.
+
+- **AM-WR-1 The key.** A WorkspaceProfile's `spec` may carry `webReading`, a boolean; absent reads as `false`. `true` declares that the agent may read web pages (ADR-144). The typed reader exposes it as `WorkspaceProfileSpec.web_reading: bool`, `#[serde(default)]`.
+- **AM-WR-2 The form.** `form(WorkspaceProfile)` gains `webReading` with `type: boolean`.
+- **AM-WR-3 Reading other values.** A value that is not a boolean is a read error `AM_FIELD_SHAPE_INVALID` at `/spec/webReading`; the part is not loaded.
+
+```gherkin
+Feature: The webReading key (AM-WR-1 to AM-WR-3)
+  Scenario: Happy path — declared
+    Given a WorkspaceProfile with "webReading: true"
+    Then its spec reads web_reading true
+  Scenario: Edge — absent
+    Given a WorkspaceProfile with no webReading key
+    Then its spec reads web_reading false
+  Scenario: Error — not a boolean
+    Given "webReading: sometimes"
+    Then reading fails with AM_FIELD_SHAPE_INVALID at /spec/webReading
+```
+
+**Gaps:** None.

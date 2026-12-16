@@ -887,6 +887,27 @@ fn edge_the_command_draft_form_offers_title_and_inputs() {
     assert_eq!(spec["inputs"]["minItems"], 1);
 }
 
+// Feature: The webReading key (AM-WR-1 to AM-WR-3)
+// spec: ordin-desktop/components/AgentModel#AM-WR-1
+#[test]
+fn happy_path_web_reading_is_read_and_absent_is_false() {
+    let spec = workspace("webReading: true\n").workspace_profile().unwrap();
+    assert!(spec.web_reading);
+    let spec = workspace("webReading: false\n").workspace_profile().unwrap();
+    assert!(!spec.web_reading);
+    let spec = workspace("defaultMode: x\n").workspace_profile().unwrap();
+    assert!(!spec.web_reading);
+}
+
+// spec: ordin-desktop/components/AgentModel#AM-WR-3
+#[test]
+fn error_web_reading_that_is_not_a_boolean_is_refused() {
+    for body in ["webReading: sometimes\n", "webReading: [true]\n"] {
+        let error = workspace(body).workspace_profile().unwrap_err();
+        assert_eq!(error.code(), "AM_FIELD_SHAPE_INVALID", "{body}");
+    }
+}
+
 // Feature: The conversation key (AM-DC-1 to AM-DC-3)
 // spec: ordin-desktop/components/AgentModel#AM-DC-1
 #[test]

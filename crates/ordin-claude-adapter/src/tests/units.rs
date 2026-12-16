@@ -456,6 +456,25 @@ fn every_effort_has_its_flag_value() {
     assert_eq!(ClaudeEffort::parse(""), None);
 }
 
+/// CLA-WR-1: an agent that declares web reading gets `WebFetch`, and only it; a subset still narrows.
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-WR-1
+#[test]
+fn web_reading_adds_web_fetch_only_when_declared() {
+    let fake = Fake::new();
+    let mut setup = fake.setup();
+    let line = joined(session_args(&input_with(&setup, None, false)));
+    assert!(!line.contains("WebFetch"), "{line}");
+    setup.web_reading = true;
+    let line = joined(session_args(&input_with(&setup, None, false)));
+    assert!(line.contains(",WebFetch"), "{line}");
+    assert!(!line.contains("WebSearch"), "{line}");
+    let subset = vec!["Read".to_owned()];
+    let line = joined(session_args(&input_with(&setup, Some(&subset), false)));
+    assert!(!line.contains("WebFetch"), "{line}");
+    let line = joined(session_args(&input_with(&setup, None, true)));
+    assert!(!line.contains("WebFetch"), "{line}");
+}
+
 #[test]
 fn the_agent_profile_reads_only_and_never_adds_bash() {
     let fake = Fake::new();

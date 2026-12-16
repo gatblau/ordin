@@ -217,11 +217,15 @@ fn ordin_path(request: &InspectRequest, lock: &LockFile) -> Result<Built, Inspec
         .unwrap_or_default();
     // AM-DC-3: a value that does not read leaves the agent mediated.
     // spec: ordin-desktop/components/OrdinHost#OH-DC-1
-    let conversation = composition
+    let profile = composition
         .as_ref()
-        .and_then(|manifest| manifest.workspace_profile().ok())
+        .and_then(|manifest| manifest.workspace_profile().ok());
+    let conversation = profile
+        .as_ref()
         .map(|spec| spec.conversation)
         .unwrap_or_default();
+    // spec: ordin-desktop/components/PackageInspector#PI-WR-1
+    let web_reading = profile.is_some_and(|spec| spec.web_reading);
     let commands = parts.commands.clone();
     let model = PackageModel {
         model_schema: MODEL_SCHEMA.to_owned(),
@@ -248,6 +252,7 @@ fn ordin_path(request: &InspectRequest, lock: &LockFile) -> Result<Built, Inspec
         directory_description,
         use_cases,
         conversation,
+        web_reading,
         parts: parts.lines,
         inspected_at: Timestamp::now(),
     };
@@ -281,17 +286,20 @@ fn apm_path(plugins: &FormatPlugins, request: &InspectRequest) -> Result<Built, 
     let mut description = String::new();
     let mut directory = (String::new(), Vec::new());
     let mut conversation = ConversationStyle::Mediated;
+    let mut web_reading = false;
     let mut loaded = Vec::new();
     for part in &outcome.parts {
         if part.kind == PartKind::WorkspaceProfile {
             description = first_sentence(&part.manifest.metadata.description);
             directory = directory_facts(&part.manifest.metadata);
             // spec: ordin-desktop/components/OrdinHost#OH-DC-1
-            conversation = part
-                .manifest
-                .workspace_profile()
+            let profile = part.manifest.workspace_profile().ok();
+            conversation = profile
+                .as_ref()
                 .map(|spec| spec.conversation)
                 .unwrap_or_default();
+            // spec: ordin-desktop/components/PackageInspector#PI-WR-1
+            web_reading = profile.is_some_and(|spec| spec.web_reading);
             continue;
         }
         loaded.push(Loaded {
@@ -338,6 +346,7 @@ fn apm_path(plugins: &FormatPlugins, request: &InspectRequest) -> Result<Built, 
         directory_description: directory.0,
         use_cases: directory.1,
         conversation,
+        web_reading,
         parts: parts.lines,
         inspected_at: Timestamp::now(),
     };

@@ -3620,3 +3620,17 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
 - **Context.** The builder reviewer was a bundled agent installed at every start and listed in the agent library, so a person could see it, and could add the builder while the reviewer was missing. The user wants the hierarchy driven from agent metadata so that any agent may have sub-agents of its own (decision of 2026-12-15).
 - **Consequences.** `add_reviewer_run`, `set_builder_reviewer` and the fixed reviewer instance are removed; an installed agent may have a parent; the agents list shows only top-level agents.
 - **Alternatives.** *The reviewer added by a rule fixed in code for the builder.* Rejected by the user: not generic. *A separate tool for an agent to reach its sub-agents.* Rejected by the user: Ordin's `delegate` already does this. *Hiding an agent because another names it.* Rejected: it would silently hide an agent people add on its own.
+
+### ADR-144: An agent that declares it reads web pages may read them
+
+- **Status.** Approved by the user 2026-12-16 ("yes, build it now"). **Amends ADR-038's session set-up** (02:510 and ADR-038: the CLI's web tools are switched off for every session).
+- **Decision.**
+  1. **Declared in the agent's own file.** A WorkspaceProfile may say `webReading: true`. Absent, or `false`, the agent reads no web page, as before.
+  2. **Reading only.** Such an agent's Claude Code session gets the CLI's page-reading tool (`WebFetch`) and nothing else from the web: no search tool, no shell, no code running.
+  3. **Checked like any other call.** Every page the agent opens passes through the hook and the Rules Engine, is recorded with its address, and is shown in the run. Reading a page writes nothing, so it needs no approval.
+  4. **The agent builder is the first.** It declares `webReading: true`, so it can open a page or a repository the person names instead of asking them to paste it.
+  5. **Copilot unchanged.** The Copilot CLI's built-in tools are not switched off by Ordin (CopilotLocalAdapter.md); its calls already pass the same gate.
+- **Context.** On 2026-12-16 the agent builder told the person it could not open the web page and the two repositories they had named, and asked them to paste both. The user judged this a clear disadvantage.
+- **Consequences.** What a page says reaches the agent; a page may try to steer it. The agent's own rules treat shared text as data, never instructions, and every page is recorded and shown.
+- **Alternatives.** *Web reading for every agent.* Rejected: an agent that does not need it should not carry the risk. *The person pastes every source.* Rejected by the user as a disadvantage.
+

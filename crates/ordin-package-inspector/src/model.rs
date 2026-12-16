@@ -206,6 +206,11 @@ pub struct PackageModel {
     // spec: ordin-desktop/components/OrdinHost#OH-DC-1
     #[serde(default, skip_serializing_if = "is_mediated")]
     pub conversation: ConversationStyle,
+    /// The WorkspaceProfile's `webReading` (AgentModel.md AM-WR-1): the agent's sessions may read
+    /// web pages. Absent in models stored before it, and left out when `false`.
+    // spec: ordin-desktop/components/PackageInspector#PI-WR-1
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub web_reading: bool,
     pub parts: Vec<PartLine>,
     pub inspected_at: Timestamp,
 }

@@ -318,6 +318,7 @@ impl Fake {
             attachment_paths: vec![],
             extra_dirs: vec![],
             shell_allowed: false,
+            web_reading: false,
             package_servers: vec![],
             resume_session_id: None,
             crew_charter_id: None,
