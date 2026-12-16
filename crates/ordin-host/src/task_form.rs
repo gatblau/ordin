@@ -896,6 +896,8 @@ impl OrdinHost {
     /// OH-TF-3: `delegate` for a command with named inputs. `Ok(Some(output))` answers Ordin; the
     /// task started, or its form waits beside the conversation.
     // spec: ordin-desktop/components/OrdinHost#OH-TF-3
+    // The delegating run (OH-SA-3) joins the six values OH-TF-3 already passes.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) async fn delegate_with_inputs(
         &self,
         ws: WorkspaceId,
