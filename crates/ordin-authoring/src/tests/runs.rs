@@ -3,7 +3,6 @@
 //! the Checker are stand-ins.
 
 use std::collections::BTreeSet;
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -223,7 +222,6 @@ async fn error_build_from_an_incomplete_description() {
         .map(|e| e.expect("entry").file_name())
         .collect();
     assert_eq!(files, vec![std::ffi::OsString::from(REPORT_FILE)]);
-    assert!(r.reviewer.started.lock().expect("lock").is_empty());
 }
 
 #[tokio::test]
@@ -372,7 +370,6 @@ async fn edge_only_failed_parts_are_redrafted_and_the_whole_agent_is_reviewed_ea
     assert!(reviewing
         .folder
         .ends_with(&format!("agent-builder/{}", run.id)));
-    assert_eq!(r.reviewer.started.lock().expect("lock").len(), 1);
     assert!(std::path::Path::new(&reviewing.folder)
         .join("models/@local/rules/rule-data-not-instructions.md")
         .exists());
@@ -655,21 +652,6 @@ async fn error_a_waiver_for_a_run_that_is_not_settled() {
             .code(),
         "AUTHR_FIELDS_INVALID",
         "a build has no proposal"
-    );
-}
-
-#[tokio::test]
-async fn error_a_reviewer_that_cannot_start_stops_the_run() {
-    let r = Runs::new().await;
-    r.reviewer.refuse.store(true, Ordering::SeqCst);
-    let id = r.complete_role("No reviewer", &[]).await;
-    let run = r.build(id).await;
-    let stopped = r.submit_plan(&run).await;
-    assert_eq!(stopped.status, RunStatus::Stopped);
-    assert_eq!(stopped.stop_reason, Some(StopReason::ReviewerUnavailable));
-    assert!(
-        stopped.verdicts.is_empty(),
-        "no part is passed without a verdict"
     );
 }
 

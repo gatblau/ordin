@@ -113,8 +113,10 @@ impl AuthoringToolProvider {
         lock(&self.builders).insert(instance);
     }
 
-    /// Marks an agent instance as the bundled builder reviewer's; the program calls this once at start.
-    // spec: ordin-desktop/components/AuthoringService#AB-19a
+    /// Marks an agent instance as the builder reviewer's: the sub-agent named `reviewer` of an
+    /// installed agent builder. The program calls it for each one it finds, as it does
+    /// `register_builder_instance`.
+    // spec: ordin-desktop/components/AuthoringService#AB-SA-2
     pub fn register_reviewer_instance(&self, instance: AgentInstanceId) {
         lock(&self.reviewers).insert(instance);
     }
@@ -342,6 +344,10 @@ fn run_output(view: &BuilderRunView) -> ToolOutput {
             "round": view.round, "round_cap": view.round_cap,
             "authority": view.authority, "strategy": view.strategy,
             "plan": view.plan, "redraft": view.redraft, "open_failures": view.open_failures,
+            // AB-SA-2: while the round waits for its review, the builder delegates to its
+            // sub-agent `reviewer` with this run's id.
+            // spec: ordin-desktop/components/AuthoringService#AB-SA-2
+            "next": (view.status == RunStatus::Reviewing).then_some("review"),
         })),
     }
 }

@@ -1,7 +1,7 @@
 //! Row 3.44 behind `authoring` (plan 44 FU-007): the program's side of the Authoring Service — the
-//! workspace's results folder (`ResultsFolders`), the builder reviewer's run over the Ordin Host
-//! (`ReviewerRuns`, OrdinHost.md OH-DC-8), the Checker over a round's parts (`PartChecks`), and the
-//! registration of the agent builder's instances with the `authoring` tool provider.
+//! workspace's results folder (`ResultsFolders`), the Checker over a round's parts (`PartChecks`),
+//! and the registration of the agent builder's instances, and of each one's sub-agent `reviewer`,
+//! with the `authoring` tool provider.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -13,14 +13,13 @@ use ordin_agent_model::{
 };
 use ordin_authoring::{
     AuthoringError, AuthoringToolProvider, BuilderRuns, CheckFailure, Interviews, PartChecks,
-    ResultsFolders, ReviewerRuns, StartingVocabulary,
+    ResultsFolders, StartingVocabulary,
 };
 use ordin_catalogue::CatalogueService;
 use ordin_checker::{Checker, Severity};
 use ordin_files::FileService;
-use ordin_host::{OrdinHost, ReviewerRunRequest};
 use ordin_package_catalogue::PackageCatalogue;
-use ordin_types::{RunId, WorkspaceId};
+use ordin_types::WorkspaceId;
 use ordin_workspaces::{WorkspaceListFilter, WorkspaceService};
 
 /// The agent builder's WorkspaceProfile identifier in the bundled catalogue (AuthoringService.md
@@ -145,36 +144,6 @@ impl ResultsFolders for DesktopResultsFolders {
     }
 }
 
-/// `ReviewerRuns` over `OrdinHost::add_reviewer_run` (OH-DC-8). Any refusal is the reviewer not
-/// starting, which the service turns into `ReviewerUnavailable` (AB-19).
-pub struct DesktopReviewerRuns {
-    pub host: Arc<OrdinHost>,
-}
-
-#[async_trait::async_trait]
-impl ReviewerRuns for DesktopReviewerRuns {
-    async fn add_reviewer_run(
-        &self,
-        workspace: WorkspaceId,
-        brief: String,
-    ) -> Result<RunId, AuthoringError> {
-        self.host
-            .add_reviewer_run(ReviewerRunRequest {
-                workspace_id: workspace,
-                brief,
-            })
-            .await
-            .map_err(|e| {
-                tracing::warn!(
-                    component = "desktop",
-                    code = e.code().as_str(),
-                    "authoring.reviewer_not_started"
-                );
-                AuthoringError::StoreFailed
-            })
-    }
-}
-
 /// `PartChecks` over the Checker: each written part goes through `check_part` with the vocabulary the
 /// round's own vocabulary parts declare; a failure-severity finding fails the part on that check.
 // spec: ordin-desktop/components/AuthoringService#AB-16a
@@ -240,7 +209,15 @@ async fn register_builders(provider: &AuthoringToolProvider, packages: &PackageC
         Ok(agents) => agents
             .iter()
             .filter(|a| a.agent_identifier == AGENT_BUILDER_IDENTIFIER)
-            .for_each(|a| provider.register_builder_instance(a.instance.id)),
+            .for_each(|a| {
+                provider.register_builder_instance(a.instance.id);
+                // AB-SA-2: the reviewer's tools go to the builder's sub-agent named `reviewer`.
+                // spec: ordin-desktop/components/AuthoringService#AB-SA-2
+                a.sub_agents
+                    .iter()
+                    .filter(|s| s.name == "reviewer")
+                    .for_each(|s| provider.register_reviewer_instance(s.agent_instance_id));
+            }),
         Err(error) => tracing::warn!(
             component = "desktop",
             code = error.code,

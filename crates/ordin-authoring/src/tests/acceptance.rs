@@ -709,9 +709,14 @@ async fn criterion_13_the_reviewer_is_independent_and_cannot_write() {
             "needs_verdicts"
         ])
     );
-    // The reviewer's brief went to its own run, not the builder's session.
-    let started = j.reviewer.started.lock().expect("lock").clone();
-    assert_eq!(started.len(), 1);
+    // AB-SA-2: the builder is told to ask its reviewer; the verdicts reach it only through the
+    // run's state.
+    // spec: ordin-desktop/components/AuthoringService#AB-SA-2
+    let state = j
+        .builder("builder_run_state", json!({ "run": run["run"] }))
+        .await
+        .expect("state");
+    assert_eq!(state["next"], "review");
 }
 
 // Criterion 14 (waiver): only the person's action waives a criterion, and the report lists it; no

@@ -1494,7 +1494,6 @@ impl ModuleRunner {
             checks: Arc::new(DesktopPartChecks {
                 checker: earlier(&self.modules.checker, row)?,
             }),
-            reviewer: Arc::new(DesktopReviewerRuns { host: host.clone() }),
             vocabulary: Arc::new(DesktopStartingVocabulary {
                 catalogue: earlier(&self.modules.catalogue, row)?,
             }),

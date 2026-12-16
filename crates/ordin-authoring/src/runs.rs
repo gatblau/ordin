@@ -29,17 +29,6 @@ pub const COLD_REVIEW_ROUNDS: u8 = 2;
 /// The file a settled run writes beside its parts (AB-R-26, AB-22).
 pub const REPORT_FILE: &str = "run-report.md";
 
-/// Starts the builder reviewer's own run (OH-DC-8); implemented by the program over the Ordin
-/// Host's `add_reviewer_run`.
-#[async_trait]
-pub trait ReviewerRuns: Send + Sync {
-    async fn add_reviewer_run(
-        &self,
-        workspace: WorkspaceId,
-        brief: String,
-    ) -> Result<RunId, AuthoringError>;
-}
-
 /// One failing check of the Checker over a round's written parts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CheckFailure {
@@ -265,7 +254,6 @@ pub struct BuilderRunsDeps {
     pub model: Arc<dyn DraftModel>,
     pub formats: Arc<FormatPlugins>,
     pub checks: Arc<dyn PartChecks>,
-    pub reviewer: Arc<dyn ReviewerRuns>,
     pub vocabulary: Arc<dyn StartingVocabulary>,
     pub limits: AuthoringLimits,
     /// AB-19's ten minutes; shorter only in tests.
@@ -1296,7 +1284,10 @@ impl BuilderRuns {
         self.save_detail(id, &detail).await
     }
 
-    /// AB-19: the reviewer's own run, with a time limit; a reviewer that cannot start stops the run.
+    /// AB-SA-2: the round waits for its review. The builder asks its sub-agent `reviewer` through
+    /// `delegate`, naming this run; `builder_run_state` answers `next: "review"` meanwhile. No
+    /// verdict within the time limit stops the run with `ReviewerUnavailable`.
+    // spec: ordin-desktop/components/AuthoringService#AB-SA-2
     async fn review(self: &Arc<Self>, id: BuilderRunId) -> Result<(), AuthoringError> {
         let head = self.head(id).await?;
         sqlx::query("UPDATE builder_runs SET status = 'reviewing', updated_at = ? WHERE id = ?")
@@ -1308,35 +1299,15 @@ impl BuilderRuns {
             .bind(id.to_string())
             .execute(self.pool())
             .await?;
-        let brief = format!(
-            "Judge builder run {id}, round {}. Call review_get_drafts with this run, judge only \
-             against the criteria it lists, then call review_submit_verdicts once.",
-            head.round
-        );
-        match self
-            .deps
-            .reviewer
-            .add_reviewer_run(head.workspace, brief)
-            .await
-        {
-            Ok(run) => {
-                sqlx::query("UPDATE builder_run_detail SET reviewer_run_id = ? WHERE run_id = ?")
-                    .bind(run.to_string())
-                    .bind(id.to_string())
-                    .execute(self.pool())
-                    .await?;
-                let this = Arc::clone(self);
-                let (round, wait) = (head.round, self.deps.reviewer_timeout);
-                tokio::spawn(async move {
-                    tokio::time::sleep(wait).await;
-                    if let Err(e) = this.reviewer_unavailable(id, round).await {
-                        tracing::error!(component = "authoring", run_id = %id, code = e.code(), "authoring.reviewer_timeout_failed");
-                    }
-                });
-                Ok(())
+        let this = Arc::clone(self);
+        let (round, wait) = (head.round, self.deps.reviewer_timeout);
+        tokio::spawn(async move {
+            tokio::time::sleep(wait).await;
+            if let Err(e) = this.reviewer_unavailable(id, round).await {
+                tracing::error!(component = "authoring", run_id = %id, code = e.code(), "authoring.reviewer_timeout_failed");
             }
-            Err(_) => self.reviewer_unavailable(id, head.round).await,
-        }
+        });
+        Ok(())
     }
 
     async fn finish(

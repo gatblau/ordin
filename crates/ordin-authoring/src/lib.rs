@@ -25,8 +25,8 @@ pub use rules::{CheckEntry, CriterionEntry, PlannedPart, StoredVerdict};
 pub use runs::{
     BuilderRunSummary, BuilderRunView, BuilderRuns, BuilderRunsDeps, CheckFailure, Declined,
     Element, PartChecks, ProposalEntry, Redraft, Removed, RemovedReason, ReviewPackage,
-    ReviewerRuns, StartingVocabulary, SubmittedPart, SubmittedVerdict, AGENT, COLD_REVIEW_ROUNDS,
-    DESCRIPTION, REPORT_FILE,
+    StartingVocabulary, SubmittedPart, SubmittedVerdict, AGENT, COLD_REVIEW_ROUNDS, DESCRIPTION,
+    REPORT_FILE,
 };
 pub use secrets::{remove_secrets, SECRET_REMOVED};
 pub use tools::{

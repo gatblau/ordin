@@ -503,30 +503,11 @@ async fn happy_path_the_rendered_description() {
     assert_eq!(std::fs::read_dir(dir).unwrap().count(), 1);
 }
 
-/// Stand-ins for the Ordin Host's reviewer run and the Checker (the real ones are wired by the
-/// program; the fixed catalogue runs for real).
+/// A stand-in for the builder reviewer's session: the run it would carry (AB-SA-2, the builder
+/// delegates to it), and the Checker stand-in below (the fixed catalogue runs for real).
 #[derive(Default)]
 struct Reviewer {
-    started: std::sync::Mutex<Vec<(WorkspaceId, String)>>,
     runs: std::sync::Mutex<Vec<ordin_types::RunId>>,
-    refuse: std::sync::atomic::AtomicBool,
-}
-
-#[async_trait::async_trait]
-impl ReviewerRuns for Reviewer {
-    async fn add_reviewer_run(
-        &self,
-        workspace: WorkspaceId,
-        brief: String,
-    ) -> Result<ordin_types::RunId, AuthoringError> {
-        if self.refuse.load(std::sync::atomic::Ordering::SeqCst) {
-            return Err(AuthoringError::StoreFailed);
-        }
-        let run = ordin_types::RunId::new();
-        self.started.lock().expect("lock").push((workspace, brief));
-        self.runs.lock().expect("lock").push(run);
-        Ok(run)
-    }
 }
 
 impl Reviewer {
@@ -584,7 +565,7 @@ impl StartingVocabulary for Vocabulary {
 impl Env {
     fn runs_with(
         &self,
-        reviewer: Arc<Reviewer>,
+        _reviewer: Arc<Reviewer>,
         limits: AuthoringLimits,
         timeout: std::time::Duration,
     ) -> Result<Arc<BuilderRuns>, AuthoringError> {
@@ -595,7 +576,6 @@ impl Env {
             model: Arc::new(ordin_agent_model::FieldModel),
             formats: Arc::new(ordin_format_plugins::FormatPlugins::builtin()),
             checks: Arc::new(NoFindings),
-            reviewer,
             vocabulary: Arc::new(Vocabulary),
             limits,
             reviewer_timeout: timeout,
