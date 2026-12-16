@@ -1199,3 +1199,129 @@ async fn error_a_first_build_round_with_some_parts_is_refused_and_spends_no_roun
     let after = r.runs.view(run.id).await.unwrap();
     assert_eq!((after.round, after.status), (run.round, run.status));
 }
+
+// ---- AB-MY-1 to AB-MY-3 ----
+
+impl Runs {
+    /// A build run of a complete role description, judged until it passes.
+    async fn passed_build(&self) -> BuilderRunView {
+        let id = self.complete_role("Researcher", &[]).await;
+        let run = self.build(id).await;
+        let reviewing = self.submit_plan(&run).await;
+        let passed = self.judge(&reviewing, &[]).await;
+        assert_eq!(passed.status, RunStatus::Passed);
+        passed
+    }
+}
+
+// Scenario: Happy path — add to my agents
+// spec: ordin-desktop/components/AuthoringService#AB-MY-1
+#[tokio::test]
+async fn happy_path_add_to_my_agents() {
+    let r = Runs::new().await;
+    let passed = r.passed_build().await;
+    let added = r
+        .runs
+        .add_to_my_agents(passed.id, r.env.workspace)
+        .await
+        .expect("added");
+    assert!(added.instance.is_some());
+    let folders = r.env.my_agents.added.lock().unwrap().clone();
+    assert_eq!(folders, vec![std::path::PathBuf::from(&passed.folder)]);
+    let installed = r.env.my_agents.installed.lock().unwrap().clone();
+    assert_eq!(installed, vec![(r.env.workspace, added.agent)]);
+}
+
+// spec: ordin-desktop/components/AuthoringService#AB-MY-1
+#[tokio::test]
+async fn edge_an_add_the_person_finishes_on_the_agents_page() {
+    let r = Runs::new().await;
+    let passed = r.passed_build().await;
+    *r.env.my_agents.answer.lock().unwrap() = super::MyAgentsAnswer::FinishOnPage;
+    let added = r
+        .runs
+        .add_to_my_agents(passed.id, r.env.workspace)
+        .await
+        .expect("added");
+    assert_eq!(added.instance, None);
+}
+
+// Scenario: Error — the run has not passed
+// spec: ordin-desktop/components/AuthoringService#AB-MY-1
+#[tokio::test]
+async fn error_add_to_my_agents_before_the_run_passed() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Researcher", &[]).await;
+    let run = r.build(id).await;
+    assert_eq!(run.status, RunStatus::Drafting);
+    let error = r
+        .runs
+        .add_to_my_agents(run.id, r.env.workspace)
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "AUTHR_RUN_NOT_SETTLED");
+    assert!(r.env.my_agents.added.lock().unwrap().is_empty(), "nothing is written");
+}
+
+// spec: ordin-desktop/components/AuthoringService#AB-MY-1
+#[tokio::test]
+async fn error_add_to_my_agents_from_another_workspace() {
+    let r = Runs::new().await;
+    let passed = r.passed_build().await;
+    let error = r
+        .runs
+        .add_to_my_agents(passed.id, ordin_types::WorkspaceId::new())
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "AUTHR_RUN_NOT_SETTLED");
+    assert!(r.env.my_agents.added.lock().unwrap().is_empty());
+}
+
+// spec: ordin-desktop/components/AuthoringService#AB-MY-1
+#[tokio::test]
+async fn error_the_catalogue_refuses_the_agent() {
+    let r = Runs::new().await;
+    let passed = r.passed_build().await;
+    *r.env.my_agents.answer.lock().unwrap() = super::MyAgentsAnswer::Refused;
+    let error = r
+        .runs
+        .add_to_my_agents(passed.id, r.env.workspace)
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "AUTHR_FIELDS_INVALID");
+    assert!(r.env.my_agents.installed.lock().unwrap().is_empty());
+}
+
+// spec: ordin-desktop/components/AuthoringService#AB-MY-1
+#[tokio::test]
+async fn error_writing_my_agents_fails() {
+    let r = Runs::new().await;
+    let passed = r.passed_build().await;
+    *r.env.my_agents.answer.lock().unwrap() = super::MyAgentsAnswer::WriteFailed;
+    let error = r
+        .runs
+        .add_to_my_agents(passed.id, r.env.workspace)
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "AUTHR_STORE_FAILED");
+}
+
+// spec: ordin-desktop/components/AuthoringService#AB-MY-3
+#[tokio::test]
+async fn a_passed_builds_report_says_where_to_add_it() {
+    let r = Runs::new().await;
+    let passed = r.passed_build().await;
+    assert!(
+        passed
+            .report
+            .ends_with("Add it with **Add to my agents** on the run's screen.\n"),
+        "{}",
+        passed.report
+    );
+    let on_disk =
+        std::fs::read_to_string(std::path::Path::new(&passed.folder).join(REPORT_FILE)).unwrap();
+    assert!(on_disk.contains("**Add to my agents**"));
+    let id = r.complete_role("Second", &[]).await;
+    let drafting = r.build(id).await;
+    assert!(!drafting.report.contains("Add to my agents"));
+}

@@ -417,6 +417,13 @@ pub fn render_report(f: &ReportFacts<'_>) -> String {
         out.push_str("None.\n");
     }
     out.push_str(&format!("\n## Where it is\n\n{}\n", f.folder));
+    // AB-MY-3: a passed build or fix says where the person adds it.
+    // spec: ordin-desktop/components/AuthoringService#AB-MY-3
+    if f.status == RunStatus::Passed
+        && matches!(f.operation, BuilderOperation::Build | BuilderOperation::Fix)
+    {
+        out.push_str("\nAdd it with **Add to my agents** on the run's screen.\n");
+    }
     out
 }
 

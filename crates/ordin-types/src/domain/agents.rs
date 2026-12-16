@@ -203,6 +203,9 @@ pub enum RepositorySource {
     /// One folder's `agents/` of a team's repository (CatalogueService.md CAT-TA-1).
     // spec: ordin-desktop/components/CatalogueService#CAT-TA-1
     Team,
+    /// The person's own *My agents*, on this computer with no remote (CatalogueService.md CAT-MY-1).
+    // spec: ordin-desktop/components/CatalogueService#CAT-MY-1
+    Local,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -583,6 +583,7 @@ with_minutes! { $; }
 // spec: ordin-desktop/components/ServiceApi#SVC-AB-2
 // spec: ordin-desktop/components/ServiceApi#SVC-AB-5
 // spec: ordin-desktop/components/ServiceApi#SVC-AB-7
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-8
 #[cfg(feature = "authoring")]
 with_minutes! {
     $;
@@ -593,6 +594,7 @@ with_minutes! {
     authoring waive authoring_waive => ::ordin_service_api::commands::builder::WaiveInput => ::ordin_service_api::commands::builder::BuilderRunView, Any, Change, Interactive;
     authoring accept_proposal authoring_accept_proposal => ::ordin_service_api::commands::builder::AcceptProposalInput => ::ordin_service_api::commands::builder::BuilderRunView, Any, Change, Interactive;
     authoring save_description authoring_save_description => ::ordin_service_api::commands::builder::SaveDescriptionInput => ::ordin_service_api::commands::SavedCopy, Local, Change, WaitsForPerson;
+    authoring add_to_my_agents authoring_add_to_my_agents => ::ordin_service_api::commands::builder::AddToMyAgentsInput => ::ordin_service_api::commands::builder::AddedAgent, Local, Change, Interactive;
     ordin return_to_ordin ordin_return_to_ordin => ::ordin_service_api::commands::builder::OrdinReturnToOrdinInput => ::ordin_service_api::Done, Any, Change, Interactive;
     ordin held_conversation ordin_held_conversation => ::ordin_service_api::commands::builder::OrdinHeldConversationInput => ::ordin_service_api::commands::builder::HeldConversationView, Any, Read, Interactive;
 }

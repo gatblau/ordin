@@ -29,7 +29,7 @@ pub struct CatalogueDeps {
 
 /// Module `catalogue`: migration 1 is the Data Model, migration 2 the Jira place type (ADR-106),
 /// migration 3 the bundled catalogue's digest (CAT-BND-1), migration 4 the team agent sources
-/// (CAT-TA-7).
+/// (CAT-TA-7), migration 5 sub-agent-only agents (CAT-SA-1), migration 6 *My agents* (CAT-MY-1).
 /// `postgres` is empty (SA-RECON-06).
 // spec: ordin-desktop/components/CatalogueService#SA-RECON-05
 pub fn migrations() -> ModuleMigrations {
@@ -55,6 +55,8 @@ pub fn migrations() -> ModuleMigrations {
                 "sub-agent-only agents",
                 include_str!("sql/sqlite_v5.sql"),
             ),
+            // spec: ordin-desktop/components/CatalogueService#CAT-MY-1
+            (6, "my agents", include_str!("sql/sqlite_v6.sql")),
         ],
         postgres: &[],
     }

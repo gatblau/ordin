@@ -12,8 +12,8 @@ use ordin_agent_model::{
     SourceScope, VocabularySet,
 };
 use ordin_authoring::{
-    AuthoringError, AuthoringToolProvider, BuilderRuns, CheckFailure, Interviews, PartChecks,
-    ResultsFolders, StartingVocabulary,
+    AuthoringError, AuthoringToolProvider, BuilderRuns, CheckFailure, Interviews, LocalAgents,
+    PartChecks, ResultsFolders, StartingVocabulary,
 };
 use ordin_catalogue::CatalogueService;
 use ordin_checker::{Checker, Severity};
@@ -148,6 +148,74 @@ impl DesktopResultsFolders {
 impl ResultsFolders for DesktopResultsFolders {
     fn results_folder(&self, workspace: WorkspaceId) -> Option<PathBuf> {
         lock(&self.folders).get(&workspace).cloned()
+    }
+}
+
+/// `LocalAgents` over the Catalogue Service's *My agents* (CatalogueService.md CAT-MY-3, CAT-MY-4)
+/// and the Package Catalogue's `add` (AuthoringService.md AB-MY-1). A catalogue refusal is
+/// `AUTHR_FIELDS_INVALID` at `agent` with its code and detail; a retryable failure (a write that
+/// failed) is `AUTHR_STORE_FAILED`. An add the Package Catalogue answers with anything but a ready
+/// agent, or with the agent already in the workspace (whose update it then offers), is `None`: the
+/// person finishes it on the agent's page.
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-4
+// spec: ordin-desktop/components/AuthoringService#AB-MY-1
+pub struct DesktopLocalAgents {
+    pub catalogue: Arc<CatalogueService>,
+    pub packages: Arc<PackageCatalogue>,
+    pub projects: Arc<ordin_projects::ProjectService>,
+    pub localisation: Arc<ordin_localisation::Localisation>,
+}
+
+/// A coded failure of a dependency as the Authoring Service reports it (AB-MY-1).
+fn local_failure(code: &str, retryable: bool, detail: &str) -> AuthoringError {
+    if retryable {
+        return AuthoringError::StoreFailed;
+    }
+    AuthoringError::FieldsInvalidAt {
+        at: "agent".to_owned(),
+        reason: if detail.is_empty() {
+            code.to_owned()
+        } else {
+            format!("{code}: {detail}")
+        },
+    }
+}
+
+#[async_trait::async_trait]
+impl LocalAgents for DesktopLocalAgents {
+    async fn add(&self, folder: &Path) -> Result<ordin_types::PartId, AuthoringError> {
+        self.catalogue
+            .add_local_agent(folder)
+            .await
+            .map_err(|e| local_failure(e.code, e.retryable, &e.detail))
+    }
+
+    async fn install(
+        &self,
+        workspace: WorkspaceId,
+        agent: ordin_types::PartId,
+    ) -> Result<Option<ordin_types::AgentInstanceId>, AuthoringError> {
+        use ordin_package_catalogue::{AddAgentInput, AddOutcome};
+        use ordin_types::CodedError;
+        // As the Service API fills `agents.add`: the workspace's languages and the interface locale.
+        let workspace_languages = self
+            .projects
+            .workspace_languages(workspace)
+            .await
+            .map_err(|e| local_failure(e.code(), e.retryable(), ""))?;
+        let input = AddAgentInput {
+            workspace_id: workspace,
+            agent,
+            workspace_languages,
+            interface_locale: self.localisation.active().locale,
+            choices: Vec::new(),
+        };
+        match self.packages.add(input).await {
+            Ok(AddOutcome::Ready { agent }) => Ok(Some(agent.instance.id)),
+            Ok(_) => Ok(None),
+            Err(e) if e.code == "PKG_ALREADY_ADDED" => Ok(None),
+            Err(e) => Err(local_failure(e.code, e.retryable, "")),
+        }
     }
 }
 

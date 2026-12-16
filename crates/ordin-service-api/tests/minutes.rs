@@ -24,7 +24,8 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // 531 with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9).
     // Eight more with `authoring` (SVC-AB-1, SVC-AB-2, SVC-AB-5); nine with
     // authoring.save_description (SVC-AB-7).
-    let builder = if cfg!(feature = "authoring") { 9 } else { 0 };
+    // Ten with authoring.add_to_my_agents (SVC-AB-8).
+    let builder = if cfg!(feature = "authoring") { 10 } else { 0 };
     assert_eq!(CATALOGUE.len(), 531 + builder);
     let rows: Vec<_> = CATALOGUE.iter().filter(|m| m.module == "minutes").collect();
     assert_eq!(rows.len(), 20);
@@ -57,7 +58,8 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // 509 once it is retired (SVC-TW-SY-7); 511 with team_knowledge.minutes_shared and share_minutes
     // (SVC-TW-SY-9).
     // authoring.save_description waits for the person (SVC-AB-7), so it is not interactive.
-    let interactive_builder = if cfg!(feature = "authoring") { 8 } else { 0 };
+    // authoring.add_to_my_agents is interactive (SVC-AB-8).
+    let interactive_builder = if cfg!(feature = "authoring") { 9 } else { 0 };
     assert_eq!(interactive, 511 + interactive_builder);
 }
 

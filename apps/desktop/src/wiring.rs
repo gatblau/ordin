@@ -1503,6 +1503,13 @@ impl ModuleRunner {
                 catalogue: earlier(&self.modules.catalogue, row)?,
             }),
             limits,
+            // spec: ordin-desktop/components/AuthoringService#AB-MY-1
+            local_agents: Arc::new(DesktopLocalAgents {
+                catalogue: earlier(&self.modules.catalogue, row)?,
+                packages: packages.clone(),
+                projects: earlier(&self.modules.projects, row)?,
+                localisation: earlier(&self.modules.localisation, row)?,
+            }),
             reviewer_timeout: ordin_authoring::AuthoringLimits::REVIEWER_TIMEOUT,
         })
         .map_err(|_| refused())?;

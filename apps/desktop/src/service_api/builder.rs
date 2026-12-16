@@ -2,7 +2,8 @@
 //! (row 3.44) and the Ordin Host. Compiled only with the `authoring` switch; a build without it has
 //! none of these rows, so none of these methods is reached.
 //!
-//! `authoring.waive`, `authoring.accept_proposal` and `ordin.return_to_ordin` are person-only
+//! `authoring.waive`, `authoring.accept_proposal`, `authoring.add_to_my_agents` and
+//! `ordin.return_to_ordin` are person-only
 //! (`PERSON_ONLY_COMMANDS`): no tool, workflow step or block action names them.
 
 #[cfg(feature = "authoring")]
@@ -212,6 +213,25 @@ mod built {
                 .await
                 .map_err(|e| self.authoring_error(e))?;
             self.run_view(view)
+        }
+
+        /// **Add to my agents** (SVC-AB-8): the Authoring Service's `add_to_my_agents` for the
+        /// workspace's run; its errors pass through as AB-MY-1 gives them.
+        // spec: ordin-desktop/components/ServiceApi#SVC-AB-8
+        pub(crate) async fn ab_add_to_my_agents(
+            &self,
+            input: api::AddToMyAgentsInput,
+        ) -> Result<api::AddedAgent, ServiceError> {
+            let added = self
+                .authoring()?
+                .runs
+                .add_to_my_agents(RunId(input.run_id.0), input.workspace_id)
+                .await
+                .map_err(|e| self.authoring_error(e))?;
+            Ok(api::AddedAgent {
+                agent: added.agent,
+                instance: added.instance,
+            })
         }
 
         /// **Back to Ordin**: `OH_CONVERSATION_NOT_HELD` passes through, permanent (SVC-AB-2).

@@ -23,8 +23,8 @@ pub use interview::{
 pub use render::render;
 pub use rules::{CheckEntry, CriterionEntry, PlannedPart, StoredVerdict};
 pub use runs::{
-    BuilderRunSummary, BuilderRunView, BuilderRuns, BuilderRunsDeps, CheckFailure, Declined,
-    Element, PartChecks, ProposalEntry, Redraft, Removed, RemovedReason, ReviewPackage,
+    AddedAgent, BuilderRunSummary, BuilderRunView, BuilderRuns, BuilderRunsDeps, CheckFailure,
+    Declined, Element, LocalAgents, PartChecks, ProposalEntry, Redraft, Removed, RemovedReason, ReviewPackage,
     StartingVocabulary, SubmittedPart, SubmittedVerdict, AGENT, COLD_REVIEW_ROUNDS, DESCRIPTION,
     REPORT_FILE,
 };

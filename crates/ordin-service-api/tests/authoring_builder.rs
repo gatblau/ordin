@@ -119,3 +119,17 @@ fn contract_saving_an_interview_is_local_and_waits_for_the_person() {
     let schema = serde_json::to_string(&json_schemas()).unwrap();
     assert!(schema.contains("SaveDescriptionInput"));
 }
+
+// SVC-AB-8: adding a passed run to My agents is a local change, interactive, and the person's alone.
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-8
+#[cfg(feature = "authoring")]
+#[test]
+fn contract_adding_to_my_agents_is_local_interactive_and_person_only() {
+    let meta = command("authoring.add_to_my_agents").expect("in the catalogue");
+    assert_eq!(meta.scope, Scope::Local);
+    assert_eq!(meta.effect, Effect::Change);
+    assert_eq!(meta.budget, Budget::Interactive);
+    assert!(PERSON_ONLY_COMMANDS.contains(&"authoring.add_to_my_agents"));
+    let schema = serde_json::to_string(&json_schemas()).unwrap();
+    assert!(schema.contains("AddToMyAgentsInput"));
+}

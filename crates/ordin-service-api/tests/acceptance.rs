@@ -32,8 +32,9 @@ use support::*;
 // Eight more with `authoring` (the six builder rows, ordin.return_to_ordin and ordin.held_conversation,
 // SVC-AB-1, SVC-AB-2, SVC-AB-5).
 // Nine with `authoring`: eight (SVC-AB-1, SVC-AB-2, SVC-AB-5) and authoring.save_description (SVC-AB-7).
+// Ten with authoring.add_to_my_agents (SVC-AB-8).
 const ROWS: usize = (if cfg!(feature = "minutes") { 531 } else { 511 })
-    + if cfg!(feature = "authoring") { 9 } else { 0 };
+    + if cfg!(feature = "authoring") { 10 } else { 0 };
 
 fn approval_press() -> Value {
     json!({"card_ref": "q8Zt3VxN0pLk2mRb7sYw1A", "decision": "approve"})

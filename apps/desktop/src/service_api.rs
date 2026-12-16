@@ -2097,6 +2097,11 @@ macro_rules! answer {
         let _ = $ctx;
         $api.ab_save_description($input).await
     }};
+    // spec: ordin-desktop/components/ServiceApi#SVC-AB-8
+    ($api:expr, $ctx:expr, $input:expr, authoring_add_to_my_agents) => {{
+        let _ = $ctx;
+        $api.ab_add_to_my_agents($input).await
+    }};
     ($api:expr, $ctx:expr, $input:expr, ordin_return_to_ordin) => {{
         let _ = $ctx;
         $api.ab_return_to_ordin($input).await

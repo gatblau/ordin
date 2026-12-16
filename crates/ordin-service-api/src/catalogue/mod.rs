@@ -309,6 +309,10 @@ pub const PERSON_ONLY_COMMANDS: &[&str] = &[
     "authoring.waive",
     #[cfg(feature = "authoring")]
     "authoring.accept_proposal",
+    // spec: ordin-desktop/components/ServiceApi#SVC-AB-8
+    // The builder never installs (AB-R-51): the person presses Add to my agents.
+    #[cfg(feature = "authoring")]
+    "authoring.add_to_my_agents",
 ];
 
 /// The command groups (`CommandMeta.module` names) every build of a program answers (ADR-114, *Command

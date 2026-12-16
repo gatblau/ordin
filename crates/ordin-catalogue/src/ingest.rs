@@ -217,7 +217,9 @@ impl CatalogueService {
         // spec: ordin-desktop/components/CatalogueService#CAT-TA-6
         // A team row whose format folder is absent is ingested as empty: no parts,
         // `format_version` '', no error and not CAT_FORMAT_CHANGED.
-        if row.team_folder.is_some() && files.is_empty() {
+        // spec: ordin-desktop/components/CatalogueService#CAT-MY-2
+        // *My agents* before its first agent is empty in the same way.
+        if (row.team_folder.is_some() || crate::local::is_local(row)) && files.is_empty() {
             self.write_commit(row, commit, git_backed, "", &[], &[])
                 .await?;
             self.notify(CatalogueNotice::RepositoryUpdated {

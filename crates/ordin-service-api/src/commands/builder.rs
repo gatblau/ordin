@@ -234,6 +234,27 @@ pub struct SaveDescriptionInput {
     pub description_id: DescriptionId,
 }
 
+/// `authoring.add_to_my_agents`: a passed build or fix run of the workspace is added to *My agents*
+/// and to the workspace (SVC-AB-8; AuthoringService.md AB-MY-1).
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-8
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct AddToMyAgentsInput {
+    pub workspace_id: WorkspaceId,
+    pub run_id: BuilderRunId,
+}
+
+/// `authoring.add_to_my_agents`: the agent's part in *My agents*, and its instance in the
+/// workspace; `instance` is absent when the person finishes the add on the agent's page (SVC-AB-8).
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-8
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct AddedAgent {
+    pub agent: ordin_types::PartId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instance: Option<ordin_types::AgentInstanceId>,
+}
+
 /// `ordin.return_to_ordin`: **Back to Ordin** (SVC-AB-2).
 // spec: ordin-desktop/components/ServiceApi#SVC-AB-2
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -279,6 +300,7 @@ no_rules!(
     WaiveInput,
     AcceptProposalInput,
     SaveDescriptionInput,
+    AddToMyAgentsInput,
     OrdinReturnToOrdinInput,
     OrdinHeldConversationInput,
 );
@@ -319,6 +341,22 @@ mod tests {
         assert_eq!(value["operation"], "build_skill");
         assert!(value.get("stop_reason").is_none());
         assert!(value.get("description").is_none());
+    }
+
+    // spec: ordin-desktop/components/ServiceApi#SVC-AB-8
+    #[test]
+    fn an_add_to_my_agents_input_refuses_unknown_fields() {
+        let ok: AddToMyAgentsInput = serde_json::from_value(serde_json::json!({
+            "workspace_id": RUN, "run_id": RUN
+        }))
+        .unwrap();
+        assert_eq!(ok.run_id.0.to_string(), RUN);
+        assert!(
+            serde_json::from_value::<AddToMyAgentsInput>(serde_json::json!({
+                "workspace_id": RUN, "run_id": RUN, "folder": "/tmp/x"
+            }))
+            .is_err()
+        );
     }
 
     #[test]

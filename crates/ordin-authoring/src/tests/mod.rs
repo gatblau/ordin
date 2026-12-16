@@ -44,6 +44,59 @@ struct Env {
     store: Datastore,
     interviews: Arc<Interviews>,
     workspace: WorkspaceId,
+    my_agents: Arc<MyAgents>,
+}
+
+/// How the `LocalAgents` stand-in answers (AB-MY-1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum MyAgentsAnswer {
+    #[default]
+    Installed,
+    /// The Package Catalogue asks a pack choice or a trust question.
+    FinishOnPage,
+    /// The catalogue refuses the folder.
+    Refused,
+    /// Writing *My agents* fails.
+    WriteFailed,
+}
+
+/// A stand-in for *My agents* and the Package Catalogue: records each folder added and each
+/// install, and answers as set.
+#[derive(Default)]
+struct MyAgents {
+    answer: std::sync::Mutex<MyAgentsAnswer>,
+    added: std::sync::Mutex<Vec<std::path::PathBuf>>,
+    installed: std::sync::Mutex<Vec<(WorkspaceId, ordin_types::PartId)>>,
+}
+
+#[async_trait::async_trait]
+impl LocalAgents for MyAgents {
+    async fn add(&self, folder: &Path) -> Result<ordin_types::PartId, AuthoringError> {
+        match *self.answer.lock().unwrap() {
+            MyAgentsAnswer::Refused => {
+                return Err(AuthoringError::FieldsInvalidAt {
+                    at: "agent".to_owned(),
+                    reason: "CAT_LOCAL_AGENT_INVALID: 0 agents in the folder, not one".to_owned(),
+                })
+            }
+            MyAgentsAnswer::WriteFailed => return Err(AuthoringError::StoreFailed),
+            _ => {}
+        }
+        self.added.lock().unwrap().push(folder.to_path_buf());
+        Ok(ordin_types::PartId::new())
+    }
+
+    async fn install(
+        &self,
+        workspace: WorkspaceId,
+        agent: ordin_types::PartId,
+    ) -> Result<Option<ordin_types::AgentInstanceId>, AuthoringError> {
+        self.installed.lock().unwrap().push((workspace, agent));
+        Ok(match *self.answer.lock().unwrap() {
+            MyAgentsAnswer::FinishOnPage => None,
+            _ => Some(ordin_types::AgentInstanceId::new()),
+        })
+    }
 }
 
 impl Env {
@@ -72,6 +125,7 @@ impl Env {
             interviews: Arc::new(Interviews::new(pool, limits, folder)),
             store,
             workspace: WorkspaceId::new(),
+            my_agents: Arc::new(MyAgents::default()),
             dir,
         }
     }
@@ -592,6 +646,7 @@ impl Env {
             checks: Arc::new(NoFindings),
             vocabulary: Arc::new(Vocabulary),
             limits,
+            local_agents: self.my_agents.clone(),
             reviewer_timeout: timeout,
         })
     }

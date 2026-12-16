@@ -212,6 +212,8 @@ pub(super) static REGISTRY: [RegistryEntry; 2254] = [
     RegistryEntry { code: "CAT_FORMAT_CHANGED", owner_crate: "ordin-catalogue", http_status: None, retryable: false, sentence_id: "cat-format-changed" },
     RegistryEntry { code: "CAT_FORMAT_UNKNOWN", owner_crate: "ordin-catalogue", http_status: Some(200), retryable: false, sentence_id: "cat-format-unknown" },
     RegistryEntry { code: "CAT_LIFECYCLE_UNKNOWN", owner_crate: "ordin-catalogue", http_status: Some(200), retryable: false, sentence_id: "cat-lifecycle-unknown" },
+    RegistryEntry { code: "CAT_LOCAL_AGENT_INVALID", owner_crate: "ordin-catalogue", http_status: Some(200), retryable: false, sentence_id: "cat-local-agent-invalid" },
+    RegistryEntry { code: "CAT_LOCAL_WRITE_FAILED", owner_crate: "ordin-catalogue", http_status: Some(200), retryable: true, sentence_id: "cat-local-write-failed" },
     RegistryEntry { code: "CAT_MERGE_UNSIGNED", owner_crate: "ordin-catalogue", http_status: Some(200), retryable: false, sentence_id: "cat-merge-unsigned" },
     RegistryEntry { code: "CAT_NAME_INVALID", owner_crate: "ordin-catalogue", http_status: Some(200), retryable: false, sentence_id: "cat-name-invalid" },
     RegistryEntry { code: "CAT_NO_READ_ACCESS", owner_crate: "ordin-catalogue", http_status: Some(200), retryable: false, sentence_id: "cat-no-read-access" },

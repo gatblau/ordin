@@ -458,3 +458,103 @@ mod private_folder_tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 }
+
+/// The author and committer of every commit in *My agents* (CatalogueService.md CAT-MY-3): the
+/// person's own git identity is not used.
+fn ordin_signature() -> Result<git2::Signature<'static>, git2::Error> {
+    git2::Signature::now("Ordin", "")
+}
+
+/// Makes the repository of *My agents* at `path` when it is not there (CAT-MY-2): the folder with
+/// mode `0700`, `git init` on `branch` and an empty first commit. An intact repository is left as
+/// it is.
+pub(crate) fn init_local(path: &Path, branch: &str) -> Result<(), String> {
+    if clone_is_intact(path) {
+        return Ok(());
+    }
+    let text = |e: git2::Error| e.message().to_owned();
+    create_private_folder(path).map_err(|e| e.to_string())?;
+    let mut options = git2::RepositoryInitOptions::new();
+    options.initial_head(branch);
+    let repo = Repository::init_opts(path, &options).map_err(text)?;
+    let tree = {
+        let mut index = repo.index().map_err(text)?;
+        let id = index.write_tree().map_err(text)?;
+        repo.find_tree(id).map_err(text)?
+    };
+    let signature = ordin_signature().map_err(text)?;
+    repo.commit(
+        Some(&format!("refs/heads/{branch}")),
+        &signature,
+        &signature,
+        "My agents",
+        &tree,
+        &[],
+    )
+    .map_err(text)?;
+    repo.set_head(&format!("refs/heads/{branch}"))
+        .map_err(text)?;
+    Ok(())
+}
+
+/// The commit `refs/heads/<branch>` of a repository with no remote (CAT-MY-2): nothing is fetched.
+pub(crate) fn local_head(path: &Path, branch: &str) -> Result<String, String> {
+    let text = |e: git2::Error| e.message().to_owned();
+    let repo = Repository::open(path).map_err(text)?;
+    let id = repo
+        .refname_to_id(&format!("refs/heads/{branch}"))
+        .map_err(text)?;
+    Ok(id.to_string())
+}
+
+/// Writes `files` (repository-relative, '/'-separated paths) into the working tree of `path` over
+/// the tip of `branch` and commits them as one commit with `message`; files of other paths stay.
+/// Returns the new commit.
+pub(crate) fn commit_files(
+    path: &Path,
+    branch: &str,
+    files: &BTreeMap<String, Vec<u8>>,
+    message: &str,
+) -> Result<String, String> {
+    let text = |e: git2::Error| e.message().to_owned();
+    let repo = Repository::open(path).map_err(text)?;
+    let reference = format!("refs/heads/{branch}");
+    let parent = repo
+        .find_reference(&reference)
+        .and_then(|r| r.peel_to_commit())
+        .map_err(text)?;
+    let mut index = repo.index().map_err(text)?;
+    index.read_tree(&parent.tree().map_err(text)?).map_err(text)?;
+    for (relative, bytes) in files {
+        let mut target = path.to_path_buf();
+        for segment in relative.split('/') {
+            target = target.join(segment);
+        }
+        if let Some(folder) = target.parent() {
+            std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(&target, bytes).map_err(|e| e.to_string())?;
+        index.add_path(Path::new(relative)).map_err(text)?;
+    }
+    index.write().map_err(text)?;
+    let tree_id = index.write_tree().map_err(text)?;
+    let tree = repo.find_tree(tree_id).map_err(text)?;
+    let signature = ordin_signature().map_err(text)?;
+    let commit = repo
+        .commit(
+            Some(&reference),
+            &signature,
+            &signature,
+            message,
+            &tree,
+            &[&parent],
+        )
+        .map_err(text)?;
+    Ok(commit.to_string())
+}
+
+/// Moves `branch` back to `commit` and checks that commit out: a commit the catalogue refused
+/// leaves no trace in *My agents* (CAT-MY-3).
+pub(crate) fn reset_branch(path: &Path, branch: &str, commit: &str) -> Result<(), String> {
+    checkout_commit(path, branch, commit)
+}

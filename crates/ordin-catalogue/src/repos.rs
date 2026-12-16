@@ -549,6 +549,18 @@ impl CatalogueService {
             commit: None,
             code: Some(code),
         };
+        // spec: ordin-desktop/components/CatalogueService#CAT-MY-2
+        // *My agents* reads its own branch; it has no remote and nothing is fetched.
+        if crate::local::is_local(row) {
+            let (path, branch) = (PathBuf::from(&row.clone_path), row.protected_branch.clone());
+            let head =
+                tokio::task::spawn_blocking(move || git::local_head(&path, &branch)).await;
+            let head = match head {
+                Ok(Ok(head)) => head,
+                _ => return refused("CAT_FETCH_FAILED"),
+            };
+            return self.read_head(row, head).await;
+        }
         let github = Arc::clone(&self.inner.deps.github);
         let handle = tokio::runtime::Handle::current();
         let (host, repository, branch) = (
@@ -597,6 +609,18 @@ impl CatalogueService {
                 }
             }
             Ok(Err(GitFailure::Other(_))) | Err(_) => return refused("CAT_FETCH_FAILED"),
+        };
+        self.read_head(row, head).await
+    }
+
+    /// §C3–§C5: the head a fetch found, checked and ingested.
+    async fn read_head(&self, row: &RepoRow, head: String) -> FetchRun {
+        let refused = |code: &'static str| FetchRun {
+            result: FetchResult::CommitRefused {
+                reason_code: code.to_owned(),
+            },
+            commit: None,
+            code: Some(code),
         };
         if row.last_fetched_commit.as_deref() == Some(head.as_str()) {
             return FetchRun {
@@ -1057,10 +1081,11 @@ impl CatalogueService {
         }
         // spec: ordin-desktop/components/CatalogueService#CAT-LIM-1
         // Profile and person rows count alike; the probe is left in place so the person can add it
-        // after removing one of their own.
+        // after removing one of their own. *My agents* counts against no limit (CAT-MY-1).
+        // spec: ordin-desktop/components/CatalogueService#CAT-MY-1
         let read: i64 = sqlx::query(
             "SELECT COUNT(*) AS n FROM agent_repositories \
-             WHERE state IN ('named','cloned') AND id <> ?1 AND source <> 'team'",
+             WHERE state IN ('named','cloned') AND id <> ?1 AND source NOT IN ('team','local')",
         )
         .bind(BUNDLED_REPOSITORY_ID.to_string())
         .fetch_one(self.pool()?)
@@ -1182,6 +1207,10 @@ impl CatalogueService {
     ) -> Result<Option<AgentRepository>, CatalogueError> {
         let rows = read_repos(self.pool()?).await?;
         let found = match reference {
+            // spec: ordin-desktop/components/CatalogueService#CAT-MY-1
+            AgentRepositoryRef::Address(address) if address == crate::local::LOCAL_ADDRESS => rows
+                .into_iter()
+                .find(|r| crate::local::is_local(r) && r.is_read()),
             AgentRepositoryRef::ProfileKey(key) if key == "ordin" => {
                 rows.into_iter().find(|r| r.is_bundled())
             }
@@ -1238,6 +1267,12 @@ impl CatalogueService {
         let row = self.repo(id).await?;
         if row.is_bundled() {
             return Ok(AgentRepositoryRef::ProfileKey("ordin".to_owned()));
+        }
+        // spec: ordin-desktop/components/CatalogueService#CAT-MY-1
+        if crate::local::is_local(&row) {
+            return Ok(AgentRepositoryRef::Address(
+                crate::local::LOCAL_ADDRESS.to_owned(),
+            ));
         }
         // spec: ordin-desktop/components/CatalogueService#CAT-TA-2
         if let Some(address) = team_address_of(&row) {

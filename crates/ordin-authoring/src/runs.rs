@@ -10,7 +10,7 @@ use async_trait::async_trait;
 use ordin_agent_model::{DraftModel, ModelPart, PartKind};
 use ordin_format_plugins::{AgentFormat, FormatError, FormatPlugins, ReadRequest, VocabularySet};
 use ordin_types::time::Timestamp;
-use ordin_types::{RunId, WorkspaceId};
+use ordin_types::{AgentInstanceId, PartId, RunId, WorkspaceId};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sqlx::{Row, SqlitePool};
@@ -48,6 +48,31 @@ pub trait PartChecks: Send + Sync {
         folder: &Path,
         parts: &[ModelPart],
     ) -> Result<Vec<CheckFailure>, AuthoringError>;
+}
+
+/// AB-MY-1: *My agents* and the workspace's agents, as the program gives them (CatalogueService.md
+/// CAT-MY-3; the Package Catalogue's `add`). A catalogue refusal is `AUTHR_FIELDS_INVALID` at
+/// `agent` with its code and detail; a failed write is `AUTHR_STORE_FAILED`.
+// spec: ordin-desktop/components/AuthoringService#AB-MY-1
+#[async_trait]
+pub trait LocalAgents: Send + Sync {
+    /// Commits the agent in `folder` to *My agents* and returns its WorkspaceProfile's part.
+    async fn add(&self, folder: &Path) -> Result<PartId, AuthoringError>;
+    /// Adds `agent` to `workspace`; `None` when the person must finish it on the agent's page (a
+    /// pack choice or a trust question).
+    async fn install(
+        &self,
+        workspace: WorkspaceId,
+        agent: PartId,
+    ) -> Result<Option<AgentInstanceId>, AuthoringError>;
+}
+
+/// `BuilderRuns::add_to_my_agents` (AB-MY-1).
+// spec: ordin-desktop/components/AuthoringService#AB-MY-1
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AddedAgent {
+    pub agent: PartId,
+    pub instance: Option<AgentInstanceId>,
 }
 
 /// One element of a part and the evidence it traces to, or its gap (AB-R-56).
@@ -262,6 +287,8 @@ pub struct BuilderRunsDeps {
     pub checks: Arc<dyn PartChecks>,
     pub vocabulary: Arc<dyn StartingVocabulary>,
     pub limits: AuthoringLimits,
+    /// AB-MY-1: where a passed run's agent is added.
+    pub local_agents: Arc<dyn LocalAgents>,
     /// AB-19's ten minutes; shorter only in tests.
     pub reviewer_timeout: std::time::Duration,
 }
@@ -1209,6 +1236,37 @@ impl BuilderRuns {
                                        "status": status, "round": round, "round_cap": cap }))
             })
             .collect()
+    }
+
+    /// AB-MY-1: a passed build or fix of `workspace` is committed to *My agents* and added to the
+    /// workspace. Anything else is `AUTHR_RUN_NOT_SETTLED` and nothing is written.
+    // spec: ordin-desktop/components/AuthoringService#AB-MY-1
+    pub async fn add_to_my_agents(
+        &self,
+        run: BuilderRunId,
+        workspace: WorkspaceId,
+    ) -> Result<AddedAgent, AuthoringError> {
+        let head = self.head(run).await?;
+        if head.workspace != workspace
+            || !matches!(
+                head.operation,
+                BuilderOperation::Build | BuilderOperation::Fix
+            )
+            || head.status != RunStatus::Passed
+        {
+            return Err(AuthoringError::RunNotSettled {
+                status: head.status.as_str().to_owned(),
+            });
+        }
+        let agent = self.deps.local_agents.add(&head.folder).await?;
+        let instance = self.deps.local_agents.install(workspace, agent).await?;
+        tracing::info!(
+            component = "authoring",
+            run_id = %run,
+            installed = instance.is_some(),
+            "authoring.added_to_my_agents"
+        );
+        Ok(AddedAgent { agent, instance })
     }
 
     pub async fn workspace_of(&self, id: BuilderRunId) -> Result<WorkspaceId, AuthoringError> {

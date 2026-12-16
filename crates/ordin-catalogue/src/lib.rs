@@ -15,6 +15,7 @@ mod git;
 mod ingest;
 mod library;
 mod lifecycle;
+mod local;
 mod partsource;
 mod repos;
 mod service;

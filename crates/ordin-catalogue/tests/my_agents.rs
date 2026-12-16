@@ -1,0 +1,229 @@
+//! The person's own *My agents* repository (CatalogueService.md CAT-MY-1 to CAT-MY-4): one test
+//! per Gherkin scenario of the CAT-MY amendment and one per error row.
+
+mod support;
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use ordin_catalogue::AgentRepositoryRef;
+use ordin_types::domain::agents::{AgentFormat, AgentRepositoryState, PartKind, RepositorySource};
+use support::*;
+
+const AGENT: &str = "urn:ordin:acme:workspaces:deep-research";
+
+/// A builder run's folder: `models/` holding `files` (whose paths start with `models/`).
+fn run_folder(env: &Env, name: &str, files: &BTreeMap<String, Vec<u8>>) -> PathBuf {
+    let folder = env.dir.0.join("runs").join(name);
+    for (path, bytes) in files {
+        let target = folder.join(path);
+        std::fs::create_dir_all(target.parent().expect("parent")).expect("folder");
+        std::fs::write(target, bytes).expect("file");
+    }
+    std::fs::create_dir_all(folder.join("models")).expect("models");
+    folder
+}
+
+fn commits(clone: &Path) -> usize {
+    let repo = git2::Repository::open(clone).expect("my agents");
+    let mut walk = repo.revwalk().expect("walk");
+    walk.push_head().expect("head");
+    walk.count()
+}
+
+fn clone_of(env: &Env) -> PathBuf {
+    env.dir.0.join("catalogue/clones/local/my-agents")
+}
+
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-1
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-2
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-3
+#[tokio::test(flavor = "multi_thread")]
+async fn happy_path_a_built_agent_is_added() {
+    let env = Env::new(&[]).await;
+    let folder = run_folder(&env, "one", &agents_repo(&["deep-research"]));
+    let part = env
+        .service
+        .add_local_agent(&folder)
+        .await
+        .expect("added");
+    let repo = env.service.my_agents().await.expect("my agents");
+    assert_eq!(repo.source, RepositorySource::Local);
+    assert_eq!(repo.display_name, "My agents");
+    assert_eq!((repo.host.as_str(), repo.repository.as_str()), ("local", "my-agents"));
+    assert_eq!(repo.protected_branch, "main");
+    assert_eq!(repo.format, AgentFormat::Ordin);
+    assert_eq!(repo.state, AgentRepositoryState::Cloned);
+    assert!(!repo.person_can_publish && !repo.person_can_curate);
+    // The empty first commit, then the agent's.
+    assert_eq!(commits(&clone_of(&env)), 2);
+    let found = env
+        .service
+        .find_part(repo.id, PartKind::WorkspaceProfile, AGENT, None)
+        .await
+        .expect("the agent");
+    assert_eq!(found.part.id, part);
+    let listed = env.service.list_repositories().await.expect("list");
+    let mine = listed
+        .iter()
+        .find(|r| r.repository.id == repo.id)
+        .expect("listed in Settings");
+    assert_eq!(mine.agent_count, 1);
+    assert!(!mine.set_by_company);
+    let reference = env.service.repository_ref(repo.id).await.expect("ref");
+    assert_eq!(
+        reference,
+        AgentRepositoryRef::Address("local:my-agents".to_owned())
+    );
+    let back = env
+        .service
+        .repository_by_ref(&reference)
+        .await
+        .expect("by ref")
+        .expect("found");
+    assert_eq!(back.id, repo.id);
+}
+
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-2
+#[tokio::test(flavor = "multi_thread")]
+async fn edge_my_agents_is_made_once() {
+    let env = Env::new(&[]).await;
+    let first = env.service.my_agents().await.expect("made");
+    let second = env.service.my_agents().await.expect("again");
+    assert_eq!(first.id, second.id);
+    assert_eq!(commits(&clone_of(&env)), 1);
+    assert_eq!(
+        env.count("SELECT COUNT(*) FROM agent_repositories WHERE source = 'local'")
+            .await,
+        1
+    );
+    // Fetching it reads its own head and contacts no remote.
+    let outcomes = env.service.fetch_now(Some(first.id)).await.expect("fetch");
+    assert_eq!(outcomes.len(), 1);
+    assert!(outcomes[0].commit.is_some());
+}
+
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-3
+#[tokio::test(flavor = "multi_thread")]
+async fn edge_the_same_agent_again() {
+    let env = Env::new(&[]).await;
+    let folder = run_folder(&env, "first", &agents_repo(&["deep-research"]));
+    env.service.add_local_agent(&folder).await.expect("first");
+    let repo = env.service.my_agents().await.expect("my agents");
+    let before = env
+        .service
+        .find_part(repo.id, PartKind::WorkspaceProfile, AGENT, None)
+        .await
+        .expect("the agent")
+        .part
+        .commit;
+    let mut files = agents_repo(&[]);
+    let (path, bytes) = agent_file("deep-research", "Deep research reads sources. It writes a report.");
+    files.insert(path, bytes);
+    let folder = run_folder(&env, "second", &files);
+    env.service.add_local_agent(&folder).await.expect("second");
+    assert_eq!(commits(&clone_of(&env)), 3);
+    let after = env
+        .service
+        .find_part(repo.id, PartKind::WorkspaceProfile, AGENT, None)
+        .await
+        .expect("the agent")
+        .part
+        .commit;
+    assert_ne!(before, after);
+}
+
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-3
+#[tokio::test(flavor = "multi_thread")]
+async fn error_no_profile() {
+    let env = Env::new(&[]).await;
+    let folder = run_folder(&env, "none", &agents_repo(&[]));
+    let error = env
+        .service
+        .add_local_agent(&folder)
+        .await
+        .expect_err("no profile");
+    assert_eq!(error.code, "CAT_LOCAL_AGENT_INVALID");
+    assert!(!error.retryable);
+    assert!(!clone_of(&env).exists(), "nothing is committed");
+}
+
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-3
+#[tokio::test(flavor = "multi_thread")]
+async fn error_more_than_one_profile() {
+    let env = Env::new(&[]).await;
+    let folder = run_folder(&env, "two", &agents_repo(&["one-agent", "two-agent"]));
+    let error = env
+        .service
+        .add_local_agent(&folder)
+        .await
+        .expect_err("two profiles");
+    assert_eq!(error.code, "CAT_LOCAL_AGENT_INVALID");
+}
+
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-3
+#[tokio::test(flavor = "multi_thread")]
+async fn error_a_part_the_format_refuses_is_named() {
+    let env = Env::new(&[]).await;
+    let mut files = agents_repo(&["deep-research"]);
+    files.insert(
+        "models/@acme/rules/broken.md".to_owned(),
+        b"---\napiVersion: ai.enterprise/v1\nkind: rule\nmetadata: [not, a, map]\n---\nBody.\n".to_vec(),
+    );
+    let folder = run_folder(&env, "broken", &files);
+    let error = env
+        .service
+        .add_local_agent(&folder)
+        .await
+        .expect_err("refused part");
+    assert_eq!(error.code, "CAT_LOCAL_AGENT_INVALID");
+    assert!(error.detail.contains("models/@acme/rules/broken"), "{}", error.detail);
+}
+
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-3
+#[tokio::test(flavor = "multi_thread")]
+async fn error_more_than_five_hundred_files() {
+    let env = Env::new(&[]).await;
+    let mut files = agents_repo(&["deep-research"]);
+    for n in 0..501 {
+        files.insert(format!("models/@acme/notes/n{n}.md"), b"x".to_vec());
+    }
+    let folder = run_folder(&env, "big", &files);
+    let error = env
+        .service
+        .add_local_agent(&folder)
+        .await
+        .expect_err("too large");
+    assert_eq!(error.code, "CAT_AGENT_TOO_LARGE");
+}
+
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-3
+#[tokio::test(flavor = "multi_thread")]
+async fn error_writing_my_agents_fails() {
+    let env = Env::new(&[]).await;
+    // A file where the clone's folder must go: the folder cannot be made.
+    let clones = env.dir.0.join("catalogue/clones");
+    std::fs::create_dir_all(&clones).expect("clones");
+    std::fs::write(clones.join("local"), b"in the way").expect("file");
+    let folder = run_folder(&env, "blocked", &agents_repo(&["deep-research"]));
+    let error = env
+        .service
+        .add_local_agent(&folder)
+        .await
+        .expect_err("write failed");
+    assert_eq!(error.code, "CAT_LOCAL_WRITE_FAILED");
+    assert!(error.retryable);
+}
+
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-1
+#[tokio::test(flavor = "multi_thread")]
+async fn edge_my_agents_cannot_be_removed() {
+    let env = Env::new(&[]).await;
+    let repo = env.service.my_agents().await.expect("my agents");
+    let error = env
+        .service
+        .remove_repository(repo.id)
+        .await
+        .expect_err("not removable");
+    assert_eq!(error.code, "AREPO_REMOVE_NOT_OWN");
+}

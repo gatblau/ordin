@@ -347,3 +347,41 @@ async fn another_workspaces_interview_is_not_found() {
     );
     assert!(shell.proposed.lock().unwrap().is_empty());
 }
+
+// SVC-AB-8: a run that is not the workspace's passed build or fix adds nothing; the Authoring
+// Service's own code comes back.
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-8
+#[tokio::test]
+async fn adding_an_unknown_run_to_my_agents_is_refused() {
+    let dir = TempDir::new("authoring-my-agents");
+    let runner = wire_all(&dir).await;
+    let workspace = runner
+        .modules
+        .workspaces
+        .clone()
+        .unwrap()
+        .create("Suppliers".to_owned())
+        .await
+        .expect("workspace");
+    let api = api(&runner);
+    let refused = call(
+        &api,
+        "authoring.add_to_my_agents",
+        json!({
+            "workspace_id": workspace.id.to_string(),
+            "run_id": "0193a0f1-1111-7222-8333-444455556666",
+        }),
+    )
+    .await
+    .expect_err("no such run");
+    assert!(refused.starts_with("AUTHR_"), "{refused}");
+    let catalogue = runner.modules.catalogue.clone().expect("catalogue");
+    let mine = catalogue
+        .list_repositories()
+        .await
+        .expect("list")
+        .into_iter()
+        .filter(|r| r.repository.source == ordin_types::domain::agents::RepositorySource::Local)
+        .count();
+    assert_eq!(mine, 0, "My agents is not made");
+}
