@@ -460,9 +460,9 @@ mod private_folder_tests {
 }
 
 /// The author and committer of every commit in *My agents* (CatalogueService.md CAT-MY-3): the
-/// person's own git identity is not used.
+/// person's own git identity is not used. Git needs an e-mail address; this one names no mailbox.
 fn ordin_signature() -> Result<git2::Signature<'static>, git2::Error> {
-    git2::Signature::now("Ordin", "")
+    git2::Signature::now("Ordin", "ordin@localhost")
 }
 
 /// Makes the repository of *My agents* at `path` when it is not there (CAT-MY-2): the folder with
