@@ -83,3 +83,19 @@ fn error_an_import_only_format_is_not_writable() {
     assert_eq!(refused.code(), "FMT_WRITE_UNSUPPORTED");
     assert_eq!(format_error(refused).code(), "AUTHR_FORMAT_NOT_WRITABLE");
 }
+
+// spec: ordin-desktop/components/AuthoringService#AB-PF-3
+#[test]
+fn a_part_the_format_refuses_is_named_not_called_a_store_fault() {
+    let refused = format_error(ordin_format_plugins::FormatError::PartInvalid {
+        identifier: "system-role".to_owned(),
+        code: "starting_vocabulary_missing".to_owned(),
+    });
+    assert_eq!(refused.code(), "AUTHR_FIELDS_INVALID");
+    assert!(!refused.retryable());
+    let crate::error::AuthoringError::FieldsInvalidAt { at, reason } = refused else {
+        panic!("not named");
+    };
+    assert_eq!(at, "part system-role");
+    assert!(reason.contains("vocabulary"), "{reason}");
+}

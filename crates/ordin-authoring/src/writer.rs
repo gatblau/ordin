@@ -69,6 +69,21 @@ impl PartWriter {
 pub(crate) fn format_error(error: FormatError) -> AuthoringError {
     match error {
         FormatError::WriteUnsupported { .. } => AuthoringError::FormatNotWritable,
+        // A part the format cannot write is the builder's to correct, so it is named (AB-PF-2).
+        // spec: ordin-desktop/components/AuthoringService#AB-PF-3
+        FormatError::PartInvalid { identifier, code } => {
+            let reason = if code == "starting_vocabulary_missing" {
+                "it cites a category, class or audience role this workspace has no vocabulary for; \
+                 leave those fields empty or use the built-in terms"
+                    .to_owned()
+            } else {
+                format!("the format cannot write it ({code})")
+            };
+            AuthoringError::FieldsInvalidAt {
+                at: format!("part {identifier}"),
+                reason,
+            }
+        }
         other => {
             tracing::error!(
                 component = "authoring",

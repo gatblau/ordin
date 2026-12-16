@@ -1494,3 +1494,18 @@ Feature: Forms and named refusals (AB-PF-1, AB-PF-2)
 ## Amendment 2026-12-16 — The builder finds a saved interview itself (AB-LS-1) (user decision 2026-12-16)
 
 - **AB-LS-1 Listing the interviews.** The builder's session is offered `interview_list()`, which takes no arguments (any argument is refused with `AUTHR_FIELDS_INVALID`). It answers the calling session's workspace's descriptions, latest first, as `authoring.descriptions` reads them: `description`, `kind`, `title`, `status`, `updated_at`, and `open_runs`, the description's builder runs whose status is `drafting` or `reviewing` (`run`, `operation`, `status`, `round`, `round_cap`), latest first. Its description tells the builder to call it before asking the person for an id. It reads only; it changes no description or run. `INTERVIEW_TOOLS` names it last.
+
+## Amendment 2026-12-16 — A part the format cannot write is named (AB-PF-3) (user report 2026-12-16; Approved 2026-12-16)
+
+> *Found on macOS, 2026-12-16:* `builder_submit_parts` failed twice with `AUTHR_STORE_FAILED` and no detail; the log showed `FMT_PART_INVALID` from the format plug-in, so the builder took a fault in its parts for a fault in the store. Amends AB-PF-2.
+
+- **AB-PF-3 Format refusals.** When the format plug-in refuses a part (`FMT_PART_INVALID`), the call fails with `AUTHR_FIELDS_INVALID`, not retryable, `<at>` = `part <id>`. For `starting_vocabulary_missing` the reason says the part cites a category, class or audience role the workspace has no vocabulary for; any other code gives `the format cannot write it (<code>)`. `AUTHR_STORE_FAILED` stays for datastore and file faults only.
+
+```gherkin
+Feature: Format refusals are named (AB-PF-3)
+  Scenario: Error — a part cites a vocabulary the workspace lacks
+    Given a build run in round 1
+    When the builder submits a part whose metadata cites a category with no vocabulary
+    Then the call fails with AUTHR_FIELDS_INVALID naming the part and the missing vocabulary
+    And the round and status are unchanged
+```
