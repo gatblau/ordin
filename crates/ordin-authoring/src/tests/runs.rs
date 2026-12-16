@@ -472,7 +472,9 @@ async fn the_run_gives_the_form_of_each_planned_kind() {
     for planned in &run.plan {
         let kind = serde_json::to_value(planned.kind).unwrap();
         assert!(
-            forms.get(kind.as_str().unwrap()).is_some_and(|f| f.is_object()),
+            forms
+                .get(kind.as_str().unwrap())
+                .is_some_and(|f| f.is_object()),
             "{kind}"
         );
     }

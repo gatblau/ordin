@@ -619,7 +619,10 @@ impl BuilderRuns {
                 let names: Vec<&str> = head.detail.plan.iter().map(|p| p.name.as_str()).collect();
                 return Err(refuse(
                     &part.part,
-                    format!("not in the run's plan; the plan's parts are {}", names.join(", ")),
+                    format!(
+                        "not in the run's plan; the plan's parts are {}",
+                        names.join(", ")
+                    ),
                 ));
             };
             if planned.kind != part.kind {
@@ -1133,6 +1136,30 @@ impl BuilderRuns {
                     round: store(u8::try_from(round))?,
                     updated_at: ts(&at)?,
                 })
+            })
+            .collect()
+    }
+
+    /// AB-LS-1: the workspace's runs still drafting or reviewing, latest first.
+    // spec: ordin-desktop/components/AuthoringService#AB-LS-1
+    pub async fn open_runs(&self, workspace: WorkspaceId) -> Result<Vec<Value>, AuthoringError> {
+        let rows = sqlx::query(
+            "SELECT id, description_id, operation, status, round, round_cap FROM builder_runs \
+             WHERE workspace_id = ? AND status IN ('drafting','reviewing') ORDER BY updated_at DESC, id",
+        )
+        .bind(workspace.to_string())
+        .fetch_all(self.pool())
+        .await?;
+        rows.iter()
+            .map(|row| {
+                let id: String = row.try_get("id")?;
+                let description: Option<String> = row.try_get("description_id")?;
+                let operation: String = row.try_get("operation")?;
+                let status: String = row.try_get("status")?;
+                let round: i64 = row.try_get("round")?;
+                let cap: i64 = row.try_get("round_cap")?;
+                Ok(serde_json::json!({ "run": id, "description": description, "operation": operation,
+                                       "status": status, "round": round, "round_cap": cap }))
             })
             .collect()
     }

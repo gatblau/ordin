@@ -37,7 +37,7 @@ pub const MAX_ARGUMENT_CHARS: usize = 16_384;
 const FILE_FIELDS: [&str; 4] = ["content", "file", "files", "body_text"];
 
 /// The interview tools of the agent builder's session (AB-1 to AB-12).
-pub const INTERVIEW_TOOLS: [&str; 7] = [
+pub const INTERVIEW_TOOLS: [&str; 8] = [
     "interview_start",
     "interview_state",
     "interview_record",
@@ -45,6 +45,7 @@ pub const INTERVIEW_TOOLS: [&str; 7] = [
     "interview_add_document",
     "interview_refused",
     "description_get",
+    "interview_list",
 ];
 
 /// The builder-run tools of the agent builder's session (AB-11, AB-13 to AB-17).
@@ -256,12 +257,33 @@ impl AuthoringToolProvider {
                     structured: Some(json!({ "state": state, "markdown": render(&state) })),
                 })
             }
+            // spec: ordin-desktop/components/AuthoringService#AB-LS-1
+            "interview_list" => {
+                let _: ListArgs = parse(arguments)?;
+                let open = self.runs.open_runs(ctx.workspace_id).await?;
+                let items: Vec<Value> = self
+                    .interviews
+                    .descriptions(ctx.workspace_id)
+                    .await?
+                    .into_iter()
+                    .map(|d| {
+                        let runs: Vec<&Value> = open
+                            .iter()
+                            .filter(|r| r["description"] == json!(d.id))
+                            .collect();
+                        json!({ "description": d.id, "kind": d.kind, "title": d.title,
+                                "status": d.status, "updated_at": d.updated_at, "open_runs": runs })
+                    })
+                    .collect();
+                Ok(ToolOutput {
+                    text: format!("{} saved interview(s) in this workspace.", items.len()),
+                    structured: Some(json!({ "interviews": items })),
+                })
+            }
             "cold_review_start" => {
                 let a: DescriptionArgs = parse(arguments)?;
                 let id = self.owned(ctx, a.description).await?;
-                Ok(self.run_output(
-                    &self.runs.cold_review(ctx.workspace_id, id).await?,
-                ))
+                Ok(self.run_output(&self.runs.cold_review(ctx.workspace_id, id).await?))
             }
             "builder_run_start" => {
                 let a: RunStartArgs = parse(arguments)?;
@@ -281,9 +303,7 @@ impl AuthoringToolProvider {
             "builder_submit_parts" => {
                 let a: SubmitArgs = parse(arguments)?;
                 let id = self.own_run(ctx, a.run).await?;
-                Ok(self.run_output(
-                    &self.runs.submit_parts(id, a.parts, a.declined).await?,
-                ))
+                Ok(self.run_output(&self.runs.submit_parts(id, a.parts, a.declined).await?))
             }
             "builder_run_state" => {
                 let a: RunArgs = parse(arguments)?;
@@ -426,6 +446,11 @@ struct StartArgs {
     #[serde(default)]
     resume: Option<DescriptionId>,
 }
+
+/// `interview_list` takes no arguments.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ListArgs {}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -634,6 +659,13 @@ fn interview_specs() -> Vec<ToolSpec> {
             "description_get(description: id)",
             "Can read a saved description.",
         ),
+        tool(
+            "interview_list",
+            "This workspace's saved interviews, latest first, with any unfinished build. Use it before asking for an id.",
+            schema(json!({}), &[]),
+            "interview_list()",
+            "Can list the interviews saved in this workspace.",
+        ),
     ]
 }
 
@@ -753,6 +785,7 @@ impl ToolProvider for AuthoringToolProvider {
         match key.tool.as_str() {
             "interview_start" => typed::<StartArgs>(arguments),
             "interview_state" | "description_get" => typed::<DescriptionArgs>(arguments),
+            "interview_list" => typed::<ListArgs>(arguments),
             "interview_record" => typed::<RecordArgs>(arguments),
             "interview_confirm" | "interview_refused" => typed::<SectionArgs>(arguments),
             "interview_add_document" => typed::<DocumentArgs>(arguments),

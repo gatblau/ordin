@@ -285,6 +285,25 @@ async fn error_a_description_of_another_workspace_is_not_found() {
     );
 }
 
+// AB-LS-1: the builder finds a saved interview without being given its id.
+#[tokio::test]
+async fn interview_list_finds_the_saved_interviews_without_an_id() {
+    let t = Tools::new().await;
+    let id = t.start().await;
+    let got = t.call("interview_list", json!({})).await.expect("list");
+    let items = got["interviews"].as_array().expect("interviews");
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["description"], json!(id));
+    assert_eq!(items[0]["title"], json!("Release manager"));
+    assert_eq!(items[0]["open_runs"], json!([]));
+    assert_eq!(
+        t.call("interview_list", json!({ "x": 1 }))
+            .await
+            .unwrap_err(),
+        "AUTHR_FIELDS_INVALID"
+    );
+}
+
 #[tokio::test]
 async fn description_get_returns_the_rendered_text() {
     let t = Tools::new().await;

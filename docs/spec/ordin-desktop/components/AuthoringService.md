@@ -1490,3 +1490,7 @@ Feature: Forms and named refusals (AB-PF-1, AB-PF-2)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-16 — The builder finds a saved interview itself (AB-LS-1) (user decision 2026-12-16)
+
+- **AB-LS-1 Listing the interviews.** The builder's session is offered `interview_list()`, which takes no arguments (any argument is refused with `AUTHR_FIELDS_INVALID`). It answers the calling session's workspace's descriptions, latest first, as `authoring.descriptions` reads them: `description`, `kind`, `title`, `status`, `updated_at`, and `open_runs`, the description's builder runs whose status is `drafting` or `reviewing` (`run`, `operation`, `status`, `round`, `round_cap`), latest first. Its description tells the builder to call it before asking the person for an id. It reads only; it changes no description or run. `INTERVIEW_TOOLS` names it last.
