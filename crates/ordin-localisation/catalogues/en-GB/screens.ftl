@@ -86,6 +86,7 @@ screen-approval = Approval
 screen-document = Document
 screen-run = Progress
 run-screen-asked = Asked: { $brief }
+run-screen-waiting-sub-agents = Waiting for { $n } of its own agents to finish.
 run-screen-show-all = Show all
 run-screen-show-less = Show less
 run-screen-show-request = Show full request

@@ -41,6 +41,7 @@ GATE_REMOTE="${RELEASE_GATE_REMOTE:-server}"
 # spec: ordin-desktop/phase-5-playbook#PB-REL-32
 GATE="${RELEASE_GATE:-evidence}"
 case "$GATE" in evidence|local|none) ;; *) die "RELEASE_GATE must be evidence, local or none (it is ${GATE}). Nothing was built." ;; esac
+# spec: ordin-desktop/phase-5-playbook#PB-SA-1
 CHANNEL="${RELEASE_CHANNEL:-test}"
 case "$CHANNEL" in test|real) ;; *) die "RELEASE_CHANNEL must be test or real" ;; esac
 [ "$GATE" != none ] || [ "$CHANNEL" = test ] \
@@ -98,6 +99,7 @@ export TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 export TAURI_SIGNING_PRIVATE_KEY=\$HOME/.ordin-release-key
 export RELEASE_GATE_REMOTE='$GATE_REMOTE'
 export RELEASE_GATE='$GATE'
+# PB-SA-1: release-build adds the authoring switch for the test feed and never for the real one.
 export RELEASE_CHANNEL='$CHANNEL'
 cd '$REPO'
 git checkout -q -f '$COMMIT'

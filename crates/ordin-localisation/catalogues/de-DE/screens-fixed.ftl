@@ -1146,6 +1146,7 @@ documents-row-changed-by = { $place } · geändert { $date } von { $who }
 
 agents-choose-in-tree = Wählen Sie unter Agenten in der Seitenleiste einen Agenten, um zu sehen, was er tut.
 agent-page-what = Was er tut
+agent-page-comes-with = Kommt mit: { $names }
 agent-page-tasks = Letzte Aufgaben
 agent-page-no-tasks = In diesem Arbeitsbereich hat er noch keine Aufgaben erledigt.
 agent-page-task-line = { $date } · { $state }

@@ -137,6 +137,10 @@
       <h3>{t('agent-page-what')}</h3>
       <p>{page.madeOf.what_it_does}</p>
     {/if}
+    <!-- PackageCatalogue.md PKG-SA-5: the agents that come and go with this one. -->
+    {#if page.agent !== null && (page.agent.sub_agents ?? []).length > 0}
+      <p class="comes-with">{t('agent-page-comes-with', { names: (page.agent.sub_agents ?? []).map((s) => s.display_name).join(', ') })}</p>
+    {/if}
 
     {#if update !== null && answers(backend, 'agents.accept_update') && answers(backend, 'agents.decline_update')}
       <div class="update" role="group" aria-label={t('agent-update-heading', { agent: name })}>

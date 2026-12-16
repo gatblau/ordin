@@ -125,7 +125,18 @@ export ORDIN_MEMORY_MODELS_MANIFEST="$MODELS_MANIFEST"
 github_app_env
 microsoft_app_env
 
-note "step 2: building the installers for $PLATFORM"
+# PB-SA-1, DSK-SA-2: a build for the test feed has the agent builder (the `authoring` switch); a
+# build for the real feed never has it.
+# spec: ordin-desktop/phase-5-playbook#PB-SA-1
+# spec: ordin-desktop/components/OrdinDesktop#DSK-SA-2
+CHANNEL="${RELEASE_CHANNEL:-test}"
+case "$CHANNEL" in
+  test) FEATURES=(--features authoring) ;;
+  real) FEATURES=() ;;
+  *) die "RELEASE_CHANNEL must be test or real" ;;
+esac
+
+note "step 2: building the installers for $PLATFORM ($CHANNEL feed)"
 # spec: ordin-desktop/phase-5-playbook#PB-REL-25
 if [ "$IS_MAC" = 0 ]; then stage_windows_runtime 2>&1 | tee -a "$LOG"; fi
 if [ "$CROSS" = 1 ]; then
@@ -135,7 +146,8 @@ if [ "$CROSS" = 1 ]; then
   env PATH="$XPATH" XWIN_ACCEPT_LICENSE=1 XWIN_CACHE_DIR="$XWIN_CACHE" \
     make -C "$ROOT" desktop-build-inputs-windows 2>&1 | tee -a "$LOG"
   (cd "$ROOT/apps/desktop" && env PATH="$XPATH" XWIN_ACCEPT_LICENSE=1 XWIN_CACHE_DIR="$XWIN_CACHE" \
-    cargo tauri build --config "$CONFIG" --runner cargo-xwin --target "$WINDOWS_TRIPLE" --bundles nsis) 2>&1 | tee -a "$LOG"
+    cargo tauri build --config "$CONFIG" --runner cargo-xwin --target "$WINDOWS_TRIPLE" --bundles nsis \
+    ${FEATURES[@]+"${FEATURES[@]}"}) 2>&1 | tee -a "$LOG"
 else
   make -C "$ROOT" desktop-build-inputs 2>&1 | tee -a "$LOG"
   # CI=true makes Tauri's DMG step skip the Finder icon layout, which fails intermittently
@@ -143,7 +155,8 @@ else
   # PB-REL-37: on macOS Tauri builds the app (and its update archive) only; the disk image is made after it.
   ONLY_APP=()
   if [ "$IS_MAC" = 1 ]; then ONLY_APP=(--bundles app); fi
-  (cd "$ROOT/apps/desktop" && CI=true cargo tauri build --config "$CONFIG" ${ONLY_APP[@]+"${ONLY_APP[@]}"}) 2>&1 | tee -a "$LOG"
+  (cd "$ROOT/apps/desktop" && CI=true cargo tauri build --config "$CONFIG" ${ONLY_APP[@]+"${ONLY_APP[@]}"} \
+    ${FEATURES[@]+"${FEATURES[@]}"}) 2>&1 | tee -a "$LOG"
   if [ "$IS_MAC" = 1 ]; then make_dmg "$BUNDLE" "$VERSION" 2>&1 | tee -a "$LOG"; fi
 fi
 

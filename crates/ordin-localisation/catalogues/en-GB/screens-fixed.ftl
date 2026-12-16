@@ -1145,6 +1145,7 @@ documents-row-changed-by = { $place } · changed { $date } by { $who }
 
 agents-choose-in-tree = Choose an agent under Agents in the side tree to see what it does.
 agent-page-what = What it does
+agent-page-comes-with = Comes with: { $names }
 agent-page-tasks = Recent tasks
 agent-page-no-tasks = It hasn't done any tasks in this workspace yet.
 agent-page-task-line = { $date } · { $state }

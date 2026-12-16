@@ -327,6 +327,14 @@
         "from": {
           "type": "string"
         },
+        "sub_agents": {
+          "default": [],
+          "description": "The sub-agents adding the agent adds with it (PackageCatalogue.md PKG-SA-2).",
+          "items": {
+            "$ref": "#/$defs/PreviewSubAgent"
+          },
+          "type": "array"
+        },
         "uses": {
           "items": {
             "$ref": "#/$defs/UsesItem"
@@ -12948,6 +12956,14 @@
         "instance": {
           "$ref": "#/$defs/AgentInstance"
         },
+        "sub_agents": {
+          "default": [],
+          "description": "The direct sub-agents, shown on the agent's card as \"Comes with\" (PKG-SA-5, DSK step 6).",
+          "items": {
+            "$ref": "#/$defs/InstalledSubAgent"
+          },
+          "type": "array"
+        },
         "task_forms": {
           "default": [],
           "description": "One form per task, in the order of `tasks` (PackageCatalogue.md PKG-TF-1).",
@@ -13121,6 +13137,27 @@
         "tasks",
         "part_count",
         "groups"
+      ],
+      "type": "object"
+    },
+    "InstalledSubAgent": {
+      "description": "One direct sub-agent of an installed agent (PackageCatalogue.md PKG-SA-5, restated).",
+      "properties": {
+        "agent_instance_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "display_name": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "display_name",
+        "agent_instance_id"
       ],
       "type": "object"
     },
@@ -21355,6 +21392,22 @@
         }
       ]
     },
+    "PreviewSubAgent": {
+      "description": "One sub-agent an add would add (PackageCatalogue.md PKG-SA-2, restated).",
+      "properties": {
+        "display_name": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "display_name"
+      ],
+      "type": "object"
+    },
     "ProbeRepositoryInput": {
       "additionalProperties": false,
       "properties": {
@@ -25471,6 +25524,13 @@
             }
           ],
           "description": "The task of a task run; `None` for any other origin."
+        },
+        "waiting_for_sub_agents": {
+          "default": 0,
+          "description": "The sub-agents the run waits for in an open `wait_for_sub_agents` call; 0 when it is not\nwaiting (SessionSupervisor.md SUP-SA-2).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
         },
         "workspace_id": {
           "description": "The run's workspace, whatever its origin.",
@@ -29984,6 +30044,14 @@
           "type": "array"
         },
         "command": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "delegated_by": {
+          "description": "The run that delegated this task to a sub-agent (SessionSupervisor.md SUP-SA-1); absent on\nevery earlier task.",
+          "format": "uuid",
           "type": [
             "string",
             "null"

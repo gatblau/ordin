@@ -81,6 +81,8 @@ export interface AddPreview {
   asks: PendingPackChoice[];
   available: Availability;
   from: string;
+  /** The sub-agents adding the agent adds with it (PackageCatalogue.md PKG-SA-2). */
+  sub_agents?: PreviewSubAgent[];
   uses: UsesItem[];
 }
 
@@ -3295,6 +3297,8 @@ export interface InstalledAgent {
   /** The agent's identifier, as `LibraryEntry.part.part.identifier` names it (SVC-AI-1). */
   agent_identifier?: string;
   instance: AgentInstance;
+  /** The direct sub-agents, shown on the agent's card as "Comes with" (PKG-SA-5, DSK step 6). */
+  sub_agents?: InstalledSubAgent[];
   /** One form per task, in the order of `tasks` (PackageCatalogue.md PKG-TF-1). */
   task_forms?: TaskForm[];
   tasks: string[];
@@ -3340,6 +3344,13 @@ export interface InstalledMadeOf {
   /** Command names, for "Its tasks: …". */
   tasks: string[];
   what_it_does: string;
+}
+
+/** One direct sub-agent of an installed agent (PackageCatalogue.md PKG-SA-5, restated). */
+export interface InstalledSubAgent {
+  agent_instance_id: string;
+  display_name: string;
+  name: string;
 }
 
 /** `jira.connect_token`: a pasted API token, checked with `GET /myself`, then kept through Identity. */
@@ -5492,6 +5503,12 @@ export type Preview = ({
   kind: "none";
 });
 
+/** One sub-agent an add would add (PackageCatalogue.md PKG-SA-2, restated). */
+export interface PreviewSubAgent {
+  display_name: string;
+  name: string;
+}
+
 export interface ProbeRepositoryInput {
   /** At most 2,048 bytes. */
   web_address: string;
@@ -6578,6 +6595,8 @@ export interface RunView {
   startup?: StartUpReportItem[] | null;
   /** The task of a task run; `None` for any other origin. */
   task?: (Task | null);
+  /** The sub-agents the run waits for in an open `wait_for_sub_agents` call; 0 when it is not waiting (SessionSupervisor.md SUP-SA-2). */
+  waiting_for_sub_agents?: number;
   /** The run's workspace, whatever its origin. */
   workspace_id: string;
 }
@@ -7749,6 +7768,8 @@ export interface Task {
   arguments: TaskArgument[];
   attached_artefacts: string[];
   command?: string | null;
+  /** The run that delegated this task to a sub-agent (SessionSupervisor.md SUP-SA-1); absent on every earlier task. */
+  delegated_by?: string | null;
   free_text?: string | null;
   id: string;
   requested_at: Timestamp;

@@ -86,6 +86,7 @@ screen-approval = Freigabe
 screen-document = Dokument
 screen-run = Fortschritt
 run-screen-asked = Gefragt: { $brief }
+run-screen-waiting-sub-agents = Wartet, bis { $n } seiner eigenen Agenten fertig sind.
 run-screen-show-all = Alle anzeigen
 run-screen-show-less = Weniger anzeigen
 run-screen-show-request = Vollständige Anfrage anzeigen

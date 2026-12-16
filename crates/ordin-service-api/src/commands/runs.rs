@@ -32,6 +32,11 @@ pub struct RunView {
     // spec: ordin-desktop/components/ServiceApi#SVC-PG-1
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub progress: Option<RunProgressSoFar>,
+    /// The sub-agents the run waits for in an open `wait_for_sub_agents` call; 0 when it is not
+    /// waiting (SessionSupervisor.md SUP-SA-2).
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-2
+    #[serde(default)]
+    pub waiting_for_sub_agents: u32,
 }
 
 /// A run's progress so far, read from the journal for `runs.get` (SVC-PG-1).

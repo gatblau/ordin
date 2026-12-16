@@ -97,6 +97,29 @@ pub struct AddPreview {
     pub uses: Vec<UsesItem>,
     pub asks: Vec<PendingPackChoice>,
     pub available: Availability,
+    /// The sub-agents adding the agent adds with it (PackageCatalogue.md PKG-SA-2).
+    // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-2
+    #[serde(default)]
+    pub sub_agents: Vec<PreviewSubAgent>,
+}
+
+/// One sub-agent an add would add (PackageCatalogue.md PKG-SA-2, restated).
+// spec: ordin-desktop/components/PackageCatalogue#PKG-SA-2
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct PreviewSubAgent {
+    pub name: String,
+    pub display_name: String,
+}
+
+/// One direct sub-agent of an installed agent (PackageCatalogue.md PKG-SA-5, restated).
+// spec: ordin-desktop/components/PackageCatalogue#PKG-SA-5
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct InstalledSubAgent {
+    pub name: String,
+    pub display_name: String,
+    pub agent_instance_id: AgentInstanceId,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -144,6 +167,10 @@ pub struct InstalledAgent {
     // spec: ordin-desktop/components/ServiceApi#SVC-TF-2
     #[serde(default)]
     pub task_forms: Vec<TaskForm>,
+    /// The direct sub-agents, shown on the agent's card as "Comes with" (PKG-SA-5, DSK step 6).
+    // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-5
+    #[serde(default)]
+    pub sub_agents: Vec<InstalledSubAgent>,
 }
 
 /// A task's form (PackageCatalogue.md PKG-TF-1, restated).
