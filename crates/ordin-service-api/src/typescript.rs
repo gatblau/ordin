@@ -40,6 +40,7 @@ const AUTHORING_ROWS: &[&str] = &[
     "authoring.builder_run",
     "authoring.waive",
     "authoring.accept_proposal",
+    "authoring.save_description",
     "ordin.return_to_ordin",
     "ordin.held_conversation",
 ];

@@ -1155,6 +1155,36 @@ agent-page-choice-line = { $kind }: { $label }
 agent-page-choice-fixed = { $kind }: { $label } (set by its maker)
 agent-page-unknown = This agent is no longer in this workspace.
 
+## The Agent builder's interviews (amended 2026-12-16; user decision 2026-12-16; SM-AG-9, SM-AG-10)
+# spec: ordin-desktop/components/ScreensModule#SM-AG-9
+agent-page-interviews = Interviews
+agent-page-no-interviews = No interviews yet.
+agent-page-interview-line = { $title } · { $status } · { $date }
+agent-page-interview-interviewing = interviewing
+agent-page-interview-complete = complete
+agent-page-interview-stopped = stopped
+agent-page-interview-unfinished = Build not finished
+agent-page-interview-section-empty = Nothing yet.
+agent-page-interview-section-identity = Identity
+agent-page-interview-section-responsibilities = Responsibilities
+agent-page-interview-section-triggers-and-inputs = Triggers and inputs
+agent-page-interview-section-outputs = Outputs
+agent-page-interview-section-decisions = Decisions
+agent-page-interview-section-tools-and-systems = Tools and systems
+agent-page-interview-section-hand-offs = Hand-offs
+agent-page-interview-section-rhythm = Rhythm
+agent-page-interview-section-success-measures = Success measures
+agent-page-interview-section-common-failures = Common failures
+agent-page-interview-section-vocabulary = Vocabulary
+agent-page-interview-section-voice = Voice
+agent-page-interview-section-check-commands = Check commands
+agent-page-interview-section-done-check = Done check
+agent-page-interview-section-references = References
+agent-page-interview-section-templates = Templates
+# spec: ordin-desktop/components/ScreensModule#SM-AG-10
+agent-page-interview-save = Save as file
+agent-page-interview-saved = Saved.
+
 ## Dashboards (amended January 2026; user decision; SM-DB-1 to SM-DB-4)
 
 dashboard-keep = Keep as dashboard…

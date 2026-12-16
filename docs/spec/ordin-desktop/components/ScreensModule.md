@@ -10578,3 +10578,36 @@ Feature: SM-AB-7, SM-AB-8
     Then the first row draws "Add it" and the other rows draw none
     And the screen draws no second copy of the first agent's summary
 ```
+
+## Amendment 2026-12-16 — The Agent builder's interviews on its page (SM-AG-9, SM-AG-10) (user decision 2026-12-16; Approved 2026-12-16)
+
+> **Status:** Approved, 2026-12-16 (user decision 2026-12-16). **Mode:** code-evidence. Follows the UX guidelines (`docs/design/ordin-desktop/11-ux-guidelines.md` §4). Counterparts: ServiceApi.md SVC-AB-1, SVC-AB-6, SVC-AB-7.
+
+- **SM-AG-9 The Interviews section (amends SM-AG-7).** On the page of an installed agent whose identifier is `urn:ordin:default:workspaces:agent-builder`, and on no other agent's page, a section headed "Interviews" (`agent-page-interviews`) lists the workspace's interviews (`authoring.descriptions`), latest first by `updated_at`, read when the page opens and whenever the workspace changes. Each line reads "<title> · <status> · <date>" (`agent-page-interview-line`; the status in words, `agent-page-interview-<interviewing|complete|stopped>`; the date as dates are drawn elsewhere). A line whose interview has a builder run still drafting or reviewing (`authoring.builder_runs`, matched by SVC-AB-6's `description`) also reads "Build not finished" (`agent-page-interview-unfinished`). With none, the section reads "No interviews yet." (`agent-page-no-interviews`). Choosing a line shows the interview in place under it (`authoring.description`): one heading per section (`agent-page-interview-section-<key>`), each current item (not superseded) as a bullet, and "Nothing yet." (`agent-page-interview-section-empty`) for a section with none; choosing the line again closes it. The section is drawn only when the backend answers `authoring.descriptions`; the unfinished mark only when it also answers `authoring.builder_runs`.
+- **SM-AG-10 Save as file.** An open interview draws **Save as file** (`agent-page-interview-save`) when the backend is this computer's and answers `authoring.save_description`. It calls `authoring.save_description { workspace_id, description_id }` (SVC-AB-7); on success the screen announces "Saved." (`agent-page-interview-saved`); a cancelled dialog (`DSK_DIALOG_CANCELLED`) shows nothing; any other error is drawn as an error line under the interview.
+
+All new strings are localised in the four catalogues (en-GB, de-DE, es-ES, fr-FR).
+
+```gherkin
+Feature: SM-AG-9, SM-AG-10
+  Scenario: Happy path — the builder's page lists its interviews
+    Given the workspace holds the interviews "Supplier chaser" and "Invoice checker"
+    When the person opens the Agent builder's page
+    Then the section "Interviews" lists both, the latest first
+  Scenario: Edge — another agent's page
+    When the person opens another agent's page
+    Then no interview is read or drawn
+  Scenario: Edge — none
+    Then the section reads "No interviews yet."
+  Scenario: Happy path — read in place
+    When the person chooses "Supplier chaser"
+    Then its sections and items are shown under the line
+  Scenario: Happy path — saved
+    When the person chooses "Save as file" and picks a file
+    Then "Saved." is announced
+  Scenario: Edge — cancelled
+    When the person cancels the save dialog
+    Then nothing is shown
+```
+
+**Gaps:** None.

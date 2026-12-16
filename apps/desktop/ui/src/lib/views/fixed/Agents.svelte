@@ -3,7 +3,8 @@
   // the side tree (SM-AG-6): what it does, a waiting update (SM-AG-2), its recent tasks, its choices, what
   // it can use (SM-FA-1) and Check it in place (SM-WR-9). Its actions — **Show the installed files**
   // (SM-WR-14) and **Remove [agent]…** (SM-AG-1) — are in the page's ⋯ menu (SM-AG-8). With no instance
-  // the page lists nothing: the side tree is the one list of agents (SM-AG-6).
+  // the page lists nothing: the side tree is the one list of agents (SM-AG-6). The Agent builder's page also
+  // lists the workspace's interviews (SM-AG-9, SM-AG-10).
   //
   // spec: ordin-desktop/components/ScreensModule#SM-WR-9
   // spec: ordin-desktop/components/ScreensModule#SM-FA-1
@@ -12,6 +13,7 @@
   // spec: ordin-desktop/components/ScreensModule#SM-AG-3
   // spec: ordin-desktop/components/ScreensModule#SM-AG-7
   // spec: ordin-desktop/components/ScreensModule#SM-AG-8
+  // spec: ordin-desktop/components/ScreensModule#SM-AG-9
   import { answers } from '../../backend/groups';
   import { formatDate } from '../../format/intl';
   import { t } from '../../i18n/fluent';
@@ -21,9 +23,11 @@
   import { openScreen } from '../../shell/open-item';
   import { makeKey, SCREEN_IDS } from '../../shell/screens';
   import type { ScreenProps } from '../../shell/screens';
+  import { AGENT_BUILDER_IDENTIFIER } from '../authoring/builder-run.svelte';
   import { PART_KIND_MESSAGE } from '../authoring/support';
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import ErrorLine from '../ErrorLine.svelte';
+  import AgentInterviews from './AgentInterviews.svelte';
   import { AgentPage } from './agent-page.svelte';
   import CheckItPanel from './CheckItPanel.svelte';
   import FolderAccess from './FolderAccess.svelte';
@@ -63,6 +67,8 @@
 
   const canShowFiles = $derived(codeLinked && answers(backend, 'agents.installed_files'));
   const canRemove = $derived(workspaceId !== null && answers(backend, 'agents.remove'));
+  /** SM-AG-9: the Agent builder's page, and only it, lists the workspace's interviews. */
+  const showsInterviews = $derived(page?.agent?.agent_identifier === AGENT_BUILDER_IDENTIFIER && answers(backend, 'authoring.descriptions'));
 
   /** SM-AG-1: **Remove** sends `agents.remove`; on `ok` the page closes and the tree reads its agents again. */
   async function remove(): Promise<void> {
@@ -178,6 +184,10 @@
           {/each}
         </ul>
       {/if}
+    {/if}
+
+    {#if workspaceId !== null && showsInterviews}
+      <AgentInterviews {backend} {workspaceId} />
     {/if}
 
     {#if workspaceId !== null && page.agent !== null}

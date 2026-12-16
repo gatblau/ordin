@@ -1156,6 +1156,36 @@ agent-page-choice-line = { $kind }: { $label }
 agent-page-choice-fixed = { $kind }: { $label } (von seinem Ersteller festgelegt)
 agent-page-unknown = Dieser Agent ist nicht mehr in diesem Arbeitsbereich.
 
+## Die Interviews des Agenten-Baukastens (geändert am 2026-12-16; Entscheidung des Nutzers vom 2026-12-16; SM-AG-9, SM-AG-10)
+# spec: ordin-desktop/components/ScreensModule#SM-AG-9
+agent-page-interviews = Interviews
+agent-page-no-interviews = Noch keine Interviews.
+agent-page-interview-line = { $title } · { $status } · { $date }
+agent-page-interview-interviewing = läuft
+agent-page-interview-complete = abgeschlossen
+agent-page-interview-stopped = angehalten
+agent-page-interview-unfinished = Erstellung nicht fertig
+agent-page-interview-section-empty = Noch nichts.
+agent-page-interview-section-identity = Identität
+agent-page-interview-section-responsibilities = Aufgaben
+agent-page-interview-section-triggers-and-inputs = Auslöser und Eingaben
+agent-page-interview-section-outputs = Ergebnisse
+agent-page-interview-section-decisions = Entscheidungen
+agent-page-interview-section-tools-and-systems = Werkzeuge und Systeme
+agent-page-interview-section-hand-offs = Übergaben
+agent-page-interview-section-rhythm = Rhythmus
+agent-page-interview-section-success-measures = Erfolgskriterien
+agent-page-interview-section-common-failures = Häufige Fehler
+agent-page-interview-section-vocabulary = Vokabular
+agent-page-interview-section-voice = Stimme
+agent-page-interview-section-check-commands = Prüfbefehle
+agent-page-interview-section-done-check = Fertig-Prüfung
+agent-page-interview-section-references = Referenzen
+agent-page-interview-section-templates = Vorlagen
+# spec: ordin-desktop/components/ScreensModule#SM-AG-10
+agent-page-interview-save = Als Datei speichern
+agent-page-interview-saved = Gespeichert.
+
 ## Dashboards (im Januar 2026 geändert; Entscheidung des Nutzers; SM-DB-1 bis SM-DB-4)
 
 dashboard-keep = Als Dashboard behalten…

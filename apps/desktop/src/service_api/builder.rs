@@ -11,7 +11,11 @@ mod built {
         AuthoringError, BuilderRunId as RunId, DescriptionId as Id, InterviewState,
     };
     use ordin_service_api::commands::builder as api;
+    use ordin_service_api::commands::SavedCopy;
     use ordin_service_api::{Done, ServiceError};
+
+    use crate::dashboard_export::stem_or;
+    use crate::error::{DIALOG_CANCELLED, SAVE_COPY_FAILED};
 
     use crate::hosts_authoring::AuthoringModules;
     use crate::service_api::DesktopServiceApi;
@@ -144,6 +148,42 @@ mod built {
             })
         }
 
+        /// `authoring.save_description` (SVC-AB-7): the workspace's interview rendered as Markdown
+        /// by the Authoring Service's own renderer (AB-12), then the save dialog with
+        /// `<title> — interview.md` proposed and an atomic write, as `dashboards.export` does. An
+        /// interview of another workspace is refused as not found; a cancelled dialog →
+        /// `DSK_DIALOG_CANCELLED`; a write failure → `DSK_SAVE_COPY_FAILED`. The text is not logged.
+        // spec: ordin-desktop/components/ServiceApi#SVC-AB-7
+        pub(crate) async fn ab_save_description(
+            &self,
+            input: api::SaveDescriptionInput,
+        ) -> Result<SavedCopy, ServiceError> {
+            let interviews = self.authoring()?.interviews;
+            let id = Id(input.description_id.0);
+            let owner = interviews
+                .workspace_of(id)
+                .await
+                .map_err(|e| self.authoring_error(e))?;
+            if owner != input.workspace_id {
+                return Err(self.authoring_error(AuthoringError::DescriptionNotFound));
+            }
+            let state = interviews
+                .state(id)
+                .await
+                .map_err(|e| self.authoring_error(e))?;
+            let markdown = ordin_authoring::render(&state);
+            let shell = self.handle(&self.modules.shell)?;
+            let path = shell
+                .save_path(&interview_file_name(&state.title))
+                .await
+                .ok_or_else(|| self.own_refusal(DIALOG_CANCELLED, false))?;
+            crate::shell::write_atomically(&path, markdown.as_bytes())
+                .map_err(|_| self.own_refusal(SAVE_COPY_FAILED, true))?;
+            Ok(SavedCopy {
+                saved_path: path.to_string_lossy().into_owned(),
+            })
+        }
+
         /// AB-18: only the person waives.
         // spec: ordin-desktop/components/ServiceApi#SVC-AB-1
         pub(crate) async fn ab_waive(
@@ -201,5 +241,11 @@ mod built {
                     .map(|held| held.agent_name),
             })
         }
+    }
+    /// The name the save dialog proposes for an interview (SVC-AB-7): `<title> — interview.md`,
+    /// the title cleaned as a dashboard's name is; "Interview" when nothing is left.
+    // spec: ordin-desktop/components/ServiceApi#SVC-AB-7
+    pub(crate) fn interview_file_name(title: &str) -> String {
+        format!("{} — interview.md", stem_or(title, "Interview"))
     }
 }

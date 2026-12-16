@@ -1170,6 +1170,36 @@ agent-page-choice-line = { $kind } : { $label }
 agent-page-choice-fixed = { $kind } : { $label } (défini par son créateur)
 agent-page-unknown = Cet agent ne fait plus partie de cet espace de travail.
 
+## Les entretiens du Créateur d'agents (modifié le 2026-12-16 ; décision de l'utilisateur du 2026-12-16 ; SM-AG-9, SM-AG-10)
+# spec: ordin-desktop/components/ScreensModule#SM-AG-9
+agent-page-interviews = Entretiens
+agent-page-no-interviews = Aucun entretien pour l'instant.
+agent-page-interview-line = { $title } · { $status } · { $date }
+agent-page-interview-interviewing = en cours
+agent-page-interview-complete = terminé
+agent-page-interview-stopped = arrêté
+agent-page-interview-unfinished = Création inachevée
+agent-page-interview-section-empty = Rien pour l'instant.
+agent-page-interview-section-identity = Identité
+agent-page-interview-section-responsibilities = Responsabilités
+agent-page-interview-section-triggers-and-inputs = Déclencheurs et entrées
+agent-page-interview-section-outputs = Résultats
+agent-page-interview-section-decisions = Décisions
+agent-page-interview-section-tools-and-systems = Outils et systèmes
+agent-page-interview-section-hand-offs = Passations
+agent-page-interview-section-rhythm = Rythme
+agent-page-interview-section-success-measures = Mesures de réussite
+agent-page-interview-section-common-failures = Échecs fréquents
+agent-page-interview-section-vocabulary = Vocabulaire
+agent-page-interview-section-voice = Voix
+agent-page-interview-section-check-commands = Commandes de vérification
+agent-page-interview-section-done-check = Vérification de fin
+agent-page-interview-section-references = Références
+agent-page-interview-section-templates = Modèles
+# spec: ordin-desktop/components/ScreensModule#SM-AG-10
+agent-page-interview-save = Enregistrer comme fichier
+agent-page-interview-saved = Enregistré.
+
 ## Dashboards (amended January 2026; user decision; SM-DB-1 to SM-DB-4)
 
 dashboard-keep = Garder comme tableau de bord…

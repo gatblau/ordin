@@ -135,6 +135,9 @@ export const WAITS_FOR_PERSON: ReadonlySet<string> = new Set([
   'dashboards.add_to_presentation',
   // spec: ordin-desktop/components/ServiceApi#SVC-KEX-1
   'knowledge.export',
+  // spec: ordin-desktop/components/ServiceApi#SVC-AB-7
+  // Answered only by a build with the authoring switch.
+  'authoring.save_description',
   // spec: ordin-desktop/components/ServiceApi#SVC-MIN-1
   // Answered only by a build with the minutes switch.
   'minutes.import',

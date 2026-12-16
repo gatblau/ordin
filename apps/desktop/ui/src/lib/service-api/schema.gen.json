@@ -30049,6 +30049,10 @@
             "null"
           ]
         },
+        "conversation": {
+          "description": "The task of a held conversation: its run talks with the person turn by turn (D-DC-1);\nfalse on every other task and every task stored before it.",
+          "type": "boolean"
+        },
         "delegated_by": {
           "description": "The run that delegated this task to a sub-agent (SessionSupervisor.md SUP-SA-1); absent on\nevery earlier task.",
           "format": "uuid",

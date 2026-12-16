@@ -7768,6 +7768,8 @@ export interface Task {
   arguments: TaskArgument[];
   attached_artefacts: string[];
   command?: string | null;
+  /** The task of a held conversation: its run talks with the person turn by turn (D-DC-1); false on every other task and every task stored before it. */
+  conversation?: boolean;
   /** The run that delegated this task to a sub-agent (SessionSupervisor.md SUP-SA-1); absent on every earlier task. */
   delegated_by?: string | null;
   free_text?: string | null;

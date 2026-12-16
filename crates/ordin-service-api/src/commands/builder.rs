@@ -138,6 +138,10 @@ pub struct DescriptionView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct BuilderRunSummary {
     pub id: BuilderRunId,
+    /// The description the run builds from; absent for a run with none (SVC-AB-6).
+    // spec: ordin-desktop/components/ServiceApi#SVC-AB-6
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<DescriptionId>,
     pub operation: BuilderOperation,
     pub status: BuilderRunStatus,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -220,6 +224,16 @@ pub struct AcceptProposalInput {
     pub entries: Vec<u16>,
 }
 
+/// `authoring.save_description`: the workspace's interview written as Markdown to a file the
+/// person chooses, on this computer only (SVC-AB-7).
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-7
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct SaveDescriptionInput {
+    pub workspace_id: WorkspaceId,
+    pub description_id: DescriptionId,
+}
+
 /// `ordin.return_to_ordin`: **Back to Ordin** (SVC-AB-2).
 // spec: ordin-desktop/components/ServiceApi#SVC-AB-2
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -264,6 +278,7 @@ no_rules!(
     BuilderRunId,
     WaiveInput,
     AcceptProposalInput,
+    SaveDescriptionInput,
     OrdinReturnToOrdinInput,
     OrdinHeldConversationInput,
 );
@@ -293,6 +308,7 @@ mod tests {
     fn a_summary_omits_an_absent_stop_reason() {
         let summary = BuilderRunSummary {
             id: BuilderRunId(uuid::Uuid::parse_str(RUN).unwrap()),
+            description: None,
             operation: BuilderOperation::BuildSkill,
             status: BuilderRunStatus::Drafting,
             stop_reason: None,
@@ -302,5 +318,21 @@ mod tests {
         let value = serde_json::to_value(&summary).unwrap();
         assert_eq!(value["operation"], "build_skill");
         assert!(value.get("stop_reason").is_none());
+        assert!(value.get("description").is_none());
+    }
+
+    #[test]
+    fn a_save_description_input_refuses_unknown_fields() {
+        let ok: SaveDescriptionInput = serde_json::from_value(serde_json::json!({
+            "workspace_id": RUN, "description_id": RUN
+        }))
+        .unwrap();
+        assert_eq!(ok.description_id.0.to_string(), RUN);
+        assert!(
+            serde_json::from_value::<SaveDescriptionInput>(serde_json::json!({
+                "workspace_id": RUN, "description_id": RUN, "path": "/tmp/x.md"
+            }))
+            .is_err()
+        );
     }
 }

@@ -158,6 +158,10 @@ pub struct BuilderRunView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BuilderRunSummary {
     pub id: BuilderRunId,
+    /// The description the run builds from; absent for a run with none (SVC-AB-6).
+    // spec: ordin-desktop/components/ServiceApi#SVC-AB-6
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<DescriptionId>,
     pub operation: BuilderOperation,
     pub status: RunStatus,
     pub stop_reason: Option<StopReason>,
@@ -1114,7 +1118,7 @@ impl BuilderRuns {
         workspace: WorkspaceId,
     ) -> Result<Vec<BuilderRunSummary>, AuthoringError> {
         let rows = sqlx::query(
-            "SELECT id, operation, status, stop_reason, round, updated_at FROM builder_runs \
+            "SELECT id, description_id, operation, status, stop_reason, round, updated_at FROM builder_runs \
              WHERE workspace_id = ? ORDER BY updated_at DESC, id DESC",
         )
         .bind(workspace.to_string())
@@ -1123,6 +1127,7 @@ impl BuilderRuns {
         rows.iter()
             .map(|r| {
                 let id: String = r.try_get("id")?;
+                let description: Option<String> = r.try_get("description_id")?;
                 let op: String = r.try_get("operation")?;
                 let status: String = r.try_get("status")?;
                 let stop: Option<String> = r.try_get("stop_reason")?;
@@ -1130,6 +1135,9 @@ impl BuilderRuns {
                 let at: String = r.try_get("updated_at")?;
                 Ok(BuilderRunSummary {
                     id: BuilderRunId(parse_id(&id)?),
+                    description: description
+                        .map(|d| parse_id(&d).map(DescriptionId))
+                        .transpose()?,
                     operation: store(op.parse())?,
                     status: store(status.parse())?,
                     stop_reason: stop.map(|s| store(s.parse())).transpose()?,

@@ -1,6 +1,7 @@
 //! The agent builder's rows and the return to Ordin over the real modules of a build with the
 //! `authoring` switch (ServiceApi.md SVC-AB-1, SVC-AB-2; plan 44 FU-007).
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use ordin_service_api::{command, dispatch, ServiceApi};
@@ -8,6 +9,7 @@ use serde_json::{json, Value};
 
 use crate::plan::{start_steps, Provider, Step};
 use crate::service_api::{ApiModules, DesktopErrorSentences, DesktopServiceApi};
+use crate::shell::{PickerUnavailable, QuitTrigger, Shell};
 use crate::test_support::TempDir;
 use crate::wiring::ModuleRunner;
 use crate::wiring_tests::{context, wire_all};
@@ -169,4 +171,165 @@ async fn criterion_22_with_authoring_on_the_hand_over_is_answered() {
         assert!(command(name).is_some(), "{name}");
     }
     assert!(api.groups().contains(&"authoring"));
+}
+
+/// A window shell whose save dialog answers `save_to` (`None` is a cancelled dialog) and records the
+/// name it proposed.
+#[derive(Default)]
+struct SaveShell {
+    save_to: Option<PathBuf>,
+    proposed: std::sync::Mutex<Vec<String>>,
+}
+
+#[async_trait::async_trait]
+impl Shell for SaveShell {
+    async fn pick_folder(&self) -> Result<Option<PathBuf>, PickerUnavailable> {
+        Ok(None)
+    }
+    async fn pick_files(&self) -> Result<Vec<PathBuf>, PickerUnavailable> {
+        Ok(Vec::new())
+    }
+    async fn pick_file(&self, _title: &str) -> Result<Option<PathBuf>, PickerUnavailable> {
+        Ok(None)
+    }
+    async fn pick_file_of(
+        &self,
+        _title: &str,
+        _filter_name: &str,
+        _extensions: &[&str],
+    ) -> Result<Option<PathBuf>, PickerUnavailable> {
+        Ok(None)
+    }
+    async fn save_path(&self, file_name: &str) -> Option<PathBuf> {
+        self.proposed.lock().unwrap().push(file_name.to_owned());
+        self.save_to.clone()
+    }
+    fn quit(&self, _trigger: QuitTrigger) {}
+    fn appearance_changed(&self, _appearance: crate::prefs::Appearance) {}
+}
+
+fn api_with_shell(runner: &ModuleRunner, shell: Arc<SaveShell>) -> DesktopServiceApi {
+    let m = &runner.modules;
+    DesktopServiceApi::new(
+        ApiModules {
+            backend: m.backend,
+            journal: m.journal.clone(),
+            localisation: m.localisation.clone(),
+            workspaces: m.workspaces.clone(),
+            ordin_host: m.ordin_host.clone(),
+            authoring: m.authoring.clone(),
+            shell: Some(shell),
+            ..ApiModules::default()
+        },
+        Arc::new(DesktopErrorSentences {
+            localisation: m.localisation.clone().expect("localisation"),
+        }),
+    )
+}
+
+/// A workspace and one interview in it titled "Supplier chaser".
+async fn one_interview(runner: &ModuleRunner, name: &str) -> (String, String) {
+    let workspace = runner
+        .modules
+        .workspaces
+        .clone()
+        .unwrap()
+        .create(name.to_owned())
+        .await
+        .expect("workspace");
+    let state = runner
+        .modules
+        .authoring
+        .clone()
+        .expect("authoring")
+        .interviews
+        .start(
+            workspace.id,
+            ordin_authoring::DescriptionKind::Role,
+            "Supplier chaser",
+            None,
+        )
+        .await
+        .expect("interview");
+    (workspace.id.to_string(), state.description.0.to_string())
+}
+
+// SVC-AB-7: the interview is written as the Authoring Service renders it, under the proposed name.
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-7
+#[tokio::test]
+async fn saving_an_interview_writes_its_markdown() {
+    let dir = TempDir::new("authoring-save");
+    let runner = wire_all(&dir).await;
+    let (ws, id) = one_interview(&runner, "Suppliers").await;
+    let target = dir.path().join("saved.md");
+    let shell = Arc::new(SaveShell {
+        save_to: Some(target.clone()),
+        ..SaveShell::default()
+    });
+    let api = api_with_shell(&runner, shell.clone());
+    let out = call(
+        &api,
+        "authoring.save_description",
+        json!({"workspace_id": ws, "description_id": id}),
+    )
+    .await
+    .expect("saved");
+    assert_eq!(out["saved_path"], json!(target.to_string_lossy()));
+    let text = std::fs::read_to_string(&target).expect("file written");
+    assert!(text.starts_with("# Supplier chaser\n"), "{text}");
+    assert_eq!(
+        shell.proposed.lock().unwrap().as_slice(),
+        ["Supplier chaser — interview.md".to_owned()]
+    );
+}
+
+// SVC-AB-7: a cancelled dialog writes nothing and answers DSK_DIALOG_CANCELLED.
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-7
+#[tokio::test]
+async fn a_cancelled_save_writes_nothing() {
+    let dir = TempDir::new("authoring-save-cancel");
+    let runner = wire_all(&dir).await;
+    let (ws, id) = one_interview(&runner, "Suppliers").await;
+    let api = api_with_shell(&runner, Arc::new(SaveShell::default()));
+    assert_eq!(
+        call(
+            &api,
+            "authoring.save_description",
+            json!({"workspace_id": ws, "description_id": id}),
+        )
+        .await,
+        Err("DSK_DIALOG_CANCELLED".to_owned())
+    );
+}
+
+// SVC-AB-7: an interview of another workspace is refused as not found, before any dialog opens.
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-7
+#[tokio::test]
+async fn another_workspaces_interview_is_not_found() {
+    let dir = TempDir::new("authoring-save-other");
+    let runner = wire_all(&dir).await;
+    let (_, id) = one_interview(&runner, "Suppliers").await;
+    let other = runner
+        .modules
+        .workspaces
+        .clone()
+        .unwrap()
+        .create("Customers".to_owned())
+        .await
+        .expect("workspace");
+    let shell = Arc::new(SaveShell {
+        save_to: Some(dir.path().join("never.md")),
+        ..SaveShell::default()
+    });
+    let api = api_with_shell(&runner, shell.clone());
+    assert_eq!(
+        call(
+            &api,
+            "authoring.save_description",
+            json!({"workspace_id": other.id.to_string(), "description_id": id}),
+        )
+        .await,
+        Err("AUTHR_DESCRIPTION_NOT_FOUND".to_owned())
+    );
+    assert!(shell.proposed.lock().unwrap().is_empty());
 }

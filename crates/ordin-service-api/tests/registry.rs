@@ -23,8 +23,9 @@ use ordin_types::error_registry::{lookup, owns_prefix};
 // Two more with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9).
 // Eight more with `authoring` (the six builder rows, ordin.return_to_ordin and ordin.held_conversation,
 // SVC-AB-1, SVC-AB-2, SVC-AB-5).
+// Nine with `authoring`: eight (SVC-AB-1, SVC-AB-2, SVC-AB-5) and authoring.save_description (SVC-AB-7).
 const ROWS: usize = (if cfg!(feature = "minutes") { 531 } else { 511 })
-    + if cfg!(feature = "authoring") { 8 } else { 0 };
+    + if cfg!(feature = "authoring") { 9 } else { 0 };
 
 #[test]
 fn every_code_is_registered_under_this_crate() {
@@ -219,6 +220,8 @@ fn the_window_never_times_out_exactly_the_commands_that_wait_for_the_person() {
         .skip(1)
         .step_by(2)
         .filter(|name| cfg!(feature = "minutes") || !name.starts_with("minutes."))
+        // SVC-AB-7: authoring.save_description is answered only by a build with `authoring`.
+        .filter(|name| cfg!(feature = "authoring") || *name != "authoring.save_description")
         .collect();
     window.sort_unstable();
     let mut rows: Vec<&str> = CATALOGUE

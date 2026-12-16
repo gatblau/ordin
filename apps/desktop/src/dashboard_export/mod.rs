@@ -267,7 +267,7 @@ pub fn safe_stem(name: &str) -> String {
     stem_or(name, "Dashboard")
 }
 
-fn stem_or(name: &str, fallback: &str) -> String {
+pub(crate) fn stem_or(name: &str, fallback: &str) -> String {
     let cleaned: String = name
         .chars()
         .map(|c| {

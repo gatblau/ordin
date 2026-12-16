@@ -4564,3 +4564,29 @@ Feature: SVC-AB-5
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-16 — Saving an interview as a file; the interview a builder run is made from (SVC-AB-6, SVC-AB-7) (user decision 2026-12-16; Approved 2026-12-16)
+
+> **Status:** Approved, 2026-12-16 (user decision 2026-12-16). **Mode:** code-evidence. **derivedFromHld:** 0.99.15. Counterparts: ScreensModule.md SM-AG-9, SM-AG-10; AuthoringService.md AB-12.
+
+- **SVC-AB-6 The interview a builder run is made from (amends SVC-AB-4).** `BuilderRunSummary` gains `description: Option<DescriptionId>`, the `description_id` the run was started from; absent (omitted on the wire) for a run with none. The generated `authoring.gen.ts` follows.
+- **SVC-AB-7 Saving an interview as a file.** One `authoring.*` row: `authoring.save_description { workspace_id: WorkspaceId, description_id: DescriptionId } -> SavedCopy { saved_path }`, Change, `Local` (this computer only), budget *waits for the person*, not person-only. The interview must belong to `workspace_id` (`Interviews::workspace_of`); otherwise `AUTHR_DESCRIPTION_NOT_FOUND`, before any dialog opens. The text is the Authoring Service's own Markdown rendering of the description (AuthoringService.md AB-12, `render`). The operating system's save dialog opens with `<title> — interview.md` proposed (the title cleaned of `/ \ : * ? " < > |` and control characters, cut to 120 characters; `Interview` when nothing is left), and the file is written atomically, as `dashboards.export` writes. A cancelled dialog → `DSK_DIALOG_CANCELLED`, permanent; a failed write → `DSK_SAVE_COPY_FAILED`, retryable. Input `deny_unknown_fields`. Neither the text nor the path is logged. Present only with `authoring` on, and generated into `authoring.gen.ts`.
+
+```gherkin
+Feature: SVC-AB-6, SVC-AB-7
+  Scenario: Happy path — saved
+    Given the workspace holds the interview "Supplier chaser"
+    When authoring.save_description is called and the person chooses a file
+    Then the file holds the interview as Markdown, starting "# Supplier chaser"
+    And the dialog proposed "Supplier chaser — interview.md"
+  Scenario: Edge — cancelled
+    When the person cancels the save dialog
+    Then DSK_DIALOG_CANCELLED is returned and nothing is written
+  Scenario: Error — another workspace's interview
+    When authoring.save_description names an interview of another workspace
+    Then AUTHR_DESCRIPTION_NOT_FOUND is returned and no dialog opens
+  Scenario: Edge — a run with no interview
+    Then its BuilderRunSummary has no description field
+```
+
+**Gaps:** None.

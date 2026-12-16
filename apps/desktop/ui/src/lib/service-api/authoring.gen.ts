@@ -3,6 +3,7 @@
 
 import type {
   Done,
+  SavedCopy,
   Timestamp,
 } from "./types.gen";
 
@@ -24,6 +25,8 @@ export type BuilderRunStatus = "drafting" | "reviewing" | "passed" | "stopped" |
 
 /** One row of `authoring.builder_runs`, newest first. */
 export interface BuilderRunSummary {
+  /** The description the run builds from; absent for a run with none (SVC-AB-6). */
+  description?: (DescriptionId | null);
   id: BuilderRunId;
   operation: BuilderOperation;
   round: number;
@@ -129,6 +132,12 @@ export interface ProposalEntry {
   reason?: string | null;
 }
 
+/** `authoring.save_description`: the workspace's interview written as Markdown to a file the person chooses, on this computer only (SVC-AB-7). */
+export interface SaveDescriptionInput {
+  description_id: DescriptionId;
+  workspace_id: string;
+}
+
 /** The state mark of a description's section (ScreensModule.md SM-AB-4). */
 export type SectionState = "missing" | "partial" | "complete";
 
@@ -152,6 +161,7 @@ export type AuthoringCommands = {
   "authoring.builder_runs": { input: AuthoringWorkspace; result: BuilderRunSummary[]; scope: "any"; effect: "read" };
   "authoring.description": { input: DescriptionId; result: DescriptionView; scope: "any"; effect: "read" };
   "authoring.descriptions": { input: AuthoringWorkspace; result: DescriptionSummary[]; scope: "any"; effect: "read" };
+  "authoring.save_description": { input: SaveDescriptionInput; result: SavedCopy; scope: "local"; effect: "change" };
   "authoring.waive": { input: WaiveInput; result: BuilderRunView; scope: "any"; effect: "change" };
   "ordin.held_conversation": { input: OrdinHeldConversationInput; result: HeldConversationView; scope: "any"; effect: "read" };
   "ordin.return_to_ordin": { input: OrdinReturnToOrdinInput; result: Done; scope: "any"; effect: "change" };
@@ -163,6 +173,7 @@ export const AUTHORING_IPC_NAMES: Record<keyof AuthoringCommands, string> = {
   "authoring.builder_runs": "authoring_builder_runs",
   "authoring.description": "authoring_description",
   "authoring.descriptions": "authoring_descriptions",
+  "authoring.save_description": "authoring_save_description",
   "authoring.waive": "authoring_waive",
   "ordin.held_conversation": "ordin_held_conversation",
   "ordin.return_to_ordin": "ordin_return_to_ordin",

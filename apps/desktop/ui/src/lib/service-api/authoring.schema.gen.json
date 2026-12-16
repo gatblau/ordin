@@ -58,6 +58,17 @@
     "BuilderRunSummary": {
       "description": "One row of `authoring.builder_runs`, newest first.",
       "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DescriptionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The description the run builds from; absent for a run with none (SVC-AB-6)."
+        },
         "id": {
           "$ref": "#/$defs/BuilderRunId"
         },
@@ -431,6 +442,24 @@
       ],
       "type": "object"
     },
+    "SaveDescriptionInput": {
+      "additionalProperties": false,
+      "description": "`authoring.save_description`: the workspace's interview written as Markdown to a file the\nperson chooses, on this computer only (SVC-AB-7).",
+      "properties": {
+        "description_id": {
+          "$ref": "#/$defs/DescriptionId"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "description_id"
+      ],
+      "type": "object"
+    },
     "SectionState": {
       "description": "The state mark of a description's section (ScreensModule.md SM-AB-4).",
       "enum": [
@@ -567,6 +596,19 @@
         "$ref": "#/$defs/BuilderRunView"
       },
       "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/SaveDescriptionInput"
+      },
+      "ipc_name": "authoring_save_description",
+      "name": "authoring.save_description",
+      "rest_path": "/v1/authoring/save_description",
+      "result": {
+        "$ref": "#/$defs/SavedCopy"
+      },
+      "scope": "local"
     },
     {
       "effect": "change",

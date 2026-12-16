@@ -36,6 +36,7 @@ fn contract_the_six_builder_rows_and_the_return() {
         ("authoring.accept_proposal", Effect::Change),
         ("ordin.return_to_ordin", Effect::Change),
         ("ordin.held_conversation", Effect::Read),
+        ("authoring.save_description", Effect::Change),
     ] {
         assert_eq!(command(name).expect(name).effect, effect, "{name}");
     }
@@ -103,4 +104,18 @@ fn contract_the_held_conversation_is_read() {
     );
     let not_held = HeldConversationView { agent_name: None };
     assert_eq!(serde_json::to_value(&not_held).unwrap(), json!({}));
+}
+
+// SVC-AB-7: the interview saved as a file opens the save dialog, so it runs on this computer only
+// and waits for the person; it is not one of the person-only rows.
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-7
+#[cfg(feature = "authoring")]
+#[test]
+fn contract_saving_an_interview_is_local_and_waits_for_the_person() {
+    let meta = command("authoring.save_description").expect("in the catalogue");
+    assert_eq!(meta.scope, Scope::Local);
+    assert_eq!(meta.budget, Budget::WaitsForPerson);
+    assert!(!PERSON_ONLY_COMMANDS.contains(&"authoring.save_description"));
+    let schema = serde_json::to_string(&json_schemas()).unwrap();
+    assert!(schema.contains("SaveDescriptionInput"));
 }
