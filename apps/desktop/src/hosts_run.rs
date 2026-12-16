@@ -420,10 +420,12 @@ impl DesktopSessionSetup {
         }
     }
 
-    /// `SessionSetup.web_reading`: the agent's model declares it (PackageInspector.md PI-WR-1). A
-    /// failed read is `false`, logged; the session still starts, without web reading.
+    /// `SessionSetup.web_reading` and `web_search`: the agent's model declares them
+    /// (PackageInspector.md PI-WR-1, PI-WS-1). A failed read is `false` for both, logged; the
+    /// session still starts, without web tools.
     // spec: ordin-desktop/components/OrdinDesktop#DSK-WR-1
-    async fn web_reading(&self, run_id: RunId, agent_instance_id: AgentInstanceId) -> bool {
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-WS-1
+    async fn web_tools(&self, run_id: RunId, agent_instance_id: AgentInstanceId) -> (bool, bool) {
         let read = async {
             let inspector = self
                 .late
@@ -433,7 +435,7 @@ impl DesktopSessionSetup {
             inspector
                 .model(agent_instance_id)
                 .await
-                .map(|model| model.web_reading)
+                .map(|model| (model.web_reading, model.web_search))
                 .map_err(|e| e.code().to_owned())
         };
         match read.await {
@@ -445,7 +447,7 @@ impl DesktopSessionSetup {
                     code = code.as_str(),
                     "web_reading_unread"
                 );
-                false
+                (false, false)
             }
         }
     }
@@ -556,7 +558,9 @@ impl SessionSetupSource for DesktopSessionSetup {
         setup.shell_allowed = self
             .shell_allowed(run_id, agent_instance_id, workspace_id)
             .await;
-        setup.web_reading = self.web_reading(run_id, agent_instance_id).await;
+        let (web_reading, web_search) = self.web_tools(run_id, agent_instance_id).await;
+        setup.web_reading = web_reading;
+        setup.web_search = web_search;
         Ok(setup)
     }
 }
@@ -818,6 +822,7 @@ pub fn assemble(parts: SetupParts) -> SessionSetup {
         // Set by the `SessionSetupSource` (DSK-REC-27).
         shell_allowed: false,
         web_reading: false,
+        web_search: false,
         // R1: no package-declared server can be started from what a package declares (DSK-REC-28).
         // spec: ordin-desktop/components/OrdinDesktop#DSK-REC-28
         package_servers: Vec::new(),

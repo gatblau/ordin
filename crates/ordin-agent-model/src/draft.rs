@@ -339,6 +339,8 @@ fn spec_properties(kind: PartKind) -> Vec<(&'static str, Value)> {
             ),
             // spec: ordin-desktop/components/AgentModel#AM-WR-2
             ("webReading", json!({ "type": "boolean" })),
+            // spec: ordin-desktop/components/AgentModel#AM-WS-2
+            ("webSearch", json!({ "type": "boolean" })),
             // spec: ordin-desktop/components/AgentModel#AM-SA-4
             (
                 "subAgents",

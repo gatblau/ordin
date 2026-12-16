@@ -319,6 +319,7 @@ impl Fake {
             extra_dirs: vec![],
             shell_allowed: false,
             web_reading: false,
+            web_search: false,
             package_servers: vec![],
             resume_session_id: None,
             crew_charter_id: None,

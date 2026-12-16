@@ -923,3 +923,18 @@ Feature: Web reading in the may-do summary (PI-WR-2)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-16 — The model says whether the agent searches the web (PI-WS-1, PI-WS-2) (ADR-146; Approved by the user 2026-12-16)
+
+- **PI-WS-1.** `PackageModel` gains `web_search: bool`, `#[serde(default)]`, read from the WorkspaceProfile's `webSearch` (AgentModel.md AM-WS-1) on both paths that read `web_reading` (PI-WR-1). A profile that does not read leaves it `false`; models stored before this amendment read `false`.
+- **PI-WS-2.** `may_do(model)` lists `WEB_SEARCH` (`"web search"`) among `reads` when `model.web_search` is true, beside `WEB_PAGES` (PI-WR-2). An update that starts searching the web differs by one `ReadAdded` change named `web search`, which the person accepts as for web reading.
+
+```gherkin
+Feature: Web search in the may-do summary (PI-WS-2)
+  Scenario: Edge — an update starts searching the web
+    Given an installed agent whose model has web_search false
+    When a candidate's model has web_search true and nothing else differs
+    Then compare_may_do gives one ReadAdded change named "web search"
+```
+
+**Gaps:** None.

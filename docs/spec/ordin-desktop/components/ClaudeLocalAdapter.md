@@ -1414,3 +1414,19 @@ Feature: WebFetch on the tool list (CLA-WR-1)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-16 — Web search for an agent that declares it (CLA-WS-1) (ADR-146; Approved by the user 2026-12-16)
+
+- **CLA-WS-1 (amends CLA-WR-1).** `SessionSetup` gains `web_search: bool` (default `false`). When it is true and the session is not the agent profile, `WebSearch` is added to `--tools` after `WebFetch` (or after `Bash` when web reading is off); a Rules Engine tool subset still narrows the list. Every other web tool stays off.
+
+```gherkin
+Feature: WebSearch on the tool list (CLA-WS-1)
+  Scenario: Happy path — declared
+    Given a session set up with web_search true
+    Then --tools names WebSearch
+  Scenario: Edge — not declared
+    Given a session set up with web_search false
+    Then --tools does not name WebSearch
+```
+
+**Gaps:** None.

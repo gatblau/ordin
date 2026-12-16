@@ -116,6 +116,10 @@ pub struct WorkspaceProfileSpec {
     // spec: ordin-desktop/components/AgentModel#AM-WR-1
     #[serde(default)]
     pub web_reading: bool,
+    /// `webSearch`: the agent may search the web (ADR-146); absent reads as `false`.
+    // spec: ordin-desktop/components/AgentModel#AM-WS-1
+    #[serde(default)]
+    pub web_search: bool,
 }
 
 /// One entry of a ToolBinding's `bindings:`.
@@ -650,11 +654,19 @@ impl Manifest {
             Some(YamlValue::Bool(declared)) => *declared,
             Some(_) => return Err(shape(WEB, "a boolean")),
         };
+        // spec: ordin-desktop/components/AgentModel#AM-WS-3
+        const SEARCH: &str = "webSearch";
+        let web_search = match get(&self.body, SEARCH) {
+            None => false,
+            Some(YamlValue::Bool(declared)) => *declared,
+            Some(_) => return Err(shape(SEARCH, "a boolean")),
+        };
         Ok(WorkspaceProfileSpec {
             conversation,
             sub_agents,
             usage,
             web_reading,
+            web_search,
         })
     }
 

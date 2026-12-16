@@ -120,6 +120,9 @@ pub struct SessionSetup {
     /// True when the agent declares `webReading` (ADR-144): `WebFetch` joins `--tools`.
     // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-WR-1
     pub web_reading: bool,
+    /// True when the agent declares `webSearch` (ADR-146): `WebSearch` joins `--tools`.
+    // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-WS-1
+    pub web_search: bool,
     /// Package-declared MCP servers with their environment (SA-CRED-01), merged into --mcp-config.
     pub package_servers: Vec<PackageMcpServer>,
     /// Present when the run continues an earlier harness session (Recovery after restart;

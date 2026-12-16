@@ -475,6 +475,25 @@ fn web_reading_adds_web_fetch_only_when_declared() {
     assert!(!line.contains("WebFetch"), "{line}");
 }
 
+/// CLA-WS-1: an agent that declares web search gets `WebSearch`, apart from `WebFetch`.
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-WS-1
+#[test]
+fn web_search_adds_web_search_only_when_declared() {
+    let fake = Fake::new();
+    let mut setup = fake.setup();
+    let line = joined(session_args(&input_with(&setup, None, false)));
+    assert!(!line.contains("WebSearch"), "{line}");
+    setup.web_search = true;
+    let line = joined(session_args(&input_with(&setup, None, false)));
+    assert!(line.contains(",WebSearch"), "{line}");
+    assert!(!line.contains("WebFetch"), "{line}");
+    setup.web_reading = true;
+    let line = joined(session_args(&input_with(&setup, None, false)));
+    assert!(line.contains(",WebFetch,WebSearch"), "{line}");
+    let line = joined(session_args(&input_with(&setup, None, true)));
+    assert!(!line.contains("WebSearch"), "{line}");
+}
+
 #[test]
 fn the_agent_profile_reads_only_and_never_adds_bash() {
     let fake = Fake::new();

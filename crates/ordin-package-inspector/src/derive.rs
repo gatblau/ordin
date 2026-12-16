@@ -225,7 +225,9 @@ fn ordin_path(request: &InspectRequest, lock: &LockFile) -> Result<Built, Inspec
         .map(|spec| spec.conversation)
         .unwrap_or_default();
     // spec: ordin-desktop/components/PackageInspector#PI-WR-1
-    let web_reading = profile.is_some_and(|spec| spec.web_reading);
+    let web_reading = profile.as_ref().is_some_and(|spec| spec.web_reading);
+    // spec: ordin-desktop/components/PackageInspector#PI-WS-1
+    let web_search = profile.is_some_and(|spec| spec.web_search);
     let commands = parts.commands.clone();
     let model = PackageModel {
         model_schema: MODEL_SCHEMA.to_owned(),
@@ -253,6 +255,7 @@ fn ordin_path(request: &InspectRequest, lock: &LockFile) -> Result<Built, Inspec
         use_cases,
         conversation,
         web_reading,
+        web_search,
         parts: parts.lines,
         inspected_at: Timestamp::now(),
     };
@@ -287,6 +290,7 @@ fn apm_path(plugins: &FormatPlugins, request: &InspectRequest) -> Result<Built, 
     let mut directory = (String::new(), Vec::new());
     let mut conversation = ConversationStyle::Mediated;
     let mut web_reading = false;
+    let mut web_search = false;
     let mut loaded = Vec::new();
     for part in &outcome.parts {
         if part.kind == PartKind::WorkspaceProfile {
@@ -299,7 +303,9 @@ fn apm_path(plugins: &FormatPlugins, request: &InspectRequest) -> Result<Built, 
                 .map(|spec| spec.conversation)
                 .unwrap_or_default();
             // spec: ordin-desktop/components/PackageInspector#PI-WR-1
-            web_reading = profile.is_some_and(|spec| spec.web_reading);
+            web_reading = profile.as_ref().is_some_and(|spec| spec.web_reading);
+            // spec: ordin-desktop/components/PackageInspector#PI-WS-1
+            web_search = profile.is_some_and(|spec| spec.web_search);
             continue;
         }
         loaded.push(Loaded {
@@ -347,6 +353,7 @@ fn apm_path(plugins: &FormatPlugins, request: &InspectRequest) -> Result<Built, 
         use_cases: directory.1,
         conversation,
         web_reading,
+        web_search,
         parts: parts.lines,
         inspected_at: Timestamp::now(),
     };

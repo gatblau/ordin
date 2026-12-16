@@ -3977,3 +3977,24 @@ Feature: Web reading at session start (DSK-WR-1)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-16 — Web search for an agent that declares it (DSK-WS-1) (ADR-146; Approved by the user 2026-12-16)
+
+- **DSK-WS-1 `SessionSetup.web_search`.** Read with `web_reading` (DSK-WR-1) from the same `inspector.model(agent_instance_id)`: the program sets `setup.web_search` to the agent's `PackageModel.web_search` (PackageInspector.md PI-WS-1). A failed read is `false` for both, logged `web_reading_unread` at `warn` with `run_id` and `code`; the session still starts, without web tools.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The model read fails | `Ok`; `web_reading = false`, `web_search = false` | logged `web_reading_unread` | the session runs without web tools |
+
+```gherkin
+Feature: Web search at session start (DSK-WS-1)
+  Scenario: Happy path — an agent that searches
+    Given an installed agent whose model has web_search true
+    When its session is set up
+    Then SessionSetup.web_search is true
+  Scenario: Edge — an agent that does not declare it
+    Given an installed agent whose model has web_search false
+    Then SessionSetup.web_search is false
+```
+
+**Gaps:** None.

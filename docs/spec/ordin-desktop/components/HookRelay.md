@@ -454,3 +454,9 @@ None.
 - **HR-WR-1.** The built-in tools that write nothing (SA-RECON-05) gain `WebFetch`: the call opens no write claim with the File Service.
 
 **Gaps:** None.
+
+## Amendment 2026-12-16 — Searching the web writes nothing (HR-WS-1) (ADR-146; Approved by the user 2026-12-16)
+
+- **HR-WS-1.** The built-in tools that write nothing (SA-RECON-05, HR-WR-1) gain `WebSearch`: the call opens no write claim with the File Service and needs no approval. It passes through the hook and the Rules Engine and is recorded with its input, which carries its `query`, as every call is.
+
+**Gaps:** None.

@@ -211,6 +211,11 @@ pub struct PackageModel {
     // spec: ordin-desktop/components/PackageInspector#PI-WR-1
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub web_reading: bool,
+    /// The WorkspaceProfile's `webSearch` (AgentModel.md AM-WS-1): the agent's sessions may search
+    /// the web. Absent in models stored before it, and left out when `false`.
+    // spec: ordin-desktop/components/PackageInspector#PI-WS-1
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub web_search: bool,
     pub parts: Vec<PartLine>,
     pub inspected_at: Timestamp,
 }

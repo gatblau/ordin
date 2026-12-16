@@ -1663,3 +1663,26 @@ Feature: The webReading key (AM-WR-1 to AM-WR-3)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-16 — An agent that searches the web (AM-WS-1 to AM-WS-3) (ADR-146; Approved by the user 2026-12-16)
+
+> **Status:** Approved by the user 2026-12-16. Extends AM-WR-1 to AM-WR-3. Counterparts: PackageInspector.md PI-WS-1, PI-WS-2; OrdinDesktop.md DSK-WS-1; ClaudeLocalAdapter.md CLA-WS-1; HookRelay.md HR-WS-1.
+
+- **AM-WS-1 The key.** A WorkspaceProfile's `spec` may carry `webSearch`, a boolean; absent reads as `false`. `true` declares that the agent may search the web (ADR-146). It does not imply `webReading`. The typed reader exposes it as `WorkspaceProfileSpec.web_search: bool`, `#[serde(default)]`.
+- **AM-WS-2 The form.** `form(WorkspaceProfile)` gains `webSearch` with `type: boolean`.
+- **AM-WS-3 Reading other values.** A value that is not a boolean is a read error `AM_FIELD_SHAPE_INVALID` at `/spec/webSearch`; the part is not loaded.
+
+```gherkin
+Feature: The webSearch key (AM-WS-1 to AM-WS-3)
+  Scenario: Happy path — declared
+    Given a WorkspaceProfile with "webSearch: true"
+    Then its spec reads web_search true and web_reading false
+  Scenario: Edge — absent
+    Given a WorkspaceProfile with no webSearch key
+    Then its spec reads web_search false
+  Scenario: Error — not a boolean
+    Given "webSearch: sometimes"
+    Then reading fails with AM_FIELD_SHAPE_INVALID at /spec/webSearch
+```
+
+**Gaps:** None.

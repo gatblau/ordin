@@ -8,6 +8,9 @@ const READ_ONLY: &str = "read-only";
 /// PI-WR-2: an agent that declares `webReading` may read web pages, a read the person is asked about.
 // spec: ordin-desktop/components/PackageInspector#PI-WR-2
 pub const WEB_PAGES: &str = "web pages";
+/// PI-WS-2: an agent that declares `webSearch` may search the web, a read the person is asked about.
+// spec: ordin-desktop/components/PackageInspector#PI-WS-2
+pub const WEB_SEARCH: &str = "web search";
 
 /// Pure: the may-do summary of a model.
 pub fn may_do(model: &PackageModel) -> MayDo {
@@ -21,6 +24,10 @@ pub fn may_do(model: &PackageModel) -> MayDo {
         // spec: ordin-desktop/components/PackageInspector#PI-WR-2
         if read_only && model.web_reading {
             names.insert(WEB_PAGES.to_owned());
+        }
+        // spec: ordin-desktop/components/PackageInspector#PI-WS-2
+        if read_only && model.web_search {
+            names.insert(WEB_SEARCH.to_owned());
         }
         names.into_iter().collect()
     };

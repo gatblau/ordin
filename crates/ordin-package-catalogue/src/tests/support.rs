@@ -969,6 +969,7 @@ pub fn model_of(id: AgentInstanceId, may_do: &MayDo) -> PackageModel {
         use_cases: Vec::new(),
         conversation: Default::default(),
         web_reading: false,
+        web_search: false,
         parts: Vec::new(),
         inspected_at: Timestamp::now(),
     }
