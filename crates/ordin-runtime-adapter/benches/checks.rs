@@ -69,6 +69,7 @@ fn main() {
         coding_task_id: None,
         started_by_person: false,
         only_servers: None,
+        conversation: false,
     };
     let start = measure(SAMPLES, || {
         black_box(check_start(AdapterKind::ClaudeLocal, black_box(&req))).unwrap();

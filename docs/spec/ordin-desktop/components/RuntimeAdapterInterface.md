@@ -895,3 +895,7 @@ Feature: One question with no tools (RA-ASK)
 ### Gaps
 
 None (the flags of RA-ASK-4 and RA-ASK-5 are an assumption with a named spike, SA-ASK-01).
+
+## Amendment 2026-12-16 — A run that is a conversation with the person (RA-DC-1) (ADR-142; user decision 2026-12-16; Approved 2026-12-16)
+
+- **RA-DC-1 `StartRun.conversation`.** `StartRun` gains `conversation: bool`, serialised only when true and read as false when absent. When true, the run behaves as Ordin's conversation run does in every local adapter: a turn that ends with nothing outstanding emits `Paused { Person { question } }` with the turn's last text as `question`, never `Ended`, and `resume_with_decision(Answer { text })` sends the person's text as the next turn of the same harness session. The run ends only when it is cancelled, fails or reaches a limit. Remote adapters ignore it. `caller` is unchanged: the run stays `Agent`, so its tools, grants and rules are the agent's own. *(Found on macOS, 2026-12-16: the agent builder held the conversation, asked its first question, and its turn ended; the adapter ended the run as Completed because only Ordin's own run was a conversation, so the conversation returned to Ordin, which asked the same question again.)*

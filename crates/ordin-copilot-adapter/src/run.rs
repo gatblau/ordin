@@ -94,6 +94,8 @@ pub(crate) struct RunIdentity {
     pub coding_task_id: Option<CodingTaskId>,
     /// `StartRun.only_servers`, copied into the `SessionGrant` (amendment 2026-11-21).
     pub only_servers: Option<Vec<String>>,
+    /// `StartRun.conversation` (RA-DC-1): an agent's run that talks with the person turn by turn.
+    pub conversation: bool,
     pub setup: CopilotSessionSetup,
 }
 
@@ -106,6 +108,8 @@ pub(crate) struct Run {
     pub scope_id: Option<ScopeId>,
     pub coding_task_id: Option<CodingTaskId>,
     pub only_servers: Option<Vec<String>>,
+    /// `StartRun.conversation` (RA-DC-1): an agent's run that talks with the person turn by turn.
+    pub conversation: bool,
     pub setup: CopilotSessionSetup,
     /// `CopilotSessionSetup.package_servers`, whose environment may hold secrets; dropped when the
     /// run ends.
@@ -159,6 +163,7 @@ impl Run {
             scope_id: identity.scope_id,
             coding_task_id: identity.coding_task_id,
             only_servers: identity.only_servers,
+            conversation: identity.conversation,
             setup,
             package_servers,
             commands,
@@ -194,8 +199,9 @@ impl Run {
     /// A conversation run: Ordin's, and not narrowed to a single call. Its turns end in a
     /// `Person` pause instead of ending the run.
     // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-CONV-1
+    // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-DC-1
     pub(crate) fn is_conversation(&self) -> bool {
-        matches!(self.caller, ToolCaller::Ordin) && !self.single_call.load(Ordering::SeqCst)
+        (matches!(self.caller, ToolCaller::Ordin) || self.conversation) && !self.single_call.load(Ordering::SeqCst)
     }
 
     pub(crate) fn server(&self) -> Option<Arc<dyn CopilotServer>> {

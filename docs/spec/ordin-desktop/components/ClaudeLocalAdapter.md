@@ -1394,3 +1394,7 @@ None.
 
 - **CLA-NOW-5 More start lines.** CLA-NOW-1's table gains: `mcp__knowledge__knowledge_read_page` → "Reading a knowledge page…"; `mcp__knowledge__knowledge_search_pages` → "Searching the knowledge pages…"; any other tool of the `knowledge` server → "Looking at the knowledge pages…"; a tool of the `documents` server other than `read_document` → "Looking at the documents…"; `mcp__work__plan` → "Planning the work…" (before this it gave no line). The lines show in every run, helpers' and Ordin's (OrdinHost.md OH-WK-3). A call the Rules Engine then denies still shows its start line (plan 41 FU-030, deferred).
 
+
+## Amendment 2026-12-16 — An agent's conversation run stays open between turns (CLA-DC-1) (ADR-142; user decision 2026-12-16; Approved 2026-12-16)
+
+- **CLA-DC-1 (amends CLA-CONV-1 to CLA-CONV-6).** A run is a conversation when `caller` is `Ordin`, or when `StartRun.conversation` is true (RuntimeAdapterInterface.md RA-DC-1), and in either case it is not a single call. CLA-CONV-1 to CLA-CONV-6 apply to both alike. *(Found on macOS, 2026-12-16: the agent builder held the conversation, asked its first question, and its turn ended; the adapter ended the run as Completed because only Ordin's own run was a conversation, so the conversation returned to Ordin, which asked the same question again.)*

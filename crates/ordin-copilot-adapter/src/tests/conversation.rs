@@ -265,3 +265,22 @@ async fn a_task_run_still_ends_at_the_end_of_its_turn() {
     };
     assert_eq!(end.final_message.as_deref(), Some("Done."));
 }
+
+// CPA-DC-1: an agent's run started as a conversation (a held conversation) pauses on `Person` at
+// the end of its turn, as Ordin's does, and is not ended.
+// spec: ordin-desktop/components/CopilotLocalAdapter#CPA-DC-1
+#[tokio::test]
+async fn an_agents_conversation_run_pauses_for_the_person() {
+    let h = Harness::new();
+    let mut req = free_text("build an agent");
+    req.caller = ToolCaller::Agent;
+    req.conversation = true;
+    let handle = h.start(req).await.expect("start");
+    let session = handle.runtime_session_id.clone().expect("a session id");
+    let events = pause_on_person(&h, &handle, &session, "Who will read it?").await;
+    assert!(matches!(
+        events.last(),
+        Some(RunEvent::Paused { reason: PauseReason::Person { question } }) if question == "Who will read it?"
+    ));
+    assert!(!events.iter().any(|e| matches!(e, RunEvent::Ended { .. })));
+}

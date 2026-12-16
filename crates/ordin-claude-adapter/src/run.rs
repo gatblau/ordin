@@ -105,6 +105,8 @@ pub(crate) struct RunIdentity {
     pub coding_task_id: Option<CodingTaskId>,
     /// `StartRun.only_servers`, copied into the `SessionGrant` (McpFront.md SA-MCP-SRV-01).
     pub only_servers: Option<Vec<String>>,
+    /// `StartRun.conversation` (RA-DC-1): an agent's run that talks with the person turn by turn.
+    pub conversation: bool,
     /// `StartRun.started_by_person`: the free text is the person's own (SA-RECON-06).
     pub started_by_person: bool,
     pub harness_version: String,
@@ -122,6 +124,8 @@ pub(crate) struct Run {
     pub coding_task_id: Option<CodingTaskId>,
     /// `StartRun.only_servers`, copied into the `SessionGrant` (McpFront.md SA-MCP-SRV-01).
     pub only_servers: Option<Vec<String>>,
+    /// `StartRun.conversation` (RA-DC-1): an agent's run that talks with the person turn by turn.
+    pub conversation: bool,
     /// `StartRun.started_by_person`: the free text is the person's own (SA-RECON-06).
     pub started_by_person: bool,
     pub harness_version: String,
@@ -173,6 +177,7 @@ impl Run {
             scope_id: identity.scope_id,
             coding_task_id: identity.coding_task_id,
             only_servers: identity.only_servers,
+            conversation: identity.conversation,
             started_by_person: identity.started_by_person,
             harness_version: identity.harness_version,
             setup,
@@ -194,8 +199,9 @@ impl Run {
     /// A conversation run: Ordin's, and not narrowed to a single call. Its turns end in a
     /// `Person` pause instead of ending the run.
     // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-CONV-1
+    // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-DC-1
     pub(crate) fn is_conversation(&self) -> bool {
-        matches!(self.caller, ToolCaller::Ordin) && !lock(&self.plan).single_call
+        (matches!(self.caller, ToolCaller::Ordin) || self.conversation) && !lock(&self.plan).single_call
     }
 
     pub(crate) fn is_continued(&self) -> bool {

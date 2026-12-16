@@ -278,6 +278,7 @@ impl Inner {
             scope_id: req.scope_id,
             coding_task_id: req.coding_task_id,
             only_servers: req.only_servers.clone(),
+            conversation: req.conversation,
             setup,
         });
         *lock(&run.server) = Some(server.clone());

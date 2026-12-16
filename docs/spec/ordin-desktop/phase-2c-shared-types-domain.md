@@ -5268,3 +5268,7 @@ pub enum LanguageHelperProblem { NoAnswer, VersionUnreadable, VersionUntested, P
 ### Gaps
 
 None.
+
+## Amendment 2026-12-16 — A task that is a conversation with the person (D-DC-1) (ADR-142; user decision 2026-12-16; Approved 2026-12-16)
+
+- **D-DC-1 `Task.conversation`.** `Task` gains `conversation: bool`, serialised only when true and read as false when absent. True only for the task of a held conversation (OrdinHost.md OH-DC-14): its run talks with the person turn by turn, as Ordin's own run does. Every other task is false, every task stored before it reads false. *(Found on macOS, 2026-12-16: the agent builder held the conversation, asked its first question, and its turn ended; the adapter ended the run as Completed because only Ordin's own run was a conversation, so the conversation returned to Ordin, which asked the same question again.)*

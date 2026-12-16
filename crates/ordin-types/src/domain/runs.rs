@@ -28,6 +28,11 @@ pub struct Task {
     // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-1
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delegated_by: Option<RunId>,
+    /// The task of a held conversation: its run talks with the person turn by turn (D-DC-1);
+    /// false on every other task and every task stored before it.
+    // spec: ordin-desktop/phase-2c-shared-types-domain#D-DC-1
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub conversation: bool,
     pub requested_at: Timestamp,
     /// What was asked, in one line of at most 80 characters in the person's language (SUP-ASK-4).
     /// Absent on every task stored before it, so earlier tasks read as before.

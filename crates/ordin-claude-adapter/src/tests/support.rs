@@ -740,6 +740,7 @@ pub fn command_request() -> StartRun {
         coding_task_id: None,
         started_by_person: false,
         only_servers: None,
+        conversation: false,
     }
 }
 

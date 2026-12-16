@@ -1387,3 +1387,7 @@ Feature: The parent waits inside its turn (SUP-SA-2, SUP-SA-3 corrected)
     Given the builder's end was refused 3 times
     Then the reviewer is Cancelled with reason parent_ended and the builder's run ends
 ```
+
+## Amendment 2026-12-16 — The task of a held conversation starts a conversation run (SUP-DC-1) (ADR-142; user decision 2026-12-16; Approved 2026-12-16)
+
+- **SUP-DC-1 Carrying `Task.conversation`.** Migration 5 adds `tasks.conversation INTEGER NOT NULL DEFAULT 0 CHECK (conversation IN (0,1))`; every earlier row reads 0. `submit_task` stores `Task.conversation`, and the start of the task's run builds `StartRun.conversation` from it; a re-attached run keeps the adapter's run as it was started (RuntimeAdapterInterface.md RA-DC-1). A run paused on `Person` because of it is resumed with `resume_with_decision(Answer)`, as Ordin's conversation run is.

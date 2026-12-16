@@ -851,3 +851,16 @@ async fn criterion_03_return_by_action_or_by_asking_for_ordin_with_a_summary() {
         assert_eq!(entries(&f, "conversation_returned")[0]["reason"], reason);
     }
 }
+
+// OH-DC-14: the held conversation's task is a conversation, so its run pauses after each turn
+// instead of ending; a task handed out with `delegate` is not.
+// spec: ordin-desktop/components/OrdinHost#OH-DC-14
+#[cfg(feature = "authoring")]
+#[tokio::test]
+async fn the_held_conversations_task_is_a_conversation() {
+    let (f, _ordin_run, _held_run) = held().await;
+    let tasks = f.supervisor.tasks.lock().unwrap();
+    let (task, ..) = tasks.last().expect("the held run's task");
+    assert!(task.conversation);
+    assert!(tasks.iter().rev().skip(1).all(|(t, ..)| !t.conversation));
+}

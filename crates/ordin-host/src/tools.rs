@@ -3458,6 +3458,9 @@ impl OrdinHost {
             run_again_of: d.args.run_again_of,
             // spec: ordin-desktop/components/OrdinHost#OH-SA-3
             delegated_by: d.args.delegated_by,
+            // OH-DC-14: the held conversation's task runs as a conversation with the person.
+            // spec: ordin-desktop/components/OrdinHost#OH-DC-14
+            conversation: matches!(d.stage, Stage::Direct),
             requested_at: Timestamp::now(),
             // spec: ordin-desktop/components/OrdinHost#OH-SUB-9
             summary: filed.summary.take(),

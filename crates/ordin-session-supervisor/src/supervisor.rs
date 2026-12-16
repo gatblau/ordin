@@ -108,6 +108,8 @@ pub(crate) struct Launch {
     pub only_servers: Option<Vec<String>>,
     /// `StartRun.started_by_person` (SA-SUP-INPUT-01).
     pub started_by_person: bool,
+    /// `StartRun.conversation` (SUP-DC-1): from the task; false for every other launch.
+    pub conversation: bool,
     pub scope_id: Option<ScopeId>,
     pub caller: ToolCaller,
     pub choice: LevelChoice,
@@ -246,6 +248,8 @@ impl SessionSupervisor {
                 (3, "run coding task", include_str!("sql/sqlite_v3.sql")),
                 // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-1
                 (4, "task delegated by", include_str!("sql/sqlite_v4.sql")),
+                // spec: ordin-desktop/components/SessionSupervisor#SUP-DC-1
+                (5, "task conversation", include_str!("sql/sqlite_v5.sql")),
             ],
             postgres: &[
                 (1, "session supervisor", include_str!("sql/postgres_v1.sql")),
@@ -664,6 +668,7 @@ impl SessionSupervisor {
             coding_task_id: req.coding_task_id,
             only_servers: req.only_servers,
             started_by_person,
+            conversation: false,
             scope_id: extra.scope_id,
             caller,
             choice,
@@ -1544,6 +1549,8 @@ impl SessionSupervisor {
             only_servers: None,
             // The task row keeps no `started_by_person` (SA-SUP-INPUT-01).
             started_by_person: false,
+            // spec: ordin-desktop/components/SessionSupervisor#SUP-DC-1
+            conversation: task.conversation,
             scope_id: None,
             caller: ToolCaller::Agent,
             choice,
@@ -1609,6 +1616,7 @@ impl SessionSupervisor {
             only_servers: None,
             // A re-attached run sends no first input (SA-SUP-INPUT-01).
             started_by_person: false,
+            conversation: false,
             scope_id: None,
             caller,
             choice: LevelChoice {

@@ -6738,3 +6738,17 @@ Feature: An agent delegates to its sub-agents (OH-SA-1 to OH-SA-5)
 ### Addition 2026-12-16 — the tool `wait_for_sub_agents` (OH-SA-6) (SessionSupervisor.md SUP-SA-2, SUP-SA-3 as corrected 2026-12-16; Approved)
 
 - **OH-SA-6** Server `ordin` offers `wait_for_sub_agents` (no arguments) beside `delegate` to every run OH-SA-1 offers `delegate` to, Ordin's run excepted. It returns at once with `{"reports": []}` when the run has no live child. Otherwise it calls `set_waiting`, waits until every live child it delegated has ended, calls `clear_waiting`, and returns `{"reports": [{"sub_agent": <sub_agent_name>, "state": <RunState>, "report": <the end report text>}, …]}`, oldest first. The call is exempt from the MCP Front's per-call deadline. Cancelling the parent run ends the call. OH-SA-3's "the Supervisor gives it to the parent when the parent resumes" is replaced by this tool's result. Log: `ordin_host.sub_agents_waited { run_id, count }`.
+
+## Amendment 2026-12-16 — The held run is a conversation (OH-DC-14) (ADR-142; user decision 2026-12-16; Approved 2026-12-16)
+
+- **OH-DC-14 (amends OH-DC-1, OH-DC-3).** The task `hand_to_agent` submits has `conversation: true` (phase-2c D-DC-1), so each turn of the held agent ends with `Paused { Person { question } }` (RuntimeAdapterInterface.md RA-DC-1) and OH-DC-3 shows it as the agent's message; the person's next message resumes the same run. The conversation returns to Ordin as OH-DC-5 says: on "back to Ordin", or when the held run ends (cancelled, failed or at a limit). *(Found on macOS, 2026-12-16: the agent builder held the conversation, asked its first question, and its turn ended; the adapter ended the run as Completed because only Ordin's own run was a conversation, so the conversation returned to Ordin, which asked the same question again.)*
+
+```gherkin
+  Scenario: The held agent's turn waits for the person (OH-DC-14)
+    Given Ordin has handed the conversation to the agent builder
+    When the builder's turn ends with a question
+    Then the question is shown once, as the builder's message
+    And the conversation is still with the builder
+    When the person answers
+    Then the answer goes to the same run
+```

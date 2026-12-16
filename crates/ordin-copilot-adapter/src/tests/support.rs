@@ -675,6 +675,7 @@ pub fn request(input: StartInput) -> StartRun {
         coding_task_id: None,
         started_by_person: true,
         only_servers: None,
+        conversation: false,
     }
 }
 

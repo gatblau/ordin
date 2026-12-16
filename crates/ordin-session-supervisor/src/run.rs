@@ -405,6 +405,8 @@ impl RunTask {
             started_by_person: self.l.started_by_person,
             // spec: ordin-desktop/components/SessionSupervisor#SUP-SRV-1
             only_servers: self.l.only_servers.clone(),
+            // spec: ordin-desktop/components/SessionSupervisor#SUP-DC-1
+            conversation: self.l.conversation,
         };
         if let Err(e) = check_start(self.l.kind, &start) {
             return Err(Outcome::End(Ending::failed(

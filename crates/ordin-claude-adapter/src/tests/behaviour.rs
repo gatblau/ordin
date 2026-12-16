@@ -1324,3 +1324,43 @@ next_turn"#
         "no repeat, and no line for a thinking block"
     );
 }
+
+// CLA-DC-1: an agent's run started as a conversation (a held conversation, OrdinHost.md OH-DC-14)
+// pauses on `Person` at the end of its turn, as Ordin's does, and takes the person's answer.
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-DC-1
+#[tokio::test]
+async fn an_agent_s_conversation_run_pauses_after_its_turn_and_takes_the_answer() {
+    let h = Harness::new();
+    h.fake.script(
+        "session.sh",
+        &format!("say '{RESULT_OK}'\nnext_turn\nsay '{RESULT_OK}'\nnext_turn"),
+    );
+    let adapter = h.adapter();
+    let mut req = command_request();
+    req.caller = ToolCaller::Agent;
+    req.conversation = true;
+    let handle = adapter.start(&ctx(), req).await.unwrap();
+    wait_turns(&adapter, &handle, 1).await;
+    assert_eq!(
+        adapter.read(&ctx(), &handle).await.unwrap().state,
+        RunState::Paused
+    );
+    adapter
+        .resume(
+            &ctx(),
+            &handle,
+            ResumeDecision::Answer {
+                text: "My team".to_owned(),
+            },
+        )
+        .await
+        .unwrap();
+    wait_turns(&adapter, &handle, 2).await;
+    adapter.cancel(&ctx(), &handle).await.unwrap();
+    let events = all_events(&adapter, &handle).await;
+    assert_eq!(
+        kinds(&events),
+        ["started", "usage", "paused", "resumed", "usage", "paused", "ended"]
+    );
+    assert_eq!(last_end(&events).reason, RunEndReason::Cancelled);
+}

@@ -173,6 +173,12 @@ pub struct StartRun {
     // spec: ordin-desktop/phase-2c-shared-types-wire#WIRE-RUN-SRV-1
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub only_servers: Option<Vec<String>>,
+    /// The run talks with the person turn by turn, as Ordin's conversation does: a turn that ends
+    /// with nothing outstanding pauses on `Person` instead of ending the run (RA-DC-1). Absent in
+    /// JSON means false, and false is not written.
+    // spec: ordin-desktop/components/RuntimeAdapterInterface#RA-DC-1
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub conversation: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

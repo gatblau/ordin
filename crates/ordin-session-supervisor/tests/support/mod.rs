@@ -951,6 +951,7 @@ pub fn task(command: &str) -> Task {
         attached_artefacts: vec![],
         run_again_of: None,
         delegated_by: None,
+        conversation: false,
         requested_at: Timestamp::now(),
         summary: None,
     }
