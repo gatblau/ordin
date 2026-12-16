@@ -10566,3 +10566,15 @@ Feature: SM-AB-7, SM-AB-8
 ```
 
 **Gaps:** SM-AB-4's state marks on a saved description are not drawn: a saved description is a Markdown file in the Documents tree, and no command maps that file back to its description's sections. Open until a command does.
+
+## Amendment 2026-12-16 — The chosen agent's action sits in its own row (SM-AL-8) (UX guidelines §4; amends SM-AL-2, SM-AL-7; user decision 2026-12-16; Approved 2026-12-16)
+
+- **SM-AL-8 The chosen row carries the action (amends SM-AL-2, SM-AL-7).** The chosen agent's detail is drawn inside its own row of the list, not as a separate section below the list, and does not repeat what the row already shows (the name, the summary, `library-from`). The row draws **Add it** (SM-AL-3) at its trailing edge when the agent is not added and `available` allows it; an added agent draws no **Add it** (its row already carries SM-AL-7's tick and words). Under the row's own lines the chosen row draws, in this order and only when it applies: `library-uses`, the `library-already-added` line, the sentence for an `available` that allows no action, the outcome line of SM-AL-3, the preview's error line, the add's error line, and **Ask Ordin about this agent**. An agent chosen anywhere in a long list therefore has its action beside it, never below the end of the list. *(Found on macOS, 2026-12-16: with a long list, choosing an agent near the top left **Add it** out of sight below the list, and the detail repeated the row.)*
+
+```gherkin
+  Scenario: The chosen agent's Add it is in its row (SM-AL-8)
+    Given the library lists three agents, none added
+    When the person chooses the first
+    Then the first row draws "Add it" and the other rows draw none
+    And the screen draws no second copy of the first agent's summary
+```

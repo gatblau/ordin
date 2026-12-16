@@ -1,7 +1,7 @@
 <script lang="ts">
   // The agent library (SM-AL-1 to SM-AL-4): the agents the catalogue offers, with a search box; the agent
-  // Ordin proposed (the screen's instance) first and chosen; the chosen agent's detail from
-  // `agents.preview_add`, with its one action, **Add it**, beside its name. No IT action is offered.
+  // Ordin proposed (the screen's instance) first and chosen; the chosen agent's row (SM-AL-8) carries what
+  // `agents.preview_add` adds, with its one action, **Add it**, at its trailing edge. No IT action is offered.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-AL-1
   // spec: ordin-desktop/components/ScreensModule#SM-AL-2
@@ -151,40 +151,33 @@
             {#if isAdded(entry)}<small class="added-mark"><Icon name="check" />{t('library-in-workspace')}</small>{/if}
           </span>
         </button>
+        {#if chosen === entry}
+          <!-- spec: ordin-desktop/components/ScreensModule#SM-AL-8 -->
+          {#if !isAdded(entry) && preview !== null && adding !== 'done' && unavailableId(preview.available) === null}
+            <button type="button" class="primary add" disabled={adding === 'adding'} onclick={() => void add(entry)}>
+              {adding === 'adding' ? t('library-adding', { agent: entry.part.part.name }) : t('library-add')}
+            </button>
+          {/if}
+          <div class="extra">
+            {#if preview !== null && preview.uses.length > 0}
+              <small>{t('library-uses', { uses: preview.uses.map((u) => u.label).join(', ') })}</small>
+            {/if}
+            {#if alreadyAdded && !isAdded(entry)}<p role="status">{t('library-already-added')}</p>{/if}
+            {#if preview !== null && adding !== 'done' && unavailableId(preview.available) !== null}
+              <p role="status">{t(unavailableId(preview.available) as string)}</p>
+            {/if}
+            {#if outcomeId !== null}<p role="status">{t(outcomeId, { agent: entry.part.part.name })}</p>{/if}
+            <ErrorLine error={previewError} onretry={() => void choose(entry)} />
+            <ErrorLine error={addError} />
+            {#if workspaceId !== null}
+              <AskButton {backend} {workspaceId} labelId="block-ask-about-agent" text={t('block-ask-text-agent', { agent: entry.part.part.name })} />
+            {/if}
+          </div>
+        {/if}
       </li>
     {/each}
   </ul>
 
-  {#if chosen !== null}
-    {@const entry = chosen}
-    <section class="detail" aria-labelledby="library-chosen-heading">
-      <div class="head">
-        <h3 id="library-chosen-heading">{entry.part.part.name}</h3>
-        {#if isAdded(entry) && adding !== 'done'}
-          <span class="added-mark"><Icon name="check" />{t('library-in-workspace')}</span>
-        {:else if preview !== null && adding !== 'done' && unavailableId(preview.available) === null}
-          <button type="button" class="primary" disabled={adding === 'adding'} onclick={() => void add(entry)}>
-            {adding === 'adding' ? t('library-adding', { agent: entry.part.part.name }) : t('library-add')}
-          </button>
-        {/if}
-      </div>
-      <p>{entry.part.summary}</p>
-      <p>{t('library-from', { from: entry.from })}</p>
-      {#if preview !== null && preview.uses.length > 0}
-        <p>{t('library-uses', { uses: preview.uses.map((u) => u.label).join(', ') })}</p>
-      {/if}
-      {#if alreadyAdded && !isAdded(entry)}<p role="status">{t('library-already-added')}</p>{/if}
-      {#if preview !== null && adding !== 'done' && unavailableId(preview.available) !== null}
-        <p role="status">{t(unavailableId(preview.available) as string)}</p>
-      {/if}
-      {#if outcomeId !== null}<p role="status">{t(outcomeId, { agent: entry.part.part.name })}</p>{/if}
-      <ErrorLine error={previewError} onretry={() => void choose(entry)} />
-      <ErrorLine error={addError} />
-      {#if workspaceId !== null}
-        <AskButton {backend} {workspaceId} labelId="block-ask-about-agent" text={t('block-ask-text-agent', { agent: entry.part.part.name })} />
-      {/if}
-    </section>
-  {/if}
 </div>
 
 <style>
@@ -228,11 +221,25 @@
   .suggested {
     font-weight: 600;
   }
-  .detail .head {
-    display: flex;
-    gap: var(--space-sm);
-    align-items: center;
-    justify-content: space-between;
+  /* SM-AL-8: the chosen row wraps, Add it at its trailing edge and the extra lines on a full-width line below. */
+  .list-row.chosen {
     flex-wrap: wrap;
+  }
+  .list-row .row {
+    flex: 1;
+    min-width: 0;
+  }
+  .add {
+    flex: none;
+  }
+  .extra {
+    flex-basis: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-06);
+    align-items: flex-start;
+  }
+  .extra:empty {
+    display: none;
   }
 </style>

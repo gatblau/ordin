@@ -67,7 +67,12 @@ describe('The agent library (SM-AL-1, SM-AL-2)', () => {
     expect(rows[0]).toContain('Ordin suggests this one');
     expect(rows[0]).toContain('From: ordin');
     expect(transport.sentOf('agents.preview_add').map((e) => e.input)).toEqual([{ workspace_id: WS, agent: DOC_ID, choices: [], interface_locale: 'en-GB' }]);
-    expect(target.querySelector('#library-chosen-heading')?.textContent?.replace(/[\u2068\u2069]/g, '')).toBe('Document agent');
+    // SM-AL-8: the chosen row carries Add it, no other row does, and nothing repeats the row below the list.
+    const lis = [...target.querySelectorAll('li')];
+    expect(button(lis[0] as HTMLElement, 'Add it')).toBeDefined();
+    expect(lis.slice(1).every((li) => button(li as HTMLElement, 'Add it') === undefined)).toBe(true);
+    expect(target.querySelector('#library-chosen-heading')).toBeNull();
+    expect(text(target).split('From: ordin').length - 1).toBe(rows.filter((r) => r.includes('From: ordin')).length);
     expect(text(target)).toContain('Uses: Plain language');
     expect(button(target, 'Add it')).toBeDefined();
     expect(text(target)).toContain('Ask Ordin about this agent');
