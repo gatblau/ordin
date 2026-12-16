@@ -3289,7 +3289,10 @@ async fn after_a_restart_ordin_sees_the_conversation_so_far() {
         .into_iter()
         .find(|t| t.contains("## This conversation so far"))
         .unwrap_or_else(|| panic!("no history in a turn: {:?}", f.supervisor.turn_texts()));
-    assert!(turn.contains("try again"), "the person's text is kept: {turn}");
+    assert!(
+        turn.contains("try again"),
+        "the person's text is kept: {turn}"
+    );
     let at = turn.find("## This conversation so far").unwrap();
     let history = &turn[at..];
     assert!(
@@ -3308,7 +3311,11 @@ async fn after_a_restart_a_long_newest_message_is_still_quoted() {
     let (f, _, _) = background().await;
     let run = f.open().await;
     let long: &'static str = Box::leak(
-        format!("The Deep Research agent is not built. {}", "Detail. ".repeat(260)).into_boxed_str(),
+        format!(
+            "The Deep Research agent is not built. {}",
+            "Detail. ".repeat(260)
+        )
+        .into_boxed_str(),
     );
     f.supervisor.respond(reply_with(long));
     f.host
@@ -3330,7 +3337,10 @@ async fn after_a_restart_a_long_newest_message_is_still_quoted() {
         .into_iter()
         .find(|t| t.contains("## This conversation so far"))
         .expect("history in a turn");
-    assert!(turn.contains("The Deep Research agent is not built"), "{turn}");
+    assert!(
+        turn.contains("The Deep Research agent is not built"),
+        "{turn}"
+    );
     assert!(turn.contains("Person: Build it"), "{turn}");
 }
 

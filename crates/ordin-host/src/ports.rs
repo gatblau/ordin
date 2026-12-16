@@ -966,6 +966,11 @@ impl JournalPort for RealJournal {
 #[async_trait::async_trait]
 pub trait CataloguePort: Send + Sync {
     async fn ensure_ready(&self, id: AgentInstanceId) -> Result<(), DepError>;
+    /// OH-DLG-4: whether the instance's update waits for the person's choice; false when unread.
+    // spec: ordin-desktop/components/OrdinHost#OH-DLG-4
+    async fn update_waits(&self, _id: AgentInstanceId) -> bool {
+        false
+    }
     async fn pending_choices(&self, id: AgentInstanceId) -> Result<Vec<PendingChoice>, DepError>;
     async fn record_answer(&self, input: ChangeChoiceInput) -> Result<(), DepError>;
     async fn match_workflow_agent(
@@ -1030,6 +1035,12 @@ impl CataloguePort for RealCatalogue {
             .await
             .map(|_| ())
             .map_err(|e| DepError::of(&e))
+    }
+    async fn update_waits(&self, id: AgentInstanceId) -> bool {
+        self.0.get(id).await.is_ok_and(|agent| {
+            agent.instance.status
+                == ordin_types::domain::agents::AgentInstanceStatus::UpdateAwaitingChoice
+        })
     }
     async fn pending_choices(&self, id: AgentInstanceId) -> Result<Vec<PendingChoice>, DepError> {
         self.0

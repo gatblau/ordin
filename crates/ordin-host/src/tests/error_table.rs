@@ -828,6 +828,33 @@ async fn pkg_instance_not_ready_at_delegate() {
     assert!(f.supervisor.tasks.lock().unwrap().is_empty());
 }
 
+// OH-DLG-4: an agent whose update waits is named to Ordin, with what the person does; nothing starts.
+#[tokio::test]
+async fn pkg_instance_not_ready_while_an_update_waits_says_so() {
+    let f = fixture().await;
+    f.open().await;
+    let a = agent("Reader");
+    f.inspector.agents.lock().unwrap().push(a.clone());
+    f.f.always("catalogue.ensure_ready", "PKG_INSTANCE_NOT_READY", false);
+    f.catalogue
+        .update_waits
+        .lock()
+        .unwrap()
+        .push(a.agent_instance_id);
+    let e = assert_tool(
+        f.tool(
+            "delegate",
+            json!({ "agent": a.agent_instance_id.to_string(), "brief": "Read it" }),
+        )
+        .await,
+        "PKG_INSTANCE_NOT_READY",
+        false,
+    );
+    assert!(e.message.contains("Reader's update is waiting"), "{e:?}");
+    assert!(e.message.contains("press Update"), "{e:?}");
+    assert!(f.supervisor.tasks.lock().unwrap().is_empty());
+}
+
 // Agent instance not ready at 3.1: Ordin's own package; the message waits (OH_DEPENDENCY_FAILED).
 #[tokio::test]
 async fn pkg_folder_unusable_at_session_start() {

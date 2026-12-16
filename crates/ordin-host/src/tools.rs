@@ -1573,6 +1573,26 @@ impl OrdinHost {
             .cloned()
     }
 
+    /// OH-DLG-4: a refused readiness check; an update that waits is named so Ordin can tell the person.
+    // spec: ordin-desktop/components/OrdinHost#OH-DLG-4
+    async fn not_ready(&self, agent: &DirectoryAgent, e: &crate::ports::DepError) -> ToolFailure {
+        if e.code == "PKG_INSTANCE_NOT_READY"
+            && self
+                .ports
+                .catalogue
+                .update_waits(agent.agent_instance_id)
+                .await
+        {
+            let name = &agent.display_name;
+            return fail(
+                &e.code,
+                &format!("{name}'s update is waiting for the person's choice. Tell them to open {name}'s page in Agents and press Update (or Not now), then ask again; do not call it an error."),
+                e.retryable,
+            );
+        }
+        own(e)
+    }
+
     pub(crate) async fn delegate(
         &self,
         ws: WorkspaceId,
@@ -1705,11 +1725,14 @@ impl OrdinHost {
                 }
             }
         }
-        self.ports
+        if let Err(e) = self
+            .ports
             .catalogue
             .ensure_ready(agent.agent_instance_id)
             .await
-            .map_err(|e| own(&e))?;
+        {
+            return Err(self.not_ready(&agent, &e).await);
+        }
         // OH-DLG-3: the task runs the command under its bare stem, whichever name Ordin used.
         // spec: ordin-desktop/components/OrdinHost#OH-DLG-3
         let mut title = None;

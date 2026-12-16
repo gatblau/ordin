@@ -552,7 +552,8 @@ impl ContinuedHistory {
             return String::new();
         }
         let mut lines: &[String] = &self.lines;
-        let size = |lines: &[String]| opening + lines.iter().map(|l| l.chars().count()).sum::<usize>();
+        let size =
+            |lines: &[String]| opening + lines.iter().map(|l| l.chars().count()).sum::<usize>();
         while lines.len() > 1 && size(lines) > max {
             lines = &lines[1..];
         }

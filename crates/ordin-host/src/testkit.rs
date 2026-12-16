@@ -948,6 +948,8 @@ pub struct FakeCatalogue {
     /// OH-SA-1: each instance's direct sub-agents; absent instances have none.
     pub sub_agents:
         Mutex<HashMap<AgentInstanceId, Vec<ordin_package_catalogue::InstalledSubAgent>>>,
+    /// OH-DLG-4: the instances whose update waits for the person's choice.
+    pub update_waits: Mutex<Vec<AgentInstanceId>>,
 }
 
 #[async_trait::async_trait]
@@ -966,6 +968,9 @@ impl CataloguePort for FakeCatalogue {
     }
     async fn ensure_ready(&self, _id: AgentInstanceId) -> Result<(), DepError> {
         self.f.check("catalogue.ensure_ready")
+    }
+    async fn update_waits(&self, id: AgentInstanceId) -> bool {
+        self.update_waits.lock().unwrap().contains(&id)
     }
     async fn pending_choices(&self, _id: AgentInstanceId) -> Result<Vec<PendingChoice>, DepError> {
         self.f.check("catalogue.pending_choices")?;
@@ -1859,6 +1864,7 @@ impl Fakes {
             send_email: Mutex::new(vec![]),
             trials: Mutex::new(vec![]),
             sub_agents: Mutex::new(HashMap::new()),
+            update_waits: Mutex::new(vec![]),
         });
         let memory = Arc::new(FakeMemory {
             f: f.clone(),
