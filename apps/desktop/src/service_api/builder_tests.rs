@@ -227,7 +227,11 @@ fn api_with_shell(runner: &ModuleRunner, shell: Arc<SaveShell>) -> DesktopServic
     )
 }
 
-/// A workspace and one interview in it titled "Supplier chaser".
+/// A workspace and one interview in it titled "Supplier chaser". `Interviews::start` stores the
+/// row first and then writes the Markdown copy into the workspace's results folder, which this
+/// fixture never learns (`DesktopResultsFolders` reads it only as workspaces are opened), so the
+/// start reports `StoreFailed` after the row is stored. The save command reads the row only, so the
+/// fixture takes the stored interview from `descriptions`.
 async fn one_interview(runner: &ModuleRunner, name: &str) -> (String, String) {
     let workspace = runner
         .modules
@@ -237,21 +241,31 @@ async fn one_interview(runner: &ModuleRunner, name: &str) -> (String, String) {
         .create(name.to_owned())
         .await
         .expect("workspace");
-    let state = runner
+    let interviews = runner
         .modules
         .authoring
         .clone()
         .expect("authoring")
-        .interviews
+        .interviews;
+    let _ = interviews
         .start(
             workspace.id,
             ordin_authoring::DescriptionKind::Role,
             "Supplier chaser",
             None,
         )
+        .await;
+    let stored = interviews
+        .descriptions(workspace.id)
         .await
-        .expect("interview");
-    (workspace.id.to_string(), state.description.0.to_string())
+        .expect("descriptions");
+    let id = serde_json::to_value(&stored)
+        .expect("serialisable")
+        .as_array()
+        .and_then(|rows| rows.first())
+        .and_then(|row| row["id"].as_str().map(str::to_owned))
+        .expect("the interview is stored");
+    (workspace.id.to_string(), id)
 }
 
 // SVC-AB-7: the interview is written as the Authoring Service renders it, under the proposed name.

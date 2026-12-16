@@ -96,7 +96,7 @@ describe('SM-AG-9 — the Agent builder lists its interviews', () => {
     const { target, transport } = await page();
     expect(headings(target, 'h3')).toContain('Interviews');
     expect(transport.sentOf('authoring.descriptions')[0]?.input).toBe(WS);
-    const lines = Array.from(target.querySelectorAll('button[aria-expanded]')).map((b) => words(b.textContent));
+    const lines = Array.from(target.querySelectorAll('button.link[aria-expanded]')).map((b) => words(b.textContent));
     expect(lines).toHaveLength(2);
     expect(lines[0]).toContain('Supplier chaser · interviewing');
     expect(lines[1]).toContain('Invoice checker · complete');

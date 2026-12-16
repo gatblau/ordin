@@ -56,7 +56,9 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // crews.choose_differently (SVC-AU-2); 510 with team_knowledge.open_review (SVC-TW-SY-6);
     // 509 once it is retired (SVC-TW-SY-7); 511 with team_knowledge.minutes_shared and share_minutes
     // (SVC-TW-SY-9).
-    assert_eq!(interactive, 511 + builder);
+    // authoring.save_description waits for the person (SVC-AB-7), so it is not interactive.
+    let interactive_builder = if cfg!(feature = "authoring") { 8 } else { 0 };
+    assert_eq!(interactive, 511 + interactive_builder);
 }
 
 // spec: ordin-desktop/components/ServiceApi#SVC-MIN-3
