@@ -342,7 +342,8 @@ pub fn check_attribution(relay: &HookRelay) -> Result<(), StartError> {
 
 /// The MCP server names the desktop's providers claim, before the MCP Front has started (row 3.14,
 /// *chosen here*): the names of RulesConfig's list whose providers this build constructs, and the
-/// Project Service's four (`crates/ordin-projects/src/tools.rs`), and the File Service's `documents`.
+/// Project Service's four (`crates/ordin-projects/src/tools.rs`), the File Service's `documents`, and
+/// with the `authoring` switch the Authoring Service's `authoring`.
 fn ordin_servers() -> Vec<String> {
     #[allow(unused_mut)]
     let mut names = vec![
@@ -364,6 +365,10 @@ fn ordin_servers() -> Vec<String> {
     names.push("telegram");
     #[cfg(feature = "slack")]
     names.push("slack");
+    // The Authoring Service's server, so the agent builder and its reviewer use their own tools
+    // without asking the person (RulesEngine.md D.3; found on macOS 2026-12-16).
+    #[cfg(feature = "authoring")]
+    names.push("authoring");
     names.into_iter().map(str::to_owned).collect()
 }
 
@@ -2191,5 +2196,19 @@ mod journeys {
                 request_timeout: None,
             },
         )
+    }
+}
+
+#[cfg(test)]
+mod ordin_servers_tests {
+    // RulesEngine.md D.3: every server the desktop's providers serve is ordin's, so its tools never
+    // ask as a package's would. With the `authoring` switch that includes the Authoring Service's.
+    #[test]
+    fn the_authoring_server_is_ordins_when_the_switch_is_on() {
+        let names = super::ordin_servers();
+        assert_eq!(
+            names.iter().any(|n| n == "authoring"),
+            cfg!(feature = "authoring")
+        );
     }
 }
