@@ -1465,3 +1465,28 @@ Feature: The reviewer as the builder's sub-agent (AB-SA-1 to AB-SA-4)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-16 — The builder is given each part's form and told what a refusal refuses (AB-PF-1, AB-PF-2) (ADR-142; user decision 2026-12-16; Approved 2026-12-16)
+
+> *Found on macOS, 2026-12-16:* the builder could not learn a part's form; `builder_submit_parts` refused 14 parts twice with "The parts are not in the stated form." and no detail, and a first run lost its round to a single trial part. Amends AB-16 and the tool table.
+
+- **AB-PF-1 Forms.** The structured output of `builder_run_start`, `builder_submit_parts`, `builder_run_state` and `cold_review_start` gains `forms`: an object keyed by each kind in the run's plan, as `builder_submit_parts` takes it, whose value is `DraftModel::form(kind)` (AgentModel.md step 15). The person's screens (`BuilderRunView`) are unchanged.
+- **AB-PF-2 Named refusals.** A refusal of the arguments or of the parts keeps the code `AUTHR_FIELDS_INVALID` and its message names what was refused and why: `Refused, nothing was kept and the round is unchanged: <at>: <reason>`. `<at>` is `arguments`, `parts` or `part <name>`. The reasons, checked in this order per part: not in the run's plan (with the plan's part names); the wrong kind (with the planned kind); not to be redrafted this round; sent twice in the call; the fields do not follow the kind's form (with the Agent Model's code and detail). The argument reason is the parser's message, at most 300 characters. A refused call changes no round, status or file.
+
+```gherkin
+Feature: Forms and named refusals (AB-PF-1, AB-PF-2)
+  Scenario: Happy path — the forms of the plan
+    Given a build run whose plan has a SystemRole and a Rule
+    When the builder reads builder_run_state
+    Then forms has a form for each of the two kinds
+  Scenario: Error — a part outside its form
+    Given a build run in round 1
+    When the builder submits the part "system-role" with metadata that is not a map
+    Then the call fails with AUTHR_FIELDS_INVALID naming "part system-role" and the form
+    And the round and status are unchanged
+  Scenario: Error — a part outside the plan
+    When the builder submits a part named "no-such-part"
+    Then the message says it is not in the run's plan and lists the plan's parts
+```
+
+**Gaps:** None.

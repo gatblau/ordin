@@ -21,6 +21,10 @@ pub enum AuthoringError {
     /// A field outside its stated shape (an existing code of this service).
     #[error("AUTHR_FIELDS_INVALID")]
     FieldsInvalid { field: &'static str },
+    /// The same code, naming what was refused and why, so the builder can correct it (AB-PF-2).
+    // spec: ordin-desktop/components/AuthoringService#AB-PF-2
+    #[error("AUTHR_FIELDS_INVALID")]
+    FieldsInvalidAt { at: String, reason: String },
     /// The datastore failed (an existing code of this service).
     #[error("AUTHR_STORE_FAILED")]
     StoreFailed,
@@ -42,7 +46,7 @@ impl AuthoringError {
             Self::UnknownCriterion { .. } => "AUTHR_UNKNOWN_CRITERION",
             Self::RunNotSettled { .. } => "AUTHR_RUN_NOT_SETTLED",
             Self::ToolNotOffered => "AUTHR_TOOL_NOT_OFFERED",
-            Self::FieldsInvalid { .. } => "AUTHR_FIELDS_INVALID",
+            Self::FieldsInvalid { .. } | Self::FieldsInvalidAt { .. } => "AUTHR_FIELDS_INVALID",
             Self::StoreFailed => "AUTHR_STORE_FAILED",
             Self::FormatNotWritable => "AUTHR_FORMAT_NOT_WRITABLE",
             Self::FormatNotRecognised => "AUTHR_FORMAT_NOT_RECOGNISED",

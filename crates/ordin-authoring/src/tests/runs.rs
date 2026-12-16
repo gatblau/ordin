@@ -460,6 +460,58 @@ async fn error_the_models_output_never_writes_a_file_directly() {
     assert!(!std::path::Path::new(&run.folder).exists());
 }
 
+// ---- AB-PF-1, AB-PF-2 ----
+
+// spec: ordin-desktop/components/AuthoringService#AB-PF-1
+#[tokio::test]
+async fn the_run_gives_the_form_of_each_planned_kind() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Forms", &[]).await;
+    let run = r.build(id).await;
+    let forms = r.runs.forms(&run.plan);
+    for planned in &run.plan {
+        let kind = serde_json::to_value(planned.kind).unwrap();
+        assert!(
+            forms.get(kind.as_str().unwrap()).is_some_and(|f| f.is_object()),
+            "{kind}"
+        );
+    }
+}
+
+// spec: ordin-desktop/components/AuthoringService#AB-PF-2
+#[tokio::test]
+async fn error_a_refused_part_is_named_with_its_reason_and_the_round_is_unchanged() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Named", &[]).await;
+    let run = r.build(id).await;
+    let mut bad = part(PartKind::SystemRole, "system-role");
+    bad.fields["metadata"] = json!("not a map");
+    let refused = r
+        .runs
+        .submit_parts(run.id, vec![bad], Vec::new())
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), "AUTHR_FIELDS_INVALID");
+    let AuthoringError::FieldsInvalidAt { at, reason } = &refused else {
+        panic!("{refused:?}");
+    };
+    assert_eq!(at, "part system-role");
+    assert!(reason.contains("form"), "{reason}");
+    let stranger = part(PartKind::SystemRole, "no-such-part");
+    let refused = r
+        .runs
+        .submit_parts(run.id, vec![stranger], Vec::new())
+        .await
+        .unwrap_err();
+    let AuthoringError::FieldsInvalidAt { reason, .. } = &refused else {
+        panic!("{refused:?}");
+    };
+    assert!(reason.contains("not in the run's plan"), "{reason}");
+    let after = r.runs.view(run.id).await.unwrap();
+    assert_eq!(after.round, run.round);
+    assert_eq!(after.status, run.status);
+}
+
 // ---- AB-17 ----
 
 #[tokio::test]

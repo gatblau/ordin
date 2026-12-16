@@ -89,6 +89,10 @@ pub struct AuthoringToolProvider {
 }
 
 impl AuthoringToolProvider {
+    fn run_output(&self, view: &BuilderRunView) -> ToolOutput {
+        run_output(view, self.runs.forms(&view.plan))
+    }
+
     pub fn new(
         interviews: Arc<Interviews>,
         turns: Arc<dyn PersonTurnSource>,
@@ -255,13 +259,13 @@ impl AuthoringToolProvider {
             "cold_review_start" => {
                 let a: DescriptionArgs = parse(arguments)?;
                 let id = self.owned(ctx, a.description).await?;
-                Ok(run_output(
+                Ok(self.run_output(
                     &self.runs.cold_review(ctx.workspace_id, id).await?,
                 ))
             }
             "builder_run_start" => {
                 let a: RunStartArgs = parse(arguments)?;
-                Ok(run_output(
+                Ok(self.run_output(
                     &self
                         .runs
                         .start(
@@ -277,14 +281,14 @@ impl AuthoringToolProvider {
             "builder_submit_parts" => {
                 let a: SubmitArgs = parse(arguments)?;
                 let id = self.own_run(ctx, a.run).await?;
-                Ok(run_output(
+                Ok(self.run_output(
                     &self.runs.submit_parts(id, a.parts, a.declined).await?,
                 ))
             }
             "builder_run_state" => {
                 let a: RunArgs = parse(arguments)?;
                 let id = self.own_run(ctx, a.run).await?;
-                Ok(run_output(&self.runs.view(id).await?))
+                Ok(self.run_output(&self.runs.view(id).await?))
             }
             _ => Err(AuthoringError::ToolNotOffered),
         }
@@ -313,7 +317,7 @@ impl AuthoringToolProvider {
             "review_submit_verdicts" => {
                 let a: VerdictArgs = parse(arguments)?;
                 let id = self.own_run(ctx, a.run).await?;
-                Ok(run_output(
+                Ok(self.run_output(
                     &self
                         .runs
                         .submit_verdicts(id, ctx.run_id, a.verdicts, a.removed_reasons)
@@ -325,7 +329,7 @@ impl AuthoringToolProvider {
     }
 }
 
-fn run_output(view: &BuilderRunView) -> ToolOutput {
+fn run_output(view: &BuilderRunView, forms: Value) -> ToolOutput {
     let what = match (view.status, view.stop_reason) {
         (RunStatus::Stopped, Some(r)) => format!("Stopped: {}.", r.as_str()),
         (status, _) => format!(
@@ -344,6 +348,9 @@ fn run_output(view: &BuilderRunView) -> ToolOutput {
             "round": view.round, "round_cap": view.round_cap,
             "authority": view.authority, "strategy": view.strategy,
             "plan": view.plan, "redraft": view.redraft, "open_failures": view.open_failures,
+            // AB-PF-1: the form each planned kind's `fields` must follow.
+            // spec: ordin-desktop/components/AuthoringService#AB-PF-1
+            "forms": forms,
             // AB-SA-2: while the round waits for its review, the builder delegates to its
             // sub-agent `reviewer` with this run's id.
             // spec: ordin-desktop/components/AuthoringService#AB-SA-2
@@ -371,9 +378,12 @@ fn state_output(state: &InterviewState) -> ToolOutput {
     }
 }
 
+// spec: ordin-desktop/components/AuthoringService#AB-PF-2
 fn parse<T: DeserializeOwned>(arguments: Value) -> Result<T, AuthoringError> {
-    serde_json::from_value(arguments)
-        .map_err(|_| AuthoringError::FieldsInvalid { field: "arguments" })
+    serde_json::from_value(arguments).map_err(|e| AuthoringError::FieldsInvalidAt {
+        at: "arguments".to_owned(),
+        reason: e.to_string().chars().take(300).collect(),
+    })
 }
 
 fn failure(error: &AuthoringError) -> ToolFailure {
@@ -392,6 +402,9 @@ fn failure(error: &AuthoringError) -> ToolFailure {
         AuthoringError::ToolNotOffered => "This tool is not offered to this session.".to_owned(),
         AuthoringError::FieldsInvalid { field } => {
             format!("The {field} are not in the stated form.")
+        }
+        AuthoringError::FieldsInvalidAt { at, reason } => {
+            format!("Refused, nothing was kept and the round is unchanged: {at}: {reason}")
         }
         other => format!("The call failed ({}).", other.code()),
     };
@@ -663,7 +676,7 @@ fn run_specs() -> Vec<ToolSpec> {
         ),
         tool(
             "builder_submit_parts",
-            "Submit this round's parts; fixed code writes and checks them.",
+            "Submit this round's parts; fixed code writes and checks them. Each part's `fields` follow the form for its kind in `forms` of builder_run_state. A refused call keeps nothing, leaves the round unchanged and says which part failed and why.",
             schema(
                 json!({ "run": id, "parts": { "type": "array", "minItems": 1, "items": part },
                         "declined": declined }),

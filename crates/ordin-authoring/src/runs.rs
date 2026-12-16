@@ -574,7 +574,10 @@ impl BuilderRuns {
             });
         }
         if parts.is_empty() {
-            return Err(AuthoringError::FieldsInvalid { field: "parts" });
+            return Err(AuthoringError::FieldsInvalidAt {
+                at: "parts".to_owned(),
+                reason: "none were sent".to_owned(),
+            });
         }
         // AB-20: every change of an improvement names the feedback item it answers.
         // spec: ordin-desktop/components/AuthoringService#AB-20a
@@ -601,17 +604,55 @@ impl BuilderRuns {
         }
         let mut seen = BTreeSet::new();
         let mut models = Vec::new();
+        // AB-PF-2: a refusal names the part and why; nothing is kept and the round is unchanged.
+        // spec: ordin-desktop/components/AuthoringService#AB-PF-2
+        let refuse = |part: &str, reason: String| AuthoringError::FieldsInvalidAt {
+            at: format!("part {part}"),
+            reason,
+        };
+        let kind_name = |kind: PartKind| match serde_json::to_value(kind) {
+            Ok(Value::String(kind)) => kind,
+            _ => format!("{kind:?}"),
+        };
         for part in &parts {
-            let planned = head.detail.plan.iter().find(|p| p.name == part.part);
-            if planned.map(|p| p.kind) != Some(part.kind)
-                || !allowed.contains(&part.part)
-                || !seen.insert(part.part.clone())
-            {
-                return Err(AuthoringError::FieldsInvalid { field: "parts" });
+            let Some(planned) = head.detail.plan.iter().find(|p| p.name == part.part) else {
+                let names: Vec<&str> = head.detail.plan.iter().map(|p| p.name.as_str()).collect();
+                return Err(refuse(
+                    &part.part,
+                    format!("not in the run's plan; the plan's parts are {}", names.join(", ")),
+                ));
+            };
+            if planned.kind != part.kind {
+                return Err(refuse(
+                    &part.part,
+                    format!(
+                        "kind {} given; the plan says {}",
+                        kind_name(part.kind),
+                        kind_name(planned.kind)
+                    ),
+                ));
+            }
+            if !allowed.contains(&part.part) {
+                return Err(refuse(
+                    &part.part,
+                    "not to be redrafted this round; see redraft in builder_run_state".to_owned(),
+                ));
+            }
+            if !seen.insert(part.part.clone()) {
+                return Err(refuse(&part.part, "sent twice in this call".to_owned()));
             }
             match self.deps.model.part_from_fields(part.kind, &part.fields) {
                 Ok(model) => models.push(model),
-                Err(_) => return Err(AuthoringError::FieldsInvalid { field: "parts" }),
+                Err(error) => {
+                    return Err(refuse(
+                        &part.part,
+                        format!(
+                            "fields do not follow the form for {} ({}: {error:?}); see forms in builder_run_state",
+                            kind_name(part.kind),
+                            error.code()
+                        ),
+                    ))
+                }
             }
         }
         // Fixed code writes the parts (Improve writes only what the person accepts), and with them
@@ -1098,6 +1139,21 @@ impl BuilderRuns {
 
     pub async fn workspace_of(&self, id: BuilderRunId) -> Result<WorkspaceId, AuthoringError> {
         Ok(self.head(id).await?.workspace)
+    }
+
+    /// AB-PF-1: for each kind in the plan, the form its `fields` must follow, keyed by the kind as
+    /// `builder_submit_parts` takes it.
+    // spec: ordin-desktop/components/AuthoringService#AB-PF-1
+    pub fn forms(&self, plan: &[PlannedPart]) -> Value {
+        let mut forms = serde_json::Map::new();
+        for part in plan {
+            if let Ok(Value::String(kind)) = serde_json::to_value(part.kind) {
+                forms
+                    .entry(kind)
+                    .or_insert_with(|| self.deps.model.form(part.kind));
+            }
+        }
+        Value::Object(forms)
     }
 
     /// AB-24: a run is resumed by its recorded status and round only.
