@@ -664,6 +664,28 @@ impl BuilderRuns {
                 }
             }
         }
+        // AB-PF-5: a build's first round carries every planned part, so no round is spent on a
+        // trial of a few; checked after each part's own refusal reasons.
+        // spec: ordin-desktop/components/AuthoringService#AB-PF-5
+        if head.operation == BuilderOperation::Build && head.round == 1 {
+            let sent: BTreeSet<&str> = parts.iter().map(|p| p.part.as_str()).collect();
+            let missing: Vec<&str> = head
+                .detail
+                .plan
+                .iter()
+                .map(|p| p.name.as_str())
+                .filter(|name| !sent.contains(name))
+                .collect();
+            if !missing.is_empty() {
+                return Err(AuthoringError::FieldsInvalidAt {
+                    at: "parts".to_owned(),
+                    reason: format!(
+                        "the first round of a build takes every planned part at once; missing: {}",
+                        missing.join(", ")
+                    ),
+                });
+            }
+        }
         // Fixed code writes the parts (Improve writes only what the person accepts), and with them
         // the agent's WorkspaceProfile, which lists every part written so far (AB-15).
         let mut starting: Vec<ModelPart> = Vec::new();

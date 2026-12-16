@@ -1178,3 +1178,24 @@ async fn a_failing_check_reads_the_workspace_vocabulary_and_gives_its_reason() {
         .expect("the probe fails");
     assert_eq!(probe.feedback, "checked with 2 vocabulary parts");
 }
+
+// spec: ordin-desktop/components/AuthoringService#AB-PF-5
+#[tokio::test]
+async fn error_a_first_build_round_with_some_parts_is_refused_and_spends_no_round() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Partial", &[]).await;
+    let run = r.build(id).await;
+    let first = &run.plan[0];
+    let refused = r
+        .runs
+        .submit_parts(run.id, vec![part(first.kind, &first.name)], Vec::new())
+        .await
+        .unwrap_err();
+    let AuthoringError::FieldsInvalidAt { at, reason } = &refused else {
+        panic!("{refused:?}");
+    };
+    assert_eq!(at, "parts");
+    assert!(reason.contains(&run.plan[1].name), "{reason}");
+    let after = r.runs.view(run.id).await.unwrap();
+    assert_eq!((after.round, after.status), (run.round, run.status));
+}

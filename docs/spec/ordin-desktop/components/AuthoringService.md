@@ -1526,3 +1526,18 @@ Feature: The builder's checks read the workspace's vocabulary (AB-PF-4)
     When a check fails on a part
     Then the verdict's feedback is the Checker's detail
 ```
+
+## Amendment 2026-12-16 — A build's first round carries every part (AB-PF-5) (user decision 2026-12-16; Approved 2026-12-16)
+
+> *Found on macOS, 2026-12-16:* the builder sent only the system role in round 1 of a build; the reviewer failed it and the whole agent, and the run had two rounds left for fourteen parts.
+
+- **AB-PF-5 Whole first round.** In a build run's round 1, `builder_submit_parts` is refused with `AUTHR_FIELDS_INVALID`, `<at>` = `parts`, when the call does not carry every part of the run's plan; the reason lists the missing part names. It is checked after the per-part reasons of AB-PF-2. Later rounds and other operations are unchanged. A refused call changes no round, status or file.
+
+```gherkin
+Feature: A build's first round carries every part (AB-PF-5)
+  Scenario: Error — round 1 with one part
+    Given a build run in round 1 whose plan has two or more parts
+    When the builder submits only the first part
+    Then the call fails with AUTHR_FIELDS_INVALID naming the missing parts
+    And the round and status are unchanged
+```
