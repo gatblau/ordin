@@ -1360,3 +1360,30 @@ Feature: A parent waits for its sub-agents (SUP-SA-1 to SUP-SA-5)
 ```
 
 **Gaps:** None.
+
+### Correction 2026-12-16 to SUP-SA-2 and SUP-SA-3 — the parent waits inside its turn (Approved)
+
+> **Status:** Approved by the user 2026-12-15 ("go with C, run the check first"). The check (plan step 4a's spike, 2026-12-16, Windows build machine, Claude Code 2.1.316 against a stand-in model): an MCP tool call held open 1,200 s returned its result to the same session, which continued; a `Stop` hook answering `{"decision":"block","reason":…}` made the session take another turn with the reason. A session cannot be resumed after its turn has ended (adapters refuse `resume` unless paused mid-turn), so SUP-SA-2 and SUP-SA-3 as first written are withdrawn. `RunPauseReason::SubAgents` is withdrawn; SUP-SA-1, SUP-SA-4 and SUP-SA-5 stand.
+
+- **SUP-SA-2 (corrected) Waiting is a tool call.** The parent waits by calling `wait_for_sub_agents` (OrdinHost.md OH-SA-6). While that call is open the run stays `Running`, its idle timer is suspended (`IDLE_TIMEOUT_SECS` does not apply), and the Supervisor marks it with `set_waiting(run_id, n)` / `clear_waiting(run_id)`; the run view gains `waiting_for_sub_agents: u32` (0 when not waiting), which the screens show as "Waiting for <n> of its own agents to finish." The time spent waiting counts against the parent's own time limit (SUP-SA-4).
+- **SUP-SA-3 (corrected) A parent cannot finish first.** `end_allowed(run_id) -> bool` is `children(run_id)` empty. When a parent's turn ends while it is false:
+  - **Claude Code:** the hook's `stop` event is decided by the hook relay (no longer acknowledged locally by the hook program); it answers `{"decision":"block","reason":"<one of your own agents is still working; call wait_for_sub_agents to wait for its result>"}`.
+  - **Copilot:** at `session.idle` the adapter does not end the run; it sends that same sentence as the next prompt (`session.send`).
+  - After 3 refused ends in one run, the Supervisor cancels the live children (SUP-SA-4, reason `parent_ended`) and lets the run end.
+- **SUP-SA-5 (amended).** After a restart a parent whose `wait_for_sub_agents` call was open is recovered as every interrupted run is; its children are cancelled with reason `parent_ended`.
+
+```gherkin
+Feature: The parent waits inside its turn (SUP-SA-2, SUP-SA-3 corrected)
+  Scenario: Happy path — the builder waits for its reviewer
+    Given the builder delegated to its reviewer
+    When the builder calls wait_for_sub_agents
+    Then its run stays Running with waiting_for_sub_agents 1 and no idle stop
+    And when the reviewer ends the call returns its report and waiting_for_sub_agents is 0
+  Scenario: Edge — the parent tries to finish first
+    Given the reviewer is still running
+    When the builder's turn ends
+    Then the end is refused with the wait sentence and the builder takes another turn
+  Scenario: Error — refused three times
+    Given the builder's end was refused 3 times
+    Then the reviewer is Cancelled with reason parent_ended and the builder's run ends
+```
