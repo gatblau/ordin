@@ -1156,3 +1156,25 @@ fn a_built_agent_never_pushes_and_commits_only_when_it_changes_systems() {
         vec!["git.push", "git.tag", "git.merge"]
     );
 }
+
+// spec: ordin-desktop/components/AuthoringService#AB-PF-4
+#[tokio::test]
+async fn a_failing_check_reads_the_workspace_vocabulary_and_gives_its_reason() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Probe", &[]).await;
+    let run = r.build(id).await;
+    let mut parts: Vec<SubmittedPart> = run.plan.iter().map(|p| part(p.kind, &p.name)).collect();
+    parts[0].fields["metadata"]["name"] = json!("check-me");
+    let reviewing = r
+        .runs
+        .submit_parts(run.id, parts, Vec::new())
+        .await
+        .expect("submit");
+    let package = r.runs.drafts(reviewing.id).await.expect("drafts");
+    let probe = package
+        .checks
+        .iter()
+        .find(|c| c.criterion == "check:probe")
+        .expect("the probe fails");
+    assert_eq!(probe.feedback, "checked with 2 vocabulary parts");
+}

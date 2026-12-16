@@ -34,6 +34,8 @@ pub const REPORT_FILE: &str = "run-report.md";
 pub struct CheckFailure {
     pub part: String,
     pub check: String,
+    /// The Checker's own reason, given to the builder so it can correct the part (AB-PF-4).
+    pub detail: String,
 }
 
 /// AB-16 step 2: the Checker over the parts a round wrote.
@@ -664,6 +666,7 @@ impl BuilderRuns {
         }
         // Fixed code writes the parts (Improve writes only what the person accepts), and with them
         // the agent's WorkspaceProfile, which lists every part written so far (AB-15).
+        let mut starting: Vec<ModelPart> = Vec::new();
         if head.operation != BuilderOperation::Improve {
             if let Some(profile) = self.profile(&head, &parts).await? {
                 models.push(profile);
@@ -674,8 +677,12 @@ impl BuilderRuns {
                 AgentFormat::Ordin,
                 models.clone(),
                 BTreeMap::new(),
-                vocabulary,
+                vocabulary.clone(),
             )?;
+            // The Checker reads the terms a part cites against the workspace's vocabulary, the same
+            // vocabulary the write starts from (AB-PF-4).
+            // spec: ordin-desktop/components/AuthoringService#AB-PF-4
+            starting = vocabulary;
         }
         let mut failing = self.fixed_checks(&head, &parts).await?;
         // The Checker names a part by its identifier; a verdict names it as the plan does. A finding
@@ -700,12 +707,22 @@ impl BuilderRuns {
                 _ => identifier.to_owned(),
             }
         };
-        for f in self.deps.checks.check(&head.folder, &models).await? {
+        let mut checked = models.clone();
+        checked.extend(
+            starting
+                .into_iter()
+                .filter(|v| !models.iter().any(|m| m.manifest.metadata.id == v.manifest.metadata.id)),
+        );
+        for f in self.deps.checks.check(&head.folder, &checked).await? {
+            // A finding on a starting vocabulary part is not the builder's to correct.
+            if starting_id(&checked, &models, &f.part) {
+                continue;
+            }
             failing.push(PartVerdict {
                 part: planned_name(&f.part),
                 criterion: rules::check_criterion(&f.check),
                 pass: false,
-                feedback: String::new(),
+                feedback: f.detail,
             });
         }
         let mut tx = self.pool().begin().await?;
@@ -1868,4 +1885,10 @@ async fn insert_part(
     .execute(&mut **tx)
     .await?;
     Ok(())
+}
+
+/// True when `id` names a part that was checked only as the starting vocabulary.
+fn starting_id(checked: &[ModelPart], models: &[ModelPart], id: &str) -> bool {
+    checked.iter().any(|c| c.manifest.metadata.id == id)
+        && !models.iter().any(|m| m.manifest.metadata.id == id)
 }

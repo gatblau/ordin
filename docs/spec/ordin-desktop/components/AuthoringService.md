@@ -1509,3 +1509,20 @@ Feature: Format refusals are named (AB-PF-3)
     Then the call fails with AUTHR_FIELDS_INVALID naming the part and the missing vocabulary
     And the round and status are unchanged
 ```
+
+## Amendment 2026-12-16 — The builder's checks read the workspace's vocabulary and give their reason (AB-PF-4) (user report 2026-12-16; Approved 2026-12-16)
+
+> *Found on macOS, 2026-12-16:* a build run stopped on three fixed checks the builder could not correct: the loop strategy `reactive`, which the workspace's vocabulary holds, was reported unknown; `task_body_invalid` gave no rule; the profile's missing category was reported under the system role with no reason. Amends AB-16a.
+
+- **AB-PF-4 Checks with context.** The Checker in a build round reads the round's parts together with the workspace's vocabulary parts, the same ones the write starts from; findings on those vocabulary parts are dropped. Each failing check's verdict carries the Checker's `detail` as its feedback. The `task_body_invalid` detail says an input is written `${input:<name>}` in the body.
+
+```gherkin
+Feature: The builder's checks read the workspace's vocabulary (AB-PF-4)
+  Scenario: Happy path — a strategy from the workspace's vocabulary
+    Given a workspace whose vocabulary has the loop strategy "reactive"
+    When the builder submits a control loop with strategy "reactive"
+    Then no check fails on the strategy
+  Scenario: Error — a failing check gives its reason
+    When a check fails on a part
+    Then the verdict's feedback is the Checker's detail
+```

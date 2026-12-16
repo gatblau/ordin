@@ -530,9 +530,23 @@ impl PartChecks for NoFindings {
     async fn check(
         &self,
         _folder: &Path,
-        _parts: &[ordin_agent_model::ModelPart],
+        parts: &[ordin_agent_model::ModelPart],
     ) -> Result<Vec<CheckFailure>, AuthoringError> {
-        Ok(Vec::new())
+        // A part named `check-me` fails, and the reason counts the vocabulary parts it was given
+        // with (AB-PF-4); every other part passes.
+        let vocabularies = parts
+            .iter()
+            .filter(|p| p.kind == ordin_agent_model::PartKind::Vocabulary)
+            .count();
+        Ok(parts
+            .iter()
+            .filter(|p| p.manifest.metadata.name == "check-me")
+            .map(|p| CheckFailure {
+                part: p.manifest.metadata.id.clone(),
+                check: "probe".to_owned(),
+                detail: format!("checked with {vocabularies} vocabulary parts"),
+            })
+            .collect())
     }
 }
 

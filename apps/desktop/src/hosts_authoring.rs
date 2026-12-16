@@ -172,6 +172,7 @@ impl PartChecks for DesktopPartChecks {
                             .part_identifier
                             .unwrap_or_else(|| part.manifest.metadata.id.clone()),
                         check: finding.code,
+                        detail: finding.detail,
                     });
                 }
             }
