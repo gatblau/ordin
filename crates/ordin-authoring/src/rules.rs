@@ -48,6 +48,23 @@ pub fn criteria() -> &'static [CriterionEntry] {
     })
 }
 
+/// One standard safety rule of `standard_rules.yaml`: supported by Ordin itself (AB-21a).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StandardRule {
+    pub id: String,
+    pub text: String,
+}
+
+// spec: ordin-desktop/components/AuthoringService#AB-21a
+pub fn standard_rules() -> &'static [StandardRule] {
+    static RULES: OnceLock<Vec<StandardRule>> = OnceLock::new();
+    RULES.get_or_init(|| {
+        ordin_types::yaml::read_restricted(include_str!("catalogues/standard_rules.yaml"), 1 << 20)
+            .unwrap_or_default()
+    })
+}
+
 pub fn check(id: &str) -> Option<&'static CheckEntry> {
     checks().iter().find(|c| c.id == id)
 }

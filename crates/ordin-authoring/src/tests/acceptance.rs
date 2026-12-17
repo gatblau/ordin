@@ -705,6 +705,7 @@ async fn criterion_13_the_reviewer_is_independent_and_cannot_write() {
             "description",
             "checks",
             "criteria",
+            "standard_rules",
             "removed",
             "needs_verdicts"
         ])

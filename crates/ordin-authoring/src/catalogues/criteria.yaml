@@ -19,7 +19,7 @@
   question: "Does the mode have a way back to the person?"
 - id: "C-7"
   applies: "SystemRole"
-  question: "Does the role avoid stating anything the description does not support?"
+  question: "Does the role avoid stating anything the description does not support? A standard safety rule (standard_rules) is supported by Ordin, never a gap."
 - id: "C-8"
   applies: "ControlLoop"
   question: "Can every mode be reached, and does every path end?"

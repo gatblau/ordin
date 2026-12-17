@@ -964,6 +964,26 @@ async fn the_report_has_the_fixed_headings_in_order_and_a_run_resumes_by_its_rec
     let _: Value = serde_json::to_value(&summaries).expect("json");
 }
 
+// spec: ordin-desktop/components/AuthoringService#AB-21a
+#[tokio::test]
+async fn a_standard_safety_rule_is_a_known_source_not_a_gap() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Researcher", &[]).await;
+    let run = r.build(id).await;
+    let mut parts: Vec<SubmittedPart> = run.plan.iter().map(|p| part(p.kind, &p.name)).collect();
+    parts[0].elements[0].traces = vec![EvidenceRef("std:untrusted-content".to_owned())];
+    parts[1].elements[0].traces = vec![EvidenceRef("std:no-secrets".to_owned())];
+    let reviewing = r
+        .runs
+        .submit_parts(run.id, parts, Vec::new())
+        .await
+        .expect("submit");
+    let package = r.runs.drafts(reviewing.id).await.expect("drafts");
+    assert!(package.checks.is_empty(), "{:?}", package.checks);
+    let ids: Vec<_> = package.standard_rules.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, vec!["std:untrusted-content", "std:no-secrets"]);
+}
+
 #[test]
 fn both_catalogues_load_with_unique_ids() {
     let checks = rules::checks();
@@ -974,6 +994,7 @@ fn both_catalogues_load_with_unique_ids() {
     assert_eq!(ids.len(), checks.len());
     let ids: BTreeSet<_> = criteria.iter().map(|c| &c.id).collect();
     assert_eq!(ids.len(), criteria.len());
+    assert!(rules::standard_rules().len() >= 2);
     for c in checks.iter().filter(|c| c.rule == "pattern") {
         assert!(regex::Regex::new(c.pattern.as_deref().expect("pattern")).is_ok());
     }

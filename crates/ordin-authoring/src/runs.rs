@@ -231,6 +231,8 @@ pub struct ReviewPackage {
     pub description: Option<String>,
     pub checks: Vec<PartVerdict>,
     pub criteria: Vec<rules::CriterionEntry>,
+    /// AB-21a: rules Ordin supplies; an element tracing to one is supported, never a gap.
+    pub standard_rules: Vec<rules::StandardRule>,
     pub removed: Vec<Removed>,
     /// The parts and `"agent"` (or `"description"`) that need at least one verdict.
     pub needs_verdicts: Vec<String>,
@@ -1066,6 +1068,7 @@ impl BuilderRuns {
             description,
             checks: head.detail.pending_checks.clone(),
             criteria: rules::criteria().to_vec(),
+            standard_rules: rules::standard_rules().to_vec(),
             removed: self.removed(id).await?,
             needs_verdicts: needs,
             carried,
@@ -2095,6 +2098,8 @@ impl BuilderRuns {
                     .sections
                     .iter()
                     .flat_map(|s| s.items.iter().map(|i| i.evidence.clone()))
+                    // AB-21a: a standard safety rule is a known source.
+                    .chain(rules::standard_rules().iter().map(|r| EvidenceRef(r.id.clone())))
                     .collect(),
             ),
             None => None,
