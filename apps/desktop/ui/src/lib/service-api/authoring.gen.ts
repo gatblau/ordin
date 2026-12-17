@@ -49,6 +49,8 @@ export interface BuilderRunSummary {
 
 /** `authoring.builder_run`, `authoring.waive`, `authoring.accept_proposal`: status, stop reason, round, round cap, the latest round's verdicts, the open failures, the waivers, the proposal and the rendered report (SVC-AB-4). */
 export interface BuilderRunView {
+  /** The run's folder, absolute, only while it is on disk (AuthoringService.md AB-13b). */
+  folder?: string | null;
   id: BuilderRunId;
   /** The failing verdicts no waiver covers. */
   open_failures: PartVerdict[];

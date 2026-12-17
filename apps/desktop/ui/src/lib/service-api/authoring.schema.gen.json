@@ -148,6 +148,13 @@
     "BuilderRunView": {
       "description": "`authoring.builder_run`, `authoring.waive`, `authoring.accept_proposal`: status, stop reason,\nround, round cap, the latest round's verdicts, the open failures, the waivers, the proposal and\nthe rendered report (SVC-AB-4).",
       "properties": {
+        "folder": {
+          "description": "The run's folder, absolute, only while it is on disk (AuthoringService.md AB-13b).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "$ref": "#/$defs/BuilderRunId"
         },
