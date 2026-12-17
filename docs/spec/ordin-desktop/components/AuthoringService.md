@@ -1599,6 +1599,19 @@ Feature: The built profile carries the declared web access (AB-15c)
 - **AB-13e A short run id.** Wherever the builder or the reviewer names a run — `source` of `builder_run_start` (AB-13b) and `run` of `builder_submit_parts`, `builder_run_state`, `review_get_drafts` and `review_submit_verdicts` — the value may be the full id or its first 8 or more characters (hexadecimal, hyphens as in the id, any case). A prefix that matches exactly one run of the calling workspace names that run; a prefix matching several → `AUTHR_FIELDS_INVALID { at: "source" | "run", reason }` with the reason listing the matching ids (at most 11), latest first; a prefix matching none → the error a full unknown id gives today (for `source`, the value is read as a folder path as AB-13a states; for `run`, `AUTHR_FIELDS_INVALID` at `run`). Runs of other workspaces are never matched by a prefix.
 - **AB-LS-2 Finished runs in the list.** Each item of `interview_list` (AB-LS-1) also carries `recent_runs`: the description's builder runs whose status is `passed`, `stopped` or `abandoned`, at most 10, latest first, as `run`, `operation`, `status`, `stop_reason`, `round` and `updated_at`. The tool's description says the list holds finished runs with their status.
 
+## Amendment 2026-12-17 — A fix is reviewed as the whole agent (AB-13f; amends AB-19) (user decision 2026-12-17: a fix that sent only the system role failed C-14 and C-15 because the reviewer saw the role alone; Approved 2026-12-17)
+
+- **AB-13f The whole agent under review.** In a `Fix` or `Improve` run, `review_get_drafts` returns in `parts` every planned part as it stands (AB-13c): the parts the round sent first, then every other part, and lists those others by name in `carried`. A carried part needs no verdict and is never asked to be sent again; a verdict on one is taken like any other. `needs_verdicts` is unchanged: the parts the round sent, and `agent`. The round's checks already read the written folder, carried parts included (AB-16a), so a sent part that cites a carried part does not fail for it. `Build` and `Import` runs keep the parts the round sent.
+
+```gherkin
+Feature: A fix is reviewed as the whole agent (AB-13f)
+  Scenario: Happy path — a fix sends only the system role
+    Given a fix of a passed run
+    When the builder sends only the system role
+    Then review_get_drafts holds every planned part, the others listed in carried,
+     And no check fails for a rule the role cites that was not sent
+```
+
 ## Amendment 2026-12-17 — A fix brings the profile's web access in line with the system role (AB-15d) (user decision 2026-12-17: a fix adding `webSearch` and `webReading` to the system role left the carried profile, where Ordin reads them, unchanged; Approved 2026-12-17)
 
 - **AB-15d Web access in a fixed agent.** In a `Fix` run's first round, when the builder sends the system role, the carried `WorkspaceProfile` (AB-13c) has `spec.webReading` and `spec.webSearch` set to `true` exactly when the sent role's `metadata` value for that key is `true`, and removed otherwise, as AB-15c gives a built profile. Every other field of the carried profile stays unchanged.

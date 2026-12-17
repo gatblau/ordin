@@ -1647,6 +1647,64 @@ async fn a_fix_that_gives_the_role_web_access_gives_it_to_the_profile() {
     assert_eq!(profile["spec"]["webReading"], json!(true));
 }
 
+// Scenario: a fix that sends only the system role is reviewed as the whole agent.
+// spec: ordin-desktop/components/AuthoringService#AB-13f
+#[tokio::test]
+async fn a_fix_sending_only_the_role_is_reviewed_with_every_part() {
+    let r = Runs::new().await;
+    let passed = r.passed_build().await;
+    let fix = r
+        .runs
+        .start(
+            r.env.workspace,
+            BuilderOperation::Fix,
+            None,
+            Some(passed.id.to_string()),
+            Some("Tighten the system role.".to_owned()),
+        )
+        .await
+        .expect("start");
+    let role = fix
+        .current
+        .iter()
+        .find(|p| p.kind == PartKind::SystemRole)
+        .expect("a system role")
+        .clone();
+    r.runs
+        .submit_parts(fix.id, vec![role.clone()], Vec::new())
+        .await
+        .expect("submitted");
+    let package = r.runs.drafts(fix.id).await.expect("drafts");
+    let mut names: Vec<&str> = package.parts.iter().map(|p| p.part.as_str()).collect();
+    names.sort_unstable();
+    let mut planned: Vec<&str> = fix.plan.iter().map(|p| p.name.as_str()).collect();
+    planned.sort_unstable();
+    assert_eq!(names, planned, "every part is there to judge");
+    let mut expected: Vec<&str> = planned.into_iter().filter(|n| *n != role.part).collect();
+    expected.sort_unstable();
+    let mut carried: Vec<&str> = package.carried.iter().map(String::as_str).collect();
+    carried.sort_unstable();
+    assert_eq!(carried, expected, "the parts not sent are marked carried");
+    assert!(!package
+        .needs_verdicts
+        .iter()
+        .any(|p| package.carried.contains(p)));
+    // The role's references to carried rules resolve: no check fails.
+    assert!(package.checks.is_empty(), "{:?}", package.checks);
+    // A verdict on a carried part is taken, not refused.
+    let carried_part = package.carried[0].clone();
+    let mut verdicts: Vec<_> = package
+        .needs_verdicts
+        .iter()
+        .map(|p| verdict(p, if p == AGENT { "C-14" } else { "C-1" }, true, false))
+        .collect();
+    verdicts.push(verdict(&carried_part, "C-1", true, false));
+    r.runs
+        .submit_verdicts(fix.id, r.reviewer.last(), verdicts, Vec::new())
+        .await
+        .expect("verdicts on carried parts are taken");
+}
+
 // ---- AB-15e, AB-16a, AB-MY-4: a run that passes installs ----
 
 /// The written folder's parts, as *My agents* reads them.

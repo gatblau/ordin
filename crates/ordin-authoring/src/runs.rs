@@ -234,6 +234,11 @@ pub struct ReviewPackage {
     pub removed: Vec<Removed>,
     /// The parts and `"agent"` (or `"description"`) that need at least one verdict.
     pub needs_verdicts: Vec<String>,
+    /// AB-13f: in a fix or improve, the parts in `parts` this round did not change: carried as
+    /// they stand so the whole agent is judged; they need no verdict and no resubmission.
+    // spec: ordin-desktop/components/AuthoringService#AB-13f
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub carried: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -1002,11 +1007,26 @@ impl BuilderRuns {
     /// AB-19: what the reviewer judges this round.
     pub async fn drafts(&self, id: BuilderRunId) -> Result<ReviewPackage, AuthoringError> {
         let head = self.head(id).await?;
-        let latest = self.latest_parts(id).await?;
-        let parts: Vec<SubmittedPart> = latest
+        // AB-13f: a fix or improve is judged as a whole agent: every planned part as it stands,
+        // the ones this round did not change marked as carried.
+        // spec: ordin-desktop/components/AuthoringService#AB-13f
+        let whole = matches!(
+            head.operation,
+            BuilderOperation::Fix | BuilderOperation::Improve
+        );
+        let all: Vec<SubmittedPart> = if whole {
+            self.current_parts(&head).await?
+        } else {
+            self.latest_parts(id).await?
+        };
+        let (parts, rest): (Vec<SubmittedPart>, Vec<SubmittedPart>) = all
             .into_iter()
-            .filter(|p| head.detail.changed.contains(&p.part))
-            .collect();
+            .partition(|p| head.detail.changed.contains(&p.part));
+        let carried: Vec<String> = if whole {
+            rest.iter().map(|p| p.part.clone()).collect()
+        } else {
+            Vec::new()
+        };
         let (evidence, description) = match head.description {
             Some(d) => {
                 let state = self.deps.interviews.state(d).await?;
@@ -1034,6 +1054,10 @@ impl BuilderRuns {
         if !head.detail.cold_review {
             needs.push(AGENT.to_owned());
         }
+        let mut parts = parts;
+        if whole {
+            parts.extend(rest);
+        }
         Ok(ReviewPackage {
             run: id,
             round: head.round,
@@ -1044,6 +1068,7 @@ impl BuilderRuns {
             criteria: rules::criteria().to_vec(),
             removed: self.removed(id).await?,
             needs_verdicts: needs,
+            carried,
         })
     }
 
@@ -1080,9 +1105,9 @@ impl BuilderRuns {
             .needs_verdicts
             .iter()
             .any(|p| !judged.contains(p.as_str()))
-            || verdicts
-                .iter()
-                .any(|v| !package.needs_verdicts.contains(&v.part))
+            || verdicts.iter().any(|v| {
+                !package.needs_verdicts.contains(&v.part) && !package.carried.contains(&v.part)
+            })
             || verdicts.iter().any(|v| v.feedback.chars().count() > 1_000)
         {
             return Err(AuthoringError::FieldsInvalid { field: "verdicts" });

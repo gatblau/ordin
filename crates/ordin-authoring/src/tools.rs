@@ -749,7 +749,7 @@ fn run_specs() -> Vec<ToolSpec> {
         ),
         tool(
             "review_get_drafts",
-            "The parts to judge, the evidence they cite, the checks and the criteria.",
+            "The parts to judge (in a fix, unchanged parts too, listed in `carried`), the checks and the criteria.",
             schema(json!({ "run": run }), &["run"]),
             "review_get_drafts(run: id)",
             "Can read the drafts it is asked to judge.",
