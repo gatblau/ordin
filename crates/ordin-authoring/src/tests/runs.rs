@@ -1487,3 +1487,41 @@ async fn happy_path_a_fix_from_a_passed_run_changes_only_what_it_sends() {
         assert_eq!(after[name].1, expected, "{name}");
     }
 }
+
+// spec: ordin-desktop/components/AuthoringService#AB-15d
+#[tokio::test]
+async fn a_fix_that_gives_the_role_web_access_gives_it_to_the_profile() {
+    let r = Runs::new().await;
+    let passed = r.passed_build().await;
+    let fix = r
+        .runs
+        .start(
+            r.env.workspace,
+            BuilderOperation::Fix,
+            None,
+            Some(passed.id.to_string()),
+            Some("Add web search and web reading.".to_owned()),
+        )
+        .await
+        .expect("start");
+    let mut role = fix
+        .current
+        .iter()
+        .find(|p| p.kind == PartKind::SystemRole)
+        .expect("a system role")
+        .clone();
+    role.fields["metadata"]["webSearch"] = json!(true);
+    role.fields["metadata"]["webReading"] = json!(true);
+    let done = r
+        .runs
+        .submit_parts(fix.id, vec![role], Vec::new())
+        .await
+        .expect("submitted");
+    let after = parts_in(&r, &done.folder);
+    let (_, profile) = after
+        .values()
+        .find(|(kind, _)| *kind == PartKind::WorkspaceProfile)
+        .expect("a profile");
+    assert_eq!(profile["spec"]["webSearch"], json!(true));
+    assert_eq!(profile["spec"]["webReading"], json!(true));
+}

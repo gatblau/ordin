@@ -733,16 +733,45 @@ impl BuilderRuns {
         let mut carried: Vec<SubmittedPart> = Vec::new();
         if head.operation == BuilderOperation::Fix && head.round == 1 {
             let sent: BTreeSet<String> = parts.iter().map(|p| p.part.clone()).collect();
+            // AB-15d: the web access a sent system role declares reaches the carried profile,
+            // where Ordin reads it (AB-15c gives a built profile the same).
+            // spec: ordin-desktop/components/AuthoringService#AB-15d
+            let role_metadata = parts
+                .iter()
+                .find(|p| p.kind == PartKind::SystemRole)
+                .map(|p| p.fields["metadata"].clone());
             if let Some(path) = head.source.as_deref() {
                 for part in self.read_source(Path::new(path.trim()))?.parts {
                     let name = part.manifest.metadata.id.clone();
                     if sent.contains(&name) || !head.detail.plan.iter().any(|p| p.name == name) {
                         continue;
                     }
+                    let mut fields = self.deps.model.fields_of(&part);
+                    let part = match (&role_metadata, part.kind) {
+                        (Some(meta), PartKind::WorkspaceProfile) => {
+                            if !fields.get("spec").is_some_and(Value::is_object) {
+                                fields["spec"] = json!({});
+                            }
+                            if let Some(spec) = fields["spec"].as_object_mut() {
+                                for key in ["webReading", "webSearch"] {
+                                    if meta.get(key) == Some(&json!(true)) {
+                                        spec.insert(key.to_owned(), json!(true));
+                                    } else {
+                                        spec.remove(key);
+                                    }
+                                }
+                            }
+                            self.deps
+                                .model
+                                .part_from_fields(part.kind, &fields)
+                                .map_err(|_| AuthoringError::StoreFailed)?
+                        }
+                        _ => part,
+                    };
                     carried.push(SubmittedPart {
                         part: name,
                         kind: part.kind,
-                        fields: self.deps.model.fields_of(&part),
+                        fields,
                         elements: Vec::new(),
                         feedback: None,
                     });

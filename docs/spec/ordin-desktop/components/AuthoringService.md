@@ -1593,3 +1593,7 @@ Feature: The built profile carries the declared web access (AB-15c)
 ## Amendment 2026-12-17 — The builder never gets a run's folder (AB-13d; amends AB-13b) (user decision 2026-12-17: "keep the builder without read access"; Approved 2026-12-17)
 
 - **AB-13d No folder for the builder.** `builder_run_state` and `builder_run_start` no longer carry `folder`: a path the builder cannot open only led it to try. The builder names a passed run by its id (AB-13b) and works from `current` (AB-13c). The Service API's `BuilderRunView.folder` stays, for the person's Show in folder (AB-SF-1).
+
+## Amendment 2026-12-17 — A fix brings the profile's web access in line with the system role (AB-15d) (user decision 2026-12-17: a fix adding `webSearch` and `webReading` to the system role left the carried profile, where Ordin reads them, unchanged; Approved 2026-12-17)
+
+- **AB-15d Web access in a fixed agent.** In a `Fix` run's first round, when the builder sends the system role, the carried `WorkspaceProfile` (AB-13c) has `spec.webReading` and `spec.webSearch` set to `true` exactly when the sent role's `metadata` value for that key is `true`, and removed otherwise, as AB-15c gives a built profile. Every other field of the carried profile stays unchanged.
