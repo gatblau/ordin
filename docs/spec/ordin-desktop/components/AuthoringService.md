@@ -1658,3 +1658,23 @@ Feature: AB-MY-5
     When Add to my agents is asked for the fix run
     Then the agent is added
 ```
+
+## Amendment 2026-12-17 — A fix belongs to its run's interview (AB-13g; amends AB-13b, AB-13e, AB-MY-5) (user decision 2026-12-17: fix run 01a28382, started from a run's folder, had no interview, listed under "Other runs", and let an older passed run offer **Add to my agents**; Approved 2026-12-17)
+
+- **AB-13g A fix or improvement keeps the interview.** When `builder_run_start` for `fix` or `improve` is given no `description` and its `source` names a run of the calling workspace — the full id or a short id (AB-13b, AB-13e), or that run's folder path, `<results folder>/agent-builder/<run id>` — the new run's `description` is that run's `description` (none when it has none). A `description` given explicitly is kept. A folder that is not a run's folder gives no `description`, as before. `add_to_my_agents` (AB-MY-5) compares a run that has no `description` within the `description` of the run whose folder is its `source`, when there is one; otherwise it is not compared.
+
+```gherkin
+Feature: AB-13g
+  Scenario: Happy path — a fix from a run id or a run's folder
+    Given an interview with a passed build run
+    When a fix is started from the build run's id, its short id or its folder, with no description
+    Then the fix belongs to the build's interview
+  Scenario: Happy path — an explicit description wins
+    When a fix is started from the build run's id with another interview's description
+    Then the fix belongs to the other interview
+  Scenario: Error — an older fix with no interview
+    Given a passed fix with no interview whose source is the build run's folder
+    And a later passed fix of the build's interview
+    When Add to my agents is asked for the older fix
+    Then it is refused with AUTHR_FIELDS_INVALID at "run" naming the later fix's short id
+```

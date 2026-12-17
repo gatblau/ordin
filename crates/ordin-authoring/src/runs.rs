@@ -394,6 +394,15 @@ impl BuilderRuns {
             }
             other => other,
         };
+        // AB-13g: a fix or improvement of a run, named by id or folder, belongs to that run's
+        // interview unless a description is given.
+        // spec: ordin-desktop/components/AuthoringService#AB-13g
+        let stored_description = match (description, source.as_deref()) {
+            (None, Some(path)) if matches!(operation, Fix | Improve) => {
+                self.description_of_source(workspace, path).await?
+            }
+            (given, _) => given,
+        };
         let needs_description = matches!(operation, Build | BuildSkill | AddSkill);
         let state = match description {
             Some(id) => {
@@ -502,7 +511,7 @@ impl BuilderRuns {
         .bind(id.to_string())
         .bind(workspace.to_string())
         .bind(operation.as_str())
-        .bind(description.map(|d| d.to_string()))
+        .bind(stored_description.map(|d| d.to_string()))
         .bind(source.as_deref())
         .bind(status.as_str())
         .bind(stop_reason.map(StopReason::as_str))
@@ -1405,7 +1414,12 @@ impl BuilderRuns {
         // AB-MY-5: only the interview's newest passed build or fix is added; an older one would
         // install the files a later fix replaced.
         // spec: ordin-desktop/components/AuthoringService#AB-MY-5
-        if let Some(newer) = self.newer_passed_run(run, head.description).await? {
+        // AB-13g: a run with no interview is compared within its source run's interview.
+        let description = match (head.description, head.source.as_deref()) {
+            (None, Some(path)) => self.description_of_source(workspace, path).await?,
+            (given, _) => given,
+        };
+        if let Some(newer) = self.newer_passed_run(run, description).await? {
             return Err(AuthoringError::FieldsInvalidAt {
                 at: "run".to_owned(),
                 reason: newer.0.to_string().chars().take(8).collect(),
@@ -1448,6 +1462,33 @@ impl BuilderRuns {
             Ok(BuilderRunId(parse_id(&id)?))
         })
         .transpose()
+    }
+
+    /// AB-13g: the interview of `workspace`'s run whose folder is `source`, if `source` is a
+    /// run's folder and that run has one.
+    // spec: ordin-desktop/components/AuthoringService#AB-13g
+    async fn description_of_source(
+        &self,
+        workspace: WorkspaceId,
+        source: &str,
+    ) -> Result<Option<DescriptionId>, AuthoringError> {
+        let path = Path::new(source.trim());
+        let Some(uuid) = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| uuid::Uuid::parse_str(n).ok())
+        else {
+            return Ok(None);
+        };
+        let run = BuilderRunId(uuid);
+        if self.folder_for(workspace, run).ok().as_deref() != Some(path) {
+            return Ok(None);
+        }
+        match self.head(run).await {
+            Ok(head) if head.workspace == workspace => Ok(head.description),
+            Ok(_) | Err(AuthoringError::FieldsInvalid { .. }) => Ok(None),
+            Err(other) => Err(other),
+        }
     }
 
     /// AB-13b: `source` as given, or, when it is the id of a passed run of `workspace` that wrote

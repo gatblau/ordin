@@ -1932,3 +1932,148 @@ async fn a_run_whose_parts_would_fail_the_installs_checks_does_not_pass() {
     let judged = r.judge(&reviewing, &[]).await;
     assert_ne!(judged.status, RunStatus::Passed);
 }
+
+// ---- AB-13g ----
+
+impl Runs {
+    /// A fix started from `source` with `description`, its system role sent unchanged and passed.
+    async fn passed_fix(
+        &self,
+        description: Option<DescriptionId>,
+        source: String,
+    ) -> BuilderRunView {
+        let fix = self
+            .runs
+            .start(
+                self.env.workspace,
+                BuilderOperation::Fix,
+                description,
+                Some(source),
+                Some("Tighten the role.".to_owned()),
+            )
+            .await
+            .expect("start");
+        let role = fix
+            .current
+            .iter()
+            .find(|p| p.kind == PartKind::SystemRole)
+            .expect("a system role")
+            .clone();
+        let sent = self
+            .runs
+            .submit_parts(fix.id, vec![role], Vec::new())
+            .await
+            .expect("submit");
+        let passed = self.judge(&sent, &[]).await;
+        assert_eq!(passed.status, RunStatus::Passed);
+        passed
+    }
+}
+
+// spec: ordin-desktop/components/AuthoringService#AB-13g
+#[tokio::test]
+async fn a_fix_from_a_run_id_belongs_to_the_runs_interview() {
+    let r = Runs::new().await;
+    let passed = r.passed_build().await;
+    assert!(passed.description.is_some());
+    let short = passed.id.to_string()[..8].to_owned();
+    for source in [passed.id.to_string(), short] {
+        let fix = r
+            .runs
+            .start(
+                r.env.workspace,
+                BuilderOperation::Fix,
+                None,
+                Some(source),
+                Some("Tighten the role.".to_owned()),
+            )
+            .await
+            .expect("start");
+        assert_eq!(fix.description, passed.description);
+    }
+}
+
+// spec: ordin-desktop/components/AuthoringService#AB-13g
+#[tokio::test]
+async fn a_fix_from_a_runs_folder_belongs_to_the_runs_interview() {
+    let r = Runs::new().await;
+    let passed = r.passed_build().await;
+    let fix = r
+        .runs
+        .start(
+            r.env.workspace,
+            BuilderOperation::Fix,
+            None,
+            Some(passed.folder.clone()),
+            Some("Tighten the role.".to_owned()),
+        )
+        .await
+        .expect("start");
+    assert_eq!(fix.description, passed.description);
+    // A folder that is not a run's has no interview.
+    let source = source_agent(&r.env.dir.0);
+    let other = r
+        .runs
+        .start(
+            r.env.workspace,
+            BuilderOperation::Fix,
+            None,
+            Some(source.to_string_lossy().into_owned()),
+            None,
+        )
+        .await
+        .expect("start");
+    assert_eq!(other.description, None);
+}
+
+// spec: ordin-desktop/components/AuthoringService#AB-13g
+#[tokio::test]
+async fn a_description_given_with_the_fix_wins() {
+    let r = Runs::new().await;
+    let passed = r.passed_build().await;
+    let other = r.complete_role("Planner", &[]).await;
+    let fix = r
+        .runs
+        .start(
+            r.env.workspace,
+            BuilderOperation::Fix,
+            Some(other),
+            Some(passed.id.to_string()),
+            Some("Tighten the role.".to_owned()),
+        )
+        .await
+        .expect("start");
+    assert_eq!(fix.description, Some(other));
+}
+
+// spec: ordin-desktop/components/AuthoringService#AB-13g
+// spec: ordin-desktop/components/AuthoringService#AB-MY-5
+#[tokio::test]
+async fn an_older_fix_with_no_interview_is_compared_within_its_sources_interview() {
+    let r = Runs::new().await;
+    let passed = r.passed_build().await;
+    let old = r.passed_fix(None, passed.folder.clone()).await;
+    // A fix stored before AB-13g, with no interview.
+    sqlx::query("UPDATE builder_runs SET description_id = NULL WHERE id = ?")
+        .bind(old.id.to_string())
+        .execute(r.env.store.sqlite().expect("sqlite"))
+        .await
+        .expect("clear");
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    let new = r.passed_fix(None, passed.id.to_string()).await;
+    assert_eq!(new.description, passed.description);
+    let error = r
+        .runs
+        .add_to_my_agents(old.id, r.env.workspace)
+        .await
+        .unwrap_err();
+    let short: String = new.id.0.to_string().chars().take(8).collect();
+    assert_eq!(
+        error,
+        AuthoringError::FieldsInvalidAt {
+            at: "run".to_owned(),
+            reason: short
+        }
+    );
+    assert!(r.env.my_agents.added.lock().unwrap().is_empty());
+}
