@@ -2199,6 +2199,7 @@ impl BuilderRuns {
             None => None,
         };
         let mut out = Vec::new();
+        let mut named = Vec::new();
         let mut fail = |part: &str, id: &str| {
             out.push(PartVerdict {
                 part: part.to_owned(),
@@ -2242,6 +2243,19 @@ impl BuilderRuns {
                     fail(&part.part, "part:internal-names");
                 }
             }
+            // AB-21b: a `builtin` binding names a tool Ordin really gives an agent.
+            // spec: ordin-desktop/components/AuthoringService#AB-21b
+            if part.kind == PartKind::ToolBinding {
+                let unknown = rules::unknown_builtin_tools(&part.fields);
+                if !unknown.is_empty() {
+                    named.push(PartVerdict {
+                        part: part.part.clone(),
+                        criterion: rules::check_criterion("tool:unknown"),
+                        pass: false,
+                        feedback: rules::unknown_tool_feedback(&unknown),
+                    });
+                }
+            }
             if part.part == "unclassified" {
                 let kept = head
                     .detail
@@ -2262,6 +2276,7 @@ impl BuilderRuns {
                 fail(AGENT, "agent:shared-changes");
             }
         }
+        out.extend(named);
         Ok(out)
     }
 

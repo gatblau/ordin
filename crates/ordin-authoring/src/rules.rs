@@ -65,6 +65,58 @@ pub fn standard_rules() -> &'static [StandardRule] {
     })
 }
 
+/// One tool a `builtin` binding may name (AB-21b): a tool Ordin really gives an agent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BuiltinTool {
+    pub name: String,
+    pub what: String,
+}
+
+// spec: ordin-desktop/components/AuthoringService#AB-21b
+pub fn builtin_tools() -> &'static [BuiltinTool] {
+    static TOOLS: OnceLock<Vec<BuiltinTool>> = OnceLock::new();
+    TOOLS.get_or_init(|| {
+        ordin_types::yaml::read_restricted(include_str!("catalogues/builtin_tools.yaml"), 1 << 20)
+            .unwrap_or_default()
+    })
+}
+
+/// AB-21b: the `builtin` bindings of a ToolBinding part's fields that name no tool of
+/// `builtin_tools`, in order. Bindings of another type are not judged here.
+// spec: ordin-desktop/components/AuthoringService#AB-21b
+pub fn unknown_builtin_tools(fields: &serde_json::Value) -> Vec<String> {
+    fields["spec"]["bindings"]
+        .as_array()
+        .map(|bindings| {
+            bindings
+                .iter()
+                .filter(|b| b["type"].as_str() == Some("builtin"))
+                .map(|b| b["name"].as_str().unwrap_or("").to_owned())
+                .filter(|name| !builtin_tools().iter().any(|t| &t.name == name))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// AB-21b: the feedback of a failing `tool:unknown` check: the names, then every valid tool.
+pub fn unknown_tool_feedback(unknown: &[String]) -> String {
+    let valid = builtin_tools()
+        .iter()
+        .map(|t| t.name.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    // A verdict's feedback holds at most 1,000 characters.
+    let named = unknown
+        .iter()
+        .take(5)
+        .map(|n| n.chars().take(60).collect::<String>())
+        .map(|n| format!("\"{n}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("Not an Ordin tool: {named}. Ordin's tools are: {valid}.")
+}
+
 pub fn check(id: &str) -> Option<&'static CheckEntry> {
     checks().iter().find(|c| c.id == id)
 }
@@ -342,7 +394,13 @@ fn stop_words(reason: StopReason) -> &'static str {
 
 fn finding(verdict: &PartVerdict) -> String {
     let what = if let Some(id) = verdict.criterion.strip_prefix("check:") {
-        check(id).map(|c| c.sentence.clone()).unwrap_or_default()
+        let sentence = check(id).map(|c| c.sentence.clone()).unwrap_or_default();
+        // AB-21b: the unknown tool's finding names the tool and the tools Ordin offers.
+        if id == "tool:unknown" {
+            format!("{sentence} {}", verdict.feedback.trim())
+        } else {
+            sentence
+        }
     } else {
         let question = criteria()
             .iter()

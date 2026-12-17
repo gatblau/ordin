@@ -415,6 +415,55 @@ async fn edge_only_failed_parts_are_redrafted_and_the_whole_agent_is_reviewed_ea
     assert_eq!(agent_rounds, BTreeSet::from([1, 2]));
 }
 
+// spec: ordin-desktop/components/AuthoringService#AB-21b
+#[tokio::test]
+async fn error_a_made_up_builtin_tool_fails_and_names_the_real_ones() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Checker", &[]).await;
+    let run = r.build(id).await;
+    let mut parts: Vec<SubmittedPart> = run.plan.iter().map(|p| part(p.kind, &p.name)).collect();
+    let tools = parts
+        .iter_mut()
+        .find(|p| p.kind == PartKind::ToolBinding)
+        .expect("a tool binding in the plan");
+    tools.fields["spec"]["bindings"] = json!([
+        { "name": "knowledge_write_page", "type": "builtin" },
+        { "name": "Write", "type": "builtin" },
+        { "name": "record-output", "type": "builtin" },
+        { "name": "jira", "type": "mcp", "serverType": "stdio", "transport": "stdio" }
+    ]);
+    let tools_name = tools.part.clone();
+    let reviewing = r
+        .runs
+        .submit_parts(run.id, parts, Vec::new())
+        .await
+        .expect("submit");
+    let package = r.runs.drafts(reviewing.id).await.expect("drafts");
+    let failing: Vec<_> = package
+        .checks
+        .iter()
+        .filter(|c| c.criterion == "check:tool:unknown")
+        .collect();
+    assert_eq!(failing.len(), 1);
+    assert_eq!(failing[0].part, tools_name);
+    assert!(failing[0].feedback.contains("\"record-output\""));
+    assert!(failing[0].feedback.contains("knowledge_write_page"));
+    assert!(failing[0].feedback.contains("Write"));
+    assert!(failing[0].feedback.chars().count() <= 1_000);
+}
+
+#[test]
+fn only_builtin_bindings_naming_real_tools_pass() {
+    let fields = json!({ "spec": { "bindings": [
+        { "name": "WebFetch", "type": "builtin" },
+        { "name": "web-browsing", "type": "builtin" },
+        { "name": "anything", "type": "mcp" }
+    ] } });
+    assert_eq!(rules::unknown_builtin_tools(&fields), vec!["web-browsing"]);
+    assert!(rules::unknown_builtin_tools(&json!({})).is_empty());
+    assert!(rules::builtin_tools().len() >= 16);
+}
+
 #[tokio::test]
 async fn error_a_failing_fixed_check_is_a_failing_verdict() {
     let r = Runs::new().await;

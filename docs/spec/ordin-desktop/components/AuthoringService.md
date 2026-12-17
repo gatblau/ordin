@@ -1708,3 +1708,21 @@ Feature: AB-MY-7
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-17 — A built-in tool binding names a real tool (AB-21b; amends AB-21) (user decision 2026-12-17: the built Deep Research agent bound a made-up built-in `record-output` and, at run time, had no way to write into the workspace or its knowledge; Approved 2026-12-17)
+
+- **AB-21b Built-in tools are Ordin's.** A fourth catalogue, `builtin_tools.yaml`, each `{ name, what }`, lists the tools Ordin really gives an agent: the harness's built-in tools Ordin turns on (`Read`, `Write`, `Edit`, `Glob`, `Grep`, `Task`; `Bash` when the shell is allowed; `WebFetch` with the profile's `webReading`; `WebSearch` with its `webSearch`) and Ordin's own MCP tools offered to an agent (`knowledge_search_pages`, `knowledge_read_page`, `knowledge_write_page`; `recall`, `remember`; `python_sandbox`, `shell_sandbox`). Step 2 of AB-16 fails check `tool:unknown` on a ToolBinding part that has a binding of `type: builtin` whose `name` is not in the catalogue; the verdict's feedback names each unknown tool and lists every catalogue name, and the run report's finding carries that feedback after the check's sentence. Bindings of any other type are not judged by this check. The install check (AB-16a, `check_as_ingested`) is unchanged: agents already installed keep loading, and the Checker's `tool_not_allowed` remains the organisation's own limit. The agent builder's build skill binds a document the agent writes to `Write` and a knowledge article to `knowledge_write_page`.
+
+```gherkin
+Feature: AB-21b
+  Scenario: Happy path — real tools pass
+    Given a ToolBinding part binding built-in "Write" and "knowledge_write_page"
+    When the round's fixed checks run
+    Then there is no tool:unknown failure
+  Scenario: Error — a made-up built-in tool
+    Given a ToolBinding part binding built-in "record-output"
+    When the round's fixed checks run
+    Then the part fails check:tool:unknown, and the feedback names "record-output" and lists Ordin's tools
+```
+
+**Gaps:** None.

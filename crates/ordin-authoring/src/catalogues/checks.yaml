@@ -30,3 +30,7 @@
   applies: "ContextResource"
   rule: "unclassified_kept"
   sentence: "Text that could not be placed in a part was not kept word for word. Dropped text loses what the original said. Keep it in the unclassified part."
+- id: "tool:unknown"
+  applies: "ToolBinding"
+  rule: "known_tool"
+  sentence: "This part binds a built-in tool Ordin does not have. The agent would have no way to do that work. Bind one of the tools Ordin offers instead."
