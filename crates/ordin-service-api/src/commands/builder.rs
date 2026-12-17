@@ -203,6 +203,10 @@ pub struct BuilderRunView {
     pub proposals: Vec<ProposalEntry>,
     /// The run report, Markdown (AuthoringService.md AB-22).
     pub report: String,
+    /// The run's folder, absolute, only while it is on disk (AuthoringService.md AB-13b).
+    // spec: ordin-desktop/components/AuthoringService#AB-13b
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
 }
 
 /// `authoring.waive`: the person accepts one failing criterion of a settled run (AB-18).

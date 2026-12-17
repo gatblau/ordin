@@ -145,6 +145,10 @@ mod built {
                 open_failures: self.restate(view.open_failures)?,
                 waivers: self.restate(view.waivers)?,
                 proposals: self.restate(view.proposals)?,
+                // spec: ordin-desktop/components/AuthoringService#AB-13b
+                folder: std::path::Path::new(&view.folder)
+                    .is_dir()
+                    .then(|| view.folder.clone()),
                 report: view.report,
             })
         }

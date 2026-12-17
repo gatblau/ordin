@@ -1340,9 +1340,7 @@ async fn happy_path_a_runs_folder_is_under_the_results_folder() {
         .await
         .expect("the folder");
     assert_eq!(folder, std::path::PathBuf::from(&passed.folder));
-    assert!(folder.ends_with(
-        std::path::Path::new("agent-builder").join(passed.id.to_string())
-    ));
+    assert!(folder.ends_with(std::path::Path::new("agent-builder").join(passed.id.to_string())));
 }
 
 // spec: ordin-desktop/components/AuthoringService#AB-SF-1
@@ -1357,11 +1355,62 @@ async fn error_a_runs_folder_not_on_disk_is_refused_and_not_created() {
         .await
         .unwrap_err();
     assert_eq!(error.code(), "AUTHR_FIELDS_INVALID");
-    assert!(!std::path::Path::new(&passed.folder).exists(), "never created");
+    assert!(
+        !std::path::Path::new(&passed.folder).exists(),
+        "never created"
+    );
     let other = r
         .runs
         .run_folder(passed.id, ordin_types::WorkspaceId::new())
         .await
         .unwrap_err();
     assert_eq!(other.code(), "AUTHR_FIELDS_INVALID");
+}
+
+// ---- AB-13b ----
+
+// Scenario: A passed run's id is the source of a review
+// spec: ordin-desktop/components/AuthoringService#AB-13b
+#[tokio::test]
+async fn happy_path_a_passed_runs_id_stands_for_its_folder() {
+    let r = Runs::new().await;
+    let passed = r.passed_build().await;
+    let review = r
+        .runs
+        .start(
+            r.env.workspace,
+            BuilderOperation::Review,
+            None,
+            Some(passed.id.to_string()),
+            None,
+        )
+        .await
+        .expect("the passed run's folder is read");
+    assert_eq!(review.source.as_deref(), Some(passed.folder.as_str()));
+}
+
+// spec: ordin-desktop/components/AuthoringService#AB-13b
+#[tokio::test]
+async fn error_a_run_id_that_has_not_passed_or_is_unknown_is_refused() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Researcher", &[]).await;
+    let drafting = r.build(id).await;
+    for source in [drafting.id.to_string(), BuilderRunId::new().to_string()] {
+        let error = r
+            .runs
+            .start(
+                r.env.workspace,
+                BuilderOperation::Fix,
+                None,
+                Some(source),
+                None,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(error.code(), "AUTHR_FIELDS_INVALID");
+        assert!(
+            matches!(&error, AuthoringError::FieldsInvalidAt { at, .. } if at == "source"),
+            "{error:?}"
+        );
+    }
 }

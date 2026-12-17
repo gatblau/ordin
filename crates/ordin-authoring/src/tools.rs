@@ -359,7 +359,12 @@ fn run_output(view: &BuilderRunView, forms: Value) -> ToolOutput {
             status.as_str()
         ),
     };
-    // The report and folder are for the person's screens; the builder gets the state.
+    // The report is for the person's screens; the builder gets the state, and the run's folder
+    // while it is on disk, so a passed run can be found again by its id (AB-13b).
+    // spec: ordin-desktop/components/AuthoringService#AB-13b
+    let folder = std::path::Path::new(&view.folder)
+        .is_dir()
+        .then(|| view.folder.clone());
     ToolOutput {
         text: what,
         structured: Some(json!({
@@ -371,6 +376,7 @@ fn run_output(view: &BuilderRunView, forms: Value) -> ToolOutput {
             // AB-PF-1: the form each planned kind's `fields` must follow.
             // spec: ordin-desktop/components/AuthoringService#AB-PF-1
             "forms": forms,
+            "folder": folder,
             // AB-SA-2: while the round waits for its review, the builder delegates to its
             // sub-agent `reviewer` with this run's id.
             // spec: ordin-desktop/components/AuthoringService#AB-SA-2
@@ -703,7 +709,7 @@ fn run_specs() -> Vec<ToolSpec> {
                         "feedback": { "type": "string", "maxLength": 8000 } }),
                 &["operation"],
             ),
-            "builder_run_start(operation, description?: id, source?: folder, feedback?: text)",
+            "builder_run_start(operation, description?: id, source?: folder or passed run id, feedback?: text)",
             "Can start a run that builds or repairs an agent.",
         ),
         tool(

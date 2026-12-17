@@ -355,6 +355,14 @@ impl BuilderRuns {
         if needs_source && source.as_deref().map(str::trim).unwrap_or("").is_empty() {
             return Err(AuthoringError::FieldsInvalid { field: "source" });
         }
+        // AB-13b: a passed run's id stands for that run's folder.
+        // spec: ordin-desktop/components/AuthoringService#AB-13b
+        let source = match source {
+            Some(text) if matches!(operation, Review | Fix | Improve | AddSkill) => {
+                Some(self.source_of(workspace, text).await?)
+            }
+            other => other,
+        };
         let needs_description = matches!(operation, Build | BuildSkill | AddSkill);
         let state = match description {
             Some(id) => {
@@ -1267,6 +1275,49 @@ impl BuilderRuns {
             "authoring.added_to_my_agents"
         );
         Ok(AddedAgent { agent, instance })
+    }
+
+    /// AB-13b: `source` as given, or, when it is the id of a passed run of `workspace` that wrote
+    /// an agent or skill, that run's folder. The id of another workspace's run, or of a run not
+    /// passed, is `AUTHR_FIELDS_INVALID` at `source` with the reason.
+    // spec: ordin-desktop/components/AuthoringService#AB-13b
+    async fn source_of(
+        &self,
+        workspace: WorkspaceId,
+        source: String,
+    ) -> Result<String, AuthoringError> {
+        use BuilderOperation::*;
+        let Ok(uuid) = uuid::Uuid::parse_str(source.trim()) else {
+            return Ok(source);
+        };
+        let run = BuilderRunId(uuid);
+        let refused = |reason: &str| AuthoringError::FieldsInvalidAt {
+            at: "source".to_owned(),
+            reason: reason.to_owned(),
+        };
+        let head = match self.head(run).await {
+            Ok(head) => head,
+            Err(AuthoringError::FieldsInvalid { .. }) => {
+                return Err(refused("no builder run has this id"))
+            }
+            Err(other) => return Err(other),
+        };
+        if head.workspace != workspace {
+            return Err(refused("that run belongs to another workspace"));
+        }
+        if !matches!(
+            head.operation,
+            Build | Fix | Improve | BuildSkill | AddSkill
+        ) {
+            return Err(refused("that run did not write an agent or a skill"));
+        }
+        if head.status != RunStatus::Passed {
+            return Err(refused("that run has not passed"));
+        }
+        Ok(self
+            .folder_for(workspace, run)?
+            .to_string_lossy()
+            .into_owned())
     }
 
     /// AB-SF-1: the folder of `workspace`'s run, `<results folder>/agent-builder/<run id>`, for
