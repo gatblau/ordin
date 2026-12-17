@@ -683,7 +683,7 @@ fn interview_specs() -> Vec<ToolSpec> {
         ),
         tool(
             "interview_list",
-            "This workspace's saved interviews, latest first, with any unfinished run and the latest finished runs (passed, stopped or abandoned) with their status. Use it before asking for an id.",
+            "Saved interviews, latest first, with open and recent finished runs and their status. Use it before asking for an id.",
             schema(json!({}), &[]),
             "interview_list()",
             "Can list the interviews saved in this workspace.",

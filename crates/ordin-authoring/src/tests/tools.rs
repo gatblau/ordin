@@ -296,6 +296,7 @@ async fn interview_list_finds_the_saved_interviews_without_an_id() {
     assert_eq!(items[0]["description"], json!(id));
     assert_eq!(items[0]["title"], json!("Release manager"));
     assert_eq!(items[0]["open_runs"], json!([]));
+    assert_eq!(items[0]["recent_runs"], json!([]));
     assert_eq!(
         t.call("interview_list", json!({ "x": 1 }))
             .await
