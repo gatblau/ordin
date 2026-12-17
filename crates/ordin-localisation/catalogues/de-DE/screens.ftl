@@ -190,6 +190,7 @@ builder-proposal-cannot = Nicht möglich: { $reason }
 builder-apply-ticked = Angehakte Änderungen übernehmen
 # SM-AB-11: a passed build or fix is added to My agents.
 builder-add-to-my-agents = Zu „Meine Agenten“ hinzufügen
+builder-run-newer = Ein neuerer Durchlauf, { $run }, ist bestanden. Fügen Sie den Agenten aus diesem Durchlauf hinzu.
 builder-adding = Wird zu „Meine Agenten“ hinzugefügt …
 builder-added = { $agent } ist in „Meine Agenten“ und in diesem Arbeitsbereich.
 builder-added-finish = { $agent } ist in „Meine Agenten“. Schließen Sie das Hinzufügen auf seiner Seite ab.

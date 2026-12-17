@@ -16,3 +16,4 @@ notification-on-server = { $text } · Sur { $server }
 # OrdinDesktop.md DSK-REC-51: under a conversation found by search.
 goto-conversation-detail = Commencée le { $date } · { $count } messages
 desktop-builder-add-refused = Ordin n'a pas pu l'ajouter : { $reason }
+desktop-builder-add-newer-run = Une exécution plus récente, { $run }, a réussi. Ouvrez cette exécution pour ajouter l'agent.

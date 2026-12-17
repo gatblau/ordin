@@ -6,9 +6,10 @@
 // spec: ordin-desktop/components/ScreensModule#SM-AB-6
 // spec: ordin-desktop/components/ScreensModule#SM-AB-11
 // spec: ordin-desktop/components/ScreensModule#SM-AB-14
+// spec: ordin-desktop/components/ScreensModule#SM-AB-16
 import { SvelteSet } from 'svelte/reactivity';
 
-import type { BuilderRunView, BuilderStopReason, PartVerdict } from '../../service-api/authoring.gen';
+import type { BuilderRunSummary, BuilderRunView, BuilderStopReason, PartVerdict } from '../../service-api/authoring.gen';
 import type { ServiceError } from '../../service-api/types.gen';
 import type { Handle } from '../fixed/util';
 
@@ -34,10 +35,37 @@ export function waived(view: BuilderRunView, v: PartVerdict): boolean {
   return view.waivers.some((w) => w.part === v.part && w.criterion === v.criterion);
 }
 
-/** The screen's one main action (UX guidelines §4): adding a passed build or fix to *My agents* (SM-AB-11),
- * applying the ticked entries while an improve run has entries not yet applied, else reading the report. */
-export function mainAction(view: BuilderRunView): 'add' | 'apply' | 'report' {
-  if ((view.operation === 'build' || view.operation === 'fix') && view.status === 'passed') return 'add';
+/** A run's short id: the first 8 characters, enough to tell runs apart (SM-AB-16). */
+export const shortRunId = (id: string): string => id.slice(0, 8);
+
+/** Whether a run is a passed build or fix, the kind **Add to my agents** takes. */
+const passedBuild = (run: Pick<BuilderRunSummary, 'operation' | 'status'>): boolean =>
+  run.status === 'passed' && (run.operation === 'build' || run.operation === 'fix');
+
+/** Newest first, by `updated_at`, then id, as the service orders them. */
+const newestFirst = (runs: readonly BuilderRunSummary[]): BuilderRunSummary[] =>
+  [...runs].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+
+/** SM-AB-16: of one group of runs (an interview's, or those with none), the newest passed build or fix —
+ * the only one that offers **Add to my agents**; null when none has passed. */
+export function newestAddable(runs: readonly BuilderRunSummary[]): BuilderRunSummary | null {
+  return newestFirst(runs).find(passedBuild) ?? null;
+}
+
+/** SM-AB-16: the newer passed build or fix of `run`'s group that replaces it, or null when `run` is the
+ * one to add (or is not in the list). The group is the runs with the same `description`. */
+export function newerAddable(runs: readonly BuilderRunSummary[], run: string): BuilderRunSummary | null {
+  const self = runs.find((r) => r.id === run);
+  if (self === undefined) return null;
+  const newest = newestAddable(runs.filter((r) => (r.description ?? null) === (self.description ?? null)));
+  return newest === null || newest.id === run ? null : newest;
+}
+
+/** The screen's one main action (UX guidelines §4): adding a passed build or fix to *My agents* (SM-AB-11)
+ * when no newer passed build or fix of its interview replaces it (SM-AB-16), applying the ticked entries
+ * while an improve run has entries not yet applied, else reading the report. */
+export function mainAction(view: BuilderRunView, newer: BuilderRunSummary | null = null): 'add' | 'apply' | 'report' {
+  if (passedBuild(view)) return newer === null ? 'add' : 'report';
   return view.operation === 'improve' && view.proposals.some((p) => p.part != null && p.accepted_at == null) ? 'apply' : 'report';
 }
 
@@ -72,6 +100,17 @@ export class BuilderRunModel {
   constructor(handle: Handle, run: string) {
     this.#handle = handle;
     this.#run = run;
+  }
+
+  /** The newer passed run that replaces this one (SM-AB-16); null while this run is the one to add. */
+  newer = $state.raw<BuilderRunSummary | null>(null);
+
+  /** SM-AB-16: reads the workspace's runs to find a newer passed build or fix of this run's interview.
+   * A failed read leaves the screen as it was; the service refuses an older run's add in any case. */
+  async readNewer(workspaceId: string | null): Promise<void> {
+    if (workspaceId === null) return;
+    const out = await this.#handle.call('authoring.builder_runs', workspaceId);
+    if (out.kind === 'ok') this.newer = newerAddable(out.result, this.#run);
   }
 
   async load(): Promise<void> {

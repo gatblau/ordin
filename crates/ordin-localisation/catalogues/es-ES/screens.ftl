@@ -190,6 +190,7 @@ builder-proposal-cannot = No se puede: { $reason }
 builder-apply-ticked = Aplicar los cambios marcados
 # SM-AB-11: a passed build or fix is added to My agents.
 builder-add-to-my-agents = Añadir a «Mis agentes»
+builder-run-newer = Una ejecución más reciente, { $run }, ha superado las comprobaciones. Añade el agente desde esa ejecución.
 builder-adding = Añadiéndolo a «Mis agentes»…
 builder-added = { $agent } está en «Mis agentes» y en este espacio de trabajo.
 builder-added-finish = { $agent } está en «Mis agentes». Termina de añadirlo en su página.

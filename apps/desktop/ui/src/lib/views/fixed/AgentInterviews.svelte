@@ -11,6 +11,11 @@
   // with no interview under "Other runs"; the line's mark is the latest run's outcome.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-AB-15
+  //
+  // Amended 2026-12-17: each run line carries its short id; only the newest passed build or fix of each
+  // group reads "Ready to add".
+  //
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-16
   import type { BackendState } from '../../store/backend-state.svelte';
   import { answers } from '../../backend/groups';
   import { formatDate } from '../../format/intl';
@@ -19,7 +24,7 @@
   import type { BuilderRunSummary } from '../../service-api/authoring.gen';
   import { openScreen } from '../../shell/open-item';
   import { makeKey } from '../../shell/screens';
-  import { BUILDER_RUN_SCREEN, operationMessage, statusMessage } from '../authoring/builder-run.svelte';
+  import { BUILDER_RUN_SCREEN, newestAddable, operationMessage, shortRunId, statusMessage } from '../authoring/builder-run.svelte';
   import ErrorLine from '../ErrorLine.svelte';
   import { AgentInterviews, interviewStatusMessage, latestOutcome, RUNS_SHOWN, sectionMessage } from './agent-interviews.svelte';
   import { appOrNull } from './util';
@@ -107,10 +112,12 @@
 {#snippet runList(key: string, runs: BuilderRunSummary[])}
   {#if runs.length > 0}
     {@const all = showingAll.includes(key)}
+    {@const addable = newestAddable(runs)}
     <ul class="plain runs" aria-label={t('agent-page-runs')} data-testid="builder-runs">
       {#each all ? runs : runs.slice(0, RUNS_SHOWN) as run (run.id)}
         <li data-testid="builder-run">
-          <span>{t('agent-page-run-line', { date: formatDate(run.updated_at, { dateStyle: 'medium', timeStyle: 'short' }), operation: t(operationMessage(run.operation)), status: t(statusMessage(run.status)) })}</span>
+          <span>{t('agent-page-run-line', { date: formatDate(run.updated_at, { dateStyle: 'medium', timeStyle: 'short' }), id: shortRunId(run.id), operation: t(operationMessage(run.operation)), status: t(statusMessage(run.status)) })}</span>
+          {#if addable?.id === run.id}<span class="mark" data-testid="run-ready">{t('agent-page-interview-ready')}</span>{/if}
           <button type="button" class="link" onclick={() => openRun(run)}>{t('agent-page-run-open')}</button>
         </li>
       {/each}

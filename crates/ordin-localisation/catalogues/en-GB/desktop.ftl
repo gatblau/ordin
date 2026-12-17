@@ -18,3 +18,5 @@ goto-conversation-detail = Started { $date } · { $count } messages
 # Add to my agents refused (AuthoringService.md AB-MY-4); `$reason` names the part and why, as the
 # catalogue gave it.
 desktop-builder-add-refused = Ordin couldn't add it: { $reason }
+# Add to my agents on an older run (AuthoringService.md AB-MY-5); `$run` is the newer run's short id.
+desktop-builder-add-newer-run = A newer run, { $run }, has passed. Open that run to add the agent.

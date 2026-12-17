@@ -9,7 +9,7 @@ import { startApp } from '../src/lib/app/bootstrap';
 import { i18n } from '../src/lib/i18n/fluent';
 import { APP_KEY, type AppContext } from '../src/lib/shell/context';
 import { ScreenAreaState } from '../src/lib/shell/screen-area.svelte';
-import { AGENT_BUILDER_IDENTIFIER } from '../src/lib/views/authoring/builder-run.svelte';
+import { AGENT_BUILDER_IDENTIFIER, newerAddable, newestAddable, shortRunId } from '../src/lib/views/authoring/builder-run.svelte';
 import Agents from '../src/lib/views/fixed/Agents.svelte';
 import { latestFirst, latestOutcome, runsByInterview } from '../src/lib/views/fixed/agent-interviews.svelte';
 import { err, FakeTransport, ok, R1_GROUPS, settle } from './support/fake-backend';
@@ -196,5 +196,29 @@ describe('SM-AB-15 — builder runs under their interview on the builder\'s page
     expect(headings(target, 'h4')).toContain('Other runs');
     expect(words(target.querySelector('[data-testid="builder-run"]')?.textContent)).toContain('Review an agent · Passed');
     expect(target.querySelector('[data-testid="interview-outcome"]')).toBeNull();
+  });
+});
+
+describe('SM-AB-16 — only the newest passed build or fix is offered to add', () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-16
+  it('pure rules — the newest passed build or fix of each group; an older one names the newer', () => {
+    const all = [run(R(1), NEWER, 'build', 'passed', '2026-12-15T11:00:00Z'), run(R(2), NEWER, 'fix', 'passed', '2026-12-16T09:00:00Z'), run(R(3), NEWER, 'fix', 'stopped', '2026-12-17T09:00:00Z'), run(R(4), null, 'fix', 'passed', '2026-12-14T09:00:00Z')];
+    expect(newestAddable(all as never)?.id).toBe(R(2));
+    expect(newerAddable(all as never, R(1))?.id).toBe(R(2));
+    expect(newerAddable(all as never, R(2))).toBeNull();
+    expect(newerAddable(all as never, R(4))).toBeNull();
+    expect(newestAddable([all[2]] as never)).toBeNull();
+    expect(shortRunId(R(1))).toBe('0193a0f1');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-16
+  it('Happy path — each line shows its short id, and only the newest passed run reads "Ready to add"', async () => {
+    const list = [run(R(1), NEWER, 'build', 'passed', '2026-12-15T11:00:00Z'), run(R(2), NEWER, 'fix', 'passed', '2026-12-16T09:00:00Z')];
+    const { target } = await page({ setup: (tr) => tr.on('authoring.builder_runs', ok(list)) });
+    const lines = Array.from(target.querySelectorAll('[data-testid="builder-run"]'));
+    expect(words(lines[0]?.textContent)).toContain('0193a0f1 · Fix an agent · Passed');
+    expect(lines[0]?.querySelector('[data-testid="run-ready"]')).not.toBeNull();
+    expect(lines[1]?.querySelector('[data-testid="run-ready"]')).toBeNull();
+    expect(words(lines[1]?.textContent)).toContain('Build an agent · Passed');
   });
 });

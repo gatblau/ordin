@@ -8,6 +8,7 @@
   // spec: ordin-desktop/components/ScreensModule#SM-AB-6
   // spec: ordin-desktop/components/ScreensModule#SM-AB-11
   // spec: ordin-desktop/components/ScreensModule#SM-AB-14
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-16
   import { onMount } from 'svelte';
 
   import MarkdownView from '../../blocks/MarkdownView.svelte';
@@ -20,7 +21,7 @@
   import { openScreen } from '../../shell/open-item';
   import { makeKey, SCREEN_IDS } from '../../shell/screens';
   import { showInFolderText } from '../../shell/move.svelte';
-  import { BuilderRunModel, mainAction, statusMessage, stopMessage, waived } from './builder-run.svelte';
+  import { BuilderRunModel, mainAction, shortRunId, statusMessage, stopMessage, waived } from './builder-run.svelte';
 
   let { backend, workspaceId, instance }: ScreenProps = $props();
   const app = getApp();
@@ -38,11 +39,12 @@
 
   onMount(() => {
     void c.load();
+    void c.readNewer(workspaceId);
   });
 
   const view = $derived(c.view);
   const failing = $derived(view === null ? [] : view.open_failures.filter((v) => !waived(view, v)));
-  const main = $derived(view === null ? 'report' : mainAction(view));
+  const main = $derived(view === null ? 'report' : mainAction(view, c.newer));
 </script>
 
 <section class="builder-run" aria-labelledby="builder-run-heading">
@@ -51,6 +53,7 @@
   {#if view !== null}
     <p class="status">{t(statusMessage(view.status))} · {t('builder-run-round', { round: view.round, cap: view.round_cap })}</p>
     {#if view.stop_reason != null}<p class="stop">{t(stopMessage(view.stop_reason))}</p>{/if}
+    {#if c.newer !== null}<p class="newer" role="status">{t('builder-run-newer', { run: shortRunId(c.newer.id) })}</p>{/if}
 
     <h3>{t('builder-run-verdicts')}</h3>
     <ul class="verdicts">
@@ -164,7 +167,8 @@
     margin: 0;
   }
   .status,
-  .stop {
+  .stop,
+  .newer {
     margin: 0;
     font-size: 13px;
   }

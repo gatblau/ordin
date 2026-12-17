@@ -1402,6 +1402,15 @@ impl BuilderRuns {
                 status: head.status.as_str().to_owned(),
             });
         }
+        // AB-MY-5: only the interview's newest passed build or fix is added; an older one would
+        // install the files a later fix replaced.
+        // spec: ordin-desktop/components/AuthoringService#AB-MY-5
+        if let Some(newer) = self.newer_passed_run(run, head.description).await? {
+            return Err(AuthoringError::FieldsInvalidAt {
+                at: "run".to_owned(),
+                reason: newer.0.to_string().chars().take(8).collect(),
+            });
+        }
         let agent = self.deps.local_agents.add(&head.folder).await?;
         let instance = self.deps.local_agents.install(workspace, agent).await?;
         tracing::info!(
@@ -1411,6 +1420,34 @@ impl BuilderRuns {
             "authoring.added_to_my_agents"
         );
         Ok(AddedAgent { agent, instance })
+    }
+
+    /// AB-MY-5: the newest passed build or fix run of `run`'s interview that is newer than `run`
+    /// (by `updated_at`, then id), if any. A run with no interview has none.
+    async fn newer_passed_run(
+        &self,
+        run: BuilderRunId,
+        description: Option<DescriptionId>,
+    ) -> Result<Option<BuilderRunId>, AuthoringError> {
+        let Some(description) = description else {
+            return Ok(None);
+        };
+        let row = sqlx::query(
+            "SELECT n.id FROM builder_runs n JOIN builder_runs r ON r.id = ? \
+             WHERE n.workspace_id = r.workspace_id AND n.description_id = ? AND n.id <> r.id \
+             AND n.status = 'passed' AND n.operation IN ('build','fix') \
+             AND (n.updated_at > r.updated_at OR (n.updated_at = r.updated_at AND n.id > r.id)) \
+             ORDER BY n.updated_at DESC, n.id DESC LIMIT 1",
+        )
+        .bind(run.to_string())
+        .bind(description.to_string())
+        .fetch_optional(self.pool())
+        .await?;
+        row.map(|r| {
+            let id: String = r.try_get("id")?;
+            Ok(BuilderRunId(parse_id(&id)?))
+        })
+        .transpose()
     }
 
     /// AB-13b: `source` as given, or, when it is the id of a passed run of `workspace` that wrote

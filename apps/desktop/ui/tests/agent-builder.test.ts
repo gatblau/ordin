@@ -227,6 +227,47 @@ describe('A passed run is added to My agents (SM-AB-11)', () => {
   });
 });
 
+describe('Only the newest passed run offers Add to my agents (SM-AB-16)', () => {
+  const passed = (over: Record<string, unknown> = {}) => view({ status: 'passed', stop_reason: null, open_failures: [], ...over });
+  const DESC = uid('desc-1');
+  const NEWER_RUN = uid('run-2');
+  const summary = (id: string, updated_at: string) => ({ id, description: DESC, operation: id === RUN ? 'build' : 'fix', status: 'passed', round: 1, updated_at });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-16
+  it('an older passed run reads the report as its main action and names the newer run', async () => {
+    const { handle, transport } = await backendWith({
+      groups: [...R1_GROUPS, 'authoring'],
+      setup: (tr) =>
+        tr
+          .on('authoring.builder_run', ok(passed()))
+          .on('authoring.builder_runs', ok([summary(RUN, '2026-12-16T09:00:00Z'), summary(NEWER_RUN, '2026-12-17T09:00:00Z')])),
+    });
+    const c = new BuilderRunModel(handle, RUN);
+    await c.load();
+    await c.readNewer(WS);
+    expect(transport.sentOf('authoring.builder_runs')[0]?.input).toEqual(WS);
+    expect(c.newer?.id).toBe(NEWER_RUN);
+    expect(mainAction(c.view!, c.newer)).toBe('report');
+    expect(t('builder-run-newer', { run: NEWER_RUN.slice(0, 8) })).toBe(`A newer run, ${NEWER_RUN.slice(0, 8)}, has passed. Add the agent from that run.`);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-16
+  it('the newest passed run keeps Add to my agents', async () => {
+    const { handle } = await backendWith({
+      groups: [...R1_GROUPS, 'authoring'],
+      setup: (tr) =>
+        tr
+          .on('authoring.builder_run', ok(passed()))
+          .on('authoring.builder_runs', ok([summary(RUN, '2026-12-17T09:00:00Z'), summary(NEWER_RUN, '2026-12-16T09:00:00Z')])),
+    });
+    const c = new BuilderRunModel(handle, RUN);
+    await c.load();
+    await c.readNewer(WS);
+    expect(c.newer).toBeNull();
+    expect(mainAction(c.view!, c.newer)).toBe('add');
+  });
+});
+
 describe('Show in folder on any run (SM-AB-14)', () => {
   // spec: ordin-desktop/components/ScreensModule#SM-AB-14
   it('asks for the run folder of the workspace\'s run', async () => {

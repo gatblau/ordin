@@ -1332,6 +1332,42 @@ async fn error_writing_my_agents_fails() {
     assert_eq!(error.code(), "AUTHR_STORE_FAILED");
 }
 
+// Scenario: Error — an older passed run of the interview is not added
+// spec: ordin-desktop/components/AuthoringService#AB-MY-5
+#[tokio::test]
+async fn error_an_older_passed_run_is_refused_naming_the_newer() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Researcher", &[]).await;
+    let first = r.build(id).await;
+    let first = r.submit_plan(&first).await;
+    let old = r.judge(&first, &[]).await;
+    assert_eq!(old.status, RunStatus::Passed);
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    let second = r.build(id).await;
+    let second = r.submit_plan(&second).await;
+    let new = r.judge(&second, &[]).await;
+    assert_eq!(new.status, RunStatus::Passed);
+    let error = r
+        .runs
+        .add_to_my_agents(old.id, r.env.workspace)
+        .await
+        .unwrap_err();
+    let short: String = new.id.0.to_string().chars().take(8).collect();
+    assert_eq!(
+        error,
+        AuthoringError::FieldsInvalidAt {
+            at: "run".to_owned(),
+            reason: short
+        }
+    );
+    assert!(r.env.my_agents.added.lock().unwrap().is_empty());
+    // The newest one is added.
+    r.runs
+        .add_to_my_agents(new.id, r.env.workspace)
+        .await
+        .expect("the newest is added");
+}
+
 // spec: ordin-desktop/components/AuthoringService#AB-MY-3
 #[tokio::test]
 async fn a_passed_builds_report_says_where_to_add_it() {

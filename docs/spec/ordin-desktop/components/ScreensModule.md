@@ -10652,6 +10652,28 @@ Feature: SM-AB-15
     Then no builder run is listed and no builder runs are read
 ```
 
+## Amendment 2026-12-17 — Only the newest passed run offers Add to my agents (SM-AB-16) (amends SM-AB-11 and SM-AB-15; user decision 2026-12-17; Approved 2026-12-17)
+
+The person pressed **Add to my agents** on an older passed build, not on the newer fix, and Ordin tried to install the older, faulty files.
+
+- **SM-AB-16 The newest passed run is the one to add (amends SM-AB-11, SM-AB-15).** Runs are grouped as SM-AB-15 lists them: the runs of one interview, and the runs with no `description` ("Other runs"), which carry no agent identity in `authoring.builder_runs` and so form one group. In each group, only the newest passed `build` or `fix` run — by `updated_at`, then id — is the one to add. On the Agent builder's page, each run line reads "<date and time> · <short id> · <operation> · <status>" (`agent-page-run-line`), the short id being the first 8 characters of the run's id, and only the run to add is followed by "Ready to add" (`agent-page-interview-ready`); an older passed run shows its status only. The run's screen (SM-AB-5) reads `authoring.builder_runs` for its workspace: when a newer passed `build` or `fix` of the same group exists, **Add to my agents** is not offered, the main action is **Read the report**, and the line "A newer run, <short id>, has passed. Add the agent from that run." (`builder-run-newer`) is drawn under the status. A failed read leaves the screen as SM-AB-11 draws it; the service refuses an older run's add in any case (AuthoringService AB-MY-5).
+
+All new and changed strings are localised in the four catalogues (en-GB, de-DE, es-ES, fr-FR).
+
+```gherkin
+Feature: SM-AB-16
+  Scenario: Happy path — only the newest passed run is ready to add
+    Given an interview with a passed build run and a later passed fix run
+    When the Agent builder's page is drawn
+    Then each run line shows its short id, and only the fix run reads "Ready to add"
+  Scenario: Edge — the older run's screen
+    When the build run's screen is opened
+    Then Add to my agents is not offered and the screen names the fix run's short id
+  Scenario: Error — an older run's add is refused by the service
+    When the add is asked for the build run anyway
+    Then Ordin says a newer run has passed, naming its short id, and nothing is added
+```
+
 ## Amendment 2026-12-17 — The person's message shows the moment it is sent (SM-CV-5) (amends SM-CV-1; user report 2026-12-17; Approved 2026-12-17)
 
 The person, on sending after a long break: "when I type a prompt the prompt does not immediately appear in the conversation window, instead 'ordin is working...' is shown and after a while the prompt appears". After a break, Ordin summarises the earlier conversation before it records the person's message (OrdinHost.md OH-BRK-1), and SM-CV-1 drew the person's bubble only from that record.

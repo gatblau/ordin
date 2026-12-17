@@ -1642,3 +1642,19 @@ Feature: A run that passes installs (AB-15e, AB-16a, AB-MY-4)
     When Add to my agents is pressed
     Then the screen says "Ordin couldn't add it:" followed by the part's name and the reason
 ```
+
+## Amendment 2026-12-17 — Only the newest passed run is added (AB-MY-5; amends AB-MY-1) (user decision 2026-12-17: **Add to my agents** pressed on an older passed build installed the files a later fix replaced; Approved 2026-12-17)
+
+- **AB-MY-5 An older passed run is not added (amends AB-MY-1).** `add_to_my_agents` on a passed `build` or `fix` run that has a `description` refuses it when another passed `build` or `fix` run of the same workspace and `description` is newer — later `updated_at`, or the same `updated_at` and a greater id. The refusal is `AUTHR_FIELDS_INVALID { at: "run", reason }` with `reason` the newest such run's short id (the first 8 characters of its id), and nothing is written to *My agents* or the workspace. A run with no `description` is not compared. The Service API's `authoring.add_to_my_agents` gives that refusal the message `desktop-builder-add-newer-run` — en-GB "A newer run, { $run }, has passed. Open that run to add the agent." — in place of the code's sentence; the code is unchanged.
+
+```gherkin
+Feature: AB-MY-5
+  Scenario: Error — an older passed run of the interview
+    Given an interview with a passed build run and a later passed fix run
+    When Add to my agents is asked for the build run
+    Then it is refused with AUTHR_FIELDS_INVALID at "run" naming the fix run's short id
+    And nothing is added
+  Scenario: Happy path — the newest passed run
+    When Add to my agents is asked for the fix run
+    Then the agent is added
+```

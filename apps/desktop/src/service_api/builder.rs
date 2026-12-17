@@ -40,12 +40,18 @@ mod built {
                 return self.authoring_error(error);
             };
             let mut refused = self.refuse(error.code(), None);
-            if at == "agent" && !reason.trim().is_empty() {
+            // AB-MY-4, AB-MY-5: a catalogue refusal says why; an older run names the newer one.
+            let message = match at.as_str() {
+                "agent" => Some((ordin_localisation::id::DESKTOP_BUILDER_ADD_REFUSED, "reason")),
+                "run" => Some((ordin_localisation::id::DESKTOP_BUILDER_ADD_NEWER_RUN, "run")),
+                _ => None,
+            };
+            if let (Some((id, arg)), false) = (message, reason.trim().is_empty()) {
                 if let Some(localisation) = &self.modules.localisation {
                     refused.message = localisation.message(
-                        ordin_localisation::id::DESKTOP_BUILDER_ADD_REFUSED,
+                        id,
                         &ordin_localisation::MessageArgs::new().with(
-                            "reason",
+                            arg,
                             ordin_localisation::ArgValue::Text(reason.trim().to_owned()),
                         ),
                     );
