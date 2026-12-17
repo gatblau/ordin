@@ -196,7 +196,6 @@ impl LocalAgents for DesktopLocalAgents {
         agent: ordin_types::PartId,
     ) -> Result<Option<ordin_types::AgentInstanceId>, AuthoringError> {
         use ordin_package_catalogue::{AddAgentInput, AddOutcome};
-        use ordin_types::CodedError;
         // As the Service API fills `agents.add`: the workspace's languages and the interface locale.
         let workspace_languages = self
             .projects
