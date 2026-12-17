@@ -43,8 +43,9 @@ async fn happy_path_add_an_agent_repository_the_person_can_read() {
         .expect("the add");
     assert_eq!(added.source, RepositorySource::Person);
     assert_eq!(added.state, AgentRepositoryState::Cloned);
-    // An agent the Checker accepts is listed with the repository's name. (An imported APM agent carries
-    // no category or audience, so the Checker does not offer it: see FU-C1 of the phase report.)
+    // An agent the Checker accepts is listed with the repository's name. An imported APM agent's parts
+    // are all drafts; since CAT-MY-6 they resolve to each other, so it is offered too.
+    // spec: ordin-desktop/components/CatalogueService#CAT-MY-6
     commit_tree(&owner, "finance-agents", &agents_repo(&["rate-checker"]));
     let probe = env
         .service
@@ -72,15 +73,21 @@ async fn happy_path_add_an_agent_repository_the_person_can_read() {
         .expect("the library");
     assert_eq!(
         page.items.len(),
-        1,
+        2,
         "{:?}",
         page.items
             .iter()
             .map(|i| &i.part.part.identifier)
             .collect::<Vec<_>>()
     );
-    assert_eq!(page.items[0].from, "Finance agents");
-    assert_eq!(page.items[0].part.state_label, PartStateLabel::Current);
+    let finance = page
+        .items
+        .iter()
+        .find(|i| i.part.part.identifier == "urn:ordin:acme:workspaces:rate-checker")
+        .expect("the finance agent");
+    assert_eq!(finance.from, "Finance agents");
+    assert_eq!(finance.part.state_label, PartStateLabel::Current);
+    assert!(page.items.iter().any(|i| i.from == "Imported agents"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
