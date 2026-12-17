@@ -153,7 +153,7 @@
   // `base` is the count of the person's recorded messages when the first of them was sent.
   // spec: ordin-desktop/components/ScreensModule#SM-CV-5
   let sent = $state<{ key: string; base: number; texts: string[] } | null>(null);
-  function personMessages(list: readonly { from: string; block: { kind: string } }[]): number {
+  function personMessages(list: readonly { from?: string; block: { kind: string } }[]): number {
     return list.filter((i) => i.from === 'person' && i.block.kind === 'message').length;
   }
   const people = $derived(personMessages(items));

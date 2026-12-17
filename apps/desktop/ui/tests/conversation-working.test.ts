@@ -381,11 +381,11 @@ describe("The person's message shows the moment it is sent (SM-CV-5)", () => {
     await sendText(target, 'First');
     await sendText(target, 'Second');
     expect(pending(target)).toEqual(['First', 'Second']);
-    transport.emit(event(LOCAL, seq(), { kind: 'block_shown', workspace_id: WS, block_id: uid('mine'), block: message('First'), author: 'person' } as never));
+    transport.emit(event(LOCAL, seq(), { kind: 'block_shown', workspace_id: WS, block_id: uid('mine-1'), block: message('First'), author: 'person' } as never));
     await flush();
     expect(pending(target)).toEqual(['Second']);
     expect(bubbles(target)).toEqual(['First', 'Second']);
-    transport.emit(event(LOCAL, seq(), { kind: 'block_shown', workspace_id: WS, block_id: uid('mine'), block: message('Second'), author: 'person' } as never));
+    transport.emit(event(LOCAL, seq(), { kind: 'block_shown', workspace_id: WS, block_id: uid('mine-2'), block: message('Second'), author: 'person' } as never));
     await flush();
     expect(pending(target)).toEqual([]);
     expect(bubbles(target)).toEqual(['First', 'Second']);
