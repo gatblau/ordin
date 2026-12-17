@@ -3,7 +3,7 @@
 
 use std::future::Future;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
@@ -281,7 +281,59 @@ fn probability(logit: f32) -> f64 {
     1.0 / (1.0 + f64::from(-logit).exp())
 }
 
+/// Every live `Models` of this process, so the desktop memory watch can release them (DSK-MW-9).
+static LIVE: Mutex<Vec<Weak<Models>>> = Mutex::new(Vec::new());
+
+/// Drops every loaded model of every memory service in this process, without waiting: a slot
+/// whose lock is held by a running inference is left alone (an ONNX Runtime call cannot be
+/// interrupted) and is dropped later by the idle check. Answers whether any model was dropped.
+/// The next recall or remember loads the model again. Call it off the async runtime.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-MW-9
+pub fn release_models() -> bool {
+    let live: Vec<Arc<Models>> = match LIVE.lock() {
+        Ok(mut list) => {
+            list.retain(|w| w.strong_count() > 0);
+            list.iter().filter_map(Weak::upgrade).collect()
+        }
+        Err(_) => return false,
+    };
+    let mut released = false;
+    for models in live {
+        released |= models.release();
+    }
+    released
+}
+
 impl Models {
+    /// Builds the models of one service and registers them for `release_models` (DSK-MW-9).
+    pub(crate) fn shared(dir: PathBuf, manifest: ModelManifest) -> Arc<Models> {
+        let models = Arc::new(Models::new(dir, manifest));
+        if let Ok(mut list) = LIVE.lock() {
+            list.retain(|w| w.strong_count() > 0);
+            list.push(Arc::downgrade(&models));
+        }
+        models
+    }
+
+    /// Drops both loaded models now, skipping a slot a running call holds (`try_lock`, never waits).
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-MW-9
+    pub(crate) fn release(&self) -> bool {
+        let mut released = false;
+        if let Ok(mut slot) = self.embedding.try_lock() {
+            if slot.model.take().is_some() {
+                released = true;
+                tracing::info!(target: "ordin::memory", model = "embedding", "memory.model_unloaded");
+            }
+        }
+        if let Ok(mut slot) = self.reranker.try_lock() {
+            if slot.model.take().is_some() {
+                released = true;
+                tracing::info!(target: "ordin::memory", model = "reranker", "memory.model_unloaded");
+            }
+        }
+        released
+    }
+
     pub(crate) fn new(dir: PathBuf, manifest: ModelManifest) -> Models {
         Models {
             dir,
@@ -530,6 +582,23 @@ mod tests {
         std::fs::remove_dir_all(&dir).expect("clean up");
     }
 
+    /// DSK-MW-9: releasing never waits on a slot a running call holds, and a service's models are
+    /// registered while they live and forgotten after.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-MW-9
+    #[test]
+    fn releasing_never_waits_and_forgets_dropped_services() {
+        let models = Models::shared(PathBuf::from("/nonexistent"), ModelManifest::default());
+        let weak = Arc::downgrade(&models);
+        let held = models.embedding.lock().expect("the slot");
+        assert!(!models.release(), "nothing loaded, and the held slot is skipped");
+        assert!(!release_models());
+        drop(held);
+        assert!(LIVE.lock().unwrap().iter().any(|w| w.ptr_eq(&weak)));
+        drop(models);
+        release_models();
+        assert!(!LIVE.lock().unwrap().iter().any(|w| w.ptr_eq(&weak)));
+    }
+
     /// Plan 41 FU-037: the providers are always named, so ONNX Runtime never picks one by itself.
     #[test]
     fn both_models_name_their_execution_provider() {
@@ -560,10 +629,25 @@ mod tests {
         kb / 1024
     }
 
+    /// The process's resident memory in MB on macOS, from `ps -o rss=` (kilobytes), so the model
+    /// job's memory tests also run on the platform where CoreML grew the app (2026-12-17).
+    #[cfg(target_os = "macos")]
+    fn resident_mb() -> u64 {
+        let out = std::process::Command::new("/bin/ps")
+            .args(["-o", "rss=", "-p", &std::process::id().to_string()])
+            .output()
+            .expect("ps runs");
+        let kb: u64 = String::from_utf8_lossy(&out.stdout)
+            .trim()
+            .parse()
+            .expect("a number");
+        kb / 1024
+    }
+
     /// Plan 41 FU-037: every input length is a new tensor shape. On macOS the CoreML provider ONNX
     /// Runtime picked by itself compiled and kept a model for each, and the app passed 30 GB within
     /// minutes. Over many lengths, memory must level off (the model job, on Linux).
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     #[ignore = "model job: needs the model files"]
     async fn embedding_many_lengths_levels_off_instead_of_growing() {
@@ -607,7 +691,7 @@ mod tests {
     /// level off instead of adding a model's worth each time (the model job, on Linux). The ceiling
     /// is the measured footprint with the limits of MEM-MD-7 (1,045 MB, 2026-12-14) plus a margin;
     /// it is not §5's 400 MB budget, which this pair of models does not meet (FU-040).
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     #[ignore = "model job: needs the model files"]
     async fn loaded_models_stay_under_the_ceiling_and_reloads_level_off() {
@@ -715,7 +799,7 @@ mod tests {
 
     /// FU-040 (MEM-MD-7 item 5): embed-only work never loads the reranker; a reranked recall loads
     /// it; each unloads on its own idle limit; the embedder alone is the steady footprint (the model job).
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     #[ignore = "model job: needs the model files"]
     async fn the_reranker_loads_only_for_a_reranked_recall_and_unloads_on_its_own() {

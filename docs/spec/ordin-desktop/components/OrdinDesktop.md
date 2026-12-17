@@ -3999,7 +3999,7 @@ Feature: Web search at session start (DSK-WS-1)
 
 **Gaps:** None.
 
-## Amendment 2026-12-17 — The memory watchdog (DSK-MW-1 to DSK-MW-8) (ADR-147; Approved by the user 2026-12-17, "approve all three, build it")
+## Amendment 2026-12-17 — The memory watchdog (DSK-MW-1 to DSK-MW-9) (ADR-147; Approved by the user 2026-12-17, "approve all three, build it")
 
 Module `apps/desktop/src/memory_watch.rs`, started in step 4 with the core's shutdown token when the Session Supervisor and the Journal are constructed. 1 GiB = 1,073,741,824 bytes; "MB" in logs and on screen is 1,048,576 bytes.
 
@@ -4011,6 +4011,7 @@ Module `apps/desktop/src/memory_watch.rs`, started in step 4 with the core's shu
 - **DSK-MW-6 Protect.** The protect level is `min(PROTECT_CAP_BYTES = 6 GiB, physical / 2)`. Once per climb past it, the program appends the event `memory_alert` (ServiceApi.md SVC-MW-1) with `level: high` naming the largest unit: `kind: agent_session` with `run_id` and `agent`, `kind: helper` with `name`, or `kind: ordin` when Ordin's own process is larger than every unit. When the total falls below the protect level after an alert, `memory_alert { level: clear }` is appended.
 - **DSK-MW-7 Critical.** At a total of `CRITICAL_SHARE` = 75 % of `physical_bytes`, the watchdog stops the largest unit: a session through `SessionSupervisor::cancel(run_id)` (the `runs.stop` path), any other unit by ending its root process (SIGKILL; `TerminateProcess` on Windows). Ordin's own process id is never ended, and a process id not in the reading is never ended. It logs `memory.critical_stopped` at `warn` with `pid`, `name`, `mb`, `run_id?`, `agent?` and appends `memory_alert { level: critical_stopped }` with the same unit. After a stop, the next stop waits until a later reading is still critical (at most one stop per reading). When only Ordin's own process is left, nothing is stopped and `memory.critical_nothing_to_stop` is logged once per climb.
 - **DSK-MW-8 Injectable.** `Watch::new(Rules, sampler, counters, stopper, events)`; `Rules::default()` holds the values above; tests pass a fake sampler, a fake stopper and a recording event sink. `Watch::step()` handles one reading.
+- **DSK-MW-9 Release the memory models (amended 2026-12-17, user decision).** Once per climb, at the first critical reading (DSK-MW-7) and before any unit is stopped, the watchdog calls `Stopper::release_models()` on a blocking thread and logs `memory.models_released { released }` at `warn`. The program's stopper calls `ordin_memory_service::release_models()`, which drops the loaded embedding and reranking models of every memory service in the process (MemoryService.md MEM-MD-7). A model whose lock a running call holds is skipped (`try_lock`, never waiting; an ONNX Runtime call cannot be interrupted) and is dropped later by the idle check. The next recall or remember loads the model again. Releasing happens again only after the total falls below `HIGH_BYTES`. Reason: on 2026-12-17 Ordin's own process grew past 30 GB after the models loaded for a recall, and with nothing else to stop the watchdog could only log.
 
 | Condition | Status | Code | Response Body |
 |---|---|---|---|
@@ -4018,6 +4019,7 @@ Module `apps/desktop/src/memory_watch.rs`, started in step 4 with the core's shu
 | The snapshot cannot be written | watchdog continues | logged `memory.snapshot_failed { io_kind }` | — |
 | Stopping a run fails | watchdog continues | logged `memory.stop_failed { run_id }` | — |
 | The largest unit is Ordin itself at critical | nothing stopped | logged `memory.critical_nothing_to_stop` | — |
+| No model is loaded, or every loaded one is in use | nothing released | logged `memory.models_released { released: false }` | — |
 | The `memory_alert` append fails | watchdog continues | logged `memory.event_failed` | — |
 
 ```gherkin
@@ -4044,6 +4046,12 @@ Feature: The memory watchdog (DSK-MW-1 to DSK-MW-8)
   Scenario: Edge — names carry no folders
     Given a process named "/Users/ann/secret/claude"
     Then logs and snapshots name it "claude"
+  Scenario: Happy path — critical releases the memory models first
+    Given a computer with 8 GiB and a session taking the total past 6 GiB
+    When the reading is critical
+    Then the memory models are released and memory.models_released is logged
+    And then the session is stopped
+    And a later critical reading in the same climb does not release them again
 ```
 
 **Gaps:** None.

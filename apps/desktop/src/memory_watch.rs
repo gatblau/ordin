@@ -85,6 +85,9 @@ pub trait Stopper: Send + Sync {
     async fn stop_run(&self, run_id: RunId) -> Result<(), String>;
     /// Ends a process Ordin started. Never called with Ordin's own process id.
     fn end_process(&self, pid: u32) -> bool;
+    /// Drops the memory models loaded inside Ordin's own process without waiting on a running
+    /// call; answers whether any was dropped (DSK-MW-9). Run off the async runtime.
+    fn release_models(&self) -> bool;
 }
 
 /// Where `memory_alert` goes: its `data` (ServiceApi.md SVC-MW-1).
@@ -203,6 +206,7 @@ pub struct Watch {
     snapshot_done: bool,
     alerted: bool,
     nothing_to_stop_logged: bool,
+    models_released: bool,
     stopped: HashSet<u32>,
     unreadable_logged: Option<Instant>,
     /// Whether labels of processes no longer read are forgotten; tests sharing the process-wide
@@ -233,6 +237,7 @@ impl Watch {
             snapshot_done: false,
             alerted: false,
             nothing_to_stop_logged: false,
+            models_released: false,
             stopped: HashSet::new(),
             unreadable_logged: None,
             forget_labels: true,
@@ -341,10 +346,12 @@ impl Watch {
         self.snapshot_done = false;
         self.alerted = false;
         self.nothing_to_stop_logged = false;
+        self.models_released = false;
         self.stopped.clear();
     }
 
     async fn stop_largest(&mut self, reading: &Reading, grouped: &Grouped) {
+        self.release_models().await;
         let alive: HashSet<u32> = reading.processes.iter().map(|p| p.pid).collect();
         let candidate = grouped.units.iter().find(|u| {
             u.root != reading.own_pid && alive.contains(&u.root) && !self.stopped.contains(&u.root)
@@ -397,6 +404,21 @@ impl Watch {
             "total_mb": grouped.total / MB,
             "unit": unit_value(unit),
         }));
+    }
+
+    /// Once per climb, before any stop, the in-process memory models are dropped (DSK-MW-9). The
+    /// release runs on a blocking thread and never waits on a running inference, so the loop goes on.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-MW-9
+    async fn release_models(&mut self) {
+        if self.models_released {
+            return;
+        }
+        self.models_released = true;
+        let stopper = self.stopper.clone();
+        let released = tokio::task::spawn_blocking(move || stopper.release_models())
+            .await
+            .unwrap_or(false);
+        tracing::warn!(component = "desktop", released, "memory.models_released");
     }
 
     fn write_snapshot(&self, reading: &Reading, grouped: &Grouped) {
@@ -628,6 +650,10 @@ impl Stopper for CoreStopper {
             return false;
         }
         platform::end_process(pid)
+    }
+
+    fn release_models(&self) -> bool {
+        ordin_memory_service::release_models()
     }
 }
 

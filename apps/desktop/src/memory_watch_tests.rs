@@ -32,6 +32,7 @@ impl Counters for FixedCounters {
 struct FakeStopper {
     runs: Mutex<Vec<RunId>>,
     ended: Mutex<Vec<u32>>,
+    releases: AtomicU32,
 }
 
 #[async_trait::async_trait]
@@ -42,6 +43,10 @@ impl Stopper for FakeStopper {
     }
     fn end_process(&self, pid: u32) -> bool {
         self.ended.lock().unwrap().push(pid);
+        true
+    }
+    fn release_models(&self) -> bool {
+        self.releases.fetch_add(1, Ordering::SeqCst);
         true
     }
 }
@@ -299,6 +304,42 @@ async fn critical_stops_the_largest_session_never_ordin() {
     rig.read(8, 7000, &[]).await;
     assert!(!rig.stopper.ended.lock().unwrap().contains(&rig.own));
     assert_eq!(lines(&log, "memory.critical_nothing_to_stop").len(), 1);
+}
+
+// spec: ordin-desktop/components/OrdinDesktop#DSK-MW-9
+#[tokio::test]
+async fn critical_releases_the_models_once_per_climb_before_stopping() {
+    let (log, _guard) = capture();
+    let mut rig = rig();
+    let session = pid();
+    let run = RunId::new();
+    process_labels::register(session, run, "researcher");
+    // Below critical: nothing is released.
+    rig.read(8, 1024, &[]).await;
+    assert_eq!(rig.stopper.releases.load(Ordering::SeqCst), 0);
+    // Critical with a session: the models go first, then the session is stopped.
+    rig.read(8, 1024, &[(session, rig.own, "claude", 5300)]).await;
+    assert_eq!(rig.stopper.releases.load(Ordering::SeqCst), 1);
+    assert_eq!(*rig.stopper.runs.lock().unwrap(), vec![run]);
+    let released = lines(&log, "memory.models_released");
+    assert_eq!(released.len(), 1);
+    assert_eq!(released[0]["fields"]["released"], true);
+    // Still critical, only Ordin left: not released again in the same climb.
+    rig.read(8, 7000, &[]).await;
+    assert_eq!(rig.stopper.releases.load(Ordering::SeqCst), 1);
+    assert_eq!(lines(&log, "memory.critical_nothing_to_stop").len(), 1);
+    // Back to normal, then critical again: a new climb releases again.
+    rig.read(8, 100, &[]).await;
+    rig.read(8, 7000, &[]).await;
+    assert_eq!(rig.stopper.releases.load(Ordering::SeqCst), 2);
+    assert_eq!(lines(&log, "memory.models_released").len(), 2);
+}
+
+// spec: ordin-desktop/components/OrdinDesktop#DSK-MW-9
+#[test]
+fn the_program_releases_models_without_a_memory_service() {
+    let stopper = CoreStopper { supervisor: None };
+    assert!(!stopper.release_models());
 }
 
 // spec: ordin-desktop/components/OrdinDesktop#DSK-MW-7

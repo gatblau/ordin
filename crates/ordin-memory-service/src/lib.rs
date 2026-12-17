@@ -53,6 +53,7 @@ pub use provider::{
     stance_schema as remember_stance_schema, LINK_WORD as REMEMBER_LINK_WORD,
     STANCE as REMEMBER_STANCE, SUBJECT as REMEMBER_SUBJECT, TEXT_VALUE as REMEMBER_TEXT_VALUE,
 };
+pub use providers::release_models;
 pub use service::MemoryService;
 #[doc(hidden)]
 pub use service::TestSeams;
