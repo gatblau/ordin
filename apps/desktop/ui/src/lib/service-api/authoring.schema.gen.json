@@ -507,6 +507,24 @@
       ],
       "type": "string"
     },
+    "ShowRunFolderInput": {
+      "additionalProperties": false,
+      "description": "`authoring.show_run_folder`: the workspace's run's folder, `<results folder>/agent-builder/<run\nid>`, opened in the system's file manager (SVC-AB-10; AuthoringService.md AB-SF-1).",
+      "properties": {
+        "run_id": {
+          "$ref": "#/$defs/BuilderRunId"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "run_id"
+      ],
+      "type": "object"
+    },
     "WaiveInput": {
       "additionalProperties": false,
       "description": "`authoring.waive`: the person accepts one failing criterion of a settled run (AB-18).",
@@ -658,6 +676,19 @@
       "rest_path": "/v1/authoring/add_to_my_agents",
       "result": {
         "$ref": "#/$defs/AddedAgent"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ShowRunFolderInput"
+      },
+      "ipc_name": "authoring_show_run_folder",
+      "name": "authoring.show_run_folder",
+      "rest_path": "/v1/authoring/show_run_folder",
+      "result": {
+        "$ref": "#/$defs/Done"
       },
       "scope": "local"
     },

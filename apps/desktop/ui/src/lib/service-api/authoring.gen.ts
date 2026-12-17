@@ -153,6 +153,12 @@ export interface SaveDescriptionInput {
 /** The state mark of a description's section (ScreensModule.md SM-AB-4). */
 export type SectionState = "missing" | "partial" | "complete";
 
+/** `authoring.show_run_folder`: the workspace's run's folder, `<results folder>/agent-builder/<run id>`, opened in the system's file manager (SVC-AB-10; AuthoringService.md AB-SF-1). */
+export interface ShowRunFolderInput {
+  run_id: BuilderRunId;
+  workspace_id: string;
+}
+
 /** `authoring.waive`: the person accepts one failing criterion of a settled run (AB-18). */
 export interface WaiveInput {
   criterion: string;
@@ -175,6 +181,7 @@ export type AuthoringCommands = {
   "authoring.description": { input: DescriptionId; result: DescriptionView; scope: "any"; effect: "read" };
   "authoring.descriptions": { input: AuthoringWorkspace; result: DescriptionSummary[]; scope: "any"; effect: "read" };
   "authoring.save_description": { input: SaveDescriptionInput; result: SavedCopy; scope: "local"; effect: "change" };
+  "authoring.show_run_folder": { input: ShowRunFolderInput; result: Done; scope: "local"; effect: "change" };
   "authoring.waive": { input: WaiveInput; result: BuilderRunView; scope: "any"; effect: "change" };
   "ordin.held_conversation": { input: OrdinHeldConversationInput; result: HeldConversationView; scope: "any"; effect: "read" };
   "ordin.return_to_ordin": { input: OrdinReturnToOrdinInput; result: Done; scope: "any"; effect: "change" };
@@ -188,6 +195,7 @@ export const AUTHORING_IPC_NAMES: Record<keyof AuthoringCommands, string> = {
   "authoring.description": "authoring_description",
   "authoring.descriptions": "authoring_descriptions",
   "authoring.save_description": "authoring_save_description",
+  "authoring.show_run_folder": "authoring_show_run_folder",
   "authoring.waive": "authoring_waive",
   "ordin.held_conversation": "ordin_held_conversation",
   "ordin.return_to_ordin": "ordin_return_to_ordin",
