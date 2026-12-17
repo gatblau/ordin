@@ -377,6 +377,11 @@ fn run_output(view: &BuilderRunView, forms: Value) -> ToolOutput {
             // spec: ordin-desktop/components/AuthoringService#AB-PF-1
             "forms": forms,
             "folder": folder,
+            // AB-13c: a fix or improve run's parts as they stand, so the builder needs no file access.
+            // spec: ordin-desktop/components/AuthoringService#AB-13c
+            "current": (!view.current.is_empty()).then(|| view.current.iter().map(|p| json!({
+                "part": p.part, "kind": p.kind, "fields": p.fields, "elements": p.elements,
+            })).collect::<Vec<_>>()),
             // AB-SA-2: while the round waits for its review, the builder delegates to its
             // sub-agent `reviewer` with this run's id.
             // spec: ordin-desktop/components/AuthoringService#AB-SA-2
@@ -714,7 +719,7 @@ fn run_specs() -> Vec<ToolSpec> {
         ),
         tool(
             "builder_submit_parts",
-            "Submit this round's parts; fields follow `forms` in the run state. A refusal names the part and keeps nothing.",
+            "Submit this round's parts; fields follow `forms` in the run state. A fix sends only the parts it changes; the rest stay as they are. A refusal names the part and keeps nothing.",
             schema(
                 json!({ "run": id, "parts": { "type": "array", "minItems": 1, "items": part },
                         "declined": declined }),
@@ -725,7 +730,7 @@ fn run_specs() -> Vec<ToolSpec> {
         ),
         tool(
             "builder_run_state",
-            "The run's round, plan, parts to redraft and what still fails.",
+            "The run's round, plan, parts to redraft and what still fails; for a fix or improve, `current` holds each part to copy and change.",
             schema(json!({ "run": id }), &["run"]),
             "builder_run_state(run: id)",
             "Can read where a run stands.",

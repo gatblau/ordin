@@ -1414,3 +1414,76 @@ async fn error_a_run_id_that_has_not_passed_or_is_unknown_is_refused() {
         );
     }
 }
+
+// ---- AB-13c ----
+
+/// Every part in `folder`, by identifier, as the format reads it.
+fn parts_in(r: &Runs, folder: &str) -> std::collections::BTreeMap<String, (PartKind, Value)> {
+    r.runs
+        .read_source(std::path::Path::new(folder))
+        .expect("readable")
+        .parts
+        .iter()
+        .map(|p| {
+            (
+                p.manifest.metadata.id.clone(),
+                (p.kind, FieldModel.fields_of(p)),
+            )
+        })
+        .collect()
+}
+
+// Scenario: Fix a passed run with no file access — add two metadata keys to the system role and
+// change nothing else.
+// spec: ordin-desktop/components/AuthoringService#AB-13c
+#[tokio::test]
+async fn happy_path_a_fix_from_a_passed_run_changes_only_what_it_sends() {
+    let r = Runs::new().await;
+    let passed = r.passed_build().await;
+    let before = parts_in(&r, &passed.folder);
+    let fix = r
+        .runs
+        .start(
+            r.env.workspace,
+            BuilderOperation::Fix,
+            None,
+            Some(passed.id.to_string()),
+            Some("Add two metadata keys to the system role; change nothing else.".to_owned()),
+        )
+        .await
+        .expect("start");
+    // Ordin hands the builder every planned part as it stands.
+    let names: Vec<&str> = fix.current.iter().map(|p| p.part.as_str()).collect();
+    let planned: Vec<&str> = fix.plan.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, planned);
+    for part in &fix.current {
+        assert_eq!(part.fields, before[&part.part].1, "{}", part.part);
+    }
+    let mut role = fix
+        .current
+        .iter()
+        .find(|p| p.kind == PartKind::SystemRole)
+        .expect("a system role")
+        .clone();
+    role.fields["metadata"]["team"] = json!("research");
+    role.fields["metadata"]["tier"] = json!("two");
+    let after_submit = r
+        .runs
+        .submit_parts(fix.id, vec![role.clone()], Vec::new())
+        .await
+        .expect("only the changed part is sent");
+    let after = parts_in(&r, &after_submit.folder);
+    assert_eq!(
+        after.keys().collect::<Vec<_>>(),
+        before.keys().collect::<Vec<_>>(),
+        "every part is in the written agent"
+    );
+    for (name, (kind, fields)) in &before {
+        let mut expected = fields.clone();
+        if *kind == PartKind::SystemRole {
+            expected["metadata"]["team"] = json!("research");
+            expected["metadata"]["tier"] = json!("two");
+        }
+        assert_eq!(after[name].1, expected, "{name}");
+    }
+}

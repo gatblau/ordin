@@ -179,6 +179,12 @@ pub struct BuilderRunView {
     pub stop_detail: Value,
     pub folder: String,
     pub report: String,
+    /// AB-13c: while a fix or improve run drafts, every planned part as it now stands, in the shape
+    /// `builder_submit_parts` takes: the latest submitted version, else the source's part as the
+    /// format reads it. Empty otherwise.
+    // spec: ordin-desktop/components/AuthoringService#AB-13c
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub current: Vec<SubmittedPart>,
 }
 
 /// `authoring.builder_runs`.
@@ -261,8 +267,8 @@ struct Head {
 }
 
 /// A source folder read through the format plug-ins.
-struct SourceRead {
-    parts: Vec<ModelPart>,
+pub(crate) struct SourceRead {
+    pub(crate) parts: Vec<ModelPart>,
     /// The paths no part took.
     unmatched: Vec<String>,
     /// Their text, which Import keeps word for word.
@@ -721,11 +727,36 @@ impl BuilderRuns {
                 });
             }
         }
+        // AB-13c: a fix's first round sends only the parts it changes; every other part of the
+        // source is carried into the run unchanged, written and kept as round 1's.
+        // spec: ordin-desktop/components/AuthoringService#AB-13c
+        let mut carried: Vec<SubmittedPart> = Vec::new();
+        if head.operation == BuilderOperation::Fix && head.round == 1 {
+            let sent: BTreeSet<String> = parts.iter().map(|p| p.part.clone()).collect();
+            if let Some(path) = head.source.as_deref() {
+                for part in self.read_source(Path::new(path.trim()))?.parts {
+                    let name = part.manifest.metadata.id.clone();
+                    if sent.contains(&name) || !head.detail.plan.iter().any(|p| p.name == name) {
+                        continue;
+                    }
+                    carried.push(SubmittedPart {
+                        part: name,
+                        kind: part.kind,
+                        fields: self.deps.model.fields_of(&part),
+                        elements: Vec::new(),
+                        feedback: None,
+                    });
+                    models.push(part);
+                }
+            }
+        }
+        let with_carried: Vec<SubmittedPart> =
+            parts.iter().chain(carried.iter()).cloned().collect();
         // Fixed code writes the parts (Improve writes only what the person accepts), and with them
         // the agent's WorkspaceProfile, which lists every part written so far (AB-15).
         let mut starting: Vec<ModelPart> = Vec::new();
         if head.operation != BuilderOperation::Improve {
-            if let Some(profile) = self.profile(&head, &parts).await? {
+            if let Some(profile) = self.profile(&head, &with_carried).await? {
                 models.push(profile);
             }
             let vocabulary = self.deps.vocabulary.parts().await?;
@@ -783,7 +814,7 @@ impl BuilderRuns {
             });
         }
         let mut tx = self.pool().begin().await?;
-        for part in &parts {
+        for part in parts.iter().chain(carried.iter()) {
             insert_part(
                 &mut tx,
                 id,
@@ -1373,6 +1404,13 @@ impl BuilderRuns {
             Vec::new()
         };
         let report = self.report(&head, &verdicts, &waivers, &removed).await?;
+        let current = if head.status == RunStatus::Drafting
+            && matches!(head.operation, BuilderOperation::Fix | BuilderOperation::Improve)
+        {
+            self.current_parts(&head).await?
+        } else {
+            Vec::new()
+        };
         Ok(BuilderRunView {
             id,
             operation: head.operation,
@@ -1394,7 +1432,42 @@ impl BuilderRuns {
             stop_detail: head.detail.stop.clone(),
             folder: head.folder.to_string_lossy().into_owned(),
             report,
+            current,
         })
+    }
+
+    /// AB-13c: every planned part of a fix or improve run as it now stands: the latest submitted
+    /// version, else the source's part read through the format plug-ins. Nothing is copied or
+    /// stored; a source no longer readable gives only the submitted parts.
+    // spec: ordin-desktop/components/AuthoringService#AB-13c
+    async fn current_parts(&self, head: &Head) -> Result<Vec<SubmittedPart>, AuthoringError> {
+        let mut by_name: BTreeMap<String, SubmittedPart> = BTreeMap::new();
+        if let Some(path) = head.source.as_deref() {
+            if let Ok(read) = self.read_source(Path::new(path.trim())) {
+                for part in &read.parts {
+                    let name = part.manifest.metadata.id.clone();
+                    by_name.insert(
+                        name.clone(),
+                        SubmittedPart {
+                            part: name,
+                            kind: part.kind,
+                            fields: self.deps.model.fields_of(part),
+                            elements: Vec::new(),
+                            feedback: None,
+                        },
+                    );
+                }
+            }
+        }
+        for part in self.latest_parts(head.id).await? {
+            by_name.insert(part.part.clone(), part);
+        }
+        Ok(head
+            .detail
+            .plan
+            .iter()
+            .filter_map(|p| by_name.remove(&p.name))
+            .collect())
     }
 
     /// The reviewer did not start, or gave no verdict in time (AB-19).
@@ -1433,7 +1506,7 @@ impl BuilderRuns {
     }
 
     /// The parts of a source folder, the paths no part took, and their text (Import keeps it).
-    fn read_source(&self, path: &Path) -> Result<SourceRead, AuthoringError> {
+    pub(crate) fn read_source(&self, path: &Path) -> Result<SourceRead, AuthoringError> {
         let tree = read_folder(path)?;
         if tree.0.is_empty() {
             return Err(AuthoringError::FieldsInvalid { field: "source" });
