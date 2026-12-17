@@ -8,9 +8,10 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { startApp } from '../src/lib/app/bootstrap';
 import { i18n } from '../src/lib/i18n/fluent';
 import { APP_KEY, type AppContext } from '../src/lib/shell/context';
+import { ScreenAreaState } from '../src/lib/shell/screen-area.svelte';
 import { AGENT_BUILDER_IDENTIFIER } from '../src/lib/views/authoring/builder-run.svelte';
 import Agents from '../src/lib/views/fixed/Agents.svelte';
-import { latestFirst, unfinishedBuilds } from '../src/lib/views/fixed/agent-interviews.svelte';
+import { latestFirst, latestOutcome, runsByInterview } from '../src/lib/views/fixed/agent-interviews.svelte';
 import { err, FakeTransport, ok, R1_GROUPS, settle } from './support/fake-backend';
 import { loadWindowCatalogue } from './support/ssr';
 
@@ -87,12 +88,11 @@ async function openNewer(target: HTMLElement): Promise<void> {
 
 describe('SM-AG-9 — the Agent builder lists its interviews', () => {
   // spec: ordin-desktop/components/ScreensModule#SM-AG-9
-  it('pure rules — latest first, and an unfinished build marks its interview', () => {
+  it('pure rules — latest first', () => {
     expect(latestFirst(summaries as never).map((s) => s.title)).toEqual(['Supplier chaser', 'Invoice checker']);
-    expect([...unfinishedBuilds([...runs, { ...runs[0], id: 'x', description: OLDER, status: 'passed' }] as never)]).toEqual([NEWER]);
   });
 
-  it("Happy path — the builder's page lists them latest first, with status in words and the unfinished mark", async () => {
+  it("Happy path — the builder's page lists them latest first, with status in words and the latest run's outcome", async () => {
     const { target, transport } = await page();
     expect(headings(target, 'h3')).toContain('Interviews');
     expect(transport.sentOf('authoring.descriptions')[0]?.input).toBe(WS);
@@ -100,7 +100,8 @@ describe('SM-AG-9 — the Agent builder lists its interviews', () => {
     expect(lines).toHaveLength(2);
     expect(lines[0]).toContain('Supplier chaser · interviewing');
     expect(lines[1]).toContain('Invoice checker · complete');
-    expect(words(target.textContent)).toContain('Build not finished');
+    expect(words(target.textContent)).toContain('Latest run: Drafting');
+    expect(words(target.textContent)).not.toContain('Build not finished');
   });
 
   it("Edge — another agent's page reads and draws no interviews", async () => {
@@ -147,5 +148,53 @@ describe('SM-AG-10 — Save as file', () => {
     await flush();
     expect(words(target.textContent)).toBe(before);
     expect(words(app.shell.announcement)).not.toBe('Saved.');
+  });
+});
+
+const run = (id: string, description: string | null, operation: string, status: string, updated_at: string) => ({ id, description, operation, status, round: 1, updated_at });
+const R = (n: number): string => `0193a0f1-1111-7222-8333-0000000001${String(n).padStart(2, '0')}`;
+
+describe('SM-AB-15 — builder runs under their interview on the builder\'s page', () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-15
+  it('pure rules — grouped by interview, newest first; no interview goes to other; outcome from the latest', () => {
+    const all = [run(R(1), NEWER, 'build', 'stopped', '2026-12-15T11:00:00Z'), run(R(2), NEWER, 'fix', 'passed', '2026-12-16T09:00:00Z'), run(R(3), null, 'review', 'passed', '2026-12-14T09:00:00Z')];
+    const { byInterview, other } = runsByInterview(all as never);
+    expect(byInterview.get(NEWER)?.map((r) => r.id)).toEqual([R(2), R(1)]);
+    expect(other.map((r) => r.id)).toEqual([R(3)]);
+    expect(latestOutcome(all[1] as never)).toEqual({ message: 'agent-page-interview-ready', status: null });
+    expect(latestOutcome(all[0] as never)).toEqual({ message: 'agent-page-interview-latest', status: 'builder-run-status-stopped' });
+    expect(latestOutcome(all[2] as never).message).toBe('agent-page-interview-latest');
+  });
+
+  it('Happy path — a passed fix reads "Ready to add", runs newest first, and Open opens the run in front', async () => {
+    const list = [run(R(1), NEWER, 'build', 'stopped', '2026-12-15T11:00:00Z'), run(R(2), NEWER, 'fix', 'passed', '2026-12-16T09:00:00Z')];
+    const { app, target } = await page({ setup: (tr) => tr.on('authoring.builder_runs', ok(list)) });
+    expect(words(target.querySelector('[data-testid="interview-outcome"]')?.textContent)).toBe('Ready to add');
+    const lines = Array.from(target.querySelectorAll('[data-testid="builder-run"]')).map((l) => words(l.textContent));
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain('Fix an agent · Passed');
+    expect(lines[1]).toContain('Build an agent · Stopped');
+    (target.querySelector('[data-testid="builder-run"] button') as HTMLButtonElement).click();
+    await flush();
+    expect(app.screens.front(ScreenAreaState.scope(app.local.id, WS))).toBe(`builder-run:${R(2)}`);
+  });
+
+  it('Edge — more than three runs show the latest three and "Show all 4", which shows them all', async () => {
+    const list = [1, 2, 3, 4].map((n) => run(R(n), NEWER, 'build', 'stopped', `2026-12-1${n}T10:00:00Z`));
+    const { target } = await page({ setup: (tr) => tr.on('authoring.builder_runs', ok(list)) });
+    expect(target.querySelectorAll('[data-testid="builder-run"]')).toHaveLength(3);
+    buttonNamed(target, 'Show all 4')?.click();
+    await flush();
+    expect(target.querySelectorAll('[data-testid="builder-run"]')).toHaveLength(4);
+    buttonNamed(target, 'Show fewer')?.click();
+    await flush();
+    expect(target.querySelectorAll('[data-testid="builder-run"]')).toHaveLength(3);
+  });
+
+  it('Edge — a run with no interview is listed under "Other runs"; an interview with no run has no mark', async () => {
+    const { target } = await page({ setup: (tr) => tr.on('authoring.builder_runs', ok([run(R(9), null, 'review', 'passed', '2026-12-14T09:00:00Z')])) });
+    expect(headings(target, 'h4')).toContain('Other runs');
+    expect(words(target.querySelector('[data-testid="builder-run"]')?.textContent)).toContain('Review an agent · Passed');
+    expect(target.querySelector('[data-testid="interview-outcome"]')).toBeNull();
   });
 });

@@ -10623,3 +10623,31 @@ Feature: SM-AG-9, SM-AG-10
 ## Amendment 2026-12-17 — Show in folder on every run (SM-AB-14) (UX guidelines §4; amends SM-AB-13; user decision 2026-12-17; Approved 2026-12-17)
 
 - **SM-AB-14 Show in folder on every run.** Every builder run's screen (SM-AB-5, SM-AB-6), whatever its status, keeps its one main action and has a ⋯ menu with **Show in folder** (`show-in-finder` on macOS, `show-in-folder` elsewhere), which calls `authoring.show_run_folder` (SVC-AB-10). **Read the report** is in the same menu whenever it is not the main action. A run whose folder is not on disk yet draws "This run's folder isn't there yet. It appears once the builder writes the agent's first files." (`builder-run-folder-missing`) under the actions; any other refusal draws its sentence there.
+
+
+## Amendment 2026-12-17 — Builder runs on the Agent builder's page, not in the tree (SM-AB-15) (UX guidelines §4: UX-A14; amends SM-AB-8 and SM-AG-9; user decision 2026-12-17; Approved 2026-12-17)
+
+The person, on seeing builder runs listed under the Agent builder in the side tree among its tasks: "they are not tasks and should not be there".
+
+- **SM-AB-15 Where builder runs are listed (amends SM-AB-8, SM-AG-9).** The workspace tree draws no builder runs: the agent builder's node lists its task forms only, and the tree does not read `authoring.builder_runs`. The runs are listed on the Agent builder's page, in its Interviews section (SM-AG-9), from the same `authoring.builder_runs` read: under each interview line, the runs whose `description` is that interview, newest first by `updated_at`, each line reading "<date and time> · <operation> · <status>" (`agent-page-run-line`; the date with the time as dates are drawn elsewhere, the operation `builder-operation-<operation>`, the status `builder-run-status-<status>`) followed by **Open** (`agent-page-run-open`), which opens the run's screen `builder-run:<run id>` (SM-AB-5) and brings it to the front. An interview with more than 3 runs shows the latest 3 and **Show all <n>** (`agent-page-runs-show-all`), which shows them all and becomes **Show fewer** (`agent-page-runs-show-fewer`). Runs with no `description` are listed the same way after the interviews under the heading "Other runs" (`agent-page-other-runs`). The "Build not finished" mark of SM-AG-9 is replaced by the outcome of the interview's latest run: a `build` or `fix` run with status `passed` reads "Ready to add" (`agent-page-interview-ready`); any other reads "Latest run: <status>" (`agent-page-interview-latest`); an interview with no run carries no mark. The page keeps its one main action; **Open** is a quiet link on each line.
+
+All new strings are localised in the four catalogues (en-GB, de-DE, es-ES, fr-FR).
+
+```gherkin
+Feature: SM-AB-15
+  Scenario: Happy path — runs under their interview
+    Given an interview with a stopped build run and a later passed fix run
+    When the Agent builder's page is drawn
+    Then the interview reads "Ready to add" and lists the fix run before the build run, each with Open
+  Scenario: Happy path — Open
+    When the person chooses Open on a run
+    Then the run's screen opens in front
+  Scenario: Edge — more than three runs
+    Given an interview with four runs
+    Then three are listed with "Show all 4", and choosing it lists all four
+  Scenario: Edge — a run with no interview
+    Then it is listed under "Other runs"
+  Scenario: Edge — the tree
+    When the agent builder's node is opened in the side tree
+    Then no builder run is listed and no builder runs are read
+```

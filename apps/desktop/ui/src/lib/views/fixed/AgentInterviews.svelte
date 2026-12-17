@@ -5,13 +5,23 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-AG-9
   // spec: ordin-desktop/components/ScreensModule#SM-AG-10
+  //
+  // Amended 2026-12-17: under each interview, its builder runs newest first ("<date time> · <operation> ·
+  // <status>" with **Open**, which opens the run's screen in front), the latest 3 then **Show all**; runs
+  // with no interview under "Other runs"; the line's mark is the latest run's outcome.
+  //
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-15
   import type { BackendState } from '../../store/backend-state.svelte';
   import { answers } from '../../backend/groups';
   import { formatDate } from '../../format/intl';
   import { t } from '../../i18n/fluent';
   import type { ServiceError } from '../../service-api/types.gen';
+  import type { BuilderRunSummary } from '../../service-api/authoring.gen';
+  import { openScreen } from '../../shell/open-item';
+  import { makeKey } from '../../shell/screens';
+  import { BUILDER_RUN_SCREEN, operationMessage, statusMessage } from '../authoring/builder-run.svelte';
   import ErrorLine from '../ErrorLine.svelte';
-  import { AgentInterviews, interviewStatusMessage, sectionMessage } from './agent-interviews.svelte';
+  import { AgentInterviews, interviewStatusMessage, latestOutcome, RUNS_SHOWN, sectionMessage } from './agent-interviews.svelte';
   import { appOrNull } from './util';
 
   let { backend, workspaceId }: { backend: BackendState; workspaceId: string } = $props();
@@ -22,6 +32,21 @@
   const canSave = $derived(backend.kind === 'local' && answers(backend, 'authoring.save_description'));
   let saveError = $state<ServiceError | null>(null);
   let saving = $state(false);
+  /** The interviews (or `other`) whose runs are all shown. */
+  let showingAll = $state<string[]>([]);
+
+  function openRun(run: BuilderRunSummary): void {
+    if (app !== null) openScreen(app, backend.id, workspaceId, makeKey(BUILDER_RUN_SCREEN, run.id), { title: t('builder-run-title'), inFront: true });
+  }
+
+  function outcome(run: BuilderRunSummary): string {
+    const o = latestOutcome(run);
+    return o.status === null ? t(o.message) : t(o.message, { status: t(o.status) });
+  }
+
+  function toggleAll(key: string): void {
+    showingAll = showingAll.includes(key) ? showingAll.filter((k) => k !== key) : [...showingAll, key];
+  }
 
   $effect(() => {
     void revision;
@@ -48,7 +73,8 @@
         <button type="button" class="link" aria-expanded={list.open === row.id} onclick={() => { saveError = null; void list.toggle(row.id); }}>
           {t('agent-page-interview-line', { title: row.title, status: t(interviewStatusMessage(row.status)), date: formatDate(row.updated_at) })}
         </button>
-        {#if list.unfinished.has(row.id)}<span class="mark">{t('agent-page-interview-unfinished')}</span>{/if}
+        {@const runs = list.runs.get(row.id) ?? []}
+        {#if runs.length > 0}<span class="mark" data-testid="interview-outcome">{outcome(runs[0])}</span>{/if}
         {#if list.open === row.id && list.view !== null}
           <div class="interview" role="region" aria-label={row.title}>
             {#each list.view.sections as section (section.key)}
@@ -68,10 +94,32 @@
             {/if}
           </div>
         {/if}
+        {@render runList(row.id, runs)}
       </li>
     {/each}
   </ul>
+  {#if list.otherRuns.length > 0}
+    <h4>{t('agent-page-other-runs')}</h4>
+    {@render runList('other', list.otherRuns)}
+  {/if}
 {/if}
+
+{#snippet runList(key: string, runs: BuilderRunSummary[])}
+  {#if runs.length > 0}
+    {@const all = showingAll.includes(key)}
+    <ul class="plain runs" aria-label={t('agent-page-runs')} data-testid="builder-runs">
+      {#each all ? runs : runs.slice(0, RUNS_SHOWN) as run (run.id)}
+        <li data-testid="builder-run">
+          <span>{t('agent-page-run-line', { date: formatDate(run.updated_at, { dateStyle: 'medium', timeStyle: 'short' }), operation: t(operationMessage(run.operation)), status: t(statusMessage(run.status)) })}</span>
+          <button type="button" class="link" onclick={() => openRun(run)}>{t('agent-page-run-open')}</button>
+        </li>
+      {/each}
+    </ul>
+    {#if runs.length > RUNS_SHOWN}
+      <button type="button" class="link" aria-expanded={all} onclick={() => toggleAll(key)}>{all ? t('agent-page-runs-show-fewer') : t('agent-page-runs-show-all', { count: runs.length })}</button>
+    {/if}
+  {/if}
+{/snippet}
 
 <style>
   h3 {
@@ -98,6 +146,15 @@
   .mark {
     margin-inline-start: var(--space-sm);
     color: var(--color-text-muted);
+  }
+  .runs {
+    padding-inline-start: var(--space-12);
+    color: var(--color-text-muted);
+  }
+  .runs li {
+    display: flex;
+    gap: var(--space-sm);
+    align-items: baseline;
   }
   .secondary {
     color: var(--color-text-muted);

@@ -197,7 +197,6 @@ builder-added-finish = { $agent } está en «Mis agentes». Termina de añadirlo
 builder-run-folder-missing = La carpeta de esta ejecución todavía no existe. Aparece cuando el constructor escribe los primeros archivos del agente.
 # SM-AB-5: the agent builder's runs under its node in the tree, each opening its run screen.
 builder-runs = Ejecuciones del constructor
-builder-run-row = { $operation } · { $status }
 builder-operation-build = Construir un agente
 builder-operation-build-skill = Construir una habilidad
 builder-operation-review = Revisar un agente

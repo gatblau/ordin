@@ -105,7 +105,7 @@ describe('Agents in the tree (SM-AT-1)', () => {
   });
 });
 
-describe("The agent builder's runs in the tree (SM-AB-8)", () => {
+describe("The agent builder's runs are not in the tree (SM-AB-15, amends SM-AB-8)", () => {
   const BUILDER = uid('builder');
   const RUN = uid('run');
   const builder = {
@@ -129,19 +129,14 @@ describe("The agent builder's runs in the tree (SM-AB-8)", () => {
     return { app, target, transport };
   }
 
-  // spec: ordin-desktop/components/ScreensModule#SM-AB-8
-  it("Happy path — the agent builder's node lists its runs, and a run opens its screen", async () => {
-    const { app, target, transport } = await drawBuilder([builder]);
-    expect(target.querySelector('[data-testid="builder-run-row"]')).toBeNull();
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-15
+  it("Edge — the agent builder's node lists no builder runs and reads none (they are not tasks)", async () => {
+    const { target, transport } = await drawBuilder([builder]);
     button(target, 'Agent builder').click();
     await flush();
-    expect(transport.sentOf('authoring.builder_runs')[0]?.input).toBe(WS);
-    const row = target.querySelector('[data-testid="builder-run-row"]') as HTMLElement;
-    expect(text(row)).toBe('Build an agent · Stopped');
-    row.click();
-    await flush();
-    const scope = ScreenAreaState.scope(LOCAL, WS);
-    expect(app.screens.front(scope)).toBe(`builder-run:${RUN}`);
+    expect(target.querySelector('[data-testid="builder-run-row"]')).toBeNull();
+    expect(text(target)).not.toContain('Build an agent');
+    expect(transport.sentOf('authoring.builder_runs')).toHaveLength(0);
   });
 
   it('Edge — any other agent lists no builder runs and reads none', async () => {

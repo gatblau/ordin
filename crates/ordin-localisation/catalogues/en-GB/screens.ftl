@@ -198,7 +198,6 @@ builder-added-finish = { $agent } is in My agents. Finish adding it on its page.
 builder-run-folder-missing = This run's folder isn't there yet. It appears once the builder writes the agent's first files.
 # SM-AB-5: the agent builder's runs under its node in the tree, each opening its run screen.
 builder-runs = Builder runs
-builder-run-row = { $operation } · { $status }
 builder-operation-build = Build an agent
 builder-operation-build-skill = Build an ability
 builder-operation-review = Review an agent

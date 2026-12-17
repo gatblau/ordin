@@ -197,7 +197,6 @@ builder-added-finish = { $agent } ist in „Meine Agenten“. Schließen Sie das
 builder-run-folder-missing = Der Ordner dieses Laufs existiert noch nicht. Er entsteht, sobald der Agentenbauer die ersten Dateien des Agenten schreibt.
 # SM-AB-5: the agent builder's runs under its node in the tree, each opening its run screen.
 builder-runs = Läufe des Agentenbauers
-builder-run-row = { $operation } · { $status }
 builder-operation-build = Agent bauen
 builder-operation-build-skill = Fähigkeit bauen
 builder-operation-review = Agent prüfen

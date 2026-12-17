@@ -1163,7 +1163,15 @@ agent-page-interview-line = { $title } · { $status } · { $date }
 agent-page-interview-interviewing = interviewing
 agent-page-interview-complete = complete
 agent-page-interview-stopped = stopped
-agent-page-interview-unfinished = Build not finished
+# spec: ordin-desktop/components/ScreensModule#SM-AB-15
+agent-page-interview-ready = Ready to add
+agent-page-interview-latest = Latest run: { $status }
+agent-page-runs = Runs
+agent-page-run-line = { $date } · { $operation } · { $status }
+agent-page-run-open = Open
+agent-page-runs-show-all = Show all { $count }
+agent-page-runs-show-fewer = Show fewer
+agent-page-other-runs = Other runs
 agent-page-interview-section-empty = Nothing yet.
 agent-page-interview-section-identity = Identity
 agent-page-interview-section-responsibilities = Responsibilities

@@ -3,8 +3,13 @@
 // a chosen one read in full with `authoring.description`; and **Save as file**, which runs on this computer
 // only (`authoring.save_description`), where a cancelled dialog shows nothing.
 //
+// Amended 2026-12-17 (SM-AB-15): builder runs are listed here, not in the side tree — under each interview
+// its runs (matched by `description`), newest first; runs with none go under "Other runs"; an interview's
+// line carries its latest run's outcome in place of the "Build not finished" mark.
+//
 // spec: ordin-desktop/components/ScreensModule#SM-AG-9
 // spec: ordin-desktop/components/ScreensModule#SM-AG-10
+// spec: ordin-desktop/components/ScreensModule#SM-AB-15
 import type { BackendHandle } from '../../backend/backend';
 import type { BuilderRunSummary, DescriptionStatus, DescriptionSummary, DescriptionView } from '../../service-api/authoring.gen';
 import type { ServiceError } from '../../service-api/types.gen';
@@ -22,16 +27,33 @@ export function latestFirst(rows: readonly DescriptionSummary[]): DescriptionSum
   return [...rows].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
 }
 
-/** The interviews a build still drafting or reviewing is made from. */
-export function unfinishedBuilds(runs: readonly BuilderRunSummary[]): Set<string> {
-  return new Set(runs.filter((r) => (r.status === 'drafting' || r.status === 'reviewing') && r.description != null).map((r) => r.description as string));
+/** How many runs an interview shows before **Show all**. */
+export const RUNS_SHOWN = 3;
+
+/** The runs grouped by the interview they build from, each newest first; runs with no interview under `other`. */
+export function runsByInterview(runs: readonly BuilderRunSummary[]): { byInterview: Map<string, BuilderRunSummary[]>; other: BuilderRunSummary[] } {
+  const sorted = [...runs].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
+  const byInterview = new Map<string, BuilderRunSummary[]>();
+  const other: BuilderRunSummary[] = [];
+  for (const run of sorted) {
+    if (run.description == null) other.push(run);
+    else byInterview.set(run.description, [...(byInterview.get(run.description) ?? []), run]);
+  }
+  return { byInterview, other };
+}
+
+/** The outcome of an interview's latest run in words: a passed build or fix is ready to add; any other reads its status. */
+export function latestOutcome(run: BuilderRunSummary): { message: string; status: string | null } {
+  if (run.status === 'passed' && (run.operation === 'build' || run.operation === 'fix')) return { message: 'agent-page-interview-ready', status: null };
+  return { message: 'agent-page-interview-latest', status: `builder-run-status-${run.status}` };
 }
 
 export type SaveOutcome = { kind: 'saved' } | { kind: 'cancelled' } | { kind: 'error'; error: ServiceError };
 
 export class AgentInterviews {
   rows = $state.raw<DescriptionSummary[]>([]);
-  unfinished = $state.raw<Set<string>>(new Set());
+  runs = $state.raw<Map<string, BuilderRunSummary[]>>(new Map());
+  otherRuns = $state.raw<BuilderRunSummary[]>([]);
   loaded = $state(false);
   error = $state.raw<ServiceError | null>(null);
   /** The interview shown in full, and its text once read. */
@@ -60,7 +82,9 @@ export class AgentInterviews {
     }
     this.error = null;
     this.rows = latestFirst(list.result);
-    this.unfinished = runs !== null && runs.kind === 'ok' ? unfinishedBuilds(runs.result) : new Set();
+    const grouped = runsByInterview(runs !== null && runs.kind === 'ok' ? runs.result : []);
+    this.runs = grouped.byInterview;
+    this.otherRuns = grouped.other;
   }
 
   /** Choosing a line opens it in place; choosing the open one closes it. */
