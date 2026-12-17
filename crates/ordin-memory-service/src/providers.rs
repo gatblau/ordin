@@ -110,28 +110,16 @@ fn onnx_environment() -> Result<ort::environment::Environment, ProviderError> {
     Ok(ENVIRONMENT.get_or_init(|| built).clone())
 }
 
-/// Plan 41 FU-037: the execution providers both models are given. Left empty, ONNX Runtime picks one
-/// itself, and on macOS that is CoreML, which compiles and keeps a model for every input length:
-/// the single-fact embeds after a start grew the app past 30 GB in minutes. Registered here, CoreML may take only
-/// nodes whose inputs have fixed shapes, which a text model has none of, so everything runs on the CPU.
+/// The execution providers both models are given: the CPU only, on every platform (MEM-MD-7).
+/// CoreML, even limited to fixed-shape inputs, grew the app past 30 GB on 2026-12-17. ONNX Runtime
+/// would still pick CoreML by itself, because `ort`'s CPU entry appends no provider; the patched
+/// `fastembed` (third_party/fastembed) builds every session with the `PreferCPU` device policy,
+/// which never picks one by itself.
 // spec: ordin-desktop/components/MemoryService#MEM-MD-7
 fn execution_providers() -> Vec<ort::ep::ExecutionProviderDispatch> {
     // Plan 41 FU-039 (MEM-MD-7): the CPU provider runs without its arena, which keeps the largest
     // buffer every call ever asked for and gives none of it back until the model is dropped.
-    let cpu = ort::ep::CPU::default().with_arena_allocator(false).build();
-    #[cfg(target_os = "macos")]
-    {
-        vec![
-            ort::ep::CoreML::default()
-                .with_static_input_shapes(true)
-                .build(),
-            cpu,
-        ]
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        vec![cpu]
-    }
+    vec![ort::ep::CPU::default().with_arena_allocator(false).build()]
 }
 
 /// Plan 41 FU-039 (MEM-MD-7): the threads one model runs on. One text at a time needs few, and every
@@ -599,17 +587,18 @@ mod tests {
         assert!(!LIVE.lock().unwrap().iter().any(|w| w.ptr_eq(&weak)));
     }
 
-    /// Plan 41 FU-037: the providers are always named, so ONNX Runtime never picks one by itself.
+    /// MEM-MD-7 item 1: the CPU only, on every platform, and the sessions are built with the
+    /// `PreferCPU` device policy so ONNX Runtime never picks CoreML or another device by itself.
+    // spec: ordin-desktop/components/MemoryService#MEM-MD-7
     #[test]
     fn both_models_name_their_execution_provider() {
         let providers = execution_providers();
         let names: Vec<_> = providers.iter().map(|p| p.name()).collect();
-        let expected: &[&str] = if cfg!(target_os = "macos") {
-            &["CoreMLExecutionProvider", "CPUExecutionProvider"]
-        } else {
-            &["CPUExecutionProvider"]
-        };
-        assert_eq!(names, expected);
+        assert_eq!(names, ["CPUExecutionProvider"]);
+        assert_eq!(
+            fastembed::DEVICE_POLICY,
+            ort::session::builder::AutoDevicePolicy::PreferCPU
+        );
         assert!((1..=MODEL_THREADS).contains(&model_threads()));
     }
 

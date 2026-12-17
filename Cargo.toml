@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["crates/*", "apps/desktop", "apps/server", "apps/hook"]
-exclude = ["memory", "sandbox", "crates/ordin-projects/tests/fixtures"]
+exclude = ["memory", "sandbox", "crates/ordin-projects/tests/fixtures", "third_party/fastembed"]
 
 [workspace.package]
 edition = "2021"
@@ -196,3 +196,8 @@ wiremock = "0.6"
 # Test programs link every crate; full debug information filled the disk on 2026-01-20.
 [profile.dev]
 debug = "line-tables-only"
+
+# fastembed with one change: every session prefers the CPU, so ONNX Runtime never picks CoreML
+# by itself (MemoryService.md MEM-MD-7). See third_party/fastembed/README.md.
+[patch.crates-io]
+fastembed = { path = "third_party/fastembed" }
