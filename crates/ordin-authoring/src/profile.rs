@@ -149,6 +149,14 @@ pub(crate) fn profile_part(
             "workspaceOverrides": { "prohibited": prohibited(authority) },
         }),
     );
+    // AB-15c: the web access the builder declares on the system role (ADR-144, ADR-146); only a
+    // `true` is carried, so an agent that does not declare it gets none.
+    // spec: ordin-desktop/components/AuthoringService#AB-15c
+    for key in ["webReading", "webSearch"] {
+        if role_metadata.get(key) == Some(&json!(true)) {
+            spec.insert(key.into(), json!(true));
+        }
+    }
     let description: String = purpose.trim().chars().take(DESCRIPTION_MAX).collect();
     let mut fields = json!({
         "metadata": {

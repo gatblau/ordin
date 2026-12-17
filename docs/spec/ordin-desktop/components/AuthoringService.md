@@ -1560,3 +1560,19 @@ Feature: A passed run becomes an agent (AB-MY)
     Then it fails with AUTHR_RUN_NOT_SETTLED and nothing is written
 ```
 
+## Amendment 2026-12-17 — The built profile carries the declared web access (AB-15c) (ADR-144, ADR-146; Approved by the user 2026-12-16, "approve both, build it")
+
+- **AB-15c Web access.** The builder declares web access on the system role's metadata as `webReading: true` and `webSearch: true`. The composed WorkspaceProfile (AB-15a) sets each key in its `spec` only when the system role's metadata holds exactly `true`; any other value, or none, leaves it absent, so the agent gets no web access.
+
+```gherkin
+Feature: The built profile carries the declared web access (AB-15c)
+  Scenario: Happy path — both declared
+    Given a system role whose metadata has webSearch true and webReading true
+    When the profile is composed
+    Then the profile declares webSearch and webReading
+  Scenario: Edge — not exactly true
+    Given a system role whose metadata has webSearch "yes"
+    When the profile is composed
+    Then the profile declares neither
+```
+

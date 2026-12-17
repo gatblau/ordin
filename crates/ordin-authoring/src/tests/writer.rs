@@ -99,3 +99,37 @@ fn a_part_the_format_refuses_is_named_not_called_a_store_fault() {
     assert_eq!(at, "part system-role");
     assert!(reason.contains("vocabulary"), "{reason}");
 }
+
+// spec: ordin-desktop/components/AuthoringService#AB-15c
+#[test]
+fn the_profile_carries_the_web_access_declared_on_the_system_role() {
+    use crate::profile::{profile_part, Member};
+    use ordin_agent_model::PartKind;
+    let members = vec![Member {
+        kind: PartKind::SystemRole,
+        id: "urn:ordin:local:workspaces:probe:system-role".to_owned(),
+    }];
+    let role = serde_json::json!({"webSearch": true, "webReading": true});
+    let part = profile_part(
+        &ordin_agent_model::FieldModel,
+        "Probe",
+        "Searches and reads.",
+        crate::types::Authority::RoutesOnly,
+        &members,
+        &role,
+    )
+    .expect("a profile");
+    let spec = part.manifest.workspace_profile().expect("reads");
+    assert!(spec.web_reading && spec.web_search);
+    let none = profile_part(
+        &ordin_agent_model::FieldModel,
+        "Probe",
+        "Quiet.",
+        crate::types::Authority::RoutesOnly,
+        &members,
+        &serde_json::json!({"webSearch": "yes"}),
+    )
+    .expect("a profile");
+    let spec = none.manifest.workspace_profile().expect("reads");
+    assert!(!spec.web_reading && !spec.web_search);
+}
