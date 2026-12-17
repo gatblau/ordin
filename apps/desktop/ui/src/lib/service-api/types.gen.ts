@@ -4195,6 +4195,18 @@ export interface MayDoChange {
 
 export type MayDoChangeKind = "tool_added" | "tool_removed" | "read_added" | "read_removed" | "connection_added" | "connection_removed" | "policy_changed" | "declaration_changed" | "authority_changed";
 
+/** The level `memory_alert` carries (SVC-MW-1). */
+export type MemoryAlertLevel = ("high" | "critical_stopped" | "clear");
+
+/** The growing or stopped part of Ordin's memory (SVC-MW-1). */
+export interface MemoryAlertUnit {
+  agent?: string | null;
+  kind: MemoryUnitKind;
+  mb: number;
+  name?: string | null;
+  run_id?: string | null;
+}
+
 /** `memory.citations_to_confirm`. */
 export interface MemoryCitationsToConfirmInput {
   workspace_id: string;
@@ -4427,6 +4439,9 @@ export interface MemoryThingsInput {
   search?: string | null;
   workspace_id?: string | null;
 }
+
+/** What a `memory_alert` unit is (SVC-MW-1). */
+export type MemoryUnitKind = ("agent_session" | "helper" | "ordin");
 
 /** *place*, `recall_ids` (1–20). */
 export interface MemoryUsedInput {
@@ -6965,6 +6980,11 @@ export type ServiceEvent = ({
   agent_name?: string | null;
   kind: "conversation_held_changed";
   workspace_id: string;
+} | {
+  kind: "memory_alert";
+  level: MemoryAlertLevel;
+  total_mb: number;
+  unit?: (MemoryAlertUnit | null);
 });
 
 export interface ServiceHello {

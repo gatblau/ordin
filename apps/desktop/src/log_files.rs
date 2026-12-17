@@ -512,6 +512,11 @@ impl LogFiles {
             bytes.extend_from_slice(line);
         }
         bytes.extend(named);
+        // DSK-MW-5: the memory snapshots of the logs folder, after the log lines.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-MW-5
+        for snapshot in crate::memory_watch::snapshot_records(&dir) {
+            bytes.extend(record(snapshot));
+        }
         SupportLogs {
             bytes,
             files: read,
@@ -557,7 +562,13 @@ pub fn subscriber(
 ) {
     let (writer, guard) = tracing_appender::non_blocking(files);
     (
-        ordin_types::log::subscriber(writer, tracing::Level::INFO),
+        {
+            use tracing_subscriber::layer::SubscriberExt as _;
+            // DSK-MW-4: the memory watchdog's ring of recent event names.
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-MW-4
+            ordin_types::log::subscriber(writer, tracing::Level::INFO)
+                .with(crate::memory_watch::EventRing::layer())
+        },
         guard,
     )
 }

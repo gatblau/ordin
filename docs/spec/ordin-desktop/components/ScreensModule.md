@@ -10678,3 +10678,33 @@ Feature: SM-CV-5
 ### Gaps
 
 None.
+
+## Amendment 2026-12-17 — The memory banner (SM-MW-1) (ADR-147; UX guidelines §4 one main action; Approved by the user 2026-12-17)
+
+- **SM-MW-1 The memory banner.** Drawn above every screen, beside the recording indicator, from the local backend's last `memory_alert` (ServiceApi.md SVC-MW-1); `clear` removes it, as does **Hide**. It takes no focus and is announced once (`role="status"`). Words by `level` and `unit.kind`:
+  - `high`, `agent_session`: `memory-high-agent` "Ordin is using a lot of memory ({ $total } MB). Most of it is the agent { $agent } ({ $mb } MB)." Main action **Stop the agent** (`memory-stop-agent`) calls `runs.stop { run_id }`; a refusal shows under the banner with ErrorLine.
+  - `high`, `helper`: `memory-high-helper` "Ordin is using a lot of memory ({ $total } MB). Most of it is a program Ordin started, { $name } ({ $mb } MB). If it keeps growing, Ordin stops it before your computer runs out of memory." No stop button.
+  - `high`, `ordin`: `memory-high-ordin` "Ordin is using a lot of memory ({ $total } MB). Quitting and opening Ordin again frees it." No stop button; Ordin is never stopped from the banner.
+  - `critical_stopped`, `agent_session`: `memory-stopped-agent` "Your computer was running out of memory, so Ordin stopped the agent { $agent } ({ $mb } MB)."
+  - `critical_stopped`, `helper`: `memory-stopped-helper` "Your computer was running out of memory, so Ordin stopped { $name } ({ $mb } MB)."
+  - **Hide** (`memory-hide`) on every form. Strings in en-GB, es-ES, de-DE and fr-FR.
+
+```gherkin
+Feature: SM-MW-1
+  Scenario: Happy path — stop the growing agent
+    When memory_alert level high names the agent "Researcher"
+    Then the banner names "Researcher" and Stop the agent calls runs.stop with its run
+  Scenario: Edge — a helper has no stop button
+    When memory_alert level high names the program "node"
+    Then the banner names "node" and shows no stop button
+  Scenario: Error — the stop is refused
+    When runs.stop is refused
+    Then the refusal shows under the banner and the banner stays
+  Scenario: Edge — clear removes it
+    When memory_alert level clear arrives
+    Then no banner is drawn
+```
+
+### Gaps
+
+None.

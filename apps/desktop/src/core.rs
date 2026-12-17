@@ -411,6 +411,25 @@ impl Core {
                 }
             });
         }
+        // The memory watchdog (ADR-147): silent while memory is normal; it stops when step 10.3
+        // cancels the core's shutdown token.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-MW-1
+        if let (Some(supervisor), Some(journal)) = (m.supervisor.clone(), m.journal.clone()) {
+            use crate::memory_watch as mw;
+            let watch = mw::Watch::new(
+                mw::Rules::default(),
+                Box::new(mw::SystemSampler),
+                Arc::new(mw::CoreCounters {
+                    supervisor: Some(supervisor.clone()),
+                }),
+                Arc::new(mw::CoreStopper {
+                    supervisor: Some(supervisor),
+                }),
+                Arc::new(mw::JournalAlerts::new(journal, self.shutdown_token.clone())),
+                Some(self.paths.logs.clone()),
+            );
+            tokio::spawn(watch.run(self.shutdown_token.clone()));
+        }
         self.paths.log_missing_sidecars();
         Ok(())
     }

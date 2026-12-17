@@ -583,3 +583,11 @@ code-tree-changed-both = Changed by you and the agent
 agent-runs-waiting = Starts when { $run } finishes
 approval-place-branch = { $repository } (branch { $branch })
 commit-pane-title-branch = Commit on { $branch }
+# The memory banner (ScreensModule.md SM-MW-1; ADR-147).
+memory-high-agent = Ordin is using a lot of memory ({ $total } MB). Most of it is the agent { $agent } ({ $mb } MB).
+memory-high-helper = Ordin is using a lot of memory ({ $total } MB). Most of it is a program Ordin started, { $name } ({ $mb } MB). If it keeps growing, Ordin stops it before your computer runs out of memory.
+memory-high-ordin = Ordin is using a lot of memory ({ $total } MB). Quitting and opening Ordin again frees it.
+memory-stopped-agent = Your computer was running out of memory, so Ordin stopped the agent { $agent } ({ $mb } MB).
+memory-stopped-helper = Your computer was running out of memory, so Ordin stopped { $name } ({ $mb } MB).
+memory-stop-agent = Stop the agent
+memory-hide = Hide

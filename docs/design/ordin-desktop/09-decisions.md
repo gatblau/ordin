@@ -3659,3 +3659,15 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
 - **Consequences.** Search queries leave the computer through the person's own Claude Code; the agent's rules treat results as data, never instructions.
 - **Alternatives.** *Search for every agent that reads pages.* Rejected: reading a named page and searching the open web are different risks, so each is declared.
 
+
+### ADR-147: Ordin watches its own memory, and the memory of every program it starts
+
+- **Status.** Approved by the user 2026-12-17 ("approve all three, build it").
+- **Decision.**
+  1. **Watch.** Every 10 seconds Ordin reads the memory footprint of its own process and of every process it started, directly or through another (agent sessions, helpers, the webview where the operating system makes it Ordin's child). On macOS the footprint is the one Activity Monitor shows (`phys_footprint`); on Windows the private bytes; elsewhere the resident size. Nothing is written while the total stays below 2 GiB.
+  2. **Log at 2 GiB.** When the total reaches 2 GiB, one warning `memory.high` is logged with each process's name, process id and size, the agent session it belongs to where Ordin knows it, Ordin's own counters (sessions running, tasks alive, the log events of the last 60 seconds by name and count) and the rate of growth. It is logged again at every further 2 GiB.
+  3. **Snapshot at 4 GiB.** The same content, with the allocator in use, is written once per climb to `memory-<time>.json` in the logs folder. **Save logs for support…** includes those files. No document text, prompt, secret or path is written.
+  4. **Protect the computer.** At 6 GiB, or half the computer's memory when that is less, a banner names what is growing in plain words and offers to stop it when it is an agent's session. At 75 % of the computer's memory Ordin stops the largest session or program it started by itself, says so in the banner and logs `memory.critical_stopped`. Ordin never stops its own process.
+- **Context.** On 2026-12-17 Ordin's memory reached 30 GB on the person's Mac and froze it. The log stopped at 11:23:30 with nothing to say what had grown. Ordin normally uses about 150 MB.
+- **Consequences.** The next time memory grows, the log and a snapshot say which process grew and what Ordin was doing; the person can stop it before the computer freezes, and Ordin stops it when the person cannot.
+- **Alternatives.** *Act on the computer's total memory use (85 %).* Rejected: other programs fill memory too, and Ordin would stop the person's work for memory it does not use. *Let the person stop any helper program from the banner.* Not now: only an agent's session has a stop path the person already knows; a helper is stopped only at the critical level.

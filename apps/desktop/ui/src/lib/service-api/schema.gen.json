@@ -16200,6 +16200,63 @@
       ],
       "type": "string"
     },
+    "MemoryAlertLevel": {
+      "description": "The level `memory_alert` carries (SVC-MW-1).",
+      "oneOf": [
+        {
+          "const": "high",
+          "description": "The protect level is reached; the banner names the largest unit.",
+          "type": "string"
+        },
+        {
+          "const": "critical_stopped",
+          "description": "The critical level was reached and Ordin stopped the unit.",
+          "type": "string"
+        },
+        {
+          "const": "clear",
+          "description": "Memory fell below the protect level; the banner goes.",
+          "type": "string"
+        }
+      ]
+    },
+    "MemoryAlertUnit": {
+      "description": "The growing or stopped part of Ordin's memory (SVC-MW-1).",
+      "properties": {
+        "agent": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/MemoryUnitKind"
+        },
+        "mb": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "run_id": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "mb"
+      ],
+      "type": "object"
+    },
     "MemoryCitationsToConfirmInput": {
       "additionalProperties": false,
       "description": "`memory.citations_to_confirm`.",
@@ -17001,6 +17058,26 @@
         }
       },
       "type": "object"
+    },
+    "MemoryUnitKind": {
+      "description": "What a `memory_alert` unit is (SVC-MW-1).",
+      "oneOf": [
+        {
+          "const": "agent_session",
+          "description": "An agent's session with every process under it.",
+          "type": "string"
+        },
+        {
+          "const": "helper",
+          "description": "Another program Ordin started, with every process under it.",
+          "type": "string"
+        },
+        {
+          "const": "ordin",
+          "description": "Ordin's own process.",
+          "type": "string"
+        }
+      ]
     },
     "MemoryUsedInput": {
       "additionalProperties": false,
@@ -27112,6 +27189,39 @@
           "required": [
             "kind",
             "workspace_id"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Desktop only: Ordin's memory reached the protect level, a session or program was stopped at the\ncritical level, or memory fell back. Emitted by the program's memory watchdog (ServiceApi.md\nSVC-MW-1, OrdinDesktop.md DSK-MW-6, DSK-MW-7); an older client ignores the kind.",
+          "properties": {
+            "kind": {
+              "const": "memory_alert",
+              "type": "string"
+            },
+            "level": {
+              "$ref": "#/$defs/MemoryAlertLevel"
+            },
+            "total_mb": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "unit": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MemoryAlertUnit"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "level",
+            "total_mb"
           ],
           "type": "object"
         }
@@ -44603,6 +44713,12 @@
         "$ref": "#/$defs/ServiceEvent"
       },
       "kind": "conversation_held_changed"
+    },
+    {
+      "data": {
+        "$ref": "#/$defs/ServiceEvent"
+      },
+      "kind": "memory_alert"
     }
   ]
 }

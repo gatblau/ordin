@@ -6408,6 +6408,7 @@ dependencies = [
  "url",
  "uuid",
  "whoami",
+ "windows-sys 0.61.2",
  "wiremock",
  "zeroize",
  "zip",

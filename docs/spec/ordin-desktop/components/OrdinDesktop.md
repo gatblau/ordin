@@ -3998,3 +3998,52 @@ Feature: Web search at session start (DSK-WS-1)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-17 — The memory watchdog (DSK-MW-1 to DSK-MW-8) (ADR-147; Approved by the user 2026-12-17, "approve all three, build it")
+
+Module `apps/desktop/src/memory_watch.rs`, started in step 4 with the core's shutdown token when the Session Supervisor and the Journal are constructed. 1 GiB = 1,073,741,824 bytes; "MB" in logs and on screen is 1,048,576 bytes.
+
+- **DSK-MW-1 Reading.** Every `SAMPLE_EVERY` (10 s) the watchdog asks its `Sampler` for one `Reading { own_pid, physical_bytes, processes: Vec<ProcessReading { pid, parent, name, bytes }> }`: Ordin's own process and every descendant. `bytes` is the footprint: macOS `proc_pid_rusage(RUSAGE_INFO_V2).ri_phys_footprint`, descendants found with `proc_listchildpids`; Windows `GetProcessMemoryInfo` `PrivateUsage`, descendants from a `CreateToolhelp32Snapshot` parent map; Linux `/proc/<pid>/statm` resident pages, descendants from `/proc/<pid>/stat`. `physical_bytes` is `hw.memsize`, `GlobalMemoryStatusEx.ullTotalPhys` or `_SC_PHYS_PAGES × page size`. A process that cannot be read is left out; a reading of none at all is skipped and logged `memory.unreadable` at most once per hour. `name` is the executable's file name only: any folder before the last `/` or `\` is removed and it is cut to 64 characters. Nothing is logged while the total is below `HIGH_BYTES`. The webview on macOS is a system service, not Ordin's child, and is not counted.
+- **DSK-MW-2 Sessions.** An agent harness adapter registers its CLI's process id with `ordin_types::process_labels::register(pid, run_id, agent)` when it spawns it (Claude Code: `agent` is the session's `plugin_name`). Each descendant belongs to the session of its nearest registered ancestor. A *unit* is one session with every process under it, or one other direct descendant of Ordin with every process under it. Labels of processes no longer read are forgotten.
+- **DSK-MW-3 Log at 2 GiB.** `HIGH_BYTES` = 2 GiB, `STEP_BYTES` = 2 GiB. When the total reaches the next level (first `HIGH_BYTES`), one `memory.high` is logged at `warn` with `total_mb`, `level_mb`, `rate_mb_per_min` (growth since the previous `memory.high`, 0 for the first), `processes` (JSON array, largest first, at most 40: `{ name, pid, mb, run_id?, agent? }`) and `counters` (DSK-MW-4); the next level is the multiple of `STEP_BYTES` above the total. A single process at 2 GiB is covered: the total includes it. When the total falls below `HIGH_BYTES` every level, the snapshot and the banner are re-armed.
+- **DSK-MW-4 Counters.** `{ sessions_running, tasks_alive, log_events_60s: { <event name>: count } }`: the Session Supervisor's running local sessions, the tokio runtime's alive tasks, and the names of the log events of the last 60 s with their counts from an in-memory ring kept by a tracing layer (at most 20,000 entries, at most 50 names reported, most frequent first). Only event names are kept, never their fields.
+- **DSK-MW-5 Snapshot at 4 GiB.** `SNAPSHOT_BYTES` = 4 GiB. Once per climb, `memory-<YYYYMMDDTHHMMSSZ>.json` is written to the logs folder: `{ "format": 1, "time", "total_mb", "physical_mb", "allocator": "system", "processes", "counters" }` as DSK-MW-3. At most the 5 newest snapshot files are kept; older ones are deleted. A failed write is logged `memory.snapshot_failed` with `io_kind` and the watchdog carries on. DSK-LOG-5's support file appends, after the log lines, one record `{ "record": "memory_snapshot", "file", "snapshot" }` per snapshot file (files over 1 MB or not JSON: `{ "record": "memory_snapshot_unreadable", "file" }`).
+- **DSK-MW-6 Protect.** The protect level is `min(PROTECT_CAP_BYTES = 6 GiB, physical / 2)`. Once per climb past it, the program appends the event `memory_alert` (ServiceApi.md SVC-MW-1) with `level: high` naming the largest unit: `kind: agent_session` with `run_id` and `agent`, `kind: helper` with `name`, or `kind: ordin` when Ordin's own process is larger than every unit. When the total falls below the protect level after an alert, `memory_alert { level: clear }` is appended.
+- **DSK-MW-7 Critical.** At a total of `CRITICAL_SHARE` = 75 % of `physical_bytes`, the watchdog stops the largest unit: a session through `SessionSupervisor::cancel(run_id)` (the `runs.stop` path), any other unit by ending its root process (SIGKILL; `TerminateProcess` on Windows). Ordin's own process id is never ended, and a process id not in the reading is never ended. It logs `memory.critical_stopped` at `warn` with `pid`, `name`, `mb`, `run_id?`, `agent?` and appends `memory_alert { level: critical_stopped }` with the same unit. After a stop, the next stop waits until a later reading is still critical (at most one stop per reading). When only Ordin's own process is left, nothing is stopped and `memory.critical_nothing_to_stop` is logged once per climb.
+- **DSK-MW-8 Injectable.** `Watch::new(Rules, sampler, counters, stopper, events)`; `Rules::default()` holds the values above; tests pass a fake sampler, a fake stopper and a recording event sink. `Watch::step()` handles one reading.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| No process can be read | reading skipped | logged `memory.unreadable` (once an hour) | — |
+| The snapshot cannot be written | watchdog continues | logged `memory.snapshot_failed { io_kind }` | — |
+| Stopping a run fails | watchdog continues | logged `memory.stop_failed { run_id }` | — |
+| The largest unit is Ordin itself at critical | nothing stopped | logged `memory.critical_nothing_to_stop` | — |
+| The `memory_alert` append fails | watchdog continues | logged `memory.event_failed` | — |
+
+```gherkin
+Feature: The memory watchdog (DSK-MW-1 to DSK-MW-8)
+  Scenario: Happy path — quiet while normal
+    Given Ordin and its sessions use 300 MB
+    Then nothing is logged
+  Scenario: Happy path — one warning per 2 GiB step
+    When the total rises through 2.1, 2.5 and 4.2 GiB
+    Then memory.high is logged twice, at the 2 GiB and 4 GiB levels
+  Scenario: Happy path — the snapshot is written once and saved for support
+    When the total passes 4 GiB twice in one climb
+    Then one memory-<time>.json is in the logs folder
+    And the support file holds a memory_snapshot record for it
+  Scenario: Edge — the banner at the protect level
+    Given a computer with 8 GiB
+    When an agent session takes the total past 4 GiB
+    Then memory_alert level high names that session's agent and run
+  Scenario: Error — critical stops the largest session, never Ordin
+    Given a computer with 8 GiB and Ordin itself at 1 GiB
+    When a session reaches 6 GiB
+    Then that run is stopped and memory.critical_stopped is logged
+    And Ordin's own process is never ended
+  Scenario: Edge — names carry no folders
+    Given a process named "/Users/ann/secret/claude"
+    Then logs and snapshots name it "claude"
+```
+
+**Gaps:** None.

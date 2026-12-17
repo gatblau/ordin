@@ -582,3 +582,11 @@ code-tree-changed-both = Cambiado por ti y por el agente
 agent-runs-waiting = Empieza cuando termine { $run }
 approval-place-branch = { $repository } (rama { $branch })
 commit-pane-title-branch = Confirmar en { $branch }
+# El aviso de memoria (ScreensModule.md SM-MW-1; ADR-147).
+memory-high-agent = Ordin está usando mucha memoria ({ $total } MB). La mayor parte es del agente { $agent } ({ $mb } MB).
+memory-high-helper = Ordin está usando mucha memoria ({ $total } MB). La mayor parte es de un programa que Ordin inició, { $name } ({ $mb } MB). Si sigue creciendo, Ordin lo detiene antes de que tu ordenador se quede sin memoria.
+memory-high-ordin = Ordin está usando mucha memoria ({ $total } MB). Si sales de Ordin y lo vuelves a abrir, se libera.
+memory-stopped-agent = Tu ordenador se estaba quedando sin memoria, así que Ordin detuvo el agente { $agent } ({ $mb } MB).
+memory-stopped-helper = Tu ordenador se estaba quedando sin memoria, así que Ordin detuvo { $name } ({ $mb } MB).
+memory-stop-agent = Detener el agente
+memory-hide = Ocultar

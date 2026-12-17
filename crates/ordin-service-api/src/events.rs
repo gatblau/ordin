@@ -206,6 +206,54 @@ pub enum ServiceEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent_name: Option<String>,
     },
+    /// Desktop only: Ordin's memory reached the protect level, a session or program was stopped at the
+    /// critical level, or memory fell back. Emitted by the program's memory watchdog (ServiceApi.md
+    /// SVC-MW-1, OrdinDesktop.md DSK-MW-6, DSK-MW-7); an older client ignores the kind.
+    // spec: ordin-desktop/components/ServiceApi#SVC-MW-1
+    MemoryAlert {
+        level: MemoryAlertLevel,
+        total_mb: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        unit: Option<MemoryAlertUnit>,
+    },
+}
+
+/// The level `memory_alert` carries (SVC-MW-1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MemoryAlertLevel {
+    /// The protect level is reached; the banner names the largest unit.
+    High,
+    /// The critical level was reached and Ordin stopped the unit.
+    CriticalStopped,
+    /// Memory fell below the protect level; the banner goes.
+    Clear,
+}
+
+/// What a `memory_alert` unit is (SVC-MW-1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MemoryUnitKind {
+    /// An agent's session with every process under it.
+    AgentSession,
+    /// Another program Ordin started, with every process under it.
+    Helper,
+    /// Ordin's own process.
+    Ordin,
+}
+
+/// The growing or stopped part of Ordin's memory (SVC-MW-1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct MemoryAlertUnit {
+    pub kind: MemoryUnitKind,
+    pub mb: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_id: Option<RunId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 /// The state `ordin_turn_changed` carries (SVC-WK-1).
@@ -312,6 +360,7 @@ impl ServiceEvent {
             ServiceEvent::KnowledgePagesChanged { .. } => EventKind::KnowledgePagesChanged,
             ServiceEvent::PlaceChanged { .. } => EventKind::PlaceChanged,
             ServiceEvent::ConversationHeldChanged { .. } => EventKind::ConversationHeldChanged,
+            ServiceEvent::MemoryAlert { .. } => EventKind::MemoryAlert,
         }
     }
 
@@ -410,6 +459,20 @@ impl ServiceEvent {
             ServiceEvent::ConversationHeldChanged { agent_name, .. } => agent_name
                 .as_ref()
                 .is_none_or(|n| (1..=120).contains(&n.chars().count())),
+            // spec: ordin-desktop/components/ServiceApi#SVC-MW-1
+            ServiceEvent::MemoryAlert { level, unit, .. } => match unit {
+                None => *level == MemoryAlertLevel::Clear,
+                Some(unit) => {
+                    let words = |w: &Option<String>| {
+                        w.as_ref()
+                            .is_none_or(|w| (1..=120).contains(&w.chars().count()))
+                    };
+                    *level != MemoryAlertLevel::Clear
+                        && words(&unit.agent)
+                        && words(&unit.name)
+                        && (unit.run_id.is_none() || unit.kind == MemoryUnitKind::AgentSession)
+                }
+            },
             _ => true,
         };
         if ok {

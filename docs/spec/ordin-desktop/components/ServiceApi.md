@@ -4601,3 +4601,20 @@ Feature: SVC-AB-6, SVC-AB-7
 ## Amendment 2026-12-17 — Showing a run's folder (SVC-AB-10) (user decision 2026-12-17; Approved 2026-12-17)
 
 - **SVC-AB-10** `authoring.show_run_folder { workspace_id: WorkspaceId, run_id: BuilderRunId } -> Done`, Change, `Local`, budget *interactive*, behind the `authoring` build switch. The desktop resolves the folder with AuthoringService AB-SF-1 and reveals it in the system's file manager as `files.show_in_folder` does (OrdinDesktop DSK-SIF-1); its errors pass through as AB-SF-1 gives them, and a failed reveal is `FILE_REVEAL_FAILED` (retryable) with a log line naming the run, never the path. The interface cannot name the results folder's place, which is why `files.show_in_folder` is not used.
+
+## Amendment 2026-12-17 — The memory alert event (SVC-MW-1) (ADR-147; Approved by the user 2026-12-17)
+
+- **SVC-MW-1** The event `memory_alert { level: MemoryAlertLevel, total_mb: u64, unit: Option<MemoryAlertUnit> }` is added to the event stream, local backend only, emitted by the desktop program (OrdinDesktop.md DSK-MW-6, DSK-MW-7). `MemoryAlertLevel` is `high | critical_stopped | clear`. `MemoryAlertUnit { kind: MemoryUnitKind (agent_session | helper | ordin), mb: u64, run_id: Option<RunId>, agent: Option<String>, name: Option<String> }`. Checked: `agent` and `name` 1–120 characters when present; `run_id` present only with `agent_session`; `unit` present unless `level` is `clear`. No command is added: stopping a session uses `runs.stop`. An older client ignores the kind.
+
+```gherkin
+Feature: SVC-MW-1
+  Scenario: Happy path — decoded
+    When the Journal holds memory_alert with level high and an agent_session unit
+    Then it decodes to MemoryAlert with that run id
+  Scenario: Error — a high alert without a unit
+    Then SVC_EVENT_INVALID is returned
+  Scenario: Edge — clear carries no unit
+    Then memory_alert level clear decodes
+```
+
+**Gaps:** None.

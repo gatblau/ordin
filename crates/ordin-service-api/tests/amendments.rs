@@ -2472,3 +2472,40 @@ fn security_an_agent_cannot_change_the_principles_or_the_switch() {
 fn edge_reading_the_principles_stays_open() {
     assert!(!PERSON_ONLY_COMMANDS.contains(&"workspaces.principles"));
 }
+
+// SVC-MW-1: `memory_alert` decodes with its unit; `high` without a unit and a run id on a helper are
+// refused; `clear` carries none.
+// spec: ordin-desktop/components/ServiceApi#SVC-MW-1
+#[test]
+fn memory_alert_is_checked_and_decoded() {
+    use ordin_service_api::{MemoryAlertLevel, MemoryUnitKind};
+    let run = "0192a1c5-0000-7000-8000-000000000001";
+    let event = ServiceEvent::from_journal(
+        "memory_alert",
+        json!({"level": "high", "total_mb": 6200,
+               "unit": {"kind": "agent_session", "mb": 5100, "run_id": run, "agent": "researcher"}}),
+    )
+    .expect("decodes");
+    assert_eq!(event.kind().as_str(), "memory_alert");
+    match event {
+        ServiceEvent::MemoryAlert { level, unit, .. } => {
+            assert_eq!(level, MemoryAlertLevel::High);
+            let unit = unit.expect("unit");
+            assert_eq!(unit.kind, MemoryUnitKind::AgentSession);
+            assert_eq!(unit.run_id.map(|r| r.to_string()).as_deref(), Some(run));
+        }
+        other => panic!("{other:?}"),
+    }
+    let no_unit = ServiceEvent::from_journal("memory_alert", json!({"level": "high", "total_mb": 1}))
+        .unwrap_err();
+    assert_eq!(no_unit.code, "SVC_EVENT_INVALID");
+    let helper_run = ServiceEvent::from_journal(
+        "memory_alert",
+        json!({"level": "high", "total_mb": 1, "unit": {"kind": "helper", "mb": 1, "run_id": run}}),
+    )
+    .unwrap_err();
+    assert_eq!(helper_run.code, "SVC_EVENT_INVALID");
+    assert!(
+        ServiceEvent::from_journal("memory_alert", json!({"level": "clear", "total_mb": 900})).is_ok()
+    );
+}

@@ -114,6 +114,8 @@ tokio-util = { workspace = true }
 tracing = { workspace = true }
 # Step 2's log files (A-09): `log_files::subscriber` builds on every platform, so it is tested on Linux.
 tracing-appender = { workspace = true }
+# DSK-MW-4: the memory watchdog's ring of recent log event names is a tracing layer.
+tracing-subscriber = { workspace = true }
 uuid = { workspace = true }
 # SVC-SCR-1's preview and `files.download`'s bytes.
 base64 = { workspace = true }
@@ -141,6 +143,16 @@ tracing-subscriber = { workspace = true }
 sys-locale = { workspace = true }
 whoami = { workspace = true }
 url = { workspace = true }
+
+# DSK-MW-1: the memory watchdog's process list, footprints and physical memory on Windows.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+  "Win32_Foundation",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_ProcessStatus",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+] }
 
 # The memory models download's stand-in host (DSK-MD Gherkin: no test reaches the network).
 [dev-dependencies]

@@ -15,6 +15,8 @@ import type {
   Block,
   CrewRunState,
   HomeRow,
+  MemoryAlertLevel,
+  MemoryAlertUnit,
   MessageAuthor,
   ProgressCount,
   RunState,
@@ -29,6 +31,13 @@ import type {
 } from '../service-api/types.gen';
 
 export const PROGRESS_LINES_KEPT = 200;
+
+/** SM-MW-1: what the memory banner draws, from a `memory_alert` that is not `clear`. */
+export interface MemoryAlertView {
+  level: Exclude<MemoryAlertLevel, 'clear'>;
+  total_mb: number;
+  unit: MemoryAlertUnit;
+}
 /** The run states that end a run: its elapsed time stops there (SM-PG-4). */
 const RUN_ENDED: ReadonlySet<string> = new Set(['completed', 'failed', 'stopped_at_limit', 'cancelled', 'interrupted', 'abandoned', 'no_reply']);
 const SUPPORTED_MAJOR = 1;
@@ -151,6 +160,8 @@ export class BackendState implements HasGroups {
   ordinWorking = new SvelteMap<string, OrdinWorking>();
   /** SM-AB-2: per workspace, the agent Ordin handed the conversation to (`conversation_held_changed`). */
   heldBy = new SvelteMap<string, string>();
+  /** SM-MW-1: the last `memory_alert` of this backend, `null` once it is `clear` or hidden; never stored. */
+  memoryAlert = $state.raw<MemoryAlertView | null>(null);
   /** SM-RF-2: per workspace, the `failure` word of the last `idle` (SVC-WK-2); read when a turn fails. */
   ordinTurnFailure = new Map<string, string>();
   /** SM-RF-3: per workspace, the shown blocks still being fetched; never stored. */
@@ -367,6 +378,10 @@ export class BackendState implements HasGroups {
       case 'conversation_held_changed':
         if (e.agent_name != null) this.heldBy.set(e.workspace_id, e.agent_name);
         else this.heldBy.delete(e.workspace_id);
+        return true;
+      // spec: ordin-desktop/components/ScreensModule#SM-MW-1
+      case 'memory_alert':
+        this.memoryAlert = e.level === 'clear' || e.unit == null ? null : { level: e.level, total_mb: Number(e.total_mb), unit: e.unit };
         return true;
       case 'block_available':
         void this.#fetchBlock(e.workspace_id, e.block_id, env.seq, env.at);

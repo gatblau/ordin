@@ -190,8 +190,8 @@ fn schema_lists_every_command_and_event() {
     let schema = json_schemas();
     assert_eq!(schema["x-ordin-commands"].as_array().unwrap().len(), ROWS);
     // 22, and `ordin_turn_changed` (SVC-WK-1); 25 with `place_changed` (SVC-FO-7); 26 with
-    // `conversation_held_changed` (SVC-AB-3).
-    assert_eq!(schema["x-ordin-events"].as_array().unwrap().len(), 26);
+    // `conversation_held_changed` (SVC-AB-3); 27 with `memory_alert` (SVC-MW-1).
+    assert_eq!(schema["x-ordin-events"].as_array().unwrap().len(), 27);
     for name in [
         "Block",
         "ServiceEvent",
