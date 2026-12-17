@@ -129,11 +129,12 @@ fn budgets_follow_the_notes() {
     // Three more with the principles commands (SVC-AU-1). One more with crews.choose_differently
     // (SVC-AU-2). team_knowledge.open_review came (SVC-TW-SY-6) and went (SVC-TW-SY-7). Two more
     // with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9).
-    // Eight more with the agent builder's rows (SVC-AB-1, SVC-AB-2, SVC-AB-5).
+    // Eight more with the agent builder's rows (SVC-AB-1, SVC-AB-2, SVC-AB-5); nine with
+    // authoring.add_to_my_agents (SVC-AB-8).
     assert_eq!(
         others,
         (if cfg!(feature = "minutes") { 511 } else { 493 })
-            + if cfg!(feature = "authoring") { 8 } else { 0 }
+            + if cfg!(feature = "authoring") { 9 } else { 0 }
     );
 }
 
