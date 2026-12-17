@@ -5,8 +5,8 @@ use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 use ordin_agent_model::{
-    compare_versions, is_part_identifier, overlay_order, ConversationStyle, FixedPackEntry,
-    PartKind, VocabularyAxis, VocabularySet,
+    compare_versions, is_part_identifier, overlay_order, relation_kind, ConversationStyle,
+    FixedPackEntry, PartKind, PartStatus, VocabularyAxis, VocabularySet,
 };
 
 use crate::body::strings;
@@ -526,6 +526,38 @@ pub(crate) fn ingest_rules(union: &[Item], vocabulary: &VocabularySet) -> Vec<Fi
                     "sync_unknown_vocabulary_term",
                     "metadata",
                     format!("the part cites {code:?}, which is not in the vocabulary"),
+                ));
+            }
+        }
+    }
+    out
+}
+
+/// The read's reference rule over a written tree (CatalogueService.md §D7, CAT-MY-6): a reference
+/// resolves to a part of the same tree only when the referring part is a draft or the referred part
+/// is not. A part that is not a draft naming only draft parts here is withheld by the read with
+/// BROKEN_BORROWED_REFERENCE. Run only by `Checker::check_as_ingested`: an authoring draft's union
+/// mixes its draft parts with the repository's approved ones by design.
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-6
+pub(crate) fn tree_reference_rule(union: &[Item]) -> Vec<Finding> {
+    let mut out = Vec::new();
+    let is_draft = |i: &Item| i.manifest.status_or_default().ok() == Some(PartStatus::Draft);
+    for item in union.iter().filter(|i| !is_draft(i)) {
+        for reference in item.manifest.references() {
+            let kind = relation_kind(&reference.relation);
+            let pool: Vec<&Item> = union
+                .iter()
+                .filter(|i| i.id() == reference.id && kind.map_or(true, |k| i.kind == k))
+                .collect();
+            if !pool.is_empty() && pool.iter().all(|i| is_draft(i)) {
+                out.push(fail(
+                    item,
+                    "sync_reference_to_draft",
+                    &reference.relation,
+                    format!(
+                        "it names {}, which is a draft here, and a part that is not a draft cannot use a draft",
+                        reference.id
+                    ),
                 ));
             }
         }

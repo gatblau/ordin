@@ -561,10 +561,14 @@ impl CatalogueService {
                 .push(at);
             by_id.entry(c.identifier().to_owned()).or_default().push(at);
         }
-        let in_commit = |pool: &[usize], candidates: &[Candidate]| -> Option<usize> {
+        // CAT-MY-6: a draft part may use a draft part of the same commit (a builder run writes every
+        // part as a draft); a part that is not a draft may not depend on one.
+        // spec: ordin-desktop/components/CatalogueService#CAT-MY-6
+        let in_commit = |from: usize, pool: &[usize], candidates: &[Candidate]| -> Option<usize> {
+            let drafts_allowed = candidates[from].status == PartStatus::Draft;
             pool.iter()
                 .copied()
-                .filter(|&at| candidates[at].status != PartStatus::Draft)
+                .filter(|&at| drafts_allowed || candidates[at].status != PartStatus::Draft)
                 .max_by(|&a, &b| {
                     crate::db::version_order(candidates[a].version(), candidates[b].version())
                 })
@@ -583,7 +587,7 @@ impl CatalogueService {
                     let kinds: BTreeSet<PartKind> =
                         pool.iter().map(|&p| candidates[p].model.kind).collect();
                     if kinds.len() == 1 {
-                        if let Some(target) = in_commit(&pool, &candidates) {
+                        if let Some(target) = in_commit(at, &pool, &candidates) {
                             edges.push((at, Edge::Local(target)));
                             continue;
                         }
@@ -604,7 +608,14 @@ impl CatalogueService {
                 part_id: candidates[*at].id,
                 reference: id.clone(),
             });
-            candidates[*at].mark("BROKEN_BORROWED_REFERENCE");
+            // CAT-MY-7: the reason names the reference, so a refused add says what is missing.
+            // spec: ordin-desktop/components/CatalogueService#CAT-MY-7
+            candidates[*at].mark_because(
+                "BROKEN_BORROWED_REFERENCE",
+                &format!(
+                    "it names {id}, which is not an offered part here or in any repository ordin reads"
+                ),
+            );
         }
         for (at, id, other) in &shared {
             health.push(HealthLine::SharedIdentifier {

@@ -85,3 +85,68 @@ fn a_tree_with_the_vocabulary_and_the_modes_identifier_has_neither_finding() {
         "{found:?}"
     );
 }
+
+/// The `models/` folder of the passed Deep Research run of 2026-12-17 (`testdata/builder/`).
+fn deep_research() -> Vec<(String, String)> {
+    fn walk(root: &std::path::Path, dir: &std::path::Path, out: &mut Vec<(String, String)>) {
+        for entry in std::fs::read_dir(dir).expect("the fixture folder") {
+            let path = entry.expect("an entry").path();
+            if path.is_dir() {
+                walk(root, &path, out);
+            } else {
+                let relative = path.strip_prefix(root).expect("inside").to_string_lossy();
+                out.push((
+                    relative.replace('\\', "/"),
+                    std::fs::read_to_string(&path).expect("text"),
+                ));
+            }
+        }
+    }
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../testdata/builder/deep-research");
+    let mut out = Vec::new();
+    walk(&root, &root, &mut out);
+    assert!(
+        !out.is_empty(),
+        "the fixture folder {} is empty",
+        root.display()
+    );
+    out
+}
+
+fn tree(files: &[(String, String)]) -> Vec<ModelPart> {
+    let borrowed: Vec<(&str, String)> =
+        files.iter().map(|(p, t)| (p.as_str(), t.clone())).collect();
+    parts(&borrowed)
+}
+
+// The failure of 2026-12-17: a passed run whose parts are all drafts, read as *My agents* reads it,
+// has no failure, so it installs.
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-6
+#[test]
+fn the_deep_research_run_of_draft_parts_has_no_failure() {
+    let found = failing(&tree(&deep_research()));
+    assert!(found.is_empty(), "{found:?}");
+}
+
+// A part that is not a draft naming a draft of the tree is withheld by the read, so the check
+// fails it first.
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-6
+#[test]
+fn a_part_that_is_not_a_draft_using_a_draft_fails() {
+    let files: Vec<(String, String)> = deep_research()
+        .into_iter()
+        .map(|(path, text)| {
+            if path.ends_with("workspace-profile.yaml") {
+                (path, text.replace("  status: draft\n", ""))
+            } else {
+                (path, text)
+            }
+        })
+        .collect();
+    let found = failing(&tree(&files));
+    assert!(
+        found.iter().any(|c| c == "sync_reference_to_draft"),
+        "{found:?}"
+    );
+}

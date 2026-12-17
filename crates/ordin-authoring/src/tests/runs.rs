@@ -980,7 +980,11 @@ async fn a_standard_safety_rule_is_a_known_source_not_a_gap() {
         .expect("submit");
     let package = r.runs.drafts(reviewing.id).await.expect("drafts");
     assert!(package.checks.is_empty(), "{:?}", package.checks);
-    let ids: Vec<_> = package.standard_rules.iter().map(|s| s.id.as_str()).collect();
+    let ids: Vec<_> = package
+        .standard_rules
+        .iter()
+        .map(|s| s.id.as_str())
+        .collect();
     assert_eq!(ids, vec!["std:untrusted-content", "std:no-secrets"]);
 }
 
@@ -1976,7 +1980,7 @@ async fn a_fix_from_a_run_id_belongs_to_the_runs_interview() {
     let r = Runs::new().await;
     let passed = r.passed_build().await;
     assert!(passed.description.is_some());
-    let short = passed.id.to_string()[..8].to_owned();
+    let short = passed.id.to_string()[..13].to_owned();
     for source in [passed.id.to_string(), short] {
         let fix = r
             .runs
@@ -2076,4 +2080,58 @@ async fn an_older_fix_with_no_interview_is_compared_within_its_sources_interview
         }
     );
     assert!(r.env.my_agents.added.lock().unwrap().is_empty());
+}
+
+// The failure of 2026-12-17: the passed Deep Research run, every part a draft, was refused by
+// *My agents* with BROKEN_BORROWED_REFERENCE. Its folder, read as `add_local_agent` reads it, has
+// no install-parity failure, and making only the profile not a draft is caught here first.
+// spec: ordin-desktop/components/AuthoringService#AB-MY-6
+#[test]
+fn the_deep_research_run_passes_the_install_parity_check() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../testdata/builder/deep-research");
+    let parts = built_parts(&root);
+    assert_eq!(
+        parts
+            .iter()
+            .filter(|p| p.kind == PartKind::WorkspaceProfile)
+            .count(),
+        1
+    );
+    let codes = failing_codes(&parts);
+    assert!(codes.is_empty(), "{codes:?}");
+
+    let dir = std::env::temp_dir().join(format!("ordin-ab-my-6-{}", uuid::Uuid::now_v7()));
+    for entry in walkdir_files(&root) {
+        let relative = entry.strip_prefix(&root).expect("inside");
+        let target = dir.join(relative);
+        std::fs::create_dir_all(target.parent().expect("parent")).expect("folder");
+        let mut bytes = std::fs::read(&entry).expect("file");
+        if relative.ends_with("workspace-profile.yaml") {
+            bytes = String::from_utf8(bytes)
+                .expect("text")
+                .replace("  status: draft\n", "")
+                .into_bytes();
+        }
+        std::fs::write(target, bytes).expect("write");
+    }
+    let codes = failing_codes(&built_parts(&dir));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        codes.iter().any(|c| c == "sync_reference_to_draft"),
+        "{codes:?}"
+    );
+}
+
+fn walkdir_files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(dir).expect("folder") {
+        let path = entry.expect("entry").path();
+        if path.is_dir() {
+            out.extend(walkdir_files(&path));
+        } else {
+            out.push(path);
+        }
+    }
+    out
 }

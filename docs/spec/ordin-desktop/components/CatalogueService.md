@@ -1792,3 +1792,25 @@ Feature: Catalogue Service — a withheld agent (CAT-MY-5)
     Then the call fails with CAT_LOCAL_AGENT_INVALID, the detail starts with the loop's name and gives the Checker's reason
     And My agents holds only what it held before
 ```
+
+## Amendment 2026-12-17 — A draft may use a draft of the same commit; a broken reference is named (CAT-MY-6, CAT-MY-7; amend §D7 step 7, CAT-MY-5) (user decision 2026-12-17: a passed builder run, Deep Research, was refused by **Add to my agents** with "Deep Research: BROKEN_BORROWED_REFERENCE"; Approved 2026-12-17)
+
+> *Found on macOS, 2026-12-17:* every part a builder run writes has `metadata.status: draft`, and the read of the commit resolved a reference to a part of the same commit only when the target was not a draft. Every reference of the agent — the profile's `systemRole`, `defaultMode`, `controlLoop`, rules, commands and the rest, and the loop's `modes` entry `urn:ordin:deep-research:modes:work` — fell through to the other repositories, was not found, and withheld the part with `BROKEN_BORROWED_REFERENCE`. The refusal gave the code only.
+
+- **CAT-MY-6 Drafts use drafts (amends §D7 step 7).** When step 7 resolves a reference of a part to the parts of the commit being read, a part whose status is `draft` may resolve to a `draft` part of that commit; a part whose status is not `draft` resolves only to parts that are not drafts, as before, and otherwise falls through to the other repositories (§L order). The highest semantic version among the eligible parts wins. This is the rule a package import and a draft worktree already follow (FormatPlugins.md, step 12 `resolve`; §M2): a tree written as drafts is self-contained, and its drafts are not offered to a part that is not one. Rejected: *write the builder's parts as approved* — status is the author's statement about a part, and *My agents* is the person's own unreviewed work; marking it approved would claim a review that never happened, and would let an approved part elsewhere borrow it. The Checker's `check_as_ingested` reports a part that is not a draft naming only draft parts of the tree as `sync_reference_to_draft` (Failure), so a builder run fails on it before the read would withhold it (AuthoringService.md AB-MY-6).
+- **CAT-MY-7 A broken reference is named (amends CAT-MY-5).** A part withheld with `BROKEN_BORROWED_REFERENCE` keeps, as its detail, "it names <identifier>, which is not an offered part here or in any repository ordin reads". CAT-MY-5 gives that detail as "<part name>: <detail>", so the refusal says which reference is missing in place of the code alone.
+
+```gherkin
+Feature: Catalogue Service — drafts use drafts (CAT-MY-6, CAT-MY-7)
+  Scenario: Happy path — a builder run of draft parts is added
+    Given the folder of a passed builder run whose every part is a draft
+    When add_local_agent is called
+    Then the agent's profile is offered from "My agents"
+  Scenario: Error — a part that is not a draft uses a draft
+    Given the same folder with the profile's status removed
+    When add_local_agent is called
+    Then the call fails with CAT_LOCAL_AGENT_INVALID, the detail starts with "Deep Research: " and names the draft part's identifier
+    And My agents holds only what it held before
+```
+
+**Gaps:** None.

@@ -272,6 +272,10 @@ struct Detail {
     /// Improve: the feedback item each submitted part answers, by part name (AB-20).
     #[serde(default)]
     part_feedback: BTreeMap<String, String>,
+    /// AB-13g: the interview came from the source run, not from the person; it groups the run
+    /// and is not trace evidence.
+    #[serde(default)]
+    interview_inherited: bool,
 }
 
 struct Head {
@@ -430,6 +434,7 @@ impl BuilderRuns {
         let folder = self.folder_for(workspace, id)?;
         let mut detail = Detail {
             feedback,
+            interview_inherited: description.is_none() && stored_description.is_some(),
             ..Detail::default()
         };
         let mut status = RunStatus::Drafting;
@@ -2167,7 +2172,9 @@ impl BuilderRuns {
         head: &Head,
         parts: &[SubmittedPart],
     ) -> Result<Vec<PartVerdict>, AuthoringError> {
-        let known: Option<BTreeSet<EvidenceRef>> = match head.description {
+        // AB-13g: an inherited interview is not trace evidence for the fix's parts.
+        let evidence = head.description.filter(|_| !head.detail.interview_inherited);
+        let known: Option<BTreeSet<EvidenceRef>> = match evidence {
             Some(d) => Some(
                 self.deps
                     .interviews

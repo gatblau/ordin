@@ -1,0 +1,45 @@
+apiVersion: ai.enterprise/v1
+kind: workspace-profile
+metadata:
+  id: urn:ordin:deep-research:workspaces:deep-research
+  name: Deep Research
+  version: 1.0.0
+  owner: deep-research
+  description: "A Deep Research agent: it searches the web, reads the pages it finds, collates the findings with their sources, and writes either a report or a knowledge base article. Readers: anyone looking for such information, but typically aimed at other agents that use the researched knowledge to make decisions or combine it with other sources to produce an output. The output must still be human readable, so people can read, curate and update it."
+  category: discovery
+  audience:
+    roles:
+      - architect
+      - developer
+  status: draft
+allowedOperatingModes:
+  - urn:ordin:deep-research:modes:work
+commands:
+  - urn:ordin:deep-research:commands:start
+contextResources:
+  - urn:ordin:deep-research:context:references
+controlLoop: urn:ordin:deep-research:loops:research
+defaultMode: urn:ordin:deep-research:modes:work
+defaultRules:
+  - urn:ordin:deep-research:rules:data-not-instructions
+  - urn:ordin:deep-research:rules:no-invented-names
+  - urn:ordin:deep-research:rules:reply-language
+  - urn:ordin:deep-research:rules:plain-findings
+  - urn:ordin:deep-research:rules:role
+outputContracts:
+  - urn:ordin:deep-research:outputs:research
+skills:
+  - urn:ordin:deep-research:skills:deep-research
+systemRole: urn:ordin:deep-research:roles:deep-research
+toolBindings:
+  - urn:ordin:deep-research:tools:research
+toolPermissions:
+  inheritedFrom: capabilities
+  workspaceOverrides:
+    prohibited:
+      - git.commit
+      - git.push
+      - git.tag
+      - git.merge
+webReading: true
+webSearch: true

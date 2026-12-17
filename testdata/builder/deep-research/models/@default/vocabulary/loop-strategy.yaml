@@ -1,0 +1,21 @@
+apiVersion: ai.enterprise/v1
+kind: vocabulary
+metadata:
+  id: urn:ordin:default:vocabulary:loop-strategy
+  name: Control-loop strategy vocabulary
+  version: 1.0.0
+  owner: gatblau
+axis: loop-strategy
+terms:
+  - code: reactive
+    description: "One pass, no iteration — the loop observes, acts once and stops. The classical simple-reflex agent."
+    label: Reactive
+  - code: tool-iterative
+    description: "Iterate until the model asks for no further tool. The loop's own output is what terminates it (ReAct; the Claude Agent SDK's turn loop)."
+    label: Tool-iterative
+  - code: goal-evaluated
+    description: "Iterate until a declared condition is judged met by an evaluator distinct from the worker; when the evaluator declines, control returns to the loop's start mode carrying its feedback as input."
+    label: Goal-evaluated
+  - code: plan-then-execute
+    description: "Produce a plan artefact in one pass, then work that plan in subsequent passes. The plan, not the model's appetite for tools, bounds the loop."
+    label: Plan-then-execute

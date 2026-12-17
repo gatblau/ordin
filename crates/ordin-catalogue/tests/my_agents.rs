@@ -280,3 +280,65 @@ async fn edge_my_agents_cannot_be_removed() {
         .expect_err("not removable");
     assert_eq!(error.code, "AREPO_REMOVE_NOT_OWN");
 }
+
+/// The folder of the passed Deep Research run of 2026-12-17, as the builder wrote it.
+fn deep_research_folder(env: &Env, name: &str) -> PathBuf {
+    run_folder(env, name, &testdata_tree("builder/deep-research"))
+}
+
+// The failure of 2026-12-17: every part a builder run writes is a draft, and the loop names its
+// mode by identifier. Read as *My agents* reads it, the agent is offered.
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-6
+#[tokio::test(flavor = "multi_thread")]
+async fn happy_path_a_builder_run_of_draft_parts_is_added() {
+    let env = Env::new(&[]).await;
+    let folder = deep_research_folder(&env, "deep-research");
+    let part = env.service.add_local_agent(&folder).await.expect("added");
+    let repo = env.service.my_agents().await.expect("my agents");
+    let found = env
+        .service
+        .find_part(
+            repo.id,
+            PartKind::WorkspaceProfile,
+            "urn:ordin:deep-research:workspaces:deep-research",
+            None,
+        )
+        .await
+        .expect("the agent");
+    assert_eq!(found.part.id, part);
+    assert_eq!(commits(&clone_of(&env)), 2);
+}
+
+// A part that is not a draft may not use a draft: the profile is withheld and the refusal names
+// the reference.
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-6
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-7
+#[tokio::test(flavor = "multi_thread")]
+async fn error_an_approved_part_using_a_draft_is_refused_naming_the_reference() {
+    let env = Env::new(&[]).await;
+    let mut files = testdata_tree("builder/deep-research");
+    let path = "models/@deep-research/workspaces/deep-research/workspace-profile.yaml";
+    let text = String::from_utf8(files[path].clone()).expect("text");
+    files.insert(
+        path.to_owned(),
+        text.replace("  status: draft\n", "").into_bytes(),
+    );
+    let folder = run_folder(&env, "mixed", &files);
+    let error = env
+        .service
+        .add_local_agent(&folder)
+        .await
+        .expect_err("withheld");
+    assert_eq!(error.code, "CAT_LOCAL_AGENT_INVALID");
+    assert!(
+        error.detail.starts_with("Deep Research: "),
+        "{}",
+        error.detail
+    );
+    assert!(
+        error.detail.contains("urn:ordin:deep-research:"),
+        "{}",
+        error.detail
+    );
+    assert_eq!(commits(&clone_of(&env)), 1);
+}

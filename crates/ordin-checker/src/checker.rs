@@ -20,7 +20,7 @@ use sqlx::SqlitePool;
 
 use crate::changes;
 use crate::context::{gather, pick_source, resolve_request, scope_of, Item};
-use crate::cross::{cross_checks, ingest_rules};
+use crate::cross::{cross_checks, ingest_rules, tree_reference_rule};
 use crate::draft;
 use crate::error::{from_source, resolver_failure, CheckError};
 use crate::finding::{self, display_name, finding, msg, part_failure, passes};
@@ -608,6 +608,7 @@ impl Checker {
         }
         out.extend(cross_checks(&union, &BTreeMap::new()));
         out.extend(ingest_rules(&union, &vocabulary));
+        out.extend(tree_reference_rule(&union));
         out
     }
 

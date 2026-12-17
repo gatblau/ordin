@@ -1661,7 +1661,7 @@ Feature: AB-MY-5
 
 ## Amendment 2026-12-17 — A fix belongs to its run's interview (AB-13g; amends AB-13b, AB-13e, AB-MY-5) (user decision 2026-12-17: fix run 01a28382, started from a run's folder, had no interview, listed under "Other runs", and let an older passed run offer **Add to my agents**; Approved 2026-12-17)
 
-- **AB-13g A fix or improvement keeps the interview.** When `builder_run_start` for `fix` or `improve` is given no `description` and its `source` names a run of the calling workspace — the full id or a short id (AB-13b, AB-13e), or that run's folder path, `<results folder>/agent-builder/<run id>` — the new run's `description` is that run's `description` (none when it has none). A `description` given explicitly is kept. A folder that is not a run's folder gives no `description`, as before. `add_to_my_agents` (AB-MY-5) compares a run that has no `description` within the `description` of the run whose folder is its `source`, when there is one; otherwise it is not compared.
+- **AB-13g A fix or improvement keeps the interview.** When `builder_run_start` for `fix` or `improve` is given no `description` and its `source` names a run of the calling workspace — the full id or a short id (AB-13b, AB-13e), or that run's folder path, `<results folder>/agent-builder/<run id>` — the new run's `description` is that run's `description` (none when it has none). A `description` given explicitly is kept. A folder that is not a run's folder gives no `description`, as before. An interview taken from the source run groups the fix with that interview (AB-LS-2, AB-MY-5) and names it in the report; it is not trace evidence, so AB-21's `trace:element` and `trace:unknown` checks apply to the fix only when the `description` was given explicitly. `add_to_my_agents` (AB-MY-5) compares a run that has no `description` within the `description` of the run whose folder is its `source`, when there is one; otherwise it is not compared.
 
 ```gherkin
 Feature: AB-13g
@@ -1677,4 +1677,20 @@ Feature: AB-13g
     And a later passed fix of the build's interview
     When Add to my agents is asked for the older fix
     Then it is refused with AUTHR_FIELDS_INVALID at "run" naming the later fix's short id
+```
+
+## Amendment 2026-12-17 — The install check resolves references as the read does (AB-MY-6; amends AB-16a, AB-MY-4) (user decision 2026-12-17: the passed Deep Research run was refused by **Add to my agents** with `BROKEN_BORROWED_REFERENCE`; Approved 2026-12-17)
+
+- **AB-MY-6 References as the read resolves them.** `check_as_ingested` (AB-16a) also applies the read's reference rule over the folder (CatalogueService.md CAT-MY-6): a part that is not a draft naming a part of the folder that is only present as a draft is a Failure `sync_reference_to_draft`, whose detail names the reference. A folder every part of which is a draft, as the builder writes it, has no such finding. The rule runs only over a written folder: an authoring draft's checks mix the draft's parts with the repository's approved ones by design and do not run it. The folder of the passed Deep Research run of 2026-12-17 is kept as a fixture (`testdata/builder/deep-research/`); the Authoring, Checker and Catalogue tests read it and require that it passes the check and is offered by `add_local_agent`.
+
+```gherkin
+Feature: AB-MY-6
+  Scenario: Happy path — a run of draft parts passes and installs
+    Given the folder of the passed Deep Research run, every part a draft
+    When the install check runs over it
+    Then it has no failure
+  Scenario: Error — a profile that is not a draft uses draft parts
+    Given the same folder with the profile's status removed
+    When the install check runs over it
+    Then it fails with sync_reference_to_draft
 ```
