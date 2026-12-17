@@ -138,11 +138,19 @@ impl AuthoringToolProvider {
     }
 
     /// The run must belong to the calling session's workspace.
+    /// AB-13e: `run` may be the full id or a unique short prefix of it.
     async fn own_run(
         &self,
         ctx: &ToolCallContext,
-        id: BuilderRunId,
+        run: &str,
     ) -> Result<BuilderRunId, AuthoringError> {
+        let Some(id) = self
+            .runs
+            .run_by_prefix(ctx.workspace_id, run, "run")
+            .await?
+        else {
+            return Err(AuthoringError::FieldsInvalid { field: "run" });
+        };
         if self.runs.workspace_of(id).await? == ctx.workspace_id {
             Ok(id)
         } else {
@@ -261,6 +269,8 @@ impl AuthoringToolProvider {
             "interview_list" => {
                 let _: ListArgs = parse(arguments)?;
                 let open = self.runs.open_runs(ctx.workspace_id).await?;
+                // spec: ordin-desktop/components/AuthoringService#AB-LS-2
+                let recent = self.runs.recent_runs(ctx.workspace_id, 10).await?;
                 let items: Vec<Value> = self
                     .interviews
                     .descriptions(ctx.workspace_id)
@@ -271,8 +281,13 @@ impl AuthoringToolProvider {
                             .iter()
                             .filter(|r| r["description"] == json!(d.id))
                             .collect();
+                        let finished: Vec<&Value> = recent
+                            .iter()
+                            .filter(|r| r["description"] == json!(d.id))
+                            .collect();
                         json!({ "description": d.id, "kind": d.kind, "title": d.title,
-                                "status": d.status, "updated_at": d.updated_at, "open_runs": runs })
+                                "status": d.status, "updated_at": d.updated_at, "open_runs": runs,
+                                "recent_runs": finished })
                     })
                     .collect();
                 Ok(ToolOutput {
@@ -302,12 +317,12 @@ impl AuthoringToolProvider {
             }
             "builder_submit_parts" => {
                 let a: SubmitArgs = parse(arguments)?;
-                let id = self.own_run(ctx, a.run).await?;
+                let id = self.own_run(ctx, &a.run).await?;
                 Ok(self.run_output(&self.runs.submit_parts(id, a.parts, a.declined).await?))
             }
             "builder_run_state" => {
                 let a: RunArgs = parse(arguments)?;
-                let id = self.own_run(ctx, a.run).await?;
+                let id = self.own_run(ctx, &a.run).await?;
                 Ok(self.run_output(&self.runs.view(id).await?))
             }
             _ => Err(AuthoringError::ToolNotOffered),
@@ -323,7 +338,7 @@ impl AuthoringToolProvider {
         match tool {
             "review_get_drafts" => {
                 let a: RunArgs = parse(arguments)?;
-                let id = self.own_run(ctx, a.run).await?;
+                let id = self.own_run(ctx, &a.run).await?;
                 let package = self.runs.drafts(id).await?;
                 Ok(ToolOutput {
                     text: format!(
@@ -336,7 +351,7 @@ impl AuthoringToolProvider {
             }
             "review_submit_verdicts" => {
                 let a: VerdictArgs = parse(arguments)?;
-                let id = self.own_run(ctx, a.run).await?;
+                let id = self.own_run(ctx, &a.run).await?;
                 Ok(self.run_output(
                     &self
                         .runs
@@ -505,13 +520,13 @@ struct RunStartArgs {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RunArgs {
-    run: BuilderRunId,
+    run: String,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SubmitArgs {
-    run: BuilderRunId,
+    run: String,
     parts: Vec<SubmittedPart>,
     #[serde(default)]
     declined: Vec<Declined>,
@@ -520,7 +535,7 @@ struct SubmitArgs {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VerdictArgs {
-    run: BuilderRunId,
+    run: String,
     verdicts: Vec<SubmittedVerdict>,
     #[serde(default)]
     removed_reasons: Vec<RemovedReason>,
@@ -668,7 +683,7 @@ fn interview_specs() -> Vec<ToolSpec> {
         ),
         tool(
             "interview_list",
-            "This workspace's saved interviews, latest first, with any unfinished build. Use it before asking for an id.",
+            "This workspace's saved interviews, latest first, with any unfinished run and the latest finished runs (passed, stopped or abandoned) with their status. Use it before asking for an id.",
             schema(json!({}), &[]),
             "interview_list()",
             "Can list the interviews saved in this workspace.",
@@ -678,6 +693,7 @@ fn interview_specs() -> Vec<ToolSpec> {
 
 fn run_specs() -> Vec<ToolSpec> {
     let id = json!({ "type": "string", "format": "uuid" });
+    let run = json!({ "type": "string", "description": "A run id, in full or its first 8 or more characters." });
     let operations = json!({ "type": "string", "enum": ["build", "build_skill", "review", "fix", "import", "improve", "add_skill"] });
     let element = json!({ "type": "object", "additionalProperties": false, "required": ["text"],
         "properties": { "text": { "type": "string" }, "traces": { "type": "array", "items": { "type": "string" } },
@@ -706,7 +722,7 @@ fn run_specs() -> Vec<ToolSpec> {
             "builder_run_start",
             "Start a build, review, fix, import, improve or add-skill run.",
             schema(
-                json!({ "operation": operations, "description": id, "source": { "type": "string" },
+                json!({ "operation": operations, "description": id, "source": { "type": "string", "description": "A folder, or a passed run id in full or its first 8 or more characters." },
                         "feedback": { "type": "string", "maxLength": 8000 } }),
                 &["operation"],
             ),
@@ -717,7 +733,7 @@ fn run_specs() -> Vec<ToolSpec> {
             "builder_submit_parts",
             "Submit this round's parts, fields as `forms` says; a fix sends only changed parts. A refusal names the part.",
             schema(
-                json!({ "run": id, "parts": { "type": "array", "minItems": 1, "items": part },
+                json!({ "run": run, "parts": { "type": "array", "minItems": 1, "items": part },
                         "declined": declined }),
                 &["run", "parts"],
             ),
@@ -727,14 +743,14 @@ fn run_specs() -> Vec<ToolSpec> {
         tool(
             "builder_run_state",
             "The run's round, plan, redrafts and failures; for a fix or improve, `current` has each part to copy and change.",
-            schema(json!({ "run": id }), &["run"]),
+            schema(json!({ "run": run }), &["run"]),
             "builder_run_state(run: id)",
             "Can read where a run stands.",
         ),
         tool(
             "review_get_drafts",
             "The parts to judge, the evidence they cite, the checks and the criteria.",
-            schema(json!({ "run": id }), &["run"]),
+            schema(json!({ "run": run }), &["run"]),
             "review_get_drafts(run: id)",
             "Can read the drafts it is asked to judge.",
         ),
@@ -742,7 +758,7 @@ fn run_specs() -> Vec<ToolSpec> {
             "review_submit_verdicts",
             "Give a verdict per part and criterion, once per round.",
             schema(
-                json!({ "run": id, "verdicts": { "type": "array", "items": verdict },
+                json!({ "run": run, "verdicts": { "type": "array", "items": verdict },
                         "removed_reasons": reasons }),
                 &["run", "verdicts"],
             ),

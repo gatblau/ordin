@@ -1395,13 +1395,20 @@ impl BuilderRuns {
         source: String,
     ) -> Result<String, AuthoringError> {
         use BuilderOperation::*;
-        let Ok(uuid) = uuid::Uuid::parse_str(source.trim()) else {
-            return Ok(source);
-        };
-        let run = BuilderRunId(uuid);
         let refused = |reason: &str| AuthoringError::FieldsInvalidAt {
             at: "source".to_owned(),
             reason: reason.to_owned(),
+        };
+        // AB-13e: a unique short prefix of a run id names the whole run.
+        let run = match uuid::Uuid::parse_str(source.trim()) {
+            Ok(uuid) => BuilderRunId(uuid),
+            Err(_) => match self
+                .run_by_prefix(workspace, source.trim(), "source")
+                .await?
+            {
+                Some(run) => run,
+                None => return Ok(source),
+            },
         };
         let head = match self.head(run).await {
             Ok(head) => head,
@@ -1446,6 +1453,92 @@ impl BuilderRuns {
             return Err(AuthoringError::FieldsInvalid { field: "run" });
         }
         Ok(folder)
+    }
+
+    /// AB-13e: the run of `workspace` whose id is `text` in full, or starts with `text` when
+    /// `text` is a short id (at least 8 hexadecimal characters, hyphens as in the id). `None`
+    /// when `text` is not in that form or no run matches; several matches are
+    /// `AUTHR_FIELDS_INVALID` at `at`, listing them.
+    // spec: ordin-desktop/components/AuthoringService#AB-13e
+    pub async fn run_by_prefix(
+        &self,
+        workspace: WorkspaceId,
+        text: &str,
+        at: &str,
+    ) -> Result<Option<BuilderRunId>, AuthoringError> {
+        let text = text.trim().to_ascii_lowercase();
+        if let Ok(uuid) = uuid::Uuid::parse_str(&text) {
+            return Ok(Some(BuilderRunId(uuid)));
+        }
+        let hex = text.chars().filter(char::is_ascii_hexdigit).count();
+        if hex < 8 || text.len() > 36 || !text.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
+            return Ok(None);
+        }
+        let rows = sqlx::query(
+            "SELECT id FROM builder_runs WHERE workspace_id = ? AND substr(id, 1, ?) = ? \
+             ORDER BY updated_at DESC, id LIMIT 11",
+        )
+        .bind(workspace.to_string())
+        .bind(i64::try_from(text.len()).unwrap_or(36))
+        .bind(&text)
+        .fetch_all(self.pool())
+        .await?;
+        let ids = rows
+            .iter()
+            .map(|r| r.try_get::<String, _>("id"))
+            .collect::<Result<Vec<_>, _>>()?;
+        match ids.as_slice() {
+            [] => Ok(None),
+            [one] => Ok(Some(BuilderRunId(parse_id(one)?))),
+            several => Err(AuthoringError::FieldsInvalidAt {
+                at: at.to_owned(),
+                reason: format!(
+                    "{text} matches several runs, give more of the id: {}",
+                    several.join(", ")
+                ),
+            }),
+        }
+    }
+
+    /// AB-LS-2: the workspace's latest finished runs (passed, stopped or abandoned), at most
+    /// `per_description` for each description (runs with no description count as one group),
+    /// latest first.
+    // spec: ordin-desktop/components/AuthoringService#AB-LS-2
+    pub async fn recent_runs(
+        &self,
+        workspace: WorkspaceId,
+        per_description: usize,
+    ) -> Result<Vec<Value>, AuthoringError> {
+        let rows = sqlx::query(
+            "SELECT id, description_id, operation, status, stop_reason, round, updated_at FROM builder_runs \
+             WHERE workspace_id = ? AND status IN ('passed','stopped','abandoned') \
+             ORDER BY updated_at DESC, id DESC",
+        )
+        .bind(workspace.to_string())
+        .fetch_all(self.pool())
+        .await?;
+        let mut counts: std::collections::HashMap<Option<String>, usize> = Default::default();
+        let mut out = Vec::new();
+        for row in &rows {
+            let description: Option<String> = row.try_get("description_id")?;
+            let seen = counts.entry(description.clone()).or_default();
+            if *seen >= per_description {
+                continue;
+            }
+            *seen += 1;
+            let id: String = row.try_get("id")?;
+            let operation: String = row.try_get("operation")?;
+            let status: String = row.try_get("status")?;
+            let stop: Option<String> = row.try_get("stop_reason")?;
+            let round: i64 = row.try_get("round")?;
+            let at: String = row.try_get("updated_at")?;
+            out.push(
+                serde_json::json!({ "run": id, "description": description, "operation": operation,
+                                         "status": status, "stop_reason": stop, "round": round,
+                                         "updated_at": at }),
+            );
+        }
+        Ok(out)
     }
 
     pub async fn workspace_of(&self, id: BuilderRunId) -> Result<WorkspaceId, AuthoringError> {

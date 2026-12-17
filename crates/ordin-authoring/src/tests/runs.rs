@@ -1420,6 +1420,122 @@ async fn error_a_run_id_that_has_not_passed_or_is_unknown_is_refused() {
     }
 }
 
+// ---- AB-13e ----
+
+// spec: ordin-desktop/components/AuthoringService#AB-13e
+#[tokio::test]
+async fn happy_path_a_short_run_id_names_the_passed_run() {
+    let r = Runs::new().await;
+    let passed = r.passed_build().await;
+    let short = passed.id.to_string()[..13].to_uppercase();
+    let review = r
+        .runs
+        .start(
+            r.env.workspace,
+            BuilderOperation::Review,
+            None,
+            Some(short),
+            None,
+        )
+        .await
+        .expect("the short id names the passed run");
+    assert_eq!(review.source.as_deref(), Some(passed.folder.as_str()));
+}
+
+// spec: ordin-desktop/components/AuthoringService#AB-13e
+#[tokio::test]
+async fn error_a_short_run_id_matching_several_runs_lists_them() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Researcher", &[]).await;
+    let first = r.build(id).await.id.to_string();
+    let second = r.build(id).await.id.to_string();
+    let common: String = first
+        .chars()
+        .zip(second.chars())
+        .take_while(|(a, b)| a == b)
+        .map(|(a, _)| a)
+        .collect();
+    assert!(
+        common.len() >= 8,
+        "runs made together share a prefix: {common}"
+    );
+    let error = r
+        .runs
+        .start(
+            r.env.workspace,
+            BuilderOperation::Fix,
+            None,
+            Some(common),
+            None,
+        )
+        .await
+        .unwrap_err();
+    match &error {
+        AuthoringError::FieldsInvalidAt { at, reason } => {
+            assert_eq!(at, "source");
+            assert!(
+                reason.contains(&first) && reason.contains(&second),
+                "{reason}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+// spec: ordin-desktop/components/AuthoringService#AB-13e
+#[tokio::test]
+async fn error_a_short_run_id_matching_no_run_is_refused_as_before() {
+    let r = Runs::new().await;
+    let _ = r.passed_build().await;
+    assert_eq!(
+        r.runs
+            .run_by_prefix(r.env.workspace, "ffffffff", "run")
+            .await
+            .expect("lookup"),
+        None
+    );
+    let error = r
+        .runs
+        .start(
+            r.env.workspace,
+            BuilderOperation::Fix,
+            None,
+            Some("ffffffff".to_owned()),
+            None,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "AUTHR_FIELDS_INVALID");
+}
+
+// ---- AB-LS-2 ----
+
+// spec: ordin-desktop/components/AuthoringService#AB-LS-2
+#[tokio::test]
+async fn recent_runs_lists_finished_runs_with_their_status() {
+    let r = Runs::new().await;
+    let passed = r.passed_build().await;
+    let id = r.complete_role("Planner", &[]).await;
+    let open = r.build(id).await;
+    let recent = r
+        .runs
+        .recent_runs(r.env.workspace, 10)
+        .await
+        .expect("recent");
+    assert_eq!(recent.len(), 1);
+    assert_eq!(recent[0]["run"], serde_json::json!(passed.id.to_string()));
+    assert_eq!(recent[0]["status"], serde_json::json!("passed"));
+    assert!(recent
+        .iter()
+        .all(|v| v["run"] != serde_json::json!(open.id.to_string())));
+    assert!(r
+        .runs
+        .recent_runs(r.env.workspace, 0)
+        .await
+        .expect("none")
+        .is_empty());
+}
+
 // ---- AB-13c ----
 
 /// Every part in `folder`, by identifier, as the format reads it.
