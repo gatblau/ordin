@@ -172,7 +172,7 @@ fn group(reading: &Reading, labels: &HashMap<u32, ProcessLabel>) -> Grouped {
     let total = reading.processes.iter().map(|p| p.bytes).sum();
     let mut units: Vec<Unit> = units.into_values().collect();
     units.sort_by(|a, b| b.bytes.cmp(&a.bytes).then(a.root.cmp(&b.root)));
-    rows.sort_by(|a, b| b.0.cmp(&a.0));
+    rows.sort_by_key(|b| std::cmp::Reverse(b.0));
     Grouped {
         own_bytes,
         total,
