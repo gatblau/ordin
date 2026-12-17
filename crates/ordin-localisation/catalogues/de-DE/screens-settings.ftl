@@ -300,6 +300,8 @@ settings-repos-remove = Entfernen…
 settings-repos-remove-title = { $name } entfernen?
 settings-repos-remove-body = ordin liest dieses Agent-Repository nicht mehr. Sie können es später wieder hinzufügen.
 settings-repos-remove-verb = Entfernen
+# CAT-MY-1: the person's own agent repository on this computer.
+catalogue-my-agents = Meine Agenten
 settings-repos-add = Agent-Repository hinzufügen…
 settings-repos-add-address = Die Webadresse des Agent-Repositorys
 settings-repos-add-look = Nachschlagen

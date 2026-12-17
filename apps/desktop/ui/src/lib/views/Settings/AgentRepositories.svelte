@@ -94,16 +94,17 @@
       {#each model.items as row (row.repository.id)}
         <li class="list-row" data-repository={row.repository.id}>
           <span class="grow">
-            <b class="name">{row.repository.display_name}</b>
+            <!-- spec: ordin-desktop/components/CatalogueService#CAT-MY-1 -->
+            <b class="name">{row.repository.source === 'local' ? t('catalogue-my-agents') : row.repository.display_name}</b>
             <small>
-              {hostWords(row.repository.host)}{#if codeLinked}<span class="format">{t(formatId(row.repository.format))}</span> · {/if}<span class="count-line">{t('settings-repos-agent-count', { count: row.agent_count })}</span>{#if row.set_by_company} · <span class="tag">{t('settings-repos-locked')}</span>{/if}
+              {#if row.repository.source !== 'local'}{hostWords(row.repository.host)}{/if}{#if codeLinked}<span class="format">{t(formatId(row.repository.format))}</span> · {/if}<span class="count-line">{t('settings-repos-agent-count', { count: row.agent_count })}</span>{#if row.set_by_company} · <span class="tag">{t('settings-repos-locked')}</span>{/if}
             </small>
           </span>
           <span class="row-actions">
             {#if row.repository.person_can_publish && front !== null}
               <button type="button" class="small" onclick={() => showParts(row.repository.id)}>{t('settings-repos-show-parts')}</button>
             {/if}
-            {#if !row.set_by_company}
+            {#if !row.set_by_company && row.repository.source !== 'local'}
               <button type="button" class="small" onclick={() => model.startRename(row)}>{t('settings-repos-rename')}</button>
               <button type="button" class="small" onclick={() => (model.removing = row)}>{t('settings-repos-remove')}</button>
             {/if}

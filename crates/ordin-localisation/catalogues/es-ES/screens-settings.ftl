@@ -300,6 +300,8 @@ settings-repos-remove = Quitar…
 settings-repos-remove-title = ¿Quitar { $name }?
 settings-repos-remove-body = ordin deja de leer este repositorio de agentes. Puedes volver a añadirlo más adelante.
 settings-repos-remove-verb = Quitar
+# CAT-MY-1: the person's own agent repository on this computer.
+catalogue-my-agents = Mis agentes
 settings-repos-add = Añadir un repositorio de agentes…
 settings-repos-add-address = La dirección web del repositorio de agentes
 settings-repos-add-look = Buscarlo

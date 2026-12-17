@@ -185,6 +185,11 @@ builder-proposals = Modifications proposées
 builder-proposal-applied = Appliquée
 builder-proposal-cannot = Impossible : { $reason }
 builder-apply-ticked = Appliquer les modifications cochées
+# SM-AB-11: a passed build or fix is added to My agents.
+builder-add-to-my-agents = Ajouter à « Mes agents »
+builder-adding = Ajout à « Mes agents »…
+builder-added = { $agent } est dans « Mes agents » et dans cet espace de travail.
+builder-added-finish = { $agent } est dans « Mes agents ». Terminez l'ajout sur sa page.
 # SM-AB-5: the agent builder's runs under its node in the tree, each opening its run screen.
 builder-runs = Constructions d'agents
 builder-run-row = { $operation } · { $status }

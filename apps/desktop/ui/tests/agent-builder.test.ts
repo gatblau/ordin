@@ -7,7 +7,7 @@ import { stripIsolates, t as rawT } from '../src/lib/i18n/fluent';
 import ConversationPanel from '../src/lib/shell/ConversationPanel.svelte';
 import { APP_KEY } from '../src/lib/shell/context';
 import { BuilderRunModel, mainAction, stopMessage } from '../src/lib/views/authoring/builder-run.svelte';
-import { event, LOCAL, ok, R1_GROUPS, settle } from './support/fake-backend';
+import { err, event, LOCAL, ok, R1_GROUPS, settle } from './support/fake-backend';
 import { uid } from './support/ids';
 import { appWith, loadWindowCatalogue } from './support/ssr';
 import { backendWith } from './fixed-support';
@@ -159,5 +159,70 @@ describe('A builder run (SM-AB-5, SM-AB-6)', () => {
     await c.applyTicked();
     expect(transport.sentOf('authoring.accept_proposal')[0]?.input).toEqual({ run: RUN, entries: [1, 2] });
     expect(c.ticked.size).toBe(0);
+  });
+});
+
+describe('A passed run is added to My agents (SM-AB-11)', () => {
+  const passed = (over: Record<string, unknown> = {}) => view({ status: 'passed', stop_reason: null, open_failures: [], ...over });
+  const AGENT = uid('part-1');
+  const INSTANCE = uid('inst-1');
+  const library = ok({ from: 'My agents', offered: true, state_label: 'current', summary: '', part: { id: AGENT, name: 'Deep Research', identifier: 'urn:ordin:local:workspaces:deep-research' } });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-11
+  it('a passed build or fix has Add to my agents as its main action; anything else does not', () => {
+    expect(mainAction(passed())).toBe('add');
+    expect(mainAction(passed({ operation: 'fix' }))).toBe('add');
+    expect(mainAction(passed({ operation: 'review' }))).toBe('report');
+    expect(mainAction(view({ status: 'drafting', stop_reason: null }))).toBe('report');
+    expect(t('builder-add-to-my-agents')).toBe('Add to my agents');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-11
+  it('adds the run, and says the agent is in My agents and in the workspace', async () => {
+    const { handle, transport } = await backendWith({
+      groups: [...R1_GROUPS, 'authoring'],
+      setup: (tr) =>
+        tr
+          .on('authoring.builder_run', ok(passed()))
+          .on('authoring.add_to_my_agents', ok({ agent: AGENT, instance: INSTANCE }))
+          .on('catalogue.part', library),
+    });
+    const c = new BuilderRunModel(handle, RUN);
+    await c.load();
+    await c.addToMyAgents(WS);
+    expect(transport.sentOf('authoring.add_to_my_agents')[0]?.input).toEqual({ workspace_id: WS, run_id: RUN });
+    expect(c.added).toEqual({ name: 'Deep Research', identifier: 'urn:ordin:local:workspaces:deep-research', instance: INSTANCE });
+    expect(c.adding).toBe(false);
+    expect(t('builder-added', { agent: 'Deep Research' })).toBe('Deep Research is in My agents and in this workspace.');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-11
+  it('an add the person finishes on the agent\'s page says so', async () => {
+    const { handle } = await backendWith({
+      groups: [...R1_GROUPS, 'authoring'],
+      setup: (tr) => tr.on('authoring.builder_run', ok(passed())).on('authoring.add_to_my_agents', ok({ agent: AGENT })).on('catalogue.part', library),
+    });
+    const c = new BuilderRunModel(handle, RUN);
+    await c.load();
+    await c.addToMyAgents(WS);
+    expect(c.added?.instance).toBeNull();
+    expect(t('builder-added-finish', { agent: 'Deep Research' })).toBe('Deep Research is in My agents. Finish adding it on its page.');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-11
+  it('a refusal is kept for the line under the button and nothing is added', async () => {
+    const { handle, transport } = await backendWith({
+      groups: [...R1_GROUPS, 'authoring'],
+      setup: (tr) =>
+        tr
+          .on('authoring.builder_run', ok(passed()))
+          .on('authoring.add_to_my_agents', err('AUTHR_RUN_NOT_SETTLED', 'Not finished.')),
+    });
+    const c = new BuilderRunModel(handle, RUN);
+    await c.load();
+    await c.addToMyAgents(WS);
+    expect(c.added).toBeNull();
+    expect(c.addError?.code).toBe('AUTHR_RUN_NOT_SETTLED');
+    expect(transport.sentOf('catalogue.part')).toHaveLength(0);
   });
 });

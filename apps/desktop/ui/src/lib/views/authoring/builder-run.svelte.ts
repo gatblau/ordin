@@ -4,6 +4,7 @@
 //
 // spec: ordin-desktop/components/ScreensModule#SM-AB-5
 // spec: ordin-desktop/components/ScreensModule#SM-AB-6
+// spec: ordin-desktop/components/ScreensModule#SM-AB-11
 import { SvelteSet } from 'svelte/reactivity';
 
 import type { BuilderRunView, BuilderStopReason, PartVerdict } from '../../service-api/authoring.gen';
@@ -32,10 +33,19 @@ export function waived(view: BuilderRunView, v: PartVerdict): boolean {
   return view.waivers.some((w) => w.part === v.part && w.criterion === v.criterion);
 }
 
-/** The screen's one main action (UX guidelines §4): applying the ticked entries while an improve run has
- * entries not yet applied, else reading the report. */
-export function mainAction(view: BuilderRunView): 'apply' | 'report' {
+/** The screen's one main action (UX guidelines §4): adding a passed build or fix to *My agents* (SM-AB-11),
+ * applying the ticked entries while an improve run has entries not yet applied, else reading the report. */
+export function mainAction(view: BuilderRunView): 'add' | 'apply' | 'report' {
+  if ((view.operation === 'build' || view.operation === 'fix') && view.status === 'passed') return 'add';
   return view.operation === 'improve' && view.proposals.some((p) => p.part != null && p.accepted_at == null) ? 'apply' : 'report';
+}
+
+/** What **Add to my agents** gave (SM-AB-11): the agent's name, its identifier in the library, and its
+ * instance in the workspace when the add finished there. */
+export interface AddedToMyAgents {
+  name: string;
+  identifier: string;
+  instance: string | null;
 }
 
 export class BuilderRunModel {
@@ -43,6 +53,12 @@ export class BuilderRunModel {
   error = $state.raw<ServiceError | null>(null);
   busy = $state(false);
   showReport = $state(false);
+  /** **Add to my agents** is running (SM-AB-11). */
+  adding = $state(false);
+  /** What the last **Add to my agents** gave. */
+  added = $state.raw<AddedToMyAgents | null>(null);
+  /** The refusal of the last **Add to my agents**, drawn under the button. */
+  addError = $state.raw<ServiceError | null>(null);
   /** The failing verdict whose **Waive** the person pressed, awaiting the confirmation. */
   asking = $state.raw<PartVerdict | null>(null);
   readonly ticked = new SvelteSet<number>();
@@ -83,6 +99,29 @@ export class BuilderRunModel {
       this.error = null;
       this.asking = null;
     } else this.error = out.error;
+  }
+
+  /** **Add to my agents** (SM-AB-11): the run's agent goes to *My agents* and into the workspace; the
+   * agent's name is read from the library for the line that follows. Pressed again after a later fix
+   * run, it offers the update as for any agent. */
+  async addToMyAgents(workspaceId: string | null): Promise<void> {
+    if (workspaceId === null || this.adding) return;
+    this.adding = true;
+    this.added = null;
+    this.addError = null;
+    const out = await this.#handle.call('authoring.add_to_my_agents', { workspace_id: workspaceId, run_id: this.#run });
+    if (out.kind !== 'ok') {
+      this.adding = false;
+      this.addError = out.error;
+      return;
+    }
+    const part = await this.#handle.call('catalogue.part', { id: out.result.agent });
+    this.adding = false;
+    this.added = {
+      name: part.kind === 'ok' ? part.result.part.name : '',
+      identifier: part.kind === 'ok' ? part.result.part.identifier : '',
+      instance: out.result.instance ?? null,
+    };
   }
 
   toggle(entry: number): void {

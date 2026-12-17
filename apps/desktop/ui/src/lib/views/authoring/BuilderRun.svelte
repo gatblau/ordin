@@ -1,9 +1,11 @@
 <script lang="ts">
   // A builder run (SM-AB-5; instance = the run id) and an improve run's proposal (SM-AB-6). One main
-  // action: **Apply the ticked changes** while a proposal has entries to apply, else **Read the report**.
+  // action: **Add to my agents** for a passed build or fix (SM-AB-11), **Apply the ticked changes** while
+  // a proposal has entries to apply, else **Read the report**; the rest is in the ⋯ menu.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-AB-5
   // spec: ordin-desktop/components/ScreensModule#SM-AB-6
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-11
   import { onMount } from 'svelte';
 
   import MarkdownView from '../../blocks/MarkdownView.svelte';
@@ -12,11 +14,24 @@
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import ErrorLine from '../ErrorLine.svelte';
   import Icon from '../../icons/Icon.svelte';
+  import { getApp } from '../../shell/context';
+  import { openScreen } from '../../shell/open-item';
+  import { makeKey, SCREEN_IDS } from '../../shell/screens';
   import { BuilderRunModel, mainAction, statusMessage, stopMessage, waived } from './builder-run.svelte';
 
-  let { backend, instance }: ScreenProps = $props();
+  let { backend, workspaceId, instance }: ScreenProps = $props();
+  const app = getApp();
   const c = new BuilderRunModel(backend.handle, instance ?? '');
   let menuFor = $state<string | null>(null);
+  let runMenu = $state(false);
+
+  /** **Open** after an add: the agent's page in the workspace, else its library entry to finish there. */
+  function openAdded(): void {
+    const added = c.added;
+    if (added === null || app === null) return;
+    const key = added.instance !== null ? makeKey(SCREEN_IDS.agents, added.instance) : makeKey(SCREEN_IDS.library, added.identifier);
+    openScreen(app, backend.id, workspaceId, key, added.name === '' ? undefined : { title: added.name });
+  }
 
   onMount(() => {
     void c.load();
@@ -86,10 +101,29 @@
       {#if main === 'apply'}
         <button type="button" data-default="true" disabled={c.busy || c.ticked.size === 0} onclick={() => void c.applyTicked()}>{t('builder-apply-ticked')}</button>
         <button type="button" class="small" onclick={() => (c.showReport = !c.showReport)}>{t('builder-run-read-report')}</button>
+      {:else if main === 'add'}
+        <button type="button" data-default="true" disabled={c.adding} onclick={() => void c.addToMyAgents(workspaceId)}>{t('builder-add-to-my-agents')}</button>
+        <button type="button" class="tree-action" aria-haspopup="menu" aria-label={t('more-actions-for', { name: t('builder-run-title') })} title={t('more-actions-tip')} aria-expanded={runMenu} onclick={() => (runMenu = !runMenu)}><Icon name="more" /></button>
+        {#if runMenu}
+          <div class="menu" role="menu">
+            <button type="button" role="menuitem" onclick={() => { runMenu = false; c.showReport = !c.showReport; }}>{t('builder-run-read-report')}</button>
+          </div>
+        {/if}
       {:else}
         <button type="button" data-default="true" onclick={() => (c.showReport = !c.showReport)}>{t('builder-run-read-report')}</button>
       {/if}
     </div>
+    {#if main === 'add'}
+      <p class="added" role="status" aria-live="polite">
+        {#if c.adding}
+          {t('builder-adding')}
+        {:else if c.added !== null}
+          {t(c.added.instance !== null ? 'builder-added' : 'builder-added-finish', { agent: c.added.name })}
+          <button type="button" class="small" onclick={openAdded}>{t('card-open')}</button>
+        {/if}
+      </p>
+      <ErrorLine error={c.addError} onretry={() => void c.addToMyAgents(workspaceId)} />
+    {/if}
     {#if c.showReport}
       <section class="report" aria-label={t('builder-run-report')}><MarkdownView source={view.report} /></section>
     {/if}
@@ -150,5 +184,10 @@
   .actions {
     display: flex;
     gap: var(--space-sm);
+  }
+  .added {
+    margin: 0;
+    font-size: 13px;
+    color: var(--color-text-secondary);
   }
 </style>
