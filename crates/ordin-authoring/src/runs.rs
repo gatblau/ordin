@@ -2176,7 +2176,9 @@ impl BuilderRuns {
         parts: &[SubmittedPart],
     ) -> Result<Vec<PartVerdict>, AuthoringError> {
         // AB-13g: an inherited interview is not trace evidence for the fix's parts.
-        let evidence = head.description.filter(|_| !head.detail.interview_inherited);
+        let evidence = head
+            .description
+            .filter(|_| !head.detail.interview_inherited);
         let known: Option<BTreeSet<EvidenceRef>> = match evidence {
             Some(d) => Some(
                 self.deps
@@ -2187,7 +2189,11 @@ impl BuilderRuns {
                     .iter()
                     .flat_map(|s| s.items.iter().map(|i| i.evidence.clone()))
                     // AB-21a: a standard safety rule is a known source.
-                    .chain(rules::standard_rules().iter().map(|r| EvidenceRef(r.id.clone())))
+                    .chain(
+                        rules::standard_rules()
+                            .iter()
+                            .map(|r| EvidenceRef(r.id.clone())),
+                    )
                     .collect(),
             ),
             None => None,

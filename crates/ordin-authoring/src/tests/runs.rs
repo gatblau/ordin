@@ -2136,8 +2136,11 @@ fn the_approved_copy_of_the_deep_research_run_passes_the_install_parity_check() 
         let target = dir.join(relative);
         std::fs::create_dir_all(target.parent().expect("parent")).expect("folder");
         let text = String::from_utf8(std::fs::read(&entry).expect("file")).expect("text");
-        std::fs::write(target, text.replace("  status: draft\n", "  status: approved\n"))
-            .expect("write");
+        std::fs::write(
+            target,
+            text.replace("  status: draft\n", "  status: approved\n"),
+        )
+        .expect("write");
     }
     let parts = built_parts(&dir);
     let codes = failing_codes(&parts);

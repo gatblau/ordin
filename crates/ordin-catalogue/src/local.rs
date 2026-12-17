@@ -421,14 +421,19 @@ mod tests {
     #[test]
     fn only_the_manifest_status_is_approved() {
         let md = "---\nkind: rule\nmetadata:\n  id: x\n  audience:\n    status: draft\n  status: draft\n---\nstatus: draft\n";
-        let out = String::from_utf8(approved_copy("a.md", md.as_bytes()).expect("changed")).unwrap();
+        let out =
+            String::from_utf8(approved_copy("a.md", md.as_bytes()).expect("changed")).unwrap();
         assert_eq!(
             out,
             "---\nkind: rule\nmetadata:\n  id: x\n  audience:\n    status: draft\n  status: approved\n---\nstatus: draft\n"
         );
         let yaml = "kind: tool\nmetadata:\n  status: \"draft\"\nspec:\n  status: draft\n";
-        let out = String::from_utf8(approved_copy("t.yaml", yaml.as_bytes()).expect("changed")).unwrap();
-        assert_eq!(out, "kind: tool\nmetadata:\n  status: approved\nspec:\n  status: draft\n");
+        let out =
+            String::from_utf8(approved_copy("t.yaml", yaml.as_bytes()).expect("changed")).unwrap();
+        assert_eq!(
+            out,
+            "kind: tool\nmetadata:\n  status: approved\nspec:\n  status: draft\n"
+        );
         assert!(approved_copy("t.yaml", b"metadata:\n  status: approved\n").is_none());
         assert!(approved_copy("x.txt", b"metadata:\n  status: draft\n").is_none());
     }

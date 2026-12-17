@@ -484,7 +484,9 @@ pub(crate) fn commit_files(
         .and_then(|r| r.peel_to_commit())
         .map_err(text)?;
     let mut index = repo.index().map_err(text)?;
-    index.read_tree(&parent.tree().map_err(text)?).map_err(text)?;
+    index
+        .read_tree(&parent.tree().map_err(text)?)
+        .map_err(text)?;
     for (relative, bytes) in files {
         let mut target = path.to_path_buf();
         for segment in relative.split('/') {

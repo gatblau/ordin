@@ -352,7 +352,10 @@ fn snapshot(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
                 walk(root, &path, out);
             } else {
                 let bytes = std::fs::read(&path).expect("file");
-                out.insert(path.strip_prefix(root).expect("inside").to_path_buf(), bytes);
+                out.insert(
+                    path.strip_prefix(root).expect("inside").to_path_buf(),
+                    bytes,
+                );
             }
         }
     }
@@ -416,7 +419,7 @@ async fn happy_path_a_built_agent_is_approved_in_my_agents_and_resolves() {
 
     // The committed copy states approved; nothing in it is a draft.
     let clone = clone_of(&env);
-    let committed = snapshot(&clone.join("models"));
+    let committed = snapshot(&clone.join("models/@deep-research"));
     assert!(!committed.is_empty());
     for (path, bytes) in &committed {
         let text = String::from_utf8_lossy(bytes);

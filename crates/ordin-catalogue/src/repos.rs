@@ -553,8 +553,7 @@ impl CatalogueService {
         // *My agents* reads its own branch; it has no remote and nothing is fetched.
         if crate::local::is_local(row) {
             let (path, branch) = (PathBuf::from(&row.clone_path), row.protected_branch.clone());
-            let head =
-                tokio::task::spawn_blocking(move || git::local_head(&path, &branch)).await;
+            let head = tokio::task::spawn_blocking(move || git::local_head(&path, &branch)).await;
             let head = match head {
                 Ok(Ok(head)) => head,
                 _ => return refused("CAT_FETCH_FAILED"),
