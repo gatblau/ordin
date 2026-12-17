@@ -73,8 +73,9 @@ pub(crate) fn format_error(error: FormatError) -> AuthoringError {
         // spec: ordin-desktop/components/AuthoringService#AB-PF-3
         FormatError::PartInvalid { identifier, code } => {
             let reason = if code == "starting_vocabulary_missing" {
-                "it cites a category, class or audience role this workspace has no vocabulary for; \
-                 leave those fields empty or use the built-in terms"
+                "it cites a category, class, audience role, loop strategy or memory content class \
+                 this workspace has no vocabulary for; leave those fields empty or use the built-in \
+                 terms"
                     .to_owned()
             } else {
                 format!("the format cannot write it ({code})")

@@ -620,12 +620,46 @@ pub(super) fn vocabulary_part(slug: &str, axis: &str, code: &str) -> ordin_agent
     reading.parts.into_iter().next().expect("one part")
 }
 
+/// The bundled loop-strategy vocabulary: the four terms a run's strategy maps to (AB-14).
+pub(super) fn loop_strategies() -> ordin_agent_model::ModelPart {
+    let path = "models/@default/vocabulary/loop-strategy.yaml".to_owned();
+    let mut text = "apiVersion: ai.enterprise/v1\nkind: vocabulary\nmetadata:\n  id: urn:ordin:default:vocabulary:loop-strategy\n  name: loop-strategy\n  version: 1.0.0\n  owner: ordin\naxis: loop-strategy\nterms:\n".to_owned();
+    for code in [
+        "reactive",
+        "tool-iterative",
+        "goal-evaluated",
+        "plan-then-execute",
+    ] {
+        text.push_str(&format!("  - code: {code}\n    label: {code}\n"));
+    }
+    let files = std::collections::BTreeMap::from([(path, text.into_bytes())]);
+    let reading =
+        ordin_agent_model::read_tree(&files, &ordin_agent_model::VocabularySet::default());
+    assert!(reading.refused.is_empty(), "{:?}", reading.refused);
+    reading.parts.into_iter().next().expect("one part")
+}
+
+/// The program's checks (AB-16a): the written folder as *My agents* reads it.
+struct IngestChecks;
+
+#[async_trait::async_trait]
+impl PartChecks for IngestChecks {
+    async fn check(
+        &self,
+        _folder: &Path,
+        parts: &[ordin_agent_model::ModelPart],
+    ) -> Result<Vec<CheckFailure>, AuthoringError> {
+        Ok(crate::ingest_check_failures(parts))
+    }
+}
+
 #[async_trait::async_trait]
 impl StartingVocabulary for Vocabulary {
     async fn parts(&self) -> Result<Vec<ordin_agent_model::ModelPart>, AuthoringError> {
         Ok(vec![
             vocabulary_part("category", "category", "operations"),
             vocabulary_part("audience-role", "audience-role", "ops"),
+            loop_strategies(),
         ])
     }
 }
@@ -633,9 +667,30 @@ impl StartingVocabulary for Vocabulary {
 impl Env {
     fn runs_with(
         &self,
+        reviewer: Arc<Reviewer>,
+        limits: AuthoringLimits,
+        timeout: std::time::Duration,
+    ) -> Result<Arc<BuilderRuns>, AuthoringError> {
+        self.runs_checked_by(reviewer, limits, timeout, Arc::new(NoFindings))
+    }
+
+    /// As `runs_with`, with the program's own checks (AB-16a) in place of the stand-in.
+    fn runs_with_ingest_checks(&self) -> Arc<BuilderRuns> {
+        self.runs_checked_by(
+            Arc::new(Reviewer::default()),
+            AuthoringLimits::default(),
+            std::time::Duration::from_secs(600),
+            Arc::new(IngestChecks),
+        )
+        .expect("runs")
+    }
+
+    fn runs_checked_by(
+        &self,
         _reviewer: Arc<Reviewer>,
         limits: AuthoringLimits,
         timeout: std::time::Duration,
+        checks: Arc<dyn PartChecks>,
     ) -> Result<Arc<BuilderRuns>, AuthoringError> {
         BuilderRuns::new(BuilderRunsDeps {
             pool: self.store.sqlite().expect("sqlite").clone(),
@@ -643,7 +698,7 @@ impl Env {
             folders: Arc::new(Folder(self.dir.0.join("results"))),
             model: Arc::new(ordin_agent_model::FieldModel),
             formats: Arc::new(ordin_format_plugins::FormatPlugins::builtin()),
-            checks: Arc::new(NoFindings),
+            checks,
             vocabulary: Arc::new(Vocabulary),
             limits,
             local_agents: self.my_agents.clone(),

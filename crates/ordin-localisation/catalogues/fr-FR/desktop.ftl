@@ -15,3 +15,4 @@ notification-question-title = { $coordinator } a une question
 notification-on-server = { $text } · Sur { $server }
 # OrdinDesktop.md DSK-REC-51: under a conversation found by search.
 goto-conversation-detail = Commencée le { $date } · { $count } messages
+desktop-builder-add-refused = Ordin n'a pas pu l'ajouter : { $reason }

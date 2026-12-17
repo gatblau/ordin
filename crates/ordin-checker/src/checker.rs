@@ -584,6 +584,33 @@ impl Checker {
         stage_one::check(&PartView::of(part), vocabulary)
     }
 
+    /// Pure: the checks a repository read runs over a tree holding exactly `parts`, as the Catalogue
+    /// Service's ingest of that tree runs them — the vocabulary from the parts' own Vocabulary parts
+    /// (step 5), stage one on every part (step 9), the cross-checks (step 10) and the ingest rules
+    /// (step 12). A builder run checks its written folder with it, so a run that passes is never
+    /// refused when the folder is added to *My agents*.
+    // spec: ordin-desktop/components/AuthoringService#AB-16a
+    pub fn check_as_ingested(parts: &[ModelPart]) -> Vec<Finding> {
+        let (vocabulary, mut out) = crate::context::vocabulary_of(parts);
+        let union: Vec<Item> = parts
+            .iter()
+            .map(|part| Item {
+                kind: part.kind,
+                manifest: part.manifest.clone(),
+                path: part.manifest_path.clone(),
+                files: Some(part.files.clone()),
+                changed: true,
+                sourced: None,
+            })
+            .collect();
+        for part in parts {
+            out.extend(stage_one::check(&PartView::of(part), &vocabulary));
+        }
+        out.extend(cross_checks(&union, &BTreeMap::new()));
+        out.extend(ingest_rules(&union, &vocabulary));
+        out
+    }
+
     /// Every part of a repository at a commit, all or nothing (Catalogue Service ingest, ADR-082).
     pub async fn check_repository(
         &self,

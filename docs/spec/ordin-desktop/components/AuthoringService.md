@@ -1499,7 +1499,7 @@ Feature: Forms and named refusals (AB-PF-1, AB-PF-2)
 
 > *Found on macOS, 2026-12-16:* `builder_submit_parts` failed twice with `AUTHR_STORE_FAILED` and no detail; the log showed `FMT_PART_INVALID` from the format plug-in, so the builder took a fault in its parts for a fault in the store. Amends AB-PF-2.
 
-- **AB-PF-3 Format refusals.** When the format plug-in refuses a part (`FMT_PART_INVALID`), the call fails with `AUTHR_FIELDS_INVALID`, not retryable, `<at>` = `part <id>`. For `starting_vocabulary_missing` the reason says the part cites a category, class or audience role the workspace has no vocabulary for; any other code gives `the format cannot write it (<code>)`. `AUTHR_STORE_FAILED` stays for datastore and file faults only.
+- **AB-PF-3 Format refusals.** *(Amended 2026-12-17: the reason also names a loop strategy and a memory content class; see the amendment "A run that passes installs".)* When the format plug-in refuses a part (`FMT_PART_INVALID`), the call fails with `AUTHR_FIELDS_INVALID`, not retryable, `<at>` = `part <id>`. For `starting_vocabulary_missing` the reason says the part cites a category, class or audience role the workspace has no vocabulary for; any other code gives `the format cannot write it (<code>)`. `AUTHR_STORE_FAILED` stays for datastore and file faults only.
 
 ```gherkin
 Feature: Format refusals are named (AB-PF-3)
@@ -1597,3 +1597,29 @@ Feature: The built profile carries the declared web access (AB-15c)
 ## Amendment 2026-12-17 — A fix brings the profile's web access in line with the system role (AB-15d) (user decision 2026-12-17: a fix adding `webSearch` and `webReading` to the system role left the carried profile, where Ordin reads them, unchanged; Approved 2026-12-17)
 
 - **AB-15d Web access in a fixed agent.** In a `Fix` run's first round, when the builder sends the system role, the carried `WorkspaceProfile` (AB-13c) has `spec.webReading` and `spec.webSearch` set to `true` exactly when the sent role's `metadata` value for that key is `true`, and removed otherwise, as AB-15c gives a built profile. Every other field of the carried profile stays unchanged.
+
+## Amendment 2026-12-17 — A run that passes installs (AB-15e, AB-MY-4; amends AB-16a, AB-PF-3, AB-MY-1) (user decision 2026-12-17: a passed fix run was refused by **Add to my agents** with no reason shown; Approved 2026-12-17)
+
+> *Found on macOS, 2026-12-17:* a passed fix run's **Add to my agents** failed with `AUTHR_FIELDS_INVALID` and the screen said only that Ordin could not finish. The catalogue's read of *My agents* withheld the agent on two findings the run's own checks never ran: `sync_unknown_loop_strategy` (the folder carried the category and audience-role vocabularies only, because the write started only from the axes a part's metadata cites, not a control loop's `strategy`) and `sync_control_loop_mode_escape` (the loop named its mode `work` while the profile allows `urn:…:modes:work`).
+
+- **Starting vocabulary (amends AB-PF-3, AB-15a).** The axes a written part cites, for its starting vocabulary, are its metadata's category, class and audience roles, a control loop's `strategy` (loop-strategy) and a memory's retained and excluded content classes (memory-content-class). The `starting_vocabulary_missing` reason names all five.
+- **AB-15e Loop modes by identifier.** A control loop's `modes` name working modes by identifier, as the profile's `allowedOperatingModes` does. When fixed code writes a control loop (sent, or carried by a fix), each mode entry that is not an identifier (does not begin `urn:`) is replaced by the identifier of the run's one working mode whose identifier's last segment equals it, compared without case; the run's working modes are those sent in the round, those of earlier rounds and, in a fix's first round, the source's. An entry no mode or several modes match is left as written, for the checks to report.
+- **AB-16a The checks are the install's (amends AB-16a).** Step 2 reads the run's folder as written — the Ordin format twice, the second time with the vocabulary the first read found, as the Catalogue Service reads a *My agents* commit — and the program's `PartChecks` runs the Checker's `check_as_ingested` over those parts: the folder's own vocabulary, stage one on every part, the cross-checks and the ingest rules of a repository read. Each finding of severity failure is one `CheckFailure`; a finding on a Vocabulary part the round did not send is not the builder's to correct and is left out. The service names a failure's part as the plan does, looking in this round's parts, then the earlier rounds'. `Improve`, which writes nothing in step 1, checks the round's parts as before.
+- **AB-MY-4 A refusal says why.** A catalogue refusal of **Add to my agents** is `AUTHR_FIELDS_INVALID { at: "agent", reason }` with `reason` the catalogue's detail (its code only when there is no detail); for a withheld agent the detail is "<part name>: <Checker's reason>" (CatalogueService CAT-MY-5). The Service API's `authoring.add_to_my_agents` gives that refusal the message `desktop-builder-add-refused` — en-GB "Ordin couldn't add it: { $reason }" — in place of the code's sentence; the code is unchanged.
+
+```gherkin
+Feature: A run that passes installs (AB-15e, AB-16a, AB-MY-4)
+  Scenario: Happy path — a reactive loop naming its mode by name
+    Given a build run with strategy reactive whose control loop names its mode "work"
+    When the parts are written
+    Then the loop names the mode's identifier, the folder carries the loop-strategy vocabulary,
+    And the folder's checks report neither sync_unknown_loop_strategy nor sync_control_loop_mode_escape
+  Scenario: Error — a loop that escapes the profile's modes
+    Given a build run whose control loop enters a mode the profile does not allow
+    When the parts are written and checked
+    Then the round has a failing check sync_control_loop_mode_escape and the run does not pass
+  Scenario: Error — Add to my agents is refused
+    Given the catalogue withholds the added agent
+    When Add to my agents is pressed
+    Then the screen says "Ordin couldn't add it:" followed by the part's name and the reason
+```

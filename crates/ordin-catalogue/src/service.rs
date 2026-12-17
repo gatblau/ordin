@@ -95,6 +95,20 @@ pub(crate) struct Inner {
     /// The rows of one team source share one clone (CAT-TA-6): their fetches take this lock,
     /// keyed by the clone's path, one at a time.
     pub clone_locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    /// The parts the last ingest of each repository withheld (CAT-MY-5).
+    pub withheld: Mutex<HashMap<AgentRepositoryId, Vec<Withheld>>>,
+}
+
+/// A part the last ingest of a repository did not offer, and why (CAT-MY-5).
+#[derive(Debug, Clone)]
+pub(crate) struct Withheld {
+    pub kind: ordin_agent_model::PartKind,
+    pub identifier: String,
+    pub name: String,
+    /// The reason code stored with the part.
+    pub reason: String,
+    /// The Checker's own words, when a finding withheld it.
+    pub detail: Option<String>,
 }
 
 /// The Catalogue Service. Cloning is cheap; every clone is the same service, so one clone can be
@@ -122,6 +136,7 @@ impl CatalogueService {
                 backoff: Mutex::new(HashMap::new()),
                 pending_health: Mutex::new(HashMap::new()),
                 clone_locks: Mutex::new(HashMap::new()),
+                withheld: Mutex::new(HashMap::new()),
             }),
         }
     }

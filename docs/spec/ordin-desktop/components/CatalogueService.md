@@ -1779,3 +1779,16 @@ Feature: Catalogue Service — My agents (CAT-MY)
     Then the call fails with CAT_LOCAL_AGENT_INVALID and nothing is committed
 ```
 
+
+## Amendment 2026-12-17 — A withheld agent is refused with its reason (CAT-MY-5; amends CAT-MY-3) (user decision 2026-12-17: a passed builder run was refused by **Add to my agents** with no reason shown; Approved 2026-12-17)
+
+- **CAT-MY-5 A withheld agent is not added.** After `add_local_agent` commits and ingests the folder, when the read did not offer the added WorkspaceProfile, the call resets *My agents* to the commit it held before, ingests it again, and fails with `CAT_LOCAL_AGENT_INVALID` (not retryable). The detail names the parts of the added folder a Checker finding withheld, each as "<part name>: <the finding's detail>" (the identifier when the part has no name), at most three joined by "; "; when no part of the folder carries a finding, it is "<profile name>: <the profile's reason>". The ingest keeps, for each repository, the parts its last read withheld with the reason code and, when a Checker finding withheld the part, the finding's detail; nothing about this is stored in the datastore.
+
+```gherkin
+Feature: Catalogue Service — a withheld agent (CAT-MY-5)
+  Scenario: Error — the agent's control loop names an unknown strategy
+    Given a folder whose agent's control loop has a strategy no vocabulary in the folder holds
+    When add_local_agent is called
+    Then the call fails with CAT_LOCAL_AGENT_INVALID, the detail starts with the loop's name and gives the Checker's reason
+    And My agents holds only what it held before
+```

@@ -50,6 +50,24 @@ pub trait PartChecks: Send + Sync {
     ) -> Result<Vec<CheckFailure>, AuthoringError>;
 }
 
+/// AB-16a: the Checker over a written folder's parts, as the Catalogue Service's read of a repository
+/// holding them checks them (`Checker::check_as_ingested`): the folder's own vocabulary, stage one on
+/// every part, the cross-checks and the ingest rules. Each finding of severity failure is one
+/// `CheckFailure`, so a run that passes is never refused by *My agents* (AB-MY-4).
+// spec: ordin-desktop/components/AuthoringService#AB-16a
+// spec: ordin-desktop/components/AuthoringService#AB-MY-4
+pub fn ingest_check_failures(parts: &[ModelPart]) -> Vec<CheckFailure> {
+    ordin_checker::Checker::check_as_ingested(parts)
+        .into_iter()
+        .filter(|f| f.severity == ordin_checker::Severity::Failure)
+        .map(|f| CheckFailure {
+            part: f.part_identifier.unwrap_or_default(),
+            check: f.code,
+            detail: f.detail,
+        })
+        .collect()
+}
+
 /// AB-MY-1: *My agents* and the workspace's agents, as the program gives them (CatalogueService.md
 /// CAT-MY-3; the Package Catalogue's `add`). A catalogue refusal is `AUTHR_FIELDS_INVALID` at
 /// `agent` with its code and detail; a failed write is `AUTHR_STORE_FAILED`.
@@ -607,12 +625,14 @@ impl BuilderRuns {
         declined: Vec<Declined>,
     ) -> Result<BuilderRunView, AuthoringError> {
         let head = self.head(id).await?;
+        let modes = self.working_modes(&head, &parts).await?;
         for part in &mut parts {
             crate::profile::fill_owner(&mut part.fields);
             if part.kind == PartKind::ControlLoop {
                 if let Some(strategy) = head.strategy {
                     crate::profile::fill_strategy(&mut part.fields, strategy);
                 }
+                crate::profile::fill_modes(&mut part.fields, &modes);
             }
         }
         if head.status != RunStatus::Drafting || head.detail.cold_review {
@@ -766,6 +786,19 @@ impl BuilderRuns {
                                 .part_from_fields(part.kind, &fields)
                                 .map_err(|_| AuthoringError::StoreFailed)?
                         }
+                        // AB-15e: a carried control loop names its modes by identifier too.
+                        (_, PartKind::ControlLoop) => {
+                            let before = fields.clone();
+                            crate::profile::fill_modes(&mut fields, &modes);
+                            if fields == before {
+                                part
+                            } else {
+                                self.deps
+                                    .model
+                                    .part_from_fields(part.kind, &fields)
+                                    .map_err(|_| AuthoringError::StoreFailed)?
+                            }
+                        }
                         _ => part,
                     };
                     carried.push(SubmittedPart {
@@ -801,12 +834,21 @@ impl BuilderRuns {
             // spec: ordin-desktop/components/AuthoringService#AB-PF-4
             starting = vocabulary;
         }
+        // AB-16a: the checks read the folder as written, as *My agents* reads it on install: every
+        // part of every round and only the vocabulary the folder carries.
+        let written = if head.operation == BuilderOperation::Improve {
+            None
+        } else {
+            Some(self.read_written(&head.folder)?)
+        };
+        let earlier = self.latest_parts(id).await?;
         let mut failing = self.fixed_checks(&head, &parts).await?;
         // The Checker names a part by its identifier; a verdict names it as the plan does. A finding
         // on the profile, which fixed code composes, belongs to the system role it is built around.
         let planned_name = |identifier: &str| -> String {
             if let Some(p) = parts
                 .iter()
+                .chain(earlier.iter())
                 .find(|p| p.fields["metadata"]["id"].as_str() == Some(identifier))
             {
                 return p.part.clone();
@@ -824,12 +866,18 @@ impl BuilderRuns {
                 _ => identifier.to_owned(),
             }
         };
-        let mut checked = models.clone();
-        checked.extend(
-            starting
-                .into_iter()
-                .filter(|v| !models.iter().any(|m| m.manifest.metadata.id == v.manifest.metadata.id)),
-        );
+        let checked = match written {
+            Some(written) => written,
+            None => {
+                let mut checked = models.clone();
+                checked.extend(starting.into_iter().filter(|v| {
+                    !models
+                        .iter()
+                        .any(|m| m.manifest.metadata.id == v.manifest.metadata.id)
+                }));
+                checked
+            }
+        };
         for f in self.deps.checks.check(&head.folder, &checked).await? {
             // A finding on a starting vocabulary part is not the builder's to correct.
             if starting_id(&checked, &models, &f.part) {
@@ -1434,8 +1482,10 @@ impl BuilderRuns {
         };
         let report = self.report(&head, &verdicts, &waivers, &removed).await?;
         let current = if head.status == RunStatus::Drafting
-            && matches!(head.operation, BuilderOperation::Fix | BuilderOperation::Improve)
-        {
+            && matches!(
+                head.operation,
+                BuilderOperation::Fix | BuilderOperation::Improve
+            ) {
             self.current_parts(&head).await?
         } else {
             Vec::new()
@@ -1535,6 +1585,71 @@ impl BuilderRuns {
     }
 
     /// The parts of a source folder, the paths no part took, and their text (Import keeps it).
+    /// The run's folder as written, read as the Catalogue Service reads a *My agents* commit: the
+    /// Ordin format twice, the second time with the vocabulary the first read found.
+    // spec: ordin-desktop/components/AuthoringService#AB-16a
+    fn read_written(&self, folder: &Path) -> Result<Vec<ModelPart>, AuthoringError> {
+        let tree = read_folder(folder)?;
+        let plugin = self.deps.formats.get(ordin_format_plugins::FormatId::Ordin);
+        let request = |vocabulary| ReadRequest {
+            publisher: "local".to_owned(),
+            vocabulary,
+            source_label: "builder run".to_owned(),
+        };
+        let unreadable = |e: FormatError| {
+            tracing::error!(
+                component = "authoring",
+                code = e.code(),
+                "authoring.written_unreadable"
+            );
+            AuthoringError::StoreFailed
+        };
+        let first = plugin
+            .read(&tree, &request(VocabularySet::default()))
+            .map_err(unreadable)?;
+        let vocabularies: Vec<&ModelPart> = first
+            .parts
+            .iter()
+            .filter(|p| p.kind == PartKind::Vocabulary)
+            .collect();
+        let vocabulary = VocabularySet::from_parts(&vocabularies).unwrap_or_default();
+        Ok(plugin
+            .read(&tree, &request(vocabulary))
+            .map_err(unreadable)?
+            .parts)
+    }
+
+    /// The identifiers of the run's working modes: those sent now, those of earlier rounds, and, in
+    /// a fix's first round, the source's.
+    async fn working_modes(
+        &self,
+        head: &Head,
+        parts: &[SubmittedPart],
+    ) -> Result<Vec<String>, AuthoringError> {
+        let mut out: Vec<String> = parts
+            .iter()
+            .chain(self.latest_parts(head.id).await?.iter())
+            .filter(|p| p.kind == PartKind::OperatingMode)
+            .filter_map(|p| p.fields["metadata"]["id"].as_str().map(str::to_owned))
+            .collect();
+        if head.operation == BuilderOperation::Fix && head.round == 1 {
+            if let Some(path) = head.source.as_deref() {
+                if let Ok(source) = self.read_source(Path::new(path.trim())) {
+                    out.extend(
+                        source
+                            .parts
+                            .iter()
+                            .filter(|p| p.kind == PartKind::OperatingMode)
+                            .map(|p| p.manifest.metadata.id.clone()),
+                    );
+                }
+            }
+        }
+        out.sort();
+        out.dedup();
+        Ok(out)
+    }
+
     pub(crate) fn read_source(&self, path: &Path) -> Result<SourceRead, AuthoringError> {
         let tree = read_folder(path)?;
         if tree.0.is_empty() {
@@ -2142,6 +2257,8 @@ async fn insert_part(
 
 /// True when `id` names a part that was checked only as the starting vocabulary.
 fn starting_id(checked: &[ModelPart], models: &[ModelPart], id: &str) -> bool {
-    checked.iter().any(|c| c.manifest.metadata.id == id)
+    checked
+        .iter()
+        .any(|c| c.manifest.metadata.id == id && c.kind == PartKind::Vocabulary)
         && !models.iter().any(|m| m.manifest.metadata.id == id)
 }

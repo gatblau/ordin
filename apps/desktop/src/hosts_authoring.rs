@@ -16,7 +16,7 @@ use ordin_authoring::{
     PartChecks, ResultsFolders, StartingVocabulary,
 };
 use ordin_catalogue::CatalogueService;
-use ordin_checker::{Checker, Severity};
+use ordin_checker::Checker;
 use ordin_files::FileService;
 use ordin_package_catalogue::PackageCatalogue;
 use ordin_types::WorkspaceId;
@@ -153,7 +153,7 @@ impl ResultsFolders for DesktopResultsFolders {
 
 /// `LocalAgents` over the Catalogue Service's *My agents* (CatalogueService.md CAT-MY-3, CAT-MY-4)
 /// and the Package Catalogue's `add` (AuthoringService.md AB-MY-1). A catalogue refusal is
-/// `AUTHR_FIELDS_INVALID` at `agent` with its code and detail; a retryable failure (a write that
+/// `AUTHR_FIELDS_INVALID` at `agent` with its detail (its code when it has none); a retryable failure (a write that
 /// failed) is `AUTHR_STORE_FAILED`. An add the Package Catalogue answers with anything but a ready
 /// agent, or with the agent already in the workspace (whose update it then offers), is `None`: the
 /// person finishes it on the agent's page.
@@ -173,10 +173,11 @@ fn local_failure(code: &str, retryable: bool, detail: &str) -> AuthoringError {
     }
     AuthoringError::FieldsInvalidAt {
         at: "agent".to_owned(),
+        // AB-MY-4: the detail is what the person reads; the code only when there is none.
         reason: if detail.is_empty() {
             code.to_owned()
         } else {
-            format!("{code}: {detail}")
+            detail.to_owned()
         },
     }
 }
@@ -218,9 +219,10 @@ impl LocalAgents for DesktopLocalAgents {
     }
 }
 
-/// `PartChecks` over the Checker: each written part goes through `check_part` with the vocabulary the
-/// round's own vocabulary parts declare; a failure-severity finding fails the part on that check.
+/// `PartChecks` over the Checker: the written folder's parts checked as the catalogue's read of
+/// *My agents* checks them (`ordin_authoring::ingest_check_failures`), so a run that passes installs.
 // spec: ordin-desktop/components/AuthoringService#AB-16a
+// spec: ordin-desktop/components/AuthoringService#AB-MY-4
 pub struct DesktopPartChecks {
     pub checker: Arc<Checker>,
 }
@@ -232,26 +234,7 @@ impl PartChecks for DesktopPartChecks {
         _folder: &Path,
         parts: &[ModelPart],
     ) -> Result<Vec<CheckFailure>, AuthoringError> {
-        let vocabularies: Vec<&ModelPart> = parts
-            .iter()
-            .filter(|p| p.kind == PartKind::Vocabulary)
-            .collect();
-        let vocabulary = VocabularySet::from_parts(&vocabularies).unwrap_or_default();
-        let mut failing = Vec::new();
-        for part in parts {
-            for finding in self.checker.check_part(part, &vocabulary) {
-                if finding.severity == Severity::Failure {
-                    failing.push(CheckFailure {
-                        part: finding
-                            .part_identifier
-                            .unwrap_or_else(|| part.manifest.metadata.id.clone()),
-                        check: finding.code,
-                        detail: finding.detail,
-                    });
-                }
-            }
-        }
-        Ok(failing)
+        Ok(ordin_authoring::ingest_check_failures(parts))
     }
 }
 

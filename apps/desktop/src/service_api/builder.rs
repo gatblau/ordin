@@ -31,6 +31,29 @@ mod built {
             self.refuse(error.code(), None)
         }
 
+        /// AB-MY-4: a refusal of **Add to my agents** says why in the person's words — "Ordin
+        /// couldn't add it: <part>: <reason>" — with the reason the catalogue gave; any other
+        /// error is the Authoring Service's as usual.
+        // spec: ordin-desktop/components/AuthoringService#AB-MY-4
+        fn add_refused(&self, error: AuthoringError) -> ServiceError {
+            let AuthoringError::FieldsInvalidAt { at, reason } = &error else {
+                return self.authoring_error(error);
+            };
+            let mut refused = self.refuse(error.code(), None);
+            if at == "agent" && !reason.trim().is_empty() {
+                if let Some(localisation) = &self.modules.localisation {
+                    refused.message = localisation.message(
+                        ordin_localisation::id::DESKTOP_BUILDER_ADD_REFUSED,
+                        &ordin_localisation::MessageArgs::new().with(
+                            "reason",
+                            ordin_localisation::ArgValue::Text(reason.trim().to_owned()),
+                        ),
+                    );
+                }
+            }
+            refused
+        }
+
         // spec: ordin-desktop/components/ServiceApi#SVC-AB-1
         pub(crate) async fn ab_descriptions(
             &self,
@@ -231,7 +254,7 @@ mod built {
                 .runs
                 .add_to_my_agents(RunId(input.run_id.0), input.workspace_id)
                 .await
-                .map_err(|e| self.authoring_error(e))?;
+                .map_err(|e| self.add_refused(e))?;
             Ok(api::AddedAgent {
                 agent: added.agent,
                 instance: added.instance,

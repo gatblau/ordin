@@ -58,6 +58,8 @@ struct Candidate {
     body: String,
     uses: Vec<PartId>,
     lifecycle: Option<(String, LifecycleDraft)>,
+    /// The Checker's own words for the finding that withheld the part, when one did.
+    detail: Option<String>,
 }
 
 /// True for a WorkspaceProfile whose `metadata.usage` is `sub-agent-only` (AM-SA-2).
@@ -83,6 +85,14 @@ impl Candidate {
         if self.offered {
             self.offered = false;
             self.reason = Some(reason.to_owned());
+        }
+    }
+
+    /// As `mark`, keeping the Checker's reason for the person (CAT-MY-5).
+    fn mark_because(&mut self, reason: &str, detail: &str) {
+        if self.offered {
+            self.mark(reason);
+            self.detail = (!detail.trim().is_empty()).then(|| detail.to_owned());
         }
     }
 }
@@ -389,6 +399,7 @@ impl CatalogueService {
                 body,
                 uses: Vec::new(),
                 lifecycle: None,
+                detail: None,
                 model,
             };
             if status_error
@@ -483,7 +494,7 @@ impl CatalogueService {
             match &finding.part_identifier {
                 Some(id) => {
                     for candidate in candidates.iter_mut().filter(|c| c.identifier() == id) {
-                        candidate.mark(&finding.code);
+                        candidate.mark_because(&finding.code, &finding.detail);
                     }
                 }
                 None => return Ok(IngestEnd::Refused("CAT_CHECK_FAILED".to_owned())),
@@ -653,6 +664,24 @@ impl CatalogueService {
                 return Err(error);
             }
         };
+        // CAT-MY-5: what withheld each part, kept for the caller that added it.
+        // spec: ordin-desktop/components/CatalogueService#CAT-MY-5
+        let withheld: Vec<crate::service::Withheld> = candidates
+            .iter()
+            .filter(|c| !c.offered)
+            .map(|c| crate::service::Withheld {
+                kind: c.model.kind,
+                identifier: c.identifier().to_owned(),
+                name: c.model.manifest.metadata.name.clone(),
+                reason: c.reason.clone().unwrap_or_default(),
+                detail: c.detail.clone(),
+            })
+            .collect();
+        self.inner
+            .withheld
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .insert(row.id, withheld);
         // §D9.
         self.notify(CatalogueNotice::RepositoryUpdated {
             agent_repository_id: row.id,

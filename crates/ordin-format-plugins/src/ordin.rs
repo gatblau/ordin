@@ -176,7 +176,10 @@ pub(crate) fn emit_part(
     Ok(out)
 }
 
-/// The axes a part cites through `metadata.category`, `metadata.class` and `metadata.audience.roles`.
+/// The axes a part cites through `metadata.category`, `metadata.class` and `metadata.audience.roles`,
+/// and through its body: a control loop's `strategy` and a memory's content classes. The Checker
+/// reads every one of them against the vocabulary of the tree it checks, so each travels with the
+/// part.
 fn cited_axes(part: &ModelPart) -> Vec<VocabularyAxis> {
     let meta = &part.manifest.metadata;
     let mut axes = Vec::new();
@@ -189,6 +192,20 @@ fn cited_axes(part: &ModelPart) -> Vec<VocabularyAxis> {
     }
     if meta.audience.roles.iter().any(|role| role != IMPORTED_TERM) {
         axes.push(VocabularyAxis::AudienceRole);
+    }
+    if part.kind == PartKind::ControlLoop {
+        if let Ok(Some(spec)) = part.manifest.control_loop() {
+            if !spec.strategy.trim().is_empty() {
+                axes.push(VocabularyAxis::LoopStrategy);
+            }
+        }
+    }
+    if part.kind == PartKind::Memory {
+        if let Ok(Some(contract)) = part.manifest.memory_contract() {
+            if !contract.retains.is_empty() || !contract.excludes.is_empty() {
+                axes.push(VocabularyAxis::MemoryContentClass);
+            }
+        }
     }
     axes
 }

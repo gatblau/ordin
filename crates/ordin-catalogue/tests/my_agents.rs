@@ -42,15 +42,14 @@ fn clone_of(env: &Env) -> PathBuf {
 async fn happy_path_a_built_agent_is_added() {
     let env = Env::new(&[]).await;
     let folder = run_folder(&env, "one", &agents_repo(&["deep-research"]));
-    let part = env
-        .service
-        .add_local_agent(&folder)
-        .await
-        .expect("added");
+    let part = env.service.add_local_agent(&folder).await.expect("added");
     let repo = env.service.my_agents().await.expect("my agents");
     assert_eq!(repo.source, RepositorySource::Local);
     assert_eq!(repo.display_name, "My agents");
-    assert_eq!((repo.host.as_str(), repo.repository.as_str()), ("local", "my-agents"));
+    assert_eq!(
+        (repo.host.as_str(), repo.repository.as_str()),
+        ("local", "my-agents")
+    );
     assert_eq!(repo.protected_branch, "main");
     assert_eq!(repo.format, AgentFormat::Ordin);
     assert_eq!(repo.state, AgentRepositoryState::Cloned);
@@ -118,7 +117,10 @@ async fn edge_the_same_agent_again() {
         .part
         .commit;
     let mut files = agents_repo(&[]);
-    let (path, bytes) = agent_file("deep-research", "Deep research reads sources. It writes a report.");
+    let (path, bytes) = agent_file(
+        "deep-research",
+        "Deep research reads sources. It writes a report.",
+    );
     files.insert(path, bytes);
     let folder = run_folder(&env, "second", &files);
     env.service.add_local_agent(&folder).await.expect("second");
@@ -168,7 +170,8 @@ async fn error_a_part_the_format_refuses_is_named() {
     let mut files = agents_repo(&["deep-research"]);
     files.insert(
         "models/@acme/rules/broken.md".to_owned(),
-        b"---\napiVersion: ai.enterprise/v1\nkind: rule\nmetadata: [not, a, map]\n---\nBody.\n".to_vec(),
+        b"---\napiVersion: ai.enterprise/v1\nkind: rule\nmetadata: [not, a, map]\n---\nBody.\n"
+            .to_vec(),
     );
     let folder = run_folder(&env, "broken", &files);
     let error = env
@@ -177,7 +180,57 @@ async fn error_a_part_the_format_refuses_is_named() {
         .await
         .expect_err("refused part");
     assert_eq!(error.code, "CAT_LOCAL_AGENT_INVALID");
-    assert!(error.detail.contains("models/@acme/rules/broken"), "{}", error.detail);
+    assert!(
+        error.detail.contains("models/@acme/rules/broken"),
+        "{}",
+        error.detail
+    );
+}
+
+// The failure of 2026-12-17: the agent's control loop names a strategy the folder has no
+// vocabulary for. The add is refused with the part and the Checker's reason, and *My agents* is
+// left as it was.
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-5
+#[tokio::test(flavor = "multi_thread")]
+async fn error_a_withheld_agent_is_refused_with_the_part_and_its_reason() {
+    let env = Env::new(&[]).await;
+    let mut files = agents_repo(&[]);
+    files.insert(
+        "models/@acme/workspaces/deep-research/workspace-profile.yaml".to_owned(),
+        yaml(
+            "workspace-profile",
+            AGENT,
+            "Deep research",
+            &format!("  description: Deep research reads sources. It writes a report.\n{DESCRIPTIVE}"),
+            &format!(
+                "systemRole: {ROLE_ID}\ndefaultRules:\n  - {TONE_ID}\ncontrolLoop: urn:ordin:acme:loops:research\n"
+            ),
+        )
+        .into_bytes(),
+    );
+    files.insert(
+        "models/@acme/loops/research.md".to_owned(),
+        b"---\napiVersion: ai.enterprise/v1\nkind: control-loop\nmetadata:\n  id: urn:ordin:acme:loops:research\n  name: Research loop\n  version: 1.0.0\n  owner: legal-ops\n  description: One research run.\nstrategy: no-such-strategy\ntrigger: human-pulled\n---\n# Control loop\n".to_vec(),
+    );
+    let folder = run_folder(&env, "withheld", &files);
+    let error = env
+        .service
+        .add_local_agent(&folder)
+        .await
+        .expect_err("withheld");
+    assert_eq!(error.code, "CAT_LOCAL_AGENT_INVALID");
+    assert!(
+        error.detail.starts_with("Research loop: "),
+        "{}",
+        error.detail
+    );
+    assert!(
+        error.detail.contains("no-such-strategy"),
+        "{}",
+        error.detail
+    );
+    // Only the empty first commit is left.
+    assert_eq!(commits(&clone_of(&env)), 1);
 }
 
 // spec: ordin-desktop/components/CatalogueService#CAT-MY-3

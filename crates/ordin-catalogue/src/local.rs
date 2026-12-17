@@ -143,7 +143,7 @@ impl CatalogueService {
                 .await
                 .map_err(|e| write_failed(e.to_string()))??
         };
-        let (identifier, version, name) = self.one_profile(&files)?;
+        let (identifier, version, name, in_folder) = self.one_profile(&files)?;
         let repository = self.my_agents().await?;
         let lock = self.lock_for(repository.id);
         let _held = lock.lock().await;
@@ -182,6 +182,23 @@ impl CatalogueService {
             back.map_err(write_failed)?;
             return Err(invalid(format!("commit {committed} was refused: {reason}")));
         }
+        // CAT-MY-5: an agent the read withholds is not added; the refusal names the parts that
+        // withheld it and the Checker's reason, and *My agents* goes back to what it held.
+        // spec: ordin-desktop/components/CatalogueService#CAT-MY-5
+        if let Some(reason) = self.withheld_reason(repository.id, &identifier, &in_folder) {
+            let back = {
+                let clone = clone.clone();
+                tokio::task::spawn_blocking(move || {
+                    git::reset_branch(&clone, LOCAL_BRANCH, &before)
+                })
+                .await
+                .map_err(|e| write_failed(e.to_string()))?
+            };
+            back.map_err(write_failed)?;
+            let row = self.repo(repository.id).await?;
+            let _ = self.fetch_and_ingest(&row).await;
+            return Err(invalid(reason));
+        }
         let found = sqlx::query(
             "SELECT id FROM parts WHERE agent_repository_id = ?1 AND kind = 'WorkspaceProfile' \
              AND identifier = ?2 AND version = ?3 AND \"commit\" = ?4",
@@ -209,12 +226,60 @@ impl CatalogueService {
         Ok(id)
     }
 
+    /// CAT-MY-5: when the last read of *My agents* withheld the WorkspaceProfile `profile`, the
+    /// parts of the added folder the Checker withheld, each as "<name>: <reason>" (at most three,
+    /// joined by "; "), else the profile's own reason.
+    fn withheld_reason(
+        &self,
+        repository: AgentRepositoryId,
+        profile: &str,
+        in_folder: &[String],
+    ) -> Option<String> {
+        let withheld = self
+            .inner
+            .withheld
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(&repository)
+            .cloned()
+            .unwrap_or_default();
+        let root = withheld
+            .iter()
+            .find(|w| w.kind == PartKind::WorkspaceProfile && w.identifier == profile)?;
+        let named = |name: &str, identifier: &str| {
+            if name.trim().is_empty() {
+                identifier.to_owned()
+            } else {
+                name.to_owned()
+            }
+        };
+        let causes: Vec<String> = withheld
+            .iter()
+            .filter(|w| in_folder.contains(&w.identifier))
+            .filter_map(|w| {
+                w.detail
+                    .as_ref()
+                    .map(|d| format!("{}: {d}", named(&w.name, &w.identifier)))
+            })
+            .take(3)
+            .collect();
+        Some(if causes.is_empty() {
+            format!(
+                "{}: {}",
+                named(&root.name, &root.identifier),
+                root.detail.as_deref().unwrap_or(&root.reason)
+            )
+        } else {
+            causes.join("; ")
+        })
+    }
+
     /// CAT-MY-3: the files hold exactly one WorkspaceProfile and no part the format refuses.
-    /// Returns its identifier, version and name.
+    /// Returns its identifier, version and name, and the identifier of every part read.
     fn one_profile(
         &self,
         files: &BTreeMap<String, Vec<u8>>,
-    ) -> Result<(String, String, String), CatalogueError> {
+    ) -> Result<(String, String, String, Vec<String>), CatalogueError> {
         let tree = SourceTree(files.clone());
         let plugin = self.inner.deps.formats.get(FormatId::Ordin);
         let request = |vocabulary| ReadRequest {
@@ -260,7 +325,17 @@ impl CatalogueService {
         } else {
             metadata.name.clone()
         };
-        Ok((metadata.id.clone(), metadata.version.clone(), name))
+        let in_folder = outcome
+            .parts
+            .iter()
+            .map(|p| p.manifest.metadata.id.clone())
+            .collect();
+        Ok((
+            metadata.id.clone(),
+            metadata.version.clone(),
+            name,
+            in_folder,
+        ))
     }
 }
 

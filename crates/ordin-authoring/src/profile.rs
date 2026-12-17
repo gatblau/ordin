@@ -74,6 +74,40 @@ pub(crate) fn fill_strategy(fields: &mut Value, strategy: LoopStrategy) {
     }
 }
 
+/// A control loop names the working modes it enters by their identifiers, as the profile's
+/// `allowedOperatingModes` does. Fixed code replaces each mode the builder wrote by a short name
+/// (`work`) with the identifier of the run's one working mode whose identifier ends in that name,
+/// compared without case; a name no working mode or several match is left for the checks to report.
+// spec: ordin-desktop/components/AuthoringService#AB-15e
+pub(crate) fn fill_modes(fields: &mut Value, modes: &[String]) {
+    let Some(entries) = fields
+        .get_mut("spec")
+        .and_then(|spec| spec.get_mut("modes"))
+        .and_then(Value::as_array_mut)
+    else {
+        return;
+    };
+    for entry in entries.iter_mut() {
+        let Some(name) = entry.as_str().map(str::trim) else {
+            continue;
+        };
+        if name.is_empty() || name.starts_with("urn:") {
+            continue;
+        }
+        let matching: Vec<&String> = modes
+            .iter()
+            .filter(|id| {
+                id.rsplit(':')
+                    .next()
+                    .is_some_and(|last| last.eq_ignore_ascii_case(name))
+            })
+            .collect();
+        if let [only] = matching.as_slice() {
+            *entry = json!(only);
+        }
+    }
+}
+
 /// One written part, as the profile lists it.
 pub(crate) struct Member {
     pub kind: PartKind,

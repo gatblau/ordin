@@ -23,10 +23,10 @@ pub use interview::{
 pub use render::render;
 pub use rules::{CheckEntry, CriterionEntry, PlannedPart, StoredVerdict};
 pub use runs::{
-    AddedAgent, BuilderRunSummary, BuilderRunView, BuilderRuns, BuilderRunsDeps, CheckFailure,
-    Declined, Element, LocalAgents, PartChecks, ProposalEntry, Redraft, Removed, RemovedReason, ReviewPackage,
-    StartingVocabulary, SubmittedPart, SubmittedVerdict, AGENT, COLD_REVIEW_ROUNDS, DESCRIPTION,
-    REPORT_FILE,
+    ingest_check_failures, AddedAgent, BuilderRunSummary, BuilderRunView, BuilderRuns,
+    BuilderRunsDeps, CheckFailure, Declined, Element, LocalAgents, PartChecks, ProposalEntry,
+    Redraft, Removed, RemovedReason, ReviewPackage, StartingVocabulary, SubmittedPart,
+    SubmittedVerdict, AGENT, COLD_REVIEW_ROUNDS, DESCRIPTION, REPORT_FILE,
 };
 pub use secrets::{remove_secrets, SECRET_REMOVED};
 pub use tools::{

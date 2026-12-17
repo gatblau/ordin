@@ -15,3 +15,6 @@ notification-question-title = { $coordinator } has a question
 notification-on-server = { $text } · On { $server }
 # OrdinDesktop.md DSK-REC-51: under a conversation found by search.
 goto-conversation-detail = Started { $date } · { $count } messages
+# Add to my agents refused (AuthoringService.md AB-MY-4); `$reason` names the part and why, as the
+# catalogue gave it.
+desktop-builder-add-refused = Ordin couldn't add it: { $reason }

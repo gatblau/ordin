@@ -2,4 +2,5 @@
 
 mod acceptance;
 mod error_table;
+mod ingested;
 mod support;

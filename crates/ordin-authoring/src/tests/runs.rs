@@ -1176,7 +1176,9 @@ async fn a_failing_check_reads_the_workspace_vocabulary_and_gives_its_reason() {
         .iter()
         .find(|c| c.criterion == "check:probe")
         .expect("the probe fails");
-    assert_eq!(probe.feedback, "checked with 2 vocabulary parts");
+    // The written folder's vocabulary: the category, audience-role and loop-strategy axes its
+    // parts cite.
+    assert_eq!(probe.feedback, "checked with 3 vocabulary parts");
 }
 
 // spec: ordin-desktop/components/AuthoringService#AB-PF-5
@@ -1260,7 +1262,10 @@ async fn error_add_to_my_agents_before_the_run_passed() {
         .await
         .unwrap_err();
     assert_eq!(error.code(), "AUTHR_RUN_NOT_SETTLED");
-    assert!(r.env.my_agents.added.lock().unwrap().is_empty(), "nothing is written");
+    assert!(
+        r.env.my_agents.added.lock().unwrap().is_empty(),
+        "nothing is written"
+    );
 }
 
 // spec: ordin-desktop/components/AuthoringService#AB-MY-1
@@ -1524,4 +1529,175 @@ async fn a_fix_that_gives_the_role_web_access_gives_it_to_the_profile() {
         .expect("a profile");
     assert_eq!(profile["spec"]["webSearch"], json!(true));
     assert_eq!(profile["spec"]["webReading"], json!(true));
+}
+
+// ---- AB-15e, AB-16a, AB-MY-4: a run that passes installs ----
+
+/// The written folder's parts, as *My agents* reads them.
+fn written(folder: &str) -> Vec<ordin_agent_model::ModelPart> {
+    built_parts(std::path::Path::new(folder))
+}
+
+fn failing_codes(parts: &[ordin_agent_model::ModelPart]) -> Vec<String> {
+    crate::ingest_check_failures(parts)
+        .into_iter()
+        .map(|f| f.check)
+        .collect()
+}
+
+/// The plan's working mode and the last segment of its identifier.
+fn a_mode(view: &BuilderRunView) -> (String, String) {
+    let planned = view
+        .plan
+        .iter()
+        .find(|p| p.kind == PartKind::OperatingMode)
+        .expect("a working mode");
+    let id = part(planned.kind, &planned.name).fields["metadata"]["id"]
+        .as_str()
+        .expect("an id")
+        .to_owned();
+    let short = id.rsplit(':').next().expect("a segment").to_owned();
+    (id, short)
+}
+
+// The failure of 2026-12-17: a loop with strategy `reactive` that names its mode `work`. Fixed code
+// writes the loop-strategy vocabulary with it and the mode's identifier in the loop, so the folder
+// reads as *My agents* reads it with neither finding.
+// spec: ordin-desktop/components/AuthoringService#AB-15e
+// spec: ordin-desktop/components/AuthoringService#AB-MY-4
+#[tokio::test]
+async fn a_reactive_loop_naming_its_mode_by_name_installs_cleanly() {
+    let r = Runs::new().await;
+    let id = r.complete_role("Deep research", &[]).await;
+    let run = r.build(id).await;
+    assert_eq!(run.strategy, Some(LoopStrategy::SinglePass));
+    let (mode_id, short) = a_mode(&run);
+    let parts: Vec<SubmittedPart> = run
+        .plan
+        .iter()
+        .map(|p| {
+            let mut part = part(p.kind, &p.name);
+            if p.kind == PartKind::ControlLoop {
+                part.fields["spec"]["modes"] = json!([short.to_uppercase()]);
+            }
+            part
+        })
+        .collect();
+    let reviewing = r
+        .runs
+        .submit_parts(run.id, parts, Vec::new())
+        .await
+        .expect("submit");
+    let parts = written(&reviewing.folder);
+    let control = parts
+        .iter()
+        .find(|p| p.kind == PartKind::ControlLoop)
+        .expect("a control loop");
+    let spec = control
+        .manifest
+        .control_loop()
+        .expect("reads")
+        .expect("a loop");
+    assert_eq!(spec.strategy, "reactive");
+    assert_eq!(spec.modes, vec![mode_id]);
+    assert!(parts.iter().any(|p| p.kind == PartKind::Vocabulary
+        && p.manifest.metadata.id == "urn:ordin:default:vocabulary:loop-strategy"));
+    let codes = failing_codes(&parts);
+    assert!(
+        !codes
+            .iter()
+            .any(|c| c == "sync_unknown_loop_strategy" || c == "sync_control_loop_mode_escape"),
+        "{codes:?}"
+    );
+
+    // A fix that sends the loop back with the mode by name is corrected the same way.
+    let passed = r.judge(&reviewing, &[]).await;
+    assert_eq!(passed.status, RunStatus::Passed);
+    let fix = r
+        .runs
+        .start(
+            r.env.workspace,
+            BuilderOperation::Fix,
+            None,
+            Some(passed.id.to_string()),
+            Some("Name the loop's mode.".to_owned()),
+        )
+        .await
+        .expect("start");
+    let mut control = fix
+        .current
+        .iter()
+        .find(|p| p.kind == PartKind::ControlLoop)
+        .expect("a control loop")
+        .clone();
+    control.fields["spec"]["modes"] = json!([short]);
+    let done = r
+        .runs
+        .submit_parts(fix.id, vec![control], Vec::new())
+        .await
+        .expect("submitted");
+    let parts = written(&done.folder);
+    let spec = parts
+        .iter()
+        .find(|p| p.kind == PartKind::ControlLoop)
+        .expect("a control loop")
+        .manifest
+        .control_loop()
+        .expect("reads")
+        .expect("a loop");
+    assert_eq!(spec.modes, vec![a_mode(&run).0]);
+    let codes = failing_codes(&parts);
+    assert!(
+        !codes
+            .iter()
+            .any(|c| c == "sync_unknown_loop_strategy" || c == "sync_control_loop_mode_escape"),
+        "{codes:?}"
+    );
+}
+
+// Parity: the run's checks are the install's. A loop that enters a mode the profile does not allow
+// fails the run's checks, so the run cannot pass and then be refused by *My agents*.
+// spec: ordin-desktop/components/AuthoringService#AB-16a
+#[tokio::test]
+async fn a_run_whose_parts_would_fail_the_installs_checks_does_not_pass() {
+    let env = super::Env::new().await;
+    let runs = env.runs_with_ingest_checks();
+    let r = Runs {
+        env,
+        reviewer: Arc::new(Reviewer::default()),
+        runs,
+    };
+    let id = r.complete_role("Escaping loop", &[]).await;
+    let run = r.build(id).await;
+    let parts: Vec<SubmittedPart> = run
+        .plan
+        .iter()
+        .map(|p| {
+            let mut part = part(p.kind, &p.name);
+            if p.kind == PartKind::ControlLoop {
+                part.fields["spec"]["modes"] = json!(["urn:ordin:local:modes:elsewhere"]);
+            }
+            part
+        })
+        .collect();
+    let reviewing = r
+        .runs
+        .submit_parts(run.id, parts, Vec::new())
+        .await
+        .expect("submit");
+    let package = r.runs.drafts(reviewing.id).await.expect("drafts");
+    assert!(
+        package
+            .checks
+            .iter()
+            .any(|c| c.criterion == "check:sync_control_loop_mode_escape"),
+        "{:?}",
+        package
+            .checks
+            .iter()
+            .map(|c| &c.criterion)
+            .collect::<Vec<_>>()
+    );
+    let judged = r.judge(&reviewing, &[]).await;
+    assert_ne!(judged.status, RunStatus::Passed);
 }
