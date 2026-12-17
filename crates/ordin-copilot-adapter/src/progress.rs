@@ -25,6 +25,8 @@ fn server_line(server: &str) -> Option<&'static str> {
         "work" | "ordin" => None,
         "code" => Some("Looked at the code"),
         "telegram" => Some("Worked with Telegram"),
+        "documents" => Some("Looked at the documents"),
+        "knowledge" => Some("Looked at the knowledge pages"),
         s if s.starts_with("craft_") => Some("Worked on a file in an ArtCraft app"),
         _ => Some("Used a tool"),
     }
@@ -69,6 +71,18 @@ fn authoring_lines(tool: &str) -> (&'static str, &'static str) {
     }
 }
 
+/// The server of a tool name in either MCP form when it is one of Ordin's own servers.
+fn ordin_server(tool: &str) -> Option<&str> {
+    let server = mcp_parts(tool)?.0;
+    matches!(
+        server,
+        "sandbox" | "memory" | "mail" | "work" | "ordin" | "code" | "telegram" | "documents"
+            | "knowledge"
+    )
+    .then_some(server)
+    .or_else(|| server.starts_with("craft_").then_some(server))
+}
+
 /// The line for one finished tool call; `None` where the table gives no line.
 pub(crate) fn plain_line(tool: &str, origin: &ToolOrigin) -> Option<String> {
     // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-NOW-4
@@ -78,7 +92,13 @@ pub(crate) fn plain_line(tool: &str, origin: &ToolOrigin) -> Option<String> {
     let line = match origin {
         ToolOrigin::BuiltIn => Some(built_in_line(tool)),
         ToolOrigin::OrdinMcpFront { server } => server_line(server),
-        ToolOrigin::PackageMcpServer { .. } => Some("Used one of the agent's own tools"),
+        // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-NOW-5
+        // Ordin's own servers can reach here labelled as a package's (the hook names every MCP
+        // server a package's, HR-ORIG-1), so they are known by name first.
+        ToolOrigin::PackageMcpServer { .. } => match ordin_server(tool) {
+            Some(server) => server_line(server),
+            None => Some("Used one of the agent's own tools"),
+        },
     }?;
     Some(line.to_owned())
 }
@@ -208,6 +228,9 @@ mod now_tests {
             plain_line("mcp__tools__x", &package).as_deref(),
             Some("Used one of the agent's own tools")
         );
+        // CPA-NOW-5: Ordin's own servers labelled as a package's keep their own lines.
+        assert_eq!(plain_line("mcp__work__plan", &package), None);
+        assert_eq!(plain_line("work-plan", &package), None);
     }
 
     // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-NOW-1

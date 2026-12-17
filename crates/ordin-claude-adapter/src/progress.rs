@@ -28,6 +28,8 @@ fn server_line(server: &str) -> Option<&'static str> {
         "work" | "ordin" => None,
         "code" => Some("Looked at the code"),
         "telegram" => Some("Worked with Telegram"),
+        "documents" => Some("Looked at the documents"),
+        "knowledge" => Some("Looked at the knowledge pages"),
         s if s.starts_with("craft_") => Some("Worked on a file in an ArtCraft app"),
         _ => Some("Used a tool"),
     }
@@ -77,6 +79,18 @@ fn authoring_tool(tool: &str) -> Option<&str> {
     tool.strip_prefix("mcp__authoring__")
 }
 
+/// The server of `mcp__<server>__<tool>` when it is one of Ordin's own servers.
+fn ordin_server(tool: &str) -> Option<&str> {
+    let server = tool.strip_prefix("mcp__")?.split_once("__")?.0;
+    matches!(
+        server,
+        "sandbox" | "memory" | "mail" | "work" | "ordin" | "code" | "telegram" | "documents"
+            | "knowledge"
+    )
+    .then_some(server)
+    .or_else(|| server.starts_with("craft_").then_some(server))
+}
+
 /// The line for one finished tool call; `None` where the table gives no line.
 pub(crate) fn plain_line(tool: &str, origin: &ToolOrigin, succeeded: bool) -> Option<String> {
     // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-6
@@ -84,7 +98,13 @@ pub(crate) fn plain_line(tool: &str, origin: &ToolOrigin, succeeded: bool) -> Op
     let line = authoring.or_else(|| match origin {
         ToolOrigin::BuiltIn => built_in_line(tool),
         ToolOrigin::OrdinMcpFront { server } => server_line(server),
-        ToolOrigin::PackageMcpServer { .. } => Some("Used one of the agent's own tools"),
+        // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-7
+        // Ordin's own servers can reach here labelled as a package's (the hook names every MCP
+        // server a package's, HR-ORIG-1), so they are known by name first.
+        ToolOrigin::PackageMcpServer { .. } => match ordin_server(tool) {
+            Some(server) => server_line(server),
+            None => Some("Used one of the agent's own tools"),
+        },
     })?;
     Some(if succeeded {
         line.to_owned()

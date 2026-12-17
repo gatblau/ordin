@@ -120,6 +120,12 @@ fn plain_lines_follow_the_table() {
         plain_line("Read", &built_in, false).as_deref(),
         Some("Read files (it didn't work)")
     );
+    // CLA-NOW-7: Ordin's own servers labelled as a package's keep their own lines.
+    assert_eq!(plain_line("mcp__work__plan", &package, true), None);
+    assert_eq!(
+        plain_line("mcp__memory__recall", &package, true).as_deref(),
+        Some("Checked what it remembers")
+    );
 }
 
 // CLA-NOW-6: the agent builder's tools each have their own lines, whichever origin the call has,
