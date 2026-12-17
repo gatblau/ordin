@@ -234,6 +234,36 @@ mod built {
             })
         }
 
+        /// **Show in folder** (SVC-AB-10): the Authoring Service's folder of the workspace's run
+        /// (AB-SF-1), shown in the system's file manager as `files.show_in_folder` shows an item
+        /// (DSK-SIF-1). A folder not yet on disk is refused, never created; the log line carries
+        /// the run, never the path.
+        // spec: ordin-desktop/components/ServiceApi#SVC-AB-10
+        pub(crate) async fn ab_show_run_folder(
+            &self,
+            input: api::ShowRunFolderInput,
+        ) -> Result<Done, ServiceError> {
+            let folder = self
+                .authoring()?
+                .runs
+                .run_folder(RunId(input.run_id.0), input.workspace_id)
+                .await
+                .map_err(|e| self.authoring_error(e))?;
+            let revealer = self.handle(&self.modules.folder_revealer)?;
+            revealer.reveal(&folder).map_err(|error| {
+                // The system's error may quote the path: it is masked before the line is written.
+                let error = error.replace(folder.to_string_lossy().as_ref(), "<item>");
+                tracing::warn!(
+                    component = "desktop",
+                    run_id = input.run_id.0.to_string().as_str(),
+                    error = error.as_str(),
+                    "folder_reveal_failed"
+                );
+                self.own_refusal(crate::service_api::REVEAL_FAILED, true)
+            })?;
+            Ok(Done {})
+        }
+
         /// **Back to Ordin**: `OH_CONVERSATION_NOT_HELD` passes through, permanent (SVC-AB-2).
         // spec: ordin-desktop/components/ServiceApi#SVC-AB-2
         pub(crate) async fn ab_return_to_ordin(

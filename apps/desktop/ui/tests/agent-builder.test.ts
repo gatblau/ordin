@@ -226,3 +226,31 @@ describe('A passed run is added to My agents (SM-AB-11)', () => {
     expect(transport.sentOf('catalogue.part')).toHaveLength(0);
   });
 });
+
+describe('Show in folder on any run (SM-AB-14)', () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-14
+  it('asks for the run folder of the workspace\'s run', async () => {
+    const { handle, transport } = await backendWith({
+      groups: [...R1_GROUPS, 'authoring'],
+      setup: (tr) => tr.on('authoring.builder_run', ok(view({ status: 'drafting', stop_reason: null }))).on('authoring.show_run_folder', ok({})),
+    });
+    const c = new BuilderRunModel(handle, RUN);
+    await c.load();
+    await c.showInFolder(WS);
+    expect(transport.sentOf('authoring.show_run_folder')[0]?.input).toEqual({ workspace_id: WS, run_id: RUN });
+    expect(c.folderError).toBeNull();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-14
+  it('a folder not on disk yet is kept for the line under the actions', async () => {
+    const { handle } = await backendWith({
+      groups: [...R1_GROUPS, 'authoring'],
+      setup: (tr) => tr.on('authoring.builder_run', ok(view({ status: 'drafting', stop_reason: null }))).on('authoring.show_run_folder', err('AUTHR_FIELDS_INVALID', 'No folder.')),
+    });
+    const c = new BuilderRunModel(handle, RUN);
+    await c.load();
+    await c.showInFolder(WS);
+    expect(c.folderError?.code).toBe('AUTHR_FIELDS_INVALID');
+    expect(t('builder-run-folder-missing')).toContain("This run's folder isn't there yet");
+  });
+});

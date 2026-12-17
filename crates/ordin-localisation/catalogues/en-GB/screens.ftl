@@ -194,6 +194,8 @@ builder-add-to-my-agents = Add to my agents
 builder-adding = Adding it to My agents…
 builder-added = { $agent } is in My agents and in this workspace.
 builder-added-finish = { $agent } is in My agents. Finish adding it on its page.
+# SM-AB-14: Show in folder on a run whose folder is not on disk yet.
+builder-run-folder-missing = This run's folder isn't there yet. It appears once the builder writes the agent's first files.
 # SM-AB-5: the agent builder's runs under its node in the tree, each opening its run screen.
 builder-runs = Builder runs
 builder-run-row = { $operation } · { $status }

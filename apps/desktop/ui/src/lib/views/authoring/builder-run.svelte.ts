@@ -5,6 +5,7 @@
 // spec: ordin-desktop/components/ScreensModule#SM-AB-5
 // spec: ordin-desktop/components/ScreensModule#SM-AB-6
 // spec: ordin-desktop/components/ScreensModule#SM-AB-11
+// spec: ordin-desktop/components/ScreensModule#SM-AB-14
 import { SvelteSet } from 'svelte/reactivity';
 
 import type { BuilderRunView, BuilderStopReason, PartVerdict } from '../../service-api/authoring.gen';
@@ -59,6 +60,8 @@ export class BuilderRunModel {
   added = $state.raw<AddedToMyAgents | null>(null);
   /** The refusal of the last **Add to my agents**, drawn under the button. */
   addError = $state.raw<ServiceError | null>(null);
+  /** The refusal of the last **Show in folder** (SM-AB-14), drawn under the actions. */
+  folderError = $state.raw<ServiceError | null>(null);
   /** The failing verdict whose **Waive** the person pressed, awaiting the confirmation. */
   asking = $state.raw<PartVerdict | null>(null);
   readonly ticked = new SvelteSet<number>();
@@ -122,6 +125,15 @@ export class BuilderRunModel {
       identifier: part.kind === 'ok' ? part.result.part.identifier : '',
       instance: out.result.instance ?? null,
     };
+  }
+
+  /** **Show in folder** (SM-AB-14): the run's folder in Finder or File Explorer, for a run of any
+   * status. A folder not on disk yet is refused and kept for the line under the actions. */
+  async showInFolder(workspaceId: string | null): Promise<void> {
+    if (workspaceId === null) return;
+    this.folderError = null;
+    const out = await this.#handle.call('authoring.show_run_folder', { workspace_id: workspaceId, run_id: this.#run });
+    if (out.kind !== 'ok') this.folderError = out.error;
   }
 
   toggle(entry: number): void {

@@ -385,3 +385,32 @@ async fn adding_an_unknown_run_to_my_agents_is_refused() {
         .count();
     assert_eq!(mine, 0, "My agents is not made");
 }
+
+// SVC-AB-10: the folder of a run the workspace does not have is refused with the Authoring
+// Service's code; nothing is shown.
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-10
+#[tokio::test]
+async fn showing_an_unknown_runs_folder_is_refused() {
+    let dir = TempDir::new("authoring-show-run-folder");
+    let runner = wire_all(&dir).await;
+    let workspace = runner
+        .modules
+        .workspaces
+        .clone()
+        .unwrap()
+        .create("Suppliers".to_owned())
+        .await
+        .expect("workspace");
+    let api = api(&runner);
+    let refused = call(
+        &api,
+        "authoring.show_run_folder",
+        json!({
+            "workspace_id": workspace.id.to_string(),
+            "run_id": "0193a0f1-1111-7222-8333-444455556666",
+        }),
+    )
+    .await
+    .expect_err("no such run");
+    assert_eq!(refused, "AUTHR_FIELDS_INVALID");
+}

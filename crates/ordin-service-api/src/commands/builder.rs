@@ -255,6 +255,16 @@ pub struct AddedAgent {
     pub instance: Option<ordin_types::AgentInstanceId>,
 }
 
+/// `authoring.show_run_folder`: the workspace's run's folder, `<results folder>/agent-builder/<run
+/// id>`, opened in the system's file manager (SVC-AB-10; AuthoringService.md AB-SF-1).
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-10
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct ShowRunFolderInput {
+    pub workspace_id: WorkspaceId,
+    pub run_id: BuilderRunId,
+}
+
 /// `ordin.return_to_ordin`: **Back to Ordin** (SVC-AB-2).
 // spec: ordin-desktop/components/ServiceApi#SVC-AB-2
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -301,6 +311,7 @@ no_rules!(
     AcceptProposalInput,
     SaveDescriptionInput,
     AddToMyAgentsInput,
+    ShowRunFolderInput,
     OrdinReturnToOrdinInput,
     OrdinHeldConversationInput,
 );
@@ -354,6 +365,22 @@ mod tests {
         assert!(
             serde_json::from_value::<AddToMyAgentsInput>(serde_json::json!({
                 "workspace_id": RUN, "run_id": RUN, "folder": "/tmp/x"
+            }))
+            .is_err()
+        );
+    }
+
+    // spec: ordin-desktop/components/ServiceApi#SVC-AB-10
+    #[test]
+    fn a_show_run_folder_input_refuses_unknown_fields() {
+        let ok: ShowRunFolderInput = serde_json::from_value(serde_json::json!({
+            "workspace_id": RUN, "run_id": RUN
+        }))
+        .unwrap();
+        assert_eq!(ok.run_id.0.to_string(), RUN);
+        assert!(
+            serde_json::from_value::<ShowRunFolderInput>(serde_json::json!({
+                "workspace_id": RUN, "run_id": RUN, "path": "/tmp/x"
             }))
             .is_err()
         );

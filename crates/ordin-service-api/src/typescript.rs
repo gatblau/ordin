@@ -42,6 +42,7 @@ const AUTHORING_ROWS: &[&str] = &[
     "authoring.accept_proposal",
     "authoring.save_description",
     "authoring.add_to_my_agents",
+    "authoring.show_run_folder",
     "ordin.return_to_ordin",
     "ordin.held_conversation",
 ];

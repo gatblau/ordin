@@ -29,9 +29,9 @@ use support::*;
 // Eight more with `authoring` (the six builder rows, ordin.return_to_ordin and ordin.held_conversation,
 // SVC-AB-1, SVC-AB-2, SVC-AB-5).
 // Nine with `authoring`: eight (SVC-AB-1, SVC-AB-2, SVC-AB-5) and authoring.save_description (SVC-AB-7).
-// Ten with authoring.add_to_my_agents (SVC-AB-8).
+// Ten with authoring.add_to_my_agents (SVC-AB-8); eleven with authoring.show_run_folder (SVC-AB-10).
 const ROWS: usize = (if cfg!(feature = "minutes") { 531 } else { 511 })
-    + if cfg!(feature = "authoring") { 10 } else { 0 };
+    + if cfg!(feature = "authoring") { 11 } else { 0 };
 
 const WS: &str = "0192a0f1-1111-7222-8333-444455556666";
 const OTHER: &str = "0192a0f1-2222-7333-8444-555566667777";

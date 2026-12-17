@@ -193,6 +193,8 @@ builder-add-to-my-agents = Añadir a «Mis agentes»
 builder-adding = Añadiéndolo a «Mis agentes»…
 builder-added = { $agent } está en «Mis agentes» y en este espacio de trabajo.
 builder-added-finish = { $agent } está en «Mis agentes». Termina de añadirlo en su página.
+# SM-AB-14: Show in folder on a run whose folder is not on disk yet.
+builder-run-folder-missing = La carpeta de esta ejecución todavía no existe. Aparece cuando el constructor escribe los primeros archivos del agente.
 # SM-AB-5: the agent builder's runs under its node in the tree, each opening its run screen.
 builder-runs = Ejecuciones del constructor
 builder-run-row = { $operation } · { $status }

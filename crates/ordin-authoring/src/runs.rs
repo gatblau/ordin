@@ -1269,6 +1269,26 @@ impl BuilderRuns {
         Ok(AddedAgent { agent, instance })
     }
 
+    /// AB-SF-1: the folder of `workspace`'s run, `<results folder>/agent-builder/<run id>`, for
+    /// **Show in folder**. A run of another workspace, or a folder not yet on disk, is
+    /// `AUTHR_FIELDS_INVALID` at `run`; the folder is never created here.
+    // spec: ordin-desktop/components/AuthoringService#AB-SF-1
+    pub async fn run_folder(
+        &self,
+        run: BuilderRunId,
+        workspace: WorkspaceId,
+    ) -> Result<PathBuf, AuthoringError> {
+        let head = self.head(run).await?;
+        if head.workspace != workspace {
+            return Err(AuthoringError::FieldsInvalid { field: "run" });
+        }
+        let folder = self.folder_for(workspace, run)?;
+        if !folder.is_dir() {
+            return Err(AuthoringError::FieldsInvalid { field: "run" });
+        }
+        Ok(folder)
+    }
+
     pub async fn workspace_of(&self, id: BuilderRunId) -> Result<WorkspaceId, AuthoringError> {
         Ok(self.head(id).await?.workspace)
     }

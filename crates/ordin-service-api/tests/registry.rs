@@ -24,9 +24,9 @@ use ordin_types::error_registry::{lookup, owns_prefix};
 // Eight more with `authoring` (the six builder rows, ordin.return_to_ordin and ordin.held_conversation,
 // SVC-AB-1, SVC-AB-2, SVC-AB-5).
 // Nine with `authoring`: eight (SVC-AB-1, SVC-AB-2, SVC-AB-5) and authoring.save_description (SVC-AB-7).
-// Ten with authoring.add_to_my_agents (SVC-AB-8).
+// Ten with authoring.add_to_my_agents (SVC-AB-8); eleven with authoring.show_run_folder (SVC-AB-10).
 const ROWS: usize = (if cfg!(feature = "minutes") { 531 } else { 511 })
-    + if cfg!(feature = "authoring") { 10 } else { 0 };
+    + if cfg!(feature = "authoring") { 11 } else { 0 };
 
 #[test]
 fn every_code_is_registered_under_this_crate() {
@@ -130,11 +130,11 @@ fn budgets_follow_the_notes() {
     // (SVC-AU-2). team_knowledge.open_review came (SVC-TW-SY-6) and went (SVC-TW-SY-7). Two more
     // with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9).
     // Eight more with the agent builder's rows (SVC-AB-1, SVC-AB-2, SVC-AB-5); nine with
-    // authoring.add_to_my_agents (SVC-AB-8).
+    // authoring.add_to_my_agents (SVC-AB-8); ten with authoring.show_run_folder (SVC-AB-10).
     assert_eq!(
         others,
         (if cfg!(feature = "minutes") { 511 } else { 493 })
-            + if cfg!(feature = "authoring") { 9 } else { 0 }
+            + if cfg!(feature = "authoring") { 10 } else { 0 }
     );
 }
 

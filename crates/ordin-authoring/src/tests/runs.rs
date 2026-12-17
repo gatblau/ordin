@@ -1325,3 +1325,43 @@ async fn a_passed_builds_report_says_where_to_add_it() {
     let drafting = r.build(id).await;
     assert!(!drafting.report.contains("Add to my agents"));
 }
+
+// ---- AB-SF-1 ----
+
+// Scenario: Show a run's folder
+// spec: ordin-desktop/components/AuthoringService#AB-SF-1
+#[tokio::test]
+async fn happy_path_a_runs_folder_is_under_the_results_folder() {
+    let r = Runs::new().await;
+    let passed = r.passed_build().await;
+    let folder = r
+        .runs
+        .run_folder(passed.id, r.env.workspace)
+        .await
+        .expect("the folder");
+    assert_eq!(folder, std::path::PathBuf::from(&passed.folder));
+    assert!(folder.ends_with(
+        std::path::Path::new("agent-builder").join(passed.id.to_string())
+    ));
+}
+
+// spec: ordin-desktop/components/AuthoringService#AB-SF-1
+#[tokio::test]
+async fn error_a_runs_folder_not_on_disk_is_refused_and_not_created() {
+    let r = Runs::new().await;
+    let passed = r.passed_build().await;
+    std::fs::remove_dir_all(&passed.folder).unwrap();
+    let error = r
+        .runs
+        .run_folder(passed.id, r.env.workspace)
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "AUTHR_FIELDS_INVALID");
+    assert!(!std::path::Path::new(&passed.folder).exists(), "never created");
+    let other = r
+        .runs
+        .run_folder(passed.id, ordin_types::WorkspaceId::new())
+        .await
+        .unwrap_err();
+    assert_eq!(other.code(), "AUTHR_FIELDS_INVALID");
+}

@@ -4597,3 +4597,7 @@ Feature: SVC-AB-6, SVC-AB-7
 - **SVC-AB-9** `authoring.import_run { workspace_id, run_id, agent_repository_id } -> DraftRef`, Change, `Local`, budget *interactive*, person-only. Errors as AB-MY-2.
 - Both present only with `authoring` on, input `deny_unknown_fields`, generated into `authoring.gen.ts`.
 
+
+## Amendment 2026-12-17 — Showing a run's folder (SVC-AB-10) (user decision 2026-12-17; Approved 2026-12-17)
+
+- **SVC-AB-10** `authoring.show_run_folder { workspace_id: WorkspaceId, run_id: BuilderRunId } -> Done`, Change, `Local`, budget *interactive*, behind the `authoring` build switch. The desktop resolves the folder with AuthoringService AB-SF-1 and reveals it in the system's file manager as `files.show_in_folder` does (OrdinDesktop DSK-SIF-1); its errors pass through as AB-SF-1 gives them, and a failed reveal is `FILE_REVEAL_FAILED` (retryable) with a log line naming the run, never the path. The interface cannot name the results folder's place, which is why `files.show_in_folder` is not used.

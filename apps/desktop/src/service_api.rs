@@ -89,7 +89,7 @@ const INPUT_INVALID: &str = "SVC_INPUT_INVALID";
 /// The operating system refused to open a checked link (DSK-REC-38).
 const BROWSER_FAILED: &str = "CRED_BROWSER_FAILED";
 /// DSK-SIF-2.
-const REVEAL_FAILED: &str = "FILE_REVEAL_FAILED";
+pub(crate) const REVEAL_FAILED: &str = "FILE_REVEAL_FAILED";
 
 /// The Service API's `ErrorSentences` over Localisation (SA-RECON-07).
 pub struct DesktopErrorSentences {
@@ -2101,6 +2101,11 @@ macro_rules! answer {
     ($api:expr, $ctx:expr, $input:expr, authoring_add_to_my_agents) => {{
         let _ = $ctx;
         $api.ab_add_to_my_agents($input).await
+    }};
+    // spec: ordin-desktop/components/ServiceApi#SVC-AB-10
+    ($api:expr, $ctx:expr, $input:expr, authoring_show_run_folder) => {{
+        let _ = $ctx;
+        $api.ab_show_run_folder($input).await
     }};
     ($api:expr, $ctx:expr, $input:expr, ordin_return_to_ordin) => {{
         let _ = $ctx;

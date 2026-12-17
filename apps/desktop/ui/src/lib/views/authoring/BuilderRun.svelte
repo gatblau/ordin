@@ -1,11 +1,13 @@
 <script lang="ts">
   // A builder run (SM-AB-5; instance = the run id) and an improve run's proposal (SM-AB-6). One main
   // action: **Add to my agents** for a passed build or fix (SM-AB-11), **Apply the ticked changes** while
-  // a proposal has entries to apply, else **Read the report**; the rest is in the ⋯ menu.
+  // a proposal has entries to apply, else **Read the report**; the rest is in the ⋯ menu, where every
+  // run has **Show in folder** (SM-AB-14).
   //
   // spec: ordin-desktop/components/ScreensModule#SM-AB-5
   // spec: ordin-desktop/components/ScreensModule#SM-AB-6
   // spec: ordin-desktop/components/ScreensModule#SM-AB-11
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-14
   import { onMount } from 'svelte';
 
   import MarkdownView from '../../blocks/MarkdownView.svelte';
@@ -17,6 +19,7 @@
   import { getApp } from '../../shell/context';
   import { openScreen } from '../../shell/open-item';
   import { makeKey, SCREEN_IDS } from '../../shell/screens';
+  import { showInFolderText } from '../../shell/move.svelte';
   import { BuilderRunModel, mainAction, statusMessage, stopMessage, waived } from './builder-run.svelte';
 
   let { backend, workspaceId, instance }: ScreenProps = $props();
@@ -100,19 +103,26 @@
     <div class="actions">
       {#if main === 'apply'}
         <button type="button" data-default="true" disabled={c.busy || c.ticked.size === 0} onclick={() => void c.applyTicked()}>{t('builder-apply-ticked')}</button>
-        <button type="button" class="small" onclick={() => (c.showReport = !c.showReport)}>{t('builder-run-read-report')}</button>
       {:else if main === 'add'}
         <button type="button" data-default="true" disabled={c.adding} onclick={() => void c.addToMyAgents(workspaceId)}>{t('builder-add-to-my-agents')}</button>
-        <button type="button" class="tree-action" aria-haspopup="menu" aria-label={t('more-actions-for', { name: t('builder-run-title') })} title={t('more-actions-tip')} aria-expanded={runMenu} onclick={() => (runMenu = !runMenu)}><Icon name="more" /></button>
-        {#if runMenu}
-          <div class="menu" role="menu">
-            <button type="button" role="menuitem" onclick={() => { runMenu = false; c.showReport = !c.showReport; }}>{t('builder-run-read-report')}</button>
-          </div>
-        {/if}
       {:else}
         <button type="button" data-default="true" onclick={() => (c.showReport = !c.showReport)}>{t('builder-run-read-report')}</button>
       {/if}
+      <button type="button" class="tree-action run-more" aria-haspopup="menu" aria-label={t('more-actions-for', { name: t('builder-run-title') })} title={t('more-actions-tip')} aria-expanded={runMenu} onclick={() => (runMenu = !runMenu)}><Icon name="more" /></button>
+      {#if runMenu}
+        <div class="menu" role="menu">
+          {#if main !== 'report'}
+            <button type="button" role="menuitem" onclick={() => { runMenu = false; c.showReport = !c.showReport; }}>{t('builder-run-read-report')}</button>
+          {/if}
+          <button type="button" role="menuitem" class="show-folder" onclick={() => { runMenu = false; void c.showInFolder(workspaceId); }}>{showInFolderText()}</button>
+        </div>
+      {/if}
     </div>
+    {#if c.folderError?.code === 'AUTHR_FIELDS_INVALID'}
+      <p class="folder-missing" role="status">{t('builder-run-folder-missing')}</p>
+    {:else}
+      <ErrorLine error={c.folderError} onretry={() => void c.showInFolder(workspaceId)} />
+    {/if}
     {#if main === 'add'}
       <p class="added" role="status" aria-live="polite">
         {#if c.adding}
@@ -185,7 +195,8 @@
     display: flex;
     gap: var(--space-sm);
   }
-  .added {
+  .added,
+  .folder-missing {
     margin: 0;
     font-size: 13px;
     color: var(--color-text-secondary);

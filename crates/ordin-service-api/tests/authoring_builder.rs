@@ -133,3 +133,16 @@ fn contract_adding_to_my_agents_is_local_interactive_and_person_only() {
     let schema = serde_json::to_string(&json_schemas()).unwrap();
     assert!(schema.contains("AddToMyAgentsInput"));
 }
+
+// SVC-AB-10: showing a run's folder is a local, interactive command.
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-10
+#[cfg(feature = "authoring")]
+#[test]
+fn contract_showing_a_runs_folder_is_local_and_interactive() {
+    let meta = command("authoring.show_run_folder").expect("in the catalogue");
+    assert_eq!(meta.scope, Scope::Local);
+    assert_eq!(meta.effect, Effect::Change);
+    assert_eq!(meta.budget, Budget::Interactive);
+    let schema = serde_json::to_string(&json_schemas()).unwrap();
+    assert!(schema.contains("ShowRunFolderInput"));
+}

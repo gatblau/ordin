@@ -1576,3 +1576,7 @@ Feature: The built profile carries the declared web access (AB-15c)
     Then the profile declares neither
 ```
 
+
+## Amendment 2026-12-17 — A run's folder, for Show in folder (AB-SF-1) (user decision 2026-12-17; Approved 2026-12-17)
+
+- **AB-SF-1 A run's folder.** `BuilderRuns::run_folder(run: BuilderRunId, workspace: WorkspaceId) -> Result<PathBuf, AuthoringError>` (new): the run's folder `<results folder>/agent-builder/<run id>`, for a run of any status. A run of another workspace, an unknown run, or a folder not yet on disk → `AUTHR_FIELDS_INVALID { field: "run" }`. The folder is never created by this call.

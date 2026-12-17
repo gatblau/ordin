@@ -10619,3 +10619,7 @@ Feature: SM-AG-9, SM-AG-10
 - **SM-AB-13 Open folder.** The run's ⋯ menu has **Show in folder** (`builder-show-folder`), which reveals the run's folder (`files.show_in_folder`).
 - One main action per screen and menus for the rest (UX guidelines §4).
 
+
+## Amendment 2026-12-17 — Show in folder on every run (SM-AB-14) (UX guidelines §4; amends SM-AB-13; user decision 2026-12-17; Approved 2026-12-17)
+
+- **SM-AB-14 Show in folder on every run.** Every builder run's screen (SM-AB-5, SM-AB-6), whatever its status, keeps its one main action and has a ⋯ menu with **Show in folder** (`show-in-finder` on macOS, `show-in-folder` elsewhere), which calls `authoring.show_run_folder` (SVC-AB-10). **Read the report** is in the same menu whenever it is not the main action. A run whose folder is not on disk yet draws "This run's folder isn't there yet. It appears once the builder writes the agent's first files." (`builder-run-folder-missing`) under the actions; any other refusal draws its sentence there.
