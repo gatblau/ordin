@@ -82,14 +82,7 @@ fn rig() -> Rig {
         Some(dir.path().to_owned()),
     );
     watch.forget_labels = false;
-    Rig {
-        feed,
-        stopper,
-        sink,
-        watch,
-        own: pid(),
-        dir,
-    }
+    Rig { feed, stopper, sink, watch, own: pid(), dir }
 }
 
 fn mib(n: u64) -> u64 {
@@ -209,9 +202,8 @@ async fn snapshot_written_once_and_in_the_support_file() {
     assert_eq!(body["processes"][0]["name"], "node");
     assert_eq!(body["counters"]["sessions_running"], 2);
     // The support file carries it after the log lines.
-    let (files_handle, _) =
-        crate::log_files::LogFiles::open(rig.dir.path(), crate::log_files::Limits::DESKTOP)
-            .expect("open");
+    let (files_handle, _) = crate::log_files::LogFiles::open(rig.dir.path(), crate::log_files::Limits::DESKTOP)
+        .expect("open");
     let support = files_handle.support_logs(1_000_000);
     let text = String::from_utf8_lossy(&support.bytes);
     let record = text
@@ -228,17 +220,9 @@ async fn snapshot_written_once_and_in_the_support_file() {
 fn only_the_newest_snapshots_are_kept() {
     let dir = crate::test_support::TempDir::new("memory-prune");
     for n in 0..7 {
-        std::fs::write(
-            dir.path().join(format!("memory-2026121{n}T000000Z.json")),
-            "{}",
-        )
-        .unwrap();
+        std::fs::write(dir.path().join(format!("memory-2026121{n}T000000Z.json")), "{}").unwrap();
     }
-    std::fs::write(
-        dir.path().join("memory-20261219T000000Z.json"),
-        vec![b'x'; 10],
-    )
-    .unwrap();
+    std::fs::write(dir.path().join("memory-20261219T000000Z.json"), vec![b'x'; 10]).unwrap();
     prune_snapshots(dir.path(), 5);
     let kept = snapshot_files(dir.path());
     assert_eq!(kept.len(), 5);
@@ -287,9 +271,7 @@ async fn banner_names_ordin_when_ordin_is_largest() {
     rig.read(8, 4500, &[(child, rig.own, "node", 100)]).await;
     let alerts = rig.sink.0.lock().unwrap().clone();
     assert_eq!(alerts[0]["unit"]["kind"], "ordin");
-    assert!(
-        ordin_service_api::ServiceEvent::from_journal("memory_alert", alerts[0].clone()).is_ok()
-    );
+    assert!(ordin_service_api::ServiceEvent::from_journal("memory_alert", alerts[0].clone()).is_ok());
 }
 
 // spec: ordin-desktop/components/OrdinDesktop#DSK-MW-7
@@ -302,15 +284,8 @@ async fn critical_stops_the_largest_session_never_ordin() {
     let run = RunId::new();
     process_labels::register(session, run, "researcher");
     // 8 GiB computer: critical at 6 GiB; Ordin itself at 1 GiB.
-    rig.read(
-        8,
-        1024,
-        &[
-            (small, rig.own, "helper", 300),
-            (session, rig.own, "claude", 5000),
-        ],
-    )
-    .await;
+    rig.read(8, 1024, &[(small, rig.own, "helper", 300), (session, rig.own, "claude", 5000)])
+        .await;
     assert_eq!(*rig.stopper.runs.lock().unwrap(), vec![run]);
     assert!(rig.stopper.ended.lock().unwrap().is_empty());
     let stopped = lines(&log, "memory.critical_stopped");
@@ -320,15 +295,8 @@ async fn critical_stops_the_largest_session_never_ordin() {
     assert_eq!(last["level"], "critical_stopped");
     assert!(ordin_service_api::ServiceEvent::from_journal("memory_alert", last).is_ok());
     // Still critical: the next largest, a helper, is ended; the session is not stopped twice.
-    rig.read(
-        8,
-        1024,
-        &[
-            (small, rig.own, "helper", 300),
-            (session, rig.own, "claude", 5000),
-        ],
-    )
-    .await;
+    rig.read(8, 1024, &[(small, rig.own, "helper", 300), (session, rig.own, "claude", 5000)])
+        .await;
     assert_eq!(rig.stopper.runs.lock().unwrap().len(), 1);
     assert_eq!(*rig.stopper.ended.lock().unwrap(), vec![small]);
     // Only Ordin left: nothing is stopped, and Ordin never is.
@@ -350,8 +318,7 @@ async fn critical_releases_the_models_once_per_climb_before_stopping() {
     rig.read(8, 1024, &[]).await;
     assert_eq!(rig.stopper.releases.load(Ordering::SeqCst), 0);
     // Critical with a session: the models go first, then the session is stopped.
-    rig.read(8, 1024, &[(session, rig.own, "claude", 5300)])
-        .await;
+    rig.read(8, 1024, &[(session, rig.own, "claude", 5300)]).await;
     assert_eq!(rig.stopper.releases.load(Ordering::SeqCst), 1);
     assert_eq!(*rig.stopper.runs.lock().unwrap(), vec![run]);
     let released = lines(&log, "memory.models_released");
@@ -388,12 +355,7 @@ fn the_program_never_ends_its_own_process() {
 async fn names_carry_no_folders() {
     let mut rig = rig();
     let child = pid();
-    rig.read(
-        64,
-        100,
-        &[(child, rig.own, "/Users/ann/secret/claude", 4200)],
-    )
-    .await;
+    rig.read(64, 100, &[(child, rig.own, "/Users/ann/secret/claude", 4200)]).await;
     let files = snapshot_files(rig.dir.path());
     let text = std::fs::read_to_string(rig.dir.path().join(&files[0])).unwrap();
     assert!(!text.contains("secret"), "{text}");
@@ -426,9 +388,6 @@ fn the_ring_counts_event_names_only() {
 fn the_system_sampler_reads_this_process() {
     let reading = SystemSampler.read().expect("a reading");
     assert_eq!(reading.own_pid, std::process::id());
-    assert!(reading
-        .processes
-        .iter()
-        .any(|p| p.pid == std::process::id() && p.bytes > 0));
+    assert!(reading.processes.iter().any(|p| p.pid == std::process::id() && p.bytes > 0));
     assert!(reading.physical_bytes > 0);
 }

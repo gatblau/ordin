@@ -154,9 +154,7 @@ fn group(reading: &Reading, labels: &HashMap<u32, ProcessLabel>) -> Grouped {
         }
         let root = labelled.unwrap_or(top);
         let label = labels.get(&root).cloned();
-        let root_name = by_pid
-            .get(&root)
-            .map_or_else(|| p.name.clone(), |r| r.name.clone());
+        let root_name = by_pid.get(&root).map_or_else(|| p.name.clone(), |r| r.name.clone());
         let unit = units.entry(root).or_insert_with(|| Unit {
             root,
             name: display_name(&root_name),
@@ -361,11 +359,7 @@ impl Watch {
         let Some(unit) = candidate else {
             if !self.nothing_to_stop_logged {
                 self.nothing_to_stop_logged = true;
-                tracing::warn!(
-                    component = "desktop",
-                    total_mb = grouped.total / MB,
-                    "memory.critical_nothing_to_stop"
-                );
+                tracing::warn!(component = "desktop", total_mb = grouped.total / MB, "memory.critical_nothing_to_stop");
             }
             return;
         };
@@ -429,11 +423,7 @@ impl Watch {
 
     fn write_snapshot(&self, reading: &Reading, grouped: &Grouped) {
         let Some(dir) = &self.snapshot_dir else {
-            tracing::warn!(
-                component = "desktop",
-                io_kind = "NotFound",
-                "memory.snapshot_failed"
-            );
+            tracing::warn!(component = "desktop", io_kind = "NotFound", "memory.snapshot_failed");
             return;
         };
         let now = chrono::Utc::now();
@@ -446,18 +436,11 @@ impl Watch {
             "processes": grouped.rows,
             "counters": self.counters.gather(),
         });
-        let name = format!(
-            "{SNAPSHOT_PREFIX}{}{SNAPSHOT_SUFFIX}",
-            now.format("%Y%m%dT%H%M%SZ")
-        );
+        let name = format!("{SNAPSHOT_PREFIX}{}{SNAPSHOT_SUFFIX}", now.format("%Y%m%dT%H%M%SZ"));
         let bytes = serde_json::to_vec_pretty(&body).unwrap_or_default();
         match std::fs::write(dir.join(&name), bytes) {
             Ok(()) => {
-                tracing::warn!(
-                    component = "desktop",
-                    file = name.as_str(),
-                    "memory.snapshot_written"
-                );
+                tracing::warn!(component = "desktop", file = name.as_str(), "memory.snapshot_written");
                 prune_snapshots(dir, self.rules.snapshots_kept);
             }
             Err(error) => {
@@ -596,7 +579,11 @@ impl EventRing {
 }
 
 impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for EventRing {
-    fn on_event(&self, event: &tracing::Event<'_>, _: tracing_subscriber::layer::Context<'_, S>) {
+    fn on_event(
+        &self,
+        event: &tracing::Event<'_>,
+        _: tracing_subscriber::layer::Context<'_, S>,
+    ) {
         if !EventRing::kept(event.metadata()) {
             return;
         }
@@ -690,11 +677,7 @@ impl JournalAlerts {
                 };
                 if let Err(e) = journal.append_event("memory_alert", data).await {
                     use ordin_types::CodedError as _;
-                    tracing::warn!(
-                        component = "desktop",
-                        code = e.code(),
-                        "memory.event_failed"
-                    );
+                    tracing::warn!(component = "desktop", code = e.code(), "memory.event_failed");
                 }
             }
         });
@@ -734,9 +717,7 @@ mod platform {
         let mut buffer = vec![0 as libc::pid_t; 2048];
         let bytes = (buffer.len() * std::mem::size_of::<libc::pid_t>()) as libc::c_int;
         // SAFETY: the buffer holds `bytes` bytes and outlives the call.
-        let n = unsafe {
-            libc::proc_listchildpids(pid as libc::pid_t, buffer.as_mut_ptr().cast(), bytes)
-        };
+        let n = unsafe { libc::proc_listchildpids(pid as libc::pid_t, buffer.as_mut_ptr().cast(), bytes) };
         if n <= 0 {
             return Vec::new();
         }
@@ -781,12 +762,7 @@ mod platform {
                 break;
             }
             if let Some(bytes) = footprint(pid) {
-                out.push(ProcessReading {
-                    pid,
-                    parent,
-                    name: name(pid),
-                    bytes,
-                });
+                out.push(ProcessReading { pid, parent, name: name(pid), bytes });
             }
             queue.extend(children(pid).into_iter().map(|c| (c, pid)));
         }
@@ -806,11 +782,7 @@ mod platform {
                 0,
             )
         };
-        if done == 0 {
-            size
-        } else {
-            0
-        }
+        if done == 0 { size } else { 0 }
     }
 
     pub fn end_process(pid: u32) -> bool {
@@ -869,8 +841,7 @@ mod platform {
             counters.cb = std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32;
             let done = GetProcessMemoryInfo(
                 handle,
-                (&mut counters as *mut PROCESS_MEMORY_COUNTERS_EX)
-                    .cast::<PROCESS_MEMORY_COUNTERS>(),
+                (&mut counters as *mut PROCESS_MEMORY_COUNTERS_EX).cast::<PROCESS_MEMORY_COUNTERS>(),
                 counters.cb,
             );
             CloseHandle(handle);
@@ -898,12 +869,7 @@ mod platform {
                 break;
             }
             if let Some(bytes) = private_bytes(pid) {
-                out.push(ProcessReading {
-                    pid,
-                    parent,
-                    name,
-                    bytes,
-                });
+                out.push(ProcessReading { pid, parent, name, bytes });
             }
             for (child, child_name) in children.remove(&pid).unwrap_or_default() {
                 queue.push((child, pid, child_name));
@@ -947,11 +913,7 @@ mod platform {
     fn page_size() -> u64 {
         // SAFETY: no pointer is passed.
         let size = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
-        if size > 0 {
-            size as u64
-        } else {
-            4096
-        }
+        if size > 0 { size as u64 } else { 4096 }
     }
 
     fn parent_of(pid: u32) -> Option<u32> {
@@ -965,10 +927,7 @@ mod platform {
         let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
         if let Ok(entries) = std::fs::read_dir("/proc") {
             for entry in entries.filter_map(Result::ok) {
-                let Some(pid) = entry
-                    .file_name()
-                    .to_str()
-                    .and_then(|n| n.parse::<u32>().ok())
+                let Some(pid) = entry.file_name().to_str().and_then(|n| n.parse::<u32>().ok())
                 else {
                     continue;
                 };
@@ -986,21 +945,12 @@ mod platform {
             }
             let resident = std::fs::read_to_string(format!("/proc/{pid}/statm"))
                 .ok()
-                .and_then(|s| {
-                    s.split_whitespace()
-                        .nth(1)
-                        .and_then(|r| r.parse::<u64>().ok())
-                });
+                .and_then(|s| s.split_whitespace().nth(1).and_then(|r| r.parse::<u64>().ok()));
             if let Some(pages) = resident {
                 let name = std::fs::read_to_string(format!("/proc/{pid}/comm"))
                     .map(|n| n.trim().to_owned())
                     .unwrap_or_default();
-                out.push(ProcessReading {
-                    pid,
-                    parent,
-                    name,
-                    bytes: pages * page,
-                });
+                out.push(ProcessReading { pid, parent, name, bytes: pages * page });
             }
             for child in children.remove(&pid).unwrap_or_default() {
                 queue.push((child, pid));
@@ -1012,11 +962,7 @@ mod platform {
     pub fn physical_bytes() -> u64 {
         // SAFETY: no pointer is passed.
         let pages = unsafe { libc::sysconf(libc::_SC_PHYS_PAGES) };
-        if pages > 0 {
-            pages as u64 * page_size()
-        } else {
-            0
-        }
+        if pages > 0 { pages as u64 * page_size() } else { 0 }
     }
 
     pub fn end_process(pid: u32) -> bool {

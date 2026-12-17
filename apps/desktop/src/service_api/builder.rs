@@ -42,10 +42,7 @@ mod built {
             let mut refused = self.refuse(error.code(), None);
             // AB-MY-4, AB-MY-5: a catalogue refusal says why; an older run names the newer one.
             let message = match at.as_str() {
-                "agent" => Some((
-                    ordin_localisation::id::DESKTOP_BUILDER_ADD_REFUSED,
-                    "reason",
-                )),
+                "agent" => Some((ordin_localisation::id::DESKTOP_BUILDER_ADD_REFUSED, "reason")),
                 "run" => Some((ordin_localisation::id::DESKTOP_BUILDER_ADD_NEWER_RUN, "run")),
                 _ => None,
             };
