@@ -2123,6 +2123,29 @@ fn the_deep_research_run_passes_the_install_parity_check() {
     );
 }
 
+// AB-MY-7: the copy *My agents* commits states every part approved; approved parts naming
+// approved parts of the same folder pass the install-parity check as the drafts do.
+// spec: ordin-desktop/components/AuthoringService#AB-MY-7
+#[test]
+fn the_approved_copy_of_the_deep_research_run_passes_the_install_parity_check() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../testdata/builder/deep-research");
+    let dir = std::env::temp_dir().join(format!("ordin-ab-my-7-{}", uuid::Uuid::now_v7()));
+    for entry in walkdir_files(&root) {
+        let relative = entry.strip_prefix(&root).expect("inside");
+        let target = dir.join(relative);
+        std::fs::create_dir_all(target.parent().expect("parent")).expect("folder");
+        let text = String::from_utf8(std::fs::read(&entry).expect("file")).expect("text");
+        std::fs::write(target, text.replace("  status: draft\n", "  status: approved\n"))
+            .expect("write");
+    }
+    let parts = built_parts(&dir);
+    let codes = failing_codes(&parts);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(!parts.is_empty());
+    assert!(codes.is_empty(), "{codes:?}");
+}
+
 fn walkdir_files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
     let mut out = Vec::new();
     for entry in std::fs::read_dir(dir).expect("folder") {

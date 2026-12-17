@@ -1694,3 +1694,17 @@ Feature: AB-MY-6
     When the install check runs over it
     Then it fails with sync_reference_to_draft
 ```
+
+## Amendment 2026-12-17 — Add to my agents approves the copy (AB-MY-7; amends AB-MY-1, AB-MY-6) (user decision 2026-12-17: the added Deep Research agent was refused at install with `RES_ROOT_NOT_APPROVED`; Approved 2026-12-17)
+
+- **AB-MY-7 The added copy is approved.** `add_to_my_agents` commits the passed run's folder through `LocalAgents::add`, which the program fills with the Catalogue's `add_built_agent` (CatalogueService.md CAT-MY-8): the copy in *My agents* states every draft part as approved, and the run's folder stays as the builder wrote it (drafts). The install that follows resolves an approved root. AB-MY-6 holds for the copy: approved parts naming approved parts of the folder have no `sync_reference_to_draft` finding.
+
+```gherkin
+Feature: AB-MY-7
+  Scenario: Happy path — the approved copy passes the install check
+    Given the folder of the passed Deep Research run with every draft status written as approved
+    When the install check runs over it
+    Then it has no failure
+```
+
+**Gaps:** None.

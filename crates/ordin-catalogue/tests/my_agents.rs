@@ -342,3 +342,85 @@ async fn error_an_approved_part_using_a_draft_is_refused_naming_the_reference() 
     );
     assert_eq!(commits(&clone_of(&env)), 1);
 }
+
+/// Every file under `dir`, keyed by its path relative to `dir`.
+fn snapshot(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<PathBuf, Vec<u8>>) {
+        for entry in std::fs::read_dir(dir).expect("folder") {
+            let path = entry.expect("entry").path();
+            if path.is_dir() {
+                walk(root, &path, out);
+            } else {
+                let bytes = std::fs::read(&path).expect("file");
+                out.insert(path.strip_prefix(root).expect("inside").to_path_buf(), bytes);
+            }
+        }
+    }
+    let mut out = BTreeMap::new();
+    walk(dir, dir, &mut out);
+    out
+}
+
+// The failure of 2026-12-17, after CAT-MY-6: the added Deep Research agent was refused at install
+// with RES_ROOT_NOT_APPROVED. Added as a passed builder run, its copy in *My agents* is approved,
+// the Resolver builds it without allowing a draft root, and the run's folder stays as written.
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-8
+#[tokio::test(flavor = "multi_thread")]
+async fn happy_path_a_built_agent_is_approved_in_my_agents_and_resolves() {
+    let env = Env::new(&[]).await;
+    let folder = deep_research_folder(&env, "deep-research");
+    let before = snapshot(&folder);
+    let part = env.service.add_built_agent(&folder).await.expect("added");
+    assert_eq!(snapshot(&folder), before, "the run's folder is not changed");
+
+    let repo = env.service.my_agents().await.expect("my agents");
+    let scope = env
+        .service
+        .source_scope(ordin_agent_model::RepositoryRef::Repository(repo.id))
+        .await
+        .expect("scope");
+    let root = "urn:ordin:deep-research:workspaces:deep-research";
+    let found = env
+        .service
+        .find_part(repo.id, PartKind::WorkspaceProfile, root, None)
+        .await
+        .expect("the agent");
+    assert_eq!(found.part.id, part);
+    let plan = env
+        .resolver
+        .resolve(&ordin_resolver::ResolveRequest {
+            scope,
+            root_id: root.to_owned(),
+            root_version: None,
+            target_harness: ordin_types::domain::HarnessKind::ClaudeCode,
+            workspace_languages: Vec::new(),
+            interface_language: "en-GB".to_owned(),
+            pack_answers: Vec::new(),
+            pack_changes: Vec::new(),
+            overlay_changes: Vec::new(),
+            replacements: Vec::new(),
+            staged: Vec::new(),
+            allow_draft_root: false,
+            source: None,
+        })
+        .await
+        .expect("the Resolver builds the added agent");
+    assert_eq!(plan.root.id, root);
+    assert!(
+        plan.resolved
+            .iter()
+            .any(|p| p.id == "urn:ordin:deep-research:modes:work"),
+        "{:?}",
+        plan.resolved.iter().map(|p| &p.id).collect::<Vec<_>>()
+    );
+
+    // The committed copy states approved; nothing in it is a draft.
+    let clone = clone_of(&env);
+    let committed = snapshot(&clone.join("models"));
+    assert!(!committed.is_empty());
+    for (path, bytes) in &committed {
+        let text = String::from_utf8_lossy(bytes);
+        assert!(!text.contains("status: draft"), "{path:?}");
+        assert!(text.contains("  status: approved\n"), "{path:?}");
+    }
+}

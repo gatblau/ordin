@@ -186,7 +186,7 @@ fn local_failure(code: &str, retryable: bool, detail: &str) -> AuthoringError {
 impl LocalAgents for DesktopLocalAgents {
     async fn add(&self, folder: &Path) -> Result<ordin_types::PartId, AuthoringError> {
         self.catalogue
-            .add_local_agent(folder)
+            .add_built_agent(folder)
             .await
             .map_err(|e| local_failure(e.code, e.retryable, &e.detail))
     }

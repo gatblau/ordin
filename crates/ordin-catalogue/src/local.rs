@@ -76,6 +76,56 @@ fn read_models(folder: &Path) -> Result<BTreeMap<String, Vec<u8>>, CatalogueErro
     Ok(files)
 }
 
+/// CAT-MY-8: `bytes` with its manifest's `status: draft` stated as `status: approved`, or None
+/// when the file states no draft status. Only the `metadata:` block of a YAML file, or of a
+/// Markdown file's front matter, is read; a body is never changed.
+fn approved_copy(path: &str, bytes: &[u8]) -> Option<Vec<u8>> {
+    let markdown = path.ends_with(".md");
+    if !markdown && !(path.ends_with(".yaml") || path.ends_with(".yml")) {
+        return None;
+    }
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut out = String::with_capacity(text.len());
+    let mut changed = false;
+    let mut in_header = !markdown;
+    let mut fences = 0;
+    let mut in_metadata = false;
+    let mut child: Option<usize> = None;
+    for line in text.split_inclusive('\n') {
+        let bare = line.trim_end_matches(['\n', '\r']);
+        if markdown && fences < 2 && bare == "---" {
+            fences += 1;
+            in_header = fences == 1;
+            in_metadata = false;
+            out.push_str(line);
+            continue;
+        }
+        if in_header {
+            if !bare.starts_with([' ', '\t']) && !bare.is_empty() {
+                in_metadata = bare.trim_end() == "metadata:";
+                child = None;
+            } else if in_metadata && !changed && !bare.trim().is_empty() {
+                let indent = bare.len() - bare.trim_start().len();
+                // Only a key of `metadata:` itself, not one nested deeper.
+                if *child.get_or_insert(indent) != indent {
+                    out.push_str(line);
+                    continue;
+                }
+                let value = bare.trim_start().strip_prefix("status:").map(str::trim);
+                if matches!(value, Some("draft" | "\"draft\"" | "'draft'")) {
+                    out.push_str(&bare[..indent]);
+                    out.push_str("status: approved");
+                    out.push_str(&line[bare.len()..]);
+                    changed = true;
+                    continue;
+                }
+            }
+        }
+        out.push_str(line);
+    }
+    changed.then(|| out.into_bytes())
+}
+
 impl CatalogueService {
     /// The clone of *My agents* (CAT-MY-1).
     pub(crate) fn local_clone_path(&self) -> PathBuf {
@@ -137,12 +187,31 @@ impl CatalogueService {
     /// WorkspaceProfile's part.
     // spec: ordin-desktop/components/CatalogueService#CAT-MY-3
     pub async fn add_local_agent(&self, folder: &Path) -> Result<PartId, CatalogueError> {
-        let files = {
+        self.add_folder(folder, false).await
+    }
+
+    /// CAT-MY-8: as `add_local_agent`, for the folder of a passed builder run the person chose to
+    /// add: the committed copy states every `draft` part as `approved`. The folder is not changed.
+    /// Only the Authoring Service's Add to my agents calls it, after AB-MY-5 found the run passed.
+    // spec: ordin-desktop/components/CatalogueService#CAT-MY-8
+    pub async fn add_built_agent(&self, folder: &Path) -> Result<PartId, CatalogueError> {
+        self.add_folder(folder, true).await
+    }
+
+    async fn add_folder(&self, folder: &Path, approve: bool) -> Result<PartId, CatalogueError> {
+        let mut files = {
             let folder = folder.to_path_buf();
             tokio::task::spawn_blocking(move || read_models(&folder))
                 .await
                 .map_err(|e| write_failed(e.to_string()))??
         };
+        if approve {
+            for (path, bytes) in files.iter_mut() {
+                if let Some(changed) = approved_copy(path, bytes) {
+                    *bytes = changed;
+                }
+            }
+        }
         let (identifier, version, name, in_folder) = self.one_profile(&files)?;
         let repository = self.my_agents().await?;
         let lock = self.lock_for(repository.id);
@@ -342,4 +411,25 @@ impl CatalogueService {
 /// True for the `Local` row (CAT-MY-1).
 pub(crate) fn is_local(row: &RepoRow) -> bool {
     row.source == RepositorySource::Local
+}
+
+#[cfg(test)]
+mod tests {
+    use super::approved_copy;
+
+    // spec: ordin-desktop/components/CatalogueService#CAT-MY-8
+    #[test]
+    fn only_the_manifest_status_is_approved() {
+        let md = "---\nkind: rule\nmetadata:\n  id: x\n  audience:\n    status: draft\n  status: draft\n---\nstatus: draft\n";
+        let out = String::from_utf8(approved_copy("a.md", md.as_bytes()).expect("changed")).unwrap();
+        assert_eq!(
+            out,
+            "---\nkind: rule\nmetadata:\n  id: x\n  audience:\n    status: draft\n  status: approved\n---\nstatus: draft\n"
+        );
+        let yaml = "kind: tool\nmetadata:\n  status: \"draft\"\nspec:\n  status: draft\n";
+        let out = String::from_utf8(approved_copy("t.yaml", yaml.as_bytes()).expect("changed")).unwrap();
+        assert_eq!(out, "kind: tool\nmetadata:\n  status: approved\nspec:\n  status: draft\n");
+        assert!(approved_copy("t.yaml", b"metadata:\n  status: approved\n").is_none());
+        assert!(approved_copy("x.txt", b"metadata:\n  status: draft\n").is_none());
+    }
 }

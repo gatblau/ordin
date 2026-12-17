@@ -1814,3 +1814,21 @@ Feature: Catalogue Service — drafts use drafts (CAT-MY-6, CAT-MY-7)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-17 — A passed builder run is added as approved (CAT-MY-8; amends CAT-MY-3, CAT-MY-6) (user decision 2026-12-17: the added Deep Research agent was refused at install with `RES_ROOT_NOT_APPROVED`, "This agent could not be added safely."; Approved 2026-12-17)
+
+> *Found on macOS, 2026-12-17:* after CAT-MY-6 the agent was offered from *My agents*, but every part was still `draft`, and the Resolver builds a workspace's agent only from a root that is not a draft.
+
+- **CAT-MY-8 Added as approved.** `add_built_agent(folder)` is `add_local_agent` for the folder of a passed builder run: before the commit, each file's manifest `metadata.status: draft` (a YAML file, or a Markdown file's front matter; a key of `metadata` itself only, never a nested key or a body) is written as `status: approved`. The run's folder is not changed. The passed run's review and the person's explicit **Add to my agents** are the approval; this supersedes the *Rejected* note of CAT-MY-6 for that path only. Only the Authoring Service's Add to my agents (AuthoringService.md AB-MY-7) calls it; `add_local_agent` keeps every status as written, so no other folder approves itself. Approved parts naming approved parts of the same commit resolve under §D7 step 7 as before; the content digest is taken over the committed bytes, so it describes the approved copy.
+
+```gherkin
+Feature: Catalogue Service — a built agent is approved (CAT-MY-8)
+  Scenario: Happy path — the Deep Research run is added and resolves
+    Given the folder of the passed Deep Research run, every part a draft
+    When add_built_agent is called
+    Then every committed part states status approved
+    And the Resolver builds the agent without allowing a draft root
+    And the run's folder is byte-for-byte unchanged
+```
+
+**Gaps:** None.

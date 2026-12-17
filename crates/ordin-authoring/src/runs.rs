@@ -74,7 +74,10 @@ pub fn ingest_check_failures(parts: &[ModelPart]) -> Vec<CheckFailure> {
 // spec: ordin-desktop/components/AuthoringService#AB-MY-1
 #[async_trait]
 pub trait LocalAgents: Send + Sync {
-    /// Commits the agent in `folder` to *My agents* and returns its WorkspaceProfile's part.
+    /// Commits the agent in the passed run's `folder` to *My agents* and returns its
+    /// WorkspaceProfile's part. AB-MY-7: the committed copy states its draft parts as approved
+    /// (CatalogueService.md CAT-MY-8, `add_built_agent`); the run's folder stays as written.
+    // spec: ordin-desktop/components/AuthoringService#AB-MY-7
     async fn add(&self, folder: &Path) -> Result<PartId, AuthoringError>;
     /// Adds `agent` to `workspace`; `None` when the person must finish it on the agent's page (a
     /// pack choice or a trust question).
