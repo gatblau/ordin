@@ -66,6 +66,10 @@ pub struct OrdinHostConfig {
     /// false, OH-RUN-2's sentence is left out.
     // spec: ordin-desktop/components/OrdinHost#OH-RUN-1
     pub sandbox_offered: bool,
+    /// OH-AF-1: the folder holding each agent instance's own folder (`<data>/agents`); None copies
+    /// nothing from an agent's folder when a task ends.
+    // spec: ordin-desktop/components/OrdinHost#OH-AF-1
+    pub agents_dir: Option<std::path::PathBuf>,
 }
 
 #[derive(Debug, Clone)]

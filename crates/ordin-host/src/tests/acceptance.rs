@@ -6874,3 +6874,64 @@ async fn edge_waiting_with_no_live_child_returns_at_once() {
     assert!(tools.exempt_from_deadline(&key("wait_for_sub_agents")));
     assert!(!tools.exempt_from_deadline(&key("delegate")));
 }
+
+// OH-AF: found in the field (2026-12-17) — a research agent wrote its report and article in its own
+// folder, which neither the person nor other agents can see. When the task ends they are copied to
+// the workspace's results and named to Ordin; the program's own files are left.
+// spec: ordin-desktop/components/OrdinHost#OH-AF-1
+// spec: ordin-desktop/components/OrdinHost#OH-AF-2
+// spec: ordin-desktop/components/OrdinHost#OH-AF-3
+#[tokio::test]
+async fn files_left_in_the_agents_own_folder_are_copied_and_named() {
+    let agents = super::support::TempDir::new();
+    let mut config = config();
+    config.agents_dir = Some(agents.0.clone());
+    let f = fixture_with(config, background_policy()).await;
+    let a = agent("Deep research");
+    *f.inspector.agents.lock().unwrap() = vec![a.clone()];
+    let own = ordin_types::PlaceId::new();
+    *f.workspaces.agent_files_place.lock().unwrap() = Some(own);
+    f.files
+        .places
+        .lock()
+        .unwrap()
+        .insert(own, "/home/p/Documents/ordin/Acme".to_owned());
+    let folder = agents.0.join(key(&a)).join("folder");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("CLAUDE.md"), "program").unwrap();
+    let run = f.open().await;
+    f.tool(
+        "delegate",
+        json!({ "agent": key(&a), "brief": "Research technology radars" }),
+    )
+    .await
+    .unwrap();
+    let task = *f.supervisor.task_runs.lock().unwrap().last().unwrap();
+    std::fs::write(folder.join("radar-report.md"), "# Radars").unwrap();
+    std::fs::write(folder.join("ordin.lock"), "changed by the program").unwrap();
+    f.supervisor.end_with(
+        task,
+        ordin_runtime_adapter::RunEnd {
+            reason: ordin_runtime_adapter::RunEndReason::Completed,
+            final_message: Some("The report is written.".to_owned()),
+            artefacts: vec![],
+        },
+    );
+    let card = poll_rows(&f, "SELECT body FROM ordin_blocks ORDER BY shown_at", |b| {
+        b.contains("\"produced\"")
+    })
+    .await
+    .into_iter()
+    .find(|b| b.contains("\"produced\""))
+    .unwrap();
+    assert!(card.contains("Results/radar-report.md"), "{card}");
+    let saved = f.workspaces.agent_files_saved.lock().unwrap().clone();
+    assert_eq!(saved.len(), 1, "only the task's file is copied");
+    assert_eq!(saved[0].0, "radar-report.md");
+    assert_eq!(saved[0].1, b"# Radars".to_vec());
+    assert_eq!(saved[0].2, task);
+    let turn = next_turn(&f, run, "where is the report?").await;
+    let absolute =
+        std::path::Path::new("/home/p/Documents/ordin/Acme").join("Results/radar-report.md");
+    assert!(turn.contains(&absolute.display().to_string()), "{turn}");
+}

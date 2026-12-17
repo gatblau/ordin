@@ -13,7 +13,7 @@ mod minutes;
 #[cfg(feature = "minutes")]
 mod minutes_tools;
 mod smoke;
-mod support;
+pub(crate) mod support;
 mod task_autonomy;
 mod task_forms;
 mod triage;

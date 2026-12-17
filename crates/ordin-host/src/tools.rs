@@ -4042,6 +4042,57 @@ impl OrdinHost {
         text
     }
 
+    /// OH-AF-1 to OH-AF-3: when a handed task ends, each file it added or changed in its agent's own
+    /// folder is copied to the workspace's results (WorkspaceService.md WS-AF-1), as written by the
+    /// run; answers where each copy is. A file that cannot be read or saved is left and logged.
+    // spec: ordin-desktop/components/OrdinHost#OH-AF-1
+    pub(crate) async fn copy_agent_files(
+        &self,
+        ws: WorkspaceId,
+        run_id: RunId,
+        folder: std::path::PathBuf,
+        before: crate::agent_results::Snapshot,
+    ) -> Vec<(ordin_types::PlaceId, String)> {
+        let root = folder.clone();
+        let Ok((found, over)) =
+            tokio::task::spawn_blocking(move || crate::agent_results::left_by_task(&root, &before))
+                .await
+        else {
+            return Vec::new();
+        };
+        let mut copied = Vec::new();
+        for path in found {
+            let name = path.rsplit('/').next().unwrap_or(&path).to_owned();
+            let bytes = match tokio::fs::read(folder.join(&path)).await {
+                Ok(b) => b,
+                Err(_) => {
+                    log_agent_file_not_copied("unreadable");
+                    continue;
+                }
+            };
+            match self
+                .ports
+                .workspaces
+                .save_from_agent_folder(ws, &name, bytes, run_id)
+                .await
+            {
+                Ok(saved) => copied.push(saved),
+                Err(e) => log_agent_file_not_copied(&e.code),
+            }
+        }
+        if !copied.is_empty() || over > 0 {
+            tracing::info!(
+                component = COMPONENT,
+                workspace_id = ws.to_string().as_str(),
+                run_id = run_id.to_string().as_str(),
+                copied = copied.len(),
+                left_out = over,
+                "ordin_host.agent_files_copied"
+            );
+        }
+        copied
+    }
+
     /// OH-RC-1: when a delegated task ends, one card in the conversation says so. A completed task shows
     /// what it produced (its final message and its files) as a `produced` result, whose screen is the
     /// run's; any other end is one fixed sentence naming the agent.
@@ -4053,6 +4104,7 @@ impl OrdinHost {
         agent: AgentInstanceId,
         end: &ordin_runtime_adapter::RunEnd,
         since: Timestamp,
+        copied: Vec<(ordin_types::PlaceId, String)>,
     ) {
         let name = match self.directory_hit(ws, &agent.to_string()).await {
             Ok(Some(a)) => a.display_name,
@@ -4067,7 +4119,18 @@ impl OrdinHost {
                 .map(|m| cut_chars(m, PRODUCED_SUMMARY_MAX_CHARS))
                 .unwrap_or_else(|| format!("{name} finished."));
             // OH-RF-1: the files the run wrote, read from the File Service's versions of the run.
-            let written = self.written_files(run_id, since).await;
+            let mut written = self.written_files(run_id, since).await;
+            // OH-AF-3: the files copied from the agent's own folder are named like the files it
+            // wrote, once each, so Ordin and the person know where they are.
+            // spec: ordin-desktop/components/OrdinHost#OH-AF-3
+            if !copied.is_empty() {
+                let list = written.get_or_insert_with(Vec::new);
+                for file in copied {
+                    if !list.contains(&file) {
+                        list.push(file);
+                    }
+                }
+            }
             // OH-RC-2, OH-RF-3: Ordin's next turn carries what the task said and the files it wrote.
             let files_text = self.written_files_text(written.as_deref()).await;
             self.note_finished_task(ws, &name, &summary, &files_text);
@@ -4256,6 +4319,15 @@ impl OrdinHost {
         };
         // spec: ordin-desktop/components/OrdinHost#OH-SIL-5
         self.start_following(ws, run_id, agent);
+        // OH-AF-2: the agent's own folder as the task starts, so only what the task left is copied.
+        // spec: ordin-desktop/components/OrdinHost#OH-AF-2
+        let agent_folder = self
+            .config
+            .agents_dir
+            .as_deref()
+            .map(|d| crate::agent_results::folder_of(d, agent));
+        // Taken before the run's events are followed; the folder holds few files.
+        let mut before = agent_folder.as_deref().map(crate::agent_results::snapshot);
         tokio::spawn(async move {
             let mut approvals = 0u32;
             // OH-DR-6 step 2: the question whose options the run's next pause carries.
@@ -4344,10 +4416,18 @@ impl OrdinHost {
                             host.finish_knowledge_read(ws, run_id, read, Some(end.reason))
                                 .await;
                         }
+                        let copied = match (&agent_folder, before.take()) {
+                            (Some(folder), Some(before)) => {
+                                host.copy_agent_files(ws, run_id, folder.clone(), before)
+                                    .await
+                            }
+                            _ => Vec::new(),
+                        };
                         host.file_unsorted(ws, run_id).await;
                         // OH-SAVE-4, OH-DEST-3: after the files filed from `Unsorted/` have moved.
                         host.finish_run(run_id).await;
-                        host.show_task_end(ws, run_id, agent, &end, since).await;
+                        host.show_task_end(ws, run_id, agent, &end, since, copied)
+                            .await;
                         host.count_run(ws, run_id).await;
                         host.consolidate(ws, run_id).await;
                         return;
@@ -5139,5 +5219,14 @@ fn log_subject_move_skipped(code: &str) {
         component = COMPONENT,
         code,
         "ordin_host.subject_move_skipped"
+    );
+}
+
+/// OH-AF-1: a file of an agent's own folder that was not copied; never its name.
+fn log_agent_file_not_copied(code: &str) {
+    tracing::warn!(
+        component = COMPONENT,
+        code,
+        "ordin_host.agent_file_not_copied"
     );
 }

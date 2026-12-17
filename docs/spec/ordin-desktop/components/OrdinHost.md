@@ -5610,7 +5610,7 @@ None. The 2C wire copy of `WorkflowFile` gains the same field in phase-2c-shared
 > OH-OUT-1 steps 1, 4 and 5's limits, and OH-OUT-4, stay in force. OH-OUT-1 steps 2 and 3 and OH-OUT-2 are replaced by OH-SUB-1 to OH-SUB-4.
 
 - **OH-SUB-1 One question at the start.** In OH-OUT-1, after step 1, the Ordin Host asks `SessionSupervisor::ask_once(workspace_id, AskOnce { level: Smaller, … }, 10 s)` (SUP-ASK-1) once per task. `input` holds, in this order and cut to 24 000 characters in all: the request (`free_text`, or the command's title and its argument values); for each of the first 3 inputs or attached artefacts that are text files in a granted place, its name and its first 4 000 characters; the subject folders of OH-SUB-3, one per line; the person's language (the locale the screens are drawn in, as the Localisation component reports it). The answer is taken as the summary for the task (OH-SUB-2) and the folder (OH-SUB-4). A coding task (with `coding_task_id`) asks for the summary only.
-- **OH-SUB-2 The instructions.** Fixed text, versioned as `SUBJECT_INSTRUCTIONS_VERSION` beside `FIXED_INSTRUCTIONS_VERSION`: answer with one JSON object `{"summary": …, "category": …, "sub_category": …}`; the summary says in at most 80 characters, in the person's language, what the task is asked to do; the category and sub-category name what the work is about — a subject, never a document type such as report, draft or summary; choose an existing folder when one fits; leave `sub_category` null when the category needs no split. `max_answer_chars` 600.
+- **OH-SUB-2 The instructions.** Fixed text, versioned as `SUBJECT_INSTRUCTIONS_VERSION` beside `FIXED_INSTRUCTIONS_VERSION`: answer with one JSON object `{"summary": …, "category": …, "sub_category": …}`; the summary says in at most 80 characters, in the person's language, what the task is asked to do; the category and sub-category name what the work is about — a subject, never a document type such as report, draft or summary; choose an existing folder only when the work is about that same subject — a listed folder about something else does not fit, even when it is the only one listed, so a new category is named instead (amended 2026-12-17; version 1.1.0); leave `sub_category` null when the category needs no split. `max_answer_chars` 600.
 - **OH-SUB-3 The subject folders offered.** The own folder's top-level folders and their direct sub-folders, names only, at most 200 entries, leaving out `knowledge`, `Inbox`, `Results`, `Unsorted` and the eight kind folders of the earlier rule (`designs`, `specs`, `plans`, `reports`, `summaries`, `minutes`, `drafts`, `other`), so the answer never revives a type folder.
 - **OH-SUB-4 The folder.** `category` and `sub_category` are each trimmed, must pass FileService.md FS-FO-2's name rule and be 1 to 40 characters, and may not be one of the names OH-SUB-3 leaves out; a name equal to an existing folder's but for case takes the existing spelling. The folder is `<category>/<sub_category>/`, or `<category>/` when `sub_category` is null. The sentence of OH-OUT-1 step 5 becomes: "Save the files this task makes in `<root>/<folder>`. Create that folder if it is missing. Name each file by what it holds, in a few words; if the name is taken, add (2). Do not change other files in `<root>`." No task sub-folder, no date and no id are added.
 - **OH-SUB-5 No answer.** A timeout, an adapter error, an answer that is not that JSON object, or a category that fails OH-SUB-4 → the folder is `Unsorted/` (the en-GB name; `output-folder-unsorted` in the person's language), and `warn` `ordin_host.subject_unread` {workspace_id, reason: `timeout` | `unavailable` | `invalid`}. The task starts either way: choosing a folder never stops a task (as OH-OUT-1).
@@ -6768,6 +6768,25 @@ Feature: The conversation so far after a restart (OH-RST-2)
     When the person sends "where were we"
     Then the new run's seed has no history
     And its first turn starts with "## This conversation so far", quotes that message and ends with "where were we"
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-17 — Files a handed task left in its agent's own folder are copied to the results (OH-AF-1 to OH-AF-3) (user decision 2026-12-17; Approved 2026-12-17)
+
+> *Found on macOS, 2026-12-17:* a research agent, handed a task, wrote its report and its article in its own folder (`<data>/agents/<agent instance id>/folder`), which neither the person nor another agent can see, although it was told where to save (OH-SUB-1). Additive; every other rule stays in force.
+
+- **OH-AF-1 The copy.** When a run started by `delegate` ends (any end), each file OH-AF-2 finds in the agent instance's own folder is saved with WorkspaceService.md WS-AF-1 (`Results/` of the own folder, or the results folder's root in a team workspace; " (2)" on a taken name), as a version written by the run. The folder holding the agents' own folders is `OrdinHostConfig.agents_dir`; with none, nothing is copied. A file that cannot be read or saved is left and logged `warn` `ordin_host.agent_file_not_copied` {code}; `info` `ordin_host.agent_files_copied` {workspace_id, run_id, copied, left_out}. Never a file's name or text.
+- **OH-AF-2 What is copied.** The files added or changed between the task's start (taken when its events are first followed) and its end, at most 4 folders deep, each at most 10 MiB, at most 20 per task by path; never an entry whose name starts with `.`, nor the program's own files at the folder's top (`CLAUDE.md`, `AGENTS.md`, `instructions.md`, `ordin.lock`, `plugin/`). A copy is saved under the file's own name, without its folders.
+- **OH-AF-3 Named like written files.** Each copy is added, once, to the files the run wrote (OH-RF-1), so the produced card (OH-RF-2) and Ordin's next turn (OH-RF-3, "Files it wrote:") name where it is.
+
+```gherkin
+Feature: Files left in an agent's own folder (OH-AF)
+  Scenario: Happy path — a report written in the agent's own folder
+    Given the agent's own folder holds CLAUDE.md when the task starts
+    When the task writes radar-report.md there and changes ordin.lock, then completes
+    Then only radar-report.md is saved with the workspace's results, as written by the run
+    And the produced card and Ordin's next turn name Results/radar-report.md
 ```
 
 **Gaps:** None.

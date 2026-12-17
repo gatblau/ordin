@@ -1225,3 +1225,30 @@ async fn migration_step_4_keeps_every_row() {
         .unwrap();
     assert!(broken.is_empty());
 }
+
+// WS-AF-1: a file a handed task left in its agent's own folder is saved where the person sees it,
+// and a taken name is kept apart.
+// spec: ordin-desktop/components/WorkspaceService#WS-AF-1
+#[tokio::test]
+async fn a_file_from_an_agents_own_folder_is_saved_with_the_results() {
+    let env = Env::new().await;
+    let (ws, place) = team(&env, "Radar research").await;
+    let run = RunId::new();
+    let first = env
+        .service
+        .save_from_agent_folder(ws.id, "report.md", bytes::Bytes::from_static(b"one"), run)
+        .await
+        .unwrap();
+    let second = env
+        .service
+        .save_from_agent_folder(ws.id, "report.md", bytes::Bytes::from_static(b"two"), run)
+        .await
+        .unwrap();
+    assert_eq!(first.place_id, place);
+    assert_eq!(first.relative_path, "report.md");
+    assert_eq!(second.relative_path, "report (2).md");
+    assert_eq!(
+        file_names(&results_dir(&env, place).await).await,
+        vec!["report (2).md", "report.md"]
+    );
+}

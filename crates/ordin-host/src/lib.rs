@@ -13,6 +13,7 @@
 //! decides when to summarise on the turn count alone (SA-CLOSE-07).
 #![forbid(unsafe_code)]
 
+mod agent_results;
 mod authoring;
 mod closed;
 mod conversation;

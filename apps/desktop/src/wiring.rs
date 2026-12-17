@@ -1616,6 +1616,8 @@ impl ModuleRunner {
                 max_waiting_messages: 5,
                 // spec: ordin-desktop/components/OrdinHost#OH-RUN-1
                 sandbox_offered: cfg!(feature = "sandbox"),
+                // spec: ordin-desktop/components/OrdinHost#OH-AF-1
+                agents_dir: Some(self.data_root().join(ordin_agent_folders::AGENTS_DIR)),
             },
             host_policy(
                 &snapshot.document,

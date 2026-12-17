@@ -2727,3 +2727,18 @@ None.
 
 - **WS-CC-7 A repository's team address.**
   1. `team_repositories(workspace_id) → [TeamRepository { source_link_id, place_id, host_name, repository, branch, display_name }]`: one entry per active `git_repository_folder` link whose folder's `origin` parses as Internal Logic 10.2 states (any host name, not only GitHub and GitLab), in the links' order. `repository` is `owner/name` without `.git`; `branch` is the branch `HEAD` names, else `main`; it never returns a path, a user part or a token.
+
+## Amendment 2026-12-17 — A file from an agent's own folder saved with the results (WS-AF-1) (user decision 2026-12-17; Approved 2026-12-17)
+
+> Counterpart: OrdinHost.md OH-AF-1. Additive; every other rule stays in force.
+
+- **WS-AF-1 `save_from_agent_folder(workspace_id, name, bytes, by: RunId) → PlaceFileRef`.** Saves as `save_generated` does (Internal Logic 10a.2: `Results/` of the own folder, or the results folder's root in a team workspace, WS-TW-2; " (2)" and up on a taken name; `WS_FILE_TOO_LARGE`, `WS_FILE_NAME_INVALID` as there), with origin `run` {run_id: `by`, tool: `agent_folder`}, then signals the workspace changed. No journal entry.
+
+```gherkin
+  Scenario: Two files of one name from an agent's own folder (WS-AF-1)
+    Given a team workspace with a results folder
+    When report.md is saved twice from an agent's own folder
+    Then the results folder holds report.md and report (2).md
+```
+
+**Gaps:** None.

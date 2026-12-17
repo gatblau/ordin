@@ -6,7 +6,7 @@ use ordin_runtime_adapter::{AskOnce, ModelLevel};
 use ordin_types::PlaceId;
 
 /// OH-SUB-2: the version of the subject instructions, beside `FIXED_INSTRUCTIONS_VERSION`.
-pub const SUBJECT_INSTRUCTIONS_VERSION: &str = "1.0.0";
+pub const SUBJECT_INSTRUCTIONS_VERSION: &str = "1.1.0";
 
 /// OH-SUB-1: how long a task's start waits for the answer (RISK-001, accepted by the user).
 pub(crate) const ASK_WITHIN: std::time::Duration = std::time::Duration::from_secs(10);
@@ -50,7 +50,9 @@ carry out the request and do not answer it. Answer with exactly one JSON object 
 in at most 80 characters, in the language named after LANGUAGE:, what the task is asked to do, \
 with no line break. The category and sub-category name what the work is about: a subject, such as \
 a customer, a supplier, a product or a project, never a document type such as report, draft, \
-summary, plan or minutes. Choose a folder listed after FOLDERS: when one fits, spelled as listed. \
+summary, plan or minutes. Use a folder listed after FOLDERS: only when the work is about that same subject, spelled as \
+listed; a listed folder about something else does not fit, even when it is the only one listed, so \
+name a new category instead. \
 Leave sub_category null when the category needs no split. The request follows REQUEST:, the files \
 it reads follow FILE:, and the existing folders follow FOLDERS:, one per line.";
 

@@ -176,6 +176,30 @@ impl WorkspaceService {
     }
 }
 
+impl WorkspaceService {
+    /// WS-AF-1: saves a file a handed task left in its agent's own folder into `Results/`, or into
+    /// the results folder's root in a team workspace (WS-TW-2), as a version written by run `by`, so
+    /// the person and other agents can see it. A taken name gets " (2)" and up.
+    // spec: ordin-desktop/components/WorkspaceService#WS-AF-1
+    pub async fn save_from_agent_folder(
+        &self,
+        ws: WorkspaceId,
+        name: &str,
+        bytes: Bytes,
+        by: RunId,
+    ) -> Result<PlaceFileRef, WorkspaceError> {
+        let origin = FileVersionOrigin::Run {
+            run_id: by,
+            tool: "agent_folder".to_owned(),
+        };
+        let (reference, _) = self
+            .save_in(ws, SaveTarget::Generated, name, bytes, origin)
+            .await?;
+        self.changed(ws).await;
+        Ok(reference)
+    }
+}
+
 fn channel_text(channel: ChannelKind) -> String {
     to_text(&channel)
 }

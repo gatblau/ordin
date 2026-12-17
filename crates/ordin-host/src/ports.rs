@@ -597,6 +597,16 @@ pub trait WorkspacesPort: Send + Sync {
         &self,
         id: WorkspaceId,
     ) -> Result<ordin_workspaces::WorkspacePrinciples, DepError>;
+    /// OH-AF-1 (WorkspaceService.md WS-AF-1): saves a file a handed task left in its agent's own
+    /// folder with the workspace's results, as written by `run_id`; answers (place, path).
+    // spec: ordin-desktop/components/OrdinHost#OH-AF-1
+    async fn save_from_agent_folder(
+        &self,
+        id: WorkspaceId,
+        name: &str,
+        bytes: Vec<u8>,
+        run_id: RunId,
+    ) -> Result<(PlaceId, String), DepError>;
 }
 
 /// OH-WC-1: whether a link's changed items are named to Ordin — the links whose changes the Push
@@ -749,6 +759,19 @@ impl WorkspacesPort for RealWorkspaces {
             )
             .await
             .map(|_| ())
+            .map_err(|e| DepError::of(&e))
+    }
+    async fn save_from_agent_folder(
+        &self,
+        id: WorkspaceId,
+        name: &str,
+        bytes: Vec<u8>,
+        run_id: RunId,
+    ) -> Result<(PlaceId, String), DepError> {
+        self.0
+            .save_from_agent_folder(id, name, bytes::Bytes::from(bytes), run_id)
+            .await
+            .map(|r| (r.place_id, r.relative_path))
             .map_err(|e| DepError::of(&e))
     }
     async fn results_folder(&self, id: WorkspaceId) -> Result<Option<PlaceId>, DepError> {

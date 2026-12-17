@@ -696,6 +696,10 @@ pub struct FakeWorkspaces {
     pub own_folder: Mutex<Option<PlaceId>>,
     /// OH-AU-2: what `principles` answers; None reads as no principle and the switch off.
     pub principles: Mutex<Option<ordin_workspaces::WorkspacePrinciples>>,
+    /// OH-AF-1: every file saved from an agent's own folder: (name, bytes, run).
+    pub agent_files_saved: Mutex<Vec<(String, Vec<u8>, RunId)>>,
+    /// OH-AF-1: the place the files are saved in; None, a new id each time.
+    pub agent_files_place: Mutex<Option<PlaceId>>,
 }
 
 #[async_trait::async_trait]
@@ -731,6 +735,25 @@ impl WorkspacesPort for FakeWorkspaces {
         Ok(self.documents.lock().unwrap().clone())
     }
     /// Records the call and keeps `folders[].granted` in step with it.
+    async fn save_from_agent_folder(
+        &self,
+        _id: WorkspaceId,
+        name: &str,
+        bytes: Vec<u8>,
+        run_id: RunId,
+    ) -> Result<(PlaceId, String), DepError> {
+        self.f.check("workspaces.save_from_agent_folder")?;
+        self.agent_files_saved
+            .lock()
+            .unwrap()
+            .push((name.to_owned(), bytes, run_id));
+        let place = self
+            .agent_files_place
+            .lock()
+            .unwrap()
+            .unwrap_or_default();
+        Ok((place, format!("Results/{name}")))
+    }
     async fn set_agent_grant(
         &self,
         _id: WorkspaceId,
@@ -1835,6 +1858,8 @@ impl Fakes {
             grants: Mutex::new(vec![]),
             own_folder: Mutex::new(None),
             principles: Mutex::new(None),
+            agent_files_saved: Mutex::new(vec![]),
+            agent_files_place: Mutex::new(None),
         });
         let journal = Arc::new(FakeJournal {
             f: f.clone(),
@@ -2006,6 +2031,7 @@ pub fn config() -> OrdinHostConfig {
         repository_check_period: Duration::from_secs(900),
         max_waiting_messages: 5,
         sandbox_offered: false,
+        agents_dir: None,
     }
 }
 

@@ -18,6 +18,7 @@ minutes = []
 authoring = []
 
 [dependencies]
+bytes = { workspace = true }
 ordin-types = { workspace = true, features = ["schema"] }
 ordin-runtime-adapter = { workspace = true }
 ordin-service-api = { workspace = true }
