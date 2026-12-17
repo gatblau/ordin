@@ -359,12 +359,9 @@ fn run_output(view: &BuilderRunView, forms: Value) -> ToolOutput {
             status.as_str()
         ),
     };
-    // The report is for the person's screens; the builder gets the state, and the run's folder
-    // while it is on disk, so a passed run can be found again by its id (AB-13b).
-    // spec: ordin-desktop/components/AuthoringService#AB-13b
-    let folder = std::path::Path::new(&view.folder)
-        .is_dir()
-        .then(|| view.folder.clone());
+    // The report is for the person's screens; the builder gets the state. It never gets the run's
+    // folder: Ordin reads the agent and hands the parts over in `current` (AB-13d).
+    // spec: ordin-desktop/components/AuthoringService#AB-13d
     ToolOutput {
         text: what,
         structured: Some(json!({
@@ -376,7 +373,6 @@ fn run_output(view: &BuilderRunView, forms: Value) -> ToolOutput {
             // AB-PF-1: the form each planned kind's `fields` must follow.
             // spec: ordin-desktop/components/AuthoringService#AB-PF-1
             "forms": forms,
-            "folder": folder,
             // AB-13c: a fix or improve run's parts as they stand, so the builder needs no file access.
             // spec: ordin-desktop/components/AuthoringService#AB-13c
             "current": (!view.current.is_empty()).then(|| view.current.iter().map(|p| json!({
