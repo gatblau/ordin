@@ -344,3 +344,61 @@ describe('A failed turn (SM-RF-4, SM-RF-5)', () => {
     expect(tryAgain(target)).toBeNull();
   });
 });
+
+describe("The person's message shows the moment it is sent (SM-CV-5)", () => {
+  const pending = (target: HTMLElement): string[] =>
+    [...target.querySelectorAll('[data-testid=conv-pending-message] .bubble p')].map((p) => text(p));
+  const bubbles = (target: HTMLElement): string[] => [...target.querySelectorAll('li.you .bubble p')].map((p) => text(p));
+
+  async function sendText(target: HTMLElement, body: string): Promise<void> {
+    const box = target.querySelector('textarea') as HTMLTextAreaElement;
+    box.value = body;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    ([...target.querySelectorAll('button')].find((b) => text(b) === 'Send') as HTMLButtonElement).click();
+    await flush();
+  }
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CV-5
+  it('Happy path — the message shows at once and once only when recorded', async () => {
+    const { target, transport, seq } = await draw();
+    await sendText(target, 'Where were we?');
+    expect(pending(target)).toEqual(['Where were we?']);
+    transport.emit(event(LOCAL, seq(), { kind: 'ordin_turn_changed', workspace_id: WS, state: 'working', since: SINCE } as never));
+    await flush();
+    // Above the working line.
+    const bubble = target.querySelector('[data-testid=conv-pending-message]') as Element;
+    expect(bubble.compareDocumentPosition(line(target) as Element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    transport.emit(event(LOCAL, seq(), { kind: 'block_shown', workspace_id: WS, block_id: uid('mine'), block: message('Where were we?'), author: 'person' } as never));
+    await flush();
+    expect(pending(target)).toEqual([]);
+    expect(bubbles(target)).toEqual(['Where were we?']);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CV-5
+  it('Edge case — two quick messages both show, in order', async () => {
+    const { target, transport, seq } = await draw();
+    await sendText(target, 'First');
+    await sendText(target, 'Second');
+    expect(pending(target)).toEqual(['First', 'Second']);
+    transport.emit(event(LOCAL, seq(), { kind: 'block_shown', workspace_id: WS, block_id: uid('mine'), block: message('First'), author: 'person' } as never));
+    await flush();
+    expect(pending(target)).toEqual(['Second']);
+    expect(bubbles(target)).toEqual(['First', 'Second']);
+    transport.emit(event(LOCAL, seq(), { kind: 'block_shown', workspace_id: WS, block_id: uid('mine'), block: message('Second'), author: 'person' } as never));
+    await flush();
+    expect(pending(target)).toEqual([]);
+    expect(bubbles(target)).toEqual(['First', 'Second']);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CV-5
+  it('Error case — a refused send shows nothing', async () => {
+    const { target, transport } = await draw();
+    transport.on('ordin.send_message', ok({ accepted: false, position_in_queue: 0 } as never));
+    await sendText(target, 'Hello');
+    expect(pending(target)).toEqual([]);
+    transport.on('ordin.send_message', err('internal', 'Something went wrong'));
+    await sendText(target, 'Hello again');
+    expect(pending(target)).toEqual([]);
+  });
+});

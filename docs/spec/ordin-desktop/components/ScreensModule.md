@@ -10651,3 +10651,30 @@ Feature: SM-AB-15
     When the agent builder's node is opened in the side tree
     Then no builder run is listed and no builder runs are read
 ```
+
+## Amendment 2026-12-17 — The person's message shows the moment it is sent (SM-CV-5) (amends SM-CV-1; user report 2026-12-17; Approved 2026-12-17)
+
+The person, on sending after a long break: "when I type a prompt the prompt does not immediately appear in the conversation window, instead 'ordin is working...' is shown and after a while the prompt appears". After a break, Ordin summarises the earlier conversation before it records the person's message (OrdinHost.md OH-BRK-1), and SM-CV-1 drew the person's bubble only from that record.
+
+- **SM-CV-5 The sent message shows at once (amends SM-CV-1).** When `ordin.send_message` answers `accepted: true`, the sent text is drawn at once at the end of the conversation items, above the working line, as the person's bubble exactly as SM-CV-1 draws it (`conv-pending-message`). Messages sent before Ordin records them are each drawn, in the order sent. Each one goes when Ordin's record of it is drawn: the n-th waiting message goes once n more of the person's `message` items have been drawn than when the first of them was sent, so no text is drawn twice. All of them go when another conversation tab is shown or the conversation is cleared. A send that is refused or fails draws nothing.
+
+```gherkin
+Feature: SM-CV-5
+  Scenario: Happy path — the message shows before Ordin records it
+    When the person sends "Where were we?" and Ordin accepts it
+    Then the conversation shows that text as the person's bubble at once
+    When Ordin's record of the message is drawn
+    Then the text is shown once
+
+  Scenario: Edge case — two messages sent quickly
+    When the person sends "First" and then "Second" before Ordin records either
+    Then both show, "First" above "Second"
+
+  Scenario: Error case — a refused send shows nothing
+    When the person sends "Hello" and Ordin refuses it
+    Then no bubble for "Hello" is drawn
+```
+
+### Gaps
+
+None.

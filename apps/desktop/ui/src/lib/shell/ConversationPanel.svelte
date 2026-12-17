@@ -148,6 +148,27 @@
     if (kept !== null) void send(kept.text);
   }
 
+  // SM-CV-5: the person's messages show the moment they are accepted, in the order sent, until Ordin's
+  // record of each is drawn (after a break Ordin first summarises the earlier conversation, OH-BRK-1).
+  // `base` is the count of the person's recorded messages when the first of them was sent.
+  // spec: ordin-desktop/components/ScreensModule#SM-CV-5
+  let sent = $state<{ key: string; base: number; texts: string[] } | null>(null);
+  function personMessages(list: readonly { from: string; block: { kind: string } }[]): number {
+    return list.filter((i) => i.from === 'person' && i.block.kind === 'message').length;
+  }
+  const people = $derived(personMessages(items));
+  const pendingTexts = $derived.by((): string[] => {
+    if (sent === null || active === null || ShellState.tabKey(active) !== sent.key) return [];
+    const recorded = people - sent.base;
+    return recorded < 0 ? [] : sent.texts.slice(recorded);
+  });
+  $effect(() => {
+    // Gone once every message is recorded, the conversation is cleared, or another tab is shown.
+    const watched = sent;
+    if (watched === null) return;
+    if (active === null || ShellState.tabKey(active) !== watched.key || people < watched.base || people - watched.base >= watched.texts.length) sent = null;
+  });
+
   async function send(text: string): Promise<boolean> {
     if (active === null || activeState === undefined) return false;
     failed = null;
@@ -155,6 +176,10 @@
     error = out.kind === 'error' ? out.error : null;
     const accepted = out.kind === 'ok' && out.result.accepted;
     if (accepted) turn = { key: ShellState.tabKey(active), text, working: working !== undefined };
+    if (accepted) {
+      const key = ShellState.tabKey(active);
+      sent = sent !== null && sent.key === key ? { ...sent, texts: [...sent.texts, text] } : { key, base: people, texts: [text] };
+    }
     // SM-SCR-1: sending brings the person's message and the working line into view.
     if (accepted) {
       atEnd = true;
@@ -394,6 +419,14 @@
               {/if}
             </li>
           {/if}
+        {/each}
+        {#each pendingTexts as pendingText, at (at)}
+          <li class="you" data-testid="conv-pending-message">
+            <div class="bubble">
+              <span class="visually-hidden">{t('conv-you-said')}</span>
+              {#each pendingText.split(/\n\s*\n/) as paragraph, index (index)}<p>{paragraph}</p>{/each}
+            </div>
+          </li>
         {/each}
       </ul>
       {#if failed !== null}
