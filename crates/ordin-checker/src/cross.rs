@@ -547,7 +547,7 @@ pub(crate) fn tree_reference_rule(union: &[Item]) -> Vec<Finding> {
             let kind = relation_kind(&reference.relation);
             let pool: Vec<&Item> = union
                 .iter()
-                .filter(|i| i.id() == reference.id && kind.map_or(true, |k| i.kind == k))
+                .filter(|i| i.id() == reference.id && kind.is_none_or(|k| i.kind == k))
                 .collect();
             if !pool.is_empty() && pool.iter().all(|i| is_draft(i)) {
                 out.push(fail(
