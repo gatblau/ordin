@@ -81,7 +81,7 @@ fn read_models(folder: &Path) -> Result<BTreeMap<String, Vec<u8>>, CatalogueErro
 /// Markdown file's front matter, is read; a body is never changed.
 fn approved_copy(path: &str, bytes: &[u8]) -> Option<Vec<u8>> {
     let markdown = path.ends_with(".md");
-    if !markdown && !(path.ends_with(".yaml") || path.ends_with(".yml")) {
+    if !(markdown || path.ends_with(".yaml") || path.ends_with(".yml")) {
         return None;
     }
     let text = std::str::from_utf8(bytes).ok()?;

@@ -419,46 +419,6 @@ pub(crate) fn read_folder(root: &Path) -> std::io::Result<BTreeMap<String, Vec<u
     Ok(out)
 }
 
-#[cfg(test)]
-mod private_folder_tests {
-    use super::create_private_folder;
-
-    // Two tasks creating the same folders at once (the start-up fetch and a probe both make the
-    // catalogue root) both succeed; before, the slower one failed with "File exists".
-    #[test]
-    fn folders_made_at_the_same_time_by_two_tasks_are_not_an_error() {
-        for _ in 0..50 {
-            let root = std::env::temp_dir().join(format!("cat-pf-{}", uuid::Uuid::now_v7()));
-            let barrier = std::sync::Arc::new(std::sync::Barrier::new(4));
-            let workers: Vec<_> = (0..4)
-                .map(|n| {
-                    let barrier = barrier.clone();
-                    let path = root.join("catalogue").join(format!("task-{n}"));
-                    std::thread::spawn(move || {
-                        barrier.wait();
-                        create_private_folder(&path)
-                    })
-                })
-                .collect();
-            for worker in workers {
-                worker.join().expect("the thread").expect("the folders");
-            }
-            assert!(root.join("catalogue").is_dir());
-            std::fs::remove_dir_all(&root).unwrap();
-        }
-    }
-
-    // A file in the way is still an error.
-    #[test]
-    fn a_file_where_a_folder_belongs_is_an_error() {
-        let root = std::env::temp_dir().join(format!("cat-pf-{}", uuid::Uuid::now_v7()));
-        std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("file"), b"x").unwrap();
-        assert!(create_private_folder(&root.join("file").join("below")).is_err());
-        std::fs::remove_dir_all(&root).unwrap();
-    }
-}
-
 /// The author and committer of every commit in *My agents* (CatalogueService.md CAT-MY-3): the
 /// person's own git identity is not used. Git needs an e-mail address; this one names no mailbox.
 fn ordin_signature() -> Result<git2::Signature<'static>, git2::Error> {
@@ -557,4 +517,44 @@ pub(crate) fn commit_files(
 /// leaves no trace in *My agents* (CAT-MY-3).
 pub(crate) fn reset_branch(path: &Path, branch: &str, commit: &str) -> Result<(), String> {
     checkout_commit(path, branch, commit)
+}
+
+#[cfg(test)]
+mod private_folder_tests {
+    use super::create_private_folder;
+
+    // Two tasks creating the same folders at once (the start-up fetch and a probe both make the
+    // catalogue root) both succeed; before, the slower one failed with "File exists".
+    #[test]
+    fn folders_made_at_the_same_time_by_two_tasks_are_not_an_error() {
+        for _ in 0..50 {
+            let root = std::env::temp_dir().join(format!("cat-pf-{}", uuid::Uuid::now_v7()));
+            let barrier = std::sync::Arc::new(std::sync::Barrier::new(4));
+            let workers: Vec<_> = (0..4)
+                .map(|n| {
+                    let barrier = barrier.clone();
+                    let path = root.join("catalogue").join(format!("task-{n}"));
+                    std::thread::spawn(move || {
+                        barrier.wait();
+                        create_private_folder(&path)
+                    })
+                })
+                .collect();
+            for worker in workers {
+                worker.join().expect("the thread").expect("the folders");
+            }
+            assert!(root.join("catalogue").is_dir());
+            std::fs::remove_dir_all(&root).unwrap();
+        }
+    }
+
+    // A file in the way is still an error.
+    #[test]
+    fn a_file_where_a_folder_belongs_is_an_error() {
+        let root = std::env::temp_dir().join(format!("cat-pf-{}", uuid::Uuid::now_v7()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("file"), b"x").unwrap();
+        assert!(create_private_folder(&root.join("file").join("below")).is_err());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 }
