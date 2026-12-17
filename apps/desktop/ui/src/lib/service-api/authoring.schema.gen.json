@@ -23,6 +23,44 @@
       ],
       "type": "object"
     },
+    "AddToMyAgentsInput": {
+      "additionalProperties": false,
+      "description": "`authoring.add_to_my_agents`: a passed build or fix run of the workspace is added to *My agents*\nand to the workspace (SVC-AB-8; AuthoringService.md AB-MY-1).",
+      "properties": {
+        "run_id": {
+          "$ref": "#/$defs/BuilderRunId"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "run_id"
+      ],
+      "type": "object"
+    },
+    "AddedAgent": {
+      "description": "`authoring.add_to_my_agents`: the agent's part in *My agents*, and its instance in the\nworkspace; `instance` is absent when the person finishes the add on the agent's page (SVC-AB-8).",
+      "properties": {
+        "agent": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "instance": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "agent"
+      ],
+      "type": "object"
+    },
     "AuthoringWorkspace": {
       "description": "`authoring.descriptions` and `authoring.builder_runs`: the workspace whose list is read.",
       "format": "uuid",
@@ -607,6 +645,19 @@
       "rest_path": "/v1/authoring/save_description",
       "result": {
         "$ref": "#/$defs/SavedCopy"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/AddToMyAgentsInput"
+      },
+      "ipc_name": "authoring_add_to_my_agents",
+      "name": "authoring.add_to_my_agents",
+      "rest_path": "/v1/authoring/add_to_my_agents",
+      "result": {
+        "$ref": "#/$defs/AddedAgent"
       },
       "scope": "local"
     },

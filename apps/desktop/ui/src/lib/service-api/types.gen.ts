@@ -6367,7 +6367,7 @@ export interface RepositoryProbe {
   suggested_name: string;
 }
 
-export type RepositorySource = (("profile" | "person") | "team");
+export type RepositorySource = (("profile" | "person") | "team" | "local");
 
 export interface RepositorySummary {
   agent_count: number;

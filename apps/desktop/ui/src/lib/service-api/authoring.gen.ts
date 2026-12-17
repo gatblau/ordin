@@ -13,6 +13,18 @@ export interface AcceptProposalInput {
   run: BuilderRunId;
 }
 
+/** `authoring.add_to_my_agents`: a passed build or fix run of the workspace is added to *My agents* and to the workspace (SVC-AB-8; AuthoringService.md AB-MY-1). */
+export interface AddToMyAgentsInput {
+  run_id: BuilderRunId;
+  workspace_id: string;
+}
+
+/** `authoring.add_to_my_agents`: the agent's part in *My agents*, and its instance in the workspace; `instance` is absent when the person finishes the add on the agent's page (SVC-AB-8). */
+export interface AddedAgent {
+  agent: string;
+  instance?: string | null;
+}
+
 /** `authoring.descriptions` and `authoring.builder_runs`: the workspace whose list is read. */
 export type AuthoringWorkspace = string;
 
@@ -157,6 +169,7 @@ export interface Waiver {
 
 export type AuthoringCommands = {
   "authoring.accept_proposal": { input: AcceptProposalInput; result: BuilderRunView; scope: "any"; effect: "change" };
+  "authoring.add_to_my_agents": { input: AddToMyAgentsInput; result: AddedAgent; scope: "local"; effect: "change" };
   "authoring.builder_run": { input: BuilderRunId; result: BuilderRunView; scope: "any"; effect: "read" };
   "authoring.builder_runs": { input: AuthoringWorkspace; result: BuilderRunSummary[]; scope: "any"; effect: "read" };
   "authoring.description": { input: DescriptionId; result: DescriptionView; scope: "any"; effect: "read" };
@@ -169,6 +182,7 @@ export type AuthoringCommands = {
 
 export const AUTHORING_IPC_NAMES: Record<keyof AuthoringCommands, string> = {
   "authoring.accept_proposal": "authoring_accept_proposal",
+  "authoring.add_to_my_agents": "authoring_add_to_my_agents",
   "authoring.builder_run": "authoring_builder_run",
   "authoring.builder_runs": "authoring_builder_runs",
   "authoring.description": "authoring_description",

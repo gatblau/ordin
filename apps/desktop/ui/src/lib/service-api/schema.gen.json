@@ -24578,6 +24578,11 @@
           "const": "team",
           "description": "One folder's `agents/` of a team's repository (CatalogueService.md CAT-TA-1).",
           "type": "string"
+        },
+        {
+          "const": "local",
+          "description": "The person's own *My agents*, on this computer with no remote (CatalogueService.md CAT-MY-1).",
+          "type": "string"
         }
       ]
     },
