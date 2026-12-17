@@ -719,7 +719,7 @@ fn run_specs() -> Vec<ToolSpec> {
         ),
         tool(
             "builder_submit_parts",
-            "Submit this round's parts; fields follow `forms` in the run state. A fix sends only the parts it changes; the rest stay as they are. A refusal names the part and keeps nothing.",
+            "Submit this round's parts, fields as `forms` says; a fix sends only changed parts. A refusal names the part.",
             schema(
                 json!({ "run": id, "parts": { "type": "array", "minItems": 1, "items": part },
                         "declined": declined }),
@@ -730,7 +730,7 @@ fn run_specs() -> Vec<ToolSpec> {
         ),
         tool(
             "builder_run_state",
-            "The run's round, plan, parts to redraft and what still fails; for a fix or improve, `current` holds each part to copy and change.",
+            "The run's round, plan, redrafts and failures; for a fix or improve, `current` has each part to copy and change.",
             schema(json!({ "run": id }), &["run"]),
             "builder_run_state(run: id)",
             "Can read where a run stands.",
