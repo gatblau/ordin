@@ -69,12 +69,12 @@
 {:else}
   <ul class="plain">
     {#each list.rows as row (row.id)}
+      {@const runs = list.runs.get(row.id) ?? []}
       <li>
         <button type="button" class="link" aria-expanded={list.open === row.id} onclick={() => { saveError = null; void list.toggle(row.id); }}>
           {t('agent-page-interview-line', { title: row.title, status: t(interviewStatusMessage(row.status)), date: formatDate(row.updated_at) })}
         </button>
-        {@const runs = list.runs.get(row.id) ?? []}
-        {#if runs.length > 0}<span class="mark" data-testid="interview-outcome">{outcome(runs[0])}</span>{/if}
+        {#if runs[0] !== undefined}<span class="mark" data-testid="interview-outcome">{outcome(runs[0])}</span>{/if}
         {#if list.open === row.id && list.view !== null}
           <div class="interview" role="region" aria-label={row.title}>
             {#each list.view.sections as section (section.key)}
