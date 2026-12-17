@@ -30,8 +30,51 @@ fn server_line(server: &str) -> Option<&'static str> {
     }
 }
 
+/// CPA-NOW-4: the agent builder's tools, served by Ordin's `authoring` server: a line for the call
+/// that starts and one for the finished call, never the tool's name. An `authoring` tool not in
+/// this table has the last row's lines.
+// spec: ordin-desktop/components/CopilotLocalAdapter#CPA-NOW-4
+fn authoring_lines(tool: &str) -> (&'static str, &'static str) {
+    match tool {
+        "interview_start" => ("Starting the interview…", "Started the interview"),
+        "interview_state" => ("Reading the interview…", "Read the interview"),
+        "interview_record" => ("Noting your answer…", "Noted your answer"),
+        "interview_confirm" => ("Confirming a section…", "Confirmed a section"),
+        "interview_add_document" => (
+            "Adding your document to the interview…",
+            "Added your document to the interview",
+        ),
+        "interview_refused" => (
+            "Noting what you'd rather not answer…",
+            "Noted what you'd rather not answer",
+        ),
+        "interview_list" => (
+            "Looking at the saved interviews…",
+            "Looked at the saved interviews",
+        ),
+        "description_get" => ("Reading the description…", "Read the description"),
+        "cold_review_start" => (
+            "Asking for a fresh review of the description…",
+            "Asked for a fresh review of the description",
+        ),
+        "builder_run_start" => ("Starting the build…", "Started the build"),
+        "builder_submit_parts" => ("Saving the agent's parts…", "Saved the agent's parts"),
+        "builder_run_state" => (
+            "Checking how the build is going…",
+            "Checked how the build is going",
+        ),
+        "review_get_drafts" => ("Reading the parts to review…", "Read the parts to review"),
+        "review_submit_verdicts" => ("Recording the review…", "Recorded the review"),
+        _ => ("Working on the agent…", "Worked on the agent"),
+    }
+}
+
 /// The line for one finished tool call; `None` where the table gives no line.
 pub(crate) fn plain_line(tool: &str, origin: &ToolOrigin) -> Option<String> {
+    // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-NOW-4
+    if let Some(("authoring", name)) = mcp_parts(tool) {
+        return Some(authoring_lines(name).1.to_owned());
+    }
     let line = match origin {
         ToolOrigin::BuiltIn => Some(built_in_line(tool)),
         ToolOrigin::OrdinMcpFront { server } => server_line(server),
@@ -77,6 +120,8 @@ pub(crate) fn start_line(tool: &str, path: Option<&str>) -> Option<String> {
             ("memory", _) => "Checking what it remembers…".to_owned(),
             ("sandbox", _) => "Running code in the sandbox…".to_owned(),
             ("code", _) => "Looking at the code…".to_owned(),
+            // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-NOW-4
+            ("authoring", name) => authoring_lines(name).0.to_owned(),
             _ => return None,
         },
     };
@@ -123,7 +168,47 @@ fn cut(line: &str, max: usize) -> String {
 
 #[cfg(test)]
 mod now_tests {
-    use super::{start_line, text_line};
+    use super::{plain_line, start_line, text_line};
+    use ordin_types::wire::rules::ToolOrigin;
+
+    // CPA-NOW-4: the agent builder's tools each have their own lines, in either name form, whichever
+    // origin the call has, and never show the tool's name.
+    // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-NOW-4
+    #[test]
+    fn the_agent_builders_tools_say_what_ordin_is_doing() {
+        let package = ToolOrigin::PackageMcpServer {
+            server: "authoring".to_owned(),
+        };
+        for (tool, start, done) in [
+            (
+                "builder_submit_parts",
+                "Saving the agent's parts…",
+                "Saved the agent's parts",
+            ),
+            (
+                "review_get_drafts",
+                "Reading the parts to review…",
+                "Read the parts to review",
+            ),
+            (
+                "something_new",
+                "Working on the agent…",
+                "Worked on the agent",
+            ),
+        ] {
+            for name in [
+                format!("mcp__authoring__{tool}"),
+                format!("authoring-{tool}"),
+            ] {
+                assert_eq!(start_line(&name, None).as_deref(), Some(start), "{name}");
+                assert_eq!(plain_line(&name, &package).as_deref(), Some(done), "{name}");
+            }
+        }
+        assert_eq!(
+            plain_line("mcp__tools__x", &package).as_deref(),
+            Some("Used one of the agent's own tools")
+        );
+    }
 
     // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-NOW-1
     #[test]

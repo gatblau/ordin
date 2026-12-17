@@ -122,6 +122,67 @@ fn plain_lines_follow_the_table() {
     );
 }
 
+// CLA-NOW-6: the agent builder's tools each have their own lines, whichever origin the call has,
+// and never show the tool's name.
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-6
+#[test]
+fn the_agent_builders_tools_say_what_ordin_is_doing() {
+    use crate::progress::start_line;
+    let package = ToolOrigin::PackageMcpServer {
+        server: "authoring".to_owned(),
+    };
+    let front = ToolOrigin::OrdinMcpFront {
+        server: "authoring".to_owned(),
+    };
+    for (tool, start, done) in [
+        (
+            "builder_submit_parts",
+            "Saving the agent's parts…",
+            "Saved the agent's parts",
+        ),
+        (
+            "builder_run_state",
+            "Checking how the build is going…",
+            "Checked how the build is going",
+        ),
+        (
+            "description_get",
+            "Reading the description…",
+            "Read the description",
+        ),
+        (
+            "review_submit_verdicts",
+            "Recording the review…",
+            "Recorded the review",
+        ),
+        (
+            "interview_record",
+            "Noting your answer…",
+            "Noted your answer",
+        ),
+        (
+            "something_new",
+            "Working on the agent…",
+            "Worked on the agent",
+        ),
+    ] {
+        let name = format!("mcp__authoring__{tool}");
+        assert_eq!(start_line(&name, None).as_deref(), Some(start), "{tool}");
+        for origin in [&package, &front] {
+            assert_eq!(
+                plain_line(&name, origin, true).as_deref(),
+                Some(done),
+                "{tool}"
+            );
+        }
+        assert!(!start.contains(tool) && !done.contains(tool));
+    }
+    assert_eq!(
+        plain_line("mcp__authoring__builder_run_start", &package, false).as_deref(),
+        Some("Started the build (it didn't work)")
+    );
+}
+
 #[test]
 fn a_user_line_keeps_the_spec_order_and_ends_with_a_newline() {
     assert_eq!(
