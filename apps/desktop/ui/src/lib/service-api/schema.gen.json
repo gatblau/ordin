@@ -1374,6 +1374,19 @@
       },
       "type": "object"
     },
+    "AppOpenLinkInput": {
+      "additionalProperties": false,
+      "description": "`app.open_link` (OrdinDesktop.md DSK-OL-1): a web address the person followed from Markdown text,\nopened in the person's default browser. Only `http` and `https` are accepted.",
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "type": "object"
+    },
     "AppOpenSlackLinkInput": {
       "additionalProperties": false,
       "description": "`app.open_slack_link` (ADR-102): opens a Slack permalink the core produced.",
@@ -37812,6 +37825,19 @@
       "ipc_name": "app_open_web_page",
       "name": "app.open_web_page",
       "rest_path": "/v1/app/open_web_page",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/AppOpenLinkInput"
+      },
+      "ipc_name": "app_open_link",
+      "name": "app.open_link",
+      "rest_path": "/v1/app/open_link",
       "result": {
         "$ref": "#/$defs/Done"
       },

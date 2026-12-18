@@ -336,6 +336,11 @@ export interface AgentsListInput {
   workspace_id?: string | null;
 }
 
+/** `app.open_link` (OrdinDesktop.md DSK-OL-1): a web address the person followed from Markdown text, opened in the person's default browser. Only `http` and `https` are accepted. */
+export interface AppOpenLinkInput {
+  url: string;
+}
+
 /** `app.open_slack_link` (ADR-102): opens a Slack permalink the core produced. */
 export interface AppOpenSlackLinkInput {
   url: string;

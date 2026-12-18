@@ -15,6 +15,7 @@ import type {
   AgentsDeclineUpdateInput,
   AgentsGetInput,
   AgentsListInput,
+  AppOpenLinkInput,
   AppOpenSlackLinkInput,
   AppPickFilesResult,
   AppPickFolderResult,
@@ -802,6 +803,7 @@ export type Commands = {
   "app.install_place": { input: Done; result: InstallPlace; scope: "local"; effect: "read" };
   "app.memory_models": { input: Done; result: MemoryModelsView; scope: "local"; effect: "read" };
   "app.move_to_applications": { input: Done; result: MovedToApplications; scope: "local"; effect: "change" };
+  "app.open_link": { input: AppOpenLinkInput; result: Done; scope: "local"; effect: "change" };
   "app.open_slack_link": { input: AppOpenSlackLinkInput; result: Done; scope: "local"; effect: "read" };
   "app.open_web_page": { input: OpenWebPage; result: Done; scope: "local"; effect: "change" };
   "app.pick_files": { input: Done; result: AppPickFilesResult; scope: "local"; effect: "read" };
@@ -1316,6 +1318,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "app.install_place": "app_install_place",
   "app.memory_models": "app_memory_models",
   "app.move_to_applications": "app_move_to_applications",
+  "app.open_link": "app_open_link",
   "app.open_slack_link": "app_open_slack_link",
   "app.open_web_page": "app_open_web_page",
   "app.pick_files": "app_pick_files",
