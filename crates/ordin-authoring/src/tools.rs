@@ -49,11 +49,12 @@ pub const INTERVIEW_TOOLS: [&str; 8] = [
 ];
 
 /// The builder-run tools of the agent builder's session (AB-11, AB-13 to AB-17).
-pub const RUN_TOOLS: [&str; 4] = [
+pub const RUN_TOOLS: [&str; 5] = [
     "cold_review_start",
     "builder_run_start",
     "builder_submit_parts",
     "builder_run_state",
+    "builder_add_to_my_agents",
 ];
 
 /// The builder reviewer's only tools (AB-19); both read or judge, neither writes a part.
@@ -324,6 +325,22 @@ impl AuthoringToolProvider {
                 let a: RunArgs = parse(arguments)?;
                 let id = self.own_run(ctx, &a.run).await?;
                 Ok(self.run_output(&self.runs.view(id).await?))
+            }
+            // spec: ordin-desktop/components/AuthoringService#AB-MY-8
+            "builder_add_to_my_agents" => {
+                let a: RunArgs = parse(arguments)?;
+                let id = self.own_run(ctx, &a.run).await?;
+                if !turn.person_turn {
+                    return Err(AuthoringError::FieldsInvalidAt {
+                        at: "run".to_owned(),
+                        reason: "only the person can add an agent: ask them".to_owned(),
+                    });
+                }
+                let added = self.runs.add_to_my_agents(id, ctx.workspace_id).await?;
+                Ok(ToolOutput {
+                    text: "Added to My agents.".to_owned(),
+                    structured: Some(json!({ "agent": added.agent, "instance": added.instance })),
+                })
             }
             _ => Err(AuthoringError::ToolNotOffered),
         }
@@ -748,6 +765,13 @@ fn run_specs() -> Vec<ToolSpec> {
             "Can read where a run stands.",
         ),
         tool(
+            "builder_add_to_my_agents",
+            "Add a passed run's agent to My agents, as the person's Add to my agents button does. Only when the person's latest message asks for it.",
+            schema(json!({ "run": run }), &["run"]),
+            "builder_add_to_my_agents(run: id)",
+            "Can add a passed agent to My agents when the person asks.",
+        ),
+        tool(
             "review_get_drafts",
             "The parts to judge (in a fix, unchanged parts too, listed in `carried`), the checks and the criteria.",
             schema(json!({ "run": run }), &["run"]),
@@ -815,7 +839,9 @@ impl ToolProvider for AuthoringToolProvider {
             "cold_review_start" => typed::<DescriptionArgs>(arguments),
             "builder_run_start" => typed::<RunStartArgs>(arguments),
             "builder_submit_parts" => typed::<SubmitArgs>(arguments),
-            "builder_run_state" | "review_get_drafts" => typed::<RunArgs>(arguments),
+            "builder_run_state" | "review_get_drafts" | "builder_add_to_my_agents" => {
+                typed::<RunArgs>(arguments)
+            }
             "review_submit_verdicts" => typed::<VerdictArgs>(arguments),
             // `call` answers an unknown tool with its own code.
             _ => Ok(()),

@@ -1739,3 +1739,18 @@ Scenario: AB-13h a fix named by the agent's interview title starts from its late
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-18 — The builder adds to My agents when the person asks (AB-MY-8; amends AB-MY-1, AB-MY-5) (user decision 2026-12-18: the person approved a passed fix in the conversation and still had to press **Add to my agents**; Approved 2026-12-18)
+
+- **AB-MY-8 Add to my agents from the conversation.** The builder's session is offered `builder_add_to_my_agents(run)`. It does exactly what **Add to my agents** does for that run (AB-MY-1 to AB-MY-7, including AB-MY-5's newest-passed-run rule), and it is accepted only in a turn that begins with the person's own message (OH-DC-6), as AB-6 accepts a confirmation. Called in any other turn → `AUTHR_FIELDS_INVALID { at: "run", reason: "only the person can add an agent: ask them" }` and nothing changes. The builder calls it only when the person's latest message asks for the agent to be added or kept; the reviewer is never offered it.
+
+```gherkin
+Scenario: AB-MY-8 the person asks the builder to add the passed run
+  Given a passed build run
+  When the builder calls builder_add_to_my_agents in a turn that does not begin with the person's message
+  Then it is refused and nothing is added
+  When the person's message asks for it and the builder calls builder_add_to_my_agents
+  Then the agent is added to My agents as Add to my agents adds it
+```
+
+**Gaps:** None.

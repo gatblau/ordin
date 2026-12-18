@@ -1091,3 +1091,28 @@ async fn criterion_20_every_report_has_the_fixed_headings() {
         }
     }
 }
+
+// Scenario: AB-MY-8 the person asks the builder to add the passed run
+// spec: ordin-desktop/components/AuthoringService#AB-MY-8
+#[tokio::test]
+async fn ab_my_8_the_builder_adds_a_passed_run_only_when_the_person_asks() {
+    let j = Journey::new().await;
+    let id = j.described("Release manager", &[]).await;
+    let run = j.build(&id).await;
+    let run = j.submit_redraft(&run).await;
+    let run = j.judge(&run, &[]).await;
+    assert_eq!(status(&run), "passed");
+    let args = json!({ "run": run_id(&run).to_string() });
+    j.person(false);
+    let refused = j
+        .builder("builder_add_to_my_agents", args.clone())
+        .await
+        .expect_err("refused");
+    assert!(refused.contains("only the person"), "{refused}");
+    j.person(true);
+    let added = j
+        .builder("builder_add_to_my_agents", args)
+        .await
+        .expect("added");
+    assert!(added.to_string().contains("agent"), "{added}");
+}
