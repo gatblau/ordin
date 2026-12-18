@@ -1905,3 +1905,43 @@ async fn an_agent_reads_its_own_saved_tool_answer() {
         &f.folder("analyst-1"),
     ));
 }
+
+// Scenario: RE-DL-1 a decision is made while other work holds every shared connection
+// spec: ordin-desktop/components/RulesEngine#RE-DL-1
+#[tokio::test]
+async fn re_dl_1_a_decision_is_made_while_other_work_holds_every_shared_connection() {
+    let f = fixture().await;
+    let set = analyst(&f);
+    let folder = set.agent_folder.clone();
+    let r = running(&f, set, None).await;
+    // Every connection of the shared pool is taken, as a burst of screen commands takes them.
+    let mut held = Vec::new();
+    for _ in 0..f.pool().options().get_max_connections() {
+        held.push(f.pool().acquire().await.expect("a shared connection"));
+    }
+    assert!(
+        tokio::time::timeout(Duration::from_millis(200), f.pool().acquire())
+            .await
+            .is_err(),
+        "the shared pool is exhausted"
+    );
+    let notes = folder.join("notes.md").display().to_string();
+    let decided = tokio::time::timeout(
+        Duration::from_millis(1_500),
+        f.engine.decide_tool_call(
+            &r.builtin("Read", json!({ "file_path": notes })),
+            &CallContext::default(),
+        ),
+    )
+    .await
+    .expect("the decision does not wait for the shared pool");
+    assert_eq!(verdict(&decided), "allow");
+    let request = f
+        .journal
+        .tool_request(decided.tool_request_id)
+        .await
+        .unwrap()
+        .expect("the ToolRequest is journalled on the decision lane");
+    assert_eq!(request.state, ToolRequestState::Decided);
+    drop(held);
+}

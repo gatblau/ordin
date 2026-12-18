@@ -89,6 +89,12 @@ struct SinkShared {
 
 pub(crate) struct Inner {
     pub(crate) store: Datastore,
+    /// JA-DL-1: the decision lane (the store itself when no lane could be kept apart).
+    pub(crate) lane: Datastore,
+    /// Whether `lane` is a pool of its own, closed at `shutdown`.
+    lane_own: bool,
+    /// JA-DL-1: one tool-request write at a time on the lane; never waits for `write_lock`.
+    pub(crate) lane_lock: tokio::sync::Mutex<()>,
     pub(crate) engine: Engine,
     backend: uuid::Uuid,
     last_seq: AtomicU64,
@@ -146,9 +152,16 @@ impl Journal {
         let backend = codec::uuid(&row.text(0)?)?;
         let last_seq = codec::u64_of(row.int(1)?)?;
         let (stop, _) = watch::channel(false);
+        let (lane, lane_own) = match store.open_decision_lane().await {
+            Some(lane) => (lane, true),
+            None => (store.clone(), false),
+        };
         let journal = Journal {
             inner: Arc::new(Inner {
                 store,
+                lane,
+                lane_own,
+                lane_lock: tokio::sync::Mutex::new(()),
                 engine,
                 backend,
                 last_seq: AtomicU64::new(last_seq),
@@ -200,6 +213,13 @@ impl Journal {
 
     pub fn datastore(&self) -> &Datastore {
         &self.inner.store
+    }
+
+    /// JA-DL-1: the datastore of the decision lane, for the Rules Engine. It is the same database
+    /// as `datastore()`, reached through connections no other module uses.
+    // spec: ordin-desktop/components/JournalAndArtefactStore#JA-DL-1
+    pub fn decision_datastore(&self) -> &Datastore {
+        &self.inner.lane
     }
 
     /// The installation's backend identifier, minted once (UUIDv7). The program wraps it as
@@ -263,6 +283,12 @@ impl Journal {
             undelivered_by_sink = undelivered_by_sink.as_str(),
             "journal.shutdown"
         );
+        // JA-DL-1: the lane's connections close with the Journal; `Datastore::close` closes the rest.
+        if self.inner.lane_own {
+            if let Some(pool) = self.inner.lane.sqlite() {
+                pool.close().await;
+            }
+        }
     }
 
     /// `true` when one `SELECT 1` on the datastore answers within `within`; never an error

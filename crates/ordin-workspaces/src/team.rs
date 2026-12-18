@@ -26,6 +26,10 @@ use crate::types::LinkLocation;
 use crate::SAVED_FILE_MAX_BYTES;
 
 /// `<documents>/ordin/Linked copies/results-<WorkspaceId>/`, inside the folder WS-WC-1 reserves.
+/// WS-TW-10: how long a burst of results-folder changes gathers before its one `workspace_changed`.
+// spec: ordin-desktop/components/WorkspaceService#WS-TW-10
+pub(crate) const RESULTS_BURST_WINDOW: std::time::Duration = std::time::Duration::from_millis(500);
+
 pub const TEAM_RESULTS_DIR_PREFIX: &str = "results-";
 /// The results folder's friendly name, as the tree and the File Service show it.
 pub const TEAM_RESULTS_NAME: &str = "Team results";
@@ -716,7 +720,7 @@ impl WorkspaceService {
                     .bind(&change.path)
                     .execute(&self.pool)
                     .await?;
-                self.changed(ws).await;
+                self.results_changed(ws);
                 Ok(())
             }
             PlaceChangeKind::Renamed { from } => {
@@ -749,7 +753,7 @@ impl WorkspaceService {
                 .execute(&mut *tx)
                 .await?;
                 tx.commit().await?;
-                self.changed(ws).await;
+                self.results_changed(ws);
                 Ok(())
             }
         }
@@ -781,6 +785,12 @@ impl WorkspaceService {
             // file the person made in another app (the File Service keeps no version for it); its
             // hash and size come from `read_file` and it is recorded as version 1 with no run.
             None => {
+                // WS-TW-11: a folder made in the results folder is not a result; its files arrive
+                // as changes of their own.
+                // spec: ordin-desktop/components/WorkspaceService#WS-TW-11
+                if self.result_is_folder(place, path).await? {
+                    return Ok(());
+                }
                 let bytes = self
                     .files
                     .read_file(place, path)
@@ -824,8 +834,37 @@ impl WorkspaceService {
         .bind(change.observed_at.to_wire())
         .execute(&self.pool)
         .await?;
-        self.changed(ws).await;
+        self.results_changed(ws);
         Ok(())
+    }
+
+    /// WS-TW-11: whether a path of the results folder names a folder on disk.
+    // spec: ordin-desktop/components/WorkspaceService#WS-TW-11
+    async fn result_is_folder(&self, place: PlaceId, path: &str) -> Result<bool, WorkspaceError> {
+        let root = PathBuf::from(self.files.place(place).await.map_err(file_failed)?.path);
+        let target = root.join(path);
+        tokio::task::spawn_blocking(move || target.is_dir())
+            .await
+            .map_err(|_| WorkspaceError::FilesFailed)
+    }
+
+    /// WS-TW-10: one `workspace_changed` for a burst of results-folder changes. The first change
+    /// of a burst starts a wait of `RESULTS_BURST_WINDOW`; changes within it join the burst, and
+    /// one `workspace_changed` is sent when the wait ends.
+    // spec: ordin-desktop/components/WorkspaceService#WS-TW-10
+    pub(crate) fn results_changed(&self, ws: WorkspaceId) {
+        if !lock(&self.results_due).insert(ws) {
+            return;
+        }
+        let Some(service) = self.me.upgrade() else {
+            lock(&self.results_due).remove(&ws);
+            return;
+        };
+        self.spawn(async move {
+            tokio::time::sleep(RESULTS_BURST_WINDOW).await;
+            lock(&service.results_due).remove(&ws);
+            service.changed(ws).await;
+        });
     }
 
     /// The size of a file of the results folder, read from the folder itself.

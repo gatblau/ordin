@@ -2095,3 +2095,17 @@ Feature: Journal — a dashboard got from the team
 ### Gaps
 
 None.
+
+## Amendment 2026-12-18 — A decision lane on the same file (JA-DL-1) (user decision 2026-12-18; RulesEngine.md RE-DL-1; Approved 2026-12-18)
+
+- **JA-DL-1** On a SQLite datastore held in a file, `Journal::start` opens a second pool of 2 connections on the same file with the same connection options (WAL mode, busy timeout 5 s), the decision lane, and `decision_datastore()` returns it. `record_tool_request`, `decide_tool_request`, `finish_tool_request` and `tool_request` run on the lane, under a lock of the lane's own rather than the Journal's write lock; SQLite's file lock and busy timeout order their writes against the shared pool's. No other module uses the lane except the Rules Engine (RE-DL-1). A PostgreSQL datastore, an in-memory database, or a lane that fails to open (logged `journal.decision_lane.shared`) leaves `decision_datastore()` answering the shared datastore. `shutdown` closes the lane's connections.
+
+```gherkin
+Scenario: JA-DL-1 a tool request is recorded while the shared pool is exhausted
+  Given a Journal on a SQLite file
+  And other work holds every connection of the shared pool
+  When the Rules Engine records and decides a tool request
+  Then both writes finish without waiting for a shared connection
+```
+
+**Gaps:** None.

@@ -1768,3 +1768,18 @@ Scenario: RE-TR-1 an agent reads its own saved tool answer
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-18 — Decisions never queue behind screen work (RE-DL-1) (user decision 2026-12-18: three tool-call decisions timed out while screen refreshes held every connection of the shared database pool; Approved 2026-12-18)
+
+- **RE-DL-1** The Rules Engine runs its statements on the Journal's decision lane (JournalAndArtefactStore.md JA-DL-1) whenever the datastore it is given is the Journal's own SQLite file: the run facts, control-state rows and tool-request rows of D.1 and D.10 never wait for a connection of the shared pool. A datastore that is not the Journal's file is used as given. Every verdict, deny reason and fail-closed rule is unchanged; only where the connections come from changes.
+
+```gherkin
+Scenario: RE-DL-1 a decision is made while other work holds every shared connection
+  Given an agent's run has started
+  And other work holds every connection of the shared database pool
+  When the agent calls Read inside its own folder
+  Then the call is allowed within the hook's 1.5 s decision time
+  And its tool request is journalled as decided
+```
+
+**Gaps:** None.

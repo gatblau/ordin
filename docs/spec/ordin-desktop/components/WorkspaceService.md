@@ -2742,3 +2742,27 @@ None.
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-18 — A burst of results refreshes the screens once (WS-TW-10, WS-TW-11) (user decision 2026-12-18: one agent save of 18 files sent 18 `workspace_changed`, each re-reading every screen of the workspace, and the screens' reads starved the database; Approved 2026-12-18)
+
+> Additive to WS-TW-3; every other rule stays in force.
+
+- **WS-TW-10 One `workspace_changed` per burst.** A results-folder change that WS-TW-3 records, removes or renames does not send `workspace_changed` at once. The first such change of a workspace starts a wait of 500 ms; further results-folder changes of that workspace within the wait send nothing of their own; when the wait ends, exactly one `workspace_changed` is sent for the workspace. A change after that starts a new wait. Every other change of the service keeps sending its `workspace_changed` at once.
+- **WS-TW-11 A folder is not a result.** A `Created` or `Modified` change in a results folder whose path names a folder on disk records nothing and is not an error; the folder's files arrive as changes of their own and are recorded by WS-TW-3. Before this rule such a change failed with `FVER_PATH_INVALID` and was logged `background_failed` `result_change` `WS_FILES_FAILED`.
+
+```gherkin
+Scenario: WS-TW-10 a burst of results sends one workspace_changed
+  Given a team workspace with a results folder
+  When an agent saves 18 files into it within one second
+  Then all 18 are recorded with the agent's run
+  And exactly one workspace_changed is sent for the workspace
+  And a file saved later sends one more
+
+Scenario: WS-TW-11 a folder made in the results folder is not a result
+  Given a team workspace with a results folder
+  When the folder "parts" is made in it
+  Then no result is recorded and no background failure is logged
+  And a file saved in "parts" is recorded as "parts/one.md"
+```
+
+**Gaps:** None.

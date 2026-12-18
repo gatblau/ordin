@@ -1252,3 +1252,56 @@ async fn a_file_from_an_agents_own_folder_is_saved_with_the_results() {
         vec!["report (2).md", "report.md"]
     );
 }
+
+// Scenario: WS-TW-10 a burst of results sends one workspace_changed
+// spec: ordin-desktop/components/WorkspaceService#WS-TW-10
+#[tokio::test]
+async fn ws_tw_10_a_burst_of_results_sends_one_workspace_changed() {
+    let env = Env::new().await;
+    let (ws, place) = team(&env, "A").await;
+    // Any change the results folder's making sent has been sent.
+    tokio::time::sleep(crate::team::RESULTS_BURST_WINDOW * 2).await;
+    let before = env.events("workspace_changed").await.len();
+    let run = RunId::new();
+    for n in 0..18 {
+        agent_writes(&env, place, &format!("part-{n:02}.md"), b"# Part", run).await;
+    }
+    assert_eq!(env.service.results_of_run(ws.id, run).await.unwrap().len(), 18);
+    tokio::time::sleep(crate::team::RESULTS_BURST_WINDOW * 3).await;
+    let after = env.events("workspace_changed").await;
+    assert_eq!(after.len(), before + 1, "one refresh for the whole burst");
+    assert_eq!(after.last().unwrap().data["workspace_id"], json!(ws.id));
+    // A later change is a burst of its own.
+    agent_writes(&env, place, "part-18.md", b"# Part", run).await;
+    tokio::time::sleep(crate::team::RESULTS_BURST_WINDOW * 3).await;
+    assert_eq!(env.events("workspace_changed").await.len(), before + 2);
+}
+
+// Scenario: WS-TW-11 a folder made in the results folder is not a result
+// spec: ordin-desktop/components/WorkspaceService#WS-TW-11
+#[tokio::test]
+async fn ws_tw_11_a_folder_made_in_the_results_folder_is_not_a_result() {
+    let env = Env::new().await;
+    let (ws, place) = team(&env, "A").await;
+    let dir = results_dir(&env, place).await;
+    std::fs::create_dir_all(dir.join("parts")).unwrap();
+    env.service
+        .handle_place_change(PlaceChange {
+            place_id: place,
+            path: "parts".to_owned(),
+            change: PlaceChangeKind::Created,
+            observed_at: Timestamp::now(),
+            by_ordin: true,
+            version: None,
+            origin: None,
+        })
+        .await;
+    assert!(env.service.unsent_results(ws.id).await.unwrap().is_empty());
+    // The folder's files are results.
+    let run = RunId::new();
+    agent_writes(&env, place, "parts/one.md", b"# One", run).await;
+    assert_eq!(
+        env.service.results_of_run(ws.id, run).await.unwrap(),
+        vec!["parts/one.md".to_owned()]
+    );
+}

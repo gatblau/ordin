@@ -183,6 +183,22 @@ pub(crate) fn source_text(source: RuleSource) -> &'static str {
     }
 }
 
+/// RE-DL-1: the engine's statements run on the Journal's decision lane when the datastore it is
+/// given is the Journal's own SQLite file, so UI work holding every connection of the shared pool
+/// cannot delay a decision. Any other datastore is kept as given.
+// spec: ordin-desktop/components/RulesEngine#RE-DL-1
+fn decision_lane(datastore: Datastore, journal: &Journal) -> Datastore {
+    let file = |store: &Datastore| {
+        store
+            .sqlite()
+            .map(|pool| pool.connect_options().get_filename().to_path_buf())
+    };
+    match (file(&datastore), file(journal.datastore())) {
+        (Some(given), Some(journals)) if given == journals => journal.decision_datastore().clone(),
+        _ => datastore,
+    }
+}
+
 /// The Rules Engine. Consumers hold `Arc<ordin_rules::RulesEngine>` (SA-RECON-01).
 // spec: ordin-desktop/components/RulesEngine#SA-RECON-01
 pub struct RulesEngine {
@@ -241,6 +257,7 @@ impl RulesEngine {
         host: Arc<dyn RulesHost>,
         config: RulesConfig,
     ) -> Arc<Self> {
+        let datastore = decision_lane(datastore, &journal);
         let engine = Arc::new(RulesEngine {
             datastore,
             journal,
