@@ -1945,3 +1945,52 @@ async fn re_dl_1_a_decision_is_made_while_other_work_holds_every_shared_connecti
     assert_eq!(request.state, ToolRequestState::Decided);
     drop(held);
 }
+
+// Scenario: AS-DL-1 an ask makes its card while other work holds every shared connection
+// spec: ordin-desktop/components/ApprovalService#AS-DL-1
+#[tokio::test]
+async fn as_dl_1_an_ask_makes_its_card_while_other_work_holds_every_shared_connection() {
+    let f = fixture().await;
+    let mut set = analyst(&f);
+    set.declaration = Some(Declaration {
+        format_version: 1,
+        approval_required: vec!["email_send".to_owned()],
+        ..Declaration::default()
+    });
+    set.approval_list = vec!["email_send".to_owned()];
+    set.tools = vec![tool("email_send", &["to"])];
+    let r = running(&f, set, None).await;
+    let mut held = Vec::new();
+    for _ in 0..f.pool().options().get_max_connections() {
+        held.push(f.pool().acquire().await.expect("a shared connection"));
+    }
+    let call = r.call(
+        "email_send",
+        ToolOrigin::PackageMcpServer {
+            server: "mailer".to_owned(),
+        },
+        json!({ "to": "a@acme.co.uk" }),
+    );
+    let outcome = tokio::time::timeout(
+        Duration::from_millis(1_500),
+        f.engine.decide_tool_call(&call, &CallContext::default()),
+    )
+    .await
+    .expect("the ask does not wait for the shared pool");
+    assert_eq!(verdict(&outcome), "ask");
+    let approval = outcome.approval_id.expect("a card was made");
+    let record = f.approvals.get_for_decision(approval).await.expect("the card is stored");
+    assert_eq!(record.state, ApprovalState::Pending);
+    drop(held);
+    // The card's event follows once the shared connections are free.
+    let mut sent = false;
+    for _ in 0..50 {
+        let events = f.journal.events_since(0, 10_000).await.unwrap();
+        if events.iter().any(|e| e.kind == "approval_requested") {
+            sent = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(sent, "approval_requested is sent");
+}

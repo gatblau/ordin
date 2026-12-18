@@ -913,7 +913,8 @@ impl RulesEngine {
             || fail_closed("app.approval", APPROVAL_DOWN, codes::APPROVAL_UNAVAILABLE);
         let id = ApprovalId::parse(approval)
             .map_err(|_| fail_closed("app.internal", INTERNAL, codes::STATE_UNAVAILABLE))?;
-        let record = self.approvals.get(id).await.map_err(|_| unavailable())?;
+        // spec: ordin-desktop/components/ApprovalService#AS-DL-1
+        let record = self.approvals.get_for_decision(id).await.map_err(|_| unavailable())?;
         let pool = self
             .pool()
             .map_err(|_| fail_closed("app.internal", INTERNAL, codes::STATE_UNAVAILABLE))?;
@@ -1184,7 +1185,8 @@ impl RulesEngine {
             // spec: ordin-desktop/components/RulesEngine#RE-TA-2
             for_task: asking.task_key.is_some(),
         };
-        let card = match self.approvals.request(request).await {
+        // spec: ordin-desktop/components/ApprovalService#AS-DL-1
+        let card = match self.approvals.request_for_decision(request).await {
             Ok(card) => card,
             Err(_) => {
                 return fail_closed("app.approval", APPROVAL_DOWN, codes::APPROVAL_UNAVAILABLE)
@@ -1247,7 +1249,8 @@ impl RulesEngine {
                 store::mark_used(pool, &approval_id.to_string()).await?;
                 // RE-TA-3: a task approval read after the wait; a failed read only loses the
                 // wider approval, never this call.
-                match self.approvals.get(approval_id).await {
+                // spec: ordin-desktop/components/ApprovalService#AS-DL-1
+                match self.approvals.get_for_decision(approval_id).await {
                     Ok(record) if record.approved_for == ApprovedFor::Task => {
                         keep_task_approval(pool, &approval_id.to_string()).await
                     }

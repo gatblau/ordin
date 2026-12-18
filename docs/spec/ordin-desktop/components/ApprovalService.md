@@ -789,3 +789,19 @@ Additive. Existing rows read `call`, which is what they meant.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-18 — An approval card is made on the decision lane (AS-DL-1) (user decision 2026-12-18; RulesEngine.md RE-DL-1; JournalAndArtefactStore.md JA-DL-1; Approved 2026-12-18)
+
+- **AS-DL-1** Two calls serve the Rules Engine's decisions, `request_for_decision(req)` and `get_for_decision(approval_id)`. They do what `request` and `get` do, but when the Journal's decision lane (JA-DL-1) is on the service's own SQLite file they store and read on the lane, so a decision that asks the person never waits for a shared connection. `request_for_decision` returns the card once its rows are stored; `approval_requested` and then `needs_you_changed` are appended right after, in that order, with B.6's retry, without the caller waiting for them. `request`, `get` and every other call keep the shared pool and their events as before; every error, state and event is unchanged.
+
+```gherkin
+Scenario: AS-DL-1 an ask makes its card while other work holds every shared connection
+  Given an agent's run has started and its declaration asks before email_send
+  And other work holds every connection of the shared database pool
+  When the agent calls email_send
+  Then the verdict is ask within the hook's 1.5 s decision time
+  And the approval card is stored as pending
+  And approval_requested is sent once the shared connections are free
+```
+
+**Gaps:** None.
