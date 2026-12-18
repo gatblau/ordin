@@ -1,0 +1,13 @@
+{
+  "errorMessage": "Bookmark with id 00000000-0000-4000-8000-000000000010 does not exist.",
+  "errors": [
+    {
+      "messages": [
+        "Bookmark with id 00000000-0000-4000-8000-000000000010 does not exist."
+      ],
+      "value": "ERROR"
+    }
+  ],
+  "status": "ERROR",
+  "type": "NotFoundException"
+}

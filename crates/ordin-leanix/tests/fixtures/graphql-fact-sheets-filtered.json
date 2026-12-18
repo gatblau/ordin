@@ -1,0 +1,37 @@
+{
+  "data": {
+    "allFactSheets": {
+      "edges": [
+        {
+          "node": {
+            "id": "00000000-0000-4000-8000-000000000014",
+            "name": "Sales",
+            "rev": 4,
+            "type": "BusinessCapability"
+          }
+        },
+        {
+          "node": {
+            "id": "00000000-0000-4000-8000-000000000015",
+            "name": "Customer Insight",
+            "rev": 3,
+            "type": "BusinessCapability"
+          }
+        },
+        {
+          "node": {
+            "id": "00000000-0000-4000-8000-000000000016",
+            "name": "Customer Analytics and Reporting",
+            "rev": 5,
+            "type": "BusinessCapability"
+          }
+        }
+      ],
+      "pageInfo": {
+        "endCursor": "Y3Vyc29yLWV4YW1wbGUtMDAyMA==",
+        "hasNextPage": true
+      },
+      "totalCount": 400
+    }
+  }
+}

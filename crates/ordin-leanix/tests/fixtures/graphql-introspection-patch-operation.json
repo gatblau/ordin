@@ -1,0 +1,19 @@
+{
+  "data": {
+    "t": {
+      "enumValues": [
+        {
+          "name": "add"
+        },
+        {
+          "name": "replace"
+        },
+        {
+          "name": "remove"
+        }
+      ],
+      "inputFields": null,
+      "kind": "ENUM"
+    }
+  }
+}

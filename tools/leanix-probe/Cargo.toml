@@ -1,0 +1,19 @@
+# Plan 45 Phase 1 spike tool: read-only LeanIX probe. Not part of Ordin, never shipped.
+[package]
+name = "leanix-probe"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+# Standalone: kept out of the ordin workspace and its gates.
+[workspace]
+
+[dependencies]
+reqwest = { version = "0.13.5", features = ["blocking", "json"] }
+serde_json = "1"
+rpassword = "7.5.4"
+base64 = "0.22"
+
+[profile.release]
+strip = true

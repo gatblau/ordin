@@ -1,0 +1,49 @@
+{
+  "data": {
+    "t": {
+      "enumValues": [
+        {
+          "name": "Organization"
+        },
+        {
+          "name": "ITComponent"
+        },
+        {
+          "name": "Platform"
+        },
+        {
+          "name": "Initiative"
+        },
+        {
+          "name": "Provider"
+        },
+        {
+          "name": "Objective"
+        },
+        {
+          "name": "DataObject"
+        },
+        {
+          "name": "BusinessContext"
+        },
+        {
+          "name": "TechnicalStack"
+        },
+        {
+          "name": "Application"
+        },
+        {
+          "name": "Contract"
+        },
+        {
+          "name": "Interface"
+        },
+        {
+          "name": "BusinessCapability"
+        }
+      ],
+      "inputFields": null,
+      "kind": "ENUM"
+    }
+  }
+}

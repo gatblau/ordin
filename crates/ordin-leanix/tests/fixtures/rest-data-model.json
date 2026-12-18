@@ -1,0 +1,327 @@
+{
+  "data": {
+    "externalIdFields": {
+      "externalId": {
+        "autoIncrement": false,
+        "autoIncrementMinLength": 0,
+        "autoIncrementPrefix": null,
+        "forFactSheets": [
+          "Application",
+          "ITComponent",
+          "Contract"
+        ],
+        "fullTextSearch": true,
+        "quickSearch": true,
+        "readOnly": false,
+        "uniqueFactSheet": false,
+        "urlTemplate": null
+      }
+    },
+    "factSheets": {
+      "Application": {
+        "config": {
+          "defaultACL": "PUBLIC",
+          "maxHierarchyLevel": 2,
+          "qualitySeal": {
+            "enabled": true,
+            "ignoreUpdatesForFields": [],
+            "ignoreUpdatesForRelations": [],
+            "ignoreUpdatesForTags": [],
+            "unit": "DAYS",
+            "value": 30
+          }
+        },
+        "fields": {
+          "alias": {
+            "fullTextSearch": true,
+            "quickSearch": true,
+            "type": "STRING",
+            "validators": null
+          },
+          "businessCriticality": {
+            "type": "SINGLE_SELECT",
+            "values": [
+              "missionCritical",
+              "businessCritical",
+              "administrativeService"
+            ],
+            "inFacet": true,
+            "inView": true
+          },
+          "lifecycle": {
+            "inFacet": true,
+            "inView": true,
+            "type": "LIFECYCLE",
+            "values": [
+              "plan",
+              "phaseIn",
+              "active",
+              "phaseOut",
+              "endOfLife"
+            ]
+          },
+          "lxApplicationTotalCostOfOwnership": {
+            "inView": true,
+            "type": "DOUBLE"
+          },
+          "lxIndustry": {
+            "inFacet": true,
+            "inView": true,
+            "type": "MULTIPLE_SELECT",
+            "values": [
+              "retail",
+              "banking",
+              "healthcare"
+            ]
+          },
+          "technicalSuitability": {
+            "type": "SINGLE_SELECT",
+            "values": [
+              "fullyAppropriate",
+              "adequate",
+              "inappropriate"
+            ],
+            "inFacet": true,
+            "inView": true,
+            "viewAggregation": "MAX"
+          }
+        },
+        "namingRule": {
+          "regular": {
+            "displayName": [
+              {
+                "field": "name"
+              }
+            ],
+            "fullName": [
+              {
+                "field": "name"
+              }
+            ]
+          }
+        }
+      },
+      "BusinessCapability": {
+        "config": {
+          "defaultACL": "PUBLIC",
+          "maxHierarchyLevel": 4,
+          "qualitySeal": {
+            "enabled": true,
+            "ignoreUpdatesForFields": [],
+            "ignoreUpdatesForRelations": [],
+            "ignoreUpdatesForTags": [],
+            "unit": "DAYS",
+            "value": 30
+          }
+        },
+        "fields": {
+          "alias": {
+            "fullTextSearch": true,
+            "quickSearch": true,
+            "type": "STRING",
+            "validators": null
+          },
+          "lifecycle": {
+            "inFacet": true,
+            "inView": true,
+            "type": "LIFECYCLE",
+            "values": [
+              "plan",
+              "phaseIn",
+              "active",
+              "phaseOut",
+              "endOfLife"
+            ]
+          },
+          "strategicImportance": {
+            "type": "SINGLE_SELECT",
+            "values": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "inFacet": true,
+            "inView": true
+          },
+          "totalCapabilityCost": {
+            "type": "DOUBLE"
+          }
+        },
+        "namingRule": {
+          "regular": {
+            "displayName": [
+              {
+                "field": "name"
+              }
+            ],
+            "fullName": [
+              {
+                "field": "name"
+              }
+            ]
+          }
+        }
+      },
+      "Initiative": {
+        "config": {
+          "defaultACL": "PUBLIC",
+          "maxHierarchyLevel": 2,
+          "milestonesActive": true,
+          "qualitySeal": {
+            "enabled": true,
+            "ignoreUpdatesForFields": [],
+            "ignoreUpdatesForRelations": [],
+            "ignoreUpdatesForTags": [],
+            "unit": "DAYS",
+            "value": 30
+          }
+        },
+        "fields": {
+          "budgetCapEx": {
+            "type": "DOUBLE"
+          },
+          "projectStatus": {
+            "inView": true,
+            "type": "PROJECT_STATUS",
+            "values": [
+              "red",
+              "yellow",
+              "green"
+            ]
+          }
+        },
+        "namingRule": {
+          "regular": {
+            "displayName": [
+              {
+                "field": "name"
+              }
+            ],
+            "fullName": [
+              {
+                "field": "name"
+              }
+            ]
+          }
+        }
+      },
+      "ITComponent": {
+        "config": {
+          "defaultACL": "PUBLIC",
+          "maxHierarchyLevel": 2,
+          "qualitySeal": {
+            "enabled": true,
+            "ignoreUpdatesForFields": [],
+            "ignoreUpdatesForRelations": [],
+            "ignoreUpdatesForTags": [],
+            "unit": "DAYS",
+            "value": 180
+          }
+        },
+        "fields": {
+          "location": {
+            "inFacet": true,
+            "type": "LOCATION"
+          },
+          "lxVendorLifecycle": {
+            "inFacet": true,
+            "inView": true,
+            "type": "LIFECYCLE",
+            "values": [
+              "vendor lifecycle example"
+            ]
+          }
+        },
+        "namingRule": {
+          "regular": {
+            "displayName": [
+              {
+                "field": "name"
+              }
+            ],
+            "fullName": [
+              {
+                "field": "name"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "relations": {
+      "applicationBusinessCapabilityRelation": {
+        "constrainingRelations": [
+          "relApplicationToUserGroup"
+        ],
+        "constraints": [],
+        "fields": {
+          "description": {
+            "type": "STRING",
+            "validators": null
+          },
+          "supportType": {
+            "type": "SINGLE_SELECT",
+            "values": [
+              "leading",
+              "support"
+            ],
+            "inFacet": true
+          }
+        },
+        "from": {
+          "factSheetType": "Application",
+          "multiplicity": "*",
+          "name": "relApplicationToBusinessCapability"
+        },
+        "to": {
+          "factSheetType": "BusinessCapability",
+          "multiplicity": "*",
+          "name": "relBusinessCapabilityToApplication"
+        }
+      },
+      "childParentRelation": {
+        "constrainingRelations": null,
+        "constraints": [
+          "SAME_TYPE"
+        ],
+        "fields": {
+          "description": {
+            "type": "STRING",
+            "validators": null
+          }
+        },
+        "from": {
+          "factSheetType": "*",
+          "multiplicity": "*",
+          "name": "relToParent"
+        },
+        "to": {
+          "factSheetType": "*",
+          "multiplicity": "1",
+          "name": "relToChild"
+        }
+      }
+    },
+    "rules": {
+      "defaultNamingRule": {
+        "regular": {
+          "displayName": [
+            {
+              "field": "name"
+            }
+          ],
+          "fullName": [
+            {
+              "field": "name"
+            }
+          ]
+        }
+      }
+    },
+    "validators": {}
+  },
+  "errors": [],
+  "status": "OK",
+  "total": 0,
+  "type": "DataModelDefinition"
+}

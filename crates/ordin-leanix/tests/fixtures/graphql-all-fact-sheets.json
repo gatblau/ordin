@@ -1,0 +1,37 @@
+{
+  "data": {
+    "allFactSheets": {
+      "edges": [
+        {
+          "node": {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "name": "Ledger",
+            "rev": 1,
+            "type": "Application"
+          }
+        },
+        {
+          "node": {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "name": "Atlas",
+            "rev": 3,
+            "type": "Application"
+          }
+        },
+        {
+          "node": {
+            "id": "00000000-0000-4000-8000-000000000013",
+            "name": "Hosting Contract",
+            "rev": 1,
+            "type": "Contract"
+          }
+        }
+      ],
+      "pageInfo": {
+        "endCursor": "Y3Vyc29yLWV4YW1wbGUtMDAwMw==",
+        "hasNextPage": true
+      },
+      "totalCount": 1200
+    }
+  }
+}

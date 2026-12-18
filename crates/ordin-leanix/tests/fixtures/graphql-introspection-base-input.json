@@ -1,0 +1,72 @@
+{
+  "data": {
+    "t": {
+      "enumValues": null,
+      "inputFields": [
+        {
+          "name": "lxTransformationsFutureFactSheet",
+          "type": {
+            "kind": "SCALAR",
+            "name": "Boolean",
+            "ofType": null
+          }
+        },
+        {
+          "name": "name",
+          "type": {
+            "kind": "NON_NULL",
+            "name": null,
+            "ofType": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            }
+          }
+        },
+        {
+          "name": "permittedReadACL",
+          "type": {
+            "kind": "LIST",
+            "name": null,
+            "ofType": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "INPUT_OBJECT",
+                "name": "AccessControlEntityReferenceInput"
+              }
+            }
+          }
+        },
+        {
+          "name": "permittedWriteACL",
+          "type": {
+            "kind": "LIST",
+            "name": null,
+            "ofType": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "INPUT_OBJECT",
+                "name": "AccessControlEntityReferenceInput"
+              }
+            }
+          }
+        },
+        {
+          "name": "type",
+          "type": {
+            "kind": "NON_NULL",
+            "name": null,
+            "ofType": {
+              "kind": "ENUM",
+              "name": "FactSheetType",
+              "ofType": null
+            }
+          }
+        }
+      ],
+      "kind": "INPUT_OBJECT"
+    }
+  }
+}

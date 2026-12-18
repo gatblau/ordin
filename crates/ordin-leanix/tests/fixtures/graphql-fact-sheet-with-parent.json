@@ -1,0 +1,25 @@
+{
+  "data": {
+    "factSheet": {
+      "description": "Insight from customer data across sales, service and marketing channels.",
+      "id": "00000000-0000-4000-8000-000000000016",
+      "lifecycle": null,
+      "name": "Customer Analytics and Reporting",
+      "relToParent": {
+        "edges": [
+          {
+            "node": {
+              "factSheet": {
+                "id": "00000000-0000-4000-8000-000000000015",
+                "name": "Customer Insight",
+                "type": "BusinessCapability"
+              }
+            }
+          }
+        ]
+      },
+      "rev": 5,
+      "type": "BusinessCapability"
+    }
+  }
+}
