@@ -255,7 +255,10 @@ async fn the_shell_rows_answer_through_the_window_shell() {
     ] {
         api.app_open_link(AppOpenLinkInput { url: url.into() })
             .expect("opened");
-        assert_eq!(opener.opened.lock().unwrap().last().map(String::as_str), Some(url));
+        assert_eq!(
+            opener.opened.lock().unwrap().last().map(String::as_str),
+            Some(url)
+        );
     }
     assert_eq!(opener.opened.lock().unwrap().len(), before + 2);
     for bad in [
