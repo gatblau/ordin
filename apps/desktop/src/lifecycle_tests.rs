@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use ordin_service_api::commands::{OpenWebPage, WebPage};
+use ordin_service_api::commands::{AppOpenLinkInput, OpenWebPage, WebPage};
 use ordin_service_api::{command, dispatch};
 use ordin_setup::UrlOpener;
 use serde_json::json;
@@ -244,6 +244,34 @@ async fn the_shell_rows_answer_through_the_window_shell() {
             "https://github.com/settings/tokens"
         ]
     );
+
+    // DSK-OL-1, DSK-OL-2: a web link from Markdown text opens once in the browser; any other
+    // address is refused with DSK_LINK_REFUSED and nothing opens. Person-only, so called directly.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-OL-1
+    let before = opener.opened.lock().unwrap().len();
+    for url in [
+        "https://www.thoughtworks.com/radar/faq",
+        "http://example.com/a?b=c",
+    ] {
+        api.app_open_link(AppOpenLinkInput { url: url.into() })
+            .expect("opened");
+        assert_eq!(opener.opened.lock().unwrap().last().map(String::as_str), Some(url));
+    }
+    assert_eq!(opener.opened.lock().unwrap().len(), before + 2);
+    for bad in [
+        "javascript:alert(1)",
+        "file:///etc/passwd",
+        "data:text/html,x",
+        "mailto:a@example.com",
+        "docs/a.md",
+        "ftp://example.com/x",
+    ] {
+        let refused = api
+            .app_open_link(AppOpenLinkInput { url: bad.into() })
+            .expect_err("refused");
+        assert_eq!(refused.code, "DSK_LINK_REFUSED", "{bad}");
+    }
+    assert_eq!(opener.opened.lock().unwrap().len(), before + 2);
 
     // settings.get and settings.change of preferences.json.
     let notifications = call("settings.get", json!({ "section": "notifications" }))

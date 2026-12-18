@@ -22,6 +22,7 @@ service_catalogue! {
     files save_exports files_save_exports => ::ordin_service_api::commands::FilesSaveExportsInput => ::ordin_service_api::commands::SavedExports, Local, Change, WaitsForPerson;
     app open_slack_link app_open_slack_link => ::ordin_service_api::commands::AppOpenSlackLinkInput => ::ordin_service_api::Done, Local, Read, Interactive;
     app open_web_page app_open_web_page => ::ordin_service_api::commands::OpenWebPage => ::ordin_service_api::Done, Local, Change, Interactive;
+    app open_link app_open_link => ::ordin_service_api::commands::AppOpenLinkInput => ::ordin_service_api::Done, Local, Change, Interactive;
     app ssh_keys app_ssh_keys => ::ordin_service_api::Done => ::ordin_service_api::commands::SshKeysView, Local, Read, Interactive;
     app create_ssh_key app_create_ssh_key => ::ordin_service_api::Done => ::ordin_service_api::commands::SshKeysView, Local, Change, Interactive;
     app choose_ssh_key app_choose_ssh_key => ::ordin_service_api::commands::ChooseSshKey => ::ordin_service_api::commands::SshKeysView, Local, Change, Interactive;

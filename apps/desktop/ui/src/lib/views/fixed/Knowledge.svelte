@@ -32,6 +32,7 @@
   import TeamPanel from './TeamPanel.svelte';
   import { pageBlocks, type PageInline } from './wikilinks';
   import MermaidFigure from '../../blocks/MermaidFigure.svelte';
+  import WebLink from '../../blocks/WebLink.svelte';
 
   let { backend, workspaceId, instance }: ScreenProps = $props();
 
@@ -157,7 +158,7 @@
       {:else}
         <span class="muted-link" title={t('knowledge-link-missing', { name: part.link?.name ?? part.shown })}>{part.shown}</span>
       {/if}
-    {:else if part.kind === 'strong'}<strong>{part.text}</strong>{:else if part.kind === 'emphasis'}<em>{part.text}</em>{:else if part.kind === 'code'}<code>{part.text}</code>{:else}{part.text}{/if}
+    {:else if part.kind === 'web_link'}<WebLink text={part.text} target={part.target} onerror={(e) => (c.error = e)} />{:else if part.kind === 'strong'}<strong>{part.text}</strong>{:else if part.kind === 'emphasis'}<em>{part.text}</em>{:else if part.kind === 'code'}<code>{part.text}</code>{:else}{part.text}{/if}
   {/each}
 {/snippet}
 

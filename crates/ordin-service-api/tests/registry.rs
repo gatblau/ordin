@@ -25,7 +25,8 @@ use ordin_types::error_registry::{lookup, owns_prefix};
 // SVC-AB-1, SVC-AB-2, SVC-AB-5).
 // Nine with `authoring`: eight (SVC-AB-1, SVC-AB-2, SVC-AB-5) and authoring.save_description (SVC-AB-7).
 // Ten with authoring.add_to_my_agents (SVC-AB-8); eleven with authoring.show_run_folder (SVC-AB-10).
-const ROWS: usize = (if cfg!(feature = "minutes") { 531 } else { 511 })
+// +1 after app.open_link (OrdinDesktop.md DSK-OL-1).
+const ROWS: usize = (if cfg!(feature = "minutes") { 532 } else { 512 })
     + if cfg!(feature = "authoring") { 11 } else { 0 };
 
 #[test]
@@ -131,9 +132,10 @@ fn budgets_follow_the_notes() {
     // with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9).
     // Eight more with the agent builder's rows (SVC-AB-1, SVC-AB-2, SVC-AB-5); nine with
     // authoring.add_to_my_agents (SVC-AB-8); ten with authoring.show_run_folder (SVC-AB-10).
+    // One more with app.open_link (OrdinDesktop.md DSK-OL-1).
     assert_eq!(
         others,
-        (if cfg!(feature = "minutes") { 511 } else { 493 })
+        (if cfg!(feature = "minutes") { 512 } else { 494 })
             + if cfg!(feature = "authoring") { 10 } else { 0 }
     );
 }
@@ -176,7 +178,8 @@ fn person_only_commands_are_catalogue_commands() {
         // One more with team_knowledge.share_minutes (SVC-TW-SY-9).
         // Three more with ordin.return_to_ordin, authoring.waive and authoring.accept_proposal
         // (SVC-AB-2, AB-18, AB-20); four with authoring.add_to_my_agents (SVC-AB-8).
-        (if cfg!(feature = "minutes") { 62 } else { 55 })
+        // One more with app.open_link (OrdinDesktop.md DSK-OL-1).
+        (if cfg!(feature = "minutes") { 63 } else { 56 })
             + if cfg!(feature = "authoring") { 4 } else { 0 }
     );
     for name in PERSON_ONLY_COMMANDS {

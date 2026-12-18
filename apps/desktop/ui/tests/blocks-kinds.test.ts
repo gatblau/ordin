@@ -75,20 +75,24 @@ describe('one test per block kind (2C §7 JSON examples)', () => {
   });
 
   // SM-RES-1: what an agent said at the end of its task is its own Markdown, drawn formatted.
-  it('result — a produced result draws the agent\'s final message formatted, with no marks and no link', () => {
+  // A web link is a link with its address shown (SM-WBL-1, amended 2026-12-18).
+  it('result — a produced result draws the agent\'s final message formatted, with no marks and its web link shown', () => {
     const out = draw({ kind: 'result', of: 'produced', run_id: RUN, summary: '# Summary\n\n**Done.** Two points:\n\n- the quotes\n- the terms\n\nSee [rates](https://example.com/rates).', items: [] });
     expect(out).toMatch(/<strong[^>]*>Done\.<\/strong>/);
     expect(out).toMatch(/<li[^>]*>(?:<!--[^>]*-->)*the quotes(?:<!--[^>]*-->)*<\/li>/);
     expect(text(out)).not.toContain('**');
     expect(text(out)).not.toContain('# Summary');
-    expect(out).not.toMatch(/<a\b/);
+    expect(text(out)).toContain('rates (https://example.com/rates)');
   });
 
-  it('message — a link in Ordin\'s text is drawn as its words, never as a link', () => {
-    const out = draw({ kind: 'message', text: 'See [the rates page](https://example.com/rates).', attachments: [] });
-    expect(text(out)).toContain('the rates page');
-    expect(out).not.toMatch(/<a\b/);
-    expect(out).not.toContain('https://example.com/rates');
+  // spec: ordin-desktop/components/ScreensModule#SM-WBL-1
+  it('message — a web link in Ordin\'s text is a link showing its address; any other link is its words only', () => {
+    const out = draw({ kind: 'message', text: 'See [the rates page](https://example.com/rates) and [notes](docs/notes.md).', attachments: [] });
+    expect(text(out)).toContain('the rates page (https://example.com/rates)');
+    expect(out.match(/<a\b/g)).toHaveLength(1);
+    expect(out).toMatch(/rel="noopener noreferrer"/);
+    expect(text(out)).toContain('notes');
+    expect(out).not.toContain('docs/notes.md');
   });
 
   it('question — choices as buttons and a box for an answer in words when allow_other', () => {

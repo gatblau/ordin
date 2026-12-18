@@ -257,6 +257,8 @@ pub const PERSON_ONLY_COMMANDS: &[&str] = &[
     "diagnostics.clear_logs",
     // spec: ordin-desktop/components/ServiceApi#SVC-WEB-1
     "app.open_web_page",
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-OL-1
+    "app.open_link",
     // spec: ordin-desktop/components/ServiceApi#SVC-SSH-1
     "app.create_ssh_key",
     "app.choose_ssh_key",

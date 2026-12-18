@@ -21,7 +21,7 @@ describe('markdown: text never becomes markup', () => {
     expect(tree).toEqual([{ kind: 'paragraph', inlines: [{ kind: 'text', text: '<img src=x onerror=alert(1)>' }] }]);
   });
 
-  it('a link keeps its words and its target as text, never as an element', () => {
+  it('a link keeps its words and its target in the tree, as text', () => {
     expect(parseInline('see [the brief](https://example.com/x) now')).toEqual([
       { kind: 'text', text: 'see ' },
       { kind: 'link', text: 'the brief', target: 'https://example.com/x' },

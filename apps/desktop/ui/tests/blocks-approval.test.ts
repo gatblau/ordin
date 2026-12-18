@@ -285,10 +285,22 @@ describe('SM-SF-1.4 and SM-SF-1.5 — nothing is approved unseen, and a link sho
   it('a link in an approval view is drawn as its words and its target, as text', async () => {
     const { default: MarkdownView } = await import('../src/lib/blocks/MarkdownView.svelte');
     const { app } = await appWith();
-    const source = 'read [the brief](https://example.com/x)';
-    expect(text(html(MarkdownView, { source, showTargets: true }, app))).toContain('the brief (https://example.com/x)');
-    expect(text(html(MarkdownView, { source }, app))).not.toContain('example.com');
+    const source = 'read [the brief](docs/brief.md)';
+    expect(text(html(MarkdownView, { source, showTargets: true }, app))).toContain('the brief (docs/brief.md)');
+    expect(text(html(MarkdownView, { source }, app))).not.toContain('docs/brief.md');
     expect(html(MarkdownView, { source, showTargets: true }, app)).not.toContain('<a ');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-WBL-1
+  it('a web link is a link showing its address, in an approval view and outside one', async () => {
+    const { default: MarkdownView } = await import('../src/lib/blocks/MarkdownView.svelte');
+    const { app } = await appWith();
+    const source = 'read [the brief](https://example.com/x)';
+    for (const showTargets of [true, false]) {
+      const out = html(MarkdownView, { source, showTargets }, app);
+      expect(text(out)).toContain('the brief (https://example.com/x)');
+      expect(out.match(/<a\b/g)).toHaveLength(1);
+    }
   });
 });
 

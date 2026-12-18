@@ -416,6 +416,25 @@ pub struct AppOpenSlackLinkInput {
     pub url: String,
 }
 
+/// `app.open_link` (OrdinDesktop.md DSK-OL-1): a web address the person followed from Markdown text,
+/// opened in the person's default browser. Only `http` and `https` are accepted.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-OL-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct AppOpenLinkInput {
+    pub url: String,
+}
+
+/// Whether `url` is an absolute `http:` or `https:` address with a host, of at most 2,048 bytes: the
+/// only links Markdown text may follow (OrdinDesktop.md DSK-OL-1).
+// spec: ordin-desktop/components/OrdinDesktop#DSK-OL-1
+pub fn is_web_link(url: &str) -> bool {
+    url.len() <= 2048
+        && url::Url::parse(url).is_ok_and(|u| {
+            matches!(u.scheme(), "http" | "https") && u.host_str().is_some_and(|h| !h.is_empty())
+        })
+}
+
 /// A page ordin itself names, which `app.open_web_page` opens; never a free address (SVC-WEB-1).
 // spec: ordin-desktop/components/ServiceApi#SVC-WEB-1
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -746,6 +765,16 @@ impl CommandInput for AppOpenSlackLinkInput {
     }
 }
 
+// spec: ordin-desktop/components/OrdinDesktop#DSK-OL-1
+impl CommandInput for AppOpenLinkInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        if !is_web_link(&self.url) {
+            return Err(rules::reject("/url"));
+        }
+        Ok(())
+    }
+}
+
 /// A path of at most 4,096 bytes; whether it is one of the listed keys is the program's check.
 impl CommandInput for ChooseSshKey {
     fn check(&mut self) -> Result<(), InputRejection> {
@@ -928,6 +957,23 @@ mod tests {
         ] {
             let mut link = AppOpenSlackLinkInput { url: bad.into() };
             assert!(link.check().is_err(), "{bad}");
+        }
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-OL-1
+        for good in ["https://www.thoughtworks.com/radar/faq", "http://example.com"] {
+            let mut link = AppOpenLinkInput { url: good.into() };
+            assert!(link.check().is_ok(), "{good}");
+        }
+        for bad in [
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "data:text/html,x",
+            "mailto:a@b.c",
+            "docs/a.md",
+            "ftp://example.com",
+            "",
+        ] {
+            let mut link = AppOpenLinkInput { url: bad.into() };
+            assert_eq!(link.check().unwrap_err().at, "/input/url", "{bad}");
         }
         let mut export_runs = SupportExport {
             run_ids: (0..21).map(|_| RunId::new()).collect(),

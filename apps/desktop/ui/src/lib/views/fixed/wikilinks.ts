@@ -3,7 +3,7 @@
 // a link (no embedding). The i-th link of the body matches the i-th entry of `links_out`.
 //
 // spec: ordin-desktop/components/ScreensModule#ADR-104
-import { parseMarkdown, type Inline, type MdBlock, type TableAlign } from '../../blocks/markdown';
+import { isWebLink, parseMarkdown, type Inline, type MdBlock, type TableAlign } from '../../blocks/markdown';
 import type { PageLinkView } from '../../service-api/types.gen';
 
 export type BodySegment = { kind: 'text'; text: string } | { kind: 'link'; shown: string; link: PageLinkView | null };
@@ -45,6 +45,8 @@ export const tagFilter = (tag: string): string => `tag:${tag}`;
 export type PageInline =
   | { kind: 'text' | 'strong' | 'emphasis' | 'code'; text: string }
   | { kind: 'words'; text: string }
+  /** A Markdown link to a web address, drawn as a link that opens in the browser (ScreensModule SM-WBL-1). */
+  | { kind: 'web_link'; text: string; target: string }
   | { kind: 'page_link'; shown: string; link: PageLinkView | null };
 
 export type PageBlock =
@@ -125,6 +127,8 @@ export function pageBlocks(body: string, linksOut: readonly PageLinkView[], page
       if (part.kind === 'code') out.push(part);
       else if (part.kind === 'link') {
         if (keptMarkdownLink(part.target, pageRelativePath)) out.push({ kind: 'page_link', shown: part.text, link: next() });
+        // spec: ordin-desktop/components/ScreensModule#SM-WBL-1
+        else if (isWebLink(part.target)) out.push({ kind: 'web_link', text: part.text, target: part.target });
         else out.push({ kind: 'words', text: part.text });
       } else {
         let last = 0;

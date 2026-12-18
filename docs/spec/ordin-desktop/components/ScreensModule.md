@@ -10730,3 +10730,40 @@ Feature: SM-MW-1
 ### Gaps
 
 None.
+
+## Amendment 2026-12-18 — Web links in Markdown text are links that show where they go (SM-WBL-1 to SM-WBL-3) (amends *Rules from the HLD the module enforces on screen*, SM-KN-1 and **Where a link goes**; user decision 2026-12-18; Approved 2026-12-18)
+
+The person decided that a web link in text Ordin draws must be explicit and followable. A knowledge page's source cell `[Technology Radar FAQ](https://www.thoughtworks.com/radar/faq)` was drawn as "Technology Radar FAQ" alone, with no way to see or open the address.
+
+This amendment replaces, **for web links only**, the sentence "links are only `ContentRef`s, never URLs (2C §7)" in *Rules from the HLD the module enforces on screen*; the sentences of **Where a link goes** (secscan F3) "A link is still never an element the person can follow (2C §7). Outside an approval's content view a link is drawn as its words only, as before."; and, in SM-KN-1, "a web address … is drawn as its words only (**Where a link goes**), opens nothing". Every other link keeps those rules unchanged.
+
+- **SM-WBL-1 A web link shows where it goes.** In Markdown text drawn by `MarkdownView` (documents, messages, results, previews, an approval's content view) and on a knowledge page, a Markdown link `[words](target)` whose target is an absolute `http:` or `https:` address with a host, of at most 2,048 bytes, is drawn as a link element (`<a>` with `href` set to the target and `rel="noopener noreferrer"`), reachable with the keyboard. Its visible text is the words, a space and the full address in brackets: "Technology Radar FAQ (https://www.thoughtworks.com/radar/faq)". When the words are empty or are the address itself, the address is shown once. The text is drawn by text interpolation only; nothing is set as HTML. Any other target (a relative path, `javascript:`, `file:`, `data:`, `mailto:` or any other scheme) is drawn as before: its words only, or `words (target)` as text in an approval's content view, and is never an element the person can follow. A bare address in text that is not a Markdown link stays text.
+- **SM-WBL-2 Following a web link.** A click on the link, or Enter while it has focus, prevents the window's own navigation and calls `app.open_link { url }` (OrdinDesktop.md DSK-OL-1) on the local backend, which opens the address in the person's default browser. A middle click does nothing. When the command is refused, its sentence is shown with ErrorLine under the text (on a knowledge page, in the page's error line); nothing else changes.
+- **SM-WBL-3 Knowledge pages.** On a knowledge page a Markdown link kept as a page link (SM-KN-1) stays a page link; a web link is drawn as SM-WBL-1 says and is not listed under **Links on this page**; any other link stays its words only.
+
+```gherkin
+Feature: Web links in Markdown text (SM-WBL)
+
+  Scenario: Happy path — the address is shown and the link opens in the browser (SM-WBL-1, SM-WBL-2)
+    Given a knowledge page whose source cell is "[Technology Radar FAQ](https://www.thoughtworks.com/radar/faq)"
+    Then the cell shows "Technology Radar FAQ (https://www.thoughtworks.com/radar/faq)" as one link
+    When the person clicks it
+    Then app.open_link is called with that address and Ordin's window stays where it is
+
+  Scenario: Edge — the words are the address (SM-WBL-1)
+    Given the text "[https://example.com/x](https://example.com/x)"
+    Then the link shows "https://example.com/x" once
+
+  Scenario: Error — a link that is not a web address is never followable (SM-WBL-1)
+    Given the text "[notes](docs/notes.md) and [run](javascript:alert(1))"
+    Then "notes" and "run" are drawn as words and no link element is drawn
+
+  Scenario: Error — the browser does not open (SM-WBL-2)
+    Given app.open_link is refused with CRED_BROWSER_FAILED
+    When the person clicks a web link
+    Then the refusal's sentence is shown under the text
+```
+
+### Gaps
+
+None.

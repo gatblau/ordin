@@ -1,10 +1,14 @@
 <script lang="ts">
   // A Markdown document as a formatted page. The text becomes a tree (markdown.ts) and the tree becomes
-  // elements, so markup in the text is shown literally and a link is never a link (2C §7).
-  import { parseMarkdown } from './markdown';
+  // elements, so markup in the text is shown literally. A link to a web address is a link that opens in
+  // the person's browser, its address always shown (SM-WBL-1, SM-WBL-2); any other link is never a link (2C §7).
+  import { isWebLink, parseMarkdown } from './markdown';
   import MermaidFigure from './MermaidFigure.svelte';
   import type { Inline } from './markdown';
   import { t } from '../i18n/fluent';
+  import type { ServiceError } from '../service-api/types.gen';
+  import ErrorLine from '../views/ErrorLine.svelte';
+  import WebLink from './WebLink.svelte';
 
   interface Props {
     source: string;
@@ -16,11 +20,14 @@
   // spec: ordin-desktop/components/ScreensModule#SM-MM-2
   let { source, showTargets = false, diagrams = false }: Props = $props();
   const blocks = $derived(parseMarkdown(source, { diagrams }));
+
+  /** The refusal of the last web link followed (SM-WBL-2). */
+  let linkError = $state.raw<ServiceError | null>(null);
 </script>
 
 {#snippet inlines(list: Inline[])}
   {#each list as part, i (i)}
-    {#if part.kind === 'strong'}<strong>{part.text}</strong>{:else if part.kind === 'emphasis'}<em>{part.text}</em>{:else if part.kind === 'code'}<code>{part.text}</code>{:else if part.kind === 'link'}{part.text}{#if showTargets}{' '}({part.target}){/if}{:else}{part.text}{/if}
+    {#if part.kind === 'strong'}<strong>{part.text}</strong>{:else if part.kind === 'emphasis'}<em>{part.text}</em>{:else if part.kind === 'code'}<code>{part.text}</code>{:else if part.kind === 'link' && isWebLink(part.target)}<WebLink text={part.text} target={part.target} onerror={(e) => (linkError = e)} />{:else if part.kind === 'link'}{part.text}{#if showTargets}{' '}({part.target}){/if}{:else}{part.text}{/if}
   {/each}
 {/snippet}
 
@@ -62,6 +69,7 @@
     {/if}
   {/each}
 </div>
+{#if linkError !== null}<ErrorLine error={linkError} />{/if}
 
 <style>
   .markdown {

@@ -4055,3 +4055,30 @@ Feature: The memory watchdog (DSK-MW-1 to DSK-MW-8)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-18 — Open a web link from Markdown text in the browser (DSK-OL-1, DSK-OL-2) (user decision 2026-12-18; Approved by the user 2026-12-18)
+
+> **Status:** Approved by the user 2026-12-18 (web links in the Markdown text Ordin draws are explicit and clickable). Counterpart: ScreensModule.md SM-WBL-1 to SM-WBL-3. Every section above stays in force except where this amendment changes it.
+>
+> Evidence read: `apps/desktop/src/service_api.rs` (`app_open_slack_link`, `app_open_web_page`, `files_show_in_folder`, the dispatch arms); `apps/desktop/src/window.rs` (`Opener`, whose `UrlOpener::open` calls `tauri-plugin-opener`'s `open_url`, passed in `CoreInputs` as `url_opener`); `crates/ordin-service-api/src/catalogue/rows.rs` and `catalogue/mod.rs` (`PERSON_ONLY_COMMANDS`); DSK-WEB-1 and DSK-SIF-1 (person-only commands and their refusals).
+
+- **DSK-OL-1 `app.open_link`.** A person-only command (in `PERSON_ONLY_COMMANDS`), scope `Local`, effect Change, budget *interactive*, input `{ "url" }`, answer `{}`. The Service API refuses the input with `SVC_INPUT_INVALID` at `/input/url` unless `url` is at most 2,048 bytes, parses as an absolute URL, has the scheme `http` or `https` and has a host (`ordin_service_api::commands::is_web_link`). The program checks the same rule again before opening anything; an address that fails it is refused with `DSK_LINK_REFUSED`, logged `warn` `link_refused`, and nothing is opened. A passing address is opened once in the person's default browser through the existing `UrlOpener` port (`Opener`, `tauri-plugin-opener` `open_url`), never inside Ordin's window.
+- **DSK-OL-2 Refusals and logging.** When the operating system does not open the browser, the answer is `CRED_BROWSER_FAILED` (retryable, action `try_again`), logged `warn` `link_open_failed` with the address's host only. No log line carries the full address, its path or its query. Without a `UrlOpener` (a program built with no window) the answer is the module's `not_wired` refusal, as for `app.open_web_page`.
+
+```gherkin
+Feature: Open a web link in the browser (DSK-OL)
+
+  Scenario: Happy path — a web address opens once in the browser (DSK-OL-1)
+    When app.open_link { url: "https://www.thoughtworks.com/radar/faq" } is called
+    Then the opener is called once with that address and the answer is {}
+
+  Scenario: Error — another kind of address is refused (DSK-OL-1)
+    When app.open_link is called with "javascript:alert(1)", "file:///etc/passwd" or "docs/a.md"
+    Then it fails and the opener is not called
+
+  Scenario: Error — the browser does not open (DSK-OL-2)
+    Given the opener returns an error
+    Then it fails with CRED_BROWSER_FAILED and the log line holds the host, never the address
+```
+
+**Gaps:** None.

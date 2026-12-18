@@ -1,6 +1,7 @@
 // A small Markdown reader that produces a typed tree, not markup: the components draw the tree with Svelte
-// elements, so text is always text (ScreensModule step 6). Links are drawn as their words only: a link is
-// never a URL the page can follow (2C §7). Raw HTML in the source is text.
+// elements, so text is always text (ScreensModule step 6). A link to an `http:` or `https:` address is
+// drawn as a link the person can follow, its address shown after its words (SM-WBL-1); any other link is
+// drawn as its words only and is never followed (2C §7). Raw HTML in the source is text.
 
 export type Inline =
   | { kind: 'text'; text: string }
@@ -24,6 +25,21 @@ export type MdBlock =
 
 /** A column's alignment (SM-MT-3); `---` leaves the default, the start. */
 export type TableAlign = 'start' | 'center' | 'end';
+
+/**
+ * Whether a link's target is an absolute `http:` or `https:` address with a host, at most 2,048 bytes:
+ * the only links Markdown text may follow. The program checks again before it opens one (DSK-OL-1).
+ */
+// spec: ordin-desktop/components/ScreensModule#SM-WBL-1
+export function isWebLink(target: string): boolean {
+  if (target.length > 2048 || !/^https?:\/\//i.test(target)) return false;
+  try {
+    const url = new URL(target);
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname !== '';
+  } catch {
+    return false;
+  }
+}
 
 const INLINE = /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`|\[[^\]\n]*\]\([^)\n]*\))/g;
 

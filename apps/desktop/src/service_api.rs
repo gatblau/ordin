@@ -583,6 +583,41 @@ impl DesktopServiceApi {
         Ok(ordin_service_api::Done {})
     }
 
+    /// `app.open_link` (DSK-OL-1, DSK-OL-2): a web address the person followed in Markdown text,
+    /// opened in the default browser. Anything but an `http`/`https` address is refused and nothing
+    /// is opened. The log line carries the host, never the address.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-OL-1
+    pub(crate) fn app_open_link(
+        &self,
+        input: ordin_service_api::commands::AppOpenLinkInput,
+    ) -> Result<ordin_service_api::Done, ServiceError> {
+        if !ordin_service_api::commands::is_web_link(&input.url) {
+            tracing::warn!(
+                component = "desktop",
+                command = "app.open_link",
+                code = LINK_REFUSED,
+                "link_refused"
+            );
+            return Err(self.own_refusal(LINK_REFUSED, false));
+        }
+        let opener = self.handle(&self.modules.url_opener)?;
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-OL-2
+        opener.open(&input.url).map_err(|_| {
+            let host = url::Url::parse(&input.url)
+                .ok()
+                .and_then(|u| u.host_str().map(str::to_owned))
+                .unwrap_or_default();
+            tracing::warn!(
+                component = "desktop",
+                command = "app.open_link",
+                host = host.as_str(),
+                "link_open_failed"
+            );
+            self.own_refusal(BROWSER_FAILED, true)
+        })?;
+        Ok(ordin_service_api::Done {})
+    }
+
     /// `files.show_in_folder` (DSK-SIF-1, DSK-SIF-2): the item, confined to its place, shown selected
     /// in the system's file manager. The log line carries the place, never the path.
     // spec: ordin-desktop/components/OrdinDesktop#DSK-SIF-1
@@ -1730,6 +1765,11 @@ macro_rules! answer {
     ($api:expr, $ctx:expr, $input:expr, app_open_web_page) => {{
         let _ = $ctx;
         $api.app_open_web_page($input)
+    }};
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-OL-1
+    ($api:expr, $ctx:expr, $input:expr, app_open_link) => {{
+        let _ = $ctx;
+        $api.app_open_link($input)
     }};
     ($api:expr, $ctx:expr, $input:expr, files_show_in_folder) => {{
         let _ = $ctx;
