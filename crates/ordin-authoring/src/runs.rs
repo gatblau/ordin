@@ -1521,16 +1521,34 @@ impl BuilderRuns {
                 .await?
             {
                 Some(run) => run,
-                None => return Ok(source),
+                // AB-13h: text that is no folder path may be the agent's interview title.
+                None => match self.interview_named(workspace, source.trim()).await? {
+                    Some((id, title)) => self.latest_passed_of(workspace, &id, &title).await?,
+                    None => return Ok(source),
+                },
             },
         };
         let head = match self.head(run).await {
             Ok(head) => head,
             Err(AuthoringError::FieldsInvalid { .. }) => {
-                return Err(refused("no builder run has this id"))
+                // AB-13h: a full id that is an interview names its latest passed run.
+                let id = run.0.to_string();
+                let title: Option<String> = sqlx::query_scalar(
+                    "SELECT title FROM descriptions WHERE workspace_id = ? AND id = ?",
+                )
+                .bind(workspace.to_string())
+                .bind(&id)
+                .fetch_optional(self.pool())
+                .await?;
+                let Some(title) = title else {
+                    return Err(refused("no builder run has this id"));
+                };
+                let latest = self.latest_passed_of(workspace, &id, &title).await?;
+                self.head(latest).await?
             }
             Err(other) => return Err(other),
         };
+        let run = head.id;
         if head.workspace != workspace {
             return Err(refused("that run belongs to another workspace"));
         }
@@ -1547,6 +1565,61 @@ impl BuilderRuns {
             .folder_for(workspace, run)?
             .to_string_lossy()
             .into_owned())
+    }
+
+    /// AB-13h: the interview of `workspace` whose title is `text`, ignoring case and a trailing
+    /// " agent"; `None` for a folder path or when no title matches.
+    // spec: ordin-desktop/components/AuthoringService#AB-13h
+    async fn interview_named(
+        &self,
+        workspace: WorkspaceId,
+        text: &str,
+    ) -> Result<Option<(String, String)>, AuthoringError> {
+        if text.is_empty() || text.contains('/') || text.contains('\\') || text.starts_with('~') {
+            return Ok(None);
+        }
+        let bare = |t: &str| {
+            let t = t.trim().to_lowercase();
+            t.strip_suffix(" agent").map(str::to_owned).unwrap_or(t)
+        };
+        let wanted = bare(text);
+        let rows = sqlx::query("SELECT id, title FROM descriptions WHERE workspace_id = ?")
+            .bind(workspace.to_string())
+            .fetch_all(self.pool())
+            .await?;
+        for row in &rows {
+            let title: String = row.try_get("title")?;
+            if bare(&title) == wanted {
+                return Ok(Some((row.try_get("id")?, title)));
+            }
+        }
+        Ok(None)
+    }
+
+    /// AB-13h: the latest passed run of the interview `id` that wrote an agent or a skill.
+    // spec: ordin-desktop/components/AuthoringService#AB-13h
+    async fn latest_passed_of(
+        &self,
+        workspace: WorkspaceId,
+        id: &str,
+        title: &str,
+    ) -> Result<BuilderRunId, AuthoringError> {
+        let run: Option<String> = sqlx::query_scalar(
+            "SELECT id FROM builder_runs WHERE workspace_id = ? AND description_id = ? \
+             AND status = 'passed' AND operation IN ('build','fix','improve','build_skill','add_skill') \
+             ORDER BY updated_at DESC, id DESC LIMIT 1",
+        )
+        .bind(workspace.to_string())
+        .bind(id)
+        .fetch_optional(self.pool())
+        .await?;
+        match run {
+            Some(run) => Ok(BuilderRunId(parse_id(&run)?)),
+            None => Err(AuthoringError::FieldsInvalidAt {
+                at: "source".to_owned(),
+                reason: format!("{title} has no passed run yet"),
+            }),
+        }
     }
 
     /// AB-SF-1: the folder of `workspace`'s run, `<results folder>/agent-builder/<run id>`, for

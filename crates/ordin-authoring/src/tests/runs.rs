@@ -2210,3 +2210,49 @@ fn walkdir_files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
     }
     out
 }
+
+// ---- AB-13h ----
+
+// Scenario: AB-13h a fix named by the agent's interview title starts from its latest passed run
+// spec: ordin-desktop/components/AuthoringService#AB-13h
+#[tokio::test]
+async fn a_fix_named_by_the_agents_title_starts_from_its_latest_passed_run() {
+    let r = Runs::new().await;
+    let first = r.passed_build().await;
+    let latest = r.passed_fix(None, first.id.to_string()).await;
+    let description = first.description.expect("an interview");
+    for source in ["researcher agent".to_owned(), "RESEARCHER".to_owned(), description.to_string()] {
+        let fix = r
+            .runs
+            .start(
+                r.env.workspace,
+                BuilderOperation::Fix,
+                None,
+                Some(source),
+                Some("Tighten the role.".to_owned()),
+            )
+            .await
+            .expect("start");
+        assert_eq!(fix.description, Some(description));
+        assert_eq!(fix.source.as_deref(), Some(latest.folder.as_str()));
+    }
+}
+
+// spec: ordin-desktop/components/AuthoringService#AB-13h
+#[tokio::test]
+async fn an_interview_with_no_passed_run_is_refused_by_name() {
+    let r = Runs::new().await;
+    r.complete_role("Planner", &[]).await;
+    let err = r
+        .runs
+        .start(
+            r.env.workspace,
+            BuilderOperation::Fix,
+            None,
+            Some("Planner".to_owned()),
+            None,
+        )
+        .await
+        .expect_err("refused");
+    assert!(format!("{err:?}").contains("Planner has no passed run yet"));
+}

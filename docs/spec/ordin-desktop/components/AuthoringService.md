@@ -1726,3 +1726,16 @@ Feature: AB-21b
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-18 — An agent named by its interview (AB-13h; amends AB-13b, AB-13e) (user decision 2026-12-18: the builder could not start a fix of Deep Research without the person finding a run id; Approved 2026-12-18)
+
+- **AB-13h The source may be the agent's name.** For `builder_run_start` with `review`, `fix`, `improve` or `add skill`, a `source` that names no run (AB-13b, AB-13e) is read in this order: (1) a full id that is an interview (`description`) of the calling workspace names that interview; (2) text that is not a folder path (no `/`, `\` or leading `~`) and equals an interview's title of the calling workspace, ignoring case and a trailing " agent", names that interview. A named interview's source is its latest passed run whose operation is `build`, `fix`, `improve`, `build_skill` or `add_skill`, exactly as if that run's id was given (so AB-13g takes its interview). A named interview with no passed run → `AUTHR_FIELDS_INVALID { at: "source", reason: "<title> has no passed run yet" }`. A full id that is neither a run nor an interview keeps the refusal "no builder run has this id"; any other text is read as a folder path as before. The person never has to look up a run id: the builder passes the agent's name.
+
+```gherkin
+Scenario: AB-13h a fix named by the agent's interview title starts from its latest passed run
+  Given the interview "Deep Research" has two passed runs
+  When builder_run_start is called for fix with source "deep research agent"
+  Then the run starts from the latest passed run's folder and keeps the interview "Deep Research"
+```
+
+**Gaps:** None.

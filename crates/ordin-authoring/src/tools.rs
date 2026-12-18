@@ -722,7 +722,7 @@ fn run_specs() -> Vec<ToolSpec> {
             "builder_run_start",
             "Start a build, review, fix, import, improve or add-skill run.",
             schema(
-                json!({ "operation": operations, "description": id, "source": { "type": "string", "description": "A folder, or a passed run id in full or its first 8 or more characters." },
+                json!({ "operation": operations, "description": id, "source": { "type": "string", "description": "The agent's name (its interview title: Ordin takes its latest passed run), a passed run id in full or its first 8 or more characters, or a folder." },
                         "feedback": { "type": "string", "maxLength": 8000 } }),
                 &["operation"],
             ),
