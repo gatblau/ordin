@@ -62,8 +62,9 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // authoring.save_description waits for the person (SVC-AB-7), so it is not interactive.
     // authoring.add_to_my_agents is interactive (SVC-AB-8).
     // authoring.show_run_folder is interactive (SVC-AB-10).
+    // 512 with app.open_link (OrdinDesktop.md DSK-OL-1).
     let interactive_builder = if cfg!(feature = "authoring") { 10 } else { 0 };
-    assert_eq!(interactive, 511 + interactive_builder);
+    assert_eq!(interactive, 512 + interactive_builder);
 }
 
 // spec: ordin-desktop/components/ServiceApi#SVC-MIN-3
