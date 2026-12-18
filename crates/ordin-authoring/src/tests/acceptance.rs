@@ -1108,7 +1108,7 @@ async fn ab_my_8_the_builder_adds_a_passed_run_only_when_the_person_asks() {
         .builder("builder_add_to_my_agents", args.clone())
         .await
         .expect_err("refused");
-    assert!(refused.contains("only the person"), "{refused}");
+    assert!(refused.contains("AUTHR_FIELDS_INVALID"), "{refused}");
     j.person(true);
     let added = j
         .builder("builder_add_to_my_agents", args)

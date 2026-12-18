@@ -766,7 +766,7 @@ fn run_specs() -> Vec<ToolSpec> {
         ),
         tool(
             "builder_add_to_my_agents",
-            "Add a passed run's agent to My agents, as the person's Add to my agents button does. Only when the person's latest message asks for it.",
+            "Add a passed run's agent to My agents; only when the person's own latest message asks for it.",
             schema(json!({ "run": run }), &["run"]),
             "builder_add_to_my_agents(run: id)",
             "Can add a passed agent to My agents when the person asks.",
