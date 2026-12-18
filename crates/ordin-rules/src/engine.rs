@@ -436,6 +436,10 @@ impl RulesEngine {
             return false;
         };
         let folder = policy::real_path(&set.folder).unwrap_or_else(|| set.folder.clone());
+        // RE-TR-1: the agent's own saved tool answers are readable, never writable.
+        if !writes && own_tool_result(path, &set.folder) && own_tool_result(&real, &set.folder) {
+            return true;
+        }
         let granted = |access_needed: bool| {
             let Some(workspace) = workspace else {
                 return false;
@@ -859,4 +863,29 @@ impl RulesEngine {
 /// "duty:<duty>" — the lock key of a duty (G.3). Called by: Caller API.
 pub fn duty_lock_key(duty: &str) -> String {
     format!("duty:{duty}")
+}
+
+/// RE-TR-1: `path` lies under `projects/<key of folder>/<session>/tool-results/`, the place a
+/// harness saves a tool answer too large to show, for the agent whose folder is `folder`.
+// spec: ordin-desktop/components/RulesEngine#RE-TR-1
+pub(crate) fn own_tool_result(path: &Path, folder: &Path) -> bool {
+    use std::path::Component;
+    let key: String = folder
+        .to_string_lossy()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let names: Vec<String> = path
+        .components()
+        .map(|c| match c {
+            Component::Normal(n) => Some(n.to_string_lossy().into_owned()),
+            Component::RootDir | Component::Prefix(_) => Some(String::new()),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()
+        .unwrap_or_default();
+    names.windows(5).any(|w| {
+        w[0] == "projects" && w[1] == key && !w[2].is_empty() && w[3] == "tool-results"
+    }) && names.len() >= 5
+        && names.last().is_some_and(|last| last != "tool-results")
 }

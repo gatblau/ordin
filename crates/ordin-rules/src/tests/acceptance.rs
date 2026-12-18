@@ -1867,3 +1867,41 @@ async fn a_read_only_agent_folder_inside_the_data_root_refuses_writes() {
         "a write is refused"
     );
 }
+
+// Scenario: RE-TR-1 an agent reads its own saved tool answer
+// spec: ordin-desktop/components/RulesEngine#RE-TR-1
+#[tokio::test]
+async fn an_agent_reads_its_own_saved_tool_answer() {
+    let f = fixture().await;
+    let r = running(&f, analyst(&f), None).await;
+    let key = |name: &str| -> String {
+        f.folder(name)
+            .to_string_lossy()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect()
+    };
+    let saved = |name: &str| {
+        std::path::Path::new(abs!("/Users/asha/.claude/projects"))
+            .join(key(name))
+            .join("s1")
+            .join("tool-results")
+            .join("toolu_1.json")
+            .to_string_lossy()
+            .into_owned()
+    };
+    let decide = |tool: &'static str, path: String| {
+        let call = r.builtin(tool, json!({ "file_path": path }));
+        let engine = &f.engine;
+        async move { engine.decide_tool_call(&call, &CallContext::default()).await }
+    };
+    assert_eq!(verdict(&decide("Read", saved("analyst-1")).await), "allow");
+    for (tool, path) in [("Write", saved("analyst-1")), ("Read", saved("engineer-1"))] {
+        let outcome = decide(tool, path).await;
+        assert_eq!(verdict(&outcome), "deny");
+    }
+    assert!(!crate::engine::own_tool_result(
+        std::path::Path::new(abs!("/Users/asha/.claude/projects/x/s1/notes/a.json")),
+        &f.folder("analyst-1"),
+    ));
+}

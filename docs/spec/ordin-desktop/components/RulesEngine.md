@@ -1754,3 +1754,17 @@ Scenario: RE-RO-FOLDER a write outside every grant keeps the folder sentence
   When A calls Write on /Users/asha/Documents/Elsewhere/q3.xlsx
   Then the reason is "the path is outside the places this agent may use"
 ```
+
+## Amendment 2026-12-18 — An agent reads its own saved tool answers (RE-TR-1; amends H.2) (user decision 2026-12-18: the agent builder could not read its own run state, which its harness had saved to a file because it was too large; Approved 2026-12-18)
+
+- **RE-TR-1** A harness saves a tool answer too large to show into a file under `<any folder>/projects/<agent folder key>/<session>/tool-results/`, where `<agent folder key>` is the agent's folder path with every character that is not an ASCII letter or digit written as `-`. H.2 allows an agent to **read** (never write) a path in that form when the key is its own folder's key, for the path as written and for the file it opens (SA-RECON-14). Another agent's key, a path with no `tool-results` folder after the session, and any write keep the refusal "the path is outside the places this agent may use".
+
+```gherkin
+Scenario: RE-TR-1 an agent reads its own saved tool answer
+  Given agent A's harness saved a large tool answer under projects/<A's folder key>/s1/tool-results/
+  When A calls Read on that file
+  Then the call is allowed
+  And Write on it, or Read of agent B's saved answer, is refused as outside the places this agent may use
+```
+
+**Gaps:** None.
