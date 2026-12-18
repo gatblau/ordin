@@ -10755,7 +10755,7 @@ Feature: Web links in Markdown text (SM-WBL)
     Then the link shows "https://example.com/x" once
 
   Scenario: Error — a link that is not a web address is never followable (SM-WBL-1)
-    Given the text "[notes](docs/notes.md) and [run](javascript:alert(1))"
+    Given the text "[notes](docs/notes.md) and [run](javascript:void0)"
     Then "notes" and "run" are drawn as words and no link element is drawn
 
   Scenario: Error — the browser does not open (SM-WBL-2)

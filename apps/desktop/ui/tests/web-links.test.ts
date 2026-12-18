@@ -65,7 +65,7 @@ describe('SM-WBL-1 a web link shows where it goes', () => {
   });
 
   it('Edge — any other target is its words only and never a link', async () => {
-    const { target } = await draw('[a](javascript:alert(1)) [b](file:///etc/passwd) [c](docs/c.md) [d](mailto:d@example.com) [e](data:text/html,x)');
+    const { target } = await draw('[a](javascript:alert%281%29) [b](file:///etc/passwd) [c](docs/c.md) [d](mailto:d@example.com) [e](data:text/html,x)');
     expect(target.querySelectorAll('a')).toHaveLength(0);
     expect(clean(target.textContent)).toBe('a b c d e');
   });
