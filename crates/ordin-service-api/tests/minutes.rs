@@ -26,8 +26,9 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // authoring.save_description (SVC-AB-7).
     // Ten with authoring.add_to_my_agents (SVC-AB-8).
     // Eleven with authoring.show_run_folder (SVC-AB-10).
+    // 532 with app.open_link (OrdinDesktop.md DSK-OL-1).
     let builder = if cfg!(feature = "authoring") { 11 } else { 0 };
-    assert_eq!(CATALOGUE.len(), 531 + builder);
+    assert_eq!(CATALOGUE.len(), 532 + builder);
     let rows: Vec<_> = CATALOGUE.iter().filter(|m| m.module == "minutes").collect();
     assert_eq!(rows.len(), 20);
     for meta in &rows {
