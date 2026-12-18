@@ -435,6 +435,14 @@ pub fn is_web_link(url: &str) -> bool {
         })
 }
 
+/// The host of a web link, the only part of it a log line may carry (OrdinDesktop.md DSK-OL-2).
+// spec: ordin-desktop/components/OrdinDesktop#DSK-OL-2
+pub fn web_link_host(url: &str) -> Option<String> {
+    url::Url::parse(url)
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_owned))
+}
+
 /// A page ordin itself names, which `app.open_web_page` opens; never a free address (SVC-WEB-1).
 // spec: ordin-desktop/components/ServiceApi#SVC-WEB-1
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -975,6 +983,10 @@ mod tests {
             let mut link = AppOpenLinkInput { url: bad.into() };
             assert_eq!(link.check().unwrap_err().at, "/input/url", "{bad}");
         }
+        assert_eq!(
+            web_link_host("https://www.thoughtworks.com/radar/faq?q=secret").as_deref(),
+            Some("www.thoughtworks.com")
+        );
         let mut export_runs = SupportExport {
             run_ids: (0..21).map(|_| RunId::new()).collect(),
             last_minutes: None,
