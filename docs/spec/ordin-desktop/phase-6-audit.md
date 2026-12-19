@@ -542,3 +542,79 @@ Scope: AuthoringService.md AB-1 to AB-24; OrdinHost.md OH-DC-1 to OH-DC-9; Agent
 ### Verdict
 
 **Passed; approved by the user 2026-12-14**, promoting every amendment above and ADR-142 from Draft to Approved. Code and test data still use the earlier reader's names until Playbook §7.21 step 1 runs.
+
+## Audit 2026-12-18 — LeanIX (LeanixAdapter, LeanixService, ID-LX, JR-LX, SVC-LX, SM-LX, DSK-LX, ARCH-LX, EH-LX, DM-LX, SA-LX, §7.22)
+
+*For LeanixAdapter, LeanixService, ID-LX-2, ID-LX-3, SM-LX-1, the `leanix.connect` row of SVC-LX-1, the codes of EH-LX-1, SA-LX-1 to SA-LX-8 and §7.22, this audit is replaced by the audit of ADR-149 below; it is kept as the record of HLD revision 0.99.18.*
+
+Scope: the staged files in this folder; HLD revision 0.99.18 . 
+
+| Check | Result |
+|---|---|
+| Every entity has a complete data model | Pass (`leanix_grants`, `leanix_changes` with types, checks, indexes and state machine; the adapter keeps no tables; Journal kind list widened) |
+| Every action has inputs, outputs, steps and errors | Pass (adapter §1–§6; service §1–§8; ID-LX-2, ID-LX-3; JR-LX-1; SVC-LX-1 table; SM-LX-1 to SM-LX-4) |
+| No banned phrases | Pass (searched every staged file; none found) |
+| ≥3 Gherkin scenarios per component touched | Pass (Adapter 12, Service 10, Identity 3, Journal 3, Service API 3, Screens 3, Desktop 3) |
+| Error table ≥2 rows | Pass (Adapter 15, Service 15; Identity adds 4 to an existing table) |
+| Every emitted code is in the registry, enumerated from the specs (no source yet) | Pass: every `LEANIX_*` and `LXS_*` string in `components/` and `addenda/` is in EH-LX-1 with retryability, 15 and 14 codes respectively, found by a search of the staged files checked against the table. The `CRED_*`, `MCP_ARGUMENTS_INVALID`, `SRV_BAD_CURSOR` and `SVC_NOT_IN_THIS_VERSION` codes are existing ones |
+| Both sides of every interaction | Pass (Adapter ↔ Identity: `leanix_access`, `save_leanix_token`, `report_refused` in both specs; Service ↔ Adapter: *Called by* tables; Service ↔ Approval Service: `request`, `get`, `approval_decided`; Service ↔ Journal: JR-LX-1; Service ↔ desktop: DSK-LX-1 lists `start`, `tool_provider`, `workspace_removed`, `shutdown`; Service ↔ Service API: SVC-LX-1) |
+| Build order is a DAG | Pass (Adapter phase 2 → Identity phase 1; Service phase 5 → phases 1, 2 and 4; no edge into either crate) |
+| Every config value and variable listed | Pass (adapter and service constants with values; no environment variable or profile key in either crate; test variables `LEANIX_LIVE_TESTS`, `LEANIX_REGION_HOST`, `LEANIX_TENANT_HOST`, `LEANIX_API_TOKEN` in §7.22 step 6 with type, default and owner) |
+| Each spec self-contained | Pass (the service copies the adapter, MCP Front, Approval Service and Journal types it uses) |
+| Assumptions complete; open questions blocking only | Pass (SA-LX-1 to SA-LX-8, each checked by §7.22 step 1 or covered by a safe failure; no open question) |
+| Example I/O for non-trivial logic | Pass (adapter: GraphQL document, result and relation patch; service: the full card for a three-part change) |
+| Shared types | Pass (new types are owned by one crate each and copied into the service; none is a 2C type) |
+| Security per entry point | Pass (tools offered per permission per workspace; writes only from an approval; `leanix.connect` is sensitive input; no token in logs, errors, tables or results; fixed GraphQL documents with pattern-checked names) |
+| Performance targets | Pass (adapter ≤ 20 ms p95 overhead; `offer` ≤ 50 ms p95; tool ≤ 30 ms p95 overhead) |
+| Locale en-GB | Pass |
+| Destructive schema changes have rollback notes | Pass (JR-LX-1 widens a list, existing rows unaffected; `leanix_service` v1 adds tables only) |
+| `derivedFromHld` on every amendment | Pass (0.99.18 in every staged spec and amendment) |
+| No ADR-shaped paragraph in a spec | Pass (the decision and its alternatives are ADR-148; each spec's *Approach* keeps only component-level choices) |
+| Glossary terms in the HLD glossary | Pass (LeanIX, Fact Sheet, LeanIX change, LeanIX permission) |
+| `derivedFromHld` equals the HLD revision | Pass (0.99.18) |
+| Changelog line for 0.99.18 | Pass |
+| Gaps | Pass (None in every staged spec; the undocumented vendor shapes are assumptions with a verification step, not gaps) |
+| No vendor beyond LeanIX named; no vendor help link | Pass  |
+| Document paths resolve | To run: `make doc-ref-check` after the files land; every path cited in the staged specs was read in this session |
+
+### Verdict
+
+**Passed; approved by the user 2026-12-18** ("approve all, use 0.99.18"), promoting every amendment above and ADR-148 from Draft to Approved.
+
+## Audit 2026-12-18 — LeanIX sign-in window and check-only runs (LeanixAdapter, LeanixService, ID-LX-5 to ID-LX-8, SM-LX-5, SVC-LX-2, DSK-LX-2, EH-LX-2, SA-LX-1 to SA-LX-11, phase 2 note, §7.22)
+
+Scope: the files changed for ADR-149; HLD revision 0.99.19. Unchanged and still Approved: ID-LX-1, SM-LX-2 to SM-LX-4, JR-LX-1, ARCH-LX-1, DM-LX-1, DSK-LX-1 steps 2 to 5.
+
+| Check | Result |
+|---|---|
+| Every entity has a complete data model | Pass (no new table; the adapter keeps the pass in memory only; Identity's LeanIX row with no secret is fixed in ID-LX-5 and ID-LX-7; `leanix_service` tables unchanged) |
+| Every action has inputs, outputs, steps and errors | Pass (adapter §1 to §8, address parsing, connect, sign in again, hidden renewal, check-only runs; service §5 step 6 and §8; ID-LX-5, ID-LX-6; SVC-LX-2 table; SM-LX-5; DSK-LX-2 steps 1 to 6) |
+| No banned phrases | Pass (searched the added lines of every changed file and both rewritten specs; one "handled" found and replaced) |
+| ≥3 Gherkin scenarios per component touched | Pass (Adapter 20, Service 13, Identity 3 added, Screens 4 added, Service API 3 added, Desktop 4 added) |
+| Error table ≥2 rows | Pass (Adapter 17 rows, Service 16; Identity adds 4) |
+| Every emitted code is in the registry | Pass: every `LEANIX_*` and `LXS_*` string in `components/` is in EH-LX-1 or EH-LX-2, 17 and 15 codes; `LEANIX_TOKEN_REFUSED` is withdrawn and no component emits it. `LEANIX_HOST` is a pattern name, not a code |
+| Both sides of every interaction | Pass (Adapter ↔ Identity: `leanix_access`, `leanix_address`, `save_leanix_address`, `report_refused` in both specs; Adapter ↔ desktop: `SignInWindow` in LeanixAdapter.md and DSK-LX-2; Service ↔ Adapter: `connect`, `sign_in_again`, `check_create_fact_sheet`, `check_update_fact_sheet` in both; Service ↔ Service API: SVC-LX-2) |
+| Build order is a DAG | Pass (no crate edge added; `SignInWindow` is a module-owned interface the program implements, ADR-100) |
+| Every config value and variable listed | Pass (adapter constants with values; no environment variable in either crate; the live-test variables of the earlier §7.22 step 6 are removed with the live test) |
+| Each spec self-contained | Pass (the service copies the adapter types it uses, the new ones included; the adapter copies Identity's) |
+| Assumptions complete; open questions | Pass with one gap: SA-LX-1 to SA-LX-11, each tied to a fixture or to §7.22 step 1. G-DSK-LX-1 (how the window reads the pass) is a Gap of DSK-LX-2 only, settled by §7.22 step 1 before any build step |
+| Example I/O for non-trivial logic | Pass (address parse example; the full card with its check-only run and the refused-check result) |
+| Shared types | Pass (new types owned by one crate each; none is a 2C type) |
+| Security per entry point | Pass (the pass is in memory only, redacted in `Debug`, absent from logs, errors, tables, journal and results, with a scenario for each; the window gets no ordin IPC; no LeanIX command input is sensitive; requests go only to the checked host; the window is shown only from **Connect LeanIX** or **Sign in again**) |
+| Performance targets | Pass (adapter ≤ 20 ms p95 overhead; at most one hidden reload for any number of concurrent calls, ≤ 30 s; `offer` ≤ 50 ms p95) |
+| Locale en-GB | Pass |
+| Destructive schema changes have rollback notes | Pass (none; no LeanIX row was ever stored under ID-LX-2) |
+| `derivedFromHld` on every amendment | Pass (0.99.19 on every new amendment and both rewritten specs) |
+| No ADR-shaped paragraph in a spec | Pass (the decision and its alternatives are ADR-149; *Approach* keeps component-level choices only) |
+| Glossary terms in the HLD glossary | Pass (LeanIX sign-in window, LeanIX pass, Check-only run added) |
+| Changelog line for 0.99.19 | Pass |
+| No RFC or plan cited by a spec | Pass |
+| No real organisation, workspace or host name | Pass (examples use `xx-1.leanix.net` and `AcmeWs`) |
+| No person-facing text says "company" | Pass (SM-LX-5, EH-LX-2 sentences) |
+| No LeanIX API token, `apitoken`, `-svc` host or `mtm` exchange left | Pass for LeanIX: the search finds ADR-148's superseded decision 1 and ADR-149 only for LeanIX; it also matches Jira's and Atlassian's `ApiToken` names, which are not LeanIX. The 0.99.18 audit above keeps its historical rows |
+| Document paths resolve | Pass (`make doc-ref-check`: 9 dangling, all present before this change; none new) |
+| Gaps | **Open: G-DSK-LX-1** in OrdinDesktop.md DSK-LX-2. Every other changed spec has none |
+
+### Verdict
+
+**Passed with one gap; approved by the user 2026-12-19**, promoting every amendment above, both rewritten specs and ADR-149 from Draft to Approved. DSK-LX-2 is Approved but must not go to code generation until gap G-DSK-LX-1 is closed by Playbook §7.22 step 1. Every check passes. DSK-LX-2 carries G-DSK-LX-1 and must not be consumed by `codegen` until §7.22 step 1 closes it; every other amendment and both rewritten specs may be promoted from Draft to Approved by the user. ADR-149 awaits the same approval.

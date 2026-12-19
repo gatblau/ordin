@@ -15,6 +15,7 @@ exactly as received. Every name, title, description, id, email, count, version a
 | `graphql-fact-sheet-missing.json` | `FactSheet` for an unknown id: `data.factSheet` null plus `errors` | 200 |
 | `graphql-refused-update.json` | `updateFactSheet` with an unknown argument (rejected by validation, never executed): `errors` and no `data` key | 200 |
 | `graphql-refused-create.json` | `createFactSheet` with a string `type` and an unknown argument: two validation errors, no `data` key | 200 |
+| `graphql-check-only-update.json` | `updateFactSheet(..., validateOnly: true)` replacing one description, on an item at `rev` 5: answers as if applied, with the next `rev`; reading the item afterwards showed `rev` and description unchanged | 200 |
 | `graphql-introspection-*.json` | One `__type` / `__schema` per request (LeanIX refuses several `__type` in one request) | 200 |
 | `rest-data-model.json` | `GET /services/pathfinder/v1/models/dataModel`, cut to four Fact Sheet types and two relations | 200 |
 | `rest-bookmarks-reporting.json` | `GET /services/pathfinder/v1/bookmarks?bookmarkType=REPORTING`, three of 42 | 200 |
@@ -24,4 +25,4 @@ exactly as received. Every name, title, description, id, email, count, version a
 
 Not recorded: a request without sign-in answers 401 with an empty body. No
 token-exchange reply exists (the sign-in is a browser pass, not an API token).
-No successful mutation reply exists; see plan 45 Phase 1 decisions.
+No applied mutation reply exists; a check-only reply has the same shape (see above).

@@ -819,3 +819,15 @@ None.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-18 — Inventory rows and edges (ADR-148; Approved)
+
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18.
+| Component | Crate | Type | Phase | Dependencies | Complexity | Programs |
+|---|---|---|---|---|---|---|
+| LeanIX Adapter | `ordin-leanix` | adapter | 2 | Identity | M | D |
+| LeanIX Service | `ordin-leanix-service` | module | 5 | LeanIX Adapter, MCP Front, Approval Service, Journal | M | D |
+
+*Amended 2026-12-18 (ADR-148; HLD 0.99.18):* two rows added, both under build switch `leanix`. The adapter's only dependency, Identity, sits in phase 1. The service's dependencies sit in phases 1 (Journal), 2 (LeanIX Adapter, Approval Service) and 4 (MCP Front), so the build order stays a DAG. No existing component gains an edge to either crate. The desktop program constructs both.
+
+*Amended 2026-12-18 (ADR-149; HLD 0.99.19; Approved 2026-12-19):* the LeanIX Adapter owns a `SignInWindow` interface that the desktop program implements with a system web-view window (ADR-100; OrdinDesktop.md DSK-LX-2), so no crate edge is added and the adapter's only dependency stays Identity. Identity keeps the LeanIX address with no secret; the LeanIX pass lives in the adapter's memory only. The build order is unchanged.

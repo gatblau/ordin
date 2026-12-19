@@ -1709,3 +1709,23 @@ None. G-SY-1 is closed (CatalogueService.md CAT-TA-1 to CAT-TA-5).
   6. OrdinDesktop.md DSK-SA-1, DSK-SA-2 and PB-SA-1 (`apps/desktop`, `scripts/`); the agent's card shows "Comes with: <names>" from `InstalledAgent.sub_agents`.
 
 **Gaps:** None.
+
+## 7.22 LeanIX (*added 2026-12-18, ADR-148; Approved by the user 2026-12-18; steps rewritten 2026-12-18 for ADR-149, Approved by the user 2026-12-19*)
+> derivedFromHld: 0.99.19. All steps build under the `leanix` switch. Specs: LeanixAdapter.md; LeanixService.md; IdentityAndCredentials.md ID-LX-1, ID-LX-5 to ID-LX-8; JournalAndArtefactStore.md JR-LX-1; ServiceApi.md SVC-LX-1, SVC-LX-2; ScreensModule.md SM-LX-2 to SM-LX-5; OrdinDesktop.md DSK-LX-1, DSK-LX-2; ArchitectureTest.md ARCH-LX-1; ErrorHandling.md EH-LX-1, EH-LX-2; phase-1-analysis.md SA-LX-1 to SA-LX-11.
+
+*Done 2026-12-18:* the read-only verification spike of the earlier step 1, run on the person's own browser sign-in. Its outcome is phase-1-analysis.md *Verification spike outcome*, and its replies are the fixtures in `crates/ordin-leanix/tests/fixtures/`.
+
+1. **Sign-in window spike (SA-LX-9, SA-LX-10, SA-LX-11; OrdinDesktop.md G-DSK-LX-1; C-115).** A phase of its own, before any step that builds LeanIX code. On a macOS build and a Windows build of a throw-away branch, a window like DSK-LX-2's opens the person's LeanIX page, and the person signs in. The spike records, for each system:
+   - which way of reading the pass works — the `authorization` header of the page's own requests, the page's storage, or a script the window runs — and that it yields a JWT with `exp`;
+   - whether a never-shown window reloads the page and yields a new pass, the organisation sign-in included, and how long that keeps working (the person leaves the program open for over an hour);
+   - whether the window's storage is kept apart from the main window's, survives a restart, and can be removed;
+   - with the person's leave only, one check-only create (`validateOnly: true`) to settle SA-LX-11.
+
+   Nothing of the pass is written down: the spike records only that a pass was read and its `exp`. Gate: DSK-LX-2 is amended with the way chosen for each system, G-DSK-LX-1 is closed, SA-LX-9 to SA-LX-11 are marked held or amended, and the user approves that change before step 2. When no way works on one system, the plan stops and the user decides.
+2. **LeanIX Adapter** (`crates/ordin-leanix`), with `FakeSignInWindow` under its `test-support` feature, and **Identity ID-LX-1, ID-LX-5 to ID-LX-8**. Gate: `cargo test -p ordin-leanix -p ordin-identity` (wiremock and the committed fixtures only, no network).
+3. **Journal JR-LX-1** (migration v7) and **LeanIX Service** (`crates/ordin-leanix-service`), with its migration. Gate: `cargo test -p ordin-journal -p ordin-leanix-service`.
+4. **Wiring and API:** DSK-LX-1, DSK-LX-2, SVC-LX-1, SVC-LX-2, ARCH-LX-1, EH-LX-1, EH-LX-2, with the generated types regenerated. Gate: the Service API tests and the architecture test.
+5. **Screens:** SM-LX-2 to SM-LX-5. Gate: `npm test` in `apps/desktop/ui`, svelte-check included.
+6. **Acceptance:** every Gherkin scenario of LeanixAdapter.md, LeanixService.md and the amendments above, as integration tests against wiremock and `FakeSignInWindow`. No automated test reaches the live workspace. A manual check on the person's computer: connect, leave ordin open for over an hour, and run a read tool without being asked to sign in. The full gate and the Windows build run once, after this step.
+
+**Gaps:** None.

@@ -2424,3 +2424,64 @@ Trigger: the person asks Ordin to make an agent, or to interview them about thei
 7. The person returns to Ordin, or the agent builder hands back when the run ends. Ordin receives a summary and references, and reports the result. Publishing follows ADR-084 unchanged.
 
 Failure branches: the person refuses an answer twice → the interview stops with the open questions listed and nothing is built; a description that contradicts itself about authority → the build stops with both statements quoted; the reviewer cannot start → the run stops and says so, and no part is accepted without a verdict.
+
+### Sequence: Connect LeanIX and keep its pass fresh (*added in revision 0.99.19, ADR-149*)
+
+**Trigger:** the person presses **Connect LeanIX** with their LeanIX page address, or a LeanIX call finds the pass within five minutes of its end. **Result:** Ordin holds a fresh LeanIX pass in memory and LeanIX shows as connected. **Error posture:** an address that fails the check opens no window; a hidden reload that yields no pass marks LeanIX as needing sign-in, and the window is shown only when the person presses **Sign in again**. How the window reads the pass is settled by a spike (C-115).
+
+```mermaid
+sequenceDiagram
+    participant P as Person
+    participant UI as Settings › LeanIX
+    participant LS as LeanIX Service
+    participant LA as LeanIX Adapter
+    participant W as LeanIX sign-in window
+    participant ID as Identity
+    participant LX as LeanIX
+    P->>UI: address, Connect LeanIX
+    UI->>LS: leanix.connect(address)
+    LS->>LA: connect(address)
+    LA->>LA: check HTTPS, *.leanix.net, workspace segment
+    LA->>W: show the LeanIX page
+    P->>W: signs in (organisation sign-in included)
+    W-->>LA: pass (Bearer JWT, exp)
+    LA->>LX: one read of the workspace with the pass
+    LA->>ID: keep the address (no secret)
+    LA-->>UI: connected to the workspace
+    Note over LA,W: later, five minutes before exp
+    LA->>W: reload the page, hidden
+    W-->>LA: new pass, or none within the time limit
+    LA->>ID: none: mark LeanIX as needing sign-in
+```
+
+### Sequence: Change LeanIX with the person's approval (*added in revision 0.99.18, ADR-148*)
+
+**Trigger:** an agent the person allowed to ask for LeanIX changes, or Ordin, calls a LeanIX change tool. **Result:** the change is applied once in LeanIX after the person approves, or nothing is sent. **Error posture:** a change whose outcome is unknown is never sent again; the person is told to check LeanIX.
+
+```mermaid
+sequenceDiagram
+    participant A as Agent
+    participant MF as MCP Front
+    participant LS as LeanIX Service
+    participant LA as LeanIX Adapter
+    participant AP as Approval Service
+    participant P as Person
+    participant LX as LeanIX
+    A->>MF: leanix_change_fact_sheet(id, changes)
+    MF->>LS: call (after the Rules Engine allows the tool)
+    LS->>LA: read the Fact Sheet (name, rev, current lifecycle)
+    LA->>LX: GraphQL query
+    LS->>LA: check the change (revision 0.99.19, ADR-149)
+    LA->>LX: GraphQL mutation with validateOnly true (nothing saved)
+    LX-->>LA: accepted, or errors (LeanIX's reason goes to the agent; no card)
+    LS->>AP: request card ("Change Customer Analytics in LeanIX?", removed phases named)
+    LS-->>A: change_id, waiting_for_you
+    AP->>P: approval card
+    P->>AP: Change in LeanIX
+    AP-->>LS: approval_decided (journal event)
+    LS->>LS: begin external action leanix_change
+    LS->>LA: update_fact_sheet(id, rev, patches)
+    LA->>LX: GraphQL mutation without validateOnly (once)
+    LX-->>LA: factSheet { id rev }
+    LS->>LS: confirm external action; change applied
+```

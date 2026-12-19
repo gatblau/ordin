@@ -1604,3 +1604,79 @@ Feature: Microsoft 365 through the build's own app (ID-MS-BUILT-1 to ID-MS-BUILT
 ### Gaps
 
 None.
+
+## Amendment 2026-12-18 — The LeanIX credential (ID-LX-1 to ID-LX-4) (ADR-148; Approved; ID-LX-2 and ID-LX-3 superseded by ID-LX-5 and ID-LX-6, ADR-149)
+
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18. ADR-148.
+
+- **ID-LX-1 `CredentialKind::Leanix`.** `CredentialKind` gains `Leanix` (serde `leanix`), desktop only. One active LeanIX credential per person.
+- **ID-LX-2** *Superseded 2026-12-18 by ID-LX-5 (ADR-149): no LeanIX secret is kept.*
+- **ID-LX-3** *Superseded 2026-12-18 by ID-LX-6 (ADR-149).*
+- **ID-LX-4** *Amended 2026-12-18 by ID-LX-8 (ADR-149).* `report_refused` and `sign_out` serve LeanIX unchanged; the nine `identity.*` commands stay nine.
+
+### Error Table (rows added)
+
+The rows of ID-LX-2 are replaced by those of ID-LX-5 below.
+
+**Gaps:** None.
+
+## Amendment 2026-12-18 — LeanIX address kept with no secret (ID-LX-5 to ID-LX-8) (ADR-149; Approved)
+
+> Approved by the user 2026-12-19. derivedFromHld: 0.99.19. ADR-149 (supersedes ADR-148 decision 1). Replaces ID-LX-2 and ID-LX-3 and amends ID-LX-4. ID-LX-1 (`CredentialKind::Leanix`, desktop only, one active LeanIX credential per person) stands.
+
+- **ID-LX-5 `save_leanix_address`.** `pub async fn save_leanix_address(&self, host: &str, workspace: &str) -> Result<Credential, CredError>` keeps the address of a LeanIX workspace the LeanIX Adapter has signed in to and checked (LeanixAdapter.md §3). It runs in this order:
+  1. On a program other than the desktop → `CRED_FLOW_NOT_OFFERED`.
+  2. `host` must match `^[a-z0-9][a-z0-9-]{0,62}\.leanix\.net$` and `workspace` `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`; otherwise → `CRED_URL_INVALID`.
+  3. An active LeanIX credential with another host or workspace → `CRED_DUPLICATE`.
+  4. One transaction: insert or update the `credentials` row (kind `leanix`, account label `<host>/<workspace>`, `state='active'`, `expires_at` NULL) and its `credential_meta` row (`provider_host` = `host`, `display_name` = `workspace`, `scopes` empty, `needs_sign_in = 0`, `refused_at = NULL`, `last_error_code = NULL`). **No secret-store item is written**: a LeanIX credential has no secret (ADR-149). An active row for the same address is updated in place, which is how **Sign in again** clears the needing-sign-in mark.
+
+  `sign_in_changed` is published, and `cred.sign_in.completed` is logged with `method = "leanix_sign_in_window"` and `kind = "leanix"`.
+- **ID-LX-6 `leanix_access` and `leanix_address`.** `pub struct LeanixAccess { pub credential_id: CredentialId, pub host: String, pub workspace: String }` — no secret field.
+  - `pub async fn leanix_access(&self) -> Result<Option<LeanixAccess>, CredError>` answers the single active LeanIX credential; `Ok(None)` when there is none; `CRED_SIGN_IN_REQUIRED` while `needs_sign_in = 1`.
+  - `pub async fn leanix_address(&self) -> Result<Option<LeanixAccess>, CredError>` answers the same, whether or not `needs_sign_in = 1`. It lets the adapter show the workspace and open the sign-in window for **Sign in again**.
+
+  Both read the in-memory map; neither reads the secret store.
+- **ID-LX-7 A credential with no secret.** For kind `leanix` only:
+  - Start-up step A.4 (a missing secret item marks the row `CRED_KEYCHAIN_MISSING`) skips the row, because none is expected.
+  - `refresh_due` skips the row: there is no token for Identity to refresh; the LeanIX Adapter renews the LeanIX pass itself.
+  - `sign_out` deletes the row and its `credential_meta`, and deletes no secret-store item.
+
+  No LeanIX code was built under ID-LX-2, so no row with a LeanIX secret exists to migrate.
+- **ID-LX-8 Unchanged methods serve LeanIX (amends ID-LX-4).** `report_refused(credential_id, "LEANIX_SIGN_IN_NEEDED")` marks the credential as needing sign-in when the adapter's hidden renewal yields no pass or LeanIX answers 401 twice. `sign_out(credential_id)` serves LeanIX unchanged. *Who calls each public item* gains the LeanIX Adapter for `leanix_access`, `leanix_address`, `save_leanix_address` and `report_refused`. **Settings › Sign-ins** lists the LeanIX credential under the workspace name, and **Sign out** removes it. The LeanIX pass never reaches Identity, so nothing about it is stored, logged or published here. The nine `identity.*` commands stay nine.
+
+### Error Table (rows added)
+
+| Condition | Code |
+|---|---|
+| `save_leanix_address` on another program | `CRED_FLOW_NOT_OFFERED` |
+| A host or workspace name not matching its pattern | `CRED_URL_INVALID` |
+| An active LeanIX credential for another address | `CRED_DUPLICATE` |
+| `leanix_access` while the credential needs sign-in | `CRED_SIGN_IN_REQUIRED` |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: LeanIX address kept with no secret (ID-LX-5 to ID-LX-8)
+
+  Scenario: Happy path — an address is kept with no secret and read back
+    Given the desktop program
+    When save_leanix_address("xx-1.leanix.net", "AcmeWs") is called
+    Then leanix_access answers host "xx-1.leanix.net" and workspace "AcmeWs"
+    And the secret store holds no item for the credential
+    And a restart does not mark it CRED_KEYCHAIN_MISSING
+
+  Scenario: Edge case — a second workspace is refused
+    Given an active LeanIX credential for "xx-1.leanix.net" and "AcmeWs"
+    When save_leanix_address("xx-1.leanix.net", "OtherWs") is called
+    Then the result is CRED_DUPLICATE
+
+  Scenario: Error path — needing sign-in, then signing in again
+    Given report_refused was called with "LEANIX_SIGN_IN_NEEDED"
+    When leanix_access is called
+    Then the result is CRED_SIGN_IN_REQUIRED
+    And leanix_address still answers "xx-1.leanix.net" and "AcmeWs"
+    When save_leanix_address("xx-1.leanix.net", "AcmeWs") is called again
+    Then leanix_access answers the address
+```
+
+**Gaps:** None.

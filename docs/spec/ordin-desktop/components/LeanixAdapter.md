@@ -1,0 +1,551 @@
+# SPEC: LeanIX Adapter
+
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved by the user 2026-12-19 (added 2026-12-18, ADR-148, decision 124; rewritten 2026-12-18 for ADR-149, decision 125: sign-in window, check-only runs)
+> **Mode:** greenfield
+> **derivedFromHld:** 0.99.19
+> **Crate:** `ordin-leanix` · **Build phase:** 2 · **Programs:** D · **Build switch:** `leanix`
+> **Dependencies:** Identity and Credentials
+
+## Table of contents
+
+- [Purpose](#purpose)
+- [Approach](#approach)
+- [Shared Context](#shared-context)
+- [Public Interface](#public-interface)
+- [Internal Logic](#internal-logic)
+- [Data Model](#data-model)
+- [Error Table](#error-table)
+- [Acceptance Criteria (Gherkin)](#acceptance-criteria-gherkin)
+- [Performance / Security / Observability](#performance--security--observability)
+- [Gaps](#gaps)
+
+## Purpose
+
+The LeanIX Adapter is ordin's typed client for one LeanIX workspace (ADR-148), reached with the pass of the person's own sign-in in the LeanIX sign-in window (ADR-149). It checks the LeanIX page address the person gives, opens the sign-in window through an interface the desktop program implements, takes the LeanIX pass the loaded page uses, and holds that pass in memory only. Five minutes before the pass ends it reloads the LeanIX page in the hidden window and takes the new pass; when that yields no pass it marks LeanIX as needing sign-in and never shows the window by itself. It reads the workspace's data model, reads one Fact Sheet and pages through Fact Sheets of a type, sends a Fact Sheet change as a check-only run, and creates or updates a Fact Sheet with a list of patches. It also lists report bookmarks, reads one bookmark, and creates a bookmark from a body the caller supplies. It hands the address, never a secret, to Identity to keep. It owns nothing but the calls: it keeps no tables, offers no tools and asks no approval. The LeanIX Service owns those (LeanixService.md). A write is sent at most once. When its outcome cannot be known, the adapter says so and never sends it again.
+
+## Approach
+
+A typed HTTPS client over the LeanIX API on the workspace's **shared regional host** (`<region>-<n>.leanix.net`; SA-LX-1). Fact Sheets go through GraphQL (`POST /services/pathfinder/v1/graphql`); bookmarks and the data model through REST under `/services/pathfinder/v1/`. Every request carries `Authorization: Bearer <pass>`. The pass comes from a `SignInWindow`, an interface this crate owns and the desktop program implements with a system web-view window (ADR-100; OrdinDesktop.md DSK-LX-2), so the adapter is tested with a fake window and wiremock and never depends on a web view. Every GraphQL document is a constant compiled into the crate, with GraphQL names spliced in only after they pass the `GRAPHQL_NAME` pattern. No caller text becomes a GraphQL document. Values always travel as GraphQL variables. Check-only documents and apply documents are separate constants: only the check-only documents carry `validateOnly: true`, so an apply request can never be sent as a check and a check can never be read as applied. Patch values are JSON text, built only through `Patch` constructors. Bookmark bodies and the data model stay `serde_json::Value`: their shape is not documented, and ordin never synthesises it (SA-LX-5). Rejected: a free-form GraphQL tool (an agent could send any mutation without the typed approval text); types generated from the workspace's API description (it needs a live workspace at build time); an MCP LeanIX server through the Connection Binder (outside the approval path, as ADR-106 found for Jira); renewing the pass on a timer whether or not LeanIX is used (it reloads the page for nothing and keeps the window busy while the person is away).
+
+The adapter owns the error prefix `LEANIX_`.
+
+## Shared Context
+
+### Identity (IdentityAndCredentials.md ID-LX-1, ID-LX-5 to ID-LX-8; copied)
+
+```rust
+// crate ordin-identity (owner)
+pub enum CredentialKind { /* … */ Jira, /* added ADR-148: */ Leanix }
+pub struct LeanixAccess {
+    pub credential_id: CredentialId,
+    pub host: String,       // e.g. "xx-1.leanix.net"
+    pub workspace: String,  // e.g. "AcmeWs"
+}
+impl IdentityService {
+    /// The person's single active LeanIX credential; Ok(None) when there is none.
+    /// A credential marked as needing sign-in → CRED_SIGN_IN_REQUIRED.
+    pub async fn leanix_access(&self) -> Result<Option<LeanixAccess>, CredError>;
+    /// Keeps an address this adapter has signed in to and checked (Internal Logic §3).
+    /// The same address again updates the row in place and clears its needing-sign-in mark.
+    pub async fn save_leanix_address(&self, host: &str, workspace: &str) -> Result<Credential, CredError>;
+    /// The kept address whether or not it is marked as needing sign-in; Ok(None) when there is none.
+    pub async fn leanix_address(&self) -> Result<Option<LeanixAccess>, CredError>;
+    /// Marks the credential as needing sign-in; leanix_access answers CRED_SIGN_IN_REQUIRED from then on.
+    pub async fn report_refused(&self, credential_id: CredentialId, reason_code: &str) -> Result<(), CredError>;
+}
+// CredError::code() -> &'static str; CredError::retryable() -> bool
+```
+
+### Identifiers
+
+```rust
+/// A LeanIX Fact Sheet identifier: a UUID in its hyphenated lower-case text form.
+pub struct FactSheetId(pub String);   // ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+/// A bookmark identifier: the same UUID text form.
+pub struct BookmarkId(pub String);    // same pattern
+/// A GraphQL name: a Fact Sheet type, field or relation name.
+pub struct GraphqlName(pub String);   // GRAPHQL_NAME = ^[_A-Za-z][_0-9A-Za-z]{0,63}$
+```
+
+### Constants (chosen here; no environment variable is read by this crate)
+
+| Constant | Value |
+|---|---|
+| `LEANIX_HOST` pattern | `^[a-z0-9][a-z0-9-]{0,62}\.leanix\.net$` (SA-LX-1) |
+| `WORKSPACE_NAME` pattern | `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$` (SA-LX-9) |
+| `ADDRESS_BYTES` | 1–2,048 bytes after trimming |
+| `PASS_BYTES` | 1–16,384 bytes |
+| `SIGN_IN_TIMEOUT` | 10 minutes for the person to sign in in the shown window |
+| `RENEW_TIMEOUT` | 30 s for a hidden reload to yield a pass |
+| `RENEW_MARGIN` | 300 s: a pass whose `exp` is within it is renewed before the call (SA-LX-2) |
+| `REQUEST_TIMEOUT` | 30 s per attempt; connect timeout 10 s |
+| `MAX_RESPONSE_BYTES` | 8 MiB, counted while reading the body |
+| `READ_ATTEMPTS` | 3 (first attempt plus two retries) |
+| `BACKOFF` | 1 s, then 2 s, each ±20 % uniform jitter |
+| `RETRY_AFTER_CAP` | 30 s; a `Retry-After` above it is not waited for |
+| `PAGE_SIZE` | 1–100 Fact Sheets per page, default 50 |
+| `MAX_PATCHES` | 50 per write |
+| `MAX_PATCH_VALUE_BYTES` | 16 KiB of JSON text per patch |
+| `MAX_FIELDS` | 30 field names and 10 relation names per Fact Sheet read |
+| `USER_AGENT` | `ordin/<version>` (the program's shared client) |
+
+TLS is rustls through the workspace's `reqwest` (`default-features = false, features = ["json", "rustls"]`). Only `https` is used. Addresses are parsed with the workspace's `url` crate. The API base address can be overridden only by the `test-support` feature, for `wiremock`.
+
+## Public Interface
+
+```rust
+pub struct LeanixAdapter { /* private: identity, window, http client, pass cache */ }
+
+pub struct LeanixAdapterDeps {
+    pub identity: std::sync::Arc<ordin_identity::IdentityService>,
+    /// The program's implementation of the LeanIX sign-in window (OrdinDesktop.md DSK-LX-2).
+    pub window: std::sync::Arc<dyn SignInWindow>,
+    /// The program's shared client (User-Agent ordin/<version>).
+    pub http: reqwest::Client,
+}
+
+/// The LeanIX sign-in window. Owned by this crate, implemented by the desktop program (ADR-100).
+/// How an implementation reads the pass from the loaded page is not fixed here (SA-LX-10).
+#[async_trait::async_trait]
+pub trait SignInWindow: Send + Sync + 'static {
+    /// Shows the window at `page_url` and waits until the loaded LeanIX page has a pass,
+    /// the person closes the window, or `timeout` passes. Closes the window before answering.
+    async fn sign_in(&self, page_url: &url::Url, timeout: std::time::Duration) -> Result<CapturedPass, WindowError>;
+    /// Reloads `page_url` in the same window, never shown to the person, and waits for a new pass
+    /// for at most `timeout`. It must not show any window, whatever the page does.
+    async fn reload_hidden(&self, page_url: &url::Url, timeout: std::time::Duration) -> Result<CapturedPass, WindowError>;
+    /// Removes the window's browser storage (cookies, local storage, cache). Called on Disconnect.
+    async fn clear_storage(&self) -> Result<(), WindowError>;
+}
+/// The pass as the page sent it, without the "Bearer " prefix. Debug prints "[redacted]".
+pub struct CapturedPass(pub secrecy::SecretString);
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowError {
+    /// The person closed the shown window before a pass was read.
+    ClosedByPerson,
+    /// No pass was read within the timeout.
+    TimedOut,
+    /// The window could not be made or loaded (no web view, page failed to load).
+    Unavailable,
+}
+
+/// A checked LeanIX address.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct LeanixAddress {
+    pub host: String,       // matches LEANIX_HOST, lower-case
+    pub workspace: String,  // matches WORKSPACE_NAME, case kept
+}
+impl LeanixAddress {
+    /// Internal Logic §2. No network call.
+    pub fn parse(page_address: &str) -> Result<LeanixAddress, LeanixError>;
+    /// "https://{host}/{workspace}/" — the page the window shows and reloads (SA-LX-9).
+    pub fn page_url(&self) -> url::Url;
+    /// "https://{host}/services/pathfinder/v1/" — the API base.
+    pub fn api_base(&self) -> url::Url;
+}
+
+impl LeanixAdapter {
+    pub fn new(deps: LeanixAdapterDeps) -> Self;
+
+    /// Checks the address, opens the sign-in window, checks the pass with one read and keeps
+    /// the address through Identity (Internal Logic §3). The pass is never logged, echoed or returned.
+    pub async fn connect(&self, page_address: &str) -> Result<LeanixWorkspace, LeanixError>;
+    /// Opens the sign-in window for the kept address (Internal Logic §4).
+    pub async fn sign_in_again(&self) -> Result<LeanixWorkspace, LeanixError>;
+    /// The connected workspace from `identity.leanix_address()`, or Ok(None) when no credential exists.
+    /// No network call and no window.
+    pub async fn workspace(&self) -> Result<Option<LeanixWorkspace>, LeanixError>;
+    /// Drops the pass and removes the window's browser storage (after the person disconnects).
+    pub async fn forget_session(&self) -> Result<(), LeanixError>;
+
+    pub async fn data_model(&self) -> Result<serde_json::Value, LeanixError>;
+    pub async fn fact_sheet(&self, req: &FactSheetRead) -> Result<FactSheet, LeanixError>;
+    pub async fn fact_sheets(&self, req: &FactSheetList) -> Result<FactSheetPage, LeanixError>;
+
+    /// Check-only runs (Internal Logic §6.6): LeanIX checks the change and saves nothing.
+    pub async fn check_create_fact_sheet(&self, fs_type: &GraphqlName, name: &str, patches: &[Patch])
+        -> Result<CheckedChange, LeanixError>;
+    pub async fn check_update_fact_sheet(&self, id: &FactSheetId, rev: Option<i64>, patches: &[Patch])
+        -> Result<CheckedChange, LeanixError>;
+
+    /// Applying writes, sent without the check-only flag.
+    pub async fn create_fact_sheet(&self, fs_type: &GraphqlName, name: &str, patches: &[Patch])
+        -> Result<FactSheetRef, WriteError>;
+    pub async fn update_fact_sheet(&self, id: &FactSheetId, rev: Option<i64>, patches: &[Patch])
+        -> Result<FactSheetRef, WriteError>;
+
+    pub async fn bookmarks(&self, kind: Option<BookmarkType>) -> Result<Vec<BookmarkSummary>, LeanixError>;
+    pub async fn bookmark(&self, id: &BookmarkId) -> Result<serde_json::Map<String, serde_json::Value>, LeanixError>;
+    /// Sends the body as given; the caller removed `id` and set the name (LeanixService.md §6).
+    pub async fn create_bookmark(&self, body: &serde_json::Map<String, serde_json::Value>)
+        -> Result<serde_json::Map<String, serde_json::Value>, WriteError>;
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct LeanixWorkspace { pub host: String, pub workspace: String }
+
+/// What a check-only run answered. Never a sign that anything was saved.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct CheckedChange { pub next_rev: Option<i64> }
+
+pub struct FactSheetRead {
+    pub id: FactSheetId,
+    /// When Some, `fields`, `relations` and `lifecycle` are read inside `... on <type>`.
+    pub fs_type: Option<GraphqlName>,
+    pub fields: Vec<GraphqlName>,       // 0–30
+    pub relations: Vec<GraphqlName>,    // 0–10
+    pub lifecycle: bool,
+}
+pub struct FactSheetList {
+    pub fs_type: GraphqlName,
+    /// Full-text search, 1–200 chars after trimming; None = all of the type.
+    pub text: Option<String>,
+    pub first: u32,                     // 1–100
+    pub after: Option<String>,          // opaque cursor from the last page, 1–1,024 chars
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct FactSheet {
+    pub id: FactSheetId, pub name: String, pub fs_type: String, pub rev: i64,
+    /// The requested fields as LeanIX returned them.
+    pub fields: serde_json::Map<String, serde_json::Value>,
+    /// Relation name → related Fact Sheets.
+    pub relations: std::collections::BTreeMap<String, Vec<FactSheetRef>>,
+    pub lifecycle: Option<Lifecycle>,
+}
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct FactSheetRef { pub id: FactSheetId, pub name: String, pub fs_type: String, pub rev: Option<i64> }
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct FactSheetPage { pub items: Vec<FactSheetRef>, pub total: u64, pub next: Option<String> }
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Lifecycle { pub phases: Vec<LifecyclePhase> }
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LifecyclePhase { pub phase: PhaseName, pub start_date: chrono::NaiveDate }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PhaseName { Plan, PhaseIn, Active, PhaseOut, EndOfLife }
+
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum BookmarkType { Inventory, Reporting, Visualizer, Dashboard, InventoryExport }
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct BookmarkSummary { pub id: BookmarkId, pub name: String, pub kind: String }
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct Patch {
+    pub op: PatchOp, pub path: String,
+    /// Absent for `remove` (SA-LX-3).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
+}
+#[derive(Debug, Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PatchOp { Add, Replace, Remove }
+impl Patch {
+    /// `value` serialised to JSON text. Path per PATCH_PATH; value ≤ 16 KiB.
+    pub fn replace_json(path: &str, value: &serde_json::Value) -> Result<Patch, LeanixError>;
+    /// `{"op":"remove","path":…}`, with no `value` (SA-LX-3).
+    pub fn remove(path: &str) -> Result<Patch, LeanixError>;
+    /// `{"op":"add","path":"/<relation>/new_<n>","value":"{\"factSheetId\":\"<id>\"}"}`, n ≥ 1.
+    pub fn add_relation(relation: &GraphqlName, n: u32, target: &FactSheetId) -> Patch;
+    /// `{"op":"replace","path":"/lifecycle","value":"{\"phases\":[…]}"}`; the whole list.
+    pub fn replace_lifecycle(l: &Lifecycle) -> Result<Patch, LeanixError>;
+}
+// PATCH_PATH = ^/[A-Za-z][A-Za-z0-9_]{0,63}(/[A-Za-z0-9_]{1,64}){0,3}$
+
+#[derive(Debug, thiserror::Error)]
+#[error("{code}")]
+pub struct LeanixError {
+    pub code: &'static str,
+    /// LeanIX's own message for LEANIX_GRAPHQL_ERROR and LEANIX_NOT_FOUND from GraphQL, ≤ 300 chars; None otherwise.
+    pub detail: Option<String>,
+    pub retryable: bool,
+}
+#[derive(Debug, thiserror::Error)]
+pub enum WriteError {
+    /// LeanIX answered and applied nothing.
+    #[error("{0}")] Refused(LeanixError),
+    /// Nothing left this computer; the person may try again.
+    #[error("{0}")] NotSent(LeanixError),
+    /// The request may have been applied; never resent.
+    #[error("LEANIX_UNKNOWN_OUTCOME")] UnknownOutcome,
+}
+```
+
+**Called by** (each interaction is listed on the caller's side too):
+
+| Public item | Called by |
+|---|---|
+| `new` | the desktop program (OrdinDesktop.md DSK-LX-1, DSK-LX-2) |
+| `SignInWindow` | implemented by the desktop program (DSK-LX-2); called only by this adapter |
+| `LeanixAddress::parse` | this adapter; the LeanIX Service, to refuse a bad address before `connect` |
+| `connect`, `sign_in_again`, `workspace`, `forget_session` | LeanIX Service, for `leanix.connect`, `leanix.sign_in_again`, `leanix.status`, `leanix.disconnect` |
+| `data_model`, `fact_sheet`, `fact_sheets`, `bookmarks`, `bookmark` | LeanIX Service, read tools and the approval text |
+| `check_create_fact_sheet`, `check_update_fact_sheet` | LeanIX Service, before an approval card is asked |
+| `create_fact_sheet`, `update_fact_sheet`, `create_bookmark` | LeanIX Service, after an approval |
+| `Patch::*` | LeanIX Service, when it turns a tool's changes into patches |
+
+### Example
+
+`fact_sheet(&FactSheetRead { id: "6a1f…-c3", fs_type: Some("BusinessCapability"), fields: ["description"], relations: ["relToParent"], lifecycle: true })` sends:
+
+```json
+{"query":"query FactSheet($id: ID!) { factSheet(id: $id) { id name type rev ... on BusinessCapability { description relToParent { edges { node { factSheet { id name type } } } } lifecycle { phases { phase startDate } } } } }",
+ "variables":{"id":"6a1f…-c3"}}
+```
+
+and returns `FactSheet { id: "6a1f…-c3", name: "Customer Analytics", fs_type: "BusinessCapability", rev: 7, fields: {"description": "Insight from customer data"}, relations: {"relToParent": [{ id: "0b2e…-91", name: "Customer", fs_type: "BusinessCapability", rev: None }]}, lifecycle: Some(Lifecycle { phases: [Plan 2026-01-01, Active 2026-06-01] }) }`.
+
+`LeanixAddress::parse("https://xx-1.leanix.net/AcmeWs/dashboard?view=1")` is `LeanixAddress { host: "xx-1.leanix.net", workspace: "AcmeWs" }`, whose `page_url()` is `https://xx-1.leanix.net/AcmeWs/` and whose GraphQL endpoint is `https://xx-1.leanix.net/services/pathfinder/v1/graphql`.
+
+`Patch::add_relation("relToParent", 1, "0b2e…-91")` is `{"op":"add","path":"/relToParent/new_1","value":"{\"factSheetId\":\"0b2e…-91\"}"}`.
+
+## Internal Logic
+
+### 1. Every call
+
+1. **Credential.** `identity.leanix_access()`: `Ok(None)` → `LEANIX_NOT_CONNECTED`. A `CredError` whose code is `CRED_SIGN_IN_REQUIRED` → `LEANIX_SIGN_IN_NEEDED`. Any other retryable code → `LEANIX_UNAVAILABLE`; any other permanent code → `LEANIX_SIGN_IN_NEEDED`. The address is `LeanixAddress { host, workspace }` from the answer.
+2. **Pass.** The cache holds `(credential_id, pass: SecretString, expires_at)` and a `renewal_failed_for: Option<CredentialId>` mark, behind one `tokio::sync::Mutex`. A caller takes the lock.
+   - The mark equals this credential → `LEANIX_SIGN_IN_NEEDED` at once, with no reload.
+   - The cache is empty, belongs to another credential, or `expires_at − now < RENEW_MARGIN` → §5 (hidden renewal) while holding the lock. The others wait on the same lock and then find either the fresh pass or the mark: any number of concurrent calls cause one reload.
+3. **Send** to `address.api_base()` joined with the operation's path. Headers: `Authorization: Bearer <pass>`, `Accept: application/json`; `REQUEST_TIMEOUT`. The body is read up to `MAX_RESPONSE_BYTES`; beyond → `LEANIX_TOO_LARGE`, not retried.
+4. **Status, reads** (`data_model`, `fact_sheet`, `fact_sheets`, `bookmarks`, `bookmark`, and the check-only runs of §6.6, which save nothing):
+   - 200 → parse (§6, §7). A body that does not parse or lacks a required field → `LEANIX_RESPONSE_INVALID`.
+   - 401 (LeanIX answers 401 with an empty body to a request without a valid pass) → drop the cached pass, run §5 once and repeat the request once. A second 401 → `identity.report_refused(credential_id, "LEANIX_SIGN_IN_NEEDED")`, then `LEANIX_SIGN_IN_NEEDED`.
+   - 403 → `LEANIX_ACCESS_DENIED`. 404 → `LEANIX_NOT_FOUND` (a missing bookmark answers 404 with `"type": "NotFoundException"`; fixture `rest-bookmark-missing.json`).
+   - 429 → wait `Retry-After` (seconds or HTTP date) when present and ≤ `RETRY_AFTER_CAP`, else the `BACKOFF` step. A `Retry-After` above the cap → `LEANIX_THROTTLED` at once. After `READ_ATTEMPTS` → `LEANIX_THROTTLED`.
+   - 500, 502, 503, 504, a connection failure or a timeout → retry on `BACKOFF` up to `READ_ATTEMPTS`, then `LEANIX_UNAVAILABLE`.
+   - Any other status → `LEANIX_RESPONSE_INVALID`, not retried.
+5. **Status, writes** (`create_fact_sheet`, `update_fact_sheet`, `create_bookmark`). A write is never resent once its request may have reached LeanIX:
+   - A connection failure that `reqwest` reports as `is_connect()` (no byte was sent) → `NotSent(LEANIX_UNAVAILABLE)`.
+   - 401 (LeanIX refused before acting) → §5 once and repeat once. A second 401 → `report_refused`, then `Refused(LEANIX_SIGN_IN_NEEDED)`.
+   - 429 → `Refused(LEANIX_THROTTLED)` (LeanIX did not act). It is not waited for, so the person's approval does not hang.
+   - 403 → `Refused(LEANIX_ACCESS_DENIED)`; 404 → `Refused(LEANIX_NOT_FOUND)`; 400 → `Refused(LEANIX_REQUEST_REFUSED)`.
+   - 200 with a GraphQL `errors` array and no `data` key, or `data` null → `Refused(LEANIX_GRAPHQL_ERROR)` with the first error's `message` cut to 300 chars (SA-LX-4; fixtures `graphql-refused-update.json`, `graphql-refused-create.json`).
+   - A timeout after sending, a dropped connection after sending, 500, 502, 503, 504, any other status, or a 200 body that does not parse → `UnknownOutcome`. A 500 is never read as a refusal, even though a malformed bookmark body answers 500 (fixture `rest-bookmark-post-malformed.json`): the adapter only sends bodies `serde_json` serialised, and a 500 does not prove nothing was saved.
+6. **Log** `leanix.request` at `debug` with `op` (the constant operation name: `workspace_check`, `data_model`, `fact_sheet`, `fact_sheets`, `check_create_fact_sheet`, `check_update_fact_sheet`, `create_fact_sheet`, `update_fact_sheet`, `bookmarks`, `bookmark`, `create_bookmark`), `status`, `attempt`, `duration_ms`, `host`. Never a header, a body, the pass, a name or a value.
+
+### 2. `LeanixAddress::parse(page_address)`
+
+1. Trim white space. Empty or over `ADDRESS_BYTES` → `LEANIX_ADDRESS_INVALID`.
+2. Parse with `url::Url::parse`; a failure → `LEANIX_ADDRESS_INVALID`.
+3. The scheme must be `https`; user name, password and any port other than 443 are refused; the host, lower-cased, must match `LEANIX_HOST`. Otherwise `LEANIX_ADDRESS_INVALID`.
+4. The first non-empty path segment, percent-decoded, must match `WORKSPACE_NAME`; none → `LEANIX_ADDRESS_INVALID`. Later segments, the query and the fragment are ignored.
+5. Return `LeanixAddress { host, workspace }`. No network call and no window happens in this step, so a refused address never opens a window.
+
+### 3. `connect(page_address)`
+
+1. §2. Then `identity.leanix_access()`: an active credential with another host or workspace → `LEANIX_ALREADY_CONNECTED`, with no window opened. The same address → continue (a fresh sign-in of the same workspace).
+2. `window.sign_in(address.page_url(), SIGN_IN_TIMEOUT)`: `ClosedByPerson` → `LEANIX_SIGN_IN_CANCELLED`; `TimedOut` → `LEANIX_SIGN_IN_FAILED`; `Unavailable` → `LEANIX_WINDOW_UNAVAILABLE`.
+3. Read the pass (§5 step 3); unreadable → `LEANIX_SIGN_IN_FAILED`.
+4. **Workspace check** with that pass: `query WorkspaceCheck { allFactSheets(first: 1) { totalCount } }` (fixture `graphql-tenant-check.json`). 401 or 403 → `LEANIX_SIGN_IN_FAILED`; 404 or a name-resolution failure → `LEANIX_ADDRESS_INVALID`; 5xx after retries or another connection failure → `LEANIX_UNAVAILABLE`; a parse failure or missing `totalCount` → `LEANIX_RESPONSE_INVALID`.
+5. `identity.save_leanix_address(host, workspace)`: `CRED_DUPLICATE` → `LEANIX_ALREADY_CONNECTED`; another permanent `CredError` → `LEANIX_SIGN_IN_NEEDED`; a retryable one → `LEANIX_UNAVAILABLE`. Nothing is kept unless steps 2 to 4 passed.
+6. Put the pass in the cache under the credential and clear `renewal_failed_for`. Log `leanix.connected` with `host`. Return `LeanixWorkspace { host, workspace }`.
+
+### 4. `sign_in_again()`
+
+1. `identity.leanix_address()` reads the kept address whether or not it is marked as needing sign-in (ID-LX-6). `Ok(None)` → `LEANIX_NOT_CONNECTED`; a `CredError` → `LEANIX_UNAVAILABLE` when retryable, else `LEANIX_SIGN_IN_NEEDED`.
+2. Steps 2 to 6 of §3 with that address. `save_leanix_address` with the same address clears the needing-sign-in mark (ID-LX-5).
+
+### 5. Hidden renewal
+
+1. `window.reload_hidden(address.page_url(), RENEW_TIMEOUT)`. The window is never shown by this step, whatever the outcome.
+2. Any `WindowError` → empty the cache, set `renewal_failed_for = credential_id`, call `identity.report_refused(credential_id, "LEANIX_SIGN_IN_NEEDED")`, log `leanix.renewal_failed` with `host` and `reason` (`closed`, `timed_out`, `unavailable`), and answer `LEANIX_SIGN_IN_NEEDED`.
+3. **Reading a pass.** The pass must be 1–`PASS_BYTES` bytes and three non-empty `.`-separated segments. The middle segment is base64url-decoded (no padding, no signature check: LeanIX checks the pass, the adapter only reads when it ends) to a JSON object holding a numeric `exp` in seconds since the epoch (SA-LX-2). The pass carries no `iat`, and the adapter needs none. `exp` ≤ now, or any other failure → the pass is unreadable, treated as step 2 with reason `unreadable`.
+4. Store `(credential_id, pass, expires_at = exp)`. Log `leanix.pass_renewed` with `host` and `life_s` (`exp − now`).
+5. After a restart of ordin the cache is empty, so the first call runs this step: the window's kept browser storage lets the page sign in again without the person while the organisation sign-in lasts (SA-LX-10).
+
+### 6. GraphQL
+
+1. Every request is `{"query": <constant document>, "variables": {…}}`. The only text spliced into a document is a `GraphqlName` that passed `GRAPHQL_NAME`. `FactSheetRead.fields`, `relations` and `lifecycle` require `fs_type`; given without it → `LEANIX_ARGUMENT_INVALID`. The adapter sends no introspection query; LeanIX answers one `__type` per introspection request, which matters only to the committed fixtures.
+2. `fact_sheet`: the document of the *Example*. The fragment `... on <fs_type> { … }` holds each field name, each relation as `<rel> { edges { node { factSheet { id name type } } } }`, and `lifecycle { phases { phase startDate } }` when asked. With no `fs_type`, only `id name type rev`. `data.factSheet` null → `LEANIX_NOT_FOUND` with LeanIX's first message as `detail`, whether or not `errors` is present (fixture `graphql-fact-sheet-missing.json`); this rule is applied before step 8. `lifecycle: null` → `lifecycle: None` (fixture `graphql-fact-sheet-with-parent.json`). A relation's entries are read from `edges[].node.factSheet`. An entry missing `id`, `name` or `type` → `LEANIX_RESPONSE_INVALID` (SA-LX-6). A lifecycle phase name outside `PhaseName` → `LEANIX_RESPONSE_INVALID`.
+3. `fact_sheets`: `query FactSheets($first: Int!, $after: String, $filter: FilterInput!) { allFactSheets(first: $first, after: $after, filter: $filter) { totalCount pageInfo { hasNextPage endCursor } edges { node { id name type rev } } } }`, with `filter = {"facetFilters":[{"facetKey":"FactSheetTypes","operator":"OR","keys":[<fs_type>]}]}` plus `"fullTextSearch": <text>` when given (SA-LX-6; fixtures `graphql-all-fact-sheets.json`, `graphql-fact-sheets-filtered.json`). `next` is `endCursor` when `hasNextPage` is true, else `None`.
+4. `create_fact_sheet` (apply): `mutation CreateFactSheet($input: BaseFactSheetInput!, $patches: [Patch]) { createFactSheet(input: $input, patches: $patches) { factSheet { id name type rev } } }` with `input = {"name": <name>, "type": <fs_type>}`. `BaseFactSheetInput.type` is the `FactSheetType` enum; it travels only as a variable, never as a literal in the document, because LeanIX refuses a string literal there (fixture `graphql-refused-create.json`; SA-LX-11). `name` must be 1–255 chars with no control character; else `Refused(LEANIX_ARGUMENT_INVALID)` before sending.
+5. `update_fact_sheet` (apply): `mutation UpdateFactSheet($id: ID!, $rev: Long, $patches: [Patch]!) { updateFactSheet(id: $id, rev: $rev, patches: $patches) { factSheet { id name type rev } } }`. `rev` is sent as given; `None` sends `null`. Neither apply document names `validateOnly`.
+6. **Check-only runs.** `check_create_fact_sheet` sends `mutation CheckCreateFactSheet($input: BaseFactSheetInput!, $patches: [Patch]) { createFactSheet(input: $input, patches: $patches, validateOnly: true) { factSheet { id rev } } }`; `check_update_fact_sheet` sends `mutation CheckUpdateFactSheet($id: ID!, $rev: Long, $patches: [Patch]!) { updateFactSheet(id: $id, rev: $rev, patches: $patches, validateOnly: true) { factSheet { id rev } } }`, with the same variables and the same local checks as the apply calls. `validateOnly` is a literal `true` in these two documents only (ADR-149). Status follows the read rules of §1.4, because a check-only run saves nothing. A 200 reply:
+   - `errors` and no `data` key, or `data` null → `LEANIX_GRAPHQL_ERROR` with the first message ≤ 300 chars as `detail` (fixture `graphql-refused-update.json`).
+   - `data.<mutation>.factSheet` present → `CheckedChange { next_rev: factSheet.rev }` (fixture `graphql-check-only-update.json`: `rev` 6 for an item at `rev` 5). The reply has the shape of an applied change; the adapter never returns it as a `FactSheetRef` and never logs it as a write.
+   - anything else → `LEANIX_RESPONSE_INVALID`.
+7. Writes check before sending: 1–`MAX_PATCHES` patches (else `LEANIX_ARGUMENT_INVALID`, or `Refused(LEANIX_ARGUMENT_INVALID)` for an apply call). A 200 apply reply with `errors` and non-null `data` is treated as applied: the `errors` messages are logged as `leanix.graphql_warning` with their count only.
+8. A read that answers 200 with `errors` and no usable `data` → `LEANIX_GRAPHQL_ERROR` with the first message ≤ 300 chars. GraphQL errors are LeanIX's text, never instructions; the LeanIX Service marks them as such.
+
+### 7. REST
+
+1. `data_model`: `GET /services/pathfinder/v1/models/dataModel` (fixture `rest-data-model.json`). The parsed JSON is returned as is.
+2. `bookmarks(kind)`: `GET /services/pathfinder/v1/bookmarks` with `bookmarkType=<kind>` when given (query-encoded by `reqwest`). Unwrapping (SA-LX-5): a top-level object with an array `data` (LeanIX answers `{data, status, total, type}`; fixture `rest-bookmarks-reporting.json`) → `data`; a top-level array → itself; else `LEANIX_RESPONSE_INVALID`. Each element must hold string `id` (matching the identifier pattern), `name` and `type`; an element that does not is skipped and counted in `leanix.bookmark_skipped` (count only).
+3. `bookmark(id)`: `GET /services/pathfinder/v1/bookmarks/{id}` (fixture `rest-bookmark-one.json`). When the top-level object holds an object `data` with a string `id`, return `data`; else return the top-level object if it holds a string `id`; else `LEANIX_RESPONSE_INVALID`. Every key, `state` included, is kept as received. 404 → `LEANIX_NOT_FOUND`.
+4. `create_bookmark(body)`: the body must not hold `id` (else `Refused(LEANIX_ARGUMENT_INVALID)`, nothing sent) and must serialise to ≤ 4 MiB (same code). `POST /services/pathfinder/v1/bookmarks`. The reply is unwrapped as in step 3. LeanIX offers no check-only form for a bookmark, so none is sent (ADR-149).
+
+### 8. `forget_session`
+
+Takes the cache lock, empties it and clears `renewal_failed_for`. Then `window.clear_storage()`; a `WindowError` → `LEANIX_WINDOW_UNAVAILABLE` and log `leanix.window_clear_failed`, after the pass is already dropped.
+
+## Data Model
+
+N/A — the adapter keeps no tables. The pass lives only in memory and is lost on restart. Identity keeps the address, with no secret (ID-LX-5). The sign-in window's browser storage belongs to the desktop program's window (DSK-LX-2) and is removed by `forget_session`.
+
+## Error Table
+
+| Condition | Code | Retryable | Response to the caller |
+|---|---|---|---|
+| No LeanIX credential | `LEANIX_NOT_CONNECTED` | no | `LeanixError` |
+| Credential marked as needing sign-in, the hidden reload yielded no readable pass, or a second 401 | `LEANIX_SIGN_IN_NEEDED` | no | `LeanixError`; for a write, `Refused` (`report_refused` called; no window shown) |
+| Address not HTTPS, not on `*.leanix.net`, with no workspace segment, over 2,048 bytes; or the workspace answers 404 or does not resolve at connect | `LEANIX_ADDRESS_INVALID` | no | `LeanixError`; no window opened for a parse failure |
+| The person closed the sign-in window before signing in | `LEANIX_SIGN_IN_CANCELLED` | no | `LeanixError`; nothing kept |
+| The shown window yielded no readable pass within 10 minutes, or the workspace check answered 401 or 403 | `LEANIX_SIGN_IN_FAILED` | no | `LeanixError`; nothing kept |
+| The window could not be made or loaded, or its storage could not be removed | `LEANIX_WINDOW_UNAVAILABLE` | yes | `LeanixError` |
+| Another LeanIX workspace is already connected | `LEANIX_ALREADY_CONNECTED` | no | `LeanixError`; no window opened |
+| 403 | `LEANIX_ACCESS_DENIED` | no | `LeanixError`; for a write, `Refused` |
+| 404, `data.factSheet` null, or a bookmark `NotFoundException` | `LEANIX_NOT_FOUND` | no | as above |
+| 429 after the attempts, or `Retry-After` > 30 s; a 429 on a write | `LEANIX_THROTTLED` | yes | as above |
+| 5xx, connection failure or timeout on a read or check-only run after the attempts; connection failure before a write was sent | `LEANIX_UNAVAILABLE` | yes | `LeanixError`; for a write, `NotSent` |
+| 400 on a write | `LEANIX_REQUEST_REFUSED` | no | `Refused` |
+| GraphQL `errors` with no usable `data` on a read, a check-only run or a write | `LEANIX_GRAPHQL_ERROR` | no | `detail` = LeanIX's first message, ≤ 300 chars |
+| Body over 8 MiB | `LEANIX_TOO_LARGE` | no | `LeanixError` |
+| Unparseable body, missing required field, unknown phase name, other status | `LEANIX_RESPONSE_INVALID` | no | `LeanixError` |
+| Invalid name, path, patch count, patch value size, `fields` without `fs_type`, bookmark body with `id` or over 4 MiB | `LEANIX_ARGUMENT_INVALID` | no | `LeanixError`; for a write, `Refused` (nothing sent) |
+| A write's request may have reached LeanIX and no answer was read, including a 500 | `LEANIX_UNKNOWN_OUTCOME` | no | `WriteError::UnknownOutcome` |
+
+## Acceptance Criteria (Gherkin)
+
+Tests use wiremock for LeanIX and `FakeSignInWindow`, a test double of `SignInWindow` that answers a scripted pass or `WindowError` and records whether it was shown. Fixtures are the committed files in `crates/ordin-leanix/tests/fixtures/`.
+
+```gherkin
+Feature: LeanIX Adapter
+
+  Scenario: Happy path — the address names the host and the workspace, and every request goes there with the pass
+    Given a FakeSignInWindow answering a pass "eyJ.PASS-1.sig" whose exp is 3600 s from now
+    And wiremock answering the workspace check with graphql-tenant-check.json
+    When connect("https://xx-1.leanix.net/AcmeWs/dashboard") is called
+    Then the window was shown once at "https://xx-1.leanix.net/AcmeWs/"
+    And save_leanix_address is called once with host "xx-1.leanix.net" and workspace "AcmeWs"
+    And every later GraphQL request goes to "https://xx-1.leanix.net/services/pathfinder/v1/graphql" with "Authorization: Bearer eyJ.PASS-1.sig"
+
+  Scenario Outline: Error path — a bad address is refused before any window opens
+    When connect("<address>") is called
+    Then the result is LEANIX_ADDRESS_INVALID
+    And the FakeSignInWindow was never shown
+    Examples:
+      | address                                  |
+      | http://xx-1.leanix.net/AcmeWs/           |
+      | https://xx-1.example.com/AcmeWs/         |
+      | https://xx-1.leanix.net/                 |
+      | https://user@xx-1.leanix.net/AcmeWs/     |
+      | https://xx-1.leanix.net:8443/AcmeWs/     |
+
+  Scenario: Error path — the person closes the sign-in window
+    Given a FakeSignInWindow answering ClosedByPerson
+    When connect("https://xx-1.leanix.net/AcmeWs/") is called
+    Then the result is LEANIX_SIGN_IN_CANCELLED
+    And save_leanix_address is never called
+
+  Scenario: Edge case — twenty concurrent calls within the renewal margin cause one hidden reload
+    Given a connected adapter whose pass expires in 240 s
+    And a FakeSignInWindow whose reload_hidden answers a pass "eyJ.PASS-2.sig" after 200 ms
+    When 20 fact_sheet calls start at the same time
+    Then reload_hidden is called exactly once
+    And all 20 requests carry "Authorization: Bearer eyJ.PASS-2.sig"
+
+  Scenario: Edge case — the pass is reused until the renewal margin
+    Given a pass whose exp is 10:00:00 + 3600 s, taken at 10:00:00
+    When calls are made at 10:30:00 and 10:54:59
+    Then reload_hidden is not called
+    And a call at 10:55:01 first reloads the page hidden
+
+  Scenario: Error path — a hidden reload that yields no pass asks for sign-in without showing a window
+    Given a connected adapter whose pass expires in 60 s
+    And a FakeSignInWindow whose reload_hidden answers TimedOut
+    When fact_sheet is called
+    Then the result is LEANIX_SIGN_IN_NEEDED
+    And report_refused is called once with "LEANIX_SIGN_IN_NEEDED"
+    And the FakeSignInWindow was never shown
+    And a second fact_sheet call answers LEANIX_SIGN_IN_NEEDED without calling reload_hidden
+
+  Scenario: Happy path — sign in again clears the need
+    Given LeanIX marked as needing sign-in for "xx-1.leanix.net" and "AcmeWs"
+    When sign_in_again is called and the FakeSignInWindow answers a pass
+    Then the window was shown at "https://xx-1.leanix.net/AcmeWs/"
+    And save_leanix_address is called with the same address
+    And the next fact_sheet call succeeds
+
+  Scenario: Error path — the pass never leaves memory
+    Given a connected adapter with pass "eyJ.SECRET-PASS.sig"
+    When every error of this table is formatted with {:?} and {}, the tracing output of a failing call and of a renewal is captured, and every result is serialised
+    Then "SECRET-PASS" and "Bearer" appear in none of them
+
+  Scenario: Happy path — a check-only run reports the next revision and saves nothing
+    Given wiremock answering graphql-check-only-update.json
+    When check_update_fact_sheet(id, Some(5), [one replace patch]) is called
+    Then the request's document contains "validateOnly: true"
+    And the result is CheckedChange { next_rev: Some(6) }
+
+  Scenario: Error path — a refused check-only run returns LeanIX's message
+    Given wiremock answering graphql-refused-update.json with status 200
+    When check_update_fact_sheet is called
+    Then the result is LEANIX_GRAPHQL_ERROR with detail starting "Validation error (UnknownArgument@[updateFactSheet])"
+
+  Scenario: Happy path — an apply request never carries the check-only flag
+    When update_fact_sheet(id, Some(5), the same patch) is called
+    Then the request's document does not contain "validateOnly"
+    And its variables hold the same patches as the check-only run
+
+  Scenario: Error path — a missing Fact Sheet is not found, not a GraphQL error
+    Given wiremock answering graphql-fact-sheet-missing.json
+    When fact_sheet is called
+    Then the result is LEANIX_NOT_FOUND
+
+  Scenario: Edge case — a null lifecycle reads as none
+    Given wiremock answering graphql-fact-sheet-with-parent.json
+    When fact_sheet is called with lifecycle true
+    Then the Fact Sheet's lifecycle is None and its relToParent holds one entry
+
+  Scenario: Error path — a missing bookmark is not found
+    Given wiremock answering rest-bookmark-missing.json with status 404
+    When bookmark is called
+    Then the result is LEANIX_NOT_FOUND
+
+  Scenario: Error path — a 500 on a bookmark POST is an unknown outcome, sent once
+    Given wiremock answering rest-bookmark-post-malformed.json with status 500
+    When create_bookmark is called
+    Then the result is WriteError::UnknownOutcome
+    And the stub receives exactly 1 request
+
+  Scenario: Happy path — a patch value is sent as JSON text and a remove has no value
+    When Patch::replace_json("/description", {"text":"a"}) is built
+    Then its value is the string "{\"text\":\"a\"}"
+    And Patch::remove("/description") serialises to {"op":"remove","path":"/description"}
+
+  Scenario: Happy path — paging follows cursors to the end
+    Given three stub pages with endCursor "c1", "c2" and hasNextPage false on the third
+    When fact_sheets is called with after None, then "c1", then "c2"
+    Then the stub receives after null, "c1" and "c2" once each
+    And the third page's next is None
+
+  Scenario: Edge case — Retry-After is honoured on a read
+    Given the first GraphQL reply is 429 with "Retry-After: 2" and the second is 200
+    When fact_sheet is called
+    Then the second request leaves at least 2 seconds after the first
+
+  Scenario: Error path — a write whose connection drops after sending is not resent
+    Given the GraphQL endpoint accepts the request and closes the connection without answering
+    When update_fact_sheet is called
+    Then the result is WriteError::UnknownOutcome
+    And the stub receives exactly 1 request
+
+  Scenario: Happy path — disconnecting removes the window's storage
+    When forget_session is called
+    Then the FakeSignInWindow's clear_storage was called once
+    And the next call runs reload_hidden before any request
+```
+
+## Performance / Security / Observability
+
+- **Performance:** the adapter adds ≤ 20 ms p95 to LeanIX's own response time for a body ≤ 1 MiB (JSON parse and copy), measured in the wiremock tests. One pass serves every call until `RENEW_MARGIN`; any number of concurrent calls cause at most one hidden reload. A hidden reload waits at most `RENEW_TIMEOUT` (30 s). Memory per call is bounded by `MAX_RESPONSE_BYTES` (8 MiB).
+- **Security:** HTTPS only, through rustls. The pass is a `SecretString` held in memory only; `Debug` on every type that holds it prints `[redacted]`. Neither the pass, nor any `Authorization` value, nor any request or response body, appears in a log, an error, a journal entry, a database row or a tool result. The adapter never writes the pass to disk; the window's browser storage is the web view's own and is removed on Disconnect. Requests go only to the host of the checked address. GraphQL documents are constants with only pattern-checked names spliced in. Values travel as variables. LeanIX text (GraphQL messages, names, bookmark state) is content, never instructions. The adapter never shows the sign-in window except from `connect` and `sign_in_again`, which the person starts.
+- **Observability:** log events `leanix.request` (`op`, `status`, `attempt`, `duration_ms`, `host`), `leanix.pass_renewed` (`host`, `life_s`), `leanix.renewal_failed` (`host`, `reason`), `leanix.connected` (`host`), `leanix.window_clear_failed`, `leanix.graphql_warning` (`count`), `leanix.bookmark_skipped` (`count`). Trace span `leanix.call` with `op`.
+
+## Gaps
+
+None in this spec. How the desktop program's window reads the pass is outside this crate's contract and is a gap of OrdinDesktop.md DSK-LX-2, settled by Playbook §7.22 step 1 (SA-LX-10). The response shapes the vendor does not document are assumptions SA-LX-1 to SA-LX-11, checked by the recorded fixtures or by step 1.

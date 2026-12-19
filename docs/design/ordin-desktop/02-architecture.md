@@ -162,6 +162,7 @@ flowchart TB
 *From revision 0.27.0 the diagram shows the agent catalogue components (ADR-081, ADR-086, ADR-087) as one node and no longer shows the `apm` sidecar, which left the bundle in revision 0.25.0 (ADR-082). The agent catalogue's edges follow each component's* Depends on *list below: the Organisation Profile, the Agent Folder Manager through the Installers, the Project Service (`gh`) through the Catalogue Service, and the MCP Front and Push Service through the Authoring Service.*
 
 *From revision 0.54.0 the diagram shows the Jira Adapter (ADR-106), reached by the Handover Service and the Workspace Service.*
+*From revision 0.99.18 the LeanIX Service and the LeanIX Adapter sit beside the Telegram Service on the MCP Front (ADR-148); the diagram is unchanged, as for other build-switch services.*
 
 *From revision 0.48.0 the edges follow the corrected* Depends on *lists (ADR-100); the diagram's older edges `CPA --> CT`, `CPA --> SBX`, `CPA --> PS` and `MCPF --> SBX & MEM & CT & ORD & KNS & MLS` read in the direction the lists give.*
 
@@ -840,6 +841,8 @@ Before a new version applies its first migration the Journal copies the datastor
   - **Depends on:** Identity and Credentials (the person's Confluence token), Approval Service, File Service, Journal.
 
 - **Jira Adapter** (revision 0.54.0; ADR-106). Reads from and writes to the company's Jira Cloud site with the person's own credential: an Atlassian API token the person makes, sent with Basic authentication to the site, or an Atlassian OAuth token through the API gateway when the organisation profile names the company's Atlassian app (C-87, R-103). Desktop only.
+- **LeanIX Adapter** (revision 0.99.18; ADR-148). The typed client for one LeanIX workspace: *amended in revision 0.99.19 (ADR-149):* the address check, the LeanIX pass taken through the LeanIX sign-in window and renewed by a hidden reload, held in memory only, check-only runs, Fact Sheet reads and writes through fixed GraphQL documents, the data model, saved reports. The sign-in window is an interface the adapter owns and the desktop program implements with a system web-view window (ADR-100). It keeps no tables, offers no tools and asks no approval; a write is sent at most once. Depends on Identity. Desktop only, build switch `leanix`.
+- **LeanIX Service** (revision 0.99.18; ADR-148). The LeanIX tools on the MCP Front: reads for Ordin and allowed agents, and changes recorded and asked for on an approval card, applied once after the person approves, each an external action in the journal. Keeps agent permissions and pending changes. Depends on the LeanIX Adapter, the MCP Front, the Approval Service and the Journal. Desktop only, build switch `leanix`.
   - **Reading.** Parses project and issue addresses; fetches an issue's summary, description, comments, attachments, sub-tasks and linked issues; searches issues by text, and the handovers assigned to the person; lists the people who can be assigned issues in a project.
   - **Writing.** Creates an issue, adds a comment, adds a label and assigns an issue — only for the Handover Service, after its approval card. It never changes an issue's status, fields or work log.
   - **Conversion.** Turns Markdown into Atlassian Document Format and back for headings, paragraphs, lists, links, emphasis and code blocks; anything else is read as plain text.

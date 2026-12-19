@@ -4618,3 +4618,65 @@ Feature: SVC-MW-1
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-18 — LeanIX commands (SVC-LX-1) (ADR-148; Approved; `leanix.connect` superseded by SVC-LX-2, ADR-149)
+
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18. ADR-148.
+
+- **SVC-LX-1** A group **LeanIX** (`LeanixService.md`) after **Jira**, under build switch `leanix`. Every command is Local, because LeanIX is on the desktop only. A build without the switch answers `SVC_NOT_IN_THIS_VERSION`.
+
+| Command | Input | Result | Kind |
+|---|---|---|---|
+| `leanix.status` | `{}` | `LeanixStatus` | Read |
+| `leanix.connect` | *superseded by SVC-LX-2 (ADR-149)* | | |
+| `leanix.disconnect` | `{}` | `{}` | Change |
+| `leanix.set_access` | `{ workspace_id, agent_instance_id, access: "read" \| "read_and_change" \| null }` | `{}` | Change |
+| `leanix.access` | `{ workspace_id }` | `Vec<LeanixGrant>` | Read |
+| `leanix.changes` | `{ workspace_id, cursor? }` | `Page<LeanixChangeOut>` | Read |
+| `leanix.try_again` | `{ workspace_id, change_id }` | `{ approval_id }` | Change |
+
+  The command count grows by 7 (8 with SVC-LX-2). Errors are the `LEANIX_` and `LXS_` codes of EH-LX-1.
+
+```gherkin
+Feature: LeanIX commands (SVC-LX-1)
+
+  Scenario: Edge case — a build without the switch
+    Given a desktop built without the leanix feature
+    When leanix.status is called
+    Then the answer is SVC_NOT_IN_THIS_VERSION
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-18 — LeanIX sign-in commands (SVC-LX-2) (ADR-149; Approved)
+
+> Approved by the user 2026-12-19. derivedFromHld: 0.99.19. ADR-149. Replaces the `leanix.connect` row of SVC-LX-1 and adds one command. The other SVC-LX-1 rows stand.
+
+- **SVC-LX-2** In the **LeanIX** group (`LeanixService.md` §8), Local, under build switch `leanix`:
+
+| Command | Input | Result | Kind |
+|---|---|---|---|
+| `leanix.connect` | `{ address (1–2048) }`, the LeanIX page address | `LeanixWorkspace { host, workspace }` | Change; opens the LeanIX sign-in window and answers when the person has signed in, closed the window, or 10 minutes have passed |
+| `leanix.sign_in_again` | `{}` | `LeanixWorkspace { host, workspace }` | Change; opens the LeanIX sign-in window for the kept address, with the same answers |
+
+  Neither command carries a secret: the LeanIX pass stays in the LeanIX Adapter, so no LeanIX command input is sensitive. Both rows take the budget `WaitsForPerson` (SVC-R1-7, 11 minutes), so the adapter's 10-minute sign-in wait ends first. The command count grows by 8 in all for LeanIX. Errors are the `LEANIX_` and `LXS_` codes of EH-LX-1 and EH-LX-2.
+
+```gherkin
+Feature: LeanIX sign-in commands (SVC-LX-2)
+
+  Scenario: Happy path — connect takes one address and returns the workspace
+    When leanix.connect is called with address "https://xx-1.leanix.net/AcmeWs/dashboard" and the person signs in
+    Then the result is host "xx-1.leanix.net" and workspace "AcmeWs"
+    And no field of the result or of any log line holds the LeanIX pass
+
+  Scenario: Edge case — sign in again needs no input
+    Given LeanIX needs sign-in
+    When leanix.sign_in_again is called with {}
+    Then the sign-in window opens for the kept address
+
+  Scenario: Error path — an old token-shaped input is refused
+    When leanix.connect is called with { "region_host": "a", "tenant_host": "b", "token": "c" }
+    Then the answer is SVC_INPUT_INVALID and no window opens
+```
+
+**Gaps:** None.

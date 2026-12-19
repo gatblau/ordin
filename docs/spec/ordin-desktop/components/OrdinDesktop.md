@@ -4082,3 +4082,76 @@ Feature: Open a web link in the browser (DSK-OL)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-18 — Wiring LeanIX (DSK-LX-1) (ADR-148; Approved; step 1 amended by DSK-LX-2, ADR-149)
+
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18. ADR-148.
+
+- **DSK-LX-1** With Cargo feature `leanix` (added to the §9 switch list), the desktop program does the following:
+  1. Builds `LeanixAdapter::new` with Identity and the shared HTTP client.
+  2. Registers `LeanixService::migrations()` with the Journal's registry.
+  3. Starts `LeanixService::start` after the Approval Service, and registers `tool_provider()` with the MCP Front.
+  4. Routes the seven `leanix.*` commands to the service.
+  5. Calls `LeanixService::workspace_removed` when the Workspace Service removes a workspace, beside `MinutesService::workspace_removed`.
+  6. Calls `shutdown` in the graceful-shutdown order before the Journal closes.
+
+  Without the feature, none of these crates is built and no LeanIX entry is drawn.
+
+```gherkin
+Feature: LeanIX wiring (DSK-LX-1)
+
+  Scenario: Happy path — a build with leanix offers the server
+    Given a desktop built with the leanix feature and a connected workspace
+    When an Ordin session starts
+    Then the MCP Front lists server "leanix" with 9 tools
+
+  Scenario: Edge case — a build without leanix
+    Given a desktop built without the leanix feature
+    Then the binary links neither ordin-leanix nor ordin-leanix-service
+
+  Scenario: Error path — removing a workspace removes its LeanIX rows
+    Given workspace W with one grant and two changes
+    When W is removed
+    Then leanix.access for W answers an empty list
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-18 — The LeanIX sign-in window (DSK-LX-2) (ADR-149; Approved)
+
+> Approved by the user 2026-12-19. derivedFromHld: 0.99.19. ADR-149; LeanixAdapter.md `SignInWindow`. Amends DSK-LX-1 step 1. **Not consumable by `codegen` until Gap G-DSK-LX-1 is closed by Playbook §7.22 step 1.**
+
+- **DSK-LX-2** With Cargo feature `leanix`, the desktop program implements `ordin_leanix::SignInWindow` and passes it to `LeanixAdapter::new` in `LeanixAdapterDeps.window` (DSK-LX-1 step 1 now builds the adapter with Identity, this window and the shared HTTP client). The implementation:
+  1. Makes at most one window, label `leanix-sign-in`, with `WebviewWindowBuilder` as the main window is made (Internal Logic step 6), pointed at the `page_url` the adapter passes. Title "Sign in to LeanIX", 900 × 720, centred on the main window. No Tauri command and no `ordin` IPC is offered to this window: the window's label is in no capability file, so the LeanIX page can call nothing in ordin.
+  2. Keeps the window's browser storage apart from the main window's and keeps it across restarts, so the organisation sign-in can outlast a restart (ADR-149 decision 3).
+  3. `sign_in`: shows and focuses the window; answers the first pass read from the loaded page (G-DSK-LX-1), then closes the window; answers `ClosedByPerson` when the person closes it, `TimedOut` after the timeout (and closes it), `Unavailable` when the window cannot be made or the page does not load.
+  4. `reload_hidden`: loads the page in the window with it never shown (made hidden, or kept hidden when it exists); answers the first new pass, `TimedOut` after the timeout, `Unavailable` as above. It never shows or focuses the window, whatever the page does, organisation sign-in pages included.
+  5. `clear_storage`: closes the window when open and removes its browser storage; a failure → `Unavailable`.
+  6. Never logs, stores or sends anywhere the pass it reads; hands it to the adapter as `CapturedPass` and keeps no copy.
+
+```gherkin
+Feature: The LeanIX sign-in window (DSK-LX-2)
+
+  Scenario: Happy path — the window is shown for sign-in and closed after it
+    Given a desktop built with leanix
+    When the adapter calls sign_in with "https://xx-1.leanix.net/AcmeWs/"
+    Then a window labelled "leanix-sign-in" is shown at that address
+    And after the page yields a pass the window is closed and the pass is answered
+
+  Scenario: Edge case — a hidden reload is never shown
+    When the adapter calls reload_hidden
+    Then the window "leanix-sign-in" is never visible during the call
+
+  Scenario: Error path — the LeanIX page cannot call ordin
+    Given the window "leanix-sign-in" is open
+    When its page calls any ordin command
+    Then the call is refused by the capability check
+
+  Scenario: Happy path — disconnecting removes the stored sign-in
+    When the adapter calls clear_storage and then sign_in
+    Then the LeanIX page asks the person to sign in again
+```
+
+### Gaps
+
+- **G-DSK-LX-1 — How the window reads the pass, and whether the window behaves the same on macOS and Windows.** Unverified (SA-LX-10, C-115). Candidates: the `authorization` header of the page's own requests to `/services/`; the page's own storage; a script the window runs in the page. Also unverified: whether a never-shown window loads the page and runs the organisation sign-in redirect on both system web views, and how each web view keeps one window's storage apart from the main window's and removes it. Settled by Playbook §7.22 step 1 (spike, macOS and Windows), whose outcome amends this item before §7.22 step 2. The adapter's contract does not depend on the answer.

@@ -350,3 +350,9 @@ None.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-18 — rows (DM-LX-1) (ADR-148; Approved)
+
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18.
+- Journal v7: `external_actions` kind list widened by `leanix_change` (adding, rebuild on SQLite; JR-LX-1).
+- Module `leanix_service` v1: `leanix_grants`, `leanix_changes` and their indexes (new tables).

@@ -2790,3 +2790,62 @@ en-GB sentences: "Those minutes couldn't be shared or brought here; they're unch
 | Code | Owner | Retryable | Sentence |
 |---|---|---|---|
 | `OH_AGENT_NOT_DIRECT` | Ordin Host | no | "That agent works through Ordin, so Ordin will pass your words to it." |
+
+## Amendment 2026-12-18 — Codes for LeanIX (EH-LX-1) (ADR-148; Approved; amended by EH-LX-2, ADR-149)
+
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18.
+Prefixes: `LEANIX_`, owned by the LeanIX Adapter (`ordin-leanix`), with 15 codes; `LXS_`, owned by the LeanIX Service (`ordin-leanix-service`), with 14 codes.
+
+| Code | Owner | Retryable | Sentence |
+|---|---|---|---|
+| `LEANIX_NOT_CONNECTED` | LeanIX Adapter | no | "LeanIX isn't connected. Connect it in Settings › LeanIX." |
+| `LEANIX_SIGN_IN_NEEDED` | LeanIX Adapter | no | *sentence replaced by EH-LX-2* |
+| `LEANIX_ADDRESS_INVALID` | LeanIX Adapter | no | *sentence replaced by EH-LX-2* |
+| `LEANIX_TOKEN_REFUSED` | LeanIX Adapter | — | *withdrawn by EH-LX-2 (ADR-149)* |
+| `LEANIX_ALREADY_CONNECTED` | LeanIX Adapter | no | "Another LeanIX workspace is connected. Disconnect it first." |
+| `LEANIX_ACCESS_DENIED` | LeanIX Adapter | no | *sentence replaced by EH-LX-2* |
+| `LEANIX_NOT_FOUND` | LeanIX Adapter | no | "That can't be found in LeanIX." |
+| `LEANIX_THROTTLED` | LeanIX Adapter | yes | "LeanIX is busy. Try again in a minute." |
+| `LEANIX_UNAVAILABLE` | LeanIX Adapter | yes | "LeanIX can't be reached just now." |
+| `LEANIX_REQUEST_REFUSED` | LeanIX Adapter | no | "LeanIX refused the change." |
+| `LEANIX_GRAPHQL_ERROR` | LeanIX Adapter | no | "LeanIX refused this." (a tool result adds LeanIX's own words after it, outside the registry sentence) |
+| `LEANIX_TOO_LARGE` | LeanIX Adapter | no | "LeanIX's answer is too large to use." |
+| `LEANIX_RESPONSE_INVALID` | LeanIX Adapter | no | "LeanIX answered in a way Ordin doesn't understand." |
+| `LEANIX_ARGUMENT_INVALID` | LeanIX Adapter | no | "That change isn't in a form LeanIX takes." |
+| `LEANIX_UNKNOWN_OUTCOME` | LeanIX Adapter | no | "Ordin can't tell whether LeanIX made this change. Check it in LeanIX before asking again." |
+| `LXS_PROGRAM_UNSUPPORTED` | LeanIX Service | no | "LeanIX is available on the desktop only." |
+| `LXS_NOT_GRANTED` | LeanIX Service | no | "This agent isn't allowed to use LeanIX in this workspace." |
+| `LXS_ARGS_INVALID` | LeanIX Service | no | "The LeanIX tool was called with the wrong details." |
+| `LXS_CHANGE_INVALID` | LeanIX Service | no | "That change can't be asked in one go. Split it into smaller changes." |
+| `LXS_LIFECYCLE_INVALID` | LeanIX Service | no | "A lifecycle can name each phase once." |
+| `LXS_CHANGE_EMPTY` | LeanIX Service | no | "There's nothing to change." |
+| `LXS_TARGET_NOT_FOUND` | LeanIX Service | no | "A Fact Sheet to link to can't be found in LeanIX." |
+| `LXS_CURRENT_UNREADABLE` | LeanIX Service | yes | "The Fact Sheet couldn't be read, so nothing was asked. Try again." |
+| `LXS_STATE_PATH_NOT_FOUND` | LeanIX Service | no | "That setting isn't in the report being copied." |
+| `LXS_RESULT_TOO_LARGE` | LeanIX Service | no | "The answer is too large; ask for fewer fields or a smaller page." |
+| `LXS_APPROVAL_UNAVAILABLE` | LeanIX Service | yes | "The approval couldn't be opened. Try again." |
+| `LXS_STORE_UNAVAILABLE` | LeanIX Service | yes | "Ordin couldn't save the change. Try again." |
+| `LXS_CHANGE_NOT_FOUND` | LeanIX Service | no | "That change can't be found in this workspace." |
+| `LXS_CHANGE_NOT_RETRYABLE` | LeanIX Service | no | "This change can't be tried again." |
+
+No sentence uses a word of EH-SEN-2's list. Retryability column and *Error-code prefixes and owners* gain the two prefixes. The `CRED_` rows of ID-LX-1 are existing codes.
+
+## Amendment 2026-12-18 — LeanIX sign-in window and check-only codes (EH-LX-2) (ADR-149; Approved)
+
+> Approved by the user 2026-12-19. derivedFromHld: 0.99.19. ADR-149. Amends EH-LX-1.
+
+- **EH-LX-2** `LEANIX_TOKEN_REFUSED` is withdrawn: no LeanIX token exists. Three `LEANIX_` codes and one `LXS_` code are added, and three sentences change. The `LEANIX_` prefix now has 17 codes and `LXS_` 15.
+
+| Code | Owner | Retryable | Sentence |
+|---|---|---|---|
+| `LEANIX_SIGN_IN_NEEDED` (sentence changed) | LeanIX Adapter | no | "Your LeanIX sign-in has ended. Sign in again in Settings › LeanIX." |
+| `LEANIX_ADDRESS_INVALID` (sentence changed) | LeanIX Adapter | no | "That isn't a LeanIX address. Copy the address of a LeanIX page from your browser." |
+| `LEANIX_ACCESS_DENIED` (sentence changed) | LeanIX Adapter | no | "Your LeanIX account isn't allowed to do this." |
+| `LEANIX_SIGN_IN_CANCELLED` | LeanIX Adapter | no | "The LeanIX window was closed before you signed in." |
+| `LEANIX_SIGN_IN_FAILED` | LeanIX Adapter | no | "Ordin couldn't finish signing in to LeanIX. Try again." |
+| `LEANIX_WINDOW_UNAVAILABLE` | LeanIX Adapter | yes | "The LeanIX window couldn't be opened. Try again." |
+| `LXS_CHECK_REFUSED` | LeanIX Service | no | "LeanIX refused this change, so nothing was asked." (a tool result adds LeanIX's own words after it, outside the registry sentence) |
+
+No sentence uses a word of EH-SEN-2's list or the word "company".
+
+**Gaps:** None.

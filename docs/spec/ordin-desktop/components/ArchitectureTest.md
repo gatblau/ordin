@@ -804,3 +804,13 @@ Feature: Architecture rules for Source Access (ADR-115)
     When the Architecture Test runs
     Then it fails naming the edge as not in the allowed-dependency table
 ```
+
+## Amendment 2026-12-18 — crate rows (ARCH-LX-1) (ADR-148; Approved)
+
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18.
+| Crate | Phase | Programs | Direct dependencies |
+|---|---|---|---|
+| `ordin-leanix` | 2 | D | `ordin-identity` |
+| `ordin-leanix-service` | 5 | D | `ordin-leanix`, `ordin-mcp-front`, `ordin-approval`, `ordin-journal` |
+
+Both are `not yet built` until Playbook §7.22 steps 2 and 3.

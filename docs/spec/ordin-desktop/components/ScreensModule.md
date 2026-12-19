@@ -10767,3 +10767,67 @@ Feature: Web links in Markdown text (SM-WBL)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-18 — Connecting LeanIX, agent permission, change cards (SM-LX-1 to SM-LX-4) (ADR-148; Approved; SM-LX-1 superseded by SM-LX-5, ADR-149)
+
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18. ADR-148; 11 §5.13a (UX-A110). Shown only in builds with `leanix`.
+
+- **SM-LX-1** *Superseded 2026-12-18 by SM-LX-5 (ADR-149): one address field and the LeanIX sign-in window; no token field.*
+- **SM-LX-2 An agent's LeanIX permission.** In a workspace, an agent's actions menu gains **LeanIX access…**, offered only while LeanIX is connected. It opens a choice of **No access**, **Read LeanIX** and **Read and ask to change LeanIX**, and calls `leanix.set_access`. The agent's card in the workspace shows "LeanIX: read" or "LeanIX: read and ask to change" when set.
+- **SM-LX-3 Change cards.** A LeanIX change card is a standard approval card built from the request of LeanixService.md §6. It needs no new card layout. The card's **See the exact change** opens the patches as text.
+- **SM-LX-4 Changes list.** Settings › LeanIX, once connected, shows **Recent changes** for the open workspace from `leanix.changes`, as rows of the form "Change Customer Analytics · Applied". A change in `refused` or `not_sent` shows its reason sentence and **Try again** (`leanix.try_again`). One in `unknown_outcome` shows "ordin can't tell whether LeanIX made this change. Check it in LeanIX before asking again." with no button.
+
+```gherkin
+Feature: LeanIX screens (SM-LX-1 to SM-LX-4)
+
+  Scenario: Edge case — access is offered only when connected
+    Given LeanIX is not connected
+    Then an agent's actions menu has no "LeanIX access…"
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-18 — Connecting LeanIX through the sign-in window (SM-LX-5) (ADR-149; Approved)
+
+> Approved by the user 2026-12-19. derivedFromHld: 0.99.19. ADR-149; 11 §5.13a (UX-A110, amended). Replaces SM-LX-1. Shown only in builds with `leanix`. SM-LX-2 to SM-LX-4 stand.
+
+- **SM-LX-5 Settings › LeanIX.** The panel reads `leanix.status` when it opens and after every `leanix.*` command it sends. It has one main action at a time.
+  - **Not connected.** One field, **LeanIX address**, with the placeholder "https://xx-1.leanix.net/AcmeWs/dashboard" and the hint "Copy the address of any LeanIX page you use in your browser." Below it: "Ordin opens LeanIX in a window so you can sign in as you do in your browser. Ordin never shows or saves your LeanIX pass, uses LeanIX only for the tools you allow, and every change waits for your approval." The main action **Connect LeanIX** is enabled once the field is not empty, and calls `leanix.connect { address }`. There is no token field anywhere.
+  - **Waiting.** While `leanix.connect` or `leanix.sign_in_again` runs, the button reads "Waiting for you to sign in…" and is disabled, with the line "Sign in to LeanIX in the window that opened." The window is the desktop program's (OrdinDesktop.md DSK-LX-2).
+  - **Errors** show the registry sentence (EH-LX-1, EH-LX-2): `LEANIX_ADDRESS_INVALID` beside the address field; `LEANIX_SIGN_IN_CANCELLED`, `LEANIX_SIGN_IN_FAILED`, `LEANIX_WINDOW_UNAVAILABLE`, `LEANIX_ALREADY_CONNECTED` and `LEANIX_UNAVAILABLE` under the button. The field keeps what the person typed.
+  - **Connected.** The panel shows "Connected to <workspace>" (for example "Connected to AcmeWs") and, in smaller text, the host ("xx-1.leanix.net"), with **Disconnect…** in the panel's ⋯ menu and the **Recent changes** of SM-LX-4. Disconnect asks "Disconnect LeanIX? Agents lose the LeanIX tools until you connect again, and Ordin forgets your LeanIX sign-in on this computer." with **Disconnect** and **Cancel**, then calls `identity.sign_out` and `leanix.disconnect`, which removes the sign-in window's stored sign-in. A `LEANIX_WINDOW_UNAVAILABLE` answer shows its sentence after the panel returns to **Not connected**.
+  - **Needs sign-in** (`needs_sign_in` true). The panel shows "Your LeanIX sign-in has ended. Sign in again to carry on." and the workspace name; the main action is **Sign in again**, which calls `leanix.sign_in_again`. The sign-in window opens only when the person presses it; nothing opens it by itself.
+  - No person-facing text on the panel mentions a token, a key or a company.
+
+```gherkin
+Feature: Connecting LeanIX through the sign-in window (SM-LX-5)
+
+  Scenario: Happy path — one address field, then the workspace name
+    Given Settings › LeanIX with LeanIX not connected
+    Then the panel shows exactly one input, "LeanIX address", and the button "Connect LeanIX"
+    When the person enters "https://xx-1.leanix.net/AcmeWs/dashboard" and presses Connect LeanIX
+    Then leanix.connect is called with that address
+    And the button reads "Waiting for you to sign in…" until it answers
+    When leanix.connect answers workspace "AcmeWs" on host "xx-1.leanix.net"
+    Then the panel shows "Connected to AcmeWs"
+
+  Scenario: Edge case — the sign-in has ended
+    Given leanix.status answers needs_sign_in true for workspace "AcmeWs"
+    Then the panel shows "Your LeanIX sign-in has ended. Sign in again to carry on."
+    And the main action is "Sign in again"
+    When the person presses Sign in again
+    Then leanix.sign_in_again is called once
+
+  Scenario: Error path — a bad address is shown beside the field
+    When leanix.connect answers LEANIX_ADDRESS_INVALID
+    Then the registry sentence for LEANIX_ADDRESS_INVALID appears beside "LeanIX address"
+    And the field still holds what the person typed
+
+  Scenario: Happy path — disconnecting forgets the sign-in
+    Given LeanIX connected to "AcmeWs"
+    When the person chooses Disconnect… and confirms
+    Then identity.sign_out and then leanix.disconnect are called
+    And the panel shows the address field again
+```
+
+**Gaps:** None.

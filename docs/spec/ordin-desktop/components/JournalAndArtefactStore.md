@@ -2109,3 +2109,34 @@ Scenario: JA-DL-1 a tool request is recorded while the shared pool is exhausted
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-18 — The LeanIX change external action (JR-LX-1) (ADR-148; Approved)
+
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18. ADR-148.
+
+- **JR-LX-1** `ExternalActionKind` gains `LeanixChange` (stored `leanix_change`). Migration v7, SQLite and Postgres:
+  - **SQLite** rebuilds `external_actions` with the kind list widened by `'leanix_change'`, following migration v5, which added `handover_written` the same way: create the new table, copy every row, drop the old one, rename, and recreate the indexes, all in one transaction.
+  - **Postgres** drops the kind `CHECK` constraint and adds it again with the widened list.
+
+  The migration only widens a closed list, so it is an adding migration under the Migrations policy. Rollback is not needed for existing rows, because every one of them still satisfies the narrower list. `unsettled_external_actions` and start-up recovery (step 9) treat `leanix_change` like `telegram_post`: an action left `sent` at start becomes `unknown_outcome`, and is never sent again.
+
+```gherkin
+Feature: LeanIX change external action (JR-LX-1)
+
+  Scenario: Happy path — a leanix_change action is begun and confirmed
+    When begin_external_action is called with kind leanix_change
+    And confirm_external_action is called with its key
+    Then the action is confirmed
+
+  Scenario: Edge case — the v7 migration keeps every earlier row
+    Given a journal at v6 holding 3 external actions of kinds telegram_post, handover_written and email_send
+    When the v7 migration runs
+    Then the 3 rows are unchanged
+
+  Scenario: Error path — an unsettled action becomes an unknown outcome at start
+    Given external action "k3" of kind leanix_change was begun and never confirmed
+    When the journal starts
+    Then "k3" is unknown_outcome
+```
+
+**Gaps:** None.
