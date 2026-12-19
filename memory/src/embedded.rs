@@ -1,11 +1,9 @@
 //! The embedded constructor (feature `embedded`): the component stack assembled inside a host
 //! process, with no HTTP edge, no OIDC and no environment configuration.
 //!
-//! The standalone binaries assemble the stack through `build_state`, which loads nothing itself but
-//! opens the SurrealDB store, builds the HTTP provider clients, performs OIDC discovery and starts the
-//! tracing seam. An embedding host has already made each of those choices: it hands over a built
-//! [`Config`], the storage, the three providers and the caller authenticator as trait objects, and
-//! receives the Service, the write pipeline, the maintenance worker and the storage back. [`build`]
+//! The host has already made every bootstrap choice: it hands over a built [`Config`], the storage,
+//! the three providers and the caller authenticator as trait objects, and receives the Service, the
+//! write pipeline, the maintenance worker and the storage back. [`build`]
 //! performs no I/O, reads no environment variable, installs no global subscriber and spawns no task;
 //! the host spawns `WritePipeline::run`, `MaintenanceWorker::run_scheduler`,
 //! `MaintenanceWorker::run_consumer` and a `LeaseReaper` under its own shutdown token.
@@ -40,7 +38,7 @@ pub struct EmbeddedMemory {
 }
 
 /// Assemble the component stack over the injected seams. `config` is taken as given: this never calls
-/// `Config::load`, `build_state` or `obs::log::init_logging`.
+/// `Config::load` or `obs::log::init_logging`.
 pub fn build(config: Arc<Config>, deps: EmbeddedDeps) -> EmbeddedMemory {
     let EmbeddedDeps {
         storage,
@@ -97,9 +95,8 @@ pub fn build(config: Arc<Config>, deps: EmbeddedDeps) -> EmbeddedMemory {
 
 #[cfg(test)]
 mod tests {
-    //! `build` is exercised end to end over the in-memory SurrealDB engine (the only storage this
-    //! crate carries until the SQL storage lands), with in-process stand-ins for every provider and an
-    //! authenticator that maps a fixed bearer to a fixed context.
+    //! `build` is exercised end to end over a SQLite storage on a temporary file, with in-process
+    //! stand-ins for every provider and an authenticator that maps a fixed bearer to a fixed context.
 
     /// The code of this file above the test module — comments aside, which name these entry points
     /// only to say they are not called — reaches none of the standalone bootstrap entry points and no
@@ -118,7 +115,6 @@ mod tests {
             .join("\n");
         for needle in [
             ["Config::", "load"].concat(),
-            ["build_", "state"].concat(),
             ["init_", "logging"].concat(),
             ["std::", "env"].concat(),
         ] {
@@ -129,9 +125,8 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "surreal")]
+    #[cfg(feature = "sql")]
     mod round_trip {
-        use std::net::SocketAddr;
         use std::time::Duration;
 
         use async_trait::async_trait;
@@ -139,11 +134,11 @@ mod tests {
 
         use super::super::*;
         use crate::auth::AuthError;
-        use crate::config::{LogLevel, QueueBackend, Secret, StoreBackend};
+        use crate::config::{LogLevel, QueueBackend, Secret};
         use crate::error::Env;
         use crate::providers::LocalPiiDetector;
         use crate::service::CallContext;
-        use crate::store::surreal::Store;
+        use crate::store::sql::test_support::{sqlite_storage, TempDb};
         use crate::types::api::JobAckStatus;
         use crate::types::placement::MemoryProfile;
         use crate::types::ports::ProviderError;
@@ -215,24 +210,7 @@ mod tests {
         /// empty, which `Config::load` would refuse — so a stack that serves under it was not
         /// configured from the environment.
         fn host_config() -> Config {
-            let unbound: SocketAddr = "127.0.0.1:0".parse().expect("addr");
             Config {
-                http_addr: unbound,
-                mcp_http_addr: unbound,
-                mcp_path: "/mcp".into(),
-                store_path: String::new(),
-                store_remote_url: None,
-                store_remote_user: None,
-                store_remote_pass: None,
-                store_backend: StoreBackend::SurrealKv,
-                oidc_issuer: String::new(),
-                oidc_audience: String::new(),
-                oidc_subject_claim: "sub".into(),
-                oidc_teams_claim: "groups".into(),
-                oidc_tenant_claim: "tenant".into(),
-                oidc_client_claim: "azp".into(),
-                oidc_authority_claim: "memory_fact_authority".into(),
-                jwks_refresh_secs: 3600,
                 embed_url: String::new(),
                 embed_api_key: Secret::new(String::new()),
                 embed_dim: DIM,
@@ -282,10 +260,10 @@ mod tests {
             }
         }
 
-        async fn embedded() -> EmbeddedMemory {
-            let storage: Arc<dyn StoragePort> =
-                Arc::new(Store::new_in_memory(DIM).await.expect("in-memory store"));
-            build(
+        async fn embedded() -> (EmbeddedMemory, TempDb) {
+            let (store, db) = sqlite_storage(DIM).await;
+            let storage: Arc<dyn StoragePort> = Arc::new(store);
+            let mem = build(
                 Arc::new(host_config()),
                 EmbeddedDeps {
                     storage,
@@ -294,12 +272,13 @@ mod tests {
                     pii: Arc::new(LocalPiiDetector::new()),
                     authenticator: Arc::new(FixedAuthenticator),
                 },
-            )
+            );
+            (mem, db)
         }
 
         #[tokio::test]
         async fn remember_then_recall_round_trips_in_process() {
-            let mem = embedded().await;
+            let (mem, _db) = embedded().await;
 
             let ack = mem
                 .service
@@ -309,7 +288,7 @@ mod tests {
                         correlation_id: "corr-remember",
                         idempotency_key: Some("embedded-rt-1"),
                     },
-                    br#"{"content":{"subject":"ordin","predicate":"stores","object":"memories"}}"#,
+                    br#"{"content":{"subject":"ordin","predicate":"stores","object":{"kind":"entity","name":"memories"}}}"#,
                 )
                 .await
                 .unwrap_or_else(|e| panic!("remember failed: {}", e.error.code()));
@@ -356,7 +335,7 @@ mod tests {
         /// is refused as an invalid token before any storage is touched.
         #[tokio::test]
         async fn an_unknown_bearer_is_refused_by_the_injected_authenticator() {
-            let mem = embedded().await;
+            let (mem, _db) = embedded().await;
             let err = match mem
                 .service
                 .capabilities(CallContext {

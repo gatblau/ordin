@@ -34,3 +34,18 @@ docs/features/steering-and-queueing.md | user page on steering and queueing a Co
 crates/ordin-leanix | the LeanIX Adapter crate, built by Playbook §7.22 step 2; remove when the crate exists
 crates/ordin-leanix-service | the LeanIX Service crate, built by Playbook §7.22 step 3; remove when the crate exists
 crates/ordin-leanix/tests/fixtures | the read-only replies saved in Playbook §7.22 step 1; remove when the fixtures are committed
+#
+# Removed with the memory component's standalone service (memory ADR-023, ordin decision 126, 2026-12-19).
+# The memory spec keeps the text that cites them as design history. These stay.
+memory/src/bench | tenancy benchmark harness folder, removed with the standalone service (memory ADR-023)
+memory/src/bench/ | tenancy benchmark harness, removed with the standalone service (memory ADR-023)
+memory/src/mcp | MCP edge folder, removed with the standalone service (memory ADR-023)
+memory/src/mcp/ | MCP edge and `memory-mcp` binary, removed with the standalone service (memory ADR-023)
+memory/src/shutdown.rs | HTTP server shutdown, removed with the standalone service (memory ADR-023)
+memory/src/store/surreal/ | SurrealDB store, removed (memory ADR-023)
+memory/migrations/ | SurrealQL migrations, removed with the SurrealDB store (memory ADR-023)
+memory/src/auth/jwks.rs | OIDC key cache, removed with the standalone service (memory ADR-023)
+memory/src/api/envelope.rs | HTTP edge response envelope, removed with the standalone service (memory ADR-023)
+memory/src/api/health.rs | HTTP edge health routes, removed with the standalone service (memory ADR-023)
+memory/src/api/openapi.rs | HTTP edge OpenAPI document, removed with the standalone service (memory ADR-023)
+memory/src/api/v1.rs | HTTP edge routes, removed with the standalone service (memory ADR-023)

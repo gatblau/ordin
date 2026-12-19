@@ -1,6 +1,8 @@
 ### SPEC: Tenancy Benchmark Harness
 **File:** `src/bench` | **Package:** `memory::bench` | **Phase:** 7 | **Dependencies:** C1 (Memory Store)
 
+> **Withdrawn 2026-12-19 (ADR-023).** `memory` is a library ordin embeds; this component was removed with the standalone service. The text below is kept as history.
+>
 > **Mode:** greenfield
 > **derivedFromHld:** 0.12.0 · amended 2026-01-20 (as-built readings) · amended January 2026 (ADR-022: write leg; Approved by the user January 2026)
 > **Origin:** the consumer tenancy profile, pass 1 (benchmark) — acceptance criteria 1, 2, 3, 7, 8, 11.

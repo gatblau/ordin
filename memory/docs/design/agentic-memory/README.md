@@ -2,10 +2,15 @@
 
 > **Mode:** draft
 > **Generated from:** inline context — three source notes, not kept in this repository
-> **Revision:** 0.13.0
-> **Last updated:** January 2026
+> **Revision:** 0.14.0
+> **Last updated:** 2026-12-19
 
 ## Orientation
+
+> **Revision 0.14.0 (ADR-023, 2026-12-19):** `memory` is now a library that ordin embeds. The
+> standalone service described below — its HTTP and MCP edges, OIDC validation, container and
+> embedded SurrealDB store — has been removed; storage is SQLite or PostgreSQL. Sections that
+> describe the service are kept as the design history.
 
 This HLD describes `recall`, a standalone memory service for AI agents. It stores facts learned from
 interactions and source documents, lets an agent write / recall / forget those facts over an

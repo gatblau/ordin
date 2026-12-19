@@ -2,6 +2,8 @@
 
 **File:** `src/store` | **Package:** `memory::store` | **Phase:** 1 | **Dependencies:** none
 
+> **Amended 2026-12-19 (ADR-023).** The SurrealDB implementation and its SurrealQL migrations were removed; the SQLite and PostgreSQL storage (`store::sql`) is the only implementation of the storage port. Where the text below names SurrealDB tables, namespaces or SurrealQL, it describes the removed implementation; the SQL storage keeps the same behaviour.
+>
 > **Mode:** greenfield · amended 2026-01-21 (SA-COLL-02, SA-DELETE-02, SA-GRAPH-13, step 19d) · amended January 2026 (ADR-022: triples, conflicts, SA-TRIPLE-10; Approved by the user January 2026) · amended January 2026 (SA-TRIPLE-15: a fact's author; Approved by the user January 2026)
 > **derivedFromHld:** 0.13.0 · amended 2026-01-20 (as-built readings)
 

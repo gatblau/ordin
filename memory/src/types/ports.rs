@@ -757,7 +757,7 @@ pub struct EntityErasureProof {
 }
 
 /// The graph the store declares, written and read (memory-store amendment January 2026). Implemented by
-/// the SurrealDB store and by the SQL storage; part of the `StoragePort` supertrait.
+/// the SQL storage; part of the `StoragePort` supertrait.
 // spec: components/memory-store#SA-GRAPH-05
 #[async_trait]
 pub trait GraphStore: Send + Sync {

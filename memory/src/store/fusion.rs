@@ -1,6 +1,6 @@
 //! Stage-1 rank fusion (memory-store amendment January 2026, ADR-020): the lists of step 9′.2 and the
-//! fusion, quota and cap of step 10′, written once so every storage applies them identically — the
-//! SurrealDB store and the SQL storage alike (SA-COLL-05).
+//! fusion, quota and cap of step 10′, written once so every storage applies them identically
+//! (SA-COLL-05).
 //!
 //! A storage determines the collections in play (step 9′.1), runs one signal query per (list,
 //! collection) pair (step 9′.3) and hands the ranked runs to [`fuse`]. Rank is comparable across

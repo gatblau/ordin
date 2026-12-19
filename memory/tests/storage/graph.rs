@@ -156,17 +156,6 @@ async fn strip_names(h: &Harness, tenant: &str) {
         }
         return;
     }
-    #[cfg(feature = "surreal")]
-    if let Some(db) = &h.surreal {
-        db.query(format!(
-            "USE NS {tenant} DB memory; UPDATE entity SET names_norm = NONE;"
-        ))
-        .await
-        .unwrap()
-        .check()
-        .unwrap();
-        return;
-    }
     let _ = tenant;
     panic!("no backend handle");
 }
@@ -188,23 +177,6 @@ async fn audit_rows(h: &Harness, tenant: &str, operation: &str) -> i64 {
                 .await
                 .unwrap(),
         };
-    }
-    #[cfg(feature = "surreal")]
-    if let Some(db) = &h.surreal {
-        let mut resp = db
-            .query(format!(
-                "USE NS {tenant} DB memory; \
-                 SELECT count() FROM audit_log WHERE operation = $op GROUP ALL"
-            ))
-            .bind(("op", operation.to_string()))
-            .await
-            .unwrap();
-        let rows: Vec<serde_json::Value> = resp.take(1).unwrap();
-        return rows
-            .first()
-            .and_then(|r| r.get("count"))
-            .and_then(|v| v.as_i64())
-            .unwrap_or(0);
     }
     let _ = (tenant, operation);
     panic!("no backend handle");
@@ -915,7 +887,7 @@ pub async fn the_cycle_finishes_the_name_backfill(h: Harness) {
 /// port and their names then removed, the same pre-`0008` shape `rows_written_before_0008_are_backfilled`
 /// uses. Only the backfill loop is timed. A measurement as much as a test, so it is `#[ignore]`d and run
 /// explicitly on SQLite and PostgreSQL:
-/// `cargo test --release --features surreal,sql --test storage_conformance -- --ignored
+/// `cargo test --release --features sql --test storage_conformance -- --ignored
 /// twenty_thousand_entities_are_indexed_within_a_minute --nocapture`.
 // spec: components/memory-store#SA-GRAPH-16
 #[cfg(feature = "sql")]
@@ -2378,7 +2350,6 @@ pub async fn erasing_a_folder_takes_its_summaries_from_other_folders(h: Harness)
     let rows = crate::service_suite::column_values(
         &h,
         "SELECT fact_id FROM mem_fact_derived WHERE fact_id IN ('fact:sum', 'fact:sum2')",
-        "USE NS acme DB memory; SELECT id AS v FROM fact WHERE id IN [fact:sum, fact:sum2]",
     )
     .await;
     assert!(rows.is_empty(), "{rows:?}");
@@ -5721,7 +5692,6 @@ mod service {
         let rows = crate::service_suite::column_values(
             &s.h,
             "SELECT CAST(payload AS TEXT) FROM mem_work_job",
-            "USE NS ordin DB memory; SELECT <string> payload AS v FROM work_job",
         )
         .await;
         assert_eq!(rows.len(), 1, "the row stays");
@@ -5772,23 +5742,6 @@ mod service {
                             .unwrap()
                     }
                 });
-            }
-            return out;
-        }
-        #[cfg(feature = "surreal")]
-        if let Some(db) = &h.surreal {
-            let mut resp = db
-                .query(format!(
-                    "USE NS {tenant} DB memory; \
-                     SELECT payload FROM dead_letter; \
-                     SELECT payload FROM work_job WHERE status = 'dead_letter'"
-                ))
-                .await
-                .unwrap();
-            let mut out = Vec::new();
-            for slot in [1, 2] {
-                let rows: Vec<serde_json::Value> = resp.take(slot).unwrap();
-                out.extend(rows.iter().map(|r| r["payload"].to_string()));
             }
             return out;
         }

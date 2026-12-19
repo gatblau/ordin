@@ -1029,7 +1029,7 @@ Order *(chosen here: each item consumes the one before it)*:
 | 8 | M-8 (*added January 2026, ADR-110; memory ADR-020*) — `Fact.collection` and `RememberRequest.collection`; `RecallFilters.collections` applied before every signal; `RecallRequest.searches` (typed `lex` / `vec` sub-queries, first weighted 2); stage-1 rank fusion per signal list and collection (k = 60, rank bonus, per-collection quota) replacing the cap by fact id, with `fused_norm` on the rerank fallback and degraded path; `StoragePort::erase_collection`; `Service::check_content`; `mem_fact.collection` with its index and the per-scope in-memory embedding cache; the benchmark's per-collection leg | MemoryService.md amendment January 2026; the memory spec set's amendments January 2026 |
 
 **Gate:**
-- `cargo test --manifest-path memory/Cargo.toml` — the default features (`surreal`, `http`): the standalone binaries behave as before.
+- `cargo test --manifest-path memory/Cargo.toml` — *amended 2026-12-19 (ADR-101 item 3, decision 126): the default features are now `sql` and `embedded`; the standalone binaries and the `surreal` and `http` features are removed.*
 - `cargo test --manifest-path memory/Cargo.toml --no-default-features --features sql,embedded` — the component's own suite against the SQLite and the PostgreSQL implementation (ADR-101 item 4; PostgreSQL through the container tool of P7).
 - `cargo clippy --manifest-path memory/Cargo.toml --no-default-features --features sql,embedded -- -D warnings`.
 - In the ordin workspace, once Step 42's manifest points at the changed `memory/`: `cargo deny check licenses advisories sources` passes with no `BUSL-1.1` crate, which shows SurrealDB is out of ordin's build (LicenceCheck.md: SurrealDB is not an exception).

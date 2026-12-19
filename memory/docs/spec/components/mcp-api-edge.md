@@ -1,6 +1,8 @@
 ### SPEC: MCP API Edge
 **File:** `src/mcp` (binary `memory-mcp`) | **Package:** `memory::mcp` | **Phase:** 6 | **Dependencies:** C9 (Service Layer)
 
+> **Withdrawn 2026-12-19 (ADR-023).** `memory` is a library ordin embeds; this component was removed with the standalone service. The text below is kept as history.
+>
 > **Mode:** greenfield · amended January 2026 (ADR-022: triple schema; Approved by the user January 2026)
 > **derivedFromHld:** 0.13.0
 

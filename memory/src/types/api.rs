@@ -310,7 +310,6 @@ pub struct Capabilities {
     pub service: String,
     pub version: String,
     pub operations: Vec<String>,
-    pub openapi: String,
 }
 
 #[derive(Serialize, Deserialize)]

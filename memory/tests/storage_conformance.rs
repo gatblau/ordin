@@ -1,9 +1,8 @@
 //! The storage port's behavioural suite (ADR-101 item 4): the memory component's store-level tests —
-//! the C1 Memory Store and C2 Durable Work Queue unit tests and the storage-level scenarios of
-//! `features/memory_store.feature` and `features/work_queue.feature` — written once against
-//! `Arc<dyn StoragePort>` and run against every storage this build carries:
+//! the C1 Memory Store and C2 Durable Work Queue unit tests and the storage-level scenarios of the
+//! memory store and work queue specs — written once against
+//! `Arc<dyn StoragePort>` and run against both SQL storages:
 //!
-//! - `surreal` — the in-memory SurrealDB store (feature `surreal`);
 //! - `sqlite` — `SqlStorage` over a SQLite file in the temporary folder (feature `sql`);
 //! - `postgres` — `SqlStorage` over a PostgreSQL 18 database copied from a migrated template, in one
 //!   container per test binary (feature `sql`; see `storage/pg.rs`).
@@ -60,8 +59,6 @@ pub struct Harness {
     pub pool: Option<memory::store::sql::SqlPool>,
     /// The SurrealDB connection behind `storage`, where there is one — for the few checks that read a
     /// table no port operation reads (the audit trail).
-    #[cfg(feature = "surreal")]
-    pub surreal: Option<surrealdb::Surreal<surrealdb::engine::any::Any>>,
     /// Removes a SQLite test file when the harness is dropped.
     _file: Option<TempFile>,
 }
@@ -80,21 +77,6 @@ impl Drop for TempFile {
 }
 
 // --- Backends ----------------------------------------------------------------------------------------
-
-#[cfg(feature = "surreal")]
-async fn surreal() -> Harness {
-    let store = memory::store::surreal::Store::new_in_memory(DIM)
-        .await
-        .expect("in-memory store")
-        .with_queue_retry(5, 100);
-    Harness {
-        surreal: Some(store.handle()),
-        storage: Arc::new(store),
-        #[cfg(feature = "sql")]
-        pool: None,
-        _file: None,
-    }
-}
 
 #[cfg(feature = "sql")]
 mod sql_backends {
@@ -156,8 +138,6 @@ mod sql_backends {
         Harness {
             storage: Arc::new(SqlStorage::new(pool.clone(), DIM).with_queue_retry(5, 100)),
             pool: Some(pool),
-            #[cfg(feature = "surreal")]
-            surreal: None,
             _file: Some(file),
         }
     }
@@ -167,8 +147,6 @@ mod sql_backends {
         Harness {
             storage: Arc::new(SqlStorage::new(pool.clone(), DIM).with_queue_retry(5, 100)),
             pool: Some(pool),
-            #[cfg(feature = "surreal")]
-            surreal: None,
             _file: None,
         }
     }
@@ -2923,15 +2901,6 @@ macro_rules! conformance {
     };
 }
 
-#[cfg(feature = "surreal")]
-conformance!(surreal, crate::surreal);
-
-#[cfg(feature = "surreal")]
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn surreal_a_claim_leases_exactly_one_job() {
-    suite::a_claim_leases_exactly_one_job(surreal().await).await;
-}
-
 #[cfg(feature = "sql")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn sqlite_a_claim_leases_exactly_one_job() {
@@ -2950,12 +2919,6 @@ conformance!(postgres, crate::sql_backends::postgres);
 
 // --- Entities, links and graph recall (ordin change M-9) ---------------------------------------------
 
-#[cfg(feature = "surreal")]
-mod triple_surreal {
-    use crate::triple_conformance;
-    triple_conformance!(crate::surreal);
-}
-
 #[cfg(feature = "sql")]
 mod triple_sqlite {
     use crate::triple_conformance;
@@ -2968,10 +2931,6 @@ mod triple_postgres {
     triple_conformance!(crate::sql_backends::postgres);
 }
 
-mod graph_surreal {
-    use crate::graph_conformance;
-    graph_conformance!(crate::surreal);
-}
 #[cfg(feature = "sql")]
 mod graph_sqlite {
     use crate::graph_conformance;
@@ -3014,14 +2973,13 @@ mod service_suite {
     //! scenario tests are named after the Gherkin scenarios and Error Table rows of MemoryService.md
     //! (amendment January 2026, team knowledge) that belong to the memory component.
 
-    use std::net::SocketAddr;
     use std::sync::Arc;
     use std::time::Duration;
 
     use async_trait::async_trait;
     use chrono::{DateTime, Utc};
     use memory::auth::{AuthError, CallerAuthenticator};
-    use memory::config::{Config, LogLevel, QueueBackend, Secret, StoreBackend};
+    use memory::config::{Config, LogLevel, QueueBackend, Secret};
     use memory::error::Env;
     use memory::providers::LocalPiiDetector;
     use memory::service::{
@@ -3119,24 +3077,7 @@ mod service_suite {
     }
 
     pub(crate) fn config() -> Config {
-        let unbound: SocketAddr = "127.0.0.1:0".parse().expect("addr");
         Config {
-            http_addr: unbound,
-            mcp_http_addr: unbound,
-            mcp_path: "/mcp".into(),
-            store_path: String::new(),
-            store_remote_url: None,
-            store_remote_user: None,
-            store_remote_pass: None,
-            store_backend: StoreBackend::SurrealKv,
-            oidc_issuer: String::new(),
-            oidc_audience: String::new(),
-            oidc_subject_claim: "sub".into(),
-            oidc_teams_claim: "groups".into(),
-            oidc_tenant_claim: "tenant".into(),
-            oidc_client_claim: "azp".into(),
-            oidc_authority_claim: "memory_fact_authority".into(),
-            jwks_refresh_secs: 3600,
             embed_url: String::new(),
             embed_api_key: Secret::new(String::new()),
             embed_dim: DIM,
@@ -3386,22 +3327,6 @@ mod service_suite {
                     .await
                     .unwrap(),
             };
-        }
-        #[cfg(feature = "surreal")]
-        if let Some(db) = &h.surreal {
-            let mut resp = db
-                .query(
-                    "USE NS ordin DB memory; \
-                     SELECT count() FROM audit_log WHERE operation = 'import' GROUP ALL",
-                )
-                .await
-                .unwrap();
-            let rows: Vec<serde_json::Value> = resp.take(1).unwrap();
-            return rows
-                .first()
-                .and_then(|r| r.get("count"))
-                .and_then(|v| v.as_i64())
-                .unwrap_or(0);
         }
         panic!("no backend handle to read the audit trail through");
     }
@@ -4206,7 +4131,6 @@ mod service_suite {
     pub(crate) async fn column_values(
         h: &Harness,
         sql_sql: &'static str,
-        surreal_sql: &'static str,
     ) -> Vec<String> {
         #[cfg(feature = "sql")]
         if let Some(pool) = &h.pool {
@@ -4223,21 +4147,7 @@ mod service_suite {
                 }
             };
         }
-        #[cfg(feature = "surreal")]
-        if let Some(db) = &h.surreal {
-            let mut resp = db.query(surreal_sql).await.unwrap();
-            let rows: Vec<serde_json::Value> = resp.take(1).unwrap();
-            return rows
-                .iter()
-                .map(|r| {
-                    r.get("v")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("")
-                        .to_string()
-                })
-                .collect();
-        }
-        let _ = (sql_sql, surreal_sql);
+        let _ = sql_sql;
         panic!("no backend handle to read the table through");
     }
 
@@ -4245,7 +4155,6 @@ mod service_suite {
         column_values(
             h,
             "SELECT collection FROM mem_quarantine",
-            "USE NS ordin DB memory; SELECT collection AS v FROM quarantine",
         )
         .await
     }
@@ -4254,7 +4163,6 @@ mod service_suite {
         column_values(
             h,
             "SELECT operation FROM mem_audit_log",
-            "USE NS ordin DB memory; SELECT operation AS v FROM audit_log",
         )
         .await
     }
@@ -4580,10 +4488,6 @@ macro_rules! service_conformance {
     };
 }
 
-#[cfg(feature = "surreal")]
-mod service_surreal {
-    service_conformance!(cases, crate::surreal);
-}
 #[cfg(feature = "sql")]
 mod service_sqlite {
     service_conformance!(cases, crate::sql_backends::sqlite);
@@ -5023,10 +4927,6 @@ macro_rules! retrieval_conformance {
     };
 }
 
-#[cfg(feature = "surreal")]
-mod retrieval_surreal {
-    retrieval_conformance!(cases, crate::surreal);
-}
 #[cfg(feature = "sql")]
 mod retrieval_sqlite {
     retrieval_conformance!(cases, crate::sql_backends::sqlite);
@@ -5473,152 +5373,11 @@ mod sql_only {
         stage1_budget_probe(postgres_pool(true).await, "postgres").await;
     }
 
-    /// The graph leg's timing over either SQL dialect (ordin C-93 evidence; not part of the suite): the
-    /// bench corpus (`MEMORY_BENCH_GRAPH_SHAPE`, default 10,000 facts, 20,000 relationships, 2,000
-    /// entities, 384 dimensions), then hops 1, 2 and off, the row written as JSON to
-    /// `MEMORY_PROBE_OUT` when set. The leg itself has no PostgreSQL backend. A database that already
-    /// holds the corpus is reused, its queries read from `MEMORY_PROBE_QUERIES`, so a change can be
-    /// timed on the same rows. With `MEMORY_PROBE_DUMP` set, every query's stage-1 result at hops 0, 1
-    /// and 2 is written there, for comparing a change's results with a dump taken before it. Run with
-    /// `--release -- --ignored graph_budget_probe --nocapture`; `MEMORY_PROBE_SQLITE` and
-    /// `MEMORY_PROBE_PG_URL` name a retained database.
-    #[cfg(feature = "surreal")]
-    async fn graph_budget_probe(pool: SqlPool, dialect: &str, existing: bool) {
-        use memory::bench::graph::{build_corpus, query, query_vectors, timing, writer};
-        use memory::bench::BenchConfig;
-        const TENANT: &str = "probe";
-        let mut cfg = BenchConfig::from_env();
-        cfg.embed_dim = 384;
-        let shape = (cfg.graph_shape[0], cfg.graph_shape[1], cfg.graph_shape[2]);
-        let storage = SqlStorage::new(pool, cfg.embed_dim);
-        let queries_path = std::env::var("MEMORY_PROBE_QUERIES").ok();
-        let queries: Vec<String> = if existing {
-            let path = queries_path.expect("MEMORY_PROBE_QUERIES names the retained queries");
-            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
-        } else {
-            let started = std::time::Instant::now();
-            let queries = build_corpus(&storage, TENANT, cfg.embed_dim, shape)
-                .await
-                .unwrap();
-            eprintln!("probe[{dialect}]: corpus built in {:?}", started.elapsed());
-            if let Some(path) = queries_path {
-                std::fs::write(path, serde_json::to_string(&queries).unwrap()).unwrap();
-            }
-            queries
-        };
-        if let Ok(path) = std::env::var("MEMORY_PROBE_DUMP") {
-            let ctx = writer(TENANT);
-            let vectors = query_vectors(queries.len(), cfg.embed_dim);
-            let mut out = String::new();
-            for (hops, graph) in [(0u8, false), (1, true), (2, true)] {
-                for (i, (t, v)) in queries.iter().zip(&vectors).enumerate() {
-                    let q = query(&ctx, t, v.clone(), hops, cfg.stage1_k, graph);
-                    for c in storage.recall(&ctx, &q).await.unwrap() {
-                        out.push_str(&format!(
-                            "{hops} {i} {} {:?} {:?} {:?} {:?} {:?} {:?}\n",
-                            c.fact_id,
-                            c.fused_score,
-                            c.semantic_score,
-                            c.keyword_score,
-                            c.graph_score,
-                            c.graph_hop,
-                            c.via
-                        ));
-                    }
-                }
-            }
-            std::fs::write(path, out).unwrap();
-            return;
-        }
-        let row = timing(&storage, TENANT, &queries, &cfg, dialect, shape)
-            .await
-            .unwrap();
-        for (label, t) in [
-            ("off", &row.graph_off),
-            ("hops 1", &row.hops1),
-            ("hops 2", &row.hops2),
-        ] {
-            eprintln!(
-                "probe[{dialect}]: {label}: p50 {:.1} ms, p95 {:.1} ms, p99 {:.1} ms",
-                t.p50_millis, t.p95_millis, t.p99_millis
-            );
-        }
-        eprintln!(
-            "probe[{dialect}]: over baseline p95: hops 1 {:.1} ms, hops 2 {:.1} ms; reached mean {:.1}",
-            row.hops1.p95_millis - row.graph_off.p95_millis,
-            row.hops2.p95_millis - row.graph_off.p95_millis,
-            row.reached_mean
-        );
-        if let Ok(path) = std::env::var("MEMORY_PROBE_OUT") {
-            std::fs::write(path, serde_json::to_string_pretty(&row).unwrap()).unwrap();
-        }
-    }
-
-    #[cfg(feature = "surreal")]
-    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-    #[ignore = "a measurement, not a test; minutes to build its corpus"]
-    async fn sqlite_graph_budget_probe() {
-        use memory::store::sql::SqlDialect;
-        use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
-        use std::str::FromStr;
-        let Ok(path) = std::env::var("MEMORY_PROBE_SQLITE") else {
-            let (pool, _file) = sqlite_pool(true).await;
-            graph_budget_probe(pool, "sqlite", false).await;
-            return;
-        };
-        let existing = std::path::Path::new(&path).exists();
-        let opts = SqliteConnectOptions::from_str(&format!("sqlite://{path}"))
-            .unwrap()
-            .create_if_missing(true)
-            .journal_mode(SqliteJournalMode::Wal)
-            .busy_timeout(Duration::from_secs(10))
-            .foreign_keys(true);
-        let pool = SqlitePoolOptions::new()
-            .max_connections(4)
-            .connect_with(opts)
-            .await
-            .unwrap();
-        if !existing {
-            for (_, sql) in SqlStorage::migrations(SqlDialect::Sqlite) {
-                sqlx::raw_sql(AssertSqlSafe(*sql))
-                    .execute(&pool)
-                    .await
-                    .unwrap();
-            }
-        }
-        graph_budget_probe(SqlPool::Sqlite(pool), "sqlite", existing).await;
-    }
-
-    #[cfg(feature = "surreal")]
-    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-    #[ignore = "a measurement, not a test; minutes to build its corpus"]
-    async fn postgres_graph_budget_probe() {
-        let Ok(url) = std::env::var("MEMORY_PROBE_PG_URL") else {
-            graph_budget_probe(postgres_pool(true).await, "postgres", false).await;
-            return;
-        };
-        let pool = sqlx::postgres::PgPoolOptions::new()
-            .max_connections(4)
-            .connect(&url)
-            .await
-            .unwrap();
-        let existing: bool = sqlx::query_scalar("SELECT to_regclass('mem_fact') IS NOT NULL")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-        if !existing {
-            crate::pg::apply_migrations(&url).await;
-        }
-        graph_budget_probe(SqlPool::Postgres(pool), "postgres", existing).await;
-    }
-
     /// The audit trail is append-only: an update is refused by the trigger; erasure may delete.
     async fn the_audit_trail_refuses_updates(h: Harness) {
         crate::suite::audit_entries_append(Harness {
             storage: h.storage.clone(),
             pool: h.pool.clone(),
-            #[cfg(feature = "surreal")]
-            surreal: None,
             _file: None,
         })
         .await;
@@ -6052,13 +5811,12 @@ mod embedded_round_trip {
     //! `embedded::build` end to end over `SqlStorage`, on both dialects, with in-process stand-ins for
     //! every provider and an authenticator that maps a fixed bearer to a fixed context.
 
-    use std::net::SocketAddr;
     use std::sync::Arc;
     use std::time::Duration;
 
     use async_trait::async_trait;
     use memory::auth::{AuthError, CallerAuthenticator};
-    use memory::config::{Config, LogLevel, QueueBackend, Secret, StoreBackend};
+    use memory::config::{Config, LogLevel, QueueBackend, Secret};
     use memory::embedded::{build, EmbeddedDeps, EmbeddedMemory};
     use memory::error::Env;
     use memory::providers::LocalPiiDetector;
@@ -6129,24 +5887,7 @@ mod embedded_round_trip {
 
     /// The configuration a host builds in Rust (MemoryService spec §5).
     fn host_config() -> Config {
-        let unbound: SocketAddr = "127.0.0.1:0".parse().expect("addr");
         Config {
-            http_addr: unbound,
-            mcp_http_addr: unbound,
-            mcp_path: "/mcp".into(),
-            store_path: String::new(),
-            store_remote_url: None,
-            store_remote_user: None,
-            store_remote_pass: None,
-            store_backend: StoreBackend::SurrealKv,
-            oidc_issuer: String::new(),
-            oidc_audience: String::new(),
-            oidc_subject_claim: "sub".into(),
-            oidc_teams_claim: "groups".into(),
-            oidc_tenant_claim: "tenant".into(),
-            oidc_client_claim: "azp".into(),
-            oidc_authority_claim: "memory_fact_authority".into(),
-            jwks_refresh_secs: 3600,
             embed_url: String::new(),
             embed_api_key: Secret::new(String::new()),
             embed_dim: DIM,

@@ -676,7 +676,7 @@ The memory component is named `memory` (OQ-27, settled by the user on January 20
 - **Decision.**
   - Every ordin service is offered to a harness session as an MCP server, registered for that session by the runtime adapter. No service is offered as a harness-specific custom tool. The servers are:
     - **Sandbox:** the sandbox's own MCP server and its one tool, `python_sandbox` (`sandbox/README.md`).
-    - **Memory:** the memory component's MCP server (`memory-mcp` in `memory/Cargo.toml`).
+    - **Memory:** the memory component's MCP server (`memory-mcp` in `memory/Cargo.toml`). *Amended 2026-12-19 (decision 126): the memory tools are served by the core through the MCP Front, as the Memory Service spec already states; the `memory-mcp` binary is removed with the standalone service (ADR-101 item 3).*
     - **Craft tools:** each ArtCraft app's MCP mode, fronted by ordin (ADR-039).
     - **Ordin tools:** the crew tools and the tools of ADR-027, ADR-028, ADR-030 and ADR-032, served by the core as one MCP server, offered only to Ordin's session.
   - **Code execution.** The sandbox's MCP tool is the only way an agent runs code it wrote. Each harness's own code-running and shell tools are switched off in every session. The one exception is unchanged: system-changing packages working on a project keep their approved shell commands outside the sandbox (ADR-031, OQ-26).
@@ -2633,7 +2633,7 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
 - **Decision.**
   - **1. A storage interface.** The memory component (`memory/`) reads and writes its facts, entities, relationships, sources and embeddings through one storage interface of its own (Rust traits), in place of its direct use of SurrealDB.
   - **2. Two implementations, on ordin's datastores.** One on SQLite, in the journal's file, owned by the Memory Service's tables (ADR-010, ADR-096 item 1), for the desktop, the personal server and the agent profile's single shape; one on PostgreSQL for the agent profile's scaled shape (ADR-098, C-82).
-  - **3. SurrealDB leaves ordin's build.** No crate that ordin builds depends on `surrealdb`. Whether the standalone `memory` service keeps a SurrealDB implementation of the same interface is that component's own decision and outside this design.
+  - **3. SurrealDB leaves ordin's build.** No crate that ordin builds depends on `surrealdb`. Whether the standalone `memory` service keeps a SurrealDB implementation of the same interface is that component's own decision and outside this design. *Amended 2026-12-19 (decision 126): the memory component is a library only. Its standalone service — the `memory`, `memory-mcp` and `memory-bench` binaries, the HTTP and MCP edges, OIDC validation, the container image — and its SurrealDB store are removed from the repository (memory ADR-023). SQLite and PostgreSQL are the only stores, and no file in the repository depends on `surrealdb`.*
   - **4. Behaviour unchanged.** Recall, the write gate, bi-temporal facts and deletion with proof keep their meaning; the memory component's tests run against each implementation.
 - **Context.** `/spec` Phase 1 found that the memory component depends on SurrealDB, released under the Business Source License 1.1, which the Open Source Initiative does not approve; the licence check of 05 — Tech stack fails the first build on it (C-16). ordin is released under Apache-2.0 (00 — Overview). C-82 already asks for a storage interface so that the scaled shape can keep memory in PostgreSQL.
 - **Consequences.**

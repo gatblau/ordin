@@ -1,10 +1,9 @@
 //! The configuration of this crate and the memory component's `Config` built in Rust
 //! (*Shared Context* §5). No `MEMORY_*` variable is read or set (2D-1e).
 
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 
-use memory::config::{Config, LogLevel, QueueBackend, Secret, StoreBackend};
+use memory::config::{Config, LogLevel, QueueBackend, Secret};
 use memory::error::Env;
 use memory::types::placement::MemoryProfile;
 use ordin_types::ScopeId;
@@ -114,24 +113,7 @@ pub(crate) fn component_config(
     embed_model_version: String,
     rate_per_min: u32,
 ) -> Config {
-    let unbound = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0);
     Config {
-        http_addr: unbound,
-        mcp_http_addr: unbound,
-        mcp_path: "/mcp".to_owned(),
-        store_path: String::new(),
-        store_remote_url: None,
-        store_remote_user: None,
-        store_remote_pass: None,
-        store_backend: StoreBackend::SurrealKv,
-        oidc_issuer: String::new(),
-        oidc_audience: String::new(),
-        oidc_subject_claim: "sub".to_owned(),
-        oidc_teams_claim: "groups".to_owned(),
-        oidc_tenant_claim: "tenant".to_owned(),
-        oidc_client_claim: "azp".to_owned(),
-        oidc_authority_claim: "memory_fact_authority".to_owned(),
-        jwks_refresh_secs: 3600,
         embed_url: String::new(),
         embed_api_key: Secret::new(String::new()),
         embed_dim: EMBED_DIM,
