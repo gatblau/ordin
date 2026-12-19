@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["crates/*", "apps/desktop", "apps/server", "apps/hook"]
-exclude = ["memory", "sandbox", "crates/ordin-projects/tests/fixtures", "third_party/fastembed"]
+exclude = ["memory", "sandbox", "crates/ordin-projects/tests/fixtures", "crates/ordin-leanix", "third_party/fastembed"]
 
 [workspace.package]
 edition = "2021"
