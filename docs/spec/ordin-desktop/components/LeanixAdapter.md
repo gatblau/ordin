@@ -475,6 +475,8 @@ Feature: LeanIX Adapter
     Then the renewal request is a POST to "https://xx-1.leanix.net/services/mtm/v1/oauth2/token"
     And its Content-Type is "application/x-www-form-urlencoded"
     And its form holds the fields refresh_token, client_id, grant_type and workspace, with refresh_token "eyJ.RENEW-1.sig"
+    And its form field client_id is "local", grant_type is "refresh_token" and workspace is "AcmeWs"
+    And it carries no header other than Content-Type that the adapter sets
     And it carries no Cookie header
 
   Scenario: Happy path — a renewal rotates the renewal pass and writes both back to the window

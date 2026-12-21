@@ -628,3 +628,42 @@ This note changes no verdict above and is not a new audit. The amendments of ADR
 - The rows that say the pass is "in memory only" (*Every entity has a complete data model*, *Security per entry point*) no longer hold as written: the adapter also writes both passes back to the sign-in window's own page storage (ADR-150 decision 2).
 - The row *No LeanIX API token, `apitoken`, `-svc` host or `mtm` exchange left* no longer holds as written: LeanixAdapter.md names `/services/mtm/v1/oauth2/token` as the renewal request's path (SA-LX-12). It is the page's own renewal request, not the API-token exchange of ADR-148 decision 1, which stays withdrawn.
 - The two rows that name the earlier renewal step (*Every action has inputs, outputs, steps and errors*, and *Performance targets*) refer to the step that LeanixAdapter.md §5 now replaces with renewal by request.
+
+## Audit 2026-12-21 — LeanIX renewal by request (ADR-150; LeanixAdapter, LeanixService, ID-LX-7, ID-LX-8, DSK-LX-2, SM-LX-5, SA-LX-1 to SA-LX-12, §7.22 step 2a)
+
+Scope: the changes of 899e6ea1 (ADR-150, HLD 0.99.21) and a552253b (the §7.22 step 2a result, closing G-LX-1). This is the Phase 6 pass the note above left to run.
+
+| Check | Result |
+|---|---|
+| Every entity has a complete data model | Pass (no new table; the two passes live in the adapter's memory and in the sign-in window's own page storage under the page's two keys, ADR-150 decision 2; nothing in Ordin's database, settings or logs) |
+| Every action has inputs, outputs, steps and errors | Pass (LeanixAdapter.md §5 steps 1 to 7: read stored passes, the renewal request with its values, answer cases, store, refusal; DSK-LX-2 `read_stored`, `store_passes`, `clear_storage`) |
+| No banned phrases | Pass (the added lines were searched; "processes" names web-view helper processes, a noun) |
+| ≥3 Gherkin scenarios per component touched | Pass (Adapter 28, Service 13; renewal by request, rotation, write-back, restart and refusal each have a scenario) |
+| Error table ≥2 rows | Pass (Adapter 17 rows, Service 16) |
+| Every emitted code is in the registry | Pass: every `LEANIX_*` and `LXS_*` code in the two specs is in ErrorHandling.md EH-LX-1 or EH-LX-2. `LEANIX_HOST` is a pattern name, not a code. `LEANIX_TOKEN_REFUSED` stays withdrawn |
+| Both sides of every interaction | Pass (`read_stored`, `store_passes`, `clear_storage`, `sign_in` appear in LeanixAdapter.md and in OrdinDesktop.md DSK-LX-2) |
+| Build order is a DAG | Pass (no crate edge added) |
+| Every config value and variable listed | Pass (`RENEWAL_PATH`, `RENEWAL_FIELDS` with their values, `RENEW_MARGIN`, `RENEW_TIMEOUT`; no environment variable) |
+| Each spec self-contained | Pass |
+| Assumptions complete; open questions | Pass (SA-LX-1 to SA-LX-12 each held or amended; SA-LX-12 fully verified by §7.22 step 2a) |
+| Example I/O for non-trivial logic | Pass (renewal request and reply in §5; scenario values) |
+| Shared types | Pass (none added) |
+| Security per entry point | Pass (neither pass nor the renewal form appears in a log, error, journal, row, setting or tool result; writes only to the window's own storage, removed on Disconnect; no cookie; only the checked host) |
+| Performance targets | Pass (at most one renewal request for any number of concurrent calls; `RENEW_TIMEOUT` 30 s) |
+| Locale en-GB | Pass |
+| Destructive schema changes have rollback notes | Pass (none) |
+| `derivedFromHld` on every amendment | Pass (0.99.21 on LeanixAdapter.md, LeanixService.md and the ADR-150 amendments of ID-LX, DSK-LX-2, SM-LX-5) |
+| No ADR-shaped paragraph in a spec | Pass (the decisions are ADR-150) |
+| Glossary terms in the HLD glossary | Pass (LeanIX pass and LeanIX sign-in window reworded; LeanIX renewal pass added) |
+| Changelog line for 0.99.21 | Pass |
+| No RFC or plan cited by a spec | Pass |
+| No real organisation, workspace or host name | Pass (only `xx-1.leanix.net` and `AcmeWs`) |
+| No person-facing text says "company" | Pass (the matches are HLD design prose of earlier revisions, not person-facing text) |
+| No LeanIX API token or token exchange left | Pass: `/services/mtm/v1/oauth2/token` is the page's own renewal request (SA-LX-12), not ADR-148's withdrawn API-token exchange |
+| Document paths resolve | Pass (`make doc-ref-check`: 9 dangling, all present before this change; none LeanIX) |
+| Scenarios match the step 2a result | Pass after fix: the scenario "the renewal request has the page's shape and no cookie" first named the four fields without their values or the header rule; it now checks `client_id` `local`, `grant_type` `refresh_token`, `workspace` `AcmeWs`, and no header beyond Content-Type, as §5 step 2 states |
+| Gaps | Pass: G-LX-1 closed; G-DSK-LX-2 (reserved signal host name) open and not blocking |
+
+### Verdict
+
+**Passed; approved by the user 2026-12-21.** The one failing row (the renewal-shape scenario) was fixed in LeanixAdapter.md and re-checked. §7.22 step 2 (the adapter, renewal included) may go to code generation.
