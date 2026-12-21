@@ -20,8 +20,8 @@ use crate::service::{
 use crate::sign_in::{host_ok, jira_host_ok, GITLAB_SCOPES};
 use crate::store::{kind_str, Meta, Row};
 use crate::types::{
-    AccessToken, ConfluenceTokenAccess, JiraAccess, JiraCredentialMethod, MailPasswordKind,
-    JIRA_OAUTH_SCOPES,
+    AccessToken, ConfluenceTokenAccess, JiraAccess, JiraCredentialMethod, LeanixAccess,
+    MailPasswordKind, JIRA_OAUTH_SCOPES,
 };
 
 /// Mail password or app password length, and a pasted token's: 1–1024 bytes UTF-8.
@@ -404,6 +404,94 @@ impl IdentityService {
         Ok(credential)
     }
 
+    /// Keeps the address of a LeanIX workspace the LeanIX Adapter has signed in to and checked. No
+    /// secret-store item is written: a LeanIX credential has no secret (ADR-149). The same address
+    /// again updates the row in place and clears its needing-sign-in mark.
+    // spec: ordin-desktop/components/IdentityAndCredentials#ID-LX-5
+    pub async fn save_leanix_address(
+        &self,
+        host: &str,
+        workspace: &str,
+    ) -> Result<Credential, CredError> {
+        if self.inner.program != Program::Desktop {
+            return fail(code::FLOW_NOT_OFFERED);
+        }
+        if !leanix_host_ok(host) || !leanix_workspace_ok(workspace) {
+            return fail(code::URL_INVALID);
+        }
+        let label = format!("{host}/{workspace}");
+        let leanix: Vec<Row> = self
+            .inner
+            .active()
+            .into_iter()
+            .filter(|r| r.credential.kind == CredentialKind::Leanix)
+            .collect();
+        if leanix.iter().any(|r| r.credential.account_label != label) {
+            return fail(code::DUPLICATE);
+        }
+        let meta = Meta {
+            provider_host: host.to_owned(),
+            scopes: Vec::new(),
+            needs_sign_in: false,
+            refused_at: None,
+            last_error_code: None,
+            display_name: Some(workspace.to_owned()),
+        };
+        let (row, is_new) = match leanix.into_iter().next() {
+            Some(existing) => {
+                let mut row = existing;
+                row.credential.refreshed_at = Some(Timestamp::now());
+                row.meta = meta;
+                (row, false)
+            }
+            None => (
+                new_row(
+                    CredentialId::new(),
+                    CredentialKind::Leanix,
+                    label,
+                    Timestamp::now(),
+                    None,
+                    meta,
+                ),
+                true,
+            ),
+        };
+        let credential = self.inner.persist_without_secret(row, is_new).await?;
+        log_completed(&credential, "leanix_sign_in_window");
+        Ok(credential)
+    }
+
+    /// The single active LeanIX credential; Ok(None) when there is none; `CRED_SIGN_IN_REQUIRED`
+    /// while it is marked as needing sign-in. Reads memory only.
+    // spec: ordin-desktop/components/IdentityAndCredentials#ID-LX-6
+    pub async fn leanix_access(&self) -> Result<Option<LeanixAccess>, CredError> {
+        match self.leanix_row()? {
+            Some(row) if row.meta.needs_sign_in => fail(code::SIGN_IN_REQUIRED),
+            Some(row) => Ok(Some(leanix_of(&row))),
+            None => Ok(None),
+        }
+    }
+
+    /// The kept LeanIX address whether or not it needs sign-in; Ok(None) when there is none.
+    // spec: ordin-desktop/components/IdentityAndCredentials#ID-LX-6
+    pub async fn leanix_address(&self) -> Result<Option<LeanixAccess>, CredError> {
+        Ok(self.leanix_row()?.as_ref().map(leanix_of))
+    }
+
+    fn leanix_row(&self) -> Result<Option<Row>, CredError> {
+        let mut rows: Vec<Row> = self
+            .inner
+            .active()
+            .into_iter()
+            .filter(|r| r.credential.kind == CredentialKind::Leanix)
+            .collect();
+        match rows.len() {
+            0 => Ok(None),
+            1 => Ok(Some(rows.remove(0))),
+            _ => fail(code::AMBIGUOUS),
+        }
+    }
+
     /// The person's single active Jira credential. Ok(None) when no Jira credential exists.
     pub async fn jira_access(&self) -> Result<Option<JiraAccess>, CredError> {
         let row = match self.inner.select(CredentialKind::Jira, None) {
@@ -615,6 +703,37 @@ impl IdentityService {
         let text =
             String::from_utf8(bytes.to_vec()).or_else(|_| fail(code::SECRET_STORE_CORRUPT))?;
         Ok(Some(SecretString::new(text)))
+    }
+}
+
+/// ID-LX-5: `^[a-z0-9][a-z0-9-]{0,62}\.leanix\.net$`.
+fn leanix_host_ok(host: &str) -> bool {
+    let Some(label) = host.strip_suffix(".leanix.net") else {
+        return false;
+    };
+    let bytes = label.as_bytes();
+    (1..=63).contains(&bytes.len())
+        && (bytes[0].is_ascii_lowercase() || bytes[0].is_ascii_digit())
+        && bytes
+            .iter()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
+}
+
+/// ID-LX-5: `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`.
+fn leanix_workspace_ok(workspace: &str) -> bool {
+    let bytes = workspace.as_bytes();
+    (1..=64).contains(&bytes.len())
+        && bytes[0].is_ascii_alphanumeric()
+        && bytes
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || *b == b'_' || *b == b'-')
+}
+
+fn leanix_of(row: &Row) -> LeanixAccess {
+    LeanixAccess {
+        credential_id: row.credential.id,
+        host: row.meta.provider_host.clone(),
+        workspace: row.meta.display_name.clone().unwrap_or_default(),
     }
 }
 

@@ -4,6 +4,7 @@
 
 mod error_table;
 mod harness;
+mod leanix;
 mod obs_password;
 mod registry;
 mod scenarios;

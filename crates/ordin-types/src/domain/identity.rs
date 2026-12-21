@@ -179,6 +179,7 @@ pub struct Credential {
 /// so the Project Service can push to GitLab remotes over HTTPS with a keychain token.
 /// `Jira` (amended January 2026, ADR-106): one Jira Cloud credential per person, by the person's own API token
 /// or by Atlassian OAuth; desktop only (IdentityAndCredentials.md amendment, `JiraAccess`).
+/// `Leanix` (ADR-148, ADR-149): one LeanIX workspace address per person, with no secret; desktop only.
 pub enum CredentialKind {
     Github,
     Gitlab,
@@ -191,6 +192,8 @@ pub enum CredentialKind {
     MailServerPassword,
     MailServerAppPassword,
     Jira,
+    // spec: ordin-desktop/components/IdentityAndCredentials#ID-LX-1
+    Leanix,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

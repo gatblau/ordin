@@ -68,6 +68,39 @@ ALTER TABLE credential_meta_v2 RENAME TO credential_meta;
 CREATE UNIQUE INDEX credentials_active_kind_label ON credentials(kind, account_label) WHERE state = 'active';
 "#;
 
+/// Step 3 (ID-LX-5, added 2026-12-21): the kind `CHECK` widened by `leanix`, the same widening rebuild
+/// as step 2 under DatabaseMigrations rule 12a; every row is kept.
+// spec: ordin-desktop/components/IdentityAndCredentials#ID-LX-5
+pub(crate) const MIGRATION_3_SQL: &str = r#"CREATE TABLE credentials_v3 (
+    id            TEXT PRIMARY KEY CHECK (length(id) = 36),
+    kind          TEXT NOT NULL CHECK (kind IN ('github','oidc','slack','confluence','microsoft','google',
+                     'mail_server_single_sign_on','mail_server_password','mail_server_app_password','gitlab','jira',
+                     'leanix')),
+    account_label TEXT NOT NULL CHECK (length(account_label) BETWEEN 1 AND 254),
+    keychain_ref  TEXT NOT NULL CHECK (length(keychain_ref) BETWEEN 1 AND 255),
+    expires_at    TEXT,
+    state         TEXT NOT NULL CHECK (state IN ('active','revoked')),
+    created_at    TEXT NOT NULL,
+    refreshed_at  TEXT
+);
+CREATE TABLE credential_meta_v3 (
+    credential_id   TEXT PRIMARY KEY REFERENCES credentials_v3(id) ON DELETE CASCADE,
+    provider_host   TEXT NOT NULL CHECK (length(provider_host) BETWEEN 1 AND 255),
+    scopes          TEXT NOT NULL DEFAULT '[]',
+    needs_sign_in   INTEGER NOT NULL DEFAULT 0 CHECK (needs_sign_in IN (0,1)),
+    refused_at      TEXT,
+    last_error_code TEXT CHECK (last_error_code IS NULL OR length(last_error_code) <= 64),
+    display_name    TEXT CHECK (display_name IS NULL OR length(display_name) BETWEEN 1 AND 254)
+);
+INSERT INTO credentials_v3 SELECT id, kind, account_label, keychain_ref, expires_at, state, created_at, refreshed_at FROM credentials;
+INSERT INTO credential_meta_v3 SELECT credential_id, provider_host, scopes, needs_sign_in, refused_at, last_error_code, display_name FROM credential_meta;
+DROP TABLE credential_meta;
+DROP TABLE credentials;
+ALTER TABLE credentials_v3 RENAME TO credentials;
+ALTER TABLE credential_meta_v3 RENAME TO credential_meta;
+CREATE UNIQUE INDEX credentials_active_kind_label ON credentials(kind, account_label) WHERE state = 'active';
+"#;
+
 /// The non-secret sign-in health of one credential (`credential_meta`).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Meta {
@@ -99,6 +132,7 @@ pub(crate) fn kind_str(kind: CredentialKind) -> &'static str {
         CredentialKind::MailServerPassword => "mail_server_password",
         CredentialKind::MailServerAppPassword => "mail_server_app_password",
         CredentialKind::Jira => "jira",
+        CredentialKind::Leanix => "leanix",
     }
 }
 

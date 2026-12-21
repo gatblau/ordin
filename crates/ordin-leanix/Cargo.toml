@@ -1,0 +1,40 @@
+[package]
+name = "ordin-leanix"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# `FakeSignInWindow`, the API base-address override and the test clock, for this crate's tests and
+# the LeanIX Service's. Never enabled outside `[dev-dependencies]`.
+test-support = []
+
+[dependencies]
+ordin-types = { workspace = true }
+ordin-identity = { workspace = true }
+# `SignInWindow` is an `#[async_trait::async_trait]` trait (Public Interface).
+async-trait = { workspace = true }
+# base64url of the pass's middle segment, to read its `exp` (Internal Logic §5 step 5).
+base64 = { workspace = true }
+# A lifecycle phase's `startDate`, and the HTTP date of a `Retry-After`.
+chrono = { workspace = true }
+reqwest = { workspace = true }
+# The pass and the renewal pass are held as `SecretString` (Security).
+secrecy = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+url = { workspace = true }
+# Random bytes for the back-off jitter (UUIDv4).
+uuid = { workspace = true }
+
+[dev-dependencies]
+ordin-leanix = { path = ".", features = ["test-support"] }
+# LeanIX stand-in on loopback (plan 45, Phase 3).
+wiremock = { workspace = true }
+# A real SQLite file for the Identity Service's pool in the integration tests.
+sqlx = { workspace = true }
+tracing-subscriber = { workspace = true }

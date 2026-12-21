@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["crates/*", "apps/desktop", "apps/server", "apps/hook"]
-exclude = ["memory", "sandbox", "crates/ordin-projects/tests/fixtures", "crates/ordin-leanix", "third_party/fastembed"]
+exclude = ["memory", "sandbox", "crates/ordin-projects/tests/fixtures", "third_party/fastembed"]
 
 [workspace.package]
 edition = "2021"
@@ -26,6 +26,7 @@ ordin-format-plugins = { path = "crates/ordin-format-plugins" }
 ordin-resolver = { path = "crates/ordin-resolver" }
 ordin-sharepoint = { path = "crates/ordin-sharepoint" }
 ordin-jira = { path = "crates/ordin-jira" }
+ordin-leanix = { path = "crates/ordin-leanix" }
 ordin-knowledge-query-client = { path = "crates/ordin-knowledge-query-client" }
 ordin-hosted-agent-adapter = { path = "crates/ordin-hosted-agent-adapter" }
 ordin-slack-thread-adapter = { path = "crates/ordin-slack-thread-adapter" }

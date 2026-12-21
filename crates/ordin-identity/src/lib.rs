@@ -35,9 +35,9 @@ pub use secret::{SecretBackendKind, SecretName, SecretStore, SecretString};
 pub use service::IdentityService;
 pub use types::{
     AccessToken, ClientCertificateView, ConfluenceTokenAccess, CredentialView, DesktopKeyStore,
-    JiraAccess, JiraCredentialMethod, MailPasswordKind, PersonProfile, ProviderConfig,
-    RefreshReport, ServerSecrets, SignInChallenge, SignInChallengeId, SignInChanged, SignInMethod,
-    SignInRequest, SignInState, JIRA_OAUTH_SCOPES,
+    JiraAccess, JiraCredentialMethod, LeanixAccess, MailPasswordKind, PersonProfile,
+    ProviderConfig, RefreshReport, ServerSecrets, SignInChallenge, SignInChallengeId,
+    SignInChanged, SignInMethod, SignInRequest, SignInState, JIRA_OAUTH_SCOPES,
 };
 
 /// The module name under which the program registers this crate's migrations.
@@ -53,4 +53,6 @@ pub const SQLITE_MIGRATIONS: &[(i64, &str, &str)] = &[
     ),
     // step 2: amended January 2026, ADR-106 (a widening rebuild, DatabaseMigrations rule 12a).
     (2, "jira credential kind", store::MIGRATION_2_SQL),
+    // step 3: ID-LX-5, added 2026-12-21 (the same widening rebuild for `leanix`).
+    (3, "leanix credential kind", store::MIGRATION_3_SQL),
 ];

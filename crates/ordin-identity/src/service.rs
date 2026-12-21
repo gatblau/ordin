@@ -230,6 +230,10 @@ impl IdentityService {
         // A.4: an active row whose secret item is missing is marked; a store that cannot answer now
         // leaves the row as it is (the first use reports the store's error).
         for row in rows {
+            // ID-LX-7: a LeanIX credential has no secret, so none is expected.
+            if row.credential.kind == CredentialKind::Leanix {
+                continue;
+            }
             let Ok(name) = SecretName::new(&row.credential.keychain_ref) else {
                 continue;
             };
@@ -640,6 +644,8 @@ impl IdentityService {
             .filter(|r| {
                 !r.meta.needs_sign_in
                     && !is_password_kind(r.credential.kind)
+                    // ID-LX-7: the LeanIX Adapter renews its own pass.
+                    && r.credential.kind != CredentialKind::Leanix
                     && expires_within_margin(r.credential.expires_at)
             })
             .collect();
@@ -667,8 +673,11 @@ impl IdentityService {
         }
         let row = self.inner.row(credential_id)?;
         self.inner.revoke_at_provider(&row).await;
-        let name = SecretName::new(&row.credential.keychain_ref)?;
-        self.inner.secrets.delete(&name).await?;
+        // ID-LX-7: a LeanIX credential has no secret-store item to delete.
+        if row.credential.kind != CredentialKind::Leanix {
+            let name = SecretName::new(&row.credential.keychain_ref)?;
+            self.inner.secrets.delete(&name).await?;
+        }
         store::revoke(pool, credential_id).await?;
         self.inner.forget(credential_id);
         self.inner.publish(&row.credential, SignInState::SignedOut);
@@ -1086,6 +1095,24 @@ impl Inner {
             }
         }
         lock(&self.tokens).remove(&row.credential.id);
+        let mut stored = row.clone();
+        stored.meta.needs_sign_in = false;
+        stored.meta.refused_at = None;
+        self.remember(stored);
+        self.publish(&row.credential, SignInState::SignedIn);
+        Ok(row.credential)
+    }
+}
+
+impl Inner {
+    /// ID-LX-5: the rows of a credential that has no secret, in one transaction; nothing is written to
+    /// the secret store. Clears the needing-sign-in mark and publishes `SignedIn`.
+    pub(crate) async fn persist_without_secret(
+        &self,
+        row: Row,
+        is_new: bool,
+    ) -> Result<Credential, CredError> {
+        store::upsert(self.pool()?, &row, is_new).await?;
         let mut stored = row.clone();
         stored.meta.needs_sign_in = false;
         stored.meta.refused_at = None;
