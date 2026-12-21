@@ -10787,12 +10787,13 @@ Feature: LeanIX screens (SM-LX-1 to SM-LX-4)
 
 **Gaps:** None.
 
-## Amendment 2026-12-18 — Connecting LeanIX through the sign-in window (SM-LX-5) (ADR-149; Approved)
+## Amendment 2026-12-18 — Connecting LeanIX through the sign-in window (SM-LX-5) (ADR-149; Approved; amended 2026-12-21 by ADR-150, Approved 2026-12-21)
 
-> Approved by the user 2026-12-19. derivedFromHld: 0.99.19. ADR-149; 11 §5.13a (UX-A110, amended). Replaces SM-LX-1. Shown only in builds with `leanix`. SM-LX-2 to SM-LX-4 stand.
+> Approved by the user 2026-12-19; **amended 2026-12-21 (ADR-150; Approved by the user 2026-12-21, derivedFromHld: 0.99.21)**: the first-connect line under the Not connected state and one Gherkin scenario; the sentence about the pass no longer says it is never saved, because the sign-in window keeps it in its own storage. derivedFromHld of the rest: 0.99.19. ADR-149; 11 §5.13a (UX-A110, amended). Replaces SM-LX-1. Shown only in builds with `leanix`. SM-LX-2 to SM-LX-4 stand.
 
 - **SM-LX-5 Settings › LeanIX.** The panel reads `leanix.status` when it opens and after every `leanix.*` command it sends. It has one main action at a time.
-  - **Not connected.** One field, **LeanIX address**, with the placeholder "https://xx-1.leanix.net/AcmeWs/dashboard" and the hint "Copy the address of any LeanIX page you use in your browser." Below it: "Ordin opens LeanIX in a window so you can sign in as you do in your browser. Ordin never shows or saves your LeanIX pass, uses LeanIX only for the tools you allow, and every change waits for your approval." The main action **Connect LeanIX** is enabled once the field is not empty, and calls `leanix.connect { address }`. There is no token field anywhere.
+  - **Not connected.** One field, **LeanIX address**, with the placeholder "https://xx-1.leanix.net/AcmeWs/dashboard" and the hint "Copy the address of any LeanIX page you use in your browser." Below it: "Ordin opens LeanIX in a window so you can sign in as you do in your browser. Ordin never shows your LeanIX pass or gives it to an agent, uses LeanIX only for the tools you allow, and every change waits for your approval." The main action **Connect LeanIX** is enabled once the field is not empty, and calls `leanix.connect { address }`. There is no token field anywhere.
+  - **Before the first connect (ADR-150 decision 4).** In the Not connected state, a second line sits under the hint, so the person reads it before pressing **Connect LeanIX**: "Your organisation may email you that a new app signed in to LeanIX. That's Ordin's sign-in window." It is not shown in the Connected or Needs sign-in state. Ordin does not change the sign-in window's user agent (OrdinDesktop.md DSK-LX-2 step 10). The catalogue text follows the active locale (SA-RECON-03).
   - **Waiting.** While `leanix.connect` or `leanix.sign_in_again` runs, the button reads "Waiting for you to sign in…" and is disabled, with the line "Sign in to LeanIX in the window that opened." The window is the desktop program's (OrdinDesktop.md DSK-LX-2).
   - **Errors** show the registry sentence (EH-LX-1, EH-LX-2): `LEANIX_ADDRESS_INVALID` beside the address field; `LEANIX_SIGN_IN_CANCELLED`, `LEANIX_SIGN_IN_FAILED`, `LEANIX_WINDOW_UNAVAILABLE`, `LEANIX_ALREADY_CONNECTED` and `LEANIX_UNAVAILABLE` under the button. The field keeps what the person typed.
   - **Connected.** The panel shows "Connected to <workspace>" (for example "Connected to AcmeWs") and, in smaller text, the host ("xx-1.leanix.net"), with **Disconnect…** in the panel's ⋯ menu and the **Recent changes** of SM-LX-4. Disconnect asks "Disconnect LeanIX? Agents lose the LeanIX tools until you connect again, and Ordin forgets your LeanIX sign-in on this computer." with **Disconnect** and **Cancel**, then calls `identity.sign_out` and `leanix.disconnect`, which removes the sign-in window's stored sign-in. A `LEANIX_WINDOW_UNAVAILABLE` answer shows its sentence after the panel returns to **Not connected**.
@@ -10810,6 +10811,11 @@ Feature: Connecting LeanIX through the sign-in window (SM-LX-5)
     And the button reads "Waiting for you to sign in…" until it answers
     When leanix.connect answers workspace "AcmeWs" on host "xx-1.leanix.net"
     Then the panel shows "Connected to AcmeWs"
+
+  Scenario: Happy path — before the first connect the panel tells the person about their organisation's email
+    Given Settings › LeanIX with LeanIX not connected
+    Then the panel shows "Your organisation may email you that a new app signed in to LeanIX. That's Ordin's sign-in window." under the hint of "LeanIX address"
+    And when the panel shows "Sign in again" or "Connected to AcmeWs" the line is not shown
 
   Scenario: Edge case — the sign-in has ended
     Given leanix.status answers needs_sign_in true for workspace "AcmeWs"

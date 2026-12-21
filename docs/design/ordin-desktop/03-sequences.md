@@ -2427,7 +2427,7 @@ Failure branches: the person refuses an answer twice → the interview stops wit
 
 ### Sequence: Connect LeanIX and keep its pass fresh (*added in revision 0.99.19, ADR-149*)
 
-**Trigger:** the person presses **Connect LeanIX** with their LeanIX page address, or a LeanIX call finds the pass within five minutes of its end. **Result:** Ordin holds a fresh LeanIX pass in memory and LeanIX shows as connected. **Error posture:** an address that fails the check opens no window; a hidden reload that yields no pass marks LeanIX as needing sign-in, and the window is shown only when the person presses **Sign in again**. How the window reads the pass is settled by a spike (C-115).
+**Trigger:** the person presses **Connect LeanIX** with their LeanIX page address, or a LeanIX call finds the pass within five minutes of its end, or a LeanIX call finds Ordin holding no pass after a restart. **Result:** Ordin holds a fresh LeanIX pass and renewal pass and LeanIX shows as connected. **Error posture:** an address that fails the check opens no window; a renewal that LeanIX refuses marks LeanIX as needing sign-in, and the window is shown only when the person presses **Sign in again**; a renewal that cannot reach LeanIX is tried again by the next call. *Amended in revision 0.99.21 (ADR-150): renewal is a request Ordin sends, not a reload (C-115 settled).*
 
 ```mermaid
 sequenceDiagram
@@ -2444,14 +2444,17 @@ sequenceDiagram
     LA->>LA: check HTTPS, *.leanix.net, workspace segment
     LA->>W: show the LeanIX page
     P->>W: signs in (organisation sign-in included)
-    W-->>LA: pass (Bearer JWT, exp)
+    W-->>LA: pass (Bearer JWT, exp) and renewal pass, from the page
     LA->>LX: one read of the workspace with the pass
     LA->>ID: keep the address (no secret)
     LA-->>UI: connected to the workspace
-    Note over LA,W: later, five minutes before exp
-    LA->>W: reload the page, hidden
-    W-->>LA: new pass, or none within the time limit
-    LA->>ID: none: mark LeanIX as needing sign-in
+    Note over LA,LX: later, five minutes before exp
+    LA->>LX: renewal request with the renewal pass (no window, no cookie)
+    LX-->>LA: new pass and new renewal pass, or a refusal
+    LA->>W: write both passes into the window's page storage
+    LA->>ID: refusal: mark LeanIX as needing sign-in
+    Note over LA,W: after a restart of Ordin
+    LA->>W: load the page hidden and read the stored passes (no sign-in)
 ```
 
 ### Sequence: Change LeanIX with the person's approval (*added in revision 0.99.18, ADR-148*)

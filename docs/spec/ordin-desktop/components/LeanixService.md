@@ -1,8 +1,8 @@
 # SPEC: LeanIX Service
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved by the user 2026-12-19 (added 2026-12-18, ADR-148, decision 124; amended 2026-12-18 for ADR-149, decision 125: sign-in window, check-only run before each Fact Sheet card)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved by the user 2026-12-19 (added 2026-12-18, ADR-148, decision 124; amended 2026-12-18 for ADR-149, decision 125: sign-in window, check-only run before each Fact Sheet card). **Amended 2026-12-21 (ADR-150; Approved by the user 2026-12-21):** two wording changes only, in the `disconnect` row of §8 and in the Security paragraph, to say the adapter holds a pass and a renewal pass and that the window's page storage is where they are kept; no behaviour of this crate changes.
 > **Mode:** greenfield
-> **derivedFromHld:** 0.99.19
+> **derivedFromHld:** 0.99.21
 > **Crate:** `ordin-leanix-service` · **Build phase:** 5 · **Programs:** D · **Build switch:** `leanix`
 > **Dependencies:** LeanIX Adapter, MCP Front, Approval Service, Journal
 
@@ -234,7 +234,7 @@ impl LeanixService {
     pub async fn connect(&self, address: String) -> Result<LeanixWorkspace, LeanixServiceError>;
     /// `leanix.sign_in_again` — opens the LeanIX sign-in window for the kept address (§8).
     pub async fn sign_in_again(&self) -> Result<LeanixWorkspace, LeanixServiceError>;
-    /// `leanix.disconnect` — after the screen's confirmation and `identity.sign_out`: forgets the pass and removes the window's storage.
+    /// `leanix.disconnect` — after the screen's confirmation and `identity.sign_out`: forgets both passes and removes the window's storage.
     pub async fn disconnect(&self) -> Result<(), LeanixServiceError>;
     /// `leanix.set_access` — one agent's permission in one workspace; None removes it.
     pub async fn set_access(&self, ws: WorkspaceId, agent: AgentInstanceId, access: Option<LeanixAccess>) -> Result<(), LeanixServiceError>;
@@ -366,7 +366,7 @@ Had LeanIX refused the check (for example `{"errors":[{"message":"Validation err
 - `status` → `adapter.workspace()`. `needs_sign_in` is true when the credential exists but is marked as needing sign-in (Identity's `leanix_access` answers `CRED_SIGN_IN_REQUIRED`, which the adapter reports as `LEANIX_SIGN_IN_NEEDED`). No network call and no window.
 - `connect` → `LeanixAddress::parse(address)` first (a failure answers `LEANIX_ADDRESS_INVALID` with no window), then `adapter.connect(address)`, which opens the sign-in window and waits up to 10 minutes; success → `registry.tools_changed("leanix")`, append `leanix.connected` (host and workspace name only). The address is not sensitive input; the pass never reaches this crate.
 - `sign_in_again` → `adapter.sign_in_again()`; success → `tools_changed`, append `leanix.signed_in_again` (host only). This is the only path, beside `connect`, that shows the window.
-- `disconnect` → Identity sign-out of the `leanix` credential (through the program's existing `identity.sign_out`, called by the screen), then `adapter.forget_session()`, which drops the pass and removes the window's browser storage, then `tools_changed`. A `LEANIX_WINDOW_UNAVAILABLE` from `forget_session` is returned after the credential is already gone, so the screen can say the window's storage could not be removed. Grants and change rows stay.
+- `disconnect` → Identity sign-out of the `leanix` credential (through the program's existing `identity.sign_out`, called by the screen), then `adapter.forget_session()`, which drops the pass and the renewal pass and removes the window's browser storage (the only other place they are kept, ADR-150), then `tools_changed`. A `LEANIX_WINDOW_UNAVAILABLE` from `forget_session` is returned after the credential is already gone, so the screen can say the window's storage could not be removed. Grants and change rows stay.
 - `set_access` → upsert or delete `leanix_grants`; `tools_changed`; append `leanix.access_set` (`agent_instance_id`, `access`).
 - `workspace_removed` → in one transaction delete the workspace's `leanix_grants` and `leanix_changes` rows; a change already being sent finishes, its external action stays in the journal, and §7's update of the deleted row changes nothing.
 - `changes` → page of 100, newest first; cursor base64 of `(asked_at, id)` ≤ 1,024 chars; malformed → `SRV_BAD_CURSOR`.
@@ -526,7 +526,7 @@ Feature: LeanIX Service
 ## Performance / Security / Observability
 
 - **Performance:** `offer` answers in ≤ 50 ms p95 (one local lookup; `adapter.workspace()` makes no network call). Building a card makes at most 22 LeanIX reads (20 relation targets, the Fact Sheet twice) and one check-only run. A tool call adds ≤ 30 ms p95 to the adapter's time.
-- **Security:** an agent reaches only the tools its permission in the session's workspace allows; changes are applied only from an approval the person pressed; a card cannot be turned off by a package, a workflow or a rule. Every write is an external action sent once. Nothing from LeanIX is followed as an instruction; GraphQL error text is shown as LeanIX's words. The LeanIX pass never reaches this crate (the adapter holds it in memory); no log, table or tool result of this crate holds it. Change bodies may hold workspace data and stay in the local database like other journal content.
+- **Security:** an agent reaches only the tools its permission in the session's workspace allows; changes are applied only from an approval the person pressed; a card cannot be turned off by a package, a workflow or a rule. Every write is an external action sent once. Nothing from LeanIX is followed as an instruction; GraphQL error text is shown as LeanIX's words. Neither the LeanIX pass nor the renewal pass reaches this crate (the adapter holds them in memory and writes them back only to the sign-in window's own page storage, ADR-150); no log, table or tool result of this crate holds either. Change bodies may hold workspace data and stay in the local database like other journal content.
 - **Observability:** journal entries `leanix.change_asked`, `leanix.change_check_refused`, `leanix.signed_in_again`, `leanix.change_applied`, `leanix.change_refused`, `leanix.change_rejected`, `leanix.change_expired`, `leanix.change_unknown_outcome`, `leanix.connected`, `leanix.access_set`; log events `leanix_service.started`, `leanix_service.start_refused`, `leanix_service.grant_lookup_failed`, `leanix_service.events_lagged`. Fields are ids, kinds, counts and codes; never a name, value or body.
 
 ## Gaps

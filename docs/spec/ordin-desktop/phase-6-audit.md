@@ -618,3 +618,13 @@ Scope: the files changed for ADR-149; HLD revision 0.99.19. Unchanged and still 
 ### Verdict
 
 **Passed with one gap; approved by the user 2026-12-19**, promoting every amendment above, both rewritten specs and ADR-149 from Draft to Approved. DSK-LX-2 is Approved but must not go to code generation until gap G-DSK-LX-1 is closed by Playbook §7.22 step 1. Every check passes. DSK-LX-2 carries G-DSK-LX-1 and must not be consumed by `codegen` until §7.22 step 1 closes it; every other amendment and both rewritten specs may be promoted from Draft to Approved by the user. ADR-149 awaits the same approval.
+
+### Note 2026-12-21 (ADR-150; HLD 0.99.21; Approved by the user 2026-12-21)
+
+This note changes no verdict above and is not a new audit. The amendments of ADR-150 have not been audited; the user approved them on 2026-12-21; their own Phase 6 pass is still to run, before Playbook §7.22 step 2. Where the audit above names ids and gaps that ADR-150 changes:
+
+- **G-DSK-LX-1** (the row *Gaps* and the verdict) is closed in OrdinDesktop.md DSK-LX-2 by the spike of 2026-12-19 to 2026-12-21, and DSK-LX-2 is no longer held back from `codegen` for it. A smaller gap, G-DSK-LX-2 (the reserved host name and fragment format), does not block it. A new gap, **G-LX-1** (the values and required headers of the renewal request), is open in LeanixAdapter.md §5 step 2 and closes at Playbook §7.22 step 2a.
+- **SA-LX-1 to SA-LX-11** (the row *Assumptions complete*) become SA-LX-1 to SA-LX-12: SA-LX-2 and SA-LX-10 amended, SA-LX-9 and SA-LX-11 held, SA-LX-12 added.
+- The rows that say the pass is "in memory only" (*Every entity has a complete data model*, *Security per entry point*) no longer hold as written: the adapter also writes both passes back to the sign-in window's own page storage (ADR-150 decision 2).
+- The row *No LeanIX API token, `apitoken`, `-svc` host or `mtm` exchange left* no longer holds as written: LeanixAdapter.md names `/services/mtm/v1/oauth2/token` as the renewal request's path (SA-LX-12). It is the page's own renewal request, not the API-token exchange of ADR-148 decision 1, which stays withdrawn.
+- The two rows that name the earlier renewal step (*Every action has inputs, outputs, steps and errors*, and *Performance targets*) refer to the step that LeanixAdapter.md §5 now replaces with renewal by request.

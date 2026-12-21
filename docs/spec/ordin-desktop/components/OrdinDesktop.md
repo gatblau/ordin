@@ -4117,17 +4117,22 @@ Feature: LeanIX wiring (DSK-LX-1)
 
 **Gaps:** None.
 
-## Amendment 2026-12-18 — The LeanIX sign-in window (DSK-LX-2) (ADR-149; Approved)
+## Amendment 2026-12-18 — The LeanIX sign-in window (DSK-LX-2) (ADR-149; Approved; amended 2026-12-21 by ADR-150, Approved 2026-12-21)
 
-> Approved by the user 2026-12-19. derivedFromHld: 0.99.19. ADR-149; LeanixAdapter.md `SignInWindow`. Amends DSK-LX-1 step 1. **Not consumable by `codegen` until Gap G-DSK-LX-1 is closed by Playbook §7.22 step 1.**
+> Approved by the user 2026-12-19; **amended 2026-12-21 (ADR-150; Approved by the user 2026-12-21)**. derivedFromHld: 0.99.21. ADR-149, ADR-150; LeanixAdapter.md `SignInWindow`. Amends DSK-LX-1 step 1. The amendment replaces the earlier reload-based method of the window with `read_stored` and `store_passes`, states the way chosen for each system and closes Gap G-DSK-LX-1 with the outcome of the spike of 2026-12-19 to 2026-12-21 (macOS against the live LeanIX page; Windows against a stand-in page). One new Gap, G-DSK-LX-2, is smaller and does not block `codegen`.
 
 - **DSK-LX-2** With Cargo feature `leanix`, the desktop program implements `ordin_leanix::SignInWindow` and passes it to `LeanixAdapter::new` in `LeanixAdapterDeps.window` (DSK-LX-1 step 1 now builds the adapter with Identity, this window and the shared HTTP client). The implementation:
-  1. Makes at most one window, label `leanix-sign-in`, with `WebviewWindowBuilder` as the main window is made (Internal Logic step 6), pointed at the `page_url` the adapter passes. Title "Sign in to LeanIX", 900 × 720, centred on the main window. No Tauri command and no `ordin` IPC is offered to this window: the window's label is in no capability file, so the LeanIX page can call nothing in ordin.
-  2. Keeps the window's browser storage apart from the main window's and keeps it across restarts, so the organisation sign-in can outlast a restart (ADR-149 decision 3).
-  3. `sign_in`: shows and focuses the window; answers the first pass read from the loaded page (G-DSK-LX-1), then closes the window; answers `ClosedByPerson` when the person closes it, `TimedOut` after the timeout (and closes it), `Unavailable` when the window cannot be made or the page does not load.
-  4. `reload_hidden`: loads the page in the window with it never shown (made hidden, or kept hidden when it exists); answers the first new pass, `TimedOut` after the timeout, `Unavailable` as above. It never shows or focuses the window, whatever the page does, organisation sign-in pages included.
-  5. `clear_storage`: closes the window when open and removes its browser storage; a failure → `Unavailable`.
-  6. Never logs, stores or sends anywhere the pass it reads; hands it to the adapter as `CapturedPass` and keeps no copy.
+  1. Makes at most one window, label `leanix-sign-in`, with `WebviewWindowBuilder` as the main window is made (Internal Logic step 6), pointed at the `page_url` the adapter passes. Title "Sign in to LeanIX", 900 × 720, centred on the main window. No Tauri command and no `ordin` IPC is offered to this window: the window's label is in no capability file, so the LeanIX page can call nothing in ordin (on Windows the web view refuses Tauri IPC from the remote LeanIX page in any case, which is why step 3 reports by navigation).
+  2. **Storage kept apart.** The window is built with its own web-view profile, `profile_identifier` set to a fixed 16-byte value of ordin's, so its storage is separate from the main window's. The storage survives a restart of ordin, so the passes of §5 can be read again (ADR-150 decision 2). The storage is removed with `AppHandle::remove_profile` (step 8).
+  3. **How the window reads the pass (macOS WKWebView and Windows WebView2, the same method).** The window adds an initialisation script to the page (`initialization_script`). The script reads the pass from the `authorization: Bearer` header of the page's own `fetch` and XHR requests, and reads both stored passes from the page's `localStorage` under the keys `lxAccessToken:<workspace>` (the pass; claims `exp`, `instanceUrl`, `iss`, `jti`, `lxTokenType`, `principal`, `region`, `sub`; life 3,600 s) and `lxRefreshToken:<workspace>` (the renewal pass; claims `exp`, `iss`, `jti`, `lxTokenType`; life 1,209,600 s straight after sign-in and 86,400 s after each renewal), where `<workspace>` is the workspace name of the address. The script reports what it read by navigating the window to a reserved address on a host ending in `.invalid` (G-DSK-LX-2), with the values in the fragment. The window's `on_navigation` handler reads the fragment and cancels the navigation, so the page never leaves LeanIX and no request is made. The values are not logged.
+  4. `sign_in`: shows and focuses the window; answers `CapturedPasses` when both the pass and the renewal pass have been read from the loaded page, then closes the window; answers `ClosedByPerson` when the person closes it, `TimedOut` after the timeout (and closes it), `Unavailable` when the window cannot be made or the page does not load.
+  5. `read_stored`: loads the page in the window with it never shown (made hidden, or kept hidden when it exists) and answers the two passes the page has stored, read as in step 3. It answers `TimedOut` after the timeout and `Unavailable` as above, and also `Unavailable` when the page holds no stored passes (the storage was removed or the page signed itself out). It never shows or focuses the window, whatever the page does, organisation sign-in pages included. It does not reload to renew: a reload does not renew the pass.
+  6. `store_passes`: with the window hidden, runs a script in the page that writes the pass under `lxAccessToken:<workspace>` and the renewal pass under `lxRefreshToken:<workspace>` in the page's `localStorage`, the two keys of step 3. It answers `Ok(())` once the script has read both entries back unchanged; a window that cannot be made or a script that cannot run → `Unavailable`; the timeout → `TimedOut`. The values are never logged and the script is built by the program with the values escaped as JSON string literals, never by joining text.
+  7. **Showing the sign-in navigates, never reloads.** After a sign-out, LeanIX leaves the window on its blank sign-out page; `sign_in` therefore navigates the window to the `page_url` and does not reload the current page.
+  8. `clear_storage`: closes the window when open and removes its web-view profile with `AppHandle::remove_profile`; a failure → `Unavailable`. Removal is retried up to 5 times, 3 s apart, because on Windows a lock from a web-view helper process may not yet be released.
+  9. **Windows lock.** WebView2 helper processes left by a program that did not close its windows keep the profile locked, and the next start fails with error 0x800700AA ("The requested resource is in use"). The program closes the LeanIX window when it shuts down. Creating the window is retried up to 5 times, 3 s apart; after the fifth failure the call answers `Unavailable`.
+  10. **User agent.** The program never changes the window's user agent. The first sign-in in the window's fresh storage may make the person's organisation email them about a sign-in from a new device, because the fresh storage holds no device cookie; Settings › LeanIX tells the person (ScreensModule.md SM-LX-5).
+  11. Never logs, stores or sends anywhere the passes it reads, apart from step 6 and the adapter's cache; hands them to the adapter as `CapturedPasses` and keeps no copy.
 
 ```gherkin
 Feature: The LeanIX sign-in window (DSK-LX-2)
@@ -4136,11 +4141,32 @@ Feature: The LeanIX sign-in window (DSK-LX-2)
     Given a desktop built with leanix
     When the adapter calls sign_in with "https://xx-1.leanix.net/AcmeWs/"
     Then a window labelled "leanix-sign-in" is shown at that address
-    And after the page yields a pass the window is closed and the pass is answered
+    And after the page holds both passes the window is closed and the passes are answered
 
-  Scenario: Edge case — a hidden reload is never shown
-    When the adapter calls reload_hidden
+  Scenario: Happy path — the passes are read from the page's storage and reported by navigation
+    Given the page's local storage holds "lxAccessToken:AcmeWs" and "lxRefreshToken:AcmeWs"
+    When the initialisation script runs
+    Then the window's on_navigation handler receives a navigation to the reserved address
+    And the navigation is cancelled and the page stays on LeanIX
+
+  Scenario: Edge case — a stored read is never shown
+    When the adapter calls read_stored
     Then the window "leanix-sign-in" is never visible during the call
+
+  Scenario: Happy path — written passes are read back after a restart
+    When the adapter calls store_passes with a pass and a renewal pass and the program restarts
+    And the adapter calls read_stored
+    Then the same pass and renewal pass are answered and no sign-in is asked
+
+  Scenario: Edge case — the window with no stored passes answers Unavailable
+    Given the page's local storage holds neither key
+    When the adapter calls read_stored
+    Then the result is Unavailable
+
+  Scenario: Edge case — sign-in after a sign-out navigates and does not reload
+    Given the window is on LeanIX's sign-out page
+    When the adapter calls sign_in
+    Then the window navigates to "https://xx-1.leanix.net/AcmeWs/"
 
   Scenario: Error path — the LeanIX page cannot call ordin
     Given the window "leanix-sign-in" is open
@@ -4150,8 +4176,23 @@ Feature: The LeanIX sign-in window (DSK-LX-2)
   Scenario: Happy path — disconnecting removes the stored sign-in
     When the adapter calls clear_storage and then sign_in
     Then the LeanIX page asks the person to sign in again
+
+  Scenario: Edge case — on Windows a locked profile is retried
+    Given creating the window fails 3 times with "The requested resource is in use"
+    When the adapter calls read_stored
+    Then window creation is attempted 4 times, 3 s apart, and the fourth succeeds
+
+  Scenario: Error path — the program never changes the user agent
+    When the window is made
+    Then no user agent is set on it
+
+  Scenario: Edge case — the window is closed at shutdown
+    Given the window "leanix-sign-in" exists
+    When the program shuts down
+    Then the window is closed before the program exits
 ```
 
 ### Gaps
 
-- **G-DSK-LX-1 — How the window reads the pass, and whether the window behaves the same on macOS and Windows.** Unverified (SA-LX-10, C-115). Candidates: the `authorization` header of the page's own requests to `/services/`; the page's own storage; a script the window runs in the page. Also unverified: whether a never-shown window loads the page and runs the organisation sign-in redirect on both system web views, and how each web view keeps one window's storage apart from the main window's and removes it. Settled by Playbook §7.22 step 1 (spike, macOS and Windows), whose outcome amends this item before §7.22 step 2. The adapter's contract does not depend on the answer.
+- **G-DSK-LX-1 — Closed 2026-12-21 (ADR-150).** How the window reads the pass, and whether the window behaves the same on macOS and Windows. Outcome of the spike of 2026-12-19 to 2026-12-21 (SA-LX-10, C-115): an initialisation script reads the pass from the page's own `fetch` and XHR `authorization: Bearer` headers and from `localStorage`, and reports by navigating to a reserved `.invalid` address that `on_navigation` reads and cancels; it works on macOS against the live page and on Windows against a stand-in page. A separate profile keeps storage apart, survives a restart and is removed with `AppHandle::remove_profile`. A reload of the page does not renew the pass, so steps 3 to 9 above replace the earlier reload-based method.
+- **G-DSK-LX-2 — The reserved host name and the fragment format of the report.** The method of step 3 needs a navigation address on a host ending in `.invalid` and a fragment that carries the values. The exact host name and the fragment's layout are chosen when DSK-LX-2 is built and are not given here; any name ending in `.invalid` works, because the window cancels the navigation before any name lookup. Not blocking: the choice changes no other spec.

@@ -1620,9 +1620,9 @@ The rows of ID-LX-2 are replaced by those of ID-LX-5 below.
 
 **Gaps:** None.
 
-## Amendment 2026-12-18 — LeanIX address kept with no secret (ID-LX-5 to ID-LX-8) (ADR-149; Approved)
+## Amendment 2026-12-18 — LeanIX address kept with no secret (ID-LX-5 to ID-LX-8) (ADR-149; Approved; ID-LX-7 and ID-LX-8 amended 2026-12-21 by ADR-150, Approved 2026-12-21)
 
-> Approved by the user 2026-12-19. derivedFromHld: 0.99.19. ADR-149 (supersedes ADR-148 decision 1). Replaces ID-LX-2 and ID-LX-3 and amends ID-LX-4. ID-LX-1 (`CredentialKind::Leanix`, desktop only, one active LeanIX credential per person) stands.
+> Approved by the user 2026-12-19; **ID-LX-7 and ID-LX-8 amended 2026-12-21 (ADR-150; Approved by the user 2026-12-21)**: wording only, derivedFromHld: 0.99.21; Identity still keeps only the address and no secret. derivedFromHld of the rest: 0.99.19. ADR-149 (supersedes ADR-148 decision 1). Replaces ID-LX-2 and ID-LX-3 and amends ID-LX-4. ID-LX-1 (`CredentialKind::Leanix`, desktop only, one active LeanIX credential per person) stands.
 
 - **ID-LX-5 `save_leanix_address`.** `pub async fn save_leanix_address(&self, host: &str, workspace: &str) -> Result<Credential, CredError>` keeps the address of a LeanIX workspace the LeanIX Adapter has signed in to and checked (LeanixAdapter.md §3). It runs in this order:
   1. On a program other than the desktop → `CRED_FLOW_NOT_OFFERED`.
@@ -1638,11 +1638,11 @@ The rows of ID-LX-2 are replaced by those of ID-LX-5 below.
   Both read the in-memory map; neither reads the secret store.
 - **ID-LX-7 A credential with no secret.** For kind `leanix` only:
   - Start-up step A.4 (a missing secret item marks the row `CRED_KEYCHAIN_MISSING`) skips the row, because none is expected.
-  - `refresh_due` skips the row: there is no token for Identity to refresh; the LeanIX Adapter renews the LeanIX pass itself.
+  - `refresh_due` skips the row: there is no token for Identity to refresh; the LeanIX Adapter renews the LeanIX pass itself, by its own renewal request with the renewal pass (ADR-150).
   - `sign_out` deletes the row and its `credential_meta`, and deletes no secret-store item.
 
   No LeanIX code was built under ID-LX-2, so no row with a LeanIX secret exists to migrate.
-- **ID-LX-8 Unchanged methods serve LeanIX (amends ID-LX-4).** `report_refused(credential_id, "LEANIX_SIGN_IN_NEEDED")` marks the credential as needing sign-in when the adapter's hidden renewal yields no pass or LeanIX answers 401 twice. `sign_out(credential_id)` serves LeanIX unchanged. *Who calls each public item* gains the LeanIX Adapter for `leanix_access`, `leanix_address`, `save_leanix_address` and `report_refused`. **Settings › Sign-ins** lists the LeanIX credential under the workspace name, and **Sign out** removes it. The LeanIX pass never reaches Identity, so nothing about it is stored, logged or published here. The nine `identity.*` commands stay nine.
+- **ID-LX-8 Unchanged methods serve LeanIX (amends ID-LX-4).** `report_refused(credential_id, "LEANIX_SIGN_IN_NEEDED")` marks the credential as needing sign-in when LeanIX refuses the adapter's renewal request or the adapter cannot read the stored passes, or LeanIX answers 401 twice. `sign_out(credential_id)` serves LeanIX unchanged. *Who calls each public item* gains the LeanIX Adapter for `leanix_access`, `leanix_address`, `save_leanix_address` and `report_refused`. **Settings › Sign-ins** lists the LeanIX credential under the workspace name, and **Sign out** removes it. Neither the LeanIX pass nor the renewal pass reaches Identity, so nothing about them is stored, logged or published here (the adapter keeps them in memory and in the sign-in window's own page storage, ADR-150). The nine `identity.*` commands stay nine.
 
 ### Error Table (rows added)
 

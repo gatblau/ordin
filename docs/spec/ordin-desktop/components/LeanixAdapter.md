@@ -1,8 +1,8 @@
 # SPEC: LeanIX Adapter
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved by the user 2026-12-19 (added 2026-12-18, ADR-148, decision 124; rewritten 2026-12-18 for ADR-149, decision 125: sign-in window, check-only runs)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved by the user 2026-12-19 (added 2026-12-18, ADR-148, decision 124; rewritten 2026-12-18 for ADR-149, decision 125: sign-in window, check-only runs). **Amended 2026-12-21 (ADR-150, decision 127; Approved by the user 2026-12-21):** the pass is renewed by a request Ordin sends itself with the renewal pass, not by reloading the page; this changes Purpose, Approach, the Constants table, `SignInWindow`, Internal Logic §1, §3, §4, §5 and §8, the Data Model, the Error Table, the Gherkin, Performance / Security / Observability and Gaps. Every other section stands as Approved.
 > **Mode:** greenfield
-> **derivedFromHld:** 0.99.19
+> **derivedFromHld:** 0.99.21
 > **Crate:** `ordin-leanix` · **Build phase:** 2 · **Programs:** D · **Build switch:** `leanix`
 > **Dependencies:** Identity and Credentials
 
@@ -21,11 +21,11 @@
 
 ## Purpose
 
-The LeanIX Adapter is ordin's typed client for one LeanIX workspace (ADR-148), reached with the pass of the person's own sign-in in the LeanIX sign-in window (ADR-149). It checks the LeanIX page address the person gives, opens the sign-in window through an interface the desktop program implements, takes the LeanIX pass the loaded page uses, and holds that pass in memory only. Five minutes before the pass ends it reloads the LeanIX page in the hidden window and takes the new pass; when that yields no pass it marks LeanIX as needing sign-in and never shows the window by itself. It reads the workspace's data model, reads one Fact Sheet and pages through Fact Sheets of a type, sends a Fact Sheet change as a check-only run, and creates or updates a Fact Sheet with a list of patches. It also lists report bookmarks, reads one bookmark, and creates a bookmark from a body the caller supplies. It hands the address, never a secret, to Identity to keep. It owns nothing but the calls: it keeps no tables, offers no tools and asks no approval. The LeanIX Service owns those (LeanixService.md). A write is sent at most once. When its outcome cannot be known, the adapter says so and never sends it again.
+The LeanIX Adapter is ordin's typed client for one LeanIX workspace (ADR-148), reached with the pass of the person's own sign-in in the LeanIX sign-in window (ADR-149). It checks the LeanIX page address the person gives, opens the sign-in window through an interface the desktop program implements, takes the LeanIX pass and the **renewal pass** the loaded page keeps (ADR-150), and holds both in memory as secrets. Five minutes before the pass ends it sends LeanIX the page's own renewal request with the renewal pass, takes the new pass and the new renewal pass, and writes both back into the window's page storage so a restart of Ordin can read them again without a sign-in; when LeanIX refuses the renewal it marks LeanIX as needing sign-in and never shows the window by itself. It reads the workspace's data model, reads one Fact Sheet and pages through Fact Sheets of a type, sends a Fact Sheet change as a check-only run, and creates or updates a Fact Sheet with a list of patches. It also lists report bookmarks, reads one bookmark, and creates a bookmark from a body the caller supplies. It hands the address, never a secret, to Identity to keep; the only other place a pass is kept is the sign-in window's own page storage (ADR-150 decision 2). It owns nothing but the calls: it keeps no tables, offers no tools and asks no approval. The LeanIX Service owns those (LeanixService.md). A write is sent at most once. When its outcome cannot be known, the adapter says so and never sends it again.
 
 ## Approach
 
-A typed HTTPS client over the LeanIX API on the workspace's **shared regional host** (`<region>-<n>.leanix.net`; SA-LX-1). Fact Sheets go through GraphQL (`POST /services/pathfinder/v1/graphql`); bookmarks and the data model through REST under `/services/pathfinder/v1/`. Every request carries `Authorization: Bearer <pass>`. The pass comes from a `SignInWindow`, an interface this crate owns and the desktop program implements with a system web-view window (ADR-100; OrdinDesktop.md DSK-LX-2), so the adapter is tested with a fake window and wiremock and never depends on a web view. Every GraphQL document is a constant compiled into the crate, with GraphQL names spliced in only after they pass the `GRAPHQL_NAME` pattern. No caller text becomes a GraphQL document. Values always travel as GraphQL variables. Check-only documents and apply documents are separate constants: only the check-only documents carry `validateOnly: true`, so an apply request can never be sent as a check and a check can never be read as applied. Patch values are JSON text, built only through `Patch` constructors. Bookmark bodies and the data model stay `serde_json::Value`: their shape is not documented, and ordin never synthesises it (SA-LX-5). Rejected: a free-form GraphQL tool (an agent could send any mutation without the typed approval text); types generated from the workspace's API description (it needs a live workspace at build time); an MCP LeanIX server through the Connection Binder (outside the approval path, as ADR-106 found for Jira); renewing the pass on a timer whether or not LeanIX is used (it reloads the page for nothing and keeps the window busy while the person is away).
+A typed HTTPS client over the LeanIX API on the workspace's **shared regional host** (`<region>-<n>.leanix.net`; SA-LX-1). Fact Sheets go through GraphQL (`POST /services/pathfinder/v1/graphql`); bookmarks and the data model through REST under `/services/pathfinder/v1/`. Every request carries `Authorization: Bearer <pass>`. The passes come from a `SignInWindow`, an interface this crate owns and the desktop program implements with a system web-view window (ADR-100; OrdinDesktop.md DSK-LX-2), so the adapter is tested with a fake window and wiremock and never depends on a web view. The window is used to sign in, to read the stored passes after a restart and to write the renewed passes back; every renewal itself is a request the adapter sends (Internal Logic §5), and the request's shape lives in one function, so a change by LeanIX is a change in one place (R-143). Every GraphQL document is a constant compiled into the crate, with GraphQL names spliced in only after they pass the `GRAPHQL_NAME` pattern. No caller text becomes a GraphQL document. Values always travel as GraphQL variables. Check-only documents and apply documents are separate constants: only the check-only documents carry `validateOnly: true`, so an apply request can never be sent as a check and a check can never be read as applied. Patch values are JSON text, built only through `Patch` constructors. Bookmark bodies and the data model stay `serde_json::Value`: their shape is not documented, and ordin never synthesises it (SA-LX-5). Rejected: a free-form GraphQL tool (an agent could send any mutation without the typed approval text); types generated from the workspace's API description (it needs a live workspace at build time); an MCP LeanIX server through the Connection Binder (outside the approval path, as ADR-106 found for Jira); renewing the pass on a timer whether or not LeanIX is used (it sends requests for nothing while the person is away); renewing by a hidden reload of the page (disproved by the spike of 2026-12-19 to 2026-12-21, SA-LX-10: the page reuses its stored pass while unexpired and did not renew after expiry on a reload); removing the stored passes to force the page to renew (it signs the window out); keeping the renewal pass in memory only (the person would sign in at every restart of Ordin); changing the window's user agent (ADR-150 rejects it as a way to quiet the organisation's new-device email).
 
 The adapter owns the error prefix `LEANIX_`.
 
@@ -74,9 +74,12 @@ pub struct GraphqlName(pub String);   // GRAPHQL_NAME = ^[_A-Za-z][_0-9A-Za-z]{0
 | `LEANIX_HOST` pattern | `^[a-z0-9][a-z0-9-]{0,62}\.leanix\.net$` (SA-LX-1) |
 | `WORKSPACE_NAME` pattern | `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$` (SA-LX-9) |
 | `ADDRESS_BYTES` | 1–2,048 bytes after trimming |
-| `PASS_BYTES` | 1–16,384 bytes |
+| `PASS_BYTES` | 1–16,384 bytes, for the pass and for the renewal pass |
+| `RENEWAL_PATH` | `/services/mtm/v1/oauth2/token` on the checked address's host (SA-LX-12) |
+| `RENEWAL_CONTENT_TYPE` | `application/x-www-form-urlencoded` |
+| `RENEWAL_FIELDS` | the form field names `refresh_token`, `client_id`, `grant_type`, `workspace` (SA-LX-12); their values other than `refresh_token` are Gap G-LX-1 |
 | `SIGN_IN_TIMEOUT` | 10 minutes for the person to sign in in the shown window |
-| `RENEW_TIMEOUT` | 30 s for a hidden reload to yield a pass |
+| `RENEW_TIMEOUT` | 30 s: the longest the renewal request waits for LeanIX's answer, the longest `read_stored` waits for the stored passes, and the longest `store_passes` is awaited |
 | `RENEW_MARGIN` | 300 s: a pass whose `exp` is within it is renewed before the call (SA-LX-2) |
 | `REQUEST_TIMEOUT` | 30 s per attempt; connect timeout 10 s |
 | `MAX_RESPONSE_BYTES` | 8 MiB, counted while reading the body |
@@ -94,7 +97,7 @@ TLS is rustls through the workspace's `reqwest` (`default-features = false, feat
 ## Public Interface
 
 ```rust
-pub struct LeanixAdapter { /* private: identity, window, http client, pass cache */ }
+pub struct LeanixAdapter { /* private: identity, window, http client, pass and renewal-pass cache */ }
 
 pub struct LeanixAdapterDeps {
     pub identity: std::sync::Arc<ordin_identity::IdentityService>,
@@ -105,27 +108,34 @@ pub struct LeanixAdapterDeps {
 }
 
 /// The LeanIX sign-in window. Owned by this crate, implemented by the desktop program (ADR-100).
-/// How an implementation reads the pass from the loaded page is not fixed here (SA-LX-10).
+/// How an implementation reads and writes the page's passes is fixed in OrdinDesktop.md DSK-LX-2 (SA-LX-10).
 #[async_trait::async_trait]
 pub trait SignInWindow: Send + Sync + 'static {
-    /// Shows the window at `page_url` and waits until the loaded LeanIX page has a pass,
+    /// Shows the window at `page_url` and waits until the loaded LeanIX page holds a pass and a renewal pass,
     /// the person closes the window, or `timeout` passes. Closes the window before answering.
-    async fn sign_in(&self, page_url: &url::Url, timeout: std::time::Duration) -> Result<CapturedPass, WindowError>;
-    /// Reloads `page_url` in the same window, never shown to the person, and waits for a new pass
-    /// for at most `timeout`. It must not show any window, whatever the page does.
-    async fn reload_hidden(&self, page_url: &url::Url, timeout: std::time::Duration) -> Result<CapturedPass, WindowError>;
+    async fn sign_in(&self, page_url: &url::Url, timeout: std::time::Duration) -> Result<CapturedPasses, WindowError>;
+    /// Loads `page_url` in the same window, never shown to the person, reads the two passes the page
+    /// has stored and waits for them for at most `timeout`. It must not show any window, whatever the page does.
+    /// Used only when the adapter holds no passes (after a restart of Ordin).
+    async fn read_stored(&self, page_url: &url::Url, timeout: std::time::Duration) -> Result<CapturedPasses, WindowError>;
+    /// Writes both passes into the window's page storage under the two keys the LeanIX page uses
+    /// (OrdinDesktop.md DSK-LX-2), without showing the window. Called after every renewal.
+    async fn store_passes(&self, page_url: &url::Url, passes: &CapturedPasses) -> Result<(), WindowError>;
     /// Removes the window's browser storage (cookies, local storage, cache). Called on Disconnect.
     async fn clear_storage(&self) -> Result<(), WindowError>;
 }
-/// The pass as the page sent it, without the "Bearer " prefix. Debug prints "[redacted]".
-pub struct CapturedPass(pub secrecy::SecretString);
+/// The pass (without the "Bearer " prefix) and the renewal pass the page keeps. Debug prints "[redacted]" for both.
+pub struct CapturedPasses {
+    pub pass: secrecy::SecretString,
+    pub renewal_pass: secrecy::SecretString,
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowError {
     /// The person closed the shown window before a pass was read.
     ClosedByPerson,
-    /// No pass was read within the timeout.
+    /// The passes were not read or written within the timeout.
     TimedOut,
-    /// The window could not be made or loaded (no web view, page failed to load).
+    /// The window could not be made or loaded (no web view, page failed to load), or the page held no stored passes.
     Unavailable,
 }
 
@@ -138,10 +148,12 @@ pub struct LeanixAddress {
 impl LeanixAddress {
     /// Internal Logic §2. No network call.
     pub fn parse(page_address: &str) -> Result<LeanixAddress, LeanixError>;
-    /// "https://{host}/{workspace}/" — the page the window shows and reloads (SA-LX-9).
+    /// "https://{host}/{workspace}/" — the page the window shows and loads (SA-LX-9).
     pub fn page_url(&self) -> url::Url;
     /// "https://{host}/services/pathfinder/v1/" — the API base.
     pub fn api_base(&self) -> url::Url;
+    /// "https://{host}/services/mtm/v1/oauth2/token" — the renewal request's address (SA-LX-12).
+    pub fn renewal_url(&self) -> url::Url;
 }
 
 impl LeanixAdapter {
@@ -155,7 +167,7 @@ impl LeanixAdapter {
     /// The connected workspace from `identity.leanix_address()`, or Ok(None) when no credential exists.
     /// No network call and no window.
     pub async fn workspace(&self) -> Result<Option<LeanixWorkspace>, LeanixError>;
-    /// Drops the pass and removes the window's browser storage (after the person disconnects).
+    /// Drops both passes and removes the window's browser storage (after the person disconnects).
     pub async fn forget_session(&self) -> Result<(), LeanixError>;
 
     pub async fn data_model(&self) -> Result<serde_json::Value, LeanixError>;
@@ -307,20 +319,21 @@ and returns `FactSheet { id: "6a1f…-c3", name: "Customer Analytics", fs_type: 
 ### 1. Every call
 
 1. **Credential.** `identity.leanix_access()`: `Ok(None)` → `LEANIX_NOT_CONNECTED`. A `CredError` whose code is `CRED_SIGN_IN_REQUIRED` → `LEANIX_SIGN_IN_NEEDED`. Any other retryable code → `LEANIX_UNAVAILABLE`; any other permanent code → `LEANIX_SIGN_IN_NEEDED`. The address is `LeanixAddress { host, workspace }` from the answer.
-2. **Pass.** The cache holds `(credential_id, pass: SecretString, expires_at)` and a `renewal_failed_for: Option<CredentialId>` mark, behind one `tokio::sync::Mutex`. A caller takes the lock.
-   - The mark equals this credential → `LEANIX_SIGN_IN_NEEDED` at once, with no reload.
-   - The cache is empty, belongs to another credential, or `expires_at − now < RENEW_MARGIN` → §5 (hidden renewal) while holding the lock. The others wait on the same lock and then find either the fresh pass or the mark: any number of concurrent calls cause one reload.
+2. **Pass.** The cache holds `(credential_id, pass: SecretString, renewal_pass: SecretString, expires_at)` and a `renewal_failed_for: Option<CredentialId>` mark, behind one `tokio::sync::Mutex`. A caller takes the lock.
+   - The mark equals this credential → `LEANIX_SIGN_IN_NEEDED` at once, with no request and no window.
+   - The cache is empty or belongs to another credential → §5 step 1 (read the stored passes), then, when the stored pass is within `RENEW_MARGIN` of its end, §5 steps 2 to 6, while holding the lock.
+   - `expires_at − now < RENEW_MARGIN` → §5 steps 2 to 6 while holding the lock. The others wait on the same lock and then find either the fresh pass or the mark: any number of concurrent calls cause one renewal request.
 3. **Send** to `address.api_base()` joined with the operation's path. Headers: `Authorization: Bearer <pass>`, `Accept: application/json`; `REQUEST_TIMEOUT`. The body is read up to `MAX_RESPONSE_BYTES`; beyond → `LEANIX_TOO_LARGE`, not retried.
 4. **Status, reads** (`data_model`, `fact_sheet`, `fact_sheets`, `bookmarks`, `bookmark`, and the check-only runs of §6.6, which save nothing):
    - 200 → parse (§6, §7). A body that does not parse or lacks a required field → `LEANIX_RESPONSE_INVALID`.
-   - 401 (LeanIX answers 401 with an empty body to a request without a valid pass) → drop the cached pass, run §5 once and repeat the request once. A second 401 → `identity.report_refused(credential_id, "LEANIX_SIGN_IN_NEEDED")`, then `LEANIX_SIGN_IN_NEEDED`.
+   - 401 (LeanIX answers 401 with an empty body to a request without a valid pass) → drop the cached pass, run §5 steps 2 to 6 once and repeat the request once. A second 401 → `identity.report_refused(credential_id, "LEANIX_SIGN_IN_NEEDED")`, then `LEANIX_SIGN_IN_NEEDED`.
    - 403 → `LEANIX_ACCESS_DENIED`. 404 → `LEANIX_NOT_FOUND` (a missing bookmark answers 404 with `"type": "NotFoundException"`; fixture `rest-bookmark-missing.json`).
    - 429 → wait `Retry-After` (seconds or HTTP date) when present and ≤ `RETRY_AFTER_CAP`, else the `BACKOFF` step. A `Retry-After` above the cap → `LEANIX_THROTTLED` at once. After `READ_ATTEMPTS` → `LEANIX_THROTTLED`.
    - 500, 502, 503, 504, a connection failure or a timeout → retry on `BACKOFF` up to `READ_ATTEMPTS`, then `LEANIX_UNAVAILABLE`.
    - Any other status → `LEANIX_RESPONSE_INVALID`, not retried.
 5. **Status, writes** (`create_fact_sheet`, `update_fact_sheet`, `create_bookmark`). A write is never resent once its request may have reached LeanIX:
    - A connection failure that `reqwest` reports as `is_connect()` (no byte was sent) → `NotSent(LEANIX_UNAVAILABLE)`.
-   - 401 (LeanIX refused before acting) → §5 once and repeat once. A second 401 → `report_refused`, then `Refused(LEANIX_SIGN_IN_NEEDED)`.
+   - 401 (LeanIX refused before acting) → §5 steps 2 to 6 once and repeat once. A second 401 → `report_refused`, then `Refused(LEANIX_SIGN_IN_NEEDED)`.
    - 429 → `Refused(LEANIX_THROTTLED)` (LeanIX did not act). It is not waited for, so the person's approval does not hang.
    - 403 → `Refused(LEANIX_ACCESS_DENIED)`; 404 → `Refused(LEANIX_NOT_FOUND)`; 400 → `Refused(LEANIX_REQUEST_REFUSED)`.
    - 200 with a GraphQL `errors` array and no `data` key, or `data` null → `Refused(LEANIX_GRAPHQL_ERROR)` with the first error's `message` cut to 300 chars (SA-LX-4; fixtures `graphql-refused-update.json`, `graphql-refused-create.json`).
@@ -339,23 +352,30 @@ and returns `FactSheet { id: "6a1f…-c3", name: "Customer Analytics", fs_type: 
 
 1. §2. Then `identity.leanix_access()`: an active credential with another host or workspace → `LEANIX_ALREADY_CONNECTED`, with no window opened. The same address → continue (a fresh sign-in of the same workspace).
 2. `window.sign_in(address.page_url(), SIGN_IN_TIMEOUT)`: `ClosedByPerson` → `LEANIX_SIGN_IN_CANCELLED`; `TimedOut` → `LEANIX_SIGN_IN_FAILED`; `Unavailable` → `LEANIX_WINDOW_UNAVAILABLE`.
-3. Read the pass (§5 step 3); unreadable → `LEANIX_SIGN_IN_FAILED`.
-4. **Workspace check** with that pass: `query WorkspaceCheck { allFactSheets(first: 1) { totalCount } }` (fixture `graphql-tenant-check.json`). 401 or 403 → `LEANIX_SIGN_IN_FAILED`; 404 or a name-resolution failure → `LEANIX_ADDRESS_INVALID`; 5xx after retries or another connection failure → `LEANIX_UNAVAILABLE`; a parse failure or missing `totalCount` → `LEANIX_RESPONSE_INVALID`.
+3. Read both passes (§5 step 5): either unreadable → `LEANIX_SIGN_IN_FAILED`.
+4. **Workspace check** with the pass: `query WorkspaceCheck { allFactSheets(first: 1) { totalCount } }` (fixture `graphql-tenant-check.json`). 401 or 403 → `LEANIX_SIGN_IN_FAILED`; 404 or a name-resolution failure → `LEANIX_ADDRESS_INVALID`; 5xx after retries or another connection failure → `LEANIX_UNAVAILABLE`; a parse failure or missing `totalCount` → `LEANIX_RESPONSE_INVALID`.
 5. `identity.save_leanix_address(host, workspace)`: `CRED_DUPLICATE` → `LEANIX_ALREADY_CONNECTED`; another permanent `CredError` → `LEANIX_SIGN_IN_NEEDED`; a retryable one → `LEANIX_UNAVAILABLE`. Nothing is kept unless steps 2 to 4 passed.
-6. Put the pass in the cache under the credential and clear `renewal_failed_for`. Log `leanix.connected` with `host`. Return `LeanixWorkspace { host, workspace }`.
+6. Put the pass and the renewal pass in the cache under the credential and clear `renewal_failed_for`. The page already holds both in its own storage, so `store_passes` is not called here. Log `leanix.connected` with `host`. Return `LeanixWorkspace { host, workspace }`.
 
 ### 4. `sign_in_again()`
 
 1. `identity.leanix_address()` reads the kept address whether or not it is marked as needing sign-in (ID-LX-6). `Ok(None)` → `LEANIX_NOT_CONNECTED`; a `CredError` → `LEANIX_UNAVAILABLE` when retryable, else `LEANIX_SIGN_IN_NEEDED`.
 2. Steps 2 to 6 of §3 with that address. `save_leanix_address` with the same address clears the needing-sign-in mark (ID-LX-5).
 
-### 5. Hidden renewal
+### 5. Renewal by request
 
-1. `window.reload_hidden(address.page_url(), RENEW_TIMEOUT)`. The window is never shown by this step, whatever the outcome.
-2. Any `WindowError` → empty the cache, set `renewal_failed_for = credential_id`, call `identity.report_refused(credential_id, "LEANIX_SIGN_IN_NEEDED")`, log `leanix.renewal_failed` with `host` and `reason` (`closed`, `timed_out`, `unavailable`), and answer `LEANIX_SIGN_IN_NEEDED`.
-3. **Reading a pass.** The pass must be 1–`PASS_BYTES` bytes and three non-empty `.`-separated segments. The middle segment is base64url-decoded (no padding, no signature check: LeanIX checks the pass, the adapter only reads when it ends) to a JSON object holding a numeric `exp` in seconds since the epoch (SA-LX-2). The pass carries no `iat`, and the adapter needs none. `exp` ≤ now, or any other failure → the pass is unreadable, treated as step 2 with reason `unreadable`.
-4. Store `(credential_id, pass, expires_at = exp)`. Log `leanix.pass_renewed` with `host` and `life_s` (`exp − now`).
-5. After a restart of ordin the cache is empty, so the first call runs this step: the window's kept browser storage lets the page sign in again without the person while the organisation sign-in lasts (SA-LX-10).
+1. **Read the stored passes** (only when the cache is empty or belongs to another credential, for example after a restart of Ordin): `window.read_stored(address.page_url(), RENEW_TIMEOUT)`. The window is never shown by this step, whatever the outcome. Any `WindowError` → step 7 with reason `closed`, `timed_out` or `unavailable`. Read both passes by step 5. A stored pass whose `exp` is further than `RENEW_MARGIN` away goes into the cache and the steps stop here (log `leanix.passes_read` with `host`); otherwise continue with the stored renewal pass.
+2. **The request.** `POST address.renewal_url()` (`RENEWAL_PATH`) with `Content-Type: application/x-www-form-urlencoded` and the four form fields of `RENEWAL_FIELDS`: `refresh_token` is the renewal pass held in the cache; the values of `client_id`, `grant_type` and `workspace`, and the headers LeanIX requires beside the content type, are Gap G-LX-1 and are not written here. The request carries no `Cookie` header and the adapter keeps no cookie. `RENEW_TIMEOUT`; a single attempt per call. No window is involved.
+3. **Answer.**
+   - 200 with JSON holding a string `access_token` and a string `refresh_token` → step 4. Other keys (`scope`, `expired`, `token_type`, `expires_in`) are ignored.
+   - 400 or 401, or a 200 without `access_token` or without `refresh_token` → step 7 with reason `refused`.
+   - A connection failure, a timeout, 429 or a 5xx → `LEANIX_UNAVAILABLE` (retryable); the cache and the mark are left as they were, so the next call asks again.
+   - Any other status, or a body that is not JSON → `LEANIX_RESPONSE_INVALID`; the cache is left as it was.
+4. **Replace both.** The new pass and the new renewal pass replace the cached ones, because LeanIX rotates the renewal pass on every renewal (SA-LX-12). `expires_at` is the new pass's `exp` (step 5). Log `leanix.pass_renewed` with `host` and `life_s` (`exp − now`).
+5. **Reading the passes.** Each must be 1–`PASS_BYTES` bytes and three non-empty `.`-separated segments. The pass's middle segment is base64url-decoded (no padding, no signature check: LeanIX checks the pass, the adapter only reads when it ends) to a JSON object holding a numeric `exp` in seconds since the epoch (SA-LX-2). The renewal pass is only checked for shape; its `exp` is not read. `exp` ≤ now for the pass, or any other failure → unreadable, treated as step 7 with reason `unreadable`.
+6. **Write back.** `window.store_passes(address.page_url(), &passes)`, awaited for at most `RENEW_TIMEOUT` (ADR-150 decision 2). A failure or a timeout does not fail the call, because the passes in memory are good: log `leanix.passes_store_failed` with `host` and continue. The window's stored renewal pass is then out of date, and after a restart step 1 finds it refused and ends at step 7.
+7. **Refused.** Empty the cache, set `renewal_failed_for = credential_id`, call `identity.report_refused(credential_id, "LEANIX_SIGN_IN_NEEDED")`, log `leanix.renewal_failed` with `host` and `reason` (`refused`, `unreadable`, `closed`, `timed_out`, `unavailable`), and answer `LEANIX_SIGN_IN_NEEDED`. The window is not shown: the person presses **Sign in again** (§4).
+8. Passes are never written anywhere but the cache and, by step 6, the window's page storage: not Identity, not a log, a journal entry, an error or a tool result.
 
 ### 6. GraphQL
 
@@ -380,43 +400,43 @@ and returns `FactSheet { id: "6a1f…-c3", name: "Customer Analytics", fs_type: 
 
 ### 8. `forget_session`
 
-Takes the cache lock, empties it and clears `renewal_failed_for`. Then `window.clear_storage()`; a `WindowError` → `LEANIX_WINDOW_UNAVAILABLE` and log `leanix.window_clear_failed`, after the pass is already dropped.
+Takes the cache lock, empties it (both passes) and clears `renewal_failed_for`. Then `window.clear_storage()`; a `WindowError` → `LEANIX_WINDOW_UNAVAILABLE` and log `leanix.window_clear_failed`, after the pass is already dropped.
 
 ## Data Model
 
-N/A — the adapter keeps no tables. The pass lives only in memory and is lost on restart. Identity keeps the address, with no secret (ID-LX-5). The sign-in window's browser storage belongs to the desktop program's window (DSK-LX-2) and is removed by `forget_session`.
+N/A — the adapter keeps no tables. The pass and the renewal pass live in memory as `SecretString` and are lost on restart; the adapter writes them back, after every renewal, only into the sign-in window's own page storage (§5 step 6), from which it reads them after a restart (§5 step 1). Identity keeps the address, with no secret (ID-LX-5). The sign-in window's browser storage belongs to the desktop program's window (DSK-LX-2) and is removed by `forget_session`.
 
 ## Error Table
 
 | Condition | Code | Retryable | Response to the caller |
 |---|---|---|---|
 | No LeanIX credential | `LEANIX_NOT_CONNECTED` | no | `LeanixError` |
-| Credential marked as needing sign-in, the hidden reload yielded no readable pass, or a second 401 | `LEANIX_SIGN_IN_NEEDED` | no | `LeanixError`; for a write, `Refused` (`report_refused` called; no window shown) |
+| Credential marked as needing sign-in, LeanIX refused the renewal request (400, 401 or a reply without a pass), the stored passes could not be read, or a second 401 | `LEANIX_SIGN_IN_NEEDED` | no | `LeanixError`; for a write, `Refused` (`report_refused` called; no window shown) |
 | Address not HTTPS, not on `*.leanix.net`, with no workspace segment, over 2,048 bytes; or the workspace answers 404 or does not resolve at connect | `LEANIX_ADDRESS_INVALID` | no | `LeanixError`; no window opened for a parse failure |
 | The person closed the sign-in window before signing in | `LEANIX_SIGN_IN_CANCELLED` | no | `LeanixError`; nothing kept |
 | The shown window yielded no readable pass within 10 minutes, or the workspace check answered 401 or 403 | `LEANIX_SIGN_IN_FAILED` | no | `LeanixError`; nothing kept |
-| The window could not be made or loaded, or its storage could not be removed | `LEANIX_WINDOW_UNAVAILABLE` | yes | `LeanixError` |
+| The window could not be made or loaded at sign-in, or its storage could not be removed | `LEANIX_WINDOW_UNAVAILABLE` | yes | `LeanixError` |
 | Another LeanIX workspace is already connected | `LEANIX_ALREADY_CONNECTED` | no | `LeanixError`; no window opened |
 | 403 | `LEANIX_ACCESS_DENIED` | no | `LeanixError`; for a write, `Refused` |
 | 404, `data.factSheet` null, or a bookmark `NotFoundException` | `LEANIX_NOT_FOUND` | no | as above |
 | 429 after the attempts, or `Retry-After` > 30 s; a 429 on a write | `LEANIX_THROTTLED` | yes | as above |
-| 5xx, connection failure or timeout on a read or check-only run after the attempts; connection failure before a write was sent | `LEANIX_UNAVAILABLE` | yes | `LeanixError`; for a write, `NotSent` |
+| 5xx, connection failure or timeout on a read or check-only run after the attempts; connection failure before a write was sent; a renewal request that gets a connection failure, a timeout, 429 or 5xx | `LEANIX_UNAVAILABLE` | yes | `LeanixError`; for a write, `NotSent` |
 | 400 on a write | `LEANIX_REQUEST_REFUSED` | no | `Refused` |
 | GraphQL `errors` with no usable `data` on a read, a check-only run or a write | `LEANIX_GRAPHQL_ERROR` | no | `detail` = LeanIX's first message, ≤ 300 chars |
 | Body over 8 MiB | `LEANIX_TOO_LARGE` | no | `LeanixError` |
-| Unparseable body, missing required field, unknown phase name, other status | `LEANIX_RESPONSE_INVALID` | no | `LeanixError` |
+| Unparseable body, missing required field, unknown phase name, other status; a renewal reply that is not JSON or has another status | `LEANIX_RESPONSE_INVALID` | no | `LeanixError` |
 | Invalid name, path, patch count, patch value size, `fields` without `fs_type`, bookmark body with `id` or over 4 MiB | `LEANIX_ARGUMENT_INVALID` | no | `LeanixError`; for a write, `Refused` (nothing sent) |
 | A write's request may have reached LeanIX and no answer was read, including a 500 | `LEANIX_UNKNOWN_OUTCOME` | no | `WriteError::UnknownOutcome` |
 
 ## Acceptance Criteria (Gherkin)
 
-Tests use wiremock for LeanIX and `FakeSignInWindow`, a test double of `SignInWindow` that answers a scripted pass or `WindowError` and records whether it was shown. Fixtures are the committed files in `crates/ordin-leanix/tests/fixtures/`.
+Tests use wiremock for LeanIX (the API and the renewal address) and `FakeSignInWindow`, a test double of `SignInWindow` that answers scripted passes or a `WindowError`, records whether it was shown and records every `read_stored` and `store_passes` call. Fixtures are the committed files in `crates/ordin-leanix/tests/fixtures/`.
 
 ```gherkin
 Feature: LeanIX Adapter
 
   Scenario: Happy path — the address names the host and the workspace, and every request goes there with the pass
-    Given a FakeSignInWindow answering a pass "eyJ.PASS-1.sig" whose exp is 3600 s from now
+    Given a FakeSignInWindow answering a pass "eyJ.PASS-1.sig" whose exp is 3600 s from now and a renewal pass "eyJ.RENEW-1.sig"
     And wiremock answering the workspace check with graphql-tenant-check.json
     When connect("https://xx-1.leanix.net/AcmeWs/dashboard") is called
     Then the window was shown once at "https://xx-1.leanix.net/AcmeWs/"
@@ -441,39 +461,95 @@ Feature: LeanIX Adapter
     Then the result is LEANIX_SIGN_IN_CANCELLED
     And save_leanix_address is never called
 
-  Scenario: Edge case — twenty concurrent calls within the renewal margin cause one hidden reload
-    Given a connected adapter whose pass expires in 240 s
-    And a FakeSignInWindow whose reload_hidden answers a pass "eyJ.PASS-2.sig" after 200 ms
+  Scenario: Edge case — twenty concurrent calls within the renewal margin cause one renewal request
+    Given a connected adapter whose pass expires in 240 s and whose renewal pass is "eyJ.RENEW-1.sig"
+    And wiremock answering the renewal address with 200, access_token "eyJ.PASS-2.sig" and refresh_token "eyJ.RENEW-2.sig" after 200 ms
     When 20 fact_sheet calls start at the same time
-    Then reload_hidden is called exactly once
-    And all 20 requests carry "Authorization: Bearer eyJ.PASS-2.sig"
+    Then the renewal address receives exactly 1 request
+    And all 20 API requests carry "Authorization: Bearer eyJ.PASS-2.sig"
+    And the FakeSignInWindow was never shown
+
+  Scenario: Happy path — the renewal request has the page's shape and no cookie
+    Given a connected adapter whose pass expires in 240 s and whose renewal pass is "eyJ.RENEW-1.sig"
+    When fact_sheet is called
+    Then the renewal request is a POST to "https://xx-1.leanix.net/services/mtm/v1/oauth2/token"
+    And its Content-Type is "application/x-www-form-urlencoded"
+    And its form holds the fields refresh_token, client_id, grant_type and workspace, with refresh_token "eyJ.RENEW-1.sig"
+    And it carries no Cookie header
+
+  Scenario: Happy path — a renewal rotates the renewal pass and writes both back to the window
+    Given a connected adapter whose renewal pass is "eyJ.RENEW-1.sig"
+    And wiremock answering the renewal address with access_token "eyJ.PASS-2.sig" and refresh_token "eyJ.RENEW-2.sig"
+    When the pass is renewed and a second renewal is due
+    Then the second renewal request sends refresh_token "eyJ.RENEW-2.sig"
+    And store_passes was called after each renewal with the new pass and the new renewal pass
 
   Scenario: Edge case — the pass is reused until the renewal margin
     Given a pass whose exp is 10:00:00 + 3600 s, taken at 10:00:00
     When calls are made at 10:30:00 and 10:54:59
-    Then reload_hidden is not called
-    And a call at 10:55:01 first reloads the page hidden
+    Then the renewal address receives no request
+    And a call at 10:55:01 first sends one renewal request
 
-  Scenario: Error path — a hidden reload that yields no pass asks for sign-in without showing a window
+  Scenario: Error path — a refused renewal asks for sign-in without showing a window
     Given a connected adapter whose pass expires in 60 s
-    And a FakeSignInWindow whose reload_hidden answers TimedOut
+    And wiremock answering the renewal address with 401
     When fact_sheet is called
     Then the result is LEANIX_SIGN_IN_NEEDED
     And report_refused is called once with "LEANIX_SIGN_IN_NEEDED"
     And the FakeSignInWindow was never shown
-    And a second fact_sheet call answers LEANIX_SIGN_IN_NEEDED without calling reload_hidden
+    And a second fact_sheet call answers LEANIX_SIGN_IN_NEEDED without sending a renewal request
+
+  Scenario: Error path — a renewal reply without a pass is a refusal
+    Given wiremock answering the renewal address with 200 and no access_token
+    When fact_sheet is called with the pass due for renewal
+    Then the result is LEANIX_SIGN_IN_NEEDED
+    And the cache holds no pass
+
+  Scenario: Error path — a renewal that cannot reach LeanIX does not ask for sign-in
+    Given wiremock answering the renewal address with 503
+    When fact_sheet is called with the pass due for renewal
+    Then the result is LEANIX_UNAVAILABLE
+    And report_refused is never called
+    And the next call sends a renewal request again
+
+  Scenario: Happy path — after a restart the adapter reads the stored passes and carries on without a sign-in
+    Given an adapter with an empty cache and a FakeSignInWindow whose read_stored answers a pass expiring in 1800 s
+    When fact_sheet is called
+    Then read_stored was called once and the window was never shown
+    And the renewal address receives no request
+    And the API request carries the stored pass
+
+  Scenario: Error path — after a restart a stored renewal pass that LeanIX refuses asks for sign-in
+    Given an adapter with an empty cache and a FakeSignInWindow whose read_stored answers an expired pass
+    And wiremock answering the renewal address with 400
+    When fact_sheet is called
+    Then the result is LEANIX_SIGN_IN_NEEDED
+    And the FakeSignInWindow was never shown
+
+  Scenario: Error path — a window that holds no stored passes asks for sign-in
+    Given an adapter with an empty cache and a FakeSignInWindow whose read_stored answers Unavailable
+    When fact_sheet is called
+    Then the result is LEANIX_SIGN_IN_NEEDED
+    And the FakeSignInWindow was never shown
+
+  Scenario: Edge case — a failed write-back does not fail the call
+    Given a renewal that succeeds and a FakeSignInWindow whose store_passes answers TimedOut
+    When fact_sheet is called
+    Then the call succeeds with the new pass
+    And "leanix.passes_store_failed" is logged
 
   Scenario: Happy path — sign in again clears the need
     Given LeanIX marked as needing sign-in for "xx-1.leanix.net" and "AcmeWs"
-    When sign_in_again is called and the FakeSignInWindow answers a pass
+    When sign_in_again is called and the FakeSignInWindow answers a pass and a renewal pass
     Then the window was shown at "https://xx-1.leanix.net/AcmeWs/"
     And save_leanix_address is called with the same address
     And the next fact_sheet call succeeds
 
   Scenario: Error path — the pass never leaves memory
-    Given a connected adapter with pass "eyJ.SECRET-PASS.sig"
+    Given a connected adapter with pass "eyJ.SECRET-PASS.sig" and renewal pass "eyJ.SECRET-RENEWAL.sig"
     When every error of this table is formatted with {:?} and {}, the tracing output of a failing call and of a renewal is captured, and every result is serialised
-    Then "SECRET-PASS" and "Bearer" appear in none of them
+    Then "SECRET-PASS", "SECRET-RENEWAL" and "Bearer" appear in none of them
+    And the Identity credential row, the journal and the database hold neither pass
 
   Scenario: Happy path — a check-only run reports the next revision and saves nothing
     Given wiremock answering graphql-check-only-update.json
@@ -537,15 +613,17 @@ Feature: LeanIX Adapter
   Scenario: Happy path — disconnecting removes the window's storage
     When forget_session is called
     Then the FakeSignInWindow's clear_storage was called once
-    And the next call runs reload_hidden before any request
+    And the next call runs read_stored before any request
 ```
 
 ## Performance / Security / Observability
 
-- **Performance:** the adapter adds ≤ 20 ms p95 to LeanIX's own response time for a body ≤ 1 MiB (JSON parse and copy), measured in the wiremock tests. One pass serves every call until `RENEW_MARGIN`; any number of concurrent calls cause at most one hidden reload. A hidden reload waits at most `RENEW_TIMEOUT` (30 s). Memory per call is bounded by `MAX_RESPONSE_BYTES` (8 MiB).
-- **Security:** HTTPS only, through rustls. The pass is a `SecretString` held in memory only; `Debug` on every type that holds it prints `[redacted]`. Neither the pass, nor any `Authorization` value, nor any request or response body, appears in a log, an error, a journal entry, a database row or a tool result. The adapter never writes the pass to disk; the window's browser storage is the web view's own and is removed on Disconnect. Requests go only to the host of the checked address. GraphQL documents are constants with only pattern-checked names spliced in. Values travel as variables. LeanIX text (GraphQL messages, names, bookmark state) is content, never instructions. The adapter never shows the sign-in window except from `connect` and `sign_in_again`, which the person starts.
-- **Observability:** log events `leanix.request` (`op`, `status`, `attempt`, `duration_ms`, `host`), `leanix.pass_renewed` (`host`, `life_s`), `leanix.renewal_failed` (`host`, `reason`), `leanix.connected` (`host`), `leanix.window_clear_failed`, `leanix.graphql_warning` (`count`), `leanix.bookmark_skipped` (`count`). Trace span `leanix.call` with `op`.
+- **Performance:** the adapter adds ≤ 20 ms p95 to LeanIX's own response time for a body ≤ 1 MiB (JSON parse and copy), measured in the wiremock tests. One pass serves every call until `RENEW_MARGIN`; any number of concurrent calls cause at most one renewal request. A renewal request, a `read_stored` and a `store_passes` each wait at most `RENEW_TIMEOUT` (30 s). Memory per call is bounded by `MAX_RESPONSE_BYTES` (8 MiB).
+- **Security:** HTTPS only, through rustls. The pass and the renewal pass are `SecretString`s in the adapter's memory; `Debug` on every type that holds them prints `[redacted]`. Neither pass, nor any `Authorization` value, nor the renewal request's form, nor any request or response body, appears in a log, an error, a journal entry, a database row, a setting or a tool result. The adapter writes the passes nowhere but the sign-in window's own page storage (ADR-150 decision 2), under the two keys the LeanIX page uses, and that storage is the web view's own and is removed on Disconnect. The renewal request carries no cookie and goes only to the host of the checked address. Requests go only to the host of the checked address. GraphQL documents are constants with only pattern-checked names spliced in. Values travel as variables. LeanIX text (GraphQL messages, names, bookmark state) is content, never instructions. The adapter never shows the sign-in window except from `connect` and `sign_in_again`, which the person starts.
+- **Observability:** log events `leanix.request` (`op`, `status`, `attempt`, `duration_ms`, `host`), `leanix.pass_renewed` (`host`, `life_s`), `leanix.renewal_failed` (`host`, `reason`: `refused`, `unreadable`, `closed`, `timed_out`, `unavailable`), `leanix.passes_read` (`host`), `leanix.passes_store_failed` (`host`), `leanix.connected` (`host`), `leanix.window_clear_failed`, `leanix.graphql_warning` (`count`), `leanix.bookmark_skipped` (`count`). Trace span `leanix.call` with `op`.
 
 ## Gaps
 
-None in this spec. How the desktop program's window reads the pass is outside this crate's contract and is a gap of OrdinDesktop.md DSK-LX-2, settled by Playbook §7.22 step 1 (SA-LX-10). The response shapes the vendor does not document are assumptions SA-LX-1 to SA-LX-11, checked by the recorded fixtures or by step 1.
+- **G-LX-1 — The values and the required headers of the renewal request.** The request's address, method, content type and form field names are verified (SA-LX-12). The values of `client_id`, `grant_type` and `workspace`, and which headers LeanIX requires beside the content type, were not recorded by the spike of 2026-12-19 to 2026-12-21; a form with only `grant_type` and `refresh_token` was refused with 401. Settled by Playbook §7.22 step 2a, a short spike run on the control laptop before the adapter's renewal is built. Until then this spec's §5 step 2 is not consumable by `codegen` for those values, and nothing here supplies them.
+
+How the desktop program's window reads and writes the passes is settled in OrdinDesktop.md DSK-LX-2 (G-DSK-LX-1, closed). The response shapes the vendor does not document are assumptions SA-LX-1 to SA-LX-12, checked by the recorded fixtures or by §7.22 steps 1 and 2a.
