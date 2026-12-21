@@ -109,6 +109,13 @@ pub const ALLOWED: &[AllowedCrate] = &[
         programs: p(true, false, false, false),
         deps: AllowedDeps::List(&["ordin-identity", "ordin-journal"]),
     },
+    // spec: ordin-desktop/components/ArchitectureTest#ARCH-LX-1
+    AllowedCrate {
+        name: "ordin-leanix",
+        phase: 2,
+        programs: p(true, false, false, false),
+        deps: AllowedDeps::List(&["ordin-identity"]),
+    },
     AllowedCrate {
         name: "ordin-knowledge-query-client",
         phase: 2,
@@ -416,6 +423,18 @@ pub const ALLOWED: &[AllowedCrate] = &[
             "ordin-mcp-front",
             "ordin-rules",
             "ordin-telemetry",
+        ]),
+    },
+    // spec: ordin-desktop/components/ArchitectureTest#ARCH-LX-1
+    AllowedCrate {
+        name: "ordin-leanix-service",
+        phase: 5,
+        programs: p(true, false, false, false),
+        deps: AllowedDeps::List(&[
+            "ordin-leanix",
+            "ordin-mcp-front",
+            "ordin-approval",
+            "ordin-journal",
         ]),
     },
     AllowedCrate {

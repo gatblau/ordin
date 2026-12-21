@@ -34,7 +34,8 @@ use support::*;
 // Nine with `authoring`: eight (SVC-AB-1, SVC-AB-2, SVC-AB-5) and authoring.save_description (SVC-AB-7).
 // Ten with authoring.add_to_my_agents (SVC-AB-8); eleven with authoring.show_run_folder (SVC-AB-10).
 // +1 after app.open_link (OrdinDesktop.md DSK-OL-1).
-const ROWS: usize = (if cfg!(feature = "minutes") { 532 } else { 512 })
+// +8 with the LeanIX group (SVC-LX-1, SVC-LX-2).
+const ROWS: usize = (if cfg!(feature = "minutes") { 540 } else { 520 })
     + if cfg!(feature = "authoring") { 11 } else { 0 };
 
 fn approval_press() -> Value {

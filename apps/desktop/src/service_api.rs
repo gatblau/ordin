@@ -171,6 +171,9 @@ pub struct ApiModules {
     /// Row 3.44, behind `authoring` (plan 44 FU-007).
     #[cfg(feature = "authoring")]
     pub authoring: Option<crate::hosts_authoring::AuthoringModules>,
+    /// Row 3.30b, behind `leanix` (DSK-LX-1).
+    #[cfg(feature = "leanix")]
+    pub leanix: Option<Arc<ordin_leanix_service::LeanixService>>,
 }
 
 pub struct DesktopServiceApi {
@@ -603,8 +606,7 @@ impl DesktopServiceApi {
         let opener = self.handle(&self.modules.url_opener)?;
         // spec: ordin-desktop/components/OrdinDesktop#DSK-OL-2
         opener.open(&input.url).map_err(|_| {
-            let host =
-                ordin_service_api::commands::web_link_host(&input.url).unwrap_or_default();
+            let host = ordin_service_api::commands::web_link_host(&input.url).unwrap_or_default();
             tracing::warn!(
                 component = "desktop",
                 command = "app.open_link",
@@ -1167,6 +1169,13 @@ mod ssh_keys;
 
 #[path = "service_api/minutes.rs"]
 mod minutes;
+
+#[path = "service_api/leanix.rs"]
+mod leanix;
+
+#[cfg(all(test, feature = "leanix"))]
+#[path = "service_api/leanix_tests.rs"]
+mod leanix_tests;
 
 #[path = "service_api/builder.rs"]
 mod builder;
@@ -2103,6 +2112,39 @@ macro_rules! answer {
     ($api:expr, $ctx:expr, $input:expr, minutes_export) => {{
         let _ = $ctx;
         $api.min_export($input).await
+    }};
+    // The `leanix.*` commands (SVC-LX-1, SVC-LX-2; DSK-LX-1 step 4), in `service_api/leanix.rs`.
+    ($api:expr, $ctx:expr, $input:expr, leanix_status) => {{
+        let _ = ($ctx, $input);
+        $api.lx_status().await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, leanix_connect) => {{
+        let _ = $ctx;
+        $api.lx_connect($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, leanix_sign_in_again) => {{
+        let _ = ($ctx, $input);
+        $api.lx_sign_in_again().await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, leanix_disconnect) => {{
+        let _ = ($ctx, $input);
+        $api.lx_disconnect().await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, leanix_set_access) => {{
+        let _ = $ctx;
+        $api.lx_set_access($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, leanix_access) => {{
+        let _ = $ctx;
+        $api.lx_access($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, leanix_changes) => {{
+        let _ = $ctx;
+        $api.lx_changes($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, leanix_try_again) => {{
+        let _ = $ctx;
+        $api.lx_try_again($input).await
     }};
     // The agent builder's rows and the return to Ordin (SVC-AB-1, SVC-AB-2), in
     // `service_api/builder.rs`.

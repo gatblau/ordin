@@ -137,6 +137,14 @@ service_catalogue! {
     confluence replace_token confluence_replace_token => ::ordin_service_api::commands::confluence::ConfluenceReplaceTokenInput => ::ordin_service_api::commands::confluence::ConfluenceUser, Local, Change, Interactive;
     jira connect_token jira_connect_token => ::ordin_service_api::commands::jira::JiraConnectTokenInput => ::ordin_service_api::commands::jira::JiraUser, Local, Change, Interactive;
     jira find_issues jira_find_issues => ::ordin_service_api::commands::jira::JiraFindIssuesInput => Vec<::ordin_service_api::commands::jira::JiraIssueSummary>, Local, Read, Interactive;
+    leanix status leanix_status => ::ordin_service_api::Done => ::ordin_service_api::commands::leanix::LeanixStatus, Local, Read, Interactive;
+    leanix connect leanix_connect => ::ordin_service_api::commands::leanix::LeanixConnectInput => ::ordin_service_api::commands::leanix::LeanixWorkspace, Local, Change, WaitsForPerson;
+    leanix sign_in_again leanix_sign_in_again => ::ordin_service_api::Done => ::ordin_service_api::commands::leanix::LeanixWorkspace, Local, Change, WaitsForPerson;
+    leanix disconnect leanix_disconnect => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
+    leanix set_access leanix_set_access => ::ordin_service_api::commands::leanix::LeanixSetAccessInput => ::ordin_service_api::Done, Local, Change, Interactive;
+    leanix access leanix_access => ::ordin_service_api::commands::leanix::LeanixAccessInput => Vec<::ordin_service_api::commands::leanix::LeanixGrant>, Local, Read, Interactive;
+    leanix changes leanix_changes => ::ordin_service_api::commands::leanix::LeanixChangesInput => ::ordin_service_api::ordin_types::Page<::ordin_service_api::commands::leanix::LeanixChangeOut>, Local, Read, Interactive;
+    leanix try_again leanix_try_again => ::ordin_service_api::commands::leanix::LeanixTryAgainInput => ::ordin_service_api::commands::leanix::LeanixTryAgainResult, Local, Change, Interactive;
     sharepoint find sharepoint_find => ::ordin_service_api::commands::sharepoint::SharepointFindInput => Vec<::ordin_service_api::commands::sharepoint::SharePointLocation>, Any, Read, Interactive;
     sharepoint list sharepoint_list => ::ordin_service_api::commands::sharepoint::SharepointListInput => ::ordin_service_api::ordin_types::Page<::ordin_service_api::commands::sharepoint::SharePointItem>, Any, Read, Interactive;
     ordin send_message ordin_send_message => ::ordin_service_api::commands::ordin::OrdinSendMessageInput => ::ordin_service_api::commands::ordin::OrdinSendMessageResult, Any, Change, Interactive;

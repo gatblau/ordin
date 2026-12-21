@@ -14756,6 +14756,243 @@
       ],
       "type": "object"
     },
+    "LeanixAccess": {
+      "description": "One agent's LeanIX permission in a workspace.",
+      "enum": [
+        "read",
+        "read_and_change"
+      ],
+      "type": "string"
+    },
+    "LeanixAccessInput": {
+      "additionalProperties": false,
+      "description": "`leanix.access`.",
+      "properties": {
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id"
+      ],
+      "type": "object"
+    },
+    "LeanixChangeId": {
+      "description": "A LeanIX change's identifier, owned by the LeanIX Service (UUIDv7).",
+      "format": "uuid",
+      "type": "string"
+    },
+    "LeanixChangeOut": {
+      "properties": {
+        "asked_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "change_id": {
+          "$ref": "#/$defs/LeanixChangeId"
+        },
+        "decided_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/LeanixChangeState"
+        },
+        "target_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "change_id",
+        "kind",
+        "target_name",
+        "state",
+        "asked_at"
+      ],
+      "type": "object"
+    },
+    "LeanixChangeState": {
+      "description": "Where a LeanIX change stands (LeanixService.md *Data Model*).",
+      "enum": [
+        "waiting_for_you",
+        "applying",
+        "applied",
+        "rejected",
+        "expired",
+        "refused",
+        "not_sent",
+        "unknown_outcome"
+      ],
+      "type": "string"
+    },
+    "LeanixChangesInput": {
+      "additionalProperties": false,
+      "description": "`leanix.changes`: newest first, 100 a page.",
+      "properties": {
+        "cursor": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id"
+      ],
+      "type": "object"
+    },
+    "LeanixConnectInput": {
+      "additionalProperties": false,
+      "description": "`leanix.connect`: the address of a LeanIX page, copied from the person's browser (SVC-LX-2).",
+      "properties": {
+        "address": {
+          "description": "1–2,048 characters.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "address"
+      ],
+      "type": "object"
+    },
+    "LeanixGrant": {
+      "properties": {
+        "access": {
+          "$ref": "#/$defs/LeanixAccess"
+        },
+        "agent_instance_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "granted_at": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "agent_instance_id",
+        "access",
+        "granted_at"
+      ],
+      "type": "object"
+    },
+    "LeanixSetAccessInput": {
+      "additionalProperties": false,
+      "description": "`leanix.set_access`: one agent's permission in one workspace; `null` removes it.",
+      "properties": {
+        "access": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LeanixAccess"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "agent_instance_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "agent_instance_id"
+      ],
+      "type": "object"
+    },
+    "LeanixStatus": {
+      "description": "`leanix.status`: the connected workspace, and whether LeanIX needs the person to sign in again.",
+      "properties": {
+        "needs_sign_in": {
+          "type": "boolean"
+        },
+        "workspace": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LeanixWorkspace"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "needs_sign_in"
+      ],
+      "type": "object"
+    },
+    "LeanixTryAgainInput": {
+      "additionalProperties": false,
+      "description": "`leanix.try_again`.",
+      "properties": {
+        "change_id": {
+          "$ref": "#/$defs/LeanixChangeId"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "change_id"
+      ],
+      "type": "object"
+    },
+    "LeanixTryAgainResult": {
+      "description": "`leanix.try_again`'s result: the new card.",
+      "properties": {
+        "approval_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "approval_id"
+      ],
+      "type": "object"
+    },
+    "LeanixWorkspace": {
+      "description": "The connected LeanIX workspace: the host and the workspace name of the address (LeanixAdapter.md).",
+      "properties": {
+        "host": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "host",
+        "workspace"
+      ],
+      "type": "object"
+    },
     "LevelModelView": {
       "description": "One model level's row: the person's own model, and the model used when they name none (the\norganisation profile's `usage.level_models`, else the built-in default; absent = the harness\nchooses).",
       "properties": {
@@ -20093,6 +20330,31 @@
         "items": {
           "items": {
             "$ref": "#/$defs/JournalEntry"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Cursor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Always serialised; `null` on the last page (the one `Option` not skipped when `None`)."
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "type": "object"
+    },
+    "Page_LeanixChangeOut": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/LeanixChangeOut"
           },
           "type": "array"
         },
@@ -39396,6 +39658,113 @@
           "$ref": "#/$defs/JiraIssueSummary"
         },
         "type": "array"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/Done"
+      },
+      "ipc_name": "leanix_status",
+      "name": "leanix.status",
+      "rest_path": "/v1/leanix/status",
+      "result": {
+        "$ref": "#/$defs/LeanixStatus"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/LeanixConnectInput"
+      },
+      "ipc_name": "leanix_connect",
+      "name": "leanix.connect",
+      "rest_path": "/v1/leanix/connect",
+      "result": {
+        "$ref": "#/$defs/LeanixWorkspace"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/Done"
+      },
+      "ipc_name": "leanix_sign_in_again",
+      "name": "leanix.sign_in_again",
+      "rest_path": "/v1/leanix/sign_in_again",
+      "result": {
+        "$ref": "#/$defs/LeanixWorkspace"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/Done"
+      },
+      "ipc_name": "leanix_disconnect",
+      "name": "leanix.disconnect",
+      "rest_path": "/v1/leanix/disconnect",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/LeanixSetAccessInput"
+      },
+      "ipc_name": "leanix_set_access",
+      "name": "leanix.set_access",
+      "rest_path": "/v1/leanix/set_access",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/LeanixAccessInput"
+      },
+      "ipc_name": "leanix_access",
+      "name": "leanix.access",
+      "rest_path": "/v1/leanix/access",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/LeanixGrant"
+        },
+        "type": "array"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/LeanixChangesInput"
+      },
+      "ipc_name": "leanix_changes",
+      "name": "leanix.changes",
+      "rest_path": "/v1/leanix/changes",
+      "result": {
+        "$ref": "#/$defs/Page_LeanixChangeOut"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/LeanixTryAgainInput"
+      },
+      "ipc_name": "leanix_try_again",
+      "name": "leanix.try_again",
+      "rest_path": "/v1/leanix/try_again",
+      "result": {
+        "$ref": "#/$defs/LeanixTryAgainResult"
       },
       "scope": "local"
     },

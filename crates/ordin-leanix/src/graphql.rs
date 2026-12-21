@@ -83,9 +83,10 @@ fn reference(v: &Value) -> Result<FactSheetRef, LeanixError> {
     })
 }
 
-/// §6.7: 1–`MAX_PATCHES` patches, each passing the path and value checks.
-fn patches_ok(patches: &[Patch]) -> Result<Value, LeanixError> {
-    if patches.is_empty() || patches.len() > MAX_PATCHES {
+/// §6.7: 1–`MAX_PATCHES` patches for an update, 0–`MAX_PATCHES` for a create, each passing the
+/// path and value checks.
+fn patches_ok(patches: &[Patch], least: usize) -> Result<Value, LeanixError> {
+    if patches.len() < least || patches.len() > MAX_PATCHES {
         return fail(code::ARGUMENT_INVALID);
     }
     let checked = patches
@@ -112,7 +113,8 @@ fn create_variables(
 ) -> Result<Value, LeanixError> {
     let fs_type = fs_type.checked()?;
     name_ok(name)?;
-    let patches = patches_ok(patches)?;
+    // A create may name only its type and name (plan 45 FU-007).
+    let patches = patches_ok(patches, 0)?;
     // The type travels only as a variable, never as a literal (SA-LX-11).
     Ok(json!({ "input": { "name": name, "type": fs_type }, "patches": patches }))
 }
@@ -123,7 +125,7 @@ fn update_variables(
     patches: &[Patch],
 ) -> Result<Value, LeanixError> {
     let id = id.checked()?;
-    let patches = patches_ok(patches)?;
+    let patches = patches_ok(patches, 1)?;
     Ok(json!({ "id": id, "rev": rev, "patches": patches }))
 }
 

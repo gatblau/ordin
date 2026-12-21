@@ -67,6 +67,10 @@ pub fn registrations() -> Vec<ModuleMigrations> {
     // spec: ordin-desktop/components/AuthoringService#AB-1
     #[cfg(feature = "authoring")]
     all.push(ordin_authoring::migrations());
+    // Module `leanix_service`, after the always-built owners as the other switches' modules are.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-1
+    #[cfg(feature = "leanix")]
+    all.push(ordin_leanix_service::LeanixService::migrations());
     all
 }
 

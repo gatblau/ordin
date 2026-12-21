@@ -31,7 +31,8 @@ use support::*;
 // Nine with `authoring`: eight (SVC-AB-1, SVC-AB-2, SVC-AB-5) and authoring.save_description (SVC-AB-7).
 // Ten with authoring.add_to_my_agents (SVC-AB-8); eleven with authoring.show_run_folder (SVC-AB-10).
 // +1 after app.open_link (OrdinDesktop.md DSK-OL-1).
-const ROWS: usize = (if cfg!(feature = "minutes") { 532 } else { 512 })
+// +8 with the LeanIX group (SVC-LX-1, SVC-LX-2).
+const ROWS: usize = (if cfg!(feature = "minutes") { 540 } else { 520 })
     + if cfg!(feature = "authoring") { 11 } else { 0 };
 
 const WS: &str = "0192a0f1-1111-7222-8333-444455556666";
@@ -227,6 +228,69 @@ fn error_path_an_unknown_issue_selection_kind() {
     assert_eq!(
         refused("handover.update_draft", input).code,
         "SVC_INPUT_INVALID"
+    );
+}
+
+// ---- ADR-148, ADR-149 (SVC-LX-1, SVC-LX-2) ----
+
+// The LeanIX group: eight Local commands; connect and sign_in_again wait for the person.
+// spec: ordin-desktop/components/ServiceApi#SVC-LX-1
+#[test]
+fn happy_path_the_leanix_group_is_in_the_catalogue() {
+    let names = [
+        "leanix.status",
+        "leanix.connect",
+        "leanix.sign_in_again",
+        "leanix.disconnect",
+        "leanix.set_access",
+        "leanix.access",
+        "leanix.changes",
+        "leanix.try_again",
+    ];
+    assert_in_catalogue(&names);
+    let rows: Vec<_> = CATALOGUE.iter().filter(|m| m.module == "leanix").collect();
+    assert_eq!(rows.len(), names.len());
+    for meta in rows {
+        assert_eq!(meta.scope, Scope::Local, "{}", meta.name);
+    }
+    for waits in ["leanix.connect", "leanix.sign_in_again"] {
+        assert_eq!(
+            command(waits).unwrap().budget,
+            Budget::WaitsForPerson,
+            "{waits}"
+        );
+    }
+}
+
+// Scenario: Error path — an old token-shaped input is refused
+// spec: ordin-desktop/components/ServiceApi#SVC-LX-2
+#[tokio::test]
+async fn error_path_an_old_token_shaped_leanix_input_is_refused() {
+    let api = Mock::answering(json!({}));
+    let input = json!({"region_host": "a", "tenant_host": "b", "token": "c"});
+    let (reply, json) = handle_local(&api, "leanix.connect", input).await;
+    assert_eq!(json["error"]["code"], "SVC_INPUT_INVALID");
+    assert!(!reply.json.contains("\"c\""));
+    assert!(api.calls().is_empty(), "no window opens");
+}
+
+// Scenario: Edge case — sign in again needs no input
+#[test]
+fn edge_case_leanix_sign_in_again_takes_only_an_empty_input() {
+    assert_eq!(
+        refused("leanix.sign_in_again", json!({"address": "x"})).code,
+        "SVC_INPUT_INVALID"
+    );
+}
+
+#[test]
+fn error_path_a_leanix_command_over_the_remote_api() {
+    let body = envelope("leanix.status", json!({}));
+    assert_eq!(
+        accept_with(&body, "leanix.status", paired())
+            .unwrap_err()
+            .code,
+        "SVC_COMMAND_LOCAL_ONLY"
     );
 }
 
@@ -567,10 +631,10 @@ fn happy_path_the_update_commands_are_in_the_catalogue() {
         "setup.update_server",
     ]);
     // "39 groups" counts the catalogue's sections; the `CommandMeta.module` names are 48, and 49
-    // with the `minutes` rows (SVC-MIN-3).
+    // with the `minutes` rows (SVC-MIN-3); one more with `leanix` (SVC-LX-1).
     assert_eq!(
         every_group().len(),
-        if cfg!(feature = "minutes") { 49 } else { 48 }
+        if cfg!(feature = "minutes") { 50 } else { 49 }
     );
 }
 
@@ -2497,8 +2561,9 @@ fn memory_alert_is_checked_and_decoded() {
         }
         other => panic!("{other:?}"),
     }
-    let no_unit = ServiceEvent::from_journal("memory_alert", json!({"level": "high", "total_mb": 1}))
-        .unwrap_err();
+    let no_unit =
+        ServiceEvent::from_journal("memory_alert", json!({"level": "high", "total_mb": 1}))
+            .unwrap_err();
     assert_eq!(no_unit.code, "SVC_EVENT_INVALID");
     let helper_run = ServiceEvent::from_journal(
         "memory_alert",
@@ -2507,6 +2572,26 @@ fn memory_alert_is_checked_and_decoded() {
     .unwrap_err();
     assert_eq!(helper_run.code, "SVC_EVENT_INVALID");
     assert!(
-        ServiceEvent::from_journal("memory_alert", json!({"level": "clear", "total_mb": 900})).is_ok()
+        ServiceEvent::from_journal("memory_alert", json!({"level": "clear", "total_mb": 900}))
+            .is_ok()
     );
+}
+
+// Scenario: Error path — an agent cannot give itself LeanIX permission (SVC-LX-3)
+// spec: ordin-desktop/components/ServiceApi#SVC-LX-3
+#[test]
+fn svc_lx_3_the_leanix_commands_that_change_are_person_only() {
+    for name in [
+        "leanix.connect",
+        "leanix.sign_in_again",
+        "leanix.disconnect",
+        "leanix.set_access",
+        "leanix.try_again",
+    ] {
+        assert!(PERSON_ONLY_COMMANDS.contains(&name), "{name}");
+    }
+    // Scenario: Edge case — reading LeanIX state is open to callers other than the person
+    for name in ["leanix.status", "leanix.access", "leanix.changes"] {
+        assert!(!PERSON_ONLY_COMMANDS.contains(&name), "{name}");
+    }
 }

@@ -765,6 +765,8 @@ async fn a_person_goes_through_the_r1_journeys_end_to_end() {
         folder_revealer: None,
         updater: Some(Arc::new(FeedUpdater { http })),
         shell: None,
+        #[cfg(feature = "leanix")]
+        leanix_window: None,
     };
 
     // 1. First start.

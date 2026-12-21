@@ -26,7 +26,8 @@ use ordin_types::error_registry::{lookup, owns_prefix};
 // Nine with `authoring`: eight (SVC-AB-1, SVC-AB-2, SVC-AB-5) and authoring.save_description (SVC-AB-7).
 // Ten with authoring.add_to_my_agents (SVC-AB-8); eleven with authoring.show_run_folder (SVC-AB-10).
 // +1 after app.open_link (OrdinDesktop.md DSK-OL-1).
-const ROWS: usize = (if cfg!(feature = "minutes") { 532 } else { 512 })
+// +8 with the LeanIX group (SVC-LX-1, SVC-LX-2).
+const ROWS: usize = (if cfg!(feature = "minutes") { 540 } else { 520 })
     + if cfg!(feature = "authoring") { 11 } else { 0 };
 
 #[test]
@@ -93,6 +94,9 @@ fn budgets_follow_the_notes() {
         "dashboards.add_to_presentation",
         // SVC-KEX-1: a knowledge page saved as a PDF or Word document.
         "knowledge.export",
+        // SVC-LX-2: the LeanIX sign-in window waits up to 10 minutes for the person.
+        "leanix.connect",
+        "leanix.sign_in_again",
     ] {
         assert_eq!(
             command(name).unwrap().budget,
@@ -133,9 +137,10 @@ fn budgets_follow_the_notes() {
     // Eight more with the agent builder's rows (SVC-AB-1, SVC-AB-2, SVC-AB-5); nine with
     // authoring.add_to_my_agents (SVC-AB-8); ten with authoring.show_run_folder (SVC-AB-10).
     // One more with app.open_link (OrdinDesktop.md DSK-OL-1).
+    // Six more with the LeanIX rows that do not wait for the person (SVC-LX-1).
     assert_eq!(
         others,
-        (if cfg!(feature = "minutes") { 512 } else { 494 })
+        (if cfg!(feature = "minutes") { 518 } else { 500 })
             + if cfg!(feature = "authoring") { 10 } else { 0 }
     );
 }
@@ -146,10 +151,11 @@ fn groups_by_build_switch_cover_the_catalogue() {
     let mut table: Vec<&str> = ALWAYS_ANSWERED_GROUPS.to_vec();
     table.extend(GROUPS_BY_SWITCH.iter().map(|(_, group)| *group));
     assert_eq!(ALWAYS_ANSWERED_GROUPS.len(), 39);
-    assert_eq!(GROUPS_BY_SWITCH.len(), 10);
+    assert_eq!(GROUPS_BY_SWITCH.len(), 11);
     let mut table: BTreeSet<&str> = table.into_iter().collect();
-    // 49 names (SVC-MIN-3); a build without `minutes` has no row of that group.
-    assert_eq!(table.len(), 49);
+    // 49 names (SVC-MIN-3), 50 with `leanix` (SVC-LX-1); a build without `minutes` has no row of
+    // that group. The `leanix` rows are in every build's catalogue.
+    assert_eq!(table.len(), 50);
     if !cfg!(feature = "minutes") {
         table.remove("minutes");
     }
@@ -179,7 +185,8 @@ fn person_only_commands_are_catalogue_commands() {
         // Three more with ordin.return_to_ordin, authoring.waive and authoring.accept_proposal
         // (SVC-AB-2, AB-18, AB-20); four with authoring.add_to_my_agents (SVC-AB-8).
         // One more with app.open_link (OrdinDesktop.md DSK-OL-1).
-        (if cfg!(feature = "minutes") { 63 } else { 56 })
+        // Five more with the LeanIX commands only the person sends (SVC-LX-3).
+        (if cfg!(feature = "minutes") { 68 } else { 61 })
             + if cfg!(feature = "authoring") { 4 } else { 0 }
     );
     for name in PERSON_ONLY_COMMANDS {

@@ -19,6 +19,8 @@ const SWITCHES: &[(&str, bool)] = &[
     ("knowledge-agents", cfg!(feature = "knowledge-agents")),
     // spec: ordin-desktop/components/OrdinDesktop#DSK-MIN-1
     ("minutes", cfg!(feature = "minutes")),
+    // spec: ordin-desktop/components/ServiceApi#SVC-LX-1
+    ("leanix", cfg!(feature = "leanix")),
 ];
 
 /// Whether this build has the build switch `switch` (a key of `GROUPS_BY_SWITCH`).
@@ -110,6 +112,31 @@ mod tests {
         let refusal = accept(&Incoming {
             body: body.as_bytes(),
             routed_name: "mail.list_drafts",
+            origin: CallOrigin::LocalScreens,
+            this_backend: backend,
+            groups: groups(),
+        })
+        .expect_err("refused before any module is called");
+        assert_eq!(refusal.code, "SVC_NOT_IN_THIS_VERSION");
+    }
+
+    // Scenario: Edge case — a build without the switch (SVC-LX-1)
+    // spec: ordin-desktop/components/ServiceApi#SVC-LX-1
+    #[cfg(not(feature = "leanix"))]
+    #[test]
+    fn edge_case_leanix_status_in_a_build_without_leanix() {
+        let backend = BackendId::new();
+        let body = json!({
+            "api_version": {"major": 1, "minor": 0},
+            "request_id": CommandRequestId::new(),
+            "command": "leanix.status",
+            "backend": backend,
+            "input": {},
+        })
+        .to_string();
+        let refusal = accept(&Incoming {
+            body: body.as_bytes(),
+            routed_name: "leanix.status",
             origin: CallOrigin::LocalScreens,
             this_backend: backend,
             groups: groups(),

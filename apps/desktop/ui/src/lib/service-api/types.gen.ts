@@ -3809,6 +3809,78 @@ export interface LanguageSummary {
   state: LanguageState;
 }
 
+/** One agent's LeanIX permission in a workspace. */
+export type LeanixAccess = "read" | "read_and_change";
+
+/** `leanix.access`. */
+export interface LeanixAccessInput {
+  workspace_id: string;
+}
+
+/** A LeanIX change's identifier, owned by the LeanIX Service (UUIDv7). */
+export type LeanixChangeId = string;
+
+export interface LeanixChangeOut {
+  asked_at: Timestamp;
+  change_id: LeanixChangeId;
+  decided_at?: (Timestamp | null);
+  kind: string;
+  reason?: string | null;
+  state: LeanixChangeState;
+  target_name: string;
+}
+
+/** Where a LeanIX change stands (LeanixService.md *Data Model*). */
+export type LeanixChangeState = "waiting_for_you" | "applying" | "applied" | "rejected" | "expired" | "refused" | "not_sent" | "unknown_outcome";
+
+/** `leanix.changes`: newest first, 100 a page. */
+export interface LeanixChangesInput {
+  cursor?: string | null;
+  workspace_id: string;
+}
+
+/** `leanix.connect`: the address of a LeanIX page, copied from the person's browser (SVC-LX-2). */
+export interface LeanixConnectInput {
+  /** 1–2,048 characters. */
+  address: string;
+}
+
+export interface LeanixGrant {
+  access: LeanixAccess;
+  agent_instance_id: string;
+  granted_at: Timestamp;
+}
+
+/** `leanix.set_access`: one agent's permission in one workspace; `null` removes it. */
+export interface LeanixSetAccessInput {
+  access?: (LeanixAccess | null);
+  agent_instance_id: string;
+  workspace_id: string;
+}
+
+/** `leanix.status`: the connected workspace, and whether LeanIX needs the person to sign in again. */
+export interface LeanixStatus {
+  needs_sign_in: boolean;
+  workspace?: (LeanixWorkspace | null);
+}
+
+/** `leanix.try_again`. */
+export interface LeanixTryAgainInput {
+  change_id: LeanixChangeId;
+  workspace_id: string;
+}
+
+/** `leanix.try_again`'s result: the new card. */
+export interface LeanixTryAgainResult {
+  approval_id: string;
+}
+
+/** The connected LeanIX workspace: the host and the workspace name of the address (LeanixAdapter.md). */
+export interface LeanixWorkspace {
+  host: string;
+  workspace: string;
+}
+
 /** One model level's row: the person's own model, and the model used when they name none (the organisation profile's `usage.level_models`, else the built-in default; absent = the harness chooses). */
 export interface LevelModelView {
   chosen?: string | null;
@@ -5166,6 +5238,12 @@ export interface Page_FileEntry {
 
 export interface Page_JournalEntry {
   items: JournalEntry[];
+  /** Always serialised; `null` on the last page (the one `Option` not skipped when `None`). */
+  next_cursor?: (Cursor | null);
+}
+
+export interface Page_LeanixChangeOut {
+  items: LeanixChangeOut[];
   /** Always serialised; `null` on the last page (the one `Option` not skipped when `None`). */
   next_cursor?: (Cursor | null);
 }

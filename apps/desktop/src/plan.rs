@@ -45,6 +45,9 @@ pub enum Row {
     CraftToolkit,
     Confluence,
     Jira,
+    /// The LeanIX Adapter and the LeanIX Service, behind `leanix` (DSK-LX-1).
+    #[cfg(feature = "leanix")]
+    Leanix,
     Projects,
     ClaudeAdapter,
     #[cfg(feature = "copilot")]
@@ -120,6 +123,11 @@ impl Row {
             Row::CraftToolkit => "3.29",
             Row::Confluence => "3.30",
             Row::Jira => "3.30a",
+            // SPEC-GAP-43: DSK-LX-1 places the row after the Approval Service and before the MCP
+            // Front starts, but the table of step 3 gives it no number; it is built after Jira,
+            // whose group it follows in the Service API (SVC-LX-1).
+            #[cfg(feature = "leanix")]
+            Row::Leanix => "3.30b",
             Row::Projects => "3.31",
             Row::ClaudeAdapter => "3.32",
             #[cfg(feature = "copilot")]
@@ -197,6 +205,8 @@ impl Row {
             Row::CraftToolkit => "ordin-craft-toolkit",
             Row::Confluence => "ordin-confluence",
             Row::Jira => "ordin-jira",
+            #[cfg(feature = "leanix")]
+            Row::Leanix => "ordin-leanix-service",
             Row::Projects => "ordin-projects",
             Row::ClaudeAdapter => "ordin-claude-adapter",
             #[cfg(feature = "copilot")]
@@ -251,6 +261,9 @@ pub enum Provider {
     Authoring,
     #[cfg(feature = "telegram")]
     TelegramService,
+    /// The LeanIX Service's `leanix` server (DSK-LX-1).
+    #[cfg(feature = "leanix")]
+    Leanix,
 }
 
 /// A runtime adapter registered with the Session Supervisor (DSK-UP-5, rows 3.32–3.34).
@@ -341,6 +354,9 @@ fn push_row(steps: &mut Vec<Step>, row: Row) {
         Row::MemoryService => steps.push(RegisterProvider(Provider::MemoryService)),
         Row::CraftToolkit => steps.push(RegisterProvider(Provider::CraftToolkit)),
         Row::Projects => steps.push(RegisterProvider(Provider::Projects)),
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-1
+        #[cfg(feature = "leanix")]
+        Row::Leanix => steps.push(RegisterProvider(Provider::Leanix)),
         Row::ClaudeAdapter => {
             steps.push(RegisterAdapter(Adapter::Claude));
             // `copilot` off: called after row 3.32 with the Claude Local Adapter only.
@@ -431,14 +447,11 @@ pub fn rows() -> Vec<Row> {
     ]);
     #[cfg(feature = "sandbox")]
     rows.push(Sandbox);
-    rows.extend([
-        MemoryService,
-        CraftToolkit,
-        Confluence,
-        Jira,
-        Projects,
-        ClaudeAdapter,
-    ]);
+    rows.extend([MemoryService, CraftToolkit, Confluence, Jira]);
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-1
+    #[cfg(feature = "leanix")]
+    rows.push(Leanix);
+    rows.extend([Projects, ClaudeAdapter]);
     #[cfg(feature = "copilot")]
     rows.push(CopilotAdapter);
     rows.extend([Workspaces, Catalogue, Push, Knowledge]);
@@ -479,6 +492,7 @@ pub fn features() -> Vec<&'static str> {
         ("handover", cfg!(feature = "handover")),
         ("hosted-agents", cfg!(feature = "hosted-agents")),
         ("knowledge-agents", cfg!(feature = "knowledge-agents")),
+        ("leanix", cfg!(feature = "leanix")),
         ("mail", cfg!(feature = "mail")),
         ("minutes", cfg!(feature = "minutes")),
         ("sandbox", cfg!(feature = "sandbox")),

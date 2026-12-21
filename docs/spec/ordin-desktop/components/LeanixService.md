@@ -1,6 +1,6 @@
 # SPEC: LeanIX Service
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved by the user 2026-12-19 (added 2026-12-18, ADR-148, decision 124; amended 2026-12-18 for ADR-149, decision 125: sign-in window, check-only run before each Fact Sheet card). **Amended 2026-12-21 (ADR-150; Approved by the user 2026-12-21):** two wording changes only, in the `disconnect` row of §8 and in the Security paragraph, to say the adapter holds a pass and a renewal pass and that the window's page storage is where they are kept; no behaviour of this crate changes.
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved by the user 2026-12-19 (added 2026-12-18, ADR-148, decision 124; amended 2026-12-18 for ADR-149, decision 125: sign-in window, check-only run before each Fact Sheet card). **Amended 2026-12-21 (ADR-150; Approved by the user 2026-12-21):** two wording changes only, in the `disconnect` row of §8 and in the Security paragraph, to say the adapter holds a pass and a renewal pass and that the window's page storage is where they are kept; no behaviour of this crate changes. **Amended 2026-12-21 (LXS-AN-1; Approved by the user 2026-12-21):** the constructor takes `agent_names`, the source of the agent's display name on a card's last line (§5 step 5).
 > **Mode:** greenfield
 > **derivedFromHld:** 0.99.21
 > **Crate:** `ordin-leanix-service` · **Build phase:** 5 · **Programs:** D · **Build switch:** `leanix`
@@ -177,6 +177,13 @@ pub struct LeanixServiceDeps {
     pub journal: ordin_journal::Journal,
     pub registry: std::sync::Arc<dyn ToolRegistry>,   // for tools_changed("leanix")
     pub program: ProgramProfile,                       // Desktop only
+    pub agent_names: std::sync::Arc<dyn AgentNames>,   // LXS-AN-1
+}
+/// LXS-AN-1: the display name of an agent installed in a workspace, given by the program from the
+/// Package Inspector's `directory(workspace_id)`. `None` when the agent is not found or the lookup fails.
+#[async_trait::async_trait]
+pub trait AgentNames: Send + Sync {
+    async fn display_name(&self, workspace_id: WorkspaceId, agent: AgentInstanceId) -> Option<String>;
 }
 impl LeanixService {
     pub fn migrations() -> ModuleMigrations;           // module "leanix_service"
@@ -334,7 +341,7 @@ Had LeanIX refused the check (for example `{"errors":[{"message":"Validation err
    - `ClearField` → `Clears <field>`
    - `AddRelation` → `Links it to <target name> (<relation>)`
    - `ReplaceLifecycle` → `Lifecycle after the change: <Phase> from <date>, …`, or `Lifecycle after the change: no phases` for an empty list. Then one line per current phase whose name is not in the new list: `Removes the phase <Phase> (from <date>)`. A phase kept with a new date: `Moves <Phase> from <old date> to <new date>`.
-   - last line: `Drafted by <agent display name>`, or `Asked by Ordin`.
+   - last line: `Drafted by <agent display name>`, or `Asked by Ordin`. **LXS-AN-1** The display name is `agent_names.display_name(workspace_id, agent_instance_id)` of the calling session; when it answers `None`, the line is `Drafted by an agent`. The name is shown on the card only, never logged.
    Phase names on the card: Plan, Phase in, Active, Phase out, End of life.
 6. **Check-only run** (ADR-149), for `leanix_create_fact_sheet` and `leanix_change_fact_sheet` only, after steps 1 to 5 and before §6: `adapter.check_create_fact_sheet(type, name, patches)` or `adapter.check_update_fact_sheet(id, rev, patches)` with exactly the patches and `rev` that the approval will send.
    - `Ok(CheckedChange)` → §6. The check's reply is not stored as a result and never moves the change to `applied`.

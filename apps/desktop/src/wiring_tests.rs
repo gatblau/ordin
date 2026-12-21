@@ -51,6 +51,8 @@ pub(crate) fn inputs(dir: &TempDir) -> CoreInputs {
         folder_revealer: None,
         updater: Some(Arc::new(NoUpdate)),
         shell: None,
+        #[cfg(feature = "leanix")]
+        leanix_window: None,
     }
 }
 
@@ -213,6 +215,9 @@ async fn start_wires_every_module_of_the_build_with_no_switch() {
             Provider::Sandbox,
             Provider::MemoryService,
             Provider::CraftToolkit,
+            // Row 3.30b with `leanix` (DSK-LX-1).
+            #[cfg(feature = "leanix")]
+            Provider::Leanix,
             Provider::Projects,
             Provider::Knowledge,
             Provider::OrdinHost,
@@ -801,5 +806,35 @@ async fn a_bundled_agent_is_found_by_its_address_through_the_real_catalogue() {
         .await
         .expect_err("no such agent");
     assert_eq!(unknown.code, "PKG_AGENT_UNKNOWN");
+    runner.shutdown.cancel();
+}
+
+// Scenario: Happy path — a build with leanix offers the server (DSK-LX-1)
+// spec: ordin-desktop/components/OrdinDesktop#DSK-LX-1
+#[cfg(feature = "leanix")]
+#[tokio::test]
+async fn a_build_with_leanix_offers_the_leanix_server_with_nine_tools() {
+    use ordin_mcp_front::{ServerName, ToolRegistry};
+    let dir = TempDir::new("wire-leanix");
+    let runner = wire_all(&dir).await;
+    let m = &runner.modules;
+    assert!(m.leanix.is_some(), "row 3.30b built");
+    assert!(m.providers.contains(&Provider::Leanix));
+    let front = m.mcp_front.clone().expect("front");
+    let tools = front
+        .served_tools(&ServerName::new("leanix").unwrap())
+        .expect("server leanix");
+    assert_eq!(tools.len(), 9, "{tools:?}");
+    // leanix.status with nothing connected: no workspace, no network call, no window.
+    let api = m.service_api.clone().expect("service api");
+    let status = ordin_service_api::ServiceApi::leanix_status(
+        api.as_ref(),
+        &context(),
+        ordin_service_api::Done {},
+    )
+    .await
+    .expect("status");
+    assert_eq!(status.workspace, None);
+    assert!(!status.needs_sign_in);
     runner.shutdown.cancel();
 }

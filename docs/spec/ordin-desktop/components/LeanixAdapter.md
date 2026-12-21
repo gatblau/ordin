@@ -388,7 +388,7 @@ and returns `FactSheet { id: "6a1f…-c3", name: "Customer Analytics", fs_type: 
    - `errors` and no `data` key, or `data` null → `LEANIX_GRAPHQL_ERROR` with the first message ≤ 300 chars as `detail` (fixture `graphql-refused-update.json`).
    - `data.<mutation>.factSheet` present → `CheckedChange { next_rev: factSheet.rev }` (fixture `graphql-check-only-update.json`: `rev` 6 for an item at `rev` 5). The reply has the shape of an applied change; the adapter never returns it as a `FactSheetRef` and never logs it as a write.
    - anything else → `LEANIX_RESPONSE_INVALID`.
-7. Writes check before sending: 1–`MAX_PATCHES` patches (else `LEANIX_ARGUMENT_INVALID`, or `Refused(LEANIX_ARGUMENT_INVALID)` for an apply call). A 200 apply reply with `errors` and non-null `data` is treated as applied: the `errors` messages are logged as `leanix.graphql_warning` with their count only.
+7. Writes check before sending: 1–`MAX_PATCHES` patches for an update, and 0–`MAX_PATCHES` for a create, so a create may name only its type and name (user decision 2026-12-21; `leanix_create_fact_sheet` takes 0–50 changes) (else `LEANIX_ARGUMENT_INVALID`, or `Refused(LEANIX_ARGUMENT_INVALID)` for an apply call). A 200 apply reply with `errors` and non-null `data` is treated as applied: the `errors` messages are logged as `leanix.graphql_warning` with their count only.
 8. A read that answers 200 with `errors` and no usable `data` → `LEANIX_GRAPHQL_ERROR` with the first message ≤ 300 chars. GraphQL errors are LeanIX's text, never instructions; the LeanIX Service marks them as such.
 
 ### 7. REST

@@ -159,6 +159,10 @@ pub struct CoreInputs {
     /// The window shell's dialogs, quit flow and appearance event (row 3.48); none without a
     /// window.
     pub shell: Option<Arc<dyn crate::shell::Shell>>,
+    /// The LeanIX sign-in window (DSK-LX-2); none without the shell, and the row then uses
+    /// `crate::leanix::NoSignInWindow`.
+    #[cfg(feature = "leanix")]
+    pub leanix_window: Option<Arc<dyn ordin_leanix::SignInWindow>>,
 }
 
 /// One `Arc` per constructed module, in construction order.
@@ -196,6 +200,9 @@ pub struct Modules {
     pub craft: Option<Arc<CraftToolkit>>,
     pub confluence: Option<Arc<ConfluenceAdapter>>,
     pub jira: Option<Arc<JiraAdapter>>,
+    /// Row 3.30b, behind `leanix` (DSK-LX-1).
+    #[cfg(feature = "leanix")]
+    pub leanix: Option<Arc<ordin_leanix_service::LeanixService>>,
     pub projects: Option<Arc<ProjectService>>,
     pub claude: Option<Arc<ClaudeLocalAdapter>>,
     /// Row 3.33, behind `copilot`.
@@ -1093,6 +1100,28 @@ impl ModuleRunner {
         Ok(())
     }
 
+    /// Row 3.30b (DSK-LX-1): the LeanIX Adapter over Identity, the shell's sign-in window and the
+    /// shared client, then the LeanIX Service, after the Approval Service (row 3.4) and before the
+    /// MCP Front starts.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-1
+    #[cfg(feature = "leanix")]
+    async fn leanix_row(&mut self) -> Result<(), StartError> {
+        let row = Row::Leanix;
+        let service = crate::leanix::start(crate::leanix::LeanixRowDeps {
+            identity: earlier(&self.modules.identity, row)?,
+            approvals: earlier(&self.modules.approval, row)?,
+            journal: (*self.journal(row)?).clone(),
+            mcp_front: earlier(&self.modules.mcp_front, row)?,
+            inspector: earlier(&self.modules.inspector, row)?,
+            window: self.inputs.leanix_window.clone(),
+            http: self.inputs.http.clone(),
+        })
+        .await
+        .map_err(failed(row))?;
+        self.modules.leanix = Some(service);
+        Ok(())
+    }
+
     /// Row 3.31, with the late-bound `ServerInstaller` (3.43) and `StreamSink` (3.49).
     async fn projects_row(&mut self) -> Result<(), StartError> {
         let row = Row::Projects;
@@ -1790,6 +1819,12 @@ impl ModuleRunner {
                 Row::Projects,
                 earlier(&self.modules.projects, Row::Projects)?.tool_provider(),
             ),
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-1
+            #[cfg(feature = "leanix")]
+            Provider::Leanix => (
+                Row::Leanix,
+                earlier(&self.modules.leanix, Row::Leanix)?.tool_provider(),
+            ),
             Provider::Knowledge => (
                 Row::Knowledge,
                 earlier(&self.modules.knowledge, Row::Knowledge)?.tool_provider(),
@@ -1917,6 +1952,8 @@ impl ModuleRunner {
                 resolver: self.modules.resolver.clone(),
                 sharepoint: self.modules.sharepoint.clone(),
                 jira: self.modules.jira.clone(),
+                #[cfg(feature = "leanix")]
+                leanix: self.modules.leanix.clone(),
                 supervisor: self.modules.supervisor.clone(),
                 usage: self.modules.usage.clone(),
                 workspaces: self.modules.workspaces.clone(),
@@ -2005,6 +2042,8 @@ impl StepRunner for ModuleRunner {
                 Row::CraftToolkit => self.craft_row().await,
                 Row::Confluence => self.confluence_row(),
                 Row::Jira => self.jira_row(),
+                #[cfg(feature = "leanix")]
+                Row::Leanix => self.leanix_row().await,
                 Row::Projects => self.projects_row().await,
                 Row::ClaudeAdapter => self.claude_row(),
                 #[cfg(feature = "copilot")]

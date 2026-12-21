@@ -268,6 +268,15 @@ import type {
   LanguageHelperHealth,
   LanguagePlugin,
   LanguageSummary,
+  LeanixAccessInput,
+  LeanixChangesInput,
+  LeanixConnectInput,
+  LeanixGrant,
+  LeanixSetAccessInput,
+  LeanixStatus,
+  LeanixTryAgainInput,
+  LeanixTryAgainResult,
+  LeanixWorkspace,
   LibraryFacets,
   LibraryQuery,
   Lifecycle,
@@ -405,6 +414,7 @@ import type {
   Page_ExternalAction,
   Page_FileEntry,
   Page_JournalEntry,
+  Page_LeanixChangeOut,
   Page_LibraryEntry,
   Page_MessageRow,
   Page_RemoteItem,
@@ -985,6 +995,14 @@ export type Commands = {
   "knowledge_agents.details": { input: KnowledgeAgentsDetailsInput; result: KnowledgeAgentsDetailsResult; scope: "any"; effect: "read" };
   "knowledge_agents.list": { input: KnowledgeAgentsListInput; result: KnowledgeAgentsListResult; scope: "any"; effect: "read" };
   "knowledge_agents.remove": { input: KnowledgeAgentsRemoveInput; result: Done; scope: "any"; effect: "change" };
+  "leanix.access": { input: LeanixAccessInput; result: LeanixGrant[]; scope: "local"; effect: "read" };
+  "leanix.changes": { input: LeanixChangesInput; result: Page_LeanixChangeOut; scope: "local"; effect: "read" };
+  "leanix.connect": { input: LeanixConnectInput; result: LeanixWorkspace; scope: "local"; effect: "change" };
+  "leanix.disconnect": { input: Done; result: Done; scope: "local"; effect: "change" };
+  "leanix.set_access": { input: LeanixSetAccessInput; result: Done; scope: "local"; effect: "change" };
+  "leanix.sign_in_again": { input: Done; result: LeanixWorkspace; scope: "local"; effect: "change" };
+  "leanix.status": { input: Done; result: LeanixStatus; scope: "local"; effect: "read" };
+  "leanix.try_again": { input: LeanixTryAgainInput; result: LeanixTryAgainResult; scope: "local"; effect: "change" };
   "localisation.confirm_language": { input: LocalisationConfirmLanguageInput; result: LanguageSummary; scope: "any"; effect: "change" };
   "localisation.edit_message": { input: LocalisationEditMessageInput; result: MessageRow; scope: "any"; effect: "change" };
   "localisation.export_language": { input: LocalisationExportLanguageInput; result: LanguageFile; scope: "any"; effect: "read" };
@@ -1500,6 +1518,14 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "knowledge_agents.details": "knowledge_agents_details",
   "knowledge_agents.list": "knowledge_agents_list",
   "knowledge_agents.remove": "knowledge_agents_remove",
+  "leanix.access": "leanix_access",
+  "leanix.changes": "leanix_changes",
+  "leanix.connect": "leanix_connect",
+  "leanix.disconnect": "leanix_disconnect",
+  "leanix.set_access": "leanix_set_access",
+  "leanix.sign_in_again": "leanix_sign_in_again",
+  "leanix.status": "leanix_status",
+  "leanix.try_again": "leanix_try_again",
   "localisation.confirm_language": "localisation_confirm_language",
   "localisation.edit_message": "localisation_edit_message",
   "localisation.export_language": "localisation_export_language",

@@ -27,6 +27,9 @@ team-knowledge = ["dep:ordin-team-knowledge"]
 authoring = ["dep:ordin-authoring", "ordin-host/authoring", "ordin-service-api/authoring"]
 handover = ["mail", "slack", "dep:ordin-handover"]
 telegram = ["dep:ordin-telegram-adapter", "dep:ordin-telegram-service"]
+# LeanIX as an agent tool (OrdinDesktop.md DSK-LX-1, ADR-148): off by default, like every switch but
+# the four above.
+leanix = ["dep:ordin-leanix", "dep:ordin-leanix-service"]
 hosted-agents = ["dep:ordin-hosted-agent-adapter"]
 # Row 3.13a only; `ordin-knowledge-query-client` stays a normal dependency (the Memory Service needs it).
 knowledge-agents = []
@@ -98,6 +101,8 @@ ordin-authoring = { workspace = true, optional = true }
 ordin-handover = { workspace = true, optional = true }
 ordin-telegram-adapter = { workspace = true, optional = true }
 ordin-telegram-service = { workspace = true, optional = true }
+ordin-leanix = { workspace = true, optional = true }
+ordin-leanix-service = { workspace = true, optional = true }
 ordin-hosted-agent-adapter = { workspace = true, optional = true }
 async-trait = { workspace = true }
 chrono = { workspace = true }
@@ -167,6 +172,9 @@ ordin-setup = { workspace = true, features = ["test-support"] }
 ordin-confluence = { workspace = true, features = ["test-support"] }
 # spec: ordin-desktop/components/ProjectService#PROJ-SEAM-3
 ordin-projects = { workspace = true, features = ["test-support"] }
+# The LeanIX wiring's tests (DSK-LX-1, SVC-LX-2) reach a `wiremock` LeanIX through the adapter's
+# `FakeSignInWindow` and base-address override, compiled only with `test-support`.
+ordin-leanix = { workspace = true, features = ["test-support"] }
 tracing-subscriber = { workspace = true }
 # DSK-KS-1's test reads the page's memory-index columns in the Journal's SQLite datastore.
 sqlx = { workspace = true }

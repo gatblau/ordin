@@ -264,6 +264,8 @@ async fn a_first_start_installs_the_agents_the_release_ships_and_logs_no_warning
         folder_revealer: None,
         updater: None,
         shell: None,
+        #[cfg(feature = "leanix")]
+        leanix_window: None,
     };
 
     let core = Core::start(inputs).await.expect("the core starts");

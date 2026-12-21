@@ -67,7 +67,29 @@ impl ToolRegistry for Registry {
     }
 }
 
+/// The agent directory: one name per known agent; an agent not in it has no name.
+#[derive(Default)]
+pub struct Names(Mutex<Vec<(WorkspaceId, AgentInstanceId, String)>>);
+
+impl Names {
+    pub fn add(&self, ws: WorkspaceId, agent: AgentInstanceId, name: &str) {
+        self.0.lock().unwrap().push((ws, agent, name.to_owned()));
+    }
+}
+
+#[async_trait::async_trait]
+impl ordin_leanix_service::AgentNames for Names {
+    async fn display_name(&self, ws: WorkspaceId, agent: AgentInstanceId) -> Option<String> {
+        let known = self.0.lock().unwrap();
+        known
+            .iter()
+            .find(|(w, a, _)| *w == ws && *a == agent)
+            .map(|(_, _, n)| n.clone())
+    }
+}
+
 pub struct Env {
+    pub names: Arc<Names>,
     pub dir: PathBuf,
     pub store: Datastore,
     pub pool: SqlitePool,
@@ -191,9 +213,11 @@ impl Env {
             .with_backoff_unit_for_tests(10),
         );
         let registry = Arc::new(Registry::default());
-        let service = start(&adapter, &approvals, &journal, &registry).await;
+        let names = Arc::new(Names::default());
+        let service = start(&adapter, &approvals, &journal, &registry, &names).await;
         let tools = service.tool_provider();
         Env {
+            names,
             dir,
             store,
             pool,
@@ -219,6 +243,7 @@ impl Env {
             &self.approvals,
             &self.journal,
             &self.registry,
+            &self.names,
         )
         .await;
         self.tools = self.service.tool_provider();
@@ -350,6 +375,7 @@ async fn start(
     approvals: &Arc<ApprovalService>,
     journal: &Journal,
     registry: &Arc<Registry>,
+    names: &Arc<Names>,
 ) -> Arc<LeanixService> {
     LeanixService::start(LeanixServiceDeps {
         adapter: Arc::clone(adapter),
@@ -357,6 +383,7 @@ async fn start(
         journal: journal.clone(),
         registry: Arc::clone(registry) as Arc<dyn ToolRegistry>,
         program: ProgramProfile::Desktop,
+        agent_names: Arc::clone(names) as Arc<dyn ordin_leanix_service::AgentNames>,
     })
     .await
     .expect("the service starts")

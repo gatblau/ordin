@@ -9,7 +9,7 @@ use ordin_mcp_front::{ProgramProfile, SessionGrant, ToolCaller};
 use ordin_types::domain::identity::HarnessKind;
 use ordin_types::domain::runs::ExternalActionState;
 use ordin_types::wire::approval::PressDecision;
-use ordin_types::{ApprovalId, CodedError as _, ExternalActionKey, RunId};
+use ordin_types::{AgentInstanceId, ApprovalId, CodedError as _, ExternalActionKey, RunId};
 use serde_json::{json, Value};
 use support::*;
 use wiremock::matchers::{method, path};
@@ -28,6 +28,32 @@ fn ids(out: &ordin_mcp_front::ToolOutput) -> (String, ApprovalId) {
     )
 }
 
+// LXS-AN-1: an agent the directory does not know is "an agent" on the card.
+// spec: ordin-desktop/components/LeanixService#LXS-AN-1
+#[tokio::test]
+async fn an_agent_not_in_the_directory_is_named_an_agent() {
+    let env = Env::connected().await;
+    env.names
+        .add(env.ws, AgentInstanceId::new(), "Someone else");
+    env.agent_with(LeanixAccess::ReadAndChange).await;
+    env.fact_sheet_reads(customer_analytics()).await;
+    env.check_update_answers(json_reply(fixture("graphql-check-only-update.json")))
+        .await;
+    let out = env
+        .call(
+            ToolCaller::Agent,
+            "leanix_change_fact_sheet",
+            set_description(),
+        )
+        .await
+        .unwrap();
+    let (_, approval) = ids(&out);
+    assert!(card(&env, approval)
+        .await
+        .changes
+        .ends_with("Drafted by an agent"));
+}
+
 async fn card(env: &Env, approval: ApprovalId) -> ordin_types::wire::approval::ApprovalCard {
     env.approvals.get(approval).await.unwrap().card
 }
@@ -36,6 +62,7 @@ async fn card(env: &Env, approval: ApprovalId) -> ordin_types::wire::approval::A
 #[tokio::test]
 async fn happy_path_a_change_is_checked_approved_then_applied_once() {
     let env = Env::connected().await;
+    env.names.add(env.ws, env.agent, "Architect");
     env.agent_with(LeanixAccess::ReadAndChange).await;
     env.fact_sheet_reads(customer_analytics()).await;
     env.check_update_answers(json_reply(fixture("graphql-check-only-update.json")))
@@ -64,7 +91,7 @@ async fn happy_path_a_change_is_checked_approved_then_applied_once() {
     assert!(card
         .changes
         .contains("Sets description to \"Insight from customer data\""));
-    assert!(card.changes.ends_with("Drafted by an agent"));
+    assert!(card.changes.ends_with("Drafted by Architect"));
     let state: String = sqlx::query_scalar("SELECT state FROM leanix_changes WHERE id = ?")
         .bind(&change)
         .fetch_one(&env.pool)
@@ -568,6 +595,7 @@ async fn start_refuses_another_program_and_the_api_refuses_unknown_changes() {
             journal: env.journal.clone(),
             registry: env.registry.clone(),
             program: ProgramProfile::PersonalServer,
+            agent_names: env.names.clone(),
         })
         .await
         .err()

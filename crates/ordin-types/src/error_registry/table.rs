@@ -5,7 +5,7 @@
 use super::RegistryEntry;
 
 #[rustfmt::skip]
-pub(super) static REGISTRY: [RegistryEntry; 2256] = [
+pub(super) static REGISTRY: [RegistryEntry; 2288] = [
     RegistryEntry { code: "ADRAFT_BRANCH_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-branch-invalid" },
     RegistryEntry { code: "ADRAFT_LIST_TOO_LONG", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-list-too-long" },
     RegistryEntry { code: "ADRAFT_NAME_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-name-invalid" },
@@ -948,6 +948,23 @@ pub(super) static REGISTRY: [RegistryEntry; 2256] = [
     RegistryEntry { code: "LANG_DUPLICATE", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "lang-duplicate" },
     RegistryEntry { code: "LANG_SERVER_NOT_APPROVED", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "lang-server-not-approved" },
     RegistryEntry { code: "LANG_SETTINGS_INVALID", owner_crate: "ordin-projects", http_status: Some(200), retryable: false, sentence_id: "lang-settings-invalid" },
+    RegistryEntry { code: "LEANIX_ACCESS_DENIED", owner_crate: "ordin-leanix", http_status: None, retryable: false, sentence_id: "leanix-access-denied" },
+    RegistryEntry { code: "LEANIX_ADDRESS_INVALID", owner_crate: "ordin-leanix", http_status: None, retryable: false, sentence_id: "leanix-address-invalid" },
+    RegistryEntry { code: "LEANIX_ALREADY_CONNECTED", owner_crate: "ordin-leanix", http_status: None, retryable: false, sentence_id: "leanix-already-connected" },
+    RegistryEntry { code: "LEANIX_ARGUMENT_INVALID", owner_crate: "ordin-leanix", http_status: None, retryable: false, sentence_id: "leanix-argument-invalid" },
+    RegistryEntry { code: "LEANIX_GRAPHQL_ERROR", owner_crate: "ordin-leanix", http_status: None, retryable: false, sentence_id: "leanix-graphql-error" },
+    RegistryEntry { code: "LEANIX_NOT_CONNECTED", owner_crate: "ordin-leanix", http_status: None, retryable: false, sentence_id: "leanix-not-connected" },
+    RegistryEntry { code: "LEANIX_NOT_FOUND", owner_crate: "ordin-leanix", http_status: None, retryable: false, sentence_id: "leanix-not-found" },
+    RegistryEntry { code: "LEANIX_REQUEST_REFUSED", owner_crate: "ordin-leanix", http_status: None, retryable: false, sentence_id: "leanix-request-refused" },
+    RegistryEntry { code: "LEANIX_RESPONSE_INVALID", owner_crate: "ordin-leanix", http_status: None, retryable: false, sentence_id: "leanix-response-invalid" },
+    RegistryEntry { code: "LEANIX_SIGN_IN_CANCELLED", owner_crate: "ordin-leanix", http_status: None, retryable: false, sentence_id: "leanix-sign-in-cancelled" },
+    RegistryEntry { code: "LEANIX_SIGN_IN_FAILED", owner_crate: "ordin-leanix", http_status: None, retryable: false, sentence_id: "leanix-sign-in-failed" },
+    RegistryEntry { code: "LEANIX_SIGN_IN_NEEDED", owner_crate: "ordin-leanix", http_status: None, retryable: false, sentence_id: "leanix-sign-in-needed" },
+    RegistryEntry { code: "LEANIX_THROTTLED", owner_crate: "ordin-leanix", http_status: None, retryable: true, sentence_id: "leanix-throttled" },
+    RegistryEntry { code: "LEANIX_TOO_LARGE", owner_crate: "ordin-leanix", http_status: None, retryable: false, sentence_id: "leanix-too-large" },
+    RegistryEntry { code: "LEANIX_UNAVAILABLE", owner_crate: "ordin-leanix", http_status: None, retryable: true, sentence_id: "leanix-unavailable" },
+    RegistryEntry { code: "LEANIX_UNKNOWN_OUTCOME", owner_crate: "ordin-leanix", http_status: None, retryable: false, sentence_id: "leanix-unknown-outcome" },
+    RegistryEntry { code: "LEANIX_WINDOW_UNAVAILABLE", owner_crate: "ordin-leanix", http_status: None, retryable: true, sentence_id: "leanix-window-unavailable" },
     RegistryEntry { code: "LIFE_CHOICES_INVALID", owner_crate: "ordin-catalogue", http_status: Some(200), retryable: false, sentence_id: "life-choices-invalid" },
     RegistryEntry { code: "LIFE_DAYS_OUT_OF_RANGE", owner_crate: "ordin-catalogue", http_status: Some(200), retryable: false, sentence_id: "life-days-out-of-range" },
     RegistryEntry { code: "LIFE_PLACE_INVALID", owner_crate: "ordin-catalogue", http_status: None, retryable: false, sentence_id: "life-place-invalid" },
@@ -987,6 +1004,21 @@ pub(super) static REGISTRY: [RegistryEntry; 2256] = [
     RegistryEntry { code: "LOC_STORE_UNAVAILABLE", owner_crate: "ordin-localisation", http_status: Some(200), retryable: true, sentence_id: "loc-store-unavailable" },
     RegistryEntry { code: "LOC_TAG_INVALID", owner_crate: "ordin-localisation", http_status: Some(200), retryable: false, sentence_id: "loc-tag-invalid" },
     RegistryEntry { code: "LOC_TOO_MANY_LANGUAGES", owner_crate: "ordin-localisation", http_status: Some(200), retryable: false, sentence_id: "loc-too-many-languages" },
+    RegistryEntry { code: "LXS_APPROVAL_UNAVAILABLE", owner_crate: "ordin-leanix-service", http_status: None, retryable: true, sentence_id: "lxs-approval-unavailable" },
+    RegistryEntry { code: "LXS_ARGS_INVALID", owner_crate: "ordin-leanix-service", http_status: None, retryable: false, sentence_id: "lxs-args-invalid" },
+    RegistryEntry { code: "LXS_CHANGE_EMPTY", owner_crate: "ordin-leanix-service", http_status: None, retryable: false, sentence_id: "lxs-change-empty" },
+    RegistryEntry { code: "LXS_CHANGE_INVALID", owner_crate: "ordin-leanix-service", http_status: None, retryable: false, sentence_id: "lxs-change-invalid" },
+    RegistryEntry { code: "LXS_CHANGE_NOT_FOUND", owner_crate: "ordin-leanix-service", http_status: None, retryable: false, sentence_id: "lxs-change-not-found" },
+    RegistryEntry { code: "LXS_CHANGE_NOT_RETRYABLE", owner_crate: "ordin-leanix-service", http_status: None, retryable: false, sentence_id: "lxs-change-not-retryable" },
+    RegistryEntry { code: "LXS_CHECK_REFUSED", owner_crate: "ordin-leanix-service", http_status: None, retryable: false, sentence_id: "lxs-check-refused" },
+    RegistryEntry { code: "LXS_CURRENT_UNREADABLE", owner_crate: "ordin-leanix-service", http_status: None, retryable: true, sentence_id: "lxs-current-unreadable" },
+    RegistryEntry { code: "LXS_LIFECYCLE_INVALID", owner_crate: "ordin-leanix-service", http_status: None, retryable: false, sentence_id: "lxs-lifecycle-invalid" },
+    RegistryEntry { code: "LXS_NOT_GRANTED", owner_crate: "ordin-leanix-service", http_status: None, retryable: false, sentence_id: "lxs-not-granted" },
+    RegistryEntry { code: "LXS_PROGRAM_UNSUPPORTED", owner_crate: "ordin-leanix-service", http_status: None, retryable: false, sentence_id: "lxs-program-unsupported" },
+    RegistryEntry { code: "LXS_RESULT_TOO_LARGE", owner_crate: "ordin-leanix-service", http_status: None, retryable: false, sentence_id: "lxs-result-too-large" },
+    RegistryEntry { code: "LXS_STATE_PATH_NOT_FOUND", owner_crate: "ordin-leanix-service", http_status: None, retryable: false, sentence_id: "lxs-state-path-not-found" },
+    RegistryEntry { code: "LXS_STORE_UNAVAILABLE", owner_crate: "ordin-leanix-service", http_status: None, retryable: true, sentence_id: "lxs-store-unavailable" },
+    RegistryEntry { code: "LXS_TARGET_NOT_FOUND", owner_crate: "ordin-leanix-service", http_status: None, retryable: false, sentence_id: "lxs-target-not-found" },
     RegistryEntry { code: "MAIL_ADDRESS_INVALID", owner_crate: "ordin-workspaces", http_status: Some(200), retryable: false, sentence_id: "mail-address-invalid" },
     RegistryEntry { code: "MAIL_ANSWERS_MISMATCH", owner_crate: "ordin-mail", http_status: Some(200), retryable: false, sentence_id: "mail-answers-mismatch" },
     RegistryEntry { code: "MAIL_APPROVAL_UNAVAILABLE", owner_crate: "ordin-mail", http_status: Some(200), retryable: true, sentence_id: "mail-approval-unavailable" },
@@ -2266,7 +2298,7 @@ pub(super) static REGISTRY: [RegistryEntry; 2256] = [
 
 /// Each prefix (without the underscore) with the crates that own it, sorted by prefix.
 #[rustfmt::skip]
-pub(super) static PREFIX_OWNERS: [(&str, &[&str]); 141] = [
+pub(super) static PREFIX_OWNERS: [(&str, &[&str]); 143] = [
     ("ADRAFT", &["ordin-authoring"]),
     ("AFM", &["ordin-agent-folders"]),
     ("AGI", &["ordin-package-catalogue"]),
@@ -2331,9 +2363,11 @@ pub(super) static PREFIX_OWNERS: [(&str, &[&str]); 141] = [
     ("KQ", &["ordin-knowledge-query-client", "ordin-knowledge-query-server"]),
     ("KRD", &["ordin-knowledge-reader"]),
     ("LANG", &["ordin-projects"]),
+    ("LEANIX", &["ordin-leanix"]),
     ("LIFE", &["ordin-catalogue", "ordin-handover", "ordin-checker"]),
     ("LOAD", &["ordin-agent-loader"]),
     ("LOC", &["ordin-localisation"]),
+    ("LXS", &["ordin-leanix-service"]),
     ("MAIL", &["ordin-workspaces", "ordin-mail"]),
     ("MCP", &["ordin-mcp-front"]),
     ("MEM", &["ordin-memory-service"]),

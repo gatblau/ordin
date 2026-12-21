@@ -49,6 +49,20 @@ pub struct LeanixServiceDeps {
     pub registry: Arc<dyn ToolRegistry>,
     /// Desktop only.
     pub program: ProgramProfile,
+    /// The agent's display name on a card's last line (LXS-AN-1).
+    pub agent_names: Arc<dyn AgentNames>,
+}
+
+/// The display name of an agent installed in a workspace, given by the program from the Package
+/// Inspector's directory. `None` when the agent is not found or the lookup fails.
+// spec: ordin-desktop/components/LeanixService#LXS-AN-1
+#[async_trait::async_trait]
+pub trait AgentNames: Send + Sync {
+    async fn display_name(
+        &self,
+        workspace_id: WorkspaceId,
+        agent: AgentInstanceId,
+    ) -> Option<String>;
 }
 
 /// The shared state of the service, its provider and its approval task.
@@ -57,11 +71,28 @@ pub(crate) struct Inner {
     pub approvals: Arc<ApprovalService>,
     pub journal: Journal,
     pub registry: Arc<dyn ToolRegistry>,
+    pub agent_names: Arc<dyn AgentNames>,
     pub pool: SqlitePool,
     subscription: Mutex<Option<SubscriptionId>>,
 }
 
 impl Inner {
+    /// A card's last line (§5 step 5): "Asked by Ordin", the agent's display name, or "Drafted by
+    /// an agent" when the name is not found.
+    // spec: ordin-desktop/components/LeanixService#LXS-AN-1
+    pub(crate) async fn drafter(
+        &self,
+        by_ordin: bool,
+        workspace_id: WorkspaceId,
+        agent: AgentInstanceId,
+    ) -> String {
+        if by_ordin {
+            return ask::drafter_line(None);
+        }
+        let name = self.agent_names.display_name(workspace_id, agent).await;
+        ask::drafter_line(Some(name.as_deref().unwrap_or("an agent")))
+    }
+
     /// Appends one journal entry; a failure is logged, never fatal. Fields are ids, kinds, counts
     /// and codes only.
     pub(crate) async fn entry(
@@ -131,6 +162,7 @@ impl LeanixService {
             approvals: deps.approvals,
             journal: deps.journal,
             registry: deps.registry,
+            agent_names: deps.agent_names,
             pool,
             subscription: Mutex::new(None),
         });

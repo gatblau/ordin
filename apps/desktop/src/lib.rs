@@ -24,6 +24,8 @@ pub mod hosts_sandbox;
 pub mod hosts_team;
 pub mod http;
 pub mod install_kind;
+#[cfg(feature = "leanix")]
+pub mod leanix;
 pub mod log_files;
 pub mod memory_models;
 pub mod memory_watch;

@@ -43,6 +43,7 @@ pub mod jira;
 pub mod journal;
 pub mod knowledge;
 pub mod knowledge_agents;
+pub mod leanix;
 pub mod localisation;
 pub mod mail;
 pub mod memory;
@@ -967,7 +968,10 @@ mod tests {
             assert!(link.check().is_err(), "{bad}");
         }
         // spec: ordin-desktop/components/OrdinDesktop#DSK-OL-1
-        for good in ["https://www.thoughtworks.com/radar/faq", "http://example.com"] {
+        for good in [
+            "https://www.thoughtworks.com/radar/faq",
+            "http://example.com",
+        ] {
             let mut link = AppOpenLinkInput { url: good.into() };
             assert!(link.check().is_ok(), "{good}");
         }

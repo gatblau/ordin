@@ -55,9 +55,6 @@ pub(crate) struct Asked {
 /// Who asked, for the card's last line.
 pub(crate) fn drafter_line(agent_name: Option<&str>) -> String {
     match agent_name {
-        // SPEC-GAP-1: §5 step 5 names the agent's display name, but no dependency of this crate
-        // gives it (LeanixServiceDeps has no agent lookup). Until the spec names a source, an
-        // agent's card says "Drafted by an agent".
         Some(name) => format!("Drafted by {name}"),
         None => "Asked by Ordin".to_owned(),
     }

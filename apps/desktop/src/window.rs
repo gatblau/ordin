@@ -324,6 +324,7 @@ fn features() -> Vec<&'static str> {
         ("hosted-agents", cfg!(feature = "hosted-agents")),
         ("journeys", cfg!(feature = "journeys")),
         ("knowledge-agents", cfg!(feature = "knowledge-agents")),
+        ("leanix", cfg!(feature = "leanix")),
         ("mail", cfg!(feature = "mail")),
         ("minutes", cfg!(feature = "minutes")),
         ("sandbox", cfg!(feature = "sandbox")),
@@ -407,6 +408,8 @@ fn inputs(app: &AppHandle, shell: Arc<TauriShell>) -> Result<CoreInputs, StartEr
         folder_revealer: Some(opener),
         updater: Some(Arc::new(TauriUpdater::new(app.clone()))),
         shell: Some(shell),
+        #[cfg(feature = "leanix")]
+        leanix_window: None,
         paths,
     })
 }

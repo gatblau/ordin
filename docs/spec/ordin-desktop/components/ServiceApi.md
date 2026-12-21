@@ -4680,3 +4680,17 @@ Feature: LeanIX sign-in commands (SVC-LX-2)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-21 — LeanIX commands only the person sends (SVC-LX-3) (Approved by the user 2026-12-21)
+
+- **SVC-LX-3** `PERSON_ONLY_COMMANDS` gains `"leanix.connect"`, `"leanix.sign_in_again"`, `"leanix.disconnect"`, `"leanix.set_access"` and `"leanix.try_again"`, so no agent tool, workflow step or block action can sign in to LeanIX, sign out of it, give an agent LeanIX permission or ask for a change again. `leanix.status`, `leanix.access` and `leanix.changes` only read and stay open. The names are in the list in every build, as the rows are; the Architecture Test's existing assertion covers them. Person-only rows: 5 more.
+
+```gherkin
+Feature: LeanIX commands only the person sends (SVC-LX-3)
+
+  Scenario: Error path — an agent cannot give itself LeanIX permission
+    Then PERSON_ONLY_COMMANDS contains "leanix.set_access"
+
+  Scenario: Edge case — reading LeanIX state is open to callers other than the person
+    Then PERSON_ONLY_COMMANDS does not contain "leanix.status", "leanix.access" or "leanix.changes"
+```

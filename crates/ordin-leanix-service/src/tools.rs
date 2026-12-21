@@ -13,7 +13,7 @@ use ordin_types::{AgentInstanceId, RunId, WorkspaceId};
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 
-use crate::ask::{drafter_line, AskError, Asked, StateChange, Target};
+use crate::ask::{AskError, Asked, StateChange, Target};
 use crate::change::{self, Change};
 use crate::error::{adapter_failure, code, cut_chars, failure, refused, service_failure};
 use crate::store;
@@ -551,12 +551,9 @@ impl ToolProvider for LeanixTools {
             retryable: false,
         })?;
         let adapter = &inner.adapter;
-        let last = || {
-            drafter_line(match ctx.caller {
-                ToolCaller::Ordin => None,
-                _ => Some("an agent"),
-            })
-        };
+        let by_ordin = matches!(ctx.caller, ToolCaller::Ordin);
+        let agent = ctx.agent_instance_id;
+        let last = || inner.drafter(by_ordin, ctx.workspace_id, agent);
         let run: RunId = ctx.run_id;
         let ws = ctx.workspace_id;
         match args {
@@ -607,7 +604,7 @@ impl ToolProvider for LeanixTools {
                     .ask_fact_sheet(
                         run,
                         ws,
-                        last(),
+                        last().await,
                         Target::Create {
                             fs_type: a.fs_type,
                             name: a.name,
@@ -621,7 +618,7 @@ impl ToolProvider for LeanixTools {
                     .ask_fact_sheet(
                         run,
                         ws,
-                        last(),
+                        last().await,
                         Target::Change {
                             id: a.id,
                             rev: a.rev,
@@ -635,7 +632,7 @@ impl ToolProvider for LeanixTools {
                     .ask_copy(
                         run,
                         ws,
-                        last(),
+                        last().await,
                         &a.template_id,
                         &a.name,
                         &a.state_changes,

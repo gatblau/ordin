@@ -953,3 +953,31 @@ async fn a_create_sends_the_type_as_a_variable_and_a_refusal_is_refused() {
     );
     assert!(!body["query"].as_str().unwrap().contains("Application"));
 }
+
+// A create may carry no patches (LeanixAdapter.md §6.7, plan 45 FU-007): it is sent with an empty
+// list, while an update with none is still refused before sending (see above).
+#[tokio::test]
+async fn a_create_with_no_patches_is_sent_with_an_empty_list() {
+    let env = Env::new().await;
+    env.connected("PASS-1", 3600, "RENEW-1").await;
+    Mock::given(method("POST"))
+        .and(path(GRAPHQL))
+        .and(body_string_contains("mutation CreateFactSheet"))
+        .respond_with(json_reply(
+            json!({"data": {"createFactSheet": {"factSheet": {
+                "id": FS_ID, "name": "Ledger", "type": "Application", "rev": 1
+            }}}})
+            .to_string(),
+        ))
+        .mount(&env.mock)
+        .await;
+    let made = env
+        .adapter
+        .create_fact_sheet(&GraphqlName("Application".into()), "Ledger", &[])
+        .await
+        .unwrap();
+    assert_eq!(made.name, "Ledger");
+    let body: Value =
+        serde_json::from_slice(&env.requests_to(GRAPHQL).await.pop().unwrap().body).unwrap();
+    assert_eq!(body["variables"]["patches"], json!([]));
+}

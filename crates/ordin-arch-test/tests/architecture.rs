@@ -37,6 +37,12 @@ const PERSON_ONLY_COMMANDS: &[&str] = &[
     "minutes.remove",
     "minutes.delete_recording",
     "minutes.remove_model",
+    // spec: ordin-desktop/components/ServiceApi#SVC-LX-3
+    "leanix.connect",
+    "leanix.sign_in_again",
+    "leanix.disconnect",
+    "leanix.set_access",
+    "leanix.try_again",
 ];
 
 fn workspace_manifest() -> std::path::PathBuf {

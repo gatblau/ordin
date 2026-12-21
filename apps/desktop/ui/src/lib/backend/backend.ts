@@ -142,6 +142,10 @@ export const WAITS_FOR_PERSON: ReadonlySet<string> = new Set([
   // Answered only by a build with the minutes switch.
   'minutes.import',
   'minutes.export',
+  // spec: ordin-desktop/components/ServiceApi#SVC-LX-2
+  // The LeanIX sign-in window answers within 10 minutes; a build without leanix refuses them.
+  'leanix.connect',
+  'leanix.sign_in_again',
 ]);
 
 function failure(code: string): CommandOutcome<never> {

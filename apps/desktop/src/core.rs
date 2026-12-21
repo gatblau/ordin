@@ -506,6 +506,12 @@ impl Core {
         if let Some(minutes) = &m.minutes {
             bounded("minutes.shutdown", STEP_BOUND, minutes.shutdown()).await;
         }
+        // DSK-LX-1 step 6: the LeanIX Service's approval task stops before the Journal closes.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-1
+        #[cfg(feature = "leanix")]
+        if let Some(leanix) = &m.leanix {
+            bounded("leanix.shutdown", STEP_BOUND, leanix.shutdown()).await;
+        }
         self.shutdown_token.cancel();
         if let Some(relay) = &m.hook_relay {
             bounded("hook_relay.shutdown", STEP_BOUND, relay.shutdown()).await;

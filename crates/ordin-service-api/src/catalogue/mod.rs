@@ -315,6 +315,12 @@ pub const PERSON_ONLY_COMMANDS: &[&str] = &[
     // The builder never installs (AB-R-51): the person presses Add to my agents.
     #[cfg(feature = "authoring")]
     "authoring.add_to_my_agents",
+    // spec: ordin-desktop/components/ServiceApi#SVC-LX-3
+    "leanix.connect",
+    "leanix.sign_in_again",
+    "leanix.disconnect",
+    "leanix.set_access",
+    "leanix.try_again",
 ];
 
 /// The command groups (`CommandMeta.module` names) every build of a program answers (ADR-114, *Command
@@ -376,4 +382,6 @@ pub const GROUPS_BY_SWITCH: &[(&str, &str)] = &[
     ("knowledge-agents", "knowledge_agents"),
     // spec: ordin-desktop/components/ServiceApi#SVC-MIN-3
     ("minutes", "minutes"),
+    // spec: ordin-desktop/components/ServiceApi#SVC-LX-1
+    ("leanix", "leanix"),
 ];

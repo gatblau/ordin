@@ -6351,6 +6351,8 @@ dependencies = [
  "ordin-journal",
  "ordin-knowledge",
  "ordin-knowledge-query-client",
+ "ordin-leanix",
+ "ordin-leanix-service",
  "ordin-localisation",
  "ordin-mail",
  "ordin-mcp-front",
@@ -6891,6 +6893,33 @@ dependencies = [
  "sqlx",
  "thiserror 1.0.69",
  "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "uuid",
+ "wiremock",
+]
+
+[[package]]
+name = "ordin-leanix-service"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "ordin-approval",
+ "ordin-identity",
+ "ordin-journal",
+ "ordin-leanix",
+ "ordin-mcp-front",
+ "ordin-types",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 1.0.69",
+ "tokio",
+ "tokio-util",
  "tracing",
  "tracing-subscriber",
  "url",
