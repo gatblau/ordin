@@ -77,7 +77,7 @@ pub struct GraphqlName(pub String);   // GRAPHQL_NAME = ^[_A-Za-z][_0-9A-Za-z]{0
 | `PASS_BYTES` | 1–16,384 bytes, for the pass and for the renewal pass |
 | `RENEWAL_PATH` | `/services/mtm/v1/oauth2/token` on the checked address's host (SA-LX-12) |
 | `RENEWAL_CONTENT_TYPE` | `application/x-www-form-urlencoded` |
-| `RENEWAL_FIELDS` | the form field names `refresh_token`, `client_id`, `grant_type`, `workspace` (SA-LX-12); their values other than `refresh_token` are Gap G-LX-1 |
+| `RENEWAL_FIELDS` | the form field names `refresh_token`, `client_id`, `grant_type`, `workspace` (SA-LX-12); `refresh_token` is the renewal pass; `client_id` is the constant `local`; `grant_type` is the constant `refresh_token`; `workspace` is the workspace name of the checked address (SA-LX-12, verified by §7.22 step 2a on 2026-12-21) |
 | `SIGN_IN_TIMEOUT` | 10 minutes for the person to sign in in the shown window |
 | `RENEW_TIMEOUT` | 30 s: the longest the renewal request waits for LeanIX's answer, the longest `read_stored` waits for the stored passes, and the longest `store_passes` is awaited |
 | `RENEW_MARGIN` | 300 s: a pass whose `exp` is within it is renewed before the call (SA-LX-2) |
@@ -365,7 +365,7 @@ and returns `FactSheet { id: "6a1f…-c3", name: "Customer Analytics", fs_type: 
 ### 5. Renewal by request
 
 1. **Read the stored passes** (only when the cache is empty or belongs to another credential, for example after a restart of Ordin): `window.read_stored(address.page_url(), RENEW_TIMEOUT)`. The window is never shown by this step, whatever the outcome. Any `WindowError` → step 7 with reason `closed`, `timed_out` or `unavailable`. Read both passes by step 5. A stored pass whose `exp` is further than `RENEW_MARGIN` away goes into the cache and the steps stop here (log `leanix.passes_read` with `host`); otherwise continue with the stored renewal pass.
-2. **The request.** `POST address.renewal_url()` (`RENEWAL_PATH`) with `Content-Type: application/x-www-form-urlencoded` and the four form fields of `RENEWAL_FIELDS`: `refresh_token` is the renewal pass held in the cache; the values of `client_id`, `grant_type` and `workspace`, and the headers LeanIX requires beside the content type, are Gap G-LX-1 and are not written here. The request carries no `Cookie` header and the adapter keeps no cookie. `RENEW_TIMEOUT`; a single attempt per call. No window is involved.
+2. **The request.** `POST address.renewal_url()` (`RENEWAL_PATH`) with `Content-Type: application/x-www-form-urlencoded` and the four form fields of `RENEWAL_FIELDS`: `refresh_token` is the renewal pass held in the cache; `client_id=local`, `grant_type=refresh_token`, and `workspace` set to `address.workspace`. No other header is sent: LeanIX accepts the request with the content type alone (§7.22 step 2a, 2026-12-21); the page's own extra headers (`Accept`, `Cache-Control`, `WWW-Authenticate`, `X-FRONTEND-NAME`, `X-PFWEB-BUILD`, `traceparent`) are not copied. The request carries no `Cookie` header and the adapter keeps no cookie. `RENEW_TIMEOUT`; a single attempt per call. No window is involved.
 3. **Answer.**
    - 200 with JSON holding a string `access_token` and a string `refresh_token` → step 4. Other keys (`scope`, `expired`, `token_type`, `expires_in`) are ignored.
    - 400 or 401, or a 200 without `access_token` or without `refresh_token` → step 7 with reason `refused`.
@@ -624,6 +624,6 @@ Feature: LeanIX Adapter
 
 ## Gaps
 
-- **G-LX-1 — The values and the required headers of the renewal request.** The request's address, method, content type and form field names are verified (SA-LX-12). The values of `client_id`, `grant_type` and `workspace`, and which headers LeanIX requires beside the content type, were not recorded by the spike of 2026-12-19 to 2026-12-21; a form with only `grant_type` and `refresh_token` was refused with 401. Settled by Playbook §7.22 step 2a, a short spike run on the control laptop before the adapter's renewal is built. Until then this spec's §5 step 2 is not consumable by `codegen` for those values, and nothing here supplies them.
+None open. *G-LX-1 (the values and the required headers of the renewal request) closed 2026-12-21 by Playbook §7.22 step 2a: `client_id=local`, `grant_type=refresh_token`, `workspace` = the workspace name; only `Content-Type` is required. Recorded in §5 step 2 and `RENEWAL_FIELDS`.*
 
 How the desktop program's window reads and writes the passes is settled in OrdinDesktop.md DSK-LX-2 (G-DSK-LX-1, closed). The response shapes the vendor does not document are assumptions SA-LX-1 to SA-LX-12, checked by the recorded fixtures or by §7.22 steps 1 and 2a.
