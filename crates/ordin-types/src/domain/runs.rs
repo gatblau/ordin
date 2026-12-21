@@ -314,6 +314,9 @@ pub enum ExternalActionKind {
     TelegramPost,
     PullRequestOpened,
     HandoverWritten,
+    /// A LeanIX Fact Sheet or report change sent after the person's approval (ADR-148).
+    // spec: ordin-desktop/components/JournalAndArtefactStore#JR-LX-1
+    LeanixChange,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

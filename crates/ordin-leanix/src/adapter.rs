@@ -127,6 +127,20 @@ impl LeanixAdapter {
             }))
     }
 
+    /// Whether the kept LeanIX credential is marked as needing sign-in, or the last renewal was
+    /// refused. No network call and no window.
+    // SPEC-GAP-2: LeanixService.md §8 `status` reports `needs_sign_in` from Identity's
+    // `leanix_access` answer, but the adapter's Public Interface offers no method that reads it
+    // without a network call. This is the smallest method that does; the spec should name it.
+    pub async fn needs_sign_in(&self) -> Result<bool, LeanixError> {
+        match self.identity.leanix_access().await {
+            Ok(Some(a)) => Ok(self.cache.lock().await.renewal_failed_for == Some(a.credential_id)),
+            Ok(None) => Ok(false),
+            Err(e) if e.code() == "CRED_SIGN_IN_REQUIRED" => Ok(true),
+            Err(e) => Err(identity_error(e)),
+        }
+    }
+
     /// Drops both passes and removes the window's browser storage (Internal Logic §8).
     pub async fn forget_session(&self) -> Result<(), LeanixError> {
         {

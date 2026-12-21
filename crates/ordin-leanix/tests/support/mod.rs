@@ -232,7 +232,11 @@ impl Captured {
             .with_ansi(false)
             .with_writer(move || writer.clone())
             .finish();
-        tracing::subscriber::set_default(subscriber)
+        let guard = tracing::subscriber::set_default(subscriber);
+        // Parallel tests share callsites; a callsite first hit on a thread with no subscriber caches
+        // "never interested", so the interest is rebuilt once this thread's subscriber is in place.
+        tracing::callsite::rebuild_interest_cache();
+        guard
     }
 }
 

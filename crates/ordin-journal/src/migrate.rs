@@ -96,6 +96,11 @@ pub const MIGRATIONS: ModuleMigrations = ModuleMigrations {
             "dashboards keep the report got from the team",
             include_str!("sql/sqlite_v6.sql"),
         ),
+        (
+            7,
+            "leanix changes are external actions",
+            include_str!("sql/sqlite_v7.sql"),
+        ),
     ],
     postgres: &[
         (
@@ -127,6 +132,11 @@ pub const MIGRATIONS: ModuleMigrations = ModuleMigrations {
             6,
             "dashboards keep the report got from the team",
             include_str!("sql/postgres_v6.sql"),
+        ),
+        (
+            7,
+            "leanix changes are external actions",
+            include_str!("sql/postgres_v7.sql"),
         ),
     ],
 };

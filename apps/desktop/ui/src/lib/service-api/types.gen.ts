@@ -1574,8 +1574,8 @@ export interface Credential {
   state: CredentialState;
 }
 
-/** `Gitlab` (amended January 2026, decision 80: C-10, D9): Identity and Credentials holds the GitLab sign-in, so the Project Service can push to GitLab remotes over HTTPS with a keychain token. `Jira` (amended January 2026, ADR-106): one Jira Cloud credential per person, by the person's own API token or by Atlassian OAuth; desktop only (IdentityAndCredentials.md amendment, `JiraAccess`). */
-export type CredentialKind = "github" | "gitlab" | "oidc" | "slack" | "confluence" | "microsoft" | "google" | "mail_server_single_sign_on" | "mail_server_password" | "mail_server_app_password" | "jira";
+/** `Gitlab` (amended January 2026, decision 80: C-10, D9): Identity and Credentials holds the GitLab sign-in, so the Project Service can push to GitLab remotes over HTTPS with a keychain token. `Jira` (amended January 2026, ADR-106): one Jira Cloud credential per person, by the person's own API token or by Atlassian OAuth; desktop only (IdentityAndCredentials.md amendment, `JiraAccess`). `Leanix` (ADR-148, ADR-149): one LeanIX workspace address per person, with no secret; desktop only. */
+export type CredentialKind = "github" | "gitlab" | "oidc" | "slack" | "confluence" | "microsoft" | "google" | "mail_server_single_sign_on" | "mail_server_password" | "mail_server_app_password" | "jira" | "leanix";
 
 export type CredentialState = "active" | "revoked";
 
@@ -2195,7 +2195,7 @@ export interface ExternalAction {
 }
 
 /** Kinds named across 04: Slack post (04:198), declared-connection write (04:198), hosted agent run start (04:198), email send (04:98), origin push (04:103), copy publish (04:125), Telegram post (04:295); pull request opened and handover written (amended January 2026, decision 80: C-7). */
-export type ExternalActionKind = "slack_post" | "connection_write" | "hosted_run_start" | "email_send" | "origin_push" | "copy_publish" | "telegram_post" | "pull_request_opened" | "handover_written";
+export type ExternalActionKind = (("slack_post" | "connection_write" | "hosted_run_start" | "email_send" | "origin_push" | "copy_publish" | "telegram_post" | "pull_request_opened" | "handover_written") | "leanix_change");
 
 export type ExternalActionState = "sent" | "confirmed" | "unknown_outcome" | "refused";
 

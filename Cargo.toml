@@ -27,6 +27,7 @@ ordin-resolver = { path = "crates/ordin-resolver" }
 ordin-sharepoint = { path = "crates/ordin-sharepoint" }
 ordin-jira = { path = "crates/ordin-jira" }
 ordin-leanix = { path = "crates/ordin-leanix" }
+ordin-leanix-service = { path = "crates/ordin-leanix-service" }
 ordin-knowledge-query-client = { path = "crates/ordin-knowledge-query-client" }
 ordin-hosted-agent-adapter = { path = "crates/ordin-hosted-agent-adapter" }
 ordin-slack-thread-adapter = { path = "crates/ordin-slack-thread-adapter" }

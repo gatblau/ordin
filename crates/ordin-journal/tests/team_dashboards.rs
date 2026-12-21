@@ -307,7 +307,7 @@ async fn edge_migration_step_6_adds_the_team_report_table() {
     support::migrate(&store).await;
 
     let versions: Vec<i64> = applied(&store).await.into_iter().map(|(_, v)| v).collect();
-    assert_eq!(versions, [1, 2, 3, 4, 5, 6]);
+    assert_eq!(versions, [1, 2, 3, 4, 5, 6, 7]);
     assert_eq!(
         count(
             &store,
@@ -329,7 +329,7 @@ async fn edge_migration_step_6_adds_the_team_report_table_on_postgres() {
     support::migrate(&store).await;
 
     let versions: Vec<i64> = applied(&store).await.into_iter().map(|(_, v)| v).collect();
-    assert_eq!(versions, [1, 2, 3, 4, 5, 6]);
+    assert_eq!(versions, [1, 2, 3, 4, 5, 6, 7]);
     assert_eq!(
         count(
             &store,
