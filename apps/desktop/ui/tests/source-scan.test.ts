@@ -226,6 +226,9 @@ describe('icons — the whole window', () => {
       // accessible name and tooltip (SM-AU-3, UX-A14 as amended in 0.72.0; Approved by the user 2026-02-26).
       // spec: ordin-desktop/components/ScreensModule#SM-AU-3
       'src/lib/views/principles/PrinciplesScreen.svelte',
+      // Settings › LeanIX: Disconnect… is in the panel's ⋯ menu (SM-LX-5; ADR-149; Approved by the user).
+      // spec: ordin-desktop/components/ScreensModule#SM-LX-5
+      'src/lib/views/Settings/Leanix.svelte',
     ]);
     const offenders: string[] = [];
     let seen = 0;

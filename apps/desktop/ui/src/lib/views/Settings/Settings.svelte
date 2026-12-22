@@ -19,6 +19,7 @@
   import Email from './Email.svelte';
   import History from './History.svelte';
   import Jira from './Jira.svelte';
+  import Leanix from './Leanix.svelte';
   import KnowledgeAgents from './KnowledgeAgents.svelte';
   import MeetingMinutes from './MeetingMinutes.svelte';
   import MemorySettings from './MemorySettings.svelte';
@@ -75,6 +76,7 @@
       {#if current.id === 'sign-ins'}<SignIns backend={local} />
       {:else if current.id === 'slack'}<Slack backend={local} />
       {:else if current.id === 'jira'}<Jira backend={local} />
+      {:else if current.id === 'leanix'}<Leanix backend={local} />
       {:else if current.id === 'servers'}<Servers backend={local} />
       {:else if current.id === 'language'}<Language backend={local} />
       {:else if current.id === 'history'}<History backend={local} />

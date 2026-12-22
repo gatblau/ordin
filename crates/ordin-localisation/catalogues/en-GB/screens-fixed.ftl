@@ -1365,3 +1365,13 @@ principles-save = Save
 principles-leave = Save your changes to the principles?
 principles-discard = Discard
 principles-cancel = Cancel
+
+# An agent's LeanIX permission (SM-LX-2; ADR-148; Approved by the user).
+agent-leanix-access = LeanIX access…
+agent-leanix-access-title = LeanIX access for { $agent }
+agent-leanix-access-save = Save
+agent-leanix-none = No access
+agent-leanix-choice-read = Read LeanIX
+agent-leanix-choice-read-and-change = Read and ask to change LeanIX
+agent-leanix-read = LeanIX: read
+agent-leanix-read-and-change = LeanIX: read and ask to change

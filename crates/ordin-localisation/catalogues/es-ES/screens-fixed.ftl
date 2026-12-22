@@ -1365,3 +1365,13 @@ principles-save = Guardar
 principles-leave = ¿Guardar los cambios en los principios?
 principles-discard = Descartar
 principles-cancel = Cancelar
+
+# Permiso de LeanIX de un agente (SM-LX-2).
+agent-leanix-access = Acceso a LeanIX…
+agent-leanix-access-title = Acceso a LeanIX de { $agent }
+agent-leanix-access-save = Guardar
+agent-leanix-none = Sin acceso
+agent-leanix-choice-read = Leer LeanIX
+agent-leanix-choice-read-and-change = Leer LeanIX y pedir cambios
+agent-leanix-read = LeanIX: lectura
+agent-leanix-read-and-change = LeanIX: lectura y peticiones de cambio

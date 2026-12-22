@@ -23,6 +23,8 @@ export const SECTIONS: readonly SectionDef[] = [
   { id: 'telegram', titleId: 'settings-section-telegram', commands: ['telegram.status'] },
   { id: 'slack', titleId: 'settings-section-slack', commands: ['slack.status'] },
   { id: 'jira', titleId: 'settings-section-jira', commands: ['jira.connect_token'] },
+  // spec: ordin-desktop/components/ScreensModule#SM-LX-5
+  { id: 'leanix', titleId: 'settings-section-leanix', commands: ['leanix.status'], localOnly: true },
   { id: 'servers', titleId: 'settings-section-servers', commands: ['servers.list'] },
   { id: 'dictation', titleId: 'settings-section-dictation', commands: ['dictation.get_availability'] },
   // spec: ordin-desktop/components/ScreensModule#SM-MIN-9

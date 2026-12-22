@@ -14,6 +14,10 @@
   // spec: ordin-desktop/components/ScreensModule#SM-AG-7
   // spec: ordin-desktop/components/ScreensModule#SM-AG-8
   // spec: ordin-desktop/components/ScreensModule#SM-AG-9
+  //
+  // ADR-148: **LeanIX access…** joins the ⋯ menu while LeanIX is connected, and the page shows the agent's
+  // LeanIX permission when one is set.
+  // spec: ordin-desktop/components/ScreensModule#SM-LX-2
   import { answers } from '../../backend/groups';
   import { formatDate } from '../../format/intl';
   import { t } from '../../i18n/fluent';
@@ -31,6 +35,7 @@
   import { AgentPage } from './agent-page.svelte';
   import CheckItPanel from './CheckItPanel.svelte';
   import FolderAccess from './FolderAccess.svelte';
+  import { LeanixAccessModel } from './leanix-access.svelte';
   import { readLinksCode } from './links-code';
   import { appOrNull } from './util';
 
@@ -43,6 +48,8 @@
   const update = $derived(page?.agent?.update ?? null);
   const revision = $derived(backend.workspaceRevision(workspaceId ?? ''));
 
+  // svelte-ignore state_referenced_locally
+  const leanix = page === null || workspaceId === null || !answers(backend, 'leanix.set_access') ? null : new LeanixAccessModel(backend.handle, workspaceId, instance ?? '');
   let menuOpen = $state(false);
   let confirmRemove = $state(false);
   let removeError = $state<ServiceError | null>(null);
@@ -57,6 +64,7 @@
     void revision;
     if (page === null) return;
     void page.load();
+    void leanix?.load();
     void readLinksCode(backend.handle, workspaceId).then((v) => (codeLinked = v));
     if (workspaceId !== null && answers(backend, 'workspaces.grants')) {
       void backend.handle.call('workspaces.links', { workspace_id: workspaceId }).then((out) => {
@@ -67,6 +75,7 @@
 
   const canShowFiles = $derived(codeLinked && answers(backend, 'agents.installed_files'));
   const canRemove = $derived(workspaceId !== null && answers(backend, 'agents.remove'));
+  const canLeanix = $derived(leanix !== null && leanix.connected);
   /** SM-AG-9: the Agent builder's page, and only it, lists the workspace's interviews. */
   const showsInterviews = $derived(page?.agent?.agent_identifier === AGENT_BUILDER_IDENTIFIER && answers(backend, 'authoring.descriptions'));
 
@@ -124,13 +133,14 @@
     <div class="heading tree-line">
       <span class="icon-tile" data-tint="accent-ink"><Icon name="agent" size="heading" /></span>
       <h2 id="agent-heading" tabindex="-1" data-region-focus>{name}</h2>
-      {#if canShowFiles || canRemove}
+      {#if canShowFiles || canLeanix || canRemove}
         <span class="tree-actions shown">
           <button type="button" class="tree-action" aria-haspopup="menu" aria-expanded={menuOpen} aria-label={t('more-actions-for', { name })} title={t('more-actions-tip')} onclick={() => (menuOpen = !menuOpen)}><Icon name="more" /></button>
         </span>
         {#if menuOpen}
           <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name })} use:focusFirst onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); menuOpen = false; } }}>
             {#if canShowFiles}<button type="button" role="menuitem" onclick={showInstalledFiles}><Icon name="open" />{t('installed-files-show')}</button>{/if}
+            {#if canLeanix}<button type="button" role="menuitem" onclick={() => { menuOpen = false; leanix?.open(); }}><Icon name="open" />{t('agent-leanix-access')}</button>{/if}
             {#if canRemove}<button type="button" role="menuitem" class="danger" onclick={() => { menuOpen = false; removeError = null; confirmRemove = true; }}><Icon name="remove" />{t('agent-remove', { agent: name })}</button>{/if}
           </div>
         {/if}
@@ -144,6 +154,9 @@
       <p>{page.madeOf.what_it_does}</p>
     {/if}
     <!-- PackageCatalogue.md PKG-SA-5: the agents that come and go with this one. -->
+    {#if canLeanix && leanix?.access}
+      <p class="leanix-access">{t(leanix.access === 'read' ? 'agent-leanix-read' : 'agent-leanix-read-and-change')}</p>
+    {/if}
     {#if page.agent !== null && (page.agent.sub_agents ?? []).length > 0}
       <p class="comes-with">{t('agent-page-comes-with', { names: (page.agent.sub_agents ?? []).map((s) => s.display_name).join(', ') })}</p>
     {/if}
@@ -196,6 +209,24 @@
     {/if}
   </section>
 
+  {#if leanix !== null && leanix.choosing}
+    <ConfirmDialog
+      title={t('agent-leanix-access-title', { agent: name })}
+      verb={t('agent-leanix-access-save')}
+      destructive={false}
+      onconfirm={() => void leanix.save()}
+      oncancel={() => (leanix.choosing = false)}
+    >
+      <fieldset class="leanix-choices">
+        <legend class="visually-hidden">{t('agent-leanix-access-title', { agent: name })}</legend>
+        <label><input type="radio" name="leanix-access" value="none" bind:group={leanix.choice} />{t('agent-leanix-none')}</label>
+        <label><input type="radio" name="leanix-access" value="read" bind:group={leanix.choice} />{t('agent-leanix-choice-read')}</label>
+        <label><input type="radio" name="leanix-access" value="read_and_change" bind:group={leanix.choice} />{t('agent-leanix-choice-read-and-change')}</label>
+      </fieldset>
+      <ErrorLine error={leanix.error} />
+    </ConfirmDialog>
+  {/if}
+
   {#if confirmRemove}
     <ConfirmDialog
       title={t('agent-remove-title', { agent: name })}
@@ -243,6 +274,14 @@
     min-height: 0;
     text-align: start;
     color: var(--color-accent-ink, inherit);
+  }
+  .leanix-choices {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-06);
+    border: 0;
+    margin: 0;
+    padding: 0;
   }
   .secondary {
     color: var(--color-text-muted);
