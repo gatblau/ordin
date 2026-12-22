@@ -138,7 +138,7 @@ describe('Settings › LeanIX (SM-LX-5)', () => {
       tr
         .on('leanix.status', () => status)
         .on('leanix.changes', ok({ items: [], next_cursor: null }))
-        .on('identity.list', ok({ items: [{ id: 'c-leanix', kind: 'leanix', state: 'signed_in', account_label: 'xx-1.leanix.net/AcmeWs', expires_at: null }] }))
+        .on('identity.list', ok({ items: [{ id: '0192f500-0000-7000-8000-0000000000aa', kind: 'leanix', state: 'signed_in', account_label: 'xx-1.leanix.net/AcmeWs', expires_at: null }] }))
         .on('identity.sign_out', ok({}))
         .on('leanix.disconnect', () => ((status = NOT_CONNECTED), ok({}))),
     );
@@ -151,7 +151,7 @@ describe('Settings › LeanIX (SM-LX-5)', () => {
     await model.disconnect();
     const order = t.transport.sent.map((e) => e.command).filter((c) => c === 'identity.sign_out' || c === 'leanix.disconnect');
     expect(order).toEqual(['identity.sign_out', 'leanix.disconnect']);
-    expect(t.transport.sentOf('identity.sign_out')[0]?.input).toMatchObject({ credential_id: 'c-leanix' });
+    expect(t.transport.sentOf('identity.sign_out')[0]?.input).toMatchObject({ credential_id: '0192f500-0000-7000-8000-0000000000aa' });
     expect(text(draw())).toContain('LeanIX address');
   });
 
@@ -184,9 +184,9 @@ describe('Recent changes (SM-LX-4)', () => {
   it('rows read "Change Customer Analytics · Applied"; refused and not sent offer Try again; unknown outcome has no button', async () => {
     const items = [
       change(),
-      change({ change_id: 'c2', state: 'refused', reason: "Invalid value for field 'maturity'" }),
-      change({ change_id: 'c3', state: 'not_sent', kind: 'create_fact_sheet', target_name: 'Billing', reason: 'LEANIX_UNAVAILABLE' }),
-      change({ change_id: 'c4', state: 'unknown_outcome' }),
+      change({ change_id: '0192f500-0000-7000-8000-000000000002', state: 'refused', reason: "Invalid value for field 'maturity'" }),
+      change({ change_id: '0192f500-0000-7000-8000-000000000003', state: 'not_sent', kind: 'create_fact_sheet', target_name: 'Billing', reason: 'LEANIX_UNAVAILABLE' }),
+      change({ change_id: '0192f500-0000-7000-8000-000000000004', state: 'unknown_outcome' }),
     ];
     const { t, model, draw } = await panel((tr) =>
       tr.on('leanix.status', CONNECTED).on('leanix.changes', ok({ items, next_cursor: null })).on('leanix.try_again', ok({ approval_id: 'a1' })),
@@ -200,7 +200,7 @@ describe('Recent changes (SM-LX-4)', () => {
     expect(out).not.toContain('LEANIX_UNAVAILABLE');
     expect(out).toContain("ordin can't tell whether LeanIX made this change. Check it in LeanIX before asking again.");
     expect((draw().match(/>\s*Try again\s*</g) ?? []).length).toBe(2);
-    await model.tryAgain('c2');
-    expect(t.transport.sentOf('leanix.try_again')[0]?.input).toEqual({ workspace_id: WS, change_id: 'c2' });
+    await model.tryAgain('0192f500-0000-7000-8000-000000000002');
+    expect(t.transport.sentOf('leanix.try_again')[0]?.input).toEqual({ workspace_id: WS, change_id: '0192f500-0000-7000-8000-000000000002' });
   });
 });
