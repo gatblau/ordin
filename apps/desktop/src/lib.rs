@@ -26,6 +26,10 @@ pub mod http;
 pub mod install_kind;
 #[cfg(feature = "leanix")]
 pub mod leanix;
+#[cfg(all(feature = "leanix", any(target_os = "macos", target_os = "windows")))]
+pub mod leanix_tauri;
+#[cfg(feature = "leanix")]
+pub mod leanix_window;
 pub mod log_files;
 pub mod memory_models;
 pub mod memory_watch;

@@ -408,8 +408,11 @@ fn inputs(app: &AppHandle, shell: Arc<TauriShell>) -> Result<CoreInputs, StartEr
         folder_revealer: Some(opener),
         updater: Some(Arc::new(TauriUpdater::new(app.clone()))),
         shell: Some(shell),
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-2
         #[cfg(feature = "leanix")]
-        leanix_window: None,
+        leanix_window: Some(Arc::new(crate::leanix_window::LeanixSignInWindow::new(
+            Arc::new(crate::leanix_tauri::TauriHost::new(app.clone())),
+        ))),
         paths,
     })
 }
@@ -872,6 +875,9 @@ pub fn run() {
                 api.prevent_exit();
                 shell.quit(QuitTrigger::OperatingSystemEnding);
             }
+            // DSK-LX-2 step 9: the LeanIX window is closed before the program exits.
+            #[cfg(feature = "leanix")]
+            RunEvent::Exit => crate::leanix_tauri::close_on_shutdown(_app),
             _ => {}
         }
     });
