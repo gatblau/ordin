@@ -201,7 +201,8 @@ impl Run {
     // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-CONV-1
     // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-DC-1
     pub(crate) fn is_conversation(&self) -> bool {
-        (matches!(self.caller, ToolCaller::Ordin) || self.conversation) && !lock(&self.plan).single_call
+        (matches!(self.caller, ToolCaller::Ordin) || self.conversation)
+            && !lock(&self.plan).single_call
     }
 
     pub(crate) fn is_continued(&self) -> bool {

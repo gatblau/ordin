@@ -137,7 +137,8 @@ impl ApprovalService {
             card.approval_id,
         )
         .await;
-        self.emit_needs_you(card.workspace_id, card.approval_id).await;
+        self.emit_needs_you(card.workspace_id, card.approval_id)
+            .await;
         Ok(card)
     }
 
@@ -155,7 +156,13 @@ impl ApprovalService {
         let requested = serde_json::json!({ "card": card });
         let needs_you = serde_json::json!({ "workspace_id": card.workspace_id });
         let emits = async move {
-            emit_to(&journal, EventKind::ApprovalRequested, requested, approval_id).await;
+            emit_to(
+                &journal,
+                EventKind::ApprovalRequested,
+                requested,
+                approval_id,
+            )
+            .await;
             emit_to(&journal, EventKind::NeedsYouChanged, needs_you, approval_id).await;
         };
         match tokio::runtime::Handle::try_current() {

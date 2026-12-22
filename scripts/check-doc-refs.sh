@@ -101,6 +101,8 @@ while IFS= read -r doc; do
   case "$doc" in */design/*) design=yes ;; *) design=no ;; esac
   while IFS= read -r quoted; do
     path="$(echo "$quoted" | sed -E 's/(:[0-9].*|::.*)$//; s#/$##')"
+    # MCP method names such as `tools/call` and `notifications/tools/list_changed` are not paths.
+    case "$path" in tools/call|tools/list|notifications/*) continue ;; esac
     case "$path" in /*|./*|*'<'*|*'*'*|*'{'*|*'$'*|*'…'*|*...*) continue ;; esac
     case "$path" in
       ../*)

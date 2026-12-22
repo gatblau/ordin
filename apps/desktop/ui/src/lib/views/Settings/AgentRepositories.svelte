@@ -94,7 +94,8 @@
       {#each model.items as row (row.repository.id)}
         <li class="list-row" data-repository={row.repository.id}>
           <span class="grow">
-            <!-- spec: ordin-desktop/components/CatalogueService#CAT-MY-1 -->
+            <!-- spec: ordin-desktop/components/CatalogueService#CAT-MY-1
+            -->
             <b class="name">{row.repository.source === 'local' ? t('catalogue-my-agents') : row.repository.display_name}</b>
             <small>
               {#if row.repository.source !== 'local'}{hostWords(row.repository.host)}{/if}{#if codeLinked}<span class="format">{t(formatId(row.repository.format))}</span> · {/if}<span class="count-line">{t('settings-repos-agent-count', { count: row.agent_count })}</span>{#if row.set_by_company} · <span class="tag">{t('settings-repos-locked')}</span>{/if}

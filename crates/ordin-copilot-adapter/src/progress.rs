@@ -76,7 +76,14 @@ fn ordin_server(tool: &str) -> Option<&str> {
     let server = mcp_parts(tool)?.0;
     matches!(
         server,
-        "sandbox" | "memory" | "mail" | "work" | "ordin" | "code" | "telegram" | "documents"
+        "sandbox"
+            | "memory"
+            | "mail"
+            | "work"
+            | "ordin"
+            | "code"
+            | "telegram"
+            | "documents"
             | "knowledge"
     )
     .then_some(server)

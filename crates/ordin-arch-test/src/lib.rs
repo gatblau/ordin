@@ -69,9 +69,9 @@ pub enum AllowedDeps {
 pub const EMBEDDED: &[(&str, &str)] = &[
     ("memory", "ordin-memory-service"),
     ("sandboxd", "ordin-sandbox"),
-    ("sandboxd-ipc", "sandboxd"),
-    // The crates.io `fastembed` replaced by `third_party/fastembed` under `[patch.crates-io]`.
+    // spec: ordin-desktop/components/ArchitectureTest#ARCH-FE-1
     ("fastembed", "ordin-memory-service"),
+    ("sandboxd-ipc", "sandboxd"),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

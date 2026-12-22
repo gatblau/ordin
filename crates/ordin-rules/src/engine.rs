@@ -901,8 +901,9 @@ pub(crate) fn own_tool_result(path: &Path, folder: &Path) -> bool {
         })
         .collect::<Option<Vec<_>>>()
         .unwrap_or_default();
-    names.windows(5).any(|w| {
-        w[0] == "projects" && w[1] == key && !w[2].is_empty() && w[3] == "tool-results"
-    }) && names.len() >= 5
+    names
+        .windows(5)
+        .any(|w| w[0] == "projects" && w[1] == key && !w[2].is_empty() && w[3] == "tool-results")
+        && names.len() >= 5
         && names.last().is_some_and(|last| last != "tool-results")
 }

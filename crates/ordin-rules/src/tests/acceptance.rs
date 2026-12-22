@@ -1893,7 +1893,11 @@ async fn an_agent_reads_its_own_saved_tool_answer() {
     let decide = |tool: &'static str, path: String| {
         let call = r.builtin(tool, json!({ "file_path": path }));
         let engine = &f.engine;
-        async move { engine.decide_tool_call(&call, &CallContext::default()).await }
+        async move {
+            engine
+                .decide_tool_call(&call, &CallContext::default())
+                .await
+        }
     };
     assert_eq!(verdict(&decide("Read", saved("analyst-1")).await), "allow");
     for (tool, path) in [("Write", saved("analyst-1")), ("Read", saved("engineer-1"))] {
@@ -1979,7 +1983,11 @@ async fn as_dl_1_an_ask_makes_its_card_while_other_work_holds_every_shared_conne
     .expect("the ask does not wait for the shared pool");
     assert_eq!(verdict(&outcome), "ask");
     let approval = outcome.approval_id.expect("a card was made");
-    let record = f.approvals.get_for_decision(approval).await.expect("the card is stored");
+    let record = f
+        .approvals
+        .get_for_decision(approval)
+        .await
+        .expect("the card is stored");
     assert_eq!(record.state, ApprovalState::Pending);
     drop(held);
     // The card's event follows once the shared connections are free.

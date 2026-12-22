@@ -365,6 +365,26 @@ fn edge_case_the_embedded_package_used_by_its_wrapper() {
     assert!(check(&meta, ALLOWED).is_ok());
 }
 
+// spec: ordin-desktop/components/ArchitectureTest#ARCH-FE-1
+#[test]
+fn happy_path_the_memory_service_uses_the_patched_fastembed() {
+    let members = all_members();
+    let edges = [("ordin-memory-service", "fastembed", None)];
+    assert!(check(&graph(&members, &["fastembed"], &edges), ALLOWED).is_ok());
+}
+
+// spec: ordin-desktop/components/ArchitectureTest#ARCH-FE-1
+#[test]
+fn error_path_the_patched_fastembed_used_outside_the_memory_service() {
+    let members = all_members();
+    let edges = [("ordin-knowledge", "fastembed", None)];
+    let report = check(&graph(&members, &["fastembed"], &edges), ALLOWED);
+    assert_eq!(
+        lines(&report),
+        ["ARCH_EMBEDDED_EDGE ordin-knowledge -> fastembed"]
+    );
+}
+
 #[test]
 fn error_table_arch_unknown_path_package() {
     let members = all_members();

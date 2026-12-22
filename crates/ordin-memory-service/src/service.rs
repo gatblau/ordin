@@ -304,10 +304,8 @@ async fn start_inner(
             None => {
                 let digest = embedding_digest(&config);
                 let missing = !check_models(&config.models_dir, &config.model_manifest).await;
-                let models = Models::shared(
-                    config.models_dir.clone(),
-                    config.model_manifest.clone(),
-                );
+                let models =
+                    Models::shared(config.models_dir.clone(), config.model_manifest.clone());
                 (
                     models.embedder() as Arc<dyn EmbeddingClient>,
                     models.reranker() as Arc<dyn RerankClient>,

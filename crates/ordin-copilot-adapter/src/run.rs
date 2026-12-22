@@ -201,7 +201,8 @@ impl Run {
     // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-CONV-1
     // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-DC-1
     pub(crate) fn is_conversation(&self) -> bool {
-        (matches!(self.caller, ToolCaller::Ordin) || self.conversation) && !self.single_call.load(Ordering::SeqCst)
+        (matches!(self.caller, ToolCaller::Ordin) || self.conversation)
+            && !self.single_call.load(Ordering::SeqCst)
     }
 
     pub(crate) fn server(&self) -> Option<Arc<dyn CopilotServer>> {

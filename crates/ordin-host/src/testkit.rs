@@ -747,11 +747,7 @@ impl WorkspacesPort for FakeWorkspaces {
             .lock()
             .unwrap()
             .push((name.to_owned(), bytes, run_id));
-        let place = self
-            .agent_files_place
-            .lock()
-            .unwrap()
-            .unwrap_or_default();
+        let place = self.agent_files_place.lock().unwrap().unwrap_or_default();
         Ok((place, format!("Results/{name}")))
     }
     async fn set_agent_grant(

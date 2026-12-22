@@ -2221,7 +2221,11 @@ async fn a_fix_named_by_the_agents_title_starts_from_its_latest_passed_run() {
     let first = r.passed_build().await;
     let latest = r.passed_fix(None, first.id.to_string()).await;
     let description = first.description.expect("an interview");
-    for source in ["researcher agent".to_owned(), "RESEARCHER".to_owned(), description.to_string()] {
+    for source in [
+        "researcher agent".to_owned(),
+        "RESEARCHER".to_owned(),
+        description.to_string(),
+    ] {
         let fix = r
             .runs
             .start(
