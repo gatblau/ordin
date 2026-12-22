@@ -26,7 +26,16 @@ const FILE_WRITERS: [(&str, &str); 6] = [
 // spec: ordin-desktop/components/HookRelay#HR-WR-1
 // spec: ordin-desktop/components/HookRelay#HR-WS-1
 const NOT_WRITERS: [&str; 10] = [
-    "Read", "Grep", "Glob", "LS", "view", "Task", "task", "Agent", "WebFetch", "WebSearch",
+    "Read",
+    "Grep",
+    "Glob",
+    "LS",
+    "view",
+    "Task",
+    "task",
+    "Agent",
+    "WebFetch",
+    "WebSearch",
 ];
 
 /// What a tool call may write.
@@ -161,7 +170,11 @@ mod tests {
         assert_eq!(target_of("Read", &built_in, &json!({})), None);
         // spec: ordin-desktop/components/HookRelay#HR-WR-1
         assert_eq!(
-            target_of("WebFetch", &built_in, &json!({"url": "https://example.org"})),
+            target_of(
+                "WebFetch",
+                &built_in,
+                &json!({"url": "https://example.org"})
+            ),
             None
         );
         // spec: ordin-desktop/components/HookRelay#HR-WS-1

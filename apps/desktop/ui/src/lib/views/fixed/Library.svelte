@@ -152,7 +152,8 @@
           </span>
         </button>
         {#if chosen === entry}
-          <!-- spec: ordin-desktop/components/ScreensModule#SM-AL-8 -->
+          <!-- spec: ordin-desktop/components/ScreensModule#SM-AL-8
+          -->
           {#if !isAdded(entry) && preview !== null && adding !== 'done' && unavailableId(preview.available) === null}
             <button type="button" class="primary add" disabled={adding === 'adding'} onclick={() => void add(entry)}>
               {adding === 'adding' ? t('library-adding', { agent: entry.part.part.name }) : t('library-add')}

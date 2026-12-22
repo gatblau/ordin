@@ -914,7 +914,11 @@ impl RulesEngine {
         let id = ApprovalId::parse(approval)
             .map_err(|_| fail_closed("app.internal", INTERNAL, codes::STATE_UNAVAILABLE))?;
         // spec: ordin-desktop/components/ApprovalService#AS-DL-1
-        let record = self.approvals.get_for_decision(id).await.map_err(|_| unavailable())?;
+        let record = self
+            .approvals
+            .get_for_decision(id)
+            .await
+            .map_err(|_| unavailable())?;
         let pool = self
             .pool()
             .map_err(|_| fail_closed("app.internal", INTERNAL, codes::STATE_UNAVAILABLE))?;

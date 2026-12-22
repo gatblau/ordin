@@ -4128,10 +4128,7 @@ mod service_suite {
 
     /// Rows of one table, read below the port, as `(collection, operation)` pairs — the
     /// quarantine's collection or the audit trail's operation.
-    pub(crate) async fn column_values(
-        h: &Harness,
-        sql_sql: &'static str,
-    ) -> Vec<String> {
+    pub(crate) async fn column_values(h: &Harness, sql_sql: &'static str) -> Vec<String> {
         #[cfg(feature = "sql")]
         if let Some(pool) = &h.pool {
             return match pool {
@@ -4152,19 +4149,11 @@ mod service_suite {
     }
 
     async fn quarantine_collections(h: &Harness) -> Vec<String> {
-        column_values(
-            h,
-            "SELECT collection FROM mem_quarantine",
-        )
-        .await
+        column_values(h, "SELECT collection FROM mem_quarantine").await
     }
 
     async fn audited_operations(h: &Harness) -> Vec<String> {
-        column_values(
-            h,
-            "SELECT operation FROM mem_audit_log",
-        )
-        .await
+        column_values(h, "SELECT operation FROM mem_audit_log").await
     }
 
     /// Service-layer Gherkin "Happy path — a collection travels to the fact".

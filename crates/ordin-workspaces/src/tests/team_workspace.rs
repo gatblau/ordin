@@ -1266,7 +1266,10 @@ async fn ws_tw_10_a_burst_of_results_sends_one_workspace_changed() {
     for n in 0..18 {
         agent_writes(&env, place, &format!("part-{n:02}.md"), b"# Part", run).await;
     }
-    assert_eq!(env.service.results_of_run(ws.id, run).await.unwrap().len(), 18);
+    assert_eq!(
+        env.service.results_of_run(ws.id, run).await.unwrap().len(),
+        18
+    );
     tokio::time::sleep(crate::team::RESULTS_BURST_WINDOW * 3).await;
     let after = env.events("workspace_changed").await;
     assert_eq!(after.len(), before + 1, "one refresh for the whole burst");

@@ -44,8 +44,7 @@ pub use envelope::{
 pub use error::ALL_CODES;
 pub use events::{
     encode_for_transport, EventError, MemoryAlertLevel, MemoryAlertUnit, MemoryUnitKind,
-    OrdinTurnFailure, OrdinTurnState, OrdinTurnWaiting,
-    ServiceEvent, TransportEvent,
+    OrdinTurnFailure, OrdinTurnState, OrdinTurnWaiting, ServiceEvent, TransportEvent,
 };
 pub use schema::json_schemas;
 pub use wire::{

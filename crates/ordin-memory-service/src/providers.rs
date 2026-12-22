@@ -578,7 +578,10 @@ mod tests {
         let models = Models::shared(PathBuf::from("/nonexistent"), ModelManifest::default());
         let weak = Arc::downgrade(&models);
         let held = models.embedding.lock().expect("the slot");
-        assert!(!models.release(), "nothing loaded, and the held slot is skipped");
+        assert!(
+            !models.release(),
+            "nothing loaded, and the held slot is skipped"
+        );
         assert!(!release_models());
         drop(held);
         assert!(LIVE.lock().unwrap().iter().any(|w| w.ptr_eq(&weak)));

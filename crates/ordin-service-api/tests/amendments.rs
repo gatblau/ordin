@@ -2497,8 +2497,9 @@ fn memory_alert_is_checked_and_decoded() {
         }
         other => panic!("{other:?}"),
     }
-    let no_unit = ServiceEvent::from_journal("memory_alert", json!({"level": "high", "total_mb": 1}))
-        .unwrap_err();
+    let no_unit =
+        ServiceEvent::from_journal("memory_alert", json!({"level": "high", "total_mb": 1}))
+            .unwrap_err();
     assert_eq!(no_unit.code, "SVC_EVENT_INVALID");
     let helper_run = ServiceEvent::from_journal(
         "memory_alert",
@@ -2507,6 +2508,7 @@ fn memory_alert_is_checked_and_decoded() {
     .unwrap_err();
     assert_eq!(helper_run.code, "SVC_EVENT_INVALID");
     assert!(
-        ServiceEvent::from_journal("memory_alert", json!({"level": "clear", "total_mb": 900})).is_ok()
+        ServiceEvent::from_journal("memory_alert", json!({"level": "clear", "total_mb": 900}))
+            .is_ok()
     );
 }

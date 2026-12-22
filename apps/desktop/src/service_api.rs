@@ -603,8 +603,7 @@ impl DesktopServiceApi {
         let opener = self.handle(&self.modules.url_opener)?;
         // spec: ordin-desktop/components/OrdinDesktop#DSK-OL-2
         opener.open(&input.url).map_err(|_| {
-            let host =
-                ordin_service_api::commands::web_link_host(&input.url).unwrap_or_default();
+            let host = ordin_service_api::commands::web_link_host(&input.url).unwrap_or_default();
             tracing::warn!(
                 component = "desktop",
                 command = "app.open_link",

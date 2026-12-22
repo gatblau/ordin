@@ -292,7 +292,7 @@ grep -q 'tauri build' "$SHIM_LOG" && ok "make release ran the build" || bad "mak
 # --- the disk image (PB-REL-37): the app only, no Applications link, made by hdiutil after Tauri's app
 grep -qx 'DMG_HOLDS=ordin.app ' "$SHIM_LOG" && ok "the disk image holds ordin.app and no Applications link" || bad "the disk image holds ordin.app and no Applications link ($(grep '^DMG_HOLDS=' "$SHIM_LOG"))"
 grep -q 'hdiutil create -volname Open ordin -srcfolder' "$SHIM_LOG" && ok "the disk image is named Open ordin" || bad "the disk image is named Open ordin"
-grep -q 'cargo tauri build --config .* --bundles app$' "$SHIM_LOG" && ok "on macOS Tauri builds the app only" || bad "on macOS Tauri builds the app only"
+grep -Eq 'cargo tauri build --config .* --bundles app( --features authoring)?$' "$SHIM_LOG" && ok "on macOS Tauri builds the app only" || bad "on macOS Tauri builds the app only"
 [ ! -e "$T/out/latest.json" ] && ok "PUBLISH=0 published nothing" || bad "PUBLISH=0 published nothing"
 rm -rf "$T/out" "$T/bundle"
 run release.sh VERSION=1.2.3 PUBLISH=0 SHIM_HDIUTIL_FAIL=1 "${KEYENV[@]}" "${ALLOW[@]}"
@@ -544,7 +544,7 @@ expect_pass "the Windows installer is built on the Mac with the licence answer"
 grep -q 'make -C .* check XWIN=$' "$SHIM_LOG" && ok "the gate runs without the licence answer" || bad "the gate runs without the licence answer"
 grep -q 'make -C .* desktop-build-inputs-windows XWIN=1$' "$SHIM_LOG" && ok "the Windows inputs are built with cargo-xwin's licence answer" || bad "the Windows inputs are built with cargo-xwin's licence answer"
 grep -q 'make -C .* desktop-build-inputs XWIN=' "$SHIM_LOG" && bad "the cross build does not build the Mac's inputs after the gate" || ok "the cross build does not build the Mac's inputs after the gate"
-grep -q 'cargo tauri build --config .* --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis$' "$SHIM_LOG" \
+grep -Eq 'cargo tauri build --config .* --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis( --features authoring)?$' "$SHIM_LOG" \
   && ok "tauri builds the NSIS installer with the cargo-xwin runner" || bad "tauri builds the NSIS installer with the cargo-xwin runner"
 grep -qx 'XWIN_ACCEPT_LICENSE=1' "$SHIM_LOG" && grep -qx "XWIN_CACHE_DIR=$XCACHE" "$SHIM_LOG" \
   && ok "tauri's build gets the licence answer and the cache folder" || bad "tauri's build gets the licence answer and the cache folder"

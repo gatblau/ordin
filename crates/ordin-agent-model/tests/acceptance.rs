@@ -893,7 +893,9 @@ fn edge_the_command_draft_form_offers_title_and_inputs() {
 fn happy_path_web_reading_is_read_and_absent_is_false() {
     let spec = workspace("webReading: true\n").workspace_profile().unwrap();
     assert!(spec.web_reading);
-    let spec = workspace("webReading: false\n").workspace_profile().unwrap();
+    let spec = workspace("webReading: false\n")
+        .workspace_profile()
+        .unwrap();
     assert!(!spec.web_reading);
     let spec = workspace("defaultMode: x\n").workspace_profile().unwrap();
     assert!(!spec.web_reading);

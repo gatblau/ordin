@@ -574,11 +574,8 @@ pub async fn erasures_take_the_conflict_rows(h: Harness) {
     let proof = s.erase_scope(T, "ws:W").await.unwrap();
     assert!(!proof.removed.contains_key("fact_conflict"));
     assert!(!proof.removed.contains_key("mem_fact_conflict"));
-    let left = crate::service_suite::column_values(
-        &h,
-        "SELECT fact_a FROM mem_fact_conflict",
-    )
-    .await;
+    let left =
+        crate::service_suite::column_values(&h, "SELECT fact_a FROM mem_fact_conflict").await;
     assert!(left.is_empty(), "{left:?}");
 
     // erase_entity: the facts it deletes take their rows.

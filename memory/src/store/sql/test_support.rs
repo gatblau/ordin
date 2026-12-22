@@ -24,10 +24,8 @@ impl Drop for TempDb {
 
 /// A migrated SQLite storage with vectors of `embed_dim`, and the guard that removes its file.
 pub(crate) async fn sqlite_storage(embed_dim: u32) -> (SqlStorage, TempDb) {
-    let path = std::env::temp_dir().join(format!(
-        "memory-unit-{}.db",
-        uuid::Uuid::now_v7().simple()
-    ));
+    let path =
+        std::env::temp_dir().join(format!("memory-unit-{}.db", uuid::Uuid::now_v7().simple()));
     let opts = SqliteConnectOptions::from_str(&format!("sqlite://{}", path.display()))
         .expect("sqlite url")
         .create_if_missing(true)

@@ -159,6 +159,7 @@ The table follows the 2B-3 amendment of January 2026 (decision 80): Journal edge
 |---|---|
 | `memory` | `ordin-memory-service` |
 | `sandboxd` | `ordin-sandbox` |
+| `fastembed` | `ordin-memory-service` (the patched copy in `third_party/fastembed`, ARCH-FE-1) |
 | `sandboxd-ipc` | `sandboxd` (internal to the embedded workspace; never a direct dependency of an ordin crate) |
 
 ### Fields of `cargo metadata --format-version 1` that are read
@@ -201,6 +202,7 @@ pub const ALLOWED: &[AllowedCrate] = &[ /* one entry per row of the table */ ];
 pub const EMBEDDED: &[(&str, &str)] = &[
     ("memory", "ordin-memory-service"),
     ("sandboxd", "ordin-sandbox"),
+    ("fastembed", "ordin-memory-service"),
     ("sandboxd-ipc", "sandboxd"),
 ];
 
@@ -814,3 +816,22 @@ Feature: Architecture rules for Source Access (ADR-115)
 | `ordin-leanix-service` | 5 | D | `ordin-leanix`, `ordin-mcp-front`, `ordin-approval`, `ordin-journal` |
 
 Both are `not yet built` until Playbook §7.22 steps 2 and 3.
+
+## Amendment 2026-12-22 — The patched fastembed is an embedded package (ARCH-FE-1) (Approved)
+
+> Approved by the user 2026-12-22 (plan 46, FU-003).
+
+- **ARCH-FE-1** `third_party/fastembed` is a path package, not a workspace member: the root `Cargo.toml` patches crates.io `fastembed` with it so that every ONNX Runtime session prefers the CPU (MemoryService.md MEM-MD-7). `EMBEDDED` gains the pair `("fastembed", "ordin-memory-service")`; `ordin-memory-service` is the only crate allowed to depend on it. Without the pair the test reports `ARCH_UNKNOWN_PATH_PACKAGE fastembed`.
+
+```gherkin
+Feature: The patched fastembed (ARCH-FE-1)
+
+  Scenario: Happy path — the memory service uses the patched fastembed
+    Then the architecture test passes on the crates as specified
+
+  Scenario: Error path — another crate depends on fastembed
+    Given ordin-knowledge made to depend on fastembed
+    Then the architecture test fails with ARCH_EMBEDDED_EDGE ordin-knowledge -> fastembed
+```
+
+**Gaps:** None.

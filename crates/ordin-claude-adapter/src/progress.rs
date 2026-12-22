@@ -84,7 +84,14 @@ fn ordin_server(tool: &str) -> Option<&str> {
     let server = tool.strip_prefix("mcp__")?.split_once("__")?.0;
     matches!(
         server,
-        "sandbox" | "memory" | "mail" | "work" | "ordin" | "code" | "telegram" | "documents"
+        "sandbox"
+            | "memory"
+            | "mail"
+            | "work"
+            | "ordin"
+            | "code"
+            | "telegram"
+            | "documents"
             | "knowledge"
     )
     .then_some(server)
