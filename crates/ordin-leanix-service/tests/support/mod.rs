@@ -309,6 +309,8 @@ impl Env {
     }
 
     /// The change's state once it leaves `from` (the approval task runs on journal events).
+    /// The state the change settles in after `from`. `applying` lasts only while the update is in
+    /// flight, so it is passed over: a reply can land between two reads.
     pub async fn state_after(&self, change_id: &str, from: &str) -> String {
         for _ in 0..200 {
             let state: String = sqlx::query_scalar("SELECT state FROM leanix_changes WHERE id = ?")
@@ -316,7 +318,7 @@ impl Env {
                 .fetch_one(&self.pool)
                 .await
                 .unwrap();
-            if state != from {
+            if state != from && state != "applying" {
                 return state;
             }
             tokio::time::sleep(Duration::from_millis(25)).await;

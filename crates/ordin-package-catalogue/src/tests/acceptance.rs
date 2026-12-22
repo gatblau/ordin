@@ -220,7 +220,11 @@ async fn silent_update_between_runs() {
     assert_eq!(updated.instance.commit.as_deref(), Some(COMMIT_B));
     assert!(updated.update.is_none());
     assert!(matches!(
-        notices.try_recv().expect("a notice"),
+        // The notice is sent after the saved row the wait above sees, so wait for it too.
+        tokio::time::timeout(std::time::Duration::from_secs(5), notices.recv())
+            .await
+            .expect("a notice within five seconds")
+            .expect("a notice"),
         AgentNotice::UpdatedBetweenRuns { .. }
     ));
     assert_eq!(count(&fx.log_lines(), "installers.update"), 1);
