@@ -103,6 +103,7 @@ struct Env {
     _dir: TempDir,
     mock: MockServer,
     window: Arc<FakeSignInWindow>,
+    service: Arc<LeanixService>,
     api: DesktopServiceApi,
 }
 
@@ -197,7 +198,7 @@ async fn env() -> Env {
         ApiModules {
             journal: Some(Arc::new(journal)),
             approval: Some(approvals),
-            leanix: Some(service),
+            leanix: Some(Arc::clone(&service)),
             ..ApiModules::default()
         },
         Arc::new(Sentences),
@@ -206,6 +207,7 @@ async fn env() -> Env {
         _dir: dir,
         mock,
         window,
+        service,
         api,
     }
 }
@@ -249,7 +251,12 @@ async fn connect_takes_one_address_and_returns_the_workspace_with_no_pass() {
         .with_max_level(tracing::Level::TRACE)
         .with_writer(move || writer.clone())
         .finish();
-    let _guard = tracing::subscriber::set_default(subscriber);
+    let capture = tracing::Dispatch::new(subscriber);
+    // With a single registered dispatcher, tracing-core asks only the registering thread's default
+    // whether a call site is wanted, so a sibling test's thread (with none) marks shared call sites
+    // "never" and this capture misses them. A second live dispatcher makes it ask every one.
+    let _second = tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
+    let _guard = tracing::dispatcher::set_default(&capture);
 
     let env = env().await;
     env.workspace_check_answers().await;
@@ -398,6 +405,201 @@ async fn try_again_of_an_unknown_change_is_refused_with_the_services_code() {
         .await
         .expect_err("refused");
     assert_eq!(e.code, "LXS_CHANGE_NOT_FOUND");
+}
+
+const FS_ID: &str = "00000000-0000-4000-8000-000000000016";
+
+fn json_reply(body: String) -> ResponseTemplate {
+    ResponseTemplate::new(200).set_body_raw(body, "application/json")
+}
+
+fn tool_context(ws: WorkspaceId, agent: AgentInstanceId) -> ordin_mcp_front::ToolCallContext {
+    ordin_mcp_front::ToolCallContext {
+        run_id: ordin_types::RunId::new(),
+        workspace_id: ws,
+        agent_instance_id: agent,
+        caller: ordin_mcp_front::ToolCaller::Agent,
+        scope_id: None,
+        coding_task_id: None,
+        call_id: ordin_types::ToolRequestId::new(),
+        correlation_id: "end-to-end".to_owned(),
+        deadline: std::time::Instant::now() + Duration::from_secs(60),
+        cancel: tokio_util::sync::CancellationToken::new(),
+        progress: ordin_mcp_front::ProgressSink::detached(),
+        only_needed_parts: false,
+        via: ordin_mcp_front::CallVia::Harness,
+    }
+}
+
+fn tool(name: &str) -> ordin_mcp_front::ToolKey {
+    ordin_mcp_front::ToolKey {
+        server: ServerName::new("leanix").unwrap(),
+        tool: name.to_owned(),
+    }
+}
+
+// Plan 45 Phase 8 behaviour, RFC 34 criteria 2–10 end to end through the desktop: connect, allow
+// an agent, ask for a lifecycle change, check-only run accepted, card text, approve through
+// `approval.decide`, exactly one mutation, `leanix_change_status` answers `applied`.
+// spec: ordin-desktop/components/LeanixService#LXS-AN-1
+#[tokio::test]
+async fn end_to_end_a_lifecycle_change_is_checked_approved_and_applied_once() {
+    use ordin_service_api::commands::approval::{ApprovalGetInput, ApprovalPress};
+    use ordin_types::wire::approval::PressDecision;
+
+    let env = env().await;
+    env.workspace_check_answers().await;
+    env.window
+        .set_sign_in(Ok((jwt("PASS", T + 3600), jwt("RENEW", T + 86_400))));
+    env.connect("https://xx-1.leanix.net/AcmeWs/")
+        .await
+        .expect("connected");
+
+    let ws = WorkspaceId::new();
+    let agent = AgentInstanceId::new();
+    env.api
+        .leanix_set_access(
+            &context(),
+            api::LeanixSetAccessInput {
+                workspace_id: ws,
+                agent_instance_id: agent,
+                access: Some(api::LeanixAccess::ReadAndChange),
+            },
+        )
+        .await
+        .expect("allowed");
+
+    let fact_sheet = serde_json::json!({
+        "id": FS_ID, "name": "Customer Analytics", "type": "BusinessCapability", "rev": 7,
+        "lifecycle": { "phases": [
+            { "phase": "plan", "startDate": "2026-01-01" },
+            { "phase": "active", "startDate": "2026-06-01" }
+        ] }
+    });
+    Mock::given(method("POST"))
+        .and(path(GRAPHQL))
+        .and(body_string_contains("query FactSheet("))
+        .respond_with(json_reply(
+            serde_json::json!({ "data": { "factSheet": fact_sheet } }).to_string(),
+        ))
+        .mount(&env.mock)
+        .await;
+    Mock::given(method("POST"))
+        .and(path(GRAPHQL))
+        .and(body_string_contains("CheckUpdateFactSheet"))
+        .respond_with(json_reply(fixture("graphql-check-only-update.json")))
+        .mount(&env.mock)
+        .await;
+    Mock::given(method("POST"))
+        .and(path(GRAPHQL))
+        .and(body_string_contains("mutation UpdateFactSheet"))
+        .respond_with(json_reply(
+            serde_json::json!({ "data": { "updateFactSheet": { "factSheet": {
+                "id": FS_ID, "name": "Customer Analytics", "type": "BusinessCapability", "rev": 8
+            } } } })
+            .to_string(),
+        ))
+        .mount(&env.mock)
+        .await;
+
+    let tools = env.service.tool_provider();
+    let args = serde_json::json!({ "id": FS_ID, "changes": [{ "kind": "replace_lifecycle", "phases": [
+        { "phase": "plan", "start_date": "2026-01-01" },
+        { "phase": "active", "start_date": "2026-06-01" },
+        { "phase": "phaseOut", "start_date": "2027-03-01" } ] }] });
+    let out = tools
+        .call(
+            tool_context(ws, agent),
+            &tool("leanix_change_fact_sheet"),
+            args,
+        )
+        .await
+        .expect("asked");
+    let v = out.structured.clone().unwrap();
+    assert_eq!(v["state"], "waiting_for_you");
+    let change = v["change_id"].as_str().unwrap().to_owned();
+    let approval: ordin_types::ApprovalId = v["approval_id"].as_str().unwrap().parse().unwrap();
+
+    let updates = |bodies: Vec<wiremock::Request>| -> Vec<serde_json::Value> {
+        bodies
+            .into_iter()
+            .filter(|r| r.url.path() == GRAPHQL)
+            .map(|r| String::from_utf8_lossy(&r.body).into_owned())
+            .filter(|b| b.contains("updateFactSheet"))
+            .map(|b| serde_json::from_str(&b).unwrap())
+            .collect()
+    };
+    let checks = updates(env.mock.received_requests().await.unwrap());
+    assert_eq!(checks.len(), 1, "one check-only run before the card");
+    assert!(checks[0]["query"]
+        .as_str()
+        .unwrap()
+        .contains("validateOnly: true"));
+
+    let record = env
+        .api
+        .approval_get(
+            &context(),
+            ApprovalGetInput {
+                approval_id: approval,
+            },
+        )
+        .await
+        .expect("card");
+    assert_eq!(record.card.question, "Change Customer Analytics in LeanIX?");
+    assert_eq!(record.card.where_line, "LeanIX · AcmeWs");
+    assert!(record.card.changes.contains("Phase out"));
+    assert!(record.card.changes.ends_with("Drafted by an agent"));
+
+    env.api
+        .approval_decide(
+            &context(),
+            ApprovalPress {
+                card_ref: record.card.buttons.approve.clone(),
+                decision: PressDecision::Approve,
+            },
+        )
+        .await
+        .expect("approved");
+
+    let mut state = serde_json::Value::Null;
+    for _ in 0..200 {
+        let out = tools
+            .call(
+                tool_context(ws, agent),
+                &tool("leanix_change_status"),
+                serde_json::json!({ "change_id": change }),
+            )
+            .await
+            .expect("status");
+        state = out.structured.unwrap()["state"].clone();
+        if state != "waiting_for_you" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert_eq!(state, "applied");
+    let all = updates(env.mock.received_requests().await.unwrap());
+    assert_eq!(all.len(), 2, "one check and exactly one mutation");
+    assert!(!all[1]["query"].as_str().unwrap().contains("validateOnly"));
+    assert_eq!(
+        all[1]["variables"]["patches"],
+        all[0]["variables"]["patches"]
+    );
+
+    let listed = env
+        .api
+        .leanix_changes(
+            &context(),
+            api::LeanixChangesInput {
+                workspace_id: ws,
+                cursor: None,
+            },
+        )
+        .await
+        .expect("changes");
+    assert_eq!(listed.items.len(), 1);
+    assert_eq!(listed.items[0].state, api::LeanixChangeState::Applied);
 }
 
 /// No agent has a name in these tests.

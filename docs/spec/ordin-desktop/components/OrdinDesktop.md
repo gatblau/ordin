@@ -688,6 +688,7 @@ The approval notification for a server's card reads, in en-GB: title "Northwind 
     | 3.29 | `ordin-craft-toolkit` (5) | `CraftToolkit::new(CraftDeps { journal, registry: MCP Front, rules, files, profile, http, data_root, platform, definitions })` | `register(craft.tool_provider())` |
     | 3.30 | `ordin-confluence` (5) | `ConfluenceAdapter::new(ConfluenceDeps { journal, identity, approvals, files, http, settings, word_to_markdown })` | `journal.subscribe(confluence.event_sink())` |
     | 3.30a | `ordin-jira` (5) | `JiraAdapter::new(JiraDeps { journal, identity, http })` (amended January 2026, ADR-106) | — (no tables, no event sink) |
+    | 3.30b | `ordin-leanix`, `ordin-leanix-service` (feature `leanix`; DSK-LX-1) | `LeanixAdapter::new(LeanixAdapterDeps { identity, window, http })`, then `LeanixService::start(LeanixServiceDeps { adapter, approvals, journal, registry, program: Desktop, agent_names })` | `register(leanix.tool_provider())` (by the step after the row) |
     | 3.31 | `ordin-projects` (5) | `ProjectService::new(ProjectDeps { journal, tool_registry: MCP Front, files, rules, identity, installer: <ServerInstaller> (*late-bound*), streams: <StreamSink> (*late-bound*), settings, data_root })` | `register(projects.tool_provider())` |
     | 3.32 | `ordin-claude-adapter` (5) | `ClaudeLocalAdapter::new(ClaudeAdapterConfig { claude_path, hook_program, app_data_root, profile: Desktop, sign_in: <person's own sign-in>, stop_deadline: 10 s, … }, MCP Front, Hook Relay, Rules Engine, <SessionSetupSource>, None)` | `session_supervisor.register_adapter(claude)` |
     | 3.33 | `ordin-copilot-adapter` (5) | `CopilotLocalAdapter::new(CopilotAdapterConfig { cli_path: copilot_cli, … }, <CopilotPort>, MCP Front, Hook Relay, Rules Engine, Identity, <SessionSetupSource>)` | `register_adapter(copilot)` |
@@ -4085,7 +4086,7 @@ Feature: Open a web link in the browser (DSK-OL)
 
 ## Amendment 2026-12-18 — Wiring LeanIX (DSK-LX-1) (ADR-148; Approved; step 1 amended by DSK-LX-2, ADR-149)
 
-> Approved by the user 2026-12-18. derivedFromHld: 0.99.18. ADR-148.
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18. ADR-148. **Amended 2026-12-22 (plan 45 FU-008 catch-up; Approved by the user 2026-12-22):** the start-up table of Internal Logic step 3 gains row 3.30b, after row 3.30a (Jira), for the LeanIX Adapter and then the LeanIX Service; `CoreInputs.leanix_window` carries the shell's sign-in window, and `NoSignInWindow` stands in when none is given.
 
 - **DSK-LX-1** With Cargo feature `leanix` (added to the §9 switch list), the desktop program does the following:
   1. Builds `LeanixAdapter::new` with Identity and the shared HTTP client.
@@ -4096,6 +4097,8 @@ Feature: Open a web link in the browser (DSK-OL)
   6. Calls `shutdown` in the graceful-shutdown order before the Journal closes.
 
   Without the feature, none of these crates is built and no LeanIX entry is drawn.
+
+  **Row number and window (2026-12-22).** The start-up table of Internal Logic step 3 numbers this wiring **3.30b**: the row builds the LeanIX Adapter (step 1), then starts the LeanIX Service (step 3), after row 3.30a (Jira) and before row 3.31; `tool_provider()` is registered with the MCP Front by the step after the row. With feature `leanix`, `CoreInputs` carries `leanix_window: Option<Arc<dyn ordin_leanix::SignInWindow>>`, the window of DSK-LX-2 that the shell makes. When it is `None` (the program started without a shell window, as in the tests), step 1 passes `NoSignInWindow` instead: its `sign_in`, `read_stored`, `store_passes` and `clear_storage` each answer `WindowError::Unavailable`, so `leanix.connect` answers `LEANIX_WINDOW_UNAVAILABLE` and no pass is read.
 
 ```gherkin
 Feature: LeanIX wiring (DSK-LX-1)

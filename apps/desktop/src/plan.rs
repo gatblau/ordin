@@ -123,9 +123,7 @@ impl Row {
             Row::CraftToolkit => "3.29",
             Row::Confluence => "3.30",
             Row::Jira => "3.30a",
-            // SPEC-GAP-43: DSK-LX-1 places the row after the Approval Service and before the MCP
-            // Front starts, but the table of step 3 gives it no number; it is built after Jira,
-            // whose group it follows in the Service API (SVC-LX-1).
+            // Row 3.30b of OrdinDesktop.md step 3 (DSK-LX-1): after Jira, before the MCP Front.
             #[cfg(feature = "leanix")]
             Row::Leanix => "3.30b",
             Row::Projects => "3.31",

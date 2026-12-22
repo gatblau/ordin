@@ -1,6 +1,6 @@
 # SPEC: LeanIX Adapter
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved by the user 2026-12-19 (added 2026-12-18, ADR-148, decision 124; rewritten 2026-12-18 for ADR-149, decision 125: sign-in window, check-only runs). **Amended 2026-12-21 (ADR-150, decision 127; Approved by the user 2026-12-21):** the pass is renewed by a request Ordin sends itself with the renewal pass, not by reloading the page; this changes Purpose, Approach, the Constants table, `SignInWindow`, Internal Logic §1, §3, §4, §5 and §8, the Data Model, the Error Table, the Gherkin, Performance / Security / Observability and Gaps. Every other section stands as Approved.
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved by the user 2026-12-19 (added 2026-12-18, ADR-148, decision 124; rewritten 2026-12-18 for ADR-149, decision 125: sign-in window, check-only runs). **Amended 2026-12-21 (ADR-150, decision 127; Approved by the user 2026-12-21):** the pass is renewed by a request Ordin sends itself with the renewal pass, not by reloading the page; this changes Purpose, Approach, the Constants table, `SignInWindow`, Internal Logic §1, §3, §4, §5 and §8, the Data Model, the Error Table, the Gherkin, Performance / Security / Observability and Gaps. Every other section stands as Approved. **Amended 2026-12-22 (plan 45 FU-008 catch-up; Approved by the user 2026-12-22):** the Public Interface gains `needs_sign_in`, the method LeanixService.md §8 `status` calls; the Called by table names it.
 > **Mode:** greenfield
 > **derivedFromHld:** 0.99.21
 > **Crate:** `ordin-leanix` · **Build phase:** 2 · **Programs:** D · **Build switch:** `leanix`
@@ -167,6 +167,12 @@ impl LeanixAdapter {
     /// The connected workspace from `identity.leanix_address()`, or Ok(None) when no credential exists.
     /// No network call and no window.
     pub async fn workspace(&self) -> Result<Option<LeanixWorkspace>, LeanixError>;
+    /// Whether the kept LeanIX credential is marked as needing sign-in, or the last renewal was refused.
+    /// No network call and no window. Calls `identity.leanix_access()`: `Ok(Some(access))` → true when
+    /// `renewal_failed_for` equals `access.credential_id`, else false; `Ok(None)` → false; a `CredError`
+    /// whose code is `CRED_SIGN_IN_REQUIRED` → true; any other `CredError` → `LEANIX_UNAVAILABLE` when
+    /// retryable, else `LEANIX_SIGN_IN_NEEDED` (the mapping of §3 step 1).
+    pub async fn needs_sign_in(&self) -> Result<bool, LeanixError>;
     /// Drops both passes and removes the window's browser storage (after the person disconnects).
     pub async fn forget_session(&self) -> Result<(), LeanixError>;
 
@@ -293,7 +299,7 @@ pub enum WriteError {
 | `new` | the desktop program (OrdinDesktop.md DSK-LX-1, DSK-LX-2) |
 | `SignInWindow` | implemented by the desktop program (DSK-LX-2); called only by this adapter |
 | `LeanixAddress::parse` | this adapter; the LeanIX Service, to refuse a bad address before `connect` |
-| `connect`, `sign_in_again`, `workspace`, `forget_session` | LeanIX Service, for `leanix.connect`, `leanix.sign_in_again`, `leanix.status`, `leanix.disconnect` |
+| `connect`, `sign_in_again`, `workspace`, `needs_sign_in`, `forget_session` | LeanIX Service, for `leanix.connect`, `leanix.sign_in_again`, `leanix.status` (`workspace` and `needs_sign_in`), `leanix.disconnect` |
 | `data_model`, `fact_sheet`, `fact_sheets`, `bookmarks`, `bookmark` | LeanIX Service, read tools and the approval text |
 | `check_create_fact_sheet`, `check_update_fact_sheet` | LeanIX Service, before an approval card is asked |
 | `create_fact_sheet`, `update_fact_sheet`, `create_bookmark` | LeanIX Service, after an approval |

@@ -160,6 +160,7 @@ The table follows the 2B-3 amendment of January 2026 (decision 80): Journal edge
 | `memory` | `ordin-memory-service` |
 | `sandboxd` | `ordin-sandbox` |
 | `sandboxd-ipc` | `sandboxd` (internal to the embedded workspace; never a direct dependency of an ordin crate) |
+| `fastembed` | `ordin-memory-service` (the crates.io package replaced by `third_party/fastembed` under `[patch.crates-io]`, MemoryService.md MEM-MD-7) |
 
 ### Fields of `cargo metadata --format-version 1` that are read
 
@@ -202,6 +203,7 @@ pub const EMBEDDED: &[(&str, &str)] = &[
     ("memory", "ordin-memory-service"),
     ("sandboxd", "ordin-sandbox"),
     ("sandboxd-ipc", "sandboxd"),
+    ("fastembed", "ordin-memory-service"),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

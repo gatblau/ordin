@@ -70,6 +70,8 @@ pub const EMBEDDED: &[(&str, &str)] = &[
     ("memory", "ordin-memory-service"),
     ("sandboxd", "ordin-sandbox"),
     ("sandboxd-ipc", "sandboxd"),
+    // The crates.io `fastembed` replaced by `third_party/fastembed` under `[patch.crates-io]`.
+    ("fastembed", "ordin-memory-service"),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

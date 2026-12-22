@@ -30,8 +30,6 @@ target/local-build/windows | where make local-build-windows-remote puts the inst
 docs/wip/plan/12-confluence-page-editor.md | plan 12, cited as the source of approved amendments in ScreensModule.md and ServiceApi.md; docs/wip is not committed
 docs/features/steering-and-queueing.md | user page on steering and queueing a Copilot session, named as evidence in CopilotLocalAdapter.md and quoted in phase-6-audit.md, never written (plan 23 FU-003); remove when the page is written or the citation is dropped
 #
-# LeanIX (ADR-148): crates named by Playbook §7.22, ahead of the build.
-#
 # Removed with the memory component's standalone service (memory ADR-023, ordin decision 126, 2026-12-19).
 # The memory spec keeps the text that cites them as design history. These stay.
 memory/src/bench | tenancy benchmark harness folder, removed with the standalone service (memory ADR-023)

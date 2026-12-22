@@ -1,6 +1,6 @@
 # SPEC: LeanIX Service
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved by the user 2026-12-19 (added 2026-12-18, ADR-148, decision 124; amended 2026-12-18 for ADR-149, decision 125: sign-in window, check-only run before each Fact Sheet card). **Amended 2026-12-21 (ADR-150; Approved by the user 2026-12-21):** two wording changes only, in the `disconnect` row of §8 and in the Security paragraph, to say the adapter holds a pass and a renewal pass and that the window's page storage is where they are kept; no behaviour of this crate changes. **Amended 2026-12-21 (LXS-AN-1; Approved by the user 2026-12-21):** the constructor takes `agent_names`, the source of the agent's display name on a card's last line (§5 step 5).
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved by the user 2026-12-19 (added 2026-12-18, ADR-148, decision 124; amended 2026-12-18 for ADR-149, decision 125: sign-in window, check-only run before each Fact Sheet card). **Amended 2026-12-21 (ADR-150; Approved by the user 2026-12-21):** two wording changes only, in the `disconnect` row of §8 and in the Security paragraph, to say the adapter holds a pass and a renewal pass and that the window's page storage is where they are kept; no behaviour of this crate changes. **Amended 2026-12-21 (LXS-AN-1; Approved by the user 2026-12-21):** the constructor takes `agent_names`, the source of the agent's display name on a card's last line (§5 step 5). **Amended 2026-12-22 (plan 45 FU-008, FU-014 catch-up; Approved by the user 2026-12-22):** the specification now states what was built. Journal entry kinds are written with `_` (§1 step 3, §5, §7, §8, Observability); the card's content label is "See the changes" and the card `changes` text is at most 1,000 characters (the Approval Service's fixed labels and `CHANGES_MAX`); the read tools are five, not four (Purpose, §4, §8); the copied `ApprovalRequest` gains `for_task` and the copied `get` returns an `ApprovalRecord`; changes per tool call read 0–50 on create and 1–50 on change.
 > **Mode:** greenfield
 > **derivedFromHld:** 0.99.21
 > **Crate:** `ordin-leanix-service` · **Build phase:** 5 · **Programs:** D · **Build switch:** `leanix`
@@ -21,7 +21,7 @@
 
 ## Purpose
 
-The LeanIX Service gives Ordin and agents LeanIX as a service (ADR-148). It answers the nine LeanIX tools on the MCP Front server `leanix`: four read tools, three tools that ask for a change, one that asks for a report copy, and one that reads a change's state. It offers them only on the desktop, only when the person has connected a LeanIX workspace, and to an agent only when the person has allowed that agent in that workspace. A change is never sent from a tool call. A Fact Sheet change is first sent to LeanIX as a check-only run, which saves nothing (ADR-149); when LeanIX refuses it, the agent gets LeanIX's reason and no card is opened. When LeanIX accepts it, the tool records the change and opens an approval card that says in plain words what will change, including every lifecycle phase that would be removed. LeanIX is written only after the person presses the card's button. Each write is an external action in the journal, sent once and never resent after an unknown outcome. The service also serves the `leanix.*` commands for connecting through the LeanIX sign-in window, signing in again, disconnecting and allowing agents.
+The LeanIX Service gives Ordin and agents LeanIX as a service (ADR-148). It answers the nine LeanIX tools on the MCP Front server `leanix`: five read tools, three tools that ask for a change, one that asks for a report copy, and one that reads a change's state. It offers them only on the desktop, only when the person has connected a LeanIX workspace, and to an agent only when the person has allowed that agent in that workspace. A change is never sent from a tool call. A Fact Sheet change is first sent to LeanIX as a check-only run, which saves nothing (ADR-149); when LeanIX refuses it, the agent gets LeanIX's reason and no card is opened. When LeanIX accepts it, the tool records the change and opens an approval card that says in plain words what will change, including every lifecycle phase that would be removed. LeanIX is written only after the person presses the card's button. Each write is an external action in the journal, sent once and never resent after an unknown outcome. The service also serves the `leanix.*` commands for connecting through the LeanIX sign-in window, signing in again, disconnecting and allowing agents.
 
 ## Approach
 
@@ -117,6 +117,7 @@ pub struct ApprovalRequest {
     pub where_line: String, pub affects: Vec<AffectedItem>, pub changes: String,
     pub content: Option<ApprovalContent>, pub reject_style: RejectStyle, pub show_details: bool,
     pub proposal: ActionProposal, pub asker: Option<String>, pub leaves_company: bool,
+    pub for_task: bool,   // the service sets false: a LeanIX card is never approved for the rest of a task
 }
 pub enum ApprovalAsker { Run { run_id: RunId }, CrewRound { crew_run_id: CrewRunId, round: u32 }, Person }
 pub enum AffectedItem { File { label: String, version: Option<String>, place_id: Option<PlaceId> },
@@ -126,7 +127,7 @@ pub enum RejectStyle { Reject, NotNow }
 pub struct ActionProposal { pub action: String, pub destination: String, pub affects: Vec<AffectedItem>, pub consequence: String }
 impl ApprovalService {
     pub async fn request(&self, req: ApprovalRequest) -> Result<ApprovalCard, ApprovalError>; // card.approval_id
-    pub async fn get(&self, id: ApprovalId) -> Result<Option<Approval>, ApprovalError>;       // .state
+    pub async fn get(&self, id: ApprovalId) -> Result<ApprovalRecord, ApprovalError>;      // .state; an unknown id is ApprovalError::NotFound
 }
 pub enum ApprovalState { Pending, Approved, Rejected, Expired }
 // Journal event kind `approval_decided`, data { approval_id, state, decided_on }
@@ -155,13 +156,13 @@ pub struct ModuleMigrations { pub module: &'static str, pub sqlite: &'static [Mi
 
 | Constant | Value |
 |---|---|
-| Changes per tool call | 1–50; at most one `replace_lifecycle` |
+| Changes per tool call | 0–50 on `leanix_create_fact_sheet`, 1–50 on `leanix_change_fact_sheet`; at most one `replace_lifecycle` |
 | Change value | any JSON, ≤ 16 KiB serialised |
 | Relation targets per call | ≤ 20 (each is read for its name, §5) |
 | Report state changes | 1–20 JSON Pointer replacements, each value ≤ 16 KiB |
 | Tool result cap | 1 MiB of JSON text; over it → `LXS_RESULT_TOO_LARGE` |
 | Card question | ≤ 120 chars, cut at a character boundary with "…" |
-| Card `changes` text | one line per change, ≤ 4,000 chars in all; beyond, the last line reads "and N more changes" |
+| Card `changes` text | one line per change, then the last line (`Drafted by …` or `Asked by Ordin`), ≤ 1,000 chars in all (the Approval Service's `CHANGES_MAX`; `APPR_CHANGES_INVALID` beyond it); when the lines would exceed 1,000, the change lines that do not fit are replaced by one line "and N more changes" placed before the last line, which is always kept |
 
 No environment variable and no organisation-profile key is read by this crate (ADR-148: self-service, nothing to set up by anyone else).
 
@@ -229,7 +230,7 @@ pub enum ChangeState { WaitingForYou, Applying, Applied, Rejected, Expired, Refu
 pub enum LeanixAccess { Read, ReadAndChange }
 ```
 
-Offered to: Ordin, all nine. An agent or crew member with `Read` in the session's workspace: the four read tools and `leanix_change_status`. One with `ReadAndChange`: all nine. A hosted agent, or an agent with no permission: none.
+Offered to: Ordin, all nine. An agent or crew member with `Read` in the session's workspace: the five read tools and `leanix_change_status`. One with `ReadAndChange`: all nine. A hosted agent, or an agent with no permission: none.
 
 ### Service API methods (called by the program's `ServiceApi`; ServiceApi.md SVC-LX-1)
 
@@ -291,7 +292,7 @@ pub enum LeanixServiceError {
   Removes the phase Phase out (from 1 March 2027)
   Drafted by Architect
   ```
-- content: `Message { label: "See the exact change", text: <the three patches, pretty JSON>, destination_note: None }`
+- content: `Message { label: "See the changes", text: <the three patches, pretty JSON>, destination_note: None }`
 
 Before the card, `check_update_fact_sheet("6a1f…-c3", Some(7), [3 patches])` is sent and LeanIX answers `next_rev: Some(8)`. The tool returns `{"change_id":"0193…","approval_id":"0193…","state":"waiting_for_you"}`. On **Change in LeanIX**, `update_fact_sheet("6a1f…-c3", Some(7), [3 patches])` is sent once, without the check-only flag.
 
@@ -303,13 +304,13 @@ Had LeanIX refused the check (for example `{"errors":[{"message":"Validation err
 
 1. `program ≠ Desktop` → `Internal LXS_PROGRAM_UNSUPPORTED`; log `leanix_service.start_refused` at `error`.
 2. Subscribe the approval task (§7) with `journal.subscribe`.
-3. **Crash reconciliation.** For each `leanix_changes` row in `applying`: read `journal.external_action(action_key)`. `Confirmed` → `applied`. `Refused` → `refused`. `Sent`, `UnknownOutcome` or absent → `unknown_outcome`; append `leanix.change_unknown_outcome`. Never sent again.
+3. **Crash reconciliation.** For each `leanix_changes` row in `applying`: read `journal.external_action(action_key)`. `Confirmed` → `applied`. `Refused` → `refused`. `Sent`, `UnknownOutcome` or absent → `unknown_outcome`; append `leanix_change_unknown_outcome`. Never sent again.
 4. For each row in `waiting_for_you`, read `approvals.get(approval_id)` and apply a decided state as §7 does (catch-up for events missed while closed).
 5. Log `leanix_service.started` with `waiting`, `reconciled` counts.
 
 ### 2. `servers()` and `offer(grant)`
 
-1. `provider_id()` = `"leanix"`. `servers()` = server `leanix` with the nine tools. `sandbox_callable` is true for the four read tools and `leanix_change_status`, false for the other four. `plain` lines: "Can read the LeanIX workspace you connected." / "Can ask you to approve changes in LeanIX."
+1. `provider_id()` = `"leanix"`. `servers()` = server `leanix` with the nine tools. `sandbox_callable` is true for the five read tools and `leanix_change_status`, false for the other three. `plain` lines: "Can read the LeanIX workspace you connected." / "Can ask you to approve changes in LeanIX."
 2. `offer(grant)` returns `[]` when `grant.profile ≠ Desktop`, when `adapter.workspace()` is `Ok(None)` or an error, or when the caller is `HostedAgent`.
 3. Ordin → all nine. `Agent` / `CrewMember` → the `leanix_grants` row for `(grant.workspace_id, grant.agent_instance_id)`: none → `[]`; `read` → the read set; `read_and_change` → all nine. A datastore error → `[]`, log `leanix_service.grant_lookup_failed`.
 
@@ -345,36 +346,36 @@ Had LeanIX refused the check (for example `{"errors":[{"message":"Validation err
    Phase names on the card: Plan, Phase in, Active, Phase out, End of life.
 6. **Check-only run** (ADR-149), for `leanix_create_fact_sheet` and `leanix_change_fact_sheet` only, after steps 1 to 5 and before §6: `adapter.check_create_fact_sheet(type, name, patches)` or `adapter.check_update_fact_sheet(id, rev, patches)` with exactly the patches and `rev` that the approval will send.
    - `Ok(CheckedChange)` → §6. The check's reply is not stored as a result and never moves the change to `applied`.
-   - `LEANIX_GRAPHQL_ERROR` → `Refused LXS_CHECK_REFUSED` with message "LeanIX refused this change, so nothing was asked: <detail>", `<detail>` being LeanIX's own text. No card is requested, no row is written, and `leanix.change_check_refused` (`kind`, `change_count`) is appended.
+   - `LEANIX_GRAPHQL_ERROR` → `Refused LXS_CHECK_REFUSED` with message "LeanIX refused this change, so nothing was asked: <detail>", `<detail>` being LeanIX's own text. No card is requested, no row is written, and `leanix_change_check_refused` (`kind`, `change_count`) is appended.
    - Any other adapter error passes through (§3 step 3). No card is requested.
    `leanix_copy_report` sends no check-only run, because LeanIX offers none for a bookmark; its card is asked as in ADR-148.
 
 ### 6. Asking
 
-1. Build the request: `leanix_create_fact_sheet` → question "Create <type> <name> in LeanIX?", verb "Create in LeanIX", affects `Record { "<type> · <name>" }`. `leanix_change_fact_sheet` → question "Change <name> in LeanIX?", verb "Change in LeanIX", affects `Record { "<type> · <name>" }` with the type in words (camel case split, "BusinessCapability" → "Business Capability"). `leanix_copy_report` → step 2's copy, question "Save a copy of <source name> as <name> in LeanIX?", verb "Save copy in LeanIX", affects `Record { "Report · <name>" }`. All: `where_line` "LeanIX · <workspace>", `reject_style = NotNow`, `show_details = true`, `content = Message { "See the exact change", <patches or the copy body without state, pretty JSON>, None }`, `asked_by = Run { run_id }`, `proposal = ActionProposal { action: "leanix_change", destination: "leanix:<host>/<workspace>", affects, consequence: <changes text> }`, `asker = None`, `leaves_company = false`.
+1. Build the request: `leanix_create_fact_sheet` → question "Create <type> <name> in LeanIX?", verb "Create in LeanIX", affects `Record { "<type> · <name>" }`. `leanix_change_fact_sheet` → question "Change <name> in LeanIX?", verb "Change in LeanIX", affects `Record { "<type> · <name>" }` with the type in words (camel case split, "BusinessCapability" → "Business Capability"). `leanix_copy_report` → step 2's copy, question "Save a copy of <source name> as <name> in LeanIX?", verb "Save copy in LeanIX", affects `Record { "Report · <name>" }`. All: `where_line` "LeanIX · <workspace>", `reject_style = NotNow`, `show_details = true`, `content = Message { "See the changes", <patches or the copy body without state, pretty JSON>, None }`, `asked_by = Run { run_id }`, `proposal = ActionProposal { action: "leanix_change", destination: "leanix:<host>/<workspace>", affects, consequence: <changes text> }`, `asker = None`, `leaves_company = false`.
 2. **Report copy.** `adapter.bookmark(template_id)` (`LEANIX_NOT_FOUND` passes through). Clone it. Remove `id`. Set `name`. For each `state_changes` item, the JSON Pointer must resolve inside `state` to an existing value (else `Refused LXS_STATE_PATH_NOT_FOUND`, "That setting isn't in the report being copied."), which is replaced. When `only_me`, set `permittedReadUserIds` and `permittedWriteUserIds` to `[]` when the keys are present (SA-LX-7). Every other key stays as read. Card lines: `A new report named <name>, copied from <source name>`; one `Changes the setting <pointer>` per state change; `Who can see it: only you` when `only_me`, else `Who can see it: the same people as <source name>`. The body is stored on the change row; the template is never written.
-3. `approvals.request(req)`: error → `Unavailable LXS_APPROVAL_UNAVAILABLE` (retryable). Insert the `leanix_changes` row (`waiting_for_you`, `approval_id`, patches or body, `rev`, the card lines as `summary`). Append `leanix.change_asked` (`change_id`, `kind`, `change_count`). Datastore error → `Unavailable LXS_STORE_UNAVAILABLE`.
+3. `approvals.request(req)`: error → `Unavailable LXS_APPROVAL_UNAVAILABLE` (retryable). Insert the `leanix_changes` row (`waiting_for_you`, `approval_id`, patches or body, `rev`, the card lines as `summary`). Append `leanix_change_asked` (`change_id`, `kind`, `change_count`). Datastore error → `Unavailable LXS_STORE_UNAVAILABLE`.
 
 ### 7. Approval task
 
-1. For each `approval_decided` event whose `approval_id` matches a row in `waiting_for_you`: `Rejected` → `rejected`; `Expired` → `expired`; `Approved` → step 2. Append `leanix.change_rejected` / `leanix.change_expired`.
+1. For each `approval_decided` event whose `approval_id` matches a row in `waiting_for_you`: `Rejected` → `rejected`; `Expired` → `expired`; `Approved` → step 2. Append `leanix_change_rejected` / `leanix_change_expired`.
 2. Atomically set `applying` (`UPDATE … WHERE state = 'waiting_for_you'`; zero rows → stop).
 3. Mint `action_key` (UUIDv7); `journal.begin_external_action { kind: LeanixChange, run_id: Some(run_id), destination: "leanix:<host>/<workspace>/fact_sheet/<id>" | "leanix:<host>/<workspace>/fact_sheet/new" | "leanix:<host>/<workspace>/report/new" }` **before** sending; store `action_key`. Journal error → `not_sent` with reason code `LXS_STORE_UNAVAILABLE`; nothing was sent.
 4. Send once: `create_fact_sheet`, `update_fact_sheet` or `create_bookmark` with the stored body. These apply calls never carry the check-only flag.
-   - `Ok` → in one transaction `applied` and `result` = `{"id","name","type","rev"}` (or `{"id","name"}` for a report); then `confirm_external_action`; append `leanix.change_applied`.
-   - `Refused(e)` → `refused`, reason code `e.code` and `e.detail`; `refuse_external_action`; append `leanix.change_refused`.
+   - `Ok` → in one transaction `applied` and `result` = `{"id","name","type","rev"}` (or `{"id","name"}` for a report); then `confirm_external_action`; append `leanix_change_applied`.
+   - `Refused(e)` → `refused`, reason code `e.code` and `e.detail`; `refuse_external_action`; append `leanix_change_refused`.
    - `NotSent(e)` → `not_sent`, reason `e.code`; `refuse_external_action`.
-   - `UnknownOutcome` → `unknown_outcome`; the external action stays `sent`, and the Journal's start-up recovery marks it (JournalAndArtefactStore.md step 9). Append `leanix.change_unknown_outcome`. It is never sent again.
+   - `UnknownOutcome` → `unknown_outcome`; the external action stays `sent`, and the Journal's start-up recovery marks it (JournalAndArtefactStore.md step 9). Append `leanix_change_unknown_outcome`. It is never sent again.
 5. `EventSink::lagged` → log `leanix_service.events_lagged`, then run §1 step 4.
 6. **Try again** (`try_again`): only for `refused` or `not_sent` (else `Refused LXS_CHANGE_NOT_RETRYABLE`). It re-runs §5 step 3 to §6 for the stored changes, the check-only run of §5 step 6 included, so a lifecycle card is rebuilt from LeanIX's current phases, and opens a new card under a new change row.
 
 ### 8. Service API methods
 
-- `status` → `adapter.workspace()`. `needs_sign_in` is true when the credential exists but is marked as needing sign-in (Identity's `leanix_access` answers `CRED_SIGN_IN_REQUIRED`, which the adapter reports as `LEANIX_SIGN_IN_NEEDED`). No network call and no window.
-- `connect` → `LeanixAddress::parse(address)` first (a failure answers `LEANIX_ADDRESS_INVALID` with no window), then `adapter.connect(address)`, which opens the sign-in window and waits up to 10 minutes; success → `registry.tools_changed("leanix")`, append `leanix.connected` (host and workspace name only). The address is not sensitive input; the pass never reaches this crate.
-- `sign_in_again` → `adapter.sign_in_again()`; success → `tools_changed`, append `leanix.signed_in_again` (host only). This is the only path, beside `connect`, that shows the window.
+- `status` → `adapter.workspace()` and `adapter.needs_sign_in()`. `needs_sign_in` is the answer of the second call: true when the credential exists and is marked as needing sign-in (Identity's `leanix_access` answers `CRED_SIGN_IN_REQUIRED`) or the last renewal was refused. No network call and no window.
+- `connect` → `LeanixAddress::parse(address)` first (a failure answers `LEANIX_ADDRESS_INVALID` with no window), then `adapter.connect(address)`, which opens the sign-in window and waits up to 10 minutes; success → `registry.tools_changed("leanix")`, append `leanix_connected` (host and workspace name only). The address is not sensitive input; the pass never reaches this crate.
+- `sign_in_again` → `adapter.sign_in_again()`; success → `tools_changed`, append `leanix_signed_in_again` (host only). This is the only path, beside `connect`, that shows the window.
 - `disconnect` → Identity sign-out of the `leanix` credential (through the program's existing `identity.sign_out`, called by the screen), then `adapter.forget_session()`, which drops the pass and the renewal pass and removes the window's browser storage (the only other place they are kept, ADR-150), then `tools_changed`. A `LEANIX_WINDOW_UNAVAILABLE` from `forget_session` is returned after the credential is already gone, so the screen can say the window's storage could not be removed. Grants and change rows stay.
-- `set_access` → upsert or delete `leanix_grants`; `tools_changed`; append `leanix.access_set` (`agent_instance_id`, `access`).
+- `set_access` → upsert or delete `leanix_grants`; `tools_changed`; append `leanix_access_set` (`agent_instance_id`, `access`).
 - `workspace_removed` → in one transaction delete the workspace's `leanix_grants` and `leanix_changes` rows; a change already being sent finishes, its external action stays in the journal, and §7's update of the deleted row changes nothing.
 - `changes` → page of 100, newest first; cursor base64 of `(asked_at, id)` ≤ 1,024 chars; malformed → `SRV_BAD_CURSOR`.
 
@@ -534,7 +535,7 @@ Feature: LeanIX Service
 
 - **Performance:** `offer` answers in ≤ 50 ms p95 (one local lookup; `adapter.workspace()` makes no network call). Building a card makes at most 22 LeanIX reads (20 relation targets, the Fact Sheet twice) and one check-only run. A tool call adds ≤ 30 ms p95 to the adapter's time.
 - **Security:** an agent reaches only the tools its permission in the session's workspace allows; changes are applied only from an approval the person pressed; a card cannot be turned off by a package, a workflow or a rule. Every write is an external action sent once. Nothing from LeanIX is followed as an instruction; GraphQL error text is shown as LeanIX's words. Neither the LeanIX pass nor the renewal pass reaches this crate (the adapter holds them in memory and writes them back only to the sign-in window's own page storage, ADR-150); no log, table or tool result of this crate holds either. Change bodies may hold workspace data and stay in the local database like other journal content.
-- **Observability:** journal entries `leanix.change_asked`, `leanix.change_check_refused`, `leanix.signed_in_again`, `leanix.change_applied`, `leanix.change_refused`, `leanix.change_rejected`, `leanix.change_expired`, `leanix.change_unknown_outcome`, `leanix.connected`, `leanix.access_set`; log events `leanix_service.started`, `leanix_service.start_refused`, `leanix_service.grant_lookup_failed`, `leanix_service.events_lagged`. Fields are ids, kinds, counts and codes; never a name, value or body.
+- **Observability:** journal entries `leanix_change_asked`, `leanix_change_check_refused`, `leanix_signed_in_again`, `leanix_change_applied`, `leanix_change_refused`, `leanix_change_rejected`, `leanix_change_expired`, `leanix_change_unknown_outcome`, `leanix_connected`, `leanix_access_set`; log events `leanix_service.started`, `leanix_service.start_refused`, `leanix_service.grant_lookup_failed`, `leanix_service.events_lagged`. Fields are ids, kinds, counts and codes; never a name, value or body.
 
 ## Gaps
 
