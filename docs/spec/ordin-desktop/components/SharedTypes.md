@@ -954,3 +954,24 @@ None.
     When plain_form is called
     Then the path is returned unchanged
 ```
+
+## Amendment 2026-12-22 — Register and team server types (ST-TS-1) (ADR-151; Approved)
+
+> Approved by the user 2026-12-22. The Team Knowledge Server parts stay Draft until G-TKN-1 is closed. derivedFromHld: 0.99.23. ADR-151 (decision 128).
+
+- **ST-TS-1** `ordin-types` gains: `uuid_id!(RegisterItemId, RegisterChangeId, TeamId, TeamItemId, TeamChangeSetId, TeamInvitationId, KnowledgeSourceId, ProposedDeletionId)`; `SharedRevision(i64)`, `TeamRevision(i64)`; `TeamRole { Owner, Member, Reader }`, `TeamFunction { Workspace, Memory, Knowledge, Register }`; `ServerProfileKind` gains `Team`; the register model types `CoreType`, `ElementStatus`, `LifecyclePhaseName`, `LifecyclePhase`, `Criticality`, `RadarRing`, `RadarQuadrant`, `MaturityLevel` (the planning-view core fields; `Element` gains `criticality`, `radar_ring`, `radar_quadrant`, `radar_note`, `maturity_current`, `maturity_target`, `maturity_assessed_on`, `maturity_note`, `start` and `end`), `ExtraFieldKind`, `ExtraFieldDecl`, `FieldKey`, `ExtraValue`, `DraftState`, `Provenance`, `ConnectorName`, `Tier`, `Element`, `Relation`, `RelationKind`, `ExternalLink`, `ItemMeta` and the constants `RELATION_CATALOGUE` (26 rows, RegisterService.md *Shared Context*) and `DEPENDENCY_KINDS`, with the fields, limits and serde names of RegisterService.md *Shared Context*; the wire types `RegisterChangeSet`, `RegisterChange`, `TeamChangeSet`, `TeamChange`, `TeamFileRef`, `TeamPullPage`, `TeamPulledItem` of TeamServer.md and RegisterRuntime.md. All are `snake_case` on the wire and generated into the screens' TypeScript types. Used by: Register Service, Register Runtime, Team Server, Team Carrier, Team Knowledge Server, Server Connector, Service API, Screens.
+
+```gherkin
+Feature: Shared types (ST-TS-1)
+
+  Scenario: Happy path — ServerProfileKind round-trips team
+    Then "team" deserialises to ServerProfileKind::Team and back
+
+  Scenario: Edge case — an unknown core type
+    Then "service" fails to deserialise as CoreType
+
+  Scenario: Error path — a FieldKey with a capital letter
+    Then FieldKey "Hosting" is refused
+```
+
+**Gaps:** None.

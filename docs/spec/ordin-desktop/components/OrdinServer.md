@@ -1668,3 +1668,31 @@ Feature: Wiring per-document read access (ADR-115)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-22 — The team profile (SRV-TS-1 to SRV-TS-3) (ADR-151; Approved)
+
+> Approved by the user 2026-12-22. The Team Knowledge Server parts stay Draft until G-TKN-1 is closed. derivedFromHld: 0.99.22. ADR-151 (decision 128).
+
+- **SRV-TS-1** A third profile, `team`, chosen at setup like `personal` and `agent`, built under the switch `team-profile`. It composes the Journal, Identity, the Remote API, the Service API, the Team Server, and, under their switches, the Register Runtime (`register-runtime`), the Team Knowledge Server (`team-knowledge-server`) and the team functions `team-workspace` and `team-memory`. It runs no harness, no hosted agent, no Channel Gateway and no triggers. Its store is PostgreSQL (`ORDIN_TEAM_DATABASE_URL`), single shape only.
+- **SRV-TS-2** Setup commands, run as the unprivileged service user: `setup profile team`, `setup listen` (as today), `setup team create NAME`, `setup team list`, `setup team invite TEAM --role owner|member|reader`, `setup team set-role TEAM COMPUTER_NAME ROLE`, `setup team remove TEAM COMPUTER_NAME`, `setup functions on|off workspace|memory|knowledge|register`, `setup backup`, `setup restore FILE`. None needs administrator rights or an organisation identity provider.
+- **SRV-TS-3** Shutdown follows the personal profile's order for the modules it has: Remote API requests in flight 5 s, then the Team Server's open transactions 5 s, then the Journal.
+
+```gherkin
+Feature: Team profile (SRV-TS)
+
+  Scenario: Happy path — set up without administrator rights
+    Given an unprivileged user on Linux with PostgreSQL reachable
+    When they run setup profile team, setup listen and setup team create "Platform"
+    Then the server starts in the team profile and setup team invite prints a pairing line
+
+  Scenario: Edge case — no database configured
+    When the team profile starts without ORDIN_TEAM_DATABASE_URL
+    Then start is refused with TSRV_DATABASE_NOT_SET
+
+  Scenario: Error path — a function switched off
+    Given setup functions off register
+    When a member calls register_shared.read
+    Then the answer is TSRV_FUNCTION_OFF
+```
+
+**Gaps:** None.

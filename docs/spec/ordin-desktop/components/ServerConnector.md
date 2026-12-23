@@ -488,3 +488,29 @@ Feature: Server Connector
 ## Gaps
 
 None.
+
+## Amendment 2026-12-22 — Team servers (SC-TS-1 to SC-TS-3) (ADR-151; Approved)
+
+> Approved by the user 2026-12-22. derivedFromHld: 0.99.22. ADR-151 (decision 128).
+
+- **SC-TS-1** `team_servers() -> Vec<TeamServerView { connection, backend, name, teams: Vec<TeamMembershipView { team_id, team_name, role }>, functions: Vec<TeamFunction> }>`: the connected servers whose greeting names profile `team`, with the result of `team.mine`, refreshed on connect and on each `team_revision` event naming an unknown team. A team server is paired with the same pairing line and the same **Connect to a server…** dialogue; keys stay in the keychain.
+- **SC-TS-2** `upload(backend, team_id, sha256, path)` and `download(backend, team_id, sha256, to)` stream a file through `team_sync.put_file` / `team_sync.get_file` with a 60 s deadline per 64 MiB, the Transfer budget.
+- **SC-TS-3** `team_revision` events are passed to the event channel as `ServerEvent::Event` like every other event; the Command Bridge routes them to the Team Carrier and the Register Service (DSK-RG-1).
+
+```gherkin
+Feature: Server Connector and team servers (SC-TS)
+
+  Scenario: Happy path — a team server lists its teams
+    Given a desktop paired with a team server where it belongs to "Platform" as member
+    Then team_servers lists that server with team "Platform" and role member
+
+  Scenario: Edge case — a personal server is not a team server
+    Given a desktop paired only with a personal server
+    Then team_servers is empty
+
+  Scenario: Error path — upload of a file with the wrong hash
+    When upload is called with a sha256 that does not match the file
+    Then the answer is TSRV_FILE_HASH passed through
+```
+
+**Gaps:** None.

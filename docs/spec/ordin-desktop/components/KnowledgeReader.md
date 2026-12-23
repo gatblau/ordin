@@ -1,6 +1,6 @@
 # SPEC: Knowledge Reader
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · added January 2026 (ADR-112, ADR-113) · amended January 2026 (ADR-115) · amended January 2026 (ADR-118; Approved by the user January 2026)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · added January 2026 (ADR-112, ADR-113) · amended January 2026 (ADR-115) · amended January 2026 (ADR-118; Approved by the user January 2026) · **Superseded 2026-12-22 by TeamKnowledgeServer.md (ADR-151, decision 128); kept as the record of ADR-113; not for code generation**
 > **Mode:** greenfield
 > **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-knowledge-reader` · **Build phase:** 8 · **Programs:** A

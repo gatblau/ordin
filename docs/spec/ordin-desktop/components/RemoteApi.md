@@ -685,3 +685,31 @@ None.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-22 — The team profile's members (RAPI-TS-1 to RAPI-TS-4) (ADR-151; Approved)
+
+> Approved by the user 2026-12-22. derivedFromHld: 0.99.22. ADR-151 (decision 128).
+
+- **RAPI-TS-1** On a team-profile server (`ServerProfileKind::Team`) the Remote API is built and serves the team modules (`team`, `team_sync`, `team_memory`, `register_shared`, `team_knowledge`) through the same single `POST /v1/{module}/{verb}` handler. `start_pairing` is also called by the Team Server for an invitation; when the pairing completes, the Remote API raises the in-process notice `paired(desktop_pairing_id, pairing_id)` the Team Server subscribes to. The personal profile is unchanged; the agent profile still builds no Remote API.
+- **RAPI-TS-2** `publish_team_event(team_id, revision, function)` sends the SSE event `team_revision` with data `{ team_id, revision, function }` to every open stream whose pairing is a member of that team, with `id:` = the team revision prefixed by the team (`<team_id>:<revision>`); `Last-Event-ID` of that form resumes per team.
+- **RAPI-TS-3** A stream carries only events of the teams its pairing belongs to; removing a membership closes that team's events on the stream within 2 s; ending the pairing closes the stream as today.
+- **RAPI-TS-4** Key checks, the 10-in-a-minute lock-out for 10 minutes, the pairing code's 10 minutes and **Disconnect this computer** are unchanged. `max_paired_desktops` defaults to 200 on a team-profile server (10 on a personal server).
+
+```gherkin
+Feature: Remote API on a team server (RAPI-TS)
+
+  Scenario: Happy path — an event reaches only members
+    Given pairings P1 in team T1 and P2 in team T2
+    When T1 publishes revision 5
+    Then P1's stream receives team_revision with id "T1:5" and P2's stream receives nothing
+
+  Scenario: Edge case — resume per team
+    Given P1 reconnects with Last-Event-ID "T1:3"
+    Then it receives T1's events from revision 4
+
+  Scenario: Error path — lock-out unchanged
+    When ten wrong keys arrive from one address within a minute
+    Then that address is refused for 10 minutes
+```
+
+**Gaps:** None.

@@ -1,0 +1,734 @@
+# SPEC: Register Service
+
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved by the user 2026-12-22 (added 2026-12-22, ADR-151, decision 128)
+> **Mode:** greenfield
+> **derivedFromHld:** 0.99.23
+> **Crate:** `ordin-register` · **Build phase:** 5 · **Programs:** D · **Build switch:** `register`
+> **Dependencies:** MCP Front, Approval Service, Journal, Server Connector
+
+## Table of contents
+
+- [Purpose](#purpose)
+- [Approach](#approach)
+- [Shared Context](#shared-context)
+- [Public Interface](#public-interface)
+- [Internal Logic](#internal-logic)
+- [Data Model](#data-model)
+- [Error Table](#error-table)
+- [Acceptance Criteria (Gherkin)](#acceptance-criteria-gherkin)
+- [Performance / Security / Observability](#performance--security--observability)
+- [Gaps](#gaps)
+
+## Purpose
+
+The Register Service is the person's **local architecture register** (ADR-151 items 1 to 5): a working draft kept in the desktop's SQLite datastore, usable with no server. It holds register elements of the twelve core types, their typed and directed relations, extra-field declarations, every version of every item, lifecycle phases, draft states and base revisions. It serves the `register` tool on the MCP Front to Ordin and to agents at the permission level the person gives each one, the `register.*` Service API commands to the screens, the reports, and the four connector-boundary operations. When the person has connected a team server with `register-runtime` switched on, it publishes chosen local changes as one register change set and pulls newer shared revisions, through the Server Connector.
+
+## Approach
+
+One module owns the register tables and every write to them, so draft-state transitions are checked in one place. The draft state is a stored column changed only by the five transition functions in *Internal Logic* §4, driven by a table of allowed `(state, event) → state` pairs; a pair not in the table is refused, never coerced. Filters are parsed into a typed `Filter` value before any SQL is built, and the SQL is assembled from fixed fragments with every value bound as a parameter. Graph traversal is a recursive common table expression over `register_relations`, bounded by depth (1 to 3) and a 500-row cap. Text search uses an FTS5 table kept by triggers. An agent's publish raises an approval card through the Approval Service and waits for `approval_decided` on the Journal's event sink, as the LeanIX Service does. Rejected: *a free-form query action* (ADR-151 item 3); *one table per core type* (twelve schemas to migrate for no gain, since the core fields are shared); *merging on pull* (ADR-151 item 2: a pull never discards a local edit).
+
+The service owns the error prefix `RGS_`. It passes the Server Connector's `CONN_` codes and the Register Runtime's `RRT_` codes through unchanged.
+
+## Shared Context
+
+### Identifiers and types (SharedTypes.md ST-TS-1; copied)
+
+```rust
+// crate ordin-types
+uuid_id!(RegisterItemId, RegisterChangeId);        // UUIDv7, lower-case hyphenated
+pub struct TeamId(pub uuid::Uuid);                  // uuid_id!
+pub struct SharedRevision(pub i64);                 // ≥ 1; 0 is never issued
+
+#[serde(rename_all = "snake_case")]
+pub enum CoreType { Application, ItComponent, BusinessCapability, Process, Organisation,
+    DataObject, Interface, Provider, TechnicalStack, Initiative, Objective, Platform }
+#[serde(rename_all = "snake_case")]
+pub enum ElementStatus { Active, Archived }
+#[serde(rename_all = "snake_case")]
+pub enum LifecyclePhaseName { Plan, PhaseIn, Active, PhaseOut, EndOfLife }
+pub struct LifecyclePhase { pub phase: LifecyclePhaseName, pub start: chrono::NaiveDate }
+// Planning-view core fields (DR-8 of the register design; ADR-151 item 1)
+#[serde(rename_all = "snake_case")]
+pub enum Criticality { None, Low, Medium, High, MissionCritical }          // default None
+#[serde(rename_all = "snake_case")]
+pub enum RadarRing { None, Adopt, Trial, Assess, Hold }                     // default None
+#[serde(rename_all = "snake_case")]
+pub enum RadarQuadrant { None, Techniques, Tools, Platforms, LanguagesAndFrameworks } // default None
+pub enum MaturityLevel { L0, L1, L2, L3, L4, L5 }   // wire "L0".."L5"; L0 Absent, L1 Initial, L2 Repeatable, L3 Defined, L4 Managed, L5 Optimising
+#[serde(rename_all = "snake_case")]
+pub enum ExtraFieldKind { String, Enum, Number, Date, Boolean }
+pub struct ExtraFieldDecl { pub core_type: CoreType, pub key: FieldKey, pub kind: ExtraFieldKind,
+    pub label: String /* 1–80 chars */, pub enum_values: Vec<String> /* 1–50 entries when kind = Enum, else empty */ }
+pub struct FieldKey(pub String);                    // ^[a-z][a-z0-9_]{0,39}$
+#[serde(tag = "kind", content = "value", rename_all = "snake_case")]
+pub enum ExtraValue { String(String) /* ≤ 2000 chars */, Enum(String), Number(f64) /* finite */,
+    Date(chrono::NaiveDate), Boolean(bool) }
+#[serde(rename_all = "snake_case")]
+pub enum DraftState { New, Clean, Edited, Deleted, Conflicting }
+#[serde(tag = "source", rename_all = "snake_case")]
+pub enum Provenance { Local, Shared, Connector { name: ConnectorName } }
+pub struct ConnectorName(pub String);               // ^[a-z][a-z0-9-]{0,31}$
+#[serde(rename_all = "snake_case")]
+pub enum Tier { Local, Shared }
+pub struct Element { pub id: RegisterItemId, pub core_type: CoreType, pub name: String /* 1–200 */,
+    pub description: String /* ≤ 20,000 */, pub status: ElementStatus, pub lifecycle: Vec<LifecyclePhase>,
+    pub tags: Vec<String> /* ≤ 30, each 1–40 */, pub subtype: Option<String> /* ≤ 80 */,
+    pub owner_note: Option<String> /* ≤ 500 */, pub parent: Option<RegisterItemId>,
+    pub criticality: Criticality,                    // every type; default None
+    pub radar_ring: Option<RadarRing>,               // it_component only; absent on every other type; an it_component without it reads as None
+    pub radar_quadrant: Option<RadarQuadrant>,       // it_component only; as radar_ring
+    pub radar_note: Option<String> /* ≤ 2,000 */,    // it_component only
+    pub maturity_current: Option<MaturityLevel>,     // business_capability only; absent = not assessed
+    pub maturity_target: Option<MaturityLevel>,      // business_capability only; absent = no target
+    pub maturity_assessed_on: Option<chrono::NaiveDate>, // business_capability only
+    pub maturity_note: Option<String> /* ≤ 2,000 */, // business_capability only
+    pub start: Option<chrono::NaiveDate>, pub end: Option<chrono::NaiveDate>, // initiative and objective only; end not before start
+    pub extra: std::collections::BTreeMap<FieldKey, ExtraValue>,
+    pub external_links: Vec<ExternalLink>, pub provenance: Provenance }
+pub struct Relation { pub id: RegisterItemId, pub kind: RelationKind, pub from: RegisterItemId, pub to: RegisterItemId,
+    pub description: String /* ≤ 2000 */, pub valid_from: Option<chrono::NaiveDate>, pub valid_to: Option<chrono::NaiveDate>,
+    pub extra: std::collections::BTreeMap<FieldKey, ExtraValue>, pub provenance: Provenance }
+pub struct RelationKind(pub String);                // a key of RELATION_CATALOGUE
+pub struct ExternalLink { pub connector: ConnectorName, pub scope: String /* 1–200 */,
+    pub external_id: String /* 1–200 */, pub external_revision: Option<String>, pub exchanged_at: Timestamp }
+pub struct ItemMeta { pub state: DraftState, pub base_revision: Option<SharedRevision>, pub version: u32 }
+```
+
+### Relation catalogue (constant in `ordin-types`, ST-TS-1; the Register Runtime checks the same constant)
+
+`RELATION_CATALOGUE: &[(&str /* kind */, CoreType /* from */, CoreType /* to */)]` and `DEPENDENCY_KINDS: &[&str]` (`depends_on`, `uses`, `consumed_by`) are constants in `ordin-types`, versioned with the build. A relation is directed from the `from` element to the `to` element, and the table gives its meaning read from `from` to `to`. **Settled** rows (1 to 12) come from the register design and the user's decisions and are not changed here; rows 13 to 26 are assumptions SA-RG-13 to SA-RG-17 (dated 22 Dec 2026), which the user may overrule. Every relation may carry a `description`, a validity period (`valid_from`, `valid_to`, both optional) and extra fields, as the register design states for every relation; the Validity column says where a period is expected to be used. A kind may appear for more than one pair of types.
+
+| # | Kind | From → To | Meaning (from `from` to `to`) | Dependency kind | Validity period | Cardinality | Basis |
+|---|---|---|---|---|---|---|---|
+| 1 | `supports` | application → business_capability | The application supports the capability. | no | may carry | many to many | settled |
+| 2 | `uses` | application → it_component | The application uses the technology component. | yes (the application depends on the component) | may carry | many to many | settled |
+| 3 | `provided_by` | interface → application | The interface is provided by the application. | no | may carry | one per interface (SA-RG-17) | settled; cardinality SA-RG-17 |
+| 4 | `consumed_by` | interface → application | The interface is consumed by the application. | yes (the consuming application, the `to` end, depends on the interface) | may carry | many to many | settled |
+| 5 | `owns` | organisation → application | The organisation owns the application. | no | may carry | many to many | settled |
+| 6 | `changes` | initiative → application | The initiative changes the application. | no | may carry | many to many | settled |
+| 7 | `changes` | initiative → it_component | The initiative changes the component. | no | may carry | many to many | settled |
+| 8 | `contributes_to` | initiative → objective | The initiative contributes to the objective. | no | may carry | many to many | settled |
+| 9 | `replaces` | application → application | The first application replaces the second. | no | expected: when the replacement happens | many to many, never itself (SA-RG-17) | settled; cardinality SA-RG-17 |
+| 10 | `replaces` | it_component → it_component | The first component replaces the second. | no | expected: when the replacement happens | many to many, never itself (SA-RG-17) | settled; cardinality SA-RG-17 |
+| 11 | `depends_on` | application → application | The first application depends on the second. | yes | may carry | many to many, never itself (SA-RG-17) | settled; cardinality SA-RG-17 |
+| 12 | `depends_on` | it_component → it_component | The first component depends on the second. | yes | may carry | many to many, never itself (SA-RG-17) | settled; cardinality SA-RG-17 |
+| 13 | `owns` | organisation → it_component | The organisation owns the component. | no | may carry | many to many | SA-RG-13 |
+| 14 | `owns` | organisation → process | The organisation owns the process. | no | may carry | many to many | SA-RG-13 |
+| 15 | `owns` | organisation → data_object | The organisation owns the data. | no | may carry | many to many | SA-RG-13 |
+| 16 | `owns` | organisation → initiative | The organisation runs the initiative. | no | may carry | many to many | SA-RG-13 |
+| 17 | `provides` | provider → it_component | The supplier provides the component. | no | may carry (contract period) | many to many | SA-RG-13 |
+| 18 | `provides` | provider → application | The supplier provides the application. | no | may carry (contract period) | many to many | SA-RG-13 |
+| 19 | `groups` | technical_stack → it_component | The stack groups the component. | no | may carry | many to many | SA-RG-14 |
+| 20 | `groups` | platform → application | The platform groups the application. | no | may carry | many to many | SA-RG-14 |
+| 21 | `supports` | application → process | The application supports the process. | no | may carry | many to many | SA-RG-15 |
+| 22 | `accesses` | application → data_object | The application reads or changes the data. | no | may carry | many to many | SA-RG-15 |
+| 23 | `creates` | application → data_object | The application creates the data. | no | may carry | many to many | SA-RG-15 |
+| 24 | `carries` | interface → data_object | The interface carries the data. | no | may carry | many to many | SA-RG-15 |
+| 25 | `changes` | initiative → business_capability | The initiative changes the capability. | no | may carry | many to many | SA-RG-16 |
+| 26 | `changes` | initiative → process | The initiative changes the process. | no | may carry | many to many | SA-RG-16 |
+
+All twelve core types appear: application (1 to 6, 9, 11, 18, 20 to 23), it_component (2, 7, 10, 12, 13, 17, 19), business_capability (1, 25), process (14, 21, 26), organisation (5, 13 to 16), data_object (15, 22 to 24), interface (3, 4, 24), provider (17, 18), technical_stack (19), initiative (6 to 8, 16, 25, 26), objective (8), platform (20). The **dependency kinds** are `depends_on`, `uses` and `consumed_by`, and no others: the dependency map and the `dependency_impact` report follow relations of these three kinds only. Each reads as "the dependent depends on the dependency": for `depends_on` and `uses` the `from` end depends on the `to` end; for `consumed_by` the consuming application, the `to` end, depends on the interface, the `from` end, so an interface failure reaches its consumers (settled 22 Dec 2026, user decision). A `parent` is a field, not a relation: it is allowed on `business_capability` and `organisation` only, and only to an element of the same type.
+
+**A relation the catalogue does not allow.** A relation whose kind is not in `RELATION_CATALOGUE` for the pair `(from.core_type, to.core_type)` is refused with `RGS_RELATION_NOT_ALLOWED` (the code already in EH-RG-1). The same code covers a kind that is in no row at all, a relation to or from a `field_decl` item, and a row of a connector's import batch (reported in the manifest as rejected). A relation that is allowed by pair but breaks a cardinality of the table (a second `provided_by` for one interface, a duplicate of an existing live relation with the same kind, `from` and `to`, or a `replaces` or `depends_on` from an element to itself) is refused with `RGS_RELATION_CARDINALITY`.
+
+### `ToolProvider` — owned by the MCP Front (McpFront.md, ADR-100; copied)
+
+```rust
+pub struct SessionGrant { pub run_id: RunId, pub workspace_id: WorkspaceId, pub agent_instance_id: AgentInstanceId,
+    pub harness: HarnessKind, pub profile: ProgramProfile, pub caller: ToolCaller,
+    pub scope_id: Option<ScopeId>, pub coding_task_id: Option<CodingTaskId> }
+pub enum ToolCaller { Ordin, Agent, CrewMember { crew_run_id: CrewRunId }, HostedAgent }
+pub struct ToolKey { pub server: ServerName, pub tool: String }
+pub struct ToolOutput { pub text: String, pub structured: Option<serde_json::Value> }
+pub struct ToolFailure { pub code: String, pub message: String /* 1–300 chars */, pub retryable: bool }
+pub struct ArgumentProblem { pub at: String /* JSON Pointer */, pub reason: String /* 1–300 chars */ }
+#[async_trait::async_trait]
+pub trait ToolProvider: Send + Sync + 'static {
+    fn provider_id(&self) -> &'static str;
+    fn servers(&self) -> Vec<ServerSpec>;
+    async fn offer(&self, grant: &SessionGrant) -> Result<Vec<ToolKey>, ToolFailure>;   // within 2 s
+    fn check_arguments(&self, key: &ToolKey, arguments: &serde_json::Value) -> Result<(), ArgumentProblem>;
+    async fn call(&self, ctx: ToolCallContext, key: &ToolKey, arguments: serde_json::Value) -> Result<ToolOutput, ToolFailure>;
+    async fn session_closed(&self, run_id: RunId);
+}
+```
+
+### Approval Service (ApprovalService.md; copied)
+
+```rust
+impl ApprovalService {
+    pub async fn request(&self, req: ApprovalRequest) -> Result<ApprovalCard, ApprovalError>; // card.approval_id
+    pub async fn withdraw(&self, id: ApprovalId) -> Result<(), ApprovalError>;
+}
+pub enum ApprovalState { Pending, Approved, Rejected, Expired }
+// Journal event kind `approval_decided`, data { approval_id, state, decided_on }
+```
+
+`withdraw` is the Approval Service's existing call for a card its asker no longer needs (ApprovalService.md, `withdraw(&self, approval_id: ApprovalId)`).
+
+### Server Connector (ServerConnector.md, SC-TS-1; copied)
+
+```rust
+impl ServerConnector {
+    pub async fn team_servers(&self) -> Result<Vec<TeamServerView>, ConnectorError>;           // SC-TS-1
+    pub async fn send_command(&self, backend: BackendId, meta: &'static CommandMeta,
+        envelope_json: bytes::Bytes, deadline: std::time::Instant) -> Result<bytes::Bytes, ConnectorError>;
+}
+pub struct TeamServerView { pub connection: ServerConnectionId, pub backend: BackendId, pub name: String,
+    pub teams: Vec<TeamMembershipView>, pub functions: Vec<TeamFunction> }
+pub struct TeamMembershipView { pub team_id: TeamId, pub team_name: String, pub role: TeamRole }
+pub enum TeamRole { Owner, Member, Reader }
+pub enum TeamFunction { Workspace, Memory, Knowledge, Register }
+```
+
+### Register Runtime commands (RegisterRuntime.md; copied)
+
+`register_shared.publish { team_id, change_set: RegisterChangeSet } → { revision: SharedRevision } | RRT_STALE_BASE { conflicts: Vec<RegisterItemId> }`; `register_shared.pull { team_id, since: SharedRevision, cursor? } → { items: Vec<SharedItem>, revision: SharedRevision, next: Option<String> }`; `register_shared.read { team_id, request: RegisterRead } → RegisterReadAnswer`.
+
+```rust
+pub struct RegisterChangeSet { pub id: RegisterChangeId, pub author: String /* 1–120 */, pub agent: Option<String>,
+    pub message: String /* 1–500 */, pub changes: Vec<RegisterChange> /* 1–2000 */ }
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum RegisterChange {
+    UpsertElement { element: Element, base: Option<SharedRevision> },
+    UpsertRelation { relation: Relation, base: Option<SharedRevision> },
+    Delete { id: RegisterItemId, base: SharedRevision },
+    DeclareField { decl: ExtraFieldDecl, base: Option<SharedRevision> } }
+pub struct SharedItem { pub change: RegisterChange, pub revision: SharedRevision }
+```
+
+### Configuration
+
+| Key | Type | Default | Owner |
+|---|---|---|---|
+| `register.neighbour_row_cap` | u32 | 500 | Register Service (constant, not configurable) |
+| `register.search_page_size` | u32 | 50 (max 200) | Register Service |
+| `register.draft_retention_days` | u32 | 400 | Register Service |
+
+## Public Interface
+
+```rust
+pub struct RegisterService { /* private */ }
+
+impl RegisterService {
+    pub fn migrations() -> ModuleMigrations;   // module "register", sqlite only
+    pub fn new(journal: ordin_journal::Journal, approvals: Arc<ApprovalService>,
+        connector: Arc<ServerConnector>) -> Result<RegisterService, RegisterError>;
+    pub async fn start(&self, cancel: CancellationToken) -> Result<(), RegisterError>;
+    pub fn tool_provider(&self) -> Arc<dyn ToolProvider>;   // server "register", tool "register"
+
+    // ---- reads (Service API register.*, and the tool) ----
+    pub async fn search(&self, req: SearchRequest) -> Result<Page<ElementOut>, RegisterError>;
+    pub async fn get(&self, tier: Tier, id: RegisterItemId) -> Result<ElementDetail, RegisterError>;
+    pub async fn neighbours(&self, req: NeighboursRequest) -> Result<NeighboursAnswer, RegisterError>;
+    pub async fn history(&self, tier: Tier, id: RegisterItemId, from: Option<NaiveDate>, to: Option<NaiveDate>)
+        -> Result<HistoryAnswer, RegisterError>;
+    pub async fn report(&self, req: ReportRequest) -> Result<ReportAnswer, RegisterError>;
+    pub async fn status(&self) -> Result<RegisterStatus, RegisterError>;
+    pub async fn declarations(&self) -> Result<Vec<ExtraFieldDecl>, RegisterError>;
+
+    // ---- local draft writes ----
+    pub async fn upsert_element(&self, e: ElementInput, base: Option<u32>, by: Provenance) -> Result<ElementOut, RegisterError>;
+    pub async fn upsert_relation(&self, r: RelationInput, base: Option<u32>, by: Provenance) -> Result<RelationOut, RegisterError>;
+    pub async fn delete(&self, id: RegisterItemId) -> Result<(), RegisterError>;
+    pub async fn declare_field(&self, decl: ExtraFieldDecl) -> Result<(), RegisterError>;
+    pub async fn resolve(&self, id: RegisterItemId, choices: Vec<FieldChoice>) -> Result<ElementOut, RegisterError>;
+
+    // ---- tiers ----
+    pub async fn connect_team(&self, backend: BackendId, team_id: TeamId) -> Result<RegisterStatus, RegisterError>;
+    pub async fn publish(&self, req: PublishRequest, asked_by: PublishAsker) -> Result<PublishOutcome, RegisterError>;
+    pub async fn pull(&self) -> Result<PullOutcome, RegisterError>;
+
+    // ---- connector boundary (in-process only; no Service API command, no tool) ----
+    pub async fn import_change_set(&self, connector: ConnectorName, items: ImportBatch) -> Result<ImportManifest, RegisterError>;
+    pub async fn export_selection(&self, connector: ConnectorName, ids: Vec<RegisterItemId>) -> Result<Vec<ExportItem>, RegisterError>;
+    pub async fn record_exchange(&self, id: RegisterItemId, link: ExternalLink) -> Result<(), RegisterError>;
+    pub async fn propose_deletion(&self, connector: ConnectorName, id: RegisterItemId, reason: String) -> Result<ProposedDeletionId, RegisterError>;
+    pub async fn confirm_deletion(&self, id: ProposedDeletionId, confirm: bool) -> Result<(), RegisterError>; // the person, through register.confirm_deletion
+}
+
+pub struct SearchRequest { pub tier: Tier, pub text: Option<String> /* ≤ 200 */, pub types: Vec<CoreType>,
+    pub status: Option<ElementStatus>, pub phase: Option<LifecyclePhaseName>, pub tag: Option<String>,
+    pub filters: Vec<Filter> /* ≤ 10 */, pub states: Vec<DraftState>, pub cursor: Option<String>, pub limit: u32 }
+pub struct Filter { pub field: String, pub op: FilterOp, pub value: serde_json::Value }
+#[serde(rename_all = "snake_case")] pub enum FilterOp { Equals, OneOf, Contains, Before, After }
+pub struct NeighboursRequest { pub tier: Tier, pub id: RegisterItemId, pub kinds: Vec<RelationKind>,
+    pub direction: Direction, pub depth: u8 /* 1–3 */ }
+#[serde(rename_all = "snake_case")] pub enum Direction { Out, In, Both }
+pub struct NeighboursAnswer { pub tier: Tier, pub revision: Option<SharedRevision>, pub relations: Vec<RelationOut>,
+    pub elements: Vec<ElementOut>, pub truncated: bool }
+pub struct ElementOut { pub element: Element, pub meta: Option<ItemMeta> /* None on the shared tier */,
+    pub tier: Tier, pub revision: Option<SharedRevision> }
+pub struct ReportRequest { pub tier: Tier, pub key: ReportKey, pub params: serde_json::Map<String, serde_json::Value> }
+#[serde(rename_all = "snake_case")] pub enum ReportKey { Inventory, Completeness, Landscape, Changes, LifecycleHorizon,
+    Radar, Roadmap, MaturityGap, DependencyImpact, Duplication }
+pub struct ReportAnswer { pub tier: Tier, pub revision: Option<SharedRevision>, pub figures: Vec<Figure> }
+pub struct Figure { pub key: String, pub label: String, pub value: serde_json::Value, pub drill_down: SearchRequest }
+// `ReportAnswer` also carries `truncated: bool` (true when a report stopped at its row limit)
+pub struct RegisterStatus { pub changes: u32, pub conflicts: u32, pub team: Option<(BackendId, TeamId)>,
+    pub shared_revision: Option<SharedRevision>, pub last_pull: Option<Timestamp> }
+pub struct PublishRequest { pub items: Option<Vec<RegisterItemId>> /* None = every local change */, pub message: String }
+pub enum PublishAsker { Person, Agent { run_id: RunId, agent_name: String } }
+pub enum PublishOutcome { Published { revision: SharedRevision, items: u32 }, AwaitingApproval { approval_id: ApprovalId },
+    Refused { conflicts: Vec<RegisterItemId> } }
+pub struct PullOutcome { pub updated: u32, pub new_conflicts: u32, pub revision: SharedRevision }
+pub struct FieldChoice { pub field: String, pub choice: Choice }
+pub enum Choice { KeepMine, TakeTheirs, Edit { value: serde_json::Value } }
+pub struct ImportManifest { pub created: u32, pub updated: u32, pub conflicts: Vec<RegisterItemId>,
+    pub rejected: Vec<RejectedRow> }
+pub struct RejectedRow { pub index: u32, pub reason: String /* RGS_UNKNOWN_TYPE | RGS_UNKNOWN_FIELD | RGS_RELATION_NOT_ALLOWED */ }
+```
+
+Report parameters (`ReportRequest.params`), fixed per report (SA-RG-7, SA-RG-9). A parameter outside its range, or an unknown parameter, → `RGS_REPORT_PARAM` at the parameter's name.
+
+| Report | Parameters | Answer | Limits |
+|---|---|---|---|
+| `inventory`, `completeness` | none | as Internal Logic 15 | — |
+| `landscape` | `colour_by`: `field:<core field or extra.key>` (default `field:criticality`), `application_count`, `it_component_count` or `maturity_gap` | the capability hierarchy, each capability with its supporting applications and the value of the chosen field or measure | 2,000 rows |
+| `changes` | `from`, `to` (shared revisions, `from` < `to`) | as Internal Logic 15 | — |
+| `lifecycle_horizon` | `months` 1–60 | as Internal Logic 15 | — |
+| `radar` | `as_of` (date, default today), `compare_to` (date before `as_of`, optional) | per `radar_quadrant` and `radar_ring`, the IT components placed at `as_of`; with `compare_to`, each marked `new`, `moved_in`, `moved_out` or `unchanged`; the count of IT components whose ring is `none` | 2,000 rows |
+| `roadmap` | `from`, `to` (dates, `from` ≤ `to`), `objectives` (ids of objectives, optional; default all) | per objective, its initiatives with `start` and `end`; per initiative, the elements it `changes` with their lifecycle phases, and each `replaces` relation among them | 2,000 rows |
+| `maturity_gap` | none | per capability: `maturity_current`, `maturity_target`, gap, `maturity_assessed_on`, and the score at each past change; the average current score and average gap per level of the hierarchy; the unassessed capabilities listed apart | 2,000 rows |
+| `dependency_impact` | `id` (required, an element), `steps` 1–6 (default 6) | every element reached downstream (the elements it depends on) and upstream (the elements that depend on it) along the dependency kinds, each with its distance, direction and `criticality`, and the single points of failure | 6 steps, 2,000 rows, nearest first then by id |
+| `duplication` | none | each capability supported by two or more applications, ranked by that count (highest first, then name), with the applications named | 2,000 rows |
+
+Agent permission is stored per `(workspace_id, agent_instance_id)`: `RegisterAccess { None, Read, ReadAndEdit, ReadEditAndAskToPublish }`, set by `register.set_access`. Ordin (`ToolCaller::Ordin`) always has `ReadEditAndAskToPublish`.
+
+| Tool action | Lowest level | Calls |
+|---|---|---|
+| `search`, `get`, `neighbours`, `history`, `report`, `status` | `Read` | the matching read |
+| `upsert`, `delete`, `pull` | `ReadAndEdit` | `upsert_element` / `upsert_relation`, `delete`, `pull` |
+| `publish` | `ReadEditAndAskToPublish` | `publish(_, PublishAsker::Agent)` |
+
+### Example
+
+Input (tool `register`, Ordin):
+```json
+{"action":"neighbours","tier":"local","id":"01940c2e-7a51-7c3a-9a0e-2f1b4c5d6e70","kinds":["uses"],"direction":"out","depth":1}
+```
+Output (structured):
+```json
+{"tier":"local","revision":null,"truncated":false,
+ "relations":[{"id":"01940c2e-8b11-7000-8a00-000000000001","kind":"uses","from":"01940c2e-7a51-7c3a-9a0e-2f1b4c5d6e70","to":"01940c2e-9c22-7000-8a00-000000000002","provenance":{"source":"local"}}],
+ "elements":[{"element":{"id":"01940c2e-9c22-7000-8a00-000000000002","core_type":"it_component","name":"PostgreSQL 16","status":"active"},"meta":{"state":"new","base_revision":null,"version":1},"tier":"local","revision":null}]}
+```
+
+## Internal Logic
+
+1. **Start.** Run migrations (module `register`). Subscribe to the Journal's event sink for `approval_decided`. Read the connected team, if any, from `register_settings`. Log `register_started { elements, relations, changes }`.
+2. **Offer the tool.** `offer(grant)`: on `ToolCaller::Ordin` offer `register`; on an agent, read `register_access` for `(workspace_id, agent_instance_id)`; `None` or no row → offer nothing. The action list in the tool's input schema is filtered to the actions the level allows. Return within 2 s.
+3. **Check arguments.** `check_arguments` validates the JSON against the action's schema: `depth` 1–3, `limit` 1–200, at most 10 filters, text ≤ 200 characters. Each filter's `field` must be a core field name (including the planning-view fields of step 5 on the types that have them), `extra.<key>` of a declaration for one of the requested types, or `lifecycle.<phase>`; otherwise `ArgumentProblem { at: "/filters/<n>/field", reason: "RGS_FILTER_FIELD_UNKNOWN" }`. The operator must fit the field's kind (`before`/`after` only on dates and numbers, `contains` only on strings and tags). Values are never interpreted as SQL: they are bound with `sqlx` parameters; a value containing SQL text matches that text literally.
+4. **Draft-state transitions.** Every write updates `register_items.state` through one function `transition(item, event)` using this table; any other pair returns `RGS_STATE_TRANSITION` and changes nothing:
+
+   | From | Event | To |
+   |---|---|---|
+   | — | local create | new |
+   | new | local edit | new |
+   | new | local delete | (row removed with its versions after 400 days; marked `removed`) |
+   | clean | local edit | edited |
+   | clean | local delete | deleted |
+   | edited | local edit | edited |
+   | edited | local delete | deleted |
+   | new, edited | publish accepted | clean |
+   | deleted | publish accepted | removed |
+   | clean | pull newer | clean (content replaced, base advanced) |
+   | edited, deleted | pull newer | conflicting |
+   | conflicting | resolve | edited |
+   | clean | connector import update | clean (content replaced, provenance `connector:<name>`) |
+   | edited | connector import update | conflicting |
+
+5. **Upsert element.** Validate the core type, core fields and each extra field against `register_field_decls` (undeclared key → `RGS_UNKNOWN_FIELD`; wrong kind → `RGS_FIELD_KIND`; an enum value outside the declared values → `RGS_FIELD_KIND`). A `parent` on a type other than `business_capability` or `organisation`, or to another type, → `RGS_PARENT_NOT_ALLOWED`; a parent chain that would loop → `RGS_PARENT_LOOP`. Planning-view core fields: `criticality`, `radar_ring`, `radar_quadrant`, `maturity_current` and `maturity_target` take only the values their types list in Shared Context, and `radar_note` and `maturity_note` at most 2,000 characters; any other value → `RGS_CORE_FIELD_VALUE` at the field. A field the element's type does not have (`radar_ring`, `radar_quadrant`, `radar_note` outside `it_component`; the four `maturity_*` fields outside `business_capability`; `start` and `end` outside `initiative` and `objective`) → `RGS_CORE_FIELD_NOT_FOR_TYPE`; an `end` earlier than the `start` of the same element (the same day is allowed) → `RGS_DATE_RANGE`. An absent maturity score means *not assessed* and `L0` means *assessed as absent*; no step turns one into the other, and no coupling is enforced between `maturity_current` and `maturity_assessed_on`. A `maturity_target` below `maturity_current` is accepted. When `base` is given and differs from the item's current version → `RGS_VERSION_STALE`. In one SQLite transaction: write the item, append a row to `register_versions` with `recorded_at = now`, set provenance, apply the transition. Raise the Journal event `register_changed { id, state }`. If an agent publish card is pending, withdraw it (step 10).
+6. **Upsert relation.** Both ends must exist in the local tier and not be `deleted`; the kind must be in `RELATION_CATALOGUE` for `(from.core_type, to.core_type)` → else `RGS_RELATION_NOT_ALLOWED`. `valid_to` before `valid_from` → `RGS_VALIDITY`. The cardinality rules of the catalogue table → `RGS_RELATION_CARDINALITY`. Then as step 5.
+7. **Delete.** A `new` item is marked removed at once. A `clean` or `edited` item becomes `deleted`; relations touching it become `deleted` in the same transaction.
+8. **Search and neighbours.** Local tier: build SQL from fixed fragments joined with `AND`; text search uses `register_fts MATCH ?` with the text quoted as an FTS5 string. Neighbours: recursive CTE from the item, following `register_relations` in the requested direction and kinds, depth ≤ 3, `LIMIT 501`; when 501 rows return, drop one and set `truncated = true`. A deeper walk along the dependency kinds is the `dependency_impact` report (step 15), never a larger `depth`. Shared tier: send `register_shared.read` through the Server Connector with a 10 s deadline; answers carry the shared revision. Every answer carries `tier` and, for shared, `revision`.
+9. **History.** Return `register_versions` rows for the item between the dates, ordered by `recorded_at`; the intervals are contiguous: each version's `recorded_to` equals the next version's `recorded_at`, and the newest has `recorded_to = null`. Lifecycle phases come from the newest version.
+10. **Publish.** Requires a connected team (else `RGS_NOT_CONNECTED`) whose membership role is `owner` or `member` (else `RGS_ROLE_REFUSED`, checked again by the server). Collect the chosen items in states `new`, `edited`, `deleted` (a `conflicting` item in the selection → `RGS_CONFLICTS_UNRESOLVED`); add any unpublished relation end. Build a `RegisterChangeSet` with each item's `base_revision`, `author` = the desktop's computer name and the person's display name, `agent` for an agent asker.
+    - `PublishAsker::Agent`: record a `register_publish_requests` row with the change set's hash, raise an approval card listing every change (new, changed with field-level differences, deleted), the agent's name and the target team; return `AwaitingApproval`. On `approval_decided` approved: recompute the change set; if its hash differs, mark the request `withdrawn` and send nothing; otherwise send. Rejected or expired: mark the request and send nothing. Any local write between card and decision calls `ApprovalService::withdraw` and marks the request `withdrawn`.
+    - `PublishAsker::Person`: send at once.
+    - Send `register_shared.publish` with a 30 s deadline. `Published` → transition every item to `clean` at the new revision in one transaction. `RRT_STALE_BASE` → return `Refused { conflicts }`, change nothing. Connector failure → return the `CONN_` code; nothing local changes. Journal entry `register_published { revision, items, asker }` or `register_publish_refused { conflicts }`.
+11. **Pull.** `register_shared.pull` from `last_pull_revision`, paged by cursor, 30 s per page. Apply each item in one transaction per page by the table of step 4; record provenance `shared`; advance `last_pull_revision` after each page. A pull never deletes or overwrites an `edited` or `deleted` item.
+12. **Resolve.** For each field of a `conflicting` item, `KeepMine` keeps the local value, `TakeTheirs` takes the pulled value stored in `register_conflicts`, `Edit` sets a new value; the item becomes `edited` with base revision = the pulled revision. Every field of the conflict must be named, else `RGS_RESOLVE_INCOMPLETE`.
+13. **Connector import.** For each row: unknown core type → rejected `RGS_UNKNOWN_TYPE`; unknown extra field → rejected `RGS_UNKNOWN_FIELD`; a relation kind not allowed → rejected `RGS_RELATION_NOT_ALLOWED`. A row whose `(connector, scope, external_id)` matches no link creates a `new` item with the link; a match in state `clean` or `new` is updated with provenance `connector:<name>`; a match in `edited` becomes `conflicting` with the imported values in `register_conflicts`. One transaction per 500 rows. Returns the manifest. Imported text is stored as data and is never placed in an instruction to a model.
+14. **Export, record exchange, propose deletion.** Export returns the chosen local items with their links and the values last exchanged. Record exchange sets the link's `external_id`, `external_revision` and `exchanged_at`. Propose deletion records a `register_proposed_deletions` row and raises the Journal event `register_deletion_proposed`; nothing changes until `confirm_deletion(id, true)` from the person, which applies step 7.
+15. **Reports.** Each `ReportKey` is a fixed function over the chosen tier, with the parameters and limits of the table in *Public Interface*. Each figure carries the `SearchRequest` that lists its elements. Deleted items and elements whose status is `archived` are left out of every count and list below. "As of a date D" means the version of each item whose recorded interval (step 9) contains the end of D (23:59:59 UTC); an element with no version recorded by then did not exist.
+    - `inventory` (count per core type and status), `completeness` (per core type, the share of elements with each core field and declared extra field set), `changes` (shared tier, between the revisions `from` and `to`), `lifecycle_horizon` (elements whose `phase_out` or `end_of_life` starts within `months`, 1–60).
+    - `landscape`: the capability hierarchy (by `parent`), each capability with its supporting applications, that is the applications with a `supports` relation to it. With `colour_by = field:<name>` each capability carries that field's value. With a measure: `application_count` is the number of those applications; `it_component_count` is the number of distinct IT components that those applications `uses`; `maturity_gap` is the capability's gap as in `maturity_gap`. Counts are of the capability's own relations and are not summed over its children. A capability without a value for the measure carries `null`, drawn as "not assessed" for `maturity_gap`.
+    - `radar`: the IT components whose `radar_ring` is not `none` as of `as_of`, placed by `radar_quadrant` and `radar_ring`; the count of IT components whose ring is `none` is returned apart. With `compare_to`, each component is marked by comparing its ring as of `compare_to` with its ring as of `as_of`, the rings ordered `adopt` (innermost), `trial`, `assess`, `hold` (outermost): `new` when it had ring `none` or did not exist at `compare_to`; `moved_in` when its ring is nearer the centre than before; `moved_out` when farther; `unchanged` when equal. A change of quadrant alone leaves a component `unchanged`.
+    - `roadmap`: the initiatives whose `start` to `end` overlaps `from` to `to`, grouped under the objectives they have a `contributes_to` relation to (an initiative with none is grouped under "No objective"; one with no `start` or no `end` is listed apart as undated and is not drawn). For each initiative, the elements it `changes`, each with its lifecycle phases, and every `replaces` relation whose two ends are both in that set, with the start of the old element's `phase_out` and of the new element's `phase_in`.
+    - `maturity_gap`: for each non-archived `business_capability` with `maturity_current` set: its current score, target, `maturity_assessed_on` and gap, where the gap is the target minus the current score when both are set and the target is higher, and 0 when both are set and the target is not higher; no gap when either is absent. The trend is one point for each version whose `maturity_current` is set and differs from the previous version's (the first set value counts), at that version's recorded date. Averages per level: level 0 is a capability with no parent, level 1 its children, and so on; each level's average current score covers its assessed capabilities and its average gap those with a gap, each to one decimal place, and `null` for a level with none. Capabilities with no `maturity_current` are listed apart as not assessed.
+    - `dependency_impact`: a breadth-first walk from the element `id`. Downstream follows each relation of a dependency kind from the dependent to the dependency: from `from` to `to` for `depends_on` and `uses`, and from `to` to `from` for `consumed_by`; upstream follows it from the dependency to the dependent. A relation of any other kind is never followed. Each reached element is listed once at its shortest distance, `steps` at most, nearest first then by id; at 2,000 rows the walk stops and `truncated` is `true`. An element is a **single point of failure** when some element C, the starting element or any element reached, with `criticality` `mission_critical` or `high`, reaches it downstream by exactly one path of at most 6 steps that stays inside the listed elements; the row names C. The answer's figures count the downstream rows, the upstream rows and the single points of failure.
+    - `duplication`: each capability with two or more distinct supporting applications, ranked by that count then by name, each with its applications named. A capability with one supporting application is not listed.
+16. **Retention.** Daily at the Journal's prune cycle: delete `register_versions` rows older than 400 days whose item has been published since (state `clean` at a later version) and which are not the newest version of their item; delete `removed` items older than 400 days.
+
+## Data Model
+
+```sql
+-- module register, migration 1 (SQLite)
+CREATE TABLE register_items (
+  id TEXT PRIMARY KEY,                 -- RegisterItemId
+  item_kind TEXT NOT NULL CHECK (item_kind IN ('element','relation','field_decl')),
+  core_type TEXT,                      -- element: CoreType; relation/field_decl: NULL
+  rel_kind TEXT, rel_from TEXT REFERENCES register_items(id), rel_to TEXT REFERENCES register_items(id),
+  body TEXT NOT NULL,                  -- JSON of Element, Relation or ExtraFieldDecl
+  state TEXT NOT NULL CHECK (state IN ('new','clean','edited','deleted','conflicting','removed')),
+  base_revision INTEGER CHECK (base_revision IS NULL OR base_revision >= 1),
+  version INTEGER NOT NULL CHECK (version >= 1),
+  provenance TEXT NOT NULL,            -- 'local' | 'shared' | 'connector:<name>'
+  updated_at TEXT NOT NULL,
+  -- planning-view core fields: element rows only, copied from body so that filters and reports can use them;
+  -- NULL = the type has no such field (or, for maturity, not assessed); body stays the source of truth
+  criticality TEXT CHECK (criticality IS NULL OR criticality IN ('none','low','medium','high','mission_critical')),
+  radar_ring TEXT CHECK (radar_ring IS NULL OR radar_ring IN ('none','adopt','trial','assess','hold')),
+  radar_quadrant TEXT CHECK (radar_quadrant IS NULL OR radar_quadrant IN ('none','techniques','tools','platforms','languages_and_frameworks')),
+  maturity_current INTEGER CHECK (maturity_current IS NULL OR maturity_current BETWEEN 0 AND 5),   -- 0 = L0 (assessed as absent)
+  maturity_target INTEGER CHECK (maturity_target IS NULL OR maturity_target BETWEEN 0 AND 5),
+  maturity_assessed_on TEXT,
+  start_date TEXT,                     -- body field `start` (initiative, objective)
+  end_date TEXT,                       -- body field `end`
+  CHECK (start_date IS NULL OR end_date IS NULL OR end_date >= start_date),
+  CHECK (item_kind = 'element' OR (criticality IS NULL AND radar_ring IS NULL AND radar_quadrant IS NULL AND maturity_current IS NULL
+         AND maturity_target IS NULL AND maturity_assessed_on IS NULL AND start_date IS NULL AND end_date IS NULL))
+);
+CREATE INDEX register_items_type ON register_items(core_type, state);
+CREATE INDEX register_items_rel_from ON register_items(rel_from, rel_kind);
+CREATE INDEX register_items_rel_to ON register_items(rel_to, rel_kind);
+CREATE INDEX register_items_radar ON register_items(radar_ring, radar_quadrant) WHERE core_type = 'it_component';
+CREATE INDEX register_items_maturity ON register_items(maturity_current) WHERE core_type = 'business_capability';
+CREATE TABLE register_versions (
+  item_id TEXT NOT NULL REFERENCES register_items(id),
+  version INTEGER NOT NULL,
+  body TEXT NOT NULL,
+  recorded_at TEXT NOT NULL,
+  recorded_to TEXT,
+  PRIMARY KEY (item_id, version)
+);
+CREATE TABLE register_links (
+  item_id TEXT NOT NULL REFERENCES register_items(id),
+  connector TEXT NOT NULL, scope TEXT NOT NULL, external_id TEXT NOT NULL,
+  external_revision TEXT, exchanged_at TEXT NOT NULL,
+  PRIMARY KEY (item_id, connector, scope),
+  UNIQUE (connector, scope, external_id)
+);
+CREATE TABLE register_conflicts (
+  item_id TEXT PRIMARY KEY REFERENCES register_items(id),
+  theirs TEXT NOT NULL,                -- JSON of the pulled or imported body
+  theirs_revision INTEGER, source TEXT NOT NULL
+);
+CREATE TABLE register_access (
+  workspace_id TEXT NOT NULL, agent_instance_id TEXT NOT NULL,
+  level TEXT NOT NULL CHECK (level IN ('read','read_and_edit','read_edit_and_ask_to_publish')),
+  PRIMARY KEY (workspace_id, agent_instance_id)
+);
+CREATE TABLE register_publish_requests (
+  approval_id TEXT PRIMARY KEY, change_set_hash TEXT NOT NULL, run_id TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('pending','sent','refused','rejected','withdrawn','expired')),
+  created_at TEXT NOT NULL
+);
+CREATE TABLE register_proposed_deletions (
+  id TEXT PRIMARY KEY, item_id TEXT NOT NULL REFERENCES register_items(id), connector TEXT NOT NULL,
+  reason TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('proposed','confirmed','declined')), created_at TEXT NOT NULL
+);
+CREATE TABLE register_settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1), backend_id TEXT, team_id TEXT,
+  last_pull_revision INTEGER NOT NULL DEFAULT 0, last_pull_at TEXT
+);
+CREATE VIRTUAL TABLE register_fts USING fts5(name, description, tags, content='', tokenize='unicode61');
+-- triggers keep register_fts in step with element rows of register_items on insert, update and delete
+```
+
+Rollback: migration 1 only creates tables; it is forward-only (DatabaseMigrations.md). A release is undone by restoring the Journal's pre-migration copy (ADR-114).
+
+## Error Table
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| Filter names a field outside the core model and declarations | 400 | `RGS_FILTER_FIELD_UNKNOWN` | `{"code":"RGS_FILTER_FIELD_UNKNOWN","message":"…"}` |
+| Operator does not fit the field's kind | 400 | `RGS_FILTER_OPERATOR` | same shape |
+| Element of an undeclared core type | 400 | `RGS_UNKNOWN_TYPE` | same shape |
+| Extra field not declared for the type | 400 | `RGS_UNKNOWN_FIELD` | same shape |
+| Extra value of the wrong kind or outside the enum | 400 | `RGS_FIELD_KIND` | same shape |
+| Core field value outside its values (`criticality`, radar ring or quadrant, maturity score other than L0 to L5), or a note over 2,000 characters | 400 | `RGS_CORE_FIELD_VALUE` | same shape, the field named |
+| Core field set on a type that does not have it | 400 | `RGS_CORE_FIELD_NOT_FOR_TYPE` | same shape, the field named |
+| Initiative or objective `end` before `start` | 400 | `RGS_DATE_RANGE` | same shape |
+| Report parameter out of range, unknown, or a required one missing | 400 | `RGS_REPORT_PARAM` | same shape, the parameter named |
+| Relation kind not allowed between the two core types | 400 | `RGS_RELATION_NOT_ALLOWED` | same shape |
+| `valid_to` before `valid_from` | 400 | `RGS_VALIDITY` | same shape |
+| Allowed relation that breaks a cardinality rule (second provider of an interface, duplicate, self `replaces` or `depends_on`) | 400 | `RGS_RELATION_CARDINALITY` | same shape |
+| Parent on a type that allows none, or of another type | 400 | `RGS_PARENT_NOT_ALLOWED` | same shape |
+| Parent chain loops | 400 | `RGS_PARENT_LOOP` | same shape |
+| Item id unknown in the tier asked | 404 | `RGS_NOT_FOUND` | same shape |
+| Local base version stale | 409 | `RGS_VERSION_STALE` | same shape |
+| Transition not in the table of step 4 | 409 | `RGS_STATE_TRANSITION` | same shape |
+| Publish selection holds a conflicting item | 409 | `RGS_CONFLICTS_UNRESOLVED` | same shape, `conflicts` listed |
+| Resolve does not name every conflicting field | 400 | `RGS_RESOLVE_INCOMPLETE` | same shape |
+| Shared tier asked, or publish/pull, with no connected team | 409 | `RGS_NOT_CONNECTED` | same shape |
+| Role on the team is reader | 403 | `RGS_ROLE_REFUSED` | same shape |
+| Agent's level does not allow the action | 403 | `RGS_PERMISSION` | same shape |
+| Shared register refused a stale base | 409 | `RRT_STALE_BASE` (passed through) | `{"code":"RRT_STALE_BASE","conflicts":[…]}` |
+| Server unreachable or timed out | 503 | `CONN_*` (passed through), retryable | as the Server Connector |
+| SQLite write failed | 500 | `RGS_STORE` | same shape, retryable |
+
+## Acceptance Criteria (Gherkin)
+
+```gherkin
+Feature: Register Service
+
+  Scenario: Happy path — every core type round-trips
+    Given a local register with one extra field of each kind declared for every core type
+    When an element of each of the 12 core types is created with every core field that its type has (including criticality, radar ring, quadrant and note, the maturity fields, and initiative and objective start and end) and every extra field set
+    And each is read back with get
+    Then each answer equals what was written and carries tier "local"
+
+  Scenario Outline: Error path — a core field value or date the model refuses
+    When <element> is saved with <field> set to <value>
+    Then the answer is <code> and no row is written
+
+    Examples:
+      | element                  | field           | value          | code                        |
+      | an application           | criticality     | "critical"     | RGS_CORE_FIELD_VALUE        |
+      | an IT component          | radar_ring      | "watch"        | RGS_CORE_FIELD_VALUE        |
+      | an IT component          | radar_quadrant  | "data"         | RGS_CORE_FIELD_VALUE        |
+      | a business capability    | maturity_current| "L6"           | RGS_CORE_FIELD_VALUE        |
+      | an application           | radar_ring      | "adopt"        | RGS_CORE_FIELD_NOT_FOR_TYPE |
+      | an IT component          | maturity_target | "L3"           | RGS_CORE_FIELD_NOT_FOR_TYPE |
+      | an initiative            | end             | before its start | RGS_DATE_RANGE            |
+
+  Scenario: Edge case — an initiative ending on its start day is accepted
+    When an initiative is saved with start 2027-03-01 and end 2027-03-01
+    Then it is saved
+
+  Scenario: Edge case — L0 is a score and empty is not
+    Given capability A saved with maturity_current "L0" and capability B saved with no maturity_current
+    When each is read back with get
+    Then A reports maturity_current "L0" and B reports none
+    And the maturity_gap report lists A as assessed and B as not assessed
+
+  Scenario: Edge case — the DR-8 relation kinds are allowed between their types only
+    When "replaces" is created from an application to an application, and "depends_on" from an IT component to an IT component, and "contributes_to" from an initiative to an objective, and "changes" from an initiative to an IT component
+    Then each is saved
+    When "replaces" is created from an application to an IT component
+    Then the answer is RGS_RELATION_NOT_ALLOWED
+
+  Scenario: Edge case — an undeclared extra field is refused
+    When an application is created with extra field "unknown_key"
+    Then the answer is RGS_UNKNOWN_FIELD and no row is written
+
+  Scenario Outline: Relations by catalogue and depth
+    Given applications A, B, C, D linked A depends_on B, B depends_on C, C depends_on D
+    When neighbours of A is asked with direction out and depth <depth>
+    Then <count> relations are returned and truncated is false
+
+    Examples:
+      | depth | count |
+      | 1     | 1     |
+      | 2     | 2     |
+      | 3     | 3     |
+
+  Scenario: Error path — a relation kind not allowed
+    When a relation "supports" is created from a provider to a process
+    Then the answer is RGS_RELATION_NOT_ALLOWED
+
+  Scenario Outline: Every row of the relation catalogue is accepted
+    Given one element of each of the types <from_type> and <to_type>
+    When a relation of kind <kind> is created from the first to the second
+    Then it is saved, and neighbours of the first with direction out returns it
+
+    Examples:
+      | kind           | from_type          | to_type             |
+      | supports       | application        | business_capability |
+      | uses           | application        | it_component        |
+      | provided_by    | interface          | application         |
+      | consumed_by    | interface          | application         |
+      | owns           | organisation       | application         |
+      | changes        | initiative         | application         |
+      | changes        | initiative         | it_component        |
+      | contributes_to | initiative         | objective           |
+      | replaces       | application        | application         |
+      | replaces       | it_component       | it_component        |
+      | depends_on     | application        | application         |
+      | depends_on     | it_component       | it_component        |
+      | owns           | organisation       | it_component        |
+      | owns           | organisation       | process             |
+      | owns           | organisation       | data_object         |
+      | owns           | organisation       | initiative          |
+      | provides       | provider           | it_component        |
+      | provides       | provider           | application         |
+      | groups         | technical_stack    | it_component        |
+      | groups         | platform           | application         |
+      | supports       | application        | process             |
+      | accesses       | application        | data_object         |
+      | creates        | application        | data_object         |
+      | carries        | interface          | data_object         |
+      | changes        | initiative         | business_capability |
+      | changes        | initiative         | process             |
+
+  Scenario Outline: Error path — pairs the catalogue does not allow
+    When a relation of kind <kind> is created from a <from_type> to a <to_type>
+    Then the answer is RGS_RELATION_NOT_ALLOWED and no row is written
+
+    Examples:
+      | kind     | from_type    | to_type        |
+      | owns     | application  | organisation   |
+      | replaces | application  | it_component   |
+      | provides | application  | provider       |
+      | groups   | application  | platform       |
+      | uses     | process      | data_object    |
+      | made_up  | application  | application    |
+
+  Scenario Outline: Error path — an allowed pair that breaks a cardinality rule
+    Given <setup>
+    When <action>
+    Then the answer is RGS_RELATION_CARDINALITY
+
+    Examples:
+      | setup                                              | action                                                  |
+      | interface I provided_by application P              | I provided_by application Q is created                  |
+      | application A depends_on application B             | A depends_on B is created again                          |
+      | application A                                      | A replaces A is created                                  |
+      | application A                                      | A depends_on A is created                                |
+
+  Scenario: Edge case — the 500-row cap
+    Given an application related to 600 it_components
+    When neighbours is asked at depth 1
+    Then 500 relations are returned and truncated is true
+
+  Scenario: History has three contiguous versions
+    Given an element created and then changed twice
+    When history is asked
+    Then three versions are returned, each recorded_to equals the next recorded_at, and the newest recorded_to is null
+
+  Scenario: Error path — SQL text in a filter value is matched literally
+    Given an element named "x'); DROP TABLE register_items; --"
+    When search filters name equals "x'); DROP TABLE register_items; --"
+    Then exactly that element is returned and register_items still exists
+
+  Scenario: Draft states through publish, edit, pull and delete
+    Given a new element published as revision 1
+    Then its state is clean
+    When it is edited locally
+    Then its state is edited
+    When a pull brings revision 2 changing the same element
+    Then its state is conflicting
+    Given a clean element deleted locally and published
+    Then its state is removed
+
+  Scenario Outline: Permissions per action and level
+    Given an agent with level <level>
+    When it calls register with action <action>
+    Then the outcome is <outcome>
+
+    Examples:
+      | level                        | action    | outcome          |
+      | none                         | search    | tool not offered |
+      | read                         | search    | answered         |
+      | read                         | upsert    | RGS_PERMISSION   |
+      | read_and_edit                | upsert    | answered         |
+      | read_and_edit                | pull      | answered         |
+      | read_and_edit                | publish   | RGS_PERMISSION   |
+      | read_edit_and_ask_to_publish | publish   | card raised      |
+
+  Scenario: Provenance after import, edit and pull
+    Given a fixture connector "fixture" imports element E1, the person edits E2, and a pull updates E3
+    Then E1 reports source "connector:fixture", E2 "local" and E3 "shared"
+
+  Scenario: Connector import manifest
+    Given a clean linked item, an edited linked item and two unlinked rows, one of unknown type
+    When the fixture connector imports them
+    Then the clean item is updated, the edited item is conflicting, one item is created, and the manifest lists one rejected row RGS_UNKNOWN_TYPE
+
+  Scenario: A proposed deletion waits for the person
+    When the fixture connector proposes deleting a linked item
+    Then the item is unchanged until the person confirms
+
+  Scenario: Agent publish waits for the card
+    Given an agent at the top level and a connected team where the person is a member
+    When the agent calls publish
+    Then one card lists every change and nothing is sent to the server
+    When the person edits the draft before approving
+    Then the card is withdrawn and nothing is sent
+
+  Scenario: Error path — a stale base refuses the whole publish
+    Given two local changes, one of them based on a revision the server has moved past
+    When the person publishes
+    Then the answer lists that item, and both items keep their draft states
+
+  Scenario: Radar marks movements between two dates
+    Given IT components X in ring trial on 2027-01-01 and adopt on 2027-06-01, Y in ring adopt then hold, Z in ring none then assess, W in ring assess both times, and V in ring none both times
+    When the radar report is asked with as_of 2027-06-01 and compare_to 2027-01-01
+    Then X is moved_in, Y is moved_out, Z is new and W is unchanged
+    And each is placed by its radar_quadrant and ring, and V is counted apart as ring none
+
+  Scenario: Roadmap draws initiatives between their dates and replacements
+    Given objective O with initiative I from 2027-02-01 to 2027-09-30 that changes applications OLD and NEW, and OLD replaced by NEW
+    When the roadmap report is asked from 2027-01-01 to 2027-12-31
+    Then I is listed under O with its start and end, OLD and NEW are listed under I with their lifecycle phases
+    And the replaces relation is returned with the start of OLD's phase_out and of NEW's phase_in
+
+  Scenario: Maturity gap with a trend
+    Given capability K scored L1 on 2027-01-10, L2 on 2027-03-10 and L2 again on 2027-05-10 with target L4
+    When the maturity_gap report is asked
+    Then K shows current L2, target L4 and gap 2
+    And its trend has two points, L1 and L2
+
+  Scenario: Dependency impact follows only the dependency kinds
+    Given application A depends_on application B, A uses IT component C, and A supports capability K
+    When dependency_impact is asked for A
+    Then B and C are listed downstream and K is not listed
+
+  Scenario: A consumed interface is a dependency of its consuming application
+    Given interface I consumed_by application A, and interface I provided_by application P
+    When dependency_impact is asked for A
+    Then I is listed downstream and P is not listed
+    When dependency_impact is asked for I
+    Then A is listed upstream
+
+  Scenario: Edge case — dependency impact stops at 6 steps
+    Given a chain of 8 applications each depends_on the next
+    When dependency_impact is asked for the first
+    Then the 6 nearest are listed with distances 1 to 6, and the seventh and eighth are not listed
+
+  Scenario: Error path — more than 6 steps is refused
+    When dependency_impact is asked with steps 7
+    Then the answer is RGS_REPORT_PARAM at "steps"
+
+  Scenario: Edge case — dependency impact stops at 2,000 rows
+    Given an application that depends_on 2,500 applications
+    When dependency_impact is asked for it
+    Then 2,000 rows are returned and truncated is true
+
+  Scenario Outline: A single point of failure
+    Given critical application C of criticality <criticality> reaches component E, by <paths> and a second element F by two paths
+    When dependency_impact is asked for C
+    Then E is marked a single point of failure: <marked>
+    And F is not marked
+
+    Examples:
+      | criticality      | paths    | marked |
+      | mission_critical | one path | yes    |
+      | high             | one path | yes    |
+      | medium           | one path | no     |
+      | mission_critical | two paths | no    |
+
+  Scenario: Landscape map measures
+    Given capability K supported by applications A1 and A2, which use IT components T1, T2 and T2
+    When the landscape report is asked with colour_by application_count
+    Then K carries 2
+    When it is asked with colour_by it_component_count
+    Then K carries 2
+
+  Scenario: Duplication ignores a single supporting application
+    Given capability K1 supported by one application and capability K2 supported by three
+    When the duplication report is asked
+    Then only K2 is listed, with its three applications named
+```
+
+## Performance / Security / Observability
+
+- **Performance:** local `search` and depth-1 `neighbours` over 5,000 elements and 20,000 relations under 200 ms p95 on the control laptop (A-77); depth-3 `neighbours` under 500 ms p95; each of the ten reports over the same register under 1 s p95 *(chosen here)*; `import_change_set` of 5,000 rows under 10 s.
+- **Security:** reached only through the Service API and the MCP Front; every agent action checked against `register_access`; filter fields checked against the model, values bound as parameters; element text is untrusted content (R-27, R-58) and is returned to models inside the MCP Front's data framing; the publish card cannot be turned off by a package, workflow or rule.
+- **Observability:** log fields `register.action`, `register.tier`, `register.items`, `register.revision`, `correlation_id`; metrics `register_tool_calls_total{action,outcome}`, `register_publish_total{outcome}`, `register_query_seconds{action,tier}`; spans `register.search`, `register.neighbours`, `register.publish`, `register.pull`, `register.import`.
+
+## Gaps
+
+None. *Settled, not open:* G-RGS-1, the full relation catalogue, was written into *Shared Context* on 22 Dec 2026 (user decision to write it now; rows 13 to 26 are assumptions SA-RG-13 to SA-RG-17). G-RGS-2, the direction of `consumed_by`, was closed by the user on 22 Dec 2026.

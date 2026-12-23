@@ -2849,3 +2849,64 @@ No sentence uses a word of EH-SEN-2's list. Retryability column and *Error-code 
 No sentence uses a word of EH-SEN-2's list or the word "company".
 
 **Gaps:** None.
+
+## Amendment 2026-12-22 — Codes for the register and the team server (EH-RG-1) (ADR-151; Approved)
+
+> Approved by the user 2026-12-22. The Team Knowledge Server parts stay Draft until G-TKN-1 is closed. derivedFromHld: 0.99.23. ADR-151 (decision 128).
+
+| Code | Status | Retryable | Owner |
+|---|---|---|---|
+| `RGS_FILTER_FIELD_UNKNOWN` | 400 | no | Register Service |
+| `RGS_FILTER_OPERATOR` | 400 | no | Register Service |
+| `RGS_UNKNOWN_TYPE` | 400 | no | Register Service |
+| `RGS_UNKNOWN_FIELD` | 400 | no | Register Service |
+| `RGS_FIELD_KIND` | 400 | no | Register Service |
+| `RGS_RELATION_NOT_ALLOWED` | 400 | no | Register Service |
+| `RGS_CORE_FIELD_VALUE` | 400 | no | Register Service |
+| `RGS_CORE_FIELD_NOT_FOR_TYPE` | 400 | no | Register Service |
+| `RGS_DATE_RANGE` | 400 | no | Register Service |
+| `RGS_REPORT_PARAM` | 400 | no | Register Service |
+| `RGS_VALIDITY` | 400 | no | Register Service |
+| `RGS_RELATION_CARDINALITY` | 400 | no | Register Service |
+| `RGS_PARENT_NOT_ALLOWED` | 400 | no | Register Service |
+| `RGS_PARENT_LOOP` | 400 | no | Register Service |
+| `RGS_NOT_FOUND` | 404 | no | Register Service |
+| `RGS_VERSION_STALE` | 409 | no | Register Service |
+| `RGS_STATE_TRANSITION` | 409 | no | Register Service |
+| `RGS_CONFLICTS_UNRESOLVED` | 409 | no | Register Service |
+| `RGS_RESOLVE_INCOMPLETE` | 400 | no | Register Service |
+| `RGS_NOT_CONNECTED` | 409 | no | Register Service |
+| `RGS_ROLE_REFUSED` | 403 | no | Register Service |
+| `RGS_PERMISSION` | 403 | no | Register Service |
+| `RGS_STORE` | 500 | yes | Register Service |
+| `RRT_STALE_BASE` | 409 | no | Register Runtime |
+| `RRT_INVALID` | 400 | no | Register Runtime |
+| `RRT_RELATION_END_MISSING` | 400 | no | Register Runtime |
+| `RRT_NOT_FOUND` | 404 | no | Register Runtime |
+| `TSRV_DATABASE_NOT_SET` | start refused | no | Team Server |
+| `TSRV_NOT_A_MEMBER` | 403 | no | Team Server |
+| `TSRV_ROLE_REFUSED` | 403 | no | Team Server |
+| `TSRV_FUNCTION_OFF` | 409 | no | Team Server |
+| `TSRV_LAST_OWNER` | 409 | no | Team Server |
+| `TSRV_CHANGE_SET_TOO_LARGE` | 413 | no | Team Server |
+| `TSRV_FILE_MISSING` | 409 | yes (after upload) | Team Server |
+| `TSRV_FILE_HASH` | 400 | no | Team Server |
+| `TSRV_FILE_TOO_LARGE` | 413 | no | Team Server |
+| `TSRV_WORKSPACE_MOVED` | 409 | no | Team Server |
+| `TSRV_PULL_TOO_OLD` | 410 | no (pull from 0) | Team Server |
+| `TSRV_INVITATION_LAPSED` | 410 | no | Team Server |
+| `TSRV_STORE` | 503 | yes | Team Server |
+| `TCAR_NOT_TEAM` | 409 | no | Team Carrier |
+| `TCAR_UNREACHABLE` | 503 | yes | Team Carrier |
+| `TCAR_READ_ONLY` | 403 | no | Team Carrier |
+| `TCAR_MOVED` | 409 | no | Team Carrier |
+| `TCAR_NOT_OWNER` | 403 | no | Team Carrier |
+| `TCAR_SAME_CARRIER` | 400 | no | Team Carrier |
+| `TKN_SOURCE_NEEDS_PER_PERSON` | 409 | no | Team Knowledge Server |
+| `TKN_SOURCE_INVALID` | 400 | no | Team Knowledge Server |
+| `TKN_SOURCE_UNKNOWN` | 404 | no | Team Knowledge Server |
+| `TKN_SOURCE_UNREACHABLE` | (in `done`) | yes | Team Knowledge Server |
+
+Person-facing sentences follow 11 §6: no code, no "server error"; for example `RRT_STALE_BASE` → "Someone published newer changes to N items. Pull them, choose what to keep, then publish again." The four codes added for the planning fields and reports have these sentences: `RGS_CORE_FIELD_VALUE` is "That value is not one of the choices for this field."; `RGS_CORE_FIELD_NOT_FOR_TYPE` is "This kind of item does not have that field."; `RGS_DATE_RANGE` is "The end date cannot be before the start date."; `RGS_REPORT_PARAM` is "That report cannot be run with those settings."; `RGS_RELATION_CARDINALITY` (added with the full relation catalogue, 22 Dec 2026) is "That link already exists, or that item cannot have another one of this kind."
+
+**Gaps:** None.

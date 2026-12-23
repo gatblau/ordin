@@ -4694,3 +4694,38 @@ Feature: LeanIX commands only the person sends (SVC-LX-3)
   Scenario: Edge case — reading LeanIX state is open to callers other than the person
     Then PERSON_ONLY_COMMANDS does not contain "leanix.status", "leanix.access" or "leanix.changes"
 ```
+## Amendment 2026-12-22 — Register and team commands (SVC-RG-1, SVC-TS-1) (ADR-151; Approved)
+> Approved by the user 2026-12-22. The Team Knowledge Server parts stay Draft until G-TKN-1 is closed. derivedFromHld: 0.99.22. ADR-151 (decision 128).
+- **SVC-RG-1** A group **Register** (`RegisterService.md`) under build switch `register`. Every command is Local.
+| Command | Input | Result | Kind |
+|---|---|---|---|
+| `register.status` | `{}` | `RegisterStatus` | Read |
+| `register.search` | `SearchRequest` | `Page<ElementOut>` | Read |
+| `register.get` | `{ tier, id }` | `ElementDetail` | Read |
+| `register.neighbours` | `NeighboursRequest` | `NeighboursAnswer` | Read |
+| `register.history` | `{ tier, id, from?, to? }` | `HistoryAnswer` | Read |
+| `register.report` | `ReportRequest` | `ReportAnswer` | Read |
+| `register.declarations` | `{}` | `Vec<ExtraFieldDecl>` | Read |
+| `register.upsert_element` | `{ element, base? }` | `ElementOut` | Change |
+| `register.upsert_relation` | `{ relation, base? }` | `RelationOut` | Change |
+| `register.delete` | `{ id }` | `{}` | Change |
+| `register.declare_field` | `ExtraFieldDecl` | `{}` | Change |
+| `register.resolve` | `{ id, choices }` | `ElementOut` | Change |
+| `register.connect_team` | `{ backend, team_id }` | `RegisterStatus` | Change |
+| `register.publish` | `PublishRequest` | `PublishOutcome` | Change |
+| `register.pull` | `{}` | `PullOutcome` | Change |
+| `register.set_access` | `{ workspace_id, agent_instance_id, level: "read" \| "read_and_edit" \| "read_edit_and_ask_to_publish" \| null }` | `{}` | Change |
+| `register.confirm_deletion` | `{ id, confirm }` | `{}` | Change |
+- **SVC-TS-1** A group **Team server** under `team-workspace`: `team.carrier`, `team.move`, `team.open_from_server` (TeamCarrier.md), Local; and the remote team modules `team`, `team_sync`, `team_memory`, `register_shared`, `team_knowledge`, Remote, answered only by a team-profile backend. A build without the switch answers `SVC_NOT_IN_THIS_VERSION`. Errors are the `RGS_`, `RRT_`, `TSRV_`, `TCAR_` and `TKN_` codes of EH-RG-1.
+Feature: Register and team commands (SVC-RG, SVC-TS)
+  Scenario: Happy path — register.search answers with its tier
+    When register.search is called with tier local
+    Then the answer's items carry tier "local"
+  Scenario: Edge case — a build without the switch
+    Given a desktop built without register
+    When register.status is called
+    Then the answer is SVC_NOT_IN_THIS_VERSION
+  Scenario: Error path — team.move by a member who is not an owner
+    When team.move is called
+    Then the answer is TCAR_NOT_OWNER
+**Gaps:** None.

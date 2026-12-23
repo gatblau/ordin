@@ -348,6 +348,43 @@ Every shipped version publishes one **release feed** in Tauri's updater format, 
 
 Before a new version applies its first migration the Journal copies the datastore; migrations stay forward-only, and a release is undone by restoring that copy with the previous version.
 
+### Team server and architecture register (revision 0.99.22; ADR-151)
+
+The **architecture register** has a local tier on every desktop and a shared tier on a **team server**. The **team server** is the ordin server in its third profile, the team profile: one build, its functions chosen by build switches (`team-profile`, then `team-workspace`, `team-memory`, `team-knowledge-server`, `register-runtime`), PostgreSQL with one schema per function, several teams per server separated by team, and no hosted agents.
+
+```mermaid
+flowchart LR
+    subgraph PC["Person's computer · ordin desktop"]
+        SCR["Screens<br/>register view · widgets"]
+        RS["Register Service<br/>(local tier, register tool)"]
+        TC["Team Carrier<br/>Git folder · team server"]
+        TKS["Team Knowledge Service"]
+        SC["Server Connector"]
+    end
+    subgraph TS["Team server · ordin server, team profile"]
+        RAPI["Remote API<br/>members' pairings · roles"]
+        TSV["Team Server<br/>teams · change sets · feed · retention"]
+        RR["Register Runtime"]
+        TKN["Team Knowledge Server<br/>on-demand refresh"]
+        PG[("PostgreSQL<br/>one schema per function")]
+    end
+    GIT[("Git team folder")]
+    SRC[("Team's sources<br/>Git · Confluence · SharePoint")]
+    SCR -->|Service API| RS
+    TKS --> TC
+    RS -->|publish · pull| SC
+    TC -->|Git carrier| GIT
+    TC -->|team server carrier| SC
+    SC -->|"HTTPS /v1/ · desktop key · SSE feed"| RAPI
+    RAPI --> TSV
+    TSV --> RR
+    TSV --> TKN
+    TSV --> PG
+    TKN -->|"read when changed"| SRC
+```
+
+A desktop with no team server keeps the local register and the Git carrier and sees no other change. The Knowledge Query Server and Knowledge Reader of ADR-113 are superseded by the Team Knowledge Server; the Knowledge Query Client stays and is pointed at team servers.
+
 ### Component responsibilities
 
 - **App Shell.** *From revision 0.8.0 (ADR-028) the shell is minimal: the workspace switcher, the conversation with Ordin, the* Needs you *list, pinned blocks beside the conversation, Settings, and engineering mode's fixed views. *From revision 0.10.2 (ADR-046) the pinned blocks are replaced by a screen area in the centre, with one tab per open screen, and the conversation has its own panel with one tab per open workspace.* *From revision 0.10.14* Needs you *is that panel's fixed first tab, before the workspaces' tabs (UX-A37).* The views listed below remain as blocks Ordin shows, rendered by the Block Renderer, except the guided crew builder, which is removed (ADR-027), and Diagnostics, which stays under Settings.* The interface is task-oriented. Its code editor is an embedded editor component (ADR-020) used by Projects and for any text file in Files: *Amended in revision 0.62.0 (ADR-114): it draws nothing of a module group the backend does not answer, and adds Settings › About, the update line and **What's new**.*
@@ -843,6 +880,11 @@ Before a new version applies its first migration the Journal copies the datastor
 - **Jira Adapter** (revision 0.54.0; ADR-106). Reads from and writes to the company's Jira Cloud site with the person's own credential: an Atlassian API token the person makes, sent with Basic authentication to the site, or an Atlassian OAuth token through the API gateway when the organisation profile names the company's Atlassian app (C-87, R-103). Desktop only.
 - **LeanIX Adapter** (revision 0.99.18; ADR-148). The typed client for one LeanIX workspace: *amended in revision 0.99.19 (ADR-149):* the address check, the LeanIX pass taken through the LeanIX sign-in window and renewed by a request the adapter sends with the renewal pass (*amended in revision 0.99.21, ADR-150*), held in memory and written back to the window's own page storage only, check-only runs, Fact Sheet reads and writes through fixed GraphQL documents, the data model, saved reports. The sign-in window is an interface the adapter owns and the desktop program implements with a system web-view window (ADR-100). It keeps no tables, offers no tools and asks no approval; a write is sent at most once. Depends on Identity. Desktop only, build switch `leanix`.
 - **LeanIX Service** (revision 0.99.18; ADR-148). The LeanIX tools on the MCP Front: reads for Ordin and allowed agents, and changes recorded and asked for on an approval card, applied once after the person approves, each an external action in the journal. Keeps agent permissions and pending changes. Depends on the LeanIX Adapter, the MCP Front, the Approval Service and the Journal. Desktop only, build switch `leanix`.
+- **Register Service** (revision 0.99.22; ADR-151). The local architecture register in the desktop's SQLite datastore: the core model and relation catalogue, extra-field declarations, versions, draft states, base revisions, the `register` tool on the MCP Front with its four permission levels, the ten reports (from revision 0.99.23 including the radar, roadmap, maturity gap, dependency impact and duplication reports of DR-8, over the planning core fields), the connector boundary, and publish and pull through the Server Connector. Depends on the MCP Front, the Approval Service, the Journal and the Server Connector. Desktop only, build switch `register`.
+- **Team Carrier** (revision 0.99.22; ADR-151). The interface the Team Knowledge Service and the sync cycle use to send and receive a team workspace's shared items, with two implementations: the Git team folder (today's behaviour, unchanged) and the team server (change sets out through the Server Connector, the feed in). Owns each workspace's carrier and the move between carriers. Desktop and personal server, build switch `team-knowledge` (Git) and `team-workspace` (team server).
+- **Team Server** (revision 0.99.22; ADR-151). The team profile's core: teams, memberships and roles over the Remote API's pairings, the one publish-and-pull mechanism (change sets, team revisions, conflict policies, Team activity), the feed, the workspace and memory functions, 400-day retention, and backup and restore. Team profile only, build switch `team-profile` with `team-workspace` and `team-memory`.
+- **Register Runtime** (revision 0.99.22; ADR-151). The shared register on a team server: the same core model as the Register Service in PostgreSQL, published revisions, refusal of a change set on a stale base, and reads for paired members. Team profile only, build switch `register-runtime`.
+- **Team Knowledge Server** (revision 0.99.22; ADR-151). Knowledge on a team server: the team's sources listed by an owner, on-demand refresh of changed documents, answers within ADR-113's deadlines with ADR-115's per-document access, proxies to other team servers and the read-only MCP endpoint. Replaces the Knowledge Query Server and the Knowledge Reader. Team profile only, build switch `team-knowledge-server`; stays off until C-117 is closed.
   - **Reading.** Parses project and issue addresses; fetches an issue's summary, description, comments, attachments, sub-tasks and linked issues; searches issues by text, and the handovers assigned to the person; lists the people who can be assigned issues in a project.
   - **Writing.** Creates an issue, adds a comment, adds a label and assigns an issue — only for the Handover Service, after its approval card. It never changes an issue's status, fields or work log.
   - **Conversion.** Turns Markdown into Atlassian Document Format and back for headings, paragraphs, lists, links, emphasis and code blocks; anything else is read as plain text.

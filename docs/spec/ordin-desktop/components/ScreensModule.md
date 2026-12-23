@@ -10837,3 +10837,72 @@ Feature: Connecting LeanIX through the sign-in window (SM-LX-5)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-22 — Register view, widgets and team server screens (SM-RG-1 to SM-RG-7, SM-TS-1 to SM-TS-3) (ADR-151; Approved)
+
+> Approved by the user 2026-12-22. derivedFromHld: 0.99.23. ADR-151 (decision 128). UX: 11 §5.13a entries *The architecture register* and *Team server carrier*, UX-A111.
+
+- **SM-RG-1** **Register** screen, opened from the side rail under build switch `register`. Content: the element list widget. One main action: **Publish**, shown when a team is connected and `RegisterStatus.changes > 0`. ⋯ menu: **Pull from the team server**, **Connect to a team…**, **Declare an extra field…**, **Reports**, and one entry per connector that registered with the boundary. Header names the tier ("Your draft" or "Shared, revision N") with a switch between them.
+- **SM-RG-2** Twelve widgets: the eight below and the four planning widgets of SM-RG-5. Each is a Svelte component taking a tier and showing it with the revision in its header, reading only through the Service API: **Element list** (sortable, filterable table with draft-state badges), **Element card** (core fields, extra fields, lifecycle, relations, external links, provenance per value; opens in a pane), **Relation graph** (1–3 hops, filter by relation kind), **Landscape map** (capability hierarchy as nested boxes holding supporting applications, coloured by a chosen field), **Lifecycle timeline**, **Matrix** (two core types, cell = relation present or a chosen field), **Report figure** (drills down to an element list), **Change set review** (local changes before a publish or after an import, with **Keep mine**, **Take theirs** and **Edit** per conflicting field). A widget may appear in a conversation block, a report and the register screen.
+- **SM-RG-3** **Publish** opens the change set review with every change selected and a message field; the button reads **Publish N changes**. A refusal lists the conflicting items with **Pull from the team server**.
+- **SM-RG-4** Agent access: a workspace's agent settings gain **Architecture register** with the four levels, worded "No access", "Read", "Read and edit my draft", "Read, edit and ask to publish".
+- **SM-RG-5** Four planning widgets (DR-8 of the register design), each reading its report through `register.report` (RegisterService.md, *Public Interface* report table) and showing its tier and revision in its header:
+  - **Technology radar** (`radar` report): four sectors, one per `radar_quadrant` (Techniques, Tools, Platforms, Languages and frameworks), each with four rings from the centre, Adopt, Trial, Assess, Hold. Each IT component is a numbered mark with its name in the legend list beside the radar. A date field **As of** and an optional date field **Compare with** choose the two dates; with a second date each mark also carries a word, "New", "Moved in", "Moved out" or "Unchanged", never colour alone. Components with ring `none` are left off and counted under the radar ("N components have no ring").
+  - **Roadmap** (`roadmap` report): time runs left to right over a chosen range (**From** and **To** date fields; default: the current year). One lane per objective, chosen from a **Show objectives** multi-select (default all), holds its initiatives as bars from `start` to `end`; below each initiative are the elements it `changes`, each drawn with its lifecycle phases; a `replaces` relation is an arrow from the old element's `phase_out` to the new element's `phase_in`. Undated initiatives are listed under the roadmap.
+  - **Maturity assessment** (`maturity_gap` report): capabilities in their hierarchy, each with a bar for the current score, a marker for the target, the gap as a number, the assessed date, and a trend line with one point per past score. The scores are printed as "L2 Repeatable". Unassessed capabilities are listed apart under "Not assessed". An **Average per level** line shows the report's averages.
+  - **Dependency map** (`dependency_impact` report): starting from one element chosen in the element list or card ("Show dependencies" in the card's ⋯ menu), the elements it depends on (downstream, one side) and the elements that depend on it (upstream, the other side), in layers by distance, up to the report's 6 steps, with a **Steps** control 1–6. Elements are coloured by `criticality` and carry its word; an element that is a single point of failure carries the mark and word "Single point of failure". When the report returns `truncated`, the header says "Showing the nearest 2,000".
+- **SM-RG-6** The **Landscape map** gains a **Colour by** control with four choices: a field (default **Criticality**), **Number of applications** (the duplication heat map), **Number of IT components** and **Maturity gap**. A measure colours each box in five classes with equal-width breaks from 0 to the highest value shown; a legend lists each class's range, each box prints its number, and a box with no value is drawn without colour and says "Not assessed". Selecting a box opens the element list behind its number (the supporting applications, or the IT components they use).
+- **SM-RG-7** Rules for the four planning widgets and the map measures, checked against 11 §4 and UX-A14: they are content in the register screen, so the screen's one main action stays **Publish** (shown only as SM-RG-1 says) and none of the four adds a button that changes the register; their date, range and **Colour by** controls choose what is shown and are fields in the widget's header, not actions; "Show dependencies" is an action of an element and so sits in the element card's ⋯ menu (UX-A14), never as a button on a row; nothing in them approves, sends or publishes; every colour, ring, marker and mark has its word in the legend and in the accessible name of its element, so no meaning rests on colour alone (11 §10); each widget draws at most the 2,000 rows its report returns.
+- **SM-TS-1** **Share as a team workspace…** asks first "Share through: the team's repository / a team server" when any team server is connected; with none, the dialogue is today's.
+- **SM-TS-2** A team workspace's details say "Shared through the team's repository" or "Shared through the team server *name*"; its ⋯ menu offers **Move to team server…** or **Move to repository…** to owners only.
+- **SM-TS-3** Settings › Servers lists team servers with each team and the person's role; **Open a team workspace…** lists a team server's workspaces beside repositories.
+
+```gherkin
+Feature: Register and team screens (SM-RG, SM-TS)
+
+  Scenario: Happy path — each widget renders a fixture register
+    Given a fixture register of 40 elements
+    Then each of the twelve widgets renders it and names its tier and revision
+
+  Scenario: Drill down from a report figure
+    When the person presses a figure of the inventory report
+    Then an element list opens filtered to that figure's elements
+
+  Scenario: Technology radar places components and marks movement
+    Given IT components in rings and quadrants on two dates, one moved from Trial to Adopt
+    When the radar is shown As of the later date, compared with the earlier
+    Then each component is in its sector and ring, the moved one is marked "Moved in", and components with ring none are counted below the radar and not drawn
+
+  Scenario: Roadmap bars, phases and replacement arrow
+    Given an initiative from 1 Feb to 30 Sep under objective O that changes OLD and NEW, and OLD replaced by NEW
+    When the roadmap is shown for the year
+    Then the initiative's bar runs from its start to its end in O's lane, OLD and NEW show their lifecycle phases, and an arrow runs from OLD's phase-out to NEW's phase-in
+
+  Scenario: Maturity assessment shows score, target, gap and trend
+    Given a capability scored L1 then L2 with target L4, and a capability never assessed
+    Then the first shows a bar at L2, a marker at L4, the gap 2, its assessed date and a trend of two points, and the second is listed under "Not assessed"
+
+  Scenario: Dependency map follows only dependency kinds and marks single points of failure
+    Given a mission-critical application that reaches a database component by one path
+    When the dependency map is shown from that application
+    Then the database component is marked "Single point of failure", elements further than 6 steps are not drawn, and elements linked only by "supports" are not drawn
+
+  Scenario Outline: Landscape map measures
+    Given capability K supported by two applications
+    When Colour by is <choice>
+    Then K's box prints <number> and is coloured in the class holding it, and the legend lists the five classes
+
+    Examples:
+      | choice                    | number |
+      | Number of applications    | 2      |
+      | Number of IT components   | the count of distinct components those applications use |
+
+  Scenario: Edge case — no team connected
+    Then the register screen shows no Publish button
+
+  Scenario: Error path — publish refused
+    When a publish is refused with two conflicts
+    Then the screen lists the two items and offers Pull from the team server
+```
+
+**Gaps:** None.

@@ -667,3 +667,70 @@ Scope: the changes of 899e6ea1 (ADR-150, HLD 0.99.21) and a552253b (the §7.22 s
 ### Verdict
 
 **Passed; approved by the user 2026-12-21.** The one failing row (the renewal-shape scenario) was fixed in LeanixAdapter.md and re-checked. §7.22 step 2 (the adapter, renewal included) may go to code generation.
+## Audit 2026-12-22 — Architecture register and team server (RegisterService, RegisterRuntime, TeamServer, TeamCarrier, TeamKnowledgeServer, RAPI-TS, SC-TS, SRV-TS, DSK-RG, SVC-RG, SVC-TS, SM-RG, SM-TS, MS-TS, TW-TC, ST-TS, ARCH-RG, EH-RG, DM-RG, CFG-TS, SA-RG, SA-TS, §7.23)
+> derivedFromHld: 0.99.22. ADR-151 (decision 128). Run by `/spec` on RFC 35's change, 2026-12-22.
+| Item | Result |
+| Every entity has a complete data model | Pass (`register_*` SQLite tables; `team_core`, `team_workspace`, `team_memory`, `register_runtime`, `team_knowledge` PostgreSQL schemas; `team_carriers`; types in ST-TS-1) |
+| Every action has inputs, outputs, numbered steps and errors | Pass |
+| No banned phrases | Pass (searched the new files and every added line; remaining hits are identifiers: the core type `process`, "in-process") |
+| ≥3 Gherkin scenarios per component (happy, edge, error) | Pass |
+| Error table ≥2 rows per component | Pass |
+| Every emitted code is in the registry, enumerated from the specs (no source yet) | Pass: the 45 distinct `RGS_`, `RRT_`, `TSRV_`, `TCAR_`, `TKN_` strings found by a search of `components/` are each a row of EH-RG-1 with retryability; `CONN_*`, `SVC_NOT_IN_THIS_VERSION` and `KQ_*` are existing codes |
+| Both sides of every interaction | Pass (Register Service ↔ Approval Service: `request`, `withdraw`, `approval_decided`; ↔ Server Connector: SC-TS-1, `send_command`; ↔ Register Runtime: `register_shared.*` in both; Team Server ↔ Remote API: RAPI-TS-1 to RAPI-TS-3 and its Shared Context; Team Carrier ↔ Team Knowledge Service: TW-TC-1; ↔ Team Server: `team_sync.*` in both; Memory Service ↔ Team Server: MS-TS-1 and `team_memory.search`; desktop wiring DSK-RG-1; Service API SVC-RG-1, SVC-TS-1) |
+| Build order is a DAG | Pass (phase-2 amendment: every new edge to an earlier phase) |
+| Every config value listed with type, default, required, owner | Pass (CFG-TS-1; Register Service constants in its spec) |
+| Every spec self-contained | Pass (types copied into each Shared Context; ST-TS-1 owns them) |
+| Assumptions complete; open questions truly blocking only | Pass (SA-RG-1 to SA-RG-8, SA-TS-1 to SA-TS-8; RFC questions 1, 2 and 4 settled as SA-TS-3, SA-TS-1, SA-TS-2; question 3 is C-117) |
+| Example I/O for non-trivial components | Pass |
+| Shared types defined once and copied | Pass (ST-TS-1) |
+| Security for every entry point | Pass (register tool, Service API, Remote API team modules, setup commands, MCP endpoint) |
+| Performance targets for latency-sensitive components | Pass |
+| Active locale (en-GB) | Pass |
+| Destructive schema changes surface rollback | Pass (none destructive; all additive, forward-only) |
+| `derivedFromHld` on every spec and amendment | Pass (0.99.22) |
+| No ADR-shaped paragraph in a spec body | Pass (promoted as ADR-151) |
+| Every glossary term in the HLD glossary | Pass (17 terms, 00-overview) |
+| `derivedFromHld` matches the HLD revision | Pass (0.99.22) |
+| Revision bump has a changelog line | Pass (99-changelog 2026-12-22) |
+| `make doc-ref-check` | Pass (0 dangling; three crate paths ahead of the build allow-listed with removal conditions) |
+### Gaps
+- **G-RGS-1** — the full relation catalogue; closed by Playbook §7.23 step 1 before any register code.
+- **G-TKN-1** — front door trust for pairing-signed members (C-117); TeamKnowledgeServer.md stays Draft and §7.23 step 8 is blocked until it is closed.
+**Passed with two gaps; awaiting the user's approval.** Every new spec and amendment is Draft. RegisterService.md is Approved-ready once G-RGS-1 is closed; TeamKnowledgeServer.md stays Draft until G-TKN-1 is closed. ADR-151 and HLD revision 0.99.22 await the user's review.
+## Audit 2026-12-22 (catch-up) — DR-8 planning views (RegisterService, RegisterRuntime, SM-RG-2 and SM-RG-5 to SM-RG-7, EH-RG-1, DM-RG-1, ST-TS-1, SA-RG-7 and SA-RG-9 to SA-RG-12, §7.23)
+> derivedFromHld: 0.99.23. ADR-151 note of 2026-12-22 (DR-8). Run by `/spec` as a catch-up on the register design's decision DR-8 and RFC 35's criterion 9; the items below are those the change touches, and every other item of the audit above is unchanged.
+| Item | Result |
+| Every entity has a complete data model | Pass (`register_items` gains eight typed columns with their checks and two partial indexes; `register_runtime.item_versions` gains `recorded_at`; `Criticality`, `RadarRing`, `RadarQuadrant`, `MaturityLevel` and the ten `Element` fields in ST-TS-1 and both Shared Contexts) |
+| Every action has inputs, outputs, numbered steps and errors | Pass (Internal Logic 5 and 15; the report table gives parameters, answers and limits for all ten reports) |
+| No banned phrases | Pass (searched every added line; the only hits are the identifier `process` of the core type and the fixed scale name "L4 Managed") |
+| ≥3 Gherkin scenarios per component, happy, edge, error | Pass (RegisterService.md: 14 added scenarios, covering the core field errors, L0 against empty, the relation kinds, radar, roadmap, maturity gap, dependency impact limits and single points of failure, landscape measures and duplication; RegisterRuntime.md: 2 added; ScreensModule.md: 5 added) |
+| Error table ≥2 rows per component | Pass |
+| Every emitted code is in the registry | Pass: the four new `RGS_` codes (`RGS_CORE_FIELD_VALUE`, `RGS_CORE_FIELD_NOT_FOR_TYPE`, `RGS_DATE_RANGE`, `RGS_REPORT_PARAM`) are rows of EH-RG-1 with a person-facing sentence each; the registry rises by 4 |
+| RFC 35 criterion 1 (model, planning fields, undeclared type or field refused) traced | Pass (RegisterService.md happy path and the core field outline) |
+| RFC 35 criterion 9 (twelve widgets; radar, roadmap, maturity, dependency map, landscape measure and duplication sub-bullets) traced | Pass (ScreensModule.md scenarios and the RegisterService.md report scenarios, one per sub-bullet) |
+| DR-8 fields, scale, kinds, dependency-kinds rule, widgets, measures and five reports each have a spec row | Pass (core fields: Shared Context and step 5; scale: `MaturityLevel`; kinds and rule: Shared Context catalogue paragraph; widgets: SM-RG-5; measures: SM-RG-6 and `landscape`; reports: report table and step 15) |
+| UX check against 11 §4 and UX-A14 | Pass (SM-RG-7: one main action stays Publish, choices are header fields, the one element action is in the card's ⋯ menu, no meaning by colour alone) |
+| Assumptions complete; open questions truly blocking only | Pass (SA-RG-9 to SA-RG-11 are assumptions; SA-RG-12 and the direction of `consumed_by` are user decisions of 22 Dec 2026) |
+| `derivedFromHld` matches the HLD revision | Pass for the changed specs (0.99.23); specs the change did not touch keep 0.99.22 |
+| Revision bump has a changelog line | Pass (99-changelog 2026-12-22, revision 0.99.23) |
+| Every glossary term in the HLD glossary | Pass (7 terms added to 00-overview) |
+| Destructive schema changes surface rollback | Pass (columns are part of the unreleased first migration of a new module; forward-only) |
+| `make doc-ref-check` | see the run recorded in the hand-off |
+### Gaps
+- **G-RGS-1** — the full relation catalogue; the twelve entries named in RegisterService.md are settled and the rest is closed by Playbook §7.23 step 1.
+- **G-RGS-2** — settled by the user on 22 Dec 2026 (the consuming application depends on the interface); no longer open.
+- **G-TKN-1** — unchanged.
+**Passed with two gaps. Approved by the user 2026-12-22 in part:** ADR-151 with its DR-8 note, RegisterRuntime.md, TeamServer.md, TeamCarrier.md and every RFC 35 amendment to an existing spec except the Team Knowledge Server parts. **Still Draft:** RegisterService.md and Playbook §7.23, because each lists G-RGS-1 (the full relation catalogue, scheduled in §7.23 step 1) and plan mode forbids promoting a component spec with an open gap; TeamKnowledgeServer.md and the Team Knowledge Server parts of the amendments, because G-TKN-1 is open.
+## Audit 2026-12-22 (catalogue) — the full relation catalogue (RegisterService.md Shared Context, RegisterRuntime.md, EH-RG-1, SA-RG-13 to SA-RG-17, §7.23 step 1)
+> derivedFromHld: 0.99.23. Run by `/spec` after the user's decision to write G-RGS-1 now.
+| Item | Result |
+| Every core type has at least one allowed relation | Pass (all 12 appear in the 26-row table; the list is in *Shared Context*) |
+| The 12 settled rows are unchanged, with `consumed_by` and the three dependency kinds as stated | Pass (rows 1 to 12) |
+| Every added row has a dated assumption the user can overrule | Pass (rows 13 to 26 are SA-RG-13 to SA-RG-16; the cardinality rules are SA-RG-17) |
+| Refusal rule for a disallowed pair | Pass (`RGS_RELATION_NOT_ALLOWED`, already in EH-RG-1; new `RGS_RELATION_CARDINALITY` row and sentence added to EH-RG-1) |
+| Table-driven scenarios | Pass (26 accepted rows, 6 refused pairs, 4 cardinality cases in RegisterService.md; 5 rows in RegisterRuntime.md) |
+| Nothing invented outside the 12 types; no kind added to the dependency kinds | Pass |
+| `make doc-ref-check` | see the run recorded in the hand-off |
+### Gaps
+- **G-TKN-1** — unchanged (front door trust for pairing-signed members, C-117).
+**Passed with one gap.** G-RGS-1 and G-RGS-2 are settled, so RegisterService.md is promoted to Approved by the user 2026-12-22. Playbook §7.23 stays Draft because it still lists G-TKN-1, which blocks its step 8. TeamKnowledgeServer.md and the Team Knowledge Server parts of the amendments stay Draft.

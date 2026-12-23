@@ -4218,3 +4218,28 @@ Feature: The LeanIX sign-in window (DSK-LX-2)
 
 - **G-DSK-LX-1 — Closed 2026-12-21 (ADR-150).** How the window reads the pass, and whether the window behaves the same on macOS and Windows. Outcome of the spike of 2026-12-19 to 2026-12-21 (SA-LX-10, C-115): an initialisation script reads the pass from the page's own `fetch` and XHR `authorization: Bearer` headers and from `localStorage`, and reports by navigating to a reserved `.invalid` address that `on_navigation` reads and cancels; it works on macOS against the live page and on Windows against a stand-in page. A separate profile keeps storage apart, survives a restart and is removed with `AppHandle::remove_profile`. A reload of the page does not renew the pass, so steps 3 to 9 above replace the earlier reload-based method.
 - **G-DSK-LX-2 — The reserved host name and the fragment format of the report.** The method of step 3 needs a navigation address on a host ending in `.invalid` and a fragment that carries the values. The exact host name and the fragment's layout are chosen when DSK-LX-2 is built and are not given here; any name ending in `.invalid` works, because the window cancels the navigation before any name lookup. Not blocking: the choice changes no other spec.
+- **G-DSK-LX-1 — How the window reads the pass, and whether the window behaves the same on macOS and Windows.** Unverified (SA-LX-10, C-115). Candidates: the `authorization` header of the page's own requests to `/services/`; the page's own storage; a script the window runs in the page. Also unverified: whether a never-shown window loads the page and runs the organisation sign-in redirect on both system web views, and how each web view keeps one window's storage apart from the main window's and removes it. Settled by Playbook §7.22 step 1 (spike, macOS and Windows), whose outcome amends this item before §7.22 step 2. The adapter's contract does not depend on the answer.
+
+## Amendment 2026-12-22 — Register and team server wiring (DSK-RG-1) (ADR-151; Approved)
+
+> Approved by the user 2026-12-22. derivedFromHld: 0.99.22. ADR-151 (decision 128).
+
+- **DSK-RG-1** Under `register`, the desktop program constructs the Register Service after the MCP Front, the Approval Service, the Journal and the Server Connector, registers its migrations, calls `start`, adds `tool_provider()` to the MCP Front, and routes `team_revision` events for a team the register is connected to into `pull` when the register view is open (otherwise the status shows "Newer shared revision"). Under `team-workspace`, it constructs the team server carrier with the Server Connector and gives `Carriers` to the Team Knowledge Service. Shutdown stops the Register Service with the other modules, 2 s.
+
+```gherkin
+Feature: Desktop wiring (DSK-RG)
+
+  Scenario: Happy path — the register tool is offered to Ordin
+    Given a desktop built with register
+    Then Ordin's session is offered the tool register
+
+  Scenario: Edge case — a build without the switch
+    Given a desktop built without register
+    Then no register tool is offered and register.* answers SVC_NOT_IN_THIS_VERSION
+
+  Scenario: Error path — the register store fails to migrate
+    When the register migration fails
+    Then the desktop starts without the register and Diagnostics names RGS_STORE
+```
+
+**Gaps:** None.

@@ -831,3 +831,19 @@ None.
 *Amended 2026-12-18 (ADR-148; HLD 0.99.18):* two rows added, both under build switch `leanix`. The adapter's only dependency, Identity, sits in phase 1. The service's dependencies sit in phases 1 (Journal), 2 (LeanIX Adapter, Approval Service) and 4 (MCP Front), so the build order stays a DAG. No existing component gains an edge to either crate. The desktop program constructs both.
 
 *Amended 2026-12-18 (ADR-149; HLD 0.99.19; Approved 2026-12-19):* the LeanIX Adapter owns a `SignInWindow` interface that the desktop program implements with a system web-view window (ADR-100; OrdinDesktop.md DSK-LX-2), so no crate edge is added and the adapter's only dependency stays Identity. Identity keeps the LeanIX address with no secret; the LeanIX pass and the renewal pass live in the adapter's memory and, *amended 2026-12-21 (ADR-150; HLD 0.99.21; Approved by the user 2026-12-21)*, are written back after every renewal to the sign-in window's own page storage, nowhere else. The build order is unchanged.
+
+## Amendment 2026-12-22 — Register and team server rows (ADR-151; Approved)
+
+> Approved by the user 2026-12-22. The Team Knowledge Server parts stay Draft until G-TKN-1 is closed. derivedFromHld: 0.99.22. ADR-151 (decision 128).
+
+| Component | Crate | Type | Phase | Dependencies | Complexity | Programs |
+|---|---|---|---|---|---|---|
+| Register Service | `ordin-register` | module | 5 | MCP Front, Approval Service, Journal, Server Connector | L | D |
+| Team Server | `ordin-team-server` | module | 6 | Remote API, Journal, Service API | L | T |
+| Register Runtime | `ordin-register-runtime` | module | 7 | Team Server, Remote API | M | T |
+| Team Knowledge Server | `ordin-team-knowledge-server` | module | 8 | Team Server, Memory Service, Knowledge Service, Source Access, Journal, Telemetry | L | T |
+| Team Carrier | `ordin-team-knowledge` (module `carrier`) | interface with two implementations | 8 | Server Connector, and the Team Knowledge Service's existing dependencies | M | D P |
+
+*Programs:* **T** is new: the ordin server in the team profile (ADR-151; OrdinServer.md SRV-TS-1). Build switches: `register` (desktop), `team-profile`, `team-workspace`, `team-memory`, `register-runtime`, `team-knowledge-server`. Every new edge points to an earlier phase, so the build order stays a DAG; no existing component gains an edge to a new crate except the Team Knowledge Service to its own `carrier` module. The Knowledge Query Server and Knowledge Reader rows are superseded by the Team Knowledge Server and are no longer built. Configuration: CFG-TS-1 (Configuration.md).
+
+**Gaps:** None.

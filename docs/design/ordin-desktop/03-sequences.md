@@ -2488,3 +2488,74 @@ sequenceDiagram
     LX-->>LA: factSheet { id rev }
     LS->>LS: confirm external action; change applied
 ```
+
+### Sequence: Publish register changes (*added in revision 0.99.22, ADR-151*)
+
+**Trigger:** the person presses **Publish** in the register view, or an agent at the top register level calls `register` with `publish`. **Result:** the chosen local changes become one new revision of the team's shared register and the items turn *clean*, or nothing is published. **Error posture:** a stale base revision refuses the whole change set and lists the conflicting items; an agent's publish sends nothing until its card is approved, and an edit of the draft before approval withdraws the card.
+
+```mermaid
+sequenceDiagram
+    actor P as Person
+    participant A as Agent
+    participant RS as Register Service
+    participant AP as Approval Service
+    participant SC as Server Connector
+    participant TS as Team Server (Remote API)
+    participant RR as Register Runtime
+    A->>RS: register publish (items, message)
+    RS->>AP: card listing the exact change set
+    P->>AP: Approve
+    AP-->>RS: approval_decided (approved)
+    Note over P,RS: the person's own Publish skips the card
+    RS->>SC: change set (items with base revisions, author, message)
+    SC->>TS: POST /v1/register_shared/publish
+    TS->>RR: apply in one transaction
+    alt every base revision current
+        RR-->>TS: new revision
+        TS-->>SC: revision
+        TS--)SC: team_revision event to connected members
+        RS->>RS: items clean at the new revision
+    else any base revision stale
+        RR-->>TS: refused, conflicts listed, nothing changed
+        TS-->>SC: conflicts
+        RS-->>A: conflicts
+    end
+```
+
+### Sequence: Share through a team server and receive by the feed (*added in revision 0.99.22, ADR-151*)
+
+**Trigger:** a member's desktop shares a workspace item, a memory fact or a knowledge page of a server-carried team workspace. **Result:** every connected member's desktop holds the shared item within 5 seconds on a local network. **Error posture:** later share wins; the replaced version is kept as an earlier version and listed in Team activity; a desktop that was away catches up from its last team revision.
+
+```mermaid
+sequenceDiagram
+    participant D1 as Desktop 1 (Team Carrier)
+    participant TS as Team Server
+    participant D2 as Desktop 2 (Team Carrier)
+    D1->>TS: change set (item, content, base revision)
+    TS->>TS: apply, later share wins, record team revision and Team activity
+    TS-->>D1: team revision
+    TS--)D2: team_revision event
+    D2->>TS: pull from its last team revision
+    TS-->>D2: changed items
+    D2->>D2: apply under the same policy
+```
+
+### Sequence: Answer from team knowledge with on-demand refresh (*added in revision 0.99.22, ADR-151*)
+
+**Trigger:** the Knowledge Query Client of a member's desktop asks the team server a question. **Result:** a merged, ranked, sourced answer within 1 s, with **More found** until 5 s. **Error posture:** a source that cannot be checked is answered from the current graph and named as not refreshed; a document the member could not open at its source is withheld.
+
+```mermaid
+sequenceDiagram
+    participant KQC as Knowledge Query Client
+    participant TKN as Team Knowledge Server
+    participant SRC as Team source
+    KQC->>TKN: question (team, deadline)
+    TKN->>SRC: latest commit or modified time of the sources in scope
+    alt unchanged
+        TKN-->>KQC: answer from the graph
+    else changed
+        TKN->>SRC: read the changed documents only
+        TKN-->>KQC: answer by 1 s from the current graph
+        TKN--)KQC: More found (until 5 s)
+    end
+```
