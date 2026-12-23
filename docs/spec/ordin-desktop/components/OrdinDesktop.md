@@ -4057,6 +4057,25 @@ Feature: The memory watchdog (DSK-MW-1 to DSK-MW-8)
 
 **Gaps:** None.
 
+## Amendment 2026-12-23 — The first memory warning at 3 GiB (DSK-MW-3a) (user decision 2026-12-23; Approved by the user 2026-12-23)
+
+- **DSK-MW-3a The first level.** Replaces `HIGH_BYTES` = 2 GiB in DSK-MW-3 with `HIGH_BYTES` = 3 GiB. `STEP_BYTES` stays 2 GiB, so the levels are 3 GiB, then every multiple of 2 GiB above the total (4, 6, 8 GiB). Re-arming happens when the total falls below 3 GiB. DSK-MW-5, DSK-MW-6, DSK-MW-7 and DSK-MW-9 are unchanged; DSK-MW-9's "below `HIGH_BYTES`" now means below 3 GiB.
+- **Reason.** Meeting minutes is on by default, and loading its transcription model is ordinary use. On Windows, 2026-12-23, `ordin.exe` stepped from 157 MB to about 2.1 GB (working set) in four seconds when transcription began, stayed flat, and fell back to 155 MB when it ended; the watchdog counted 2,536 MB for `ordin.exe` and 2,732 MB in total. At 2 GiB every person who records a meeting gets a warning about normal use. 3 GiB sits above that peak; a leak still passes it.
+
+```gherkin
+Feature: The first memory warning at 3 GiB (DSK-MW-3a)
+  Scenario: Happy path — meeting minutes at its normal peak logs nothing
+    When the total rises to 2.7 GiB and stays there
+    Then memory.high is not logged
+  Scenario: Happy path — one warning at 3 GiB, the next at 4 GiB
+    When the total rises through 3.1, 3.5 and 4.2 GiB
+    Then memory.high is logged twice, at the 3 GiB and 4 GiB levels
+  Scenario: Edge — re-armed below 3 GiB
+    Given memory.high was logged at 3 GiB
+    When the total falls to 2.5 GiB and rises to 3.2 GiB
+    Then memory.high is logged again at the 3 GiB level
+```
+
 ## Amendment 2026-12-18 — Open a web link from Markdown text in the browser (DSK-OL-1, DSK-OL-2) (user decision 2026-12-18; Approved by the user 2026-12-18)
 
 > **Status:** Approved by the user 2026-12-18 (web links in the Markdown text Ordin draws are explicit and clickable). Counterpart: ScreensModule.md SM-WBL-1 to SM-WBL-3. Every section above stays in force except where this amendment changes it.

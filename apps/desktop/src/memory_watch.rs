@@ -26,6 +26,7 @@ pub struct Rules {
     // spec: ordin-desktop/components/OrdinDesktop#DSK-MW-1
     pub sample_every: Duration,
     // spec: ordin-desktop/components/OrdinDesktop#DSK-MW-3
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-MW-3a
     pub high_bytes: u64,
     pub step_bytes: u64,
     // spec: ordin-desktop/components/OrdinDesktop#DSK-MW-5
@@ -41,7 +42,7 @@ impl Default for Rules {
     fn default() -> Rules {
         Rules {
             sample_every: Duration::from_secs(10),
-            high_bytes: 2 * GIB,
+            high_bytes: 3 * GIB,
             step_bytes: 2 * GIB,
             snapshot_bytes: 4 * GIB,
             snapshots_kept: 5,
@@ -286,7 +287,9 @@ impl Watch {
         }
         // spec: ordin-desktop/components/OrdinDesktop#DSK-MW-3
         if total >= self.next_level {
-            let level = (total / rules.step_bytes) * rules.step_bytes;
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-MW-3a
+            // The first level is HIGH_BYTES; later ones are the multiples of STEP_BYTES.
+            let level = ((total / rules.step_bytes) * rules.step_bytes).max(rules.high_bytes);
             let rate = self.last_high.map_or(0, |(at, bytes)| {
                 let minutes = at.elapsed().as_secs_f64() / 60.0;
                 if minutes > 0.0 {
@@ -296,7 +299,7 @@ impl Watch {
                 }
             });
             self.last_high = Some((Instant::now(), total));
-            self.next_level = level + rules.step_bytes;
+            self.next_level = (total / rules.step_bytes + 1) * rules.step_bytes;
             let processes = Value::Array(grouped.rows.clone()).to_string();
             let counters = self.counters.gather().to_string();
             tracing::warn!(

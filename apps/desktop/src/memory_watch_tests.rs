@@ -165,31 +165,49 @@ async fn quiet_while_normal() {
 }
 
 // spec: ordin-desktop/components/OrdinDesktop#DSK-MW-3
+// spec: ordin-desktop/components/OrdinDesktop#DSK-MW-3a
 // spec: ordin-desktop/components/OrdinDesktop#DSK-MW-4
 #[tokio::test]
-async fn one_warning_per_two_gib_step() {
+async fn one_warning_at_three_gib_then_per_two_gib_step() {
     let (log, _guard) = capture();
     let mut rig = rig();
     let child = pid();
-    for mb in [2150, 2560, 3000, 4300, 4400] {
+    // Totals 3.1, 3.5 and 4.2 GiB, with Ordin at 100 MB.
+    for mb in [3075, 3484, 4201, 4400] {
         rig.read(64, 100, &[(child, rig.own, "node", mb)]).await;
     }
     let high = lines(&log, "memory.high");
     assert_eq!(high.len(), 2, "{high:?}");
-    assert_eq!(high[0]["fields"]["level_mb"], 2048);
+    assert_eq!(high[0]["fields"]["level_mb"], 3072);
     assert_eq!(high[1]["fields"]["level_mb"], 4096);
     let processes: Value =
         serde_json::from_str(high[0]["fields"]["processes"].as_str().unwrap()).unwrap();
     assert_eq!(processes[0]["name"], "node");
-    assert_eq!(processes[0]["mb"], 2150);
+    assert_eq!(processes[0]["mb"], 3075);
     let counters: Value =
         serde_json::from_str(high[0]["fields"]["counters"].as_str().unwrap()).unwrap();
     assert_eq!(counters["sessions_running"], 2);
     assert_eq!(counters["tasks_alive"], 17);
-    // Below 2 GiB the levels are armed again.
-    rig.read(64, 100, &[(child, rig.own, "node", 500)]).await;
-    rig.read(64, 100, &[(child, rig.own, "node", 2200)]).await;
-    assert_eq!(lines(&log, "memory.high").len(), 3);
+    // Below 3 GiB the levels are armed again.
+    rig.read(64, 100, &[(child, rig.own, "node", 2460)]).await;
+    rig.read(64, 100, &[(child, rig.own, "node", 3177)]).await;
+    let high = lines(&log, "memory.high");
+    assert_eq!(high.len(), 3);
+    assert_eq!(high[2]["fields"]["level_mb"], 3072);
+}
+
+// spec: ordin-desktop/components/OrdinDesktop#DSK-MW-3a
+#[tokio::test]
+async fn meeting_minutes_at_its_normal_peak_logs_nothing() {
+    let (log, _guard) = capture();
+    let mut rig = rig();
+    let child = pid();
+    // A total of 2.7 GiB, held.
+    for _ in 0..3 {
+        rig.read(64, 2536, &[(child, rig.own, "msedgewebview2.exe", 229)])
+            .await;
+    }
+    assert!(lines(&log, "memory.high").is_empty());
 }
 
 // spec: ordin-desktop/components/OrdinDesktop#DSK-MW-5
