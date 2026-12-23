@@ -1,6 +1,7 @@
-//! The memory watchdog (OrdinDesktop.md DSK-MW-1 to DSK-MW-8; ADR-147). Every 10 s it reads the
-//! footprint of Ordin's own process and of every process Ordin started, and stays silent while the
-//! total is normal. At 2 GiB it logs `memory.high` (again at each further 2 GiB), at 4 GiB it writes
+//! The memory watchdog (OrdinDesktop.md DSK-MW-1 to DSK-MW-8, DSK-MW-3a; ADR-147). Every 10 s it
+//! reads the footprint of Ordin's own process and of every process Ordin started, and stays silent
+//! while the total is normal. At 3 GiB it logs `memory.high` (again at 4 GiB and every further
+//! 2 GiB), at 4 GiB it writes
 //! one `memory-<time>.json` snapshot to the logs folder, at the protect level it tells the screens
 //! with `memory_alert`, and at the critical level it stops the largest session or program Ordin
 //! started — never Ordin itself.
