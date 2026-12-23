@@ -297,6 +297,33 @@ async fn error_path_a_declined_change_reaches_nothing() {
 }
 
 // Scenario: Error path — an unknown outcome is never resent
+// A retried report copy asks the same question as the first card (§5 step 3, §7 step 6).
+#[tokio::test]
+async fn a_retried_report_copy_asks_the_same_question() {
+    let env = Env::connected().await;
+    env.agent_with(LeanixAccess::ReadAndChange).await;
+    copy_stub(&env).await;
+    let out = env
+        .call(ToolCaller::Agent, "leanix_copy_report", copy_args(true))
+        .await
+        .unwrap();
+    let (change, _) = ids(&out);
+    sqlx::query("UPDATE leanix_changes SET state = 'refused' WHERE id = ?")
+        .bind(&change)
+        .execute(&env.pool)
+        .await
+        .unwrap();
+    let again = env
+        .service
+        .try_again(env.ws, serde_json::from_value(json!(change)).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(
+        card(&env, again).await.question,
+        "Save a copy of Radar as Radar Q3 in LeanIX?"
+    );
+}
+
 // (the stub answers 500, which the adapter reads as an unknown outcome just as a dropped
 // connection; the adapter's own tests cover the dropped connection.)
 #[tokio::test]

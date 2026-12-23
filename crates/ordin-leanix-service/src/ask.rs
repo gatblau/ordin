@@ -334,8 +334,16 @@ impl Inner {
                     })?;
                 let mut shown = body.clone();
                 shown.remove("state");
+                // The source's name is in the summary's first line, which `copy_report` writes.
+                let prefix = format!("A new report named {}, copied from ", row.target_name);
+                let source = row
+                    .summary
+                    .lines()
+                    .next()
+                    .and_then(|l| l.strip_prefix(&prefix))
+                    .unwrap_or("the report");
                 let card = Card {
-                    question: format!("Save a copy as {} in LeanIX?", row.target_name),
+                    question: format!("Save a copy of {source} as {} in LeanIX?", row.target_name),
                     verb: "Save copy in LeanIX",
                     label: format!("Report · {}", row.target_name),
                     summary: row.summary.clone(),
