@@ -1,7 +1,7 @@
 apiVersion: ai.enterprise/v1
 kind: workspace-profile
 metadata:
-  id: urn:ordin:default:workspaces:advisor
+  id: urn:ordin:default:workspaces:agent-builder
   name: Agent maker
   version: 1.0.0
   owner: ordin-tests

@@ -834,7 +834,7 @@ impl BundledAgent {
     /// Ordin `01900000-0000-7000-8000-000000000101`, agent maker `01900000-0000-7000-8000-000000000102`.
     pub const fn instance_id(self) -> AgentInstanceId;
     /// The WorkspaceProfile identifier in the bundled catalogue (`BUNDLED_REPOSITORY_ID`).
-    /// AgentMaker: `Some("urn:ordin:default:workspaces:advisor")`. Ordin:
+    /// AgentMaker: `Some("urn:ordin:default:workspaces:agent-builder")` (the agent builder, PKG-AB-1). Ordin:
     /// `Some("urn:ordin:default:workspaces:coordinator")` (supplied by the user 2026-01-10, OQ-REC-6).
     pub const fn identifier(self) -> Option<&'static str>;
     /// `ordin` or `agent_maker`, for logs.
@@ -894,7 +894,7 @@ impl PackageCatalogue {
 ```gherkin
   Scenario: Happy path — the agent maker is added on first use (PKG-REC-2)
     Given no instance with id BundledAgent::AgentMaker.instance_id()
-    And the bundled catalogue holds the offered WorkspaceProfile "urn:ordin:default:workspaces:advisor"
+    And the bundled catalogue holds the offered WorkspaceProfile "urn:ordin:default:workspaces:agent-builder"
     When bundled_instance is called for AgentMaker with locale "en-GB"
     Then an instance with that fixed id is ready, from the bundled catalogue, with no workspace
     And the journal records agent_added with no workspace
@@ -1208,6 +1208,30 @@ Feature: Sub-agents with their parent (PKG-SA-1 to PKG-SA-6)
   Scenario: Error — removing a sub-agent
     When remove is called for the builder reviewer's instance
     Then it fails with PKG_SUB_AGENT_OWNED
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-23 — The agent maker is the agent builder (PKG-AB-1) (Approved 2026-12-23)
+
+> **Status:** Approved by the user 2026-12-23. User decision 2026-12-23: the agent maker is the agent builder. **Mode:** greenfield. Amends `BundledAgent::identifier` (§ above) and the PKG-REC-2 happy-path scenario. Closes the assumption in OrdinDesktop.md OQ-REC-6 that the agent maker's identifier is `urn:ordin:default:workspaces:advisor`. That identifier was taken from ADR-083's path, was never read from the bundled catalogue, and is in no catalogue the release ships.
+
+- **PKG-AB-1 The agent maker's identifier.** `BundledAgent::AgentMaker.identifier()` answers `Some("urn:ordin:default:workspaces:agent-builder")`, the agent builder's WorkspaceProfile in the bundled catalogue. It is the identifier AuthoringService.md AB-19a and ScreensModule.md SM-AG-9 already name. The instance id (`01900000-0000-7000-8000-000000000102`), the log name `agent_maker` and the `authoring` switch that brings it (OrdinDesktop.md DSK-REC-24a) do not change. The builder reviewer still comes only as the agent builder's sub-agent (PKG-SA-6).
+
+```gherkin
+Feature: The agent maker is the agent builder (PKG-AB-1)
+
+  Scenario: Happy path — a build with the authoring switch adds the agent builder at first start
+    Given the bundled catalogue holds the offered WorkspaceProfile "urn:ordin:default:workspaces:agent-builder"
+    When bundled_instance is called for AgentMaker with locale "en-GB"
+    Then an instance with id 01900000-0000-7000-8000-000000000102 is ready, from that WorkspaceProfile
+    And no agent.bundled_missing line is logged
+
+  Scenario: Error path — the bundled catalogue lacks the agent builder
+    Given the bundled catalogue holds no WorkspaceProfile "urn:ordin:default:workspaces:agent-builder"
+    When bundled_instance is called for AgentMaker
+    Then it fails with PKG_BUNDLED_AGENT_MISSING
+    And agent.bundled_missing is logged with identifier "urn:ordin:default:workspaces:agent-builder"
 ```
 
 **Gaps:** None.

@@ -21,7 +21,7 @@
   /** SM-AL-6: ordin's own agents (Ordin and the agent maker, PackageCatalogue.md PKG-OWN-1), in the bundled
    *  catalogue, are never offered to add. */
   const BUNDLED_REPOSITORY_ID = '01900000-0000-7000-8000-000000000001';
-  const OWN_AGENTS = ['urn:ordin:default:workspaces:coordinator', 'urn:ordin:default:workspaces:advisor'];
+  const OWN_AGENTS = ['urn:ordin:default:workspaces:coordinator', 'urn:ordin:default:workspaces:agent-builder'];
   const isOwnAgent = (e: LibraryEntry): boolean => e.part.part.agent_repository_id === BUNDLED_REPOSITORY_ID && OWN_AGENTS.includes(e.part.part.identifier);
 
   // svelte-ignore state_referenced_locally

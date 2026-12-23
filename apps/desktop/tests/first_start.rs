@@ -288,7 +288,7 @@ async fn a_first_start_installs_the_agents_the_release_ships_and_logs_no_warning
     let agents = ordin_desktop::bundled::bundled_agents();
     if agents.contains(&BundledAgent::AgentMaker) {
         assert!(
-            catalogue_holds(&catalogue_dir, "advisor"),
+            catalogue_holds(&catalogue_dir, "agent-builder"),
             "a build with the authoring switch needs the agent maker in its bundled catalogue"
         );
     }

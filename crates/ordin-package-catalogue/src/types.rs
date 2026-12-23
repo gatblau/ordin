@@ -359,7 +359,8 @@ impl BundledAgent {
         match self {
             // Ordin's own WorkspaceProfile identifier, supplied by the user (OrdinDesktop.md OQ-REC-6).
             BundledAgent::Ordin => Some("urn:ordin:default:workspaces:coordinator"),
-            BundledAgent::AgentMaker => Some("urn:ordin:default:workspaces:advisor"),
+            // spec: ordin-desktop/components/PackageCatalogue#PKG-AB-1
+            BundledAgent::AgentMaker => Some("urn:ordin:default:workspaces:agent-builder"),
         }
     }
 

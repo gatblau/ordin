@@ -10,7 +10,7 @@ use ordin_types::PartId;
 use super::support::*;
 use crate::types::{AgentNotice, BundledAgent, ChangeChoiceInput, PackChoice, RemoveAgentInput};
 
-const ADVISOR: &str = "urn:ordin:default:workspaces:advisor";
+const AGENT_BUILDER: &str = "urn:ordin:default:workspaces:agent-builder";
 
 /// The fixture with the agent maker offered in the bundled catalogue.
 async fn with_agent_maker() -> Fx {
@@ -20,7 +20,7 @@ async fn with_agent_maker() -> Fx {
             PartId::new(),
             BUNDLED_REPOSITORY_ID,
             PartKind::WorkspaceProfile,
-            ADVISOR,
+            AGENT_BUILDER,
             "Agent maker",
             "1.2.0",
         ),
@@ -51,7 +51,7 @@ fn the_bundled_agents_have_fixed_ids_and_identifiers() {
         BundledAgent::AgentMaker.instance_id().to_string(),
         "01900000-0000-7000-8000-000000000102"
     );
-    assert_eq!(BundledAgent::AgentMaker.identifier(), Some(ADVISOR));
+    assert_eq!(BundledAgent::AgentMaker.identifier(), Some(AGENT_BUILDER));
     assert_eq!(
         BundledAgent::Ordin.identifier(),
         Some("urn:ordin:default:workspaces:coordinator")
@@ -144,7 +144,7 @@ async fn error_the_bundled_catalogue_lacks_the_agent() {
             PartId::new(),
             BUNDLED_REPOSITORY_ID,
             PartKind::WorkspaceProfile,
-            ADVISOR,
+            AGENT_BUILDER,
             "Agent maker",
             "1.2.0",
         ),
@@ -418,7 +418,7 @@ fn ordins_own_agents_are_told_apart_by_repository_and_identifier() {
     ));
     assert!(is_own_agent(
         BUNDLED_REPOSITORY_ID,
-        "urn:ordin:default:workspaces:advisor"
+        "urn:ordin:default:workspaces:agent-builder"
     ));
     assert!(!is_own_agent(
         BUNDLED_REPOSITORY_ID,

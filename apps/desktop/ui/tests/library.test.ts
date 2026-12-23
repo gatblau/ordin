@@ -114,7 +114,7 @@ describe("ordin's own agents (SM-AL-6)", () => {
       e.part.part.agent_repository_id = BUNDLED;
       return e;
     };
-    const list = ok({ items: [own(uid('part-ordin'), 'urn:ordin:default:workspaces:coordinator', 'Ordin'), own(uid('part-maker'), 'urn:ordin:default:workspaces:advisor', 'Agent maker'), entry(DOC_ID, DOC, 'Document agent', 'Summarises.')], next_cursor: null });
+    const list = ok({ items: [own(uid('part-ordin'), 'urn:ordin:default:workspaces:coordinator', 'Ordin'), own(uid('part-maker'), 'urn:ordin:default:workspaces:agent-builder', 'Agent maker'), entry(DOC_ID, DOC, 'Document agent', 'Summarises.')], next_cursor: null });
     const { state } = await backendWith({ setup: (t) => t.on('catalogue.search', list).on('agents.preview_add', PREVIEW()) });
     const target = await draw(state, null);
     const rows = [...target.querySelectorAll('li')].map((li) => text(li));
