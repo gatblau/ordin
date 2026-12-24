@@ -544,9 +544,12 @@ pub async fn fixture_with(signed_in: SignedIn) -> Fixture {
     let key_file = dir.0.join("secrets.key");
     std::fs::write(&key_file, [7u8; 32]).unwrap();
     let pool = store.sqlite().expect("SQLite").clone();
-    let first = IdentityService::new(identity_config(&data_root, &key_file), Some(pool.clone()))
-        .await
-        .expect("identity");
+    let first = IdentityService::new(
+        identity_config(&data_root, &key_file),
+        Some(pool.clone().into()),
+    )
+    .await
+    .expect("identity");
     if signed_in.github {
         seed(&pool, &first, "github", GITHUB_TOKEN).await;
     }
@@ -555,7 +558,7 @@ pub async fn fixture_with(signed_in: SignedIn) -> Fixture {
     }
     drop(first);
     let identity = Arc::new(
-        IdentityService::new(identity_config(&data_root, &key_file), Some(pool))
+        IdentityService::new(identity_config(&data_root, &key_file), Some(pool.into()))
             .await
             .expect("identity with the sign-ins"),
     );

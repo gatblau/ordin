@@ -216,6 +216,9 @@ async fn start_wires_every_module_of_the_build_with_no_switch() {
             Provider::Projects,
             Provider::Knowledge,
             Provider::OrdinHost,
+            // DSK-RG-1 with `register`.
+            #[cfg(feature = "register")]
+            Provider::Register,
             // Row 3.44 with `authoring` (plan 44 FU-007).
             #[cfg(feature = "authoring")]
             Provider::Authoring,

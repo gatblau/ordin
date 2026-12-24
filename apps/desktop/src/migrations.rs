@@ -50,6 +50,9 @@ pub fn registrations() -> Vec<ModuleMigrations> {
         ordin_hook_relay::HookRelay::migrations(),
         ordin_crew_orchestrator::CrewOrchestrator::migrations(),
         ordin_memory_service::MemoryService::migrations(),
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+        #[cfg(feature = "register")]
+        ordin_register::RegisterService::migrations(),
         ordin_craft_toolkit::CraftToolkit::migrations(),
         ordin_confluence::ConfluenceAdapter::migrations(),
         ordin_projects::ProjectService::migrations(),

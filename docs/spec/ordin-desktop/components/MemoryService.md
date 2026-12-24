@@ -4433,3 +4433,25 @@ Feature: Memory kept to a minimum (MEM-MD-7)
     When the idle check unloads the embedding model
     Then the unload waits for the call, the call answers, and the next call loads the model again
 ```
+
+## Amendment 2026-12-22 — Recall with a team server (MS-TS-1) (ADR-150; Approved)
+
+> Approved by the user 2026-12-22. derivedFromHld: 0.99.21. ADR-150 (decision 127).
+
+- **MS-TS-1** In a team workspace carried by a team server with `team-memory` on, `recall` searches the local memory first and, in parallel within the recall deadline, `team_memory.search { team_id, workspace_id, query, limit: 20 }` through the Server Connector (2 s budget). Team facts already held locally (same fact id) are dropped from the team list. The two lists are merged by the existing ranking score, each team fact carrying `shared_by` and `shared_at`. A failed or late team search returns the local results alone and sets `team_unavailable = true` on the result. Sharing and forgetting team facts go through the Team Carrier (`MemoryFact` items), keyed by workspace (A-74).
+
+```gherkin
+Feature: Recall with a team server (MS-TS-1)
+
+  Scenario: Happy path — local and team facts ranked together
+    Given a local fact and a team fact both matching "release window"
+    Then recall returns both, the team fact naming who shared it and when
+
+  Scenario: Edge case — the same fact held locally
+    Then it appears once
+
+  Scenario: Error path — the team server is unreachable
+    Then recall returns local results with team_unavailable true
+```
+
+**Gaps:** None.

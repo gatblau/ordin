@@ -297,6 +297,15 @@ impl Core {
             let shutdown = self.shutdown_token.clone();
             tokio::spawn(async move { minutes.run(shutdown).await });
         }
+        // The Register Service's start (DSK-RG-1): retention runs until step 10.3 cancels the core's
+        // shutdown token, which is how it stops with the other modules.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+        #[cfg(feature = "register")]
+        if let Some(register) = m.register.clone() {
+            if let Err(error) = register.start(self.shutdown_token.clone()).await {
+                tracing::warn!(target: "ordin::desktop", code = error.code(), "register.start_failed");
+            }
+        }
         if let (Some(connector), Some(sender)) = (m.connector.clone(), m.server_events.clone()) {
             let cancel = self.connector_cancel.clone();
             tokio::spawn(async move {

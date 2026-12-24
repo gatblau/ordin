@@ -151,7 +151,7 @@ Libraries: `reqwest` 0.13.5 with rustls and `rustls-platform-verifier` 0.7.1 (SA
 
 ### Words shown to the person (11 §5.31, §6; this crate owns their codes)
 
-- Wrong or expired code: "That code didn't work. Ask for a new one from whoever runs your ordin server."
+- Wrong or expired code: "That code is wrong or has run out. Ask for a new one."
 - Unreachable: "Can't reach [server] right now. ordin will keep trying while it's open."
 - Not connected header: "Not connected · as of 10:42"; disabled buttons: "Waiting for [server]".
 - Key refused: "This computer is no longer connected to [server]." with **Connect again…**.
@@ -359,7 +359,7 @@ Rollback: the migration only creates tables; its rollback is restoring the backu
 | Port outside 1025–65535 | `Err(permanent)` | `CONN_PORT_OUT_OF_RANGE` | `ConnectorError::PortOutOfRange` |
 | Address and port already paired | `Err(permanent)` | `CONN_DUPLICATE` | `ConnectorError::Duplicate` |
 | Pairing line malformed | `Err(permanent)` | `CONN_PAIRING_LINE_INVALID` | `ConnectorError::PairingLineInvalid` |
-| Code malformed, wrong or expired | `Err(permanent)` | `CONN_CODE_REFUSED` | `ConnectorError::CodeRefused`; "That code didn't work. Ask for a new one from whoever runs your ordin server." |
+| Code malformed, wrong or expired | `Err(permanent)` | `CONN_CODE_REFUSED` | `ConnectorError::CodeRefused`; "That code is wrong or has run out. Ask for a new one." |
 | Server stopped pairing after five wrong codes | `Err(permanent)` | `CONN_PAIRING_STOPPED` | `ConnectorError::PairingStopped`; same sentence |
 | Server already has its most paired desktops (`DESK_TOO_MANY`) | `Err(permanent)` | `CONN_TOO_MANY_DESKTOPS` | `ConnectorError::TooManyDesktops`; "[server] already has ten computers connected. Ask whoever runs it to disconnect one." *(chosen here)* |
 | Server refused this computer's name (`DESK_NAME_INVALID`) | `Err(permanent)` | `CONN_COMPUTER_NAME_INVALID` | `ConnectorError::ComputerNameInvalid`; "This computer's name can't be used. Rename the computer and try again." *(chosen here)* |
@@ -488,3 +488,37 @@ Feature: Server Connector
 ## Gaps
 
 None.
+
+## Amendment 2026-12-22 — Team servers (SC-TS-1 to SC-TS-3) (ADR-150; Approved)
+
+> Approved by the user 2026-12-22. derivedFromHld: 0.99.21. ADR-150 (decision 127).
+
+- **SC-TS-1** `team_servers() -> Vec<TeamServerView { connection, backend, name, teams: Vec<TeamMembershipView { team_id, team_name, role }>, functions: Vec<TeamFunction> }>`: the connected servers whose greeting names profile `team`, with the result of `team.mine`, refreshed on connect and on each `team_revision` event naming an unknown team. A team server is paired with the same pairing line and the same **Connect to a server…** dialogue; keys stay in the keychain.
+- **SC-TS-2** `upload(backend, team_id, sha256, path)` and `download(backend, team_id, sha256, to)` stream a file through `team_sync.put_file` / `team_sync.get_file` with a 60 s deadline per 64 MiB, the Transfer budget.
+- **SC-TS-3** `team_revision` events are passed to the event channel as `ServerEvent::Event` like every other event; the Command Bridge routes them to the Team Carrier and the Register Service (DSK-RG-1).
+
+```gherkin
+Feature: Server Connector and team servers (SC-TS)
+
+  Scenario: Happy path — a team server lists its teams
+    Given a desktop paired with a team server where it belongs to "Platform" as member
+    Then team_servers lists that server with team "Platform" and role member
+
+  Scenario: Edge case — a personal server is not a team server
+    Given a desktop paired only with a personal server
+    Then team_servers is empty
+
+  Scenario: Error path — upload of a file with the wrong hash
+    When upload is called with a sha256 that does not match the file
+    Then the answer is TSRV_FILE_HASH passed through
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 — Reply limits (SC-WR-1) (ADR-150)
+
+> Written 2026-12-24 with the code of the team profile, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.23. One reply limit of 8 MiB refused a large team file and a full page of large team items.
+
+- **SC-WR-1 — the most bytes read of a reply.** `team_sync.get_file`: `MAX_TEAM_FILE_BODY_BYTES` (ServiceApi.md SVC-WR-1). `team_sync.pull`: 9 MiB, as a page's contents take at most 8 MiB (TeamServer.md TS-WR-2). Every other command, the pairing calls and the greeting: 8 MiB. A longer reply is refused as an unreadable one, as before.
+
+**Gaps:** None.

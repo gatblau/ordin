@@ -537,11 +537,81 @@ service_catalogue! {
     };
 }
 
+/// Appends the rows of the remote team modules to `$extra` when the crate is built with the
+/// `team-workspace` switch (SVC-TS-1).
+#[cfg(not(feature = "team-workspace"))]
+macro_rules! with_team_server {
+    ($d:tt; $($extra:tt)*) => {
+        catalogue_rows! { $d; $($extra)* }
+    };
+}
+
+// *Remote* in SVC-TS-1 is `Any`: served over the Remote API, by the one backend that has the groups.
+// spec: ordin-desktop/components/ServiceApi#SVC-TS-1
+#[cfg(feature = "team-workspace")]
+macro_rules! with_team_server {
+    ($d:tt; $($extra:tt)*) => {
+        catalogue_rows! {
+            $d;
+            $($extra)*
+            team mine team_mine => ::ordin_service_api::Done => Vec<::ordin_service_api::commands::team_server::TeamMine>, Any, Read, Interactive;
+            team members team_members => ::ordin_service_api::commands::team_server::TeamIdInput => Vec<::ordin_service_api::commands::team_server::TeamMember>, Any, Read, Interactive;
+            team invite team_invite => ::ordin_service_api::commands::team_server::TeamInviteInput => ::ordin_service_api::commands::team_server::TeamInvited, Any, Change, Interactive;
+            team set_role team_set_role => ::ordin_service_api::commands::team_server::TeamSetRoleInput => ::ordin_service_api::Done, Any, Change, Interactive;
+            team remove team_remove => ::ordin_service_api::commands::team_server::TeamRemoveInput => ::ordin_service_api::Done, Any, Change, Interactive;
+            team activity team_activity => ::ordin_service_api::commands::team_server::TeamActivityInput => ::ordin_service_api::ordin_types::Page<::ordin_service_api::commands::team_server::TeamActivityRow>, Any, Read, Interactive;
+            team_sync publish team_sync_publish => ::ordin_service_api::commands::team_server::TeamSyncPublishInput => ::ordin_service_api::commands::team_server::TeamSyncPublished, Any, Change, Transfer;
+            team_sync pull team_sync_pull => ::ordin_service_api::commands::team_server::TeamSyncPullInput => ::ordin_service_api::commands::team_server::TeamPullPage, Any, Read, Transfer;
+            team_sync put_file team_sync_put_file => ::ordin_service_api::commands::team_server::TeamSyncPutFileInput => ::ordin_service_api::Done, Any, Change, Transfer;
+            team_sync get_file team_sync_get_file => ::ordin_service_api::commands::team_server::TeamSyncGetFileInput => ::ordin_service_api::commands::team_server::TeamSyncFile, Any, Read, Transfer;
+            team_sync workspaces team_sync_workspaces => ::ordin_service_api::commands::team_server::TeamIdInput => Vec<::ordin_service_api::commands::team_server::TeamSyncWorkspace>, Any, Read, Interactive;
+            team_sync mark_moved team_sync_mark_moved => ::ordin_service_api::commands::team_server::TeamSyncMarkMovedInput => ::ordin_service_api::Done, Any, Change, Interactive;
+            team_memory search team_memory_search => ::ordin_service_api::commands::team_server::TeamMemorySearchInput => Vec<::ordin_service_api::commands::team_server::TeamFact>, Any, Read, Interactive;
+        }
+    };
+}
+
+/// Appends the `register` rows to `$extra` when the crate is built with that switch (SVC-RG-1).
+#[cfg(not(feature = "register"))]
+macro_rules! with_register {
+    ($d:tt; $($extra:tt)*) => {
+        with_team_server! { $d; $($extra)* }
+    };
+}
+
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-1
+#[cfg(feature = "register")]
+macro_rules! with_register {
+    ($d:tt; $($extra:tt)*) => {
+        with_team_server! {
+            $d;
+            $($extra)*
+            register status register_status => ::ordin_service_api::Done => ::ordin_service_api::commands::register::RegisterStatus, Local, Read, Interactive;
+            register search register_search => ::ordin_service_api::commands::register::SearchRequest => ::ordin_service_api::commands::register::ElementPage, Local, Read, Interactive;
+            register get register_get => ::ordin_service_api::commands::register::RegisterItemInput => ::ordin_service_api::commands::register::ElementDetail, Local, Read, Interactive;
+            register neighbours register_neighbours => ::ordin_service_api::commands::register::NeighboursRequest => ::ordin_service_api::commands::register::NeighboursAnswer, Local, Read, Interactive;
+            register history register_history => ::ordin_service_api::commands::register::HistoryInput => ::ordin_service_api::commands::register::HistoryAnswer, Local, Read, Interactive;
+            register report register_report => ::ordin_service_api::commands::register::ReportRequest => ::ordin_service_api::commands::register::ReportAnswer, Local, Read, Interactive;
+            register declarations register_declarations => ::ordin_service_api::Done => Vec<::ordin_service_api::commands::register::ExtraFieldDecl>, Local, Read, Interactive;
+            register upsert_element register_upsert_element => ::ordin_service_api::commands::register::UpsertElementInput => ::ordin_service_api::commands::register::ElementOut, Local, Change, Interactive;
+            register upsert_relation register_upsert_relation => ::ordin_service_api::commands::register::UpsertRelationInput => ::ordin_service_api::commands::register::RelationOut, Local, Change, Interactive;
+            register delete register_delete => ::ordin_service_api::commands::register::RegisterIdInput => ::ordin_service_api::Done, Local, Change, Interactive;
+            register declare_field register_declare_field => ::ordin_service_api::commands::register::ExtraFieldDecl => ::ordin_service_api::Done, Local, Change, Interactive;
+            register resolve register_resolve => ::ordin_service_api::commands::register::ResolveInput => ::ordin_service_api::commands::register::ElementOut, Local, Change, Interactive;
+            register connect_team register_connect_team => ::ordin_service_api::commands::register::ConnectTeamInput => ::ordin_service_api::commands::register::RegisterStatus, Local, Change, Interactive;
+            register publish register_publish => ::ordin_service_api::commands::register::PublishRequest => ::ordin_service_api::commands::register::PublishOutcome, Local, Change, Interactive;
+            register pull register_pull => ::ordin_service_api::Done => ::ordin_service_api::commands::register::PullOutcome, Local, Change, Interactive;
+            register set_access register_set_access => ::ordin_service_api::commands::register::SetAccessInput => ::ordin_service_api::Done, Local, Change, Interactive;
+            register confirm_deletion register_confirm_deletion => ::ordin_service_api::commands::register::ConfirmDeletionInput => ::ordin_service_api::Done, Local, Change, Interactive;
+        }
+    };
+}
+
 /// Appends the `minutes` rows to `$extra` when the crate is built with that switch (SVC-MIN-1).
 #[cfg(not(feature = "minutes"))]
 macro_rules! with_minutes {
     ($d:tt; $($extra:tt)*) => {
-        catalogue_rows! { $d; $($extra)* }
+        with_register! { $d; $($extra)* }
     };
 }
 
@@ -549,7 +619,7 @@ macro_rules! with_minutes {
 #[cfg(feature = "minutes")]
 macro_rules! with_minutes {
     ($d:tt; $($extra:tt)*) => {
-        catalogue_rows! {
+        with_register! {
             $d;
             $($extra)*
             minutes status minutes_status => ::ordin_service_api::commands::minutes::MinutesWorkspaceInput => ::ordin_service_api::commands::minutes::MinutesStatus, Local, Read, Interactive;

@@ -5,6 +5,8 @@
 import { API_VERSION, IPC_NAMES as BASE_IPC_NAMES, type Commands as BaseCommands } from '../service-api/commands.gen';
 import { MINUTES_IPC_NAMES, type MinutesCommands } from '../service-api/minutes.gen';
 import { AUTHORING_IPC_NAMES, type AuthoringCommands } from '../service-api/authoring.gen';
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-1
+import { REGISTER_IPC_NAMES, type RegisterCommands } from '../service-api/register.gen';
 import type { ServiceError, ServiceEvent, ServiceApiVersion } from '../service-api/types.gen';
 
 // The rows of every build and the `minutes` rows a build with that switch adds (ServiceApi.md SVC-MIN-3).
@@ -16,8 +18,8 @@ import type { ServiceError, ServiceEvent, ServiceApiVersion } from '../service-a
 //
 // spec: ordin-desktop/components/ServiceApi#SVC-MIN-3
 // spec: ordin-desktop/components/ServiceApi#SVC-AB-1
-export type Commands = BaseCommands & MinutesCommands & AuthoringCommands;
-export const IPC_NAMES: Record<keyof Commands, string> = { ...BASE_IPC_NAMES, ...MINUTES_IPC_NAMES, ...AUTHORING_IPC_NAMES };
+export type Commands = BaseCommands & MinutesCommands & AuthoringCommands & RegisterCommands;
+export const IPC_NAMES: Record<keyof Commands, string> = { ...BASE_IPC_NAMES, ...MINUTES_IPC_NAMES, ...AUTHORING_IPC_NAMES, ...REGISTER_IPC_NAMES };
 
 export type BackendId = string;
 export type CommandName = keyof Commands;

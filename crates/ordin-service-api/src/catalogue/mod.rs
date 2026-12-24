@@ -28,6 +28,9 @@ pub(crate) fn unfilled(code: &str) -> ServiceError {
         reference: None,
         held_by_run: None,
         can_start: None,
+        oldest: None,
+        moved_to: None,
+        sha256: None,
     }
 }
 
@@ -376,4 +379,10 @@ pub const GROUPS_BY_SWITCH: &[(&str, &str)] = &[
     ("knowledge-agents", "knowledge_agents"),
     // spec: ordin-desktop/components/ServiceApi#SVC-MIN-3
     ("minutes", "minutes"),
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-1
+    ("register", "register"),
+    // spec: ordin-desktop/components/ServiceApi#SVC-TS-1
+    ("team-workspace", "team"),
+    ("team-workspace", "team_sync"),
+    ("team-workspace", "team_memory"),
 ];

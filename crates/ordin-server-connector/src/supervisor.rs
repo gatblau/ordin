@@ -7,14 +7,17 @@ use std::sync::Arc;
 use bytes::Bytes;
 use futures::StreamExt as _;
 use ordin_service_api::events::ServiceEvent;
-use ordin_service_api::EventEnvelope;
+use ordin_service_api::{EventEnvelope, ServiceApiVersion};
+use ordin_types::domain::register::{TeamFunction, TeamRevision};
 use ordin_types::domain::server::ServerConnectionState;
+use ordin_types::id::TeamId;
+use ordin_types::prelude::EventKind;
 use ordin_types::time::Timestamp;
 use reqwest::header::{HeaderValue, ACCEPT, AUTHORIZATION};
 use sse_stream::{Sse, SseByteStream};
 use tokio_util::sync::CancellationToken;
 
-use crate::command::{bearer, read_body};
+use crate::command::{bearer, read_body, MAX_REPLY_BYTES};
 use crate::conn::Conn;
 use crate::error::{CODE_EVENT_GAP, CODE_EVENT_UNREADABLE};
 use crate::types::{backoff_base, jitter_factor};
@@ -224,7 +227,7 @@ async fn session(
         return End::Terminal;
     }
     if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
-        let locked = match read_body(response)
+        let locked = match read_body(response, MAX_REPLY_BYTES)
             .await
             .ok()
             .as_deref()
@@ -346,6 +349,56 @@ async fn deliver(own: &CancellationToken, events: &ServerEventSender, event: Ser
     }
 }
 
+/// The data of a `team_revision` frame (RemoteApi.md RAPI-TS-2).
+#[derive(serde::Deserialize)]
+struct TeamRevisionData {
+    team_id: TeamId,
+    revision: TeamRevision,
+    function: TeamFunction,
+}
+
+/// A `team_revision` frame: its id is `<team_id>:<revision>`, not a journal sequence number, so it is
+/// passed on without touching the sequence the stream resumes from.
+// spec: ordin-desktop/components/ServerConnector#SC-TS-3
+async fn team_revision(
+    conn: &Conn,
+    events: &ServerEventSender,
+    own: &CancellationToken,
+    data: &str,
+) -> Option<End> {
+    let read = serde_json::from_str::<TeamRevisionData>(data).ok();
+    let Some(read) = read.filter(|d| d.revision.0 >= 1) else {
+        log::event_unreadable(conn.id, None, CODE_EVENT_UNREADABLE);
+        return None;
+    };
+    let at = Timestamp::now();
+    conn.live
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .last_event_at = Some(at);
+    let envelope = EventEnvelope {
+        api_version: ServiceApiVersion::CURRENT,
+        backend: conn.backend,
+        seq: conn.last_seq.load(Ordering::SeqCst),
+        at,
+        event: ServiceEvent::TeamRevision {
+            team_id: read.team_id,
+            revision: read.revision,
+            function: read.function,
+        },
+    };
+    let alive = deliver(
+        own,
+        events,
+        ServerEvent::Event {
+            backend: conn.backend,
+            envelope: Arc::new(envelope),
+        },
+    )
+    .await;
+    (!alive).then_some(End::Stop)
+}
+
 /// One frame (step 6.3). `Some(end)` stops the stream.
 async fn handle_frame(
     conn: &Arc<Conn>,
@@ -355,6 +408,9 @@ async fn handle_frame(
 ) -> Option<End> {
     // A comment (heartbeat) only refreshes the silence timer, which the byte stream already did.
     let data = sse.data?;
+    if sse.event.as_deref() == Some(EventKind::TeamRevision.as_str()) {
+        return team_revision(conn, events, own, &data).await;
+    }
     let frame_id = sse.id.as_deref().and_then(|s| s.trim().parse::<u64>().ok());
     let Ok(envelope) = serde_json::from_str::<EventEnvelope>(&data) else {
         log::event_unreadable(conn.id, frame_id, CODE_EVENT_UNREADABLE);

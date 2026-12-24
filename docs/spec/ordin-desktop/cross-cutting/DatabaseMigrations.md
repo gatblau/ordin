@@ -356,3 +356,19 @@ None.
 > Approved by the user 2026-12-18. derivedFromHld: 0.99.18.
 - Journal v7: `external_actions` kind list widened by `leanix_change` (adding, rebuild on SQLite; JR-LX-1).
 - Module `leanix_service` v1: `leanix_grants`, `leanix_changes` and their indexes (new tables).
+
+## Amendment 2026-12-22 — Register and team server migrations (DM-RG-1) (ADR-150; Approved)
+
+> Approved by the user 2026-12-22. derivedFromHld: 0.99.22. ADR-150 (decision 127). The `team_knowledge_server` module stays Draft until G-TKN-1 is closed.
+
+- **DM-RG-1** New modules: `register` (SQLite, desktop), `team_server`, `register_runtime`, `team_knowledge_server` (PostgreSQL, team profile only), and one new migration of `team_knowledge` (SQLite, `team_carriers` with its backfill). All forward-only, each in its owner's `ModuleMigrations`; the team profile refuses SQLite. Every team-server table carries `team_id`. *DR-8 (same date):* `register` migration 1 gives `register_items` the nullable columns `criticality`, `radar_ring`, `radar_quadrant`, `maturity_current` (0 to 5; NULL is not assessed), `maturity_target`, `maturity_assessed_on`, `start_date` and `end_date` (checked `end_date >= start_date`; all NULL on relation and field-declaration rows), and the partial indexes `register_items_radar` and `register_items_maturity`; `register_runtime` migration 1 gives `register_runtime.item_versions` the column `recorded_at`. Both are part of the first migration of a new module, so no existing table changes and no backfill is needed (RegisterService.md and RegisterRuntime.md *Data Model*).
+
+**Gaps:** None.
+
+## Amendment 2026-12-23 — One schema per engine for the team server's own parts (DM-PG-1) (ADR-150 note of 2026-12-23; Approved)
+
+> Approved by the user 2026-12-23 (plan 48, option b; a removal ends the pairing only at its last team). derivedFromHld: 0.99.23. DM-RG-1's "the team profile refuses SQLite" stands.
+
+- **DM-PG-1** The modules `remote_api`, `organisation_profile` and `identity` each gain a PostgreSQL step 1 beside their SQLite steps, in their own `ModuleMigrations` (`postgres:` no longer empty), each in a schema named after the module (RemoteApi.md RAPI-PG-3, OrganisationProfile.md OP-PG-3, IdentityAndCredentials.md ID-PG-3). `team_server` gains migration 2, its foreign keys to `remote_api.desktop_pairings` (TeamServer.md TS-PG-1); the team-profile program registers `remote_api` before `team_server`. Rules for every part that ships both engines: (1) one store interface per part with one implementation per engine; the part's callers never name the engine; (2) each engine's steps are numbered independently and a step on one engine need not exist on the other; (3) the same test suite runs against a SQLite file and against `postgres:18.6` in testcontainers; (4) sqlx's any-database driver is not used. No data is migrated from SQLite to PostgreSQL: nothing has been deployed, so each PostgreSQL schema is version 1. Rollback: every step only creates schemas, tables, indexes or constraints; forward-only.
+
+**Gaps:** None.

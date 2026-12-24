@@ -14,7 +14,7 @@ use crate::pairing::{PairReply, PairRequest};
 use crate::wire::{ServiceApiVersion, ServiceError};
 
 /// Every event kind of this version, in catalogue order.
-pub(crate) const EVENT_KINDS: [EventKind; 27] = [
+pub(crate) const EVENT_KINDS: [EventKind; 28] = [
     EventKind::RunStateChanged,
     EventKind::RunProgress,
     EventKind::PlanChanged,
@@ -42,6 +42,7 @@ pub(crate) const EVENT_KINDS: [EventKind; 27] = [
     EventKind::PlaceChanged,
     EventKind::ConversationHeldChanged,
     EventKind::MemoryAlert,
+    EventKind::TeamRevision,
 ];
 
 fn scope_name(scope: Scope) -> &'static str {

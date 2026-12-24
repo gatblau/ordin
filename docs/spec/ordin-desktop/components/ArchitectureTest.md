@@ -817,6 +817,28 @@ Feature: Architecture rules for Source Access (ADR-115)
 
 Both are `not yet built` until Playbook §7.22 steps 2 and 3.
 
+## Amendment 2026-12-22 — Register and team crates (ARCH-RG-1) (ADR-150; Approved)
+
+> Approved by the user 2026-12-22. The Team Knowledge Server parts stay Draft until G-TKN-1 is closed. derivedFromHld: 0.99.21. ADR-150 (decision 127).
+
+- **ARCH-RG-1** The architecture test adds: `ordin-register` may depend on `ordin-types`, `ordin-journal`, `ordin-approval`, `ordin-mcp-front`, `ordin-server-connector` only; `ordin-team-server`, `ordin-register-runtime` and `ordin-team-knowledge-server` are never dependencies of the desktop program; `ordin-register-runtime` and `ordin-team-knowledge-server` depend on `ordin-team-server` and never the reverse; no screen reaches a register or team crate except through the Service API.
+
+```gherkin
+Feature: Architecture rules (ARCH-RG-1)
+
+  Scenario: Happy path — the allowed edges pass
+    Then the architecture test passes on the crates as specified
+
+  Scenario: Edge case — the desktop program never links the team server
+    Then apps/desktop has no path to ordin-team-server
+
+  Scenario: Error path — a forbidden edge fails the test
+    Given ordin-team-server made to depend on ordin-register-runtime
+    Then the architecture test fails naming that edge
+```
+
+**Gaps:** None.
+
 ## Amendment 2026-12-22 — The patched fastembed is an embedded package (ARCH-FE-1) (Approved)
 
 > Approved by the user 2026-12-22 (plan 46, FU-003).

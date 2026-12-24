@@ -3,6 +3,7 @@
 
 mod agents;
 mod base;
+mod carrier;
 mod dashboards;
 mod empty_repository;
 mod minutes;

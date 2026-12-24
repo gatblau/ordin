@@ -1,0 +1,148 @@
+<script lang="ts">
+  // The Register screen (SM-RG-1): the element list as its content, a header naming the tier with a
+  // switch between "Your draft" and the shared tier, one main action **Publish** shown only when a team
+  // is connected and there are local changes, and the ⋯ menu: Pull from the team server, Connect to a
+  // team…, Declare an extra field…, Reports. The planning widgets are content, not actions (SM-RG-7).
+  //
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-1
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-3
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-7
+  import { t } from '../../i18n/fluent';
+  import Icon from '../../icons/Icon.svelte';
+  import type { ElementOut, RegisterStatus, SearchRequest, Tier } from '../../service-api/register.gen';
+  import type { ServiceError } from '../../service-api/types.gen';
+  import type { ScreenProps } from '../../shell/screens';
+  import ErrorLine from '../ErrorLine.svelte';
+  import ChangeSetReview from './ChangeSetReview.svelte';
+  import DeclareFieldDialog from './DeclareFieldDialog.svelte';
+  import DependencyMap from './DependencyMap.svelte';
+  import ElementCard from './ElementCard.svelte';
+  import ElementList from './ElementList.svelte';
+  import LandscapeMap from './LandscapeMap.svelte';
+  import MaturityAssessment from './MaturityAssessment.svelte';
+  import { everything, outcome } from './register-model';
+  import ReportFigure from './ReportFigure.svelte';
+  import RoadmapWidget from './RoadmapWidget.svelte';
+  import TechnologyRadar from './TechnologyRadar.svelte';
+
+  let { backend }: ScreenProps = $props();
+  // svelte-ignore state_referenced_locally
+  const handle = backend.handle;
+
+  let status = $state<RegisterStatus | null>(null);
+  let error = $state<ServiceError | null>(null);
+  let tier = $state<Tier>('local');
+  let menuOpen = $state(false);
+  let pane = $state<'none' | 'review' | 'declare' | 'reports'>('none');
+  let request = $state<SearchRequest | undefined>(undefined);
+  let open = $state<ElementOut | null>(null);
+  let dependencies = $state<{ id: string; name: string } | null>(null);
+
+  async function loadStatus(): Promise<void> {
+    const got = outcome(await handle.call('register.status', {}));
+    status = got.value;
+    error = got.error;
+  }
+  $effect(() => {
+    void loadStatus();
+  });
+
+  const connected = $derived(status?.team !== null && status?.team !== undefined);
+  const canPublish = $derived(connected && (status?.changes ?? 0) > 0);
+
+  async function act(command: 'register.pull'): Promise<void> {
+    menuOpen = false;
+    const got = outcome(await handle.call(command, {}));
+    error = got.error;
+    await loadStatus();
+  }
+  function choose(next: typeof pane): void {
+    menuOpen = false;
+    pane = next;
+  }
+  function drill(next: SearchRequest): void {
+    request = { ...next, tier };
+    pane = 'none';
+  }
+</script>
+
+<section class="register screen-section" aria-labelledby="register-heading">
+  <header class="screen-header">
+    <h2 id="register-heading">{t('register-heading')}</h2>
+    <label>{t('register-tier-switch')}
+      <select bind:value={tier} aria-label={t('register-tier-switch')}>
+        <option value="local">{t('register-tier-local')}</option>
+        {#if connected}<option value="shared">{t('register-tier-shared', { revision: status?.shared_revision ?? 0 })}</option>{/if}
+      </select>
+    </label>
+    {#if canPublish}<button type="button" data-default="true" class="publish" onclick={() => (pane = 'review')}>{t('register-publish')}</button>{/if}
+    <div class="menu-host">
+      <button type="button" class="icon-button" aria-label={t('register-menu')} title={t('register-menu')} aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Icon name="more" /></button>
+      {#if menuOpen}
+        <div role="menu">
+          <button type="button" role="menuitem" onclick={() => void act('register.pull')}>{t('register-pull')}</button>
+          <!-- Connect to a team… arrives with the team servers it lists (plan 47 Phase 7). -->
+          <button type="button" role="menuitem" onclick={() => choose('declare')}>{t('register-declare')}</button>
+          <button type="button" role="menuitem" onclick={() => choose('reports')}>{t('register-reports')}</button>
+        </div>
+      {/if}
+    </div>
+  </header>
+  <ErrorLine {error} />
+
+  {#if pane === 'review'}
+    <ChangeSetReview {handle} {tier} onpublished={() => { pane = 'none'; void loadStatus(); }} onpull={() => void act('register.pull')} />
+  {:else if pane === 'declare'}
+    <DeclareFieldDialog {handle} onclose={() => (pane = 'none')} />
+  {:else if pane === 'reports'}
+    <ReportFigure {handle} {tier} report="inventory" ondrill={drill} />
+    <LandscapeMap {handle} {tier} ondrill={drill} />
+    <TechnologyRadar {handle} {tier} />
+    <RoadmapWidget {handle} {tier} />
+    <MaturityAssessment {handle} {tier} />
+  {/if}
+
+  <div class="content">
+    <ElementList {handle} {tier} request={request ?? everything(tier)} onopen={(item) => { open = item; dependencies = null; }} />
+    {#if open !== null}
+      <aside class="pane">
+        <ElementCard {handle} {tier} id={open.element.id} ondependencies={(id, name) => (dependencies = { id, name })} />
+        {#if dependencies !== null}<DependencyMap {handle} {tier} id={dependencies.id} name={dependencies.name} />{/if}
+      </aside>
+    {/if}
+  </div>
+</section>
+
+<style>
+  .register {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+  }
+  .screen-header {
+    display: flex;
+    gap: var(--space-sm);
+    align-items: center;
+  }
+  .screen-header h2 {
+    margin: 0;
+    margin-right: auto;
+  }
+  .content {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--space-md);
+  }
+  .menu-host {
+    position: relative;
+  }
+  [role='menu'] {
+    position: absolute;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    z-index: 2;
+  }
+</style>

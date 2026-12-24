@@ -19,6 +19,11 @@ const SWITCHES: &[(&str, bool)] = &[
     ("knowledge-agents", cfg!(feature = "knowledge-agents")),
     // spec: ordin-desktop/components/OrdinDesktop#DSK-MIN-1
     ("minutes", cfg!(feature = "minutes")),
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-1
+    ("register", cfg!(feature = "register")),
+    // The remote team modules: only a team-profile server answers them, so no desktop build does.
+    // spec: ordin-desktop/components/ServiceApi#SVC-TS-1
+    ("team-workspace", false),
 ];
 
 /// Whether this build has the build switch `switch` (a key of `GROUPS_BY_SWITCH`).

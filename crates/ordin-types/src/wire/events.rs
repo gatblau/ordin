@@ -36,6 +36,7 @@ pub enum EventKind {
     PlaceChanged,            // amended 2026-02-28, ServiceApi.md SVC-FO-7 (2C W-FO-3)
     ConversationHeldChanged, // amended 2026-12-14, ServiceApi.md SVC-AB-3
     MemoryAlert,             // amended 2026-12-17, ServiceApi.md SVC-MW-1
+    TeamRevision,            // ServerConnector.md SC-TS-3
 }
 
 impl EventKind {
@@ -69,6 +70,7 @@ impl EventKind {
             EventKind::PlaceChanged => "place_changed",
             EventKind::ConversationHeldChanged => "conversation_held_changed",
             EventKind::MemoryAlert => "memory_alert",
+            EventKind::TeamRevision => "team_revision",
         }
     }
 
@@ -102,6 +104,7 @@ impl EventKind {
             "place_changed" => Some(EventKind::PlaceChanged),
             "conversation_held_changed" => Some(EventKind::ConversationHeldChanged),
             "memory_alert" => Some(EventKind::MemoryAlert),
+            "team_revision" => Some(EventKind::TeamRevision),
             _ => None,
         }
     }

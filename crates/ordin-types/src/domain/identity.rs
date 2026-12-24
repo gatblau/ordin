@@ -314,6 +314,8 @@ pub struct ServerProfile {
 pub enum ServerProfileKind {
     Personal,
     Agent,
+    // spec: ordin-desktop/components/SharedTypes#ST-TS-1
+    Team,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

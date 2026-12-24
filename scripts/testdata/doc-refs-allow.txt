@@ -49,3 +49,6 @@ memory/src/api/envelope.rs | HTTP edge response envelope, removed with the stand
 memory/src/api/health.rs | HTTP edge health routes, removed with the standalone service (memory ADR-023)
 memory/src/api/openapi.rs | HTTP edge OpenAPI document, removed with the standalone service (memory ADR-023)
 memory/src/api/v1.rs | HTTP edge routes, removed with the standalone service (memory ADR-023)
+crates/ordin-register | Register Service crate named by Playbook §7.23 step 2 ahead of the build (ADR-150); remove when that step creates it
+crates/ordin-register-runtime | Register Runtime crate named by Playbook §7.23 step 7 ahead of the build (ADR-150); remove when that step creates it
+crates/ordin-team-server | Team Server crate named by Playbook §7.23 step 5 ahead of the build (ADR-150); remove when that step creates it

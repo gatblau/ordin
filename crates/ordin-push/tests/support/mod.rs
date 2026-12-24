@@ -772,7 +772,7 @@ impl Stack {
             Some(maker) => {
                 install_maker(&data, &pool, maker).await;
                 ProfileMode::Read {
-                    pool: pool.clone(),
+                    pool: pool.clone().into(),
                     data_root: data.clone(),
                     http: reqwest::Client::builder()
                         .no_proxy()
@@ -847,10 +847,12 @@ impl Stack {
         let gateway = MockServer::start().await;
         let key_file = dir.path().join("secrets.key");
         std::fs::write(&key_file, STANDARD.encode([7u8; 32])).expect("key file");
-        let seeding =
-            IdentityService::new(identity_config(dir.path(), &key_file), Some(pool.clone()))
-                .await
-                .expect("identity");
+        let seeding = IdentityService::new(
+            identity_config(dir.path(), &key_file),
+            Some(pool.clone().into()),
+        )
+        .await
+        .expect("identity");
         seed(
             &pool,
             &seeding,
@@ -870,9 +872,12 @@ impl Stack {
         seed(&pool, &seeding, "github", "github.com", &[]).await;
         drop(seeding);
         let identity = Arc::new(
-            IdentityService::new(identity_config(dir.path(), &key_file), Some(pool.clone()))
-                .await
-                .expect("identity with the sign-ins"),
+            IdentityService::new(
+                identity_config(dir.path(), &key_file),
+                Some(pool.clone().into()),
+            )
+            .await
+            .expect("identity with the sign-ins"),
         );
         let sharepoint = Arc::new(
             SharePointAdapter::new(SharePointDeps {

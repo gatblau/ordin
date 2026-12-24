@@ -226,6 +226,11 @@ describe('icons — the whole window', () => {
       // accessible name and tooltip (SM-AU-3, UX-A14 as amended in 0.72.0; Approved by the user 2026-02-26).
       // spec: ordin-desktop/components/ScreensModule#SM-AU-3
       'src/lib/views/principles/PrinciplesScreen.svelte',
+      // The register screen's ⋯ (SM-RG-1) and the element card's ⋯ (SM-RG-7); Approved by the user 2026-12-22.
+      // spec: ordin-desktop/components/ScreensModule#SM-RG-1
+      // spec: ordin-desktop/components/ScreensModule#SM-RG-7
+      'src/lib/views/register/RegisterScreen.svelte',
+      'src/lib/views/register/ElementCard.svelte',
     ]);
     const offenders: string[] = [];
     let seen = 0;

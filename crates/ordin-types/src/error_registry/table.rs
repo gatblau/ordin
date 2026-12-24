@@ -5,7 +5,7 @@
 use super::RegistryEntry;
 
 #[rustfmt::skip]
-pub(super) static REGISTRY: [RegistryEntry; 2256] = [
+pub(super) static REGISTRY: [RegistryEntry; 2292] = [
     RegistryEntry { code: "ADRAFT_BRANCH_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-branch-invalid" },
     RegistryEntry { code: "ADRAFT_LIST_TOO_LONG", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-list-too-long" },
     RegistryEntry { code: "ADRAFT_NAME_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-name-invalid" },
@@ -1568,6 +1568,29 @@ pub(super) static REGISTRY: [RegistryEntry; 2256] = [
     RegistryEntry { code: "REUSE_EXPIRY_INVALID", owner_crate: "ordin-usage-planner", http_status: Some(200), retryable: false, sentence_id: "reuse-expiry-invalid" },
     RegistryEntry { code: "REUSE_INPUT_NEWER", owner_crate: "ordin-usage-planner", http_status: Some(200), retryable: false, sentence_id: "reuse-input-newer" },
     RegistryEntry { code: "REUSE_REQUEST_INVALID", owner_crate: "ordin-usage-planner", http_status: Some(200), retryable: false, sentence_id: "reuse-request-invalid" },
+    RegistryEntry { code: "RGS_CONFLICTS_UNRESOLVED", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-conflicts-unresolved" },
+    RegistryEntry { code: "RGS_CORE_FIELD_NOT_FOR_TYPE", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-core-field-not-for-type" },
+    RegistryEntry { code: "RGS_CORE_FIELD_VALUE", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-core-field-value" },
+    RegistryEntry { code: "RGS_DATE_RANGE", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-date-range" },
+    RegistryEntry { code: "RGS_FIELD_KIND", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-field-kind" },
+    RegistryEntry { code: "RGS_FILTER_FIELD_UNKNOWN", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-filter-field-unknown" },
+    RegistryEntry { code: "RGS_FILTER_OPERATOR", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-filter-operator" },
+    RegistryEntry { code: "RGS_NOT_CONNECTED", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-not-connected" },
+    RegistryEntry { code: "RGS_NOT_FOUND", owner_crate: "ordin-register", http_status: Some(404), retryable: false, sentence_id: "rgs-not-found" },
+    RegistryEntry { code: "RGS_PARENT_LOOP", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-parent-loop" },
+    RegistryEntry { code: "RGS_PARENT_NOT_ALLOWED", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-parent-not-allowed" },
+    RegistryEntry { code: "RGS_PERMISSION", owner_crate: "ordin-register", http_status: Some(403), retryable: false, sentence_id: "rgs-permission" },
+    RegistryEntry { code: "RGS_RELATION_CARDINALITY", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-relation-cardinality" },
+    RegistryEntry { code: "RGS_RELATION_NOT_ALLOWED", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-relation-not-allowed" },
+    RegistryEntry { code: "RGS_REPORT_PARAM", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-report-param" },
+    RegistryEntry { code: "RGS_RESOLVE_INCOMPLETE", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-resolve-incomplete" },
+    RegistryEntry { code: "RGS_ROLE_REFUSED", owner_crate: "ordin-register", http_status: Some(403), retryable: false, sentence_id: "rgs-role-refused" },
+    RegistryEntry { code: "RGS_STATE_TRANSITION", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-state-transition" },
+    RegistryEntry { code: "RGS_STORE", owner_crate: "ordin-register", http_status: Some(500), retryable: true, sentence_id: "rgs-store" },
+    RegistryEntry { code: "RGS_UNKNOWN_FIELD", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-unknown-field" },
+    RegistryEntry { code: "RGS_UNKNOWN_TYPE", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-unknown-type" },
+    RegistryEntry { code: "RGS_VALIDITY", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-validity" },
+    RegistryEntry { code: "RGS_VERSION_STALE", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-version-stale" },
     RegistryEntry { code: "ROUND_DECISION_INVALID", owner_crate: "ordin-crew-orchestrator", http_status: Some(200), retryable: false, sentence_id: "round-decision-invalid" },
     RegistryEntry { code: "ROUND_IMMUTABLE", owner_crate: "ordin-crew-orchestrator", http_status: Some(200), retryable: false, sentence_id: "round-immutable" },
     RegistryEntry { code: "ROUND_NUMBER_GAP", owner_crate: "ordin-crew-orchestrator", http_status: Some(200), retryable: false, sentence_id: "round-number-gap" },
@@ -2125,6 +2148,19 @@ pub(super) static REGISTRY: [RegistryEntry; 2256] = [
     RegistryEntry { code: "TRX_NO_SPACE", owner_crate: "ordin-dictation", http_status: Some(200), retryable: false, sentence_id: "trx-no-space" },
     RegistryEntry { code: "TRX_TRANSCRIPT_EMPTY", owner_crate: "ordin-dictation", http_status: Some(200), retryable: false, sentence_id: "trx-transcript-empty" },
     RegistryEntry { code: "TRX_TRANSCRIPT_MALFORMED", owner_crate: "ordin-dictation", http_status: Some(200), retryable: false, sentence_id: "trx-transcript-malformed" },
+    RegistryEntry { code: "TSRV_CHANGE_SET_TOO_LARGE", owner_crate: "ordin-team-server", http_status: Some(413), retryable: false, sentence_id: "tsrv-change-set-too-large" },
+    RegistryEntry { code: "TSRV_DATABASE_NOT_SET", owner_crate: "ordin-team-server", http_status: None, retryable: false, sentence_id: "tsrv-database-not-set" },
+    RegistryEntry { code: "TSRV_FILE_HASH", owner_crate: "ordin-team-server", http_status: Some(400), retryable: false, sentence_id: "tsrv-file-hash" },
+    RegistryEntry { code: "TSRV_FILE_MISSING", owner_crate: "ordin-team-server", http_status: Some(409), retryable: false, sentence_id: "tsrv-file-missing" },
+    RegistryEntry { code: "TSRV_FILE_TOO_LARGE", owner_crate: "ordin-team-server", http_status: Some(413), retryable: false, sentence_id: "tsrv-file-too-large" },
+    RegistryEntry { code: "TSRV_FUNCTION_OFF", owner_crate: "ordin-team-server", http_status: Some(409), retryable: false, sentence_id: "tsrv-function-off" },
+    RegistryEntry { code: "TSRV_INVITATION_LAPSED", owner_crate: "ordin-team-server", http_status: Some(410), retryable: false, sentence_id: "tsrv-invitation-lapsed" },
+    RegistryEntry { code: "TSRV_LAST_OWNER", owner_crate: "ordin-team-server", http_status: Some(409), retryable: false, sentence_id: "tsrv-last-owner" },
+    RegistryEntry { code: "TSRV_NOT_A_MEMBER", owner_crate: "ordin-team-server", http_status: Some(403), retryable: false, sentence_id: "tsrv-not-a-member" },
+    RegistryEntry { code: "TSRV_PULL_TOO_OLD", owner_crate: "ordin-team-server", http_status: Some(410), retryable: false, sentence_id: "tsrv-pull-too-old" },
+    RegistryEntry { code: "TSRV_ROLE_REFUSED", owner_crate: "ordin-team-server", http_status: Some(403), retryable: false, sentence_id: "tsrv-role-refused" },
+    RegistryEntry { code: "TSRV_STORE", owner_crate: "ordin-team-server", http_status: Some(503), retryable: true, sentence_id: "tsrv-store" },
+    RegistryEntry { code: "TSRV_WORKSPACE_MOVED", owner_crate: "ordin-team-server", http_status: Some(409), retryable: false, sentence_id: "tsrv-workspace-moved" },
     RegistryEntry { code: "TS_NOT_RFC3339_MS_UTC", owner_crate: "ordin-types", http_status: Some(200), retryable: false, sentence_id: "ts-not-rfc3339-ms-utc" },
     RegistryEntry { code: "UI_BACKEND_UNKNOWN", owner_crate: "@ordin/screens", http_status: None, retryable: false, sentence_id: "ui-backend-unknown" },
     RegistryEntry { code: "UI_BLOCK_KIND_UNKNOWN", owner_crate: "@ordin/screens", http_status: Some(200), retryable: false, sentence_id: "ui-block-kind-unknown" },
@@ -2266,7 +2302,7 @@ pub(super) static REGISTRY: [RegistryEntry; 2256] = [
 
 /// Each prefix (without the underscore) with the crates that own it, sorted by prefix.
 #[rustfmt::skip]
-pub(super) static PREFIX_OWNERS: [(&str, &[&str]); 141] = [
+pub(super) static PREFIX_OWNERS: [(&str, &[&str]); 143] = [
     ("ADRAFT", &["ordin-authoring"]),
     ("AFM", &["ordin-agent-folders"]),
     ("AGI", &["ordin-package-catalogue"]),
@@ -2363,6 +2399,7 @@ pub(super) static PREFIX_OWNERS: [(&str, &[&str]); 141] = [
     ("REPORT", &["ordin-journal"]),
     ("RES", &["ordin-resolver"]),
     ("REUSE", &["ordin-usage-planner"]),
+    ("RGS", &["ordin-register"]),
     ("ROUND", &["ordin-crew-orchestrator"]),
     ("RREC", &["ordin-run-queue"]),
     ("RSTEP", &["ordin-journal"]),
@@ -2398,6 +2435,7 @@ pub(super) static PREFIX_OWNERS: [(&str, &[&str]); 141] = [
     ("TRIG", &["ordin-triggers"]),
     ("TRX", &["ordin-dictation"]),
     ("TS", &["ordin-types"]),
+    ("TSRV", &["ordin-team-server"]),
     ("UI", &["@ordin/screens"]),
     ("USAGE", &["ordin-usage-planner"]),
     ("VOCAB", &["ordin-catalogue", "ordin-authoring"]),

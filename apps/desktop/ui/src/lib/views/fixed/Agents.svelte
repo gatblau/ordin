@@ -31,6 +31,7 @@
   import { AgentPage } from './agent-page.svelte';
   import CheckItPanel from './CheckItPanel.svelte';
   import FolderAccess from './FolderAccess.svelte';
+  import RegisterAccess from '../register/RegisterAccess.svelte';
   import { readLinksCode } from './links-code';
   import { appOrNull } from './util';
 
@@ -192,6 +193,11 @@
 
     {#if workspaceId !== null && page.agent !== null}
       <FolderAccess {backend} {workspaceId} agents={[{ id: page.agentInstanceId, name }]} {links} by="folder" />
+      <!-- spec: ordin-desktop/components/ScreensModule#SM-RG-4
+      -->
+      {#if answers(backend, 'register.set_access')}
+        <RegisterAccess handle={backend.handle} {workspaceId} agentInstanceId={page.agentInstanceId} />
+      {/if}
       <CheckItPanel {backend} {workspaceId} subjectName={name} subject={{ kind: 'installed', agentInstanceId: page.agentInstanceId }} />
     {/if}
   </section>

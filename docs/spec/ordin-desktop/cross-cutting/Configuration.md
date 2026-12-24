@@ -680,3 +680,18 @@ Re-checked on January 2026 against the current component specs. All five are res
 ## Gaps
 
 None.
+
+## Amendment 2026-12-22 — Team profile configuration (CFG-TS-1) (ADR-150; Approved)
+
+> Approved by the user 2026-12-22. derivedFromHld: 0.99.21. ADR-150 (decision 127).
+
+| Variable | Type | Default | Required | Owner | Description |
+|---|---|---|---|---|---|
+| `ORDIN_TEAM_DATABASE_URL` | string | — | yes (team profile) | Team Server | PostgreSQL URL |
+| `ORDIN_TEAM_DATABASE_URL_FILE` | path | — | no | Team Server | File holding the URL; wins over the variable |
+| `ORDIN_TEAM_RETENTION_DAYS` | u32 | 400 | no | Team Server | Replaced versions and Team activity kept (minimum 30) |
+| `ORDIN_TEAM_FILE_STORE` | path | `<data root>/team-files` | no | Team Server | Shared file store |
+| `ORDIN_TEAM_MAX_FILE_BYTES` | u64 | the Git carrier's limit | no | Team Server | Largest shared file |
+| `ORDIN_TEAM_BACKUP_DIR` | path | `<data root>/team-backups` | no | Team Server | Backups |
+
+**Gaps:** None.

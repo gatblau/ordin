@@ -805,3 +805,33 @@ Scenario: AS-DL-1 an ask makes its card while other work holds every shared conn
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-24 — The PostgreSQL store on a team server (AS-PG-1 to AS-PG-4) (ADR-150 note of 2026-12-23)
+
+> User decision 2026-12-23: the Approval Service runs on the team server's PostgreSQL database, in the pattern of RAPI-PG, OP-PG and ID-PG. Text written 2026-12-24 with the code; **approved by the user 2026-12-24**. derivedFromHld: 0.99.23. Before this amendment the service kept its rows only in SQLite, so a team server would have needed a SQLite file beside its database, which DM-RG-1 refuses.
+
+- **AS-PG-1 — one store interface, two implementations.** Every read and write of `approvals` and `approval_buttons` goes through one crate-private trait, `ApprovalStore`, with one implementation per engine. `ApprovalService::new` takes the Journal's `Datastore` as before and picks the implementation from it; no other public item changes and no caller sees the engine. The decision lane (AS-DL-1) exists on SQLite only; on PostgreSQL `request_for_decision` and `get_for_decision` use the shared pool. sqlx's any-database driver is not used.
+- **AS-PG-2 — times.** On PostgreSQL every time is cut to the millisecond before it is stored, as SQLite's text times are, so a page cursor made on either engine names one row exactly.
+- **AS-PG-3 — the PostgreSQL schema.** The PostgreSQL steps 1 and 2 of the *Data Model*, released with this module, are used unchanged, with the tables in the database's default schema. No new step is added and no schema named after the module is made: a released step is never edited, and the Journal's own tables stand in the default schema too.
+- **AS-PG-4 — tests.** Every store test runs twice, against a SQLite file and against `postgres:18.6` in testcontainers, from one shared test body per scenario.
+
+```gherkin
+Feature: Approval store on either engine (AS-PG)
+
+  Scenario: Happy path — an approval decided on PostgreSQL
+    Given the Approval Service built over a PostgreSQL Datastore
+    When a card is requested and its approve button is pressed
+    Then the approvals row is "approved" and names the person's computer
+
+  Scenario: Edge case — the desktop is unchanged
+    Given the Approval Service built over a SQLite Datastore
+    When the approval tests run
+    Then every result equals the result before this amendment
+
+  Scenario: Error path — the store cannot be read
+    Given the approvals table cannot be read on PostgreSQL
+    When a card is requested
+    Then the answer is the same store error as on SQLite and no card is returned
+```
+
+**Gaps:** None.

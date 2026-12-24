@@ -1,5 +1,7 @@
 //! The 2C wire §1 types this crate defines, copied verbatim (ServiceApi.md *Shared Context*).
 
+use ordin_types::domain::register::TeamRevision;
+use ordin_types::num::Sha256Hex;
 use ordin_types::{BackendId, CommandRequestId, RepairAction, RunId};
 use serde::{Deserialize, Serialize};
 
@@ -99,6 +101,18 @@ pub struct ServiceError {
     // spec: ordin-desktop/phase-2c-shared-types-wire#W-ER-1
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub can_start: Option<bool>,
+    // The three details are boxed, so that this error stays small in every `Result` that carries it.
+    /// The oldest team revision still held; set only with `TSRV_PULL_TOO_OLD` (2C wire W-TS-1).
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-TS-1
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oldest: Option<Box<TeamRevision>>,
+    /// Where the workspace went, as its owner stated it; set only with `TSRV_WORKSPACE_MOVED` (2C
+    /// wire W-TS-1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved_to: Option<Box<String>>,
+    /// The file the team's store does not hold; set only with `TSRV_FILE_MISSING` (2C wire W-TS-1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<Box<Sha256Hex>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -145,6 +159,9 @@ mod tests {
             reference: None,
             held_by_run: None,
             can_start: Some(true),
+            oldest: None,
+            moved_to: None,
+            sha256: None,
         };
         assert_eq!(serde_json::to_value(&error).unwrap()["can_start"], true);
         error.can_start = None;
@@ -166,6 +183,9 @@ mod tests {
             reference: None,
             held_by_run: Some(run),
             can_start: None,
+            oldest: None,
+            moved_to: None,
+            sha256: None,
         };
         let json = serde_json::to_value(&error).unwrap();
         assert_eq!(json["held_by_run"], serde_json::to_value(run).unwrap());
@@ -177,5 +197,22 @@ mod tests {
         let read: ServiceError =
             serde_json::from_value(serde_json::json!({"code": "X", "message": "m"})).unwrap();
         assert_eq!(read.held_by_run, None);
+    }
+
+    // W-TS-1: a Team Server's refusal details are sent only when set, and read back as sent.
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-TS-1
+    #[test]
+    fn the_team_servers_details_are_sent_only_when_set() {
+        let plain = serde_json::json!({"code": "X", "message": "m"});
+        let mut error: ServiceError = serde_json::from_value(plain.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&error).unwrap(), plain);
+        error.oldest = Some(Box::new(TeamRevision(7)));
+        error.moved_to = Some(Box::new("the design repository".to_owned()));
+        error.sha256 = Some(Box::new(Sha256Hex("a".repeat(64))));
+        let json = serde_json::to_value(&error).unwrap();
+        assert_eq!(json["oldest"], 7);
+        assert_eq!(json["moved_to"], "the design repository");
+        assert_eq!(json["sha256"], "a".repeat(64));
+        assert_eq!(serde_json::from_value::<ServiceError>(json).unwrap(), error);
     }
 }

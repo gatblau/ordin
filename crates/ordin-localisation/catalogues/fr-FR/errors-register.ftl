@@ -1,0 +1,24 @@
+# ordin-register, Service de registre : le registre d'architecture
+error-rgs-filter-field-unknown = Ce champ ne peut pas servir à filtrer la liste.
+error-rgs-filter-operator = Cette façon de filtrer la liste ne convient pas à ce champ.
+error-rgs-unknown-type = Ce type d'élément ne figure pas dans le registre.
+error-rgs-unknown-field = Ce champ n'a pas encore été ajouté pour ce type d'élément. Ajoutez-le d'abord.
+error-rgs-field-kind = Cette valeur ne convient pas à ce champ.
+error-rgs-relation-not-allowed = Ces deux éléments ne peuvent pas être liés de cette façon.
+error-rgs-core-field-value = Cette valeur ne fait pas partie des choix possibles pour ce champ.
+error-rgs-core-field-not-for-type = Ce type d'élément n'a pas ce champ.
+error-rgs-date-range = La date de fin ne peut pas être antérieure à la date de début.
+error-rgs-report-param = Ce rapport ne peut pas être produit avec ces paramètres.
+error-rgs-validity = La date de fin du lien ne peut pas être antérieure à sa date de début.
+error-rgs-relation-cardinality = Ce lien existe déjà, ou cet élément ne peut pas en avoir un autre de ce type.
+error-rgs-parent-not-allowed = Cet élément ne peut pas être placé sous celui-là.
+error-rgs-parent-loop = Un élément ne peut pas être placé sous une de ses propres parties.
+error-rgs-not-found = Cet élément ne figure plus dans le registre.
+error-rgs-version-stale = Cet élément a été modifié depuis que vous l'avez ouvert. Rouvrez-le pour voir la dernière version.
+error-rgs-state-transition = Cette modification ne peut pas être faite sur cet élément pour le moment.
+error-rgs-conflicts-unresolved = Certains éléments ont été modifiés par vous et par quelqu'un d'autre. Choisissez ce que vous gardez, puis publiez.
+error-rgs-resolve-incomplete = Choisissez ce que vous gardez pour chaque champ qui diffère.
+error-rgs-not-connected = Ce registre n'est pas encore partagé avec une équipe.
+error-rgs-role-refused = Vous pouvez lire le registre de cette équipe, mais pas le modifier.
+error-rgs-permission = Cet agent n'est pas autorisé à faire cela dans le registre.
+error-rgs-store = Ordin n'a pas pu enregistrer le registre sur cet ordinateur. Libérez de la place et réessayez.

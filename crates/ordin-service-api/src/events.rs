@@ -1,10 +1,12 @@
 //! The event catalogue, its decoding from the Journal's records and its transport form
 //! (ServiceApi.md *Event catalogue*; Internal Logic 6–8).
 
+use ordin_types::domain::register::{TeamFunction, TeamRevision};
 use ordin_types::domain::{
     ApprovalState, BrandPackSource, CredentialKind, CrewRunState, HarnessKind, RunState, RunStep,
     ServerConnectionState,
 };
+use ordin_types::id::TeamId;
 use ordin_types::prelude::*;
 use ordin_types::wire::knowledge_query::UnansweredSource;
 use ordin_types::wire::{ApprovalCard, StartUpReportItem, StartUpSubject};
@@ -216,6 +218,17 @@ pub enum ServiceEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         unit: Option<MemoryAlertUnit>,
     },
+    /// A team server's team has a newer revision; the modules that share with that team pull it. Sent
+    /// by the Remote API of a team-profile server only, never written to a journal: its envelope's
+    /// `seq` is the last journal sequence number received, and moves nothing (RemoteApi.md
+    /// RAPI-TS-2).
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-TS-2
+    // spec: ordin-desktop/components/ServerConnector#SC-TS-3
+    TeamRevision {
+        team_id: TeamId,
+        revision: TeamRevision,
+        function: TeamFunction,
+    },
 }
 
 /// The level `memory_alert` carries (SVC-MW-1).
@@ -361,6 +374,7 @@ impl ServiceEvent {
             ServiceEvent::PlaceChanged { .. } => EventKind::PlaceChanged,
             ServiceEvent::ConversationHeldChanged { .. } => EventKind::ConversationHeldChanged,
             ServiceEvent::MemoryAlert { .. } => EventKind::MemoryAlert,
+            ServiceEvent::TeamRevision { .. } => EventKind::TeamRevision,
         }
     }
 
@@ -368,8 +382,9 @@ impl ServiceEvent {
     /// unknown kind string → `SVC_EVENT_INVALID`.
     pub fn from_journal(kind: &str, data: Value) -> Result<ServiceEvent, EventError> {
         let parsed = EventKind::parse(kind).ok_or_else(invalid)?;
-        // Only the Remote API makes `reset`; a Journal record of that kind is a defect.
-        if parsed == EventKind::Reset {
+        // Only the Remote API makes `reset` and `team_revision`; a Journal record of either kind is a
+        // defect.
+        if matches!(parsed, EventKind::Reset | EventKind::TeamRevision) {
             return Err(invalid());
         }
         let Value::Object(mut map) = data else {

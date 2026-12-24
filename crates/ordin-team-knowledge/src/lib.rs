@@ -10,6 +10,7 @@
 //! Tables live in the Journal's datastore, module `team_knowledge` ([`TeamKnowledgeService::migrations`]).
 #![forbid(unsafe_code)]
 
+mod carrier;
 mod error;
 mod files;
 mod git;
@@ -27,6 +28,10 @@ mod text;
 #[cfg(test)]
 mod tests;
 
+pub use carrier::{
+    CarrierError, CarrierRef, CarrierRevision, CarrierStatus, Carriers, Received, ReceivedItem,
+    ShareBatch, SharedItem, SharedItemKind, TeamCarrier, WakeReason,
+};
 pub use error::{
     TeamError, ALL_CODES, TEAM_WS_AGENT_NEEDS_IT, TEAM_WS_AGENT_PACK_MISSING, TEAM_WS_AGENT_UNSAFE,
 };

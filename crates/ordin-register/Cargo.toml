@@ -1,0 +1,32 @@
+[package]
+name = "ordin-register"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ordin-types = { workspace = true }
+ordin-journal = { workspace = true }
+ordin-mcp-front = { workspace = true }
+ordin-approval = { workspace = true }
+ordin-server-connector = { workspace = true }
+# `ToolProvider` is an `#[async_trait]` trait.
+async-trait = { workspace = true }
+chrono = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+sqlx = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+# The real Journal, Approval Service and Server Connector over a SQLite file.
+ordin-identity = { workspace = true }
+rustls = { workspace = true }
+zeroize = { workspace = true }
+async-trait = { workspace = true }

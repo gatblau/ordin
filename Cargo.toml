@@ -54,6 +54,8 @@ ordin-hook-relay = { path = "crates/ordin-hook-relay" }
 ordin-crew-orchestrator = { path = "crates/ordin-crew-orchestrator" }
 ordin-sandbox = { path = "crates/ordin-sandbox" }
 ordin-memory-service = { path = "crates/ordin-memory-service" }
+ordin-register = { path = "crates/ordin-register" }
+ordin-team-server = { path = "crates/ordin-team-server" }
 ordin-craft-toolkit = { path = "crates/ordin-craft-toolkit" }
 ordin-confluence = { path = "crates/ordin-confluence" }
 ordin-projects = { path = "crates/ordin-projects" }

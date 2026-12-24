@@ -4680,3 +4680,71 @@ Feature: LeanIX sign-in commands (SVC-LX-2)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-22 — Register and team commands (SVC-RG-1, SVC-TS-1) (ADR-150; Approved)
+
+> Approved by the user 2026-12-22. The Team Knowledge Server parts stay Draft until G-TKN-1 is closed. derivedFromHld: 0.99.21. ADR-150 (decision 127).
+
+- **SVC-RG-1** A group **Register** (`RegisterService.md`) under build switch `register`. Every command is Local.
+
+| Command | Input | Result | Kind |
+|---|---|---|---|
+| `register.status` | `{}` | `RegisterStatus` | Read |
+| `register.search` | `SearchRequest` | `Page<ElementOut>` | Read |
+| `register.get` | `{ tier, id }` | `ElementDetail` | Read |
+| `register.neighbours` | `NeighboursRequest` | `NeighboursAnswer` | Read |
+| `register.history` | `{ tier, id, from?, to? }` | `HistoryAnswer` | Read |
+| `register.report` | `ReportRequest` | `ReportAnswer` | Read |
+| `register.declarations` | `{}` | `Vec<ExtraFieldDecl>` | Read |
+| `register.upsert_element` | `{ element, base? }` | `ElementOut` | Change |
+| `register.upsert_relation` | `{ relation, base? }` | `RelationOut` | Change |
+| `register.delete` | `{ id }` | `{}` | Change |
+| `register.declare_field` | `ExtraFieldDecl` | `{}` | Change |
+| `register.resolve` | `{ id, choices }` | `ElementOut` | Change |
+| `register.connect_team` | `{ backend, team_id }` | `RegisterStatus` | Change |
+| `register.publish` | `PublishRequest` | `PublishOutcome` | Change |
+| `register.pull` | `{}` | `PullOutcome` | Change |
+| `register.set_access` | `{ workspace_id, agent_instance_id, level: "read" \| "read_and_edit" \| "read_edit_and_ask_to_publish" \| null }` | `{}` | Change |
+| `register.confirm_deletion` | `{ id, confirm }` | `{}` | Change |
+
+- **SVC-TS-1** A group **Team server** under `team-workspace`: `team.carrier`, `team.move`, `team.open_from_server` (TeamCarrier.md), Local; and the remote team modules `team`, `team_sync`, `team_memory`, `register_shared`, `team_knowledge`, Remote, answered only by a team-profile backend. A build without the switch answers `SVC_NOT_IN_THIS_VERSION`. Errors are the `RGS_`, `RRT_`, `TSRV_`, `TCAR_` and `TKN_` codes of EH-RG-1.
+
+```gherkin
+Feature: Register and team commands (SVC-RG, SVC-TS)
+
+  Scenario: Happy path — register.search answers with its tier
+    When register.search is called with tier local
+    Then the answer's items carry tier "local"
+
+  Scenario: Edge case — a build without the switch
+    Given a desktop built without register
+    When register.status is called
+    Then the answer is SVC_NOT_IN_THIS_VERSION
+
+  Scenario: Error path — team.move by a member who is not an owner
+    When team.move is called
+    Then the answer is TCAR_NOT_OWNER
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 — Files through a team server (SVC-WR-1) (ADR-150)
+
+> Written 2026-12-24 with the code of the team profile, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.23. The specs gave `team_sync.put_file` and `team_sync.get_file` "bytes" without saying how bytes travel in a JSON command.
+
+- **SVC-WR-1 — file bytes.** `TeamSyncPutFileInput` is `{ team_id, sha256, bytes_b64 }` and `team_sync.get_file` answers `TeamSyncFile { bytes_b64 }`: the bytes travel in base64 inside the one JSON envelope, as those of `files.download` do. A file is at most `MAX_TEAM_FILE_BYTES` = 52,428,800 bytes (50 MiB). The body that carries one, the request of `put_file` and the reply of `get_file`, is at most `MAX_TEAM_FILE_BODY_BYTES`: the base64 length of the largest file plus 65,536 bytes for the envelope. This limit belongs to `team_sync.put_file` alone; every other command keeps the limit it had (LW-2, and 9 MiB for the text-saving commands and `team_sync.publish`).
+
+```gherkin
+Feature: Files through a team server (SVC-WR)
+
+  Scenario: Happy path — the largest file
+    Given two desktops that are members of the team "Platform"
+    When one puts a file of 52,428,800 bytes and the other gets it
+    Then the second desktop holds the same bytes
+
+  Scenario: Error path — one byte more
+    When a member puts a file of 52,428,801 bytes
+    Then the answer is TSRV_FILE_TOO_LARGE
+```
+
+**Gaps:** None.

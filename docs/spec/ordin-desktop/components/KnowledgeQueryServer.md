@@ -1,6 +1,6 @@
 # SPEC: Knowledge Query Server
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · added January 2026 (ADR-113) · amended January 2026 (ADR-115)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · added January 2026 (ADR-113) · amended January 2026 (ADR-115) · **Superseded 2026-12-22 by TeamKnowledgeServer.md (ADR-150, decision 127); kept as the record of ADR-113; not for code generation**
 > **Mode:** greenfield
 > **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-knowledge-query-server` · **Build phase:** 6 · **Programs:** A

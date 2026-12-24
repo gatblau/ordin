@@ -485,7 +485,7 @@ pub async fn profile_service(
     .expect("the cached profile row");
     OrganisationProfileService::start(
         ProfileMode::Read {
-            pool: pool.clone(),
+            pool: pool.clone().into(),
             data_root: dir.to_path_buf(),
             http: reqwest::Client::new(),
             build_defaults: InstallerSettings {

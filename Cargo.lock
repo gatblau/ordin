@@ -105,9 +105,9 @@ checksum = "e9d4ee0d472d1cd2e28c97dfa124b3d8d992e10eb0a035f33f5d12e3a177ba3b"
 
 [[package]]
 name = "ammonia"
-version = "4.2.5"
+version = "4.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b34ca49e407c06daac53f0c4debe8ff5df9cc2a4e9369d164a5d86ef8c219319"
+checksum = "46e8e86c5554732f3adf61fa85d9e5acd628c3399fce7211147b32a724532156"
 dependencies = [
  "cssparser 0.38.0",
  "html5ever 0.40.1",
@@ -1720,7 +1720,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 3.0.9",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -5931,6 +5931,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sqlx",
+ "testcontainers",
  "thiserror 1.0.69",
  "tokio",
  "tracing",
@@ -6362,6 +6363,7 @@ dependencies = [
  "ordin-package-inspector",
  "ordin-projects",
  "ordin-push",
+ "ordin-register",
  "ordin-resolver",
  "ordin-rules",
  "ordin-runtime-adapter",
@@ -6685,6 +6687,7 @@ dependencies = [
  "sha2 0.10.9",
  "sqlx",
  "subtle",
+ "testcontainers",
  "thiserror 1.0.69",
  "tokio",
  "tracing",
@@ -7065,6 +7068,8 @@ dependencies = [
 name = "ordin-organisation-profile"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
+ "chrono",
  "ed25519-dalek 3.0.0",
  "ordin-types",
  "reqwest 0.13.5",
@@ -7073,11 +7078,13 @@ dependencies = [
  "serde_path_to_error",
  "sha2 0.10.9",
  "sqlx",
+ "testcontainers",
  "thiserror 1.0.69",
  "tokio",
  "tracing",
  "tracing-subscriber",
  "url",
+ "uuid",
  "wiremock",
 ]
 
@@ -7202,6 +7209,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "ordin-register"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "ordin-approval",
+ "ordin-identity",
+ "ordin-journal",
+ "ordin-mcp-front",
+ "ordin-server-connector",
+ "ordin-types",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "thiserror 1.0.69",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+ "zeroize",
+]
+
+[[package]]
 name = "ordin-release-builder"
 version = "0.1.0"
 dependencies = [
@@ -7223,22 +7255,37 @@ dependencies = [
 name = "ordin-remote-api"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum",
  "axum-server",
  "base64 0.22.1",
+ "chrono",
+ "ed25519-dalek 3.0.0",
+ "futures",
  "ordin-approval",
  "ordin-identity",
  "ordin-journal",
  "ordin-organisation-profile",
+ "ordin-remote-api",
+ "ordin-server-connector",
  "ordin-service-api",
  "ordin-types",
  "rand 0.10.3",
+ "reqwest 0.13.5",
  "rustls",
+ "serde",
+ "serde_json",
  "sha2 0.10.9",
  "sqlx",
  "subtle",
+ "testcontainers",
+ "thiserror 1.0.69",
  "tokio",
+ "tokio-util",
  "tracing",
+ "unicode-normalization",
+ "uuid",
+ "zeroize",
 ]
 
 [[package]]
@@ -7369,7 +7416,15 @@ dependencies = [
 name = "ordin-server"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
+ "axum",
+ "axum-server",
+ "base64 0.22.1",
+ "bytes",
+ "chrono",
  "clap",
+ "ed25519-dalek 3.0.0",
+ "nix 0.31.3",
  "ordin-agent-configuration",
  "ordin-agent-folders",
  "ordin-agent-loader",
@@ -7421,6 +7476,7 @@ dependencies = [
  "ordin-run-queue",
  "ordin-runtime-adapter",
  "ordin-sandbox",
+ "ordin-server-connector",
  "ordin-service-api",
  "ordin-session-supervisor",
  "ordin-settings-store",
@@ -7430,6 +7486,7 @@ dependencies = [
  "ordin-slack-service",
  "ordin-slack-thread-adapter",
  "ordin-team-knowledge",
+ "ordin-team-server",
  "ordin-telegram-adapter",
  "ordin-telegram-service",
  "ordin-telemetry",
@@ -7437,8 +7494,23 @@ dependencies = [
  "ordin-types",
  "ordin-usage-planner",
  "ordin-workspaces",
+ "reqwest 0.13.5",
  "rpassword",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "tar",
+ "testcontainers",
+ "thiserror 1.0.69",
+ "tokio",
+ "tokio-util",
  "tracing",
+ "tracing-appender",
+ "url",
+ "uuid",
+ "zeroize",
 ]
 
 [[package]]
@@ -7476,6 +7548,7 @@ name = "ordin-service-api"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "chrono",
  "futures",
  "ordin-types",
  "schemars 1.2.3",
@@ -7657,6 +7730,39 @@ dependencies = [
  "tracing",
  "unicode-normalization",
  "uuid",
+]
+
+[[package]]
+name = "ordin-team-server"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "axum-server",
+ "base64 0.22.1",
+ "chrono",
+ "ed25519-dalek 3.0.0",
+ "ordin-approval",
+ "ordin-identity",
+ "ordin-journal",
+ "ordin-organisation-profile",
+ "ordin-remote-api",
+ "ordin-server-connector",
+ "ordin-service-api",
+ "ordin-types",
+ "reqwest 0.13.5",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "testcontainers",
+ "thiserror 1.0.69",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+ "zeroize",
 ]
 
 [[package]]

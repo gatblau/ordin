@@ -216,6 +216,9 @@ pub struct Modules {
     pub obs: Option<Arc<ordin_obs::ObsRecorder>>,
     #[cfg(feature = "minutes")]
     pub minutes: Option<Arc<ordin_minutes::MinutesService>>,
+    /// Behind `register` (DSK-RG-1).
+    #[cfg(feature = "register")]
+    pub register: Option<ordin_register::RegisterService>,
     /// Row 3.44, behind `authoring` (plan 44 FU-007).
     #[cfg(feature = "authoring")]
     pub authoring: Option<crate::hosts_authoring::AuthoringModules>,
@@ -502,7 +505,7 @@ impl ModuleRunner {
         };
         let profile = OrganisationProfileService::start(
             ProfileMode::Read {
-                pool,
+                pool: pool.into(),
                 data_root: self.data_root(),
                 http: self.inputs.http.clone(),
                 build_defaults: self.inputs.installer_defaults.clone(),
@@ -571,7 +574,7 @@ impl ModuleRunner {
                 http: self.inputs.http.clone(),
                 browser: self.inputs.browser.clone(),
             },
-            pool,
+            pool.map(Into::into),
         )
         .await
         .map_err(failed(row))?;
@@ -1563,6 +1566,25 @@ impl ModuleRunner {
         Ok(())
     }
 
+    /// DSK-RG-1: the Register Service over the Journal, the Approval Service and the Server
+    /// Connector. `start` runs at step 4.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+    #[cfg(feature = "register")]
+    fn register_row(&mut self) -> Result<(), StartError> {
+        let row = Row::Register;
+        let service = ordin_register::RegisterService::new(
+            (*self.journal(row)?).clone(),
+            earlier(&self.modules.approval, row)?,
+            earlier(&self.modules.connector, row)?,
+        )
+        .map_err(|e| StartError::ModuleFailed {
+            module: row.module(),
+            code: ordin_types::CodedError::code(&e).to_owned(),
+        })?;
+        self.modules.register = Some(service);
+        Ok(())
+    }
+
     /// Row 3.40.
     fn packages_row(&mut self) -> Result<(), StartError> {
         let row = Row::PackageCatalogue;
@@ -1805,6 +1827,11 @@ impl ModuleRunner {
                 earlier(&self.modules.authoring, Row::Authoring)?.provider
                     as Arc<dyn ordin_mcp_front::ToolProvider>,
             ),
+            #[cfg(feature = "register")]
+            Provider::Register => (
+                Row::Register,
+                earlier(&self.modules.register, Row::Register)?.tool_provider(),
+            ),
             #[allow(unreachable_patterns)]
             _ => {
                 return Err(StartError::ModuleFailed {
@@ -1932,6 +1959,8 @@ impl ModuleRunner {
                 team_knowledge: self.modules.team_knowledge.clone(),
                 #[cfg(feature = "minutes")]
                 minutes: self.modules.minutes.clone(),
+                #[cfg(feature = "register")]
+                register: self.modules.register.clone(),
                 #[cfg(feature = "authoring")]
                 authoring: self.modules.authoring.clone(),
             },
@@ -2028,6 +2057,8 @@ impl StepRunner for ModuleRunner {
                 Row::ObsRecorder => self.obs_row(),
                 #[cfg(feature = "minutes")]
                 Row::Minutes => self.minutes_row(),
+                #[cfg(feature = "register")]
+                Row::Register => self.register_row(),
                 #[cfg(feature = "authoring")]
                 Row::Authoring => self.authoring_row(),
                 Row::HomeSearch => self.home_row().await,

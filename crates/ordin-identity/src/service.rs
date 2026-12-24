@@ -10,7 +10,6 @@ use ordin_types::time::Timestamp;
 use ordin_types::CredentialId;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use sqlx::SqlitePool;
 use tokio::sync::broadcast;
 use zeroize::{Zeroize, Zeroizing};
 
@@ -22,7 +21,7 @@ use crate::secret::{
 };
 use crate::secret_file::EncryptedFile;
 use crate::sign_in::Pending;
-use crate::store::{self, kind_str, Row};
+use crate::store::{self, kind_str, CredentialPool, CredentialStore, Row};
 use crate::types::{
     AccessToken, CredentialView, PersonProfile, RefreshReport, SignInChallengeId, SignInChanged,
     SignInState,
@@ -93,7 +92,7 @@ pub(crate) struct Inner {
     pub microsoft_client_id: Option<String>,
     pub browser: Option<Arc<dyn BrowserOpener>>,
     pub http: Http,
-    pub pool: Option<SqlitePool>,
+    pub pool: Option<Arc<dyn CredentialStore>>,
     pub secrets: Arc<SecretStore>,
     /// Every active credential with its meta row (A.3), keyed by id.
     pub rows: RwLock<HashMap<CredentialId, Row>>,
@@ -153,10 +152,14 @@ pub(crate) fn credential_secret_name(kind: CredentialKind, id: CredentialId) -> 
 }
 
 impl IdentityService {
-    /// `pool` is the SQLite pool of the Journal's `Datastore`, handed over by the program because this
-    /// phase-1 crate has no Journal edge (D4, R20); None only for `AgentScaledShape`.
+    /// `pool` is the pool of the Journal's `Datastore`, SQLite or PostgreSQL, handed over by the
+    /// program because this phase-1 crate has no Journal edge (D4, R20, ID-PG-1); None only for
+    /// `AgentScaledShape`.
     // spec: ordin-desktop/components/IdentityAndCredentials#SA-RECON-01
-    pub async fn new(config: IdentityConfig, pool: Option<SqlitePool>) -> Result<Self, CredError> {
+    pub async fn new(
+        config: IdentityConfig,
+        pool: Option<CredentialPool>,
+    ) -> Result<Self, CredError> {
         check_config(&config, pool.is_some())?;
         let backend = match &config.secret_backend {
             SecretBackendConfig::OsKeychain => Backend::Keychain {
@@ -190,7 +193,7 @@ impl IdentityService {
     /// A.2–A.4 with the store already open; the unit tests enter here with their own store and client.
     pub(crate) async fn start(
         config: IdentityConfig,
-        pool: Option<SqlitePool>,
+        pool: Option<CredentialPool>,
         secrets: SecretStore,
         http: Http,
     ) -> Result<Self, CredError> {
@@ -199,8 +202,9 @@ impl IdentityService {
             backend = secrets.backend().as_str(),
             "cred.secret_store.opened"
         );
+        let pool = pool.map(store::open);
         let rows = match &pool {
-            Some(pool) => store::load_active(pool).await?,
+            Some(pool) => pool.load_active().await?,
             None => Vec::new(),
         };
         let (events, _) = broadcast::channel(EVENT_CAPACITY);
@@ -660,7 +664,7 @@ impl IdentityService {
     /// Deletes the secret, marks the row `revoked`. Idempotent on an already revoked row.
     pub async fn sign_out(&self, credential_id: CredentialId) -> Result<(), CredError> {
         let pool = self.inner.pool()?;
-        match store::state_of(pool, credential_id).await?.as_deref() {
+        match pool.state_of(credential_id).await?.as_deref() {
             None => return fail(code::NOT_FOUND),
             Some("revoked") => return Ok(()),
             Some(_) => {}
@@ -669,7 +673,7 @@ impl IdentityService {
         self.inner.revoke_at_provider(&row).await;
         let name = SecretName::new(&row.credential.keychain_ref)?;
         self.inner.secrets.delete(&name).await?;
-        store::revoke(pool, credential_id).await?;
+        pool.revoke(credential_id).await?;
         self.inner.forget(credential_id);
         self.inner.publish(&row.credential, SignInState::SignedOut);
         tracing::info!(
@@ -752,9 +756,9 @@ pub(crate) fn view(row: &Row) -> CredentialView {
 }
 
 impl Inner {
-    pub(crate) fn pool(&self) -> Result<&SqlitePool, CredError> {
+    pub(crate) fn pool(&self) -> Result<&dyn CredentialStore, CredError> {
         self.pool
-            .as_ref()
+            .as_deref()
             .ok_or_else(|| CredError::of(code::STORE_FAILED))
     }
 
@@ -837,7 +841,9 @@ impl Inner {
         refused_at: Option<Timestamp>,
         publish: bool,
     ) -> Result<(), CredError> {
-        store::mark_needs_sign_in(self.pool()?, row.credential.id, reason, refused_at).await?;
+        self.pool()?
+            .mark_needs_sign_in(row.credential.id, reason, refused_at)
+            .await?;
         let mut rows = self.rows.write().unwrap_or_else(PoisonError::into_inner);
         if let Some(stored) = rows.get_mut(&row.credential.id) {
             stored.meta.needs_sign_in = true;
@@ -955,13 +961,9 @@ impl Inner {
         }
         let next = self.write_blob(row, next).await?;
         let refreshed_at = Timestamp::now();
-        store::record_refresh(
-            self.pool()?,
-            row.credential.id,
-            next.expires_at,
-            refreshed_at,
-        )
-        .await?;
+        self.pool()?
+            .record_refresh(row.credential.id, next.expires_at, refreshed_at)
+            .await?;
         {
             let mut rows = self.rows.write().unwrap_or_else(PoisonError::into_inner);
             if let Some(stored) = rows.get_mut(&row.credential.id) {
@@ -1074,7 +1076,7 @@ impl Inner {
         let pool = self.pool()?;
         let name = SecretName::new(&row.credential.keychain_ref)?;
         self.secrets.put(&name, secret).await?;
-        if let Err(e) = store::upsert(pool, &row, is_new).await {
+        if let Err(e) = pool.upsert(&row, is_new).await {
             if is_new {
                 let _ = self.secrets.delete(&name).await;
             }

@@ -27,7 +27,10 @@ use ordin_types::error_registry::{lookup, owns_prefix};
 // Ten with authoring.add_to_my_agents (SVC-AB-8); eleven with authoring.show_run_folder (SVC-AB-10).
 // +1 after app.open_link (OrdinDesktop.md DSK-OL-1).
 const ROWS: usize = (if cfg!(feature = "minutes") { 532 } else { 512 })
-    + if cfg!(feature = "authoring") { 11 } else { 0 };
+    + if cfg!(feature = "authoring") { 11 } else { 0 }
+    // The register rows (SVC-RG-1) and the remote team modules' rows (SVC-TS-1).
+    + if cfg!(feature = "register") { 17 } else { 0 }
+    + if cfg!(feature = "team-workspace") { 13 } else { 0 };
 
 #[test]
 fn every_code_is_registered_under_this_crate() {
@@ -137,6 +140,9 @@ fn budgets_follow_the_notes() {
         others,
         (if cfg!(feature = "minutes") { 512 } else { 494 })
             + if cfg!(feature = "authoring") { 10 } else { 0 }
+            // Every register row (SVC-RG-1); every team row but the four `Transfer` ones (SVC-TS-1).
+            + if cfg!(feature = "register") { 17 } else { 0 }
+            + if cfg!(feature = "team-workspace") { 9 } else { 0 }
     );
 }
 
@@ -146,12 +152,21 @@ fn groups_by_build_switch_cover_the_catalogue() {
     let mut table: Vec<&str> = ALWAYS_ANSWERED_GROUPS.to_vec();
     table.extend(GROUPS_BY_SWITCH.iter().map(|(_, group)| *group));
     assert_eq!(ALWAYS_ANSWERED_GROUPS.len(), 39);
-    assert_eq!(GROUPS_BY_SWITCH.len(), 10);
+    // 11 with register (SVC-RG-1); 14 with team, team_sync and team_memory (SVC-TS-1).
+    assert_eq!(GROUPS_BY_SWITCH.len(), 14);
     let mut table: BTreeSet<&str> = table.into_iter().collect();
-    // 49 names (SVC-MIN-3); a build without `minutes` has no row of that group.
-    assert_eq!(table.len(), 49);
+    // 53 names; a build without `minutes`, `register` or `team-workspace` has no row of its groups.
+    assert_eq!(table.len(), 53);
     if !cfg!(feature = "minutes") {
         table.remove("minutes");
+    }
+    if !cfg!(feature = "register") {
+        table.remove("register");
+    }
+    if !cfg!(feature = "team-workspace") {
+        for group in ["team", "team_sync", "team_memory"] {
+            table.remove(group);
+        }
     }
     assert_eq!(table, modules);
 }
@@ -193,8 +208,9 @@ fn schema_lists_every_command_and_event() {
     let schema = json_schemas();
     assert_eq!(schema["x-ordin-commands"].as_array().unwrap().len(), ROWS);
     // 22, and `ordin_turn_changed` (SVC-WK-1); 25 with `place_changed` (SVC-FO-7); 26 with
-    // `conversation_held_changed` (SVC-AB-3); 27 with `memory_alert` (SVC-MW-1).
-    assert_eq!(schema["x-ordin-events"].as_array().unwrap().len(), 27);
+    // `conversation_held_changed` (SVC-AB-3); 27 with `memory_alert` (SVC-MW-1); 28 with
+    // `team_revision` (SC-TS-3).
+    assert_eq!(schema["x-ordin-events"].as_array().unwrap().len(), 28);
     for name in [
         "Block",
         "ServiceEvent",

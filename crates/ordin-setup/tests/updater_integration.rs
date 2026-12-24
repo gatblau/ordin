@@ -175,7 +175,7 @@ async fn start(
     let profile = Arc::new(
         OrganisationProfileService::start(
             ProfileMode::Read {
-                pool: store.sqlite().expect("sqlite").clone(),
+                pool: store.sqlite().expect("sqlite").clone().into(),
                 data_root: data_root.to_path_buf(),
                 http: http.clone(),
                 build_defaults: InstallerSettings {

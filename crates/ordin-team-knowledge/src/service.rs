@@ -91,6 +91,10 @@ pub struct TeamKnowledgeService {
     /// SA-TEAM-SY-04: the events the sink forwards.
     pub(crate) changes_tx: mpsc::Sender<crate::team_sync::SyncEvent>,
     changes_rx: tokio::sync::Mutex<Option<mpsc::Receiver<crate::team_sync::SyncEvent>>>,
+    /// TW-TC-1: each team workspace's carrier.
+    pub(crate) carriers: crate::carrier::Carriers,
+    /// The tip the Git carrier's last receive read, for the cycle's `to_share` check (§D step 5).
+    pub(crate) tips: Mutex<HashMap<WorkspaceId, Tip>>,
     #[cfg(test)]
     pub(crate) seams: Mutex<Seams>,
 }
@@ -200,6 +204,8 @@ impl TeamKnowledgeService {
                 (5, "team sync", include_str!("sql/sqlite_v5.sql")),
                 // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-31
                 (6, "team minutes", include_str!("sql/sqlite_v6.sql")),
+                // spec: ordin-desktop/components/TeamCarrier#team_carriers
+                (7, "team carriers", include_str!("sql/sqlite_v7.sql")),
             ],
             postgres: &[],
         }
@@ -224,9 +230,28 @@ impl TeamKnowledgeService {
             surveys: Mutex::new(HashMap::new()),
             changes_tx,
             changes_rx: tokio::sync::Mutex::new(Some(changes_rx)),
+            carriers: crate::carrier::Carriers::new(me.clone()),
+            tips: Mutex::new(HashMap::new()),
             #[cfg(test)]
             seams: Mutex::new(Seams::default()),
         })
+    }
+
+    /// The carriers of this desktop's team workspaces (TW-TC-1).
+    pub fn carriers(&self) -> &crate::carrier::Carriers {
+        &self.carriers
+    }
+
+    pub(crate) fn keep_tip(&self, ws: WorkspaceId, tip: Tip) {
+        lock(&self.tips).insert(ws, tip);
+    }
+
+    pub(crate) fn last_tip(&self, ws: WorkspaceId) -> Option<Oid> {
+        lock(&self.tips).get(&ws).and_then(|t| t.commit)
+    }
+
+    pub(crate) fn take_tip(&self, ws: WorkspaceId) -> Option<Tip> {
+        lock(&self.tips).remove(&ws)
     }
 
     pub(crate) fn pool(&self) -> Result<&SqlitePool, TeamError> {
@@ -280,6 +305,12 @@ impl TeamKnowledgeService {
                     }
                     self.check_logged(binding.workspace_id).await;
                 }
+            }
+        }
+        // TW-TC-1: the stored carriers.
+        if let Ok(pool) = self.pool() {
+            if let Err(e) = self.carriers.load(pool).await {
+                tracing::warn!(target: "ordin::team_knowledge", code = e.code, "team.carriers_unreadable");
             }
         }
         // TW-F, amended 2026-12-15: entries recorded before runs were named by what was asked.

@@ -192,6 +192,50 @@ async fn subscribe_all_receives_local_and_server_events() {
     f.cancel.cancel();
 }
 
+/// A `team_revision` reaches the program's modules, and neither a window nor the replay order.
+// spec: ordin-desktop/components/ServerConnector#SC-TS-3
+#[tokio::test]
+async fn a_team_revision_goes_to_the_modules_and_not_to_the_windows() {
+    let f = fixture_with(Options {
+        seeds: vec![Seed::new(closed_port().await, "disconnected")],
+        ..Options::default()
+    })
+    .await;
+    let mut all = f.bridge.subscribe_all();
+    let (window, _) = f.open("main", Default::default()).await;
+    f.server_event(server(), 41).await;
+    let mut team = event(server(), 41);
+    team.event = ordin_service_api::ServiceEvent::TeamRevision {
+        team_id: ordin_types::TeamId::new(),
+        revision: ordin_types::domain::register::TeamRevision(900),
+        function: ordin_types::domain::register::TeamFunction::Workspace,
+    };
+    f.server_tx
+        .send(ordin_server_connector::ServerEvent::Event {
+            backend: server(),
+            envelope: std::sync::Arc::new(team),
+        })
+        .await
+        .unwrap();
+    f.server_event(server(), 42).await;
+    let mut kinds = Vec::new();
+    for _ in 0..3 {
+        let envelope = tokio::time::timeout(Duration::from_secs(5), all.recv())
+            .await
+            .expect("in time")
+            .expect("an envelope");
+        kinds.push(envelope.event.kind().as_str());
+    }
+    assert_eq!(
+        kinds,
+        ["needs_you_changed", "team_revision", "needs_you_changed"]
+    );
+    let seen = window.wait_for(2).await;
+    let kinds: Vec<_> = seen.iter().map(|e| e["kind"].clone()).collect();
+    assert_eq!(kinds, ["needs_you_changed", "needs_you_changed"]);
+    f.cancel.cancel();
+}
+
 #[tokio::test]
 async fn the_streams_close_message_and_replacement() {
     let f = fixture().await;

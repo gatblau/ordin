@@ -4155,3 +4155,27 @@ Feature: The LeanIX sign-in window (DSK-LX-2)
 ### Gaps
 
 - **G-DSK-LX-1 — How the window reads the pass, and whether the window behaves the same on macOS and Windows.** Unverified (SA-LX-10, C-115). Candidates: the `authorization` header of the page's own requests to `/services/`; the page's own storage; a script the window runs in the page. Also unverified: whether a never-shown window loads the page and runs the organisation sign-in redirect on both system web views, and how each web view keeps one window's storage apart from the main window's and removes it. Settled by Playbook §7.22 step 1 (spike, macOS and Windows), whose outcome amends this item before §7.22 step 2. The adapter's contract does not depend on the answer.
+
+## Amendment 2026-12-22 — Register and team server wiring (DSK-RG-1) (ADR-150; Approved)
+
+> Approved by the user 2026-12-22. derivedFromHld: 0.99.21. ADR-150 (decision 127).
+
+- **DSK-RG-1** Under `register`, the desktop program constructs the Register Service after the MCP Front, the Approval Service, the Journal and the Server Connector, registers its migrations, calls `start`, adds `tool_provider()` to the MCP Front, and routes `team_revision` events for a team the register is connected to into `pull` when the register view is open (otherwise the status shows "Newer shared revision"). Under `team-workspace`, it constructs the team server carrier with the Server Connector and gives `Carriers` to the Team Knowledge Service. Shutdown stops the Register Service with the other modules, 2 s.
+
+```gherkin
+Feature: Desktop wiring (DSK-RG)
+
+  Scenario: Happy path — the register tool is offered to Ordin
+    Given a desktop built with register
+    Then Ordin's session is offered the tool register
+
+  Scenario: Edge case — a build without the switch
+    Given a desktop built without register
+    Then no register tool is offered and register.* answers SVC_NOT_IN_THIS_VERSION
+
+  Scenario: Error path — the register store fails to migrate
+    When the register migration fails
+    Then the desktop starts without the register and Diagnostics names RGS_STORE
+```
+
+**Gaps:** None.

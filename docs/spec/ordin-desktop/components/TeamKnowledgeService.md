@@ -3679,3 +3679,27 @@ Feature: Team Knowledge Service — code repositories travel by their remote add
     When W is shared
     Then no place names the team repository
 ```
+
+## Amendment 2026-12-22 — The sync cycle calls a carrier (TW-TC-1) (ADR-150; Approved)
+
+> Approved by the user 2026-12-22. derivedFromHld: 0.99.21. ADR-150 (decision 127).
+
+- **TW-TC-1** The sync cycle (`team_sync.rs`) and every share and receive path call `Carriers::for_workspace(id)` and the `TeamCarrier` trait (TeamCarrier.md) instead of the team folder's Git calls. The Git carrier carries today's code unchanged, so every TW-SY and TW rule still holds for Git-carried workspaces; the timer of ADR-141 item 3 becomes the Git carrier's `wake`. The consent card, standing consent, **Sync with the team now**, **Pause syncing** and Team activity are unchanged for both carriers.
+
+```gherkin
+Feature: Sync through a carrier (TW-TC-1)
+
+  Scenario: Happy path — the existing journeys pass behind the interface
+    Given the Git carrier behind the interface
+    Then the existing team workspace journey tests pass unchanged
+
+  Scenario: Edge case — a feed event wakes the cycle
+    Given a server-carried workspace
+    When a team_revision event arrives
+    Then the cycle receives within 1 s without waiting for a timer
+
+  Scenario: Error path — the carrier is unreachable
+    Then the batch is kept and retried at the next wake, and the status shows the last successful sync
+```
+
+**Gaps:** None.

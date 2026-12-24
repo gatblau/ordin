@@ -1680,3 +1680,70 @@ Feature: LeanIX address kept with no secret (ID-LX-5 to ID-LX-8)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-23 — The PostgreSQL store on a team server (ID-PG-1 to ID-PG-4) (ADR-150 note of 2026-12-23; Approved)
+
+> Approved by the user 2026-12-23 (plan 48, option b; a removal ends the pairing only at its last team). derivedFromHld: 0.99.23. Amends the *Data Model* sentence "No PostgreSQL variant": a team-profile server composes Identity and keeps `credentials` and `credential_meta` in the team server's PostgreSQL database. Nothing has been deployed: the PostgreSQL schema is version 1 of its own, written in the shape SQLite reaches after its step 2, with no upgrade path from SQLite and no data migration.
+
+- **ID-PG-1 — one store interface, two implementations.** Every read and write of `credentials` and `credential_meta` goes through one crate-private trait, `CredentialStore`, with two implementations, `SqliteCredentialStore` and `PostgresCredentialStore`. This crate keeps its single edge to `ordin-types`: the program passes a crate-owned enum, `CredentialPool { Sqlite(sqlx::SqlitePool), Postgres(sqlx::PgPool) }`, built from the pool inside the Journal's `Datastore`. `IdentityService::new(config, pool: Option<CredentialPool>)` replaces `Option<SqlitePool>`; `None` keeps today's meaning. Every other public item is unchanged and no caller sees the engine. Secrets stay in the secret backend of Internal Logic B on both engines; only the non-secret rows move. sqlx's any-database driver is not used.
+- **ID-PG-2 — migrations.** The crate adds `POSTGRES_MIGRATIONS` beside `SQLITE_MIGRATIONS`; the program registers `ModuleMigrations { module: MODULE_NAME, sqlite: SQLITE_MIGRATIONS, postgres: POSTGRES_MIGRATIONS }`. A later widening of the `kind` list adds one step to each engine: on PostgreSQL it is `ALTER TABLE … DROP CONSTRAINT credentials_kind_check, ADD CONSTRAINT credentials_kind_check CHECK (…)`, with no table rebuild.
+- **ID-PG-3 — the PostgreSQL schema, version 1.** Both tables in the schema `identity`:
+
+```sql
+-- identity, PostgreSQL step 1: "credentials and credential meta"
+CREATE SCHEMA identity;
+CREATE TABLE identity.credentials (
+    id            UUID PRIMARY KEY,
+    kind          TEXT NOT NULL CONSTRAINT credentials_kind_check CHECK (kind IN ('github','oidc','slack','confluence','microsoft','google',
+                     'mail_server_single_sign_on','mail_server_password','mail_server_app_password','gitlab','jira')),
+    account_label TEXT NOT NULL CHECK (char_length(account_label) BETWEEN 1 AND 254),
+    keychain_ref  TEXT NOT NULL CHECK (char_length(keychain_ref) BETWEEN 1 AND 255),
+    expires_at    TIMESTAMPTZ,
+    state         TEXT NOT NULL CHECK (state IN ('active','revoked')),
+    created_at    TIMESTAMPTZ NOT NULL,
+    refreshed_at  TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX credentials_active_kind_label ON identity.credentials (kind, account_label) WHERE state = 'active';
+CREATE TABLE identity.credential_meta (
+    credential_id   UUID PRIMARY KEY REFERENCES identity.credentials(id) ON DELETE CASCADE,
+    provider_host   TEXT NOT NULL CHECK (char_length(provider_host) BETWEEN 1 AND 255),
+    scopes          JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(scopes) = 'array'),
+    needs_sign_in   BOOLEAN NOT NULL DEFAULT FALSE,
+    refused_at      TIMESTAMPTZ,
+    last_error_code TEXT CHECK (last_error_code IS NULL OR char_length(last_error_code) <= 64),
+    display_name    TEXT CHECK (display_name IS NULL OR char_length(display_name) BETWEEN 1 AND 254)
+);
+```
+
+  The retention delete of revoked rows (SA-CRED-14) is the same statement on both engines, with the engine's own placeholder.
+- **ID-PG-4 — tests.** Every store test runs twice, against a SQLite file and against `postgres:18.6` in testcontainers, from one shared test body per scenario.
+
+```gherkin
+Feature: Identity store on either engine (ID-PG)
+
+  Scenario: Happy path — a credential saved on PostgreSQL
+    Given Identity built over CredentialPool::Postgres
+    When a GitHub token is saved for "octo"
+    Then identity.credentials holds one active row of kind "github" and the token is read back from the secret backend
+
+  Scenario: Edge case — the desktop is unchanged
+    Given Identity built over CredentialPool::Sqlite on a version-2 desktop database
+    When the identity tests run
+    Then every result equals the result before this amendment
+
+  Scenario: Error path — a duplicate active credential
+    Given an active "github" credential for "octo" on PostgreSQL
+    When a second active row for the same kind and label is written
+    Then the unique index credentials_active_kind_label refuses it and Identity answers `CRED_STORE_FAILED`
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 — The team server's program and a duplicate credential (ID-WR-1, ID-WR-2) (ADR-150)
+
+> Written 2026-12-24 with the code of the team profile, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.23. Two statements that the built service answers differently.
+
+- **ID-WR-1** A team server builds Identity with `Program::PersonalServer`; `Program` gains no variant.
+- **ID-WR-2** A second active credential of the same kind and label answers `CRED_DUPLICATE` through the service on either engine, not `CRED_STORE_FAILED` as the ID-PG scenario says. The unique index `credentials_active_kind_label` refuses a row written past the service.
+
+**Gaps:** None.

@@ -35,7 +35,10 @@ use support::*;
 // Ten with authoring.add_to_my_agents (SVC-AB-8); eleven with authoring.show_run_folder (SVC-AB-10).
 // +1 after app.open_link (OrdinDesktop.md DSK-OL-1).
 const ROWS: usize = (if cfg!(feature = "minutes") { 532 } else { 512 })
-    + if cfg!(feature = "authoring") { 11 } else { 0 };
+    + if cfg!(feature = "authoring") { 11 } else { 0 }
+    // The register rows (SVC-RG-1) and the remote team modules' rows (SVC-TS-1).
+    + if cfg!(feature = "register") { 17 } else { 0 }
+    + if cfg!(feature = "team-workspace") { 13 } else { 0 };
 
 fn approval_press() -> Value {
     json!({"card_ref": "q8Zt3VxN0pLk2mRb7sYw1A", "decision": "approve"})

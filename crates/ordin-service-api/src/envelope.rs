@@ -20,12 +20,18 @@ pub const MAX_BODY_BYTES: usize = 1024 * 1024;
 /// The largest body of `files.save_edit`, `knowledge.save_edit`, `projects.save_file`,
 /// `localisation.import_language`, `files.save_export` and `files.save_exports` (DSK-EXA-1).
 pub const MAX_TEXT_SAVE_BODY_BYTES: usize = 9 * 1024 * 1024;
+/// The largest file a team shares through its server (ServiceApi.md SVC-WR-1).
+// spec: ordin-desktop/components/ServiceApi#SVC-WR-1
+pub const MAX_TEAM_FILE_BYTES: usize = 50 * 1024 * 1024;
+/// The largest body that carries such a file, `team_sync.put_file`'s request and
+/// `team_sync.get_file`'s reply: the file in base64, and 64 KiB for the envelope around it.
+pub const MAX_TEAM_FILE_BODY_BYTES: usize = MAX_TEAM_FILE_BYTES.div_ceil(3) * 4 + 64 * 1024;
 /// The largest serialised event `data` (LW-6).
 pub use crate::events::MAX_EVENT_DATA_BYTES;
 
 /// The commands whose body may reach [`MAX_TEXT_SAVE_BODY_BYTES`] (the *body of* row, amended
 /// January 2026, ADR-109).
-const TEXT_SAVE_COMMANDS: [&str; 6] = [
+const TEXT_SAVE_COMMANDS: [&str; 7] = [
     "files.save_edit",
     "knowledge.save_edit",
     "projects.save_file",
@@ -33,7 +39,13 @@ const TEXT_SAVE_COMMANDS: [&str; 6] = [
     "files.save_export",
     // spec: ordin-desktop/components/OrdinDesktop#DSK-EXA-1
     "files.save_exports",
+    // A change set of up to 8 MiB (TeamServer.md Internal Logic 5).
+    // spec: ordin-desktop/components/ServiceApi#SVC-TS-1
+    "team_sync.publish",
 ];
+
+/// The command whose body may reach [`MAX_TEAM_FILE_BODY_BYTES`].
+const TEAM_FILE_COMMAND: &str = "team_sync.put_file";
 
 /// A transport's view of one incoming command, after the transport authenticated the caller.
 #[derive(Debug, Clone)]
@@ -150,7 +162,9 @@ pub fn accept(incoming: &Incoming<'_>) -> Result<Accepted, Refusal> {
         at,
     };
     // 1. Size.
-    let limit = if TEXT_SAVE_COMMANDS.contains(&incoming.routed_name) {
+    let limit = if incoming.routed_name == TEAM_FILE_COMMAND {
+        MAX_TEAM_FILE_BODY_BYTES
+    } else if TEXT_SAVE_COMMANDS.contains(&incoming.routed_name) {
         MAX_TEXT_SAVE_BODY_BYTES
     } else {
         MAX_BODY_BYTES
@@ -194,7 +208,24 @@ pub fn accept(incoming: &Incoming<'_>) -> Result<Accepted, Refusal> {
         None
     };
     let Some(meta) = meta else {
-        return Err(refuse(id, "SVC_COMMAND_UNKNOWN", Some("/command".into())));
+        // A command of a group whose build switch is off has no row here at all; it is answered as
+        // step 5a answers it (SVC-MIN-3, SVC-RG-1, SVC-TS-1).
+        // spec: ordin-desktop/components/ServiceApi#SVC-TS-1
+        let switched_off = is_command_name(&raw.command)
+            && raw.command == incoming.routed_name
+            && raw.command.split_once('.').is_some_and(|(module, _)| {
+                !incoming.groups.contains(&module)
+                    && catalogue::GROUPS_BY_SWITCH
+                        .iter()
+                        .any(|(_, g)| *g == module)
+                    && !catalogue::CATALOGUE.iter().any(|m| m.module == module)
+            });
+        let code = if switched_off {
+            "SVC_NOT_IN_THIS_VERSION"
+        } else {
+            "SVC_COMMAND_UNKNOWN"
+        };
+        return Err(refuse(id, code, Some("/command".into())));
     };
     // 5a. The group this build answers (SVC-RL-3, ADR-114).
     // spec: ordin-desktop/components/ServiceApi#SVC-RL-3
@@ -310,6 +341,9 @@ fn own_error(
         reference: None,
         held_by_run: None,
         can_start: None,
+        oldest: None,
+        moved_to: None,
+        sha256: None,
     }
 }
 

@@ -532,12 +532,14 @@ impl TeamKnowledgeService {
     /// The get of TW-SY-3 step 1; the caller holds the workspace's lock. A network or sign-in failure is
     /// noted, not returned (TW-SY-12).
     // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-3
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-TC-1
     pub(crate) async fn sync_get(&self, ws: WorkspaceId, cycle: bool) -> Result<(), TeamError> {
-        match self.get_now(ws).await {
-            Ok((_, tip)) => {
+        let carrier = self.carriers.for_workspace(ws)?;
+        match carrier.receive(ws, None).await {
+            Ok(_) => {
                 self.note_attempt(ws, None);
                 let mut to_share = false;
-                if cycle {
+                if let (true, Some(tip)) = (cycle, self.take_tip(ws)) {
                     match self.has_to_share(ws, &tip).await {
                         Ok(true) => to_share = true,
                         Ok(false) => {}
@@ -648,7 +650,14 @@ impl TeamKnowledgeService {
     pub(crate) async fn sync_share(&self, ws: WorkspaceId) -> Result<(), TeamError> {
         // What changes while this share is built is marked again and goes in the next share.
         self.set_dirty(ws, false);
-        match self.share_now(ws, ShareScope::All).await {
+        let carrier = self.carriers.for_workspace(ws)?;
+        let batch = crate::carrier::ShareBatch {
+            workspace_id: ws,
+            items: Vec::new(),
+            author: self.person_name().await,
+            agent: None,
+        };
+        match carrier.share(batch).await {
             Ok(_) => {
                 self.note_attempt(ws, None);
                 Ok(())

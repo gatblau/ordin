@@ -219,7 +219,7 @@ impl Env {
                     http: reqwest::Client::new(),
                     browser: None,
                 },
-                Some(store.sqlite().expect("sqlite").clone()),
+                Some(store.sqlite().expect("sqlite").clone().into()),
             )
             .await
             .expect("identity"),
@@ -860,7 +860,7 @@ async fn second_identity(data: &Path) -> Arc<IdentityService> {
                 http: reqwest::Client::new(),
                 browser: None,
             },
-            Some(store.sqlite().expect("sqlite").clone()),
+            Some(store.sqlite().expect("sqlite").clone().into()),
         )
         .await
         .expect("identity"),

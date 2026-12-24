@@ -948,7 +948,7 @@ async fn real_identity(dir: &TempDir, token_endpoint: &str) -> Arc<IdentityServi
             http: reqwest::Client::new(),
             browser: None,
         },
-        Some(pool),
+        Some(pool.into()),
     )
     .await
     .expect("identity");

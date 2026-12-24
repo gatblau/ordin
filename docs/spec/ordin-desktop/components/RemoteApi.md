@@ -371,7 +371,7 @@ Authorization: Bearer t9V2c0aQe8pXr1Lm4Nk7Hs3Dw6Fy5Gj0Bz2Ux8Ci9Ko
    3. Generate 32 bytes from `OsRng`; set the row to `paired`, `desktop_key_hash = sha256(key)`, `computer_name`, `paired_at = now`; delete its `desktop_pairing_codes` row; commit. Reload the pairing cache.
    4. Reply 200 with `PairReply { desktop_pairing_id, desktop_key: b64url(key), backend, server_name, api_version: CURRENT }`. The key is zeroised after the reply is written; it is never logged or stored.
    5. Append the journal entry `remote_api_desktop_paired` (`data` `{"desktop_pairing_id": id, "computer_name": name}`).
-   6. Wrong or expired codes reply with the same sentence ("That code didn't work. Ask for a new one from whoever runs your ordin server.") so a caller cannot tell which; only the code differs, for Diagnostics.
+   6. Wrong or expired codes reply with the same sentence ("That code didn't work. Ask for a new one from whoever runs your ordin.") so a caller cannot tell which; only the code differs, for Diagnostics.
 6. **`start_pairing()` (setup command).** `BEGIN IMMEDIATE`: clear `desktop_pairing_attempts` and its `stopped` flag (a new start by the setup command lifts a stop, ADR-096 item 5); generate a code of 8 symbols from the alphabet with `OsRng` (rejection sampling, no modulo bias); insert a `desktop_pairings` row (`pending`, `code_expires_at = now + 10 min`, all-zero hash, `last_sequence_sent = 0`, `computer_name` = `"pending"`) and a `desktop_pairing_codes` row (`sha256(code)`); commit. When a `remote_api_listening` row exists, build the pairing line with `PairingLine { host: listen IP (IPv6 in brackets), port, fingerprint, code }.format()`. Return `PairingOffer` with `display_code(code)`. The code is printed by the setup command and never stored in clear.
 7. **`POST /v1/pairing/end` and `end_pairing(id)`.** Set the row `ended`; reload the cache; close that pairing's stream (step 9.6); append the journal entry `remote_api_desktop_unpaired` (`data` `{"desktop_pairing_id": id}`). `end_pairing` with an unknown or already ended id → `UnknownPairing`.
 8. **`POST /v1/{module}/{verb}`.**
@@ -457,7 +457,7 @@ Rows in `ended` are kept for the history retention period (2D-3, default 90 days
 | Pairing body malformed | 422 | `SVC_INPUT_INVALID` | as above |
 | Pairing from an unusable Service API version | 409 | `SVC_VERSION_UNSUPPORTED` | as above; sentence names the side to update |
 | Computer name empty or over 63 characters | 422 | `DESK_NAME_INVALID` | as above |
-| Pairing code malformed or not a pending code | 403 | `DESK_CODE_INVALID` | as above; "That code didn't work. Ask for a new one from whoever runs your ordin server." |
+| Pairing code malformed or not a pending code | 403 | `DESK_CODE_INVALID` | as above; "That code didn't work. Ask for a new one from whoever runs your ordin." |
 | Pairing code expired | 403 | `DESK_CODE_EXPIRED` | as above; same sentence |
 | Five wrong codes within 10 minutes | 403 | `DESK_PAIRING_STOPPED` | as above; same sentence |
 | Ten desktops already paired | 403 | `DESK_TOO_MANY` | as above |
@@ -497,7 +497,7 @@ Feature: Remote API
     Given a pairing started at 10:02
     When a desktop posts /v1/pairing with its code at 10:13
     Then the reply is 403 with code DESK_CODE_EXPIRED
-    And the message is "That code didn't work. Ask for a new one from whoever runs your ordin server."
+    And the message is "That code didn't work. Ask for a new one from whoever runs your ordin."
 
   Scenario: Error path — five wrong codes stop pairing
     Given a pending pairing
@@ -685,3 +685,112 @@ None.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-22 — The team profile's members (RAPI-TS-1 to RAPI-TS-4) (ADR-150; Approved)
+
+> Approved by the user 2026-12-22. derivedFromHld: 0.99.21. ADR-150 (decision 127).
+
+- **RAPI-TS-1** On a team-profile server (`ServerProfileKind::Team`) the Remote API is built and serves the team modules (`team`, `team_sync`, `team_memory`, `register_shared`, `team_knowledge`) through the same single `POST /v1/{module}/{verb}` handler. `start_pairing` is also called by the Team Server for an invitation; when the pairing completes, the Remote API raises the in-process notice `paired(desktop_pairing_id, pairing_id)` the Team Server subscribes to. The personal profile is unchanged; the agent profile still builds no Remote API.
+- **RAPI-TS-2** `publish_team_event(team_id, revision, function)` sends the SSE event `team_revision` with data `{ team_id, revision, function }` to every open stream whose pairing is a member of that team, with `id:` = the team revision prefixed by the team (`<team_id>:<revision>`); `Last-Event-ID` of that form resumes per team.
+- **RAPI-TS-3** A stream carries only events of the teams its pairing belongs to; removing a membership closes that team's events on the stream within 2 s; ending the pairing closes the stream as today.
+- **RAPI-TS-4** Key checks, the 10-in-a-minute lock-out for 10 minutes, the pairing code's 10 minutes and **Disconnect this computer** are unchanged. `max_paired_desktops` defaults to 200 on a team-profile server (10 on a personal server).
+
+```gherkin
+Feature: Remote API on a team server (RAPI-TS)
+
+  Scenario: Happy path — an event reaches only members
+    Given pairings P1 in team T1 and P2 in team T2
+    When T1 publishes revision 5
+    Then P1's stream receives team_revision with id "T1:5" and P2's stream receives nothing
+
+  Scenario: Edge case — resume per team
+    Given P1 reconnects with Last-Event-ID "T1:3"
+    Then it receives T1's events from revision 4
+
+  Scenario: Error path — lock-out unchanged
+    When ten wrong keys arrive from one address within a minute
+    Then that address is refused for 10 minutes
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-23 — The PostgreSQL store on a team server (RAPI-PG-1 to RAPI-PG-5) (ADR-150 note of 2026-12-23; Approved)
+
+> Approved by the user 2026-12-23 (plan 48, option b; a removal ends the pairing only at its last team). derivedFromHld: 0.99.23. Amends the *Data Model* sentence "no PostgreSQL variant is defined": a team-profile server keeps this crate's tables in PostgreSQL, in the same database as the Team Server, so one backup holds them and a member removal is one transaction. Nothing has been deployed, so the PostgreSQL schema is version 1 of its own; there is no upgrade path from SQLite and no data migration.
+
+- **RAPI-PG-1 — one store interface, two implementations.** Every read and write of `desktop_pairings`, `desktop_pairing_codes`, `desktop_pairing_attempts` and `remote_api_listening` goes through one crate-private trait, `RemoteApiStore`, with two implementations, `SqliteRemoteApiStore` and `PostgresRemoteApiStore`. `RemoteApi::new` keeps its signature and picks the implementation from the variant of the Journal's `Datastore` (`Datastore::Sqlite` → SQLite, `Datastore::Postgres` → PostgreSQL); no caller names the engine. Behaviour, codes and timings of Internal Logic 1 to 14 are the same on both. sqlx's any-database driver is not used.
+- **RAPI-PG-2 — migrations.** `RemoteApi::migrations()` returns `ModuleMigrations { module: "remote_api", sqlite: <unchanged steps 1 and 2>, postgres: <step 1 below> }`. The program registers `remote_api` before `team_server`, because the Team Server's migration 2 refers to `remote_api.desktop_pairings` (TeamServer.md, TS-PG-1).
+- **RAPI-PG-3 — the PostgreSQL schema, version 1.** All four tables in the schema `remote_api`; identifiers are `UUID`, times `TIMESTAMPTZ`, flags `BOOLEAN`; every `CHECK` of the SQLite tables is kept:
+
+```sql
+-- remote_api, PostgreSQL step 1: "desktop pairings and listening settings"
+CREATE SCHEMA remote_api;
+CREATE TABLE remote_api.desktop_pairings (
+    id                    UUID PRIMARY KEY,
+    computer_name         TEXT NOT NULL CHECK (char_length(computer_name) BETWEEN 1 AND 63),
+    desktop_key_hash      CHAR(64) NOT NULL,
+    code_expires_at       TIMESTAMPTZ NOT NULL,
+    paired_at             TIMESTAMPTZ,
+    last_connected_at     TIMESTAMPTZ,
+    last_sequence_sent    BIGINT NOT NULL DEFAULT 0 CHECK (last_sequence_sent >= 0),
+    state                 TEXT NOT NULL CHECK (state IN ('pending','paired','ended')),
+    CHECK ((state = 'paired') = (paired_at IS NOT NULL) OR state = 'ended')
+);
+CREATE INDEX desktop_pairings_state ON remote_api.desktop_pairings (state);
+CREATE TABLE remote_api.desktop_pairing_codes (
+    desktop_pairing_id    UUID PRIMARY KEY REFERENCES remote_api.desktop_pairings(id) ON DELETE CASCADE,
+    code_hash             CHAR(64) NOT NULL UNIQUE
+);
+CREATE TABLE remote_api.desktop_pairing_attempts (
+    at                    TIMESTAMPTZ NOT NULL,
+    stopped               BOOLEAN NOT NULL DEFAULT FALSE
+);
+CREATE INDEX desktop_pairing_attempts_at ON remote_api.desktop_pairing_attempts (at);
+CREATE TABLE remote_api.remote_api_listening (
+    singleton             SMALLINT PRIMARY KEY CHECK (singleton = 1),
+    address               TEXT NOT NULL,
+    port                  INTEGER NOT NULL CHECK (port BETWEEN 1025 AND 65535),
+    certificate_chain_pem TEXT NOT NULL CHECK (char_length(certificate_chain_pem) BETWEEN 1 AND 65536),
+    fingerprint           CHAR(64) NOT NULL,
+    changed_at            TIMESTAMPTZ NOT NULL
+);
+```
+
+- **RAPI-PG-4 — ending a pairing inside a member removal.** A new public method, built only with the `team-profile` switch: `RemoteApi::end_pairing_in(&self, tx: &mut sqlx::Transaction<'_, sqlx::Postgres>, id: DesktopPairingId) -> Result<(), RemoteApiError>`. Inside the caller's transaction it sets the pairing's `state` to `'ended'` and deletes its `desktop_pairing_codes` row; it commits nothing. A pairing already `ended` is left as it is (no error); an unknown id answers `DESK_UNKNOWN`; a datastore failure answers `RAPI_DATASTORE`. After the caller commits, the 2 s key-cache reload (Internal Logic 7) refuses the key and ends the pairing's stream, as `end_pairing` does. On a SQLite datastore the method answers `RAPI_DATASTORE`; no SQLite program calls it.
+- **RAPI-PG-5 — tests.** Every test of this crate that touches the store runs twice, against a SQLite file and against `postgres:18.6` in testcontainers, from one shared test body per scenario.
+
+```gherkin
+Feature: Remote API store on either engine (RAPI-PG)
+
+  Scenario: Happy path — pairing on PostgreSQL
+    Given a Remote API built over a PostgreSQL datastore
+    When a desktop pairs with a fresh pairing line
+    Then remote_api.desktop_pairings holds one row in state "paired" and the desktop's next command is answered
+
+  Scenario: Edge case — the same suite on SQLite
+    Given a Remote API built over a SQLite datastore
+    When the pairing and key tests run
+    Then every result equals the PostgreSQL run's result
+
+  Scenario: Error path — the removal transaction fails halfway
+    Given a paired desktop P1 that is a member of team T1 only
+    When the Team Server's removal transaction calls end_pairing_in for P1 and then fails before commit
+    Then P1's pairing is still "paired", its membership of T1 is still there, and its next command is answered
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 — Seams of the event stream, pairing and limits (RAPI-WR-1 to RAPI-WR-8) (ADR-150)
+
+> Written 2026-12-24 with the code of the team profile, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.23. Each item states what the built Remote API does where the text above was silent or read differently.
+
+- **RAPI-WR-1 — how the Team Server is reached.** RAPI-TS-1 to RAPI-TS-3 need the Team Server's memberships and revisions. The Remote API declares the trait `TeamDirectory` and holds the one registered with `RemoteApi::set_team_directory(Weak<dyn TeamDirectory>)`; only the first registration counts, and the hold is weak, so the two objects make no cycle. Its methods: `paired(desktop_pairing_id, pairing_id, computer_name)`, the notice of RAPI-TS-1; `memberships() -> Vec<(DesktopPairingId, TeamId)>`; `revisions_since(team, after, limit) -> Vec<(TeamRevision, TeamFunction)>`, oldest first, asked for at most 1,000 at a time.
+- **RAPI-WR-2 — resuming from a team point.** A `Last-Event-ID` of the form `<team_id>:<revision>` carries no journal sequence. The journal part of the stream then starts at the journal's head without a `reset` frame, and only the named team is caught up from the named revision; a desktop catches up its other teams with `team_sync.pull`.
+- **RAPI-WR-3 — no random bytes.** When the operating system's random source fails while a code or a key is made, the answer is `RAPI_DATASTORE` (503, retryable). Nothing is stored.
+- **RAPI-WR-4 — the wrong-code sentence.** The sentence of Internal Logic 5.6 reads "That code didn't work. Ask for a new one from whoever runs your ordin.", as the error-sentence rule EH-SEN-2 requires.
+- **RAPI-WR-5 — replay and stream ends.** The replay cache of Internal Logic 8.4 holds the reply of every `Effect::Change` command, `approval.decide` included. A pairing's end reaches its open stream through the pairing cache's reload every 2 s (step 3.1), not through a check on each frame. The event `rapi.stream_lagging`, at `info`, belongs to the *Observability* list.
+- **RAPI-WR-6 — body limits.** 1 MiB; 9 MiB for the text-saving commands and `team_sync.publish`, whose change set is at most 8 MiB; `MAX_TEAM_FILE_BODY_BYTES` for `team_sync.put_file` (ServiceApi.md SVC-WR-1).
+- **RAPI-WR-7 — after a restore.** `RemoteApi::restored_at(at)` records when the server's data was last restored from a backup. Each desktop's first stream opened after that time begins with a `reset` frame, whatever its `Last-Event-ID`, because the journal went back and counts again over sequences the desktop has seen.
+- **RAPI-WR-8 — a module's refusal.** An error object a module returns, such as `MEM_NOT_SUPPORTED`, is the reply unchanged, with HTTP 200.
+
+**Gaps:** None.
