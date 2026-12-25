@@ -16,9 +16,7 @@
   import type { RegisterStatus, SearchRequest, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import type { ScreenProps } from '../../shell/screens';
-  import { makeKey } from '../../shell/screens';
   import ErrorLine from '../ErrorLine.svelte';
-  import { appOrNull } from '../fixed/util';
   import ApplicationPortfolio from './ApplicationPortfolio.svelte';
   import ChangeSetReview from './ChangeSetReview.svelte';
   import ConnectTeamDialog from './ConnectTeamDialog.svelte';
@@ -28,7 +26,7 @@
   import ElementList from './ElementList.svelte';
   import LandscapeMap from './LandscapeMap.svelte';
   import MaturityAssessment from './MaturityAssessment.svelte';
-  import { everything, outcome, REGISTER_SCREEN, REGISTER_VIEWS } from './register-model';
+  import { everything, outcome, REGISTER_VIEWS } from './register-model';
   import RegisterMatrix from './RegisterMatrix.svelte';
   import ReportFigure from './ReportFigure.svelte';
   import RoadmapWidget from './RoadmapWidget.svelte';
@@ -38,7 +36,6 @@
   // The tab is drawn afresh for each key, so the view is fixed for the screen's life.
   // svelte-ignore state_referenced_locally
   const view = REGISTER_VIEWS.find((v) => v.view === instance) ?? null;
-  const app = appOrNull();
   // svelte-ignore state_referenced_locally
   const handle = backend.handle;
 
@@ -94,8 +91,6 @@
     }
   }
   onMount(() => {
-    // A tab opened again after a restart has only its key, so the screen gives it the view's name.
-    if (view !== null) app?.screens.retitle(makeKey(REGISTER_SCREEN, view.view), t(view.label));
     void look();
     const timer = setInterval(() => void look(), LOOK_EVERY_MS);
     return () => clearInterval(timer);

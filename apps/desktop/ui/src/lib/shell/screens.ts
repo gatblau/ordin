@@ -22,6 +22,9 @@ export interface ScreenDef {
   id: string;
   /** Message id of the tab title when the opener gives no text title. */
   titleId: string;
+  /** Title message ids of the instances that are screens of their own (`register:radar`), by instance. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-11
+  instanceTitles?: Readonly<Record<string, string>>;
   component: Component<ScreenProps>;
   /** Commands the screen sends; the screen is offered only when the backend answers every one (SM-UP-1). */
   commands?: readonly string[];
@@ -103,10 +106,11 @@ export function registeredScreens(): ScreenDef[] {
   return [...registry.values()];
 }
 
-/** The message id of a screen's title: the registered one, else the fixed one, else `null`. */
+/** The message id of a screen's title: the instance's own, else the registered one, else the fixed one, else `null`. */
 export function titleIdOf(key: string): string | null {
-  const id = parseKey(key).id;
-  return registry.get(id)?.titleId ?? FIXED_TITLES[id] ?? null;
+  const { id, instance } = parseKey(key);
+  const def = registry.get(id);
+  return (instance === null ? undefined : def?.instanceTitles?.[instance]) ?? def?.titleId ?? FIXED_TITLES[id] ?? null;
 }
 
 /** Test support: clears the registry. */

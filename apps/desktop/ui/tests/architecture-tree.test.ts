@@ -6,6 +6,8 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import ArchitectureTreeGroup from '../src/lib/shell/ArchitectureTreeGroup.svelte';
 import { APP_KEY } from '../src/lib/shell/context';
 import { ScreenAreaState } from '../src/lib/shell/screen-area.svelte';
+import '../src/lib/views/register/register';
+import { titleIdOf } from '../src/lib/shell/screens';
 import { settle } from './support/fake-backend';
 import { uid } from './support/ids';
 import { appWith, loadWindowCatalogue } from './support/ssr';
@@ -48,7 +50,9 @@ describe('Architecture in the workspace tree', () => {
     expect([...target.querySelectorAll('.tree-group button.tree-row')].map(text)).toEqual(['Inventory', 'Landscape map', 'Application portfolio', 'Matrix', 'Technology radar', 'Roadmap', 'Maturity assessment']);
     row(target, 'Technology radar').click();
     row(target, 'Roadmap').click();
-    expect(app.screens.tabs(scope)).toEqual([{ key: 'register' }, { key: 'register:radar', title: 'Technology radar' }, { key: 'register:roadmap', title: 'Roadmap' }]);
+    expect(app.screens.tabs(scope)).toEqual([{ key: 'register' }, { key: 'register:radar' }, { key: 'register:roadmap' }]);
+    // The name comes from the key, so a tab opened again after a restart has it too.
+    expect(['register', 'register:radar', 'register:roadmap', 'register:no-such-view'].map(titleIdOf)).toEqual(['register-heading', 'register-radar', 'register-roadmap', 'register-heading']);
   });
 
   // spec: ordin-desktop/components/ScreensModule#SM-RG-11

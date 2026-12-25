@@ -29,7 +29,7 @@
     open = true;
     openScreen(app, backend.id, workspaceId, REGISTER_SCREEN);
   }
-  const openView = (view: RegisterView, label: string): void => openScreen(app, backend.id, workspaceId, makeKey(REGISTER_SCREEN, view), { title: t(label) });
+  const openView = (view: RegisterView): void => openScreen(app, backend.id, workspaceId, makeKey(REGISTER_SCREEN, view));
 
   function onkeydown(event: KeyboardEvent): void {
     if (event.target !== event.currentTarget) return;
@@ -52,7 +52,7 @@
     <div role="group" class="tree-group">
       {#each REGISTER_VIEWS as v (v.view)}
         <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf">
-          <button type="button" class="tree-row leaf view" onclick={() => openView(v.view, v.label)}><span class="icon-tile"><Icon name="chart" /></span>{t(v.label)}</button>
+          <button type="button" class="tree-row leaf view" onclick={() => openView(v.view)}><span class="icon-tile"><Icon name="chart" /></span>{t(v.label)}</button>
         </div>
       {/each}
     </div>

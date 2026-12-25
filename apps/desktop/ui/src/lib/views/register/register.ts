@@ -4,12 +4,13 @@
 //
 // spec: ordin-desktop/components/ScreensModule#SM-RG-1
 import { registerScreen } from '../../shell/screens';
-import { REGISTER_READS, REGISTER_SCREEN } from './register-model';
+import { REGISTER_READS, REGISTER_SCREEN, REGISTER_VIEWS } from './register-model';
 import RegisterScreen from './RegisterScreen.svelte';
 
 registerScreen({
   id: REGISTER_SCREEN,
   titleId: 'register-heading',
+  instanceTitles: Object.fromEntries(REGISTER_VIEWS.map((v) => [v.view, v.label])),
   component: RegisterScreen,
   commands: [...REGISTER_READS],
 });
