@@ -2,7 +2,7 @@
 
 > **Mode:** draft
 > **Generated from:** inline context — the user's decisions of January 2026 (see *Decision record* below)
-> **Revision:** 0.99.16
+> **Revision:** 0.99.27
 > **Last updated:** 2026-12-14
 
 ## Summary
@@ -270,6 +270,7 @@ These are the user's decisions this draft is built on, quoted from the conversat
 127. LeanIX renewed by Ordin's own request (2026-12-21): a spike showed that reloading the LeanIX page does not renew its pass; Ordin renews with the renewal pass the page keeps, sending the renewal request itself, and writes the new pass and renewal pass back into the sign-in window's own page storage so a restart of Ordin carries on without a sign-in; nothing else keeps them; renewal continues until LeanIX refuses, and then Settings › LeanIX shows **Sign in again**; the person is told once, at the first connect, that their organisation may email them about a new app signing in; Ordin never changes the window's user agent (ADR-150, supersedes ADR-149 decisions 3 and 4 and the clause "held in memory only" of its decision 2).
 128. Architecture register and team server (2026-12-19): "LeanIX costs justify a replacement" — Ordin keeps its own architecture register, with a local draft on every desktop and a shared, published tier several Ordin instances reach; a register tool for Ordin and agents and widgets that render it; and a team server, run by the team itself, holding the team's shared workspace, memory, knowledge and register behind one sign-in, one membership list and one publish-and-pull mechanism, "used side by side to the existing shared workspace in github, if a team server is not available"; knowledge refreshed on demand, only when a source has changed. Recorded in revision 0.99.22 (ADR-151). *Amended 2026-12-22 (user decision, revision 0.99.23, DR-8 of the register design):* the register shows five planning views as standard — technology radar, roadmap, capability maturity assessment, critical dependency map and duplication heat map — from core fields that every register has.
 129. Application portfolio view and matrix report (2026-12-23): "add the application portfolio view to the register", with a matrix report with it (user, 2026-12-23). The register shows a sixth standard planning view, the application portfolio: applications placed by business fit against technical fit, each on a fixed scale of four levels (poor, insufficient, adequate, excellent; "keep four levels", user, 2026-12-23), in the quadrants invest, migrate, tolerate and eliminate. The fits are core fields of every application. A `matrix` report sets two element types against each other and backs the existing matrix widget. Recorded in revision 0.99.25 (ADR-151 note of 2026-12-23, portfolio and matrix).
+130. Knowledge pages alongside a Markdown note app (2026-12-14): on RFC 33, items 5, 1 and 2 — a committed vault proves that reading, renaming and saving leave every byte ordin does not own unchanged; embedded pages are shown in place; the page editor offers pages and headings while a link is typed; image embeds stay as written for now (ADR-152, revision 0.99.27).
 
 ## Glossary
 

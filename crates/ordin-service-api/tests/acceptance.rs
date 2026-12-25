@@ -35,7 +35,8 @@ use support::*;
 // Ten with authoring.add_to_my_agents (SVC-AB-8); eleven with authoring.show_run_folder (SVC-AB-10).
 // +1 after app.open_link (OrdinDesktop.md DSK-OL-1).
 // +8 with the LeanIX group (SVC-LX-1, SVC-LX-2).
-const ROWS: usize = (if cfg!(feature = "minutes") { 540 } else { 520 })
+// +2 with knowledge.link_targets and knowledge.page_headings (SVC-KOB-1).
+const ROWS: usize = (if cfg!(feature = "minutes") { 542 } else { 522 })
     + if cfg!(feature = "authoring") { 11 } else { 0 }
     // The register rows (SVC-RG-1) and the remote team modules' rows (SVC-TS-1).
     + if cfg!(feature = "register") { 18 } else { 0 }

@@ -227,6 +227,12 @@ export interface EditorHooks {
   onlink: () => void;
   onchange: () => void;
   onselection: () => void;
+  /** Every transaction, saying whether it changed the text (the link list while typing, SM-KN-OB-4). */
+  ontransaction?: (docChanged: boolean) => void;
+  /** A key pressed in the text; true when it was used and the editor must not act on it. */
+  onkey?: (event: KeyboardEvent) => boolean;
+  /** Attributes laid over the editable area's own (the combobox state of SM-KN-OB-7). */
+  attrs?: () => Record<string, string>;
 }
 
 /** Cmd/Ctrl+K opens the link box. */
@@ -269,14 +275,24 @@ export function createEditor(element: HTMLElement, markdown: string, hooks: Edit
       Markdown,
     ],
     editorProps: {
-      attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': hooks.label, class: 'md-surface', spellcheck: 'true' },
+      attributes: () => {
+        const extra = hooks.attrs?.() ?? {};
+        const own: Record<string, string> = { role: 'textbox', 'aria-multiline': 'true', 'aria-label': hooks.label, class: 'md-surface', spellcheck: 'true' };
+        // A combobox has no aria-multiline (SM-KN-OB-7: the editor is one while the link list is open).
+        if (extra.role === 'combobox') delete own['aria-multiline'];
+        return { ...own, ...extra };
+      },
+      handleKeyDown: (_view, event) => hooks.onkey?.(event) ?? false,
       transformPastedHTML: (html) => sanitisePastedHtml(html),
       // A pasted link that is not http(s) or mailto loses its link and keeps its words.
       transformPasted: (slice) => new Slice(pastedLinksOnly(slice.content), slice.openStart, slice.openEnd),
     },
     onUpdate: () => hooks.onchange(),
     onSelectionUpdate: () => hooks.onselection(),
-    onTransaction: () => hooks.onselection(),
+    onTransaction: ({ transaction }) => {
+      hooks.onselection();
+      hooks.ontransaction?.(transaction.docChanged);
+    },
   });
   // Text is written back escaping only what would read again as formatting (see `escapeText`).
   const manager = editor.markdown as unknown as { encodeTextForMarkdown: (text: string, node: JSONContent, parent?: JSONContent) => string; codeTypes: Set<string> } | undefined;

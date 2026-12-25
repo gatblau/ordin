@@ -15,12 +15,20 @@
   // or event handlers; links http(s) or mailto only.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-NS-4
+  //
+  // Given `links` (the knowledge page only), typing `[[` opens a list of pages under the caret (ADR-152,
+  // SM-KN-OB-4 to SM-KN-OB-7): an ARIA combobox, asked at most once every 150 ms, closed silently on an error.
+  // spec: ordin-desktop/components/ScreensModule#SM-KN-OB-4
+  // spec: ordin-desktop/components/ScreensModule#SM-KN-OB-7
   import type { Editor } from '@tiptap/core';
   import { onDestroy, onMount, tick } from 'svelte';
 
   import { t } from '../i18n/fluent';
   import Icon from '../icons/Icon.svelte';
   import type { IconName } from '../icons/sprite';
+  import { appOrNull } from '../views/fixed/util';
+  import type { HeadingView, LinkTarget } from '../service-api/types.gen';
+  import { headingRows, headingTarget, openLink as openLinkAt, targetRows, type LinkRow, type LinkSource } from './link-typing';
   import { keptReading, normaliseTypedHref } from './markdown';
   import { createEditor, getMarkdown, setMarkdown } from './setup';
 
@@ -37,8 +45,10 @@
     /** Buttons drawn at the end of the toolbar (the screen's Done and Cancel), so they stay in view while
      *  the text scrolls (amended December 2026, user decision). */
     actions?: Snippet;
+    /** The knowledge page's link list while typing (SM-KN-OB-4); absent elsewhere. */
+    links?: LinkSource;
   }
-  let { value = $bindable(''), label, placeholder = '', disabled = false, minHeight = '12rem', onchange, actions }: Props = $props();
+  let { value = $bindable(''), label, placeholder = '', disabled = false, minHeight = '12rem', onchange, actions, links }: Props = $props();
 
   type Tool = 'heading' | 'bold' | 'italic' | 'bullets' | 'numbers' | 'link' | 'quote' | 'table' | 'undo' | 'redo' | 'shortcuts';
   /** The buttons in order; `group` starts a new group (a thin line is drawn before it). */
@@ -121,10 +131,205 @@
         onchange?.(given);
       },
       onselection: () => (revision += 1),
+      ontransaction: (docChanged) => linkCheck(docChanged),
+      onkey: (event) => linkKey(event),
+      attrs: (): Record<string, string> =>
+        linkRows.length > 0 && linkShown
+          ? { role: 'combobox', 'aria-expanded': 'true', 'aria-controls': listId, 'aria-activedescendant': `${listId}-${linkActive}`, 'aria-autocomplete': 'list' }
+          : {},
     });
     editor.setEditable(!disabled);
   });
-  onDestroy(() => editor?.destroy());
+  onDestroy(() => {
+    if (linkTimer !== null) clearTimeout(linkTimer);
+    editor?.destroy();
+  });
+
+  // ---- links offered while typing (SM-KN-OB-4 to SM-KN-OB-7) --------------------------------------------
+  const app = appOrNull();
+  const listId = `md-links-${Math.random().toString(36).slice(2, 10)}`;
+  /** The list is drawn (an answer came for the open `[[`). */
+  let linkShown = $state(false);
+  let linkRows = $state.raw<LinkRow[]>([]);
+  let linkActive = $state(0);
+  let linkAnchor = $state({ top: 0, left: 0 });
+  /** The open `[[`: its position in the document, and the text typed after it. */
+  let linkStart: number | null = null;
+  let linkQuery = '';
+  /** A `[[` closed with Escape or by an error stays closed until another is typed. */
+  let linkDismissed: number | null = null;
+  /** The last answer of `knowledge.link_targets`, and the query it answered. */
+  let linkTargets: LinkTarget[] | null = null;
+  let linkAnswered: string | null = null;
+  /** Headings read while the list is open, by page (read once per page). */
+  const linkHeadings = new Map<string, HeadingView[] | 'asked'>();
+  let linkSentAt = 0;
+  let linkSent: string | null = null;
+  let linkTimer: ReturnType<typeof setTimeout> | null = null;
+  let linkSeq = 0;
+
+  function linkClose(): void {
+    const was = linkShown;
+    linkShown = false;
+    linkRows = [];
+    linkActive = 0;
+    linkStart = null;
+    linkTargets = null;
+    linkAnswered = null;
+    linkSent = null;
+    linkHeadings.clear();
+    linkSeq++;
+    if (linkTimer !== null) clearTimeout(linkTimer);
+    linkTimer = null;
+    if (was) linkAttrs();
+  }
+
+  /** The editor's combobox attributes are laid again (SM-KN-OB-7). */
+  function linkAttrs(): void {
+    editor?.view.setProps({});
+  }
+
+  /** The page part of the query: the text before `#`. */
+  const pagePart = (query: string): string => (query.includes('#') ? query.slice(0, query.indexOf('#')) : query);
+
+  /** After each transaction: is the caret inside a `[[` the person is typing? */
+  function linkCheck(docChanged: boolean): void {
+    const e = editor;
+    if (links === undefined || e === null || disabled) return;
+    const sel = e.state.selection;
+    if (!sel.empty) return linkClose();
+    const caret = sel.$from;
+    const open = caret.parent.isTextblock ? openLinkAt(caret.parent.textBetween(0, caret.parentOffset, undefined, '\n')) : null;
+    if (open === null) {
+      linkDismissed = null;
+      return linkClose();
+    }
+    const start = caret.start() + open.at;
+    if (start === linkDismissed) return linkClose();
+    // The list opens on typing, not on the caret moving into a link already written.
+    if (linkStart === null && !docChanged) return;
+    if (linkStart !== null && linkStart !== start) linkClose();
+    linkStart = start;
+    linkQuery = open.query;
+    try {
+      const at = e.view.coordsAtPos(sel.from);
+      const box = host?.getBoundingClientRect();
+      if (box !== undefined) linkAnchor = { top: at.bottom - box.top + (host?.offsetTop ?? 0), left: at.left - box.left };
+    } catch {
+      // No layout (drawn without a screen): the list stays at the editor's start.
+    }
+    linkAsk(pagePart(open.query));
+    linkDraw();
+  }
+
+  /** `knowledge.link_targets`, at most once every 150 ms; only the latest answer is drawn. */
+  function linkAsk(query: string): void {
+    if (query === linkSent || linkTimer !== null) return;
+    const wait = Math.max(0, linkSentAt + 150 - Date.now());
+    if (wait === 0) linkSend();
+    else
+      linkTimer = setTimeout(() => {
+        linkTimer = null;
+        if (linkStart !== null && pagePart(linkQuery) !== linkSent) linkSend();
+      }, wait);
+  }
+
+  function linkSend(): void {
+    const source = links;
+    if (source === undefined) return;
+    const query = pagePart(linkQuery);
+    linkSent = query;
+    linkSentAt = Date.now();
+    const mine = ++linkSeq;
+    void source.targets(query).then((rows) => {
+      if (mine !== linkSeq || linkStart === null) return;
+      if (rows === null) return linkFail();
+      linkTargets = rows;
+      linkAnswered = query;
+      linkDraw();
+    });
+  }
+
+  /** An error from either command closes the list; the typed text stays (SM-KN-OB-7). */
+  function linkFail(): void {
+    const start = linkStart;
+    linkClose();
+    linkDismissed = start;
+  }
+
+  /** The rows for the query as it stands, from the last answer. */
+  function linkDraw(): void {
+    if (linkTargets === null || linkAnswered === null) return;
+    let rows: LinkRow[];
+    const hash = linkQuery.indexOf('#');
+    if (hash < 0) rows = targetRows(linkTargets);
+    else {
+      const target = headingTarget(linkTargets, linkQuery.slice(0, hash));
+      if (target === null) rows = [];
+      else {
+        const known = linkHeadings.get(target.page_id);
+        if (known === undefined) {
+          linkHeadingsAsk(target.page_id);
+          return;
+        }
+        if (known === 'asked') return;
+        rows = headingRows(target, known, linkQuery.slice(hash + 1));
+      }
+    }
+    const changed = !linkShown || rows.length !== linkRows.length;
+    linkRows = rows;
+    linkActive = Math.min(linkActive, Math.max(0, rows.length - 1));
+    linkShown = true;
+    linkAttrs();
+    if (changed && rows.length > 0) app?.shell.announce(t('knowledge-link-count', { count: rows.length }));
+  }
+
+  function linkHeadingsAsk(pageId: string): void {
+    const source = links;
+    if (source === undefined) return;
+    linkHeadings.set(pageId, 'asked');
+    const mine = linkSeq;
+    void source.headings(pageId).then((headings) => {
+      if (mine !== linkSeq || linkStart === null) return;
+      if (headings === null) return linkFail();
+      linkHeadings.set(pageId, headings);
+      linkDraw();
+    });
+  }
+
+  /** Writes the chosen row in place of `[[` and the query; the caret is left after `]]` (SM-KN-OB-5). */
+  function linkChoose(row: LinkRow): void {
+    const e = editor;
+    const start = linkStart;
+    if (e === null || start === null) return;
+    const to = e.state.selection.from;
+    linkClose();
+    e.chain().focus().insertContentAt({ from: start, to }, { type: 'text', text: row.write }).run();
+  }
+
+  /** Up and Down move, Enter and Tab choose, Escape closes and keeps the text (SM-KN-OB-4). */
+  function linkKey(event: KeyboardEvent): boolean {
+    if (!linkShown) return false;
+    if (event.key === 'Escape') {
+      const start = linkStart;
+      linkClose();
+      linkDismissed = start;
+      return true;
+    }
+    if (linkRows.length === 0) return false;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      const n = linkRows.length;
+      linkActive = (((linkActive + (event.key === 'ArrowDown' ? 1 : -1)) % n) + n) % n;
+      linkAttrs();
+      return true;
+    }
+    if (event.key === 'Enter' || event.key === 'Tab') {
+      const row = linkRows[linkActive];
+      if (row !== undefined) linkChoose(row);
+      return true;
+    }
+    return false;
+  }
 
   $effect(() => {
     const next = value;
@@ -420,6 +625,29 @@
     </div>
   {/if}
   </div>
+  {#if linkShown}
+    <!-- SM-KN-OB-4: the pages offered while typing `[[`, under the caret. -->
+    <div class="md-links" style:inset-block-start="{linkAnchor.top}px" style:inset-inline-start="{linkAnchor.left}px">
+      {#if linkRows.length === 0}
+        <p class="md-links-none">{t('knowledge-link-none')}</p>
+      {:else}
+        <ul id={listId} role="listbox" aria-label={t('editor-link')}>
+          {#each linkRows as row, i (row.key)}
+            <li
+              id="{listId}-{i}"
+              role="option"
+              aria-selected={i === linkActive ? 'true' : 'false'}
+              style:padding-inline-start={row.level !== undefined ? `${row.level}rem` : undefined}
+              onpointerdown={(e) => {
+                e.preventDefault();
+                linkChoose(row);
+              }}
+            >{row.label}{#if row.sub}<span class="md-links-sub">{` ${row.sub}`}</span>{/if}</li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+  {/if}
   {#if editor === null}
     <!-- Until the editor starts (and when drawn on the server for a test): the words, without codes. -->
     <div class="md-host"><div class="md-surface" aria-hidden="true">{keptReading(value)}</div></div>
@@ -497,6 +725,38 @@
     block-size: 1.125rem;
     margin-inline: var(--space-04);
     background: var(--color-line-strong);
+  }
+  .md-links {
+    position: absolute;
+    z-index: 5;
+    min-inline-size: 14rem;
+    max-inline-size: 24rem;
+    padding: var(--space-04);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+  .md-links ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .md-links li {
+    padding: var(--space-04) var(--space-sm);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+  }
+  .md-links li[aria-selected='true'] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-ink);
+  }
+  .md-links-sub,
+  .md-links-none {
+    color: var(--color-text-muted);
+  }
+  .md-links-none {
+    margin: 0;
+    padding: var(--space-04) var(--space-sm);
   }
   .md-menu {
     position: absolute;

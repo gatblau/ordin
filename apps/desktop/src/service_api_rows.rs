@@ -2672,6 +2672,31 @@ macro_rules! delegate {
         obj.insert("items".to_owned(), $api.value(out)?);
         $api.restate(::serde_json::Value::Object(obj))
     }};
+    ($api:expr, $ctx:expr, $input:expr, knowledge_link_targets) => {{
+        // knowledge.link_targets: ordin-knowledge `link_targets`
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.knowledge)?;
+        let input = $input;
+        let p0 = $api.restate(input.workspace_id)?;
+        let out = m
+            .link_targets(p0, input.query, input.limit)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        let mut obj = ::serde_json::Map::new();
+        obj.insert("targets".to_owned(), $api.value(out)?);
+        $api.restate(::serde_json::Value::Object(obj))
+    }};
+    ($api:expr, $ctx:expr, $input:expr, knowledge_page_headings) => {{
+        // knowledge.page_headings: ordin-knowledge `page_headings`
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.knowledge)?;
+        let input = $input;
+        let p0 = $api.restate(input.page_id)?;
+        let out = m.page_headings(p0).await.map_err(|e| $api.module_error(e))?;
+        let mut obj = ::serde_json::Map::new();
+        obj.insert("headings".to_owned(), $api.value(out)?);
+        $api.restate(::serde_json::Value::Object(obj))
+    }};
     ($api:expr, $ctx:expr, $input:expr, memory_fact_history) => {{
         // memory.fact_history: ordin-memory-service `fact_history`
         let _ = $ctx;

@@ -866,6 +866,7 @@ impl KnowledgeService {
                 target,
                 name,
                 section,
+                embed: false,
             });
         }
         let ins: Vec<(String, String)> = sqlx::query_as(
@@ -913,6 +914,7 @@ impl KnowledgeService {
             links_out,
             links_in,
             links_truncated: 0,
+            embeds: Vec::new(),
             suggestions: Vec::new(),
             folder: summary.as_ref().and_then(|s| s.folder.clone()),
             folder_description: summary.as_ref().and_then(|s| s.folder_description.clone()),

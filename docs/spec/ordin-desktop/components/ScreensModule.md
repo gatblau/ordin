@@ -10964,3 +10964,99 @@ Feature: Application portfolio and matrix widgets (SM-RG-8 to SM-RG-10)
 - **SM-TSV-6 — moving to a repository.** The dialogue takes the address of a repository or of a folder in it. The workspace moves to the repository's default branch; a branch named in the address is not used, as `CarrierRef` holds none.
 
 **Gaps:** None.
+
+## Amendment 2026-12-14 — Embedded pages drawn in place, links offered while typing (SM-KN-OB-1 to SM-KN-OB-7) (ADR-152; UX-A112; decision 130, revision 0.99.27; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("approve, run /breakdown"). **Mode:** greenfield. **derivedFromHld:** 0.99.27. Source: RFC 33, HLD ADR-152 and UX-A112. Follows the UX guidelines (`docs/design/ordin-desktop/11-ux-guidelines.md` §4: the Knowledge screen's one main action is unchanged; §10: keyboard and screen reader). Counterparts: KnowledgeService.md KS-OB-1 to KS-OB-6 (`PageView.embeds`, `PageLinkView.embed`, `link_targets`, `page_headings`); ServiceApi.md SVC-KOB-1. Replaces item 1's "`![[target]]` is drawn as a link (no embedding)" in the amendment *Page links* (ADR-104). Every other rule of that amendment and of SM-KN-1 stays in force.
+
+### Shared Context (additions)
+
+The generated types `EmbedView`, `EmbedState`, `LinkTarget` and `HeadingView`, and the fields `PageView.embeds` and `PageLinkView.embed`. Vocabulary (11 §2): an embedded page is "from [page]"; never "embed", "transclusion", "vault" or "wiki" on screen.
+
+### Internal Logic (additions to step 9, the Knowledge screen)
+
+- **SM-KN-OB-1 An embedded page drawn in place.** In the page body, a page link whose `embed` is true and whose paired `EmbedView` (by `link_index`) has state `shown` is drawn as a block where the link stands, not inline. The block holds:
+  - a head line `knowledge-embed-from` naming the target page, with the section after `›` when one is named, and an icon button **Open the page** (`knowledge-embed-open`, `i-open`), which opens the target as a link does (at the section when one is named);
+  - the `body_markdown`, drawn by the same Markdown reader as the page (SM-KN-1), with its own `links_out` paired in body order, and its own `embeds` drawn by this rule one level in;
+  - when `truncated`, a closing line `knowledge-embed-truncated` with **Open the page**.
+
+  The block is set apart from the page's own text by an indent and a 2 px rule at its start edge in the theme's muted line colour, and carries `role="group"` with `aria-label` from `knowledge-embed-from`. An embed link that sits inside a paragraph with other text ends the paragraph before the block and starts a new one after it.
+- **SM-KN-OB-2 An embed that is not drawn.** Every other state is drawn inline, in the muted link style of SM-KN-1, with a tooltip:
+  - `missing`: as an unresolved link, `knowledge-link-missing`;
+  - `section_missing`: `knowledge-embed-section-missing`, and activating it opens the target at the top;
+  - `repeated`: `knowledge-embed-repeated`, and activating it opens the target;
+  - `too_deep` and `too_many`: `knowledge-embed-not-shown`, and activating it opens the target.
+- **SM-KN-OB-3 Images stay as written.** An image embed (`![[diagram.png]]`) is not a page link (KS-OB-3) and is drawn as its text, as today.
+- **SM-KN-OB-4 Links offered while typing.** In **Edit**, in the page body's what-you-see editor (SM-NS-4.6), typing `[[` opens a list under the caret, anchored to it. The text typed after `[[`, up to the caret, is the query: each change sends `knowledge.link_targets { workspace_id, query }` at most once every 150 ms, and only the latest answer is drawn. Each row shows `shown`, followed by the `title` in the muted style when the two differ. With no rows, the list shows `knowledge-link-none`. Up and Down move the selection, Enter and Tab choose, Escape closes the list and keeps the typed text, and a pointer press on a row chooses it. Typing `]]`, a line break, or moving the caret outside the brackets closes the list.
+- **SM-KN-OB-5 The text a choice writes.** Choosing a row replaces `[[` and the query with `[[<stem>]]` when `shown` equals `stem`, or else `[[<stem>|<shown>]]`. This is the same form SA-KLINK-05 writes, so links typed here and links rewritten on rename look alike. The caret is left after `]]`.
+- **SM-KN-OB-6 Headings after `#`.** When the text after `[[` holds `#`, the part before the `#` must equal the `stem` of a row from the last answer; that row's page is read with `knowledge.page_headings { page_id }`, once per page while the list is open. The part after the `#` filters the headings by name key prefix. Each row shows the heading text indented by its level. Choosing one writes `[[<stem>#<heading>]]`, or `[[<stem>#<heading>|<shown>]]` when `shown` differs from `stem`. A part before `#` that names no row shows `knowledge-link-none`.
+- **SM-KN-OB-7 Accessible and local.** The list follows the ARIA combobox pattern: the editor carries `aria-expanded`, `aria-controls` and `aria-activedescendant`, the list is a `listbox` and each row an `option`. The number of rows is announced through the shell's live region with `knowledge-link-count`. The list is not drawn when the backend does not answer `knowledge.link_targets`, so a server from before this amendment keeps today's editor. An error from either command closes the list silently; the typed text is kept and nothing else changes.
+
+### Message catalogue rows (en-GB, *chosen here*; localised in the de-DE, es-ES and fr-FR catalogues in the same change)
+
+| Key | en-GB |
+|---|---|
+| `knowledge-embed-from` | From { $page } |
+| `knowledge-embed-open` | Open the page |
+| `knowledge-embed-truncated` | This part is too long to show here. Open the page to read the rest. |
+| `knowledge-embed-section-missing` | { $page } has no heading called { $section } |
+| `knowledge-embed-repeated` | { $page } is already shown above |
+| `knowledge-embed-not-shown` | { $page } isn't shown here. Open it to read it. |
+| `knowledge-link-none` | No page with that name |
+| `knowledge-link-count` | { $count } pages match |
+
+### Error Table (rows added)
+
+| Condition | Behaviour |
+|---|---|
+| `knowledge.link_targets` or `knowledge.page_headings` answers an error or times out | The list closes; the typed text stays; no message is shown |
+| The backend does not answer `knowledge.link_targets` | The list is never opened; typing `[[` works as before |
+
+### Acceptance Criteria (Gherkin)
+
+```gherkin
+Feature: SM-KN-OB — embedded pages and links while typing
+
+  Scenario: Happy path — an embedded section is drawn in place
+    Given a page whose body holds "![[Supplier rates#Review cycle]]" and whose embed has state shown
+    When the page is opened
+    Then a group labelled "From Supplier rates › Review cycle" shows the section's text with an Open the page button
+
+  Scenario: Edge case — a repeated embed is drawn as a muted link
+    Given an embed with state repeated
+    When the page is opened
+    Then it is drawn inline in the muted style with the tooltip "Supplier rates is already shown above"
+
+  Scenario: Error case — an embed of a missing page
+    Given an embed with state missing
+    When the page is opened
+    Then it is drawn as an unresolved link with "No page called Nowhere"
+
+  Scenario: Happy path — choosing a page writes the link
+    Given the person is editing a page
+    When they type "[[sup" and press Enter on the row "Supplier rates"
+    Then the text reads "[[Supplier rates]]" and the caret is after it
+
+  Scenario: Happy path — choosing an other name writes the shown text
+    When they type "[[sup" and choose the row "Supplier Kestrel" for page "Kestrel"
+    Then the text reads "[[Kestrel|Supplier Kestrel]]"
+
+  Scenario: Happy path — choosing a heading
+    When they type "[[Supplier rates#rev" and choose "Review cycle"
+    Then the text reads "[[Supplier rates#Review cycle]]"
+
+  Scenario: Edge case — Escape keeps the typed text
+    When they type "[[sup" and press Escape
+    Then the list closes and the text reads "[[sup"
+
+  Scenario: Error case — the command fails
+    Given knowledge.link_targets answers an error
+    When they type "[[sup"
+    Then no list is shown and the text reads "[[sup"
+
+  Scenario: Accessibility — no violations with the list open
+    When the list is open with three rows
+    Then the automated accessibility check reports no violations
+```
+
+**Gaps:** None.

@@ -13,6 +13,13 @@
   // The open page's ⋯ menu holds Export as PDF… and Export as Word… (SM-KN-3): on this computer only, the
   // program reads the page by its id and opens the save dialog; a cancelled dialog shows nothing.
   // spec: ordin-desktop/components/ScreensModule#SM-KN-3
+  //
+  // ADR-152: a page link written as an embed whose `EmbedView` is shown is drawn in place as a block, one
+  // level in per nested embed (SM-KN-OB-1); every other embed is a muted link with a tooltip (SM-KN-OB-2).
+  // An image embed is not a page link and stays as its text (SM-KN-OB-3).
+  // spec: ordin-desktop/components/ScreensModule#SM-KN-OB-1
+  // spec: ordin-desktop/components/ScreensModule#SM-KN-OB-2
+  // spec: ordin-desktop/components/ScreensModule#SM-KN-OB-3
   import { onMount } from 'svelte';
 
   import { answers } from '../../backend/groups';
@@ -30,7 +37,8 @@
   import { TeamController } from './team.svelte';
   import { appOrNull } from './util';
   import TeamPanel from './TeamPanel.svelte';
-  import { pageBlocks, type PageInline } from './wikilinks';
+  import { embedName, pageBlocks, shownEmbed, type PageBlock, type PageInline } from './wikilinks';
+  import type { EmbedView } from '../../service-api/types.gen';
   import MermaidFigure from '../../blocks/MermaidFigure.svelte';
   import WebLink from '../../blocks/WebLink.svelte';
 
@@ -140,6 +148,23 @@
 
   /** SM-SF-18: the first 300 characters of a section. */
 
+  /** SM-KN-OB-4, SM-KN-OB-7: links offered while typing, only when the program answers `knowledge.link_targets`. */
+  const linkSource = $derived(answers(backend, 'knowledge.link_targets') ? { targets: (q: string) => c.linkTargets(q), headings: (id: string) => c.pageHeadings(id) } : undefined);
+
+  /** SM-KN-OB-2: the tooltip of an embed that is not drawn in place. */
+  function embedTip(embed: EmbedView, name: string): string {
+    const page = embed.target?.title ?? name;
+    if (embed.state === 'section_missing') return t('knowledge-embed-section-missing', { page, section: embed.section ?? '' });
+    if (embed.state === 'repeated') return t('knowledge-embed-repeated', { page });
+    return t('knowledge-embed-not-shown', { page });
+  }
+
+  /** Opens an embed's target: at the section when it names one that exists, else at the top. */
+  function openEmbed(embed: EmbedView): void {
+    if (!embed.target) return;
+    void c.open(embed.target.page_id, embed.state === 'section_missing' ? null : (embed.section ?? null));
+  }
+
   const notAdoptedReason = (reason: string): string =>
     reason === 'page_limit'
       ? t('knowledge-not-adopted-limit')
@@ -152,7 +177,12 @@
 
 {#snippet inlines(list: PageInline[])}
   {#each list as part, i (i)}
-    {#if part.kind === 'page_link'}
+    {#if part.kind === 'page_link' && shownEmbed(part)}
+      {@render embedBlock(shownEmbed(part) as EmbedView, part.link?.name ?? part.shown)}
+    {:else if part.kind === 'page_link' && part.embed && part.embed.state !== 'missing' && part.embed.target}
+      {@const embed = part.embed}
+      <button type="button" class="link muted-link" title={embedTip(embed, part.link?.name ?? part.shown)} onclick={() => openEmbed(embed)}>{part.shown}</button>
+    {:else if part.kind === 'page_link'}
       {#if part.link?.target}
         <button type="button" class="link" onclick={() => part.link && void c.openLink(part.link)}>{part.shown}</button>
       {:else}
@@ -160,6 +190,61 @@
       {/if}
     {:else if part.kind === 'web_link'}<WebLink text={part.text} target={part.target} onerror={(e) => (c.error = e)} />{:else if part.kind === 'strong'}<strong>{part.text}</strong>{:else if part.kind === 'emphasis'}<em>{part.text}</em>{:else if part.kind === 'code'}<code>{part.text}</code>{:else}{part.text}{/if}
   {/each}
+{/snippet}
+
+{#snippet blocks(list: PageBlock[])}
+  {#each list as block, b (b)}
+    {#if block.kind === 'heading'}
+      <svelte:element this={`h${Math.min(6, block.level + 2)}`}>{@render inlines(block.inlines)}</svelte:element>
+    {:else if block.kind === 'paragraph'}
+      <p>{@render inlines(block.inlines)}</p>
+    {:else if block.kind === 'list'}
+      <svelte:element this={block.ordered ? 'ol' : 'ul'}>
+        {#each block.items as item, k (k)}<li>{@render inlines(item)}</li>{/each}
+      </svelte:element>
+    {:else if block.kind === 'quote'}
+      <blockquote>{@render inlines(block.inlines)}</blockquote>
+    {:else if block.kind === 'code'}
+      <pre><code>{block.text}</code></pre>
+    {:else if block.kind === 'diagram'}
+      <MermaidFigure text={block.text} />
+    {:else if block.kind === 'table'}
+      <!-- SM-MT-5: a table scrolls sideways in its own labelled region, never the page. -->
+      <!-- A scrolling region must take focus so a keyboard can scroll it (SM-MT-5). -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="table-wrap" role="region" aria-label={t('markdown-table')} tabindex="0">
+        <table>
+          <thead>
+            <tr>{#each block.header as cell, k (k)}<th scope="col" style:text-align={block.align[k]}>{@render inlines(cell)}</th>{/each}</tr>
+          </thead>
+          <tbody>
+            {#each block.rows as row, r (r)}
+              <tr>{#each row as cell, k (k)}<td style:text-align={block.align[k]}>{@render inlines(cell)}</td>{/each}</tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {:else if block.kind === 'embed'}
+      {@render embedBlock(block.embed, block.embed.target?.title ?? '')}
+    {:else}
+      <hr />
+    {/if}
+  {/each}
+{/snippet}
+
+<!-- SM-KN-OB-1: an embedded page drawn in place, its own links and embeds drawn by the same rules. -->
+{#snippet embedBlock(embed: EmbedView, fallback: string)}
+  {@const name = embedName(embed, fallback)}
+  <div class="embed" role="group" aria-label={t('knowledge-embed-from', { page: name })}>
+    <div class="embed-head">
+      <span class="secondary">{t('knowledge-embed-from', { page: name })}</span>
+      <button type="button" class="icon-btn" aria-label={t('knowledge-embed-open')} title={t('knowledge-embed-open')} onclick={() => openEmbed(embed)}><Icon name="open" size="small" /></button>
+    </div>
+    {@render blocks(pageBlocks(embed.body_markdown ?? '', embed.links_out, c.page?.relative_path ?? '', embed.embeds))}
+    {#if embed.truncated}
+      <p class="secondary">{t('knowledge-embed-truncated')} <button type="button" class="link" onclick={() => openEmbed(embed)}>{t('knowledge-embed-open')}</button></p>
+    {/if}
+  </div>
 {/snippet}
 
 <section class="knowledge" aria-labelledby="knowledge-heading">
@@ -352,7 +437,7 @@
             <button type="submit" class="md-tool" data-default="true" aria-label={t('edit-done')} title={t('edit-done')}><Icon name="check" /></button>
             <button type="button" class="md-tool" aria-label={t('edit-cancel')} title={t('edit-cancel')} onclick={cancel}><Icon name="remove" /></button>
           {/snippet}
-          <MarkdownEditor bind:value={body} label={t('knowledge-body')} actions={editActions} />
+          <MarkdownEditor bind:value={body} label={t('knowledge-body')} actions={editActions} links={linkSource} />
         </div>
         <div id="knowledge-edit-error"><ErrorLine error={c.editError} /></div>
       </form>
@@ -362,41 +447,7 @@
     {:else}
       <!-- SM-KN-1: the body as a formatted page, never its Markdown source. -->
       <div class="page-body">
-        {#each pageBlocks(view.page.body_markdown, view.links_out, view.relative_path) as block, b (b)}
-          {#if block.kind === 'heading'}
-            <svelte:element this={`h${Math.min(6, block.level + 2)}`}>{@render inlines(block.inlines)}</svelte:element>
-          {:else if block.kind === 'paragraph'}
-            <p>{@render inlines(block.inlines)}</p>
-          {:else if block.kind === 'list'}
-            <svelte:element this={block.ordered ? 'ol' : 'ul'}>
-              {#each block.items as item, k (k)}<li>{@render inlines(item)}</li>{/each}
-            </svelte:element>
-          {:else if block.kind === 'quote'}
-            <blockquote>{@render inlines(block.inlines)}</blockquote>
-          {:else if block.kind === 'code'}
-            <pre><code>{block.text}</code></pre>
-          {:else if block.kind === 'diagram'}
-            <MermaidFigure text={block.text} />
-          {:else if block.kind === 'table'}
-            <!-- SM-MT-5: a table scrolls sideways in its own labelled region, never the page. -->
-            <!-- A scrolling region must take focus so a keyboard can scroll it (SM-MT-5). -->
-            <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-            <div class="table-wrap" role="region" aria-label={t('markdown-table')} tabindex="0">
-              <table>
-                <thead>
-                  <tr>{#each block.header as cell, k (k)}<th scope="col" style:text-align={block.align[k]}>{@render inlines(cell)}</th>{/each}</tr>
-                </thead>
-                <tbody>
-                  {#each block.rows as row, r (r)}
-                    <tr>{#each row as cell, k (k)}<td style:text-align={block.align[k]}>{@render inlines(cell)}</td>{/each}</tr>
-                  {/each}
-                </tbody>
-              </table>
-            </div>
-          {:else}
-            <hr />
-          {/if}
-        {/each}
+        {@render blocks(pageBlocks(view.page.body_markdown, view.links_out, view.relative_path, view.embeds ?? []))}
       </div>
     {/if}
 
@@ -629,5 +680,16 @@
   }
   .page-list {
     padding: 0;
+  }
+  /* SM-KN-OB-1: an embedded page is set apart by an indent and a 2 px rule at its start edge. */
+  .embed {
+    margin-block: var(--space-sm);
+    padding-inline-start: var(--space-12);
+    border-inline-start: 2px solid var(--color-line);
+  }
+  .embed-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-04);
   }
 </style>

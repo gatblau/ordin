@@ -209,6 +209,17 @@ knowledge-not-adopted-large = The file is too long to keep as a page.
 knowledge-not-adopted-header = The block at the top of the file can't be read.
 knowledge-not-adopted-other-workspace = It's a copy of a page that belongs to another workspace.
 
+## Knowledge: embedded pages and links while typing (ADR-152)
+
+knowledge-embed-from = From { $page }
+knowledge-embed-open = Open the page
+knowledge-embed-truncated = This part is too long to show here. Open the page to read the rest.
+knowledge-embed-section-missing = { $page } has no heading called { $section }
+knowledge-embed-repeated = { $page } is already shown above
+knowledge-embed-not-shown = { $page } isn't shown here. Open it to read it.
+knowledge-link-none = No page with that name
+knowledge-link-count = { $count } pages match
+
 ## Team knowledge (ADR-103, ADR-110)
 
 team-share-dialog-pick = Choose a folder in a GitHub or GitLab repository

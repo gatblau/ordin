@@ -210,6 +210,17 @@ knowledge-not-adopted-large = Die Datei ist zu lang, um sie als Seite zu überne
 knowledge-not-adopted-header = Der Block am Anfang der Datei kann nicht gelesen werden.
 knowledge-not-adopted-other-workspace = Es ist eine Kopie einer Seite, die zu einem anderen Arbeitsbereich gehört.
 
+## Knowledge: embedded pages and links while typing (ADR-152)
+
+knowledge-embed-from = Aus { $page }
+knowledge-embed-open = Seite öffnen
+knowledge-embed-truncated = Dieser Teil ist zu lang, um ihn hier zu zeigen. Öffnen Sie die Seite, um den Rest zu lesen.
+knowledge-embed-section-missing = { $page } hat keine Überschrift namens { $section }
+knowledge-embed-repeated = { $page } wird oben bereits gezeigt
+knowledge-embed-not-shown = { $page } wird hier nicht gezeigt. Öffnen Sie die Seite, um sie zu lesen.
+knowledge-link-none = Keine Seite mit diesem Namen
+knowledge-link-count = { $count } passende Seiten
+
 ## Teamwissen (ADR-103, ADR-110)
 
 team-share-dialog-pick = Einen Ordner in einem GitHub- oder GitLab-Repository auswählen

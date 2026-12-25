@@ -93,6 +93,10 @@ pub struct PageView {
     pub past_stale_after: bool,
     /// Verifiers as written, newest first, at most 20 ("Checked by …").
     pub verified: Vec<VerifiedView>,
+    // Amended 2026-12-14 (ADR-152; SVC-KOB-1). Additive: an older client ignores it.
+    /// The embeds of the body, in body order.
+    #[serde(default)]
+    pub embeds: Vec<EmbedView>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -193,6 +197,64 @@ pub struct PageLinkView {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub section: Option<String>,
+    /// ADR-152: true when the link was written as an embed (`![[…]]`). Additive (SVC-KOB-1).
+    #[serde(default)]
+    pub embed: bool,
+}
+
+// spec: ordin-desktop/components/ServiceApi#SVC-KOB-1
+/// What became of one embed (KnowledgeService.md KS-OB-1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EmbedState {
+    Shown,
+    Missing,
+    SectionMissing,
+    Repeated,
+    TooDeep,
+    TooMany,
+}
+
+/// One embed of a body, with the embedded content when shown (KS-OB-1).
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct EmbedView {
+    /// Index of this embed's link in the containing body's `links_out`.
+    pub link_index: u32,
+    pub state: EmbedState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<PageRef>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
+    /// `shown` only: the embedded body, or the named section of it, without its header.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body_markdown: Option<String>,
+    /// `shown` only: the links of `body_markdown`, in body order.
+    pub links_out: Vec<PageLinkView>,
+    /// `shown` only: the embeds of `body_markdown`, one level deeper.
+    pub embeds: Vec<EmbedView>,
+    /// True when `body_markdown` was cut at 64 KiB.
+    pub truncated: bool,
+}
+
+/// A page a link being written could point at (KS-OB-5).
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct LinkTarget {
+    pub page_id: KnowledgePageId,
+    pub title: String,
+    /// The name that matched, as written: the title or one of the page's other names.
+    pub shown: String,
+    /// The link target written for this page (SA-KLINK-05).
+    pub stem: String,
+}
+
+/// One ATX heading of a page's body (KS-OB-6).
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct HeadingView {
+    pub level: u8,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -444,6 +506,35 @@ pub struct KnowledgeListReadPagesResult {
     pub items: Vec<PageSummary>,
 }
 
+/// `knowledge.link_targets` (SVC-KOB-1): `query` 0–200 characters, `limit` 1–20.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct KnowledgeLinkTargetsInput {
+    pub workspace_id: WorkspaceId,
+    pub query: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct KnowledgeLinkTargetsResult {
+    pub targets: Vec<LinkTarget>,
+}
+
+/// `knowledge.page_headings` (SVC-KOB-1).
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct KnowledgePageHeadingsInput {
+    pub page_id: KnowledgePageId,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct KnowledgePageHeadingsResult {
+    pub headings: Vec<HeadingView>,
+}
+
 // ---- checks ----
 
 /// Title 1–200 characters and body at most 1 MiB of UTF-8 (2C `KnowledgePage`).
@@ -501,6 +592,23 @@ impl CommandInput for KnowledgeListInput {
 }
 
 impl CommandInput for KnowledgeGetInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
+}
+
+/// SVC-KOB-1: refused before the owner is called.
+const LINK_QUERY_MAX_CHARS: usize = 200;
+const LINK_TARGETS_MAX: u32 = 20;
+
+impl CommandInput for KnowledgeLinkTargetsInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::text(&self.query, 0, LINK_QUERY_MAX_CHARS, "/query")?;
+        rules::opt_range(self.limit, 1, LINK_TARGETS_MAX, "/limit")
+    }
+}
+
+impl CommandInput for KnowledgePageHeadingsInput {
     fn check(&mut self) -> Result<(), InputRejection> {
         Ok(())
     }

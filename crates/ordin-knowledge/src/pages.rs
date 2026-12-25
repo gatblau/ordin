@@ -11,12 +11,14 @@ use ordin_types::time::Timestamp;
 use ordin_types::wire::knowledge_query::PageStatus;
 use ordin_types::{AgentInstanceId, KnowledgePageId, PublishedCopyId, RunId, WorkspaceId};
 use serde_json::json;
+use sqlx::Row;
 
 use crate::error::KnowledgeError;
 use crate::markdown::changed_lines;
 use crate::model::{
-    AgentReferencePage, CitingPage, KnowledgeBlock, PageListing, PageSummary, PageView,
-    SourceChange, UpdateDiff, VerifiedView, WritePage,
+    AgentReferencePage, CitingPage, HeadingView, KnowledgeBlock, LinkTarget, PageListing,
+    PageSummary, PageView, SourceChange, UpdateDiff, VerifiedView, WritePage, MAX_HEADINGS,
+    MAX_LINK_TARGETS,
 };
 use crate::names::{
     below_knowledge, check_aliases, check_body, check_description, check_page_type, check_sources,
@@ -779,6 +781,9 @@ impl KnowledgeService {
             .cloned()
             .collect();
         let (links_out, links_in) = crate::links::person_links(&mut conn, row).await?;
+        // Embeds assembled after links_out, read-only (KS-OB-4).
+        // spec: ordin-desktop/components/KnowledgeService#KS-OB-1
+        let embeds = crate::embeds::embeds_of(&mut conn, row.id).await?;
         let suggestions = crate::suggest::suggestions_of(&mut conn, row.id).await?;
         drop(conn);
         let summary = self.summary_of(row);
@@ -798,6 +803,7 @@ impl KnowledgeService {
             links_out,
             links_in,
             links_truncated: row.links_truncated,
+            embeds,
             suggestions,
             folder: None,
             folder_description: None,
@@ -1361,4 +1367,141 @@ pub(crate) fn page_of(row: &PageRow) -> KnowledgePage {
         state: row.state,
         last_changed_at: row.last_changed_at,
     }
+}
+
+/// KS-OB-5 item 5: the group a name key falls in for query key `q` (0 prefix, 1 contained).
+fn match_group(key: &str, q: &str) -> Option<u8> {
+    if key.starts_with(q) {
+        Some(0)
+    } else if key.contains(q) {
+        Some(1)
+    } else {
+        None
+    }
+}
+
+/// One page's best match: (group, is an alias, name key), title, shown text, file path.
+type BestMatch = ((u8, bool, String), String, String, String);
+
+impl KnowledgeService {
+    // The pages a link being written could point at; read-only.
+    // spec: ordin-desktop/components/KnowledgeService#KS-OB-5
+    pub async fn link_targets(
+        &self,
+        workspace_id: WorkspaceId,
+        query: String,
+        limit: Option<u32>,
+    ) -> Result<Vec<LinkTarget>, KnowledgeError> {
+        self.desktop_only()?;
+        let workspace = self.workspace(workspace_id).await?;
+        let limit = limit.unwrap_or(MAX_LINK_TARGETS).clamp(1, MAX_LINK_TARGETS) as usize;
+        let q = name_key(&query);
+        let mut conn = self.conn().await?;
+        let pages = crate::links::page_names(&mut conn, workspace.id).await?;
+        let target = |id: KnowledgePageId, title: String, shown: String, path: &str| LinkTarget {
+            page_id: id,
+            title,
+            shown,
+            // Item 6: SA-KLINK-05's target, as the link writer computes it.
+            stem: crate::links::wiki_stem(path, crate::links::stem_shared(&pages, id, path)),
+        };
+        if q.is_empty() {
+            // Item 4: the most recently changed pages, shown by title.
+            let rows = sqlx::query(
+                "SELECT id, title, relative_path FROM knowledge_pages \
+                 WHERE workspace_id = ?1 AND state <> 'removed' \
+                 ORDER BY last_changed_at DESC, id LIMIT ?2",
+            )
+            .bind(workspace.id.to_string())
+            .bind(i64::try_from(limit).unwrap_or(20))
+            .fetch_all(&mut *conn)
+            .await?;
+            drop(conn);
+            let mut out = Vec::with_capacity(rows.len());
+            for r in &rows {
+                let title: String = r.try_get("title")?;
+                let path: String = r.try_get("relative_path")?;
+                out.push(target(row_id(r)?, title.clone(), title, &path));
+            }
+            return Ok(out);
+        }
+        // Item 3: the registered names (titles and aliases) of live pages.
+        let rows = sqlx::query(
+            "SELECT n.name_key, n.kind, p.id, p.title, p.aliases, p.relative_path \
+             FROM knowledge_page_names n JOIN knowledge_pages p ON p.id = n.page_id \
+             WHERE n.workspace_id = ?1 AND p.state <> 'removed'",
+        )
+        .bind(workspace.id.to_string())
+        .fetch_all(&mut *conn)
+        .await?;
+        drop(conn);
+        // Item 5: one row per page, its first match; a title wins over an alias in the same group.
+        let mut best: std::collections::HashMap<KnowledgePageId, BestMatch> =
+            std::collections::HashMap::new();
+        for r in &rows {
+            let key: String = r.try_get("name_key")?;
+            let Some(group) = match_group(&key, &q) else {
+                continue;
+            };
+            let id = row_id(r)?;
+            let title: String = r.try_get("title")?;
+            let is_alias = r.try_get::<String, _>("kind")? == "alias";
+            let shown = if is_alias {
+                let aliases: Vec<String> =
+                    serde_json::from_str(&r.try_get::<String, _>("aliases")?)
+                        .map_err(|_| store::corrupt())?;
+                aliases
+                    .into_iter()
+                    .find(|a| name_key(a) == key)
+                    .unwrap_or_else(|| title.clone())
+            } else {
+                title.clone()
+            };
+            let rank = (group, is_alias, key);
+            if best.get(&id).is_none_or(|(b, ..)| rank < *b) {
+                let path: String = r.try_get("relative_path")?;
+                best.insert(id, (rank, title, shown, path));
+            }
+        }
+        // Prefix matches first, then contained; within each, by name key, then by title.
+        let mut ranked: Vec<(KnowledgePageId, BestMatch)> = best.into_iter().collect();
+        ranked.sort_by(|(ia, ((ga, _, ka), ta, ..)), (ib, ((gb, _, kb), tb, ..))| {
+            (ga, ka, ta, ia.to_string()).cmp(&(gb, kb, tb, ib.to_string()))
+        });
+        Ok(ranked
+            .into_iter()
+            .take(limit)
+            .map(|(id, (_, title, shown, path))| target(id, title, shown, &path))
+            .collect())
+    }
+
+    // A page's ATX headings outside fenced code, in body order; read-only.
+    // spec: ordin-desktop/components/KnowledgeService#KS-OB-6
+    pub async fn page_headings(
+        &self,
+        page_id: KnowledgePageId,
+    ) -> Result<Vec<HeadingView>, KnowledgeError> {
+        self.desktop_only()?;
+        let mut conn = self.conn().await?;
+        let row = store::page(&mut conn, page_id)
+            .await?
+            .ok_or(KnowledgeError::PageNotFound)?;
+        drop(conn);
+        if row.state == KnowledgePageState::Removed {
+            return Err(KnowledgeError::PageRemoved);
+        }
+        Ok(crate::markdown::headings(&row.body)
+            .into_iter()
+            .take(MAX_HEADINGS)
+            .map(|h| HeadingView {
+                level: h.level,
+                text: h.text.trim().to_owned(),
+            })
+            .collect())
+    }
+}
+
+fn row_id(r: &sqlx::sqlite::SqliteRow) -> Result<KnowledgePageId, KnowledgeError> {
+    let id: String = r.try_get("id")?;
+    KnowledgePageId::parse(&id).map_err(|_| store::corrupt())
 }

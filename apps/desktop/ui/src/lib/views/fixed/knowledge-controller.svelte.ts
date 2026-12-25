@@ -3,7 +3,7 @@
 //
 // spec: ordin-desktop/components/ScreensModule#ADR-104
 // spec: ordin-desktop/components/ScreensModule#SM-SF-18
-import type { PageLinkView, PageListing, PageView, PassageView, ServiceError, SuggestionView } from '../../service-api/types.gen';
+import type { HeadingView, LinkTarget, PageLinkView, PageListing, PageView, PassageView, ServiceError, SuggestionView } from '../../service-api/types.gen';
 import { Announcer, type Handle } from './util';
 
 export interface PageEdit {
@@ -125,6 +125,23 @@ export class KnowledgeController {
     // KNOW_SUGGESTION_STALE is drawn by ErrorLine and the page is read again either way.
     await this.open(pageId);
     if (out.kind === 'error') this.error = out.error;
+  }
+
+  /**
+   * SM-KN-OB-4: the pages whose title or other name matches `query`, for the link list while typing. Null on
+   * an error, so the list closes silently (SM-KN-OB-7).
+   */
+  // spec: ordin-desktop/components/ScreensModule#SM-KN-OB-4
+  async linkTargets(query: string): Promise<LinkTarget[] | null> {
+    const out = await this.#handle.call('knowledge.link_targets', { workspace_id: this.workspaceId, query });
+    return out.kind === 'ok' ? out.result.targets : null;
+  }
+
+  /** SM-KN-OB-6: a page's headings, for a link into a section. Null on an error. */
+  // spec: ordin-desktop/components/ScreensModule#SM-KN-OB-6
+  async pageHeadings(pageId: string): Promise<HeadingView[] | null> {
+    const out = await this.#handle.call('knowledge.page_headings', { page_id: pageId });
+    return out.kind === 'ok' ? out.result.headings : null;
   }
 
   /** **Remove** after the confirmation: the page goes to this computer's Bin and the list is read again. */

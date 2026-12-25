@@ -23,6 +23,38 @@ pub(crate) fn lines_with_offsets(text: &str) -> Vec<(usize, &str)> {
     out
 }
 
+/// An ATX heading of a body (KS-OB-2, KS-OB-6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Heading {
+    pub level: u8,
+    pub text: String,
+    /// Byte offset of the heading's line.
+    pub start: usize,
+}
+
+/// The ATX headings outside fenced and indented code, in body order.
+pub(crate) fn headings(body: &str) -> Vec<Heading> {
+    let code = code_ranges(body);
+    lines_with_offsets(body)
+        .into_iter()
+        .filter(|(start, _)| !in_ranges(&code, *start))
+        .filter_map(|(start, line)| {
+            let text = heading_of(line)?;
+            let level = line
+                .trim_start_matches(' ')
+                .chars()
+                .take_while(|c| *c == '#')
+                .count();
+            let text = text.trim_end_matches('#').trim_end();
+            Some(Heading {
+                level: u8::try_from(level).unwrap_or(6),
+                text: text.to_owned(),
+                start,
+            })
+        })
+        .collect()
+}
+
 fn fence_of(line: &str) -> Option<(char, usize)> {
     let indent = line.len() - line.trim_start_matches(' ').len();
     if indent > 3 {
@@ -165,6 +197,9 @@ pub(crate) struct RawLink {
     /// `.md` kept, before resolution against the linking file's folder.
     pub target: String,
     pub section: Option<String>,
+    /// A wiki link's block reference (`^id`), not kept as a section but written back on a
+    /// rewrite (KS-OB-8).
+    pub block: Option<String>,
     pub shown: Option<String>,
 }
 
@@ -218,13 +253,14 @@ fn wiki_at(body: &str, open: usize, code: &[Range<usize>]) -> Option<RawLink> {
         Some((t, s)) => (t, Some(s.trim().to_owned())),
         None => (inner, None),
     };
-    let (target_raw, section) = match target_part.rsplit_once('#') {
+    let (target_raw, section, block) = match target_part.rsplit_once('#') {
         Some((t, s)) => {
             let s = s.trim();
             let section = (!s.starts_with('^') && !s.is_empty()).then(|| s.to_owned());
-            (t, section)
+            let block = (s.starts_with('^') && s.len() > 1).then(|| s.to_owned());
+            (t, section, block)
         }
-        None => (target_part, None),
+        None => (target_part, None, None),
     };
     let lead = target_raw.len() - target_raw.trim_start().len();
     let target_trimmed = target_raw.trim();
@@ -232,6 +268,8 @@ fn wiki_at(body: &str, open: usize, code: &[Range<usize>]) -> Option<RawLink> {
         return None;
     }
     let target = crate::names::strip_md(target_trimmed);
+    // `![[Pic.png]]` is no page link, so it gets no EmbedView.
+    // spec: ordin-desktop/components/KnowledgeService#KS-OB-3
     if names_other_extension(target) {
         return None;
     }
@@ -246,6 +284,7 @@ fn wiki_at(body: &str, open: usize, code: &[Range<usize>]) -> Option<RawLink> {
         target_span: target_start..target_start + target_trimmed.len(),
         target: target.to_owned(),
         section,
+        block,
         shown: shown.filter(|s| !s.is_empty()),
     })
 }
@@ -315,6 +354,7 @@ fn markdown_at(body: &str, open: usize, code: &[Range<usize>]) -> Option<RawLink
         target_span: dest_offset..dest_offset + path_raw.len(),
         target: path,
         section,
+        block: None,
         shown: Some(text.to_owned()).filter(|t| !t.is_empty()),
     })
 }

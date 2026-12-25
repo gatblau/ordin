@@ -1745,3 +1745,14 @@ None. G-SY-1 is closed (CatalogueService.md CAT-TA-1 to CAT-TA-5).
 9. **Acceptance and full gate:** every Gherkin scenario above as integration tests; the `make check` journey as an unprivileged user; the full gate and the Windows build once, after this step.
 
 **Gaps:** none. G-TKN-1, G-RGS-1 and G-RGS-2 are settled.
+
+## 7.24 Knowledge pages alongside a Markdown note app (*added 2026-12-14, ADR-152; Approved by the user 2026-12-14*)
+
+> derivedFromHld: 0.99.27. No build switch. Specs: KnowledgeService.md KS-OB-1 to KS-OB-9; ServiceApi.md SVC-KOB-1; ScreensModule.md SM-KN-OB-1 to SM-KN-OB-7. Steps run in this order; step 1 comes first because it proves the existing behaviour before anything changes.
+
+1. **The vault and the round trip (KS-OB-7, KS-OB-8)** in `crates/ordin-knowledge`. Write `testdata/conformance/knowledge-obsidian-vault/` by hand and remove its entry from `scripts/testdata/doc-refs-allow.txt`. Add the two round-trip scenarios to the crate's test rig. A failure here is a defect in the existing ADR-104 code and is fixed in this step. Gate: `cargo test -p ordin-knowledge`.
+2. **Embeds in the page view (KS-OB-1 to KS-OB-4)** with `EmbedView`, `EmbedState`, `PageLinkView.embed` and the limits. Gate: as step 1, with the KS-OB embed scenarios.
+3. **Link targets and headings (KS-OB-5, KS-OB-6)**, with the 50 ms p95 measurement at 500 pages as a test. Gate: as step 1.
+4. **Service API (SVC-KOB-1):** the two catalogue rows, the schema limits and regenerated TypeScript types. Gate: the Service API tests.
+5. **Screens (SM-KN-OB-1 to SM-KN-OB-7)** in `apps/desktop/ui`: the embedded block, the muted states, the link list in the what-you-see editor, the eight strings in the four catalogues. Gate: `npm test` in `apps/desktop/ui`, including the accessibility check.
+6. **Acceptance runs:** RFC 33 acceptance criteria 1 to 12 as integration and screen tests; `make doc-ref-check`.

@@ -32,7 +32,8 @@ use support::*;
 // Ten with authoring.add_to_my_agents (SVC-AB-8); eleven with authoring.show_run_folder (SVC-AB-10).
 // +1 after app.open_link (OrdinDesktop.md DSK-OL-1).
 // +8 with the LeanIX group (SVC-LX-1, SVC-LX-2).
-const ROWS: usize = (if cfg!(feature = "minutes") { 540 } else { 520 })
+// +2 with knowledge.link_targets and knowledge.page_headings (SVC-KOB-1).
+const ROWS: usize = (if cfg!(feature = "minutes") { 542 } else { 522 })
     + if cfg!(feature = "authoring") { 11 } else { 0 }
     // The register rows (SVC-RG-1) and the remote team modules' rows (SVC-TS-1).
     + if cfg!(feature = "register") { 18 } else { 0 }
@@ -2602,4 +2603,75 @@ fn svc_lx_3_the_leanix_commands_that_change_are_person_only() {
     for name in ["leanix.status", "leanix.access", "leanix.changes"] {
         assert!(!PERSON_ONLY_COMMANDS.contains(&name), "{name}");
     }
+}
+
+// ---- ADR-152: link targets and a page's headings (SVC-KOB-1) ----
+
+// Scenario: Happy path — both commands are listed
+// spec: ordin-desktop/components/ServiceApi#SVC-KOB-1
+#[test]
+fn happy_path_link_targets_and_page_headings_are_listed() {
+    assert_in_catalogue(&["knowledge.link_targets", "knowledge.page_headings"]);
+    for name in ["knowledge.link_targets", "knowledge.page_headings"] {
+        let meta = command(name).expect("in the catalogue");
+        assert_eq!(meta.module, "knowledge", "{name}");
+        assert_eq!(meta.scope, Scope::Any, "{name}");
+        assert_eq!(meta.effect, Effect::Read, "{name}");
+        assert_eq!(meta.budget, Budget::Interactive, "{name}");
+        assert!(!PERSON_ONLY_COMMANDS.contains(&name), "{name}");
+    }
+    assert!(accept_local(
+        "knowledge.link_targets",
+        json!({ "workspace_id": WS, "query": "", "limit": 20 })
+    )
+    .is_ok());
+    assert!(accept_local("knowledge.page_headings", json!({ "page_id": OTHER })).is_ok());
+}
+
+// Scenario: Error — a query over 200 characters
+// spec: ordin-desktop/components/ServiceApi#SVC-KOB-1
+#[test]
+fn error_a_link_query_over_200_characters_is_refused_before_the_owner() {
+    // `accept_local` is the schema step that runs before dispatch: a refusal here means the
+    // Knowledge Service is never called.
+    let long = "é".repeat(201);
+    let at_limit = "é".repeat(200);
+    assert_eq!(
+        refused(
+            "knowledge.link_targets",
+            json!({ "workspace_id": WS, "query": long })
+        )
+        .code,
+        "SVC_INPUT_INVALID"
+    );
+    assert!(accept_local(
+        "knowledge.link_targets",
+        json!({ "workspace_id": WS, "query": at_limit })
+    )
+    .is_ok());
+    for limit in [0, 21] {
+        assert_eq!(
+            refused(
+                "knowledge.link_targets",
+                json!({ "workspace_id": WS, "query": "sup", "limit": limit })
+            )
+            .code,
+            "SVC_INPUT_INVALID",
+            "limit {limit}"
+        );
+    }
+}
+
+// Scenario: Edge — an older client
+// spec: ordin-desktop/components/ServiceApi#SVC-KOB-1
+#[test]
+fn edge_embeds_are_additive_fields_of_the_page_view() {
+    use ordin_service_api::commands::knowledge::{PageLinkView, PageView};
+    // An answer without the new fields still reads, and the new fields are not required.
+    let link: PageLinkView = serde_json::from_value(json!({ "name": "Supplier rates" })).unwrap();
+    assert!(!link.embed);
+    let schema = serde_json::to_value(schemars::schema_for!(PageView)).unwrap();
+    let required = schema["required"].as_array().cloned().unwrap_or_default();
+    assert!(!required.contains(&json!("embeds")), "embeds is optional");
+    assert!(schema["properties"]["embeds"].is_object());
 }

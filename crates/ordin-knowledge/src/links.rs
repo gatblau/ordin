@@ -146,32 +146,54 @@ pub(crate) async fn person_links(
     conn: &mut Conn,
     row: &PageRow,
 ) -> Result<(Vec<PageLinkView>, Vec<PageRef>), KnowledgeError> {
+    let links_out = links_out_at(conn, row.id)
+        .await?
+        .into_iter()
+        .map(|(l, _)| l)
+        .collect();
+    let links_in = links_in(conn, row.id).await?;
+    Ok((links_out, links_in))
+}
+
+/// A page's stored links in body order, each with the byte offset of its target in the body
+/// (KS-OB-1 uses the offsets to keep the links of an embedded section).
+pub(crate) async fn links_out_at(
+    conn: &mut Conn,
+    page: KnowledgePageId,
+) -> Result<Vec<(PageLinkView, usize)>, KnowledgeError> {
     let out = sqlx::query(
-        "SELECT l.target_text, l.section, p.id AS target_id, p.title AS target_title \
+        "SELECT l.target_text, l.section, l.form, l.start_byte, p.id AS target_id, p.title AS target_title \
          FROM knowledge_links l LEFT JOIN knowledge_pages p ON p.id = l.target_page_id AND p.state <> 'removed' \
          WHERE l.page_id = ?1 ORDER BY l.ordinal",
     )
-    .bind(row.id.to_string())
+    .bind(page.to_string())
     .fetch_all(&mut *conn)
     .await?;
     let mut links_out = Vec::with_capacity(out.len());
     for r in &out {
         let id: Option<String> = r.try_get("target_id")?;
         let title: Option<String> = r.try_get("target_title")?;
-        links_out.push(PageLinkView {
-            target: match (id, title) {
-                (Some(i), Some(t)) => Some(PageRef {
-                    page_id: KnowledgePageId::parse(&i).map_err(|_| store::corrupt())?,
-                    title: t,
-                }),
-                _ => None,
+        let form: String = r.try_get("form")?;
+        let start: i64 = r.try_get("start_byte")?;
+        links_out.push((
+            PageLinkView {
+                target: match (id, title) {
+                    (Some(i), Some(t)) => Some(PageRef {
+                        page_id: KnowledgePageId::parse(&i).map_err(|_| store::corrupt())?,
+                        title: t,
+                    }),
+                    _ => None,
+                },
+                name: r.try_get("target_text")?,
+                section: r.try_get("section")?,
+                // True for exactly the links written as embeds.
+                // spec: ordin-desktop/components/KnowledgeService#KS-OB-1
+                embed: form == LinkForm::Embed.text(),
             },
-            name: r.try_get("target_text")?,
-            section: r.try_get("section")?,
-        });
+            usize::try_from(start).unwrap_or(0),
+        ));
     }
-    let links_in = links_in(conn, row.id).await?;
-    Ok((links_out, links_in))
+    Ok(links_out)
 }
 
 pub(crate) async fn links_in(
@@ -196,6 +218,24 @@ pub(crate) async fn links_in(
         .collect()
 }
 
+/// True when another live page of the workspace has the same file stem as `path`.
+pub(crate) fn stem_shared(pages: &[PageName], id: KnowledgePageId, path: &str) -> bool {
+    let key = name_key(&path_stem(path));
+    pages
+        .iter()
+        .filter(|p| p.id != id)
+        .any(|p| name_key(&path_stem(&p.path)) == key)
+}
+
+/// SA-KLINK-05's link target for a page file: its stem, or `<folder>/<stem>` when shared.
+pub(crate) fn wiki_stem(path: &str, shared: bool) -> String {
+    if shared {
+        below_knowledge(path)
+    } else {
+        path_stem(path)
+    }
+}
+
 /// A rewritten link (SA-KLINK-05 for a wiki link, SA-OKF-11 for a Markdown link).
 fn rewritten(link: &RawLink, target: &PageRow, stem_shared: bool) -> String {
     match link.form {
@@ -205,14 +245,12 @@ fn rewritten(link: &RawLink, target: &PageRow, stem_shared: bool) -> String {
             link.shown.as_deref().unwrap_or(&target.title),
         ),
         LinkForm::Wiki | LinkForm::Embed => {
-            let stem = if stem_shared {
-                below_knowledge(&target.relative_path)
-            } else {
-                path_stem(&target.relative_path)
-            };
+            let stem = wiki_stem(&target.relative_path, stem_shared);
             let shown = link.shown.clone().unwrap_or_else(|| target.title.clone());
             let mut inner = stem.clone();
-            if let Some(s) = &link.section {
+            // A block reference is written back as it was.
+            // spec: ordin-desktop/components/KnowledgeService#KS-OB-8
+            if let Some(s) = link.section.as_ref().or(link.block.as_ref()) {
                 inner.push('#');
                 inner.push_str(s);
             }
@@ -477,9 +515,7 @@ impl KnowledgeService {
                 Err(_) => 0,
             };
             let body = &text[body_at..];
-            let stem_shared = pages.iter().filter(|p| p.id != target.id).any(|p| {
-                name_key(&path_stem(&p.path)) == name_key(&path_stem(&target.relative_path))
-            });
+            let stem_shared = stem_shared(&pages, target.id, &target.relative_path);
             let mut edits: Vec<(std::ops::Range<usize>, String)> = Vec::new();
             for link in scan_links(body) {
                 let Some(t) = link_target(&row.relative_path, &link) else {

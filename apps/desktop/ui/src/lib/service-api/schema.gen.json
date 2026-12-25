@@ -8375,6 +8375,81 @@
       ],
       "type": "object"
     },
+    "EmbedState": {
+      "description": "What became of one embed (KnowledgeService.md KS-OB-1).",
+      "enum": [
+        "shown",
+        "missing",
+        "section_missing",
+        "repeated",
+        "too_deep",
+        "too_many"
+      ],
+      "type": "string"
+    },
+    "EmbedView": {
+      "description": "One embed of a body, with the embedded content when shown (KS-OB-1).",
+      "properties": {
+        "body_markdown": {
+          "description": "`shown` only: the embedded body, or the named section of it, without its header.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "embeds": {
+          "description": "`shown` only: the embeds of `body_markdown`, one level deeper.",
+          "items": {
+            "$ref": "#/$defs/EmbedView"
+          },
+          "type": "array"
+        },
+        "link_index": {
+          "description": "Index of this embed's link in the containing body's `links_out`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "links_out": {
+          "description": "`shown` only: the links of `body_markdown`, in body order.",
+          "items": {
+            "$ref": "#/$defs/PageLinkView"
+          },
+          "type": "array"
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/EmbedState"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "truncated": {
+          "description": "True when `body_markdown` was cut at 64 KiB.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "link_index",
+        "state",
+        "links_out",
+        "embeds",
+        "truncated"
+      ],
+      "type": "object"
+    },
     "EngineeringSection": {
       "additionalProperties": false,
       "properties": {
@@ -11892,6 +11967,25 @@
         }
       ]
     },
+    "HeadingView": {
+      "description": "One ATX heading of a page's body (KS-OB-6).",
+      "properties": {
+        "level": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "level",
+        "text"
+      ],
+      "type": "object"
+    },
     "HealthLine": {
       "oneOf": [
         {
@@ -14024,6 +14118,46 @@
       ],
       "type": "object"
     },
+    "KnowledgeLinkTargetsInput": {
+      "additionalProperties": false,
+      "description": "`knowledge.link_targets` (SVC-KOB-1): `query` 0–200 characters, `limit` 1–20.",
+      "properties": {
+        "limit": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "query": {
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "query"
+      ],
+      "type": "object"
+    },
+    "KnowledgeLinkTargetsResult": {
+      "properties": {
+        "targets": {
+          "items": {
+            "$ref": "#/$defs/LinkTarget"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "targets"
+      ],
+      "type": "object"
+    },
     "KnowledgeListInput": {
       "additionalProperties": false,
       "description": "`knowledge.list`: `filter` is read as words (owner §S).",
@@ -14125,6 +14259,34 @@
         "sources",
         "state",
         "last_changed_at"
+      ],
+      "type": "object"
+    },
+    "KnowledgePageHeadingsInput": {
+      "additionalProperties": false,
+      "description": "`knowledge.page_headings` (SVC-KOB-1).",
+      "properties": {
+        "page_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "page_id"
+      ],
+      "type": "object"
+    },
+    "KnowledgePageHeadingsResult": {
+      "properties": {
+        "headings": {
+          "items": {
+            "$ref": "#/$defs/HeadingView"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "headings"
       ],
       "type": "object"
     },
@@ -15676,6 +15838,33 @@
         "link",
         "new_messages",
         "kept_from"
+      ],
+      "type": "object"
+    },
+    "LinkTarget": {
+      "description": "A page a link being written could point at (KS-OB-5).",
+      "properties": {
+        "page_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "shown": {
+          "description": "The name that matched, as written: the title or one of the page's other names.",
+          "type": "string"
+        },
+        "stem": {
+          "description": "The link target written for this page (SA-KLINK-05).",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "page_id",
+        "title",
+        "shown",
+        "stem"
       ],
       "type": "object"
     },
@@ -19688,6 +19877,11 @@
     },
     "PageLinkView": {
       "properties": {
+        "embed": {
+          "default": false,
+          "description": "ADR-152: true when the link was written as an embed (`![[…]]`). Additive (SVC-KOB-1).",
+          "type": "boolean"
+        },
         "name": {
           "description": "The target as written in the page, without `#section` and `|shown`.",
           "type": "string"
@@ -19983,6 +20177,14 @@
             "string",
             "null"
           ]
+        },
+        "embeds": {
+          "default": [],
+          "description": "The embeds of the body, in body order.",
+          "items": {
+            "$ref": "#/$defs/EmbedView"
+          },
+          "type": "array"
         },
         "folder": {
           "description": "Set for a read page: the folder's name.",
@@ -44633,6 +44835,32 @@
         "$ref": "#/$defs/Done"
       },
       "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/KnowledgeLinkTargetsInput"
+      },
+      "ipc_name": "knowledge_link_targets",
+      "name": "knowledge.link_targets",
+      "rest_path": "/v1/knowledge/link_targets",
+      "result": {
+        "$ref": "#/$defs/KnowledgeLinkTargetsResult"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/KnowledgePageHeadingsInput"
+      },
+      "ipc_name": "knowledge_page_headings",
+      "name": "knowledge.page_headings",
+      "rest_path": "/v1/knowledge/page_headings",
+      "result": {
+        "$ref": "#/$defs/KnowledgePageHeadingsResult"
+      },
+      "scope": "any"
     },
     {
       "effect": "read",
