@@ -430,6 +430,31 @@ describe('the Register screen', () => {
     expect(details.slice(details.indexOf('Business fit'))).toEqual(['Business fit', 'Adequate', 'Technical fit', 'Poor', 'Fit assessed on', '2026-12-01', 'Fit note', 'Ageing']);
   });
 
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-2
+  it('brings the card into view, drawn, when an element is chosen in the list', async () => {
+    const seen: string[] = [];
+    const before = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element): void { seen.push(words(this.querySelector('[data-widget="element-card"] h3')?.textContent)); };
+    try {
+      const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: null });
+      const name = target.querySelector('[data-widget="element-list"] td button.link') as HTMLButtonElement;
+      name.click();
+      await flush();
+      const pane = target.querySelector('aside.pane');
+      expect(pane?.querySelector('[data-widget="element-card"] dl')).not.toBeNull();
+      expect(document.activeElement).toBe(pane);
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).not.toBe('');
+      // Chosen again, the card is already drawn, so the focus alone brings it into view.
+      name.click();
+      await flush();
+      expect(document.activeElement).toBe(pane);
+      expect(seen).toHaveLength(1);
+    } finally {
+      Element.prototype.scrollIntoView = before;
+    }
+  });
+
   // spec: ordin-desktop/components/ScreensModule#SM-RG-1
   it('shows no Publish button when no team is connected', async () => {
     const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: null });

@@ -94,12 +94,23 @@
     menuOpen = false;
     pane = next;
   }
-  /** Opens the element card from a widget. The card is below the widgets, so the focus moves to it. */
+  /** The element whose card is still being read, and is brought into view once it is drawn. */
+  let arriving: string | null = null;
+  /** Opens the element card. It can be below what opened it, so the focus and the view move to it. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-2
   async function openCard(id: string, relatedTo: { id: string; name: string } | null = null): Promise<void> {
+    arriving = open?.id === id ? null : id;
     open = { id, relatedTo };
     dependencies = null;
     await tick();
     card?.focus();
+  }
+  // The card is empty until its values are read, so the focus alone would leave most of it out of view.
+  function drawn(id: string): void {
+    if (arriving !== id) return;
+    arriving = null;
+    // Opened at a relation, the card has already moved the focus and the view to that relation.
+    if (open?.relatedTo == null) card?.scrollIntoView?.({ block: 'nearest' });
   }
   function drill(next: SearchRequest): void {
     request = { ...next, tier };
@@ -154,10 +165,10 @@
   {/if}
 
   <div class="content">
-    {#key stamp}<ElementList {handle} {tier} request={request ?? everything(tier)} onopen={(item) => { open = { id: item.element.id, relatedTo: null }; dependencies = null; }} />{/key}
+    {#key stamp}<ElementList {handle} {tier} request={request ?? everything(tier)} onopen={(item) => void openCard(item.element.id)} />{/key}
     {#if open !== null}
       <aside class="pane" bind:this={card} tabindex="-1">
-        <ElementCard {handle} {tier} id={open.id} relatedTo={open.relatedTo} ondependencies={(id, name) => (dependencies = { id, name })} />
+        <ElementCard {handle} {tier} id={open.id} relatedTo={open.relatedTo} ondrawn={drawn} ondependencies={(id, name) => (dependencies = { id, name })} />
         {#if dependencies !== null}<DependencyMap {handle} {tier} id={dependencies.id} name={dependencies.name} />{/if}
       </aside>
     {/if}

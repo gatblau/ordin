@@ -5,6 +5,7 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-2
   // spec: ordin-desktop/components/ScreensModule#SM-RG-7
+  import { tick } from 'svelte';
   import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
@@ -21,8 +22,10 @@
     /** The element whose relations to this one the card opens at (SM-RG-9). */
     relatedTo?: { id: string; name: string } | null;
     ondependencies?: (id: string, name: string) => void;
+    /** Called once the card of `id` is drawn, at its full height. */
+    ondrawn?: (id: string) => void;
   }
-  let { handle, tier, id, relatedTo = null, ondependencies }: Props = $props();
+  let { handle, tier, id, relatedTo = null, ondependencies, ondrawn }: Props = $props();
 
   let detail = $state<ElementDetail | null>(null);
   /** The names of the elements one step away, by id. */
@@ -31,6 +34,7 @@
   let menuOpen = $state(false);
 
   async function load(): Promise<void> {
+    const asked = id;
     // A relation holds only the ids of its ends, so the names come with the elements one step away.
     const [card, near] = await Promise.all([
       handle.call('register.get', { tier, id }),
@@ -40,6 +44,8 @@
     names = new Map((outcome(near).value?.elements ?? []).map((n) => [n.element.id, n.element.name]));
     detail = got.value;
     error = got.error;
+    await tick();
+    ondrawn?.(asked);
   }
   $effect(() => {
     void id;
