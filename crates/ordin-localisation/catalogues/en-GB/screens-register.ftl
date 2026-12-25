@@ -202,3 +202,24 @@ register-report-radar = Technology radar
 register-report-roadmap = Roadmap
 register-report-maturity-gap = Maturity gaps
 register-report-dependency-impact = Dependencies
+
+## Connecting to a team, newer revisions and choices
+register-newer = Newer shared revision: { $revision }
+register-conflicts = { $count ->
+    [one] 1 item needs a choice.
+   *[other] { $count } items need a choice.
+}
+register-conflicts-open = Choose what to keep
+register-state-links = Links changed
+register-connect-title = Connect to a team
+register-connect-choose = Your teams
+register-connect-team = { $team } on { $server }
+register-connect-none = None of your team servers offers a shared register yet. Connect to a team server in Settings, under Servers, then come back.
+register-connect-other = Your whole draft becomes the changes to publish to this team.
+register-connect-save = Connect
+register-declaration-conflict = Someone declared an extra field differently from you. Declare the field again to settle it.
+register-conflict-deleted = Someone deleted this item, or you deleted one they changed
+register-conflict-link = Link “{ $kind }”: { $field }
+register-conflict-mine = Yours: { $value }
+register-conflict-theirs = Theirs: { $value }
+register-conflict-use = Use this

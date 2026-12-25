@@ -15,3 +15,7 @@ server-setup-function-on = Für alle Teams eingeschaltet: { $function }
 server-setup-function-off = Für alle Teams ausgeschaltet: { $function }
 server-setup-backup-done = Sicherung geschrieben: { $file }
 server-setup-restore-done = Die Teams sind wieder auf dem Stand von { $file }. Starten Sie `ordin-server` erneut; jeder Desktop holt den Rest selbst nach.
+server-setup-invite-sources = Das dürfen alle in „{ $team }“ lesen, und wer beitritt, darf es auch:
+server-setup-source-credential-added = „{ $name }“ wurde hinzugefügt. Das Token wird nur an { $host } gesendet.
+server-setup-source-credential-none = Es gibt keine solche Anmeldung für Quellen.
+server-setup-source-credential-removed = „{ $name }“ und das Token wurden gelöscht.

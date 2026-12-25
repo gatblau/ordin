@@ -3,14 +3,39 @@
 //! of these methods is reached. The Service API's restated types and the service's own have one serde
 //! form, so each crosses with `restate`.
 
-use ordin_register::{ElementInput, RegisterAccess, RelationInput};
+use ordin_register::{ElementInput, RegisterAccess, RegisterError, RelationInput};
 use ordin_service_api::commands::register as api;
-use ordin_service_api::{Done, ServiceError};
+use ordin_service_api::{Done, RefusedItem, ServiceError};
 use ordin_types::domain::register::Provenance;
 
 use crate::service_api::DesktopServiceApi;
 
 impl DesktopServiceApi {
+    /// A refusal with the items it names: those in conflict, or those that break a rule.
+    // spec: ordin-desktop/components/RegisterRuntime#RRT_INVALID
+    fn register_error(&self, error: RegisterError) -> ServiceError {
+        let (conflicts, items) = match &error {
+            RegisterError::ConflictsUnresolved { conflicts } => (conflicts.clone(), Vec::new()),
+            RegisterError::Server(refused) => (
+                refused.conflicts.clone(),
+                refused
+                    .items
+                    .iter()
+                    .map(|(id, reason)| RefusedItem {
+                        id: *id,
+                        reason: reason.clone(),
+                    })
+                    .collect(),
+            ),
+            _ => (Vec::new(), Vec::new()),
+        };
+        ServiceError {
+            conflicts: (!conflicts.is_empty()).then(|| Box::new(conflicts)),
+            items: (!items.is_empty()).then(|| Box::new(items)),
+            ..self.module_error(error)
+        }
+    }
+
     fn register(&self) -> Result<ordin_register::RegisterService, ServiceError> {
         self.handle(&self.modules.register)
     }
@@ -157,30 +182,41 @@ impl DesktopServiceApi {
         self.restate(out)
     }
 
-    /// The shared tier arrives with the Register Runtime (RegisterService.md Internal Logic 10, 11);
-    /// until a team can be connected, `connect_team`, `publish` and `pull` answer that none is.
     pub(in crate::service_api) async fn rg_connect_team(
         &self,
-        _input: api::ConnectTeamInput,
+        input: api::ConnectTeamInput,
     ) -> Result<api::RegisterStatus, ServiceError> {
-        self.register()?;
-        Err(self.module_error(ordin_register::RegisterError::NotConnected))
+        let status = self
+            .register()?
+            .connect_team(input.backend, input.team_id)
+            .await
+            .map_err(|e| self.register_error(e))?;
+        self.restate(status)
     }
 
+    /// The person's own publish; an agent's comes through the `register` tool and waits for its card.
     pub(in crate::service_api) async fn rg_publish(
         &self,
-        _input: api::PublishRequest,
+        input: api::PublishRequest,
     ) -> Result<api::PublishOutcome, ServiceError> {
-        self.register()?;
-        Err(self.module_error(ordin_register::RegisterError::NotConnected))
+        let outcome = self
+            .register()?
+            .publish(self.restate(input)?, ordin_register::PublishAsker::Person)
+            .await
+            .map_err(|e| self.register_error(e))?;
+        self.restate(outcome)
     }
 
     pub(in crate::service_api) async fn rg_pull(
         &self,
         _input: Done,
     ) -> Result<api::PullOutcome, ServiceError> {
-        self.register()?;
-        Err(self.module_error(ordin_register::RegisterError::NotConnected))
+        let outcome = self
+            .register()?
+            .pull()
+            .await
+            .map_err(|e| self.register_error(e))?;
+        self.restate(outcome)
     }
 
     pub(in crate::service_api) async fn rg_set_access(
@@ -197,6 +233,28 @@ impl DesktopServiceApi {
             .await
             .map_err(|e| self.module_error(e))?;
         Ok(Done {})
+    }
+
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-2
+    pub(in crate::service_api) async fn rg_access(
+        &self,
+        input: api::AccessInput,
+    ) -> Result<api::AgentAccess, ServiceError> {
+        let level = self
+            .register()?
+            .access(input.workspace_id, input.agent_instance_id)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        Ok(api::AgentAccess {
+            level: match level {
+                RegisterAccess::None => None,
+                RegisterAccess::Read => Some(api::AccessLevel::Read),
+                RegisterAccess::ReadAndEdit => Some(api::AccessLevel::ReadAndEdit),
+                RegisterAccess::ReadEditAndAskToPublish => {
+                    Some(api::AccessLevel::ReadEditAndAskToPublish)
+                }
+            },
+        })
     }
 
     pub(in crate::service_api) async fn rg_confirm_deletion(

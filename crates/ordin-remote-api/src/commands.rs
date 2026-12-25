@@ -297,6 +297,8 @@ impl Inner {
                     oldest: None,
                     moved_to: None,
                     sha256: None,
+                    conflicts: None,
+                    items: None,
                 },
             },
         };

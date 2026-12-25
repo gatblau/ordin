@@ -16,10 +16,12 @@ use ordin_localisation::{Localisation, LocalisationConfig, PreferenceStore};
 use ordin_organisation_profile::{
     InstallerSettings, OrganisationProfileService, ProfileMode, ProfileOptions, ProfilePool,
 };
+use ordin_register_runtime::RegisterRuntime;
 use ordin_remote_api::{
     RemoteApi, RemoteApiConfig, RemoteApiError, Serving, TEAM_MAX_PAIRED_DESKTOPS,
 };
 use ordin_service_api::ErrorSentences;
+use ordin_team_knowledge_server::TeamKnowledgeServer;
 use ordin_team_server::TeamServer;
 use ordin_types::domain::ServerProfileKind;
 use ordin_types::error::CodedError;
@@ -36,6 +38,7 @@ use crate::notify;
 use crate::setup::Steps;
 use crate::stop::{self, Signals};
 use crate::team_api::{ServerErrorSentences, TeamServiceApi};
+use crate::team_knowledge::{Answers, IdentityTokens};
 
 /// Remote API requests in flight, then the Team Server's open transactions (SRV-TS-3).
 const REMOTE_API_BOUND: Duration = Duration::from_secs(5);
@@ -61,13 +64,19 @@ pub fn register_migrations(registry: &mut MigrationRegistry) -> Result<(), Journ
         postgres: ordin_identity::POSTGRES_MIGRATIONS,
     })?;
     registry.register(RemoteApi::migrations())?;
-    registry.register(TeamServer::migrations())
+    registry.register(TeamServer::migrations())?;
+    registry.register(RegisterRuntime::migrations())?;
+    registry.register(TeamKnowledgeServer::migrations())
 }
 
 /// The running modules of the profile.
 struct Modules {
     remote: RemoteApi,
     team: Arc<TeamServer>,
+    /// The Service API holds it weakly, so it lives here.
+    _register: Arc<RegisterRuntime>,
+    knowledge: Arc<TeamKnowledgeServer>,
+    nightly: JoinHandle<()>,
     steps: Arc<Steps>,
     serving: JoinHandle<Result<Serving, RemoteApiError>>,
     remote_stop: CancellationToken,
@@ -149,6 +158,8 @@ pub async fn start_journal(
 pub struct Parts {
     remote: RemoteApi,
     team: Arc<TeamServer>,
+    register: Arc<RegisterRuntime>,
+    knowledge: Arc<TeamKnowledgeServer>,
     localisation: Arc<Localisation>,
 }
 
@@ -157,6 +168,7 @@ impl Parts {
         Steps {
             remote: self.remote.clone(),
             team: self.team.clone(),
+            knowledge: self.knowledge.clone(),
             localisation: self.localisation.clone(),
         }
     }
@@ -252,7 +264,7 @@ pub async fn build(
         sentences,
         approvals,
         journal.clone(),
-        identity,
+        identity.clone(),
         profile,
     );
     journal.register_prune_participant(Arc::new(remote.clone()));
@@ -268,9 +280,28 @@ pub async fn build(
     .await
     .map_err(failed("ordin-team-server"))?;
     api.set_team_server(&team);
+    // The team's functions; `register-runtime` is one with `team-profile` too.
+    let register = Arc::new(RegisterRuntime::new(pool.clone(), team.clone()));
+    team.register_function(register.policy());
+    api.set_register(&register);
+    // spec: ordin-desktop/components/OrdinServer#SRV-TS-1
+    let knowledge = Arc::new(
+        TeamKnowledgeServer::new(
+            pool.clone(),
+            team.clone(),
+            &env.data_dir,
+            Arc::new(IdentityTokens(identity)),
+        )
+        .map_err(|_| ServerError::unexpected("the knowledge HTTP client cannot be built"))?,
+    );
+    team.register_function(knowledge.policy());
+    api.set_knowledge(&knowledge);
+    remote.set_team_knowledge(Arc::new(Answers(Arc::downgrade(&knowledge))));
     Ok(Parts {
         remote,
         team,
+        register,
+        knowledge,
         localisation,
     })
 }
@@ -283,7 +314,13 @@ async fn compose(
 ) -> Result<Modules, ServerError> {
     let parts = build(env, store, journal).await?;
     let steps = Arc::new(parts.steps());
-    let Parts { remote, team, .. } = parts;
+    let Parts {
+        remote,
+        team,
+        register,
+        knowledge,
+        ..
+    } = parts;
     // After a restore every desktop loads everything again (TeamServer.md Internal Logic 12).
     if let Some(at) = std::fs::read_to_string(data_root::restored_mark(&env.data_dir))
         .ok()
@@ -294,6 +331,7 @@ async fn compose(
 
     let retention_stop = CancellationToken::new();
     let retention = tokio::spawn(team.clone().run_retention(retention_stop.clone()));
+    let nightly = tokio::spawn(knowledge.clone().run_nightly(retention_stop.clone()));
     let remote_stop = CancellationToken::new();
     let serving = tokio::spawn({
         let (remote, stop) = (remote.clone(), remote_stop.clone());
@@ -302,6 +340,9 @@ async fn compose(
     let mut modules = Modules {
         remote,
         team,
+        _register: register,
+        knowledge,
+        nightly,
         steps,
         serving,
         remote_stop,
@@ -420,6 +461,9 @@ pub async fn run_until_stopped(
         async {
             modules.retention_stop.cancel();
             let _ = modules.retention.await;
+            // A read half done is done again at the next question.
+            modules.knowledge.stop();
+            let _ = modules.nightly.await;
             modules.team.finish_transactions().await;
         },
         journal.shutdown(),

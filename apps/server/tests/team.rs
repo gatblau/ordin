@@ -92,6 +92,10 @@ async fn two_teams_are_separated() {
             "team_memory.search",
             json!({ "team_id": platform, "workspace_id": WorkspaceId::new(), "query": "releases", "limit": 10 }),
         ),
+        (
+            "register_shared.read",
+            json!({ "team_id": platform, "request": { "search": { "tier": "shared", "limit": 10 } } }),
+        ),
     ] {
         let answer = member.call(command, input).await;
         assert_eq!(answer.unwrap_err(), "TSRV_NOT_A_MEMBER", "{command}");

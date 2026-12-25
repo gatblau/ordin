@@ -13,8 +13,8 @@ mod provider;
 mod query;
 mod reports;
 mod service;
+mod shared;
 mod store;
-mod validate;
 
 use std::sync::Arc;
 

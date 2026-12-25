@@ -25,6 +25,9 @@ use crate::Inner;
 
 /// The pairing body limit (Internal Logic 2).
 const PAIRING_BODY_BYTES: usize = 4 * 1024;
+/// A question of 4,096 characters, or four of 500, with its envelope.
+#[cfg(feature = "team-profile")]
+const KNOWLEDGE_BODY_BYTES: usize = 64 * 1024;
 /// The commands whose body may reach `MAX_TEXT_SAVE_BODY_BYTES` (Internal Logic 2).
 const TEXT_SAVE_COMMANDS: &[&str] = &[
     "files.save_edit",
@@ -32,6 +35,7 @@ const TEXT_SAVE_COMMANDS: &[&str] = &[
     "projects.save_file",
     // A change set of up to 8 MiB (TeamServer.md Internal Logic 5).
     "team_sync.publish",
+    "register_shared.publish",
 ];
 /// The command whose body may reach `MAX_TEAM_FILE_BODY_BYTES`.
 // spec: ordin-desktop/components/RemoteApi#RAPI-WR-6
@@ -40,7 +44,10 @@ const TEAM_FILE_COMMAND: &str = "team_sync.put_file";
 type Shared = Arc<Inner>;
 
 pub(crate) fn router(inner: Shared) -> Router {
-    Router::new()
+    let router = Router::new();
+    #[cfg(feature = "team-profile")]
+    let router = router.route("/v1/knowledge/query", post(knowledge_route));
+    router
         .route("/v1/pairing", post(pair))
         .route("/v1/pairing/end", post(pairing_end))
         .route("/v1/events", get(events_route))
@@ -280,6 +287,65 @@ async fn command_route(
         "rapi.command"
     );
     json_response(http_status, json)
+}
+
+#[cfg(feature = "team-profile")]
+#[derive(serde::Deserialize)]
+struct OfTeam {
+    team: ordin_types::TeamId,
+}
+
+/// `POST /v1/knowledge/query?team=`: the key check, the pairing's share of requests, then the answer's
+/// events as the Team Knowledge Server sends them. The desktop closing the connection ends the answer.
+// spec: ordin-desktop/components/TeamKnowledgeServer#TKN-BD-7
+#[cfg(feature = "team-profile")]
+async fn knowledge_route(
+    State(inner): State<Shared>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    team: Result<axum::extract::Query<OfTeam>, axum::extract::rejection::QueryRejection>,
+    headers: HeaderMap,
+    body: Body,
+) -> Response {
+    let origin = match inner.check_key(peer.ip(), bearer(&headers)).await {
+        Ok(origin) => origin,
+        Err(refused) => return bearer_refusal(&inner, refused),
+    };
+    let CallOrigin::PairedDesktop {
+        desktop_pairing_id, ..
+    } = &origin
+    else {
+        return bearer_refusal(&inner, Refused::Unauthenticated);
+    };
+    let share = inner.cfg.commands_per_second;
+    if !inner.rate.take(*desktop_pairing_id, share, Instant::now()) {
+        return bearer_error(&inner, Refused::RateLimited, Some(RepairAction::TryAgain));
+    }
+    let Some(knowledge) = inner.teams.knowledge() else {
+        return refusal(&inner, 404, "SRV_NO_ROUTE");
+    };
+    let Some(body) = read_body(&headers, body, KNOWLEDGE_BODY_BYTES).await else {
+        return refusal(&inner, 422, "SVC_BODY_TOO_LARGE");
+    };
+    let (Ok(team), Ok(request)) = (team, serde_json::from_slice(&body)) else {
+        return refusal(&inner, 422, "SVC_INPUT_INVALID");
+    };
+    match knowledge.query(team.0.team, &origin, request).await {
+        Ok(events) => {
+            let stream = futures::stream::unfold(events, |mut events| async move {
+                let (name, json) = events.recv().await?;
+                let event = axum::response::sse::Event::default().event(name).data(json);
+                Some((Ok::<_, std::convert::Infallible>(event), events))
+            });
+            Sse::new(stream).into_response()
+        }
+        Err(code) => {
+            let status = ordin_types::error_registry::lookup(code)
+                .and_then(|entry| entry.http_status)
+                .filter(|status| *status >= 400)
+                .unwrap_or(422);
+            refusal(&inner, status, code)
+        }
+    }
 }
 
 /// `GET /v1/events`: the key check, then one stream per pairing (Internal Logic 9).

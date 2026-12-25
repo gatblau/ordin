@@ -1,6 +1,7 @@
 //! The Register Service: the local tier's writes and reads (RegisterService.md *Internal Logic* 1 to
 //! 9, 12 and 16).
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -8,11 +9,11 @@ use ordin_approval::ApprovalService;
 use ordin_journal::{Journal, MigrationStep, ModuleMigrations};
 use ordin_server_connector::ServerConnector;
 use ordin_types::domain::register::{
-    check_relation, CoreType, Element, ExtraFieldDecl, LiveRelation, Provenance, Relation,
-    RelationEnd, RelationRefusal, SharedRevision, Tier,
+    check_relation, rules, CoreType, DraftState, Element, ExtraFieldDecl, LiveRelation, Provenance,
+    RegisterRefusal, Relation, RelationEnd, SharedRevision, Tier,
 };
 use ordin_types::time::Timestamp;
-use ordin_types::{AgentInstanceId, RegisterItemId, WorkspaceId};
+use ordin_types::{AgentInstanceId, ApprovalId, RegisterItemId, WorkspaceId};
 use serde_json::{Map, Value};
 use sqlx::SqlitePool;
 use tokio_util::sync::CancellationToken;
@@ -21,11 +22,12 @@ use sqlx::AssertSqlSafe;
 
 use crate::error::RegisterError;
 use crate::model::{
-    Choice, ElementDetail, ElementInput, ElementOut, FieldChoice, HistoryAnswer, HistoryVersion,
-    RegisterAccess, RegisterStatus, RelationInput, RelationOut,
+    Choice, ConflictOut, ElementDetail, ElementInput, ElementOut, FieldChoice, HistoryAnswer,
+    HistoryVersion, RegisterAccess, RegisterRead, RegisterReadOf, RegisterStatus, RelationInput,
+    RelationOut,
 };
+use crate::shared::{is_shared, Waiting, DELETED};
 use crate::store::{self, Columns, Event, ItemRow, Stored, Write};
-use crate::validate;
 
 const MIGRATIONS: &[MigrationStep] = &[(
     1,
@@ -44,15 +46,19 @@ pub type Clock = Arc<dyn Fn() -> Timestamp + Send + Sync>;
 pub(crate) struct Inner {
     pub pool: SqlitePool,
     pub journal: Journal,
-    #[allow(dead_code)] // the agent publish card (Internal Logic 10)
     pub approvals: Arc<ApprovalService>,
-    #[allow(dead_code)] // the shared tier (Internal Logic 8, 10 and 11)
     pub connector: Arc<ServerConnector>,
     pub clock: Mutex<Clock>,
     /// One writer at a time, so a transition reads the state it changes.
     pub write: tokio::sync::Mutex<()>,
     /// The declarations, kept for the tool's argument check, which must not block.
     pub decls: Mutex<Vec<ExtraFieldDecl>>,
+    /// One publish, pull or change of team at a time.
+    pub team: tokio::sync::Mutex<()>,
+    /// The agents' publishes that wait for their cards.
+    pub waiting: Mutex<HashMap<ApprovalId, Waiting>>,
+    /// The newest revision a team server's event named; 0 before the first.
+    pub newest: Mutex<i64>,
 }
 
 /// The person's local architecture register.
@@ -61,16 +67,8 @@ pub struct RegisterService {
     pub(crate) inner: Arc<Inner>,
 }
 
-fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+pub(crate) fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|p| p.into_inner())
-}
-
-pub(crate) fn tier_local(tier: Tier) -> Result<(), RegisterError> {
-    // Until a team is connected (`connect_team`) the shared tier has no source.
-    match tier {
-        Tier::Local => Ok(()),
-        Tier::Shared => Err(RegisterError::NotConnected),
-    }
 }
 
 impl RegisterService {
@@ -103,6 +101,9 @@ impl RegisterService {
                 clock: Mutex::new(Arc::new(Timestamp::now)),
                 write: tokio::sync::Mutex::new(()),
                 decls: Mutex::new(Vec::new()),
+                team: tokio::sync::Mutex::new(()),
+                waiting: Mutex::new(HashMap::new()),
+                newest: Mutex::new(0),
             }),
         })
     }
@@ -126,6 +127,7 @@ impl RegisterService {
     /// `cancel`.
     pub async fn start(&self, cancel: CancellationToken) -> Result<(), RegisterError> {
         self.refresh_decls().await?;
+        self.listen_for_decisions().await?;
         let (elements, relations, changes): (i64, i64, i64) = sqlx::query_as(
             "SELECT (SELECT count(*) FROM register_items WHERE item_kind = 'element' AND state != 'removed'), \
              (SELECT count(*) FROM register_items WHERE item_kind = 'relation' AND state != 'removed'), \
@@ -160,7 +162,7 @@ impl RegisterService {
         lock(&self.inner.decls).clone()
     }
 
-    async fn event(&self, kind: &str, data: Value) {
+    pub(crate) async fn event(&self, kind: &str, data: Value) {
         if let Err(error) = self.inner.journal.append_event(kind, data).await {
             tracing::warn!(target: LOG, kind, error = %error, "register.event_failed");
         }
@@ -192,7 +194,29 @@ impl RegisterService {
             meta: row.meta(),
             tier: Tier::Local,
             revision: None,
+            conflict: None,
         })
+    }
+
+    /// The other side of an item in conflict, with the fields that differ.
+    async fn conflict_out(&self, row: &ItemRow) -> Result<Option<ConflictOut>, RegisterError> {
+        let found: Option<(String, Option<i64>)> = sqlx::query_as(
+            "SELECT theirs, theirs_revision FROM register_conflicts WHERE item_id = ?",
+        )
+        .bind(row.id.to_string())
+        .fetch_optional(&self.inner.pool)
+        .await?;
+        found
+            .map(|(theirs, revision)| {
+                let theirs: Value = serde_json::from_str(&theirs)?;
+                let fields = conflict_fields(&serde_json::from_str(&row.body)?, &theirs);
+                Ok(ConflictOut {
+                    theirs,
+                    theirs_revision: revision.map(SharedRevision),
+                    fields,
+                })
+            })
+            .transpose()
     }
 
     pub(crate) async fn links(
@@ -223,7 +247,7 @@ impl RegisterService {
             .collect()
     }
 
-    async fn live_row(&self, id: RegisterItemId) -> Result<ItemRow, RegisterError> {
+    pub(crate) async fn live_row(&self, id: RegisterItemId) -> Result<ItemRow, RegisterError> {
         let mut conn = self.inner.pool.acquire().await?;
         match store::load(&mut conn, id).await? {
             Some(row) if row.state != Stored::Removed => Ok(row),
@@ -236,7 +260,12 @@ impl RegisterService {
         tier: Tier,
         id: RegisterItemId,
     ) -> Result<ElementDetail, RegisterError> {
-        tier_local(tier)?;
+        if is_shared(tier) {
+            return match self.read_shared(RegisterRead::Get { id }).await?.answer {
+                RegisterReadOf::Get(detail) => Ok(*detail),
+                _ => Err(RegisterError::Store),
+            };
+        }
         let row = self.live_row(id).await?;
         if row.item_kind != "element" {
             return Err(RegisterError::NotFound);
@@ -248,11 +277,17 @@ impl RegisterService {
             &[id.to_string(), id.to_string()],
         )
         .await?;
-        let relations = relations
-            .iter()
-            .map(|r| self.relation_out(r))
-            .collect::<Result<_, _>>()?;
-        Ok(ElementDetail { element, relations })
+        let mut found = Vec::with_capacity(relations.len());
+        for relation in &relations {
+            let mut out = self.relation_out(relation)?;
+            out.conflict = self.conflict_out(relation).await?;
+            found.push(out);
+        }
+        Ok(ElementDetail {
+            element,
+            relations: found,
+            conflict: self.conflict_out(&row).await?,
+        })
     }
 
     /// Internal Logic 9: the versions whose recorded interval overlaps `from` to `to`.
@@ -263,7 +298,16 @@ impl RegisterService {
         from: Option<chrono::NaiveDate>,
         to: Option<chrono::NaiveDate>,
     ) -> Result<HistoryAnswer, RegisterError> {
-        tier_local(tier)?;
+        if is_shared(tier) {
+            return match self
+                .read_shared(RegisterRead::History { id, from, to })
+                .await?
+                .answer
+            {
+                RegisterReadOf::History(answer) => Ok(answer),
+                _ => Err(RegisterError::Store),
+            };
+        }
         self.live_row(id).await?;
         let lower =
             from.map(|d| Timestamp(d.and_hms_opt(0, 0, 0).unwrap_or_default().and_utc()).to_wire());
@@ -315,7 +359,10 @@ impl RegisterService {
             ),
             _ => (None, None, None),
         };
+        let newest = *lock(&self.inner.newest);
+        let pulled = shared_revision.map_or(0, |r| r.0);
         Ok(RegisterStatus {
+            newer_revision: (team.is_some() && newest > pulled).then_some(SharedRevision(newest)),
             changes: u32::try_from(changes).unwrap_or(u32::MAX),
             conflicts: u32::try_from(conflicts).unwrap_or(u32::MAX),
             team,
@@ -348,7 +395,7 @@ impl RegisterService {
     ) -> Result<ElementOut, RegisterError> {
         let _writer = self.inner.write.lock().await;
         let decls = self.declarations().await?;
-        let mut tx = self.inner.pool.begin().await?;
+        let mut tx = store::begin(&self.inner.pool).await?;
         let previous = match e.id {
             Some(id) => store::load(&mut tx, id)
                 .await?
@@ -366,10 +413,12 @@ impl RegisterService {
             }
         }
         let id = e.id.unwrap_or_default();
-        let element = validate::element(id, &e.fields, &decls, by.clone())?;
+        let element = rules::element(id, &e.fields, &decls, by.clone())?;
         if let Some(row) = &previous {
             if row.core_type.as_deref() != Some(element.core_type.as_str()) {
-                return Err(RegisterError::not_for_type("core_type"));
+                return Err(RegisterError::CoreFieldNotForType {
+                    at: "core_type".into(),
+                });
             }
         }
         self.check_parent(&mut tx, &element).await?;
@@ -392,6 +441,7 @@ impl RegisterService {
             )
             .await?;
         tx.commit().await?;
+        self.withdraw_cards().await?;
         tracing::info!(
             register.action = "upsert",
             register.tier = "local",
@@ -458,34 +508,24 @@ impl RegisterService {
         let Some(parent) = element.parent else {
             return Ok(());
         };
-        if !validate::may_have_parent(element.core_type) {
-            return Err(RegisterError::ParentNotAllowed);
-        }
-        let mut at = parent;
-        for _ in 0..10_000 {
-            if at == element.id {
-                return Err(RegisterError::ParentLoop);
-            }
-            let row = store::load(conn, at)
-                .await?
-                .filter(|r| r.state.live() && r.item_kind == "element");
-            let Some(row) = row else {
-                return Err(if at == parent {
-                    RegisterError::ParentNotAllowed
-                } else {
-                    RegisterError::Store
-                });
-            };
-            if row.core_type.as_deref() != Some(element.core_type.as_str()) {
-                return Err(RegisterError::ParentNotAllowed);
-            }
-            let body: Element = serde_json::from_str(&row.body)?;
-            match body.parent {
-                Some(next) => at = next,
-                None => return Ok(()),
-            }
-        }
-        Err(RegisterError::ParentLoop)
+        let live: Vec<(String, Option<String>)> = sqlx::query_as(
+            "SELECT id, json_extract(body, '$.parent') FROM register_items \
+             WHERE item_kind = 'element' AND core_type = ? AND state NOT IN ('deleted','removed')",
+        )
+        .bind(element.core_type.as_str())
+        .fetch_all(conn)
+        .await?;
+        let id = |raw: &str| RegisterItemId::parse(raw).map_err(|_| RegisterError::Store);
+        let parents = live
+            .iter()
+            .map(|(own, parent)| Ok((id(own)?, parent.as_deref().map(id).transpose()?)))
+            .collect::<Result<_, RegisterError>>()?;
+        Ok(rules::parent(
+            element.id,
+            element.core_type,
+            Some(parent),
+            &parents,
+        )?)
     }
 
     /// Internal Logic 6.
@@ -497,7 +537,7 @@ impl RegisterService {
         by: Provenance,
     ) -> Result<RelationOut, RegisterError> {
         let _writer = self.inner.write.lock().await;
-        let mut tx = self.inner.pool.begin().await?;
+        let mut tx = store::begin(&self.inner.pool).await?;
         let previous = match r.id {
             Some(id) => store::load(&mut tx, id)
                 .await?
@@ -515,7 +555,7 @@ impl RegisterService {
             }
         }
         let id = r.id.unwrap_or_default();
-        let relation = validate::relation(id, &r.fields, by.clone())?;
+        let relation = rules::relation(id, &r.fields, by.clone())?;
         self.check_relation_ends(&mut tx, &relation).await?;
         let state = store::transition(
             previous.as_ref().map(|r| r.state),
@@ -536,6 +576,7 @@ impl RegisterService {
             )
             .await?;
         tx.commit().await?;
+        self.withdraw_cards().await?;
         self.event(
             "register_changed",
             serde_json::json!({ "id": id, "state": state.as_str() }),
@@ -596,10 +637,7 @@ impl RegisterService {
                 to: t.as_str(),
             }),
         )
-        .map_err(|refusal| match refusal {
-            RelationRefusal::NotAllowed => RegisterError::RelationNotAllowed,
-            RelationRefusal::Cardinality => RegisterError::RelationCardinality,
-        })
+        .map_err(|refusal| RegisterRefusal::from(refusal).into())
     }
 
     pub(crate) async fn write_relation(
@@ -654,9 +692,10 @@ impl RegisterService {
     /// Internal Logic 7.
     pub async fn delete(&self, id: RegisterItemId) -> Result<(), RegisterError> {
         let _writer = self.inner.write.lock().await;
-        let mut tx = self.inner.pool.begin().await?;
+        let mut tx = store::begin(&self.inner.pool).await?;
         let state = self.delete_in(&mut tx, id).await?;
         tx.commit().await?;
+        self.withdraw_cards().await?;
         self.event(
             "register_changed",
             serde_json::json!({ "id": id, "state": state.as_str() }),
@@ -694,36 +733,43 @@ impl RegisterService {
 
     /// Declares (or redeclares) one extra field; a field declaration is a register item.
     pub async fn declare_field(&self, decl: ExtraFieldDecl) -> Result<(), RegisterError> {
-        validate::declaration(&decl)?;
+        rules::declaration(&decl)?;
         let _writer = self.inner.write.lock().await;
-        let mut tx = self.inner.pool.begin().await?;
-        let existing = store::load_many(
-            &mut *tx,
-            "item_kind = 'field_decl' AND state != 'removed' AND json_extract(body, '$.core_type') = ? AND json_extract(body, '$.key') = ?",
-            &[decl.core_type.as_str().to_owned(), decl.key.0.clone()],
-        )
-        .await?;
-        let previous = existing.into_iter().next();
-        let id = previous.as_ref().map_or_else(RegisterItemId::new, |r| r.id);
-        let state = store::transition(
-            previous.as_ref().map(|r| r.state),
-            if previous.is_some() {
-                Event::LocalEdit
-            } else {
-                Event::LocalCreate
-            },
-        )?;
+        let mut tx = store::begin(&self.inner.pool).await?;
+        let row = self.declaration_row(&mut tx, &decl).await?;
+        let previous = row.as_ref().filter(|r| r.state != Stored::Removed);
+        let id = row.as_ref().map_or_else(
+            || rules::declaration_id(decl.core_type.as_str(), &decl.key.0),
+            |r| r.id,
+        );
+        let mut base_revision = previous.and_then(|r| r.base_revision);
+        let state = match previous {
+            // A declaration in conflict is resolved by declaring the field again.
+            Some(r) if r.state == Stored::Draft(DraftState::Conflicting) => {
+                let theirs: Option<Option<i64>> = sqlx::query_scalar(
+                    "SELECT theirs_revision FROM register_conflicts WHERE item_id = ?",
+                )
+                .bind(id.to_string())
+                .fetch_optional(&mut *tx)
+                .await?;
+                base_revision = theirs.flatten().or(base_revision);
+                store::clear_conflict(&mut tx, id).await?;
+                store::transition(Some(r.state), Event::Resolve)?
+            }
+            Some(r) => store::transition(Some(r.state), Event::LocalEdit)?,
+            None => store::transition(None, Event::LocalCreate)?,
+        };
         let body = serde_json::to_string(&decl)?;
         store::write(
             &mut tx,
-            previous.as_ref(),
+            row.as_ref(),
             Write {
                 id,
                 item_kind: "field_decl",
                 columns: Columns::default(),
                 body: &body,
                 state,
-                base_revision: previous.as_ref().and_then(|r| r.base_revision),
+                base_revision,
                 provenance: "local",
             },
             self.now(),
@@ -731,6 +777,7 @@ impl RegisterService {
         .await?;
         tx.commit().await?;
         drop(_writer);
+        self.withdraw_cards().await?;
         self.refresh_decls().await?;
         self.event(
             "register_changed",
@@ -748,15 +795,18 @@ impl RegisterService {
     ) -> Result<ElementOut, RegisterError> {
         let _writer = self.inner.write.lock().await;
         let decls = self.declarations().await?;
-        let mut tx = self.inner.pool.begin().await?;
+        let mut tx = store::begin(&self.inner.pool).await?;
         let row = store::load(&mut tx, id)
             .await?
             .filter(|r| r.state != Stored::Removed)
             .ok_or(RegisterError::NotFound)?;
-        if row.item_kind != "element" {
+        // A relation in conflict is resolved in the same way, and the element it starts from is the answer. A
+        // field declaration is resolved by declaring the field again.
+        // spec: ordin-desktop/components/RegisterService#RGS-WR-7
+        if row.item_kind == "field_decl" {
             return Err(RegisterError::NotFound);
         }
-        let state = store::transition(Some(row.state), Event::Resolve)?;
+        let mut state = store::transition(Some(row.state), Event::Resolve)?;
         let conflict: Option<(String, Option<i64>)> = sqlx::query_as(
             "SELECT theirs, theirs_revision FROM register_conflicts WHERE item_id = ?",
         )
@@ -765,50 +815,66 @@ impl RegisterService {
         .await?;
         let (theirs, theirs_revision) = conflict.ok_or(RegisterError::Store)?;
         let mine: Map<String, Value> = serde_json::from_str(&row.body)?;
-        let theirs: Map<String, Value> = serde_json::from_str(&theirs)?;
-        let differing = differing_fields(&mine, &theirs);
-        if differing
+        let theirs: Value = serde_json::from_str(&theirs)?;
+        if conflict_fields(&mine, &theirs)
             .iter()
             .any(|field| !choices.iter().any(|c| &c.field == field))
         {
             return Err(RegisterError::ResolveIncomplete);
         }
-        let mut merged = mine.clone();
-        for choice in &choices {
-            let value = match &choice.choice {
-                Choice::KeepMine => mine.get(&choice.field).cloned(),
-                Choice::TakeTheirs => theirs.get(&choice.field).cloned(),
-                Choice::Edit { value } => Some(value.clone()),
-            };
-            match value {
-                Some(value) => merged.insert(choice.field.clone(), value),
-                None => merged.remove(&choice.field),
-            };
-        }
-        let element = validate::element(id, &merged, &decls, row.provenance())?;
-        self.check_parent(&mut tx, &element).await?;
         let base = theirs_revision.or(row.base_revision);
-        let written = self
-            .write_element(
-                &mut tx,
-                Some(&row),
-                &element,
-                state,
-                base,
-                &row.provenance(),
-            )
-            .await?;
-        sqlx::query("DELETE FROM register_conflicts WHERE item_id = ?")
-            .bind(id.to_string())
-            .execute(&mut *tx)
-            .await?;
+        let mut merged = mine.clone();
+        match &theirs {
+            Value::Object(theirs) => {
+                for choice in &choices {
+                    let value = match &choice.choice {
+                        Choice::KeepMine => mine.get(&choice.field).cloned(),
+                        Choice::TakeTheirs => theirs.get(&choice.field).cloned(),
+                        Choice::Edit { value } => Some(value.clone()),
+                    };
+                    match value {
+                        Some(value) => merged.insert(choice.field.clone(), value),
+                        None => merged.remove(&choice.field),
+                    };
+                }
+            }
+            // The other side deleted the item (RGS-WR-3): keeping mine publishes it again.
+            _ => {
+                if choices.iter().any(|c| c.choice == Choice::TakeTheirs) {
+                    state = Stored::Removed;
+                }
+            }
+        }
+        let by = row.provenance();
+        if state == Stored::Removed {
+            store::settle(&mut tx, id, state, base, self.now()).await?;
+        } else if row.item_kind == "element" {
+            let element = rules::element(id, &merged, &decls, by.clone())?;
+            self.check_parent(&mut tx, &element).await?;
+            self.write_element(&mut tx, Some(&row), &element, state, base, &by)
+                .await?;
+        } else {
+            let relation = rules::relation(id, &merged, by.clone())?;
+            self.check_relation_ends(&mut tx, &relation).await?;
+            self.write_relation(&mut tx, Some(&row), &relation, state, base, &by)
+                .await?;
+        }
+        store::clear_conflict(&mut tx, id).await?;
+        let answered = match &row.rel_from {
+            Some(from) => RegisterItemId::parse(from).map_err(|_| RegisterError::Store)?,
+            None => id,
+        };
+        let answer = store::load(&mut tx, answered)
+            .await?
+            .ok_or(RegisterError::Store)?;
         tx.commit().await?;
+        self.withdraw_cards().await?;
         self.event(
             "register_changed",
             serde_json::json!({ "id": id, "state": state.as_str() }),
         )
         .await;
-        self.element_out(&written, self.links(id).await?)
+        self.element_out(&answer, self.links(answered).await?)
     }
 
     // ---- permissions ----
@@ -845,7 +911,9 @@ impl RegisterService {
         Ok(())
     }
 
-    pub(crate) async fn access(
+    /// `register.access`: one agent's level in one workspace.
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-2
+    pub async fn access(
         &self,
         workspace_id: WorkspaceId,
         agent: AgentInstanceId,
@@ -866,7 +934,7 @@ impl RegisterService {
     pub async fn prune(&self) -> Result<(), RegisterError> {
         let cutoff = Timestamp(self.now().0 - chrono::Duration::days(RETENTION_DAYS)).to_wire();
         let _writer = self.inner.write.lock().await;
-        let mut tx = self.inner.pool.begin().await?;
+        let mut tx = store::begin(&self.inner.pool).await?;
         sqlx::query(
             "DELETE FROM register_versions WHERE recorded_to IS NOT NULL AND recorded_to < ? AND EXISTS \
              (SELECT 1 FROM register_items i WHERE i.id = register_versions.item_id AND i.state = 'clean' AND i.version > register_versions.version)",
@@ -907,6 +975,15 @@ impl RegisterService {
         }
         tx.commit().await?;
         Ok(())
+    }
+}
+
+/// The fields a person chooses for in a conflict; the one field `deleted` when the other side deleted
+/// the item.
+fn conflict_fields(mine: &Map<String, Value>, theirs: &Value) -> Vec<String> {
+    match theirs {
+        Value::Object(theirs) => differing_fields(mine, theirs),
+        _ => vec![DELETED.to_owned()],
     }
 }
 

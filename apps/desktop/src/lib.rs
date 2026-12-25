@@ -22,6 +22,8 @@ pub mod hosts_run;
 pub mod hosts_sandbox;
 #[cfg(feature = "team-knowledge")]
 pub mod hosts_team;
+#[cfg(feature = "team-workspace")]
+pub mod hosts_team_server;
 pub mod http;
 pub mod install_kind;
 pub mod log_files;

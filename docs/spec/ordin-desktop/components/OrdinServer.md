@@ -1671,7 +1671,7 @@ None.
 
 ## Amendment 2026-12-22 — The team profile (SRV-TS-1 to SRV-TS-3) (ADR-150; Approved)
 
-> Approved by the user 2026-12-22. The Team Knowledge Server parts stay Draft until G-TKN-1 is closed. derivedFromHld: 0.99.21. ADR-150 (decision 127).
+> Approved by the user 2026-12-22. The Team Knowledge Server parts were approved 2026-12-24, when G-TKN-1 closed. derivedFromHld: 0.99.21. ADR-150 (decision 127).
 
 - **SRV-TS-1** A third profile, `team`, chosen at setup like `personal` and `agent`, built under the switch `team-profile`. It composes the Journal, Identity, the Remote API, the Service API, the Team Server, and, under their switches, the Register Runtime (`register-runtime`), the Team Knowledge Server (`team-knowledge-server`) and the team functions `team-workspace` and `team-memory`. It runs no harness, no hosted agent, no Channel Gateway and no triggers. Its store is PostgreSQL (`ORDIN_TEAM_DATABASE_URL`), single shape only.
 - **SRV-TS-2** Setup commands, run as the unprivileged service user: `setup profile team`, `setup listen` (as today), `setup team create NAME`, `setup team list`, `setup team invite TEAM --role owner|member|reader`, `setup team set-role TEAM COMPUTER_NAME ROLE`, `setup team remove TEAM COMPUTER_NAME`, `setup functions on|off workspace|memory|knowledge|register`, `setup backup`, `setup restore FILE`. None needs administrator rights or an organisation identity provider.

@@ -1,6 +1,7 @@
 //! The team profile's setup commands (OrdinServer.md SRV-TS-2, Internal Logic 9): run by the
 //! unprivileged service user, through the control socket when a server runs and in-process otherwise.
 
+use std::io::Read as _;
 use std::net::IpAddr;
 use std::path::Path;
 use std::sync::Arc;
@@ -9,15 +10,19 @@ use ordin_journal::Datastore;
 use ordin_localisation::{id, ArgValue, Localisation, MessageArgs, MessageId};
 use ordin_remote_api::{ListenSettings, RemoteApi, RemoteApiError};
 use ordin_service_api::CallOrigin;
+use ordin_team_knowledge_server::{
+    CredentialUse, SourceCredential, TeamKnowledgeError, TeamKnowledgeServer,
+};
 use ordin_team_server::{Member, TeamServer, TeamServerError};
 use ordin_types::domain::register::{TeamFunction, TeamRole};
 use ordin_types::domain::ServerProfileKind;
 use ordin_types::error::CodedError;
+use ordin_types::wire::team_knowledge::{KnowledgeSource, SourceSpec};
 use ordin_types::TeamId;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-use crate::cli::{OnOff, ProfileName, Setup, Team};
+use crate::cli::{OnOff, ProfileName, Setup, SourceCredentialStep, Team};
 use crate::env::ServerEnv;
 use crate::error::{
     ServerError, SERVER_ALREADY_RUNNING, SERVER_LISTENING_FORBIDDEN, SERVER_LISTENING_NOT_SET,
@@ -48,6 +53,25 @@ pub enum SetupStep {
     Functions {
         function: TeamFunction,
         on: bool,
+    },
+    SourceCredential {
+        action: SourceCredentialAction,
+    },
+}
+
+// spec: ordin-desktop/components/TeamKnowledgeServer#TKN-BD-1
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case")]
+pub enum SourceCredentialAction {
+    Add {
+        name: String,
+        kind: CredentialUse,
+        host: String,
+        token: String,
+    },
+    List,
+    Remove {
+        name: String,
     },
 }
 
@@ -118,6 +142,19 @@ pub async fn run(command: Setup) -> Result<(), ServerError> {
             };
             send_or_run(env, step).await?
         }
+        Setup::SourceCredential { step } => {
+            let action = match step {
+                SourceCredentialStep::Add { name, kind, host } => SourceCredentialAction::Add {
+                    name,
+                    kind: kind.into(),
+                    host,
+                    token: read_token()?,
+                },
+                SourceCredentialStep::List => SourceCredentialAction::List,
+                SourceCredentialStep::Remove { name } => SourceCredentialAction::Remove { name },
+            };
+            send_or_run(env, SetupStep::SourceCredential { action }).await?
+        }
         Setup::Team { step } => {
             let action = match step {
                 Team::Create { name } => TeamAction::Create { name },
@@ -150,6 +187,25 @@ pub async fn run(command: Setup) -> Result<(), ServerError> {
         println!("{line}");
     }
     Ok(())
+}
+
+/// The token on standard input, without its line end; never an argument, which other people on the
+/// computer could read.
+// spec: ordin-desktop/components/TeamKnowledgeServer#TKN-BD-1
+fn read_token() -> Result<String, ServerError> {
+    let mut text = Zeroizing::new(String::new());
+    std::io::stdin()
+        .take(8 * 1024)
+        .read_to_string(&mut text)
+        .map_err(|_| ServerError::named("SVC_INPUT_INVALID", "The token cannot be read."))?;
+    let token = text.trim();
+    if token.is_empty() {
+        return Err(ServerError::named(
+            "SVC_INPUT_INVALID",
+            "Give the token on standard input.",
+        ));
+    }
+    Ok(token.to_owned())
 }
 
 fn checked_port(port: u32) -> Result<u16, ServerError> {
@@ -268,6 +324,7 @@ impl Say {
 pub struct Steps {
     pub remote: RemoteApi,
     pub team: Arc<TeamServer>,
+    pub knowledge: Arc<TeamKnowledgeServer>,
     pub localisation: Arc<Localisation>,
 }
 
@@ -312,6 +369,7 @@ impl Steps {
             SetupStep::Listen { .. } => Err(self.coded("SVC_INPUT_INVALID")),
             SetupStep::Functions { function, on } => self.functions(function, on).await,
             SetupStep::Team { action } => self.team(action).await,
+            SetupStep::SourceCredential { action } => self.source_credential(action).await,
         }
     }
 
@@ -410,6 +468,8 @@ impl Steps {
                 if listening.map_err(|e| self.coded(e.code()))?.is_none() {
                     return Err(not_listening());
                 }
+                // Before the invitation, so that a refusal leaves none open.
+                let mut lines = self.sources_of(team_id, &team).await?;
                 let invited = self
                     .team
                     .invite(team_id, &OPERATOR, role)
@@ -417,13 +477,12 @@ impl Steps {
                     .map_err(|e| self.team_error(e))?;
                 let line = invited.pairing_line.ok_or_else(not_listening)?;
                 let until = invited.expires_at.to_wire();
-                Ok(vec![
-                    self.say(
-                        id::SERVER_SETUP_INVITE,
-                        &[("team", &team), ("until", &until)],
-                    ),
-                    line,
-                ])
+                lines.push(self.say(
+                    id::SERVER_SETUP_INVITE,
+                    &[("team", &team), ("until", &until)],
+                ));
+                lines.push(line);
+                Ok(lines)
             }
             TeamAction::SetRole {
                 team,
@@ -458,6 +517,73 @@ impl Steps {
                     id::SERVER_SETUP_MEMBER_REMOVED,
                     &[("computer", &computer_name), ("team", &team)],
                 )])
+            }
+        }
+    }
+
+    /// What whoever joins may read: the team's sources, each on its own line; nothing when it has none
+    /// or the function is off.
+    // spec: ordin-desktop/components/TeamKnowledgeServer#TKN-BD-8
+    async fn sources_of(&self, team: TeamId, name: &str) -> Result<Vec<String>, ServerError> {
+        let sources = match self.knowledge.sources(team, &OPERATOR).await {
+            Ok(sources) => sources,
+            Err(e) if e.code() == "TSRV_FUNCTION_OFF" => Vec::new(),
+            Err(e) => return Err(self.knowledge_error(&e)),
+        };
+        if sources.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut lines = vec![self.say(id::SERVER_SETUP_INVITE_SOURCES, &[("team", name)])];
+        lines.extend(sources.iter().map(|s| format!("  {}", place_of(s))));
+        Ok(lines)
+    }
+
+    fn knowledge_error(&self, error: &TeamKnowledgeError) -> ServerError {
+        self.coded(error.code())
+    }
+
+    // spec: ordin-desktop/components/TeamKnowledgeServer#TKN-BD-1
+    async fn source_credential(
+        &self,
+        action: SourceCredentialAction,
+    ) -> Result<Vec<String>, ServerError> {
+        match action {
+            SourceCredentialAction::Add {
+                name,
+                kind,
+                host,
+                token,
+            } => {
+                let host = host.to_ascii_lowercase();
+                let line = self.say(
+                    id::SERVER_SETUP_SOURCE_CREDENTIAL_ADDED,
+                    &[("name", &name), ("host", &host)],
+                );
+                self.knowledge
+                    .add_credential(SourceCredential { name, kind, host }, Zeroizing::new(token))
+                    .await
+                    .map_err(|e| self.knowledge_error(&e))?;
+                Ok(vec![line])
+            }
+            SourceCredentialAction::List => {
+                let held = self.knowledge.credentials().await;
+                let held = held.map_err(|e| self.knowledge_error(&e))?;
+                if held.is_empty() {
+                    return Ok(vec![self.say(id::SERVER_SETUP_SOURCE_CREDENTIAL_NONE, &[])]);
+                }
+                Ok(held
+                    .iter()
+                    .map(|c| format!("{}: {}, {}", c.name, c.kind.as_str(), c.host))
+                    .collect())
+            }
+            SourceCredentialAction::Remove { name } => {
+                let removed = self.knowledge.remove_credential(&name).await;
+                let message = if removed.map_err(|e| self.knowledge_error(&e))? {
+                    id::SERVER_SETUP_SOURCE_CREDENTIAL_REMOVED
+                } else {
+                    id::SERVER_SETUP_SOURCE_CREDENTIAL_NONE
+                };
+                Ok(vec![self.say(message, &[("name", &name)])])
             }
         }
     }
@@ -562,5 +688,14 @@ const fn function_name(function: TeamFunction) -> &'static str {
         TeamFunction::Memory => "memory",
         TeamFunction::Knowledge => "knowledge",
         TeamFunction::Register => "register",
+    }
+}
+
+/// A source as one line of a terminal.
+fn place_of(source: &KnowledgeSource) -> String {
+    match &source.spec {
+        SourceSpec::Git { url, branch } => format!("{url} ({branch})"),
+        SourceSpec::Confluence { site, space } => format!("{site} ({space})"),
+        SourceSpec::SharePoint { site, library } => format!("{site} ({library})"),
     }
 }

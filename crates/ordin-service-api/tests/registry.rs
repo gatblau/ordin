@@ -29,8 +29,8 @@ use ordin_types::error_registry::{lookup, owns_prefix};
 const ROWS: usize = (if cfg!(feature = "minutes") { 532 } else { 512 })
     + if cfg!(feature = "authoring") { 11 } else { 0 }
     // The register rows (SVC-RG-1) and the remote team modules' rows (SVC-TS-1).
-    + if cfg!(feature = "register") { 17 } else { 0 }
-    + if cfg!(feature = "team-workspace") { 13 } else { 0 };
+    + if cfg!(feature = "register") { 18 } else { 0 }
+    + if cfg!(feature = "team-workspace") { 23 } else { 0 };
 
 #[test]
 fn every_code_is_registered_under_this_crate() {
@@ -140,9 +140,9 @@ fn budgets_follow_the_notes() {
         others,
         (if cfg!(feature = "minutes") { 512 } else { 494 })
             + if cfg!(feature = "authoring") { 10 } else { 0 }
-            // Every register row (SVC-RG-1); every team row but the four `Transfer` ones (SVC-TS-1).
-            + if cfg!(feature = "register") { 17 } else { 0 }
-            + if cfg!(feature = "team-workspace") { 9 } else { 0 }
+            // Every register row (SVC-RG-1); every team row but the seven `Transfer` ones (SVC-TS-1).
+            + if cfg!(feature = "register") { 18 } else { 0 }
+            + if cfg!(feature = "team-workspace") { 16 } else { 0 }
     );
 }
 
@@ -152,11 +152,12 @@ fn groups_by_build_switch_cover_the_catalogue() {
     let mut table: Vec<&str> = ALWAYS_ANSWERED_GROUPS.to_vec();
     table.extend(GROUPS_BY_SWITCH.iter().map(|(_, group)| *group));
     assert_eq!(ALWAYS_ANSWERED_GROUPS.len(), 39);
-    // 11 with register (SVC-RG-1); 14 with team, team_sync and team_memory (SVC-TS-1).
-    assert_eq!(GROUPS_BY_SWITCH.len(), 14);
+    // 11 with register (SVC-RG-1); 15 with team, team_sync, team_memory and
+    // register_shared (SVC-TS-1).
+    assert_eq!(GROUPS_BY_SWITCH.len(), 15);
     let mut table: BTreeSet<&str> = table.into_iter().collect();
-    // 53 names; a build without `minutes`, `register` or `team-workspace` has no row of its groups.
-    assert_eq!(table.len(), 53);
+    // 54 names; a build without `minutes`, `register` or `team-workspace` has no row of its groups.
+    assert_eq!(table.len(), 54);
     if !cfg!(feature = "minutes") {
         table.remove("minutes");
     }
@@ -164,7 +165,7 @@ fn groups_by_build_switch_cover_the_catalogue() {
         table.remove("register");
     }
     if !cfg!(feature = "team-workspace") {
-        for group in ["team", "team_sync", "team_memory"] {
+        for group in ["team", "team_sync", "team_memory", "register_shared"] {
             table.remove(group);
         }
     }
@@ -196,6 +197,8 @@ fn person_only_commands_are_catalogue_commands() {
         // One more with app.open_link (OrdinDesktop.md DSK-OL-1).
         (if cfg!(feature = "minutes") { 63 } else { 56 })
             + if cfg!(feature = "authoring") { 4 } else { 0 }
+            // team.move and team.open_from_server (ScreensModule.md SM-TSV-2, SM-TSV-3).
+            + if cfg!(feature = "team-workspace") { 2 } else { 0 }
     );
     for name in PERSON_ONLY_COMMANDS {
         let meta = command(name).unwrap_or_else(|| panic!("{name} in the catalogue"));

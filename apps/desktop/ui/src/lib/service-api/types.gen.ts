@@ -6045,6 +6045,13 @@ export type RefreshOutcome = ({
   };
 });
 
+/** One refused item of a register change set. */
+export interface RefusedItem {
+  id: string;
+  /** The `RGS_` code of the rule it breaks. */
+  reason: string;
+}
+
 export interface RefusedProgram {
   name: string;
   publisher: string;
@@ -6860,8 +6867,12 @@ export interface ServiceError {
   can_start?: boolean | null;
   /** Stable code, never shown to the person (07 — Error handling). */
   code: string;
+  /** The items someone else changed first; set only with `RRT_STALE_BASE` (RegisterRuntime.md *Error Table*). */
+  conflicts?: string[] | null;
   /** The run whose task holds the item the command was refused on; set only with `FILE_MOVE_IN_USE` (2C wire W-HOLD-1). */
   held_by_run?: string | null;
+  /** The refused items with the reason for each; set only with `RRT_INVALID` and `RRT_RELATION_END_MISSING`. */
+  items?: RefusedItem[] | null;
   /** One plain-language sentence in the person's locale, built by Localisation. */
   message: string;
   /** Where the workspace went, as its owner stated it; set only with `TSRV_WORKSPACE_MOVED` (2C wire W-TS-1). */
@@ -7973,6 +7984,10 @@ export type TeamFolderChoice = ({
   kind: "new_folder";
   path: string;
   url: string;
+} | {
+  backend: string;
+  kind: "team_server";
+  team_id: string;
 });
 
 /** A linked local folder copied into the team workspace (W-SY-4). */

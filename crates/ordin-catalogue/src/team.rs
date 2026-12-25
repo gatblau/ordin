@@ -37,7 +37,10 @@ fn valid_folder(folder: &str) -> bool {
 }
 
 fn display_name_of(source: &TeamAgentSource) -> String {
-    let name = if source.folder.is_empty() {
+    // A team server's address holds ids, which say nothing to a person.
+    let name = if source.host.ends_with(".team-server") {
+        "Team agents — team server".to_owned()
+    } else if source.folder.is_empty() {
         format!("Team agents — {}", source.repository)
     } else {
         format!("Team agents — {} › {}", source.repository, source.folder)

@@ -205,6 +205,14 @@ async fn parents_are_for_capabilities_and_organisations_of_the_same_type() {
         .unwrap()
         .element
         .id;
+    // Read back with its parent, as is an organisation's.
+    let unit = rig.el("organisation", "unit").await;
+    let team = json!({"core_type": "organisation", "name": "team", "parent": unit});
+    let team = rig.element(team).await.unwrap().element.id;
+    for (id, parent) in [(child, cap), (team, unit)] {
+        let read = rig.service.get(Tier::Local, id).await.unwrap();
+        assert_eq!(read.element.element.parent, Some(parent));
+    }
     let error = rig
         .element(json!({"core_type": "application", "name": "a2", "parent": app}))
         .await
@@ -594,6 +602,37 @@ async fn draft_state_table() {
     assert_eq!((status.changes, status.conflicts), (1, 0));
 }
 
+/// The desktop's modules share one file: a write of the register goes through while another module
+/// writes too.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_write_goes_through_beside_another_modules_writes() {
+    let rig = Rig::new().await;
+    let id = rig.el("application", "a").await;
+    let pool = rig.store.sqlite().expect("sqlite").clone();
+    sqlx::query("CREATE TABLE other_module (n INTEGER)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let writer = tokio::spawn(async move {
+        loop {
+            sqlx::query("INSERT INTO other_module VALUES (1)")
+                .execute(&pool)
+                .await
+                .expect("the other module's write");
+            tokio::time::sleep(std::time::Duration::from_micros(200)).await;
+        }
+    });
+    for n in 0..200 {
+        rig.edit(
+            id,
+            json!({"core_type": "application", "name": format!("a{n}")}),
+        )
+        .await
+        .unwrap_or_else(|e| panic!("edit {n}: {e:?}"));
+    }
+    writer.abort();
+}
+
 // ---- permissions through the tool ----
 
 mod tool {
@@ -679,6 +718,10 @@ mod tool {
             Some(RegisterAccess::ReadEditAndAskToPublish),
         ] {
             rig.service.set_access(ws, agent, level).await.unwrap();
+            assert_eq!(
+                rig.service.access(ws, agent).await.unwrap(),
+                level.unwrap_or(RegisterAccess::None)
+            );
             let offered = provider
                 .offer(&grant(ToolCaller::Agent, ws, agent))
                 .await
@@ -934,7 +977,16 @@ async fn radar_marks_movements_between_two_dates() {
     assert_eq!(movement(y).0, json!("moved_out"));
     assert_eq!(movement(z).0, json!("new"));
     assert_eq!(movement(w).0, json!("unchanged"));
-    assert!(report.figures.iter().any(|f| f.key == "tools.adopt"));
+    // Each is placed by its quadrant and ring.
+    for (id, place) in [
+        (x, "tools.adopt"),
+        (y, "tools.hold"),
+        (z, "tools.assess"),
+        (w, "tools.assess"),
+    ] {
+        let placed = figure(&report, place).as_array().unwrap();
+        assert!(placed.iter().any(|row| row["id"] == json!(id)), "{place}");
+    }
     assert_eq!(figure(&report, "ring_none"), &json!(1));
     assert_eq!(
         rig.report(
@@ -972,7 +1024,18 @@ async fn roadmap_draws_initiatives_and_replacements() {
     assert_eq!(initiative["id"], json!(i));
     assert_eq!(initiative["start"], json!("2027-02-01"));
     assert_eq!(initiative["end"], json!("2027-09-30"));
-    assert_eq!(initiative["elements"].as_array().unwrap().len(), 2);
+    let elements = initiative["elements"].as_array().unwrap();
+    assert_eq!(elements.len(), 2);
+    for (id, phases) in [
+        (
+            old,
+            json!([{"phase": "active", "start": "2020-01-01"}, {"phase": "phase_out", "start": "2027-06-01"}]),
+        ),
+        (new, json!([{"phase": "phase_in", "start": "2027-03-01"}])),
+    ] {
+        let listed = elements.iter().find(|e| e["id"] == json!(id)).unwrap();
+        assert_eq!(listed["lifecycle"], phases);
+    }
     assert_eq!(
         initiative["replaces"][0]["old_phase_out"],
         json!("2027-06-01")
@@ -1211,13 +1274,10 @@ async fn duplication_ignores_a_single_supporting_application() {
     let report = rig.report(ReportKey::Duplication, json!({})).await.unwrap();
     assert_eq!(report.figures.len(), 1);
     assert_eq!(report.figures[0].key, k2.to_string());
-    assert_eq!(
-        report.figures[0].value["applications"]
-            .as_array()
-            .unwrap()
-            .len(),
-        3
-    );
+    let applications = report.figures[0].value["applications"].as_array().unwrap();
+    let mut names: Vec<_> = applications.iter().map(|a| a["name"].clone()).collect();
+    names.sort_by_key(ToString::to_string);
+    assert_eq!(names, [json!("a0"), json!("a1"), json!("a2")]);
 }
 
 #[tokio::test]

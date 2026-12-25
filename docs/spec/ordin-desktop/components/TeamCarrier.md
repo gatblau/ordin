@@ -115,7 +115,7 @@ Service API (ServiceApi.md SVC-TS-1): `team.carrier { workspace_id } → Carrier
 
 ## Internal Logic
 
-1. **Choosing a carrier.** A team workspace stores its `CarrierRef` in `team_carriers`. Workspaces shared before this change get `GitFolder` from their existing team-folder settings by migration 1. **Share as a team workspace…** sets it from the person's choice (SM-TS-1).
+1. **Choosing a carrier.** A team workspace stores its `CarrierRef` in `team_carriers`. Workspaces shared before this change get `GitFolder` from their existing team-folder settings by migration 1. **Share as a team workspace…** sets it from the person's choice (SM-TSV-1).
 2. **The sync cycle** (TeamKnowledgeService.md TW-TC-1) calls only `Carriers::for_workspace` and the trait. The consent card, the standing consent (ADR-141 item 7), **Sync with the team now** and **Pause syncing** are unchanged and carrier-agnostic.
 3. **Git carrier.** `share` writes the batch through the existing team-folder file writers and commits and pushes as today; `receive` fetches and reads as today; `wake` returns on the ADR-141 timer; `CarrierRevision::Commit`. No behaviour change: the existing team workspace journey tests are the check.
 4. **Team server carrier — share.** Upload each item's `file` first (`team_sync.put_file`, skipping hashes the server already holds). Group items: `MemoryFact` → function `memory`; every other kind → `workspace`. Send one `team_sync.publish` per function with a 30 s deadline. `TSRV_WORKSPACE_MOVED` → record `moved_to` and return `TCAR_MOVED`. `TSRV_ROLE_REFUSED` → `TCAR_READ_ONLY`. Connector failures → `TCAR_UNREACHABLE` (retryable); the cycle keeps the batch and retries at the next wake.
@@ -200,3 +200,37 @@ Feature: Team Carrier
 ## Gaps
 
 None.
+
+## Amendment 2026-12-24 — The carriers as built (TC-WR-1 to TC-WR-7) (ADR-150)
+
+> Written 2026-12-24 with the code, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.23.
+
+- **TC-WR-1 — a workspace with no row.** A team workspace with no `team_carriers` row is carried by its team folder.
+- **TC-WR-2 — the Git carrier's batch.** The `ShareBatch` given to the Git carrier names the workspace and carries no items, because the existing share plan of the team folder collects them.
+- **TC-WR-3 — what a fact refers to.** A fact's entities, sources, relationships and terms travel as items of kind `MemoryFact`, in the function `memory`, so that with `memory` off nothing of memory leaves the computer. The team folder's format file travels as kind `Description`, in the function `workspace`.
+- **TC-WR-4 — moves offered.** A move is from a repository to a team server, from a team server to a repository, or between two teams. A move from one repository to another is refused with `TEAM_LINK_NOT_SUITABLE`.
+- **TC-WR-5 — opening a workspace whose name is in use.** `team.open_from_server` takes no name. When this computer already has a workspace of that name, the new one is named "*name* 2", then "*name* 3", up to the twentieth try; after that the command answers `TEAM_WS_NAME_IN_USE`.
+- **TC-WR-6 — where a workspace went.** `team_sync.workspaces` answers `moved_to` for a workspace whose state is `moved`, and `TCAR_MOVED` carries it in the refusal's `moved_to`: the repository's address, or the team server's name.
+- **TC-WR-7 — a server's failure codes.** A team server's refusal is retryable when its code's row in the error registry is. A failure of the Server Connector, an unreadable answer, and a file whose bytes do not match its digest are all `TCAR_UNREACHABLE` and are tried again at the next wake.
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 (2) — Returning to a team server (TC-WR-8) (ADR-150)
+
+> **Status: Approved by the user 2026-12-25.** derivedFromHld: 0.99.25.
+
+- **TC-WR-8 — a workspace returns to a team it left.** When the destination team server lists the workspace as `moved`, the move first calls `team_sync.mark_moved` with no `to` (TeamServer.md TS-WR-6), and then runs steps (b) to (d) of *Internal Logic* 7. When (b) or (c) fails, it calls `team_sync.mark_moved` with the `moved_to` the server gave before, so the server names the place the workspace is still kept. A share never clears the mark, because the share could come from a member's desktop that has not learnt of the move yet.
+
+```gherkin
+  Scenario: Happy path — back to the team server it left
+    Given W1 moved from team T on a server to a repository
+    When the owner moves W1 to team T again
+    Then the server lists W1 as active and members follow at their next sync
+
+  Scenario: Error path — the return fails
+    Given W1 moved from team T on a server to a repository that takes no push
+    When the owner moves W1 to team T again
+    Then the answer is TEAM_PUSH_FAILED, W1 stays in the repository, and the server lists W1 as moved to the same place as before
+```
+
+**Gaps:** None.

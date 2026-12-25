@@ -2785,6 +2785,7 @@ async fn wider_recall_without_answers_is_not_an_error() {
         links: vec![],
         wider: vec![],
         order: vec![],
+        team_unavailable: false,
         wider_status: ordin_memory_service::WiderStatus {
             asked: true,
             reason: ordin_memory_service::WiderReason::Failed,

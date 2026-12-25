@@ -64,12 +64,12 @@
 
 <style>
   .edge {
-    stroke: var(--color-border-strong, currentColor);
+    stroke: var(--color-line-strong);
   }
   .centre {
     fill: var(--color-accent, currentColor);
   }
   .node {
-    fill: var(--color-surface-strong, currentColor);
+    fill: var(--color-chip);
   }
 </style>

@@ -104,7 +104,7 @@
   dl {
     display: grid;
     grid-template-columns: max-content 1fr;
-    gap: var(--space-xs) var(--space-md);
+    gap: var(--space-04) var(--space-md);
   }
   dt {
     color: var(--color-text-muted);
@@ -122,7 +122,7 @@
     position: absolute;
     right: 0;
     background: var(--color-surface);
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-line);
     z-index: 2;
   }
 </style>

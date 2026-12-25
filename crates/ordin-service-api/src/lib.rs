@@ -48,6 +48,6 @@ pub use events::{
 };
 pub use schema::json_schemas;
 pub use wire::{
-    CommandEnvelope, CommandName, CommandOutcome, CommandReply, EventEnvelope, ServiceApiVersion,
-    ServiceError,
+    CommandEnvelope, CommandName, CommandOutcome, CommandReply, EventEnvelope, RefusedItem,
+    ServiceApiVersion, ServiceError,
 };

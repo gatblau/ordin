@@ -554,6 +554,9 @@ macro_rules! with_team_server {
         catalogue_rows! {
             $d;
             $($extra)*
+            team carrier team_carrier => ::ordin_service_api::commands::team_server::TeamCarrierInput => ::ordin_service_api::commands::team_server::TeamCarrierRef, Local, Read, Interactive;
+            team move team_move => ::ordin_service_api::commands::team_server::TeamMoveInput => ::ordin_service_api::commands::team_server::TeamMoved, Local, Change, Transfer;
+            team open_from_server team_open_from_server => ::ordin_service_api::commands::team_server::TeamOpenFromServerInput => ::ordin_service_api::commands::workspaces::Workspace, Local, Change, Interactive;
             team mine team_mine => ::ordin_service_api::Done => Vec<::ordin_service_api::commands::team_server::TeamMine>, Any, Read, Interactive;
             team members team_members => ::ordin_service_api::commands::team_server::TeamIdInput => Vec<::ordin_service_api::commands::team_server::TeamMember>, Any, Read, Interactive;
             team invite team_invite => ::ordin_service_api::commands::team_server::TeamInviteInput => ::ordin_service_api::commands::team_server::TeamInvited, Any, Change, Interactive;
@@ -567,6 +570,13 @@ macro_rules! with_team_server {
             team_sync workspaces team_sync_workspaces => ::ordin_service_api::commands::team_server::TeamIdInput => Vec<::ordin_service_api::commands::team_server::TeamSyncWorkspace>, Any, Read, Interactive;
             team_sync mark_moved team_sync_mark_moved => ::ordin_service_api::commands::team_server::TeamSyncMarkMovedInput => ::ordin_service_api::Done, Any, Change, Interactive;
             team_memory search team_memory_search => ::ordin_service_api::commands::team_server::TeamMemorySearchInput => Vec<::ordin_service_api::commands::team_server::TeamFact>, Any, Read, Interactive;
+            register_shared publish register_shared_publish => ::ordin_service_api::commands::team_server::RegisterSharedPublishInput => ::ordin_service_api::commands::team_server::RegisterSharedPublished, Any, Change, Transfer;
+            register_shared pull register_shared_pull => ::ordin_service_api::commands::team_server::RegisterSharedPullInput => ::ordin_service_api::commands::team_server::RegisterSharedPage, Any, Read, Transfer;
+            register_shared read register_shared_read => ::ordin_service_api::commands::team_server::RegisterSharedReadInput => ::ordin_service_api::commands::team_server::RegisterSharedAnswer, Any, Read, Interactive;
+            team_knowledge sources team_knowledge_sources => ::ordin_service_api::commands::team_server::TeamIdInput => Vec<::ordin_service_api::commands::team_server::KnowledgeSource>, Any, Read, Interactive;
+            team_knowledge add_source team_knowledge_add_source => ::ordin_service_api::commands::team_server::TeamKnowledgeAddSourceInput => ::ordin_service_api::commands::team_server::KnowledgeSource, Any, Change, Interactive;
+            team_knowledge remove_source team_knowledge_remove_source => ::ordin_service_api::commands::team_server::TeamKnowledgeRemoveSourceInput => ::ordin_service_api::Done, Any, Change, Interactive;
+            team_knowledge set_nightly_check team_knowledge_set_nightly_check => ::ordin_service_api::commands::team_server::TeamKnowledgeNightlyInput => ::ordin_service_api::Done, Any, Change, Interactive;
         }
     };
 }
@@ -602,6 +612,7 @@ macro_rules! with_register {
             register publish register_publish => ::ordin_service_api::commands::register::PublishRequest => ::ordin_service_api::commands::register::PublishOutcome, Local, Change, Interactive;
             register pull register_pull => ::ordin_service_api::Done => ::ordin_service_api::commands::register::PullOutcome, Local, Change, Interactive;
             register set_access register_set_access => ::ordin_service_api::commands::register::SetAccessInput => ::ordin_service_api::Done, Local, Change, Interactive;
+            register access register_access => ::ordin_service_api::commands::register::AccessInput => ::ordin_service_api::commands::register::AgentAccess, Local, Read, Interactive;
             register confirm_deletion register_confirm_deletion => ::ordin_service_api::commands::register::ConfirmDeletionInput => ::ordin_service_api::Done, Local, Change, Interactive;
         }
     };

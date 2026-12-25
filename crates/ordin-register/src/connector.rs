@@ -2,15 +2,16 @@
 //! Service API command and no tool. Imported text is stored as data and is never placed in an
 //! instruction to a model.
 
-use ordin_types::domain::register::{ConnectorName, ExternalLink, Provenance};
+use ordin_types::domain::register::{
+    rules, ConnectorName, Element, ExternalLink, ExtraFieldDecl, Provenance, Relation,
+};
 use ordin_types::{ProposedDeletionId, RegisterItemId};
 use serde_json::{json, Map, Value};
 
 use crate::error::RegisterError;
 use crate::model::{ExportItem, ImportBatch, ImportItem, ImportManifest, ImportRow, RejectedRow};
 use crate::service::RegisterService;
-use crate::store::{self, Event, Stored};
-use crate::validate;
+use crate::store::{self, Columns, Event, Stored, Write};
 
 /// Rows per transaction of an import.
 const IMPORT_CHUNK: usize = 500;
@@ -41,7 +42,7 @@ impl RegisterService {
             rejected: Vec::new(),
         };
         for (chunk_at, chunk) in items.rows.chunks(IMPORT_CHUNK).enumerate() {
-            let mut tx = self.inner.pool.begin().await?;
+            let mut tx = store::begin(&self.inner.pool).await?;
             for (offset, row) in chunk.iter().enumerate() {
                 let index = u32::try_from(chunk_at * IMPORT_CHUNK + offset).unwrap_or(u32::MAX);
                 match self
@@ -60,6 +61,7 @@ impl RegisterService {
             }
             tx.commit().await?;
         }
+        self.withdraw_cards().await?;
         tracing::info!(
             register.action = "import",
             register.items = items.rows.len(),
@@ -91,7 +93,7 @@ impl RegisterService {
         connector: &ConnectorName,
         provenance: &Provenance,
         row: &ImportRow,
-        decls: &[ordin_types::domain::register::ExtraFieldDecl],
+        decls: &[ExtraFieldDecl],
     ) -> Result<Applied, RegisterError> {
         let existing = match self
             .linked(tx, connector, &row.scope, &row.external_id)
@@ -105,7 +107,7 @@ impl RegisterService {
         let id = existing.as_ref().map_or_else(RegisterItemId::new, |r| r.id);
         let content = match &row.item {
             ImportItem::Element { fields } => {
-                let element = validate::element(id, fields, decls, provenance.clone())?;
+                let element = rules::element(id, fields, decls, provenance.clone())?;
                 Content::Element(element)
             }
             ImportItem::Relation {
@@ -125,7 +127,7 @@ impl RegisterService {
                 fields.insert("kind".into(), json!(kind));
                 fields.insert("from".into(), json!(from));
                 fields.insert("to".into(), json!(to));
-                let relation = validate::relation(id, &fields, provenance.clone())?;
+                let relation = rules::relation(id, &fields, provenance.clone())?;
                 self.check_relation_ends(tx, &relation).await?;
                 Content::Relation(relation)
             }
@@ -141,15 +143,8 @@ impl RegisterService {
             Some(previous) => {
                 let state = store::transition(Some(previous.state), Event::ImportUpdate)?;
                 if state == Stored::Draft(ordin_types::domain::register::DraftState::Conflicting) {
-                    sqlx::query(
-                        "INSERT INTO register_conflicts (item_id, theirs, theirs_revision, source) VALUES (?,?,NULL,?) \
-                         ON CONFLICT(item_id) DO UPDATE SET theirs = excluded.theirs, theirs_revision = NULL, source = excluded.source",
-                    )
-                    .bind(id.to_string())
-                    .bind(content.body()?)
-                    .bind(provenance.stored())
-                    .execute(&mut **tx)
-                    .await?;
+                    store::record_conflict(tx, id, &content.body()?, None, &provenance.stored())
+                        .await?;
                     store::set_state(tx, id, state, self.now()).await?;
                     Applied::Conflict(id)
                 } else {
@@ -298,7 +293,7 @@ impl RegisterService {
         confirm: bool,
     ) -> Result<(), RegisterError> {
         let _writer = self.inner.write.lock().await;
-        let mut tx = self.inner.pool.begin().await?;
+        let mut tx = store::begin(&self.inner.pool).await?;
         let row: Option<(String, String)> =
             sqlx::query_as("SELECT item_id, state FROM register_proposed_deletions WHERE id = ?")
                 .bind(id.to_string())
@@ -318,24 +313,38 @@ impl RegisterService {
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;
+        if confirm {
+            self.withdraw_cards().await?;
+        }
         Ok(())
     }
 }
 
-enum Content {
-    Element(ordin_types::domain::register::Element),
-    Relation(ordin_types::domain::register::Relation),
+/// An item's content from outside the draft: imported or pulled.
+pub(crate) enum Content {
+    Element(Element),
+    Relation(Relation),
+    Declaration(RegisterItemId, ExtraFieldDecl),
 }
 
 impl Content {
-    fn body(&self) -> Result<String, RegisterError> {
+    pub(crate) fn id(&self) -> RegisterItemId {
+        match self {
+            Content::Element(e) => e.id,
+            Content::Relation(r) => r.id,
+            Content::Declaration(id, _) => *id,
+        }
+    }
+
+    pub(crate) fn body(&self) -> Result<String, RegisterError> {
         Ok(match self {
             Content::Element(e) => serde_json::to_string(e)?,
             Content::Relation(r) => serde_json::to_string(r)?,
+            Content::Declaration(_, d) => serde_json::to_string(d)?,
         })
     }
 
-    async fn write(
+    pub(crate) async fn write(
         &self,
         service: &RegisterService,
         tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
@@ -353,6 +362,22 @@ impl Content {
                 .write_relation(tx, previous, r, state, base, by)
                 .await
                 .map(drop),
+            Content::Declaration(id, _) => store::write(
+                tx,
+                previous,
+                Write {
+                    id: previous.map_or(*id, |row| row.id),
+                    item_kind: "field_decl",
+                    columns: Columns::default(),
+                    body: &self.body()?,
+                    state,
+                    base_revision: base,
+                    provenance: &by.stored(),
+                },
+                service.now(),
+            )
+            .await
+            .map(drop),
         }
     }
 }

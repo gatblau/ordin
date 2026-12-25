@@ -4,9 +4,19 @@
 //! are too general to glob-export beside the rest of the 2C domain.
 //!
 //! This part holds the core types and the relation catalogue with its checks. The Register Service and
-//! the Register Runtime both validate relations against the same constant, so it lives here.
+//! the Register Runtime both validate relations against the same constant, so it lives here. For the
+//! same reason the rules both tiers share are its submodules: the field checks (`rules`), the filter
+//! fields (`query`), the reports (`reports`) and the read requests and answers (`wire`).
 
 use serde::{Deserialize, Serialize};
+
+pub mod query;
+mod refusal;
+pub mod reports;
+pub mod rules;
+pub mod wire;
+
+pub use refusal::RegisterRefusal;
 
 /// The twelve core types of a register element.
 // spec: ordin-desktop/components/SharedTypes#ST-TS-1

@@ -61,7 +61,7 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-line);
     overflow: hidden;
     white-space: nowrap;
     font-size: 0.85em;

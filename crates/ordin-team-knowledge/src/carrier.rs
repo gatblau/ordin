@@ -1,20 +1,22 @@
 //! The Team Carrier (TeamCarrier.md): the interface through which the sync cycle sends and receives a
 //! team workspace's shared items, and the Git carrier, today's team folder behind it with no change.
 //!
-//! This build has the Git carrier only (Playbook §7.23 step 4). The team server carrier and moving a
-//! workspace between carriers come with the team server (step 6).
+//! The team server carrier is in `server_carrier.rs`, moving a workspace between carriers in
+//! `carrier_move.rs`.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, Weak};
+use std::time::{Duration, Instant};
 
-use ordin_types::domain::register::TeamRevision;
+use ordin_types::domain::register::{TeamRevision, TeamRole};
 use ordin_types::time::Timestamp;
 use ordin_types::{BackendId, TeamId, TeamItemId, WorkspaceId};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 
 use crate::error::TeamError;
+use crate::server_carrier::ServerCarrier;
 use crate::service::{lock, TeamKnowledgeService};
 use crate::store::ShareScope;
 
@@ -139,10 +141,26 @@ pub trait TeamCarrier: Send + Sync {
     async fn wake(&self, workspace_id: WorkspaceId) -> WakeReason;
 }
 
+/// The right a move is asked with (Internal Logic 7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TeamRoleOrGitAccess {
+    TeamRole(TeamRole),
+    GitWrite(bool),
+}
+
+// spec: ordin-desktop/components/TeamCarrier#MoveOutcome
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct MoveOutcome {
+    pub copied_items: u32,
+    pub new_carrier: CarrierRef,
+}
+
 /// Each team workspace's carrier, read from `team_carriers` (Internal Logic 1).
 pub struct Carriers {
     service: Weak<TeamKnowledgeService>,
     rows: Mutex<HashMap<WorkspaceId, CarrierRef>>,
+    /// When each server-carried workspace last received, for the safety timer.
+    received_at: Mutex<HashMap<WorkspaceId, Instant>>,
 }
 
 impl Carriers {
@@ -150,6 +168,7 @@ impl Carriers {
         Carriers {
             service,
             rows: Mutex::new(HashMap::new()),
+            received_at: Mutex::new(HashMap::new()),
         }
     }
 
@@ -174,7 +193,8 @@ impl Carriers {
 
     // spec: ordin-desktop/components/TeamCarrier#for_workspace
     pub fn for_workspace(&self, id: WorkspaceId) -> Result<Arc<dyn TeamCarrier>, CarrierError> {
-        // SPEC-GAP-1: Internal Logic 1 has the backfill give a row to every workspace shared before
+        // spec: ordin-desktop/components/TeamCarrier#TC-WR-1
+        // Internal Logic 1 has the backfill give a row to every workspace shared before
         // this change, but names no step that writes one when a workspace is shared or opened later
         // through the Git paths of ADR-121. A workspace with no row is carried by its team folder,
         // the same rule the backfill applies; the Git carrier then answers TEAM_NOT_ON for a
@@ -183,8 +203,12 @@ impl Carriers {
             None | Some(CarrierRef::GitFolder { .. }) => Ok(Arc::new(GitCarrier {
                 service: self.service.clone(),
             })),
-            Some(CarrierRef::TeamServer { .. }) => {
-                Err(TeamError::permanent("SVC_NOT_IN_THIS_VERSION"))
+            Some(carrier @ CarrierRef::TeamServer { .. }) => {
+                self.team_servers_built()?;
+                Ok(Arc::new(ServerCarrier {
+                    service: self.service.clone(),
+                    carrier: carrier.clone(),
+                }))
             }
         }
     }
@@ -192,7 +216,7 @@ impl Carriers {
     // spec: ordin-desktop/components/TeamCarrier#set
     pub async fn set(&self, id: WorkspaceId, carrier: CarrierRef) -> Result<(), CarrierError> {
         if matches!(carrier, CarrierRef::TeamServer { .. }) {
-            return Err(TeamError::permanent("SVC_NOT_IN_THIS_VERSION"));
+            self.team_servers_built()?;
         }
         let service = self.service.upgrade().ok_or_else(TeamError::datastore)?;
         let pool = service.pool()?;
@@ -200,7 +224,8 @@ impl Carriers {
         sqlx::query(
             "INSERT INTO team_carriers (workspace_id, carrier, revision, moved_to, updated_at) \
              VALUES (?1, ?2, NULL, NULL, ?3) \
-             ON CONFLICT (workspace_id) DO UPDATE SET carrier = ?2, updated_at = ?3",
+             ON CONFLICT (workspace_id) DO UPDATE SET carrier = ?2, revision = NULL, moved_to = NULL, \
+             updated_at = ?3",
         )
         .bind(id.to_string())
         .bind(json)
@@ -208,7 +233,104 @@ impl Carriers {
         .execute(pool)
         .await?;
         lock(&self.rows).insert(id, carrier);
+        lock(&self.received_at).remove(&id);
         Ok(())
+    }
+
+    /// Moves a workspace to another carrier (Internal Logic 7).
+    // spec: ordin-desktop/components/TeamCarrier#move_to
+    pub async fn move_to(
+        &self,
+        id: WorkspaceId,
+        to: CarrierRef,
+        by_role: TeamRoleOrGitAccess,
+    ) -> Result<MoveOutcome, CarrierError> {
+        let service = self.service.upgrade().ok_or_else(TeamError::datastore)?;
+        service.run_move(id, to, by_role).await
+    }
+
+    /// Internal Logic 8: with `team-workspace` off only the Git carrier exists.
+    fn team_servers_built(&self) -> Result<(), CarrierError> {
+        let service = self.service.upgrade().ok_or_else(TeamError::datastore)?;
+        service.servers().map(|_| ())
+    }
+
+    pub(crate) fn all(&self) -> Vec<(WorkspaceId, CarrierRef)> {
+        lock(&self.rows)
+            .iter()
+            .map(|(w, c)| (*w, c.clone()))
+            .collect()
+    }
+
+    /// The workspace is no longer shared; its row goes with the binding's.
+    pub(crate) fn forget(&self, id: WorkspaceId) {
+        lock(&self.rows).remove(&id);
+        lock(&self.received_at).remove(&id);
+    }
+
+    /// The revision last received (Data Model).
+    pub(crate) async fn received(
+        &self,
+        id: WorkspaceId,
+        revision: &CarrierRevision,
+    ) -> Result<(), CarrierError> {
+        let service = self.service.upgrade().ok_or_else(TeamError::datastore)?;
+        sqlx::query(
+            "UPDATE team_carriers SET revision = ?2, updated_at = ?3 WHERE workspace_id = ?1",
+        )
+        .bind(id.to_string())
+        .bind(crate::store::json(revision))
+        .bind(Timestamp::now().to_string())
+        .execute(service.pool()?)
+        .await?;
+        lock(&self.received_at).insert(id, Instant::now());
+        Ok(())
+    }
+
+    pub(crate) fn received_within(&self, id: WorkspaceId, time: Duration) -> bool {
+        lock(&self.received_at)
+            .get(&id)
+            .is_some_and(|at| at.elapsed() < time)
+    }
+
+    /// The old carrier is marked moved (Data Model).
+    pub(crate) async fn moved(&self, id: WorkspaceId, to: &CarrierRef) -> Result<(), CarrierError> {
+        let service = self.service.upgrade().ok_or_else(TeamError::datastore)?;
+        sqlx::query(
+            "UPDATE team_carriers SET moved_to = ?2, updated_at = ?3 WHERE workspace_id = ?1",
+        )
+        .bind(id.to_string())
+        .bind(crate::store::json(to))
+        .bind(Timestamp::now().to_string())
+        .execute(service.pool()?)
+        .await?;
+        Ok(())
+    }
+}
+
+impl TeamKnowledgeService {
+    /// The status both carriers give from the binding.
+    pub(crate) async fn carrier_status(
+        &self,
+        b: &crate::store::Binding,
+        revision: Option<CarrierRevision>,
+        reachable: bool,
+    ) -> Result<CarrierStatus, CarrierError> {
+        let row: Option<(Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT b.last_shared_at, c.moved_to FROM team_knowledge_bindings b \
+             LEFT JOIN team_carriers c USING (workspace_id) WHERE b.workspace_id = ?1",
+        )
+        .bind(b.workspace_id.to_string())
+        .fetch_optional(self.pool()?)
+        .await?;
+        let (last_shared, moved_to) = row.unwrap_or_default();
+        Ok(CarrierStatus {
+            last_sent: crate::store::ts(last_shared),
+            last_received: b.last_checked_at,
+            revision,
+            reachable,
+            moved_to: moved_to.and_then(|m| serde_json::from_str(&m).ok()),
+        })
     }
 }
 
@@ -261,6 +383,15 @@ impl TeamCarrier for GitCarrier {
     ) -> Result<Received, CarrierError> {
         let service = self.service()?;
         let (_, tip) = service.get_now(workspace_id).await?;
+        let b = service.bound(workspace_id).await?;
+        // The folder moved to a team server: this desktop follows, and receives from there.
+        if service.follow_marker(&b, &tip).await? {
+            return service
+                .carriers
+                .for_workspace(workspace_id)?
+                .receive(workspace_id, None)
+                .await;
+        }
         let revision = commit_of(tip.commit);
         service.keep_tip(workspace_id, tip);
         Ok(Received {
@@ -273,24 +404,9 @@ impl TeamCarrier for GitCarrier {
     async fn status(&self, workspace_id: WorkspaceId) -> Result<CarrierStatus, CarrierError> {
         let service = self.service()?;
         let b = service.bound(workspace_id).await?;
-        let last_shared: Option<String> = sqlx::query_scalar(
-            "SELECT last_shared_at FROM team_knowledge_bindings WHERE workspace_id = ?1",
-        )
-        .bind(workspace_id.to_string())
-        .fetch_optional(service.pool()?)
-        .await?
-        .flatten();
-        Ok(CarrierStatus {
-            last_sent: last_shared.and_then(|t| {
-                ordin_types::time::parse_rfc3339_ms_utc(&t)
-                    .ok()
-                    .map(Timestamp)
-            }),
-            last_received: b.last_checked_at,
-            revision: b.last_checked_commit.map(CarrierRevision::Commit),
-            reachable: b.last_error_code.as_deref() != Some("TEAM_REMOTE_UNREACHABLE"),
-            moved_to: None,
-        })
+        let reachable = b.last_error_code.as_deref() != Some("TEAM_REMOTE_UNREACHABLE");
+        let revision = b.last_checked_commit.clone().map(CarrierRevision::Commit);
+        service.carrier_status(&b, revision, reachable).await
     }
 
     /// The ADR-141 item 3 timer: the get cycle.

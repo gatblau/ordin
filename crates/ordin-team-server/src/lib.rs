@@ -11,7 +11,7 @@ mod error;
 mod policy;
 mod server;
 
-pub use error::{TeamServerError, ALL_CODES};
+pub use error::{ItemReasons, TeamServerError, ALL_CODES};
 pub use policy::{ConflictPolicy, LaterShareWins, PolicyRefusal};
 pub use server::{
     ActivityPage, ActivityRow, Invitation, Member, MyTeam, RetentionReport, SharedFact, TeamServer,

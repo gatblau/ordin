@@ -12,10 +12,25 @@
 
   let { handle, workspaceId, agentInstanceId }: { handle: BackendHandle; workspaceId: string; agentInstanceId: string } = $props();
   const LEVELS: readonly ('none' | AccessLevel)[] = ['none', 'read', 'read_and_edit', 'read_edit_and_ask_to_publish'];
-  // SPEC-GAP-UI-2: SVC-RG-1 has no command that reads an agent's level, so the choice starts at none
-  // until the person sets it on this screen.
-  let level = $state<'none' | AccessLevel>('none');
+  /** Null until the agent's level is read: nothing is chosen, and nothing can be. */
+  let level = $state<'none' | AccessLevel | null>(null);
   let error = $state<ServiceError | null>(null);
+
+  // spec: ordin-desktop/components/ServiceApi#SVC-RG-2
+  $effect(() => {
+    const [asked, workspace_id, agent_instance_id] = [handle, workspaceId, agentInstanceId];
+    let current = true;
+    level = null;
+    void asked.call('register.access', { workspace_id, agent_instance_id }).then((answer) => {
+      if (!current) return;
+      const got = outcome(answer);
+      error = got.error;
+      if (got.error === null) level = got.value?.level ?? 'none';
+    });
+    return () => {
+      current = false;
+    };
+  });
 
   async function choose(next: 'none' | AccessLevel): Promise<void> {
     const got = outcome(await handle.call('register.set_access', { workspace_id: workspaceId, agent_instance_id: agentInstanceId, level: next === 'none' ? null : next }));
@@ -27,7 +42,7 @@
 <fieldset class="register-access">
   <legend>{t('register-access')}</legend>
   {#each LEVELS as l (l)}
-    <label><input type="radio" name="register-access-{agentInstanceId}" checked={level === l} onchange={() => void choose(l)} /> {t(`register-access-${kebab(l)}`)}</label>
+    <label><input type="radio" name="register-access-{agentInstanceId}" checked={level === l} disabled={level === null} onchange={() => void choose(l)} /> {t(`register-access-${kebab(l)}`)}</label>
   {/each}
   <ErrorLine {error} />
 </fieldset>

@@ -102,7 +102,12 @@ pub(crate) struct SyncRecord {
 
 /// The codes TW-SY-12 says are not drawn as an error line.
 fn quiet(code: &str) -> bool {
-    code == "TEAM_REMOTE_UNREACHABLE" || code == "TEAM_SIGN_IN_NEEDED"
+    unreachable(code) || code == "TEAM_SIGN_IN_NEEDED"
+}
+
+/// Either carrier's own code for a place that does not answer.
+fn unreachable(code: &str) -> bool {
+    code == "TEAM_REMOTE_UNREACHABLE" || code == "TCAR_UNREACHABLE"
 }
 
 fn uuid7() -> String {
@@ -511,9 +516,26 @@ impl TeamKnowledgeService {
     /// TW-SY-3 step 1, every cycle: each team workspace not paused gets, then marks what it has to share.
     pub(crate) async fn sync_cycle(&self) {
         for ws in self.team_workspace_ids().await {
-            if matches!(self.synced_team(ws).await, Ok(Some(r)) if !r.paused) {
+            if matches!(self.synced_team(ws).await, Ok(Some(r)) if !r.paused)
+                && !self.feed_is_enough(ws).await
+            {
                 self.background_get(ws, true).await;
             }
+        }
+    }
+
+    /// A server-carried workspace is woken by its feed; the timer receives only when the last
+    /// receive is 15 minutes old, failed, or left something to share (TeamCarrier.md, Internal
+    /// Logic 6).
+    async fn feed_is_enough(&self, ws: WorkspaceId) -> bool {
+        if self.is_dirty(ws) || self.attempt(ws).is_some() {
+            return false;
+        }
+        match self.bound(ws).await {
+            Ok(b) if b.server().is_some() => self
+                .carriers
+                .received_within(ws, crate::server_carrier::SAFETY_TIMER),
+            _ => false,
         }
     }
 
@@ -731,7 +753,7 @@ impl TeamKnowledgeService {
             TeamSyncState::NeedsApproval
         } else if push_refused {
             TeamSyncState::PushRefused
-        } else if attempt == Some("TEAM_REMOTE_UNREACHABLE") {
+        } else if attempt.is_some_and(unreachable) {
             TeamSyncState::WaitingForNetwork
         } else {
             TeamSyncState::InStep
@@ -1001,8 +1023,11 @@ impl TeamKnowledgeService {
             .push
             .record_team_sync_consent(ordin_push::TeamSyncProposal {
                 workspace_id: ws,
-                host: b.host.clone(),
-                repository: b.repository.clone(),
+                host: match &b.shown {
+                    Some(name) => name.clone(),
+                    None => b.host.clone(),
+                },
+                repository: b.shown_name().to_owned(),
                 card,
             })
             .await
@@ -1018,6 +1043,7 @@ impl TeamKnowledgeService {
     /// `TeamSyncDecided` (PSH-SY-2): approved → the standing approval; rejected → gets continue.
     pub(crate) async fn sync_decided(&self, ws: WorkspaceId, approval: ApprovalId, approved: bool) {
         if !approved {
+            self.server_share_decided(ws, approval, false).await;
             self.changed(ws).await;
             return;
         }
@@ -1026,6 +1052,7 @@ impl TeamKnowledgeService {
             return;
         }
         self.changed(ws).await;
+        self.server_share_decided(ws, approval, true).await;
         if self.is_dirty(ws) {
             self.mark_change(ws).await;
         }

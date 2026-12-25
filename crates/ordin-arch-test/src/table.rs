@@ -505,6 +505,14 @@ pub const ALLOWED: &[AllowedCrate] = &[
             "ordin-telemetry",
         ]),
     },
+    // spec: ordin-desktop/components/ArchitectureTest#ARCH-RG-1
+    // The team profile's register function: it depends on the team server, never the reverse.
+    AllowedCrate {
+        name: "ordin-register-runtime",
+        phase: 7,
+        programs: p(false, true, false, false),
+        deps: AllowedDeps::List(&["ordin-journal", "ordin-service-api", "ordin-team-server"]),
+    },
     AllowedCrate {
         name: "ordin-knowledge",
         phase: 7,
@@ -610,6 +618,20 @@ pub const ALLOWED: &[AllowedCrate] = &[
             "ordin-workspaces",
             "ordin-identity",
             "ordin-journal",
+        ]),
+    },
+    // spec: ordin-desktop/components/ArchitectureTest#ARCH-RG-1
+    // The team profile's knowledge function: it depends on the team server, never the reverse.
+    AllowedCrate {
+        name: "ordin-team-knowledge-server",
+        phase: 8,
+        programs: p(false, true, false, false),
+        deps: AllowedDeps::List(&[
+            "ordin-journal",
+            "ordin-service-api",
+            "ordin-team-server",
+            "ordin-knowledge",
+            "ordin-confluence",
         ]),
     },
     AllowedCrate {

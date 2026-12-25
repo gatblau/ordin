@@ -947,7 +947,7 @@ Read requests were run against the person's live workspace on their own sign-in 
 
 ## Amendment 2026-12-22 — Register and team server (SA-RG-1 to SA-RG-17, SA-TS-1 to SA-TS-8) (ADR-150; Approved)
 
-> Approved by the user 2026-12-22. The Team Knowledge Server parts stay Draft until G-TKN-1 is closed. derivedFromHld: 0.99.22. ADR-150 (decision 127).
+> Approved by the user 2026-12-22. The Team Knowledge Server parts were approved 2026-12-24, when G-TKN-1 closed. derivedFromHld: 0.99.22. ADR-150 (decision 127).
 
 ### Assumptions
 

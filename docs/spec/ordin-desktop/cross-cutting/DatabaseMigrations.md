@@ -359,7 +359,7 @@ None.
 
 ## Amendment 2026-12-22 — Register and team server migrations (DM-RG-1) (ADR-150; Approved)
 
-> Approved by the user 2026-12-22. derivedFromHld: 0.99.22. ADR-150 (decision 127). The `team_knowledge_server` module stays Draft until G-TKN-1 is closed.
+> Approved by the user 2026-12-22. derivedFromHld: 0.99.22. ADR-150 (decision 127). The `team_knowledge_server` module was approved 2026-12-24, when G-TKN-1 closed.
 
 - **DM-RG-1** New modules: `register` (SQLite, desktop), `team_server`, `register_runtime`, `team_knowledge_server` (PostgreSQL, team profile only), and one new migration of `team_knowledge` (SQLite, `team_carriers` with its backfill). All forward-only, each in its owner's `ModuleMigrations`; the team profile refuses SQLite. Every team-server table carries `team_id`. *DR-8 (same date):* `register` migration 1 gives `register_items` the nullable columns `criticality`, `radar_ring`, `radar_quadrant`, `maturity_current` (0 to 5; NULL is not assessed), `maturity_target`, `maturity_assessed_on`, `start_date` and `end_date` (checked `end_date >= start_date`; all NULL on relation and field-declaration rows), and the partial indexes `register_items_radar` and `register_items_maturity`; `register_runtime` migration 1 gives `register_runtime.item_versions` the column `recorded_at`. Both are part of the first migration of a new module, so no existing table changes and no backfill is needed (RegisterService.md and RegisterRuntime.md *Data Model*).
 

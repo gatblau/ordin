@@ -34,7 +34,13 @@ pub struct TeamServerError {
     pub sha256: Option<String>,
     /// A policy refusal's items.
     pub items: Vec<TeamItemId>,
+    /// The reason for each refused item, when the policy names one.
+    pub reasons: Box<ItemReasons>,
 }
+
+/// The reason a policy gives for each item it refused; boxed in the error to keep it small.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ItemReasons(pub Vec<(TeamItemId, &'static str)>);
 
 impl TeamServerError {
     pub(crate) fn of(code: &'static str) -> TeamServerError {
@@ -45,6 +51,7 @@ impl TeamServerError {
             moved_to: None,
             sha256: None,
             items: Vec::new(),
+            reasons: Box::default(),
         }
     }
 

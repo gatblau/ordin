@@ -21,9 +21,10 @@ const SWITCHES: &[(&str, bool)] = &[
     ("minutes", cfg!(feature = "minutes")),
     // spec: ordin-desktop/components/ServiceApi#SVC-RG-1
     ("register", cfg!(feature = "register")),
-    // The remote team modules: only a team-profile server answers them, so no desktop build does.
+    // The desktop answers the three local rows of `team`; the remote rows sent to it are refused with
+    // the same code, as only a team server answers them.
     // spec: ordin-desktop/components/ServiceApi#SVC-TS-1
-    ("team-workspace", false),
+    ("team-workspace", cfg!(feature = "team-workspace")),
 ];
 
 /// Whether this build has the build switch `switch` (a key of `GROUPS_BY_SWITCH`).

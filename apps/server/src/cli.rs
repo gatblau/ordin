@@ -5,6 +5,8 @@
 use std::net::IpAddr;
 use std::path::PathBuf;
 
+#[cfg(feature = "team-profile")]
+use ordin_team_knowledge_server::CredentialUse;
 use ordin_types::domain::register::{TeamFunction, TeamRole};
 
 #[derive(Debug, clap::Parser)]
@@ -63,6 +65,11 @@ pub enum Setup {
         state: OnOff,
         function: FunctionName,
     },
+    /// This server's own sign-ins to private knowledge sources.
+    SourceCredential {
+        #[command(subcommand)]
+        step: SourceCredentialStep,
+    },
     /// Write a backup; needs pg_dump 18.
     Backup,
     /// Bring a backup back; the server must be stopped; needs pg_restore 18.
@@ -70,6 +77,41 @@ pub enum Setup {
         /// The backup's .dump file; its .files.tar is read from the same folder.
         file: PathBuf,
     },
+}
+
+// spec: ordin-desktop/components/TeamKnowledgeServer#TKN-BD-1
+#[derive(Debug, clap::Subcommand)]
+pub enum SourceCredentialStep {
+    /// Add one, or replace the one of that name. The token is read from standard input.
+    Add {
+        /// Lower-case letters, digits and hyphens, at most 40.
+        name: String,
+        #[arg(long)]
+        kind: SourceKind,
+        /// The only host the token is sent to, such as git.example.org.
+        #[arg(long)]
+        host: String,
+    },
+    /// Name them; a token is never shown.
+    List,
+    /// Delete one with its token.
+    Remove { name: String },
+}
+
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+pub enum SourceKind {
+    Git,
+    Confluence,
+}
+
+#[cfg(feature = "team-profile")]
+impl From<SourceKind> for CredentialUse {
+    fn from(kind: SourceKind) -> CredentialUse {
+        match kind {
+            SourceKind::Git => CredentialUse::Git,
+            SourceKind::Confluence => CredentialUse::Confluence,
+        }
+    }
 }
 
 #[derive(Debug, clap::Subcommand)]

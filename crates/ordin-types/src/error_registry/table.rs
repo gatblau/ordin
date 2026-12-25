@@ -5,7 +5,7 @@
 use super::RegistryEntry;
 
 #[rustfmt::skip]
-pub(super) static REGISTRY: [RegistryEntry; 2292] = [
+pub(super) static REGISTRY: [RegistryEntry; 2307] = [
     RegistryEntry { code: "ADRAFT_BRANCH_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-branch-invalid" },
     RegistryEntry { code: "ADRAFT_LIST_TOO_LONG", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-list-too-long" },
     RegistryEntry { code: "ADRAFT_NAME_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-name-invalid" },
@@ -1599,6 +1599,10 @@ pub(super) static REGISTRY: [RegistryEntry; 2292] = [
     RegistryEntry { code: "RREC_INTERRUPTED_RESTART", owner_crate: "ordin-run-queue", http_status: None, retryable: false, sentence_id: "rrec-interrupted-restart" },
     RegistryEntry { code: "RREC_LEASE_MISMATCH", owner_crate: "ordin-run-queue", http_status: None, retryable: false, sentence_id: "rrec-lease-mismatch" },
     RegistryEntry { code: "RREC_MESSAGE_INVALID", owner_crate: "ordin-run-queue", http_status: None, retryable: false, sentence_id: "rrec-message-invalid" },
+    RegistryEntry { code: "RRT_INVALID", owner_crate: "ordin-register-runtime", http_status: Some(400), retryable: false, sentence_id: "rrt-invalid" },
+    RegistryEntry { code: "RRT_NOT_FOUND", owner_crate: "ordin-register-runtime", http_status: Some(404), retryable: false, sentence_id: "rrt-not-found" },
+    RegistryEntry { code: "RRT_RELATION_END_MISSING", owner_crate: "ordin-register-runtime", http_status: Some(400), retryable: false, sentence_id: "rrt-relation-end-missing" },
+    RegistryEntry { code: "RRT_STALE_BASE", owner_crate: "ordin-register-runtime", http_status: Some(409), retryable: false, sentence_id: "rrt-stale-base" },
     RegistryEntry { code: "RSTEP_IMMUTABLE", owner_crate: "ordin-journal", http_status: Some(200), retryable: false, sentence_id: "rstep-immutable" },
     RegistryEntry { code: "RSTEP_LINE_TOO_LONG", owner_crate: "ordin-journal", http_status: Some(200), retryable: false, sentence_id: "rstep-line-too-long" },
     RegistryEntry { code: "RSTEP_PLAN_SIZE_OUT_OF_RANGE", owner_crate: "ordin-journal", http_status: Some(200), retryable: false, sentence_id: "rstep-plan-size-out-of-range" },
@@ -1949,6 +1953,12 @@ pub(super) static REGISTRY: [RegistryEntry; 2292] = [
     RegistryEntry { code: "TASK_COMMAND_XOR_TEXT", owner_crate: "ordin-session-supervisor", http_status: Some(200), retryable: false, sentence_id: "task-command-xor-text" },
     RegistryEntry { code: "TASK_IMMUTABLE", owner_crate: "ordin-session-supervisor", http_status: Some(200), retryable: false, sentence_id: "task-immutable" },
     RegistryEntry { code: "TASK_TEXT_INVALID", owner_crate: "ordin-session-supervisor", http_status: Some(200), retryable: false, sentence_id: "task-text-invalid" },
+    RegistryEntry { code: "TCAR_MOVED", owner_crate: "ordin-team-knowledge", http_status: Some(409), retryable: false, sentence_id: "tcar-moved" },
+    RegistryEntry { code: "TCAR_NOT_OWNER", owner_crate: "ordin-team-knowledge", http_status: Some(403), retryable: false, sentence_id: "tcar-not-owner" },
+    RegistryEntry { code: "TCAR_NOT_TEAM", owner_crate: "ordin-team-knowledge", http_status: Some(409), retryable: false, sentence_id: "tcar-not-team" },
+    RegistryEntry { code: "TCAR_READ_ONLY", owner_crate: "ordin-team-knowledge", http_status: Some(403), retryable: false, sentence_id: "tcar-read-only" },
+    RegistryEntry { code: "TCAR_SAME_CARRIER", owner_crate: "ordin-team-knowledge", http_status: Some(400), retryable: false, sentence_id: "tcar-same-carrier" },
+    RegistryEntry { code: "TCAR_UNREACHABLE", owner_crate: "ordin-team-knowledge", http_status: Some(503), retryable: true, sentence_id: "tcar-unreachable" },
     RegistryEntry { code: "TEAM_ADOPT_INVALID", owner_crate: "ordin-team-knowledge", http_status: Some(200), retryable: false, sentence_id: "team-adopt-invalid" },
     RegistryEntry { code: "TEAM_ADOPT_NOT_READ_ITEM", owner_crate: "ordin-team-knowledge", http_status: Some(200), retryable: false, sentence_id: "team-adopt-not-read-item" },
     RegistryEntry { code: "TEAM_ADOPT_PERSONAL_DATA", owner_crate: "ordin-team-knowledge", http_status: Some(200), retryable: false, sentence_id: "team-adopt-personal-data" },
@@ -2088,6 +2098,11 @@ pub(super) static REGISTRY: [RegistryEntry; 2292] = [
     RegistryEntry { code: "TG_TOPIC_MISMATCH", owner_crate: "ordin-telegram-service", http_status: Some(200), retryable: false, sentence_id: "tg-topic-mismatch" },
     RegistryEntry { code: "TG_WORKSPACE_NOT_FOUND", owner_crate: "ordin-telegram-service", http_status: Some(200), retryable: false, sentence_id: "tg-workspace-not-found" },
     RegistryEntry { code: "TIMER_BAD_ENTRY", owner_crate: "ordin-duty-timer", http_status: None, retryable: false, sentence_id: "timer-bad-entry" },
+    RegistryEntry { code: "TKN_SOURCES_TOO_MANY", owner_crate: "ordin-team-knowledge-server", http_status: Some(409), retryable: false, sentence_id: "tkn-sources-too-many" },
+    RegistryEntry { code: "TKN_SOURCE_INVALID", owner_crate: "ordin-team-knowledge-server", http_status: Some(400), retryable: false, sentence_id: "tkn-source-invalid" },
+    RegistryEntry { code: "TKN_SOURCE_NEEDS_PER_PERSON", owner_crate: "ordin-team-knowledge-server", http_status: Some(409), retryable: false, sentence_id: "tkn-source-needs-per-person" },
+    RegistryEntry { code: "TKN_SOURCE_UNKNOWN", owner_crate: "ordin-team-knowledge-server", http_status: Some(404), retryable: false, sentence_id: "tkn-source-unknown" },
+    RegistryEntry { code: "TKN_SOURCE_UNREACHABLE", owner_crate: "ordin-team-knowledge-server", http_status: None, retryable: true, sentence_id: "tkn-source-unreachable" },
     RegistryEntry { code: "TOOL_APPROVAL_UNBOUND", owner_crate: "ordin-connection-binder", http_status: None, retryable: false, sentence_id: "tool-approval-unbound" },
     RegistryEntry { code: "TOOL_CALL_FAILED", owner_crate: "ordin-connection-binder", http_status: None, retryable: false, sentence_id: "tool-call-failed" },
     RegistryEntry { code: "TOOL_CHAT_CLIENT_MISSING", owner_crate: "ordin-connection-binder", http_status: None, retryable: false, sentence_id: "tool-chat-client-missing" },
@@ -2302,7 +2317,7 @@ pub(super) static REGISTRY: [RegistryEntry; 2292] = [
 
 /// Each prefix (without the underscore) with the crates that own it, sorted by prefix.
 #[rustfmt::skip]
-pub(super) static PREFIX_OWNERS: [(&str, &[&str]); 143] = [
+pub(super) static PREFIX_OWNERS: [(&str, &[&str]); 145] = [
     ("ADRAFT", &["ordin-authoring"]),
     ("AFM", &["ordin-agent-folders"]),
     ("AGI", &["ordin-package-catalogue"]),
@@ -2402,6 +2417,7 @@ pub(super) static PREFIX_OWNERS: [(&str, &[&str]); 143] = [
     ("RGS", &["ordin-register"]),
     ("ROUND", &["ordin-crew-orchestrator"]),
     ("RREC", &["ordin-run-queue"]),
+    ("RRT", &["ordin-register-runtime"]),
     ("RSTEP", &["ordin-journal"]),
     ("RULE", &["ordin-rules"]),
     ("RUN", &["ordin-run-queue"]),
@@ -2430,6 +2446,7 @@ pub(super) static PREFIX_OWNERS: [(&str, &[&str]); 143] = [
     ("TG", &["ordin-telegram-service"]),
     ("TGA", &["ordin-telegram-adapter"]),
     ("TIMER", &["ordin-duty-timer"]),
+    ("TKN", &["ordin-team-knowledge-server"]),
     ("TOOL", &["ordin-connection-binder"]),
     ("TREQ", &["ordin-journal"]),
     ("TRIG", &["ordin-triggers"]),

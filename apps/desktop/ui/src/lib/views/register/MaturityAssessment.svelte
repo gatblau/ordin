@@ -71,7 +71,7 @@
     display: inline-block;
     width: 8rem;
     height: 0.8rem;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-line);
   }
   .bar {
     position: absolute;

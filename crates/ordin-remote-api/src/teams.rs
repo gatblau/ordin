@@ -46,16 +46,38 @@ pub trait TeamDirectory: Send + Sync {
     ) -> Result<Vec<(TeamRevision, TeamFunction)>, RemoteApiError>;
 }
 
+/// The answer to a question as it is found: each event's name and its JSON. The stream ends with the
+/// sender.
+pub type KnowledgeEvents = tokio::sync::mpsc::Receiver<(&'static str, String)>;
+
+/// Registered with `RemoteApi::set_team_knowledge`; the program puts the Team Knowledge Server behind
+/// it. The membership and the function's switch are its own checks. The error is a registered code.
+// spec: ordin-desktop/components/TeamKnowledgeServer#TKN-BD-7
+#[async_trait::async_trait]
+pub trait TeamKnowledge: Send + Sync {
+    async fn query(
+        &self,
+        team: TeamId,
+        origin: &ordin_service_api::CallOrigin,
+        request: ordin_types::wire::knowledge_query::KnowledgeQueryRequest,
+    ) -> Result<KnowledgeEvents, &'static str>;
+}
+
 /// The directory and the membership cache.
 #[derive(Default)]
 pub(crate) struct Teams {
     directory: OnceLock<Weak<dyn TeamDirectory>>,
+    knowledge: OnceLock<Arc<dyn TeamKnowledge>>,
     members: RwLock<HashMap<DesktopPairingId, HashSet<TeamId>>>,
     /// When this server's data was last restored from a backup.
     restored_at: OnceLock<Timestamp>,
 }
 
 impl Teams {
+    pub(crate) fn knowledge(&self) -> Option<Arc<dyn TeamKnowledge>> {
+        self.knowledge.get().cloned()
+    }
+
     fn directory(&self) -> Option<Arc<dyn TeamDirectory>> {
         self.directory.get().and_then(Weak::upgrade)
     }
@@ -103,6 +125,12 @@ impl RemoteApi {
     /// weakly, so the Team Server owning the Remote API makes no cycle.
     pub fn set_team_directory(&self, directory: Weak<dyn TeamDirectory>) {
         let _ = self.inner.teams.directory.set(directory);
+    }
+
+    /// Registers what answers `POST /v1/knowledge/query`; until then the route answers `SRV_NO_ROUTE`.
+    /// Only the first call counts. The value must not own the Remote API.
+    pub fn set_team_knowledge(&self, knowledge: Arc<dyn TeamKnowledge>) {
+        let _ = self.inner.teams.knowledge.set(knowledge);
     }
 
     /// The data was restored from a backup at `at`: each desktop's first stream since then begins with

@@ -10832,7 +10832,7 @@ Feature: Connecting LeanIX through the sign-in window (SM-LX-5)
 
 **Gaps:** None.
 
-## Amendment 2026-12-22 — Register view, widgets and team server screens (SM-RG-1 to SM-RG-7, SM-TS-1 to SM-TS-3) (ADR-150; Approved)
+## Amendment 2026-12-22 — Register view, widgets and team server screens (SM-RG-1 to SM-RG-7, SM-TSV-1 to SM-TSV-3) (ADR-150; Approved)
 
 > Approved by the user 2026-12-22. derivedFromHld: 0.99.22. ADR-150 (decision 127). UX: 11 §5.13a entries *The architecture register* and *Team server carrier*, UX-A111.
 
@@ -10841,18 +10841,20 @@ Feature: Connecting LeanIX through the sign-in window (SM-LX-5)
 - **SM-RG-3** **Publish** opens the change set review with every change selected and a message field; the button reads **Publish N changes**. A refusal lists the conflicting items with **Pull from the team server**.
 - **SM-RG-4** Agent access: a workspace's agent settings gain **Architecture register** with the four levels, worded "No access", "Read", "Read and edit my draft", "Read, edit and ask to publish".
 - **SM-RG-5** Four planning widgets (DR-8 of the register design), each reading its report through `register.report` (RegisterService.md, *Public Interface* report table) and showing its tier and revision in its header:
-  - **Technology radar** (`radar` report): four sectors, one per `radar_quadrant` (Techniques, Tools, Platforms, Languages and frameworks), each with four rings from the centre, Adopt, Trial, Assess, Hold. Each IT component is a numbered mark with its name in the legend list beside the radar. A date field **As of** and an optional date field **Compare with** choose the two dates; with a second date each mark also carries a word, "New", "Moved in", "Moved out" or "Unchanged", never colour alone. Components with ring `none` are left off and counted under the radar ("N components have no ring").
+  - **Technology radar** (`radar` report): four sectors, one per `radar_quadrant` (Techniques, Tools, Platforms, Languages and frameworks), each with four rings from the centre, Adopt, Trial, Assess, Hold. Each technology component is a numbered mark with its name in the legend list beside the radar. A date field **As of** and an optional date field **Compare with** choose the two dates; with a second date each mark also carries a word, "New", "Moved in", "Moved out" or "Unchanged", never colour alone. Components with ring `none` are left off and counted under the radar ("N components have no ring").
   - **Roadmap** (`roadmap` report): time runs left to right over a chosen range (**From** and **To** date fields; default: the current year). One lane per objective, chosen from a **Show objectives** multi-select (default all), holds its initiatives as bars from `start` to `end`; below each initiative are the elements it `changes`, each drawn with its lifecycle phases; a `replaces` relation is an arrow from the old element's `phase_out` to the new element's `phase_in`. Undated initiatives are listed under the roadmap.
   - **Maturity assessment** (`maturity_gap` report): capabilities in their hierarchy, each with a bar for the current score, a marker for the target, the gap as a number, the assessed date, and a trend line with one point per past score. The scores are printed as "L2 Repeatable". Unassessed capabilities are listed apart under "Not assessed". An **Average per level** line shows the report's averages.
   - **Dependency map** (`dependency_impact` report): starting from one element chosen in the element list or card ("Show dependencies" in the card's ⋯ menu), the elements it depends on (downstream, one side) and the elements that depend on it (upstream, the other side), in layers by distance, up to the report's 6 steps, with a **Steps** control 1–6. Elements are coloured by `criticality` and carry its word; an element that is a single point of failure carries the mark and word "Single point of failure". When the report returns `truncated`, the header says "Showing the nearest 2,000".
-- **SM-RG-6** The **Landscape map** gains a **Colour by** control with four choices: a field (default **Criticality**), **Number of applications** (the duplication heat map), **Number of IT components** and **Maturity gap**. A measure colours each box in five classes with equal-width breaks from 0 to the highest value shown; a legend lists each class's range, each box prints its number, and a box with no value is drawn without colour and says "Not assessed". Selecting a box opens the element list behind its number (the supporting applications, or the IT components they use).
+- **SM-RG-6** The **Landscape map** gains a **Colour by** control with four choices: a field (default **Criticality**), **Number of applications** (the duplication heat map), **Number of technology components** and **Maturity gap**. A measure colours each box in five classes with equal-width breaks from 0 to the highest value shown; a legend lists each class's range, each box prints its number, and a box with no value is drawn without colour and says "Not assessed". Selecting a box opens the element list behind its number (the supporting applications, or the technology components they use).
 - **SM-RG-7** (*amended 2026-12-23: these rules also bind the application portfolio and the matrix, SM-RG-10*) Rules for the four planning widgets and the map measures, checked against 11 §4 and UX-A14: they are content in the register screen, so the screen's one main action stays **Publish** (shown only as SM-RG-1 says) and none of the four adds a button that changes the register; their date, range and **Colour by** controls choose what is shown and are fields in the widget's header, not actions; "Show dependencies" is an action of an element and so sits in the element card's ⋯ menu (UX-A14), never as a button on a row; nothing in them approves, sends or publishes; every colour, ring, marker and mark has its word in the legend and in the accessible name of its element, so no meaning rests on colour alone (11 §10); each widget draws at most the 2,000 rows its report returns.
-- **SM-TS-1** **Share as a team workspace…** asks first "Share through: the team's repository / a team server" when any team server is connected; with none, the dialogue is today's.
-- **SM-TS-2** A team workspace's details say "Shared through the team's repository" or "Shared through the team server *name*"; its ⋯ menu offers **Move to team server…** or **Move to repository…** to owners only.
-- **SM-TS-3** Settings › Servers lists team servers with each team and the person's role; **Open a team workspace…** lists a team server's workspaces beside repositories.
+*(2026-12-24: the three assertions below were numbered SM-TS-1 to SM-TS-3, ids the text size amendment already uses; they are SM-TSV-1 to SM-TSV-3. Their text is unchanged.)*
+
+- **SM-TSV-1** **Share as a team workspace…** asks first "Share through: the team's repository / a team server" when any team server is connected; with none, the dialogue is today's.
+- **SM-TSV-2** A team workspace's details say "Shared through the team's repository" or "Shared through the team server *name*"; its ⋯ menu offers **Move to team server…** or **Move to repository…** to owners only.
+- **SM-TSV-3** Settings › Servers lists team servers with each team and the person's role; **Open a team workspace…** lists a team server's workspaces beside repositories.
 
 ```gherkin
-Feature: Register and team screens (SM-RG, SM-TS)
+Feature: Register and team screens (SM-RG, SM-TSV)
 
   Scenario: Happy path — each widget renders a fixture register
     Given a fixture register of 40 elements
@@ -10863,7 +10865,7 @@ Feature: Register and team screens (SM-RG, SM-TS)
     Then an element list opens filtered to that figure's elements
 
   Scenario: Technology radar places components and marks movement
-    Given IT components in rings and quadrants on two dates, one moved from Trial to Adopt
+    Given technology components in rings and quadrants on two dates, one moved from Trial to Adopt
     When the radar is shown As of the later date, compared with the earlier
     Then each component is in its sector and ring, the moved one is marked "Moved in", and components with ring none are counted below the radar and not drawn
 
@@ -10889,7 +10891,7 @@ Feature: Register and team screens (SM-RG, SM-TS)
     Examples:
       | choice                    | number |
       | Number of applications    | 2      |
-      | Number of IT components   | the count of distinct components those applications use |
+      | Number of technology components   | the count of distinct components those applications use |
 
   Scenario: Edge case — no team connected
     Then the register screen shows no Publish button
@@ -10932,8 +10934,8 @@ Feature: Application portfolio and matrix widgets (SM-RG-8 to SM-RG-10)
     Then the widget makes one register.report call with key matrix and no register.neighbours call
 
   Scenario: Matrix cell shows a field of the column element
-    Given application A uses IT component T whose ring is Hold
-    When Rows is application, Columns is IT component and Cell shows is Radar ring
+    Given application A uses Technology component T whose ring is Hold
+    When Rows is application, Columns is Technology component and Cell shows is Radar ring
     Then the cell A × T prints "Hold" and a pair with no relation is blank, named "Not related"
 
   Scenario: Edge case — matrix over its limit
@@ -10944,5 +10946,15 @@ Feature: Application portfolio and matrix widgets (SM-RG-8 to SM-RG-10)
   Scenario: Neither widget adds an action
     Then the register screen's one main action is still Publish, and the portfolio and the matrix headers hold fields only
 ```
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 — Team server screens as built (SM-TSV-4 to SM-TSV-6) (ADR-150)
+
+> Written 2026-12-24 with the code, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.23.
+
+- **SM-TSV-4 — when the choice is shown.** The "Share through" choice of SM-TSV-1 and the move of SM-TSV-2 are drawn only when the desktop's own greeting lists the group `team` and at least one connected team server has a team in which the person may share: role `owner` or `member` for sharing, role `owner` for a move. The team is chosen from a list that names each as "*team* · *server*"; with one team it is chosen already.
+- **SM-TSV-5 — who is an owner.** On a team server the owner is the team's `owner`. A repository has no owners, so **Move to team server…** is offered to a person who is `owner` of a team on the destination server, and the Team Carrier checks write access to the repository when the move runs (`TCAR_NOT_OWNER`).
+- **SM-TSV-6 — moving to a repository.** The dialogue takes the address of a repository or of a folder in it. The workspace moves to the repository's default branch; a branch named in the address is not used, as `CarrierRef` holds none.
 
 **Gaps:** None.

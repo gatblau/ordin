@@ -7,6 +7,8 @@ import { MINUTES_IPC_NAMES, type MinutesCommands } from '../service-api/minutes.
 import { AUTHORING_IPC_NAMES, type AuthoringCommands } from '../service-api/authoring.gen';
 // spec: ordin-desktop/components/ServiceApi#SVC-RG-1
 import { REGISTER_IPC_NAMES, type RegisterCommands } from '../service-api/register.gen';
+// spec: ordin-desktop/components/ServiceApi#SVC-TS-1
+import { TEAM_SERVER_IPC_NAMES, type TeamServerCommands } from '../service-api/team-server.gen';
 import type { ServiceError, ServiceEvent, ServiceApiVersion } from '../service-api/types.gen';
 
 // The rows of every build and the `minutes` rows a build with that switch adds (ServiceApi.md SVC-MIN-3).
@@ -18,8 +20,8 @@ import type { ServiceError, ServiceEvent, ServiceApiVersion } from '../service-a
 //
 // spec: ordin-desktop/components/ServiceApi#SVC-MIN-3
 // spec: ordin-desktop/components/ServiceApi#SVC-AB-1
-export type Commands = BaseCommands & MinutesCommands & AuthoringCommands & RegisterCommands;
-export const IPC_NAMES: Record<keyof Commands, string> = { ...BASE_IPC_NAMES, ...MINUTES_IPC_NAMES, ...AUTHORING_IPC_NAMES, ...REGISTER_IPC_NAMES };
+export type Commands = BaseCommands & MinutesCommands & AuthoringCommands & RegisterCommands & TeamServerCommands;
+export const IPC_NAMES: Record<keyof Commands, string> = { ...BASE_IPC_NAMES, ...MINUTES_IPC_NAMES, ...AUTHORING_IPC_NAMES, ...REGISTER_IPC_NAMES, ...TEAM_SERVER_IPC_NAMES };
 
 export type BackendId = string;
 export type CommandName = keyof Commands;
@@ -152,8 +154,15 @@ function failure(code: string): CommandOutcome<never> {
 }
 
 // spec: ordin-desktop/components/ScreensModule#SM-FE-2
-/** Commands given a longer deadline than `COMMAND_TIMEOUT_MS`: forgetting every workspace erases each in turn. */
-export const LONG_DEADLINES_MS: ReadonlyMap<string, number> = new Map([['memory.forget_everything', 60_000]]);
+/**
+ * Commands given a longer deadline than `COMMAND_TIMEOUT_MS`: forgetting every workspace erases each in
+ * turn; a register's publish and pull carry whole change sets to and from the team server.
+ */
+export const LONG_DEADLINES_MS: ReadonlyMap<string, number> = new Map([
+  ['memory.forget_everything', 60_000],
+  ['register.publish', 60_000],
+  ['register.pull', 60_000],
+]);
 
 export function createHandle(options: HandleOptions): BackendHandle {
   const timeoutMs = options.timeoutMs ?? COMMAND_TIMEOUT_MS;

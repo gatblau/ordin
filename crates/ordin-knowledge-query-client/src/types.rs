@@ -2,6 +2,7 @@
 //! the ADR-115 amendment). The wire shapes live in `ordin_types::wire::knowledge_query`.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use ordin_identity::SecretString;
 use ordin_types::common::SetBy;
@@ -14,7 +15,7 @@ use ordin_types::wire::knowledge_query::{
     ContentsRepository, KnowledgeAbout, KnowledgeContents, KnowledgeHit, KnowledgeSearch,
     RepositoryMoved, SourcesRecordPolicy, UnansweredSource,
 };
-use ordin_types::{KnowledgeConnectionId, WorkspaceId};
+use ordin_types::{BackendId, KnowledgeConnectionId, TeamId, WorkspaceId};
 use serde::{Deserialize, Serialize};
 
 // ---- constants (2D-4)
@@ -83,6 +84,32 @@ pub struct KnowledgeClientDeps {
     /// The program's shared HTTP client (reqwest 0.13.5, rustls); this crate derives per-agent clients.
     pub http: reqwest::Client,
     pub mode: KnowledgeClientMode,
+    /// Desktop only.
+    pub team_servers: Option<Arc<dyn TeamServersToAsk>>,
+}
+
+/// One team of a connected team server whose knowledge function is on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TeamToAsk {
+    pub backend: BackendId,
+    pub team_id: TeamId,
+    /// What an answer calls it: the team's name.
+    pub name: String,
+}
+
+/// The connected team servers, which are asked beside a workspace's own connections. The desktop puts
+/// the Server Connector behind this: it holds the desktop key and the server's certificate.
+// spec: ordin-desktop/components/TeamKnowledgeServer#TKN-BD-7
+#[async_trait::async_trait]
+pub trait TeamServersToAsk: Send + Sync {
+    async fn teams(&self) -> Vec<TeamToAsk>;
+    /// The open response to the question `body`, or `None` when the server cannot be reached.
+    async fn ask(
+        &self,
+        team: &TeamToAsk,
+        body: String,
+        within: Duration,
+    ) -> Option<reqwest::Response>;
 }
 
 pub enum KnowledgeClientMode {

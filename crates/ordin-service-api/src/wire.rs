@@ -2,7 +2,7 @@
 
 use ordin_types::domain::register::TeamRevision;
 use ordin_types::num::Sha256Hex;
-use ordin_types::{BackendId, CommandRequestId, RepairAction, RunId};
+use ordin_types::{BackendId, CommandRequestId, RegisterItemId, RepairAction, RunId};
 use serde::{Deserialize, Serialize};
 
 use crate::events::ServiceEvent;
@@ -90,18 +90,18 @@ pub struct ServiceError {
     /// The Diagnostics line identifier, shown as "Reference r-81" under an error that offers a repair
     /// (11 §6, UX-A70); never a path, token or internal state (2C wire §1, decision 80: C-30).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub reference: Option<String>,
+    pub reference: Option<Box<String>>,
     /// The run whose task holds the item the command was refused on; set only with
     /// `FILE_MOVE_IN_USE` (2C wire W-HOLD-1).
     // spec: ordin-desktop/phase-2c-shared-types-wire#W-HOLD-1
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub held_by_run: Option<RunId>,
+    pub held_by_run: Option<Box<RunId>>,
     /// Whether the person may start a team workspace in the folder; set only with
     /// `TEAM_WS_NOT_A_TEAM_WORKSPACE` from `team_knowledge.workspace_open_preview` (2C wire W-ER-1).
     // spec: ordin-desktop/phase-2c-shared-types-wire#W-ER-1
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub can_start: Option<bool>,
-    // The three details are boxed, so that this error stays small in every `Result` that carries it.
+    // Every rare detail is boxed, so that this error stays small in every `Result` that carries it.
     /// The oldest team revision still held; set only with `TSRV_PULL_TOO_OLD` (2C wire W-TS-1).
     // spec: ordin-desktop/phase-2c-shared-types-wire#W-TS-1
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -113,6 +113,26 @@ pub struct ServiceError {
     /// The file the team's store does not hold; set only with `TSRV_FILE_MISSING` (2C wire W-TS-1).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sha256: Option<Box<Sha256Hex>>,
+    /// The items someone else changed first; set only with `RRT_STALE_BASE` (RegisterRuntime.md
+    /// *Error Table*).
+    // spec: ordin-desktop/components/RegisterRuntime#RRT_STALE_BASE
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-TS-4
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conflicts: Option<Box<Vec<RegisterItemId>>>,
+    /// The refused items with the reason for each; set only with `RRT_INVALID` and
+    /// `RRT_RELATION_END_MISSING`.
+    // spec: ordin-desktop/components/RegisterRuntime#RRT_INVALID
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub items: Option<Box<Vec<RefusedItem>>>,
+}
+
+/// One refused item of a register change set.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct RefusedItem {
+    pub id: RegisterItemId,
+    /// The `RGS_` code of the rule it breaks.
+    pub reason: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -162,6 +182,8 @@ mod tests {
             oldest: None,
             moved_to: None,
             sha256: None,
+            conflicts: None,
+            items: None,
         };
         assert_eq!(serde_json::to_value(&error).unwrap()["can_start"], true);
         error.can_start = None;
@@ -181,11 +203,13 @@ mod tests {
             message: "m".to_owned(),
             action: None,
             reference: None,
-            held_by_run: Some(run),
+            held_by_run: Some(Box::new(run)),
             can_start: None,
             oldest: None,
             moved_to: None,
             sha256: None,
+            conflicts: None,
+            items: None,
         };
         let json = serde_json::to_value(&error).unwrap();
         assert_eq!(json["held_by_run"], serde_json::to_value(run).unwrap());

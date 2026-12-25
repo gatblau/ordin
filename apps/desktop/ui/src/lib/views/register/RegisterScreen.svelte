@@ -7,6 +7,8 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-1
   // spec: ordin-desktop/components/ScreensModule#SM-RG-3
   // spec: ordin-desktop/components/ScreensModule#SM-RG-7
+  import { onMount } from 'svelte';
+
   import { t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
   import type { ElementOut, RegisterStatus, SearchRequest, Tier } from '../../service-api/register.gen';
@@ -14,6 +16,7 @@
   import type { ScreenProps } from '../../shell/screens';
   import ErrorLine from '../ErrorLine.svelte';
   import ChangeSetReview from './ChangeSetReview.svelte';
+  import ConnectTeamDialog from './ConnectTeamDialog.svelte';
   import DeclareFieldDialog from './DeclareFieldDialog.svelte';
   import DependencyMap from './DependencyMap.svelte';
   import ElementCard from './ElementCard.svelte';
@@ -33,7 +36,7 @@
   let error = $state<ServiceError | null>(null);
   let tier = $state<Tier>('local');
   let menuOpen = $state(false);
-  let pane = $state<'none' | 'review' | 'declare' | 'reports'>('none');
+  let pane = $state<'none' | 'review' | 'connect' | 'declare' | 'reports'>('none');
   let request = $state<SearchRequest | undefined>(undefined);
   let open = $state<ElementOut | null>(null);
   let dependencies = $state<{ id: string; name: string } | null>(null);
@@ -43,19 +46,47 @@
     status = got.value;
     error = got.error;
   }
-  $effect(() => {
-    void loadStatus();
-  });
-
   const connected = $derived(status?.team !== null && status?.team !== undefined);
   const canPublish = $derived(connected && (status?.changes ?? 0) > 0);
 
-  async function act(command: 'register.pull'): Promise<void> {
+  /** Counts the pulls and publishes, so what is drawn is read again after each. */
+  let stamp = $state(0);
+  let pulling = false;
+  async function pull(): Promise<void> {
     menuOpen = false;
-    const got = outcome(await handle.call(command, {}));
-    error = got.error;
+    if (pulling) return;
+    pulling = true;
+    const got = outcome(await handle.call('register.pull', {}));
+    pulling = false;
+    if (got.value !== null && (got.value.updated > 0 || got.value.new_conflicts > 0)) stamp += 1;
     await loadStatus();
+    if (got.error !== null) error = got.error;
   }
+
+  // While the view is open a newer shared revision is pulled as soon as the status names it (DSK-RG-1);
+  // a pull never discards a local edit. A failed pull waits for the next newer revision or the person.
+  // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+  const LOOK_EVERY_MS = 5_000;
+  let tried = 0;
+  async function look(): Promise<void> {
+    const got = outcome(await handle.call('register.status', {}));
+    if (got.value === null) {
+      if (status === null) error = got.error;
+      return;
+    }
+    status = got.value;
+    const newer = got.value.newer_revision ?? 0;
+    if (newer > tried) {
+      tried = newer;
+      await pull();
+    }
+  }
+  onMount(() => {
+    void look();
+    const timer = setInterval(() => void look(), LOOK_EVERY_MS);
+    return () => clearInterval(timer);
+  });
+
   function choose(next: typeof pane): void {
     menuOpen = false;
     pane = next;
@@ -80,8 +111,8 @@
       <button type="button" class="icon-button" aria-label={t('register-menu')} title={t('register-menu')} aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Icon name="more" /></button>
       {#if menuOpen}
         <div role="menu">
-          <button type="button" role="menuitem" onclick={() => void act('register.pull')}>{t('register-pull')}</button>
-          <!-- Connect to a team… arrives with the team servers it lists (plan 47 Phase 7). -->
+          <button type="button" role="menuitem" disabled={!connected} onclick={() => void pull()}>{t('register-pull')}</button>
+          <button type="button" role="menuitem" onclick={() => choose('connect')}>{t('register-connect')}</button>
           <button type="button" role="menuitem" onclick={() => choose('declare')}>{t('register-declare')}</button>
           <button type="button" role="menuitem" onclick={() => choose('reports')}>{t('register-reports')}</button>
         </div>
@@ -89,9 +120,17 @@
     </div>
   </header>
   <ErrorLine {error} />
+  {#if status?.newer_revision}<p class="notice" role="status">{t('register-newer', { revision: status.newer_revision })}</p>{/if}
+  {#if (status?.conflicts ?? 0) > 0 && pane !== 'review'}
+    <p class="notice" role="status">{t('register-conflicts', { count: status?.conflicts ?? 0 })} <button type="button" onclick={() => (pane = 'review')}>{t('register-conflicts-open')}</button></p>
+  {/if}
 
   {#if pane === 'review'}
-    <ChangeSetReview {handle} {tier} onpublished={() => { pane = 'none'; void loadStatus(); }} onpull={() => void act('register.pull')} />
+    {#key stamp}
+      <ChangeSetReview {handle} tier="local" onpublished={() => { pane = 'none'; stamp += 1; void loadStatus(); }} onresolved={() => void loadStatus()} onpull={() => void pull()} />
+    {/key}
+  {:else if pane === 'connect'}
+    <ConnectTeamDialog {handle} team={status?.team ?? null} onclose={() => (pane = 'none')} onconnected={() => { pane = 'none'; tried = 0; void loadStatus().then(pull); }} />
   {:else if pane === 'declare'}
     <DeclareFieldDialog {handle} onclose={() => (pane = 'none')} />
   {:else if pane === 'reports'}
@@ -103,7 +142,7 @@
   {/if}
 
   <div class="content">
-    <ElementList {handle} {tier} request={request ?? everything(tier)} onopen={(item) => { open = item; dependencies = null; }} />
+    {#key stamp}<ElementList {handle} {tier} request={request ?? everything(tier)} onopen={(item) => { open = item; dependencies = null; }} />{/key}
     {#if open !== null}
       <aside class="pane">
         <ElementCard {handle} {tier} id={open.element.id} ondependencies={(id, name) => (dependencies = { id, name })} />
@@ -133,6 +172,10 @@
     grid-template-columns: 1fr auto;
     gap: var(--space-md);
   }
+  .notice {
+    margin: 0;
+    color: var(--color-text-secondary);
+  }
   .menu-host {
     position: relative;
   }
@@ -142,7 +185,7 @@
     display: flex;
     flex-direction: column;
     background: var(--color-surface);
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-line);
     z-index: 2;
   }
 </style>

@@ -28,10 +28,10 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // Eleven with authoring.show_run_folder (SVC-AB-10).
     // 532 with app.open_link (OrdinDesktop.md DSK-OL-1).
     let builder = if cfg!(feature = "authoring") { 11 } else { 0 };
-    // 17 with `register` (SVC-RG-1) and 13 with `team-workspace` (SVC-TS-1).
-    let register = if cfg!(feature = "register") { 17 } else { 0 };
+    // 18 with `register` (SVC-RG-1, SVC-RG-2) and 23 with `team-workspace` (SVC-TS-1).
+    let register = if cfg!(feature = "register") { 18 } else { 0 };
     let team = if cfg!(feature = "team-workspace") {
-        13
+        23
     } else {
         0
     };
@@ -71,10 +71,10 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // authoring.show_run_folder is interactive (SVC-AB-10).
     // 512 with app.open_link (OrdinDesktop.md DSK-OL-1).
     let interactive_builder = if cfg!(feature = "authoring") { 10 } else { 0 };
-    // Every register row (SVC-RG-1); every team row but the four `Transfer` ones (SVC-TS-1).
-    let interactive_team = if cfg!(feature = "register") { 17 } else { 0 }
+    // Every register row (SVC-RG-1); every team row but the seven `Transfer` ones (SVC-TS-1).
+    let interactive_team = if cfg!(feature = "register") { 18 } else { 0 }
         + if cfg!(feature = "team-workspace") {
-            9
+            16
         } else {
             0
         };

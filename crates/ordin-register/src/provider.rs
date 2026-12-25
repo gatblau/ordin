@@ -6,16 +6,17 @@ use ordin_mcp_front::{
     ArgumentProblem, ServerName, ServerSpec, SessionGrant, ToolCallContext, ToolCaller,
     ToolFailure, ToolKey, ToolOutput, ToolProvider, ToolSpec,
 };
-use ordin_types::domain::register::{Provenance, Tier};
+use ordin_types::domain::register::query::check_filters;
+use ordin_types::domain::register::{Provenance, RegisterRefusal, Tier};
 use ordin_types::{RegisterItemId, RunId};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::error::RegisterError;
 use crate::model::{
-    ElementInput, NeighboursRequest, RegisterAccess, RelationInput, ReportRequest, SearchRequest,
+    ElementInput, NeighboursRequest, PublishAsker, PublishRequest, RegisterAccess, RelationInput,
+    ReportRequest, SearchRequest,
 };
-use crate::query::check_filters;
 use crate::service::RegisterService;
 
 const SERVER: &str = "register";
@@ -70,7 +71,8 @@ fn spec() -> ToolSpec {
                 "element": { "type": "object" },
                 "relation": { "type": "object" },
                 "base": { "type": "integer", "minimum": 1 },
-                "message": { "type": "string" }
+                "items": { "type": "array", "items": { "type": "string" }, "maxItems": 2000 },
+                "message": { "type": "string", "minLength": 1, "maxLength": 500 }
             },
             "required": ["action"]
         }),
@@ -202,11 +204,26 @@ impl RegisterTool {
                 s.delete(a.id).await?;
                 wrap(output(json!({})))
             }
-            // The shared tier answers once a team is connected (RegisterService.md Internal Logic 10
-            // and 11); until then both say so.
-            "pull" | "publish" => {
-                let _ = ctx;
-                Err(RegisterError::NotConnected)
+            "pull" => wrap(output(s.pull().await?)),
+            "publish" => {
+                let request: PublishRequest = parse(arguments)?;
+                if !(1..=500).contains(&request.message.chars().count()) {
+                    return Err(RegisterError::FilterOperator {
+                        at: "/message".into(),
+                    });
+                }
+                let asker = PublishAsker::Agent {
+                    run_id: ctx.run_id,
+                    // The card and the change set name the agent, and a tool call carries only its id: Ordin is
+                    // named, any other agent is "an agent".
+                    // spec: ordin-desktop/components/RegisterService#RGS-WR-9
+                    agent_name: match ctx.caller {
+                        ToolCaller::Ordin => "Ordin".to_owned(),
+                        _ => "an agent".to_owned(),
+                    },
+                    workspace_id: ctx.workspace_id,
+                };
+                wrap(output(s.publish(request, asker).await?))
             }
             _ => Err(RegisterError::FilterOperator {
                 at: "/action".into(),
@@ -289,10 +306,10 @@ impl ToolProvider for RegisterTool {
                 .unwrap_or_default();
             check_filters(&filters, &types, &self.service.cached_decls()).map_err(|error| {
                 match error {
-                    RegisterError::FilterFieldUnknown { at } => {
+                    RegisterRefusal::FilterFieldUnknown { at } => {
                         problem(&at, "RGS_FILTER_FIELD_UNKNOWN")
                     }
-                    RegisterError::FilterOperator { at } => problem(&at, "RGS_FILTER_OPERATOR"),
+                    RegisterRefusal::FilterOperator { at } => problem(&at, "RGS_FILTER_OPERATOR"),
                     other => problem("/filters", other.code()),
                 }
             })?;

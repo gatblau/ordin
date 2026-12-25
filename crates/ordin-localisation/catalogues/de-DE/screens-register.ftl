@@ -202,3 +202,24 @@ register-report-radar = Technologieradar
 register-report-roadmap = Fahrplan
 register-report-maturity-gap = Reifegradlücken
 register-report-dependency-impact = Abhängigkeiten
+
+## Connecting to a team, newer revisions and choices
+register-newer = Neuere geteilte Revision: { $revision }
+register-conflicts = { $count ->
+    [one] 1 Eintrag braucht eine Entscheidung.
+   *[other] { $count } Einträge brauchen eine Entscheidung.
+}
+register-conflicts-open = Auswählen, was bleibt
+register-state-links = Verknüpfungen geändert
+register-connect-title = Mit einem Team verbinden
+register-connect-choose = Ihre Teams
+register-connect-team = { $team } auf { $server }
+register-connect-none = Noch keiner Ihrer Teamserver bietet ein geteiltes Register an. Verbinden Sie in den Einstellungen unter Server einen Teamserver und kommen Sie dann zurück.
+register-connect-other = Ihr ganzer Entwurf wird zu den Änderungen, die Sie für dieses Team veröffentlichen.
+register-connect-save = Verbinden
+register-declaration-conflict = Jemand hat ein zusätzliches Feld anders angelegt als Sie. Legen Sie das Feld noch einmal an, um das zu klären.
+register-conflict-deleted = Jemand hat diesen Eintrag gelöscht, oder Sie haben einen gelöscht, den andere geändert haben
+register-conflict-link = Verknüpfung „{ $kind }“: { $field }
+register-conflict-mine = Ihrer: { $value }
+register-conflict-theirs = Der andere: { $value }
+register-conflict-use = Das verwenden

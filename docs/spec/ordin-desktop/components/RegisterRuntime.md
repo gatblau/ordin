@@ -263,3 +263,16 @@ Feature: Register Runtime
 ## Gaps
 
 None. (G-RGS-2 of RegisterService.md, the direction of `consumed_by`, was settled by the user on 22 Dec 2026 and applies to the shared tier's `dependency_impact` report as to the local one.)
+
+## Amendment 2026-12-24 — What the text left open (RRT-WR-1 to RRT-WR-6) (ADR-150)
+
+> **Status: Approved by the user 2026-12-25.** derivedFromHld: 0.99.25. These assertions state what was built where the text above was silent; none changes what it says.
+
+- **RRT-WR-1 — the message** of a register change set, 1 to 500 characters, is checked at the Service API and not kept.
+- **RRT-WR-2 — one item twice.** A change set that names an item twice is refused with `SVC_INPUT_INVALID`: it cannot be read as one change for each item.
+- **RRT-WR-3 — history.** The `version` of a history row is the shared revision that wrote it.
+- **RRT-WR-4 — `RegisterReadAnswer { tier, revision, answer }`.** `tier` is always `shared`. `answer` has the shape the local tier gives for the same read.
+- **RRT-WR-5 — a deleted item in a pull** is a `delete` change at the revision that deleted it. There is no separate `deleted` field.
+- **RRT-WR-6 — an item keeps its kind.** A relation or a field declaration written to the id of an item of another kind is refused with `RRT_INVALID` and `RGS_NOT_FOUND` for that item. An element there is refused with `RGS_CORE_FIELD_NOT_FOR_TYPE`. Without this one member could leave a row no other member can read.
+
+**Gaps:** None.

@@ -10,6 +10,8 @@ ordin-types = { workspace = true }
 ordin-journal = { workspace = true }
 ordin-mcp-front = { workspace = true }
 ordin-approval = { workspace = true }
+# Its `team-workspace` switch is the program's to turn on: without it no team server is listed, and the
+# register is the local tier alone.
 ordin-server-connector = { workspace = true }
 # `ToolProvider` is an `#[async_trait]` trait.
 async-trait = { workspace = true }

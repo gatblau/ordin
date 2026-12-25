@@ -4179,3 +4179,11 @@ Feature: Desktop wiring (DSK-RG)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-24 — Where the Register Service is built (DSK-RG-2) (ADR-150)
+
+> **Status: Approved by the user 2026-12-25.** derivedFromHld: 0.99.25. These assertions state what was built where the text above was silent; none changes what it says.
+
+- **DSK-RG-2 — the start order.** The Register Service has row 3.41b: it is built after the Minutes Service.
+
+**Gaps:** None.

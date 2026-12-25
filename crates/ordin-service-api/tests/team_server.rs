@@ -39,7 +39,12 @@ fn sent(
 // spec: ordin-desktop/components/ServiceApi#SVC-TS-1
 #[test]
 fn a_backend_without_the_groups_answers_not_in_this_version() {
-    for command in ["team.mine", "team_sync.pull", "team_memory.search"] {
+    for command in [
+        "team.mine",
+        "team_sync.pull",
+        "team_memory.search",
+        "register_shared.read",
+    ] {
         assert_eq!(
             sent(command, json!({}), &["service"]),
             Err("SVC_NOT_IN_THIS_VERSION"),
@@ -60,16 +65,25 @@ mod with_the_switch {
     use super::*;
     use ordin_service_api::{Budget, Effect, Scope, CATALOGUE};
 
-    const GROUPS: &[&str] = &["team", "team_memory", "team_sync"];
+    const GROUPS: &[&str] = &["team", "team_memory", "team_sync", "register_shared"];
 
     #[test]
-    fn the_thirteen_rows_are_served_to_paired_desktops() {
+    fn the_nineteen_rows_are_served_to_paired_desktops() {
         let rows: Vec<_> = CATALOGUE
             .iter()
             .filter(|m| GROUPS.contains(&m.module))
             .collect();
-        assert_eq!(rows.len(), 13);
-        assert!(rows.iter().all(|m| m.scope == Scope::Any));
+        assert_eq!(rows.len(), 19);
+        // The three rows of the carrier act on this desktop's own workspaces.
+        let local: Vec<_> = rows
+            .iter()
+            .filter(|m| m.scope != Scope::Any)
+            .map(|m| m.name)
+            .collect();
+        assert_eq!(
+            local,
+            ["team.carrier", "team.move", "team.open_from_server"]
+        );
         let changes: Vec<_> = rows
             .iter()
             .filter(|m| m.effect == Effect::Change)
@@ -78,17 +92,48 @@ mod with_the_switch {
         assert_eq!(
             changes,
             [
+                "team.move",
+                "team.open_from_server",
                 "team.invite",
                 "team.set_role",
                 "team.remove",
                 "team_sync.publish",
                 "team_sync.put_file",
-                "team_sync.mark_moved"
+                "team_sync.mark_moved",
+                "register_shared.publish"
             ]
         );
         let transfers = rows.iter().filter(|m| m.budget == Budget::Transfer).count();
-        assert_eq!(transfers, 4);
+        assert_eq!(transfers, 7);
         assert_eq!(sent("team.mine", json!({}), GROUPS), Ok("team.mine"));
+    }
+
+    // spec: ordin-desktop/components/TeamKnowledgeServer#team_knowledge.add_source
+    #[test]
+    fn the_knowledge_rows_are_served_and_their_inputs_checked() {
+        let groups: &[&str] = &["team_knowledge"];
+        let team = TeamId::new();
+        assert_eq!(
+            sent("team_knowledge.sources", json!({"team_id": team}), groups),
+            Ok("team_knowledge.sources")
+        );
+        let add = |source: Value| {
+            sent(
+                "team_knowledge.add_source",
+                json!({"team_id": team, "source": source, "readable_by_every_member": true}),
+                groups,
+            )
+        };
+        let source = |url: &str| json!({"kind": "git", "url": url, "branch": "main"});
+        assert_eq!(
+            add(source("https://git.example.org/a.git")),
+            Ok("team_knowledge.add_source")
+        );
+        assert_eq!(add(source("")), Err("SVC_INPUT_INVALID"));
+        assert_eq!(
+            add(json!({"kind": "folder", "path": "/etc"})),
+            Err("SVC_INPUT_INVALID")
+        );
     }
 
     #[test]

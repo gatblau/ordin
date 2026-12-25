@@ -198,6 +198,8 @@ impl DesktopServiceApi {
             oldest: None,
             moved_to: None,
             sha256: None,
+            conflicts: None,
+            items: None,
         }
     }
 
@@ -205,7 +207,7 @@ impl DesktopServiceApi {
     // spec: ordin-desktop/cross-cutting/ErrorHandling#EH-HOLD-1
     fn module_error<E: CodedError>(&self, error: E) -> ServiceError {
         ServiceError {
-            held_by_run: error.held_by_run(),
+            held_by_run: error.held_by_run().map(Box::new),
             ..self.refuse(error.code(), error.repair())
         }
     }
@@ -1175,6 +1177,10 @@ mod minutes;
 // spec: ordin-desktop/components/ServiceApi#SVC-RG-1
 #[cfg(feature = "register")]
 mod register;
+// spec: ordin-desktop/components/ServiceApi#SVC-TS-1
+#[cfg(feature = "team-workspace")]
+#[path = "service_api/team_carrier.rs"]
+mod team_carrier;
 
 #[path = "service_api/builder.rs"]
 mod builder;
@@ -2161,6 +2167,19 @@ macro_rules! answer {
         let _ = $ctx;
         $api.ab_held_conversation($input)
     }};
+    // The desktop's three `team.*` commands (SVC-TS-1), in `service_api/team_carrier.rs`.
+    ($api:expr, $ctx:expr, $input:expr, team_carrier) => {{
+        let _ = $ctx;
+        $api.tc_carrier($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_move) => {{
+        let _ = $ctx;
+        $api.tc_move($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_open_from_server) => {{
+        let _ = $ctx;
+        $api.tc_open_from_server($input).await
+    }};
     // The `register.*` commands (SVC-RG-1; DSK-RG-1), in `service_api/register.rs`.
     ($api:expr, $ctx:expr, $input:expr, register_status) => {{
         let _ = $ctx;
@@ -2225,6 +2244,10 @@ macro_rules! answer {
     ($api:expr, $ctx:expr, $input:expr, register_set_access) => {{
         let _ = $ctx;
         $api.rg_set_access($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_access) => {{
+        let _ = $ctx;
+        $api.rg_access($input).await
     }};
     ($api:expr, $ctx:expr, $input:expr, register_confirm_deletion) => {{
         let _ = $ctx;

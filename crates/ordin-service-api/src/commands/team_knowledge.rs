@@ -57,6 +57,12 @@ pub enum TeamFolderChoice {
         branch: String,
         path: String,
     },
+    /// A team of a connected team server.
+    // spec: ordin-desktop/components/ScreensModule#SM-TSV-1
+    TeamServer {
+        backend: BackendId,
+        team_id: TeamId,
+    },
 }
 
 // SPEC-GAP-14: `share_unavailable`, `last_error`, `TeamProblem.code` and `TeamFolderStatus.blocked` are
@@ -720,7 +726,12 @@ fn check_folder(url: &str, branch: &str, path: &str, at: &str) -> Result<(), Inp
 /// The folder of an open (preview or open): as `check_folder`, but an empty `branch` is the default
 /// branch (SVC-TW-RA-1).
 // spec: ordin-desktop/components/ServiceApi#SVC-TW-RA-1
-fn check_open_folder(url: &str, branch: &str, path: &str, at: &str) -> Result<(), InputRejection> {
+pub(crate) fn check_open_folder(
+    url: &str,
+    branch: &str,
+    path: &str,
+    at: &str,
+) -> Result<(), InputRejection> {
     rules::bytes(url, 1, URL_MAX_BYTES, &format!("{at}/url"))?;
     rules::bytes(branch, 0, BRANCH_MAX_BYTES, &format!("{at}/branch"))?;
     rules::bytes(path, 0, PATH_MAX_BYTES, &format!("{at}/path"))?;
@@ -733,7 +744,7 @@ fn check_open_folder(url: &str, branch: &str, path: &str, at: &str) -> Result<()
 /// A new folder named by a share's `TeamFolderChoice` is checked as the open inputs are.
 fn check_choice(choice: &TeamFolderChoice) -> Result<(), InputRejection> {
     match choice {
-        TeamFolderChoice::Link { .. } => Ok(()),
+        TeamFolderChoice::Link { .. } | TeamFolderChoice::TeamServer { .. } => Ok(()),
         TeamFolderChoice::NewFolder { url, branch, path } => {
             check_folder(url, branch, path, "/choice")
         }

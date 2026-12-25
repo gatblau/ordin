@@ -2802,3 +2802,11 @@ None.
 - **W-TS-3 The greeting.** `BackendProfile` gains `team`, the profile a team server names in its greeting.
 
 **Gaps:** None.
+
+## Amendment 2026-12-24 (2) — The shared register's refusals on the wire (W-TS-4) (RegisterRuntime.md; ADR-150)
+
+> **Status: Approved by the user 2026-12-25.** derivedFromHld: 0.99.25. These assertions state what was built where the text above was silent; none changes what it says.
+
+- **W-TS-4 Refusal details.** `ServiceError` gains two more optional fields, under W-TS-1's rule: `conflicts: RegisterItemId[]`, set only with `RRT_STALE_BASE`; and the refused items with the reason for each, set only with `RRT_INVALID` and `RRT_RELATION_END_MISSING`.
+
+**Gaps:** None.

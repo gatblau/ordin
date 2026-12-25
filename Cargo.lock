@@ -7234,6 +7234,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "ordin-register-runtime"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "axum-server",
+ "base64 0.22.1",
+ "chrono",
+ "ed25519-dalek 3.0.0",
+ "ordin-approval",
+ "ordin-identity",
+ "ordin-journal",
+ "ordin-organisation-profile",
+ "ordin-remote-api",
+ "ordin-server-connector",
+ "ordin-service-api",
+ "ordin-team-server",
+ "ordin-types",
+ "reqwest 0.13.5",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "testcontainers",
+ "thiserror 1.0.69",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+ "zeroize",
+]
+
+[[package]]
 name = "ordin-release-builder"
 version = "0.1.0"
 dependencies = [
@@ -7437,6 +7471,7 @@ dependencies = [
  "ordin-channel-gateway",
  "ordin-checker",
  "ordin-claude-adapter",
+ "ordin-command-bridge",
  "ordin-connection-binder",
  "ordin-copilot-adapter",
  "ordin-craft-toolkit",
@@ -7468,6 +7503,8 @@ dependencies = [
  "ordin-package-inspector",
  "ordin-projects",
  "ordin-push",
+ "ordin-register",
+ "ordin-register-runtime",
  "ordin-release-builder",
  "ordin-remote-api",
  "ordin-resolver",
@@ -7486,6 +7523,7 @@ dependencies = [
  "ordin-slack-service",
  "ordin-slack-thread-adapter",
  "ordin-team-knowledge",
+ "ordin-team-knowledge-server",
  "ordin-team-server",
  "ordin-telegram-adapter",
  "ordin-telegram-service",
@@ -7518,6 +7556,7 @@ name = "ordin-server-connector"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "base64 0.22.1",
  "bytes",
  "futures",
  "ordin-identity",
@@ -7710,26 +7749,79 @@ name = "ordin-team-knowledge"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "axum",
+ "axum-server",
+ "base64 0.22.1",
+ "ed25519-dalek 3.0.0",
  "git2",
+ "ordin-approval",
  "ordin-identity",
  "ordin-journal",
  "ordin-knowledge",
  "ordin-memory-service",
+ "ordin-organisation-profile",
  "ordin-projects",
  "ordin-push",
+ "ordin-remote-api",
+ "ordin-server-connector",
+ "ordin-service-api",
+ "ordin-team-server",
  "ordin-types",
  "ordin-workspaces",
  "regex",
+ "reqwest 0.13.5",
+ "rustls",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "sqlx",
+ "testcontainers",
  "thiserror 1.0.69",
  "tokio",
  "tokio-util",
  "tracing",
  "unicode-normalization",
  "uuid",
+ "zeroize",
+]
+
+[[package]]
+name = "ordin-team-knowledge-server"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "axum-server",
+ "base64 0.22.1",
+ "chrono",
+ "ed25519-dalek 3.0.0",
+ "futures",
+ "git2",
+ "ordin-approval",
+ "ordin-confluence",
+ "ordin-identity",
+ "ordin-journal",
+ "ordin-knowledge",
+ "ordin-organisation-profile",
+ "ordin-remote-api",
+ "ordin-server-connector",
+ "ordin-service-api",
+ "ordin-team-server",
+ "ordin-types",
+ "reqwest 0.13.5",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "testcontainers",
+ "thiserror 1.0.69",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
+ "uuid",
+ "zeroize",
 ]
 
 [[package]]

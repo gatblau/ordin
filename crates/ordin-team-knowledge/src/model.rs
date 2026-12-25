@@ -33,6 +33,12 @@ pub enum TeamFolderChoice {
         branch: String,
         path: String,
     },
+    /// A team of a connected team server (SM-TSV-1).
+    // spec: ordin-desktop/components/ScreensModule#SM-TSV-1
+    TeamServer {
+        backend: ordin_types::BackendId,
+        team_id: ordin_types::TeamId,
+    },
 }
 
 #[derive(Debug, Clone, Serialize)]

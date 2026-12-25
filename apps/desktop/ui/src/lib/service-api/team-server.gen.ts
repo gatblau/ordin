@@ -8,6 +8,7 @@ import type {
   TeamFunction,
   TeamRevision,
   Timestamp,
+  Workspace,
 } from "./types.gen";
 
 export interface Page_TeamActivityRow {
@@ -15,6 +16,75 @@ export interface Page_TeamActivityRow {
   /** Always serialised; `null` on the last page (the one `Option` not skipped when `None`). */
   next_cursor?: (Cursor | null);
 }
+
+/** The answer of `register_shared.read`: always the tier `shared`, at `revision`. */
+export interface RegisterSharedAnswer {
+  /** The read's own answer, under its name. */
+  answer: unknown;
+  revision: TeamRevision;
+  tier: string;
+}
+
+/** One page of `register_shared.pull`: each item is a register change with the revision that wrote it. */
+export interface RegisterSharedPage {
+  items: unknown[];
+  next?: string | null;
+  revision: TeamRevision;
+}
+
+/** `register_shared.publish`. The changes stay JSON: one that breaks a rule of the register is refused by the Register Runtime with its item and the rule (`RRT_INVALID`). */
+export interface RegisterSharedPublishInput {
+  change_set: SharedChangeSet;
+  team_id: string;
+}
+
+/** The answer of `register_shared.publish`; the register's revision is its team's. */
+export interface RegisterSharedPublished {
+  revision: TeamRevision;
+}
+
+/** `register_shared.pull`. */
+export interface RegisterSharedPullInput {
+  /** `RegisterSharedPage.next` of the page before. */
+  cursor?: string | null;
+  since: TeamRevision;
+  team_id: string;
+}
+
+/** `register_shared.read`: `request` is one of the register's reads, by its name (`search`, `get`, `neighbours`, `history`, `report`), and its limits are the runtime's own checks. */
+export interface RegisterSharedReadInput {
+  request: unknown;
+  team_id: string;
+}
+
+/** A register change set as it arrives: the changes stay JSON, so that one that breaks a rule is answered with its item and the rule (`RRT_INVALID`), not as an unreadable request. */
+export interface SharedChangeSet {
+  agent?: string | null;
+  /** 1–120 characters. */
+  author: string;
+  /** 1–2,000 changes, each a `RegisterChange`. */
+  changes: unknown[];
+  id: string;
+  /** 1–500 characters. */
+  message: string;
+}
+
+/** Where a team's knowledge is read from. */
+export type SourceSpec = ({
+  branch: string;
+  kind: "git";
+  url: string;
+} | {
+  kind: "confluence";
+  site: string;
+  space: string;
+} | {
+  kind: "share_point";
+  library: string;
+  site: string;
+});
+
+export type SourceState = (("ready" | "unreachable") | "reading" | "refused");
 
 /** `team.activity`. */
 export interface TeamActivityInput {
@@ -33,6 +103,24 @@ export interface TeamActivityRow {
   revision: TeamRevision;
   workspace_id?: string | null;
 }
+
+/** `team.carrier`. */
+export interface TeamCarrierInput {
+  workspace_id: string;
+}
+
+/** How a team workspace travels. */
+export type TeamCarrierRef = ({
+  folder: string;
+  kind: "git_folder";
+  /** The repository's web address. */
+  repository: string;
+} | {
+  backend: string;
+  kind: "team_server";
+  server_name: string;
+  team_id: string;
+});
 
 export interface TeamChange {
   base?: (TeamRevision | null);
@@ -88,6 +176,43 @@ export interface TeamInvited {
   pairing_line?: string | null;
 }
 
+/** `team_knowledge.add_source`. The address is the Team Knowledge Server's own check (`TKN_SOURCE_INVALID`). */
+export interface TeamKnowledgeAddSourceInput {
+  /** The name of a credential the person who runs the server added there. */
+  credential?: string | null;
+  readable_by_every_member: boolean;
+  source: SourceSpec;
+  team_id: string;
+}
+
+/** `team_knowledge.set_nightly_check`. */
+export interface TeamKnowledgeNightlyInput {
+  on: boolean;
+  team_id: string;
+}
+
+/** `team_knowledge.remove_source`. */
+export interface TeamKnowledgeRemoveSourceInput {
+  source_id: string;
+  team_id: string;
+}
+
+export interface TeamKnowledgeSource {
+  /** The name of the server's credential, never its token. */
+  credential?: string | null;
+  documents: number;
+  id: string;
+  last_head?: string | null;
+  last_read_at?: (Timestamp | null);
+  left_out: number;
+  readable_by_every_member: boolean;
+  spec: SourceSpec;
+  state: SourceState;
+  stated_at: Timestamp;
+  /** The computer name of the owner who stated that every member may read it. */
+  stated_by: string;
+}
+
 /** One member of `team.members`. */
 export interface TeamMember {
   computer_name: string;
@@ -111,6 +236,26 @@ export interface TeamMine {
   revision: TeamRevision;
   role: TeamRole;
   team_id: string;
+}
+
+/** `team.move`. */
+export interface TeamMoveInput {
+  to: TeamCarrierRef;
+  workspace_id: string;
+}
+
+/** The answer of `team.move`. */
+export interface TeamMoved {
+  copied_items: number;
+  new_carrier: TeamCarrierRef;
+}
+
+/** `team.open_from_server`. */
+export interface TeamOpenFromServerInput {
+  backend: string;
+  team_id: string;
+  /** The workspace as the team server lists it. */
+  workspace_id: string;
 }
 
 export interface TeamPullPage {
@@ -157,10 +302,10 @@ export interface TeamSyncGetFileInput {
   team_id: string;
 }
 
-/** `team_sync.mark_moved`. */
+/** `team_sync.mark_moved`. Without `to`, the workspace is back and takes changes again. */
 export interface TeamSyncMarkMovedInput {
   team_id: string;
-  to: string;
+  to?: string | null;
   workspace_id: string;
 }
 
@@ -195,17 +340,29 @@ export interface TeamSyncPutFileInput {
 /** One workspace of `team_sync.workspaces`. */
 export interface TeamSyncWorkspace {
   carrier_state: TeamSyncCarrierState;
+  /** Where a moved workspace went, as its owner stated it; absent for an active one. */
+  moved_to?: string | null;
   name: string;
   workspace_id: string;
 }
 
 export type TeamServerCommands = {
+  "register_shared.publish": { input: RegisterSharedPublishInput; result: RegisterSharedPublished; scope: "any"; effect: "change" };
+  "register_shared.pull": { input: RegisterSharedPullInput; result: RegisterSharedPage; scope: "any"; effect: "read" };
+  "register_shared.read": { input: RegisterSharedReadInput; result: RegisterSharedAnswer; scope: "any"; effect: "read" };
   "team.activity": { input: TeamActivityInput; result: Page_TeamActivityRow; scope: "any"; effect: "read" };
+  "team.carrier": { input: TeamCarrierInput; result: TeamCarrierRef; scope: "local"; effect: "read" };
   "team.invite": { input: TeamInviteInput; result: TeamInvited; scope: "any"; effect: "change" };
   "team.members": { input: TeamIdInput; result: TeamMember[]; scope: "any"; effect: "read" };
   "team.mine": { input: Done; result: TeamMine[]; scope: "any"; effect: "read" };
+  "team.move": { input: TeamMoveInput; result: TeamMoved; scope: "local"; effect: "change" };
+  "team.open_from_server": { input: TeamOpenFromServerInput; result: Workspace; scope: "local"; effect: "change" };
   "team.remove": { input: TeamRemoveInput; result: Done; scope: "any"; effect: "change" };
   "team.set_role": { input: TeamSetRoleInput; result: Done; scope: "any"; effect: "change" };
+  "team_knowledge.add_source": { input: TeamKnowledgeAddSourceInput; result: TeamKnowledgeSource; scope: "any"; effect: "change" };
+  "team_knowledge.remove_source": { input: TeamKnowledgeRemoveSourceInput; result: Done; scope: "any"; effect: "change" };
+  "team_knowledge.set_nightly_check": { input: TeamKnowledgeNightlyInput; result: Done; scope: "any"; effect: "change" };
+  "team_knowledge.sources": { input: TeamIdInput; result: TeamKnowledgeSource[]; scope: "any"; effect: "read" };
   "team_memory.search": { input: TeamMemorySearchInput; result: TeamFact[]; scope: "any"; effect: "read" };
   "team_sync.get_file": { input: TeamSyncGetFileInput; result: TeamSyncFile; scope: "any"; effect: "read" };
   "team_sync.mark_moved": { input: TeamSyncMarkMovedInput; result: Done; scope: "any"; effect: "change" };
@@ -216,12 +373,22 @@ export type TeamServerCommands = {
 };
 
 export const TEAM_SERVER_IPC_NAMES: Record<keyof TeamServerCommands, string> = {
+  "register_shared.publish": "register_shared_publish",
+  "register_shared.pull": "register_shared_pull",
+  "register_shared.read": "register_shared_read",
   "team.activity": "team_activity",
+  "team.carrier": "team_carrier",
   "team.invite": "team_invite",
   "team.members": "team_members",
   "team.mine": "team_mine",
+  "team.move": "team_move",
+  "team.open_from_server": "team_open_from_server",
   "team.remove": "team_remove",
   "team.set_role": "team_set_role",
+  "team_knowledge.add_source": "team_knowledge_add_source",
+  "team_knowledge.remove_source": "team_knowledge_remove_source",
+  "team_knowledge.set_nightly_check": "team_knowledge_set_nightly_check",
+  "team_knowledge.sources": "team_knowledge_sources",
   "team_memory.search": "team_memory_search",
   "team_sync.get_file": "team_sync_get_file",
   "team_sync.mark_moved": "team_sync_mark_moved",

@@ -377,3 +377,30 @@ Feature: A kept version keeps its file (TS-RT)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-24 (2) — A workspace that returns, and what the text left open (TS-WR-6 to TS-WR-13) (ADR-150)
+
+> **Status: Approved by the user 2026-12-25.** derivedFromHld: 0.99.25. TS-WR-6 is new behaviour; the others state what was built where the text above was silent.
+
+- **TS-WR-6 — a workspace that returns.** `to` of `team_sync.mark_moved` is optional. Without it an owner's call sets `carrier_state = active` and `moved_to = NULL`, and the workspace takes changes again. A `publish` never does this.
+- **TS-WR-7 — who the caller is.** Every method takes the call's `CallOrigin`. `LocalScreens`, the setup commands on the server's own computer, has the right of an owner.
+- **TS-WR-8 — a member's computer name.** `team.members` gives the `computer_name` of the member's pairing record.
+- **TS-WR-9 — the activity page.** `team.activity` gives 100 rows a page, newest first, with the fields of `team_core.activity`; `next` is the revision of the last row.
+- **TS-WR-10 — a change set without a workspace.** A change set of the function `workspace` or `memory` without `workspace_id` is refused with `SVC_INPUT_INVALID`.
+- **TS-WR-11 — a workspace's name.** It is the `name` in the content of the change set's item of kind `description`, and is empty until one arrives.
+- **TS-WR-12 — reasons of a refusal.** `PolicyRefusal` carries `reasons`: for each refused item, its id and the rule it breaks.
+- **TS-WR-13 — where a workspace went.** `team_sync.workspaces` gives `moved_to` for a workspace whose state is `moved`.
+
+```gherkin
+  Scenario: Happy path — an owner brings a workspace back
+    Given a workspace marked moved
+    When an owner calls team_sync.mark_moved without to
+    Then the workspace is active and a member's publish is accepted
+
+  Scenario: Error path — a member brings a workspace back
+    Given a workspace marked moved
+    When a member calls team_sync.mark_moved without to
+    Then the answer is TSRV_ROLE_REFUSED and the workspace stays moved
+```
+
+**Gaps:** None.

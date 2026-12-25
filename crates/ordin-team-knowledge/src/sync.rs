@@ -230,7 +230,9 @@ impl TeamKnowledgeService {
         let (to_share, held) = if b.access == TeamAccess::ReadWrite {
             let name = self.person_name().await;
             match self.export_local(ws, &name).await {
-                Ok(local) => {
+                Ok(mut local) => {
+                    let mut records = records.clone();
+                    self.keep_shared_kinds(&b, &mut local, &mut records).await?;
                     let plan = self.item_plan(&local, &tip, &records);
                     (Some(plan.counts), local.held_for_check)
                 }
@@ -934,6 +936,10 @@ impl TeamKnowledgeService {
         // Step 2: get first.
         let (_, tip) = self.get_now(ws).await?;
         let b = self.bound(ws).await?;
+        // A team folder that moved takes nothing more: the workspace switches, then shares there.
+        if b.server().is_none() && self.follow_marker(&b, &tip).await? {
+            return Box::pin(self.share_now(ws, scope)).await;
+        }
         let name = self.person_name().await;
         let (plan, ()) = self.plan_share(ws, &b, &tip, scope, &name, None).await?;
         if plan.nothing_to_share() {
@@ -986,6 +992,22 @@ impl TeamKnowledgeService {
             scope,
         };
         store::insert_share(&pool, &share).await?;
+        if b.server().is_some() {
+            let standing = match standing {
+                Some(a) => Some(a),
+                None if scope == ShareScope::Results => {
+                    self.synced_team(ws).await?.and_then(|r| r.approval)
+                }
+                None => None,
+            };
+            let approval = self
+                .propose_server_share(&b, &share, card, standing)
+                .await?;
+            return self
+                .share_was_proposed(ws, share_id, approval, &plan)
+                .await
+                .map(Some);
+        }
         let (title, body) = text::request_text(&name, &plan);
         let proposal = TeamShareProposal {
             share_id,
@@ -1016,6 +1038,18 @@ impl TeamKnowledgeService {
             }
         };
         store::set_share_approval(&pool, share_id, approval).await?;
+        self.share_was_proposed(ws, share_id, approval, &plan)
+            .await
+            .map(Some)
+    }
+
+    async fn share_was_proposed(
+        &self,
+        ws: WorkspaceId,
+        share_id: TeamShareId,
+        approval: ordin_types::ApprovalId,
+        plan: &Plan,
+    ) -> Result<ShareProposed, TeamError> {
         let proposed = ShareProposed {
             share_id,
             approval_id: approval,
@@ -1030,8 +1064,8 @@ impl TeamKnowledgeService {
         )
         .await;
         tracing::info!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), share_id = share_id.to_string().as_str(), items = plan.changes.len(), "team.share_proposed");
-        store::set_last_share(&pool, ws, &proposed).await?;
-        Ok(Some(proposed))
+        store::set_last_share(self.pool()?, ws, &proposed).await?;
+        Ok(proposed)
     }
 
     /// The change set of a share of `scope` against `tip`. `only`: the paths an approved card
@@ -1046,11 +1080,12 @@ impl TeamKnowledgeService {
         only: Option<&BTreeSet<String>>,
     ) -> Result<(Plan, ()), TeamError> {
         let pool = self.pool()?.clone();
-        let records = store::records(&pool, ws).await?;
+        let mut records = store::records(&pool, ws).await?;
         let mut plan = if scope == ShareScope::Results {
             Plan::default()
         } else {
-            let local = self.export_local(ws, name).await?;
+            let mut local = self.export_local(ws, name).await?;
+            self.keep_shared_kinds(b, &mut local, &mut records).await?;
             self.item_plan(&local, tip, &records)
         };
         if self.team_row(ws).await?.is_some() {
@@ -1060,6 +1095,26 @@ impl TeamKnowledgeService {
             plan.changes.retain(|p, _| only.contains(p));
         }
         Ok((plan, ()))
+    }
+
+    /// Where the team server does not share memory, facts and what they refer to stay here: they are
+    /// neither offered nor taken for removed.
+    async fn keep_shared_kinds(
+        &self,
+        b: &Binding,
+        local: &mut crate::service::Local,
+        records: &mut HashMap<String, store::Record>,
+    ) -> Result<(), TeamError> {
+        let Some(server) = b.server() else {
+            return Ok(());
+        };
+        if self.server_shares_memory(&server).await? {
+            return Ok(());
+        }
+        local.files.retain(|_, f| f.kind == ItemKind::Page);
+        local.facts.clear();
+        records.retain(|_, r| r.kind == ItemKind::Page.as_str());
+        Ok(())
     }
 
     /// The login of SA-TEAM-TW-02 for a share from a team workspace; None otherwise.
@@ -1371,6 +1426,11 @@ impl TeamKnowledgeService {
                 let remote = tip.files.get(&p.path).map(|o| o.to_string());
                 remote == p.blob
             });
+            // The mirror has no commit of this share's own; its files say whether it arrived.
+            if b.server().is_some() {
+                self.settle_server_share(&share, holds).await?;
+                continue;
+            }
             let contains = {
                 let path = self.clone_path(ws);
                 let commit = share.commit_id.clone();

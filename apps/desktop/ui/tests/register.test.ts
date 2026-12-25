@@ -3,18 +3,20 @@
 // each of the twelve widgets over a fixture register of 40 elements served by the fake backend, and the
 // Register screen's main action and refusal.
 import { flushSync, mount, unmount, type Component } from 'svelte';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { startApp } from '../src/lib/app/bootstrap';
 import { i18n } from '../src/lib/i18n/fluent';
 import { APP_KEY, type AppContext } from '../src/lib/shell/context';
 import ChangeSetReview from '../src/lib/views/register/ChangeSetReview.svelte';
+import ConnectTeamDialog from '../src/lib/views/register/ConnectTeamDialog.svelte';
 import DependencyMap from '../src/lib/views/register/DependencyMap.svelte';
 import ElementCard from '../src/lib/views/register/ElementCard.svelte';
 import ElementList from '../src/lib/views/register/ElementList.svelte';
 import LandscapeMap from '../src/lib/views/register/LandscapeMap.svelte';
 import LifecycleTimeline from '../src/lib/views/register/LifecycleTimeline.svelte';
 import MaturityAssessment from '../src/lib/views/register/MaturityAssessment.svelte';
+import RegisterAccess from '../src/lib/views/register/RegisterAccess.svelte';
 import RegisterMatrix from '../src/lib/views/register/RegisterMatrix.svelte';
 import RegisterScreen from '../src/lib/views/register/RegisterScreen.svelte';
 import RelationGraph from '../src/lib/views/register/RelationGraph.svelte';
@@ -22,12 +24,13 @@ import ReportFigure from '../src/lib/views/register/ReportFigure.svelte';
 import RoadmapWidget from '../src/lib/views/register/RoadmapWidget.svelte';
 import TechnologyRadar from '../src/lib/views/register/TechnologyRadar.svelte';
 import { classes, classOf } from '../src/lib/views/register/register-model';
-import { err, FakeTransport, ok, R1_GROUPS, settle } from './support/fake-backend';
+import { err, FakeTransport, hello, ok, R1_GROUPS, settle } from './support/fake-backend';
 import { loadWindowCatalogue } from './support/ssr';
 
 beforeAll(loadWindowCatalogue);
 
 const GROUPS = [...R1_GROUPS, 'register'];
+const SERVER = '01940c2e-7a51-7c3a-9a0e-00000000beef';
 const id = (n: number): string => `01940c2e-7a51-7c3a-9a0e-${n.toString(16).padStart(12, '0')}`;
 const TYPES = ['application', 'it_component', 'business_capability', 'process', 'organisation', 'data_object',
   'interface', 'provider', 'technical_stack', 'initiative', 'objective', 'platform'] as const;
@@ -294,9 +297,157 @@ describe('the Register screen', () => {
     expect(buttonNamed('Pull from the team server', alert as ParentNode)).toBeDefined();
   });
 
+  const changedAs = (n: number, state: string) => ({ ...FIXTURE[n - 1], meta: { state, base_revision: 3, version: 2 } });
+  const statusWith = (more: Record<string, unknown>) => ok({ changes: 0, conflicts: 0, team: [SERVER, id(77)], shared_revision: 4, last_pull: null, ...more });
+  const type = async (input: HTMLInputElement, value: string): Promise<void> => {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await flush();
+  };
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-3
+  it('publishes everything with no list, and a narrowed choice with its links', async () => {
+    const link = { relation: { id: id(90), kind: 'uses', from: id(1), to: id(2), description: '', extra: {}, provenance: { source: 'local' } }, meta: { state: 'new', base_revision: null, version: 1 }, tier: 'local', revision: null };
+    const tr = transport((t) => {
+      t.on('register.search', (input) => ((input as { states: string[] }).states.length === 1 ? page([]) : page([changedAs(1, 'edited'), changedAs(2, 'edited')])));
+      t.on('register.get', ok({ element: changedAs(1, 'edited'), relations: [link] }));
+      t.on('register.publish', ok({ outcome: 'published', revision: 5, items: 2 }));
+    });
+    const { target } = await draw(ChangeSetReview as Component<never>, {}, tr);
+    await type(target.querySelector('.message input') as HTMLInputElement, 'New links');
+    buttonNamed('Publish 2 changes', target)?.click();
+    await flush();
+    expect(tr.sentOf('register.publish')[0]?.input).toEqual({ message: 'New links' });
+    (target.querySelectorAll('input[type="checkbox"]')[1] as HTMLInputElement).click();
+    await flush();
+    buttonNamed('Publish 1 change', target)?.click();
+    await flush();
+    expect(tr.sentOf('register.publish')[1]?.input).toEqual({ items: [id(1), id(90)], message: 'New links' });
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-2
+  it('sends the choices of a conflicting item together once every field has one', async () => {
+    let resolved = false;
+    const tr = transport((t) => {
+      t.on('register.search', () => (resolved ? page([]) : page([changedAs(1, 'conflicting')])));
+      t.on('register.get', ok({ element: changedAs(1, 'conflicting'), relations: [], conflict: { theirs: { name: 'Theirs', criticality: 'high' }, theirs_revision: 4, fields: ['criticality', 'name'] } }));
+      t.on('register.resolve', () => {
+        resolved = true;
+        return ok({ element: changedAs(1, 'edited'), relations: [] });
+      });
+    });
+    const { target } = await draw(ChangeSetReview as Component<never>, {}, tr);
+    expect((target.querySelector('input[type="checkbox"]') as HTMLInputElement).disabled).toBe(true);
+    const groups = target.querySelectorAll('.choice');
+    expect(groups).toHaveLength(2);
+    expect(words(groups[1]?.textContent)).toContain('Yours: Item 1 Theirs: Theirs');
+    buttonNamed('Take theirs', groups[0])?.click();
+    await flush();
+    expect(tr.sentOf('register.resolve')).toHaveLength(0);
+    buttonNamed('Edit', groups[1])?.click();
+    await flush();
+    await type(groups[1]?.querySelector('input') as HTMLInputElement, 'Both');
+    buttonNamed('Use this', groups[1])?.click();
+    await flush();
+    expect(tr.sentOf('register.resolve')[0]?.input).toEqual({
+      id: id(1),
+      choices: [{ field: 'criticality', choice: { choice: 'take_theirs' } }, { field: 'name', choice: { choice: 'edit', value: 'Both' } }],
+    });
+    expect(target.querySelectorAll('.choice')).toHaveLength(0);
+  });
+
+  // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+  it('pulls a newer shared revision while it is open, once', async () => {
+    let pulled = false;
+    const tr = transport((t) => {
+      t.on('register.status', () => (pulled ? statusWith({ shared_revision: 6, conflicts: 2 }) : statusWith({ newer_revision: 6 })));
+      t.on('register.pull', () => {
+        pulled = true;
+        return ok({ updated: 1, new_conflicts: 2, revision: 6 });
+      });
+    });
+    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: null }, tr);
+    expect(tr.sentOf('register.pull')).toHaveLength(1);
+    expect(words(target.textContent)).toContain('2 items need a choice.');
+    buttonNamed('Choose what to keep', target)?.click();
+    await flush();
+    expect(target.querySelector('[data-widget="change-set-review"]')).not.toBeNull();
+  });
+
+  it('names the newer revision when it could not be pulled, and does not ask again for the same one', async () => {
+    const tr = transport((t) => {
+      t.on('register.status', statusWith({ newer_revision: 6 }));
+      t.on('register.pull', err('TSRV_FUNCTION_OFF', 'Off.'));
+    });
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: null }, tr);
+      expect(words(target.textContent)).toContain('Newer shared revision: 6');
+      const asked = tr.sentOf('register.status').length;
+      vi.advanceTimersByTime(5_000);
+      await flush();
+      expect(tr.sentOf('register.status').length).toBeGreaterThan(asked);
+      expect(tr.sentOf('register.pull')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-1
+  it('Connect to a team… lists the teams of the connected team servers that share a register', async () => {
+    const tr = transport((t) => {
+      t.on('servers.list', ok([{ server_connection_id: id(200), display_name: 'Studio server', address: 'https://studio', state: 'connected', backend: SERVER, as_of: null }]));
+      const local = t.replies.get('service.hello');
+      t.on('service.hello', (input, envelope) =>
+        envelope.backend === SERVER ? ok(hello(SERVER, ['service', 'team'])) : typeof local === 'function' ? local(input, envelope) : (local as never));
+      const team = (n: number, name: string, functions: string[]) => ({ team_id: id(n), name, role: 'member', functions, revision: 4 });
+      t.on('team.mine', ok([team(77, 'Platform', ['workspace', 'register']), team(78, 'Notes only', ['workspace'])]));
+      t.on('register.connect_team', statusWith({}));
+    });
+    let connected = 0;
+    const { target } = await draw(ConnectTeamDialog as Component<never>, { onclose: () => undefined, onconnected: () => (connected += 1) }, tr);
+    const labels = Array.from(target.querySelectorAll('fieldset label')).map((l) => words(l.textContent));
+    expect(labels).toHaveLength(1);
+    expect(labels[0]).toContain('Platform on');
+    expect(tr.sentOf('team.mine')[0]?.backend).toBe(SERVER);
+    expect(buttonNamed('Connect', target)?.disabled).toBe(true);
+    (target.querySelector('input[type="radio"]') as HTMLInputElement).click();
+    await flush();
+    buttonNamed('Connect', target)?.click();
+    await flush();
+    expect(tr.sentOf('register.connect_team')[0]?.input).toEqual({ backend: SERVER, team_id: id(77) });
+    expect(connected).toBe(1);
+  });
+
+  it('Connect to a team… is in the menu, and says what to do when no server shares a register', async () => {
+    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: null });
+    (target.querySelector('.menu-host > button') as HTMLButtonElement).click();
+    await flush();
+    expect(buttonNamed('Pull from the team server', target)?.disabled).toBe(true);
+    buttonNamed('Connect to a team…', target)?.click();
+    await flush();
+    expect(words(target.querySelector('[role="dialog"]')?.textContent)).toContain('None of your team servers offers a shared register yet.');
+  });
+
   it('an error from the register is drawn in its own words', async () => {
     const tr = transport((t) => t.on('register.search', err('RGS_NOT_CONNECTED', "This register isn't shared with a team yet.")));
     const { target } = await draw(ElementList as Component<never>, { tier: 'shared' }, tr);
     expect(words(target.textContent)).toContain("This register isn't shared with a team yet.");
+  });
+
+  // spec: ordin-desktop/components/ServiceApi#SVC-RG-2
+  it('an agent\'s access shows the level in force, and nothing can be chosen before it is read', async () => {
+    const tr = transport((t) => {
+      t.on('register.access', ok({ level: 'read_and_edit' }));
+      t.on('register.set_access', ok({}));
+    });
+    const { target } = await draw(RegisterAccess as Component<never>, { workspaceId: id(50), agentInstanceId: id(51) }, tr);
+    const radios = Array.from(target.querySelectorAll('input'));
+    expect(radios.map((r) => r.checked)).toEqual([false, false, true, false]);
+    expect(radios.some((r) => r.disabled)).toBe(false);
+    expect(tr.sentOf('register.access')[0]?.input).toEqual({ workspace_id: id(50), agent_instance_id: id(51) });
+    radios[0]?.click();
+    await flush();
+    expect(tr.sentOf('register.set_access')[0]?.input).toEqual({ workspace_id: id(50), agent_instance_id: id(51), level: null });
   });
 });

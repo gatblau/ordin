@@ -712,3 +712,5 @@ Scope: the files changed for ADR-149; HLD revision 0.99.19. Unchanged and still 
 ### Verdict
 
 **Passed with one gap.** G-RGS-1 and G-RGS-2 are settled, so RegisterService.md is promoted to Approved by the user 2026-12-22. Playbook §7.23 stays Draft because it still lists G-TKN-1, which blocks its step 8. TeamKnowledgeServer.md and the Team Knowledge Server parts of the amendments stay Draft.
+
+**Note 2026-12-24:** G-TKN-1 is closed by the user's decision (ADR-150 note of 2026-12-24) and TeamKnowledgeServer.md is Approved. The passages above record the state at their own dates.

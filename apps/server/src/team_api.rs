@@ -8,11 +8,15 @@ use base64::Engine as _;
 use ordin_approval::{ApprovalService, PressOrigin};
 use ordin_journal::Journal;
 use ordin_localisation::{Localisation, MessageArgs};
+use ordin_register_runtime::{RegisterRuntime, RegisterRuntimeError};
 use ordin_service_api::commands::{BackendProfile, ServiceHello};
 use ordin_service_api::{
-    CallContext, CallOrigin, Done, ErrorSentences, ServiceApi, ServiceApiVersion, ServiceError,
+    CallContext, CallOrigin, Done, ErrorSentences, RefusedItem, ServiceApi, ServiceApiVersion,
+    ServiceError,
 };
+use ordin_team_knowledge_server::TeamKnowledgeServer;
 use ordin_team_server::{TeamServer, TeamServerError};
+use ordin_types::domain::register::SharedRevision;
 use ordin_types::error::CodedError;
 use ordin_types::num::Sha256Hex;
 use ordin_types::{BackendId, Cursor, RepairAction};
@@ -22,7 +26,15 @@ use serde::Serialize;
 use crate::error::SVC_NOT_IN_THIS_VERSION;
 
 /// The groups this backend answers; sorted.
-const GROUPS: &[&str] = &["approval", "service", "team", "team_memory", "team_sync"];
+const GROUPS: &[&str] = &[
+    "approval",
+    "register_shared",
+    "service",
+    "team",
+    "team_knowledge",
+    "team_memory",
+    "team_sync",
+];
 
 /// The Service API's `ErrorSentences` over Localisation (SA-RECON-07).
 pub struct ServerErrorSentences {
@@ -47,6 +59,9 @@ pub struct TeamServiceApi {
     /// Set once the Team Server is open. The Remote API holds this value and the Team Server holds
     /// the Remote API, so it is held weakly.
     team: OnceLock<Weak<TeamServer>>,
+    /// Set with the Team Server, which the runtime holds; held weakly for the same reason.
+    register: OnceLock<Weak<RegisterRuntime>>,
+    knowledge: OnceLock<Weak<TeamKnowledgeServer>>,
 }
 
 impl TeamServiceApi {
@@ -62,11 +77,28 @@ impl TeamServiceApi {
             approvals,
             sentences,
             team: OnceLock::new(),
+            register: OnceLock::new(),
+            knowledge: OnceLock::new(),
         }
     }
 
     pub fn set_team_server(&self, team: &Arc<TeamServer>) {
         let _ = self.team.set(Arc::downgrade(team));
+    }
+
+    pub fn set_register(&self, register: &Arc<RegisterRuntime>) {
+        let _ = self.register.set(Arc::downgrade(register));
+    }
+
+    pub fn set_knowledge(&self, knowledge: &Arc<TeamKnowledgeServer>) {
+        let _ = self.knowledge.set(Arc::downgrade(knowledge));
+    }
+
+    fn knowledge(&self) -> Result<Arc<TeamKnowledgeServer>, ServiceError> {
+        self.knowledge
+            .get()
+            .and_then(Weak::upgrade)
+            .ok_or_else(|| self.refuse("TSRV_STORE"))
     }
 
     fn refuse(&self, code: &str) -> ServiceError {
@@ -80,6 +112,8 @@ impl TeamServiceApi {
             oldest: None,
             moved_to: None,
             sha256: None,
+            conflicts: None,
+            items: None,
         }
     }
 
@@ -97,6 +131,32 @@ impl TeamServiceApi {
             oldest: error.oldest.map(Box::new),
             moved_to: error.moved_to.clone().map(Box::new),
             sha256: error.sha256.clone().map(|sha| Box::new(Sha256Hex(sha))),
+            ..self.module_error(&error)
+        }
+    }
+
+    fn register(&self) -> Result<Arc<RegisterRuntime>, ServiceError> {
+        self.register
+            .get()
+            .and_then(Weak::upgrade)
+            .ok_or_else(|| self.refuse("TSRV_STORE"))
+    }
+
+    /// The refusal with `conflicts` or `items` (RegisterRuntime.md *Error Table*).
+    // spec: ordin-desktop/components/RegisterRuntime#RRT_STALE_BASE
+    // spec: ordin-desktop/components/RegisterRuntime#RRT_INVALID
+    fn register_error(&self, error: RegisterRuntimeError) -> ServiceError {
+        let items: Vec<RefusedItem> = error
+            .items
+            .iter()
+            .map(|(id, reason)| RefusedItem {
+                id: *id,
+                reason: (*reason).to_owned(),
+            })
+            .collect();
+        ServiceError {
+            conflicts: (!error.conflicts.is_empty()).then(|| Box::new(error.conflicts.clone())),
+            items: (!items.is_empty()).then(|| Box::new(items)),
             ..self.module_error(&error)
         }
     }
@@ -260,7 +320,7 @@ macro_rules! answer {
                 $input.team_id,
                 &$ctx.origin,
                 $input.workspace_id,
-                &$input.to,
+                $input.to.as_deref(),
             )
             .await
             .map_err(|e| $api.team_error(e))?;
@@ -278,6 +338,69 @@ macro_rules! answer {
             )
             .await;
         $api.restate(found.map_err(|e| $api.team_error(e))?)
+    }};
+    ($api:ident, $ctx:ident, $input:ident, register_shared_publish) => {{
+        let revision = $api
+            .register()?
+            .publish($input.team_id, &$ctx.origin, $input.change_set)
+            .await
+            .map_err(|e| $api.register_error(e))?;
+        $api.restate(serde_json::json!({ "revision": revision }))
+    }};
+    ($api:ident, $ctx:ident, $input:ident, register_shared_pull) => {{
+        let page = $api
+            .register()?
+            .pull(
+                $input.team_id,
+                &$ctx.origin,
+                SharedRevision($input.since.0),
+                $input.cursor.as_deref(),
+            )
+            .await
+            .map_err(|e| $api.register_error(e))?;
+        $api.restate(page)
+    }};
+    ($api:ident, $ctx:ident, $input:ident, register_shared_read) => {{
+        let request = serde_json::from_value($input.request)
+            .map_err(|_| $api.refuse("SVC_INPUT_INVALID"))?;
+        let answer = $api
+            .register()?
+            .read($input.team_id, &$ctx.origin, request)
+            .await
+            .map_err(|e| $api.register_error(e))?;
+        $api.restate(answer)
+    }};
+    ($api:ident, $ctx:ident, $input:ident, team_knowledge_sources) => {
+        $api.knowledge()?
+            .sources($input.team_id, &$ctx.origin)
+            .await
+            .map_err(|e| $api.module_error(&e))
+    };
+    ($api:ident, $ctx:ident, $input:ident, team_knowledge_add_source) => {
+        $api.knowledge()?
+            .add_source(
+                $input.team_id,
+                &$ctx.origin,
+                $input.source,
+                $input.readable_by_every_member,
+                $input.credential,
+            )
+            .await
+            .map_err(|e| $api.module_error(&e))
+    };
+    ($api:ident, $ctx:ident, $input:ident, team_knowledge_remove_source) => {{
+        $api.knowledge()?
+            .remove_source($input.team_id, &$ctx.origin, $input.source_id)
+            .await
+            .map_err(|e| $api.module_error(&e))?;
+        Ok(Done::default())
+    }};
+    ($api:ident, $ctx:ident, $input:ident, team_knowledge_set_nightly_check) => {{
+        $api.knowledge()?
+            .set_nightly_check($input.team_id, &$ctx.origin, $input.on)
+            .await
+            .map_err(|e| $api.module_error(&e))?;
+        Ok(Done::default())
     }};
     ($api:ident, $ctx:ident, $input:ident, $other:ident) => {
         Err($api.refuse(SVC_NOT_IN_THIS_VERSION))

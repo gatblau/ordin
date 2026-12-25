@@ -10,6 +10,15 @@ use sqlx::AssertSqlSafe;
 
 use crate::error::RegisterError;
 
+/// A transaction that will write. `BEGIN IMMEDIATE` takes the write lock at once: every one here reads
+/// before it writes, and SQLite refuses to turn a read into a write when another module of the desktop
+/// wrote to the same file in between.
+pub(crate) async fn begin(
+    pool: &sqlx::SqlitePool,
+) -> Result<Transaction<'static, Sqlite>, sqlx::Error> {
+    pool.begin_with("BEGIN IMMEDIATE").await
+}
+
 /// A row's stored state: a draft state, or `removed`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Stored {
@@ -43,7 +52,6 @@ impl Stored {
 
 /// The events of the transition table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[allow(dead_code)] // PublishAccepted and PullNewer are raised by publish and pull (Internal Logic 10, 11)
 pub(crate) enum Event {
     LocalCreate,
     LocalEdit,
@@ -71,11 +79,15 @@ pub(crate) fn transition(from: Option<Stored>, event: Event) -> Result<Stored, R
         (Some(Stored::Draft(Deleted)), PublishAccepted) => Stored::Removed,
         (Some(Stored::Draft(Clean)), PullNewer) => Stored::Draft(Clean),
         (Some(Stored::Draft(Edited | Deleted)), PullNewer) => Stored::Draft(Conflicting),
+        // Neither an item that is new here (a field two desktops declared, or a publish whose answer was lost
+        // and that was edited since) nor one already in conflict may lose its local content on a pull, so the
+        // item is conflicting, against the newest revision.
+        // spec: ordin-desktop/components/RegisterService#RGS-WR-3
+        (Some(Stored::Draft(New | Conflicting)), PullNewer) => Stored::Draft(Conflicting),
         (Some(Stored::Draft(Conflicting)), Resolve) => Stored::Draft(Edited),
         (Some(Stored::Draft(Clean)), ImportUpdate) => Stored::Draft(Clean),
-        // SPEC-GAP-8: Internal Logic 13 updates a linked item "in state clean or new", but the table
-        // of step 4 has no (new, connector import update) row. The import is applied and the item
-        // stays new, as Internal Logic 13 says.
+        // An import is applied to an item that is still new, and it stays new.
+        // spec: ordin-desktop/components/RegisterService#RGS-WR-3
         (Some(Stored::Draft(New)), ImportUpdate) => Stored::Draft(New),
         (Some(Stored::Draft(Edited)), ImportUpdate) => Stored::Draft(Conflicting),
         _ => return Err(RegisterError::StateTransition),
@@ -89,7 +101,7 @@ pub(crate) struct ItemRow {
     pub id: RegisterItemId,
     pub item_kind: String,
     pub core_type: Option<String>,
-    #[allow(dead_code)] // read by publish (Internal Logic 10)
+    #[allow(dead_code)] // the body holds the kind too
     pub rel_kind: Option<String>,
     pub rel_from: Option<String>,
     pub rel_to: Option<String>,
@@ -288,6 +300,58 @@ pub(crate) async fn set_state(
     Ok(())
 }
 
+/// Sets the state and the shared revision the row is based on (no new version).
+pub(crate) async fn settle(
+    tx: &mut Transaction<'_, Sqlite>,
+    id: RegisterItemId,
+    state: Stored,
+    base_revision: Option<i64>,
+    now: Timestamp,
+) -> Result<(), RegisterError> {
+    sqlx::query(
+        "UPDATE register_items SET state = ?, base_revision = ?, updated_at = ? WHERE id = ?",
+    )
+    .bind(state.as_str())
+    .bind(base_revision)
+    .bind(now.to_wire())
+    .bind(id.to_string())
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
+/// Keeps the other side of a conflict, replacing an earlier one.
+pub(crate) async fn record_conflict(
+    tx: &mut Transaction<'_, Sqlite>,
+    id: RegisterItemId,
+    theirs: &str,
+    revision: Option<i64>,
+    source: &str,
+) -> Result<(), RegisterError> {
+    sqlx::query(
+        "INSERT INTO register_conflicts (item_id, theirs, theirs_revision, source) VALUES (?,?,?,?) \
+         ON CONFLICT(item_id) DO UPDATE SET theirs = excluded.theirs, theirs_revision = excluded.theirs_revision, source = excluded.source",
+    )
+    .bind(id.to_string())
+    .bind(theirs)
+    .bind(revision)
+    .bind(source)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
+pub(crate) async fn clear_conflict(
+    tx: &mut Transaction<'_, Sqlite>,
+    id: RegisterItemId,
+) -> Result<(), RegisterError> {
+    sqlx::query("DELETE FROM register_conflicts WHERE item_id = ?")
+        .bind(id.to_string())
+        .execute(&mut **tx)
+        .await?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -313,7 +377,7 @@ mod tests {
         ImportUpdate,
     ];
 
-    /// The table of Internal Logic 4, with the SPEC-GAP-8 row; every other pair is refused.
+    /// The table of Internal Logic 4, with the rows of RGS-WR-3; every other pair is refused.
     fn expected(from: Option<Stored>, event: Event) -> Option<Stored> {
         let d = |s| Some(Stored::Draft(s));
         Some(match (from, event) {
@@ -326,6 +390,7 @@ mod tests {
             (f, PublishAccepted) if f == d(Deleted) => Stored::Removed,
             (f, PullNewer) if f == d(Clean) => Stored::Draft(Clean),
             (f, PullNewer) if f == d(Edited) || f == d(Deleted) => Stored::Draft(Conflicting),
+            (f, PullNewer) if f == d(New) || f == d(Conflicting) => Stored::Draft(Conflicting),
             (f, Resolve) if f == d(Conflicting) => Stored::Draft(Edited),
             (f, ImportUpdate) if f == d(Clean) => Stored::Draft(Clean),
             (f, ImportUpdate) if f == d(New) => Stored::Draft(New),
@@ -350,6 +415,6 @@ mod tests {
                 }
             }
         }
-        assert_eq!(allowed, 17);
+        assert_eq!(allowed, 19);
     }
 }

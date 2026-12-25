@@ -85,12 +85,12 @@
     gap: var(--space-sm);
   }
   .box {
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-line);
     padding: var(--space-sm);
     border-radius: var(--radius-sm);
   }
   .box .box {
-    margin-top: var(--space-xs);
+    margin-top: var(--space-04);
   }
   .legend {
     display: flex;
@@ -98,10 +98,10 @@
     list-style: none;
     padding: 0;
   }
-  .class-0 { background: var(--color-scale-1, transparent); }
-  .class-1 { background: var(--color-scale-2, transparent); }
-  .class-2 { background: var(--color-scale-3, transparent); }
-  .class-3 { background: var(--color-scale-4, transparent); }
-  .class-4 { background: var(--color-scale-5, transparent); }
+  .class-0 { background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface)); }
+  .class-1 { background: color-mix(in srgb, var(--color-accent) 17%, var(--color-surface)); }
+  .class-2 { background: color-mix(in srgb, var(--color-accent) 26%, var(--color-surface)); }
+  .class-3 { background: color-mix(in srgb, var(--color-accent) 35%, var(--color-surface)); }
+  .class-4 { background: color-mix(in srgb, var(--color-accent) 45%, var(--color-surface)); }
   .unassessed { background: transparent; }
 </style>

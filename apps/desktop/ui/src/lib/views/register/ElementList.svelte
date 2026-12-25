@@ -96,12 +96,12 @@
   th,
   td {
     text-align: start;
-    padding: var(--space-xs) var(--space-sm);
+    padding: var(--space-04) var(--space-sm);
   }
   .badge {
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-line);
     border-radius: var(--radius-sm);
-    padding: 0 var(--space-xs);
+    padding: 0 var(--space-04);
   }
   .hint {
     color: var(--color-text-muted);

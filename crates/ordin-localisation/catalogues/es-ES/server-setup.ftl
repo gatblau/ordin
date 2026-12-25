@@ -15,3 +15,7 @@ server-setup-function-on = Activado para todos los equipos: { $function }
 server-setup-function-off = Desactivado para todos los equipos: { $function }
 server-setup-backup-done = Copia de seguridad guardada: { $file }
 server-setup-restore-done = Los equipos vuelven a estar como en { $file }. Inicia `ordin-server` de nuevo; cada ordenador se pone al día solo.
+server-setup-invite-sources = Lo que puede leer todo el equipo «{ $team }», y también quien se una:
+server-setup-source-credential-added = Se ha añadido «{ $name }». Su token solo se envía a { $host }.
+server-setup-source-credential-none = No hay ningún inicio de sesión así para fuentes.
+server-setup-source-credential-removed = Se han eliminado «{ $name }» y su token.

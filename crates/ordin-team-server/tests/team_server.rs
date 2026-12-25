@@ -891,14 +891,24 @@ async fn moved_workspace_refuses_publish() {
     );
     assert_eq!(
         rig.server
-            .mark_moved(team, &me(member), ws, "git:https://example.org/acme/a.git")
+            .mark_moved(
+                team,
+                &me(member),
+                ws,
+                Some("git:https://example.org/acme/a.git")
+            )
             .await
             .unwrap_err()
             .code,
         "TSRV_ROLE_REFUSED"
     );
     rig.server
-        .mark_moved(team, &me(owner), ws, "git:https://example.org/acme/a.git")
+        .mark_moved(
+            team,
+            &me(owner),
+            ws,
+            Some("git:https://example.org/acme/a.git"),
+        )
         .await
         .unwrap();
     let err = rig
@@ -924,10 +934,37 @@ async fn moved_workspace_refuses_publish() {
         .pull(team, &me(member), TeamRevision(0), None, None)
         .await
         .is_ok());
+    let listed = rig.server.workspaces(team, &me(member)).await.unwrap();
+    assert_eq!(listed[0].carrier_state, "moved");
     assert_eq!(
-        rig.server.workspaces(team, &me(member)).await.unwrap()[0].carrier_state,
-        "moved"
+        listed[0].moved_to.as_deref(),
+        Some("git:https://example.org/acme/a.git")
     );
+
+    // TS-WR-6: only an owner brings it back, and then it takes changes again.
+    let refused = rig.server.mark_moved(team, &me(member), ws, None).await;
+    assert_eq!(refused.unwrap_err().code, "TSRV_ROLE_REFUSED");
+    rig.server
+        .mark_moved(team, &me(owner), ws, None)
+        .await
+        .unwrap();
+    let listed = rig.server.workspaces(team, &me(member)).await.unwrap();
+    assert_eq!(
+        (listed[0].carrier_state.as_str(), &listed[0].moved_to),
+        ("active", &None)
+    );
+    rig.server
+        .apply_change_set(
+            team,
+            &me(member),
+            change_set(
+                TeamFunction::Workspace,
+                ws,
+                vec![page(TeamItemId::new(), "x")],
+            ),
+        )
+        .await
+        .unwrap();
 }
 
 // Error Table: Invitation lapsed.
@@ -1249,13 +1286,17 @@ async fn state_of(rig: &Rig, pairing: DesktopPairingId) -> PairingState {
 }
 
 async fn command_status(rig: &Rig, key: &str) -> u16 {
+    command_answer(rig, key).await.0
+}
+
+async fn command_answer(rig: &Rig, key: &str) -> (u16, serde_json::Value) {
     let url = rig.remote.url("/v1/approval/list_pending");
     let body = remote::envelope(
         "approval.list_pending",
         rig.remote.backend(),
         serde_json::json!({}),
     );
-    remote::post(&url, Some(key), body).await.0
+    remote::post(&url, Some(key), body).await
 }
 
 // TS-PG: Happy path — removing a member's only membership ends the pairing.
@@ -1277,6 +1318,8 @@ async fn ts_pg_removing_the_only_membership_ends_the_pairing() {
         );
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
+    let (_, body) = command_answer(&rig, &key).await;
+    assert_eq!(body["error"]["code"], "SVC_UNAUTHENTICATED", "{body}");
 }
 
 // TS-PG: Edge case — a member of two teams (RAPI-TS-3: that team's events stop within 2 s).

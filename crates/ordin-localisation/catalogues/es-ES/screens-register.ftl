@@ -202,3 +202,24 @@ register-report-radar = Radar tecnológico
 register-report-roadmap = Hoja de ruta
 register-report-maturity-gap = Brechas de madurez
 register-report-dependency-impact = Dependencias
+
+## Connecting to a team, newer revisions and choices
+register-newer = Revisión compartida más reciente: { $revision }
+register-conflicts = { $count ->
+    [one] 1 elemento necesita una decisión.
+   *[other] { $count } elementos necesitan una decisión.
+}
+register-conflicts-open = Elegir qué conservar
+register-state-links = Enlaces cambiados
+register-connect-title = Conectar con un equipo
+register-connect-choose = Tus equipos
+register-connect-team = { $team } en { $server }
+register-connect-none = Ninguno de tus servidores de equipo ofrece todavía un registro compartido. Conecta un servidor de equipo en Ajustes, en Servidores, y vuelve aquí.
+register-connect-other = Todo tu borrador pasa a ser los cambios que publicarás para este equipo.
+register-connect-save = Conectar
+register-declaration-conflict = Alguien declaró un campo extra de forma distinta a la tuya. Declara el campo de nuevo para resolverlo.
+register-conflict-deleted = Alguien eliminó este elemento, o tú eliminaste uno que otros cambiaron
+register-conflict-link = Enlace «{ $kind }»: { $field }
+register-conflict-mine = El tuyo: { $value }
+register-conflict-theirs = El de otros: { $value }
+register-conflict-use = Usar esto

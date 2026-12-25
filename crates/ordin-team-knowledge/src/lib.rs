@@ -11,26 +11,35 @@
 #![forbid(unsafe_code)]
 
 mod carrier;
+mod carrier_move;
 mod error;
 mod files;
 mod git;
 mod model;
 mod ports;
+mod server_carrier;
+mod server_items;
 mod service;
 mod sink;
 mod store;
 mod sync;
 mod team_agents;
+mod team_memory;
 mod team_sync;
 mod team_ws;
 mod text;
 
+/// Desktops for the tests of the program that carries their workspaces (`apps/server`).
+#[cfg(feature = "test-support")]
+#[path = "tests/support.rs"]
+pub mod test_support;
 #[cfg(test)]
 mod tests;
 
 pub use carrier::{
-    CarrierError, CarrierRef, CarrierRevision, CarrierStatus, Carriers, Received, ReceivedItem,
-    ShareBatch, SharedItem, SharedItemKind, TeamCarrier, WakeReason,
+    CarrierError, CarrierRef, CarrierRevision, CarrierStatus, Carriers, MoveOutcome, Received,
+    ReceivedItem, ShareBatch, SharedItem, SharedItemKind, TeamCarrier, TeamRoleOrGitAccess,
+    WakeReason,
 };
 pub use error::{
     TeamError, ALL_CODES, TEAM_WS_AGENT_NEEDS_IT, TEAM_WS_AGENT_PACK_MISSING, TEAM_WS_AGENT_UNSAFE,
@@ -49,4 +58,5 @@ pub use ordin_memory_service::{
 };
 pub use ports::*;
 pub use service::{TeamKnowledgeService, CHECK_INTERVAL, MODULE};
+pub use team_memory::SharedTeamMemory;
 pub use team_sync::SyncTiming;

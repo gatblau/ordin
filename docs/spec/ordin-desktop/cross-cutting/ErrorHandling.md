@@ -2852,7 +2852,7 @@ No sentence uses a word of EH-SEN-2's list or the word "company".
 
 ## Amendment 2026-12-22 — Codes for the register and the team server (EH-RG-1) (ADR-150; Approved)
 
-> Approved by the user 2026-12-22. The Team Knowledge Server parts stay Draft until G-TKN-1 is closed. derivedFromHld: 0.99.22. ADR-150 (decision 127).
+> Approved by the user 2026-12-22. The Team Knowledge Server parts were approved 2026-12-24, when G-TKN-1 closed. derivedFromHld: 0.99.22. ADR-150 (decision 127).
 
 | Code | Status | Retryable | Owner |
 |---|---|---|---|
@@ -2905,6 +2905,7 @@ No sentence uses a word of EH-SEN-2's list or the word "company".
 | `TKN_SOURCE_NEEDS_PER_PERSON` | 409 | no | Team Knowledge Server |
 | `TKN_SOURCE_INVALID` | 400 | no | Team Knowledge Server |
 | `TKN_SOURCE_UNKNOWN` | 404 | no | Team Knowledge Server |
+| `TKN_SOURCES_TOO_MANY` | 409 | no | Team Knowledge Server (TKN-BD-21) |
 | `TKN_SOURCE_UNREACHABLE` | (in `done`) | yes | Team Knowledge Server |
 
 Person-facing sentences follow 11 §6: no code, no "server error"; for example `RRT_STALE_BASE` → "Someone published newer changes to N items. Pull them, choose what to keep, then publish again." The four codes added for the planning fields and reports have these sentences: `RGS_CORE_FIELD_VALUE` is "That value is not one of the choices for this field."; `RGS_CORE_FIELD_NOT_FOR_TYPE` is "This kind of item does not have that field."; `RGS_DATE_RANGE` is "The end date cannot be before the start date."; `RGS_REPORT_PARAM` is "That report cannot be run with those settings."; `RGS_RELATION_CARDINALITY` (added with the full relation catalogue, 22 Dec 2026) is "That link already exists, or that item cannot have another one of this kind."

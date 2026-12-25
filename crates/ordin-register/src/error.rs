@@ -1,5 +1,9 @@
 //! The Register Service's errors (RegisterService.md *Error Table*; ErrorHandling.md EH-RG-1).
 
+use ordin_server_connector::{ConnectorError, ServiceError};
+use ordin_types::domain::register::RegisterRefusal;
+use ordin_types::{CodedError, RegisterItemId};
+
 /// Every `RGS_` code this crate returns, for the registry check (ErrorHandling.md *Internal Logic* 11).
 pub const ALL_CODES: &[&str] = &[
     "RGS_FILTER_FIELD_UNKNOWN",
@@ -65,9 +69,7 @@ pub enum RegisterError {
     #[error("draft-state transition not allowed")]
     StateTransition,
     #[error("selection holds conflicting items")]
-    ConflictsUnresolved {
-        conflicts: Vec<ordin_types::RegisterItemId>,
-    },
+    ConflictsUnresolved { conflicts: Vec<RegisterItemId> },
     #[error("resolve does not name every conflicting field")]
     ResolveIncomplete,
     #[error("no connected team")]
@@ -78,6 +80,9 @@ pub enum RegisterError {
     Permission,
     #[error("register store failed")]
     Store,
+    /// The connector's, the team server's or the Approval Service's own code.
+    #[error("{}", .0.code)]
+    Server(Box<ServerRefusal>),
 }
 
 impl RegisterError {
@@ -106,6 +111,7 @@ impl RegisterError {
             RegisterError::RoleRefused => "RGS_ROLE_REFUSED",
             RegisterError::Permission => "RGS_PERMISSION",
             RegisterError::Store => "RGS_STORE",
+            RegisterError::Server(refused) => refused.code,
         }
     }
 
@@ -119,12 +125,19 @@ impl RegisterError {
             | RegisterError::NotConnected => 409,
             RegisterError::RoleRefused | RegisterError::Permission => 403,
             RegisterError::Store => 500,
+            RegisterError::Server(refused) => ordin_types::error_registry::lookup(refused.code)
+                .and_then(|entry| entry.http_status)
+                .unwrap_or(502),
             _ => 400,
         }
     }
 
     pub fn retryable(&self) -> bool {
-        matches!(self, RegisterError::Store)
+        match self {
+            RegisterError::Store => true,
+            RegisterError::Server(refused) => refused.retryable,
+            _ => false,
+        }
     }
 
     /// The field or parameter the error names, when it names one.
@@ -141,14 +154,72 @@ impl RegisterError {
         }
     }
 
-    pub(crate) fn core_value(at: &str) -> RegisterError {
-        RegisterError::CoreFieldValue { at: at.to_owned() }
+    /// A code of another component that the register passes on.
+    pub(crate) fn passed(code: &'static str, retryable: bool) -> RegisterError {
+        RegisterError::Server(Box::new(ServerRefusal {
+            code,
+            retryable,
+            conflicts: Vec::new(),
+            items: Vec::new(),
+        }))
     }
-    pub(crate) fn not_for_type(at: &str) -> RegisterError {
-        RegisterError::CoreFieldNotForType { at: at.to_owned() }
+
+    /// A team server's refusal. A code this build does not know is an answer it cannot read.
+    pub(crate) fn from_server(error: ServiceError) -> RegisterError {
+        let Some(known) = ordin_types::error_registry::lookup(&error.code) else {
+            return ConnectorError::BadAnswer.into();
+        };
+        RegisterError::Server(Box::new(ServerRefusal {
+            code: known.code,
+            retryable: known.retryable,
+            conflicts: error.conflicts.map(|c| *c).unwrap_or_default(),
+            items: error
+                .items
+                .map(|items| items.into_iter().map(|i| (i.id, i.reason)).collect())
+                .unwrap_or_default(),
+        }))
     }
-    pub(crate) fn param(at: &str) -> RegisterError {
-        RegisterError::ReportParam { at: at.to_owned() }
+}
+
+/// What another component refused, with the items it named.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ServerRefusal {
+    /// A `CONN_`, `TSRV_`, `RRT_` or `APP_` code.
+    pub code: &'static str,
+    pub retryable: bool,
+    /// `RRT_STALE_BASE`.
+    pub conflicts: Vec<RegisterItemId>,
+    /// `RRT_INVALID`, `RRT_RELATION_END_MISSING`: each item and the rule it breaks.
+    pub items: Vec<(RegisterItemId, String)>,
+}
+
+impl From<ConnectorError> for RegisterError {
+    fn from(error: ConnectorError) -> Self {
+        RegisterError::passed(error.code(), error.retryable())
+    }
+}
+
+impl From<RegisterRefusal> for RegisterError {
+    fn from(refusal: RegisterRefusal) -> Self {
+        match refusal {
+            RegisterRefusal::FilterFieldUnknown { at } => RegisterError::FilterFieldUnknown { at },
+            RegisterRefusal::FilterOperator { at } => RegisterError::FilterOperator { at },
+            RegisterRefusal::UnknownType => RegisterError::UnknownType,
+            RegisterRefusal::UnknownField { at } => RegisterError::UnknownField { at },
+            RegisterRefusal::FieldKind { at } => RegisterError::FieldKind { at },
+            RegisterRefusal::RelationNotAllowed => RegisterError::RelationNotAllowed,
+            RegisterRefusal::CoreFieldValue { at } => RegisterError::CoreFieldValue { at },
+            RegisterRefusal::CoreFieldNotForType { at } => {
+                RegisterError::CoreFieldNotForType { at }
+            }
+            RegisterRefusal::DateRange => RegisterError::DateRange,
+            RegisterRefusal::ReportParam { at } => RegisterError::ReportParam { at },
+            RegisterRefusal::Validity => RegisterError::Validity,
+            RegisterRefusal::RelationCardinality => RegisterError::RelationCardinality,
+            RegisterRefusal::ParentNotAllowed => RegisterError::ParentNotAllowed,
+            RegisterRefusal::ParentLoop => RegisterError::ParentLoop,
+            RegisterRefusal::NotFound => RegisterError::NotFound,
+        }
     }
 }
 
@@ -166,7 +237,7 @@ impl From<serde_json::Error> for RegisterError {
     }
 }
 
-impl ordin_types::CodedError for RegisterError {
+impl CodedError for RegisterError {
     fn code(&self) -> &'static str {
         RegisterError::code(self)
     }

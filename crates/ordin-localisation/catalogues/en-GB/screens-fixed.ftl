@@ -366,6 +366,62 @@ team-ws-someone = Someone
 team-ws-says-it-was = (says it was { $person })
 team-ws-activity-more = Show earlier
 team-ws-activity-empty = Nothing done here yet. Tasks your team runs in this workspace appear here.
+# SM-TS-1 to SM-TS-3: a team workspace through a team server.
+team-ws-share-through = Share through
+team-ws-share-through-repository = The team's repository
+team-ws-share-through-server = A team server
+team-ws-pick-team = Choose a team
+team-ws-share-intro-server = Everyone in this team can open this workspace with the same places and agents, see its results and see what each person did. Your conversations stay yours.
+team-ws-open-from-server = Choose a workspace on a team server
+team-ws-open-address-or = Or paste the address of the team's folder from GitHub or GitLab
+team-ws-through-repository = Shared through the team's repository
+team-ws-through-server = Shared through the team server { $server }
+team-ws-move-to-server = Move to team server…
+team-ws-move-to-repository = Move to repository…
+team-ws-move-title = Move { $workspace }
+team-ws-move-to-server-body = Everything the team shares is copied to the team server, and your team's computers follow by themselves. The repository keeps its copy, with a note saying where the workspace went.
+team-ws-move-to-repository-body = Everything the team shares is copied to the repository, and your team's computers follow by themselves once they can open it. The team server keeps its copy, marked as moved.
+team-ws-move-verb = Move
+team-ws-moving = Moving the workspace…
+team-ws-moved = Moved. Your team's computers follow by themselves.
+team-server-team = { $team } · { $server }
+team-server-role-owner = { $team }: you are an owner
+team-server-role-member = { $team }: you are a member
+team-server-role-reader = { $team }: you can read
+knowledge-sources-open = Knowledge sources…
+knowledge-sources-title = Knowledge sources of { $team }
+knowledge-sources-intro = The team's server reads these places. Everyone in the team gets answers from all of them.
+knowledge-sources-none = There are no knowledge sources yet.
+knowledge-source-reading = Reading for the first time
+knowledge-source-ready = { $count ->
+    [one] 1 document
+   *[other] { $count } documents
+  }
+knowledge-source-refused = Can't be opened any more, so nothing from it is used in answers
+knowledge-source-unreachable = Not answering just now; answers use what was read before
+knowledge-source-left-out = { $count ->
+    [one] 1 document was left out
+   *[other] { $count } documents were left out
+  }
+knowledge-source-stated = { $person } said that everyone may read it, { $time }
+knowledge-source-add = Add a source…
+knowledge-source-add-title = Add a source for { $team }
+knowledge-source-add-verb = Add
+knowledge-source-kind = Kind
+knowledge-source-kind-git = Git repository
+knowledge-source-kind-confluence = Confluence space
+knowledge-source-git-address = Address of the repository, starting with https
+knowledge-source-git-branch = Branch
+knowledge-source-confluence-address = Address of the Confluence site, starting with https
+knowledge-source-confluence-space = Key of the space
+knowledge-source-credential = Name of the server's sign-in, if it is private
+knowledge-source-credential-hint = The person who runs the server adds the sign-in there and tells you its name.
+knowledge-source-everyone = Everyone in this team, now and later, may read all of it
+knowledge-source-remove = Remove…
+knowledge-source-remove-named = Remove { $source }…
+knowledge-source-remove-title = Remove { $source }?
+knowledge-source-remove-body = The team's server deletes everything it read from it. Nothing changes in the source itself.
+knowledge-source-remove-verb = Remove
 team-ws-leave = Leave the team workspace
 team-ws-leave-title = Leave { $workspace }?
 team-ws-leave-body = It stays on this computer as your own workspace, with everything in it. You stop sharing with the team and getting what they share. Nothing changes in the team's folder.

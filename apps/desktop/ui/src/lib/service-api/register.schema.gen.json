@@ -1,5 +1,24 @@
 {
   "$defs": {
+    "AccessInput": {
+      "additionalProperties": false,
+      "description": "`register.access`.",
+      "properties": {
+        "agent_instance_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "agent_instance_id"
+      ],
+      "type": "object"
+    },
     "AccessLevel": {
       "enum": [
         "read",
@@ -7,6 +26,23 @@
         "read_edit_and_ask_to_publish"
       ],
       "type": "string"
+    },
+    "AgentAccess": {
+      "additionalProperties": false,
+      "description": "The answer of `register.access`; `level` null is no access.",
+      "properties": {
+        "level": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AccessLevel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
     },
     "Choice": {
       "oneOf": [
@@ -65,6 +101,35 @@
       "required": [
         "id",
         "confirm"
+      ],
+      "type": "object"
+    },
+    "ConflictOut": {
+      "description": "The other side of an item in conflict, with the fields `register.resolve` needs a choice for.",
+      "properties": {
+        "fields": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "theirs": {
+          "description": "Null when the item was deleted there; the one field is then `deleted`."
+        },
+        "theirs_revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SharedRevision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "theirs",
+        "fields"
       ],
       "type": "object"
     },
@@ -293,6 +358,17 @@
     },
     "ElementDetail": {
       "properties": {
+        "conflict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConflictOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The other side, on an element in conflict."
+        },
         "element": {
           "$ref": "#/$defs/ElementOut"
         },
@@ -1052,6 +1128,17 @@
             }
           ]
         },
+        "newer_revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SharedRevision"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A revision another desktop published after the last pull."
+        },
         "shared_revision": {
           "anyOf": [
             {
@@ -1159,6 +1246,17 @@
     },
     "RelationOut": {
       "properties": {
+        "conflict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConflictOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The other side, on a relation in conflict."
+        },
         "meta": {
           "anyOf": [
             {
@@ -1656,6 +1754,19 @@
       "rest_path": "/v1/register/set_access",
       "result": {
         "$ref": "#/$defs/Done"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/AccessInput"
+      },
+      "ipc_name": "register_access",
+      "name": "register.access",
+      "rest_path": "/v1/register/access",
+      "result": {
+        "$ref": "#/$defs/AgentAccess"
       },
       "scope": "local"
     },

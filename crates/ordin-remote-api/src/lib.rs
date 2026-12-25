@@ -35,7 +35,7 @@ use tokio::sync::{mpsc, oneshot};
 
 pub use error::{RemoteApiError, ALL_CODES};
 #[cfg(feature = "team-profile")]
-pub use teams::{TeamDirectory, TEAM_MAX_PAIRED_DESKTOPS};
+pub use teams::{KnowledgeEvents, TeamDirectory, TeamKnowledge, TEAM_MAX_PAIRED_DESKTOPS};
 
 /// The module name under which the program registers this crate's migrations, and the `component`
 /// of its journal entries.

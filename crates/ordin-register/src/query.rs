@@ -3,7 +3,10 @@
 //! The SQL is assembled from fixed fragments joined with `AND`; every value from a request is bound
 //! as a parameter, never written into the statement.
 
-use ordin_types::domain::register::{CoreType, ExtraFieldDecl, ExtraFieldKind, Tier};
+use ordin_types::domain::register::query::{
+    check_filters, page_size, FieldKind, FieldRef, Resolved, NEIGHBOUR_DEPTH_MAX, NEIGHBOUR_ROW_CAP,
+};
+use ordin_types::domain::register::Tier;
 use ordin_types::paging::{Cursor, Page};
 use ordin_types::RegisterItemId;
 use serde_json::Value;
@@ -12,172 +15,51 @@ use sqlx::AssertSqlSafe;
 
 use crate::error::RegisterError;
 use crate::model::{
-    Direction, ElementOut, Filter, FilterOp, NeighboursAnswer, NeighboursRequest, SearchRequest,
+    Direction, ElementOut, Filter, FilterOp, NeighboursAnswer, NeighboursRequest, RegisterRead,
+    RegisterReadOf, SearchRequest,
 };
-use crate::service::{tier_local, RegisterService};
+use crate::service::RegisterService;
+use crate::shared::is_shared;
 use crate::store;
 
-/// `register.neighbour_row_cap`.
-pub(crate) const NEIGHBOUR_ROW_CAP: usize = 500;
-const PAGE_DEFAULT: u32 = 50;
-const PAGE_MAX: u32 = 200;
-
-/// The kind of value a filterable field holds, which decides the operators it takes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum FieldKind {
-    Text,
-    Choice,
-    Date,
-    Number,
-    Tags,
-    Boolean,
-}
-
-/// A filter field resolved to its SQL value expression; the expression is fixed text, and the
-/// JSON path of an extra field is bound as a parameter.
-pub(crate) struct Resolved {
-    pub kind: FieldKind,
-    pub expr: &'static str,
-    pub path_bind: Option<String>,
-}
-
-const CORE: &[(&str, FieldKind, &str)] = &[
-    ("name", FieldKind::Text, "json_extract(i.body, '$.name')"),
-    (
-        "description",
-        FieldKind::Text,
-        "json_extract(i.body, '$.description')",
-    ),
-    (
-        "subtype",
-        FieldKind::Text,
-        "json_extract(i.body, '$.subtype')",
-    ),
-    (
-        "owner_note",
-        FieldKind::Text,
-        "json_extract(i.body, '$.owner_note')",
-    ),
-    (
-        "status",
-        FieldKind::Choice,
-        "json_extract(i.body, '$.status')",
-    ),
-    ("core_type", FieldKind::Choice, "i.core_type"),
-    (
-        "parent",
-        FieldKind::Choice,
-        "json_extract(i.body, '$.parent')",
-    ),
-    ("tags", FieldKind::Tags, ""),
-    ("criticality", FieldKind::Choice, "i.criticality"),
-    ("radar_ring", FieldKind::Choice, "i.radar_ring"),
-    ("radar_quadrant", FieldKind::Choice, "i.radar_quadrant"),
-    (
-        "radar_note",
-        FieldKind::Text,
-        "json_extract(i.body, '$.radar_note')",
-    ),
-    (
-        "maturity_current",
-        FieldKind::Choice,
-        "json_extract(i.body, '$.maturity_current')",
-    ),
-    (
-        "maturity_target",
-        FieldKind::Choice,
-        "json_extract(i.body, '$.maturity_target')",
-    ),
-    (
-        "maturity_assessed_on",
-        FieldKind::Date,
-        "i.maturity_assessed_on",
-    ),
-    (
-        "maturity_note",
-        FieldKind::Text,
-        "json_extract(i.body, '$.maturity_note')",
-    ),
-    ("start", FieldKind::Date, "i.start_date"),
-    ("end", FieldKind::Date, "i.end_date"),
-];
-
-const PHASES: &[&str] = &["plan", "phase_in", "active", "phase_out", "end_of_life"];
-
-/// Internal Logic 3: a filter's field must be a core field, `extra.<key>` declared for one of the
-/// requested types (any type when none is requested), or `lifecycle.<phase>`.
-pub(crate) fn resolve_field(
-    field: &str,
-    types: &[CoreType],
-    decls: &[ExtraFieldDecl],
-) -> Option<Resolved> {
-    if let Some((_, kind, expr)) = CORE.iter().find(|(name, _, _)| *name == field) {
-        return Some(Resolved {
-            kind: *kind,
-            expr,
-            path_bind: None,
-        });
-    }
-    if let Some(phase) = field.strip_prefix("lifecycle.") {
-        if PHASES.contains(&phase) {
-            return Some(Resolved {
-                kind: FieldKind::Date,
-                expr: "(SELECT json_extract(p.value, '$.start') FROM json_each(i.body, '$.lifecycle') p WHERE json_extract(p.value, '$.phase') = ?)",
-                path_bind: Some(phase.to_owned()),
-            });
-        }
-        return None;
-    }
-    let key = field.strip_prefix("extra.")?;
-    let decl = decls
-        .iter()
-        .find(|d| d.key.0 == key && (types.is_empty() || types.contains(&d.core_type)))?;
-    let kind = match decl.kind {
-        ExtraFieldKind::String => FieldKind::Text,
-        ExtraFieldKind::Enum => FieldKind::Choice,
-        ExtraFieldKind::Number => FieldKind::Number,
-        ExtraFieldKind::Date => FieldKind::Date,
-        ExtraFieldKind::Boolean => FieldKind::Boolean,
-    };
-    Some(Resolved {
-        kind,
-        expr: "json_extract(i.body, ?)",
-        path_bind: Some(format!("$.extra.{key}.value")),
-    })
-}
-
-/// Internal Logic 3: the operator must fit the field's kind.
-pub(crate) fn operator_fits(kind: FieldKind, op: FilterOp) -> bool {
-    match op {
-        FilterOp::Equals | FilterOp::OneOf => kind != FieldKind::Tags || op == FilterOp::OneOf,
-        FilterOp::Contains => matches!(kind, FieldKind::Text | FieldKind::Tags),
-        FilterOp::Before | FilterOp::After => matches!(kind, FieldKind::Date | FieldKind::Number),
+/// Where a core field's value is in a `register_items` row.
+fn core_expr(name: &str) -> &'static str {
+    match name {
+        "name" => "json_extract(i.body, '$.name')",
+        "description" => "json_extract(i.body, '$.description')",
+        "subtype" => "json_extract(i.body, '$.subtype')",
+        "owner_note" => "json_extract(i.body, '$.owner_note')",
+        "status" => "json_extract(i.body, '$.status')",
+        "core_type" => "i.core_type",
+        "parent" => "json_extract(i.body, '$.parent')",
+        "tags" => "",
+        "criticality" => "i.criticality",
+        "radar_ring" => "i.radar_ring",
+        "radar_quadrant" => "i.radar_quadrant",
+        "radar_note" => "json_extract(i.body, '$.radar_note')",
+        "maturity_current" => "json_extract(i.body, '$.maturity_current')",
+        "maturity_target" => "json_extract(i.body, '$.maturity_target')",
+        "maturity_assessed_on" => "i.maturity_assessed_on",
+        "maturity_note" => "json_extract(i.body, '$.maturity_note')",
+        "start" => "i.start_date",
+        "end" => "i.end_date",
+        _ => "NULL",
     }
 }
 
-/// Checks every filter of a request; the error names the filter's position.
-pub(crate) fn check_filters(
-    filters: &[Filter],
-    types: &[CoreType],
-    decls: &[ExtraFieldDecl],
-) -> Result<Vec<Resolved>, RegisterError> {
-    filters
-        .iter()
-        .enumerate()
-        .map(|(n, filter)| {
-            let resolved = resolve_field(&filter.field, types, decls).ok_or_else(|| {
-                RegisterError::FilterFieldUnknown {
-                    at: format!("/filters/{n}/field"),
-                }
-            })?;
-            if !operator_fits(resolved.kind, filter.op) {
-                return Err(RegisterError::FilterOperator {
-                    at: format!("/filters/{n}/op"),
-                });
-            }
-            Ok(resolved)
-        })
-        .collect()
+/// The SQL expression of a field and the JSON path it binds; the expression is fixed text.
+fn expression(field: &FieldRef) -> (&'static str, Option<String>) {
+    match field {
+        FieldRef::Core(name) => (core_expr(name), None),
+        FieldRef::LifecycleStart(phase) => (
+            "(SELECT json_extract(p.value, '$.start') FROM json_each(i.body, '$.lifecycle') p WHERE json_extract(p.value, '$.phase') = ?)",
+            Some(phase.clone()),
+        ),
+        FieldRef::Extra(key) => (
+            "json_extract(i.body, ?)",
+            Some(format!("$.extra.{key}.value")),
+        ),
+    }
 }
 
 /// A bound value: text, number or boolean, as SQLite compares it with `json_extract`.
@@ -223,10 +105,9 @@ fn fragment(
         };
     }
     let push_expr = |binds: &mut Vec<Bind>| {
-        if let Some(path) = &resolved.path_bind {
-            binds.push(Bind::Text(path.clone()));
-        }
-        resolved.expr
+        let (expr, path) = expression(&resolved.field);
+        binds.extend(path.map(Bind::Text));
+        expr
     };
     let sql = match (filter.op, &filter.value) {
         (FilterOp::Equals, value) => {
@@ -267,18 +148,15 @@ fn fts_phrase(text: &str) -> String {
 impl RegisterService {
     /// Internal Logic 8, local tier.
     pub async fn search(&self, req: SearchRequest) -> Result<Page<ElementOut>, RegisterError> {
-        tier_local(req.tier)?;
-        if req.filters.len() > 10 {
-            return Err(RegisterError::FilterFieldUnknown {
-                at: "/filters".into(),
-            });
+        if is_shared(req.tier) {
+            return match self.read_shared(RegisterRead::Search(req)).await?.answer {
+                RegisterReadOf::Search(page) => Ok(page),
+                _ => Err(RegisterError::Store),
+            };
         }
         let decls = self.declarations().await?;
         let resolved = check_filters(&req.filters, &req.types, &decls)?;
-        let limit = match req.limit {
-            0 => PAGE_DEFAULT,
-            n => n.min(PAGE_MAX),
-        };
+        let limit = page_size(req.limit);
         let mut parts: Vec<String> = vec![
             "i.item_kind = 'element'".into(),
             "i.state != 'removed'".into(),
@@ -292,11 +170,17 @@ impl RegisterService {
             binds.extend(req.types.iter().map(|t| Bind::Text(t.as_str().into())));
         }
         if !req.states.is_empty() {
+            // A changed relation belongs to the element it starts from: only elements are searched, and without
+            // its element here the change set review could not show it.
+            // spec: ordin-desktop/components/RegisterService#RGS-WR-6
+            let marks = vec!["?"; req.states.len()].join(",");
             parts.push(format!(
-                "i.state IN ({})",
-                vec!["?"; req.states.len()].join(",")
+                "(i.state IN ({marks}) OR EXISTS (SELECT 1 FROM register_items r WHERE r.item_kind = 'relation' \
+                 AND r.rel_from = i.id AND r.state IN ({marks})))"
             ));
-            binds.extend(req.states.iter().map(|s| Bind::Text(s.as_str().into())));
+            for _ in 0..2 {
+                binds.extend(req.states.iter().map(|s| Bind::Text(s.as_str().into())));
+            }
         }
         if let Some(status) = req.status {
             parts.push("json_extract(i.body, '$.status') = ?".into());
@@ -333,8 +217,8 @@ impl RegisterService {
             parts.push(fragment(filter, resolved, &mut binds)?);
         }
         if let Some(cursor) = &req.cursor {
-            // SPEC-GAP-9: the error table has no code for a cursor this service did not issue; it is
-            // refused as an operator that does not fit, at `cursor`.
+            // A cursor this service did not issue is refused at `cursor`.
+            // spec: ordin-desktop/components/RegisterService#RGS-WR-5
             let cursor: Cursor =
                 serde_json::from_value(Value::String(cursor.clone())).map_err(|_| {
                     RegisterError::FilterOperator {
@@ -391,8 +275,17 @@ impl RegisterService {
         &self,
         req: NeighboursRequest,
     ) -> Result<NeighboursAnswer, RegisterError> {
-        tier_local(req.tier)?;
-        if !(1..=3).contains(&req.depth) {
+        if is_shared(req.tier) {
+            return match self
+                .read_shared(RegisterRead::Neighbours(req))
+                .await?
+                .answer
+            {
+                RegisterReadOf::Neighbours(answer) => Ok(answer),
+                _ => Err(RegisterError::Store),
+            };
+        }
+        if !(1..=NEIGHBOUR_DEPTH_MAX).contains(&req.depth) {
             return Err(RegisterError::FilterOperator {
                 at: "/depth".into(),
             });

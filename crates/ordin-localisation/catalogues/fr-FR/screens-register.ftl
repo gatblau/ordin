@@ -202,3 +202,24 @@ register-report-radar = Radar technologique
 register-report-roadmap = Feuille de route
 register-report-maturity-gap = Écarts de maturité
 register-report-dependency-impact = Dépendances
+
+## Connecting to a team, newer revisions and choices
+register-newer = Révision partagée plus récente : { $revision }
+register-conflicts = { $count ->
+    [one] 1 élément demande un choix.
+   *[other] { $count } éléments demandent un choix.
+}
+register-conflicts-open = Choisir quoi garder
+register-state-links = Liens modifiés
+register-connect-title = Se connecter à une équipe
+register-connect-choose = Vos équipes
+register-connect-team = { $team } sur { $server }
+register-connect-none = Aucun de vos serveurs d'équipe ne propose encore de registre partagé. Connectez un serveur d'équipe dans Paramètres, sous Serveurs, puis revenez ici.
+register-connect-other = Tout votre brouillon devient les modifications à publier pour cette équipe.
+register-connect-save = Se connecter
+register-declaration-conflict = Quelqu'un a déclaré un champ supplémentaire autrement que vous. Déclarez-le à nouveau pour trancher.
+register-conflict-deleted = Quelqu'un a supprimé cet élément, ou vous en avez supprimé un que d'autres ont modifié
+register-conflict-link = Lien « { $kind } » : { $field }
+register-conflict-mine = Le vôtre : { $value }
+register-conflict-theirs = Le leur : { $value }
+register-conflict-use = Utiliser ceci

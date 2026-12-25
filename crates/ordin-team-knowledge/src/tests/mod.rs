@@ -9,6 +9,7 @@ mod empty_repository;
 mod minutes;
 mod principles;
 mod repositories;
+mod server;
 mod support;
 mod sync;
 mod team;

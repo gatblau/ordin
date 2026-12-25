@@ -10,7 +10,7 @@ use ordin_identity::{
 };
 use ordin_types::domain::identity::CredentialKind;
 use ordin_types::wire::knowledge_query::{
-    KnowledgeHit, KnowledgeHitKind, PageStatus, PageTier, SharedIdentity,
+    KnowledgeHit, KnowledgeHitKind, PageStatus, PageTier, SharedIdentity, UnansweredReason,
 };
 use ordin_types::CredentialId;
 use serde_json::{json, Value};
@@ -1118,4 +1118,127 @@ async fn a_front_doors_asker_reaches_the_proxies_pending_hits_stay_apart() {
     // The proxy was asked with a service token, minted for its audience.
     let query = &p1.query_requests().await[0];
     assert_eq!(header_of(query, "authorization"), "Bearer svc-token");
+}
+
+/// Team servers as the desktop's connector reaches them: a stand-in at one address, no token.
+struct StandInTeams {
+    base: String,
+    http: reqwest::Client,
+}
+
+#[async_trait::async_trait]
+impl TeamServersToAsk for StandInTeams {
+    async fn teams(&self) -> Vec<TeamToAsk> {
+        ["Platform", "Data"]
+            .map(|name| TeamToAsk {
+                backend: ordin_types::BackendId::new(),
+                team_id: ordin_types::TeamId::new(),
+                name: name.to_owned(),
+            })
+            .to_vec()
+    }
+
+    async fn ask(
+        &self,
+        team: &TeamToAsk,
+        body: String,
+        within: Duration,
+    ) -> Option<reqwest::Response> {
+        self.http
+            .post(format!("{}/{}", self.base, team.name))
+            .timeout(within)
+            .body(body)
+            .send()
+            .await
+            .ok()
+    }
+}
+
+// spec: ordin-desktop/components/TeamKnowledgeServer#TKN-BD-7
+#[tokio::test]
+async fn team_servers_are_asked_beside_the_connections() {
+    let server = MockServer::start().await;
+    let found = hit("the server's own name", "deploy.md", "Deploy on Tuesdays.");
+    let stream = sse(&[
+        ("result", result_event(&[found])),
+        (
+            "done",
+            json!({"not_refreshed": [{"source": "git.example.org/docs", "code": "TKN_SOURCE_UNREACHABLE"}]}),
+        ),
+    ]);
+    Mock::given(wiremock::matchers::path("/Platform"))
+        .respond_with(sse_template(stream))
+        .mount(&server)
+        .await;
+    Mock::given(wiremock::matchers::path("/Data"))
+        .respond_with(ResponseTemplate::new(403))
+        .mount(&server)
+        .await;
+    let fixture = Fixture::with_teams(Arc::new(StandInTeams {
+        base: server.uri(),
+        http: reqwest::Client::new(),
+    }))
+    .await;
+    assert_eq!(
+        fixture.client.asked_names(fixture.ws).await,
+        ["Platform", "Data"]
+    );
+    let mut answer = fixture
+        .client
+        .ask(ask_of(
+            AskTarget::Workspace(fixture.ws),
+            "when do we deploy",
+        ))
+        .await
+        .unwrap();
+    let mut batch = answer.first().await;
+    while let Some(next) = answer.more().await {
+        batch = next;
+    }
+    assert_eq!(batch.answered, ["Platform"]);
+    assert_eq!(batch.hits.len(), 1);
+    assert_eq!(batch.hits[0].statement, "Deploy on Tuesdays.");
+    assert_eq!(batch.unanswered.len(), 1);
+    assert_eq!(batch.unanswered[0].agent, "Data");
+    assert!(matches!(
+        batch.unanswered[0].reason,
+        UnansweredReason::Refused
+    ));
+    // No statement about the person and no token leaves with the question.
+    for request in server.received_requests().await.unwrap() {
+        let body = body_of(&request);
+        assert!(body.get("asker").is_none() && body.get("delegation").is_none());
+        assert!(!request.headers.contains_key("authorization"));
+    }
+}
+
+// Scenario: Edge case — the function is switched off.
+// spec: ordin-desktop/components/TeamKnowledgeServer#TKN-BD-17
+#[tokio::test]
+async fn a_team_server_that_no_longer_answers_questions_is_not_named() {
+    let server = MockServer::start().await;
+    let off = json!({"error": {"code": "TSRV_FUNCTION_OFF"}});
+    Mock::given(wiremock::matchers::any())
+        .respond_with(ResponseTemplate::new(409).set_body_json(off))
+        .mount(&server)
+        .await;
+    let fixture = Fixture::with_teams(Arc::new(StandInTeams {
+        base: server.uri(),
+        http: reqwest::Client::new(),
+    }))
+    .await;
+    let mut answer = fixture
+        .client
+        .ask(ask_of(
+            AskTarget::Workspace(fixture.ws),
+            "when do we deploy",
+        ))
+        .await
+        .unwrap();
+    let mut batch = answer.first().await;
+    while let Some(next) = answer.more().await {
+        batch = next;
+    }
+    assert!(batch.answered.is_empty() && batch.unanswered.is_empty() && batch.hits.is_empty());
+    assert_eq!(server.received_requests().await.unwrap().len(), 2);
 }

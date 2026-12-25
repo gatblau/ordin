@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# The test desktops of this crate's own suite, for the server program's suite. Never in a build.
+test-support = []
+
 [dependencies]
 ordin-types = { workspace = true }
 ordin-memory-service = { workspace = true }
@@ -37,3 +41,19 @@ uuid = { workspace = true }
 [dev-dependencies]
 # The sync schedule is tested under a paused clock (plan 42 Phase 5).
 tokio = { workspace = true, features = ["test-util"] }
+# The carrier suite runs against a real team server on PostgreSQL 18 (TeamCarrier.md, "One suite, both
+# carriers"), started with the Remote API's own test support, included by path.
+ordin-team-server = { workspace = true }
+ordin-remote-api = { workspace = true, features = ["team-profile"] }
+ordin-server-connector = { workspace = true }
+ordin-service-api = { workspace = true }
+ordin-approval = { workspace = true }
+ordin-organisation-profile = { workspace = true }
+testcontainers = { workspace = true }
+axum = { workspace = true }
+axum-server = { workspace = true }
+base64 = { workspace = true }
+ed25519-dalek = { workspace = true }
+reqwest = { workspace = true, features = ["http2"] }
+rustls = { workspace = true }
+zeroize = { workspace = true }

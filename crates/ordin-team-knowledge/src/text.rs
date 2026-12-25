@@ -177,7 +177,10 @@ pub(crate) fn share_card(b: &Binding, plan: &Plan) -> CardText {
         ));
     }
     CardText {
-        question: question(format!("Share what you've learned with {}?", b.repository)),
+        question: question(format!(
+            "Share what you've learned with {}?",
+            b.shown_name()
+        )),
         verb: "Share".to_owned(),
         where_line: b.header_line(),
         affects,
@@ -189,9 +192,12 @@ pub(crate) fn share_card(b: &Binding, plan: &Plan) -> CardText {
 /// TW-G step 2: a share of results after a run.
 pub(crate) fn results_card(b: &Binding, plan: &Plan, workspace: &str) -> CardText {
     let q = match plan.results.len() {
-        0 => format!("Share what was done in {workspace} with {}?", b.repository),
-        1 => format!("Share 1 result with {}?", b.repository),
-        n => format!("Share {n} results with {}?", b.repository),
+        0 => format!(
+            "Share what was done in {workspace} with {}?",
+            b.shown_name()
+        ),
+        1 => format!("Share 1 result with {}?", b.shown_name()),
+        n => format!("Share {n} results with {}?", b.shown_name()),
     };
     let mut affects: Vec<AffectedItem> = plan
         .results
@@ -258,7 +264,7 @@ pub(crate) fn sync_card(workspace: &str, b: &Binding, plan: Option<&Plan>) -> Ca
     CardText {
         question: question(format!(
             "Keep {workspace} in step with your team in {}?",
-            b.repository
+            b.shown_name()
         )),
         verb: "Keep in step".to_owned(),
         where_line: b.header_line(),

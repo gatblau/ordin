@@ -41,6 +41,7 @@ enum MemberKind {
         sharepoint_scope: Option<String>,
     },
     Proxy(KnowledgeProxy),
+    Team(TeamToAsk),
 }
 
 /// One expected answer: a primary and, on the agent profile, an optional backup covering the same
@@ -223,6 +224,18 @@ impl Inner {
                             audience: row.token_audience,
                             sharepoint_scope: scope,
                         },
+                    });
+                }
+                // spec: ordin-desktop/components/TeamKnowledgeServer#TKN-BD-7
+                for team in self.teams_to_ask().await {
+                    slots.push(Slot {
+                        primary: members.len(),
+                        backup: None,
+                    });
+                    members.push(Member {
+                        agent: team.name.clone(),
+                        base_url: String::new(),
+                        kind: MemberKind::Team(team),
                     });
                 }
                 if members.is_empty() {
@@ -451,7 +464,47 @@ impl TaskCtx {
         Terminal::Failed(reason)
     }
 
+    /// A team server: the Server Connector signs the question with the desktop key, so there is no
+    /// token to fetch or to try again.
+    // spec: ordin-desktop/components/TeamKnowledgeServer#TKN-BD-7
+    async fn attempt_team(&self, team: &TeamToAsk) -> Terminal {
+        let Some(servers) = &self.inner.team_servers else {
+            return Terminal::Failed(Fail::Unreachable);
+        };
+        let body = build_body(
+            &self.plan,
+            self.inner.timings.network_allowance,
+            None,
+            false,
+        );
+        let response = tokio::select! {
+            _ = self.cancel.cancelled() => return Terminal::Cancelled,
+            response = servers.ask(team, body, self.allowed()) => response,
+        };
+        match response {
+            Some(response) if response.status().is_success() => self.read_events(response).await,
+            Some(response) if matches!(response.status().as_u16(), 401 | 403) => {
+                Terminal::Failed(Fail::Refused)
+            }
+            // The function was switched off since the server was greeted: there is nothing to name.
+            Some(response) if response.status().as_u16() == 409 => Terminal::Dropped,
+            _ => Terminal::Failed(Fail::Unreachable),
+        }
+    }
+
+    /// The longest a request may take: until More found ends, and a second to close it.
+    fn allowed(&self) -> Duration {
+        self.plan
+            .more_until
+            .checked_duration_since(Instant::now())
+            .unwrap_or_default()
+            + Duration::from_secs(1)
+    }
+
     async fn attempt(&self) -> Terminal {
+        if let MemberKind::Team(team) = &self.member.kind {
+            return self.attempt_team(team).await;
+        }
         let mut retried = false;
         loop {
             let token = tokio::select! {
@@ -470,12 +523,7 @@ impl TaskCtx {
                 send_asker,
             );
             let url = format!("{}/v1/knowledge/query", self.member.base_url);
-            let allow = self
-                .plan
-                .more_until
-                .checked_duration_since(Instant::now())
-                .unwrap_or_default()
-                + Duration::from_secs(1);
+            let allow = self.allowed();
             let request = self
                 .inner
                 .transport

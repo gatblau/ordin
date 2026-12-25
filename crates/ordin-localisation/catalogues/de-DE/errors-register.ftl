@@ -22,3 +22,8 @@ error-rgs-not-connected = Dieses Register ist noch nicht mit einem Team geteilt.
 error-rgs-role-refused = Sie können das Register dieses Teams lesen, aber nicht ändern.
 error-rgs-permission = Dieser Agent darf das im Register nicht tun.
 error-rgs-store = Ordin konnte das Register auf diesem Computer nicht speichern. Machen Sie etwas Speicherplatz frei und versuchen Sie es erneut.
+# ordin-register-runtime, Register Runtime: the shared register on the team server
+error-rrt-invalid = Einige dieser Änderungen verletzen die Regeln des Registers, deshalb wurde keine geteilt. Korrigieren Sie sie und veröffentlichen Sie erneut.
+error-rrt-not-found = Dieser Eintrag ist nicht im gemeinsamen Register.
+error-rrt-relation-end-missing = Eine Verknüpfung zeigt auf einen Eintrag, den das gemeinsame Register nicht hat. Veröffentlichen Sie auch diesen Eintrag.
+error-rrt-stale-base = Jemand hat neuere Änderungen an einigen dieser Einträge veröffentlicht. Holen Sie sie, wählen Sie, was bleiben soll, und veröffentlichen Sie dann erneut.

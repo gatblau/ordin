@@ -23277,6 +23277,24 @@
         }
       ]
     },
+    "RefusedItem": {
+      "description": "One refused item of a register change set.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "reason": {
+          "description": "The `RGS_` code of the rule it breaks.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "reason"
+      ],
+      "type": "object"
+    },
     "RefusedProgram": {
       "additionalProperties": false,
       "properties": {
@@ -26525,11 +26543,32 @@
           "description": "Stable code, never shown to the person (07 — Error handling).",
           "type": "string"
         },
+        "conflicts": {
+          "description": "The items someone else changed first; set only with `RRT_STALE_BASE` (RegisterRuntime.md\n*Error Table*).",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "held_by_run": {
           "description": "The run whose task holds the item the command was refused on; set only with\n`FILE_MOVE_IN_USE` (2C wire W-HOLD-1).",
           "format": "uuid",
           "type": [
             "string",
+            "null"
+          ]
+        },
+        "items": {
+          "description": "The refused items with the reason for each; set only with `RRT_INVALID` and\n`RRT_RELATION_END_MISSING`.",
+          "items": {
+            "$ref": "#/$defs/RefusedItem"
+          },
+          "type": [
+            "array",
             "null"
           ]
         },
@@ -30935,6 +30974,30 @@
             "url",
             "branch",
             "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A team of a connected team server.",
+          "properties": {
+            "backend": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "kind": {
+              "const": "team_server",
+              "type": "string"
+            },
+            "team_id": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "backend",
+            "team_id"
           ],
           "type": "object"
         }

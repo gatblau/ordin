@@ -10,6 +10,10 @@ publish.workspace = true
 # not in this build until their compositions exist (plan 48 FU-001).
 team-profile = [
     "dep:ordin-team-server",
+    # `register-runtime` (OrdinServer.md SRV-TS-1).
+    "dep:ordin-register-runtime",
+    # `team-knowledge-server` (OrdinServer.md SRV-TS-1).
+    "dep:ordin-team-knowledge-server",
     "dep:base64",
     "dep:async-trait",
     "dep:reqwest",
@@ -97,6 +101,8 @@ ordin-triggers = { workspace = true }
 ordin-telegram-service = { workspace = true }
 # The team profile's core (SRV-TS-1).
 ordin-team-server = { workspace = true, optional = true }
+ordin-register-runtime = { workspace = true, optional = true }
+ordin-team-knowledge-server = { workspace = true, optional = true }
 # `ServiceApi` is an `#[async_trait]` trait.
 async-trait = { workspace = true, optional = true }
 # The bytes of `team_sync.put_file` and `team_sync.get_file`.
@@ -133,6 +139,12 @@ testcontainers = { workspace = true }
 # support (`crates/ordin-remote-api/tests/support`, included by path).
 ordin-server-connector = { workspace = true }
 ordin-team-server = { workspace = true }
+# The register suite runs the desktop's Register Service against the program (plan 47 Phase 7).
+ordin-register = { workspace = true }
+# The workspace suite runs two desktops' Team Knowledge Services against the program, through the
+# desktop's own way to a team server (`apps/desktop/src/hosts_team_server.rs`, included by path).
+ordin-team-knowledge = { workspace = true, features = ["test-support"] }
+ordin-command-bridge = { workspace = true }
 async-trait = { workspace = true }
 axum = { workspace = true }
 axum-server = { workspace = true }

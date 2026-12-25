@@ -153,6 +153,10 @@ pub struct TeamWorkspace {
     pub name: String,
     /// `active` | `moved`.
     pub carrier_state: String,
+    // spec: ordin-desktop/components/TeamServer#TS-WR-13
+    /// Where a moved workspace went, as its owner stated it; absent for an active one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved_to: Option<String>,
 }
 
 /// One fact of `team_memory.search`.
@@ -611,8 +615,7 @@ impl TeamServer {
     }
 
     /// `team.members`.
-    // SPEC-GAP-4: `computer_name` comes from the Remote API's pairing record, which is not built
-    // (plan 47 RISK-002); it is the stored display name until then.
+    // spec: ordin-desktop/components/TeamServer#TS-WR-8
     pub async fn members(
         &self,
         team: TeamId,
@@ -620,8 +623,10 @@ impl TeamServer {
     ) -> Result<Vec<Member>, TeamServerError> {
         self.authorise(team, origin, TeamRole::Reader).await?;
         let rows = sqlx::query(
-            "SELECT desktop_pairing_id, role, display_name FROM team_core.memberships \
-             WHERE team_id = $1 ORDER BY joined_at",
+            "SELECT m.desktop_pairing_id, m.role, m.display_name, p.computer_name \
+             FROM team_core.memberships m \
+             JOIN remote_api.desktop_pairings p ON p.id = m.desktop_pairing_id \
+             WHERE m.team_id = $1 ORDER BY m.joined_at",
         )
         .bind(team.0)
         .fetch_all(&self.pool)
@@ -629,12 +634,12 @@ impl TeamServer {
         Ok(rows
             .iter()
             .filter_map(|r| {
-                let name: Option<String> = r.get("display_name");
-                let name = name.unwrap_or_default();
+                let computer_name: String = r.get("computer_name");
+                let display_name: Option<String> = r.get("display_name");
                 Some(Member {
                     desktop_pairing_id: DesktopPairingId(r.get("desktop_pairing_id")),
-                    computer_name: name.clone(),
-                    display_name: name,
+                    display_name: display_name.unwrap_or_else(|| computer_name.clone()),
+                    computer_name,
                     role: role_of_str(r.get::<String, _>("role").as_str())?,
                 })
             })
@@ -730,8 +735,8 @@ impl TeamServer {
     }
 
     /// `team.activity`, newest first, 100 rows a page.
-    // SPEC-GAP-5: the Public Interface names `Page<ActivityRow>` with no page size or field list; 100
-    // rows and the fields of `team_core.activity` are used.
+    // A page is 100 rows, newest first.
+    // spec: ordin-desktop/components/TeamServer#TS-WR-9
     pub async fn activity(
         &self,
         team: TeamId,
@@ -799,9 +804,8 @@ impl TeamServer {
             && (1..=120).contains(&author)
             && cs.agent.as_ref().is_none_or(|a| a.chars().count() <= 120)
             && cs.changes.iter().all(|c| item_kind_ok(&c.item_kind));
-        // SPEC-GAP-6: the workspace and memory tables hold `workspace_id NOT NULL` (Data Model), but
-        // the wire shape makes it optional and no Error Table row covers a missing one. Those two
-        // functions refuse it with the Service API's input code.
+        // The workspace and memory tables need a workspace.
+        // spec: ordin-desktop/components/TeamServer#TS-WR-10
         let needs_workspace = matches!(cs.function, TeamFunction::Workspace | TeamFunction::Memory);
         if !shape_ok || (needs_workspace && cs.workspace_id.is_none()) {
             return Err(TeamServerError::of("SVC_INPUT_INVALID"));
@@ -876,14 +880,14 @@ impl TeamServer {
                 // Dropping the transaction rolls it back.
                 let mut e = TeamServerError::of(refusal.code);
                 e.items = refusal.items;
+                e.reasons.0 = refusal.reasons;
                 tracing::info!(target: "ordin::team_server", team_id = %team, function = function_str(cs.function), code = refusal.code, "team.change_set_refused");
                 return Err(e);
             }
         };
         if let (Some(ws), TeamFunction::Workspace) = (cs.workspace_id, cs.function) {
-            // SPEC-GAP-7: `team_workspace.workspaces.name` is NOT NULL, but no step says where the
-            // name comes from. It is taken from a `description` item's `name` when the change set
-            // carries one, and is empty until then.
+            // The workspace's name is the `name` of a `description` item, and is empty until one arrives.
+            // spec: ordin-desktop/components/TeamServer#TS-WR-11
             let name = cs
                 .changes
                 .iter()
@@ -929,6 +933,45 @@ impl TeamServer {
         self.remote.publish_team_event(team, revision, cs.function);
         tracing::info!(target: "ordin::team_server", team_id = %team, function = function_str(cs.function), revision = revision.0, changes = cs.changes.len(), replaced = replaced.len(), elapsed_ms = started.elapsed().as_millis() as u64, "team.applied");
         Ok((revision, replaced))
+    }
+
+    /// A function's own change that no change set carries, such as a knowledge source added by an owner:
+    /// a row of Team activity at the team's next revision. The caller has authorised the change.
+    // spec: ordin-desktop/components/TeamKnowledgeServer#TeamFunction::Knowledge
+    pub async fn record_activity(
+        &self,
+        team: TeamId,
+        origin: &CallOrigin,
+        function: TeamFunction,
+        author: &str,
+        items: &[TeamItemId],
+    ) -> Result<TeamRevision, TeamServerError> {
+        let (_open, mut tx) = self.begin().await?;
+        let revision: i64 = sqlx::query_scalar(
+            "UPDATE team_core.team_revisions SET revision = revision + 1 WHERE team_id = $1 \
+             RETURNING revision",
+        )
+        .bind(team.0)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| TeamServerError::of("TSRV_NOT_A_MEMBER"))?;
+        sqlx::query(
+            "INSERT INTO team_core.activity (team_id, revision, function, workspace_id, desktop_pairing_id, author, agent, at, items, replaced) \
+             VALUES ($1, $2, $3, NULL, $4, $5, NULL, $6, $7, '[]')",
+        )
+        .bind(team.0)
+        .bind(revision)
+        .bind(function_str(function))
+        .bind(desktop_of(origin).map_or(uuid::Uuid::nil(), |p| p.0))
+        .bind(author)
+        .bind(Utc::now())
+        .bind(serde_json::to_value(items).unwrap_or_default())
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        let revision = TeamRevision(revision);
+        self.remote.publish_team_event(team, revision, function);
+        Ok(revision)
     }
 
     // ---- pull (Internal Logic 7) ----
@@ -1126,7 +1169,7 @@ impl TeamServer {
     ) -> Result<Vec<TeamWorkspace>, TeamServerError> {
         self.authorise(team, origin, TeamRole::Reader).await?;
         let rows = sqlx::query(
-            "SELECT workspace_id, name, carrier_state FROM team_workspace.workspaces \
+            "SELECT workspace_id, name, carrier_state, moved_to FROM team_workspace.workspaces \
              WHERE team_id = $1 ORDER BY name, workspace_id",
         )
         .bind(team.0)
@@ -1138,19 +1181,33 @@ impl TeamServer {
                 workspace_id: WorkspaceId(r.get("workspace_id")),
                 name: r.get("name"),
                 carrier_state: r.get("carrier_state"),
+                moved_to: r.get("moved_to"),
             })
             .collect())
     }
 
-    /// `team_sync.mark_moved`; owner only.
+    /// `team_sync.mark_moved`; owner only. With no `to` the workspace is back: it takes changes again.
+    // spec: ordin-desktop/components/TeamServer#TS-WR-6
     pub async fn mark_moved(
         &self,
         team: TeamId,
         origin: &CallOrigin,
         workspace: WorkspaceId,
-        to: &str,
+        to: Option<&str>,
     ) -> Result<(), TeamServerError> {
         self.authorise(team, origin, TeamRole::Owner).await?;
+        let Some(to) = to else {
+            sqlx::query(
+                "UPDATE team_workspace.workspaces SET carrier_state = 'active', moved_to = NULL \
+                 WHERE team_id = $1 AND workspace_id = $2",
+            )
+            .bind(team.0)
+            .bind(workspace.0)
+            .execute(&self.pool)
+            .await?;
+            tracing::info!(target: "ordin::team_server", team_id = %team, workspace_id = %workspace, "team.workspace_returned");
+            return Ok(());
+        };
         sqlx::query(
             "INSERT INTO team_workspace.workspaces (team_id, workspace_id, name, carrier_state, moved_to) \
              VALUES ($1, $2, '', 'moved', $3) \
@@ -1221,6 +1278,17 @@ impl TeamServer {
             .await?
             .rows_affected();
         }
+        // A function that keeps replaced rows of its own deletes them here too.
+        let policies: Vec<Arc<dyn ConflictPolicy>> =
+            lock(&self.policies).values().cloned().collect();
+        let mut conn = self.pool.acquire().await?;
+        for policy in policies {
+            report.versions += policy
+                .retain(&mut conn, cutoff)
+                .await
+                .map_err(|refusal| TeamServerError::of(refusal.code))?;
+        }
+        drop(conn);
         report.activity = sqlx::query("DELETE FROM team_core.activity WHERE at < $1")
             .bind(cutoff)
             .execute(&self.pool)

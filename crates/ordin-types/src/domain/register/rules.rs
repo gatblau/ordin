@@ -1,33 +1,34 @@
 //! Field checks of an element or relation before it is written (RegisterService.md *Internal Logic*
-//! 5 and 6). Values arrive as JSON so each refusal can name its field.
+//! 5 and 6; RegisterRuntime.md *Internal Logic* 2). Values arrive as JSON so each refusal can name its
+//! field. The Register Service and the Register Runtime both check with these functions.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
-use chrono::NaiveDate;
-use ordin_types::domain::register::{
+use super::{
     CoreType, Criticality, Element, ElementStatus, ExtraFieldDecl, ExtraFieldKind, ExtraValue,
     FieldKey, LifecyclePhase, MaturityLevel, Provenance, RadarQuadrant, RadarRing, Relation,
     RelationKind,
 };
-use ordin_types::RegisterItemId;
+use chrono::NaiveDate;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use crate::error::RegisterError;
+use super::RegisterRefusal;
+use crate::RegisterItemId;
 
 const NOTE_MAX: usize = 2_000;
 
 /// The element fields each core type has beyond the shared ones.
-pub(crate) fn has_radar(t: CoreType) -> bool {
+pub fn has_radar(t: CoreType) -> bool {
     t == CoreType::ItComponent
 }
-pub(crate) fn has_maturity(t: CoreType) -> bool {
+pub fn has_maturity(t: CoreType) -> bool {
     t == CoreType::BusinessCapability
 }
-pub(crate) fn has_dates(t: CoreType) -> bool {
+pub fn has_dates(t: CoreType) -> bool {
     matches!(t, CoreType::Initiative | CoreType::Objective)
 }
-pub(crate) fn may_have_parent(t: CoreType) -> bool {
+pub fn may_have_parent(t: CoreType) -> bool {
     matches!(t, CoreType::BusinessCapability | CoreType::Organisation)
 }
 
@@ -35,7 +36,7 @@ pub(crate) fn may_have_parent(t: CoreType) -> bool {
 type HasField = fn(CoreType) -> bool;
 
 /// Every core field name an element may carry, with the types that have it (None = every type).
-pub(crate) const CORE_FIELDS: &[(&str, Option<HasField>)] = &[
+pub const CORE_FIELDS: &[(&str, Option<HasField>)] = &[
     ("name", None),
     ("description", None),
     ("status", None),
@@ -61,12 +62,12 @@ fn chars(s: &str) -> usize {
 fn take<T: DeserializeOwned>(
     fields: &Map<String, Value>,
     key: &str,
-) -> Result<Option<T>, RegisterError> {
+) -> Result<Option<T>, RegisterRefusal> {
     match fields.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(value) => serde_json::from_value(value.clone())
             .map(Some)
-            .map_err(|_| RegisterError::core_value(key)),
+            .map_err(|_| RegisterRefusal::core_value(key)),
     }
 }
 
@@ -75,31 +76,31 @@ fn text(
     key: &str,
     min: usize,
     max: usize,
-) -> Result<Option<String>, RegisterError> {
+) -> Result<Option<String>, RegisterRefusal> {
     let value: Option<String> = take(fields, key)?;
     match value {
-        Some(v) if !(min..=max).contains(&chars(&v)) => Err(RegisterError::core_value(key)),
+        Some(v) if !(min..=max).contains(&chars(&v)) => Err(RegisterRefusal::core_value(key)),
         other => Ok(other),
     }
 }
 
 /// Parses the core type alone, so an unknown one is `RGS_UNKNOWN_TYPE` wherever it comes from.
-pub(crate) fn core_type_of(fields: &Map<String, Value>) -> Result<CoreType, RegisterError> {
+pub fn core_type_of(fields: &Map<String, Value>) -> Result<CoreType, RegisterRefusal> {
     fields
         .get("core_type")
         .and_then(|v| serde_json::from_value::<CoreType>(v.clone()).ok())
-        .ok_or(RegisterError::UnknownType)
+        .ok_or(RegisterRefusal::UnknownType)
 }
 
 /// Builds an element from its input fields, checking every core field and extra field.
 /// `parent` is checked against the store by the caller (it needs the parent's type and chain).
 // spec: ordin-desktop/components/RegisterService#RGS_CORE_FIELD_VALUE
-pub(crate) fn element(
+pub fn element(
     id: RegisterItemId,
     fields: &Map<String, Value>,
     decls: &[ExtraFieldDecl],
     provenance: Provenance,
-) -> Result<Element, RegisterError> {
+) -> Result<Element, RegisterRefusal> {
     let core_type = core_type_of(fields)?;
     for key in fields.keys() {
         if matches!(
@@ -109,20 +110,20 @@ pub(crate) fn element(
             continue;
         }
         match CORE_FIELDS.iter().find(|(name, _)| name == key) {
-            None => return Err(RegisterError::UnknownField { at: key.clone() }),
+            None => return Err(RegisterRefusal::UnknownField { at: key.clone() }),
             Some((_, Some(has))) if !has(core_type) && !fields[key].is_null() => {
-                return Err(RegisterError::not_for_type(key))
+                return Err(RegisterRefusal::not_for_type(key))
             }
             Some(_) => {}
         }
     }
-    let name = text(fields, "name", 1, 200)?.ok_or_else(|| RegisterError::core_value("name"))?;
+    let name = text(fields, "name", 1, 200)?.ok_or_else(|| RegisterRefusal::core_value("name"))?;
     let description = text(fields, "description", 0, 20_000)?.unwrap_or_default();
     let status: ElementStatus = take(fields, "status")?.unwrap_or(ElementStatus::Active);
     let lifecycle: Vec<LifecyclePhase> = take(fields, "lifecycle")?.unwrap_or_default();
     let tags: Vec<String> = take(fields, "tags")?.unwrap_or_default();
     if tags.len() > 30 || tags.iter().any(|t| !(1..=40).contains(&chars(t))) {
-        return Err(RegisterError::core_value("tags"));
+        return Err(RegisterRefusal::core_value("tags"));
     }
     let criticality: Criticality = take(fields, "criticality")?.unwrap_or_default();
     let radar = has_radar(core_type);
@@ -132,7 +133,7 @@ pub(crate) fn element(
     let end: Option<NaiveDate> = if dates { take(fields, "end")? } else { None };
     if let (Some(start), Some(end)) = (start, end) {
         if end < start {
-            return Err(RegisterError::DateRange);
+            return Err(RegisterRefusal::DateRange);
         }
     }
     let element = Element {
@@ -192,44 +193,46 @@ pub(crate) fn element(
 }
 
 /// The extra fields, checked against the declarations of `core_type` when one is given.
-// SPEC-GAP-7: an `ExtraFieldDecl` names a core type, and a relation has none, so no declaration can
-// cover a relation's extra fields although the spec says every relation may carry them. A relation's
-// extra fields are checked for a well-formed key and value only.
+// No declaration covers a relation's extra fields, because a declaration names a core type: they are checked for
+// a well-formed key and value only.
+// spec: ordin-desktop/components/RegisterService#RGS-WR-4
 fn extra(
     fields: &Map<String, Value>,
     declared: Option<(CoreType, &[ExtraFieldDecl])>,
-) -> Result<BTreeMap<FieldKey, ExtraValue>, RegisterError> {
+) -> Result<BTreeMap<FieldKey, ExtraValue>, RegisterRefusal> {
     let Some(raw) = fields.get("extra") else {
         return Ok(BTreeMap::new());
     };
     let Value::Object(map) = raw else {
-        return Err(RegisterError::FieldKind { at: "extra".into() });
+        return Err(RegisterRefusal::FieldKind { at: "extra".into() });
     };
     let mut out = BTreeMap::new();
     for (key, value) in map {
         let at = format!("extra.{key}");
         let field_key = FieldKey::try_from(key.clone())
-            .map_err(|_| RegisterError::UnknownField { at: at.clone() })?;
+            .map_err(|_| RegisterRefusal::UnknownField { at: at.clone() })?;
         let value: ExtraValue = serde_json::from_value(value.clone())
-            .map_err(|_| RegisterError::FieldKind { at: at.clone() })?;
+            .map_err(|_| RegisterRefusal::FieldKind { at: at.clone() })?;
         match &value {
             ExtraValue::String(s) if chars(s) > NOTE_MAX => {
-                return Err(RegisterError::FieldKind { at })
+                return Err(RegisterRefusal::FieldKind { at })
             }
-            ExtraValue::Number(n) if !n.is_finite() => return Err(RegisterError::FieldKind { at }),
+            ExtraValue::Number(n) if !n.is_finite() => {
+                return Err(RegisterRefusal::FieldKind { at })
+            }
             _ => {}
         }
         if let Some((core_type, decls)) = declared {
             let decl = decls
                 .iter()
                 .find(|d| d.core_type == core_type && d.key == field_key)
-                .ok_or_else(|| RegisterError::UnknownField { at: at.clone() })?;
+                .ok_or_else(|| RegisterRefusal::UnknownField { at: at.clone() })?;
             if decl.kind != value.kind() {
-                return Err(RegisterError::FieldKind { at });
+                return Err(RegisterRefusal::FieldKind { at });
             }
             if let ExtraValue::Enum(choice) = &value {
                 if !decl.enum_values.contains(choice) {
-                    return Err(RegisterError::FieldKind { at });
+                    return Err(RegisterRefusal::FieldKind { at });
                 }
             }
         }
@@ -240,11 +243,11 @@ fn extra(
 
 /// Builds a relation from its input fields: `kind`, `from`, `to`, `description`, `valid_from`,
 /// `valid_to`, `extra`. The catalogue check needs both ends' types and is the caller's.
-pub(crate) fn relation(
+pub fn relation(
     id: RegisterItemId,
     fields: &Map<String, Value>,
     provenance: Provenance,
-) -> Result<Relation, RegisterError> {
+) -> Result<Relation, RegisterRefusal> {
     for key in fields.keys() {
         if !matches!(
             key.as_str(),
@@ -257,17 +260,17 @@ pub(crate) fn relation(
                 | "extra"
                 | "provenance"
         ) {
-            return Err(RegisterError::UnknownField { at: key.clone() });
+            return Err(RegisterRefusal::UnknownField { at: key.clone() });
         }
     }
-    let kind: String = take(fields, "kind")?.ok_or(RegisterError::RelationNotAllowed)?;
-    let from: RegisterItemId = take(fields, "from")?.ok_or(RegisterError::NotFound)?;
-    let to: RegisterItemId = take(fields, "to")?.ok_or(RegisterError::NotFound)?;
+    let kind: String = take(fields, "kind")?.ok_or(RegisterRefusal::RelationNotAllowed)?;
+    let from: RegisterItemId = take(fields, "from")?.ok_or(RegisterRefusal::NotFound)?;
+    let to: RegisterItemId = take(fields, "to")?.ok_or(RegisterRefusal::NotFound)?;
     let valid_from: Option<NaiveDate> = take(fields, "valid_from")?;
     let valid_to: Option<NaiveDate> = take(fields, "valid_to")?;
     if let (Some(a), Some(b)) = (valid_from, valid_to) {
         if b < a {
-            return Err(RegisterError::Validity);
+            return Err(RegisterRefusal::Validity);
         }
     }
     Ok(Relation {
@@ -284,9 +287,9 @@ pub(crate) fn relation(
 }
 
 /// Checks a field declaration's own limits (`label` 1–80; `enum_values` 1–50 for an enum, else none).
-pub(crate) fn declaration(decl: &ExtraFieldDecl) -> Result<(), RegisterError> {
+pub fn declaration(decl: &ExtraFieldDecl) -> Result<(), RegisterRefusal> {
     if !(1..=80).contains(&chars(&decl.label)) {
-        return Err(RegisterError::core_value("label"));
+        return Err(RegisterRefusal::core_value("label"));
     }
     let enum_ok = match decl.kind {
         ExtraFieldKind::Enum => (1..=50).contains(&decl.enum_values.len()),
@@ -295,8 +298,56 @@ pub(crate) fn declaration(decl: &ExtraFieldDecl) -> Result<(), RegisterError> {
     if enum_ok {
         Ok(())
     } else {
-        Err(RegisterError::FieldKind {
+        Err(RegisterRefusal::FieldKind {
             at: "enum_values".into(),
         })
     }
+}
+
+/// Checks an element's parent (RegisterService.md *Internal Logic* 5): the type may have one, the
+/// parent is a live element of the same type, and the chain above it does not come back to the element.
+/// `parents` holds the live elements of `core_type` with each one's own parent.
+// spec: ordin-desktop/components/RegisterService#RGS_PARENT_LOOP
+pub fn parent(
+    id: RegisterItemId,
+    core_type: CoreType,
+    parent: Option<RegisterItemId>,
+    parents: &HashMap<RegisterItemId, Option<RegisterItemId>>,
+) -> Result<(), RegisterRefusal> {
+    let Some(parent) = parent else {
+        return Ok(());
+    };
+    if !may_have_parent(core_type) {
+        return Err(RegisterRefusal::ParentNotAllowed);
+    }
+    if parent != id && !parents.contains_key(&parent) {
+        return Err(RegisterRefusal::ParentNotAllowed);
+    }
+    let mut at = Some(parent);
+    for _ in 0..=parents.len() {
+        match at {
+            None => return Ok(()),
+            Some(next) if next == id => return Err(RegisterRefusal::ParentLoop),
+            Some(next) => at = parents.get(&next).copied().flatten(),
+        }
+    }
+    Err(RegisterRefusal::ParentLoop)
+}
+
+/// The id a field declaration has in the shared register, always the same for one core type and key.
+// The id of a declaration is made from the core type and the key, so two desktops that declare the same field
+// name the same item, and the second one's publish is refused as stale.
+// spec: ordin-desktop/components/RegisterService#RGS-WR-4
+pub fn declaration_id(core_type: &str, key: &str) -> RegisterItemId {
+    use sha2::{Digest, Sha256};
+
+    let digest = Sha256::digest(format!("register-field:{core_type}:{key}"));
+    let mut bytes = [0u8; 16];
+    bytes.copy_from_slice(&digest[..16]);
+    RegisterItemId(
+        uuid::Builder::from_bytes(bytes)
+            .with_variant(uuid::Variant::RFC4122)
+            .with_version(uuid::Version::SortRand)
+            .into_uuid(),
+    )
 }

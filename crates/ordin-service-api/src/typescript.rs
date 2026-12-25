@@ -43,8 +43,15 @@ pub const TEAM_SERVER_SCHEMA_FILE: &str = "team-server.schema.gen.json";
 /// `TEAM_SERVER_IPC_NAMES`.
 pub const TEAM_SERVER_FILE: &str = "team-server.gen.ts";
 
-/// The modules the `team-workspace` switch adds; `team_knowledge` is in every catalogue.
-const TEAM_SERVER_MODULES: &[&str] = &["team.", "team_sync.", "team_memory."];
+/// The modules the `team-workspace` switch adds.
+const TEAM_SERVER_MODULES: &[&str] = &["team.", "team_sync.", "team_memory.", "register_shared."];
+/// Its rows of `team_knowledge`, whose others are in every catalogue.
+const TEAM_KNOWLEDGE_ROWS: &[&str] = &[
+    "team_knowledge.sources",
+    "team_knowledge.add_source",
+    "team_knowledge.remove_source",
+    "team_knowledge.set_nightly_check",
+];
 
 /// The rows the `authoring` switch adds (ServiceApi.md SVC-AB-1, SVC-AB-2). The other `authoring.*`
 /// rows are in every catalogue, so the switch's rows are named one by one.
@@ -77,6 +84,7 @@ pub fn generate() -> Vec<(&'static str, String)> {
         TEAM_SERVER_MODULES
             .iter()
             .any(|module| n.starts_with(module))
+            || TEAM_KNOWLEDGE_ROWS.contains(&n)
     });
     let mut files = vec![
         (SCHEMA_FILE, pretty(&base)),

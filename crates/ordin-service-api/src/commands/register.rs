@@ -294,6 +294,28 @@ pub struct SetAccessInput {
     pub level: Option<AccessLevel>,
 }
 
+/// `register.access`.
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-2
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct AccessInput {
+    pub workspace_id: WorkspaceId,
+    pub agent_instance_id: AgentInstanceId,
+}
+
+impl CommandInput for AccessInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
+}
+
+/// The answer of `register.access`; `level` null is no access.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct AgentAccess {
+    pub level: Option<AccessLevel>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum AccessLevel {
@@ -340,6 +362,19 @@ pub struct RelationOut {
     pub meta: Option<ItemMeta>,
     pub tier: Tier,
     pub revision: Option<SharedRevision>,
+    /// The other side, on a relation in conflict.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conflict: Option<ConflictOut>,
+}
+
+/// The other side of an item in conflict, with the fields `register.resolve` needs a choice for.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct ConflictOut {
+    /// Null when the item was deleted there; the one field is then `deleted`.
+    pub theirs: serde_json::Value,
+    pub theirs_revision: Option<SharedRevision>,
+    pub fields: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -354,6 +389,9 @@ pub struct ElementPage {
 pub struct ElementDetail {
     pub element: ElementOut,
     pub relations: Vec<RelationOut>,
+    /// The other side, on an element in conflict.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conflict: Option<ConflictOut>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -409,6 +447,9 @@ pub struct RegisterStatus {
     pub team: Option<(String, TeamId)>,
     pub shared_revision: Option<SharedRevision>,
     pub last_pull: Option<Timestamp>,
+    /// A revision another desktop published after the last pull.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub newer_revision: Option<SharedRevision>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]

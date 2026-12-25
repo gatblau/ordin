@@ -51,6 +51,9 @@ ci:
 	cargo clippy --workspace --features ordin-desktop/minutes -- -D warnings
 	# The register switch (OrdinDesktop.md DSK-RG-1).
 	cargo clippy -p ordin-desktop --features register -- -D warnings
+	# The team server switches (DSK-RG-1), and the server program's team profile (OrdinServer.md SRV-TS-1).
+	cargo clippy -p ordin-desktop -p ordin-server-connector --features ordin-desktop/team-memory,ordin-desktop/register --tests -- -D warnings
+	cargo clippy -p ordin-server -p ordin-remote-api -p ordin-team-server -p ordin-register-runtime -p ordin-team-knowledge-server --features ordin-server/team-profile --tests -- -D warnings
 	cargo run -p ordin-service-api --bin ordin-service-api-gen -- check $(SCREENS)
 	# The minutes build writes the same three files plus minutes.gen.ts and minutes.schema.gen.json (plan 07 FU-015);
 	# with authoring, authoring.gen.ts and authoring.schema.gen.json too (ServiceApi.md SVC-AB-1); with register,
@@ -152,6 +155,9 @@ test:
 	cargo test -p ordin-desktop -p ordin-host -p ordin-service-api -p ordin-dictation -p ordin-minutes -p ordin-obs --features ordin-desktop/minutes
 	# The crates the register switch changes, built with it on (DSK-RG-1).
 	cargo test -p ordin-desktop -p ordin-service-api --features ordin-desktop/register
+	# The same with the team server switches (DSK-RG-1), and the server program's team profile (SRV-TS-1).
+	cargo test -p ordin-desktop -p ordin-service-api -p ordin-server-connector --features ordin-desktop/team-memory,ordin-desktop/register
+	cargo test -p ordin-server -p ordin-remote-api -p ordin-team-server -p ordin-register-runtime -p ordin-team-knowledge-server --features ordin-server/team-profile
 
 .PHONY: harness-test
 ## Run the harness test job against the real Claude Code at the pinned version. Not in `check`:

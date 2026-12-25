@@ -75,6 +75,7 @@
   function openMenu(backend: BackendState, workspaceId: string): void {
     const key = nodeKey(backend, workspaceId);
     menuFor = menuFor === key ? null : key;
+    if (menuFor !== null) readCarrier(backend, workspaceId);
   }
 
   function contextMenu(event: MouseEvent, backend: BackendState, workspaceId: string): void {
@@ -82,6 +83,11 @@
     event.preventDefault();
     event.stopPropagation();
     menuFor = nodeKey(backend, workspaceId);
+    readCarrier(backend, workspaceId);
+  }
+  // SM-TSV-2: the menu's move and the card's line follow how the workspace is shared now.
+  function readCarrier(backend: BackendState, workspaceId: string): void {
+    if (sharingOffered(backend)) void shareOf(backend, workspaceId).loadCarrier(app.stores.all());
   }
 
   // One sharing state per row, kept while the tree is drawn so a dialog outlives the menu that opened it.
@@ -286,6 +292,13 @@
                     <button type="button" role="menuitem" onclick={() => { menuFor = null; void share.controller.resumeSync(); }}><Icon name="play" />{t('team-sync-resume')}</button>
                   {:else if share.syncs && answers(backend, 'team_knowledge.pause_sync')}
                     <button type="button" role="menuitem" onclick={() => { menuFor = null; void share.controller.pauseSync(); }}><Icon name="stop" />{t('team-sync-pause')}</button>
+                  {/if}
+                  <!-- SM-TSV-2: owners only. -->
+                  <!-- spec: ordin-desktop/components/ScreensModule#SM-TSV-2
+                  -->
+                  {#if share.moveOffer !== null}
+                    {@const to = share.moveOffer}
+                    <button type="button" role="menuitem" onclick={() => { menuFor = null; share.moving = to; }}><Icon name="publish" />{t(to === 'to_server' ? 'team-ws-move-to-server' : 'team-ws-move-to-repository')}</button>
                   {/if}
                   <button type="button" role="menuitem" onclick={() => pickShare(share, 'leaving')}><Icon name="remove" />{t('team-ws-leave')}</button>
                 {:else}

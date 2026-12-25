@@ -211,18 +211,21 @@ async fn roles_and_removal() {
 async fn rename(site: &Site, role: &str, name: &str) {
     use sqlx::Connection as _;
     let mut conn = sqlx::PgConnection::connect(&site.url).await.unwrap();
-    let done = sqlx::query("UPDATE team_core.memberships SET display_name = $1 WHERE role = $2")
-        .bind(name)
-        .bind(role)
-        .execute(&mut conn)
-        .await
-        .unwrap();
+    // The name is the pairing record's (TeamServer.md TS-WR-8).
+    let done = sqlx::query(
+        "UPDATE remote_api.desktop_pairings SET computer_name = $1 WHERE id IN \
+         (SELECT desktop_pairing_id FROM team_core.memberships WHERE role = $2)",
+    )
+    .bind(name)
+    .bind(role)
+    .execute(&mut conn)
+    .await
+    .unwrap();
     assert_eq!(done.rows_affected(), 1);
     conn.close().await.unwrap();
 }
 
-// Scenario: Error path — a function switched off, with the functions this build has. The scenario's own
-// `register_shared.read` comes with the Register Runtime (plan 47 Phase 7).
+// Scenario: Error path — a function switched off, for each of the three functions while the server runs.
 // spec: ordin-desktop/components/TeamServer#TSRV_FUNCTION_OFF
 #[tokio::test(flavor = "multi_thread")]
 async fn a_function_switched_off() {
@@ -235,9 +238,14 @@ async fn a_function_switched_off() {
     site.setup(&["functions", "off", "workspace"]);
     site.setup(&["functions", "off", "memory"]);
     site.setup(&["functions", "off", "register"]);
+    site.setup(&["functions", "off", "knowledge"]);
     let answer = a.call("team_sync.publish", publish(team, "one")).await;
     assert_eq!(answer.unwrap_err(), "TSRV_FUNCTION_OFF");
     let answer = a.call("team_memory.search", search.clone()).await;
+    assert_eq!(answer.unwrap_err(), "TSRV_FUNCTION_OFF");
+    let read =
+        json!({ "team_id": team, "request": { "search": { "tier": "shared", "limit": 0 } } });
+    let answer = a.call("register_shared.read", read.clone()).await;
     assert_eq!(answer.unwrap_err(), "TSRV_FUNCTION_OFF");
     let mine = a.call("team.mine", json!({})).await.unwrap();
     assert_eq!(mine[0]["functions"], json!([]));
@@ -249,10 +257,9 @@ async fn a_function_switched_off() {
         a.call("team_memory.search", search).await.unwrap(),
         json!([])
     );
-    assert_eq!(
-        site.refused(&["functions", "on", "register"]),
-        "error[SVC_NOT_IN_THIS_VERSION]: The register function is not in this build of ordin-server."
-    );
+    site.setup(&["functions", "on", "register"]);
+    let answer = a.call("register_shared.read", read).await.unwrap();
+    assert_eq!(answer["tier"], "shared");
 }
 
 async fn whole(member: &Member, team: ordin_types::TeamId) -> Value {

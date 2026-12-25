@@ -36,7 +36,7 @@ pub(crate) const MAX_REPLY_BYTES: usize = 8 * 1024 * 1024;
 fn reply_limit(command: &str) -> usize {
     match command {
         "team_sync.get_file" => MAX_TEAM_FILE_BODY_BYTES,
-        "team_sync.pull" => MAX_TEXT_SAVE_BODY_BYTES,
+        "team_sync.pull" | "register_shared.pull" => MAX_TEXT_SAVE_BODY_BYTES,
         _ => MAX_REPLY_BYTES,
     }
 }

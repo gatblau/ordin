@@ -97,10 +97,10 @@
   }
   .ring {
     fill: none;
-    stroke: var(--color-border);
+    stroke: var(--color-line);
   }
   .axis {
-    stroke: var(--color-border);
+    stroke: var(--color-line);
   }
   .mark circle {
     fill: var(--color-chip);

@@ -584,7 +584,7 @@ impl PushService {
     }
 
     /// PSH-SY-1 and PSH-SY-3: the standing approval is found, approved, and a team-sync approval.
-    pub(crate) async fn standing_approved(&self, standing: ApprovalId) -> bool {
+    pub async fn standing_approved(&self, standing: ApprovalId) -> bool {
         self.deps
             .approvals
             .get(standing)
@@ -671,6 +671,22 @@ impl PushService {
             "push.team_sync"
         );
         Ok(card.approval_id)
+    }
+
+    /// Withdraws a team workspace's standing card still waiting for its answer, if there is one: the
+    /// workspace stopped being shared before the person decided.
+    pub async fn withdraw_team_sync(
+        &self,
+        workspace_id: ordin_types::WorkspaceId,
+    ) -> Result<(), PushError> {
+        if let Some(waiting) = store::waiting_team_sync(self.pool()?, workspace_id).await? {
+            self.deps
+                .approvals
+                .withdraw(waiting)
+                .await
+                .map_err(|error| PushError::new("PUSH_APPROVAL_FAILED", error.code()))?;
+        }
+        Ok(())
     }
 
     /// PSH-SY-6: the person's consent, given where a team workspace is started, opened or set to

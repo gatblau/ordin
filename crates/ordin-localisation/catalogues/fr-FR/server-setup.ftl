@@ -15,3 +15,7 @@ server-setup-function-on = Activé pour toutes les équipes : { $function }
 server-setup-function-off = Désactivé pour toutes les équipes : { $function }
 server-setup-backup-done = Sauvegarde écrite : { $file }
 server-setup-restore-done = Les équipes sont de nouveau comme dans { $file }. Redémarrez `ordin-server` ; chaque ordinateur se remet à jour tout seul.
+server-setup-invite-sources = Ce que tout le monde dans « { $team } » peut lire, et que toute personne qui le rejoint pourra lire aussi :
+server-setup-source-credential-added = « { $name } » est ajouté. Son jeton n'est envoyé qu'à { $host }.
+server-setup-source-credential-none = Il n'existe pas de connexion de ce type pour les sources.
+server-setup-source-credential-removed = « { $name } » et son jeton sont supprimés.

@@ -366,6 +366,62 @@ team-ws-someone = Alguien
 team-ws-says-it-was = (dice que fue { $person })
 team-ws-activity-more = Mostrar anteriores
 team-ws-activity-empty = Todavía no hay nada hecho aquí. Las tareas que tu equipo ejecute en este espacio de trabajo aparecerán aquí.
+# SM-TS-1 to SM-TS-3: a team workspace through a team server.
+team-ws-share-through = Compartir mediante
+team-ws-share-through-repository = El repositorio del equipo
+team-ws-share-through-server = Un servidor de equipo
+team-ws-pick-team = Elige un equipo
+team-ws-share-intro-server = Todas las personas de este equipo pueden abrir este espacio de trabajo con los mismos lugares y agentes, ver sus resultados y ver lo que ha hecho cada una. Tus conversaciones siguen siendo tuyas.
+team-ws-open-from-server = Elige un espacio de trabajo de un servidor de equipo
+team-ws-open-address-or = O pega la dirección de la carpeta del equipo de GitHub o GitLab
+team-ws-through-repository = Compartido mediante el repositorio del equipo
+team-ws-through-server = Compartido mediante el servidor de equipo { $server }
+team-ws-move-to-server = Mover a un servidor de equipo…
+team-ws-move-to-repository = Mover a un repositorio…
+team-ws-move-title = Mover { $workspace }
+team-ws-move-to-server-body = Todo lo que comparte el equipo se copia al servidor de equipo, y los ordenadores de tu equipo lo siguen solos. El repositorio conserva su copia, con una nota que indica adónde fue el espacio de trabajo.
+team-ws-move-to-repository-body = Todo lo que comparte el equipo se copia al repositorio, y los ordenadores de tu equipo lo siguen solos en cuanto puedan abrirlo. El servidor de equipo conserva su copia, marcada como movida.
+team-ws-move-verb = Mover
+team-ws-moving = Moviendo el espacio de trabajo…
+team-ws-moved = Movido. Los ordenadores de tu equipo lo siguen solos.
+team-server-team = { $team } · { $server }
+team-server-role-owner = { $team }: eres propietario
+team-server-role-member = { $team }: eres miembro
+team-server-role-reader = { $team }: puedes leer
+knowledge-sources-open = Fuentes de conocimiento…
+knowledge-sources-title = Fuentes de conocimiento de { $team }
+knowledge-sources-intro = El servidor del equipo lee estos lugares. Todo el equipo recibe respuestas de todos ellos.
+knowledge-sources-none = Todavía no hay fuentes de conocimiento.
+knowledge-source-reading = Leyéndose por primera vez
+knowledge-source-ready = { $count ->
+    [one] 1 documento
+   *[other] { $count } documentos
+  }
+knowledge-source-refused = Ya no se puede abrir, así que no se usa nada de ella en las respuestas
+knowledge-source-unreachable = No responde en este momento; las respuestas usan lo leído antes
+knowledge-source-left-out = { $count ->
+    [one] Se ha omitido 1 documento
+   *[other] Se han omitido { $count } documentos
+  }
+knowledge-source-stated = { $person } indicó que todos pueden leerla, { $time }
+knowledge-source-add = Añadir una fuente…
+knowledge-source-add-title = Añadir una fuente para { $team }
+knowledge-source-add-verb = Añadir
+knowledge-source-kind = Tipo
+knowledge-source-kind-git = Repositorio de Git
+knowledge-source-kind-confluence = Espacio de Confluence
+knowledge-source-git-address = Dirección del repositorio, que empieza por https
+knowledge-source-git-branch = Rama
+knowledge-source-confluence-address = Dirección del sitio de Confluence, que empieza por https
+knowledge-source-confluence-space = Clave del espacio
+knowledge-source-credential = Nombre del inicio de sesión del servidor, si es privada
+knowledge-source-credential-hint = Quien gestiona el servidor añade allí el inicio de sesión y te dice su nombre.
+knowledge-source-everyone = Todas las personas de este equipo, ahora y más adelante, pueden leerla entera
+knowledge-source-remove = Quitar…
+knowledge-source-remove-named = Quitar { $source }…
+knowledge-source-remove-title = ¿Quitar { $source }?
+knowledge-source-remove-body = El servidor del equipo borra todo lo que leyó de ella. En la propia fuente no cambia nada.
+knowledge-source-remove-verb = Quitar
 team-ws-leave = Salir del espacio de trabajo de equipo
 team-ws-leave-title = ¿Salir de { $workspace }?
 team-ws-leave-body = Se queda en este ordenador como tu propio espacio de trabajo, con todo lo que contiene. Dejas de compartir con el equipo y de recibir lo que comparten. No cambia nada en la carpeta del equipo.

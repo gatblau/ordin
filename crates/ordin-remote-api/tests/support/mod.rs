@@ -40,8 +40,8 @@ use tokio_util::sync::CancellationToken;
 
 /// The engine a suite runs on: a suite's `_pg` binary (`tests/<suite>_pg.rs`, which includes
 /// `tests/<suite>.rs`) runs every test body on PostgreSQL, the suite's own binary on SQLite. The Team
-/// Server's suites and the server program's team suite include this file too and run on PostgreSQL only
-/// (DM-RG-1).
+/// Server's suites, the server program's team suite and the team carrier's suite include this file too
+/// and run on PostgreSQL only (DM-RG-1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Engine {
     Sqlite,
@@ -50,7 +50,8 @@ pub enum Engine {
 
 pub fn engine() -> Engine {
     if env!("CARGO_CRATE_NAME").ends_with("_pg")
-        || ["ordin-team-server", "ordin-server"].contains(&env!("CARGO_PKG_NAME"))
+        || ["ordin-team-server", "ordin-server", "ordin-team-knowledge"]
+            .contains(&env!("CARGO_PKG_NAME"))
     {
         Engine::Postgres
     } else {
@@ -861,7 +862,7 @@ impl DesktopKeyStore for FakeKeys {
 
 /// The real desktop connector over its own Journal.
 pub struct Desktop {
-    pub connector: ServerConnector,
+    pub connector: Arc<ServerConnector>,
     journal: Journal,
     keys: Arc<FakeKeys>,
     _dir: TempDir,
@@ -897,7 +898,7 @@ impl Desktop {
         .expect("start the desktop journal");
         let keys = Arc::new(FakeKeys::default());
         Desktop {
-            connector: Desktop::connector(&journal, &keys),
+            connector: Arc::new(Desktop::connector(&journal, &keys)),
             journal,
             keys,
             _dir: dir,
@@ -919,6 +920,6 @@ impl Desktop {
 
     /// The desktop program started again: a new connector over the same store and keys.
     pub fn restart(&mut self) {
-        self.connector = Desktop::connector(&self.journal, &self.keys);
+        self.connector = Arc::new(Desktop::connector(&self.journal, &self.keys));
     }
 }

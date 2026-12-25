@@ -66,6 +66,8 @@ pub(crate) struct Inner {
     pub(crate) rules: RwLock<HashMap<AgentInstanceId, AgentMemoryRules>>,
     pub(crate) folders: RwLock<Option<Arc<dyn MemoryFolders>>>,
     pub(crate) pages: RwLock<Option<Arc<dyn MemoryPages>>>,
+    /// MS-TS-1; absent in a build without `team-memory`.
+    pub(crate) team_memory: RwLock<Option<Arc<dyn crate::model::TeamMemory>>>,
     pub(crate) wider: RwLock<Option<Arc<dyn WiderClient>>>,
     pub(crate) recall_log_days: AtomicU16,
     /// Settings › Memory (MEM-SET-1).
@@ -221,6 +223,14 @@ impl MemoryService {
         }
     }
 
+    /// Wiring, before the first recall. Absent = recall searches this computer's memory only.
+    // spec: ordin-desktop/components/MemoryService#MS-TS-1
+    pub fn set_team_memory(&self, team: Arc<dyn crate::model::TeamMemory>) {
+        if let Ok(mut slot) = self.inner.team_memory.write() {
+            *slot = Some(team);
+        }
+    }
+
     /// SA-AMEM-10: 1–3,650.
     pub fn set_recall_log_days(&self, days: u16) -> Result<(), MemoryError> {
         if !valid_recall_log_days(days) {
@@ -359,6 +369,7 @@ async fn start_inner(
         rules: RwLock::default(),
         folders: RwLock::default(),
         pages: RwLock::default(),
+        team_memory: RwLock::default(),
         wider: RwLock::default(),
         recall_log_days: AtomicU16::new(config.recall_log_days),
         settings: RwLock::default(),
@@ -465,6 +476,10 @@ impl Inner {
 
     pub(crate) fn pages(&self) -> Option<Arc<dyn MemoryPages>> {
         self.pages.read().ok()?.clone()
+    }
+
+    pub(crate) fn team_memory(&self) -> Option<Arc<dyn crate::model::TeamMemory>> {
+        self.team_memory.read().ok()?.clone()
     }
 
     pub(crate) fn wider_client(&self) -> Option<Arc<dyn WiderClient>> {

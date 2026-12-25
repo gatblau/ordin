@@ -197,5 +197,7 @@ pub fn module_error(code: &str) -> ServiceError {
         oldest: None,
         moved_to: None,
         sha256: None,
+        conflicts: None,
+        items: None,
     }
 }

@@ -10,6 +10,21 @@ use ordin_types::{TeamId, TeamItemId};
 pub struct PolicyRefusal {
     pub code: &'static str,
     pub items: Vec<TeamItemId>,
+    /// Why each item is refused, for a policy whose Error Table names a reason per item
+    /// (RegisterRuntime.md `RRT_INVALID`); empty otherwise.
+    // The reasons are carried beside the items.
+    // spec: ordin-desktop/components/TeamServer#TS-WR-12
+    pub reasons: Vec<(TeamItemId, &'static str)>,
+}
+
+impl PolicyRefusal {
+    pub fn of(code: &'static str, items: Vec<TeamItemId>) -> PolicyRefusal {
+        PolicyRefusal {
+            code,
+            items,
+            reasons: Vec::new(),
+        }
+    }
 }
 
 // spec: ordin-desktop/components/TeamServer#ConflictPolicy
@@ -25,13 +40,20 @@ pub trait ConflictPolicy: Send + Sync {
         cs: &TeamChangeSet,
         revision: TeamRevision,
     ) -> Result<Vec<TeamItemId>, PolicyRefusal>;
+
+    /// The daily retention's share of a function that keeps replaced rows in its own tables: deletes
+    /// those replaced before `cutoff` and returns how many (RegisterRuntime.md *Internal Logic* 7).
+    async fn retain(
+        &self,
+        _conn: &mut sqlx::PgConnection,
+        _cutoff: DateTime<Utc>,
+    ) -> Result<u64, PolicyRefusal> {
+        Ok(0)
+    }
 }
 
 fn store_refusal(_: sqlx::Error) -> PolicyRefusal {
-    PolicyRefusal {
-        code: "TSRV_STORE",
-        items: Vec::new(),
-    }
+    PolicyRefusal::of("TSRV_STORE", Vec::new())
 }
 
 /// The two tables a later-share-wins function keeps (Data Model).
@@ -84,10 +106,7 @@ impl ConflictPolicy for LaterShareWins {
         let Some(workspace) = cs.workspace_id else {
             // Checked before the policy runs (`apply_change_set`); kept so the policy never writes a
             // row without its workspace.
-            return Err(PolicyRefusal {
-                code: "SVC_INPUT_INVALID",
-                items: Vec::new(),
-            });
+            return Err(PolicyRefusal::of("SVC_INPUT_INVALID", Vec::new()));
         };
         let now: DateTime<Utc> = Utc::now();
         let mut replaced = Vec::new();

@@ -31,6 +31,8 @@ pub(crate) fn unfilled(code: &str) -> ServiceError {
         oldest: None,
         moved_to: None,
         sha256: None,
+        conflicts: None,
+        items: None,
     }
 }
 
@@ -253,6 +255,11 @@ pub const PERSON_ONLY_COMMANDS: &[&str] = &[
     "team_knowledge.copy_folder",
     // spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-9
     "team_knowledge.share_minutes",
+    // spec: ordin-desktop/components/ServiceApi#SVC-TS-1
+    #[cfg(feature = "team-workspace")]
+    "team.move",
+    #[cfg(feature = "team-workspace")]
+    "team.open_from_server",
     // spec: ordin-desktop/components/ServiceApi#SVC-AU-PO-1
     "workspaces.set_principles",
     "workspaces.set_autonomy",
@@ -385,4 +392,5 @@ pub const GROUPS_BY_SWITCH: &[(&str, &str)] = &[
     ("team-workspace", "team"),
     ("team-workspace", "team_sync"),
     ("team-workspace", "team_memory"),
+    ("team-workspace", "register_shared"),
 ];

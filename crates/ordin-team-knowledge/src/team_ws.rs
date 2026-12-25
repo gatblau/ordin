@@ -388,9 +388,15 @@ impl TeamKnowledgeService {
     // "oauth2" on GitLab, ProjectService.md); else `TEAM_SIGN_IN_NEEDED`.
     /// The login of this person on the folder's host; `TEAM_SIGN_IN_NEEDED` when none can be read.
     pub(crate) async fn login(&self, host: &str) -> Result<String, TeamError> {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-support"))]
         if let Some(login) = crate::service::lock(&self.seams).login.clone() {
             return Ok(login);
+        }
+        if crate::server_items::is_server(host) {
+            return match crate::server_items::any_of(host) {
+                Some(a) => self.server_login(&a).await,
+                None => Err(TeamError::permanent("TEAM_NO_ACCESS")),
+            };
         }
         if let Ok(person) = self.deps.repos.person().await {
             if let Some(login) = person.github_login.filter(|l| files::login_ok(l)) {
@@ -722,6 +728,9 @@ impl TeamKnowledgeService {
                                 && *branch == b.branch
                                 && path.trim_end_matches('/') == b.folder
                         }),
+                    TeamFolderChoice::TeamServer { backend, team_id } => b
+                        .server()
+                        .is_some_and(|a| a.backend == *backend && a.team == *team_id),
                 };
                 if !same {
                     return Err(TeamError::permanent("TEAM_ALREADY_ON"));
@@ -733,6 +742,7 @@ impl TeamKnowledgeService {
                 let (link, host, repository, branch, folder) =
                     self.resolve_choice(ws, choice, false).await?;
                 let access = self.access_of(&host, &repository).await?;
+                let shown = self.shown_of(&host, &repository).await?;
                 let temp = self.deps.clones_dir.join(format!("open-{}.git", uuid7()));
                 let fetched = self.fetch(temp.clone(), &host, &repository, &branch).await;
                 let tip = match fetched {
@@ -753,6 +763,7 @@ impl TeamKnowledgeService {
                     repository,
                     branch,
                     folder,
+                    shown,
                     access,
                     enabled_at: Timestamp::now(),
                     last_checked_at: None,
@@ -1734,9 +1745,9 @@ impl TeamKnowledgeService {
         let status = self.status(ws).await;
         // spec: ordin-desktop/components/TeamKnowledgeService#TW-BG-2
         tokio::spawn(async move {
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-support"))]
             let hold = lock(&me.seams).hold_start.clone();
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-support"))]
             if let Some(hold) = hold {
                 hold.notified().await;
             }
@@ -1858,9 +1869,9 @@ impl TeamKnowledgeService {
         let status = self.status(ws).await;
         // spec: ordin-desktop/components/TeamKnowledgeService#TW-BG-2
         tokio::spawn(async move {
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-support"))]
             let hold = lock(&me.seams).hold_start.clone();
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-support"))]
             if let Some(hold) = hold {
                 hold.notified().await;
             }
@@ -3638,8 +3649,9 @@ impl TeamKnowledgeService {
             match open.state.as_str() {
                 "approved" | "sending" => return Err(TeamError::permanent("TEAM_SHARE_PENDING")),
                 "proposed" => {
-                    let _ = self.deps.push.withdraw_team_share(open.id).await;
-                    store::set_share_state(&pool, open.id, "abandoned", None).await?;
+                    if let Some(b) = store::binding(&pool, ws).await? {
+                        self.abandon_share(&b, &open).await?;
+                    }
                 }
                 _ => {}
             }

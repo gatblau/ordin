@@ -22,3 +22,8 @@ error-rgs-not-connected = Este registro todavía no se comparte con un equipo.
 error-rgs-role-refused = Puedes leer el registro de este equipo, pero no cambiarlo.
 error-rgs-permission = Este agente no tiene permiso para hacer eso en el registro.
 error-rgs-store = Ordin no pudo guardar el registro en este ordenador. Libera espacio e inténtalo de nuevo.
+# ordin-register-runtime, Register Runtime: the shared register on the team server
+error-rrt-invalid = Algunos de estos cambios incumplen las reglas del registro, así que no se ha compartido ninguno. Corrígelos y vuelve a publicar.
+error-rrt-not-found = Ese elemento no está en el registro compartido.
+error-rrt-relation-end-missing = Un enlace apunta a un elemento que el registro compartido no tiene. Publica también ese elemento.
+error-rrt-stale-base = Alguien ha publicado cambios más recientes en algunos de estos elementos. Tráelos, elige qué conservar y vuelve a publicar.

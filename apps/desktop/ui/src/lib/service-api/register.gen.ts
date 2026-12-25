@@ -7,7 +7,18 @@ import type {
   Timestamp,
 } from "./types.gen";
 
+/** `register.access`. */
+export interface AccessInput {
+  agent_instance_id: string;
+  workspace_id: string;
+}
+
 export type AccessLevel = "read" | "read_and_edit" | "read_edit_and_ask_to_publish";
+
+/** The answer of `register.access`; `level` null is no access. */
+export interface AgentAccess {
+  level?: (AccessLevel | null);
+}
 
 export type Choice = ({
   choice: "keep_mine";
@@ -22,6 +33,14 @@ export type Choice = ({
 export interface ConfirmDeletionInput {
   confirm: boolean;
   id: string;
+}
+
+/** The other side of an item in conflict, with the fields `register.resolve` needs a choice for. */
+export interface ConflictOut {
+  fields: string[];
+  /** Null when the item was deleted there; the one field is then `deleted`. */
+  theirs: unknown;
+  theirs_revision?: (SharedRevision | null);
 }
 
 /** `register.connect_team`. */
@@ -71,6 +90,8 @@ export interface Element {
 }
 
 export interface ElementDetail {
+  /** The other side, on an element in conflict. */
+  conflict?: (ConflictOut | null);
   element: ElementOut;
   relations: RelationOut[];
 }
@@ -257,6 +278,8 @@ export interface RegisterStatus {
   changes: number;
   conflicts: number;
   last_pull?: (Timestamp | null);
+  /** A revision another desktop published after the last pull. */
+  newer_revision?: (SharedRevision | null);
   shared_revision?: (SharedRevision | null);
   team?: [string, string] | null;
 }
@@ -281,6 +304,8 @@ export type RelationDirection = "out" | "in" | "both";
 export type RelationKind = string;
 
 export interface RelationOut {
+  /** The other side, on a relation in conflict. */
+  conflict?: (ConflictOut | null);
   meta?: (ItemMeta | null);
   relation: Relation;
   revision?: (SharedRevision | null);
@@ -348,6 +373,7 @@ export interface UpsertRelationInput {
 }
 
 export type RegisterCommands = {
+  "register.access": { input: AccessInput; result: AgentAccess; scope: "local"; effect: "read" };
   "register.confirm_deletion": { input: ConfirmDeletionInput; result: Done; scope: "local"; effect: "change" };
   "register.connect_team": { input: ConnectTeamInput; result: RegisterStatus; scope: "local"; effect: "change" };
   "register.declarations": { input: Done; result: ExtraFieldDecl[]; scope: "local"; effect: "read" };
@@ -368,6 +394,7 @@ export type RegisterCommands = {
 };
 
 export const REGISTER_IPC_NAMES: Record<keyof RegisterCommands, string> = {
+  "register.access": "register_access",
   "register.confirm_deletion": "register_confirm_deletion",
   "register.connect_team": "register_connect_team",
   "register.declarations": "register_declarations",

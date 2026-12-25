@@ -4683,7 +4683,7 @@ Feature: LeanIX sign-in commands (SVC-LX-2)
 
 ## Amendment 2026-12-22 — Register and team commands (SVC-RG-1, SVC-TS-1) (ADR-150; Approved)
 
-> Approved by the user 2026-12-22. The Team Knowledge Server parts stay Draft until G-TKN-1 is closed. derivedFromHld: 0.99.21. ADR-150 (decision 127).
+> Approved by the user 2026-12-22. The Team Knowledge Server parts were approved 2026-12-24, when G-TKN-1 closed. derivedFromHld: 0.99.21. ADR-150 (decision 127).
 
 - **SVC-RG-1** A group **Register** (`RegisterService.md`) under build switch `register`. Every command is Local.
 
@@ -4745,6 +4745,29 @@ Feature: Files through a team server (SVC-WR)
   Scenario: Error path — one byte more
     When a member puts a file of 52,428,801 bytes
     Then the answer is TSRV_FILE_TOO_LARGE
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 — Team Carrier commands (SVC-TS-2) (ADR-150)
+
+> Written 2026-12-24 with the code, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.23.
+
+- **SVC-TS-2 — inputs and who may send them.** `team_knowledge.share_workspace` and `team_knowledge.workspace_share_preview` take a further choice, `{ kind: "team_server", backend, team_id }`. `team.carrier { workspace_id }` answers the workspace's `CarrierRef`. `team.move { workspace_id, to }` has the budget `Transfer` and answers `{ copied_items, new_carrier }`. `team.open_from_server { backend, team_id, workspace_id }` answers the new workspace. `team.move` and `team.open_from_server` are person-only commands.
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 (2) — Reading an agent's register level (SVC-RG-2) (ADR-150)
+
+> **Status: Approved by the user 2026-12-25.** derivedFromHld: 0.99.25. SVC-RG-1 could set an agent's level and not read it, so the choice of ScreensModule.md SM-RG-4 could not show the level in force.
+
+- **SVC-RG-2 — `register.access`** `{ workspace_id, agent_instance_id }` → `{ level: "read" | "read_and_edit" | "read_edit_and_ask_to_publish" | null }`, Read, Local, Interactive. `null` is no access. The screen offers no choice until the answer has arrived.
+
+```gherkin
+  Scenario: Happy path — the level in force
+    Given register.set_access gave an agent "read_and_edit"
+    When register.access is called for that agent and workspace
+    Then the answer's level is "read_and_edit"
 ```
 
 **Gaps:** None.

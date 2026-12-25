@@ -15,3 +15,7 @@ server-setup-function-on = Switched on for every team: { $function }
 server-setup-function-off = Switched off for every team: { $function }
 server-setup-backup-done = Backup written: { $file }
 server-setup-restore-done = The teams are back as they were in { $file }. Start `ordin-server` again; every desktop catches up by itself.
+server-setup-invite-sources = What everyone in “{ $team }” may read, and whoever joins may read too:
+server-setup-source-credential-added = Added “{ $name }”. Its token is sent only to { $host }.
+server-setup-source-credential-none = No sign-in for knowledge sources is stored here.
+server-setup-source-credential-removed = Deleted “{ $name }” and its token.

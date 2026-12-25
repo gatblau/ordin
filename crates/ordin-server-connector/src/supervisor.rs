@@ -248,6 +248,7 @@ async fn session(
             return End::Terminal;
         }
         Verdict::Usable(seen) => {
+            inner.forget_teams(conn.id);
             inner
                 .set_state(
                     conn,
@@ -331,7 +332,7 @@ async fn stream(
             () = conn.probe.notified() => return End::Immediate,
             frame = frames.next() => match frame {
                 Some(Ok(sse)) => {
-                    if let Some(end) = handle_frame(conn, events, own, sse).await {
+                    if let Some(end) = handle_frame(inner, conn, events, own, sse).await {
                         return end;
                     }
                 }
@@ -361,6 +362,7 @@ struct TeamRevisionData {
 /// passed on without touching the sequence the stream resumes from.
 // spec: ordin-desktop/components/ServerConnector#SC-TS-3
 async fn team_revision(
+    inner: &Inner,
     conn: &Conn,
     events: &ServerEventSender,
     own: &CancellationToken,
@@ -371,6 +373,7 @@ async fn team_revision(
         log::event_unreadable(conn.id, None, CODE_EVENT_UNREADABLE);
         return None;
     };
+    inner.team_seen(conn.id, read.team_id);
     let at = Timestamp::now();
     conn.live
         .lock()
@@ -401,6 +404,7 @@ async fn team_revision(
 
 /// One frame (step 6.3). `Some(end)` stops the stream.
 async fn handle_frame(
+    inner: &Inner,
     conn: &Arc<Conn>,
     events: &ServerEventSender,
     own: &CancellationToken,
@@ -409,7 +413,7 @@ async fn handle_frame(
     // A comment (heartbeat) only refreshes the silence timer, which the byte stream already did.
     let data = sse.data?;
     if sse.event.as_deref() == Some(EventKind::TeamRevision.as_str()) {
-        return team_revision(conn, events, own, &data).await;
+        return team_revision(inner, conn, events, own, &data).await;
     }
     let frame_id = sse.id.as_deref().and_then(|s| s.trim().parse::<u64>().ok());
     let Ok(envelope) = serde_json::from_str::<EventEnvelope>(&data) else {

@@ -43,6 +43,7 @@ pub(crate) struct Inner {
     pub(crate) conns: Mutex<HashMap<ServerConnectionId, Arc<Conn>>>,
     pub(crate) run: Mutex<Option<Run>>,
     pub(crate) wake: watch::Sender<u64>,
+    pub(crate) teams: Mutex<HashMap<ServerConnectionId, crate::teams::Greeted>>,
 }
 
 /// The desktop's side of the link to the person's own ordin servers.
@@ -86,6 +87,7 @@ impl ServerConnector {
                 conns: Mutex::new(HashMap::new()),
                 run: Mutex::new(None),
                 wake,
+                teams: Mutex::new(HashMap::new()),
             }),
         })
     }

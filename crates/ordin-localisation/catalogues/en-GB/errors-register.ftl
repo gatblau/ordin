@@ -22,3 +22,8 @@ error-rgs-not-connected = This register isn't shared with a team yet.
 error-rgs-role-refused = You can read this team's register but not change it.
 error-rgs-permission = This agent isn't allowed to do that in the register.
 error-rgs-store = Ordin couldn't save the register on this computer. Free some space and try again.
+# ordin-register-runtime, Register Runtime: the shared register on the team server
+error-rrt-invalid = Some of these changes break the register's rules, so none was shared. Correct them and publish again.
+error-rrt-not-found = That item isn't in the shared register.
+error-rrt-relation-end-missing = A link points at an item the shared register doesn't have. Publish that item too.
+error-rrt-stale-base = Someone published newer changes to some of these items. Pull them, choose what to keep, then publish again.

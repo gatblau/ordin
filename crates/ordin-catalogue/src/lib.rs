@@ -25,7 +25,7 @@ mod withdrawn;
 
 pub use error::{CatalogueError, ALL_CODES};
 pub use ordin_agent_model::BUNDLED_REPOSITORY_ID;
-pub use service::{migrations, CatalogueDeps, CatalogueService};
+pub use service::{migrations, CatalogueDeps, CatalogueService, TeamMirrors};
 pub use types::AgentFiles;
 pub use types::{
     AddRepositoryInput, AgentRepositoryRef, CatalogueConfig, CatalogueNotice, Coverage,

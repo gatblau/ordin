@@ -97,3 +97,12 @@ export function yearOf(today: Date): { from: string; to: string } {
 
 /** A value's message-id form: Fluent ids are kebab-case (`it_component` → `it-component`). */
 export const kebab = (value: string): string => value.replaceAll('_', '-').toLowerCase();
+
+/** A field's value as text: a list joined, an absent one as a dash, anything else as it is stored. */
+export function valueWords(value: unknown): string {
+  if (value === undefined || value === null || value === '') return '–';
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) return value.length === 0 ? '–' : value.map(valueWords).join(', ');
+  if (typeof value === 'object') return Object.values(value).map(valueWords).join(' ');
+  return String(value);
+}

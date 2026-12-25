@@ -142,9 +142,8 @@ impl Row {
             // Team Knowledge Service.
             #[cfg(feature = "minutes")]
             Row::Minutes => "3.41a",
-            // SPEC-GAP-1: DSK-RG-1 gives the Register Service no row number; it is built after the
-            // Minutes Service and numbered after it.
             // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-2
             #[cfg(feature = "register")]
             Row::Register => "3.41b",
             Row::HomeSearch => "3.42",

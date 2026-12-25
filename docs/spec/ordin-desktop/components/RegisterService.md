@@ -820,3 +820,58 @@ Feature: Register Service
 ## Gaps
 
 None. *Settled, not open:* G-RGS-1, the full relation catalogue, was written into *Shared Context* on 22 Dec 2026 (user decision to write it now; rows 13 to 26 are assumptions SA-RG-13 to SA-RG-17). G-RGS-2, the direction of `consumed_by`, was closed by the user on 22 Dec 2026.
+
+## Amendment 2026-12-24 — What the text left open (RGS-WR-1 to RGS-WR-11) (ADR-150)
+
+> **Status: Approved by the user 2026-12-25.** derivedFromHld: 0.99.25. These assertions state what was built where the text above was silent; none changes what it says.
+
+- **RGS-WR-1 — shapes named without fields.**
+  - `ElementInput`, `RelationInput`: the fields of `Element` or `Relation`, with `id` optional (absent = create) and without `provenance`, which the service sets.
+  - `RelationOut { relation, meta: ItemMeta | null, tier, revision, conflict? }`, as `ElementOut`.
+  - `ElementDetail { element: ElementOut, relations: Vec<RelationOut>, conflict? }`: every live relation that touches the element, in both directions.
+  - `ConflictOut { theirs, theirs_revision, fields }`, present only on an item in conflict: the pulled or imported item (`null` when it was deleted there), its revision, and the fields that differ, for each of which `resolve` needs a choice.
+  - `HistoryAnswer { tier, id, versions: Vec<{ version, body, recorded_at, recorded_to }> }`.
+  - `ImportBatch { rows: Vec<ImportRow> }`; `ImportRow { scope, external_id, external_revision?, item }`; `item` is `element { fields }` or `relation { kind, from_external_id, to_external_id }`, whose ends are links of the same connector and scope.
+  - `ExportItem { id, body, links, last_exchanged }`: `last_exchanged` is the body of the version current at the link's last exchange.
+- **RGS-WR-2 — a newer shared revision.** `RegisterStatus` gains `newer_revision`, the revision another desktop published after the last pull, for the words of OrdinDesktop.md DSK-RG-1. The open register screen reads the status every few seconds and asks for the pull itself.
+- **RGS-WR-3 — rows added to the transition table of *Internal Logic* 4.**
+
+  | From | Event | To |
+  |---|---|---|
+  | (none) | pull: item arrives for the first time | clean |
+  | new | connector import update | new, with the import applied |
+  | new, conflicting | pull: a newer revision | conflicting, against the newest revision |
+  | new, edited | pull: the same content as here (a publish whose answer was lost) | clean |
+  | clean, deleted | pull: the item was deleted | removed |
+  | edited | pull: the item was deleted | conflicting; the other side is the deletion |
+
+- **RGS-WR-4 — extra fields.** A declaration names a core type, so none covers a relation: a relation's extra fields are checked for a well-formed key and value only. The id of a declaration is derived from its core type and key, so two desktops that declare the same field name the same item, and the second publish is refused as stale.
+- **RGS-WR-5 — a cursor this service did not issue** is refused with `RGS_FILTER_OPERATOR` at `cursor`.
+- **RGS-WR-6 — a search by draft state** also finds an element when a relation that starts from it is in one of the asked states.
+- **RGS-WR-7 — resolving a relation.** `resolve` takes a relation as it takes an element and answers the element the relation starts from. A field declaration is resolved by declaring the field again.
+- **RGS-WR-8 — publishing.**
+  - The changes sent also include, when they are local changes, the parent and the extra field declarations of a chosen element, and the relations of a deleted one.
+  - With nothing to send, the answer is `RGS_STATE_TRANSITION`.
+  - The author is the computer's name.
+  - An agent's request takes its workspace from the tool call.
+  - The message, the chosen items and the agent's name of a waiting request are kept in memory. A request still waiting when the program starts again is withdrawn with its card.
+  - A request whose send fails is marked refused, and its changes stay in the draft.
+- **RGS-WR-9 — an agent's name** on the card and the change set is "Ordin" for Ordin, and "an agent" for any other.
+- **RGS-WR-10 — connecting to another team.** An item with the other team's base revision keeps its content and becomes `new`. An item deleted for the other team is removed.
+- **RGS-WR-11 — the `changes` report** has three figures, `added`, `edited` and `deleted`, each with `count` and `rows`. A row is an element or a relation; field declarations are left out.
+
+```gherkin
+Feature: Register Service, what the text left open (RGS-WR)
+
+  Scenario: Edge case — a publish whose answer was lost
+    Given a publish of element E that the server applied and whose answer never arrived
+    When the desktop pulls
+    Then E is clean at the shared revision and nothing is in conflict
+
+  Scenario: Edge case — deleted there, edited here
+    Given a clean element E edited here
+    When a pull brings the deletion of E
+    Then E is conflicting and the other side is null
+```
+
+**Gaps:** None.
